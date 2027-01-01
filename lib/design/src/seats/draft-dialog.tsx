@@ -1,4 +1,4 @@
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
@@ -18,6 +18,7 @@ export function SeatDraftDialog({
   title,
   action,
   initial,
+  above,
   making,
   save,
   unsure,
@@ -25,7 +26,11 @@ export function SeatDraftDialog({
 }: {
   title: string;
   action: string;
+  // What the form starts filled with. Another value fills it anew, as
+  // one read after the window opened does.
   initial?: SeatTerms;
+  // What is said or chosen above the form.
+  above?: ReactNode;
   // Making a seat asks for its teams too.
   making?: { teams: Choice[]; team?: string };
   save: (draft: SeatDraft) => Promise<unknown>;
@@ -36,6 +41,13 @@ export function SeatDraftDialog({
   const [name, setName] = useState(initial?.name ?? "");
   const [job, setJob] = useState(initial?.job ?? "");
   const [instructions, setInstructions] = useState(initial?.instructions ?? "");
+  const [filled, setFilled] = useState(initial);
+  if (initial !== filled) {
+    setFilled(initial);
+    setName(initial?.name ?? "");
+    setJob(initial?.job ?? "");
+    setInstructions(initial?.instructions ?? "");
+  }
   const [teams, setTeams] = useState<string[]>(
     making?.team ? [making.team] : [],
   );
@@ -57,6 +69,7 @@ export function SeatDraftDialog({
       unsure={unsure}
       close={close}
     >
+      {above}
       <Field label={t("seat.draft.name")}>
         <Input
           value={name}

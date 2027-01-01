@@ -306,7 +306,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "checkTasks.sent": "요청했습니다. 답은 채팅으로 옵니다.",
   "checkTasks.instruction":
     "지금 Cowork에서 당신의 태스크를 확인하세요. 당신이 담당자이고 끝나지 않은 태스크입니다. 각 태스크가 당신에게 기다리는 일을 하고, 확인한 내용을 알려 주세요.",
-  "botProfile.register": "{organization}에 등록",
+  "botProfile.apply": "{organization}에 자리 신청",
   "place.cluster": "조직 클러스터",
   "place.personalPc": "이 PC",
   "place.named": "{place} ({name})",

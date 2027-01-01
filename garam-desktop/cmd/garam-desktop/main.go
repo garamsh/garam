@@ -187,7 +187,7 @@ func main() {
 	chats := app.WithCards(app.WithSecretGrants(app.WithHeldTasks(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn), hub.HeldTasks), hub.Secrets), hub.Cards)
 	// The page's offers, and the ones the owner sends from the Inbox at a
 	// bot's ask, go through one service (ADR-0335).
-	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))
+	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access)
 	hub.Applications.Through(registeredBots)
 	pc, err := store.PC(context.Background(), db)
 	if err != nil {

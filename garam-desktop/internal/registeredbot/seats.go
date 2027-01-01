@@ -557,8 +557,11 @@ func (s *service) Decline(ctx context.Context, org, request string, version int)
 // Apply implements Service.
 func (s *service) Apply(ctx context.Context, org string, a Application) error {
 	a.Name, a.Instructions = strings.TrimSpace(a.Name), strings.TrimSpace(a.Instructions)
-	if a.Seat == "" && (a.Name == "" || a.Instructions == "") {
-		return ErrSOUL
+	if a.Seat == "" && a.Name == "" {
+		return ErrName
+	}
+	if a.Seat == "" && a.Instructions == "" {
+		return ErrInstructions
 	}
 	if _, err := s.platform.Apply(ctx, org, a); err != nil {
 		return errorx.Wrap(err, "apply for the seat")

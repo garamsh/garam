@@ -327,9 +327,6 @@ func (signedOutPlatform) SetLook(context.Context, string, string, participant.Dr
 }
 
 func (signedOutPlatform) Identity(context.Context) (string, error) { return "", errSignedOut }
-func (signedOutPlatform) Request(context.Context, string, registeredbot.Offer) (registeredbot.Remote, error) {
-	return registeredbot.Remote{}, errSignedOut
-}
 func (signedOutPlatform) Registrations(context.Context, string) ([]registeredbot.Remote, error) {
 	return nil, errSignedOut
 }
@@ -484,40 +481,16 @@ func (l *lateRegistrations) Standing(ctx context.Context, bot string) (permissio
 }
 
 // RegisteredBotService is what the page does with the bots this PC runs
-// for organizations: it offers one by its SOUL, reads the record of who opened one, and ends one (ADR-0258).
+// for organizations: it takes the steps of their seats, reads the record
+// of who opened one, and ends one (ADR-0258, ADR-0394).
 type RegisteredBotService struct {
 	registered registeredbot.Service
 	access     botaccess.Service
-	isolation  func(ctx context.Context) string
-	// isolationOf says how a bot working in a kind is isolated.
-	isolationOf func(ctx context.Context, kind participant.WorkspaceKind) string
 }
 
-// NewRegisteredBotService returns the service. isolation says how the
-// bot would be isolated on this PC, isolated or on_this_pc, which the
-// organization reads with the offer.
-func NewRegisteredBotService(
-	registered registeredbot.Service, access botaccess.Service, isolation func(ctx context.Context) string,
-	isolationOf func(ctx context.Context, kind participant.WorkspaceKind) string,
-) *RegisteredBotService {
-	return &RegisteredBotService{registered: registered, access: access, isolation: isolation, isolationOf: isolationOf}
-}
-
-// Offer is what the owner gives to register a bot: its name and the
-// SOUL text, and nothing else of it.
-type Offer struct {
-	Name string `json:"name"`
-	SOUL string `json:"soul"`
-	// WorkspaceKind is where the registered bot works, which the person
-	// chooses among the kinds this PC can run. Empty follows the PC's
-	// default.
-	WorkspaceKind string `json:"workspaceKind"`
-}
-
-// Request offers a bot to the organization by its SOUL. An
-// administrator reads it and accepts or refuses.
-func (s *RegisteredBotService) Request(ctx context.Context, org string, o Offer) (registeredbot.Registration, error) {
-	return s.registered.Request(ctx, org, s.offer(ctx, o))
+// NewRegisteredBotService returns the service.
+func NewRegisteredBotService(registered registeredbot.Service, access botaccess.Service) *RegisteredBotService {
+	return &RegisteredBotService{registered: registered, access: access}
 }
 
 // List answers this PC's registrations, with the state the organization
@@ -549,46 +522,6 @@ func (s *RegisteredBotService) AccessRecord(ctx context.Context, bot string) ([]
 // only in the log.
 func (s *RegisteredBotService) AccessStatus(ctx context.Context, bot string) (botaccess.Queue, error) {
 	return s.access.Queue(ctx, bot)
-}
-
-func (s *RegisteredBotService) offer(ctx context.Context, o Offer) registeredbot.Offer {
-	isolation := s.isolation(ctx)
-	if o.WorkspaceKind != "" && s.isolationOf != nil {
-		isolation = s.isolationOf(ctx, participant.WorkspaceKind(o.WorkspaceKind))
-	}
-	return registeredbot.Offer{Name: o.Name, SOUL: o.SOUL, Isolation: isolation, WorkspaceKind: o.WorkspaceKind}
-}
-
-// DefaultIsolation is how a bot made on this PC would be isolated:
-// isolated where the PC's default workspace is a microVM it can run, and
-// on_this_pc otherwise. It never refuses (ADR-0251 decision 7).
-func DefaultIsolation(client *place.Client, participants participant.Service) func(ctx context.Context) string {
-	of := IsolationOf(client)
-	return func(ctx context.Context) string {
-		kind, err := participants.WorkspaceDefault(ctx)
-		if err != nil {
-			return "on_this_pc"
-		}
-		return of(ctx, kind)
-	}
-}
-
-// IsolationOf is how a bot working in kind is isolated on this PC:
-// isolated where kind is a microVM the PC can run, and on_this_pc
-// otherwise.
-func IsolationOf(client *place.Client) func(ctx context.Context, kind participant.WorkspaceKind) string {
-	return func(ctx context.Context, kind participant.WorkspaceKind) string {
-		ctx, cancel := context.WithTimeout(ctx, listWait)
-		defer cancel()
-		daemon, err := client.Daemon(ctx)
-		if err != nil {
-			daemon = place.DaemonStatus{}
-		}
-		if place.IsolationOf(place.WorkspaceKind(kind), daemon, "").Isolated {
-			return "isolated"
-		}
-		return "on_this_pc"
-	}
 }
 
 // registeredBots answers which bots are an organization's: registered
@@ -665,3 +598,21 @@ func (signedOutPlatform) Memories(context.Context, string) (registeredbot.LeftMe
 	return registeredbot.LeftMemories{}, errSignedOut
 }
 func (signedOutPlatform) DeleteMemory(context.Context, string) error { return errSignedOut }
+
+// IsolationOf is how a bot working in kind is isolated on this PC:
+// isolated where kind is a microVM the PC can run, and on_this_pc
+// otherwise.
+func IsolationOf(client *place.Client) func(ctx context.Context, kind participant.WorkspaceKind) string {
+	return func(ctx context.Context, kind participant.WorkspaceKind) string {
+		ctx, cancel := context.WithTimeout(ctx, listWait)
+		defer cancel()
+		daemon, err := client.Daemon(ctx)
+		if err != nil {
+			daemon = place.DaemonStatus{}
+		}
+		if place.IsolationOf(place.WorkspaceKind(kind), daemon, "").Isolated {
+			return "isolated"
+		}
+		return "on_this_pc"
+	}
+}

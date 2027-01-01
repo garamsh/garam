@@ -2,8 +2,6 @@ package registeredbot
 
 import (
 	"context"
-	"crypto/rand"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -21,9 +19,6 @@ type Organizations interface {
 // bot's SOUL is the only thing of its owner's bot the organization or
 // its local bot ever holds.
 type Service interface {
-	// Request offers o to org. The registration waits as requested until
-	// an administrator accepts the SOUL they read.
-	Request(ctx context.Context, org string, o Offer) (Registration, error)
 	// TakeDown takes every registered bot off this PC, before all that
 	// its bots have is removed. The organization is told nothing, so what
 	// it records stays. The bot is deleted only where the daemon is
@@ -203,14 +198,6 @@ func NewService(
 	return s
 }
 
-func validOffer(o Offer) (Offer, error) {
-	o.Name, o.SOUL = strings.TrimSpace(o.Name), strings.TrimSpace(o.SOUL)
-	if o.Name == "" || o.SOUL == "" {
-		return Offer{}, ErrSOUL
-	}
-	return o, nil
-}
-
 func (s *service) List(ctx context.Context) ([]Registration, error) {
 	return s.repository.List(ctx)
 }
@@ -241,13 +228,4 @@ func (s *service) Acting(ctx context.Context, bot string) (Acting, error) {
 		return Acting{}, ErrNotRegistered
 	}
 	return Acting{Organization: r.Organization, Slug: r.Slug}, nil
-}
-
-// kept makes the registration of remote, which this PC keeps under
-// org.
-func (s *service) kept(org string, remote Remote, soul string) Registration {
-	return Registration{
-		ID: rand.Text(), Organization: org, Slug: remote.Slug, Name: remote.Name, State: remote.State,
-		SoulVersion: remote.SoulVersion, SOUL: soul, CreatedAt: s.now().UTC(),
-	}
 }

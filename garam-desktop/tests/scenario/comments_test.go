@@ -113,8 +113,7 @@ func (c orgComments) Notices(ctx context.Context, bot string, _ bool) ([]bottool
 func TestComments_OfAnOrganizationTellABotAndStartNoTask(t *testing.T) {
 	s, org, _, _ := beginRegistered(t)
 	ctx := t.Context()
-	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
-	require.NoError(t, err)
+	requested(t, s, org, "You help Acme.", "isolated")
 	org.state = registeredbot.StateActive
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	list, err := s.hub.Registered.List(ctx)

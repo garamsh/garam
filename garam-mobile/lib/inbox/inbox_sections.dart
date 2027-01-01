@@ -2,6 +2,7 @@
 /// and what else came.
 library;
 
+import '../comments/comments_port.dart';
 import '../tasks/tasks_port.dart';
 import 'inbox_port.dart';
 
@@ -131,4 +132,26 @@ TaskKey? questionOf(InboxLine line) {
   if (at == null || at[1] == 'root') return null;
   if (head.what == InboxWhat.unknown || head.title.isEmpty) return null;
   return (org: at[1]!, orgName: head.orgName ?? at[1]!, id: at[2]!);
+}
+
+/// The comment a line opens, where its newest words are one. The copy of
+/// a personal page is in no organization and does not open here.
+CommentPlace? commentOf(InboxLine line) {
+  final head = line.head;
+  const words = {InboxWhat.comment, InboxWhat.mention, InboxWhat.reply};
+  if (!words.contains(head.what) || head.title.isEmpty) return null;
+  final hash = head.link.indexOf('#comment=');
+  if (hash < 0) return null;
+  final comment = head.link.substring(hash + '#comment='.length);
+  final task = _task.firstMatch(head.thing);
+  final at = task ?? _page.firstMatch(head.thing);
+  if (comment.isEmpty || at == null || at[1] == 'root') return null;
+  return CommentPlace(
+    org: at[1]!,
+    orgName: head.orgName ?? at[1]!,
+    id: at[2]!,
+    comment: comment,
+    thread: head.commentThread,
+    task: task != null,
+  );
 }

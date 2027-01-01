@@ -608,5 +608,15 @@
   "tasksUnreadList": "태스크를 읽지 못했습니다.",
   "answerUnsure": "답이 없어 이미 보내졌을 수 있습니다. 확인한 뒤 다시 누르세요.",
   "andOthers": "{name} 외 {count}명",
-  "whyLater": "{when} 다시"
+  "whyLater": "{when} 다시",
+  "openDocument": "문서 열기",
+  "replyComment": "댓글로 답장",
+  "commentGone": "이 댓글을 더 볼 수 없습니다.",
+  "commentTaskGone": "이 태스크를 더 볼 수 없습니다.",
+  "commentOlder": "오래된 댓글은 문서에서 볼 수 있습니다.",
+  "commentOlderTask": "오래된 댓글은 PC에서 볼 수 있습니다.",
+  "commentUnreadable": "열리지 않는 댓글입니다.",
+  "commentResolved": "해결된 대화라 답장할 수 없습니다.",
+  "replyUnsure": "답이 없어 이미 보내졌을 수 있습니다. 댓글을 확인한 뒤 다시 보내세요.",
+  "replyFailed": "보내지 못했습니다."
 }

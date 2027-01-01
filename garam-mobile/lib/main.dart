@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/garam_app.dart';
 import 'auth/account.dart';
+import 'comments/garam_comments.dart';
 import 'cowork/garam_cowork.dart';
 import 'inbox/garam_inbox.dart';
 import 'tasks/garam_tasks.dart';
@@ -54,6 +55,7 @@ void main() {
       notices: push,
       tasks: GaramTasks(account.callApi),
       inbox: GaramInbox(account.callApi),
+      comments: GaramComments(account.callApi),
     ),
   );
 }

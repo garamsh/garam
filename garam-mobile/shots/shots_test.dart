@@ -10,6 +10,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:garam_mobile/comments/comments_port.dart';
+import 'package:garam_mobile/comments/comment_screen.dart';
 import 'package:garam_mobile/design/segments.dart';
 import 'package:garam_mobile/cowork/page_body.dart';
 import 'package:garam_mobile/cowork/page_blocks.dart';
@@ -71,6 +73,7 @@ import 'package:garam_mobile/host/unlinked_host.dart';
 import 'package:garam_mobile/tasks/question_screen.dart';
 import 'package:garam_mobile/tasks/tasks_port.dart';
 
+import '../demo/fake_comments.dart';
 import '../demo/fake_cowork.dart';
 import '../demo/fake_host.dart';
 import '../demo/fake_inbox.dart';
@@ -127,6 +130,7 @@ Future<void> _show(
   NoticesPort? notices,
   TasksPort? tasks,
   InboxPort? inbox,
+  CommentsPort? comments,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = (size ?? phone.size) * 2;
@@ -148,6 +152,7 @@ Future<void> _show(
         notices: notices,
         tasks: tasks,
         inbox: inbox,
+        comments: comments,
         startTab: tab,
         themeMode: theme,
         locale: const Locale('ko'),
@@ -929,6 +934,79 @@ Map<String, Finder> _homeParts() {
     'row': row,
     'row face': _within(row, find.byType(BotAvatar)),
     'row title': _within(row, find.text('온보딩 문구 고르기')),
+  };
+}
+
+/// The mention of the drawing opened from the home, with the row of the
+/// other who wrote in it.
+Future<void> _showComment(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  InboxRow row(String from, int minute) => InboxRow(
+    id: '$demoMarker $from',
+    link: 'grn:$demoMarker/iam/document/p#comment=$demoMarker c2',
+    at: DateTime(demoNow.year, demoNow.month, demoNow.day, 14, minute),
+    what: InboxWhat.mention,
+    title: '1월 매장 행사 안내',
+    from: InboxSender('$demoMarker $from', from),
+    org: demoMarker,
+    orgName: '세움',
+  );
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    host: FakeHost(home: const HostHome()),
+    tasks: FakeTasks(
+      const TaskList(open: [], done: [], openCount: 0, doneCount: 0),
+    ),
+    inbox: FakeInbox(InboxList(rows: [row('이지민', 25), row('박서연', 40)])),
+    comments: FakeComments(),
+  );
+  await tester.tap(find.text('1월 매장 행사 안내'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await _loadImages(tester);
+}
+
+Map<String, Finder> _commentParts() {
+  final screen = find.byType(CommentScreen);
+  Finder on(Finder finder) => _within(screen, finder);
+  // In the list, which the heading's face is not in.
+  Finder face(String letter) => find.ancestor(
+    of: _within(on(find.byType(ListView)), find.text(letter)),
+    matching: find.byType(InitialAvatar),
+  );
+  return {
+    'header': find
+        .ancestor(
+          of: on(find.byType(BackArrow)),
+          matching: find.byType(Container),
+        )
+        .first,
+    'back': on(find.byType(BackArrow)),
+    'face': on(find.byType(InitialAvatar)).first,
+    'name': on(find.text('박서연 외 1명')),
+    'org mark': on(find.byType(SpaceMark)),
+    'open': find
+        .ancestor(of: on(find.text('문서 열기')), matching: find.byType(InkWell))
+        .first,
+    'title': on(find.text('1월 매장 행사 안내')),
+    'first face': face('이'),
+    'first name': on(find.text('이지민')),
+    'first time': on(find.text('14:25')),
+    'first words': on(find.textContaining('행사 첫날', findRichText: true)),
+    'second face': face('박'),
+    'second words': on(find.textContaining('포스터도', findRichText: true)),
+    'box': on(find.byType(TextField)),
+    'hint': on(find.text('댓글로 답장')),
   };
 }
 
@@ -2430,6 +2508,11 @@ void main() {
           await _save(tester, '${phone.name}-home-news-${theme.name}$size');
         }
         for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          await _showComment(tester, phone, theme: theme, textScale: scale);
+          expect(tester.takeException(), isNull);
+          await _save(tester, '${phone.name}-comment-${theme.name}$size');
+        }
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
           for (final (state, side, page) in [
             ('cowork', null, false),
             ('cowork-pages', '페이지', false),
@@ -3100,6 +3183,13 @@ void main() {
       (phone) => _showNews(tester, phone, size: framed),
       _newsParts,
       from: 'row',
+    );
+    await measure(
+      'comment',
+      [(_iphone, drawing.commentIos)],
+      drawing.commentTexts,
+      (phone) => _showComment(tester, phone, size: framed),
+      _commentParts,
     );
     await measure(
       'cowork recent',

@@ -8,6 +8,8 @@ import '../auth/lock_port.dart';
 import '../api/gaps.dart';
 import '../chat/chat_list_screen.dart';
 import '../chat/chat_screen.dart';
+import '../comments/comment_screen.dart';
+import '../comments/comments_port.dart';
 import '../cowork/cowork_port.dart';
 import '../cowork/cowork_screen.dart';
 import '../design/measures.dart';
@@ -52,6 +54,7 @@ class TabShell extends StatefulWidget {
     this.notices,
     this.tasks,
     this.inbox,
+    this.comments,
   });
 
   final HostPort host;
@@ -62,6 +65,7 @@ class TabShell extends StatefulWidget {
   final NoticesPort? notices;
   final TasksPort? tasks;
   final InboxPort? inbox;
+  final CommentsPort? comments;
   final AppTab startTab;
   final DateTime Function() now;
 
@@ -301,6 +305,8 @@ class _TabShellState extends State<TabShell> {
     if (questionOf(line) case final task? when tasks != null) {
       open = () =>
           _push(QuestionScreen(tasks: tasks, task: task, now: widget.now));
+    } else if (commentOf(line) case final place? when widget.comments != null) {
+      open = () => _push(_commentScreen(line, place, widget.comments!));
     } else if (pageOf(line) case final page?) {
       open = () => _push(
         PageScreen(
@@ -322,6 +328,39 @@ class _TabShellState extends State<TabShell> {
       );
       open();
     };
+  }
+
+  /// The phone has no screen of a whole task, so a task's comment has no
+  /// button to one.
+  Widget _commentScreen(
+    InboxLine line,
+    CommentPlace place,
+    CommentsPort comments,
+  ) {
+    final from = line.head.from;
+    final others = {for (final row in line.rows) ?row.from?.id}
+      ..remove(from?.id);
+    return CommentScreen(
+      port: comments,
+      place: place,
+      title: line.head.title,
+      from: from,
+      others: others.length,
+      now: widget.now,
+      onOpenDocument: place.task
+          ? null
+          : (context) => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PageScreen(
+                  port: widget.cowork,
+                  org: CoworkOrg(slug: place.org, name: place.orgName),
+                  id: place.id,
+                  now: widget.now,
+                ),
+              ),
+            ),
+      cowork: widget.cowork,
+    );
   }
 
   /// Coming back, what was done on the screen shows.

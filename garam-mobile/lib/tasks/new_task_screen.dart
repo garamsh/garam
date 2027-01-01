@@ -1,9 +1,8 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../api/new_id.dart';
 import '../design/icons.dart';
 import '../design/measures.dart';
 import '../design/theme.dart';
@@ -18,19 +17,6 @@ const _longestText = 8000;
 const _longestQuestion = 200;
 const _mostButtons = 6;
 const _mostLinks = 20;
-
-final _random = Random.secure();
-
-/// A random UUID, version 4.
-String _newId() {
-  final bytes = List.generate(16, (_) => _random.nextInt(256));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  final hex = [for (final byte in bytes) byte.toRadixString(16).padLeft(2, '0')]
-      .join();
-  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
-      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
-}
 
 /// A new task of an organization. Only its title and whom it is for are
 /// asked for.
@@ -117,7 +103,7 @@ class _NewTaskScreenState extends State<NewTaskScreen> {
       _problem = null;
     });
     final task = NewTask(
-      id: _id ??= _newId(),
+      id: _id ??= newId(),
       title: _title.text.trim(),
       assignee: _assignee!.ref,
       text: _text.text.trim(),

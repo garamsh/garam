@@ -1827,3 +1827,31 @@ const dueSheetIos = <Drawn>[
   ('sunday', 16, 490, 51.1, 32),
   ('chosen day', 67.1, 570, 51.2, 48),
 ];
+
+// A comment of the Inbox opened (phone-open-mention), iPhone alone. The
+// dot on the header's face is not built, there being nothing that says
+// whether a person is in.
+const commentIos = <Drawn>[
+  ('header', 0, 47, 500, 64),
+  ('back', 4, 56.5, 44, 44),
+  ('face', 48, 56.5, 44, 44),
+  ('name', 104, 57, null, 23),
+  ('org mark', 104, 81, 18, 18),
+  ('open', 398.5, 56.5, 85.5, 44),
+  ('title', 16, 133, null, 29.7),
+  ('first face', 16, 184.7, 32, 32),
+  ('first name', 60, 185.1, null, 23.3),
+  ('first time', 447.4, 186.6, 36.6, 20.3),
+  ('first words', 60, 218.7, null, 24),
+  ('second face', 16, 264.7, 32, 32),
+  ('second words', 60, 298.7, null, 24),
+  ('box', 16, 340.7, 468, 50),
+  ('hint', 31, null, null, 24),
+];
+
+final commentTexts = <(String, double, int, int)>[
+  ('name', 17, 650, _foreground),
+  ('title', 22, 680, _foreground),
+  ('first name', 15.5, 600, _foreground),
+  ('first time', 13.5, 400, _muted),
+];

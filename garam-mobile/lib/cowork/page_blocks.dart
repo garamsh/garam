@@ -22,7 +22,7 @@ class BlockView extends StatelessWidget {
     final body = PageMeasures.text.style(palette.foreground);
     final line = PageMeasures.line.style(palette.foreground);
     Widget words(String text, TextStyle style, {TextAlign? align}) =>
-        _Words(text, style: style, align: align, onLink: onLink);
+        MarkedWords(text, style: style, align: align, onLink: onLink);
     Widget gapped(Widget child) => Padding(
       padding: const EdgeInsets.symmetric(vertical: PageMeasures.gap / 2),
       child: child,
@@ -328,24 +328,29 @@ class CoworkEmptyPage extends StatelessWidget {
 
 /// The words of a line with their marks. A link is opened only when it
 /// is pressed, and one that goes nowhere allowed is words alone.
-class _Words extends StatefulWidget {
-  const _Words(
+class MarkedWords extends StatefulWidget {
+  const MarkedWords(
     this.text, {
+    super.key,
+    this.markMentions = false,
     required this.style,
     required this.onLink,
     this.align,
   });
 
   final String text;
+
+  /// Whether a named person's name stands out, as in a comment.
+  final bool markMentions;
   final TextStyle style;
   final TextAlign? align;
   final OnLink onLink;
 
   @override
-  State<_Words> createState() => _WordsState();
+  State<MarkedWords> createState() => _MarkedWordsState();
 }
 
-class _WordsState extends State<_Words> {
+class _MarkedWordsState extends State<MarkedWords> {
   final _taps = <TapGestureRecognizer>[];
 
   void _drop() {
@@ -379,6 +384,7 @@ class _WordsState extends State<_Words> {
 
   TextSpan _span(Span span, Color brand, Color box) {
     final address = span.link;
+    final named = widget.markMentions && span.mention;
     TapGestureRecognizer? tap;
     if (address != null && readLink(address) != null) {
       tap = TapGestureRecognizer()..onTap = () => widget.onLink(address);
@@ -388,12 +394,16 @@ class _WordsState extends State<_Words> {
       text: span.text,
       recognizer: tap,
       style: TextStyle(
-        fontWeight: span.bold ? FontWeight.w600 : null,
-        fontVariations: span.bold ? const [FontVariation('wght', 600)] : null,
+        fontWeight: span.bold || named ? FontWeight.w600 : null,
+        fontVariations: span.bold
+            ? const [FontVariation('wght', 600)]
+            : named
+            ? const [FontVariation('wght', 550)]
+            : null,
         fontStyle: span.italic ? FontStyle.italic : null,
         fontFamily: span.code ? 'monospace' : null,
         backgroundColor: span.code ? box : null,
-        color: tap == null ? null : brand,
+        color: tap != null || named ? brand : null,
         decoration: TextDecoration.combine([
           if (span.struck) TextDecoration.lineThrough,
           if (tap != null) TextDecoration.underline,

@@ -59,6 +59,7 @@ class InboxRow {
     this.settled = false,
     this.asks = false,
     this.question,
+    this.commentThread,
     this.later,
   });
 
@@ -88,6 +89,10 @@ class InboxRow {
 
   /// The task's question that is open on it.
   final String? question;
+
+  /// The page's conversation a comment's row is in, where garam names
+  /// it.
+  final String? commentThread;
 
   /// Until when the person put it off.
   final DateTime? later;

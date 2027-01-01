@@ -185,6 +185,7 @@ export const NOT_WRITES: Uncounted<Calls> = {
     mySchedule: true,
     myTodos: true,
     people: true,
+    taskPeople: true,
     pins: true,
     room: true,
     roomMessages: true,

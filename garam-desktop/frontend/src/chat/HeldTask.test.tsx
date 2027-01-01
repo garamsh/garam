@@ -92,7 +92,7 @@ test("says an organization's approval for good covers anyone in it, to a member 
   const cowork: CoworkCore = {
     coworkSpace: () => ({
       ...fakeCowork([]),
-      people: async () => [
+      taskPeople: async () => [
         { id: "grn:user:lee", name: "Lee", bot: false, you: false },
       ],
     }),
@@ -212,7 +212,7 @@ test("approves nothing for a member not named, and reads the members again", asy
   const cowork: CoworkCore = {
     coworkSpace: () => ({
       ...fakeCowork([]),
-      people: async () => {
+      taskPeople: async () => {
         if (++reads === 1) throw new Error("offline");
         return [{ id: "grn:user:lee", name: "Lee", bot: false, you: false }];
       },
@@ -275,7 +275,7 @@ const forLee = (people: () => Promise<unknown>) =>
     },
     {
       cowork: {
-        coworkSpace: () => ({ ...fakeCowork([]), people: people as never }),
+        coworkSpace: () => ({ ...fakeCowork([]), taskPeople: people as never }),
       },
       registrations: async () => [
         {
@@ -333,7 +333,7 @@ test("approves nothing for one named before who has since left", async () => {
       cowork: {
         coworkSpace: () => ({
           ...fakeCowork([]),
-          people: async () => members,
+          taskPeople: async () => members,
         }),
       },
       registrations: async () => [

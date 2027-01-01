@@ -3,6 +3,7 @@ package bottasks
 import (
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/tasktool"
 )
@@ -18,8 +19,15 @@ func (s *Service) Kept() []string {
 	for bot := range s.shown {
 		kept[bot] = nil
 	}
+	for bot := range s.connected {
+		kept[bot] = nil
+	}
 	return slices.Sorted(maps.Keys(kept))
 }
 
 // WriterOf is who is kept as the writer of the mail id that bot was shown.
 func (s *Service) WriterOf(bot, id string) string { return s.writer(bot, id) }
+
+// WaitFor sets how long a call of a connection with no answer yet waits before it is asked again, and how long it
+// takes in all.
+func (s *Service) WaitFor(first, within time.Duration) { s.firstWait, s.callWithin = first, within }

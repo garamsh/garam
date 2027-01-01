@@ -241,7 +241,7 @@ function looksOf(cowork: CoworkCore, space: string) {
   const held = spaces.get(space);
   if (held) return held;
   const read = (async () => {
-    const all = await cowork.coworkSpace(space).people();
+    const all = await cowork.coworkSpace(space).taskPeople();
     return new Map(all.map((one) => [one.id, one.look]));
   })();
   spaces.set(space, read);

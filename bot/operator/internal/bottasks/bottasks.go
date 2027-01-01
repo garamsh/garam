@@ -1,5 +1,6 @@
 // Package bottasks serves a cluster's declared bots their garam tools: the task tools (tasktool), and those
-// for messages, the Cowork and what is said about it (hubtool). It takes each call the place's tool surface
+// for messages, the Cowork and what is said about it (hubtool), and in a run those of the connections of its
+// organization, which garam-server calls itself. It takes each call the place's tool surface
 // hands it and makes it at garam's routes as the bot, with the bot's delegated token bound to the
 // connector's own key (bot ADR 0191, garam root ADR-0383 and ADR-0389).
 package bottasks
@@ -80,10 +81,15 @@ type Config struct {
 type Service struct {
 	cfg Config
 	key *signingKey
+	// firstWait is how long a call of a connection with no answer yet waits before it is asked again, and
+	// callWithin how long one takes in all.
+	firstWait, callWithin time.Duration
 
 	mu    sync.Mutex
 	given map[string][]time.Time
 	shown map[string]writers
+	// connected is the tools of the organization's connections each bot had when it last asked.
+	connected map[string]connected
 	// swept is when what is kept of bots that are gone was last dropped.
 	swept time.Time
 }
@@ -128,6 +134,7 @@ func (s *Service) called(ctx context.Context, bot toolproxy.Bot, grn string) {
 		if s.shown[of].bot == kept {
 			delete(s.shown, of)
 			delete(s.given, of)
+			delete(s.connected, of)
 		}
 		s.mu.Unlock()
 	}
@@ -210,7 +217,10 @@ func NewService(cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{cfg: cfg, key: key, given: map[string][]time.Time{}, shown: map[string]writers{}}, nil
+	return &Service{
+		cfg: cfg, key: key, firstWait: firstWait, callWithin: callWithin,
+		given: map[string][]time.Time{}, shown: map[string]writers{}, connected: map[string]connected{},
+	}, nil
 }
 
 // errTooMany is a bot that reached its hour's limit.

@@ -404,12 +404,12 @@ assigned or answer for,
 The core joins garam's with the PC's own, a task's question is a row
 of its task and a chat's card a row of its own, and the menu counts
 what is the person's turn, which is to be the lines that group lists
-([ADR-0499](./adr/0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)). A row is what came and does
-not change: it
-is answered once, by a button or one line, and holds no comments. A task
-has a screen that is no page, with its comments, and its links drawn as
-previews. The desktop and the phone alone have these screens; what they
-look like is not decided.
+([ADR-0499](./adr/0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)).
+A row is what came and does not change: it is answered once, by a
+button or one line, and holds no comments. A task has a screen that is
+no page, with its comments, and its links drawn as previews. The desktop
+and the phone alone have these screens; what they look like is not
+decided.
 
 A space's tasks reach the shared screens through one port of the core's,
 of one shape for both spaces: the personal tasks from this PC's pages, an

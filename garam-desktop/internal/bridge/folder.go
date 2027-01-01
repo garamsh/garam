@@ -43,6 +43,10 @@ func (f Folder) TokenBroker() string { return filepath.Join(string(f), TokenBrok
 
 func (f Folder) lists() string { return filepath.Join(string(f), Lists) }
 
+// DialDaemon reaches the daemon's API, in a folder that is the person's
+// alone.
+func (f Folder) DialDaemon(ctx context.Context) (net.Conn, error) { return f.dial(ctx, f.Daemon()) }
+
 // Put has the Linux hold content as the gateway's list name.
 func (f Folder) Put(ctx context.Context, name string, content []byte) error {
 	return f.list(ctx, list{name: name, content: content})

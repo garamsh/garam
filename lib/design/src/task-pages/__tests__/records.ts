@@ -27,6 +27,7 @@ export function detail(over: Partial<TaskDetail> = {}): TaskDetail {
     links: [],
     questions: [],
     comments: [],
+    redates: false,
     writes: false,
     givable: false,
     ...over,

@@ -154,12 +154,15 @@ type Detail struct {
 	MoreComments  bool `json:"moreComments"`
 }
 
-// OrgRead is how reading one organization went: `read`, or `slow` or
-// `unavailable` where nothing of it is in the list.
+// OrgRead is how reading one organization went: `read`, or `slow`,
+// `unavailable` or `moving` where nothing of it is in the list. `moving`
+// is an `unavailable` one whose own path says its tasks are being
+// moved, and RetryAfter is then the seconds it says to wait.
 type OrgRead struct {
-	Org   string `json:"org"`
-	Name  string `json:"name"`
-	State string `json:"state"`
+	Org        string `json:"org"`
+	Name       string `json:"name"`
+	State      string `json:"state"`
+	RetryAfter int    `json:"retryAfter,omitempty"`
 }
 
 // List is the open or the done tasks that name the person.

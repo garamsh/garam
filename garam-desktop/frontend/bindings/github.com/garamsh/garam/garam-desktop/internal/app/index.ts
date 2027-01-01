@@ -26,6 +26,7 @@ import * as EngineAccountService from "./engineaccountservice.js";
 import * as EngineService from "./engineservice.js";
 import * as IsolationSwitchService from "./isolationswitchservice.js";
 import * as LinkService from "./linkservice.js";
+import * as LinuxService from "./linuxservice.js";
 import * as LoginService from "./loginservice.js";
 import * as MakerService from "./makerservice.js";
 import * as MaterialService from "./materialservice.js";
@@ -83,6 +84,7 @@ export {
     EngineService,
     IsolationSwitchService,
     LinkService,
+    LinuxService,
     LoginService,
     MakerService,
     MaterialService,

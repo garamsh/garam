@@ -7,7 +7,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/garamsh/garam/garam-desktop/internal/egress"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/garam-desktop/internal/siteaddress"
 	"github.com/garamsh/garam/garam-desktop/internal/tokenbroker"
@@ -19,7 +18,7 @@ import (
 type SiteAddresses struct {
 	siteaddress.Service
 	// gateway is nil where the hub runs none.
-	gateway *egress.Gateway
+	gateway followingGateway
 	// behind says that the gateway did not take the last change, or was
 	// given a table without a site whose addresses could not be read.
 	behind atomic.Bool

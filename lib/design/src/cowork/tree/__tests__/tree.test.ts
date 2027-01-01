@@ -151,6 +151,21 @@ describe("who may reach a page", () => {
     expect(grantsOf(shared, shared.c)).toEqual({ grants: [], from: null });
   });
 
+  it("takes no grant of one page alone from a page above", () => {
+    const alone = { who: "bot", role: "edit" as const, pageOnly: true };
+    const both: Pages = {
+      ...shared,
+      a: { ...shared.a, share: [alone, { who: "minji", role: "edit" }] },
+    };
+    expect(grantsOf(both, both.a).grants).toHaveLength(2);
+    expect(grantsOf(both, both.a11).grants).toEqual([
+      { who: "minji", role: "edit" },
+    ]);
+    const only: Pages = { ...shared, a: { ...shared.a, share: [alone] } };
+    expect(grantsOf(only, only.a).grants).toEqual([alone]);
+    expect(grantsOf(only, only.a11)).toEqual({ grants: [], from: null });
+  });
+
   it("gives the owner every page, a named person their grant and others the organization's role", () => {
     expect(roleOf(shared, shared.a11, "me", rules)).toBe("manage");
     expect(roleOf(shared, shared.a11, "minji", rules)).toBe("edit");

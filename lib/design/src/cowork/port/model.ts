@@ -136,6 +136,9 @@ export interface Grant {
   // A person's, a bot's or a team's ID: one rule for each.
   who: string;
   role: Role;
+  // The grant reaches its page and none of the pages under it (ADR-0377).
+  // Read with the grant and written back with it.
+  pageOnly?: boolean;
 }
 
 // Who manages a page. `partial` where more might than were asked about.

@@ -32,8 +32,10 @@ type garam struct {
 	// conversation and fresh are what the next take is answered.
 	conversation int
 	fresh        bool
-	closed       map[string]time.Time
-	asked        *errand.Asked
+	// clean is what each take said.
+	clean  []bool
+	closed map[string]time.Time
+	asked  *errand.Asked
 	// down fails every call named in it.
 	down map[string]error
 	told []string
@@ -101,12 +103,13 @@ func (g *garam) ClosedAt(_ context.Context, id string) (time.Time, error) {
 	return g.closed[id], nil
 }
 
-func (g *garam) Take(_ context.Context, e errand.Errand) (errand.Taken, error) {
+func (g *garam) Take(_ context.Context, e errand.Errand, clean bool) (errand.Taken, error) {
 	if err := g.call("take", "take "+e.ID); err != nil {
 		return errand.Taken{}, err
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	g.clean = append(g.clean, clean)
 	held := g.errands[e.ID]
 	held.Run++
 	held.State = errand.StateWorking
@@ -767,6 +770,37 @@ func TestRun_TheConversationGoesOnInItsBotAndAnotherBeginsInANewOne(t *testing.T
 		again("e4", func() { g.fresh, g.conversation = false, 9 })
 		assert.Equal(t, map[string]bool{"errand-4": true}, p.bots)
 		assert.Len(t, m.kept, 1)
+	})
+}
+
+func TestRun_SaysThatNoOutsideWordsAreInARunOnlyWhereItKnows(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g, p, m := newGaram(waiting()), newPlace(), newMemory()
+		r := drive(t, g, p, m, finish)
+		defer r.stop()
+		again := func(id string, change func()) {
+			e := waiting()
+			e.ID = id
+			g.set(func() { g.errands[id] = &e; change() })
+			r.Touch()
+			after(time.Minute)
+		}
+		after(time.Minute)
+		again("e2", func() {})
+		assert.Equal(t, []bool{true, true}, g.clean, "nothing kept, and then a Bot that is known to hold none")
+
+		// A release before this wrote nothing of what its Bot holds.
+		for name, w := range m.kept {
+			w.Clean = false
+			m.kept[name] = w
+		}
+		again("e3", func() {})
+		again("e4", func() {})
+		assert.Equal(t, []bool{true, true, false, false}, g.clean, "the conversation that goes on stays unknown")
+
+		again("e5", func() { g.fresh = true })
+		again("e6", func() { g.fresh = false })
+		assert.Equal(t, []bool{true, true, false, false, false, true}, g.clean, "a new Bot holds nothing of the one before")
 	})
 }
 
@@ -1445,6 +1479,22 @@ func TestTools_HoldNoneOfTheOrganizationsSkills(t *testing.T) {
 		assert.False(t, hubtool.IsSkill(tool.Name), tool.Name)
 		assert.False(t, hubtool.IsAsk(tool.Name), tool.Name)
 	}
+}
+
+// A take says that no outside words are in a run because garam sees all
+// that comes into it: every tool below is answered by garam, except
+// read_skill_file, which reads the owner's own skills. A tool answered
+// by this PC alone (a connector, a message, a file or a document of the
+// PC's) would have the take say nothing instead.
+func TestTools_AreTheOnesGaramSeesTheAnswersOf(t *testing.T) {
+	var names []string
+	for _, tool := range errand.Tools() {
+		names = append(names, tool.Name)
+	}
+	assert.ElementsMatch(t, []string{
+		"read_task", "update_task", "return_task", "finish_task", "ask_about_task", "hand_back",
+		"ask_to_read_page", "read_page", "create_page", "edit_page", "list_comments", "read_skill_file",
+	}, names)
 }
 
 // A task is no page, so a page an errand makes names the one it goes

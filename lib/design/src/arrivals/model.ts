@@ -134,6 +134,13 @@ export interface InboxRead {
   yours: number;
   // The organizations that could not be read, and those whose server has
   // yet to move its tasks, by name.
-  unread: readonly { id: string; name: string; why: "failed" | "old" }[];
+  unread: readonly {
+    id: string;
+    name: string;
+    // `moving`: its tasks are being moved, and reading again after
+    // retryAfter seconds may answer them.
+    why: "failed" | "old" | "moving";
+    retryAfter?: number;
+  }[];
   more?: string;
 }

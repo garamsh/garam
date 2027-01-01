@@ -20253,9 +20253,9 @@ paths:
         hourly bound is 429.
 
 
-        An organization whose tasks are not moved yet answers 404 to
-        every operation on a task, and one being moved 503
-        `cowork.tasks_moving`.
+        An organization whose tasks are not moved yet, and one whose
+        tasks are being moved, answers 503 `cowork.tasks_moving`, with
+        when to ask again, to every operation on a task.
 
 
         A link is checked with the service that keeps it: 403

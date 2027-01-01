@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"runtime/debug"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -42,6 +43,9 @@ type control struct {
 	mu      sync.Mutex
 	table   egressapi.Table
 	records []egressapi.Record
+
+	// silent has it answer nothing, and hold what it was given.
+	silent atomic.Bool
 }
 
 // paused is until when the gateway puts the bots' keys in for nobody.
@@ -70,6 +74,21 @@ func (c *control) puts() []string {
 	return names
 }
 
+// linkedSluice is the sluice release the app links, as a gateway of the
+// app's own release says of itself.
+func linkedSluice() string {
+	built, _ := debug.ReadBuildInfo()
+	if built == nil {
+		return ""
+	}
+	for _, m := range built.Deps {
+		if m.Path == "github.com/garamsh/sluice/egressapi" {
+			return m.Version
+		}
+	}
+	return ""
+}
+
 func newControl(t *testing.T) *control {
 	t.Helper()
 	c := &control{}
@@ -84,7 +103,9 @@ func newControl(t *testing.T) *control {
 	require.NoError(t, err)
 	pub := key.PublicKey().Bytes()
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(egressapi.Health{}) })
+	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(egressapi.Health{Version: linkedSluice()})
+	})
 	mux.HandleFunc("GET /v1/keys", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(egressapi.Keys{Keys: []egressapi.Key{{ID: sealed.KeyID(pub), PublicKey: pub}}})
 	})
@@ -115,7 +136,12 @@ func newControl(t *testing.T) *control {
 	})
 	l, err := net.Listen("unix", egresssocket.Control(dir))
 	require.NoError(t, err)
-	srv := &http.Server{ReadHeaderTimeout: time.Second, Handler: mux}
+	srv := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c.silent.Load() {
+			panic(http.ErrAbortHandler)
+		}
+		mux.ServeHTTP(w, r)
+	})}
 	go func() { _ = srv.Serve(l) }()
 	t.Cleanup(func() { _ = srv.Close() })
 	return c

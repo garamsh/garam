@@ -31,7 +31,7 @@ const fake = (over: Partial<PageTaskPort> = {}): PageTaskPort => ({
       ],
     }),
   ),
-  people: vi.fn(async () => [person("Roa", true)]),
+  people: vi.fn(async () => [{ ...person("Roa", true), you: true }]),
   create: vi.fn(async () => []),
   comment: vi.fn(async () => {}),
   share: vi.fn(async () => {}),
@@ -118,6 +118,19 @@ describe("MakeTask", () => {
     });
     await waitFor(() => expect(made).toHaveBeenCalled());
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("gives it to no one where the reader is not listed", async () => {
+    const create = vi.fn<TaskPort["create"]>(async () => []);
+    const people = vi.fn(async () => [person("Roa", true)]);
+    draw(<Make port={fake({ create, people })} made={() => {}} />);
+    await userEvent.click(await button("line"));
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "taskPages.draft.title" }),
+      "Check{Enter}",
+    );
+    await waitFor(() => expect(people).toHaveBeenCalled());
+    expect(create).not.toHaveBeenCalled();
   });
 
   it("keeps what was written while closed, not once given up", async () => {

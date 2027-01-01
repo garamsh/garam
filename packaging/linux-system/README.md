@@ -39,6 +39,13 @@ units.
 
 ## garam's programs
 
+A Windows PC takes the same image made for x86-64,
+`garam-<version>-linux-amd64-programs.img`, listed in
+`linux-programs-amd64.json`
+([ADR-0507](../../docs/architecture/adr/0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md)).
+The release builds and checks it and does not publish it. What follows is a
+Mac's.
+
 `programs.sh` makes the image a release of the app runs in its Linux on macOS
 ([ADR-0501](../../docs/architecture/adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)):
 a squashfs of the programs with its dm-verity hashes after it,

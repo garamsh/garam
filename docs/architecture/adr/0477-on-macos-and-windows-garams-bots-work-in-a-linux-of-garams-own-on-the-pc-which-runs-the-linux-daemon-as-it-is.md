@@ -5,7 +5,9 @@
 > [ADR-0501](./0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md);
 > the part of decision 5 that has the engines fetched by the daemon as on
 > Linux superseded, on macOS, by
-> [ADR-0502](./0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md)
+> [ADR-0502](./0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md);
+> decisions 5 and 9 superseded in part, on Windows, by
+> [ADR-0507](./0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md)
 > Date: 2026-12-28
 
 Drafted for #3008. It answers the sandbox on macOS and on Windows that

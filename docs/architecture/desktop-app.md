@@ -1748,7 +1748,12 @@ developer-mode on|off` under a polkit action of its own, which asks
   for both. Built: the image, its list, the Linux's opening of it, the
   service that runs `sluice` from it as a Linux PC runs one, and the
   code that holds the image to its list (`lib/versions`). Not built:
-  the app fetching it, the holder attaching it, and an update.
+  the app fetching it, the holder attaching it, and an update. On
+  Windows the same image, made for x86-64 and listed in
+  `linux-programs-amd64.json`, is what the app is to put into the
+  distribution
+  ([ADR-0507](./adr/0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md)).
+  The release builds and checks it and does not publish it.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as
@@ -1913,6 +1918,9 @@ account's places and bots are is the platform's.
 - [ADR-0501](./adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)
   — accepted, not built: on macOS garam's programs run from a verified
   read-only disk of their release's
+- [ADR-0507](./adr/0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md)
+  — accepted, not built: on Windows they run from the same image, which
+  the app puts into the distribution
 
 - [ADR-0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)
   — accepted: the sources of garam's Linux are published beside it

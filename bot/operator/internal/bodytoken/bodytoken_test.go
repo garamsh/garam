@@ -34,6 +34,7 @@ const (
 	audience          = "sandbox-node-api"
 	place             = "agent-sandbox-body"
 	body, bodyUID     = "workspace-1", "pod-uid-1"
+	bodyNode          = "node-1"
 	botUID            = "mira-uid"
 	node, tool        = "node-api", "tool"
 	hub, docs, deploy = "hub", "docs", "deploy"
@@ -124,7 +125,7 @@ func bodyPod(t *testing.T, uid string) *corev1.Pod {
 	require.NoError(t, err)
 	return &corev1.Pod{
 		Name: body, Namespace: bodies, UID: types.UID(uid), Labels: map[string]string{"bot.garam.sh/workspace": body},
-		Spec: corev1.PodSpec{ServiceAccountName: "body." + body, Containers: []corev1.Container{
+		Spec: corev1.PodSpec{NodeName: bodyNode, ServiceAccountName: "body." + body, Containers: []corev1.Container{
 			{Name: "core"}, {Name: "adapter", Env: []corev1.EnvVar{{Name: "ADAM_SPEC", Value: string(spec)}}},
 		}},
 	}
@@ -172,7 +173,7 @@ func (p proxy) ToolTokens(
 
 // box is a container of mira's body as the gateway names it.
 func box(container string) tokenbroker.Box {
-	return tokenbroker.Box{PodUID: bodyUID, Container: container, Namespace: bodies, Pod: body}
+	return tokenbroker.Box{PodUID: bodyUID, Container: container, Namespace: bodies, Pod: body, Node: bodyNode}
 }
 
 // token is what the gateway is given for asks.
@@ -265,6 +266,7 @@ func TestABoxThatIsNoBodysNowIsGivenNothing(t *testing.T) {
 			require.NoError(t, r.kube.Tracker().Delete(corev1.SchemeGroupVersion.WithResource("pods"), bodies, body))
 		},
 		"a Pod that ends":              changed(func(p *corev1.Pod) { p.DeletionTimestamp = &metav1.Time{Time: time.Now()} }),
+		"a Pod on no node yet":         changed(func(p *corev1.Pod) { p.Spec.NodeName = "" }),
 		"a Pod that is no body's":      changed(func(p *corev1.Pod) { p.Spec.ServiceAccountName = "default" }),
 		"a body with no computer":      func(r *rig, _ *testing.T) { delete(r.computers, sandboxes+"/"+body) },
 		"a Bot garam declares no more": func(r *rig, _ *testing.T) { delete(r.declared, mira.String()) },
@@ -286,12 +288,25 @@ func TestABoxThatIsNoBodysNowIsGivenNothing(t *testing.T) {
 		})
 	}
 	r := newRig(t)
-	elsewhere, unnamed := box(computer), box(computer)
-	elsewhere.Namespace, unnamed.PodUID = sandboxes, ""
-	for _, asks := range []tokenbroker.Box{elsewhere, unnamed} {
+	elsewhere, unnamed, ofAnotherNode, ofNoNode := box(computer), box(computer), box(computer), box(computer)
+	elsewhere.Namespace, unnamed.PodUID, ofAnotherNode.Node, ofNoNode.Node = sandboxes, "", "node-2", ""
+	for _, asks := range []tokenbroker.Box{elsewhere, unnamed, ofAnotherNode, ofNoNode} {
 		_, err := r.token(t, asks, node)
 		require.ErrorIs(t, err, tokenbroker.ErrNotGranted)
 	}
+}
+
+func TestABodyOnNoNodeIsNotOnAGatewaysNodeThatIsNotKnown(t *testing.T) {
+	r := newRig(t)
+	pod := bodyPod(t, bodyUID)
+	pod.Spec.NodeName = ""
+	require.NoError(t, r.kube.Tracker().Update(corev1.SchemeGroupVersion.WithResource("pods"), pod, bodies))
+	asks := box(computer)
+	asks.Node = ""
+
+	_, err := r.token(t, asks, node)
+
+	require.ErrorIs(t, err, tokenbroker.ErrNotGranted)
 }
 
 func TestAToolIsGivenWhatTheBotHasNow(t *testing.T) {

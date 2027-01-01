@@ -3,6 +3,7 @@ package tokenbroker_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -75,7 +76,7 @@ func TestIssueToken_AsksForTheContainerTheGatewayNames(t *testing.T) {
 	h.boxToken(t, "tools-0", toolConnection, at)
 
 	assert.Equal(t, []tokenbroker.Box{{
-		PodUID: "body-uid", Container: "tools-0", Namespace: "bodies", Pod: "workspace-1",
+		PodUID: "body-uid", Container: "tools-0", Namespace: "bodies", Pod: "workspace-1", Node: gatewayNode,
 	}}, b.asked)
 	assert.Empty(t, h.garam.asked(), "garam is asked for no container's token")
 }
@@ -92,6 +93,7 @@ func TestIssueToken_RefusesAContainerThatIsNotNamedWholeAndAlone(t *testing.T) {
 		"no namespace":               func(r *tokenv1.IssueTokenRequest) { r.Workspace.Container.Namespace = "" },
 		"no Pod":                     func(r *tokenv1.IssueTokenRequest) { r.Workspace.Container.Pod = "" },
 		"a principal":                func(r *tokenv1.IssueTokenRequest) { r.Principal = principal },
+		"no workspace's id":          func(r *tokenv1.IssueTokenRequest) { r.Workspace.Id = "" },
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := &bodies{}
@@ -106,6 +108,25 @@ func TestIssueToken_RefusesAContainerThatIsNotNamedWholeAndAlone(t *testing.T) {
 			assert.Empty(t, h.garam.asked())
 		})
 	}
+}
+
+func TestIssueToken_LogsWhoseContainerIsRefusedAndNoOtherText(t *testing.T) {
+	h := newHarness(t, withBodies(&bodies{err: tokenbroker.ErrNotGranted}))
+	malformed := boxRequest("tools-0", toolConnection)
+	malformed.Principal = principal
+	_, err := h.issue(t, gatewayToken, malformed)
+	require.Error(t, err)
+	assert.Contains(t, h.logged(), `"namespace":"bodies","pod":"workspace-1"`)
+
+	for _, change := range []func(*tokenv1.IssueTokenRequest){func(*tokenv1.IssueTokenRequest) {}, func(r *tokenv1.IssueTokenRequest) { r.Principal = principal }} {
+		strange := boxRequest("Some Text", toolConnection)
+		strange.Workspace.Container.Namespace, strange.Workspace.Container.Pod = "Some Text", strings.Repeat("a", 254)
+		change(strange)
+		_, err = h.issue(t, gatewayToken, strange)
+		require.Error(t, err)
+	}
+	assert.NotContains(t, h.logged(), "Some Text")
+	assert.NotContains(t, h.logged(), strings.Repeat("a", 254))
 }
 
 func TestIssueToken_GivesAContainersTokenToNoOneButTheGateway(t *testing.T) {

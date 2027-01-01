@@ -12,7 +12,12 @@ import { useT } from "../i18n";
 import { HELP, HelpLink } from "../lib/help";
 import { message } from "../lib/message";
 import { type Names, useNames } from "../lib/names";
-import { type Core, type DaemonStatus, ListingState } from "../core/place";
+import {
+  type Core,
+  type DaemonStatus,
+  ListingState,
+  StartOutcome,
+} from "../core/place";
 import { BotsMemory } from "./BotsMemory";
 import { usePlatform } from "../lib/platform";
 import { LinuxRows } from "../linux/LinuxRows";
@@ -81,7 +86,13 @@ export function DaemonSection({
     setStarting(true);
     setStartFailure(undefined);
     try {
-      const why = whyNot(await core.startService(), t);
+      const answer = await core.startService();
+      // The line shown already says the service did not start, so a
+      // failed start gives it the detail alone.
+      const why =
+        answer.outcome === StartOutcome.StartFailed
+          ? answer.detail
+          : whyNot(answer, t);
       if (why) {
         setStartFailure(why);
         return;

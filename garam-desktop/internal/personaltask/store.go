@@ -42,11 +42,24 @@ const (
 type Store struct {
 	records Records
 	now     func() time.Time
+	written func(context.Context, Task)
 }
 
 // New returns the Store over records, which tells the time by now.
 func New(records Records, now func() time.Time) *Store {
 	return &Store{records: records, now: now}
+}
+
+// OnWritten has f told of each task as it is written through Create or
+// Change, once the lock is let go. It is set before the first write. A
+// task copied from a page is not told of.
+func (s *Store) OnWritten(f func(context.Context, Task)) { s.written = f }
+
+// told gives f the task a write kept, where one did.
+func (s *Store) told(ctx context.Context, t Task, err *error, wrote *bool) {
+	if s.written != nil && *err == nil && *wrote {
+		s.written(context.WithoutCancel(ctx), t)
+	}
 }
 
 // Get answers the task id.
@@ -93,6 +106,9 @@ func (s *Store) Locked() error { return s.records.Locked() }
 // Create keeps t as a new task. Where one has its ID already, that one
 // is answered as it stands.
 func (s *Store) Create(ctx context.Context, t Task) (kept Task, err error) {
+	var wrote bool
+	// Deferred first, so it runs after the lock is let go.
+	defer func() { s.told(ctx, kept, &err, &wrote) }()
 	release, err := s.records.Lock(ctx, lockName)
 	if err != nil {
 		return Task{}, err
@@ -104,6 +120,7 @@ func (s *Store) Create(ctx context.Context, t Task) (kept Task, err error) {
 	}
 	at := s.now().UTC()
 	t.Version, t.Written, t.CreatedAt, t.ChangedAt, t.Source = 1, 1, at, at, nil
+	wrote = true
 	return s.put(t)
 }
 
@@ -113,6 +130,9 @@ func (s *Store) Create(ctx context.Context, t Task) (kept Task, err error) {
 // were written since, it is task.ErrChanged (ADR-0475 decision 3). A move
 // reads none and passes 0. An error of change keeps nothing.
 func (s *Store) Change(ctx context.Context, id string, read int, change func(*Task) error) (kept Task, err error) {
+	var wrote bool
+	// Deferred first, so it runs after the lock is let go.
+	defer func() { s.told(ctx, kept, &err, &wrote) }()
 	release, err := s.records.Lock(ctx, lockName)
 	if err != nil {
 		return Task{}, err
@@ -150,6 +170,7 @@ func (s *Store) Change(ctx context.Context, id string, read int, change func(*Ta
 	if !bytes.Equal(before, after) {
 		t.Written = t.Version
 	}
+	wrote = true
 	return s.put(t)
 }
 

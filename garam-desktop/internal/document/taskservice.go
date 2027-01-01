@@ -286,6 +286,8 @@ type ErrandBot struct {
 	// Unable is why the bot of this PC can do no task of another's now,
 	// empty where it can or where this PC does not know.
 	Unable string `json:"unable,omitempty"`
+	// Elsewhere says the record names another PC than this one.
+	Elsewhere bool `json:"elsewhere,omitempty"`
 	// Look is nil where garam holds none.
 	Look *BotLook `json:"look,omitempty"`
 }

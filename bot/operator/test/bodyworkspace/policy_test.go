@@ -1,6 +1,7 @@
 package bodyworkspace_test
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -568,8 +570,11 @@ func TestNoBodyIsMadeWhereThePolicyIsNotFound(t *testing.T) {
 			require.NoError(t, p.admin.RbacV1().RoleBindings(p.bodies).DeleteCollection(t.Context(), metav1.DeleteOptions{},
 				metav1.ListOptions{}))
 			p.grant(t, p.bodies, p.connectorName, rule("", "pods", "get"), rule("sandbox.garam.sh", "egresspolicies", "list"))
-		}, func(_ *place, err error) bool { return err != nil && strings.Contains(err.Error(), "cannot create") },
-			"cannot create resource"},
+		}, func(p *place, err error) bool {
+			// The new rights take hold after the old ones are gone, and what is under test needs the read.
+			_, read := p.connector.CoreV1().Pods(p.bodies).Get(context.Background(), "none", metav1.GetOptions{})
+			return err != nil && strings.Contains(err.Error(), "cannot create") && apierrors.IsNotFound(read)
+		}, "cannot create resource"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

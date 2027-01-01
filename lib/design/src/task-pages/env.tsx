@@ -21,6 +21,9 @@ export interface TaskPagesEnv {
   // The button that opens the app's menu, where the app has no bar of its
   // own over a narrow screen.
   menu?: ReactNode;
+  // Why a bot of the reader's is not among those an organization's task
+  // may be given to, said at the end of that list.
+  leftOut?: string;
   // What stands of a bot doing the task for its assignee, and what it
   // asks, where the app draws that. `changed` reads the task again.
   errand?: (task: TaskDetail, changed: () => void) => ReactNode;

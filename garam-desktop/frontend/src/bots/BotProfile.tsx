@@ -45,6 +45,7 @@ import { RestartDialog } from "./RestartDialog";
 import { StarButton } from "../components/StarButton";
 import { dayClock } from "../lib/dayClock";
 import { botStateWord, clock, stateOf } from "./state";
+import { BotBlocked } from "./BotBlocked";
 import type { Undoable } from "../components/Toast";
 
 // What holds the tab of a bot's own page that shows.
@@ -346,6 +347,7 @@ export function BotProfile({
   );
   const notices = (
     <>
+      <BotBlocked state={state} harness={bot.harness} />
       {bot.garam && (
         <ClusterState core={core} org={bot.garam.org} id={bot.garam.id} />
       )}

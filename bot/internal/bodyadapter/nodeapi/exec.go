@@ -30,9 +30,6 @@ const (
 	maxSaid   = 1 << 10
 )
 
-// computerPlugin is the name the body's spec gives the plugin that works on the computer.
-const computerPlugin = "computer"
-
 // Computer is the one Sandbox that is a body's computer, reached through exec of the node API.
 type Computer struct {
 	// URL is the node API's base URL, https.
@@ -52,7 +49,7 @@ var _ bodyadapter.Computer = Computer{}
 // that its setting secret names (ADR 0153 decision 5).
 func Of(spec *bodyv1.Spec, gateway string) (Computer, error) {
 	for _, plugin := range spec.GetPlugins() {
-		if plugin.GetName() != computerPlugin {
+		if plugin.GetName() != bodyadapter.ComputerPlugin {
 			continue
 		}
 		settings := plugin.GetSettings().GetFields()
@@ -67,7 +64,7 @@ func Of(spec *bodyv1.Spec, gateway string) (Computer, error) {
 			{"url", computer.URL}, {"namespace", computer.Namespace}, {"sandbox", computer.Sandbox}, {"secret", secret},
 		} {
 			if named.value == "" {
-				return Computer{}, fmt.Errorf("the plugin %q has no setting %q", computerPlugin, named.name)
+				return Computer{}, fmt.Errorf("the plugin %q has no setting %q", bodyadapter.ComputerPlugin, named.name)
 			}
 		}
 		for _, held := range plugin.GetBox().GetSecrets() {
@@ -76,7 +73,7 @@ func Of(spec *bodyv1.Spec, gateway string) (Computer, error) {
 			}
 		}
 		if computer.Token == "" {
-			return Computer{}, fmt.Errorf("the box of the plugin %q has no placeholder for its setting %q", computerPlugin, "secret")
+			return Computer{}, fmt.Errorf("the box of the plugin %q has no placeholder for its setting %q", bodyadapter.ComputerPlugin, "secret")
 		}
 		if _, err := computer.target(); err != nil {
 			return Computer{}, err
@@ -85,7 +82,7 @@ func Of(spec *bodyv1.Spec, gateway string) (Computer, error) {
 		return computer, nil
 	}
 
-	return Computer{}, fmt.Errorf("the body's spec has no plugin %q", computerPlugin)
+	return Computer{}, fmt.Errorf("the body's spec has no plugin %q", bodyadapter.ComputerPlugin)
 }
 
 // EndProcesses runs the helper in the computer, which exits 0 once nothing is left.

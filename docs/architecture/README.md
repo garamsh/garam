@@ -3407,7 +3407,7 @@ ADRs:
   right; the old task operations end with the move; the web keeps no
   screen for tasks or the Inbox; supersedes 0377, and 0379, 0380, 0383,
   0398, 0432 and 0450 in part; superseded in part by 0486; amended by
-  0481 and 0482; accepted, not built
+  0481 and 0482, qualified by 0490; accepted, not built
 - [0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
   — of its screens for work the web keeps the console alone, with
   sign-in, one account screen and the pages for anyone; an
@@ -3530,3 +3530,9 @@ ADRs:
   what garam wrote, code and documents, carries no license, and what
   others made keeps its own; permission given by a published version is
   not taken back, so a changed text is a new version; accepted
+- [0490](./adr/0490-every-member-sees-how-much-the-organizations-bots-finished-and-that-one-waits-for-a-person-and-what-a-task-is-stays-with-who-is-in-it.md)
+  — every member sees each of the organization's bots with its state and
+  how many tasks it finished in 30 days, and that a task waits for a
+  person or was finished, by which bot and when; its title, what was
+  said, its people and its ID stay with who is in it, an owner and an
+  administrator being no exception; qualifies 0475; accepted, not built

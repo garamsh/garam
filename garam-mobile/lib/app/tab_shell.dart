@@ -30,6 +30,7 @@ import '../settings/settings_screen.dart';
 import '../tasks/new_task_screen.dart';
 import '../tasks/question_screen.dart';
 import '../tasks/task_list_screen.dart';
+import '../tasks/task_screen.dart';
 import '../tasks/tasks_port.dart';
 import 'bottom_menu.dart';
 import '../sign_ins/change_notice.dart';
@@ -273,14 +274,36 @@ class _TabShellState extends State<TabShell> {
     TaskListScreen(
       tasks: tasks,
       now: widget.now,
-      onOpen: (task) => _openQuestion(tasks, task),
+      onOpen: (task) => _push(_taskScreen(tasks, task.key)),
       onNew: (orgs) =>
           _push(NewTaskScreen(tasks: tasks, orgs: orgs, now: widget.now)),
     ),
   );
 
-  void _openQuestion(TasksPort tasks, TaskSummary task) =>
-      _push(QuestionScreen(tasks: tasks, task: task.key, now: widget.now));
+  Widget _taskScreen(TasksPort tasks, TaskKey task) => TaskScreen(
+    tasks: tasks,
+    comments: widget.comments,
+    cowork: widget.cowork,
+    task: task,
+    now: widget.now,
+  );
+
+  /// A question, answered where it stands, with a way to its task.
+  Widget _questionScreen(TasksPort tasks, TaskKey task) => QuestionScreen(
+    tasks: tasks,
+    task: task,
+    now: widget.now,
+    onOpenTask: (context) => unawaited(
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => _taskScreen(tasks, task))),
+    ),
+  );
+
+  /// A task that asks opens its question.
+  void _openMine(TasksPort tasks, TaskSummary task) => _push(
+    task.asks ? _questionScreen(tasks, task.key) : _taskScreen(tasks, task.key),
+  );
 
   void _openSettings() => _push(
     SettingsScreen(
@@ -303,8 +326,7 @@ class _TabShellState extends State<TabShell> {
     final VoidCallback open;
     final tasks = widget.tasks;
     if (questionOf(line) case final task? when tasks != null) {
-      open = () =>
-          _push(QuestionScreen(tasks: tasks, task: task, now: widget.now));
+      open = () => _push(_questionScreen(tasks, task));
     } else if (commentOf(line) case final place? when widget.comments != null) {
       open = () => _push(_commentScreen(line, place, widget.comments!));
     } else if (pageOf(line) case final page?) {
@@ -316,6 +338,8 @@ class _TabShellState extends State<TabShell> {
           now: widget.now,
         ),
       );
+    } else if (taskOf(line) case final task? when tasks != null) {
+      open = () => _push(_taskScreen(tasks, task));
     } else {
       return null;
     }
@@ -330,8 +354,6 @@ class _TabShellState extends State<TabShell> {
     };
   }
 
-  /// The phone has no screen of a whole task, so a task's comment has no
-  /// button to one.
   Widget _commentScreen(
     InboxLine line,
     CommentPlace place,
@@ -347,18 +369,24 @@ class _TabShellState extends State<TabShell> {
       from: from,
       others: others.length,
       now: widget.now,
-      onOpenDocument: place.task
-          ? null
-          : (context) => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => PageScreen(
-                  port: widget.cowork,
-                  org: CoworkOrg(slug: place.org, name: place.orgName),
-                  id: place.id,
-                  now: widget.now,
-                ),
-              ),
+      onOpenPlace: switch ((place.task, widget.tasks)) {
+        (false, _) => (context) => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => PageScreen(
+              port: widget.cowork,
+              org: CoworkOrg(slug: place.org, name: place.orgName),
+              id: place.id,
+              now: widget.now,
             ),
+          ),
+        ),
+        (true, final tasks?) => (context) => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => _taskScreen(tasks, (org: place.org, id: place.id)),
+          ),
+        ),
+        (true, null) => null,
+      },
       cowork: widget.cowork,
     );
   }
@@ -455,7 +483,7 @@ class _TabShellState extends State<TabShell> {
                           null => null,
                         },
                         onOpenTask: switch (widget.tasks) {
-                          final tasks? => (task) => _openQuestion(tasks, task),
+                          final tasks? => (task) => _openMine(tasks, task),
                           null => null,
                         },
                         inbox: news,

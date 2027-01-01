@@ -38,7 +38,7 @@ class TaskListScreen extends StatefulWidget {
   /// Makes a task in one of these organizations.
   final ValueChanged<List<TaskOrg>> onNew;
 
-  /// Opens a task that [TaskSummary.asks].
+  /// Opens a task.
   final ValueChanged<TaskSummary> onOpen;
 
   final TasksPort tasks;
@@ -162,9 +162,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
               tasks[index],
               key: ValueKey((tasks[index].org, tasks[index].id)),
               now: widget.now,
-              onOpen: tasks[index].asks
-                  ? () => widget.onOpen(tasks[index])
-                  : null,
+              onOpen: () => widget.onOpen(tasks[index]),
             ),
     );
   }

@@ -477,18 +477,31 @@ again. It links to no PC, and says so on Home and Chat.
   came the words stay in the box and the conversation is read again. A
   task's comment goes under an ID kept while the words are the same; a
   page takes none. A named person is drawn as words alone, and a link
-  opens as one on a page does. A page's comment leads to the page; a
-  task's leads nowhere, there being no screen for a whole task. The copy
-  of a personal page does not open.
-- **A task with a question opens it** from its row: the buttons it came
-  with, each by its kind and with its note, a box for other words, what
-  it was answered with once it has an answer, and the titles of the
-  linked documents. Where words from outside the organization are in the
-  question, or that cannot be told, a line says so; a question that
-  cannot be read is asked for again. The port answers as
-  `answerTaskQuestion` takes it, one button's place or words, and names
-  a task by its organization and ID. There is no screen for a whole
-  task, so nothing leads to one and a document's title opens nothing.
+  opens as one on a page does. A page's comment leads to the page, and
+  a task's to the task's screen. The copy of a personal page does not
+  open.
+- **A task has one screen** (`TasksPort.open`, `lib/tasks/`), which
+  every row of a task opens: its state, assignee, requester, due date,
+  words, question, linked documents and comments. It offers only what
+  the contract says this person may do. It takes, hands back with a
+  reason, finishes and reopens it; gives it to another; sets or clears
+  the due date; links and unlinks a document; and deletes it after
+  asking once. A change whose answer is lost, or that finds the task
+  changed, is said and the task read again. The task and its comments
+  are dropped when the app locks. A linked document opens as its page,
+  and one the person cannot read is said to be one. Handing a
+  task to the person's own bot is not offered, the phone having no place
+  for what the bot then asks.
+- **A question a notification or Home opens has a screen of its own**:
+  the buttons it came with, each by its kind and with its note, a box
+  for other words, what it was answered with once it has an answer, the
+  titles of the linked documents, which open nothing there, and a way
+  to the whole task. Where
+  words from outside the organization are in the question, or that
+  cannot be told, a line says so; a question that cannot be read is
+  asked for again. The port answers as `answerTaskQuestion` takes it,
+  one button's place or words, and names a task by its organization and
+  ID.
 - **A task is made on a screen of its own** as `createTask` takes it, by
   a person who has an organization and into one of theirs; a personal
   task is a PC's record and the phone cannot make one. Only the title

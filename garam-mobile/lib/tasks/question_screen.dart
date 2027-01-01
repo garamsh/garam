@@ -5,6 +5,7 @@ import '../chat/space_mark.dart';
 import '../design/back_arrow.dart';
 import '../design/bot_avatar.dart';
 import '../design/choice_buttons.dart';
+import '../design/head_button.dart';
 import '../design/icons.dart';
 import '../design/initial_avatar.dart';
 import '../design/measures.dart';
@@ -26,11 +27,15 @@ class QuestionScreen extends StatefulWidget {
     required this.tasks,
     required this.task,
     required this.now,
+    this.onOpenTask,
   });
 
   final TasksPort tasks;
   final TaskKey task;
   final DateTime Function() now;
+
+  /// Absent where there is no screen of the task to go to.
+  final void Function(BuildContext)? onOpenTask;
 
   @override
   State<QuestionScreen> createState() => _QuestionScreenState();
@@ -60,7 +65,14 @@ class _QuestionScreenState extends State<QuestionScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _Heading(question, now: widget.now),
+              _Heading(
+                question,
+                now: widget.now,
+                onOpen: switch (widget.onOpenTask) {
+                  final open? => () => open(context),
+                  null => null,
+                },
+              ),
               if (question != null)
                 Expanded(child: _body(context, question))
               else if (snapshot.hasError)
@@ -99,7 +111,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
         ],
         const SizedBox(height: QuestionMeasures.answerTop),
         if (question.answered case final answered?)
-          _Answered(answered, now: widget.now)
+          QuestionAnswered(answered, now: widget.now)
         else if (question.withdrawn)
           Semantics(
             liveRegion: true,
@@ -110,7 +122,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
           )
         else if (question.yours)
           // A new question starts with an empty box.
-          _Answer(
+          QuestionAnswer(
             question,
             key: ValueKey(question.id),
             tasks: widget.tasks,
@@ -156,7 +168,9 @@ class _Unread extends StatelessWidget {
 }
 
 class _Heading extends StatelessWidget {
-  const _Heading(this.question, {required this.now});
+  const _Heading(this.question, {required this.now, required this.onOpen});
+
+  final VoidCallback? onOpen;
 
   /// Null until the port has answered.
   final TaskQuestion? question;
@@ -241,6 +255,16 @@ class _Heading extends StatelessWidget {
                 ),
               ),
             ),
+          ] else
+            const Spacer(),
+          if (onOpen case final open?) ...[
+            const SizedBox(width: CommentMeasures.openGap),
+            HeadButton(
+              Words.of(context).openTaskButton,
+              onPressed: open,
+              scaler: scaler,
+            ),
+            const SizedBox(width: CommentMeasures.openEnd),
           ],
         ],
       ),
@@ -248,9 +272,9 @@ class _Heading extends StatelessWidget {
   }
 }
 
-/// The buttons the question came with, and a box for other words.
-class _Answer extends StatefulWidget {
-  const _Answer(
+/// The buttons a question came with, and a box for other words.
+class QuestionAnswer extends StatefulWidget {
+  const QuestionAnswer(
     this.question, {
     super.key,
     required this.tasks,
@@ -262,11 +286,16 @@ class _Answer extends StatefulWidget {
   final TaskKey task;
 
   @override
-  State<_Answer> createState() => _AnswerState();
+  State<QuestionAnswer> createState() => _QuestionAnswerState();
 }
 
-class _AnswerState extends State<_Answer> {
+class _QuestionAnswerState extends State<QuestionAnswer>
+    with AutomaticKeepAliveClientMixin {
   final _words = TextEditingController();
+
+  /// A list keeps the words written here while it is scrolled away.
+  @override
+  bool get wantKeepAlive => _words.text.isNotEmpty || _sending;
   var _sending = false;
 
   /// What is said under the box where an answer did not go.
@@ -309,6 +338,7 @@ class _AnswerState extends State<_Answer> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final words = Words.of(context);
     final palette = paletteOf(context);
     final border = OutlineInputBorder(
@@ -345,6 +375,7 @@ class _AnswerState extends State<_Answer> {
           child: TextField(
             controller: _words,
             enabled: !_sending,
+            onChanged: (_) => updateKeepAlive(),
             minLines: 1,
             maxLines: 6,
             textInputAction: TextInputAction.send,
@@ -385,8 +416,8 @@ class _AnswerState extends State<_Answer> {
   }
 }
 
-class _Answered extends StatelessWidget {
-  const _Answered(this.answered, {required this.now});
+class QuestionAnswered extends StatelessWidget {
+  const QuestionAnswered(this.answered, {super.key, required this.now});
 
   final TaskAnswered answered;
   final DateTime Function() now;

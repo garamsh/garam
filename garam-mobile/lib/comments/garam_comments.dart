@@ -96,13 +96,13 @@ class GaramComments implements CommentsPort {
           none: latest.length < pageLatest ? NoComment.gone : NoComment.older,
         );
       }
-      thread = text(linked['thread']) ?? place.comment;
+      thread = text(linked['thread']) ?? text(linked['id']);
     }
     final all = objects(
       (await ask(
         _call,
         'GET',
-        _comments(place, {'thread': thread}),
+        _comments(place, {'thread': ?thread}),
       ))['comments'],
     ).toList();
     final said = [
@@ -140,7 +140,8 @@ class GaramComments implements CommentsPort {
       }
       token = text(body['nextPageToken']);
     } while (token != null && ++pages < taskCommentPages);
-    if (!said.any((each) => each.id == place.comment)) {
+    if (place.comment != null &&
+        !said.any((each) => each.id == place.comment)) {
       return CommentTalk(
         none: token == null ? NoComment.gone : NoComment.older,
       );

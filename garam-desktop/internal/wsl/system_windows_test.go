@@ -64,6 +64,14 @@ func TestOnWindows_DistributionsAreMadeMarkedAndOnlyOursRemoved(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{name}, made)
 
+	// What a start of it finds of the PC, as root and as the account.
+	for _, as := range []string{"root", "garam"} {
+		out, err := exe.Run(ctx, nil, "--distribution", name, "--user", as, "--exec", "/bin/sh", "-c",
+			"id; uname -r; cat /proc/self/mounts; ls -l /proc/sys/fs/binfmt_misc /run/WSL /mnt; cat /proc/sys/fs/binfmt_misc/WSLInterop* /sys/kernel/security/lsm; env; true")
+		require.NoError(t, err)
+		t.Logf("as %s:\n%s", as, out)
+	}
+
 	// The account that the bots run as cannot write the mark.
 	_, err = exe.Run(ctx, nil, "--distribution", name, "--user", "garam", "--exec", "/bin/sh", "-c", "echo x >>/etc/garam/mark.json")
 	require.Error(t, err)

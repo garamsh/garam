@@ -36,6 +36,8 @@ const (
 type redialer struct {
 	dial  func(ctx context.Context) (net.Conn, error)
 	sleep func(ctx context.Context, d time.Duration) error
+	// again is told of a dial answered after a connection the server broke or a dial that failed.
+	again func()
 
 	mu     sync.Mutex
 	wait   backoff
@@ -59,11 +61,15 @@ func (r *redialer) DialContext(ctx context.Context, _, _ string) (net.Conn, erro
 	conn, err := r.dial(ctx)
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	broken := r.broken
 	r.broken, r.failed = err != nil, err
 	if err != nil {
 		return nil, err
 	}
 	r.wait.reset()
+	if broken {
+		r.again()
+	}
 	return &watchedConn{Conn: conn, broke: r.broke}, nil
 }
 

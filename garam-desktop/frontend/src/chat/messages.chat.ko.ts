@@ -228,6 +228,7 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "card.send.not": "보내지 않기",
   "card.send.option": "단추",
   "card.send.parent": "상위 작업",
+  "card.send.link": "연결한 페이지",
   "card.send.question": "질문",
   "card.send.quote": "댓글을 다는 곳",
   "card.send.scope.organization":

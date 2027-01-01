@@ -969,9 +969,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   the Cowork's twelve (`find_in_cowork`, `read_node`, `create_page`,
   `edit_node`, `schedule_meeting`, `write_meeting_notes`,
   `post_in_room`, `recall`, `read_memory`, `remember`, `revise_memory`
-  and `forget`) and its nine of tasks (`list_tasks`, `read_task`,
+  and `forget`) and its ten of tasks (`list_tasks`, `read_task`,
   `give_task`, `take_task`, `update_task`, `ask_about_task`,
-  `answer_task`, `return_task` and `finish_task`; the list is
+  `answer_task`, `return_task`, `finish_task` and
+  `comment_on_task`; the list is
   [bots.md](./bots.md)'s). The sender is the Bot the call came
   from and the task the daemon names, never an argument, and each send
   goes through the same `Send` as the owner's, so a bot reads why one
@@ -1085,9 +1086,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
     apart, and a unique index holds a bot to one.
   - `choose` carries the bot's labels, `contact` IDs among those the bot
     can write to, and `connector` points at the request for that
-    connector. A registered bot is offered `choose` and `contact`, on no
-    task. With a `task` the question is asked on the task page (ADR 0377
-    decision 4), and the card draws that question.
+    connector. A registered bot is offered `choose` and `contact`. No
+    card names a task (ADR 0475 decision 8).
   - `skill` offers one to three skills the asking bot is not given: the
     owner's own and those of garam's public list, which `find_skills`
     finds by the words of a piece of work and answers without their
@@ -1962,7 +1962,10 @@ hub decides is how a bot reaches them:
   the key opens other files. The package also makes a task, moves it, keeps
   its questions and answers, each participant's "later" and notices, by
   `lib/task`'s rules; whom a call names, its caller checks. A move or an
-  answer sent again under its key or to its question is kept once. The
+  answer sent again under its key or to its question is kept once. Who
+  is accountable for a task is changed by whoever asked for it or is
+  accountable, and not by its assignee
+  ([ADR 0486](./adr/0486-who-is-accountable-for-a-task-is-changed-by-whoever-asked-for-it-or-is-accountable-and-not-by-its-assignee.md)). The
   screens and the bots' tools still read and write the pages' tasks.
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves

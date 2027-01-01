@@ -108,9 +108,11 @@ type Move struct {
 
 // Question is a question as it was sent and what became of it.
 type Question struct {
-	ID          string     `json:"id"`
-	Question    Asked      `json:"question"`
-	By          string     `json:"by"`
+	ID       string `json:"id"`
+	Question Asked  `json:"question"`
+	By       string `json:"by"`
+	// To is who was asked, who is in the task from then on.
+	To          string     `json:"to,omitempty"`
 	At          time.Time  `json:"at"`
 	WithdrawnAt *time.Time `json:"withdrawnAt,omitempty"`
 	Answer      *Answer    `json:"answer,omitempty"`

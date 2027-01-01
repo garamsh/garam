@@ -43,6 +43,7 @@ export function SendPart({ card, port, busy, press }: PartProps) {
     return value ? [{ word, value }] : [];
   });
   const options = card.facts.filter((fact) => fact.name === "button");
+  const links = card.facts.filter((fact) => fact.name === "link");
   const quote = factOf(card, "quote");
   const [open, setOpen] = useState(false);
   const [folded, setFolded] = useState(
@@ -75,6 +76,7 @@ export function SendPart({ card, port, busy, press }: PartProps) {
       factOf(card, "after"),
       ...details.map((one) => one.value),
       ...options.map((one) => one.value),
+      ...links.map((one) => one.value),
     ].some((one) => one !== undefined && hides(one));
   const button = (
     pick: string,
@@ -144,10 +146,17 @@ export function SendPart({ card, port, busy, press }: PartProps) {
           {port.say("card.send.showAll")}
         </button>
       )}
-      {(details.length > 0 || options.length > 0) && (
+      {(details.length > 0 || options.length > 0 || links.length > 0) && (
         <dl className="flex flex-col gap-1 text-xs">
           {details.map(({ word, value }) => (
             <Detail key={word} label={port.say(word)} value={value} />
+          ))}
+          {links.map((link, index) => (
+            <Detail
+              key={`link ${index}`}
+              label={port.say("card.send.link")}
+              value={link.value}
+            />
           ))}
           {options.map((option, index) => (
             <Detail

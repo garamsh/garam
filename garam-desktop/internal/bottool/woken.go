@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
@@ -45,7 +46,12 @@ var wokenTargets = map[string][]string{
 	tasktool.ListTasks: nil, tasktool.ReadTask: nil, tasktool.GiveTask: nil,
 	tasktool.TakeTask: {"id"}, tasktool.UpdateTask: {"id"}, tasktool.AskAboutTask: {"id"},
 	tasktool.AnswerTask: {"id"}, tasktool.ReturnTask: {"id"}, tasktool.FinishTask: {"id"},
+	tasktool.CommentOnTask: {"id"},
 }
+
+// optionalTargets name a target only where the call is of one that is
+// there: a call without one makes a new one.
+var optionalTargets = map[string][]string{tasktool.GiveTask: {"id"}}
 
 var errNotWoken = errorx.New(errorx.KindPermissionDenied,
 	"a turn that garam started does not have this tool. Ask your owner about it.")
@@ -66,6 +72,8 @@ func (s *service) wokenMay(ctx context.Context, c Call) error {
 	if woken && !known {
 		return errNotWoken
 	}
+	optional := optionalTargets[c.Name]
+	keys = append(slices.Clone(keys), optional...)
 	if len(keys) == 0 {
 		return nil
 	}
@@ -96,7 +104,7 @@ func (s *service) wokenMay(ctx context.Context, c Call) error {
 	// A call that names no target it must is one this could not judge. A
 	// turn that no wake started leaves it to the tool to answer.
 	if len(targets) == 0 {
-		if woken {
+		if woken && len(keys) > len(optional) {
 			return errNotWoken
 		}
 		return nil

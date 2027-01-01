@@ -12,15 +12,42 @@ import (
 
 // ParentTitle answers the title of the page the held task t goes under.
 func (h *HeldTasks) ParentTitle(ctx context.Context, t HeldTask) (string, error) {
-	tasks := h.coworks.tasks(t.Organization)
-	if tasks == nil {
+	pages := h.coworks.Personal
+	if t.Organization {
+		pages = h.coworks.Organization
+	}
+	if pages == nil {
 		return "", ErrHeldNobody
 	}
-	found, err := tasks.Found(ctx, t.Bot, t.Parent)
+	n, err := pages.Node(ctx, t.Bot, t.Parent)
 	if err != nil {
 		return "", err
 	}
-	return found.Seen.Title, nil
+	return n.Name, nil
+}
+
+// LinkTitles answers what the owner is shown of each page the held task
+// t links: its title, and the link itself where that cannot be read.
+func (h *HeldTasks) LinkTitles(ctx context.Context, t HeldTask) []string {
+	pages := h.coworks.Personal
+	if t.Organization {
+		pages = h.coworks.Organization
+	}
+	var out []string
+	links := t.Links
+	if t.Parent != "" {
+		links = append(slices.Clone(links), t.Parent)
+	}
+	for _, id := range links {
+		shown := id
+		if pages != nil {
+			if n, err := pages.Node(ctx, t.Bot, id); err == nil && n.Name != "" {
+				shown = n.Name
+			}
+		}
+		out = append(out, shown)
+	}
+	return out
 }
 
 // Thread answers what began the conversation the held reply c goes to,

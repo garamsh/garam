@@ -943,7 +943,10 @@ paths:
         gets a person to approve a code they did not start signs a CLI in
         as them. A code no live, undecided authorization holds answers
         404, whether it was never issued, has lapsed or is decided. The
-        code is read without case, separator or surrounding space.
+        code is read without case, separator or surrounding space. A
+        device sign-in is approved in a browser: only a browser session
+        may call this, and a CLI's, a desktop's or a phone's session
+        answers 403.
       requestBody:
         required: true
         content:
@@ -956,6 +959,8 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '401':
+          $ref: '#/components/responses/Error'
+        '403':
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
@@ -20064,8 +20069,10 @@ paths:
 
 
         `ask` sends a question with it, which the assignee answers. The
-        caller cannot ask themselves, which is 400 `task.to`. A link or
-        an `origin` the caller may not read is 404. An `assignee` or
+        caller cannot ask themselves, which is 400 `task.to`. A task a
+        bot gives `forOwner` to somebody else carries no question, which
+        is 400 `task.owner_question`. A link or an `origin` the caller
+        may not read is 404. An `assignee` or
         `accountable` outside the organization is 400 `task.org`. The
         answer's `unshared` names the linked pages the assignee cannot
         read; the task is given all the same. A bot that gives work to,
@@ -20225,7 +20232,9 @@ paths:
       description: >-
         Only the assignee, whoever asked for the task and whoever is
         accountable may, anyone else in it being 403 `task.party`: they are
-        who may give it on. `version` is the task's as the caller read it,
+        who may give it on. `accountable` is narrower: only whoever asked
+        for the task or is accountable changes it or takes it off, and
+        an assignee who does is 403 `task.party` (ADR-0486). `version` is the task's as the caller read it,
         and where the title, the text, the due date or the links were
         written since, it is 409 `task.changed`: a move, an answer or a
         comment since refuses nothing. A field left out stays; an empty

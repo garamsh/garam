@@ -185,6 +185,9 @@ func heldFacts(h Held) []card.Fact {
 	add(FactMove, h.Move)
 	add(FactDue, h.Due)
 	add(FactParent, h.Parent)
+	for _, one := range h.Links {
+		add(FactLink, one)
+	}
 	add(FactQuestion, h.Question)
 	for _, one := range h.Buttons {
 		add(FactButton, one)
@@ -233,6 +236,7 @@ const (
 	FactMove         = "move"
 	FactDue          = "due"
 	FactParent       = "parent"
+	FactLink         = "link"
 	FactQuestion     = "question"
 	FactButton       = "button"
 	FactThread       = "thread"

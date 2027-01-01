@@ -748,5 +748,15 @@
   "messageTooLong": "글이 너무 깁니다. 나눠서 보내 주세요.",
   "messageFailed": "보내지 못했습니다. 다시 시도해 주세요.",
   "messageUnread": "메시지를 읽지 못했습니다.",
-  "messageGone": "열 수 없는 메시지입니다."
+  "messageGone": "열 수 없는 메시지입니다.",
+  "chatsCount": "채팅 {count}개",
+  "newChat": "새 채팅",
+  "archivedChats": "보관한 채팅",
+  "archivedCount": "보관한 채팅 {count}개",
+  "renameChat": "이름 바꾸기",
+  "archiveChat": "보관",
+  "unarchiveChat": "보관 해제",
+  "deleteChat": "삭제",
+  "chatWorking": "일하는 중",
+  "chatYours": "내 답을 기다림"
 }

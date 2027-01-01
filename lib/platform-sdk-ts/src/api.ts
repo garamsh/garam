@@ -9186,7 +9186,7 @@ export interface paths {
         };
         /**
          * List the organization's bots with their state and how much each finished. Requires `iam:bot.read`.
-         * @description The bots `listBots` answers the caller, by its rule for a page, each with the two states that list has and how many tasks it finished in the last 30 days. Every member is told the number, and it says nothing of which tasks they are (ADR-0490). A bot of a member's PC is not here.
+         * @description The bots that are the organization's own: those `listBots` answers and those declared on its clusters, without one whose own `iam:bot.read` the caller is denied. Each has its state, as `listBots` or `listChatBots` says it, and how many tasks it finished in the last 30 days. Every member is told the number, and it says nothing of which tasks they are (ADR-0490). A page is by the rule of `listBots`. A bot of a member's PC is not here.
          */
         get: operations["listWorkBots"];
         put?: never;
@@ -16835,11 +16835,12 @@ export interface components {
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
-        /** @description One of the organization's bots and how much it finished. */
+        /** @description One of the organization's bots and how much it finished. One that `listBots` answers has the two states of that list, and one declared on a cluster has `availability`, where garam judged it. */
         WorkBot: {
             bot: components["schemas"]["TaskPerson"];
-            provisioningState: components["schemas"]["BotProvisioningState"];
-            runtimeState: components["schemas"]["BotRuntimeState"];
+            provisioningState?: components["schemas"]["BotProvisioningState"];
+            runtimeState?: components["schemas"]["BotRuntimeState"];
+            availability?: components["schemas"]["ChatBotAvailability"];
             /** @description How many tasks it finished in the last 30 days. */
             finished: number;
         };

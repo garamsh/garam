@@ -17,13 +17,16 @@ What this says of garam as it is was read at garam
   looks after them asks each person who gave them work.
 - A bot that waits for a person stands still. Where that person is away,
   no colleague sees it.
-- `listBots` tells every member which bots there are and their state.
+- `listBots` and `listChatBots` tell every member which bots there are
+  and their state.
 
 ## Decision
 
-1. **Every member reads, of each bot `listBots` answers them, its state
-   and how many tasks it finished in the last 30 days.** The number is
-   garam's count, and it names no task.
+1. **Every member reads, of each bot of the organization's own, its state
+   and how many tasks it finished in the last 30 days.** These are the
+   bots `listBots` answers and those declared on the organization's
+   clusters, where the member may read the bot. The number is garam's
+   count, and it names no task.
 2. **Every member reads that a task of such a bot waits for a person**:
    which bot, and since when. The same holds for each task a bot
    finished in those 30 days: which bot, and when.

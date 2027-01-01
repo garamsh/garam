@@ -16002,8 +16002,11 @@ type WebhookSecret struct {
 // WebhookSecretValue What requests are signed with. garam answers it once and keeps it sealed.
 type WebhookSecretValue = string
 
-// WorkBot One of the organization's bots and how much it finished.
+// WorkBot One of the organization's bots and how much it finished. One that `listBots` answers has the two states of that list, and one declared on a cluster has `availability`, where garam judged it.
 type WorkBot struct {
+	// Availability Whether the bot can take a message, as `getBotAvailability` judges it (ADR-0197). Absent where garam did not judge it, which says nothing of the bot.
+	Availability *ChatBotAvailability `json:"availability,omitempty"`
+
 	// Bot A person, a bot, or the seat of a member's bot, as a task names one.
 	Bot TaskPerson `json:"bot"`
 
@@ -16011,10 +16014,10 @@ type WorkBot struct {
 	Finished int `json:"finished"`
 
 	// ProvisioningState What the operator reports about the bot's pod. `pending` is a bot no operator has reported on yet. `provisioned` is a bot whose workload an operator built and which reports no ready replica: it says the pod was built and nothing about its health. `ready` is a bot whose workload reports a ready replica, so its containers are running; it says nothing about whether the bot inside them works. `failed` is a bot an operator observed cannot start, which is a stricter observation than an absent ready replica: an operator with only a replica count reports `provisioned`, so a state other than `failed` is not evidence the pod can start. What an operator may report, and when, is `api/machine.yaml`'s — the specification the reporting party holds, not this one.
-	ProvisioningState BotProvisioningState `json:"provisioningState"`
+	ProvisioningState *BotProvisioningState `json:"provisioningState,omitempty"`
 
 	// RuntimeState What the bot reports about itself. `unknown` is a bot that has not reported since it was created. `connected` and `disconnected` are what the bot last reported about whether it is running: garam records the report and checks nothing behind it, so each names what the bot last said rather than what is true now.
-	RuntimeState BotRuntimeState `json:"runtimeState"`
+	RuntimeState *BotRuntimeState `json:"runtimeState,omitempty"`
 }
 
 // WorkBotList defines model for WorkBotList.
@@ -26039,7 +26042,7 @@ type ClientInterface interface {
 
 	// ListWorkBots List the organization's bots with their state and how much each finished. Requires `iam:bot.read`.
 	//
-	// The bots `listBots` answers the caller, by its rule for a page, each with the two states that list has and how many tasks it finished in the last 30 days. Every member is told the number, and it says nothing of which tasks they are (ADR-0490). A bot of a member's PC is not here.
+	// The bots that are the organization's own: those `listBots` answers and those declared on its clusters, without one whose own `iam:bot.read` the caller is denied. Each has its state, as `listBots` or `listChatBots` says it, and how many tasks it finished in the last 30 days. Every member is told the number, and it says nothing of which tasks they are (ADR-0490). A page is by the rule of `listBots`. A bot of a member's PC is not here.
 	//
 	// Corresponds with GET /v1/orgs/{org}/work/bots (the `ListWorkBots` operationId).
 	ListWorkBots(ctx context.Context, org Org, params *ListWorkBotsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -41781,7 +41784,7 @@ func (c *Client) ChangeWorkItem(ctx context.Context, org Org, item string, body 
 
 // ListWorkBots List the organization's bots with their state and how much each finished. Requires `iam:bot.read`.
 //
-// The bots `listBots` answers the caller, by its rule for a page, each with the two states that list has and how many tasks it finished in the last 30 days. Every member is told the number, and it says nothing of which tasks they are (ADR-0490). A bot of a member's PC is not here.
+// The bots that are the organization's own: those `listBots` answers and those declared on its clusters, without one whose own `iam:bot.read` the caller is denied. Each has its state, as `listBots` or `listChatBots` says it, and how many tasks it finished in the last 30 days. Every member is told the number, and it says nothing of which tasks they are (ADR-0490). A page is by the rule of `listBots`. A bot of a member's PC is not here.
 //
 // Corresponds with GET /v1/orgs/{org}/work/bots (the `ListWorkBots` operationId).
 func (c *Client) ListWorkBots(ctx context.Context, org Org, params *ListWorkBotsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -82317,7 +82320,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListWorkBotsWithResponse List the organization's bots with their state and how much each finished. Requires `iam:bot.read`.
 	//
-	// The bots `listBots` answers the caller, by its rule for a page, each with the two states that list has and how many tasks it finished in the last 30 days. Every member is told the number, and it says nothing of which tasks they are (ADR-0490). A bot of a member's PC is not here.
+	// The bots that are the organization's own: those `listBots` answers and those declared on its clusters, without one whose own `iam:bot.read` the caller is denied. Each has its state, as `listBots` or `listChatBots` says it, and how many tasks it finished in the last 30 days. Every member is told the number, and it says nothing of which tasks they are (ADR-0490). A page is by the rule of `listBots`. A bot of a member's PC is not here.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -140439,7 +140442,7 @@ func (c *ClientWithResponses) ChangeWorkItemWithResponse(ctx context.Context, or
 
 // ListWorkBotsWithResponse List the organization's bots with their state and how much each finished. Requires `iam:bot.read`.
 //
-// The bots `listBots` answers the caller, by its rule for a page, each with the two states that list has and how many tasks it finished in the last 30 days. Every member is told the number, and it says nothing of which tasks they are (ADR-0490). A bot of a member's PC is not here.
+// The bots that are the organization's own: those `listBots` answers and those declared on its clusters, without one whose own `iam:bot.read` the caller is denied. Each has its state, as `listBots` or `listChatBots` says it, and how many tasks it finished in the last 30 days. Every member is told the number, and it says nothing of which tasks they are (ADR-0490). A page is by the rule of `listBots`. A bot of a member's PC is not here.
 //
 // Returns a wrapper object for the known response body format(s).
 //

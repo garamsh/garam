@@ -5,9 +5,9 @@ import {
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as document from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 
-// What the app still asks of the core beside the tasks themselves, which
-// workTasks.ts reads and writes: the errands of the person's bots, and
-// what is kept unsent.
+// What the app still asks of the core beside the tasks themselves,
+// which workTasks.ts reads and writes: the errands of the person's bots,
+// and what is kept unsent.
 
 export interface TaskCalls {
   errandBots: () => Promise<document.ErrandBot[]>;
@@ -127,4 +127,3 @@ export const PAGE_SHARED = "garam:page-shared";
 // have been done.
 export const telling = <T>(work: Promise<T>): Promise<T> =>
   work.finally(() => window.dispatchEvent(new Event(TASK_CHANGED)));
-

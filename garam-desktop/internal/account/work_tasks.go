@@ -17,8 +17,8 @@ import (
 
 // An organization's tasks by garam's task operations (ADR-0475 decision
 // 21), read and moved as the signed-in person. None of these falls back
-// to the old Cowork operations, so an organization whose tasks are not moved answers these 503
-// cowork.tasks_moving, as one being moved does.
+// to the old Cowork operations, so an organization whose tasks are not
+// moved answers these 503 cowork.tasks_moving, as one being moved does.
 
 // listPages is how many pages of the person's tasks are read, of
 // tasksListed each.

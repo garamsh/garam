@@ -2013,7 +2013,8 @@ hub decides is how a bot reaches them:
   refused by garam. The desktop calls none of the operations that answer
   410 once tasks have moved (ADR-0475 decision 22), and a test of its
   sources and one of the operator's hold that. Of the errands it calls
-  `app.ErrandService`, and the rest of a task is `app.WorkTaskService`'s.
+  `app.ErrandService`, and the rest of a task is
+  `app.WorkTaskService`'s.
 - **Built: the Tasks screen.** The menu's Tasks row mounts
   `lib/design/task-pages` over that service (`frontend/src/tasks`): an
   organization's tasks with the moves, comments, a page to link and a

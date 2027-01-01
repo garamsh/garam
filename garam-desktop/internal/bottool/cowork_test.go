@@ -271,8 +271,8 @@ func (a *askedTasks) Questions(context.Context, string, string) ([]tasktool.Ques
 }
 
 // TestCowork_AnOrganizationsPageIsReadWithNoQuestion holds that a
-// registered bot's read of a page asks its tasks for no question, though
-// the body still holds a line of one.
+// registered bot's read of a page asks its tasks for no question,
+// though the body still holds a line of one.
 func TestCowork_AnOrganizationsPageIsReadWithNoQuestion(t *testing.T) {
 	_, store, _ := personalCowork(t)
 	page, err := store.CreateNode(t.Context(), participant.OwnerID, document.NodeDraft{

@@ -36,8 +36,8 @@ export interface Team {
   members: string[];
 }
 
-// What an app keeps unsent of the answers to the person's bots, with the
-// errands of its tasks (ADR-0398).
+// What an app keeps unsent of the answers to the person's bots, with
+// the errands of its tasks (ADR-0398).
 export interface TaskEnv {
   port: ReplyStore;
 }

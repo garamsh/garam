@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"database/sql"
+	"log/slog"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botrun"
@@ -16,7 +17,14 @@ import (
 // told of none has none made.
 type lateRuns struct {
 	service botrun.Service
+	// ready puts on a bot the tools it has in the run that ctx names; nil
+	// puts none.
+	ready func(ctx context.Context, bot string) error
 }
+
+// readyWithin is how long a turn waits for the bot's tools in its run.
+// Where they do not come the bot goes on with the ones it had.
+const readyWithin = 10 * time.Second
 
 var _ message.Runs = (*lateRuns)(nil)
 
@@ -32,7 +40,27 @@ func (l *lateRuns) Begin(ctx context.Context, bot, turn string, start message.Ru
 	if l.service == nil {
 		return nil
 	}
-	return l.service.Begin(ctx, bot, turn, start)
+	if err := l.service.Begin(ctx, bot, turn, start); err != nil {
+		return err
+	}
+	if l.ready == nil {
+		return nil
+	}
+	if err := l.tools(ctx, bot, turn); err != nil {
+		slog.WarnContext(ctx, "the bot's tools in its run were not put on it", "bot", bot, "error", err)
+	}
+	return nil
+}
+
+// tools puts on bot the tools it has in the run of turn.
+func (l *lateRuns) tools(ctx context.Context, bot, turn string) error {
+	ctx, err := l.service.In(ctx, bot, turn)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, readyWithin)
+	defer cancel()
+	return l.ready(ctx, bot)
 }
 
 // Outside implements message.Runs.

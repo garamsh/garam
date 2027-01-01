@@ -509,6 +509,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		}),
 		bottool.WithChannels(registrations.channel),
 		bottool.WithContacts(contactsOf(platform2, registered)),
+		bottool.WithOrganizationConnections(connectionsOf(platform2, registered)),
 		bottool.WithSkills(skillsOf(platform2, registered)),
 		bottool.WithOwnSkills(ownSkills{skills: ownKept, orgs: parts.OrgSkills}),
 		bottool.WithSkillFinder(offers),
@@ -598,6 +599,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	automations.Watch(awaited)
 	tools := bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: hubTools},
 		participants, parts.Daemon, parts.Sleep, served...)
+	botRuns.ready = tools.Ready
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
 		TellRuns:         botRuns.Pass,

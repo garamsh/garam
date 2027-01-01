@@ -53,6 +53,9 @@ type Answer struct {
 	// Structured is the answer as an object, where it is one.
 	Structured json.RawMessage
 	Failed     bool
+	// Unknown is a failed answer that says what was asked may have been
+	// done. Nothing tells the bot to make such a call again.
+	Unknown bool
 }
 
 // Service is the hub's tools.
@@ -63,6 +66,11 @@ type Service interface {
 	// Given answers the connectors each bot is given now, which Lists
 	// follows: where it changed, the lists are out of date.
 	Given(ctx context.Context) (Given, error)
+	// Ready asks garam which tools of its organization's connections bot
+	// has in the run that ctx names, and answers bot's list with them,
+	// false of a bot that no organization has registered. Where garam did
+	// not say, the error is why and the list holds the ones it had.
+	Ready(ctx context.Context, bot string) (Lists, bool, error)
 	// Call answers c. What it cannot do is a failed answer, never an
 	// error: the call ends, and not the task.
 	Call(ctx context.Context, c Call) Answer
@@ -155,6 +163,10 @@ type service struct {
 	// apps answers the app connections bound to a registered bot; nil
 	// answers none.
 	apps AppConnections
+	// connections is the organizations' connections that garam calls; nil
+	// has none.
+	connections     OrganizationConnections
+	connectionTools connectionTools
 	// channels answers whom a registered bot's mail goes to; nil answers
 	// nobody.
 	channels Channels

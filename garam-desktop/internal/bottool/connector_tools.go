@@ -98,7 +98,7 @@ func (s *service) callConnector(ctx context.Context, c Call, id, tool string) An
 	answer, err := s.connectors.Call(ctx, id, connectors.Call{Tool: tool, Arguments: c.Arguments})
 	// Whether a tool that changes something may have run and did not say
 	// that it was done.
-	unknown := !read && !errors.Is(err, connectors.ErrNotSent)
+	unsure := !read && !errors.Is(err, connectors.ErrNotSent)
 	said := failed(fmt.Sprintf("the connector %s: %v", id, err))
 	if err == nil {
 		said = Answer{Text: answer.Text, Failed: answer.Failed}
@@ -106,12 +106,12 @@ func (s *service) callConnector(ctx context.Context, c Call, id, tool string) An
 			said.Structured = answer.Structured
 		}
 	}
-	if unknown && (err != nil || answer.Failed) {
-		said.Text += notKnown
+	if unsure && (err != nil || answer.Failed) {
+		said = unsettled(said)
 	}
 	if err := s.gave(ctx, c, message.MarkOutside); err != nil {
-		if unknown {
-			return failed(err.Error() + notKnown)
+		if unsure {
+			return unsettled(failed(err.Error()))
 		}
 		return failed(err.Error())
 	}

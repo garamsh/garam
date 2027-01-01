@@ -16,7 +16,16 @@ import (
 type Bodies interface {
 	// Body is asked for each time a body is made or looked at again, once its computer runs.
 	Body(ctx context.Context, name v1alpha1.Name) (Body, error)
+	// Leaving is whether the Bot of the workspace name is declared on another engine, while its process may
+	// still run in the body.
+	Leaving(ctx context.Context, name v1alpha1.Name) (bool, error)
 }
+
+// UnmetError says that the workspace is given no body until something the place or its Bot declares changes. Why is
+// what the workspace's status says, and names nothing of the cluster.
+type UnmetError struct{ Why string }
+
+func (e *UnmetError) Error() string { return "no body is made: " + e.Why }
 
 // Body is what a body is made from beside the place's configuration. A change of it is a new Pod.
 type Body struct {
@@ -185,6 +194,10 @@ func (p *Provider) specOf(name v1alpha1.Name, body Body) ([]byte, error) {
 	if !ok {
 		return nil, fmt.Errorf("%w: the place has no key for the model route %q", v1alpha1.ErrUnsupported, body.Route)
 	}
+	baseURL, err := route.baseURL()
+	if err != nil {
+		return nil, fmt.Errorf("the model route %q: %w", body.Route, err)
+	}
 	brain := &adamBrain{Key: keyName}
 	for _, m := range body.Models {
 		model := adamModel{Provider: m.Provider, Name: m.Name, WindowTokens: m.WindowTokens, MaxAnswerTokens: m.MaxAnswerTokens}
@@ -207,6 +220,8 @@ func (p *Provider) specOf(name v1alpha1.Name, body Body) ([]byte, error) {
 			{
 				Name: containerBrain, Program: adamProgram{Path: programs + "adam-brain-llm"}, Image: p.cfg.AdamImage,
 				Box: adamBox{Hosts: []string{route.Host}}, Brain: brain,
+				// Written for the provider's own host too, so that the brain calls no other than the route's.
+				Settings: map[string]any{"base_url": baseURL},
 			},
 			{
 				Name: containerComputer, Program: adamProgram{Path: programs + "adam-mica"}, Image: p.cfg.AdamImage,

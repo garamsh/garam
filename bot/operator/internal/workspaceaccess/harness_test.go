@@ -410,6 +410,8 @@ type options struct {
 	boxes workspaceaccess.Boxes
 	// engines, where set, turns bodies on: bodyPlace is beside the harness's own, over the same workspaces.
 	engines workspaceaccess.EngineChange
+	// bodies takes the word of each Bot's body.
+	bodies workspaceaccess.BodyStatusWriter
 	// noToolIssuer gives the place no tool issuer.
 	noToolIssuer bool
 	// placeAudiences are the audiences of the place's other services.
@@ -491,7 +493,7 @@ func newHarness(t *testing.T, o options) *harness {
 		body := place
 		body.Boxes = &boxes{}
 		places[bodyPlace] = body
-		engines = &workspaceaccess.Engines{Change: o.engines, Bodies: bodyPlace, Computers: podProvider}
+		engines = &workspaceaccess.Engines{Change: o.engines, Bodies: bodyPlace, Computers: podProvider, Status: o.bodies}
 		passes = pluginsEvery
 	}
 	if o.madeAt != "" {

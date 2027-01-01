@@ -309,7 +309,10 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		serviceAudiences: serviceAudiences(o), principal: principals.of, announced: gate.On, log: log,
 		announcedInternet: func() (bool, bool) { return gate.Announced(workspaceaccess.CapabilityInternetEgress) },
 	}
+	var onBodies *bodies
+	env.reads, env.bodies = workspaceReads, &onBodies
 	tasks := newTaskTools(o.toolRelayAddress, &env)
+	env.tasks, env.bodyStatus = tasks, pluginStatus
 	workspaces, err := workspaceAccess(ctx, o.workspaces, env)
 	if err != nil {
 		return err
@@ -343,7 +346,7 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	if garam != nil {
 		env := garamEnv{link: garam, kube: kube, objects: objects, namespaces: namespaces, rest: restConfig,
 			release: release, log: log, keys: botkube.Keys{Kube: kube}, principals: principals, announced: announced, gate: gate,
-			serviceAudiences: env.serviceAudiences, bots: env.bots, tasks: tasks}
+			serviceAudiences: env.serviceAudiences, bots: env.bots, tasks: tasks, bodies: onBodies}
 		if err := connectGaram(ctx, o, env, &tokenConfig, group); err != nil {
 			return err
 		}
@@ -464,6 +467,8 @@ type garamEnv struct {
 	// bots reads the cluster's Bots, and tasks is bound to them and garam where the tools are served.
 	bots  workspaceaccess.Bots
 	tasks *taskTools
+	// bodies are the bodies' place, nil where bodies are off.
+	bodies *bodies
 }
 
 // connectGaram establishes the cluster's identity, builds the declarations domain, points interface 6
@@ -570,13 +575,19 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		group.Go(func() error { return pods.Run(ctx) })
 		env.log.Info("the egress gateways' usage is taken", "senders", senders)
 	}
+	if env.bodies != nil {
+		if len(brokerSenders) == 0 {
+			return errors.New("--bodies-namespace needs --token-broker-senders: a body's tokens are asked of the broker")
+		}
+		env.bodies.bot = brokerBots(declarations, string(link.Cluster()))
+	}
 	if len(brokerSenders) > 0 {
 		broker := tokenBroker(o, o.workspaces, brokerEnv{
 			kube: env.kube, dynamic: dynamicClient, release: env.release, declarations: declarations,
 			garamURL: o.garamURL, garam: link.Client(), log: env.log, record: string(link.Cluster()),
 			delegation:  delegation,
 			run:         env.tasks.RunOf,
-			ownAudience: ownAudiences(env.serviceAudiences, env.keys),
+			ownAudience: ownAudiences(env.serviceAudiences, env.keys), bodies: env.bodies,
 		}, brokerSenders)
 		tokens.Beside = besideWith(tokens.Beside, tokenbroker.PathPrefix, broker)
 		env.tasks.gateways = broker

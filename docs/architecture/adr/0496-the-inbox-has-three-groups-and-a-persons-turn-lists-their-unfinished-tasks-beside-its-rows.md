@@ -2,7 +2,9 @@
 
 > Status: accepted, built on the desktop; supersedes in part
 > [ADR-0475](./0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
-> (decision 9, that the Inbox is one list of rows)
+> (decision 9, that the Inbox is one list of rows); superseded in part
+> by [ADR-0499](./0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)
+> (decision 2, that the number stays as it was counted)
 > Date: 2027-01-01
 
 ## Context

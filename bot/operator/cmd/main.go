@@ -127,6 +127,9 @@ func main() {
 		"Whether the connector is connected to garam. The manager then runs a Bot only where it carries the "+
 			"marker of the cluster's record, which the connector publishes to trust-configmap, and builds no "+
 			"process for any other, deleting nothing of it.")
+	flag.BoolVar(&bots.bodies, "bodies", false,
+		"Whether bots whose harness is adam run on Adam's body (bot ADR 0153). The manager then names each Pod's "+
+			"engine and holds a change to or from the body until the connector says it may go on.")
 	opts := zap.Options{
 		Development: true,
 	}
@@ -320,6 +323,8 @@ type botOptions struct {
 	apiAudiences                                                                                  []string
 	bindingsFile                                                                                  string
 	garamConnected                                                                                bool
+	// bodies is whether bots on Adam are on.
+	bodies bool
 }
 
 // trustKey is the key of the connector's trust ConfigMap its serving certificates are published under.
@@ -399,6 +404,9 @@ func setupBots(mgr ctrl.Manager, bots botOptions) error {
 		Audience:          bots.audience,
 		WorkspaceAudience: bots.workspaceAudience,
 		GaramConnected:    bots.garamConnected,
+	}
+	if bots.bodies {
+		r.Bodies = mgr.GetAPIReader()
 	}
 	for i := range bindings {
 		// Each binding's trust is read and watched through a cache of its own, holding that ConfigMap

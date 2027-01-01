@@ -109,11 +109,7 @@ var connectionRefusals = map[string]string{
 func (b BotConnections) Call(ctx context.Context, bot string, c bottool.ConnectionCall) (bottool.ConnectionAnswer, error) {
 	api, a, _, err := BotBoard(b).as(ctx, bot, actionToolCall)
 	if refusal, ok := errors.AsType[*session.ExchangeRefusal](err); ok {
-		kind := errorx.KindPermissionDenied
-		if refusal.Status >= http.StatusInternalServerError {
-			kind = errorx.KindUnavailable
-		}
-		err = errorx.New(kind, hubtool.Refused("garam", refusal.Status, refusal.Reason, "").Error())
+		err = errorx.New(errorx.KindPermissionDenied, hubtool.Refused("garam", refusal.Status, refusal.Reason, "").Error())
 	}
 	if err != nil {
 		return bottool.ConnectionAnswer{}, err

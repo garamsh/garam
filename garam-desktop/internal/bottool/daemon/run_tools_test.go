@@ -142,7 +142,8 @@ func TestReady_ItsListStaysOverOneThatWasBeingPut(t *testing.T) {
 	// Time for the run's list to go past the one in hand, where it may.
 	select {
 	case err := <-ready:
-		t.Fatalf("the run's list was put before the one in hand: %v", err)
+		t.Errorf("the run's list was put before the one in hand: %v", err)
+		ready <- err
 	case <-time.After(300 * time.Millisecond):
 	}
 	close(client.let)

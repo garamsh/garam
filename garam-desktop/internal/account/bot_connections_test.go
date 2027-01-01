@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -82,6 +83,30 @@ func TestBotConnections_TellsABotThatHasNoneFromAGaramThatDoesNotSay(t *testing.
 
 			assert.Empty(t, tools)
 			assert.Equal(t, tt.fails, err != nil, "%v", err)
+		})
+	}
+}
+
+func TestBotConnections_TellsABotThatHasNoneByItsExchange(t *testing.T) {
+	for name, tt := range map[string]struct {
+		exchange func(garam *botGaram)
+		fails    bool
+	}{
+		"a garam that knows no such action": {func(g *botGaram) {
+			g.issuer.RefusesScope = func(scope []string) bool { return slices.Contains(scope, "iam:bot.tool-call") }
+		}, false},
+		"it is switched off": {func(g *botGaram) { g.issuer.Refuses = func(string) bool { return true } }, true},
+		"the run is over":    {func(g *botGaram) { g.issuer.Over = func(run string) bool { return run == aRun } }, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			connections, garam := connectionsOver(t, refuses(http.StatusTeapot, ""))
+			tt.exchange(garam)
+
+			tools, err := connections.Tools(botrun.WithID(t.Context(), aRun), "keeper")
+
+			assert.Empty(t, tools)
+			assert.Equal(t, tt.fails, err != nil, "%v", err)
+			assert.Empty(t, garam.seen())
 		})
 	}
 }

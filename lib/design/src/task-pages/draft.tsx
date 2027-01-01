@@ -177,7 +177,7 @@ export function useDraft({
 export type Writing = ReturnType<typeof useDraft>;
 
 export function AssigneeSelect({ draft }: { draft: Writing }) {
-  const { t } = useEnv();
+  const { t, leftOut } = useEnv();
   return (
     <Select
       value={draft.assignee?.id ?? ""}
@@ -203,6 +203,11 @@ export function AssigneeSelect({ draft }: { draft: Writing }) {
             {one.name}
           </SelectItem>
         ))}
+        {leftOut && !draft.written.personal && (
+          <p className="max-w-64 px-2 py-1 text-xs text-muted-foreground">
+            {leftOut}
+          </p>
+        )}
       </SelectContent>
     </Select>
   );

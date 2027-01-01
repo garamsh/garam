@@ -44,6 +44,7 @@ export type Word =
   | "taskPages.delete.about"
   | "taskPages.give"
   | "taskPages.give.none"
+  | "taskPages.assign.change"
   | "taskPages.crumbs"
   | "taskPages.unreadable"
   | "taskPages.moreQuestions"

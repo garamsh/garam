@@ -33,6 +33,7 @@ import { EngineInstall, MissingEngine } from "./EngineInstall";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { CloudComing } from "./CloudComing";
 import { useFormat, useT } from "../i18n";
+import { accountsRow } from "../lib/accountsOpener";
 import { codeOf, message } from "../lib/message";
 import type { Word } from "../messages.en";
 import type {
@@ -398,6 +399,8 @@ function Engine({
   return (
     <section
       aria-label={name}
+      data-setting={accountsRow(harness)}
+      tabIndex={-1}
       className="flex flex-col rounded-2xl border bg-card"
     >
       <div className="flex min-h-15 items-center gap-3 px-5">

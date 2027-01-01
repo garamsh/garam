@@ -1,4 +1,9 @@
-import { CheckIcon, ChevronRightIcon, RotateCcwIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  RotateCcwIcon,
+} from "lucide-react";
 import { type ReactNode, useCallback, useState } from "react";
 
 import { Answers, Ended } from "../arrivals/answers";
@@ -378,18 +383,25 @@ function Assignee({
   task: TaskDetail;
   move: (task: TaskDetail, to: MoveKind, assignee?: string) => void;
 }) {
+  const { t } = useEnv();
   if (!task.moves.includes("assign")) return <Who person={task.assignee} />;
   return (
     <Pick
       load={() => port.people(task.personal)}
       none=""
       choose={(person) => move(task, "assign", person.id)}
+      organization={!task.personal}
     >
       <button
         type="button"
-        className="-mx-2 flex h-8 min-w-0 items-center rounded-md px-2 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+        title={t("taskPages.assign.change")}
+        className="-mx-2 flex h-8 min-w-0 items-center gap-1 rounded-md px-2 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Who person={task.assignee} />
+        <ChevronDownIcon
+          aria-hidden
+          className="size-4 shrink-0 text-muted-foreground"
+        />
       </button>
     </Pick>
   );
@@ -403,6 +415,7 @@ function Give({ port, give }: { port: TaskPort; give: (bot: string) => void }) {
       load={() => port.myBots()}
       none={t("taskPages.give.none")}
       choose={(bot) => give(bot.id)}
+      organization
     >
       <Button variant="outline" className="h-9 rounded-row px-3 text-sm">
         {t("taskPages.give")}
@@ -416,14 +429,17 @@ function Pick({
   load,
   none,
   choose,
+  organization,
   children,
 }: {
   load: () => Promise<readonly Sender[]>;
   none: string;
   choose: (one: Sender) => void;
+  // The list is an organization's.
+  organization?: boolean;
   children: ReactNode;
 }) {
-  const { t, why } = useEnv();
+  const { t, why, leftOut } = useEnv();
   const [read, setRead] = useState<{
     all?: readonly Sender[];
     failed?: unknown;
@@ -454,6 +470,11 @@ function Pick({
         )}
         {read.all?.length === 0 && none && (
           <p className="px-2 py-1 text-sm text-muted-foreground">{none}</p>
+        )}
+        {read.all && organization && leftOut && (
+          <p className="max-w-64 px-2 py-1 text-xs text-muted-foreground">
+            {leftOut}
+          </p>
         )}
       </DropdownMenuContent>
     </DropdownMenu>

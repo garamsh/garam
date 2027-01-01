@@ -34,6 +34,9 @@ export interface ErrandBot {
   paused?: boolean;
   // Its machine is still finding out whether it can.
   checking?: boolean;
+  // Present while it waits for a sign-in, with the button that leads
+  // there.
+  signIn?: { label: string; open: () => void };
   look?: AnsweredLook | null;
 }
 
@@ -427,6 +430,7 @@ export function TaskErrand({
                 : undefined
             }
             paused={paused}
+            signIn={theirs ? given?.signIn : undefined}
             busy={busy}
             // The face is this PC's bot's, where it is one.
             face={(_, size, look) => face(holder.face ?? holder.id, size, look)}

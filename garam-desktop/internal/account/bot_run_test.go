@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -85,6 +86,50 @@ func TestRuns_AreToldAsThePersonAtTheBotsOwnPath(t *testing.T) {
 		runs + "/" + aRun + `/renew {"outside":true}`,
 		runs + "/" + aRun + `/end {"how":"not_begun"}`,
 	}, *asked)
+}
+
+// TestBeginRun_OfGivenWorkNamesItsRowsAndReadsWhoAsked holds the other
+// side of beginBotRun, which starts from rows.
+func TestBeginRun_OfGivenWorkNamesItsRowsAndReadsWhoAsked(t *testing.T) {
+	p, asked := personOfRuns(t, func(w http.ResponseWriter, _ string) {
+		_, _ = io.WriteString(w, `{"run":"`+aRun+`","kind":"given","stop":false,"outside":true,"rows":["a"],`+
+			`"conversation":"c1","askers":[{"id":"grn:garam/iam/user/kim","name":"Kim","bot":false},`+
+			`{"id":"grn:acme/iam/bot/helper","name":"Helper","bot":true}]}`)
+	})
+
+	held, err := p.BeginRun(t.Context(), botrun.Run{
+		Organization: "acme", Slug: "keeper", Request: aRequest, Rows: []string{"a", "b"},
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, botrun.Held{
+		ID: aRun, Kind: botrun.KindGiven, Outside: true, Rows: []string{"a"}, Conversation: "c1",
+		Askers: []botrun.Asker{
+			{ID: "grn:garam/iam/user/kim", Name: "Kim"}, {ID: "grn:acme/iam/bot/helper", Name: "Helper", Bot: true},
+		},
+	}, held)
+	assert.Equal(t, []string{`POST /v1/orgs/acme/registered-bots/keeper/runs {"id":"` + aRequest + `","rows":["a","b"]}`}, *asked)
+}
+
+// TestBeginRun_ALimitOnGivenWorkSaysHowLongToWait holds that it is told
+// from a limit on the owner's turns, which has no wait of its own.
+func TestBeginRun_ALimitOnGivenWorkSaysHowLongToWait(t *testing.T) {
+	p, _ := personOfRuns(t, func(w http.ResponseWriter, _ string) {
+		w.Header().Set("Retry-After", "90")
+		w.WriteHeader(http.StatusTooManyRequests)
+		_, _ = io.WriteString(w, `{"type":"about:blank","title":"x","kind":"x","detail":"too many"}`)
+	})
+	r := botrun.Run{Organization: "acme", Slug: "keeper", Request: aRequest, Rows: []string{"a"}}
+
+	_, err := p.BeginRun(t.Context(), r)
+	var limit *botrun.LimitError
+	require.ErrorAs(t, err, &limit)
+	assert.Equal(t, 90*time.Second, limit.After)
+	assert.True(t, errorx.IsKind(err, errorx.KindResourceExhausted))
+
+	r.Rows = nil
+	_, err = p.BeginRun(t.Context(), r)
+	assert.NotErrorAs(t, err, &limit)
 }
 
 func TestRuns_ReadARefusalForWhatAPCDoesAboutIt(t *testing.T) {

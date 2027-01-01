@@ -241,7 +241,7 @@ func newAPICommand(op apiOperation, flags *userFlags, server apiServer) *cobra.C
 		if bearer != "" {
 			httpReq.Header.Set("Authorization", "Bearer "+bearer)
 		}
-		resp, err := c.session.HTTP.Do(httpReq)
+		resp, err := c.session.Do(httpReq, bearer)
 		if err != nil {
 			return errorx.Wrap(err, op.ID, errorx.KindUnavailable)
 		}

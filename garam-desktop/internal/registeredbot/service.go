@@ -104,10 +104,6 @@ type Service interface {
 	SeenWithheld(ctx context.Context, id string, shown []Given) error
 	// Trace tells the organization of e, as the bot.
 	botaccess.Tracer
-	// SandboxRegistered has every registered bot require a sandbox,
-	// before this PC is made to run bots with none. It refuses with
-	// ErrDaemonOld where the daemon would run them all the same.
-	SandboxRegistered(ctx context.Context) error
 	// HoldSeats has every registered bot require a sandbox, and stops
 	// and pauses the seats' bots. Until release is called, once, none of
 	// them starts, as on a PC that runs bots with none: the owner is

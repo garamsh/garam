@@ -33,6 +33,7 @@ import { ClusterState } from "./ClusterState";
 import { useFormat, useT } from "../i18n";
 import { message } from "../lib/message";
 import { useNames } from "../lib/names";
+import { NotIsolated, useUnisolated } from "./NotIsolated";
 import { administers } from "../core/organization";
 import { PauseDialog } from "./PauseDialog";
 import { PlacedStatus } from "./PlacedStatus";
@@ -183,6 +184,7 @@ export function BotProfile({
   asked: removeAsked,
   page,
   skillsLine,
+  showConnectors,
   children,
 }: {
   core: Core;
@@ -204,6 +206,9 @@ export function BotProfile({
   page?: BotPageOf;
   // The panel's line of the bot's skills.
   skillsLine?: ReactNode;
+  // Set where the bot's connector settings were asked for, and called once
+  // they are open.
+  showConnectors?: () => void;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -257,7 +262,11 @@ export function BotProfile({
   const [askedFor, setAskedFor] = useState<string>();
   const asked = !!bot?.available && askedFor === bot.available.since;
   const called = useNames(core)(name);
+  const unisolated = useUnisolated(core);
   const [tab, setTab] = useHeld<BotTab>(botPageTab(name), "doing");
+  useEffect(() => {
+    if (showConnectors) setTab("settings");
+  }, [showConnectors, setTab]);
   if (!bot) {
     return (
       <Panel name={called} close={close}>
@@ -381,11 +390,13 @@ export function BotProfile({
     <BotSettings
       core={core}
       bot={bot}
+      called={called}
       now={now}
       changed={changed}
       restart={() => setAsking("restart")}
       remove={() => setAsking("delete")}
       pause={page && pauseButton}
+      showConnectors={showConnectors}
     />
   );
   const dialogs = (
@@ -464,6 +475,7 @@ export function BotProfile({
         <BotPage
           avatar={<HubAvatar id={name} size={52} />}
           name={called}
+          mark={unisolated.has(name) && <NotIsolated />}
           about={page.about}
           back={page.back}
           actions={

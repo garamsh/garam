@@ -148,3 +148,25 @@ test("says so where the folders cannot be read", async () => {
     "Couldn’t read the folders of deleted bots. Check the garam bot service.",
   );
 });
+
+test("names a bot with a second work folder, with nothing to remove", async () => {
+  const leftFolderSize = vi.fn(async () => 0);
+  render(
+    <LeftFolders
+      core={{
+        leftFolders: async () => [{ bot: "reviewer", uid: "", kept: true }],
+        leftFolderSize,
+        removeLeftFolders: async () => ({
+          trashUnavailable: false,
+          mounted: false,
+        }),
+      }}
+    />,
+  );
+
+  await screen.findByText("Bots with a second work folder");
+  screen.getByText("reviewer");
+  expect(screen.queryByText("Folders of deleted bots")).toBeNull();
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(leftFolderSize).not.toHaveBeenCalled();
+});

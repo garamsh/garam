@@ -142,7 +142,10 @@ decision, and the same partitioning serves one deployable or many.
   `packaging/linux-system/README.md`).
 - **`skills/`**, garam's list of public skills as it is published
   (`skills/catalog/README.md`,
-  [ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
+  [ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)),
+  and in `skills/roles/` the texts garam writes for the roles a bot is
+  made with, under the license in that folder alone
+  ([ADR-0494](./adr/0494-the-texts-of-the-roles-skills-are-published-under-mit-and-the-rest-of-what-garam-wrote-carries-no-license.md)).
 - **`tooling/`**, the repository's Go tools and scripts, and
   **`docs/`**.
 - **`go.work`** and **`pnpm-workspace.yaml`** at the root, naming every
@@ -243,7 +246,20 @@ reach the site, and then a package `main.go` calls
   in `internal/bridge`: on the PC, whoever holds the bridge gives the app
   the Linux's daemon and gateway as sockets of a folder of the person's,
   and tells the Linux the PC's addresses and memory, 30 seconds at a
-  time. Nothing holds one yet.
+  time. `internal/holder` holds that Linux on macOS, in a virtual machine
+  of Virtualization.framework: it starts it, joins the bridge again and
+  again, takes the PC's addresses back before a sleep, and turns it off
+  in order. One runs at a time, by `linux.lock` in that folder and by the
+  machine's own lock of the disk of the work, and the Linux is off once
+  both are free. macOS caches the disks, since uncached reads can give a
+  Linux wrong bytes while memory is short. It makes the disks of the work
+  and of the logins, and gives the Linux the key of the second once in a
+  start.
+  `internal/update` brings the Linux's system by the signed list
+  (ADR-0487), keeps the one before, and starts it from copies of the
+  kernel and the initial RAM disk that it made as it checked them.
+  `internal/thispc` reads the addresses and the memory. No program starts
+  any of it yet.
 - **`garam-launch/`**: `garam-launch/cmd/garam-launch/main.go`.
 - **`garam-mobile/`**: `garam-mobile/lib/main.dart`.
 - **`bot/`**: each binary under `bot/cmd/`, and the operator's under

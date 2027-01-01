@@ -112,15 +112,26 @@ type TokensRequest struct {
 	Subjects map[string]string `json:"subjects,omitempty"`
 }
 
-// MaxWay is the longest name of a way.
+// WayRequest is the body a way's opening may carry (WAY-1). Added in release 0.21.0.
+type WayRequest struct {
+	// Run is the name the bot's controller gave the run the way is of, absent where it gave none.
+	Run string `json:"run,omitempty"`
+}
+
+// MaxWay is the longest name of a way, and of a run.
 const MaxWay = 64
 
 // CheckWay refuses a name that names no way: 1 to MaxWay letters, digits and '-' (WAY-1).
-func CheckWay(name string) error {
+func CheckWay(name string) error { return checkName("way", name) }
+
+// CheckRun refuses a run's name that has not a way's form (WAY-1).
+func CheckRun(name string) error { return checkName("run", name) }
+
+func checkName(of, name string) error {
 	if name == "" || len(name) > MaxWay || strings.ContainsFunc(name, func(r rune) bool {
 		return r != '-' && (r < '0' || r > '9') && (r < 'A' || r > 'Z') && (r < 'a' || r > 'z')
 	}) {
-		return errors.New("a way's name is 1 to 64 letters, digits and '-'")
+		return errors.New("a " + of + "'s name is 1 to 64 letters, digits and '-'")
 	}
 	return nil
 }

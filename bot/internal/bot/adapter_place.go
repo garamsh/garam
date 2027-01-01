@@ -12,6 +12,9 @@ import (
 type AdapterPlace interface {
 	// Dial opens one connection to the adapter's port (interface 7's DIAL-1).
 	Dial(ctx context.Context) (net.Conn, error)
+	// Redialled tells the place that a dial was answered after a connection broke or a dial failed. The
+	// connector may have started again meanwhile, and one that did has no way open. It does not block.
+	Redialled()
 	// AdapterTokens answers the adapter's token last written into the workspace, and the one being
 	// written where a write is under way or its answer was lost, either empty where there is none. The
 	// adapter holds one of them (interface 2's AUTH-1).
@@ -24,11 +27,12 @@ type AdapterPlace interface {
 	// Rewrite asks for the workspace's tokens to be written again at once: the adapter refused both
 	// tokens, as a restarted one whose token directory is empty does.
 	Rewrite()
-	// BeginRun gives the run its own tokens of the tools the place serves by a run's way, which no run
+	// BeginRun gives the task's run its own tokens of the tools the place serves by a run's way, which no run
 	// before it can use (interface 7's WAY-1). It is asked before the run's task is given, again with
-	// the same run or not, and while nothing of a run before is left where ends is set: whether the
-	// adapter says when that is (interface 2's LEFT-1). Without ends the tokens are of no run.
-	BeginRun(ctx context.Context, run string, ends bool) error
+	// the same task or not, and while nothing of a run before is left where ends is set: whether the
+	// adapter says when that is (interface 2's LEFT-1). Without ends the tokens are of no run. The run is
+	// garam's name of it, empty where garam gave none.
+	BeginRun(ctx context.Context, task, run string, ends bool) error
 	// EndRun ends what BeginRun gave, which opens nothing from then on. Where the place cannot be asked
 	// now, it is asked again until it was, and before another run begins.
 	EndRun(ctx context.Context)

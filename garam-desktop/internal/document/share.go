@@ -257,3 +257,28 @@ func CopyName(title string) string {
 	}
 	return cmp.Or(name, "Untitled")
 }
+
+// SharedPage is a page another person shared with this account: an
+// organization's page, or the copy of a personal one.
+type SharedPage struct {
+	Share string     `json:"share"`
+	Kind  SharedKind `json:"kind"`
+	// Org is the organization's slug and Node the page's ID, each for an
+	// organization's page alone.
+	Org       string    `json:"org,omitempty"`
+	Node      string    `json:"node,omitempty"`
+	OwnerName string    `json:"ownerName"`
+	Name      string    `json:"name"`
+	Body      string    `json:"body,omitempty"`
+	ChangedAt time.Time `json:"changedAt"`
+}
+
+// SharedKind is whether a page shared with this account is an
+// organization's page or a personal page's copy.
+type SharedKind string
+
+// The kinds of a shared page.
+const (
+	SharedNode   SharedKind = "node"
+	SharedCopyOf SharedKind = "copy"
+)

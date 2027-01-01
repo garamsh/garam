@@ -48,6 +48,7 @@ export function BotList({
   paused,
   chat,
   skills,
+  showConnectors,
 }: {
   core: Core;
   bots: Bot[];
@@ -63,6 +64,8 @@ export function BotList({
   chat: (name: string, work?: string) => void;
   // Absent where the app keeps no skills.
   skills?: BotSkillsSource;
+  // Set where the open bot's connector settings were asked for.
+  showConnectors?: () => void;
 }) {
   const t = useT();
   const format = useFormat();
@@ -148,6 +151,7 @@ export function BotList({
       paused={paused}
       close={() => open(undefined)}
       chat={() => chat(selected)}
+      showConnectors={showConnectors}
       removing={removing === selected}
       asked={() => setRemoving(undefined)}
       page={

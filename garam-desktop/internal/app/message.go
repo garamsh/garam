@@ -215,6 +215,7 @@ func clusterMessage(m account.ChatMessage, bot string) message.Message {
 	out := message.Message{
 		ID: m.ID, Kind: message.KindChat, Sender: sender, Recipient: recipient, Body: m.Body,
 		RepliedTo: m.RepliedTo, SentAt: m.SentAt, State: message.StateSent,
+		ContentFrom: m.ContentFrom,
 	}
 	if q := m.Quoted; q != nil {
 		writer := func(sender string) string {

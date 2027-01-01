@@ -754,7 +754,7 @@ func runnerOf(conn net.Conn, lives func() error) (runnerProcess, error) {
 		}
 	}
 
-	return runnerProcess{gone: gone, kill: send(unix.SIGKILL), tell: send(unix.SIGTERM)}, nil
+	return runnerProcess{gone: gone, pid: int(peer.Pid), kill: send(unix.SIGKILL), tell: send(unix.SIGTERM)}, nil
 }
 
 // spawnRunner starts the program of a runner on dir, as this process's child that dies with it.
@@ -776,5 +776,5 @@ func (b bubblewrap) spawnRunner(args []string, dir string) (runnerProcess, error
 		return runnerProcess{}, fmt.Errorf("start the workspace's runner: %w", err)
 	}
 
-	return runnerProcess{gone: gone, kill: func() { _ = cmd.Process.Kill() }}, nil
+	return runnerProcess{gone: gone, pid: cmd.Process.Pid, kill: func() { _ = cmd.Process.Kill() }}, nil
 }

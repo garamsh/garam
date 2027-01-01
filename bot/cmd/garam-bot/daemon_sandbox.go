@@ -71,8 +71,6 @@ type sandboxConfig struct {
 	// daemonUnitFile is the file of the daemon's own unit, which tells whether the next daemon takes over what
 	// runs (staysOn); empty where it is not known.
 	daemonUnitFile string
-	// developerMode runs the host sandbox's workspaces with no sandbox (ADR 0220 decision 4).
-	developerMode bool
 	// claudeCommand is the person's own claude command, which a claude-code workspace runs where the
 	// system's paths hold none (ADR 0099 decision 1); empty, a workspace runs the system's alone.
 	claudeCommand string
@@ -195,10 +193,6 @@ func garamFolders() []string {
 func hostSandboxOf(cfg daemonConfig) (bool, string, error) {
 	sb := cfg.sandbox
 	switch {
-	case sb.developerMode && sb.off:
-		return false, "", errors.New("--sandbox-developer-mode runs the host sandbox's workspaces, which --no-host-sandbox turns off")
-	case sb.developerMode && cfg.options.Kind != v1alpha1.PlacePC:
-		return false, "", errors.New("--sandbox-developer-mode is a pc's alone")
 	case (sb.runnerUnit == "") != (sb.runnersDir == ""):
 		return false, "", errors.New("--sandbox-runner-unit and --sandbox-runners-dir are given together")
 	case sb.runnerUnit != "" && !runnerUnits.MatchString(sb.runnerUnit):
@@ -386,7 +380,6 @@ func hostSandboxConfig(cfg daemonConfig, place string, network bool) hostworkspa
 		AccountOwner:   owner,
 		LoginStops:     loginStops,
 		ClaudeCommand:  sb.claudeCommand,
-		Unsandboxed:    sb.developerMode,
 		Unisolates:     cfg.options.Unisolates,
 		Limits:         ceilings,
 		Room:           sb.room,
@@ -401,22 +394,18 @@ func hostSandboxConfig(cfg daemonConfig, place string, network bool) hostworkspa
 // linkHostSandbox links the host sandbox provider for the place, and the one whose workspaces send
 // nothing out beside it where the place's network is on: a workspace whose spec has no egress rule
 // reaches every public address where the place's network is on, so a Bot that declares no
-// permissions.egress has its workspace from the other, as with the container provider. Developer
-// mode links the one, which runs no proxy.
+// permissions.egress has its workspace from the other, as with the container provider.
 func linkHostSandbox(cfg daemonConfig, place string) (daemon.WorkspaceProvider, func() error, error) {
 	sb := cfg.sandbox
-	if sb.developerMode {
-		cfg.options.Logger.Warn("developer mode is on: the host sandbox's workspaces run on the host with no sandbox, every file and address the daemon's account reaches open to them")
-	}
 	link := func(place string, network bool) (*hostworkspace.Provider, error) {
 		return hostworkspace.New(hostSandboxConfig(cfg, place, network))
 	}
-	provider, err := link(place, cfg.workspaceNetwork && !sb.developerMode)
+	provider, err := link(place, cfg.workspaceNetwork)
 	if err != nil {
 		return daemon.WorkspaceProvider{}, nil, fmt.Errorf("link the host sandbox: %w", err)
 	}
-	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages(), EgressGateway: egressGatewayOf(cfg), Unsandboxed: sb.developerMode, Unisolates: cfg.options.Unisolates != nil, Loginless: cfg.loginsDir == "", Unlimited: sb.unlimitedBy()}
-	if cfg.workspaceNetwork && !sb.developerMode {
+	linked := daemon.WorkspaceProvider{Name: hostProvider, Provider: provider, Images: hostImages(), EgressGateway: egressGatewayOf(cfg), Unisolates: cfg.options.Unisolates != nil, Loginless: cfg.loginsDir == "", Unlimited: sb.unlimitedBy()}
+	if cfg.workspaceNetwork {
 		isolated, err := link(place+isolatedPlaceSuffix, false)
 		if err != nil {
 			return daemon.WorkspaceProvider{}, nil, errors.Join(fmt.Errorf("link the host sandbox with no network: %w", err), provider.Close())

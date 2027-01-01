@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "한 장으로 정리하기"
+  en: "Write a one-page summary"
+summary:
+  ko: "결론, 근거, 모르는 것 순서로 씁니다"
+  en: "Conclusion, evidence, then open questions"
+categories: [research]
+author: garam
+repository: https://github.com/garamsh/garam
+path: skills/roles/research-summary
+commit: 052e1a8968e2bfb1515ced6af45b1d9c569ff281
+license: MIT
+left: 0

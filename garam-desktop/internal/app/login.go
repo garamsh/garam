@@ -118,6 +118,15 @@ func (s *LoginService) StartBot(ctx context.Context, bot string) (LoginAnswer, e
 	})
 }
 
+// StartOwn starts a sign-in of the login that is bot's alone, which it
+// runs on without isolation (ADR-0451 decision 9). The code goes through
+// AnswerAccountLogin of claude-code.
+func (s *LoginService) StartOwn(ctx context.Context, bot string) (LoginAnswer, error) {
+	return s.answer(ctx, func(ctx context.Context) (place.Login, error) {
+		return s.client.StartOwnLogin(ctx, place.ClaudeCode, bot)
+	})
+}
+
 // AccountLogin reads harness's login, which a further account or an
 // expired one is signed in through (ACCT-5).
 func (s *LoginService) AccountLogin(ctx context.Context, harness string) (LoginAnswer, error) {

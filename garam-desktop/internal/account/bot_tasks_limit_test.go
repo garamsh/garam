@@ -55,8 +55,8 @@ func (silentBots) Steps(context.Context, string, string, int64) (message.StepCha
 }
 
 func (silentBots) Stop(context.Context, string, string) error { return message.ErrGone }
-func (silentBots) Forget(context.Context, string, []string) (string, error) {
-	return "", nil
+func (silentBots) Forget(context.Context, string, []string) (message.Kept, error) {
+	return message.Kept{}, nil
 }
 
 // TestBotTasks_CountToTheHoursLimitWhatTheClustersDo holds the hub's check of a registered bot's tasks,

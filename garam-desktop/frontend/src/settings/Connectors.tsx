@@ -28,6 +28,7 @@ import {
 } from "../core/hub";
 import { useT } from "../i18n";
 import {
+  Connect,
   type ConnectorsCore,
   PROVIDERS,
   unanswered,
@@ -472,17 +473,5 @@ function Advanced({ core, added }: { core: HubCore; added: () => void }) {
         </form>
       )}
     </section>
-  );
-}
-
-// Signs a kept connector in again.
-function Connect(props: Parameters<typeof useConnect>[0]) {
-  const { button, said } = useConnect(props);
-  if (!button && !said) return null;
-  return (
-    <div className="flex flex-col items-start gap-2">
-      {said}
-      {button}
-    </div>
   );
 }

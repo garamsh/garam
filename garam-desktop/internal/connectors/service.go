@@ -24,6 +24,13 @@ type Service interface {
 	// TakeBack takes a connector back from a bot.
 	TakeBack(ctx context.Context, id, bot string) error
 
+	// SetAsks sets whether the bot given the connector id asks before
+	// a call of it that is no certain read. A connector newly given
+	// does not. It refuses as permission.Service.SetAsks does.
+	SetAsks(ctx context.Context, id, bot string, asks bool) error
+	// Asks answers whether that bot asks first.
+	Asks(ctx context.Context, id, bot string) (bool, error)
+
 	// Tools answers the tools of the connector id's server. Its token
 	// is read from the keyring for the listing; one the server refuses
 	// answers ErrSignInAgain.

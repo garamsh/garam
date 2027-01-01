@@ -7,14 +7,18 @@
 #   <out>/macos/initrd.img      opens the system through dm-verity
 #   <out>/macos/cmdline         the kernel's command line, with the root hash
 #   <out>/windows/system.tar.zst  the file system WSL imports, once unpacked from zstd
+#   <out>/source/licenses.tar.zst  the copyright files of those packages and the licences they name
+#   <out>/source/sources        each package with its source's name and version, and where to get it;
+#                               SOURCES is the address the sources are published at (ADR-0493)
 #   <out>/lock                  the packages it was made of
 #
 # The same inputs make the same files. It fails, after building, where the packages are not those of lock-<arch>, with
-# <out>/lock left to read. Runs as root on Ubuntu, with mmdebstrap, squashfs-tools, cryptsetup-bin,
-# cpio and zstd.
+# <out>/lock left to read. Given a date of a snapshot, it builds from that one instead and compares no
+# packages: the weekly build and the release build do. Runs as root on Ubuntu, with mmdebstrap,
+# squashfs-tools, cryptsetup-bin, cpio and zstd.
 set -eu
 
-test $# = 1 || { echo "usage: build.sh <out>" >&2; exit 2; }
+test $# = 1 || test $# = 2 || { echo "usage: build.sh <out> [<snapshot>]" >&2; exit 2; }
 test "$(id -u)" = 0 || { echo "build.sh: must run as root" >&2; exit 1; }
 umask 022
 
@@ -22,14 +26,21 @@ here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 mkdir -p "$1"
 out=$(cd "$1" && pwd)
-test ! -e "$out/macos" && test ! -e "$out/windows" || { echo "build.sh: $out already holds a build" >&2; exit 1; }
+test ! -e "$out/macos" && test ! -e "$out/windows" && test ! -e "$out/source" || { echo "build.sh: $out already holds a build" >&2; exit 1; }
 work=$(mktemp -d "$out/work.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 # mmdebstrap's apt reads these folders as its own user.
 chmod 755 "$work"
 
 arch=$(dpkg --print-architecture)
-snapshot=$(cat "$here/snapshot")
+snapshot=${2:-$(cat "$here/snapshot")}
+# The whole value: grep would pass one whose first line alone is a date.
+d='[0-9]'
+# shellcheck disable=SC2254
+case $snapshot in
+$d$d$d$d$d$d$d$d'T'$d$d$d$d$d$d'Z') ;;
+*) echo "build.sh: $snapshot is no date of a snapshot" >&2; exit 2 ;;
+esac
 export LC_ALL=C.UTF-8 TZ=UTC
 SOURCE_DATE_EPOCH=$(date -u -d "$(echo "$snapshot" | sed -E 's/^(....)(..)(..)T(..)(..)(..)Z$/\1-\2-\3 \4:\5:\6/')" +%s)
 export SOURCE_DATE_EPOCH
@@ -40,6 +51,7 @@ root=$work/root
 mmdebstrap --mode=root --variant=apt --format=directory --architectures="$arch" \
 	--aptopt='Acquire::Check-Valid-Until "false"' \
 	--aptopt='APT::Install-Recommends "false"' \
+	--aptopt='Acquire::Retries "5"' \
 	--dpkgopt='path-exclude=/usr/share/man/*' \
 	--dpkgopt='path-exclude=/usr/share/locale/*' \
 	--dpkgopt='path-exclude=/usr/share/doc/*' \
@@ -120,7 +132,7 @@ macos() {
 	install -m 644 /dev/null "$system/etc/fstab"
 	cp "$system/usr/share/systemd/tmp.mount" "$system/etc/systemd/system/tmp.mount"
 	systemctl --root="$system" enable tmp.mount systemd-networkd.service systemd-resolved.service \
-		garam-linux-bridge.socket garam-resolv.path garam-resolv.service
+		garam-linux-bridge.socket garam-resolv.path garam-resolv.service garam-clock.service
 	ln -s ../run/garam-resolv.conf "$system/etc/resolv.conf"
 
 	# The modules the system is opened with: busybox does not read zstd, so the initial RAM disk has
@@ -205,12 +217,35 @@ windows() {
 		zstd -q -19 -T1 >"$dir/system.tar.zst"
 }
 
+# The licences go out with the packages, and say where each one's source is had (ADR-0487).
+sources_of() {
+	dir=$out/source
+	mkdir "$dir"
+	licenses=$work/licenses
+	mkdir -p "$licenses/usr/share"
+	cp -a "$root/usr/share/common-licenses" "$licenses/usr/share/"
+	(cd "$root" && find usr/share/doc -name copyright -print0 | sort -z | xargs -0 cp -a --parents -t "$licenses")
+	# The kernel and its modules are unpacked, not installed, and are not in the root.
+	(cd "$kroot" && find usr/share/doc -name copyright -print0 | sort -z | xargs -0 cp -a --parents -t "$licenses")
+	tar -C "$licenses" --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$SOURCE_DATE_EPOCH" \
+		--mode='u+rwX,go+rX,go-w' --format=posix --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
+		-cf - . | zstd -q -19 -T1 >"$dir/licenses.tar.zst"
+	{
+		echo "# The sources of the Ubuntu packages this system is made of. Each line is: package version"
+		echo "# source source-version [what else was built in]. The files of a source are at"
+		echo "#   ${SOURCES:?build.sh: SOURCES is unset}/<source>/<source-version, its : written _>/"
+		echo "# and <source>_<source-version without its epoch>.dsc there names the others."
+		cat "$work/sources"
+	} >"$dir/sources"
+}
+
 macos
 windows
-(cd "$out" && sha256sum macos/* windows/*)
+sources_of
+(cd "$out" && sha256sum macos/* windows/* source/*)
 du -b "$out"/macos/* "$out"/windows/*
 # Last, so that a build whose packages moved still shows what else is wrong with it.
-diff -u "$here/lock-$arch" "$out/lock" || {
+test $# = 2 || diff -u "$here/lock-$arch" "$out/lock" || {
 	echo "build.sh: the packages are not those of lock-$arch" >&2
 	exit 1
 }

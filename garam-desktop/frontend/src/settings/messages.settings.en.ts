@@ -318,7 +318,7 @@ export const settingsEn = {
     "{name} {why}, so an outside request cannot be chosen.",
   "automations.unableWhy.subscription": "runs on a subscription",
   "automations.unableWhy.organization": "is in an organization",
-  "automations.unableWhy.developerMode": "developer mode is on",
+  "automations.unableWhy.developerMode": "isolation is off",
   "automations.unableWhy.unisolated": "runs without isolation",
   "automations.unableSignedOut": "Sign in to garam to use outside requests.",
   "automations.unable.subscription":
@@ -326,7 +326,7 @@ export const settingsEn = {
   "automations.unable.organization":
     "Organization bots take no outside requests",
   "automations.unable.developerMode":
-    "No outside requests while developer mode is on",
+    "No outside requests while isolation is off",
   "automations.unable.unisolated":
     "A bot without isolation takes no outside requests",
   "automations.unable.signedOut": "Sign in to garam to use this",
@@ -512,7 +512,7 @@ export const settingsEn = {
   "prefs.device": "This device",
   "remote.use": "Use from other devices",
   "remote.useDetail":
-    "While this PC is on and garam is running, the devices you allow chat with its bots",
+    "While this PC is on and garam is running, the devices you allow chat with its bots. A Mac or Windows PC cannot turn it on",
   "remote.thisPC": "This PC",
   "remote.addedBy": "Allowed on {by}, {date}",
   "remote.added": "Allowed {date}",
@@ -643,7 +643,6 @@ export const settingsEn = {
   "prefs.copyFailed": "Couldn’t copy",
   "prefs.updates": "Updates",
   "prefs.daemon": "garam bot service",
-  "prefs.developer": "Developer mode",
   "prefs.notifyChats": "Chats",
   "prefs.notifyFaults": "Bot problems",
   "prefs.leaveOrganization": "Leave the organization",

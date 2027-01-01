@@ -86,6 +86,7 @@ type Session struct {
 	nonces   nonces
 	bots     botTokens
 	renewals renewals
+	refused  refusals
 	// RenewLimit is how long a refresh may take; renewLimit where zero.
 	RenewLimit time.Duration
 	// SlowDown is what a slow_down adds to the polling interval.
@@ -129,7 +130,8 @@ func (s *Session) SignedIn(ctx context.Context) (*platformsdk.ClientWithResponse
 	if err != nil {
 		return nil, err
 	}
-	client, err := platformsdk.NewClientWithResponses(s.APIBase(), platformsdk.WithHTTPClient(s.HTTP),
+	client, err := platformsdk.NewClientWithResponses(s.APIBase(),
+		platformsdk.WithHTTPClient(dropDoer{next: s.HTTP, drop: func() { s.drop(bearer) }}),
 		platformsdk.WithRequestEditorFn(func(_ context.Context, req *http.Request) error {
 			req.Header.Set("Authorization", "Bearer "+bearer)
 			return nil
@@ -143,6 +145,54 @@ func (s *Session) SignedIn(ctx context.Context) (*platformsdk.ClientWithResponse
 func (s *Session) notSignedIn() error {
 	return errorx.New(errorx.KindUnauthenticated,
 		fmt.Sprintf("not signed in to %s; %s", s.Endpoint, s.App.SignIn))
+}
+
+// dropApart is the least time between two access tokens dropped for
+// being refused, so that a path that refuses every one spends no refresh
+// token at each call.
+const dropApart = time.Minute
+
+// refusals is when an access token was last dropped.
+type refusals struct {
+	mu sync.Mutex
+	at time.Time
+}
+
+// drop forgets an access token that garam refused while it had time
+// left, so that the next call renews: the refresh says whether the
+// session is over. It is a no-op where the token was renewed since, and
+// where the file could not be written the next refusal tries again.
+func (s *Session) drop(bearer string) {
+	s.refused.mu.Lock()
+	defer s.refused.mu.Unlock()
+	now := s.Now()
+	if now.Sub(s.refused.at) < dropApart {
+		return
+	}
+	dropped := false
+	err := s.Store.Update(func(f *File) (bool, error) {
+		e := f.Endpoints[s.Endpoint]
+		if e == nil || e.AccessToken != bearer {
+			return false, nil
+		}
+		e.AccessToken, dropped = "", true
+		return true, nil
+	})
+	if dropped && err == nil {
+		s.refused.at = now
+	}
+}
+
+// Ended says whether garam ended the session, which the person did not
+// do here, so that they are told why they are asked to sign in.
+func (s *Session) Ended() (bool, error) {
+	var ended bool
+	err := s.Store.Update(func(f *File) (bool, error) {
+		e := f.Endpoints[s.Endpoint]
+		ended = e != nil && e.Ended
+		return false, nil
+	})
+	return ended, err
 }
 
 // renewLimit bounds a refresh, which holds the lock every other call of
@@ -219,6 +269,7 @@ func (s *Session) Bearer(ctx context.Context) (string, error) {
 			s.renewals.under.Done()
 		}
 	}()
+	var over error
 	err := s.Store.UpdateContext(ctx, func(f *File) (bool, error) {
 		e := f.Endpoints[s.Endpoint]
 		now := s.Now()
@@ -234,11 +285,21 @@ func (s *Session) Bearer(ctx context.Context) (string, error) {
 		}
 		started = true
 		if err := s.renew(ctx, e, now); err != nil {
+			// garam refused the token: the entry says so from now on.
+			// An entry with no device key is refused without asking,
+			// since the issuer would answer the same.
+			if errorx.IsKind(err, errorx.KindUnauthenticated) {
+				e.Ended, e.AccessToken, over = true, "", err
+				return true, nil
+			}
 			return false, err
 		}
 		access = e.AccessToken
 		return true, nil
 	})
+	if err == nil {
+		err = over
+	}
 	return access, err
 }
 
@@ -302,6 +363,7 @@ func keep(e *Entry, t *platformsdk.SessionToken, now time.Time) {
 	e.AccessToken, e.AccessExpiresAt = t.AccessToken, now.Add(time.Duration(t.ExpiresIn)*time.Second)
 	e.RefreshToken = t.RefreshToken
 	e.RefreshExpiresAt = now.Add(time.Duration(t.RefreshTokenExpiresIn) * time.Second)
+	e.Ended = false
 }
 
 // unexpected is an answer of the token endpoints no other case reads.

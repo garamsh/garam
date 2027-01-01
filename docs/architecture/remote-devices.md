@@ -3,12 +3,14 @@
 How an owner talks with the bots of their PC from another PC's app and
 from the phone app.
 
-**Almost nothing here is built, and nothing is in a released app.** What
-a PC does as one of the devices is in `garam-desktop/internal/remote/`
+**The phone app is not released.** What a PC does as one of the devices
+is in `garam-desktop/internal/remote/`
 ([desktop-hub.md](./desktop-hub.md)), over the format in `lib/remote/`:
 its keys, the list it follows, and as the host the chats it gives and
-the words it takes. Only a build made to try it starts it, which no
-release is, and no screen turns it on. The rest is the direction
+the words it takes. A released Linux app holds it and shows it only to
+an account that garam offers it to
+([ADR-0488](./adr/0488-a-release-holds-remote-use-garams-answer-says-who-uses-it-and-no-answer-is-a-no.md));
+it cannot be turned on on a Mac or on Windows. The rest is the direction
 these two give:
 [ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
 and, for bots without isolation,
@@ -50,7 +52,9 @@ format names no browser.
   are the owner's chat and start their turn once the PC has read all
   that waited.
 - **A message a bot wants to send is approved for the moment alone,**
-  against a value the host gave for it.
+  against a value the host gave for it. Another PC's app approves none:
+  its chat says on which PC to allow it, and shows neither what would be
+  sent nor to whom.
 - **A viewer keeps a sealed copy of the latest messages** to open at
   once. The host's record is the one that counts.
 - **The phone's Home is a view.** What waits for the owner and what the
@@ -70,7 +74,8 @@ format names no browser.
 - **A bot without isolation is known at its PC alone.** The host tells
   no device of it, answers a request that names it as one for a bot that
   never was, and withdraws its chats from the devices as isolation is
-  turned off. What was said meanwhile stays on the PC. garam's record
+  turned off. Once it is on again, what was said meanwhile, and before
+  it was turned off, stays on the PC. garam's record
   of the bot is deleted. Isolation is turned off and on at that PC
   alone.
 - **What began on another device or by another PC's letter never reaches

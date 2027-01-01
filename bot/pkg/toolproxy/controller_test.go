@@ -38,6 +38,8 @@ type memorySink struct {
 type sinkCall struct {
 	bot        toolproxy.Bot
 	tool, name string
+	run        string
+	way        bool
 	arguments  json.RawMessage
 }
 
@@ -49,7 +51,7 @@ func (s *memorySink) ControllerTools(_ context.Context, bot toolproxy.Bot, tool 
 	return s.list, nil
 }
 
-func (s *memorySink) CallControllerTool(_ context.Context, bot toolproxy.Bot, tool, name string, arguments json.RawMessage) (daemon.ToolAnswer, error) {
+func (s *memorySink) CallControllerTool(ctx context.Context, bot toolproxy.Bot, tool, name string, arguments json.RawMessage) (daemon.ToolAnswer, error) {
 	if _, err := s.ControllerTools(context.Background(), bot, tool); err != nil {
 		return daemon.ToolAnswer{}, err
 	}
@@ -57,7 +59,8 @@ func (s *memorySink) CallControllerTool(_ context.Context, bot toolproxy.Bot, to
 		return daemon.ToolAnswer{}, toolproxy.ErrUnknownTool
 	}
 	s.mu.Lock()
-	s.calls = append(s.calls, sinkCall{bot: bot, tool: tool, name: name, arguments: arguments})
+	run, way := toolproxy.CallRun(ctx)
+	s.calls = append(s.calls, sinkCall{bot: bot, tool: tool, name: name, run: run, way: way, arguments: arguments})
 	s.mu.Unlock()
 	var args struct {
 		Text string `json:"text"`

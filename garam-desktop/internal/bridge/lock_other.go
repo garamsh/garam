@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-const alone, together = 0, 1
+const alone, together, itself = 0, 1, 0
 
 // tryLock locks nothing: a distribution of WSL goes on for a while after
 // the process that held it, so a lock of that process says nothing.

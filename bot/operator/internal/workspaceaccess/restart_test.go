@@ -25,11 +25,7 @@ const (
 // key pins stores keep.
 func (h *harness) restarted(stores keypins.Stores, ago time.Duration) *harness {
 	h.t.Helper()
-	again := newHarness(h.t, options{pins: stores, bindingFresh: time.Nanosecond, startedAgo: ago})
-	again.api.key = h.api.key
-	again.api.pods = h.api.pods
-	again.namespaces.bots = h.namespaces.bots
-	return again
+	return newHarness(h.t, options{pins: stores, bindingFresh: time.Nanosecond, startedAgo: ago, after: h})
 }
 
 // of is p calling h's service.

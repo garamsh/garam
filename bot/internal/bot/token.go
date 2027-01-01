@@ -73,6 +73,8 @@ type TokenSource struct {
 	obtainedAt time.Time
 	expiresAt  time.Time
 	stale      bool
+	// obtained is closed as the next token is obtained, nil while nobody waits for it.
+	obtained chan struct{}
 	// htu and nonce are what the connector last answered to sign a proof with, htu the controller's
 	// token endpoint.
 	htu, nonce string
@@ -127,6 +129,17 @@ func (s *TokenSource) Refused(token string) {
 	case s.renew <- struct{}{}:
 	default:
 	}
+}
+
+// Obtained is a channel closed once a token is obtained after this call.
+func (s *TokenSource) Obtained() <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.obtained == nil {
+		s.obtained = make(chan struct{})
+	}
+
+	return s.obtained
 }
 
 // Status answers when the token was obtained and expires, and whether the latest attempt failed.
@@ -205,6 +218,10 @@ func (s *TokenSource) obtain(ctx context.Context) (time.Duration, error) {
 			lifetime := time.Duration(answer.expiresIn) * time.Second
 			s.mu.Lock()
 			s.token, s.obtainedAt, s.expiresAt = answer.token, obtained, obtained.Add(lifetime)
+			if s.obtained != nil {
+				close(s.obtained)
+				s.obtained = nil
+			}
 			s.mu.Unlock()
 			return lifetime * 2 / 3, nil
 		}

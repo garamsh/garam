@@ -46,6 +46,7 @@ Map<String, Object?> _question(
 };
 
 FakeApi _api([Map<String, Object?> over = const {}]) => FakeApi()
+  ..answer('GET /v1/me', {'grn': 'me'})
   ..answer(_task, _body(over))
   ..answer(_questions, {'questions': []});
 

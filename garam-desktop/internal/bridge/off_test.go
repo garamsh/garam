@@ -204,3 +204,23 @@ func TestAlone_LeavesNoProcessNumberBehind(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, found)
 }
+
+// What one holder was told is not said of the next, and nothing is said of
+// one that is gone.
+func TestEnding_IsSaidOfTheHolderThatWasToldAlone(t *testing.T) {
+	f := bridge.Folder(folder(t))
+	release, err := f.Alone(t.Context())
+	require.NoError(t, err)
+	assert.False(t, f.Ending())
+	require.NoError(t, f.Ends(os.Getpid()+1))
+	assert.False(t, f.Ending(), "another was told")
+	require.NoError(t, f.Ends(os.Getpid()))
+	assert.True(t, f.Ending())
+	require.NoError(t, release())
+	assert.False(t, f.Ending())
+
+	release, err = f.Alone(t.Context())
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, release()) }()
+	assert.False(t, f.Ending(), "of the same number")
+}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -31,6 +32,39 @@ var (
 	another = time.Second
 )
 
+// endingName is the file in a Folder that says which holder was told to
+// end.
+const endingName = "holder.ending"
+
+// Ends keeps in f that the holder pid was told to end: it is there a while
+// longer, ending its Linux.
+func (f Folder) Ends(pid int) error {
+	if err := Ours(string(f), 0o077); err != nil {
+		return fmt.Errorf("the folder of the holder's lock: %w", err)
+	}
+	file, err := f.open(endingName, os.O_CREATE|os.O_WRONLY)
+	if err != nil {
+		return err
+	}
+	return errors.Join(names(file, strconv.Itoa(pid)), file.Close())
+}
+
+// Ending says whether the holder of f was told to end. One that is gone is
+// not ending.
+func (f Folder) Ending() bool {
+	pid, there := f.Holder()
+	if !there || pid == 0 {
+		return false
+	}
+	file, err := f.open(endingName, os.O_RDONLY)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = file.Close() }()
+	said, err := io.ReadAll(io.LimitReader(file, 20))
+	return err == nil && string(said) == strconv.Itoa(pid)
+}
+
 // ErrRuns is a Linux that runs already, whoever holds it.
 var ErrRuns = errors.New("garam's Linux runs already")
 
@@ -46,6 +80,10 @@ func (f Folder) Alone(ctx context.Context) (release func() error, err error) {
 	file, err := f.lock(waiting, holderName)
 	if err != nil {
 		return nil, fmt.Errorf("lock that garam's Linux has a holder: %w", err)
+	}
+	// What was said of one before is not said of this one.
+	if err := os.Remove(filepath.Join(string(f), endingName)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("lock that garam's Linux has a holder: %w", errors.Join(err, file.Close()))
 	}
 	// Whoever ends the holder reads which process it is.
 	if err := names(file, strconv.Itoa(os.Getpid())); err != nil {

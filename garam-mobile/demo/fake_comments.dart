@@ -15,13 +15,48 @@ class FakeComments implements CommentsPort {
       // All of a task's comments, as its own screen reads them.
       (place.task && place.comment == null ? demoTaskTalk(place.id) : demoTalk);
 
+  /// Every reply, change and deletion asked for.
+  final written = <(String, Object?)>[];
+
+  /// Set to make the next write fail.
+  Exception? unwritten;
+
+  /// Whom a reply on a page can call.
+  List<Mentionable> callable = const [];
+
+  /// The names a reply answers as not told.
+  List<String> unreached = const [];
+
+  void _write(String what, Object? with_) {
+    written.add((what, with_));
+    final error = unwritten;
+    if (error != null) {
+      unwritten = null;
+      throw error;
+    }
+  }
+
   @override
-  Future<void> reply(
+  Future<List<String>> reply(
     CommentPlace place,
     CommentTalk talk,
     String body, {
     required String id,
-  }) async {}
+  }) async {
+    _write('reply', body);
+    return unreached;
+  }
+
+  @override
+  Future<void> change(CommentPlace place, String comment, String body) async =>
+      _write('change', (comment, body));
+
+  @override
+  Future<void> delete(CommentPlace place, String comment) async =>
+      _write('delete', comment);
+
+  @override
+  Future<List<Mentionable>> mentionable(CommentPlace place) async => callable;
 }
 
 Said _said(

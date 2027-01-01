@@ -1737,6 +1737,34 @@ developer-mode on|off` under a polkit action of its own, which asks
   exits with no failure, so macOS does not start it again for it. The app
   tells it to end only where the process number it left is of its
   program, and waits longer than the Linux has to end in order.
+- **A Mac that can hold that Linux is joined to it from the start**
+  (ADR-0477): Apple silicon with 8 GiB of memory or more. The app's
+  daemon client and the gateway it follows are those of the Linux from
+  the start, and neither is asked while the Mac has no disk and no holder
+  of one, which keeps the secrets and the screens as on a Mac that holds
+  none. A removal that has not ended may have left either. No path of the
+  gateway sets one up: a secret, a site's address, an app connection and
+  taking back all pass the same check. The bots are here
+  from the first answer of the Linux's daemon until all of it is removed,
+  and the page follows each change without the app being opened again. A
+  Linux that stops is still here, as a daemon that is down is. At its
+  start the app starts one that was set up and no other, and quitting
+  tells it to end without waiting.
+- **What was revoked and cannot be taken back ends the Linux.** The app
+  counts it so where the Linux's gateway refuses the change or does not
+  answer, whatever step of the change met that: the key, the table, the
+  list of model keys, a full disk. It is asked again for a minute, which
+  is the bots' time to end what they do, and then the Linux is ended, and
+  started anew where one is still set up. The holder has no way to cut the
+  Linux's network while it runs, so what was revoked can be used for that
+  minute and for the order in which the Linux ends: at most the four
+  minutes the holder waits before it forces the machine off. A Linux that
+  did not end is tried again every 30 seconds, and the setup says so
+  meanwhile.
+- **A holder that is ending says so.** It leaves a mark beside its lock,
+  and an app that is opened meanwhile waits for it to be gone before it
+  opens another, showing the Linux as starting. A setup that is cancelled
+  or an app that quits while a holder is being opened has that holder end.
 - **Decided, not built:** macOS has a signed and notarized app in a disk
   image, which updates itself, and Windows an MSIX package in the
   Microsoft Store, which updates it. Neither carries the Linux bots work

@@ -19,6 +19,9 @@ type Files struct {
 	Disks, Systems string
 	// Key removes the key of the logins.
 	Key interface{ Remove() error }
+	// Forget removes what the app keeps of what it gave the Linux, where it
+	// is set.
+	Forget func() error
 }
 
 // Work and Logins are the two disks (folders.Linux).
@@ -134,6 +137,11 @@ func (f Files) remove() error {
 	}
 	if err := f.Key.Remove(); err != nil {
 		return err
+	}
+	if f.Forget != nil {
+		if err := f.Forget(); err != nil {
+			return err
+		}
 	}
 	// What was left half made, and the person's choice of the login item.
 	left, err := filepath.Glob(filepath.Join(f.Disks, ".new-*"))

@@ -34,7 +34,7 @@ class _Comments extends FakeComments {
   }
 
   @override
-  Future<void> reply(
+  Future<List<String>> reply(
     CommentPlace place,
     CommentTalk talk,
     String body, {
@@ -42,6 +42,7 @@ class _Comments extends FakeComments {
   }) async {
     if (unsent case final error?) throw error;
     replies.add(body);
+    return unreached;
   }
 }
 

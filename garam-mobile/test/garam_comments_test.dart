@@ -139,6 +139,7 @@ void main() {
       'by': {'id': 'g', 'name': '박서연', 'bot': false},
     };
     final api = FakeApi()
+      ..answer('GET /v1/me', {'grn': 'me'})
       ..on['GET $_taskComments'] = (path, _) =>
           path.queryParameters['pageToken'] == null
           ? (
@@ -174,7 +175,9 @@ void main() {
           'by': {'id': 'g', 'name': '박서연', 'bot': false},
         },
     ];
-    final api = FakeApi()..answer('GET $_taskComments', {'comments': all});
+    final api = FakeApi()
+      ..answer('GET /v1/me', {'grn': 'me'})
+      ..answer('GET $_taskComments', {'comments': all});
     final talk = await GaramComments(api.call).read(_task);
     expect([for (final said in talk.said) said.outside], [true, true, false]);
   });

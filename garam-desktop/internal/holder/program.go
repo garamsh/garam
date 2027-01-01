@@ -74,6 +74,13 @@ func (p *Program) Run(ctx context.Context) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, release()) }()
+	// An app that opens while the Linux ends in order waits for this one.
+	stop := context.AfterFunc(ctx, func() {
+		if err := p.Holder.Folder.Ends(os.Getpid()); err != nil {
+			p.Holder.Log.Warn("it is not said that the holder of garam's Linux ends", "error", err)
+		}
+	})
+	defer stop()
 	if p.Began != nil {
 		if err := p.Began(); err != nil {
 			return err

@@ -427,8 +427,21 @@ func (b botTasks) Read(ctx context.Context, id string) (tasktool.Detail, error) 
 	if err != nil {
 		return tasktool.Detail{}, err
 	}
+	out, err := taskDetail(ctx, api, org, t)
+	if err != nil {
+		return tasktool.Detail{}, err
+	}
+	out.Links = b.previews(ctx, t.Links)
+	return out, nil
+}
+
+// taskDetail is t with its latest moves, its questions and comments, and
+// without what its links lead to.
+func taskDetail(
+	ctx context.Context, api *platformsdk.ClientWithResponses, org string, t platformsdk.Task,
+) (tasktool.Detail, error) {
 	size := platformsdk.PageSize(movesRead)
-	moves, err := api.ListTaskMovesWithResponse(ctx, org, id, &platformsdk.ListTaskMovesParams{PageSize: &size})
+	moves, err := api.ListTaskMovesWithResponse(ctx, org, t.Id, &platformsdk.ListTaskMovesParams{PageSize: &size})
 	if err != nil {
 		return tasktool.Detail{}, errorx.Wrap(err, "read what happened to the task", errorx.KindUnavailable)
 	}
@@ -444,13 +457,12 @@ func (b botTasks) Read(ctx context.Context, id string) (tasktool.Detail, error) 
 	}
 	// garam answers the latest first.
 	slices.Reverse(out.Moves)
-	if out.Questions, err = questionsOf(ctx, api, org, id); err != nil {
+	if out.Questions, err = questionsOf(ctx, api, org, t.Id); err != nil {
 		return tasktool.Detail{}, err
 	}
-	if out.Comments, out.MoreComments, err = commentsOf(ctx, api, org, id); err != nil {
+	if out.Comments, out.MoreComments, err = commentsOf(ctx, api, org, t.Id); err != nil {
 		return tasktool.Detail{}, err
 	}
-	out.Links = b.previews(ctx, t.Links)
 	return out, nil
 }
 
@@ -491,19 +503,30 @@ func (b botTasks) previews(ctx context.Context, links []string) []tasktool.Link 
 	if len(links) == 0 {
 		return nil
 	}
-	out := make([]tasktool.Link, 0, len(links))
 	api, a, err := b.as(ctx, b.bot, actionTaskRead, actionDocumentRead)
 	var resp *platformsdk.PreviewLinksResponse
 	if err == nil {
 		resp, err = api.PreviewLinksWithResponse(ctx, a.Organization, platformsdk.LinkPreviewRequest{Links: links})
 	}
 	if err != nil || resp.JSON200 == nil {
-		for _, l := range links {
-			out = append(out, tasktool.Link{ID: l, State: "unavailable"})
-		}
-		return out
+		return unavailable(links)
 	}
-	for _, p := range resp.JSON200.Previews {
+	return linksOf(resp.JSON200.Previews)
+}
+
+// unavailable is links that have no preview.
+func unavailable(links []string) []tasktool.Link {
+	var out []tasktool.Link
+	for _, l := range links {
+		out = append(out, tasktool.Link{ID: l, State: "unavailable"})
+	}
+	return out
+}
+
+// linksOf is links as their previews tell of them.
+func linksOf(previews []platformsdk.LinkPreview) []tasktool.Link {
+	var out []tasktool.Link
+	for _, p := range previews {
 		out = append(out, tasktool.Link{ID: p.Link, State: string(p.State), Kind: text(p.Kind), Title: text(p.Title)})
 	}
 	return out
@@ -596,7 +619,14 @@ func (b botTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (ta
 	if err != nil {
 		return tasktool.Task{}, err
 	}
-	resp, err := api.MoveTaskWithResponse(ctx, a.Organization, id, platformsdk.TaskMoveDraft{
+	return routeMove(ctx, api, a.Organization, id, d)
+}
+
+// routeMove makes the move d on a task by the task routes.
+func routeMove(
+	ctx context.Context, api *platformsdk.ClientWithResponses, org, id string, d tasktool.MoveDraft,
+) (tasktool.Task, error) {
+	resp, err := api.MoveTaskWithResponse(ctx, org, id, platformsdk.TaskMoveDraft{
 		Move: platformsdk.TaskMoveKind(d.Move), Over: d.Over, To: optional(d.To), Note: optional(d.Note),
 		Ask: taskAskOf(d.Ask),
 	})

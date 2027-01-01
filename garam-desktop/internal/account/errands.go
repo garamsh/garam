@@ -183,11 +183,15 @@ func (e Errands) Restart(ctx context.Context, id string, run int) error {
 // Question implements errand.Garam. It is the person who reads it: a run
 // that asked may read nothing more.
 func (e Errands) Question(ctx context.Context, one errand.Errand) (string, error) {
-	t, err := e.bots.Client.OrgTask(ctx, one.Org, one.Page)
-	if err != nil || t.Errand == nil || t.Errand.ID != one.ID || t.Errand.Question == nil {
+	api, err := e.bots.Client.session.SignedIn(ctx)
+	if err != nil {
 		return "", err
 	}
-	return t.Errand.Question.ID, nil
+	t, err := fetchTask(ctx, api, one.Org, one.Page)
+	if err != nil || t.Errand == nil || t.Errand.Id != one.ID || t.Errand.Question == nil {
+		return "", err
+	}
+	return t.Errand.Question.Id, nil
 }
 
 // Bots implements errand.Garam.
@@ -280,30 +284,48 @@ func (r errandRun) HandBack(ctx context.Context, h errand.HandBack) error {
 	return r.ended(resp.HTTPResponse, resp.Body)
 }
 
-// Task implements errand.Cowork.
+// Task implements errand.Cowork. The task is read before what happened
+// to it, so a move made between the two leaves the bot an over that is
+// refused.
 func (r errandRun) Task(ctx context.Context) (tasktool.Detail, *errand.Asked, error) {
-	api, err := r.as(ctx, actionDocumentRead)
+	api, err := r.as(ctx, actionTaskRead)
 	if err != nil {
 		return tasktool.Detail{}, nil, err
 	}
-	p, t, err := taskPage(ctx, api, r.errand.Org, r.errand.Page)
+	org, id := r.errand.Org, r.errand.Page
+	t, err := fetchTask(ctx, api, org, id)
 	if err != nil {
 		return tasktool.Detail{}, nil, err
 	}
+	out, err := taskDetail(ctx, api, org, t)
+	if err != nil {
+		return tasktool.Detail{}, nil, err
+	}
+	out.Links = errandLinks(t)
 	// What the bot before asked is that errand's.
 	if t.Errand == nil || t.Errand.Id != r.errand.ID || t.Errand.Question == nil {
-		return p, nil, nil
+		return out, nil, nil
 	}
 	asked := askedOwner(*t.Errand.Question)
-	return p, &asked, nil
+	return out, &asked, nil
+}
+
+// errandLinks is what the task links as an errand's token is answered
+// it: its own read of the task carries the previews, and a link with
+// none is told as unavailable.
+func errandLinks(t platformsdk.Task) []tasktool.Link {
+	if t.Previews == nil {
+		return unavailable(t.Links)
+	}
+	return linksOf(*t.Previews)
 }
 
 // askedOwner is a question on an errand, with garam's own words for one
 // that has none of the bot's.
-func askedOwner(q platformsdk.CoworkErrandQuestion) errand.Asked {
+func askedOwner(q platformsdk.TaskErrandQuestion) errand.Asked {
 	out := errand.Asked{
 		Kind: errand.Kind(q.Kind), Skill: text(q.Skill),
-		Question: tasktool.Question{ID: q.Id, Text: text(q.Text), By: orgPerson(q.By), At: q.At},
+		Question: tasktool.Question{ID: q.Id, Text: text(q.Text), By: taskPerson(q.By), At: q.At},
 	}
 	if q.Length != nil {
 		out.Length = *q.Length
@@ -326,12 +348,12 @@ func askedOwner(q platformsdk.CoworkErrandQuestion) errand.Asked {
 		}
 	}
 	if a := q.Answer; a != nil {
-		by := orgPerson(a.By)
+		by := taskPerson(a.By)
 		by.Standing = tasktool.StandingOwner
 		answer := tasktool.Answer{Button: a.Button, Label: text(a.Label), Words: text(a.Words), By: by, At: a.At}
 		if a.Press != nil {
 			answer.Words = "They started you again."
-			if *a.Press == platformsdk.CoworkErrandLet {
+			if *a.Press == platformsdk.TaskErrandPressedLet {
 				out.Let = true
 				answer.Words = "They let you."
 			}
@@ -343,11 +365,11 @@ func askedOwner(q platformsdk.CoworkErrandQuestion) errand.Asked {
 
 // Move implements errand.Cowork.
 func (r errandRun) Move(ctx context.Context, d tasktool.MoveDraft) (tasktool.Task, error) {
-	api, err := r.as(ctx, actionDocumentWrite)
+	api, err := r.as(ctx, actionTaskWrite)
 	if err != nil {
 		return tasktool.Task{}, err
 	}
-	return moveTask(ctx, api, r.errand.Org, r.errand.Page, d)
+	return routeMove(ctx, api, r.errand.Org, r.errand.Page, d)
 }
 
 // childrenRead is how many of a page's children are read.

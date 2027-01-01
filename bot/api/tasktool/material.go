@@ -93,6 +93,20 @@ type (
 var linkShape = regexp.MustCompile(`^(grn:[a-z0-9-]{1,100}/iam/document/[A-Za-z0-9_-]{1,100}(#(block|comment|message)=[A-Za-z0-9_-]{1,100})?|` +
 	`(page|room|comment|mail|org-mail|message)(/[A-Za-z0-9_-]{1,100}){1,2})$`)
 
+// PageOf is the page a tool was given, by its ID or by a link to it as
+// a task or a question answers one: page/<id>, or the page's GRN, either
+// with a place in it. An ID is answered as it is.
+func PageOf(given string) string {
+	link, _, _ := strings.Cut(given, "#")
+	if page, ok := strings.CutPrefix(link, "page/"); ok {
+		return page
+	}
+	if _, page, ok := strings.Cut(link, "/iam/document/"); ok {
+		return page
+	}
+	return given
+}
+
 // material is one thing somebody wrote, quoted. What says which: a title, a text, a comment, a
 // link's title, the note of a move, a question, an answer or a person's name.
 type material struct {

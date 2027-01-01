@@ -52,6 +52,11 @@ func (r *run) Call(ctx context.Context, name string, arguments json.RawMessage) 
 		return hubtool.Answer{}, errRunOver
 	}
 	a, err := r.call(ctx, name, arguments)
+	// An answer that was lost is not a failure: done again, a new page
+	// would be two.
+	if errors.Is(err, hubtool.ErrUnsure) {
+		err = fmt.Errorf("it is not known whether this was done: read before trying again: %w", err)
+	}
 	if errors.Is(err, ErrAsked) || errors.Is(err, ErrOver) {
 		r.settle()
 		return hubtool.Answer{}, errors.Join(err, errRunOver)
@@ -209,6 +214,7 @@ func (r *run) askToRead(ctx context.Context, arguments json.RawMessage) (hubtool
 	if err := decode(arguments, &a); err != nil {
 		return hubtool.Answer{}, err
 	}
+	a.Page = tasktool.PageOf(a.Page)
 	if a.Page == "" || strings.TrimSpace(a.Why) == "" {
 		return hubtool.Answer{}, fmt.Errorf("%w: name the page and what you need it for", tasktool.ErrArguments)
 	}
@@ -234,6 +240,7 @@ func (r *run) readPage(ctx context.Context, arguments json.RawMessage) (hubtool.
 	if err := decode(arguments, &a); err != nil {
 		return hubtool.Answer{}, err
 	}
+	a.Page = tasktool.PageOf(a.Page)
 	if a.Page == "" {
 		return hubtool.Answer{}, fmt.Errorf("%w: page is missing", tasktool.ErrArguments)
 	}
@@ -292,11 +299,13 @@ func (r *run) createPage(ctx context.Context, arguments json.RawMessage) (hubtoo
 	if err := decode(arguments, &a); err != nil {
 		return hubtool.Answer{}, err
 	}
+	a.Parent = tasktool.PageOf(a.Parent)
 	if strings.TrimSpace(a.Title) == "" {
 		return hubtool.Answer{}, fmt.Errorf("%w: title is missing", tasktool.ErrArguments)
 	}
+	// A task is no page, so none goes under it (ADR-0475 decision 18).
 	if a.Parent == "" {
-		a.Parent = r.workspace.Page
+		return hubtool.Answer{}, fmt.Errorf("%w: parent is missing", tasktool.ErrArguments)
 	}
 	if err := r.may(ctx, a.Title, a.Body); err != nil {
 		return hubtool.Answer{}, err
@@ -319,6 +328,7 @@ func (r *run) editPage(ctx context.Context, arguments json.RawMessage) (hubtool.
 	if err := decode(arguments, &a); err != nil {
 		return hubtool.Answer{}, err
 	}
+	a.Page = tasktool.PageOf(a.Page)
 	if a.Page == "" || len(a.Changes) == 0 {
 		return hubtool.Answer{}, fmt.Errorf("%w: name the page and its changes", tasktool.ErrArguments)
 	}

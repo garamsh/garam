@@ -32,7 +32,9 @@ export function Confirm({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription className="whitespace-pre-line">
+          {/* One line of the words to each line: balancing them beside a line
+              break leaves a narrow column in WebKit. */}
+          <AlertDialogDescription className="whitespace-pre-line text-wrap md:text-wrap">
             {about}
           </AlertDialogDescription>
         </AlertDialogHeader>

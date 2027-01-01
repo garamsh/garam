@@ -136,8 +136,8 @@ func setupOf(t *testing.T) (*Setup, *pc) {
 	p := &pc{key: true}
 	s := &Setup{
 		Systems: p, Holding: p,
-		Login: &Login{Item: p, Off: filepath.Join(dir, "login.off")},
-		Files: Files{Folder: bridge.Folder(filepath.Join(dir, "b")), Disks: dir, Systems: filepath.Join(dir, "systems"), Key: p},
+		Login:  &Login{Item: p, Off: filepath.Join(dir, "login.off")},
+		Files:  Files{Folder: bridge.Folder(filepath.Join(dir, "b")), Disks: dir, Systems: filepath.Join(dir, "systems"), Key: p},
 		OldMac: func() bool { return false },
 		Log:    slog.New(slog.DiscardHandler),
 	}

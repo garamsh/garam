@@ -165,16 +165,28 @@ func (h *Holder) Run(ctx context.Context, m Machine) error {
 	return errors.Join(silent, off())
 }
 
+// Answers says whether the daemon of the Linux behind folder answers.
+func Answers(ctx context.Context, folder bridge.Folder) bool {
+	client := daemonOf(folder)
+	defer client.CloseIdleConnections()
+	return asked(ctx, client)
+}
+
+// daemonOf calls the daemon of the Linux behind folder.
+func daemonOf(folder bridge.Folder) *http.Client {
+	return &http.Client{Timeout: askLimit, Transport: &http.Transport{
+		DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", folder.Daemon())
+		},
+	}}
+}
+
 // awaits is closed once the daemon answered over the bridge, and never
 // where ctx ends first.
 func (h *Holder) awaits(ctx context.Context) <-chan struct{} {
 	answered := make(chan struct{})
-	client := &http.Client{Timeout: askLimit, Transport: &http.Transport{
-		DisableKeepAlives: true,
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "unix", h.Folder.Daemon())
-		},
-	}}
+	client := daemonOf(h.Folder)
 	go func() {
 		for {
 			if asked(ctx, client) {

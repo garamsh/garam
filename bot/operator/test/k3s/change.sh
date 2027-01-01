@@ -13,7 +13,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 calls() { seen | jq '.calls | length'; }
 uids() { kubectl -n "$1" get pods -o json | jq -r '.items[].metadata.uid'; }
 
-# waiting N writes a command that runs for twice N seconds. Claude Code refuses a sleep alone.
+# waiting N writes a command that runs for twice N seconds. Claude Code refuses a sleep alone. N stays
+# under 60: Adam leaves a command of over 120s running, which this test does not cover.
 waiting() { echo "run-command: for i in \$(seq $1); do sleep 2; done"; }
 
 # running TEXT says TEXT, which has a command run, and returns once the model was asked for it and the
@@ -69,7 +70,7 @@ claude_called() {
 }
 
 echo "change.sh: the mark to adam, in the middle of a run"
-running "$(waiting 60)"
+running "$(waiting 30)"
 old=$(uids sandboxes)
 [ -n "$old" ] || { echo "change.sh: no computer runs" >&2; exit 1; }
 marked adam a_body_is_there
@@ -77,7 +78,7 @@ echo "change.sh: $(answered "$turn")"
 kubectl -n garam-bodies wait --for=condition=Ready pods --all --timeout=300s
 
 echo "change.sh: the mark from adam, in the middle of a run"
-running "$(waiting 60)"
+running "$(waiting 30)"
 old="$(uids garam-bodies) $(uids sandboxes)"
 before=$(calls)
 marked claude-code claude_called

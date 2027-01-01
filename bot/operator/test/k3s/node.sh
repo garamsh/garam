@@ -75,7 +75,7 @@ echo "node.sh: k3s"
 install -m 0755 "$downloads/k3s" /usr/local/bin/k3s
 install -D -m 0644 "$downloads/k3s-airgap-images-amd64.tar.zst" /var/lib/rancher/k3s/agent/images/k3s-airgap-images-amd64.tar.zst
 INSTALL_K3S_SKIP_DOWNLOAD=true INSTALL_K3S_SKIP_START=true INSTALL_K3S_SYMLINK=force "$downloads/install.sh" server \
-  --write-kubeconfig-mode 0644 --disable traefik,servicelb,metrics-server,local-storage
+  --write-kubeconfig-mode 0644 --disable traefik,servicelb,metrics-server
 start_k3s
 
 echo "node.sh: MICA's containerd shim"

@@ -38,6 +38,7 @@ export const inboxEn = {
   "inbox.outOfOrg": "Outside your organization",
   "inbox.unknownSender": "Unverified",
   "inbox.row.left": "Someone who left",
+  "inbox.message.outside": "Includes words from outside the organization",
   "inbox.message.tooLong": "This message is too long. Send it in parts.",
   "error.message.recipient_unavailable": "This one cannot be written to now.",
   "error.message.limit":

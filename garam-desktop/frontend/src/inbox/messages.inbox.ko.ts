@@ -46,6 +46,7 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "inbox.outOfOrg": "조직 밖",
   "inbox.unknownSender": "확인 안 됨",
   "inbox.row.left": "나간 사람",
+  "inbox.message.outside": "조직 밖의 말이 섞여 있습니다",
   "inbox.message.tooLong": "글이 너무 깁니다. 나눠서 보내 주세요.",
   "error.message.recipient_unavailable": "지금은 이 상대에게 보낼 수 없습니다.",
   "error.message.limit":

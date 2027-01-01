@@ -110,6 +110,7 @@ func (c *Client) OrgConversation(
 	for _, m := range page.Messages {
 		out.Messages = append(out.Messages, directmessage.Message{
 			ID: m.Id, Mine: m.From != with, Body: m.Body, At: m.CreatedAt,
+			Outside: m.Outside,
 		})
 	}
 	return out, nil

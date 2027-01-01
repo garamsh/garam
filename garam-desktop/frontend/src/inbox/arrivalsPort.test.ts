@@ -543,6 +543,26 @@ describe("messages to people", () => {
     expect(calls.exchanged).not.toHaveBeenCalled();
   });
 
+  it("marks what another's words from outside are in", async () => {
+    const { port: p, calls } = port([conversation()]);
+    const [first] = (await p.read({ done: false })).rows;
+    calls.direct.conversation.mockResolvedValueOnce(
+      talk(
+        [
+          { ...sent("m1", true), outside: true },
+          { ...sent("m2", false), outside: true },
+          { ...sent("m3", false), outside: false },
+        ],
+        { bot: true },
+      ),
+    );
+    expect((await p.thread!(first!)).map((one) => one.mark)).toEqual([
+      undefined,
+      "inbox.message.outside",
+      undefined,
+    ]);
+  });
+
   it("names one who left and closes their conversation", async () => {
     const { port: p, calls } = port([
       conversation({

@@ -60,6 +60,12 @@ export interface Message {
     "mine": boolean;
     "body": string;
     "at": string;
+
+    /**
+     * Outside says somebody outside the organization may have had words
+     * in it (ADR-0498 decision 12).
+     */
+    "outside": boolean;
 }
 
 /**

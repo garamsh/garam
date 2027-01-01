@@ -242,6 +242,8 @@ export function directMessages(
         text: one.body,
         // A person writes plain text, and a bot Markdown.
         plain: one.mine || !talk.bot,
+        mark:
+          !one.mine && one.outside ? word("inbox.message.outside") : undefined,
       }));
   };
 

@@ -112,7 +112,7 @@ func TestOrgConversation_SaysWhichMessagesAreThePersons(t *testing.T) {
 	c, g := messagesClient(t, func(w http.ResponseWriter, _ *http.Request, _ string) {
 		message := func(id, from, to string) map[string]any {
 			return map[string]any{"id": id, "from": from, "to": to, "body": id,
-				"createdAt": "2026-12-30T01:00:00Z", "outside": false}
+				"createdAt": "2026-12-30T01:00:00Z", "outside": id == "b"}
 		}
 		answerJSON(w, http.StatusOK, map[string]any{
 			"messages":      []any{message("a", "grn:root/iam/user/u-1", other), message("b", other, "grn:root/iam/user/u-1")},
@@ -129,6 +129,7 @@ func TestOrgConversation_SaysWhichMessagesAreThePersons(t *testing.T) {
 	assert.False(t, got.CanSend)
 	assert.Equal(t, "older", got.Older)
 	assert.Equal(t, []bool{true, false}, []bool{got.Messages[0].Mine, got.Messages[1].Mine})
+	assert.Equal(t, []bool{false, true}, []bool{got.Messages[0].Outside, got.Messages[1].Outside})
 	assert.Equal(t, []string{"GET /v1/orgs/acme/direct-messages?with=grn%3Aroot%2Fiam%2Fuser%2Fu-2&pageToken=t1"}, g.asked)
 }
 

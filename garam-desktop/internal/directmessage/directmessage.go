@@ -42,6 +42,9 @@ type Message struct {
 	Mine bool      `json:"mine"`
 	Body string    `json:"body"`
 	At   time.Time `json:"at"`
+	// Outside says somebody outside the organization may have had words
+	// in it (ADR-0498 decision 12).
+	Outside bool `json:"outside"`
 }
 
 // Conversation is one page of the messages with one person or bot.

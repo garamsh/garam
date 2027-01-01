@@ -485,7 +485,7 @@ test("draws what the bot doing a task asks, and sends the answer", async () => {
     },
   } as unknown as Partial<worktask.Task>);
   const answerErrand = vi.fn(async () => ({}));
-  const takeBack = vi.fn(async () => {});
+  const takeBack = vi.fn() as unknown as WorkTaskCalls["takeBack"];
   render(
     <TasksPage
       core={

@@ -343,6 +343,9 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 		Log:          log,
 	}
 	group, ctx := errgroup.WithContext(ctx)
+	group.Go(func() error {
+		return copyToolProxyRoots(ctx, o.workspaces, gatewayTrust, kube, toolProxyRootsEvery, log)
+	})
 	if garam != nil {
 		env := garamEnv{link: garam, kube: kube, objects: objects, namespaces: namespaces, rest: restConfig,
 			release: release, log: log, keys: botkube.Keys{Kube: kube}, principals: principals, announced: announced, gate: gate,

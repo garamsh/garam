@@ -4,21 +4,27 @@ import (
 	"context"
 	"flag"
 	"io"
+	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	dynamicfake "k8s.io/client-go/dynamic/fake"
+	"k8s.io/client-go/kubernetes/fake"
 
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
+	botkube "github.com/garamsh/garam/bot/operator/internal/bottoken/kube"
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
+	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
 	"github.com/garamsh/garam/bot/operator/internal/tokenbroker"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
@@ -184,4 +190,35 @@ func TestRegisterDelegation_TakesTheKubernetesProofAtItsMountByDefault(t *testin
 
 	_, err = parse("--workload-proof-file")
 	assert.Error(t, err, "a flag with no value")
+}
+
+// With bodies off the gateway's copy is left as it was.
+func TestToolProxyRoots_AreCopiedOnlyWhereBodiesAreOn(t *testing.T) {
+	const proxy, trust, gatewayAt, copied = "tools", "roots", "egress", "release-token-broker"
+	client := fake.NewClientset(
+		&corev1.ConfigMap{Namespace: proxy, Name: trust, Data: map[string]string{servingkube.TrustKey: "the proxy's"}},
+		&corev1.ConfigMap{Namespace: gatewayAt, Name: copied},
+	)
+	gateway := botkube.GatewayTrust{Namespaces: []string{gatewayAt}, Name: copied}
+	o := workspaceOptions{podToolTrust: proxy + "/" + trust}
+	data := func() map[string]string {
+		held, err := client.CoreV1().ConfigMaps(gatewayAt).Get(t.Context(), copied, metav1.GetOptions{})
+		require.NoError(t, err)
+		return held.Data
+	}
+	log := slog.New(slog.DiscardHandler)
+
+	require.NoError(t, copyToolProxyRoots(t.Context(), o, gateway, client, time.Millisecond, log))
+	assert.Empty(t, data())
+
+	o.bodies = bodiesOptions{
+		namespace: "bodies", adamImage: "adam", adapterImage: "adapter", routes: "[]", policyHash: "hash",
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error)
+	go func() { done <- copyToolProxyRoots(ctx, o, gateway, client, time.Millisecond, log) }()
+	require.Eventually(t, func() bool { return data()[botkube.ToolProxyRootsKey] == "the proxy's" }, 5*time.Second,
+		time.Millisecond)
+	cancel()
+	require.NoError(t, <-done)
 }

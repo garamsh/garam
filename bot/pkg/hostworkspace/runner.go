@@ -302,6 +302,8 @@ func (l runnerBrowser) reaches(network hostnet.Net) BrowserSpec {
 type runnerProcess struct {
 	gone <-chan struct{}
 	kill func()
+	// pid is its number while it has not ended, zero where it is not held.
+	pid int
 	// tell has it end by itself, its sandbox first, whatever protocol it speaks. Only a runner taken over has it.
 	tell func()
 }

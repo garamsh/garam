@@ -313,6 +313,31 @@ const BY_REASON: Record<string, () => string> = {
   "skill.text": () =>
     "The bots can't be given this text. Make sure it isn't empty or too long and has no hidden characters.",
   "skill.too_many": () => "50 skills are on. Switch one off first.",
+  slack_account_taken: () =>
+    "Another member has already linked this Slack account.",
+  slack_channel_not_found: () =>
+    "garam can't find this channel for you. If it is private, link the Slack account that is in it and invite @garam there.",
+  slack_channel_shared: () =>
+    "This channel is shared with another company, so bots cannot be called here.",
+  slack_connected: () =>
+    "Your organization already connected a Slack workspace. Disconnect it before you connect another.",
+  slack_denied: () => "Slack did not allow it, so your account was not linked.",
+  slack_enterprise: () =>
+    "garam can't be installed over a whole Enterprise organization of Slack yet. Install it in one workspace.",
+  slack_link_expired: () =>
+    "This took too long, so your account was not linked. Link it again.",
+  slack_linked: () =>
+    "You already linked a Slack account. End that link before you link another.",
+  slack_no_answer: () =>
+    "Slack did not answer, so your account was not linked. Try again in a moment.",
+  slack_not_connected: () =>
+    "Your organization has not connected Slack. An administrator can connect it.",
+  slack_not_given: () =>
+    "This bot can't be called there. Give it Slack and this channel first.",
+  slack_other_workspace: () =>
+    "You signed in to a Slack workspace that your organization did not connect. Sign in to your organization's workspace.",
+  slack_workspace_taken: () =>
+    "This Slack workspace is already connected to garam. Whoever looks after the workspace can remove garam's app in Slack, and then you connect again.",
   staff_grant_over: () =>
     "This access has ended. Allow it again if it is still needed.",
   suspend_self: () =>
@@ -351,8 +376,6 @@ const BY_REASON: Record<string, () => string> = {
   "task.no_assignee": () => "Choose who the task is assigned to.",
   "task.no_person": () => "At least one person has to be in a task.",
   "task.org": () => "That person or bot isn't in the organization.",
-  "task.owner_question": () =>
-    "A task given for someone else can't carry a question.",
   "task.party": () => "That step is for someone else in this task.",
   "task.question": () =>
     "Ask in up to 200 characters, with no more than 6 buttons that each read differently.",

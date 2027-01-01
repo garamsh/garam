@@ -512,7 +512,7 @@ export const settingsEn = {
   "prefs.device": "This device",
   "remote.use": "Use from other devices",
   "remote.useDetail":
-    "While this PC is on and garam is running, the devices you allow chat with its bots",
+    "While this PC is on and garam is running, the devices you allow chat with its bots. A Mac or Windows PC cannot turn it on",
   "remote.thisPC": "This PC",
   "remote.addedBy": "Allowed on {by}, {date}",
   "remote.added": "Allowed {date}",

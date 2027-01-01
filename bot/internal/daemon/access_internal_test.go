@@ -43,7 +43,9 @@ type onePlace struct {
 	Service
 	key *ecdsa.PrivateKey
 	// uid is the assigned Bot's, empty where the instance is assigned none.
-	uid     string
+	uid string
+	// uids is each assigned Bot's by its name, where the instance is assigned more than one.
+	uids    map[string]string
 	stopped bool
 	// kind is the place's kind, none where a test names none.
 	kind string
@@ -61,7 +63,13 @@ func (p *onePlace) Resolve(subject string) (AccessSession, error) {
 	if p.stopped {
 		return AccessSession{}, ErrNoHost
 	}
-	return AccessSession{Pin: subject, Place: p, Assigned: func(string) (string, bool) { return p.uid, p.uid != "" }}, nil
+	return AccessSession{Pin: subject, Place: p, Assigned: func(name string) (string, bool) {
+		if p.uids != nil {
+			uid, ok := p.uids[name]
+			return uid, ok
+		}
+		return p.uid, p.uid != ""
+	}}, nil
 }
 
 func (p *onePlace) AccessBot(name string) (AccessBot, bool, error) {
@@ -194,6 +202,12 @@ func acquire(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateK
 // send sends a call of the Bot's at path as the host instance, proven by key.
 func send(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateKey, method, path string) *httptest.ResponseRecorder {
 	t.Helper()
+	return sendFor(t, s, place, key, "ada", method, path)
+}
+
+// sendFor is send for the call of the Bot named bot.
+func sendFor(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateKey, bot, method, path string, body ...string) *httptest.ResponseRecorder {
+	t.Helper()
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: place.key}, (&jose.SignerOptions{}).WithHeader("kid", "k"))
 	require.NoError(t, err)
 	now := time.Now()
@@ -215,10 +229,10 @@ func send(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateKey,
 	require.NoError(t, err)
 	proof, err := signed.CompactSerialize()
 	require.NoError(t, err)
-	request := httptest.NewRequest(method, testOrigin+path, nil)
+	request := httptest.NewRequest(method, testOrigin+path, strings.NewReader(strings.Join(body, "")))
 	request.Header.Set("Authorization", "Bearer "+credential)
 	request.Header.Set("DPoP", proof)
-	request.Header.Set(access.HeaderBot, "ada")
+	request.Header.Set(access.HeaderBot, bot)
 	response := httptest.NewRecorder()
 	s.ServeHTTP(response, request)
 	return response

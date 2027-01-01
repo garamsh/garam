@@ -165,9 +165,11 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0140` — A workspace the cluster cannot serve as declared reads AdapterUnavailable, and not waiting
 - `0141` — A chat on a PC is one conversation its client names, and one that cannot go on begins from what the client remembers
 - `0143` — A cluster Bot's process reports its availability to the connector, which alone writes the condition
+- `0146` — A run's way at a PC is the daemon's, and a tool that manages an organization needs the run's group
 - `0147` — A workspace on a PC reaches no network of that PC, at a public address either, amending ADR 0055
 - `0148` — A bot's mailbox piles up and starts nothing, and a task begins with its owner's instruction or a person's turn
 - `0149` — A run's processes, and its way to the place's own tools, end before another run begins
+- `0152` — The daemon keeps a record of changes of Bot objects for reference, not as evidence
 
 ### Modules
 

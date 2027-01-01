@@ -22,6 +22,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
@@ -45,7 +46,7 @@ func taskOf(t *testing.T, answer string) string {
 func TestTasks_ASubscriptionBotWorksThemInItsOwnersChatAndAFiringIsHeld(t *testing.T) {
 	cowork, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
-	s := beginWith(t, func(p *app.HubParts) { p.Cowork, p.Tasks, p.HeldTasks = cowork, cowork, cowork })
+	s := beginWith(t, keepingTasks(cowork))
 	ctx := t.Context()
 	// The place keeps a login for claude-code, so mira runs on a
 	// subscription.
@@ -61,9 +62,9 @@ func TestTasks_ASubscriptionBotWorksThemInItsOwnersChatAndAFiringIsHeld(t *testi
 	task := s.wake(t, mira.ID)
 	given := s.call(t, mira.ID, tasktool.GiveTask, map[string]string{"to": noor.ID, "title": "Ship"})
 	require.False(t, given.IsError, text(t, given))
-	kept, err := s.hub.Tasks.Task(ctx, noor.ID, taskOf(t, text(t, given)))
+	kept, err := cowork.TaskRecords().Get(ctx, taskOf(t, text(t, given)))
 	require.NoError(t, err)
-	assert.Equal(t, participant.OwnerID, kept.RequestedBy.ID)
+	assert.Equal(t, participant.OwnerID, kept.RequestedBy)
 	assert.Equal(t, "chat/"+task.id, kept.Origin)
 	asked := s.call(t, mira.ID, hubtool.AskInChat, map[string]any{
 		"kind": "choose", "question": "Today?", "choices": []map[string]string{{"label": "Yes"}},
@@ -90,9 +91,8 @@ func TestTasks_ASubscriptionBotWorksThemInItsOwnersChatAndAFiringIsHeld(t *testi
 	held := s.call(t, noor.ID, tasktool.GiveTask, arguments)
 	require.False(t, held.IsError, text(t, held))
 	assert.Contains(t, text(t, held), `"state":"held"`, "a firing is not the owner asking")
-	theirs, err := s.hub.Tasks.Tasks(ctx, mira.ID)
-	require.NoError(t, err)
-	assert.Empty(t, onlyTitled(theirs.Tasks, "The day's work"))
+	theirs := named(t, cowork, mira.ID)
+	assert.Empty(t, onlyTitled(theirs, "The day's work"))
 
 	page := app.WithHeldTasks(app.NewMessageService(s.hub.Messages), s.hub.HeldTasks)
 	waits, err := page.HeldTasks(ctx)
@@ -100,11 +100,10 @@ func TestTasks_ASubscriptionBotWorksThemInItsOwnersChatAndAFiringIsHeld(t *testi
 	require.Len(t, waits, 1)
 	assert.Equal(t, []string{noor.ID, mira.ID, "The day's work"}, []string{waits[0].Bot, waits[0].To, waits[0].Title})
 	require.NoError(t, page.ApproveTask(ctx, waits[0].ID, true))
-	theirs, err = s.hub.Tasks.Tasks(ctx, mira.ID)
-	require.NoError(t, err)
-	done := onlyTitled(theirs.Tasks, "The day's work")
+	theirs = named(t, cowork, mira.ID)
+	done := onlyTitled(theirs, "The day's work")
 	require.Len(t, done, 1)
-	assert.Equal(t, noor.ID, done[0].RequestedBy.ID)
+	assert.Equal(t, noor.ID, done[0].RequestedBy)
 
 	given = s.call(t, noor.ID, tasktool.GiveTask, arguments)
 	require.False(t, given.IsError, text(t, given))
@@ -123,7 +122,7 @@ func TestTasks_ASubscriptionBotWorksThemInItsOwnersChatAndAFiringIsHeld(t *testi
 func TestTasks_ABotToldToCheckItsTasksIsNotAskedByItsOwner(t *testing.T) {
 	cowork, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
-	s := beginWith(t, func(p *app.HubParts) { p.Cowork, p.Tasks, p.HeldTasks = cowork, cowork, cowork })
+	s := beginWith(t, keepingTasks(cowork))
 	ctx := t.Context()
 	mira, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "mira", SOUL: "You help."})
 	require.NoError(t, err)
@@ -139,9 +138,8 @@ func TestTasks_ABotToldToCheckItsTasksIsNotAskedByItsOwner(t *testing.T) {
 	given := s.call(t, mira.ID, tasktool.GiveTask, arguments)
 	require.False(t, given.IsError, text(t, given))
 	assert.Contains(t, text(t, given), `"state":"held"`)
-	theirs, err := s.hub.Tasks.Tasks(ctx, noor.ID)
-	require.NoError(t, err)
-	assert.Empty(t, theirs.Tasks)
+	theirs := named(t, cowork, noor.ID)
+	assert.Empty(t, theirs)
 	s.end(t, mira.ID, task.id, "")
 
 	_, err = page.SendMessage(ctx, mira.ID, "Have noor pay the bill.", "")
@@ -152,8 +150,27 @@ func TestTasks_ABotToldToCheckItsTasksIsNotAskedByItsOwner(t *testing.T) {
 	s.end(t, mira.ID, task.id, "")
 }
 
-func onlyTitled(all []document.Task, title string) []document.Task {
-	return slices.DeleteFunc(all, func(d document.Task) bool { return d.Title != title })
+// keepingTasks keeps the tasks of cowork in the hub, as the app does.
+func keepingTasks(cowork *disk.Store) func(*app.HubParts) {
+	return func(p *app.HubParts) {
+		p.Cowork, p.Tasks, p.HeldTasks = cowork, cowork, cowork
+		p.TaskRecords = cowork.TaskRecords()
+	}
+}
+
+// named are the tasks kept that who is given or asked for.
+func named(t *testing.T, cowork *disk.Store, who string) []personaltask.Task {
+	t.Helper()
+	all, unopened, err := cowork.TaskRecords().List(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, unopened)
+	return slices.DeleteFunc(all, func(k personaltask.Task) bool {
+		return k.Assignee != who && k.RequestedBy != who
+	})
+}
+
+func onlyTitled(all []personaltask.Task, title string) []personaltask.Task {
+	return slices.DeleteFunc(all, func(k personaltask.Task) bool { return k.Title != title })
 }
 
 // TestTasks_AMeetingsStartIsNotTheOwnerAsking holds over the whole hub
@@ -163,7 +180,7 @@ func onlyTitled(all []document.Task, title string) []document.Task {
 func TestTasks_AMeetingsStartIsNotTheOwnerAsking(t *testing.T) {
 	cowork, err := disk.Open(t.Context(), filepath.Join(t.TempDir(), "cowork"), &pagetest.Keyring{}, time.Now)
 	require.NoError(t, err)
-	s := beginWith(t, func(p *app.HubParts) { p.Cowork, p.Tasks, p.HeldTasks = cowork, cowork, cowork })
+	s := beginWith(t, keepingTasks(cowork))
 	ctx := t.Context()
 	mira, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "mira", SOUL: "You help."})
 	require.NoError(t, err)
@@ -213,15 +230,14 @@ func TestTasks_AMeetingsStartIsNotTheOwnerAsking(t *testing.T) {
 	given := s.call(t, mira.ID, tasktool.GiveTask, map[string]string{"to": noor.ID, "title": "Pay the bill"})
 	require.False(t, given.IsError, text(t, given))
 	assert.Contains(t, text(t, given), `"state":"held"`)
-	theirs, err := s.hub.Tasks.Tasks(ctx, noor.ID)
-	require.NoError(t, err)
-	assert.Empty(t, theirs.Tasks)
+	theirs := named(t, cowork, noor.ID)
+	assert.Empty(t, theirs)
 
 	own := s.call(t, mira.ID, tasktool.GiveTask, map[string]string{"to": "me", "title": "Read it"})
 	require.False(t, own.IsError, text(t, own))
-	kept, err := s.hub.Tasks.Task(ctx, mira.ID, taskOf(t, text(t, own)))
+	kept, err := cowork.TaskRecords().Get(ctx, taskOf(t, text(t, own)))
 	require.NoError(t, err)
-	assert.Equal(t, mira.ID, kept.RequestedBy.ID, "the owner asked for nothing")
+	assert.Equal(t, mira.ID, kept.RequestedBy, "the owner asked for nothing")
 	assert.Empty(t, kept.Origin)
 	s.end(t, mira.ID, task.id, "")
 }

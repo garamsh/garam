@@ -20,7 +20,9 @@ func waits(key, bot, text string, also ...string) remote.Waiting {
 func TestView_GivesWhatWaits(t *testing.T) {
 	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
 		a.hub.bots[0].Space = &format.Space{Kind: format.SpacePersonal}
-		one := waits("message:M1", "mira", "the report")
+		// Long enough that no random ID holds it by chance.
+		const message = "message-that-no-entry-is-named-by"
+		one := waits("message:"+message, "mira", "the report")
 		one.InChat = true
 		one.Buttons = []format.Button{{Const: "0", Title: "Yes"}}
 		a.hub.waiting = []remote.Waiting{one}
@@ -39,7 +41,7 @@ func TestView_GivesWhatWaits(t *testing.T) {
 		require.NotNil(t, seen.EntriesTotal)
 		assert.EqualValues(t, 1, *seen.EntriesTotal)
 		assert.Contains(t, seen.Have, format.ItemRef{Kind: "card", ID: given.ID})
-		assert.NotContains(t, given.ID, "M1")
+		assert.NotContains(t, given.ID, message)
 		assert.Equal(t, given.ID, v.views().Entries[0].ID, "it is the same at each view")
 	})
 }

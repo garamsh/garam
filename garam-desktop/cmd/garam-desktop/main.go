@@ -207,7 +207,7 @@ func main() {
 		}
 	}
 	var accountService *app.AccountService
-	devices := newRemoteUse(remoteGiven{
+	devices := newRemoteUse(runtime.GOOS, remoteGiven{
 		db: db, hub: hub, daemon: local, signedIn: signedIn, speech: speech, send: botNotes.sendAlways,
 		farChanged: func() { wails.Event.Emit(app.RemoteFarChanged) },
 		open:       func(url string) error { return wails.Browser.OpenURL(url) },
@@ -226,6 +226,7 @@ func main() {
 		go personalBots.Retry(ctx)
 	}, Known: unsent.KeepFor, Left: devices.left,
 		Unfinished: app.OpenUnfinishedSignOut(filepath.Join(filepath.Dir(cowork.Location()), "sign-out-unfinished")),
+		Another:    func() { wails.Event.Emit(app.RemoteAccountChanged) },
 		SignedOut: func() {
 			devices.changed()
 			files.EndOrganizations()

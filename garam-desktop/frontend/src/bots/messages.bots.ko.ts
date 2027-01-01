@@ -463,6 +463,20 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "unisolate.changes": "바뀌는 것",
   "unisolate.onlyHere":
     "이 PC에서만 쓸 수 있습니다. 다른 기기에서는 사라지고, 받아 둔 대화도 지웁니다.",
+  "unisolate.recent": "이 봇 설정의 최근 변경",
+  "unisolate.recentNote":
+    "최근 5건입니다. 기억, 시작과 멈춤, 격리 전환, 선언 파일의 변경은 기록하지 않습니다. 참고 기록이며, 격리 없이 도는 봇은 이 기록을 바꾸거나 다른 봇의 이름이 적히게 할 수 있습니다.",
+  "unisolate.recordUnsupported": "이 버전은 변경 기록을 남기지 않습니다.",
+  "unisolate.recordFailed": "변경 기록을 읽지 못했습니다.",
+  "unisolate.recordEmpty":
+    "남은 기록이 없습니다. 이 버전 전의 변경은 들어 있지 않습니다.",
+  "unisolate.created": "만듦",
+  "unisolate.changed": "{fields} 바꿈",
+  "unisolate.changedSome": "바꿈",
+  "unisolate.deleted": "지움",
+  "unisolate.byBot": "{name}의 실행",
+  "unisolate.byUnknown": "누가 바꿨는지 알 수 없음",
+  "unisolate.times": "{count}번",
   "unisolate.stops": "멈추는 것",
   "unisolate.seats": "이 PC에 있는 조직의 봇({names})이 멈춥니다.",
   "unisolate.webhooks":

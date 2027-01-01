@@ -1,11 +1,11 @@
 package scenario_test
 
 import (
-	"encoding/json"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -26,9 +26,9 @@ func TestUnisolated_ABotIsNotReadOutWhatMayNotWakeIt(t *testing.T) {
 	require.NoError(t, err)
 	on := false
 	s := beginWith(t, func(p *app.HubParts) {
-		p.Cowork, p.Tasks, p.HeldTasks, p.Comments = cowork, cowork, cowork, cowork
-		p.Seats = developing{SeatPlace: p.Daemon, on: &on}
+		keepingTasks(cowork)(p)
 		p.Comments = cowork
+		p.Seats = developing{SeatPlace: p.Daemon, on: &on}
 	})
 	s.hub.BotComments.Through(app.NewCoworkCommentService(
 		app.NewCoworkShareService(cowork, nil, cowork.Shares(), cowork, noMarks{}, func(string, any) {})))
@@ -44,15 +44,11 @@ func TestUnisolated_ABotIsNotReadOutWhatMayNotWakeIt(t *testing.T) {
 	require.False(t, sent.IsError, text(t, sent))
 	given := s.call(t, "mira", tasktool.GiveTask, map[string]string{"to": "noor", "title": "Ship it"})
 	require.False(t, given.IsError, text(t, given))
-	var task struct {
-		Task struct{ ID string }
-		ID   string
-	}
-	require.NoError(t, json.Unmarshal([]byte(text(t, given)), &task))
-	id := task.ID + task.Task.ID
-	require.NotEmpty(t, id, text(t, given))
-	said := s.call(t, "mira", hubtool.CommentOnPage, map[string]string{"page": id, "text": "[@noor](person:noor) see this"})
-	require.False(t, said.IsError, "%s", text(t, said))
+	id := taskOf(t, text(t, given))
+	// What mira gave in the owner's chat the owner asked for, so mira is
+	// not in it and the comment is written to the record.
+	_, err = cowork.TaskRecords().Comment(t.Context(), id, "mira", uuid.NewString(), "[@noor](person:noor) see this")
+	require.NoError(t, err)
 	s.end(t, "mira", first.id, "sent")
 
 	on = true
@@ -73,6 +69,7 @@ func TestUnisolated_ABotIsNotReadOutWhatMayNotWakeIt(t *testing.T) {
 		require.False(t, failed, got)
 		assert.NotContains(t, got, "the plan", one.name)
 		assert.NotContains(t, got, "Ship it", one.name)
+		assert.NotContains(t, got, "see this", one.name)
 		assert.Contains(t, got, "Something waits for your owner", one.name)
 	}
 	for _, one := range []struct {
@@ -82,6 +79,7 @@ func TestUnisolated_ABotIsNotReadOutWhatMayNotWakeIt(t *testing.T) {
 		{tasktool.ReadTask, map[string]any{"id": id}},
 		{tasktool.TakeTask, map[string]any{"id": id, "over": ""}},
 		{tasktool.AnswerTask, map[string]any{"id": id, "over": "", "question": "q", "words": "yes"}},
+		{tasktool.CommentOnTask, map[string]any{"id": id, "body": "noted"}},
 	} {
 		got, failed := says(one.name, one.arguments)
 		assert.True(t, failed, one.name)
@@ -89,6 +87,7 @@ func TestUnisolated_ABotIsNotReadOutWhatMayNotWakeIt(t *testing.T) {
 		assert.Contains(t, got, "waits for your owner", one.name)
 	}
 
+	// A task is no page, so the page tools reach none of it.
 	for _, one := range []struct {
 		name      string
 		arguments any
@@ -100,16 +99,13 @@ func TestUnisolated_ABotIsNotReadOutWhatMayNotWakeIt(t *testing.T) {
 	} {
 		got, _ := says(one.name, one.arguments)
 		assert.NotContains(t, got, "Ship it", one.name)
-		assert.Contains(t, got, "waits for your owner", one.name)
+		assert.NotContains(t, got, "see this", one.name)
 	}
-
-	// The notice of the comment is held by the task it is on.
-	inbox, _ := says(bottool.ListInbox, map[string]any{})
-	assert.Contains(t, inbox, "mention", inbox)
 
 	// Isolated again, it is read them.
 	on = false
 	got, failed := says(tasktool.ReadTask, map[string]any{"id": id})
 	require.False(t, failed, got)
 	assert.Contains(t, got, "Ship it")
+	assert.Contains(t, got, "see this")
 }

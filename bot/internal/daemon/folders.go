@@ -223,17 +223,18 @@ func (b *botFolders) Remove(ctx context.Context, name string, r v1alpha1.FolderR
 	if err != nil {
 		return err
 	}
-	// Those that work for it may still use its folders until their workspaces have ended.
-	for _, side := range b.svc.WorkingFor(name) {
-		releaseSide := b.svc.HoldTasks(side)
-		defer releaseSide()
-		used, err := b.of(ctx, side)
-		if err != nil {
-			return err
-		}
-		if err := haltAll(ctx, used); err != nil {
-			return err
-		}
+	// Those that work for it may still use its folders until their workspaces have ended, also where one of them
+	// is deleted meanwhile.
+	sides := b.svc.WorkingFor(name)
+	for side := range sides {
+		defer b.svc.HoldTasks(side)()
+	}
+	used, err := b.matching(ctx, func(f keptFolder, _ bool) bool { return f.UID != "" && sides[f.Bot] == f.UID })
+	if err != nil {
+		return err
+	}
+	if err := haltAll(ctx, used); err != nil {
+		return err
 	}
 	if b.screens != nil {
 		b.screens.drop(name)

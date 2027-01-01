@@ -368,3 +368,310 @@ func TestAccessServer_SaysThatAWorkspaceIsAWorkers(t *testing.T) {
 	}
 	assert.Equal(t, map[string]string{"ada": "", "fix": "true"}, said)
 }
+
+// ordinary is workerOf that works for none.
+func ordinary(name string) string {
+	return strings.Replace(workerOf(name, "ada"), `,"worksFor":{"bot":"ada","as":"Worker"}`, "", 1)
+}
+
+// declaring is a place whose declaration directory has the Bot lead, for which the worker fix has a task in hand.
+type declaring struct {
+	*stopped
+	dir string
+}
+
+func newDeclaring(t *testing.T) *declaring {
+	t.Helper()
+	d := &declaring{stopped: newStopped(t), dir: t.TempDir()}
+	d.opts.DeclarationsDir = d.dir
+	d.writes("lead.json", ordinary("lead"))
+	d.restarts("child-1")
+	require.NoError(t, d.puts("fix", workerOf("fix", "lead")))
+	d.reports("child-1")
+
+	return d
+}
+
+func (d *declaring) writes(file, body string) {
+	d.Helper()
+	require.NoError(d, os.WriteFile(filepath.Join(d.dir, file), []byte(body), 0o600))
+}
+
+func (d *declaring) reports(instance string) {
+	d.Helper()
+	require.NoError(d, d.ReportTask(instance, "fix", "t-"+instance, hosting.Task{Summary: "hello"}))
+	require.True(d, d.Busy("fix"))
+}
+
+// waits asserts that fix is there and that nothing runs it.
+func (d *declaring) waits(why string) {
+	d.Helper()
+	_, err := d.Object(v1alpha1.KindBot, "fix")
+	require.NoError(d, err, why)
+	_, runs := d.assignedBot("fix")
+	assert.False(d, runs, why)
+	assert.False(d, d.Busy("fix"), why)
+	assert.Equal(d, v1alpha1.ReasonStopped, d.conditionOf("fix"), why)
+}
+
+// A declaration file that cannot be read as its Bot for a while deletes neither the Bot nor one that works for it.
+func TestWorksFor_WaitsWhileTheFileOfItsBotCannotBeRead_OBJ13(t *testing.T) {
+	for name, broken := range map[string]string{
+		"no JSON":                      `{"kind":`,
+		"a binding that is not there":  strings.Replace(ordinary("lead"), `"annotations"`, `"labels":{"bot.garam.sh/managed-by":"garam"},"annotations"`, 1),
+		"a field no file may carry":    workerOf("lead", "ada"),
+		"a name the place cannot have": strings.Replace(ordinary("lead"), `"lead"`, `"No Name"`, 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newDeclaring(t)
+			uid, _ := d.BotUID("lead")
+			_, err := d.SetStopped("lead", false)
+			require.NoError(t, err)
+
+			d.writes("lead.json", broken)
+			d.Rescan()
+			_, err = d.Object(v1alpha1.KindBot, "lead")
+			require.ErrorIs(t, err, ErrNotFound)
+			d.waits("its bot's file is broken")
+			d.Rescan()
+			d.waits("nothing changed")
+			d.restarts("child-2")
+			d.waits("the daemon started again")
+
+			d.writes("lead.json", ordinary("lead"))
+			d.Rescan()
+			_, runs := d.assignedBot("fix")
+			assert.True(t, runs)
+			now, _ := d.BotUID("lead")
+			assert.Equal(t, uid, now)
+
+			d.writes("lead.json", broken)
+			d.Rescan()
+			require.NoError(t, os.Remove(filepath.Join(d.dir, "lead.json")))
+			d.Rescan()
+			_, err = d.Object(v1alpha1.KindBot, "fix")
+			assert.ErrorIs(t, err, ErrNotFound, "the broken file is removed")
+			_, held := d.BotUID("lead")
+			assert.False(t, held)
+		})
+	}
+}
+
+// A Bot whose own file went is deleted though another file is broken, and one deleted through the API is too.
+func TestDeclarations_ABrokenFileKeepsNoOtherBot(t *testing.T) {
+	d := newDeclaring(t)
+	d.writes("broken.json", `{"kind":`)
+	d.Rescan()
+	require.NoError(t, d.puts("bob", ordinary("bob")))
+	d.restarts("child-2")
+	was, _, err := d.AccessBot("bob")
+	require.NoError(t, err)
+
+	require.NoError(t, d.DeleteObject(v1alpha1.KindBot, "bob", "", Precondition{}))
+	d.restarts("child-3")
+	require.NoError(t, os.Remove(filepath.Join(d.dir, "lead.json")))
+	d.Rescan()
+
+	_, err = d.Object(v1alpha1.KindBot, "fix")
+	assert.ErrorIs(t, err, ErrNotFound)
+	require.NoError(t, d.puts("bob", ordinary("bob")))
+	is, _, err := d.AccessBot("bob")
+	require.NoError(t, err)
+	assert.NotEqual(t, was.UID, is.UID)
+}
+
+// One made through the API under the name of a Bot whose file is broken is that Bot until it is deleted.
+func TestDeclarations_ABotMadeInPlaceOfABrokenFileIsDeletedAsAnother(t *testing.T) {
+	d := newDeclaring(t)
+	uid, _ := d.BotUID("lead")
+	d.writes("lead.json", `{"kind":`)
+	d.Rescan()
+	require.NoError(t, d.puts("lead", ordinary("lead")))
+	now, _ := d.BotUID("lead")
+	require.Equal(t, uid, now)
+
+	require.NoError(t, d.DeleteObject(v1alpha1.KindBot, "lead", "", Precondition{}))
+	d.restarts("child-2")
+
+	_, held := d.BotUID("lead")
+	assert.False(t, held)
+}
+
+// The file a Bot is of is the one it was last read from, though nothing else of it changed.
+func TestDeclarations_ABrokenFileIsOfTheBotItWasRenamedWith(t *testing.T) {
+	d := newDeclaring(t)
+	require.NoError(t, os.Rename(filepath.Join(d.dir, "lead.json"), filepath.Join(d.dir, "moved.json")))
+	d.Rescan()
+	d.writes("moved.json", `{"kind":`)
+	d.Rescan()
+
+	d.waits("its bot's file is broken")
+}
+
+// A stop and the messages outlive a file that cannot be read for a while, over a restart too.
+func TestDeclarations_ABotKeepsItsStopAndMessagesOverABrokenFile(t *testing.T) {
+	d := newDeclaring(t)
+	_, err := d.GiveMessage("lead", "m", v1alpha1.NewMessage{Content: "hello", Files: []v1alpha1.MessageFile{{Name: "a.txt", Data: []byte("a")}}})
+	require.NoError(t, err)
+	file := filepath.Join(AttachmentsDir(d.opts.StateDir), "lead", "m")
+	require.DirExists(t, file)
+	_, err = d.SetStopped("lead", true)
+	require.NoError(t, err)
+	d.writes("lead.json", `{"kind":`)
+	d.Rescan()
+	d.restarts("child-2")
+	d.writes("lead.json", ordinary("lead"))
+	d.Rescan()
+
+	e, err := d.Object(v1alpha1.KindBot, "lead")
+	require.NoError(t, err)
+	assert.True(t, e.Stopped)
+	_, err = d.Message("lead", "m")
+	assert.NoError(t, err)
+	assert.DirExists(t, file)
+}
+
+// unreadable has the declarations directory fail to be read, until the function it answers is called.
+func (d *declaring) unreadable() (again func()) {
+	d.Helper()
+	loop := filepath.Join(d.dir, "loop.json")
+	require.NoError(d, os.Symlink(loop, loop))
+
+	return func() { require.NoError(d, os.Remove(loop)) }
+}
+
+func TestWorksFor_StaysWhileItsBotIsNotKnownToBeDeleted_OBJ13(t *testing.T) {
+	t.Run("the directory cannot be read", func(t *testing.T) {
+		d := newDeclaring(t)
+		again := d.unreadable()
+		d.restarts("child-2")
+		_, err := d.Object(v1alpha1.KindBot, "lead")
+		require.ErrorIs(t, err, ErrNotFound, "control: nothing was read")
+		d.waits("the directory cannot be read")
+		again()
+		d.Rescan()
+		_, runs := d.assignedBot("fix")
+		assert.True(t, runs)
+	})
+	t.Run("its file is held back", func(t *testing.T) {
+		d := newDeclaring(t)
+		d.writes("lead.json", strings.Replace(ordinary("lead"), `"harness":"claude-code"`, `"harness":"claude-code","confined":true`, 1))
+		d.restarts("child-2")
+		_, err := d.Object(v1alpha1.KindBot, "lead")
+		require.ErrorIs(t, err, ErrNotFound, "control: it was made with another confinement")
+		d.waits("its file is held back")
+	})
+}
+
+// What a Bot was made as holds over a restart, where no object is there to compare with (WORK-1).
+func TestWorksFor_IsNotTakenOverByAnotherDeclaration_OBJ13(t *testing.T) {
+	t.Run("a file with a worker's name", func(t *testing.T) {
+		d := newDeclaring(t)
+		_, _, err := d.AccessBot("fix")
+		require.NoError(t, err)
+		uid, _ := d.BotUID("fix")
+		d.writes("fix.json", ordinary("fix"))
+		d.restarts("child-2")
+
+		lead := d.WorkingFor("lead")
+		assert.Equal(t, map[string]string{"fix": uid}, lead)
+		_, err = d.SetStopped("lead", true)
+		require.NoError(t, err)
+		_, runs := d.assignedBot("fix")
+		assert.False(t, runs)
+	})
+	t.Run("a worker that was never given an identity", func(t *testing.T) {
+		d := newDeclaring(t)
+		d.mu.Lock()
+		delete(d.botUIDs, "fix")
+		require.NoError(t, d.saveLocked())
+		d.mu.Unlock()
+		d.writes("fix.json", ordinary("fix"))
+		d.restarts("child-2")
+		assert.Contains(t, d.WorkingFor("lead"), "fix")
+	})
+	t.Run("a worker with the name of a bot of a file that was not read", func(t *testing.T) {
+		d := newDeclaring(t)
+		again := d.unreadable()
+		d.restarts("child-2")
+		assert.ErrorIs(t, d.puts("lead", workerOf("lead", "ada")), errWorksForOtherwise)
+		again()
+		d.Rescan()
+		_, err := d.Object(v1alpha1.KindBot, "lead")
+		require.NoError(t, err)
+		require.NoError(t, d.DeleteObject(v1alpha1.KindBot, "ada", "", Precondition{}))
+		_, err = d.Object(v1alpha1.KindBot, "lead")
+		assert.NoError(t, err)
+	})
+	t.Run("a bot with the name of a worker that is not there", func(t *testing.T) {
+		d := newDeclaring(t)
+		_, _, err := d.AccessBot("fix")
+		require.NoError(t, err)
+		d.unreadable()
+		d.restarts("child-2")
+		d.mu.Lock()
+		delete(d.objects, v1alpha1.KindBot+"/fix")
+		require.NoError(t, d.saveLocked())
+		d.mu.Unlock()
+		d.restarts("child-3")
+		assert.ErrorIs(t, d.puts("fix", ordinary("fix")), errWorksForOtherwise)
+		assert.ErrorContains(t, d.puts("fix", workerOf("fix", "ada")), "another bot")
+	})
+	t.Run("not once it is known to be deleted", func(t *testing.T) {
+		d := newDeclaring(t)
+		d.mu.Lock()
+		d.unread = true
+		delete(d.objects, v1alpha1.KindBot+"/fix")
+		delete(d.botUIDs, "fix")
+		require.NoError(t, d.saveLocked())
+		d.mu.Unlock()
+		d.restarts("child-2")
+		assert.NoError(t, d.puts("fix", ordinary("fix")))
+	})
+}
+
+// A file that gives its Bot another owner has those that work for it stop, their tasks in hand too.
+func TestWorksFor_StopsWhereItsBotIsAnotherOwners_OBJ13(t *testing.T) {
+	d := newDeclaring(t)
+	d.mu.Lock()
+	d.bindings["garam"] = v1alpha1.Binding{Name: "garam", Origin: v1alpha1.OriginAPI}
+	d.mu.Unlock()
+
+	d.writes("lead.json", strings.Replace(ordinary("lead"), `"annotations"`, `"labels":{"bot.garam.sh/managed-by":"garam"},"annotations"`, 1))
+	d.Rescan()
+
+	e, err := d.Object(v1alpha1.KindBot, "lead")
+	require.NoError(t, err)
+	require.Equal(t, "garam", e.Owner)
+	d.waits("its bot is another owner's")
+}
+
+// A worker whose declaration is not kept leaves nothing under its name.
+func TestWorksFor_LeavesNothingWhereItIsNotKept_OBJ13(t *testing.T) {
+	p := newStopped(t)
+	require.NoError(t, p.puts("bob", workerOf("bob", "ada")), "the identity of ada is kept")
+	kept := p.opts.StateDir
+	p.service.opts.StateDir = filepath.Join(kept, "none")
+	require.ErrorIs(t, p.puts("fix", workerOf("fix", "ada")), ErrNotKept)
+	p.service.opts.StateDir = kept
+
+	require.NoError(t, p.puts("fix", ordinary("fix")))
+	require.NoError(t, p.DeleteObject(v1alpha1.KindBot, "ada", "", Precondition{}))
+	_, err := p.Object(v1alpha1.KindBot, "fix")
+	assert.NoError(t, err)
+}
+
+// The switch that turns a Bot's isolation off turns off none of one that works for it, its own entry neither.
+func TestWorksFor_IsIsolatedWhereIsolationIsTurnedOff_OBJ13(t *testing.T) {
+	_, _, _, kept := turnedOff(t)
+	putBot(t, kept, "fix", `,"annotations":{"bot.garam.sh/sandbox-required":"true"}`, `"harness":"claude-code","auth":"apiKey"`, `,"worksFor":{"bot":"ada","as":"Worker"}`)
+	putBot(t, kept, "bob", "", `"harness":"claude-code","auth":"apiKey"`, "")
+	kept.opts.Unisolates = func(string) bool { return true }
+
+	for name, unisolated := range map[string]bool{"ada": true, "bob": true, "fix": false} {
+		bot, runs, err := kept.AccessBot(name)
+		require.NoError(t, err)
+		require.True(t, runs)
+		assert.Equal(t, unisolated, bot.Unisolated, name)
+	}
+}

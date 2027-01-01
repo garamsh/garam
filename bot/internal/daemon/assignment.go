@@ -343,7 +343,6 @@ func (s *service) forgetLocked(name string) {
 	delete(s.egressRemade, name)
 	delete(s.loginWaiters, name)
 	delete(s.wakes, name)
-	delete(s.worksFor, name)
 	s.dropMessagesLocked(name)
 	s.pruneToolsLocked(name)
 }

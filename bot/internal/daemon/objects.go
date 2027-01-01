@@ -217,8 +217,8 @@ func (s *service) PutObject(kind, name string, body []byte, pre Precondition, by
 		if err := manifest.CheckChange(old.value, o.value); err != nil {
 			return v1alpha1.Entry{}, false, fmt.Errorf("%w: %w", ErrInvalidObject, err)
 		}
-	} else if s.otherwiseConfinedLocked(o) {
-		return v1alpha1.Entry{}, false, fmt.Errorf("%w: %w", ErrInvalidObject, errConfinedOtherwise)
+	} else if err := s.madeOtherwiseLocked(o); err != nil {
+		return v1alpha1.Entry{}, false, fmt.Errorf("%w: %w", ErrInvalidObject, err)
 	}
 	lead, err := s.admitWorksForLocked(o)
 	if err != nil {
@@ -227,11 +227,12 @@ func (s *service) PutObject(kind, name string, body []byte, pre Precondition, by
 	o.origin = v1alpha1.OriginAPI
 	homes := maps.Clone(s.homes)
 	s.put(o, old)
-	if !present && lead != "" {
+	recorded := lead == "" || s.worksFor[name] != ""
+	if !recorded {
 		s.worksFor[name] = lead
 	}
 	if err := s.saveLocked(); err != nil {
-		if !present && lead != "" {
+		if !recorded {
 			delete(s.worksFor, name)
 		}
 		s.restore(o.key(), old)
@@ -240,6 +241,7 @@ func (s *service) PutObject(kind, name string, body []byte, pre Precondition, by
 	}
 	s.writeStatus(o)
 	if kind == v1alpha1.KindBot {
+		delete(s.withheld, name)
 		s.followPauseLocked(old, o)
 		s.recordPutLocked(who, old, o)
 	}

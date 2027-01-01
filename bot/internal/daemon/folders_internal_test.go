@@ -27,6 +27,8 @@ type folderPlace struct {
 	worker string
 	// holds are the Bots whose tasks were held.
 	holds []string
+	// held is called with the name of each, where it is not nil.
+	held func(name string)
 }
 
 func (p *folderPlace) Objects(string) ([]v1alpha1.Entry, error) {
@@ -60,14 +62,17 @@ func (p *folderPlace) BotUID(name string) (string, bool) {
 
 func (p *folderPlace) HoldTasks(name string) func() {
 	p.holds = append(p.holds, name)
+	if p.held != nil {
+		p.held(name)
+	}
 	return func() {}
 }
 
-func (p *folderPlace) WorkingFor(string) []string {
+func (p *folderPlace) WorkingFor(string) map[string]string {
 	if p.worker == "" {
 		return nil
 	}
-	return []string{p.worker}
+	return map[string]string{p.worker: "side"}
 }
 
 type folderKeeper struct {
@@ -160,6 +165,23 @@ func TestFolders_RemoveStopsThoseThatWorkForTheBotFirst(t *testing.T) {
 
 	assert.Equal(t, []string{"stop fix-main", "stop a-main", "remove a-main"}, keeper.did)
 	assert.Subset(t, place.holds, []string{"ada", "fix"})
+}
+
+// One that works for the Bot and is deleted meanwhile keeps no folder of the Bot from going, and its workspace is
+// seen stopped all the same: an answer that there is no such Bot would be read as the Bot's own.
+func TestFolders_RemoveGoesOnWhereOneThatWorksForTheBotIsDeletedMeanwhile(t *testing.T) {
+	place, keeper, folders := folderFixture()
+	place.worker = "fix"
+	keeper.folders = append(keeper.folders, hostworkspace.Folder{Name: "fix-main", Bot: "fix", UID: "side", Path: "/f"})
+	place.held = func(name string) {
+		if name == "fix" {
+			place.worker = ""
+		}
+	}
+
+	require.NoError(t, folders.Remove(t.Context(), "ada", v1alpha1.FolderRemoval{}))
+
+	assert.Equal(t, []string{"stop fix-main", "stop a-main", "remove a-main"}, keeper.did)
 }
 
 func TestFolders_RemoveRefusesABotThatHasNotStopped(t *testing.T) {

@@ -144,7 +144,7 @@ func (s *service) saveLocked() error {
 	}
 	slices.Sort(k.ConfinedBots)
 	for name, uid := range s.worksFor {
-		if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; ok {
+		if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; ok || s.withheld[name] || s.unread {
 			if k.WorksFor == nil {
 				k.WorksFor = map[string]string{}
 			}
@@ -262,6 +262,9 @@ func (s *service) restoreObjectsLocked(objects []keptObject) bool {
 		o.origin = v1alpha1.OriginAPI
 		o.value.SetGeneration(k.Generation)
 		s.objects[o.key()] = o
+		if o.kind == v1alpha1.KindBot {
+			delete(s.withheld, o.name)
+		}
 		s.writeStatus(o)
 	}
 	return dropped
@@ -274,7 +277,7 @@ func (s *service) restoreStoppedLocked(names []string, stopping map[string]strin
 	dropped := false
 	for _, name := range names {
 		o, ok := s.objects[v1alpha1.KindBot+"/"+name]
-		if !ok && !s.unread {
+		if !ok && !s.unread && !s.withheld[name] {
 			dropped = true
 			continue
 		}

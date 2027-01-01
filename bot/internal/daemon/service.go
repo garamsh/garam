@@ -94,8 +94,9 @@ type Service interface {
 	// KeepsWorkspace reports whether a workspace of the Bot of the name and the identity uid may run on: the
 	// place holds the Bot and it is not stopped, or the place could not read which it holds.
 	KeepsWorkspace(name, uid string) bool
-	// WorkingFor names the Bots that work for the Bot name (interface 1's WORK-1).
-	WorkingFor(name string) []string
+	// WorkingFor are the Bots that work for the Bot name (interface 1's WORK-1): the identity each holds, empty
+	// where it was given none, by its name.
+	WorkingFor(name string) map[string]string
 	// EndForgottenMessages ends the messages whose records are to be removed and answers what is to be
 	// removed of them (MSG-13).
 	EndForgottenMessages(name string, ids []string) (Forgotten, error)
@@ -342,8 +343,9 @@ type service struct {
 	said map[string]saidIsolation
 	// homes are, by kind and name, where each Bot's workspaces are made (homeLocked).
 	homes map[string]keptHome
-	// botConfined names the Bots of botUIDs that are confined, and withheld those that a declaration file
-	// declares with another confinement than theirs, which the place does not hold.
+	// botConfined names the Bots of botUIDs that are confined, and withheld those that the place does not hold
+	// and that are not known to be deleted: a declaration file declares one otherwise than it was made
+	// (madeOtherwiseLocked), or its own, or one that may be, fails admission.
 	botConfined map[string]bool
 	withheld    map[string]bool
 	// worksFor is, by the name of each Bot that works for another, that other's identity.
@@ -439,7 +441,9 @@ type object struct {
 	value      manifest.Object
 	spec       []byte
 	// source is the object's file form as it was written or read, which persistence keeps.
-	source   []byte
+	source []byte
+	// file is the declaration file an object of origin file was last read from.
+	file     string
 	origin   v1alpha1.Origin
 	owner    string
 	revision string
@@ -592,9 +596,11 @@ func (s *service) start() error {
 
 // dropAbsentLocked drops what the daemon keeps of Bots the place holds no more. s.mu is held.
 func (s *service) dropAbsentLocked() error {
-	for name := range s.botUIDs {
-		if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; !ok && !s.withheld[name] {
-			s.forgetUIDLocked(name)
+	for _, names := range []map[string]string{s.botUIDs, s.worksFor} {
+		for name := range names {
+			if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; !ok && !s.withheld[name] {
+				s.forgetUIDLocked(name)
+			}
 		}
 	}
 	if err := s.sweepMessagesLocked(); err != nil {

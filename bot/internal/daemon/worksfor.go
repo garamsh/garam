@@ -39,8 +39,17 @@ func (s *service) admitWorksForLocked(o *object) (string, error) {
 		return refuse(named + " works for another bot itself")
 	}
 
-	return s.identifyLocked(named, of)
+	uid, err := s.identifyLocked(named, of)
+	if was := s.worksFor[o.name]; err == nil && was != "" && was != uid {
+		return refuse("its workspaces were made for it to work for another bot")
+	}
+
+	return uid, err
 }
+
+// errWorksForOtherwise is a Bot that works for another under the name, and with the workspaces, of one that did
+// not, or the other way round.
+var errWorksForOtherwise = errors.New("whether a bot works for another does not change, and the workspaces of this one were made for the other: make another bot")
 
 // errWorksForInFile is a Bot of a declaration file that works for another: it lives by what its maker does
 // through the API.
@@ -79,16 +88,16 @@ func (s *service) workingForLocked(name string) []*object {
 	return sides
 }
 
-// WorkingFor names the Bots that work for the Bot name.
-func (s *service) WorkingFor(name string) []string {
+// WorkingFor are the Bots that work for the Bot name: the identity each holds, empty for none, by its name.
+func (s *service) WorkingFor(name string) map[string]string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var names []string
+	sides := map[string]string{}
 	for _, o := range s.workingForLocked(name) {
-		names = append(names, o.name)
+		sides[o.name] = s.botUIDs[o.name]
 	}
 
-	return names
+	return sides
 }
 
 // leadOffLocked says why the Bot name does not run for the sake of the Bot it works for, in an Available
@@ -113,14 +122,19 @@ func (s *service) leadOffLocked(name string) (reason, message string) {
 func (s *service) followLocked(name string) {
 	for _, o := range s.workingForLocked(name) {
 		if s.offLocked(o.name) {
-			delete(s.reports, o.name)
-			if a := s.activity[o.name]; a != nil {
-				a.cancel(s.clock())
-			}
-			s.endBegunStepsLocked(o.name)
+			s.endWorkLocked(o.name)
 		}
 		s.writeStatus(o)
 	}
+}
+
+// endWorkLocked has the task in hand of the Bot name, which nothing is to run now, cancelled. s.mu is held.
+func (s *service) endWorkLocked(name string) {
+	delete(s.reports, name)
+	if a := s.activity[name]; a != nil {
+		a.cancel(s.clock())
+	}
+	s.endBegunStepsLocked(name)
 }
 
 // followPauseLocked has the Bots that work for the Bot o go as it goes where o pauses it or runs it again. s.mu is
@@ -146,9 +160,13 @@ func (s *service) settleSidesLocked() bool {
 			continue
 		}
 		if !s.orphanedLocked(o.name) {
+			if s.offLocked(o.name) && s.activity[o.name].busy() {
+				s.endWorkLocked(o.name)
+			}
 			s.refreshLocked(o)
 			continue
 		}
+		s.log.Info("a bot is deleted with the one it worked for", "bot", o.name)
 		delete(s.objects, key)
 		s.forgetLocked(o.name)
 		s.changed(v1alpha1.ChangeObject, key)

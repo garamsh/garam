@@ -52,7 +52,8 @@ Windows is unchanged: part 6 decides it.
 - An update of the app ends what the bots are doing, or waits for them
   to end.
 - A release has one more file to download on a Mac, and the Mac keeps
-  two of them.
+  two of them. Measured for x86-64 the image is 28.7 MB; the arm64 one
+  is not measured.
 - The system and the programs change apart: a weekly system needs no
   new app, and a new app no new system unless its units need one.
 

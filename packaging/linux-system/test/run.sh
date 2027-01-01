@@ -53,19 +53,21 @@ test "$(cmp -l "$system/system.img" "$work/changed.img" | wc -l)" = 1
 "$here/boot.sh" refused "$system" "$work/changed.img"
 echo 'one changed byte: refused'
 
-# garam's programs are held as the system is.
+# garam's programs are held as the system is. dm-verity reads nothing as it opens, so a byte or a root
+# hash that is not the signed one stops the machine at the first read of what it covers.
+corrupt='dm-verity device corrupted|verity: .*corrupt'
 image=$(echo "${GARAM_PROGRAMS:?}"/*-programs.img)
 cp "$image" "$work/programs.img"
 byte=$(od -A n -t u1 -j 40 -N 1 "$work/programs.img" | tr -d ' ')
 printf "\\$(printf '%03o' $(((byte + 1) % 256)))" | dd of="$work/programs.img" bs=1 seek=40 conv=notrunc status=none
 test "$(cmp -l "$image" "$work/programs.img" | wc -l)" = 1
-GARAM_IMAGE=$work/programs.img GARAM_REASON="garam's programs (cannot be read|does not match)|dm-verity device corrupted|verity: .*corrupt" \
+GARAM_IMAGE=$work/programs.img GARAM_REASON=$corrupt \
 	"$here/boot.sh" refused "$system" "$system/system.img"
 echo 'one changed byte of the programs: refused'
 words=$(cat "$GARAM_PROGRAMS/words")
 hash=$(echo "$words" | sed -E 's/.*garam\.programs=([0-9a-f]+).*/\1/')
 case $hash in 0*) other=1${hash#?} ;; *) other=0${hash#?} ;; esac
-GARAM_WORDS=$(echo "$words" | sed "s/$hash/$other/") GARAM_REASON="the root hash of garam's programs does not match" \
+GARAM_WORDS=$(echo "$words" | sed "s/$hash/$other/") GARAM_REASON=$corrupt \
 	"$here/boot.sh" refused "$system" "$system/system.img"
 echo 'another root hash of the programs: refused'
 GARAM_WORDS='' GARAM_REASON="names no root hash of garam's programs" "$here/boot.sh" refused "$system" "$system/system.img"

@@ -264,7 +264,10 @@ func (p *Provider) outOfView(name string, open bool) string {
 // not been fetched, whatever the system holds.
 func (p *Provider) MissingPrograms(harness string) []string {
 	if p.cfg.Fetched != nil {
-		return slices.DeleteFunc(engineprograms.Of(harness), func(program string) bool { return p.cfg.Fetched(program) != "" })
+		return slices.DeleteFunc(engineprograms.Of(harness), func(program string) bool {
+			file, _ := p.cfg.Fetched(program)
+			return file != ""
+		})
 	}
 	if e, ok := p.cfg.Engines[harness]; ok && len(e.Command) > 0 {
 		return nil
@@ -290,7 +293,7 @@ func (p *Provider) searchPath() string { return cmp.Or(p.commandPath, workspaceP
 func (p *Provider) ClaudeProgram() (string, fs.FileInfo, error) {
 	var path string
 	if p.cfg.Fetched != nil {
-		path = p.cfg.Fetched("claude")
+		path, _ = p.cfg.Fetched("claude")
 	} else {
 		path = engineprograms.Claude(p.searchPath(), p.cfg.ClaudeCommand)
 	}

@@ -35,6 +35,80 @@
       }
     },
     {
+      "name": "codex",
+      "version": "0.172.0",
+      "maker": "OpenAI (Codex), Agent Client Protocol (codex-acp), OpenJS Foundation (Node.js)",
+      "license": "Apache-2.0 (Codex, codex-acp), MIT (Node.js)",
+      "terms": "https://github.com/openai/codex/blob/rust-v0.172.0/LICENSE",
+      "programs": {
+        "codex": "codex",
+        "codex-acp": "codex-acp.mjs"
+      },
+      "runsWith": {
+        "codex-acp": "node"
+      },
+      "platforms": {
+        "amd64": [
+          {
+            "url": "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-x86_64-unknown-linux-musl.tar.gz",
+            "size": 125369335,
+            "digest": "sha256:a2342a8f7f68f088be30620ccfe9cb84162c93a6b56177855961cda3ed6be392",
+            "unpack": "tar.gz",
+            "from": "codex-x86_64-unknown-linux-musl",
+            "to": "codex",
+            "unpackedSize": 321244472
+          },
+          {
+            "url": "https://registry.npmjs.org/@agentclientprotocol/codex-acp/-/codex-acp-2.13.0.tgz",
+            "size": 455352,
+            "digest": "sha512:a8e41ddbf1f6a3bbc82dc8e44a899eea78dd5e00729b9c20f1cb190ae703b8fce0caecb8ce42e9b868eb80cf97be990b12def3122cd783c6cc28e85786c57865",
+            "unpack": "tar.gz",
+            "from": "package/dist/index.js",
+            "to": "codex-acp.mjs",
+            "unpackedSize": 2351389
+          },
+          {
+            "url": "https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-x64.tar.gz",
+            "size": 64168271,
+            "digest": "sha256:1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd",
+            "unpack": "tar.gz",
+            "from": "node-v26.15.1-linux-x64/bin/node",
+            "to": "node",
+            "unpackedSize": 153670584
+          }
+        ],
+        "arm64": [
+          {
+            "url": "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-aarch64-unknown-linux-musl.tar.gz",
+            "size": 127043934,
+            "digest": "sha256:0b99526c185a4425fe96a2214fb7b6a6a7f7c1471883b7afbebe97e15e83e79e",
+            "unpack": "tar.gz",
+            "from": "codex-aarch64-unknown-linux-musl",
+            "to": "codex",
+            "unpackedSize": 314123416
+          },
+          {
+            "url": "https://registry.npmjs.org/@agentclientprotocol/codex-acp/-/codex-acp-2.13.0.tgz",
+            "size": 455352,
+            "digest": "sha512:a8e41ddbf1f6a3bbc82dc8e44a899eea78dd5e00729b9c20f1cb190ae703b8fce0caecb8ce42e9b868eb80cf97be990b12def3122cd783c6cc28e85786c57865",
+            "unpack": "tar.gz",
+            "from": "package/dist/index.js",
+            "to": "codex-acp.mjs",
+            "unpackedSize": 2351389
+          },
+          {
+            "url": "https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-arm64.tar.gz",
+            "size": 63387939,
+            "digest": "sha256:445cbe20f8dd106dabd470c81bcb0f7758684dac81dc2b68dffcb8af6de927b5",
+            "unpack": "tar.gz",
+            "from": "node-v26.15.1-linux-arm64/bin/node",
+            "to": "node",
+            "unpackedSize": 153812800
+          }
+        ]
+      }
+    },
+    {
       "name": "opencode",
       "version": "1.19.6",
       "maker": "Anomaly",

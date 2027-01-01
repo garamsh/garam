@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/garamsh/garam/bot/api/engineprograms"
 )
 
 // fencedVariable is the variable by which a place says the adapter runs
@@ -46,7 +48,7 @@ var codexOverrides = []string{
 // answers the variables that name it and the profile. It is written at
 // each start of the agent, so a change the Bot made to it does not stay.
 func codexFenced(home string) ([]string, error) {
-	codex, err := bundledCodex()
+	codex, err := codexProgram()
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errUnfenced, err)
 	}
@@ -67,6 +69,16 @@ func codexFenced(home string) ([]string, error) {
 		"CODEX_PATH=" + path,
 		"INITIAL_AGENT_MODE=permission-profile:" + codexProfile,
 	}, nil
+}
+
+// codexProgram is the Codex the fenced one is started from: the one the
+// sandbox names as fetched, whose version the list of engines holds to,
+// and else the one codex-acp ships with.
+func codexProgram() (string, error) {
+	if fetched := os.Getenv(engineprograms.CodexVariable); fetched != "" {
+		return fetched, nil
+	}
+	return bundledCodex()
 }
 
 // bundledCodex is the Codex that codex-acp runs where nothing names

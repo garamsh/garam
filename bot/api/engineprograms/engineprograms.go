@@ -18,6 +18,17 @@ const SystemPath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 // is given: the file the link names, read-only, and nothing beside it.
 const ClaudeInstalled = ".local/bin/claude"
 
+// The variables by which a sandbox of the host names to the adapter what
+// the place fetched and no PATH leads to.
+const (
+	// CodexVariable is the Codex the adapter has codex-acp start.
+	CodexVariable = "GARAM_BOT_CODEX"
+	// CodexACPRunnerVariable is the Node that runs the codex-acp of
+	// CodexACPScriptVariable.
+	CodexACPRunnerVariable = "GARAM_BOT_CODEX_ACP_NODE"
+	CodexACPScriptVariable = "GARAM_BOT_CODEX_ACP"
+)
+
 // programs are the commands of each engine a Bot of it needs: the one
 // its sign-in runs and, last, the one its adapter starts.
 var programs = map[string][]string{

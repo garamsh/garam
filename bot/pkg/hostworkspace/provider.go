@@ -79,7 +79,8 @@ type Config struct {
 	// it has not. An engine's programs are then taken from there alone, whatever the system holds: a
 	// workspace is given the file read-only and does not start without it, and ClaudeCommand is not
 	// read (garam ADR-0502).
-	Fetched func(program string) string
+	// For one that is a script it answers the file that runs it too.
+	Fetched func(program string) (file, runner string)
 	// PublicNetwork lets a workspace whose spec has no egress rule reach public addresses through the
 	// proxy, and nothing private, link-local or of the host (NET-1). Off, such a workspace sends
 	// nothing out.

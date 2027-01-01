@@ -391,7 +391,7 @@ func TestPruneKeepsWhatWasHandedOut(t *testing.T) {
 	dir := t.TempDir()
 	install(t, manager(dir, m.plain("1.0", "1.0")))
 	sut := manager(dir, m.plain("3.0", "3.0"))
-	handed := sut.Program("claude")
+	handed, _ := sut.Program("claude")
 	install(t, manager(dir, m.plain("2.0", "2.0")))
 	install(t, sut)
 	if err := sut.Prune(t.Context(), "claude-code", nil); err != nil {
@@ -404,7 +404,7 @@ func TestPruneKeepsWhatWasHandedOut(t *testing.T) {
 	if body, err := os.ReadFile(handed); err != nil || string(body) != "1.0" {
 		t.Fatalf("what was handed out holds %q, %v", body, err)
 	}
-	if got := sut.Program("opencode"); got != "" {
+	if got, _ := sut.Program("opencode"); got != "" {
 		t.Fatalf("Program of an engine that is not there = %q", got)
 	}
 }
@@ -416,7 +416,7 @@ func TestPruneKeepsWhatARunWasGiven(t *testing.T) {
 	list := m.plain("1.0", "1.0")
 	install(t, manager(dir, list))
 	sut := engines.New(engines.Options{Dir: dir, List: m.plain("2.0", "2.0"), Arch: "arm64", Client: trusting(), Grace: time.Nanosecond})
-	handed := sut.Program("claude")
+	handed, _ := sut.Program("claude")
 	install(t, sut)
 	if err := sut.Prune(t.Context(), "claude-code", []string{handed}); err != nil {
 		t.Fatal(err)
@@ -462,6 +462,34 @@ func TestARecordWithNoProgramsIsNotInstalled(t *testing.T) {
 	}
 }
 
+// A script is answered with the file that runs it, which is no program of
+// the engine's, and is not there without it.
+func TestAScriptComesWithWhatRunsIt(t *testing.T) {
+	m := newMaker(t)
+	list := m.plain("1.0", "script")
+	list.Engines[0].Platforms["arm64"] = append(list.Engines[0].Platforms["arm64"],
+		m.piece("/runner", []byte("runner"), engines.Piece{Unpack: engines.UnpackFile, To: "bin/runner"}))
+	list.Engines[0].RunsWith = map[string]string{"claude": "bin/runner"}
+	sut := manager(t.TempDir(), list)
+	install(t, sut)
+	file, runner := sut.Program("claude")
+	for path, want := range map[string]string{file: "script", runner: "runner"} {
+		info, err := os.Stat(path)
+		if err != nil || info.Mode().Perm() != 0o700 {
+			t.Fatalf("%q: %v, %v", path, info, err)
+		}
+		if body, err := os.ReadFile(path); err != nil || string(body) != want {
+			t.Fatalf("%q holds %q, %v", path, body, err)
+		}
+	}
+	if err := os.Truncate(runner, 1); err != nil {
+		t.Fatal(err)
+	}
+	if file, runner := sut.Program("claude"); file != "" || runner != "" {
+		t.Fatalf("a script whose runner is cut short is there: %q, %q", file, runner)
+	}
+}
+
 func TestParseRefuses(t *testing.T) {
 	m := newMaker(t)
 	good := func() engines.Engine { return m.plain("1.0", "tool").Engines[0] }
@@ -471,6 +499,8 @@ func TestParseRefuses(t *testing.T) {
 		"a name that is a path":    func(e *engines.Engine) { e.Name = "../x" },
 		"a version that is a path": func(e *engines.Engine) { e.Version = ".." },
 		"a program outside":        func(e *engines.Engine) { e.Programs["claude"] = "../../bin/sh" },
+		"a runner outside":         func(e *engines.Engine) { e.RunsWith = map[string]string{"claude": "../node"} },
+		"a runner of no program":   func(e *engines.Engine) { e.RunsWith = map[string]string{"other": "node"} },
 		"a piece put outside":      func(e *engines.Engine) { e.Platforms["arm64"][0].To = "/usr/bin/claude" },
 		"a piece with no digest":   func(e *engines.Engine) { e.Platforms["arm64"][0].Digest = "" },
 		"a piece fetched without TLS": func(e *engines.Engine) {
@@ -517,8 +547,7 @@ func TestEmbedded(t *testing.T) {
 				t.Errorf("%s has no file for %s", e.Name, arch)
 			}
 			for _, p := range e.Platforms[arch] {
-				if !strings.HasPrefix(p.URL, "https://downloads.claude.ai/claude-code-releases/"+e.Version+"/") &&
-					!strings.HasPrefix(p.URL, "https://github.com/anomalyco/opencode/releases/download/v"+e.Version+"/") {
+				if !slices.ContainsFunc(makersOf(e), func(from string) bool { return strings.HasPrefix(p.URL, from) }) {
 					t.Errorf("%s is fetched from %s", e.Name, p.URL)
 				}
 			}
@@ -527,9 +556,26 @@ func TestEmbedded(t *testing.T) {
 			}
 		}
 	}
-	if !slices.Equal(names, []string{"claude-code", "opencode"}) {
+	if !slices.Equal(names, []string{"claude-code", "codex", "opencode"}) {
 		t.Errorf("the list names %v", names)
 	}
+}
+
+// makersOf are the addresses the files of a listed engine are under.
+func makersOf(e engines.Engine) []string {
+	switch e.Name {
+	case "claude-code":
+		return []string{"https://downloads.claude.ai/claude-code-releases/" + e.Version + "/"}
+	case "codex":
+		return []string{
+			"https://github.com/openai/codex/releases/download/rust-v" + e.Version + "/",
+			"https://registry.npmjs.org/@agentclientprotocol/codex-acp/-/",
+			"https://nodejs.org/dist/",
+		}
+	case "opencode":
+		return []string{"https://github.com/anomalyco/opencode/releases/download/v" + e.Version + "/"}
+	}
+	return nil
 }
 
 func TestAnArchiveIsBoundedAsItIsRead(t *testing.T) {

@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/engineprograms"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
 
@@ -22,6 +23,11 @@ func fetchedProgram(t *testing.T, name, says string) string {
 	return file
 }
 
+// fetchedFrom answers the programs of files, each run with its file of runners.
+func fetchedFrom(files, runners map[string]string) func(string) (string, string) {
+	return func(program string) (string, string) { return files[program], runners[program] }
+}
+
 // aFetchingPlace is a place whose fetched programs are those of files, and whose workspaces' PATH holds
 // another claude and opencode, as a system's would.
 func aFetchingPlace(t *testing.T, files map[string]string) Config {
@@ -32,7 +38,7 @@ func aFetchingPlace(t *testing.T, files map[string]string) Config {
 	cfg.ReadOnly = append(cfg.ReadOnly, system)
 	cfg.Env = maps.Clone(cfg.Env)
 	cfg.Env["PATH"] = system + ":" + cfg.Env["PATH"]
-	cfg.Fetched = func(program string) string { return files[program] }
+	cfg.Fetched = fetchedFrom(files, nil)
 
 	return cfg
 }
@@ -63,6 +69,26 @@ func TestFetched_AWorkspaceRunsTheFetchedProgramAndCannotChangeIt(t *testing.T) 
 		require.NoError(t, err)
 		assert.Equal(t, "#!/bin/sh\necho fetched\n", string(content))
 	}
+}
+
+// TestFetched_AScriptAndWhatRunsItAreOnNoPath holds that Codex's workspace names to its adapter the
+// fetched Codex, the script that speaks for it and what runs the script, and that the last two are on no
+// PATH of the workspace's.
+func TestFetched_AScriptAndWhatRunsItAreOnNoPath(t *testing.T) {
+	requireSandbox(t)
+	codex, script := fetchedProgram(t, "codex", "codex"), fetchedProgram(t, "codex-acp.mjs", "script")
+	node := fetchedProgram(t, "node", "node")
+	cfg := aFetchingPlace(t, nil)
+	cfg.Engines = map[string]Engine{"codex": {Entrypoint: cfg.Entrypoint}}
+	cfg.Fetched = fetchedFrom(map[string]string{"codex": codex, "codex-acp": script}, map[string]string{"codex-acp": node})
+	p := newTestProvider(t, cfg)
+	running(t, p, "w", v1alpha1.Spec{Labels: map[string]string{HarnessLabel: "codex"}})
+
+	code, out := run(t, p, "w", "sh", "-c", `"$`+engineprograms.CodexVariable+`"; "$`+engineprograms.CodexACPRunnerVariable+`"; `+
+		`"$`+engineprograms.CodexACPScriptVariable+`"; command -v codex; command -v codex-acp codex-acp.mjs; `+
+		`case "$PATH" in *.scripts*) echo on the PATH;; esac`)
+	assert.Zero(t, code, out)
+	assert.Equal(t, "codex\nnode\nscript\n"+enginesPath+"/codex\n", out)
 }
 
 func TestFetched_AWorkspaceDoesNotStartWithoutItsEnginesProgram(t *testing.T) {
@@ -112,7 +138,7 @@ func TestFetched_LooksForEnginesNowhereElse(t *testing.T) {
 	files := map[string]string{}
 	p := &Provider{commandPath: system, cfg: Config{
 		ClaudeCommand: filepath.Join(system, "claude"),
-		Fetched:       func(program string) string { return files[program] },
+		Fetched:       fetchedFrom(files, nil),
 	}}
 
 	assert.Equal(t, []string{"claude"}, p.MissingPrograms(ClaudeHarness))
@@ -161,7 +187,7 @@ func TestFetched_ChangesNothingWhereThePlaceFetchesNone(t *testing.T) {
 	}{ClaudeCommand: "/c", Engines: map[string]string{}})
 
 	assert.Equal(t, before, Config{ClaudeCommand: "/c"}.settings())
-	assert.NotEqual(t, before, Config{ClaudeCommand: "/c", Fetched: func(string) string { return "" }}.settings())
+	assert.NotEqual(t, before, Config{ClaudeCommand: "/c", Fetched: fetchedFrom(nil, nil)}.settings())
 }
 
 // TestFetched_ASignInRunsTheFetchedProgram holds that what a person does with an account runs the
@@ -173,7 +199,7 @@ func TestFetched_ASignInRunsTheFetchedProgram(t *testing.T) {
 			p, _, ran := aPlaceOfAnEngine(t, harness, anOwner(t))
 			engine := anEngine(t)
 			files := map[string]string{"claude": engine, "codex": engine, "codex-acp": engine}
-			p.cfg.Fetched = func(program string) string { return files[program] }
+			p.cfg.Fetched = fetchedFrom(files, nil)
 
 			code, said := ran(p.RunEngine, map[string]string{"EXIT": "7"})
 			assert.Equal(t, 7, code)

@@ -24,6 +24,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -43,8 +44,25 @@ var anthropicKey []byte
 // anthropicFingerprint is the fingerprint Anthropic publishes for it.
 const anthropicFingerprint = "31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE"
 
-// makers are where the makers publish and what Claude Code's is signed
-// with.
+// nodeKeys are the keys of the people who release Node.js, as
+// https://github.com/nodejs/release-keys holds those of the active ones.
+//
+//go:embed node-release-keys.asc
+var nodeKeys []byte
+
+// nodeFingerprints are the ones that repository lists for them.
+var nodeFingerprints = []string{
+	"108F52B48DB57BB0CC439B2997B01419BD92F80A",
+	"5BE8A3F6C8A5C01D106C0AD820B1A390B168D356",
+	"655F3B5C1FB3FA8D1A0CA6BDE4A7D232B936D2FD",
+	"890C08DB8579162FEE0DF9DB8BEAB4DFCF555EF4",
+	"A363A499291CBBC940DD62E41F10027AF002F8B0",
+	"C82FA3AE1CBEDC6BE46B9360C43CEC45C17AB93C",
+	"DD792F5973C6DE52C432CBDAC77ABFA00DDBF2B7",
+	"F97B429D4DB00B9643F6A4C645D265CD0412B8B5",
+}
+
+// makers are where the makers publish and what some of it is signed with.
 type makers struct {
 	client *http.Client
 	// claude holds Claude Code's releases, one folder a version.
@@ -55,6 +73,12 @@ type makers struct {
 	// how often it may be asked.
 	github string
 	token  string
+	// npm is the npm registry, and node holds Node's releases, one folder
+	// a version.
+	npm              string
+	node             string
+	nodeKeys         []byte
+	nodeFingerprints []string
 }
 
 func published() makers {
@@ -65,6 +89,11 @@ func published() makers {
 		fingerprint: anthropicFingerprint,
 		github:      "https://api.github.com",
 		token:       os.Getenv("GITHUB_TOKEN"),
+		npm:         "https://registry.npmjs.org",
+		node:        "https://nodejs.org/dist",
+
+		nodeKeys:         nodeKeys,
+		nodeFingerprints: nodeFingerprints,
 	}
 }
 
@@ -73,10 +102,15 @@ func main() {
 	check := flag.Bool("check", false, "fail unless the list is what the makers publish")
 	claude := flag.String("claude", "", "Claude Code's version, in place of the list's")
 	opencode := flag.String("opencode", "", "opencode's version, in place of the list's")
+	codex := flag.String("codex", "", "Codex's version, in place of the list's")
+	codexACP := flag.String("codex-acp", "", "codex-acp's version, in place of the list's")
+	node := flag.String("node", "", "the version of the Node that runs codex-acp, in place of the list's")
 	flag.Parse()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
-	if err := run(ctx, published(), *file, *check, map[string]string{"claude-code": *claude, "opencode": *opencode}); err != nil {
+	if err := run(ctx, published(), *file, *check, map[string]string{
+		"claude-code": *claude, "opencode": *opencode, "codex": *codex, codexACPKey: *codexACP, nodeKey: *node,
+	}); err != nil {
 		fmt.Fprintln(os.Stderr, "engine-list:", err)
 		os.Exit(1)
 	}
@@ -96,6 +130,9 @@ func run(ctx context.Context, m makers, file string, check bool, versions map[st
 		for _, e := range held.Engines {
 			if versions[e.Name] == "" {
 				versions[e.Name] = e.Version
+			}
+			if e.Name == "codex" {
+				keepCodexParts(e, versions)
 			}
 		}
 	}
@@ -172,7 +209,11 @@ func (m makers) list(ctx context.Context, work string, versions map[string]strin
 	if err != nil {
 		return engines.List{}, fmt.Errorf("opencode: %w", err)
 	}
-	return engines.List{Engines: []engines.Engine{claude, opencode}}, nil
+	codex, err := m.codex(ctx, work, versions["codex"], versions[codexACPKey], versions[nodeKey])
+	if err != nil {
+		return engines.List{}, fmt.Errorf("codex: %w", err)
+	}
+	return engines.List{Engines: []engines.Engine{claude, codex, opencode}}, nil
 }
 
 // claudePlatforms are the names Anthropic's manifests give a GOARCH's
@@ -235,7 +276,7 @@ func (m makers) manifest(ctx context.Context, address, version string) (claudeMa
 	if err != nil {
 		return manifest, err
 	}
-	if err := m.signed(body, signature); err != nil {
+	if err := signed(m.key, []string{m.fingerprint}, body, signature); err != nil {
 		return manifest, fmt.Errorf("%s: %w", address, err)
 	}
 	if err := json.Unmarshal(body, &manifest); err != nil {
@@ -247,14 +288,17 @@ func (m makers) manifest(ctx context.Context, address, version string) (claudeMa
 	return manifest, nil
 }
 
-// signed checks that the key of the published fingerprint signed body.
-func (m makers) signed(body, signature []byte) error {
-	keys, err := openpgp.ReadArmoredKeyRing(bytes.NewReader(m.key))
+// signed checks that a key of ring, each of a published fingerprint, signed body.
+func signed(ring []byte, fingerprints []string, body, signature []byte) error {
+	keys, err := openpgp.ReadArmoredKeyRing(bytes.NewReader(ring))
 	if err != nil {
 		return err
 	}
-	if len(keys) != 1 || !strings.EqualFold(fmt.Sprintf("%x", keys[0].PrimaryKey.Fingerprint), m.fingerprint) {
-		return errors.New("the key is not the one of the published fingerprint")
+	if len(keys) == 0 || slices.ContainsFunc(keys, func(key *openpgp.Entity) bool {
+		fingerprint := fmt.Sprintf("%X", key.PrimaryKey.Fingerprint)
+		return !slices.ContainsFunc(fingerprints, func(f string) bool { return strings.EqualFold(f, fingerprint) })
+	}) {
+		return errors.New("a key is not one of the published fingerprints")
 	}
 	check := openpgp.CheckDetachedSignature
 	if bytes.HasPrefix(signature, []byte("-----BEGIN")) {
@@ -364,6 +408,11 @@ func (m makers) memberSize(ctx context.Context, work string, p engines.Piece) (i
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return 0, err
 	}
+	return member(file, p.From)
+}
+
+// member answers the size of the member of that name in the archive.
+func member(file io.Reader, name string) (int64, error) {
 	compressed, err := gzip.NewReader(file)
 	if err != nil {
 		return 0, err
@@ -372,9 +421,9 @@ func (m makers) memberSize(ctx context.Context, work string, p engines.Piece) (i
 	for {
 		header, err := archive.Next()
 		if err != nil {
-			return 0, fmt.Errorf("no %q in the archive: %w", p.From, err)
+			return 0, fmt.Errorf("no %q in the archive: %w", name, err)
 		}
-		if strings.TrimPrefix(header.Name, "./") == p.From {
+		if strings.TrimPrefix(header.Name, "./") == name {
 			return header.Size, nil
 		}
 	}

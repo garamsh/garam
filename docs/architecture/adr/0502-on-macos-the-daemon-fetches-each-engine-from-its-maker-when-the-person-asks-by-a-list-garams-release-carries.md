@@ -88,3 +88,12 @@ fetches nothing.
   use.
 - A maker publishes a way to sign or verify that the list does not use,
   or asks that its engine not be fetched this way.
+
+## Errata
+
+- **2027-01-01, decision 7.** It expected codex-acp's dependencies to be
+  fetched as packages of their own. The published codex-acp carries them
+  inside its one package, so the list names Codex, codex-acp and Node and
+  no other file. Its dependency `@openai/codex`, npm's copy of Codex, is
+  not fetched: codex-acp is told where the listed Codex is (`CODEX_PATH`)
+  and does not start without being told.

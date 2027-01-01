@@ -176,8 +176,8 @@ func (c *ChatSource) Forgets(forget func(ctx context.Context, conversation strin
 func (c *ChatSource) Takes(takes func() bool) { c.takes = takes }
 
 // kindsTaken are the kinds of turns that nobody typed, which a poll names where the driver runs them.
-// An automation is not one: the process does not yet hold its turn to the tools and results its maker
-// chose (BotChatTurnAllow).
+// An automation is not one: the connector does not yet hold its run's calls to what its maker allowed
+// (BotRunAllow).
 var kindsTaken = []string{kindGiven, kindWait}
 
 // chatForgets is one page of listBotChatForgets, BotChatForgetList.

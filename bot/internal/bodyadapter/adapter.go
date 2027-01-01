@@ -1,0 +1,206 @@
+// Package bodyadapter serves the agent interface, v1alpha1, for a bot that runs on Adam's body: it
+// speaks interface 2 to the bot's process through internal/agentserver, and Adam's Body contract to
+// the body's core (ADR 0153).
+//
+// A task is one input of the body's brain, whose key is the task's name, and it ends with the text
+// that answers that input. When a task has ended the body is halted, the processes it left in its
+// computer are ended, and the body goes on.
+package bodyadapter
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1alpha1"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/agentserver"
+)
+
+// harnessName is the harness's name in a bot's declaration.
+const harnessName = "adam"
+
+// The times of the Body contract's word on a hung core: it is asked every 5 seconds, and one that did
+// not answer for 15 is hung.
+const (
+	statusEvery = 5 * time.Second
+	hungAfter   = 15 * time.Second
+	// startWithin is how long a core that never answered is given, as it starts beside the adapter.
+	startWithin = 2 * time.Minute
+)
+
+// Config is what an Adapter is made of.
+type Config struct {
+	// Body is the core's Body contract.
+	Body bodyv1.BodyServiceClient
+	// Computer is the body's computer.
+	Computer Computer
+	// SpecFile holds the body's spec as the place wrote it, a Spec in protobuf's JSON form, without
+	// the bot's instructions and model.
+	SpecFile string
+	// StateFile is on the body's volume and holds the name of the body's one conversation.
+	StateFile string
+	// Version is this program's, as INFO-1 answers it.
+	Version string
+	// Hung is called once, when the core has not answered for too long. Nil does nothing.
+	Hung func()
+	// Log receives what the adapter reports of itself, never a token. Nil discards.
+	Log *slog.Logger
+
+	// StatusEvery, HungAfter and StartWithin are the times above where zero.
+	StatusEvery, HungAfter, StartWithin time.Duration
+}
+
+// Adapter is the harness of a body.
+type Adapter struct {
+	cfg  Config
+	hung chan struct{}
+	once sync.Once
+}
+
+var _ agentserver.Harness = (*Adapter)(nil)
+
+// New returns an Adapter. Its Watch is the caller's to run.
+func New(cfg Config) *Adapter {
+	if cfg.Log == nil {
+		cfg.Log = slog.New(slog.DiscardHandler)
+	}
+	if cfg.StatusEvery == 0 {
+		cfg.StatusEvery = statusEvery
+	}
+	if cfg.HungAfter == 0 {
+		cfg.HungAfter = hungAfter
+	}
+	if cfg.StartWithin == 0 {
+		cfg.StartWithin = startWithin
+	}
+
+	return &Adapter{cfg: cfg, hung: make(chan struct{})}
+}
+
+// Watch asks the core for its status until ctx ends or the core hangs, which it says to Config.Hung
+// and to the running task.
+func (a *Adapter) Watch(ctx context.Context) {
+	limit, answered := a.cfg.StartWithin, time.Now()
+	for {
+		call, cancel := context.WithTimeout(ctx, a.cfg.HungAfter)
+		_, err := a.cfg.Body.GetStatus(call, &bodyv1.GetStatusRequest{})
+		cancel()
+		if err == nil {
+			limit, answered = a.cfg.HungAfter, time.Now()
+		} else if ctx.Err() == nil && time.Since(answered) >= limit {
+			a.once.Do(func() {
+				a.cfg.Log.Error("the body's core does not answer", "for", limit, "error", err)
+				close(a.hung)
+				if a.cfg.Hung != nil {
+					a.cfg.Hung()
+				}
+			})
+
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(a.cfg.StatusEvery):
+		}
+	}
+}
+
+// Info answers INFO-1. The body serves no service of a session, and ends what a task left.
+func (a *Adapter) Info() v1alpha1.Info {
+	return v1alpha1.Info{Harness: harnessName, Version: a.cfg.Version, SpecRelease: v1alpha1.SpecRelease, SeesLeft: true}
+}
+
+// Check refuses a session that asks for what a body has not (ADR 0153 decision 3).
+func (a *Adapter) Check(spec v1alpha1.SessionSpec) error {
+	switch {
+	case spec.Confined:
+		return errors.New("confined: a body has no confined session")
+	case spec.Model.UserLogin:
+		return errors.New("model.userLogin: a body's brain has no login to use")
+	}
+	if err := spec.Home.CheckConfig(harnessName); err != nil {
+		return err
+	}
+	_, err := a.spec(spec)
+
+	return err
+}
+
+// Start begins a session. The body is configured by the session's first task.
+func (a *Adapter) Start(spec v1alpha1.SessionSpec) (agentserver.Session, error) {
+	configured, err := a.spec(spec)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := proto.MarshalOptions{Deterministic: true}.Marshal(configured)
+	if err != nil {
+		return nil, fmt.Errorf("encode the body's spec: %w", err)
+	}
+
+	return &session{adapter: a, home: spec.Home != nil, spec: raw}, nil
+}
+
+// spec is the place's spec with the session's instructions and model in each brain.
+func (a *Adapter) spec(spec v1alpha1.SessionSpec) (*bodyv1.Spec, error) {
+	raw, err := os.ReadFile(a.cfg.SpecFile)
+	if err != nil {
+		return nil, fmt.Errorf("read the body's spec: %w", err)
+	}
+	body := &bodyv1.Spec{}
+	if err := protojson.Unmarshal(raw, body); err != nil {
+		return nil, fmt.Errorf("the body's spec: %w", err)
+	}
+	brains := 0
+	for _, plugin := range body.GetPlugins() {
+		settings := plugin.GetBrain().GetSettings()
+		if settings == nil {
+			continue
+		}
+		brains++
+		if text := instructions(spec); text != "" {
+			settings.Instructions = text
+		}
+		if spec.Model.Name == "" {
+			continue
+		}
+		// The brain calls its first model.
+		at := -1
+		for i, model := range settings.GetModels() {
+			if model.GetName() == spec.Model.Name {
+				at = i
+			}
+		}
+		if at < 0 {
+			return nil, fmt.Errorf("model.name: %q is not one of the body's models", spec.Model.Name)
+		}
+		chosen := settings.Models[at]
+		settings.Models = slices.Insert(slices.Delete(settings.Models, at, at+1), 0, chosen)
+	}
+	if brains == 0 {
+		return nil, errors.New("the body's spec has no brain")
+	}
+
+	return body, nil
+}
+
+// instructions are the session's standing instructions: who the bot is, then how it works.
+func instructions(spec v1alpha1.SessionSpec) string {
+	var parts []string
+	if home := spec.Home; home != nil {
+		parts = append(parts, home.Soul, home.Instructions)
+	}
+	parts = append(parts, spec.Instructions)
+
+	return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), "\n\n")
+}

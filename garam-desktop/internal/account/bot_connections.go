@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
@@ -27,13 +28,6 @@ var _ bottool.OrganizationConnections = BotConnections{}
 func (p RegisteredBots) Connections(acting Acting) bottool.OrganizationConnections {
 	return BotConnections{Client: p.Client, Acting: acting}
 }
-
-// garam's refusals of a run that is over and of a call of none. Neither
-// says what the bot has.
-const (
-	codeRunOver = "bot.run_over"
-	codeNoRun   = "bot.no_run"
-)
 
 // Tools implements bottool.OrganizationConnections.
 func (b BotConnections) Tools(ctx context.Context, bot string) ([]bottool.ConnectionTool, error) {
@@ -114,6 +108,13 @@ var connectionRefusals = map[string]string{
 // Call implements bottool.OrganizationConnections.
 func (b BotConnections) Call(ctx context.Context, bot string, c bottool.ConnectionCall) (bottool.ConnectionAnswer, error) {
 	api, a, _, err := BotBoard(b).as(ctx, bot, actionToolCall)
+	if refusal, ok := errors.AsType[*session.ExchangeRefusal](err); ok {
+		kind := errorx.KindPermissionDenied
+		if refusal.Status >= http.StatusInternalServerError {
+			kind = errorx.KindUnavailable
+		}
+		err = errorx.New(kind, hubtool.Refused("garam", refusal.Status, refusal.Reason, "").Error())
+	}
 	if err != nil {
 		return bottool.ConnectionAnswer{}, err
 	}

@@ -46,6 +46,17 @@ for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'"
         print(" | ".join(repr(c)[:700] for c in cells))
 PY
   rm -r "$copy"
+  echo "== the computer's processes and what it keeps of its commands"
+  kubectl -n sandboxes exec "$(kubectl -n sandboxes get pods -o name | head -n 1)" -- sh -c '
+    for p in /proc/[0-9]*; do printf "%s %s: " "${p#/proc/}" "$(sed -n "s/^State:.//p" "$p/status")"
+      tr "\0\n" "  " <"$p/cmdline" | cut -c1-200; echo; done 2>/dev/null
+    for d in "$HOME"/.adam/commands/* /workspace/.adam/commands/*; do
+      [ -d "$d" ] || continue; ls -la "$d"
+      for f in status pgid supervisor; do [ -e "$d/$f" ] && { printf "%s: " "$f"; cat "$d/$f"; }; done
+    done
+    find / -xdev -type d -name commands -path "*adam*" 2>/dev/null' || true
+  echo "== the core's other files"
+  find "/proc/$process/root/" -name '*.db' 2>/dev/null | head
 }
 
 echo "left.sh: to adam"

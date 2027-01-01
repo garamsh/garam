@@ -10,7 +10,7 @@ import { Textarea } from "@garam/design/ui/textarea";
 import { useCallback, useEffect, useState } from "react";
 
 import { EmptyPane } from "@garam/design/components/empty-pane";
-import { useT } from "../i18n";
+import { useFormat, useT } from "../i18n";
 import { message } from "../lib/message";
 import type { Word } from "../messages.en";
 import type { Core } from "../core/place";
@@ -326,6 +326,7 @@ function Orders({
   id: string;
 }) {
   const t = useT();
+  const format = useFormat();
   const stateWord = useStateWord();
   const [orders, setOrders] = useState<Order[]>();
   const [held, setOpened] = useHeld<string | undefined>(
@@ -385,7 +386,7 @@ function Orders({
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {t("maker.from", { name: last(order.placedBy) })},{" "}
-                    {new Date(order.placedAt).toLocaleDateString()}
+                    {format.date(order.placedAt)}
                   </span>
                 </span>
                 <Badge variant="secondary">{stateWord(order.state)}</Badge>
@@ -422,6 +423,7 @@ function ReceivedOrder({
   back: () => void;
 }) {
   const t = useT();
+  const format = useFormat();
   const stateWord = useStateWord();
   const [detail, setDetail] = useState<OrderDetail>();
   const [failure, setFailure] = useState<string>();
@@ -491,7 +493,8 @@ function ReceivedOrder({
   const attached = files.filter((file) => file.role === "attachment");
   const results = files.filter((file) => file.role === "result");
   const readFile = (file: string) => core.receivedOrderFile(org, id, file);
-  const when = (at: string) => new Date(at).toLocaleString();
+  const when = (at: string) =>
+    format.dateTime(at, { dateStyle: "medium", timeStyle: "short" });
   return (
     <div className="flex flex-col gap-4">
       <div>

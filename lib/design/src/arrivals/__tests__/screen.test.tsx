@@ -259,6 +259,33 @@ describe("InboxScreen", () => {
     expect(pane().queryByRole("textbox")).toBeNull();
   });
 
+  it("keeps a question that ended unseen in place while it is open", async () => {
+    let rows = [
+      {
+        ...question,
+        read: false,
+        outcome: { at: "2026-12-28T14:33:00Z", takenBack: true },
+      },
+      row({ id: "n", link: "n", title: "Other news" }),
+    ];
+    const port = show(rows, {
+      read: vi.fn(async (query) => (query.done ? read() : read({ rows }))),
+      mark: vi.fn(async (ids: readonly string[]) => {
+        rows = rows.map((one) =>
+          ids.includes(one.id) ? { ...one, read: true } : one,
+        );
+      }),
+    });
+    await userEvent.click(await line(/Two minutes/));
+    expect(port.mark).toHaveBeenCalledWith([question.id], { read: true });
+    await act(async () => {});
+    expect(await line(/Two minutes/)).toBeInTheDocument();
+    await userEvent.click(await line(/Other news/));
+    expect(screen.queryByRole("button", { name: /Two minutes/ })).toBeNull();
+    await userEvent.click(await line(/arrivals.done/));
+    expect(await line(/Two minutes/)).toBeInTheDocument();
+  });
+
   it("says once how many linked pages cannot be seen", async () => {
     show([question], {
       documents: vi.fn(async (): Promise<LinkPreview[]> => [
@@ -420,7 +447,7 @@ describe("InboxScreen", () => {
     ]);
     await userEvent.keyboard("{Escape}");
     await choose(/News/, "arrivals.menu.done");
-    expect(port.mark).toHaveBeenCalledWith(["n"], { done: true });
+    expect(port.mark).toHaveBeenCalledWith(["n"], { done: true, read: true });
   });
 
   it("draws a put-away line at once and again where it did not take", async () => {
@@ -497,7 +524,10 @@ describe("InboxScreen", () => {
     await userEvent.click(await line(/Two minutes/));
     await userEvent.click(pane().getByRole("button", { name: "Two" }));
     await act(async () => {});
-    expect(port.mark).toHaveBeenCalledWith(["o", "q"], { done: true });
+    expect(port.mark).toHaveBeenCalledWith(["o", "q"], {
+      done: true,
+      read: true,
+    });
     expect(port.documents).toHaveBeenCalledOnce();
   });
 
@@ -509,7 +539,10 @@ describe("InboxScreen", () => {
     );
     await userEvent.click(pane().getByRole("button", { name: "Two" }));
     await act(async () => {});
-    expect(port.mark).toHaveBeenCalledWith(["o", "q"], { done: true });
+    expect(port.mark).toHaveBeenCalledWith(["o", "q"], {
+      done: true,
+      read: true,
+    });
   });
 
   it("puts away every row of a line", async () => {
@@ -518,7 +551,10 @@ describe("InboxScreen", () => {
       row({ id: "b", title: "News", at: "2026-12-28T13:00:00Z" }),
     ]);
     await choose(/News/, "arrivals.menu.done");
-    expect(port.mark).toHaveBeenCalledWith(["b", "a"], { done: true });
+    expect(port.mark).toHaveBeenCalledWith(["b", "a"], {
+      done: true,
+      read: true,
+    });
   });
 
   const own = {

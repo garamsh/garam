@@ -1,5 +1,9 @@
 import type { InboxRead, InboxRow, OwnTask } from "./model";
 
+// What a link is of: the link without its place, as `#comment=` or
+// `#question=`. Rows of one thing are of one link (listMyInbox).
+const thingOf = (link: string) => link.split("#", 1)[0];
+
 // The rows of one link, drawn as one line with the newest on top. `rows`
 // run from the oldest to the newest.
 export interface Group {
@@ -32,9 +36,9 @@ export function groupsOf(rows: readonly InboxRow[]): Group[] {
   const groups = new Map<string, InboxRow[]>();
   const asked = new Set<string>();
   for (const row of newest) {
-    const key =
-      open(row) && asked.has(row.link) ? `${row.link}#${row.id}` : row.link;
-    if (open(row)) asked.add(row.link);
+    const link = thingOf(row.link);
+    const key = open(row) && asked.has(link) ? `${link}#${row.id}` : link;
+    if (open(row)) asked.add(link);
     const held = groups.get(key);
     if (held) held.unshift(row);
     else groups.set(key, [row]);
@@ -62,20 +66,20 @@ export interface Sections {
  * came. The reader's own task waits until it ends, by its rows where it
  * has them and by itself where it has none.
  */
-export function sectionsOf(read: InboxRead): Sections {
-  const groups = groupsOf(read.rows.filter((row) => !settled(row)));
+export function sectionsOf(read: InboxRead, holding?: Holding): Sections {
+  const groups = groupsOf(read.rows.filter((row) => !settled(row, holding)));
   const own = ownOf(read);
   // A row put off is not waiting until its time.
   const waits = (group: Group) =>
-    own.has(headOf(group).link) ||
-    group.rows.some((row) => row.turn && !putOff(row));
+    own.has(thingOf(headOf(group).link)) ||
+    group.rows.some((row) => row.turn && !row.outcome && !putOff(row));
   const yours: Turn[] = groups.filter(waits).map((group) => ({
     key: group.key,
     at: group.rows[group.rows.length - 1].at,
     group,
-    task: own.get(headOf(group).link),
+    task: own.get(thingOf(headOf(group).link)),
   }));
-  const listed = new Set(groups.map((group) => headOf(group).link));
+  const listed = new Set(groups.map((group) => thingOf(headOf(group).link)));
   for (const [link, task] of own)
     if (!listed.has(link)) yours.push({ key: link, at: task.at, task });
   return {
@@ -87,7 +91,9 @@ export function sectionsOf(read: InboxRead): Sections {
 // The reader's tasks by link, but for one they put off.
 function ownOf({ rows, mine }: Pick<InboxRead, "rows" | "mine">) {
   const off = new Set(
-    rows.filter((row) => !row.done && putOff(row)).map((row) => row.link),
+    rows
+      .filter((row) => !row.done && putOff(row))
+      .map((row) => thingOf(row.link)),
   );
   return new Map(
     mine.filter((task) => !off.has(task.link)).map((task) => [task.link, task]),
@@ -98,10 +104,14 @@ function ownOf({ rows, mine }: Pick<InboxRead, "rows" | "mine">) {
  * The rows listed as done. A row the reader put away by hand is left
  * out while its task is still theirs, which the reader's turn lists.
  */
-export function doneOf(read: Pick<InboxRead, "rows" | "mine">): InboxRow[] {
+export function doneOf(
+  read: Pick<InboxRead, "rows" | "mine">,
+  holding?: Holding,
+): InboxRow[] {
   const own = ownOf(read);
   return read.rows.filter(
-    (row) => settled(row) && (!!row.outcome || !own.has(row.link)),
+    (row) =>
+      settled(row, holding) && (!!row.outcome || !own.has(thingOf(row.link))),
   );
 }
 
@@ -109,5 +119,16 @@ export function doneOf(read: Pick<InboxRead, "rows" | "mine">): InboxRow[] {
 export const putOff = (row: InboxRow) =>
   !!row.later && Date.parse(row.later) > Date.now();
 
-/** A row put away, or one whose question ended without the reader. */
-export const settled = (row: InboxRow) => row.done || !!row.outcome;
+/** Rows that stay where they were, though read since. */
+export type Holding = ReadonlySet<string>;
+
+/** A question that ended and that the reader has not seen yet. */
+export const unseen = (row: InboxRow) =>
+  !row.done && !!row.outcome && !row.read;
+
+/**
+ * A row put away, or one whose question ended and was seen. One that
+ * ended unseen is news until it is read.
+ */
+export const settled = (row: InboxRow, holding?: Holding) =>
+  row.done || (!!row.outcome && row.read && !holding?.has(row.id));

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useDaemonRead } from "../lib/useDaemonRead";
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import type { HubCore, OrganizationDecisions } from "../core/hub";
-import { useT } from "../i18n";
+import { useFormat, useT } from "../i18n";
 import { message } from "../lib/message";
 import type { Bot, BotSettings, Core } from "../core/place";
 import { usePolled } from "../lib/usePolled";
@@ -39,6 +39,7 @@ export function BotPermissions({
 }) {
   const { name } = bot;
   const t = useT();
+  const format = useFormat();
   const read = useCallback(() => core.botPermissions(name), [core, name]);
   const { data, failure, refresh } = usePolled(read);
   const [who, setWho] = useHanded(`botAccess.who ${name}`, "");
@@ -141,7 +142,7 @@ export function BotPermissions({
   };
 
   const formatDateTime = (at: string) =>
-    new Date(at).toLocaleString(undefined, {
+    format.dateTime(at, {
       dateStyle: "medium",
       timeStyle: "short",
     });

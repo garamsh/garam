@@ -119,7 +119,7 @@ type Cowork interface {
 	HandBack(ctx context.Context, h HandBack) error
 	// Task reads the errand's task, with what its bot last asked the
 	// owner on it, nil where it asked nothing.
-	Task(ctx context.Context) (tasktool.Page, *Asked, error)
+	Task(ctx context.Context) (tasktool.Detail, *Asked, error)
 	Move(ctx context.Context, d tasktool.MoveDraft) (tasktool.Task, error)
 	Page(ctx context.Context, id string) (Page, error)
 	Create(ctx context.Context, d PageDraft) (id string, err error)

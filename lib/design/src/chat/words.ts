@@ -91,6 +91,7 @@ export type CardWord =
   | "card.send.not"
   | "card.send.option"
   | "card.send.parent"
+  | "card.send.link"
   | "card.send.question"
   | "card.send.quote"
   | "card.send.scope.organization"

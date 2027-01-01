@@ -112,6 +112,7 @@ func TestABotReachesNoOperationThatDecidesItsWork(t *testing.T) {
 // with why every word of it is garam's or the organization's own.
 var withoutOutsideWords = map[string]string{
 	"listOrgServices": "garam's own names of its services",
+	"listWorkBots":    "names, states and numbers of the organization's bots, and no word of a task",
 	"listBotSkills":   "what an administrator of the organization gave its bots to follow",
 	"listBotConnectionTools": "what a service the deployment named says of its tools " +
 		"(garam-server ADR-0477 decision 6)",
@@ -571,6 +572,35 @@ func TestARunOfEmailCallsItsListAloneAndNoBotPicksItsPages(t *testing.T) {
 	want := "getBotEmailThread getBotEmailAttachment sendBotEmail createTask listBotEmailRunPages getBotEmailRunPage"
 	if strings.Join(got, " ") != want {
 		t.Errorf("a run of email may call %q, want %q", got, want)
+	}
+}
+
+// Who is not in a task is told that a bot has it and when, and nothing
+// else: every other member of a row can be left out, and the row holds no
+// member of its own that says more (ADR-0490).
+func TestARowOfABotsWorkCanLeaveOutWhatItsTaskIs(t *testing.T) {
+	all := components(t)
+	row := all["schemas/WorkTask"]
+	var got []string
+	for _, m := range regexp.MustCompile(`(?m)^        (\w+):`).FindAllStringSubmatch(row, -1) {
+		got = append(got, m[1])
+	}
+	if want := "bot at task said"; strings.Join(got, " ") != want {
+		t.Errorf("a row of a bot's work has %q, want %q", got, want)
+	}
+	if !strings.Contains(row, "      required: [bot, at]\n") {
+		t.Error("a row requires what who is not in the task may not be told")
+	}
+	if strings.Contains(all["schemas/WorkBot"], "schemas/Task'") {
+		t.Error("the bots, which every member reads, name a task")
+	}
+	ops := operations(t, api.OpenAPI)
+	for id, answer := range map[string]string{
+		"listWorkBots": "WorkBotList", "listWorkWaiting": "WorkTaskList", "listBotFinishedTasks": "WorkTaskList",
+	} {
+		if !strings.Contains(ops[id].text, "'#/components/schemas/"+answer+"'") {
+			t.Errorf("%s does not answer %s", id, answer)
+		}
 	}
 }
 

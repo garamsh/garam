@@ -75,8 +75,9 @@ type Question struct {
 
 // Move is one thing that happened to a task.
 type Move struct {
-	ID     string
-	Move   string
+	ID   string
+	Move string
+	// By has no ID where garam made the move.
 	By     Person
 	At     time.Time
 	Status string
@@ -86,7 +87,7 @@ type Move struct {
 	Question string
 }
 
-// Task is a page with an assignee, as the bot reads it.
+// Task is a task as the bot reads it.
 type Task struct {
 	ID     string
 	Title  string
@@ -105,36 +106,70 @@ type Task struct {
 	OpenQuestions int
 	// Moves are those the bot may make now.
 	Moves []string
+	// Comments is how many comments it holds.
+	Comments int
+	// Unshared are the links its assignee may not read, which a write
+	// that gives or links says.
+	Unshared []string
 }
 
-// Page is a task with its page and what happened to it.
-type Page struct {
+// Comment is one comment on a task.
+type Comment struct {
+	ID string
+	// By is its writer.
+	By     Person
+	Body   string
+	At     time.Time
+	Edited bool
+}
+
+// Link is a link of a task, as its preview shows it to the bot.
+type Link struct {
+	// ID is the link's GRN.
+	ID string
+	// State says whether the bot may read what it leads to, empty where
+	// that was not asked.
+	State string
+	Kind  string
+	// Title is what others named it, so it is material.
+	Title string
+}
+
+// Detail is a task with what it says and what happened to it.
+type Detail struct {
 	Task Task
-	Body string
-	// Editor is who last wrote the page.
-	Editor Person
+	Text string
+	// Unreadable says the text could not be read, and is not empty.
+	Unreadable bool
 	// Moves are the latest moves, the first first. More says there are earlier ones that were not read.
 	Moves []Move
 	More  bool
-	// Questions are the page's, the first first.
+	// Questions are the task's, the first first.
 	Questions []Question
+	// Comments are the latest comments, the first first. MoreComments
+	// says there are earlier ones that were not read.
+	Comments     []Comment
+	MoreComments bool
+	Links        []Link
 }
 
 // List is the tasks that name the bot. More says it left some out.
 type List struct {
 	Tasks []Task
 	More  bool
+	// Unopened is how many kept tasks could not be opened.
+	Unopened int
 }
 
 // Draft is a new task. Assignee is whom it is given to, as the Cowork names them.
 type Draft struct {
 	Title    string
-	Body     string
+	Text     string
 	Assignee string
 	Due      string
-	// Parent is the ID of the page it goes under, the top where empty.
-	Parent string
-	Ask    *Ask
+	// Links are the GRNs of the pages it is about.
+	Links []string
+	Ask   *Ask
 }
 
 // MoveDraft is a move the bot makes. Move is one of the Move constants.
@@ -179,12 +214,14 @@ type Tasks interface {
 	Self(ctx context.Context) (string, error)
 	// List answers the open tasks that name the bot, or the done ones.
 	List(ctx context.Context, done bool) (List, error)
-	Read(ctx context.Context, id string) (Page, error)
+	Read(ctx context.Context, id string) (Detail, error)
 	Give(ctx context.Context, d Draft) (Task, error)
-	// Move makes one move on a task, or gives a page that is no task yet. It answers ErrMoved where
-	// d.Over is not the task's last move.
+	// Move makes one move on a task. It answers ErrMoved where d.Over is
+	// not the task's last move.
 	Move(ctx context.Context, id string, d MoveDraft) (Task, error)
 	// Answer keeps the bot's answer to a question. It answers ErrMoved where d.Over is not the task's
 	// last move.
 	Answer(ctx context.Context, id, question string, d AnswerDraft) (Task, error)
+	// Comment keeps the bot's comment on a task it is in.
+	Comment(ctx context.Context, id, body string) (Task, error)
 }

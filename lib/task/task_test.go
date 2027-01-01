@@ -162,6 +162,18 @@ func TestTaskDeletes_IsWhoAskedOrAnswersForIt(t *testing.T) {
 	assert.False(t, held.Deletes(""))
 }
 
+// Who may delete says who else may, so an assignee cannot name
+// themselves accountable and then delete (ADR-0486).
+func TestTaskSetsAccountable_IsWhoMayDelete(t *testing.T) {
+	const boss = "user/boss"
+	held := task.Task{Assignee: jin, RequestedBy: hana, Accountable: boss, Next: mina}
+	assert.True(t, held.SetsAccountable(hana))
+	assert.True(t, held.SetsAccountable(boss))
+	assert.False(t, held.SetsAccountable(jin))
+	assert.False(t, held.SetsAccountable(mina))
+	assert.False(t, held.SetsAccountable(""))
+}
+
 func TestTaskParties_NamesEachOnce(t *testing.T) {
 	held := task.Task{Assignee: jin, RequestedBy: hana, Accountable: hana, Next: mina}
 	assert.Equal(t, []string{jin, hana, mina}, held.Parties())

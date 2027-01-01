@@ -26,7 +26,7 @@ func beginIsolated(t *testing.T) (s *story, mira, noor participant.Participant) 
 	require.NoError(t, err)
 	developer := false
 	s = beginWith(t, func(p *app.HubParts) {
-		p.Cowork, p.Tasks, p.HeldTasks = cowork, cowork, cowork
+		keepingTasks(cowork)(p)
 		p.Seats = developing{SeatPlace: p.Daemon, on: &developer}
 	})
 	mira, err = s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: "mira", SOUL: "You help."})

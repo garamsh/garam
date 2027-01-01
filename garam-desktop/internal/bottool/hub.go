@@ -557,10 +557,15 @@ func (a coworkAs) Change(ctx context.Context, id string, c hubtool.NodeChange) (
 
 // Questions implements hubtool.Cowork.
 func (a coworkAs) Questions(ctx context.Context, id string) ([]tasktool.Question, error) {
-	if a.tasks == nil {
+	var read func(context.Context, string, string) ([]tasktool.Question, error)
+	if pages, ok := a.cowork.(PageQuestions); ok {
+		read = pages.PageQuestions
+	} else if a.tasks != nil {
+		read = a.tasks.Questions
+	} else {
 		return nil, nil
 	}
-	questions, err := a.tasks.Questions(ctx, a.call.Bot, id)
+	questions, err := read(ctx, a.call.Bot, id)
 	if err != nil {
 		slog.WarnContext(ctx, "the questions of a page were not read", "bot", a.call.Bot, "error", err)
 		return nil, fmt.Errorf("read the page's questions: %w", err)

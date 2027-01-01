@@ -12,6 +12,9 @@ import (
 type AdapterPlace interface {
 	// Dial opens one connection to the adapter's port (interface 7's DIAL-1).
 	Dial(ctx context.Context) (net.Conn, error)
+	// Redialled tells the place that a dial was answered after a connection broke or a dial failed. The
+	// connector may have started again meanwhile, and one that did has no way open. It does not block.
+	Redialled()
 	// AdapterTokens answers the adapter's token last written into the workspace, and the one being
 	// written where a write is under way or its answer was lost, either empty where there is none. The
 	// adapter holds one of them (interface 2's AUTH-1).

@@ -392,13 +392,13 @@ func (t tasks) one(id string) error {
 
 // Read implements tasktool.Tasks. What the bot asked its owner on the
 // errand is among the page's questions.
-func (t tasks) Read(ctx context.Context, id string) (tasktool.Page, error) {
+func (t tasks) Read(ctx context.Context, id string) (tasktool.Detail, error) {
 	if err := t.one(id); err != nil {
-		return tasktool.Page{}, err
+		return tasktool.Detail{}, err
 	}
 	p, asked, err := t.run.cowork.Task(ctx)
 	if err != nil {
-		return tasktool.Page{}, err
+		return tasktool.Detail{}, err
 	}
 	if asked != nil {
 		p.Questions = append(p.Questions, asked.Question)
@@ -450,8 +450,8 @@ func short(text string) string {
 	return text
 }
 
-// Self, List, Give and Answer implement tasktool.Tasks. No tool of an
-// errand's calls them.
+// Self, List, Give, Answer and Comment implement tasktool.Tasks. No tool
+// of an errand's calls them.
 func (tasks) Self(context.Context) (string, error) { return "", errNoTool }
 
 func (tasks) List(context.Context, bool) (tasktool.List, error) { return tasktool.List{}, errNoTool }
@@ -461,6 +461,10 @@ func (tasks) Give(context.Context, tasktool.Draft) (tasktool.Task, error) {
 }
 
 func (tasks) Answer(context.Context, string, string, tasktool.AnswerDraft) (tasktool.Task, error) {
+	return tasktool.Task{}, errNoTool
+}
+
+func (tasks) Comment(context.Context, string, string) (tasktool.Task, error) {
 	return tasktool.Task{}, errNoTool
 }
 

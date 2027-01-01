@@ -17,14 +17,17 @@ import (
 )
 
 // The scopes a call asks its token for: what its routes need and no more (garam root ADR-0377 decision 13).
-// message.send is beside write only where a task or a question goes to someone new, and beside comment only
-// where a comment mentions someone else. A card about a task asks write too: it puts its question on the task.
+// message.send is beside task.write only where a task or a question goes to someone new, and beside
+// task.read or comment only where a comment mentions someone else. A task's routes take iam:task.* alone:
+// a token for iam:document.* opens none (garam root ADR-0475 decision 24).
 const (
-	scopeRead    = "iam:document.read"
-	scopeWrite   = "iam:document.write"
-	scopeComment = "iam:document.comment"
-	scopeSend    = "iam:message.send"
-	scopeGroups  = "iam:group.read"
+	scopeRead      = "iam:document.read"
+	scopeTaskRead  = "iam:task.read"
+	scopeTaskWrite = "iam:task.write"
+	scopeWrite     = "iam:document.write"
+	scopeComment   = "iam:document.comment"
+	scopeSend      = "iam:message.send"
+	scopeGroups    = "iam:group.read"
 )
 
 // scopeContacts is what reading whom a bot can write to needs: each kind of entry, its teams, whether it may

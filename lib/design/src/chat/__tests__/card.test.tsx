@@ -287,6 +287,21 @@ describe("a held send", () => {
   });
 });
 
+describe("the pages a held send links", () => {
+  test("are each shown before it is sent", () => {
+    draw({
+      ...sending("Ship"),
+      facts: [
+        ...sending("Ship").facts,
+        { name: "link", value: "Budget" },
+        { name: "link", value: "gone" },
+      ],
+    });
+    screen.getByText("Budget");
+    screen.getByText("gone");
+  });
+});
+
 describe("how far allowing a send for good reaches", () => {
   const reaching = (...facts: Card["facts"]): Card => ({
     ...CARDS.send,

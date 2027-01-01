@@ -28,6 +28,8 @@ const (
 	ownAudience = "garam-workspace"
 	proofJWK    = `{"kty":"EC","crv":"P-256","x":"f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU","y":"x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0"}`
 	owner       = "grn:acme/iam/user/mira"
+	// runName is garam's name of the run the Bot is at.
+	runName = "run-1"
 )
 
 // delegator stands for the delegation exchange: it records what it was asked and answers what it holds.
@@ -300,7 +302,7 @@ func TestIssueToken_AServicesTokenIsOfTheRunTheBotIsAtAndKeptNoLongerThanItMayBe
 		code   codes.Code
 		stands time.Duration
 	}{
-		"in a run":               {"run-1", true, codes.OK, 10 * time.Second},
+		"in a run":               {runName, true, codes.OK, 10 * time.Second},
 		"no run was named yet":   {"", true, codes.OK, 10 * time.Minute},
 		"the run cannot be told": {"", false, codes.Unavailable, 0},
 	} {

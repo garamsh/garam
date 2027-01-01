@@ -196,7 +196,7 @@ func setupOf(t *testing.T) (*Setup, *pc) {
 	s := &Setup{
 		Systems: p, Holding: p, Bots: p,
 		Login:  &Login{Item: p, Off: filepath.Join(dir, "login.off")},
-		Files:  Files{Folder: bridge.Folder(filepath.Join(dir, "b")), Disks: dir, Systems: filepath.Join(dir, "systems"), Key: p},
+		Files:  Files{Folder: bridge.Folder(filepath.Join(dir, "b")), Disks: dir, Systems: filepath.Join(dir, "systems"), Programs: filepath.Join(dir, "programs"), Key: p},
 		OldMac: func() bool { return false },
 		Free:   func() (int64, error) { p.mu.Lock(); defer p.mu.Unlock(); return p.free, nil },
 		Log:    slog.New(slog.DiscardHandler),
@@ -338,10 +338,12 @@ func filled(t *testing.T, f Files) []string {
 	require.NoError(t, holder.MakeWork(f.Work(), holder.WorkSize))
 	require.NoError(t, holder.MakeLogins(f.Logins()))
 	require.NoError(t, os.MkdirAll(filepath.Join(f.Systems, "one"), 0o700))
+	require.NoError(t, os.MkdirAll(filepath.Join(f.Programs, "0.1.6"), 0o700))
 	paths := []string{
 		f.Work(), f.Logins(), f.Work() + ".answered", f.Logins() + ".fingerprint",
 		filepath.Join(f.Disks, "logins-20270101T030405.000.img"),
 		filepath.Join(f.Systems, "one", "system.img"),
+		filepath.Join(f.Programs, "0.1.6", "programs.img"),
 		filepath.Join(f.Disks, "holder.why"),
 		filepath.Join(f.Disks, ".new-123.fingerprint"),
 		filepath.Join(f.Disks, "login.off"),

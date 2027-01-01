@@ -48,6 +48,8 @@ type Linux struct {
 	// Systems holds the systems that were brought, and nothing else: what
 	// is left half done in it is removed.
 	Systems string
+	// Programs holds the images of garam's programs, and nothing else.
+	Programs string
 	// Bridge is where the app finds the Linux while it runs. Its sockets'
 	// paths are held to 104 bytes by macOS, so it is short.
 	Bridge string
@@ -83,8 +85,9 @@ func garamsLinux(goos string, env Env) (Linux, error) {
 	}
 	disks := filepath.Join(home, "Library", "Application Support", app, "linux")
 	return Linux{
-		Disks:   disks,
-		Systems: filepath.Join(disks, "systems"),
+		Disks:    disks,
+		Systems:  filepath.Join(disks, "systems"),
+		Programs: filepath.Join(disks, "programs"),
 		// Short for the name of a socket, which holds 103 bytes, and no
 		// place that is cleaned while the sockets are in use.
 		Bridge: filepath.Join(home, "Library", "Application Support", "garam", "bridge"),

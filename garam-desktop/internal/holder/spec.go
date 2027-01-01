@@ -1,11 +1,12 @@
 package holder
 
-// The names by which the Linux finds the two disks that are the person's
-// (packaging/linux-system/README.md). The system has none: it is the first
-// disk.
+// The names by which the Linux finds the disk of garam's programs and the
+// two that are the person's (packaging/linux-system/README.md). The system
+// has none: it is the first disk.
 const (
-	workDisk   = "garam-work"
-	loginsDisk = "garam-logins"
+	programsDisk = "garam-programs"
+	workDisk     = "garam-work"
+	loginsDisk   = "garam-logins"
 )
 
 // Spec is the machine of one Linux.
@@ -13,6 +14,9 @@ type Spec struct {
 	// Kernel, Initrd and CommandLine start the system that System is the
 	// disk of, which the Linux cannot write.
 	Kernel, Initrd, CommandLine, System string
+	// Programs is the image of garam's programs, which the Linux cannot
+	// write either (ADR-0501).
+	Programs string
 	// Work and Logins are the disks of the bots' work and of the engines'
 	// logins.
 	Work, Logins string

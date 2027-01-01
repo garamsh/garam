@@ -117,11 +117,56 @@ func (s *systems) said() []string {
 	return append([]string{}, s.answered...)
 }
 
+// programs are the app's images of garam's programs and, where older says
+// so, those of the release before.
+type programs struct {
+	// app and last are what the command line of each gets.
+	app, last string
+	older     bool
+
+	mu               sync.Mutex
+	answered, failed []string
+}
+
+func (p *programs) Image(string) (update.LinuxImage, error) {
+	return update.LinuxImage{Path: "app.img", Version: "app", Words: p.app}, nil
+}
+
+func (p *programs) Before(update.LinuxImage) (update.LinuxImage, error) {
+	if !p.older {
+		return update.LinuxImage{}, update.ErrNoPrograms
+	}
+	return update.LinuxImage{Path: "last.img", Version: "last", Words: p.last}, nil
+}
+
+func (p *programs) Answered(got update.LinuxImage) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.answered = append(p.answered, got.Version)
+	return nil
+}
+
+func (p *programs) Failed(got update.LinuxImage, system string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.failed = append(p.failed, got.Version+" with "+system)
+	return nil
+}
+
+func (p *programs) Runs(update.LinuxImage) (func(), error) { return func() {}, nil }
+
+func (p *programs) said() (answered, failed []string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return append([]string{}, p.answered...), append([]string{}, p.failed...)
+}
+
 // program holds the machines that next makes, by the system and the
 // number of the machine.
 type program struct {
 	*Program
-	s *systems
+	s  *systems
+	of *programs
 
 	mu      sync.Mutex
 	started []string
@@ -133,18 +178,19 @@ func programOf(t *testing.T, next func(system string, n int, m *linux)) *program
 	h := holds(t)
 	h.Work = filepath.Join(filepath.Dir(h.Work), "made.img")
 	h.Key = nil
-	p := &program{s: &systems{}, logins: filepath.Join(filepath.Dir(h.Work), "logins.img")}
+	p := &program{s: &systems{}, of: &programs{}, logins: filepath.Join(filepath.Dir(h.Work), "logins.img")}
 	p.Program = &Program{
-		Holder: h, Logins: p.logins, Keys: &keychain{}, Systems: named{p.s}, startAgain: 10 * time.Millisecond,
+		Holder: h, Logins: p.logins, Keys: &keychain{}, Systems: named{p.s}, Programs: p.of, startAgain: 10 * time.Millisecond,
 		Machine: func(s Spec) (Machine, error) {
 			p.mu.Lock()
 			defer p.mu.Unlock()
 			assert.Equal(t, h.Work, s.Work)
 			assert.Equal(t, p.logins, s.Logins)
-			p.started = append(p.started, s.CommandLine)
+			line := strings.TrimSpace(s.CommandLine)
+			p.started = append(p.started, line)
 			m := newLinux(t)
 			m.serves.Store(true)
-			next(s.CommandLine, len(p.started), m)
+			next(line, len(p.started), m)
 			return m, nil
 		},
 	}
@@ -229,6 +275,64 @@ func TestProgram_GoesBackFromASystemThatDoesNotStart(t *testing.T) {
 			assert.LessOrEqual(t, len(starts), 3)
 		})
 	}
+}
+
+// The system is the signed one, and the programs it opens are named by
+// words that come after its own.
+func TestProgram_GivesTheMachineTheImageAndItsWords(t *testing.T) {
+	var disks []string
+	p := programOf(t, func(string, int, *linux) {})
+	p.of.app = "garam.programs=abc"
+	made := p.Machine
+	p.Machine = func(s Spec) (Machine, error) {
+		disks = append(disks, s.Programs)
+		return made(s)
+	}
+	p.holdsUntil(t, "new")
+	assert.Equal(t, []string{"new garam.programs=abc"}, p.starts())
+	assert.Equal(t, []string{"app.img"}, disks)
+	require.Eventually(t, func() bool { a, _ := p.of.said(); return len(a) == 1 }, soon, time.Millisecond)
+}
+
+// Whether it is the programs or the system that does not start is found by
+// what does.
+func TestProgram_GoesBackFromWhatDoesNotStart(t *testing.T) {
+	for name, c := range map[string]struct {
+		starts           string
+		system           string
+		failed, programs []string
+	}{
+		"the programs":    {starts: "new last", system: "new", failed: []string{}, programs: []string{"app with new"}},
+		"the system":      {starts: "old app", system: "old", failed: []string{"new"}, programs: []string{}},
+		"the two of them": {starts: "old last", system: "old", failed: []string{"new"}, programs: []string{"app with old"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := programOf(t, func(line string, _ int, m *linux) { m.serves.Store(line == c.starts) })
+			p.of.app, p.of.last, p.of.older = "app", "last", true
+			p.answerWithin = 300 * time.Millisecond
+			p.hadADaemon(t)
+			p.holdsUntil(t, c.system)
+			assert.Equal(t, c.failed, p.s.didNotStart())
+			_, failed := p.of.said()
+			assert.Equal(t, c.programs, failed)
+			starts := p.starts()
+			assert.Equal(t, c.starts, starts[len(starts)-1])
+		})
+	}
+}
+
+// Without an image of the programs there is no Linux to start.
+func TestProgram_StartsNothingWithoutThePrograms(t *testing.T) {
+	p := programOf(t, func(string, int, *linux) {})
+	p.Programs = none{p.of}
+	require.ErrorIs(t, p.Run(t.Context()), update.ErrNoPrograms)
+	assert.Empty(t, p.starts())
+}
+
+type none struct{ *programs }
+
+func (none) Image(string) (update.LinuxImage, error) {
+	return update.LinuxImage{}, update.ErrNoPrograms
 }
 
 // There is nothing to go back to, and the person may not have set the

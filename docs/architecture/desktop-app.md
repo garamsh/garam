@@ -1725,9 +1725,18 @@ developer-mode on|off` under a polkit action of its own, which asks
   `linux-programs.json`, which names its size, SHA-256 and root hash;
   `packaging/linux-system/README.md` §garam's programs is authoritative
   for both. Built: the image, its list, the Linux's opening of it, the
-  service that runs `sluice` from it as a Linux PC runs one, and the
-  code that holds the image to its list (`lib/versions`). Not built:
-  the app fetching it, the holder attaching it, and an update.
+  service that runs `sluice` from it as a Linux PC runs one, the code
+  that holds the image to its list (`lib/versions`), the app fetching it
+  with the system, and the holder attaching it. Not built: starting the
+  Linux again with a newer app's image.
+- **An image and a system are each gone back from.** The holder starts
+  the image of the app's own release, and while that one is not there,
+  is not the one signed or did not start, the one whose daemon answered
+  last, which is the only older one it takes. Where a start fails it
+  tries the image before, then the system before, then both, and what
+  answers says which of the two is passed over from then on. The image
+  is read whole and held to its signed list at each start; dm-verity
+  holds each block the Linux reads to the root hash of that list.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as

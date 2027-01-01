@@ -17,6 +17,8 @@ type Files struct {
 	Folder bridge.Folder
 	// Disks holds the disks, and Systems the systems that were brought.
 	Disks, Systems string
+	// Programs holds the images of garam's programs that were brought.
+	Programs string
 	// Key removes the key of the logins.
 	Key interface{ Remove() error }
 	// Forget removes what the app keeps of what it gave the Linux, where it
@@ -58,21 +60,26 @@ func (f Files) Holds() (Holds, error) {
 	for _, a := range aside {
 		h.Logins += a.Bytes
 	}
-	err = filepath.WalkDir(f.Systems, func(path string, e fs.DirEntry, err error) error {
-		if err != nil {
-			if errors.Is(err, fs.ErrNotExist) {
-				return nil
+	for _, folder := range []string{f.Systems, f.Programs} {
+		err = filepath.WalkDir(folder, func(path string, e fs.DirEntry, err error) error {
+			if err != nil {
+				if errors.Is(err, fs.ErrNotExist) {
+					return nil
+				}
+				return err
 			}
-			return err
+			if e.Type().IsRegular() {
+				n, err := holder.Room(path)
+				h.System += n
+				return err
+			}
+			return nil
+		})
+		if err != nil {
+			return h, err
 		}
-		if e.Type().IsRegular() {
-			n, err := holder.Room(path)
-			h.System += n
-			return err
-		}
-		return nil
-	})
-	return h, err
+	}
+	return h, nil
 }
 
 // removingPath is the file that says that all of it is being removed
@@ -137,7 +144,7 @@ func (f Files) remove() error {
 	// The key goes after the disks it opens: one that is left without it is
 	// of no use.
 	at := folders.Linux{Disks: f.Disks}
-	if err := errors.Join(holder.RemoveDisks(f.Work(), f.Logins()), os.RemoveAll(f.Systems), holder.Unsay(at.Why())); err != nil {
+	if err := errors.Join(holder.RemoveDisks(f.Work(), f.Logins()), os.RemoveAll(f.Systems), os.RemoveAll(f.Programs), holder.Unsay(at.Why())); err != nil {
 		return err
 	}
 	if err := f.Key.Remove(); err != nil {

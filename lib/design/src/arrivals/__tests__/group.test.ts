@@ -16,6 +16,24 @@ describe("groupsOf", () => {
     ]);
   });
 
+  it("takes the places of one thing as one link", () => {
+    const groups = groupsOf([
+      row({ id: "q", link: "task#question=1", ask: { buttons: [] } }),
+      row({ id: "c", link: "task#comment=2" }),
+    ]);
+    expect(groups.map((group) => group.rows.length)).toEqual([2]);
+    expect(groups[0].key).toBe("task");
+  });
+
+  it("keeps two open questions of one thing apart by their places", () => {
+    const ask = { buttons: [] };
+    const groups = groupsOf([
+      row({ id: "a", link: "task#question=1", ask }),
+      row({ id: "b", link: "task#question=2", ask }),
+    ]);
+    expect(groups).toHaveLength(2);
+  });
+
   it("keeps two open questions of one link apart", () => {
     const ask = { buttons: [] };
     const groups = groupsOf([
@@ -88,6 +106,29 @@ describe("sectionsOf", () => {
     expect(sections.news).toEqual([]);
   });
 
+  it("makes one line of a question, a comment and the reader's task", () => {
+    const sections = sectionsOf({
+      ...read,
+      rows: [
+        row({ id: "q", link: "task#question=1", ask: { buttons: [] } }),
+        row({ id: "c", link: "task#comment=2" }),
+      ],
+    });
+    expect(sections.yours).toHaveLength(1);
+    expect(sections.yours[0]).toMatchObject({ task: own });
+    expect(sections.yours[0].group?.rows).toHaveLength(2);
+    expect(sections.news).toEqual([]);
+  });
+
+  it("leaves out a task put off by a row that names a place in it", () => {
+    const later = "2999-01-01T00:00:00Z";
+    const sections = sectionsOf({
+      ...read,
+      rows: [row({ link: "task#comment=2", turn: true, later })],
+    });
+    expect(sections.yours).toEqual([]);
+  });
+
   it("leaves out a task the reader put off until its time", () => {
     const sections = sectionsOf({
       ...read,
@@ -116,6 +157,11 @@ describe("doneOf", () => {
     title: "Check",
     begun: undefined,
   };
+
+  it("does not list one by a place in it either", () => {
+    const placed = [row({ link: "task#comment=2", done: true })];
+    expect(doneOf({ rows: placed, mine: [own] })).toEqual([]);
+  });
 
   it("does not list a task still the reader's as done by hand", () => {
     expect(doneOf({ rows, mine: [own] }).map((one) => one.id)).toEqual([

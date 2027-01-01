@@ -1,5 +1,9 @@
 import type { InboxRead, InboxRow, OwnTask } from "./model";
 
+// What a link is of: the link without its place, as `#comment=` or
+// `#question=`. Rows of one thing are of one link (listMyInbox).
+export const thingOf = (link: string) => link.split("#", 1)[0];
+
 // The rows of one link, drawn as one line with the newest on top. `rows`
 // run from the oldest to the newest.
 export interface Group {
@@ -32,9 +36,9 @@ export function groupsOf(rows: readonly InboxRow[]): Group[] {
   const groups = new Map<string, InboxRow[]>();
   const asked = new Set<string>();
   for (const row of newest) {
-    const key =
-      open(row) && asked.has(row.link) ? `${row.link}#${row.id}` : row.link;
-    if (open(row)) asked.add(row.link);
+    const link = thingOf(row.link);
+    const key = open(row) && asked.has(link) ? `${link}#${row.id}` : link;
+    if (open(row)) asked.add(link);
     const held = groups.get(key);
     if (held) held.unshift(row);
     else groups.set(key, [row]);
@@ -67,15 +71,15 @@ export function sectionsOf(read: Pick<InboxRead, "rows" | "mine">): Sections {
   const own = ownOf(read);
   // A row put off is not waiting until its time.
   const waits = (group: Group) =>
-    own.has(headOf(group).link) ||
+    own.has(thingOf(headOf(group).link)) ||
     group.rows.some((row) => row.turn && !putOff(row));
   const yours: Turn[] = groups.filter(waits).map((group) => ({
     key: group.key,
     at: group.rows[group.rows.length - 1].at,
     group,
-    task: own.get(headOf(group).link),
+    task: own.get(thingOf(headOf(group).link)),
   }));
-  const listed = new Set(groups.map((group) => headOf(group).link));
+  const listed = new Set(groups.map((group) => thingOf(headOf(group).link)));
   for (const [link, task] of own)
     if (!listed.has(link)) yours.push({ key: link, at: task.at, task });
   return {
@@ -87,7 +91,9 @@ export function sectionsOf(read: Pick<InboxRead, "rows" | "mine">): Sections {
 // The reader's tasks by link, but for one they put off.
 function ownOf({ rows, mine }: Pick<InboxRead, "rows" | "mine">) {
   const off = new Set(
-    rows.filter((row) => !row.done && putOff(row)).map((row) => row.link),
+    rows
+      .filter((row) => !row.done && putOff(row))
+      .map((row) => thingOf(row.link)),
   );
   return new Map(
     mine.filter((task) => !off.has(task.link)).map((task) => [task.link, task]),
@@ -118,7 +124,7 @@ export function yoursCount(
 export function doneOf(read: Pick<InboxRead, "rows" | "mine">): InboxRow[] {
   const own = ownOf(read);
   return read.rows.filter(
-    (row) => settled(row) && (!!row.outcome || !own.has(row.link)),
+    (row) => settled(row) && (!!row.outcome || !own.has(thingOf(row.link))),
   );
 }
 

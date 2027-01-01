@@ -56,8 +56,16 @@ const (
 	cmdlineFile = "cmdline"
 )
 
-// largest is the most that each of them may be, whatever a list says.
-var largest = map[string]int64{kernelFile: 256 << 20, initrdFile: 512 << 20, systemFile: 8 << 30, cmdlineFile: 4 << 10}
+// rootfsFile is the one file of a system on Windows: the file system that
+// WSL imports, once unpacked.
+const rootfsFile = "system.tar.zst"
+
+// largest is the most that each file of a system may be, whatever a list
+// says, by the system of the PC.
+var largest = map[string]map[string]int64{
+	"macos":   {kernelFile: 256 << 20, initrdFile: 512 << 20, systemFile: 8 << 30, cmdlineFile: 4 << 10},
+	"windows": {rootfsFile: 4 << 30},
+}
 
 // product is what the list is of. The same key signs other manifests.
 const product = "garam-linux-system"
@@ -129,11 +137,13 @@ func (s LinuxSystem) Close() error {
 	return err
 }
 
-// LinuxSystems brings garam's Linux to a Mac and checks it before each
-// start (ADR-0477 decisions 6 to 8, ADR-0487).
+// LinuxSystems brings garam's Linux to a Mac or a Windows PC and checks it
+// before it is used (ADR-0477 decisions 6 to 8, ADR-0487).
 type LinuxSystems struct {
 	u           *Updater
 	folder, app string
+	// windows is a PC that takes the system as WSL does.
+	windows bool
 	// keys reads the keys that a list is held to.
 	keys func() (openpgp.EntityList, error)
 }
@@ -142,7 +152,7 @@ type LinuxSystems struct {
 // held to the armored keys key, for the app of version app. The folder is
 // theirs alone: what is left half done in it is removed.
 func NewLinuxSystems(address string, key []byte, folder, app string) *LinuxSystems {
-	return &LinuxSystems{u: New(address, ""), folder: folder, app: app, keys: func() (openpgp.EntityList, error) {
+	return &LinuxSystems{u: New(address, ""), folder: folder, app: app, windows: runtime.GOOS == "windows", keys: func() (openpgp.EntityList, error) {
 		keys, err := openpgp.ReadArmoredKeyRing(bytes.NewReader(key))
 		if err != nil {
 			return nil, errorx.Wrap(err, "read the packages key", errorx.KindFailedPrecondition)
@@ -166,17 +176,25 @@ var (
 
 func (l LinuxList) name() string { return l.Snapshot + "-" + l.Release }
 
-// files are those a Mac starts, by name.
-func (l LinuxList) files() (map[string]linuxFile, error) {
+// system is the name the list has for what this PC takes.
+func (s *LinuxSystems) system() string {
+	if s.windows {
+		return "windows"
+	}
+	return "macos"
+}
+
+// files are those of system, by name.
+func (l LinuxList) files(system string) (map[string]linuxFile, error) {
 	of := map[string]linuxFile{}
 	for _, f := range l.Architectures[runtime.GOARCH].Files {
-		if f.System == "macos" {
+		if f.System == system {
 			of[f.Name] = f
 		}
 	}
-	for name := range largest {
+	for name, most := range largest[system] {
 		f, ok := of[name]
-		if !ok || f.Path != path.Join(l.name(), runtime.GOARCH, "macos", name) || f.Size < 1 || f.Size > largest[name] || !sha256Form.MatchString(f.SHA256) {
+		if !ok || f.Path != path.Join(l.name(), runtime.GOARCH, system, name) || f.Size < 1 || f.Size > most || !sha256Form.MatchString(f.SHA256) {
 			return nil, fmt.Errorf("it names no %s for %s", name, runtime.GOARCH)
 		}
 	}
@@ -322,7 +340,7 @@ func (s *LinuxSystems) Bring(ctx context.Context) error {
 	if err := s.runs(l); err != nil {
 		return err
 	}
-	files, err := l.files()
+	files, err := l.files(s.system())
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrRefused, err)
 	}
@@ -351,7 +369,7 @@ func (s *LinuxSystems) Bring(ctx context.Context) error {
 	if err := s.room(making, files); err != nil {
 		return err
 	}
-	from := path.Join(l.name(), runtime.GOARCH, "macos")
+	from := path.Join(l.name(), runtime.GOARCH, s.system())
 	for name, f := range files {
 		if err := s.u.download(ctx, from, versions.Archive{Name: name, Size: f.Size, SHA256: f.SHA256}, filepath.Join(making, name)); err != nil {
 			if errors.Is(err, ErrDownload) || ctx.Err() != nil {
@@ -433,7 +451,13 @@ func (s *LinuxSystems) remove(name string) error {
 	if err != nil {
 		return err
 	}
-	defer unlock()
+	if s.windows {
+		// WSL imports a copy, so nothing runs from here, and Windows
+		// removes no folder that holds an open file.
+		unlock()
+	} else {
+		defer unlock()
+	}
 	return os.RemoveAll(dir)
 }
 
@@ -724,7 +748,7 @@ func (s *LinuxSystems) check(dir, oldest string, keys openpgp.EntityList) (Linux
 	if err != nil {
 		return LinuxSystem{}, fmt.Errorf("%w: %w", ErrChanged, err)
 	}
-	files, err := l.files()
+	files, err := l.files(s.system())
 	if err != nil {
 		return LinuxSystem{}, fmt.Errorf("%w: %w", ErrChanged, err)
 	}

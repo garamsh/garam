@@ -1337,3 +1337,28 @@ func TestSandbox_BindsTheFileASystemCommandLinksToOutOfView(t *testing.T) {
 	p.cfg.ReadOnly = []string{filepath.Dir(claude)}
 	assert.NotContains(t, p.sandbox("w", spec, p.layout("w", false), p.release()).environment(), claudeCommandVariable, "control: the sandbox shows the file already")
 }
+
+// An engine installed in the person's home and linked from the system's paths is there to see and not to
+// run: a workspace sees the link and not what it names.
+func TestProvider_AnEngineLinkedToAFileOutOfViewIsMissing(t *testing.T) {
+	p := aClaudePlace(t)
+	p.commandPath = t.TempDir()
+	home := t.TempDir()
+	for _, name := range []string{"codex", "codex-acp", "opencode"} {
+		file := filepath.Join(home, name)
+		require.NoError(t, os.WriteFile(file, []byte("#!/bin/sh\n"), 0o700))
+		// Through a second link, as an installer of versions leaves one.
+		require.NoError(t, os.Symlink(file, file+"-current"))
+		require.NoError(t, os.Symlink(file+"-current", filepath.Join(p.commandPath, name)))
+	}
+	assert.Equal(t, []string{"codex-acp"}, p.MissingPrograms(CodexHarness), "the sign-in is given the codex it links to")
+	assert.Equal(t, []string{"opencode"}, p.MissingPrograms("opencode"))
+
+	p.cfg.ReadOnly = []string{home}
+	assert.Empty(t, p.MissingPrograms(CodexHarness), "the sandbox shows the files")
+	assert.Empty(t, p.MissingPrograms("opencode"))
+
+	p.cfg.ReadOnly = nil
+	require.NoError(t, os.Remove(filepath.Join(p.commandPath, "opencode")))
+	assert.Equal(t, []string{"opencode"}, p.MissingPrograms("opencode"), "it is named once")
+}

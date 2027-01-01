@@ -281,6 +281,19 @@ rm "$work/dist-unsaid/linux-programs.json.sig"
 run "$work/dist-unsaid" "$with"
 refused "a list of programs nobody signed"
 
+# The x86-64 image has a list of its own, held to it in the same way.
+cp -r "$work/dist-programs" "$work/dist-x86"
+echo programs >"$work/dist-x86/garam-0.1.0-linux-amd64-programs.img"
+run "$work/dist-x86" "$with"
+refused "an x86-64 image of the programs that nothing lists"
+printf '{"product":"garam-linux-programs","image":{"name":"garam-0.1.0-linux-amd64-programs.img","size":9,"sha256":"%s"}}\n' \
+	"$(sha256sum "$work/dist-x86/garam-0.1.0-linux-amd64-programs.img" | cut -d ' ' -f 1)" >"$work/dist-x86/linux-programs-amd64.json"
+sign "$work/dist-x86"
+test -s "$work/dist-x86/linux-programs-amd64.json.sig" || fail "the x86-64 list was not signed"
+echo Programs >"$work/dist-x86/garam-0.1.0-linux-amd64-programs.img"
+run "$work/dist-x86" "$with"
+refused "an x86-64 image of the programs that is not the listed one"
+
 if env -u AWS_SECRET_ACCESS_KEY PATH="$work/bin:$PATH" STUB_DIR="$work" \
 	RELEASES_ENDPOINT=x RELEASES_BUCKET=x RELEASES_PUBLIC=x AWS_ACCESS_KEY_ID=k \
 	"$script" 0.1.0 false "$work/dist" >/dev/null 2>&1; then

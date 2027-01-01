@@ -31,7 +31,7 @@ export function PageTaskLine({
     >
       <StageGlyph stage={task.stage} />
       <span className="ml-3 min-w-0 flex-1 truncate pr-3">{task.title}</span>
-      <span className="w-16 shrink-0 truncate text-xs text-muted-foreground">
+      <span className="w-20 shrink-0 truncate text-xs text-muted-foreground">
         {t(`taskPages.stage.${task.stage}`)}
       </span>
       <span className="flex w-21 shrink-0 items-center gap-2 text-xs text-muted-foreground">

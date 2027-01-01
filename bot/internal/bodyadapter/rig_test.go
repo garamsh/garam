@@ -62,6 +62,8 @@ type computer struct {
 	// halted is what the body's status said of a halt at each call.
 	halted []bool
 	body   bodyv1.BodyServiceClient
+	// broken is what each call answers while it is not nil.
+	broken error
 }
 
 func (c *computer) EndProcesses(ctx context.Context) error {
@@ -71,10 +73,20 @@ func (c *computer) EndProcesses(ctx context.Context) error {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.broken != nil {
+		return c.broken
+	}
 	c.calls++
 	c.halted = append(c.halted, answer.GetStatus().GetHalt().GetHalted())
 
 	return nil
+}
+
+// fail has every call from now answer err, and none where err is nil.
+func (c *computer) fail(err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.broken = err
 }
 
 func (c *computer) ends() []bool {

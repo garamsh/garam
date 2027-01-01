@@ -1,6 +1,7 @@
 package bodyadapter_test
 
 import (
+	"errors"
 	"net/http"
 	"testing"
 	"time"
@@ -87,8 +88,30 @@ func TestAdapter_GivesATurnWithoutTheToolServerThatDoesNotJoin(t *testing.T) {
 	events, end := r.done("s", "one")
 
 	assert.Equal(t, v1alpha1.OutcomeCompleted, end.Outcome, end.Reason)
-	assert.Contains(t, messages(events), "This turn goes without the tool server tools-0, which was not there within 1s.")
-	assert.Len(t, r.watched().told(), 1)
+	gone := "The bot goes without the tool server tools-0, which was not there within 1s, until it is back."
+	assert.Contains(t, messages(events), gone)
+
+	// The next turn neither waits for it nor says so again.
+	r.idle("s")
+	asked := time.Now()
+	r.give("s", "two", chat, "run echo again")
+	events, end = r.done("s", "two")
+	assert.Less(t, time.Since(asked), time.Second)
+	assert.Equal(t, v1alpha1.OutcomeCompleted, end.Outcome, end.Reason)
+	assert.NotContains(t, messages(events), gone)
+
+	// Once it is back, that is said once.
+	r.watched().hide("tools-0", nil)
+	back := "The tool server tools-0 is back."
+	r.idle("s")
+	r.give("s", "three", chat, "run echo three")
+	events, _ = r.done("s", "three")
+	assert.Contains(t, messages(events), back)
+	r.idle("s")
+	r.give("s", "four", chat, "run echo four")
+	events, _ = r.done("s", "four")
+	assert.NotContains(t, messages(events), back)
+	assert.Len(t, r.watched().told(), 4)
 }
 
 func TestAdapter_StopsAtOnceATurnThatWaitsForTheComputer(t *testing.T) {
@@ -102,4 +125,47 @@ func TestAdapter_StopsAtOnceATurnThatWaitsForTheComputer(t *testing.T) {
 
 	assert.Equal(t, v1alpha1.OutcomeStopped, end.Outcome, end.Reason)
 	assert.Empty(t, r.watched().told())
+}
+
+func TestAdapter_FailsTheTurnWhileTheOneBeforeCannotBeEndedBehind(t *testing.T) {
+	r := newRig(t, func(c *bodyadapter.Config) { c.LeftWithin = time.Second })
+	r.computer.fail(errors.New("502"))
+	r.session("s")
+	r.give("s", "one", chat, "run echo hello")
+	_, end := r.done("s", "one")
+	require.Equal(t, v1alpha1.OutcomeCompleted, end.Outcome, end.Reason)
+
+	for _, task := range []string{"two", "three"} {
+		r.give("s", task, chat, "run echo "+task)
+		_, end = r.done("s", task)
+		assert.Equal(t, v1alpha1.OutcomeFailed, end.Outcome)
+		assert.Equal(t, "the clean-up of the turn before did not get through at the computer within 1s, "+
+			"so the turn was not given to the model", end.Reason)
+	}
+	assert.Len(t, r.watched().told(), 1)
+
+	r.computer.fail(nil)
+	r.idle("s")
+	r.give("s", "four", chat, "run echo four")
+	events, end := r.done("s", "four")
+	assert.Equal(t, v1alpha1.OutcomeCompleted, end.Outcome, end.Reason)
+	assert.Contains(t, messages(events), "exit 0: four")
+}
+
+func TestAdapter_StopsAtOnceATurnThatWaitsForTheOneBefore(t *testing.T) {
+	r := newRig(t)
+	r.computer.fail(errors.New("502"))
+	r.session("s")
+	r.give("s", "one", chat, "run echo hello")
+	r.done("s", "one")
+	r.give("s", "two", chat, "run echo again")
+
+	require.Equal(t, http.StatusAccepted, r.call(http.MethodPost, "sessions/s/tasks/two/stop", nil, nil))
+	_, end := r.done("s", "two")
+
+	assert.Equal(t, v1alpha1.OutcomeStopped, end.Outcome, end.Reason)
+	assert.Len(t, r.watched().told(), 1)
+	// The test's end is not to leave the clean-up going on.
+	r.computer.fail(nil)
+	r.idle("s")
 }

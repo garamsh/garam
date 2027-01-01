@@ -21,7 +21,7 @@ func TestAdapter_NamesTheConnectionsThatHaveNotJoined(t *testing.T) {
 
 	computer, tools := a.missing(&bodyv1.Status{})
 	assert.True(t, computer)
-	assert.Equal(t, []string{"hub", "docs"}, tools)
+	assert.Equal(t, []string{"hub", "docs"}, names(tools))
 
 	// A connection may name its units below its own name, and "tools-1x" is not one of "tools-1".
 	computer, tools = a.missing(&bodyv1.Status{Units: []*bodyv1.UnitState{
@@ -30,5 +30,5 @@ func TestAdapter_NamesTheConnectionsThatHaveNotJoined(t *testing.T) {
 		{Unit: "tools-1x", Registered: true},
 	}})
 	assert.False(t, computer)
-	assert.Equal(t, []string{"docs"}, tools)
+	assert.Equal(t, []string{"docs"}, names(tools))
 }

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1alpha1"
@@ -50,7 +51,7 @@ const (
 )
 
 // session is one session of a body. The Server calls Run and EndLeft one at a time, so its fields
-// need no lock.
+// need no lock, but for what LeftReason reads.
 type session struct {
 	adapter *Adapter
 	// home is whether a task names its conversation.
@@ -66,11 +67,18 @@ type session struct {
 	halt    uint64
 	ended   bool
 	resumed bool
+
+	// without is the tool servers a turn waited for in vain and that are not back, their names by
+	// their plugins' names.
+	without map[string]string
+	// atComputer is whether the last attempt of EndLeft that failed failed at the computer. It is read
+	// beside EndLeft.
+	atComputer atomic.Bool
 }
 
 var (
 	_ agentserver.Session = (*session)(nil)
-	_ agentserver.Ender   = (*session)(nil)
+	_ agentserver.Bounded = (*session)(nil)
 )
 
 // Run gives the body one task.
@@ -340,7 +348,9 @@ func (s *session) EndLeft() error {
 		s.halt = halted.GetNumber()
 	}
 	if !s.ended {
-		if err := s.adapter.cfg.Computer.EndProcesses(ctx); err != nil {
+		err := s.adapter.cfg.Computer.EndProcesses(ctx)
+		s.atComputer.Store(err != nil)
+		if err != nil {
 			return fmt.Errorf("end the computer's processes: %w", err)
 		}
 		s.ended = true
@@ -366,6 +376,20 @@ func (s *session) EndLeft() error {
 	s.said = false
 
 	return nil
+}
+
+// LeftWithin is how long a turn waits for the turn before to be ended behind.
+func (s *session) LeftWithin() time.Duration { return s.adapter.cfg.LeftWithin }
+
+// LeftReason is why a turn that waited so long fails.
+func (s *session) LeftReason() string {
+	what := "did not finish"
+	if s.atComputer.Load() {
+		what = "did not get through at the computer"
+	}
+
+	return fmt.Sprintf("the clean-up of the turn before %s within %s, so the turn was not given to the model",
+		what, s.adapter.cfg.LeftWithin)
 }
 
 // Forget answers that it failed for the conversation the body talks in, which the Body contract has no

@@ -3168,7 +3168,7 @@ ADRs:
 - [0426](./adr/0426-a-web-page-opens-a-seat-request-in-the-desktop-app-by-a-garam-address-that-only-moves-the-screen-and-the-app-is-one-to-a-session-bus.md)
   — a web page opens a seat request in the desktop app by a garam address
   that only moves the screen, and the app is one to a session bus;
-  accepted
+  amended by 0489; accepted
 - [0427](./adr/0427-the-settings-are-one-menu-of-the-persons-and-the-organizations-screens-and-the-administration-has-no-menu-of-its-own.md)
   — Settings is the menu entered, holding the person's screens and the
   chosen organization's; a member sees its products alone; no overview;
@@ -3435,7 +3435,8 @@ ADRs:
   and sandbox as they are; it has no folder, screen or login of the PC;
   the app and the daemon speak over one bridge of named sockets; the
   app without bots ships first; answers 0220's macOS and Windows,
-  supersedes 0451 there; accepted, not built
+  supersedes 0451 there; superseded in part by 0501; accepted, not
+  built
 - [0478](./adr/0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md)
   — a registered bot of a PC, where its owner turned it on, is given its
   organization's people, roles and teams, a few rows at a time, only in
@@ -3542,6 +3543,9 @@ ADRs:
   what garam wrote, code and documents, carries no license, and what
   others made keeps its own; permission given by a published version is
   not taken back, so a changed text is a new version; accepted
+- [0489](./adr/0489-a-web-page-opens-the-slack-row-of-the-desktops-settings-by-a-second-garam-address-that-only-moves-the-screen.md)
+  — a web page opens the Slack row of the desktop's Settings by a second
+  garam address, which begins nothing; amends 0426; accepted
 - [0490](./adr/0490-every-member-sees-how-much-the-organizations-bots-finished-and-that-one-waits-for-a-person-and-what-a-task-is-stays-with-who-is-in-it.md)
   — every member sees each of the organization's bots with its state and
   how many tasks it finished in 30 days, and that a task waits for a
@@ -3576,6 +3580,10 @@ ADRs:
   — the Inbox's number, counted by the server, is how many lines the
   person's turn lists, their unfinished tasks among them; supersedes
   0475 and 0496 in part; accepted, not built
+- [0501](./adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)
+  — on macOS the daemon, its adapters, `sluice` and the bridge run from a
+  read-only dm-verity disk of the app's release, named by a signed list
+  of that release; supersedes 0477 in part; accepted, not built
 - [0502](./adr/0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md)
   — on macOS the daemon fetches each engine from its maker when the
   person asks, by a list built into garam-bot; supersedes 0477 in part;

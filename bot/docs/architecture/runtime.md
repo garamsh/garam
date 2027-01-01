@@ -28,7 +28,7 @@ Governs the runtime that runs one Bot or hosts several: what `garam-bot run` rea
   - **Waits.** After a 401 it waits before its next request from 1 second, doubling to 60, until an answer is not 401 (AUTH-2). A 429 or 503 with `Retry-After` waits at least that, at most 60 seconds (REN-1). Any other failure waits from 1 second, doubling to 60, and the bot goes on running.
   - **The dial.** `Workspace.Dial` opens one connection to the adapter's port, offering HTTP/1.1 alone (DIAL-1). The driver below dials through it.
   - **Confinement.** No token, credential, proof or file content reaches a log line, error or the status. The status names a refusal by its code alone.
-- **What the bot does.** It holds its Bot until SIGTERM, which exits 0. With a workspace, it drives its adapter.
+- **What the bot does.** It holds its Bot until SIGTERM, which exits 0. The process of one `--bot-file` takes no other task then, and ends with the one in hand, after 20 seconds at the latest; a task that outlasts them goes on in the workspace, for the next process to take up ([ADR 0154](./adr/0154-a-bot-someone-stops-is-stopped-by-a-time-in-its-declaration-until-a-later-one-starts-it.md)). With a workspace, it drives its adapter.
 - **Driving its adapter** (ADR 0043 decision 7, interface 2 `api/agent/v1alpha1/`). It is `Driver` in `internal/bot`, interface 2's caller, and it starts with the workspace.
   - **The connection.** Each request goes over a connection `Workspace.Dial` opens, at most two at once. It carries the adapter token the workspace last wrote, read again for each request (AUTH-1). Where the adapter answers 401, the request is made once more with the token a write under way carries, or one whose write's answer was lost.
   - **The session.**

@@ -1,5 +1,6 @@
 import { useHanded } from "@garam/design/hooks/use-handed";
 import { useName } from "@garam/design/cowork/env/env";
+import { DayAndTime, isWhole } from "@garam/design/components/day-and-time";
 import { DateField } from "@garam/design/ui/date-field";
 import {
   Select,
@@ -11,8 +12,6 @@ import {
 import { Button } from "@garam/design/ui/button";
 import { CheckIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-
-import { TIME_OF_DAY, TimeField } from "../components/TimeField";
 
 import {
   type CoworkNode,
@@ -80,60 +79,6 @@ function localInput(at: string | null | undefined) {
 
 // What the fields hold, as the instant the API takes.
 const instant = (value: string) => new Date(value).toISOString();
-
-// The day and the time of what the fields hold, either of which may not
-// be written yet.
-const partsOf = (value: string) => {
-  const [day = "", time = ""] = value.split("T");
-  return { day, time };
-};
-const joined = (day: string, time: string) =>
-  day || time ? `${day}T${time}` : "";
-const whole = (value: string) => {
-  const { day, time } = partsOf(value);
-  return !!day && TIME_OF_DAY.test(time);
-};
-
-// A day and a time of day on a 24-hour clock. The system's own field
-// for both writes the hour as the system's language has it.
-function DayAndTime({
-  id,
-  name,
-  value,
-  change,
-}: {
-  id: string;
-  name: string;
-  value: string;
-  change: (value: string) => void;
-}) {
-  const t = useT();
-  const { spoken } = useLanguage();
-  const { day, time } = partsOf(value);
-  return (
-    <div className="flex gap-2">
-      <DateField
-        id={id}
-        value={day}
-        onChange={(next) => change(joined(next, next ? time : ""))}
-        language={spoken}
-        words={{
-          none: t("cowork.noDate"),
-          prevMonth: t("cowork.prevMonth"),
-          nextMonth: t("cowork.nextMonth"),
-          clear: t("cowork.clearDate"),
-        }}
-        // As tall as the time beside it.
-        className="h-9 min-w-0 flex-1"
-      />
-      <TimeField
-        aria-label={t("cowork.timeOf", { name })}
-        value={time}
-        change={(next) => change(joined(day, next))}
-      />
-    </div>
-  );
-}
 
 // A schedule's time, as a cell shows it.
 export function useScheduleTime() {
@@ -284,9 +229,17 @@ function ScheduleFields({
   const [saving, setSaving] = useState(false);
   const saved = useSaved(id);
   // An end may be left out, but not half written, nor before the start.
-  const early = whole(start) && whole(end) && end < start;
-  const ready = whole(start) && (!end || whole(end)) && !early;
+  const early = isWhole(start) && isWhole(end) && end < start;
+  const ready = isWhole(start) && (!end || isWhole(end)) && !early;
   const others = people.filter((p) => !attendees.includes(p.id));
+  const { spoken } = useLanguage();
+  const fieldWords = (name: string) => ({
+    none: t("cowork.noDate"),
+    prevMonth: t("cowork.prevMonth"),
+    nextMonth: t("cowork.nextMonth"),
+    clear: t("cowork.clearDate"),
+    time: t("cowork.timeOf", { name }),
+  });
   return (
     <form
       aria-label={t("cowork.type.schedule")}
@@ -311,24 +264,26 @@ function ScheduleFields({
       </label>
       <DayAndTime
         id="cowork-start"
-        name={t("cowork.start")}
         value={start}
         change={(next) => {
           setStart(next);
           saved.changed();
         }}
+        language={spoken}
+        words={fieldWords(t("cowork.start"))}
       />
       <label htmlFor="cowork-end" className={label}>
         {t("cowork.end")}
       </label>
       <DayAndTime
         id="cowork-end"
-        name={t("cowork.end")}
         value={end}
         change={(next) => {
           setEnd(next);
           saved.changed();
         }}
+        language={spoken}
+        words={fieldWords(t("cowork.end"))}
       />
       <span className={label}>{t("cowork.column.attendees")}</span>
       <div className="flex flex-wrap items-center gap-1">

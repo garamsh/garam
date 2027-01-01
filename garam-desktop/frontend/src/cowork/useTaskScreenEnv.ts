@@ -5,10 +5,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { portFor } from "./coworkKept";
 import { drawnPerson } from "./drawnPerson";
 import type { CoworkCore } from "../core/coworkCore";
+import { answeredInTime } from "../core/tasks";
 import { useLanguage, useT } from "../i18n";
 import type { Word } from "../messages.en";
 import { useCommentEnv } from "./useCommentEnv";
-import { useTaskEnv } from "./useTaskEnv";
 
 // The person's own space is theirs: the core names its owner.
 export const OWNER = "owner";
@@ -56,10 +56,22 @@ export function useTaskScreenEnv({
       removeEventListener("focus", read);
     };
   }, [cowork]);
-  const open = useRef<(page: string) => void>(() => {});
-  open.current = (page) => openCowork?.(space, page);
   const pages = portFor(core, space, account ?? "");
-  const tasks = useTaskEnv(core, space, open, pages);
+  // What the person has written to a bot and not sent, kept by this PC.
+  const calls = core.tasks;
+  const tasks = useMemo(
+    () =>
+      calls && {
+        port: {
+          readReply: (key: string) => answeredInTime(calls.reply(space, key)),
+          keepReply: (key: string, text: string) =>
+            answeredInTime(calls.keepReply(space, key, text)),
+          dropReply: (key: string) =>
+            answeredInTime(calls.dropReply(space, key)),
+        },
+      },
+    [calls, space],
+  );
   const openComment = useRef<(page: string, comment: string) => void>(() => {});
   openComment.current = (page, comment) => openCowork?.(space, page, comment);
   const comments = useCommentEnv(core, space, openComment, pages.roleOn!);

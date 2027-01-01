@@ -128,7 +128,14 @@ func (ReferenceReader) Status(_ context.Context, bot v1alpha1.Bot, running bool)
 	if running {
 		status, reason, availableReason = metav1.ConditionTrue, "Running", v1alpha1.ReasonAvailable
 	}
-	condition := func(conditionType string, reason string) metav1.Condition {
+	available := status
+	if bot.Spec.Paused() {
+		available, availableReason = metav1.ConditionFalse, v1alpha1.ReasonPaused
+		if !running {
+			reason = v1alpha1.ReasonPaused
+		}
+	}
+	condition := func(conditionType string, status metav1.ConditionStatus, reason string) metav1.Condition {
 		return metav1.Condition{
 			Type: conditionType, Status: status, Reason: reason,
 			ObservedGeneration: bot.Generation, LastTransitionTime: metav1.NewTime(time.Now()),
@@ -137,8 +144,8 @@ func (ReferenceReader) Status(_ context.Context, bot v1alpha1.Bot, running bool)
 	return v1alpha1.BotStatus{
 		ObservedGeneration: bot.Generation,
 		Conditions: []metav1.Condition{
-			condition(v1alpha1.ConditionRunning, reason),
-			condition(v1alpha1.ConditionAvailable, availableReason),
+			condition(v1alpha1.ConditionRunning, status, reason),
+			condition(v1alpha1.ConditionAvailable, available, availableReason),
 		},
 	}
 }

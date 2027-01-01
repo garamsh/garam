@@ -247,6 +247,40 @@ sign "$work/dist-other"
 run "$work/dist-other" "$every"
 refused "the update of another version"
 
+# programs <dist>: an image of the programs of garam's Linux and its list.
+programs() {
+	image=garam-0.1.0-linux-arm64-programs.img
+	echo programs >"$1/$image"
+	printf '{"product":"garam-linux-programs","image":{"name":"%s","size":%s,"sha256":"%s"}}\n' \
+		"$image" "$(wc -c <"$1/$image" | tr -d ' ')" "$(sha256sum "$1/$image" | cut -d ' ' -f 1)" >"$1/linux-programs.json"
+}
+with="https://dl.test/garam/0.1.0/garam-0.1.0-linux-arm64-programs.img 404
+https://dl.test/garam/0.1.0/linux-programs.json 404
+https://dl.test/garam/0.1.0/linux-programs.json.sig 404
+$every"
+update "$work/dist-programs" 0.1.0
+programs "$work/dist-programs"
+sign "$work/dist-programs"
+run "$work/dist-programs" "$with"
+test "$status" -eq 0 || fail "a release with the programs of garam's Linux was refused"
+test "$(grep -c 's3 cp' "$work/aws.log")" -eq 11 || fail "expected eleven uploads with the programs"
+cp -r "$work/dist-programs" "$work/dist-unnamed"
+rm "$work/dist-unnamed/linux-programs.json" "$work/dist-unnamed/linux-programs.json.sig"
+run "$work/dist-unnamed" "$with"
+refused "an image of the programs that nothing lists"
+cp -r "$work/dist-programs" "$work/dist-unmade"
+rm "$work"/dist-unmade/*-programs.img
+run "$work/dist-unmade" "$with"
+refused "a list of programs without its image"
+cp -r "$work/dist-programs" "$work/dist-changed"
+echo Programs >"$work/dist-changed/garam-0.1.0-linux-arm64-programs.img"
+run "$work/dist-changed" "$with"
+refused "an image of the programs that is not the listed one"
+cp -r "$work/dist-programs" "$work/dist-unsaid"
+rm "$work/dist-unsaid/linux-programs.json.sig"
+run "$work/dist-unsaid" "$with"
+refused "a list of programs nobody signed"
+
 if env -u AWS_SECRET_ACCESS_KEY PATH="$work/bin:$PATH" STUB_DIR="$work" \
 	RELEASES_ENDPOINT=x RELEASES_BUCKET=x RELEASES_PUBLIC=x AWS_ACCESS_KEY_ID=k \
 	"$script" 0.1.0 false "$work/dist" >/dev/null 2>&1; then

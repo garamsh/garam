@@ -149,7 +149,7 @@ func (a coworkCall) read(ctx context.Context) (Answer, error) {
 	}
 	var b strings.Builder
 	whole := n
-	whole.Body = a.questioned(ctx, n)
+	whole.Body = tasktool.QuoteBody(n.Body)
 	b.WriteString(written(whole))
 	var linked []Node
 	links := references(n.Body, "node")
@@ -185,27 +185,6 @@ func (a coworkCall) read(ctx context.Context) (Answer, error) {
 		section(&b, "Holds", held, false)
 	}
 	return Answer{Text: b.String()}, nil
-}
-
-// questioned is n's body as a bot reads it: quoted, with each question asked on the page after the line that
-// draws it.
-func (a coworkCall) questioned(ctx context.Context, n Node) string {
-	if !tasktool.HasQuestions(n.Body) {
-		return quotedBody(n.Body, nil)
-	}
-	questions, err := a.cowork.Questions(ctx, n.ID)
-	if err != nil {
-		return quotedBody(n.Body, nil) + "\n\n(The questions of this page could not be read now.)"
-	}
-	return quotedBody(n.Body, questions)
-}
-
-// quotedBody is a page's body as a bot reads it, empty for none.
-func quotedBody(body string, questions []tasktool.Question) string {
-	if body == "" {
-		return ""
-	}
-	return tasktool.QuoteBody(body, questions)
 }
 
 // written is a node as markdown: what it is, its properties, a drawer's
@@ -253,7 +232,7 @@ func section(b *strings.Builder, heading string, nodes []Node, whole bool) {
 		if len(body) > followedRunes {
 			body = append(body[:followedRunes], []rune("…")...)
 		}
-		fmt.Fprintf(b, "\n### %s\n\n%s\n", oneLine(n.Name), quotedBody(string(body), nil))
+		fmt.Fprintf(b, "\n### %s\n\n%s\n", oneLine(n.Name), tasktool.QuoteBody(string(body)))
 	}
 }
 

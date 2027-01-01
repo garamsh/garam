@@ -53,6 +53,12 @@ func (s *LinuxService) RemoveAll(ctx context.Context) error {
 // new one.
 func (s *LinuxService) SignInAnew() error { return s.setup.SignInAnew(s.ctx) }
 
+// Disk is the largest size of the disk the bots work on.
+func (s *LinuxService) Disk() (linuxsetup.Disk, error) { return s.setup.Disk() }
+
+// Grow makes that disk larger.
+func (s *LinuxService) Grow(size int64) error { return s.setup.Grow(s.ctx, size) }
+
 // OpenLoginSettings opens where the person allows a login item that the
 // system holds back.
 func (s *LinuxService) OpenLoginSettings() error { return s.settings() }

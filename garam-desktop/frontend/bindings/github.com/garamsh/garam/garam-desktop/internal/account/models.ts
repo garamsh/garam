@@ -702,6 +702,50 @@ export interface SignInWays {
 }
 
 /**
+ * SlackLink is the signed-in person's own Slack account in the
+ * workspace an organization connected (ADR-0485 decision 3).
+ */
+export interface SlackLink {
+    /**
+     * Connected is whether the organization connected a workspace.
+     */
+    "connected": boolean;
+
+    /**
+     * Linked is whether the person linked an account there, and Name
+     * its name in Slack, empty where Slack gave none.
+     */
+    "linked": boolean;
+    "name": string;
+
+    /**
+     * Try is the person's last start of a link, for an hour after it
+     * began, and nil after that.
+     */
+    "try": SlackTry | null;
+}
+
+/**
+ * SlackTry is one start of a link, made in a browser.
+ */
+export interface SlackTry {
+    /**
+     * ID tells one start from another and opens nothing.
+     */
+    "id": string;
+
+    /**
+     * State is waiting, linked or failed, or one a later server adds.
+     */
+    "state": string;
+
+    /**
+     * Reason is garam's code for why a failed one failed.
+     */
+    "reason": string;
+}
+
+/**
  * Status is whether a bot can take a message, as garam judges it from
  * what its place reported and by garam's own clock (ADR-0197).
  */

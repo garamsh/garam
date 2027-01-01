@@ -1675,9 +1675,12 @@ developer-mode on|off` under a polkit action of its own, which asks
   daemon again after the restart and says so where it still runs in
   developer mode because `daemon.env` gives the flag.
 - A web page opens a seat request with
-  `garam://inbox/seat/<organization>/<request id>`, which the packages
-  register. The app shows the Inbox, with the request selected where it
-  is one that waits for the person, and does nothing else; an address
+  `garam://inbox/seat/<organization>/<request id>`, and the person's own
+  Slack account with `garam://settings/slack/<organization>`
+  ([ADR-0489](./adr/0489-a-web-page-opens-the-slack-row-of-the-desktops-settings-by-a-second-garam-address-that-only-moves-the-screen.md)).
+  The packages register the scheme. The app shows the Inbox, with the
+  request selected where it is one that waits for the person, or
+  Settings, Connectors, at that row, and does nothing else; an address
   of another shape does nothing. It
   waits while a sign-in, a new bot or the first bot's screen is up, a
   dialog is open, a typed field holds its text or the caret is in an
@@ -1727,6 +1730,15 @@ developer-mode on|off` under a polkit action of its own, which asks
   with `garam-desktop/packaging/notarize`, whose API key never reaches
   GitHub, while the job waits, staples the ticket and requires that
   Gatekeeper is on and reads the image and the app as notarized.
+- **garam's programs run from a disk of their release's**
+  ([ADR-0501](./adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)).
+  The release builds the daemon, its adapters, `sluice` and the bridge
+  for arm64 into one read-only dm-verity image, and signs
+  `linux-programs.json`, which names its size, SHA-256 and root hash;
+  `packaging/linux-system/README.md` §garam's programs is authoritative
+  for both. Built: the image, its list, the Linux's opening of it and
+  the code that holds the one to the other (`lib/versions`). Not built:
+  the app fetching it, the holder attaching it, and an update.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as
@@ -1746,6 +1758,13 @@ developer-mode on|off` under a polkit action of its own, which asks
   mark beside the disks keeps which of the two is stopped, across a
   restart of the app or the Mac. A new start of the daemon may assign
   its bots for the moment before the room is told to it.
+- **The disk of the work is made larger and never smaller**
+  (ADR-0477). The person picks one of the sizes offered, each larger
+  than the disk and no larger than the room free on the Mac. The app
+  ends the Linux, lengthens the file in one step and starts the Linux,
+  which grows its file system as it mounts the disk. An app or a Mac
+  that goes off between leaves a disk that is whole at either size. A
+  disk the Linux has yet to make is not lengthened.
 - **Removing all of that Linux removes the bots first.** A mark is kept
   before anything is removed, and until the removal ended the app sets
   nothing up and the holder starts nothing. The person's bots are deleted
@@ -1862,6 +1881,10 @@ account's places and bots are is the platform's.
   services, which no test calls.
 
 ## Decisions this rests on
+
+- [ADR-0501](./adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)
+  — accepted, not built: on macOS garam's programs run from a verified
+  read-only disk of their release's
 
 - [ADR-0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)
   — accepted: the sources of garam's Linux are published beside it

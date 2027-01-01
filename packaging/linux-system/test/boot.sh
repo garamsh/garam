@@ -4,7 +4,8 @@
 # system booted by its boot alone:
 #
 #   boot.sh pass <build>/macos <test disk>   the daemon answers and the tests pass
-#   boot.sh refused <build>/macos <disk>     a system that was changed does not start
+#   boot.sh refused <build>/macos <disk>     what was changed does not start, for the reason
+#                                            GARAM_REASON matches
 #   boot.sh locked <build>/macos <logins>    the logins are not opened by GARAM_KEY, and nothing starts:
 #                                            the Linux answers GARAM_ANSWER, or else "unreadable"
 #
@@ -13,13 +14,17 @@
 # in, which is made where it is not there. GARAM_BLKDEBUG is a file of QEMU's blkdebug, by which the disk
 # of `locked` fails. GARAM_AGAIN has guest.sh look for what the first start left there.
 # <disk> of `refused` is the system disk to start, and the root hash is that of <build>/macos/cmdline
-# unless GARAM_CMDLINE gives another.
+# unless GARAM_CMDLINE gives another. The image of garam's programs and the words that open it are those
+# of GARAM_PROGRAMS, a folder sign.sh has checked, and GARAM_IMAGE and GARAM_WORDS give others.
+# GARAM_SERIAL names the disk of the programs otherwise.
 set -eu
 
 test $# = 3 || { echo "usage: boot.sh pass|refused|locked <macos folder> <test disk | system disk | logins>" >&2; exit 2; }
 mode=$1
 here=$(cd "$(dirname "$0")" && pwd)
 system=$(cd "$2" && pwd)
+image_of_programs=${GARAM_IMAGE:-$(echo "${GARAM_PROGRAMS:?}"/*-programs.img)}
+words=${GARAM_WORDS-$(cat "$GARAM_PROGRAMS/words")}
 disk=$(realpath "$3")
 work=$(mktemp -d "${TMPDIR:-/tmp}/garam-boot.XXXXXX")
 trap 'rm -rf "$work"' EXIT
@@ -52,7 +57,7 @@ new_disk() {
 }
 
 # The signed command line is quiet. With this a system that starts says so, which one that passes shows.
-cmdline="${GARAM_CMDLINE:-$(cat "$system/cmdline")} systemd.show_status=true"
+cmdline="${GARAM_CMDLINE:-$(cat "$system/cmdline")} $words systemd.show_status=true"
 case $mode in
 pass)
 	image=$system/system.img
@@ -85,6 +90,9 @@ locked)
 	;;
 *) echo "boot.sh: no mode $mode" >&2; exit 2 ;;
 esac
+
+set -- "$@" -drive "if=none,id=programs,format=raw,readonly=on,file=$image_of_programs" \
+	-device "virtio-blk-pci,drive=programs,serial=${GARAM_SERIAL:-garam-programs}"
 
 # The PC gives the key over vsock once in a start. A system that is refused never asks for it.
 cid=$((3 + $$ % 1000000))
@@ -133,7 +141,7 @@ locked)
 	;;
 refused)
 	# Refused by what checks it, and nothing of the system started.
-	grep -qE 'garam: the system is not the one signed|device-mapper: verity: .*corrupt|dm-verity device corrupted' "$log"
+	grep -qE "${GARAM_REASON:-garam: the system is not the one signed|device-mapper: verity: .*corrupt|dm-verity device corrupted}" "$log"
 	lacks 'Welcome to' 'the system started'
 	;;
 esac

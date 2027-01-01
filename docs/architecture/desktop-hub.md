@@ -678,6 +678,20 @@ The app around them is [desktop-app.md](./desktop-app.md).
   says there why a sign-in did not connect. Notion's search can reach
   other apps connected to that Notion, and a call believed read-only
   still sends its search words out.
+- Below them stands a Slack row for each of the person's organizations
+  that connected a workspace, and none of one that did not or whose link
+  could not be read
+  ([ADR-0485](./adr/0485-garams-own-slack-app-lets-a-linked-member-call-a-bot-from-a-channel-as-given-work-everybody-elses-words-stay-outside-words-and-what-was-read-goes-within-three-days.md)
+  decision 3). It links the person's own Slack account: the app opens the
+  console's page, which begins the link in that browser's session, with
+  the organization and the account the app is signed in as in the
+  address and nothing that links whoever opens it. It reads
+  `getMySlackLink` every two seconds until the account is there, a try
+  that began since has failed, the person cancels or ten minutes are
+  over, and says each failure in its own words. Canceling ends the wait
+  and not what the browser began. The row's menu ends the link, after a
+  dialog that says what follows. The app holds no token and no ID of
+  Slack's.
 - The hub lists a connector's tools (name, description and the JSON
   Schema of their arguments) and calls one with arguments, through
   `internal/connectors/mcp/` over MCP's streamable HTTP transport
@@ -2009,9 +2023,12 @@ hub decides is how a bot reaches them:
   ([ADR-0497](./adr/0497-an-organization-whose-tasks-are-not-moved-answers-as-one-being-moved-does.md)).
   **No task is written by both services:** until a copy of this PC's
   pages has been made whole (`app.TaskMoving.Moved`) the new one answers
-  no personal task, and from then on `app.CoworkTaskService` refuses every
-  write of one with 410 `app.update_needed`; an organization's are
-  refused so by garam.
+  no personal task; an organization's writes of the old operations are
+  refused by garam. The desktop calls none of the operations that answer
+  410 once tasks have moved (ADR-0475 decision 22), and a test of its
+  sources and one of the operator's hold that. Of the errands it calls
+  `app.ErrandService`, and the rest of a task is
+  `app.WorkTaskService`'s.
 - **Built: the Tasks screen.** The menu's Tasks row mounts
   `lib/design/task-pages` over that service (`frontend/src/tasks`): an
   organization's tasks with the moves, their history, comments, a page
@@ -2083,8 +2100,9 @@ hub decides is how a bot reaches them:
   bot and its owner both may do. What others wrote is in an
   answer only under `material`, quoted, with its writer's standing.
   `read_node` quotes every line of a body, those of the nodes it follows
-  too, and puts a page's questions and answers after their lines outside
-  the quote, so nothing written in a body reads as an answer. A refusal
+  too, so nothing written in a body reads as an answer. It reads no
+  question of a page: an older body's question line is left out, and a
+  `[](task:<id>)` line is kept as written for `read_task`. A refusal
   of the platform's is told in the app's words where its code is known,
   and otherwise by its status with the platform's words on one quoted
   line.

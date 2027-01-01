@@ -7,6 +7,10 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import {
+  type Link,
+  LinkScreen,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { stubLocalStorage } from "@garam/design/testing/storage";
@@ -686,11 +690,21 @@ test.each([
   expect(screen.queryByRole("button", consoleRow)).toBeNull();
 });
 
+// jsdom has none, and a row looked for is scrolled to.
+Element.prototype.scrollIntoView ??= () => {};
+
+// An address that names a seat request of Acme's.
+const seatLink: Link = {
+  screen: LinkScreen.LinkSeat,
+  organization: "acme",
+  request: "r1",
+};
+
 test("a garam address opens the Inbox, launched with one or running", async () => {
-  const link = { organization: "acme", request: "r1" };
+  const link = seatLink;
   for (const launched of [true, false]) {
     let opened = () => {};
-    let pending: typeof link | null = launched ? link : null;
+    let pending: Link | null = launched ? link : null;
     render(
       <App
         core={{
@@ -737,10 +751,7 @@ test("a garam address that came before the sign-in was read selects its request"
   const read = new Promise<boolean>((done) => {
     signedIn = () => done(true);
   });
-  let pending: { organization: string; request: string } | null = {
-    organization: "o1",
-    request: "r1",
-  };
+  let pending: Link | null = { ...seatLink, organization: "o1" };
   const base = coreOf(async () => [bot("ada")]);
   render(
     <App
@@ -786,9 +797,58 @@ test("a garam address that came before the sign-in was read selects its request"
   expect(await screen.findByText("Answer the mail.")).toBeTruthy();
 });
 
+test.each([
+  ["of the person's", "acme", true],
+  ["of nobody's here", "other", false],
+])(
+  "a Slack address opens Connectors, at the row of an organization %s",
+  async (_, organization, found) => {
+    let pending: Link | null = {
+      screen: LinkScreen.LinkSlack,
+      organization,
+      request: "",
+    };
+    const ended: string[] = [];
+    render(
+      <App
+        core={{
+          ...coreOf(async () => [bot("ada")]),
+          signedIn: async () => true,
+          me: async () => ({
+            id: "grn:user:sam",
+            name: "Sam",
+            orgs: [{ id: "acme", name: "Acme" }],
+          }),
+          slackLink: async () => ({
+            connected: true,
+            linked: false,
+            name: "",
+            try: null,
+          }),
+          endSlackLink: async (org) => void ended.push(org),
+          openLink: (url) => void ended.push(url),
+          takeLink: async () => {
+            const taken = pending;
+            pending = null;
+            return taken;
+          },
+        }}
+      />,
+    );
+
+    const row = await screen.findByRole("article", { name: "Slack of Acme" });
+    await waitFor(() =>
+      expect(row.contains(document.activeElement)).toBe(found),
+    );
+    // It moves the screen and begins nothing.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(ended).toEqual([]);
+  },
+);
+
 test("a garam address leaves a sign-in as it is until it is put away", async () => {
   let opened = () => {};
-  let pending: { organization: string; request: string } | null = null;
+  let pending: Link | null = null;
   render(
     <App
       core={{
@@ -809,7 +869,7 @@ test("a garam address leaves a sign-in as it is until it is put away", async () 
   fireEvent.click(screen.getByRole("button", { name: "Chat" }));
   fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
 
-  pending = { organization: "acme", request: "r1" };
+  pending = seatLink;
   await act(async () => opened());
 
   expect(screen.getByRole("button", { name: "Not now" })).toBeTruthy();
@@ -826,7 +886,7 @@ test("a garam address leaves a sign-in as it is until it is put away", async () 
 
 test("a garam address waits on the first bot's screen", async () => {
   let opened = () => {};
-  let pending: { organization: string; request: string } | null = null;
+  let pending: Link | null = null;
   render(
     <App
       core={{
@@ -850,7 +910,7 @@ test("a garam address waits on the first bot's screen", async () => {
       current: "page",
     });
 
-  pending = { organization: "acme", request: "r1" };
+  pending = seatLink;
   await act(async () => opened());
   expect(inbox()).toBeNull();
 
@@ -860,7 +920,7 @@ test("a garam address waits on the first bot's screen", async () => {
 
 test("a garam address waits while a new bot is being made", async () => {
   let opened = () => {};
-  let pending: { organization: string; request: string } | null = null;
+  let pending: Link | null = null;
   render(
     <App
       core={{
@@ -889,7 +949,7 @@ test("a garam address waits while a new bot is being made", async () => {
       current: "page",
     });
 
-  pending = { organization: "acme", request: "r1" };
+  pending = seatLink;
   await act(async () => opened());
   expect(inbox()).toBeNull();
 

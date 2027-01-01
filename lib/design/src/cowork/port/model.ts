@@ -40,6 +40,8 @@ export interface PropDef {
   options?: Option[];
   // One every page has, which no sheet defines: it is not moved.
   builtin?: boolean;
+  // A date that holds days only, as the built-in due does.
+  day?: boolean;
 }
 
 // A date is a span, as ADR-0363 decision 4 has it: a start and an

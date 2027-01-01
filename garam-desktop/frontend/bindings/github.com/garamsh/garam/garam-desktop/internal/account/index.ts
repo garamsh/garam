@@ -42,5 +42,7 @@ export type {
     SignIn,
     SignInWay,
     SignInWays,
+    SlackLink,
+    SlackTry,
     StoreProduct
 } from "./models.js";

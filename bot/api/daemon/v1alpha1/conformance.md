@@ -169,6 +169,7 @@ What the suite does not hold, and why:
 - ACT-9 to ACT-12 need a host whose harness runs a subagent, which the reference daemon's fixture host does not: they are held by the daemon's own tests (`internal/daemon/activity_test.go`, `TestItems_*`), and the reference daemon answers no `items`, as ACT-9 lets a daemon whose host reports none.
 - ACCT-9's values come of an engine's words during a task, and are held by the daemon's own tests (`internal/daemon/accountusage_internal_test.go`).
 - ACCT-6's Bots that wait and MSG-12's reasons need a place of login folders and an engine whose login ends, and are held by the daemon's own tests (`internal/daemon/loginvalues_internal_test.go`, `internal/bot/driver_records_test.go`).
+- STOP-11's Bot that its declaration has stopped is held by the daemon's own tests (`internal/daemon/pause_internal_test.go`), as the suite runs daemons whose interface 1 is of an earlier release.
 - MSG-14's suggestion needs a harness that suggests one, and is held by the daemon's own tests (`internal/daemon/messages_test.go`, `internal/bot/driver_test.go`, `internal/bot/chat_test.go`).
 - MSG-13's account needs an engine whose account reached its limit, and is held by the daemon's own tests (`internal/daemon/accountinuse_internal_test.go`).
 - MSG-16's conversation needs a harness that keeps one, and is held by the daemon's own tests (`internal/daemon/messages_test.go`, `internal/bot/driver_test.go`, `pkg/hostworkspace/forget_test.go`) and the adapters' (interface 2's CONV-1 to CONV-4).

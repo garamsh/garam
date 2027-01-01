@@ -49,7 +49,11 @@ const holds = (over: Partial<Holds> = {}): Holds => ({
 
 // A space that says what the test last put in it.
 const space = (first: Status) => {
-  const now = { status: first, holds: holds() };
+  const now = {
+    status: first,
+    holds: holds(),
+    disk: { size: 0, choices: null as number[] | null, growing: false },
+  };
   const port = {
     status: vi.fn(async () => now.status),
     setUp: vi.fn(async () => {}),
@@ -59,6 +63,8 @@ const space = (first: Status) => {
     openLoginSettings: vi.fn(async () => {}),
     holds: vi.fn(async () => now.holds),
     removeAll: vi.fn(async () => {}),
+    disk: vi.fn(async () => now.disk),
+    grow: vi.fn(async () => {}),
     signInAnew: vi.fn(async () => {}),
     oldLogins: vi.fn(
       async () => [] as { name: string; at: string; bytes: number }[],
@@ -430,5 +436,55 @@ describe("a Mac whose disk is filling", () => {
     drawn(port, []);
     expect(await screen.findByText(linuxEn["linux.full"])).toBeDefined();
     expect(screen.queryByRole("table")).toBeNull();
+  });
+});
+
+// jsdom has neither, and the list of a Select asks for both.
+Element.prototype.hasPointerCapture = () => false;
+Element.prototype.scrollIntoView = () => {};
+
+describe("the size of the disk the bots work on", () => {
+  const GIB = 1024 ** 3;
+  const disk = (choices: number[] | null, growing = false) => ({
+    size: 64 * GIB,
+    choices: choices && choices.map((n) => n * GIB),
+    growing,
+  });
+  const drawn = (of: ReturnType<typeof disk>) => {
+    const made = space(status({ state: "ready" }));
+    made.now.disk = of;
+    inSettings(<LinuxRows port={made.port} />);
+    return made.port;
+  };
+
+  it("makes it larger only once that is confirmed", async () => {
+    const port = drawn(disk([96, 128]));
+    const box = await screen.findByRole("combobox", {
+      name: linuxEn["linux.max"],
+    });
+    expect(box.textContent).toContain("64 GB");
+    fireEvent.click(box);
+    fireEvent.click(await screen.findByRole("option", { name: "128 GB" }));
+    const asked = await screen.findByRole("alertdialog");
+    expect(asked.textContent).toContain("128 GB");
+    expect(asked.textContent).toContain("64 GB");
+    expect(port.grow).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: linuxEn["linux.maxGrow"] }),
+    );
+    expect(port.grow).toHaveBeenCalledWith(128 * GIB);
+  });
+
+  it("offers nothing where the PC has no room for more", async () => {
+    drawn(disk(null));
+    expect(await screen.findByText(linuxEn["linux.maxNone"])).toBeDefined();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.getByText("64 GB")).toBeDefined();
+  });
+
+  it("says that it is being made larger, and holds the choice", async () => {
+    drawn(disk([128], true));
+    expect(await screen.findByText(linuxEn["linux.growing"])).toBeDefined();
+    expect(screen.getByRole("combobox").hasAttribute("disabled")).toBe(true);
   });
 });

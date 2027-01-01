@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/lib/errorx"
@@ -45,4 +46,57 @@ func (r *Repository) WorkerWakes(ctx context.Context, bot, chat string) (int, er
 	return r.count(ctx,
 		"SELECT COUNT(*) FROM worker_wakes WHERE bot = ?1 AND chat = ?2 AND made_at > COALESCE((SELECT MAX(sent_at) FROM messages "+
 			"WHERE kind = 'chat' AND sender = 'owner' AND own = 1 AND pressed = 0 AND recipient = ?1), 0)", bot, chat)
+}
+
+// WorkerLeads implements message.Repository.
+func (r *Repository) WorkerLeads(ctx context.Context) (bots []string, err error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT DISTINCT bot FROM wake_events WHERE worker <> '' AND wake = '' AND quiet = 0")
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the leads of workers")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var bot string
+		if err := rows.Scan(&bot); err != nil {
+			return nil, errorx.Wrap(err, "list the leads of workers")
+		}
+		bots = append(bots, bot)
+	}
+	return bots, rows.Err()
+}
+
+// QuietWorker implements message.Repository.
+func (r *Repository) QuietWorker(ctx context.Context, id int64) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE wake_events SET quiet = 1, wake = '' WHERE id = ?", id); err != nil {
+		return errorx.Wrap(err, "keep a worker for the next turn")
+	}
+	return nil
+}
+
+// QuietWorkers implements message.Repository.
+func (r *Repository) QuietWorkers(ctx context.Context, bot string) (all []message.WakeEvent, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT "+eventColumns+" FROM wake_events WHERE worker <> '' AND quiet = 1 AND bot = ? ORDER BY id", bot)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the workers to tell of")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		e, err := scanEvent(rows)
+		if err != nil {
+			return nil, errorx.Wrap(err, "list the workers to tell of")
+		}
+		all = append(all, e)
+	}
+	return all, rows.Err()
+}
+
+// ConversationOf implements message.Repository.
+func (r *Repository) ConversationOf(ctx context.Context, turn string) (string, error) {
+	var name string
+	err := r.db.QueryRowContext(ctx, "SELECT conversation FROM tasks WHERE message = ?", turn).Scan(&name)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return "", errorx.Wrap(err, "read the conversation of a turn")
+	}
+	return name, nil
 }

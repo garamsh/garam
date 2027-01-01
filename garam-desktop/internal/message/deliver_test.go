@@ -30,6 +30,7 @@ import (
 	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // hub is the app over the reference daemon, with the bot mira.
@@ -116,6 +117,9 @@ type hub struct {
 	// workWaits says that work given to a bot is about to start, and
 	// workLate that it is late.
 	workWaits, workLate bool
+	// workers are the workers there are, by the identifier of their turn
+	// that ended.
+	workers map[string]message.EndedWorker
 	// told is what a turn is told as it begins, by its identifier.
 	told map[string]string
 	// unreadable fails every read of a bot's suggestion setting.
@@ -136,6 +140,15 @@ type hub struct {
 }
 
 func (h *hub) RunsUnattended(context.Context, string) (bool, error) { return h.onKey, nil }
+
+// Ended answers what the test keeps of the worker.
+func (h *hub) Ended(_ context.Context, _, turn string) (message.EndedWorker, error) {
+	w, ok := h.workers[turn]
+	if !ok {
+		return w, errorx.New(errorx.KindNotFound, "no such worker")
+	}
+	return w, nil
+}
 
 func (h *hub) GivenKey(context.Context, string) (bool, error) { return h.givenKey, nil }
 
@@ -236,6 +249,7 @@ func (h *hub) start(t *testing.T) {
 	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, message.WithRegistrar(&h.applications),
 		message.WithRuns(h.runs),
 		message.WithTold(func(bot, turn string) string { return h.told[bot+" "+turn] }),
+		message.WithWorkers(h),
 		message.WithGivenWaiting(func(string) (bool, bool) { return h.workWaits, h.workLate }),
 		message.WithOwnerName(func(context.Context) string { return h.signedIn }),
 		message.WithKeptHere(func(_ context.Context, bot string) (bool, error) { return h.keptHere == bot, h.keptUnknown }),

@@ -89,7 +89,7 @@ func (s *service) MayBeginGiven(ctx context.Context, bot string, late bool) (boo
 		return false, err
 	}
 	for _, task := range pending {
-		if task.Message.given() != nil || !task.Message.ByItself && !late {
+		if task.Message.given() != nil || !task.Message.ByItself && !late || s.workersOverdue(task.Message) {
 			return false, nil
 		}
 	}
@@ -165,6 +165,16 @@ func (s *service) converseGiven(ctx context.Context, task Task, given *Given) er
 		sum := sha256.Sum256([]byte(of))
 		name = "given-" + hex.EncodeToString(sum[:])
 	}
+	// A wake by workers goes on where the turn that started them was.
+	if by := task.Message.byWorkers(); by != nil {
+		began, err := s.repository.ConversationOf(ctx, by.From)
+		if err != nil {
+			return err
+		}
+		if began != "" {
+			name = began
+		}
+	}
 	if err := s.repository.TurnOf(ctx, task.Message.ID, name, false); err != nil {
 		return err
 	}
@@ -176,7 +186,7 @@ func (s *service) converseGiven(ctx context.Context, task Task, given *Given) er
 // 15): before what began by itself, and before the owner's words where it
 // is late.
 func (s *service) behindGiven(ctx context.Context, task Task) (bool, error) {
-	if task.Message.given() != nil {
+	if task.Message.given() != nil || s.workersOverdue(task.Message) {
 		return false, nil
 	}
 	pending, err := s.repository.Waiting(ctx, task.Bot)

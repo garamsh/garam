@@ -150,6 +150,8 @@ const (
 	// failed in a row.
 	LimitHour LimitKind = iota
 	LimitFailing
+	// LimitWorkers is WorkerWakes.
+	LimitWorkers
 )
 
 // Limited is a bot whose wakes are held back, and by what.
@@ -384,13 +386,34 @@ func (s *service) wakeBot(
 	if failed > 0 && now.Before(last.Add(backoff(failed))) {
 		return nil
 	}
+	// What waits longest goes first, and where nothing of its kind may go
+	// the other does.
+	first := byWorkersFirst(events)
+	if first {
+		made, err := s.wakeByWorkers(ctx, bot, events, stands)
+		if made || err != nil && !errors.Is(err, ErrUnreachable) {
+			return err
+		}
+	}
+	made, err := s.wakeByOthers(ctx, bot, events, stands)
+	if first || made || err != nil && !errors.Is(err, ErrUnreachable) {
+		return err
+	}
+	_, err = s.wakeByWorkers(ctx, bot, events, stands)
+	return err
+}
+
+// wakeByOthers wakes bot by what is not its workers', and says whether
+// it did.
+func (s *service) wakeByOthers(ctx context.Context, bot string, events []WakeEvent, stands isolationAnswer) (bool, error) {
+	now := s.now()
 	made, err := s.repository.WakesSince(ctx, bot, now.Add(-wakeWindow))
 	if err != nil {
-		return err
+		return false, err
 	}
 	word, err := s.repository.OwnersWord(ctx, bot)
 	if err != nil {
-		return err
+		return false, err
 	}
 	pairSince := now.Add(-wakeWindow)
 	if word.After(pairSince) {
@@ -401,12 +424,12 @@ func (s *service) wakeBot(
 	limited := false
 	for _, e := range events {
 		// A quiet one wakes nobody, also where it could not be judged above.
-		if e.Pressed || e.Quiet {
+		if e.Pressed || e.Quiet || e.Worker != "" {
 			continue
 		}
 		m, may, err := s.mayWake(ctx, e, stands)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if !may {
 			dropped = append(dropped, e.ID)
@@ -420,7 +443,7 @@ func (s *service) wakeBot(
 		// The limit of a pair is of two bots, which a wait is not.
 		if e.Due.IsZero() {
 			if pair, err = s.repository.WakesNaming(ctx, bot, e.Sender, pairSince); err != nil {
-				return err
+				return false, err
 			}
 		}
 		// Neither limit holds what the owner did (ADR-0504).
@@ -431,12 +454,12 @@ func (s *service) wakeBot(
 		named = append(named, announced{event: e, message: m})
 	}
 	if err := s.repository.DropWakeEvents(ctx, dropped); err != nil {
-		return err
+		return false, err
 	}
 	if err := s.repository.Limit(ctx, bot, LimitHour, limited, now); err != nil || len(named) == 0 {
-		return err
+		return false, err
 	}
-	return s.announce(ctx, bot, named)
+	return true, s.announce(ctx, bot, named)
 }
 
 // backoff is how long after the last of failed wakes in a row the next
@@ -464,6 +487,9 @@ func (s *service) stillWakes(ctx context.Context, task Task) (bool, error) {
 	// What was pressed for it may have been taken away since.
 	if len(events) == 0 {
 		return false, s.repository.TakeBackWake(ctx, task.Message.ID)
+	}
+	if task.Message.byWorkers() != nil {
+		return s.stillByWorkers(ctx, task, events)
 	}
 	var dropped []int64
 	var ended []SwitchedWait
@@ -777,7 +803,8 @@ func (s *service) Woken(ctx context.Context, bot, task string) (bool, error) {
 	if errors.Is(err, ErrNoTask) {
 		return false, nil
 	}
-	return running.Message.Wake && running.Message.given() == nil, err
+	m := running.Message
+	return m.Wake && (m.given() == nil || m.byWorkers() != nil), err
 }
 
 // TellLimited implements Service.

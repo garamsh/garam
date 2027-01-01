@@ -338,6 +338,8 @@ type service struct {
 	runs Runs
 	// told is WithTold's, nil for nothing.
 	told func(bot, turn string) string
+	// workers is WithWorkers'; nil has none wake a bot.
+	workers Workers
 	// givenWaiting is WithGivenWaiting's, nil for none.
 	givenWaiting func(bot string) (waits, late bool)
 	// ownerName is WithOwnerName's; nil names the owner in no woke line.

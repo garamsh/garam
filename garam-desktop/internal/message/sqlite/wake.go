@@ -59,7 +59,7 @@ func (r *Repository) SettleWakes(ctx context.Context, now time.Time) error {
 // WakeEvents implements message.Repository.
 func (r *Repository) WakeEvents(ctx context.Context, now time.Time) (all []message.WakeEvent, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+eventColumns+" FROM wake_events WHERE wake = '' AND worker = '' AND due <= ? AND bot NOT IN "+
+		"SELECT "+eventColumns+" FROM wake_events WHERE wake = '' AND due <= ? AND bot NOT IN "+
 			"(SELECT bot FROM tasks WHERE state IN ('pending', 'given')) ORDER BY id", now.UnixMilli())
 	if err != nil {
 		return nil, errorx.Wrap(err, "list what may wake")
@@ -350,6 +350,13 @@ func (r *Repository) AddWake(ctx context.Context, m message.Message, events []in
 				return err
 			}
 		}
+		if m.Woke != nil && m.Woke.Workers != nil {
+			// The first chat's ID is the bot's.
+			if _, err := tx.ExecContext(ctx, "INSERT INTO worker_wakes (wake, bot, chat, made_at) VALUES (?1, ?2, ?2, ?3)",
+				m.ID, m.Recipient, m.SentAt.UnixMilli()); err != nil {
+				return err
+			}
+		}
 		for _, sender := range senders {
 			if _, err := tx.ExecContext(ctx, "INSERT INTO wakes_made (wake, bot, sender, made_at) VALUES (?, ?, ?, ?)",
 				m.ID, m.Recipient, sender, m.SentAt.UnixMilli()); err != nil {
@@ -494,6 +501,7 @@ func (r *Repository) TakeBackWake(ctx context.Context, wake string) error {
 		for _, change := range []string{
 			"UPDATE wake_events SET wake = '' WHERE wake = ?",
 			"DELETE FROM wakes_made WHERE wake = ?",
+			"DELETE FROM worker_wakes WHERE wake = ?",
 			"DELETE FROM work_steps WHERE message = ?",
 			"DELETE FROM tasks WHERE message = ?",
 			"DELETE FROM messages WHERE id = ?",

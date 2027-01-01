@@ -175,7 +175,7 @@ export const en = {
   "transcript.keyNotUsable": "Waiting: this bot can’t use its key now",
   "transcript.noKey": "Waiting: this bot has no key yet",
   "transcript.noModelOrKey":
-    "Waiting: this bot runs on a model key alone. Choose its model and give it that model’s key",
+    "Waiting: this bot runs on a model key alone. Give it a model key, or choose a free model",
   "transcript.engineUnanswered": "The AI is not answering. Checking again",
   "transcript.organizationUnreached":
     "Waiting: this bot works for an organization, and garam.sh can’t be reached",

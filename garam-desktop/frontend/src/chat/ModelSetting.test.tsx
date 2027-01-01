@@ -174,16 +174,11 @@ test("offers an opencode bot the models of each provider's key it was given, and
   ]);
 });
 
-test("offers an opencode bot given no key the models it can choose a key for", async () => {
+test("offers an opencode bot given no key the free models alone, which need none", async () => {
   await open(fake(botSettings("opencode")).core);
 
   await unfold();
-  expect(options()).toEqual([
-    "Claude Opus 5.5",
-    "Claude Sonnet 5.5",
-    "big-pickle",
-    "one-free",
-  ]);
+  expect(options()).toEqual(["big-pickle", "one-free"]);
 });
 
 const opencodeOn = (model: string, workerModel = "") => {

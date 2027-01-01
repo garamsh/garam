@@ -172,7 +172,7 @@ export const ko: Record<Word, string> = {
   "transcript.keyNotUsable": "지금 이 봇이 쓸 수 없는 키라서 기다리고 있습니다",
   "transcript.noKey": "이 봇에게 준 키가 없어 기다리고 있습니다",
   "transcript.noModelOrKey":
-    "모델 키로만 일하는 봇이라 기다리고 있습니다. 모델을 고르고 그 모델의 키를 주세요",
+    "모델 키로만 일하는 봇이라 기다리고 있습니다. 모델 키를 주거나 무료 모델을 고르세요",
   "transcript.engineUnanswered": "AI가 답하지 않아 다시 확인하고 있습니다",
   "transcript.organizationUnreached":
     "조직의 봇입니다. garam.sh에 연결되지 않아 기다리고 있습니다",

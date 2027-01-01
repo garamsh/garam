@@ -5,6 +5,9 @@ go 1.27.5
 require (
 	github.com/Code-Hex/vz/v4 v4.0.0
 	github.com/ProtonMail/go-crypto v1.5.2
+	github.com/aws/aws-sdk-go-v2 v1.51.5
+	github.com/aws/aws-sdk-go-v2/config v1.34.6
+	github.com/aws/aws-sdk-go-v2/feature/ec2/imds v1.20.20
 	github.com/dop251/goja v0.0.0-20261027145915-d535508610d2
 	github.com/ebitengine/purego v0.11.3
 	github.com/garamsh/garam/bot/api v0.0.0-00010101000000-000000000000
@@ -36,6 +39,7 @@ require (
 	github.com/yuin/goldmark v1.8.7
 	github.com/zalando/go-keyring v0.2.9
 	golang.org/x/net v0.65.0
+	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sys v0.51.0
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
@@ -45,8 +49,20 @@ require (
 )
 
 require (
+	cloud.google.com/go/compute/metadata v0.10.0 // indirect
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 // indirect
 	github.com/apapsch/go-jsonmerge/v2 v2.0.0 // indirect
+	github.com/aws/aws-sdk-go-v2/credentials v1.22.6 // indirect
+	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.23 // indirect
+	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.23 // indirect
+	github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.23 // indirect
+	github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.34 // indirect
+	github.com/aws/aws-sdk-go-v2/service/internal/presigned-url v1.14.23 // indirect
+	github.com/aws/aws-sdk-go-v2/service/signin v1.16.6 // indirect
+	github.com/aws/aws-sdk-go-v2/service/sso v1.41.6 // indirect
+	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.46.6 // indirect
+	github.com/aws/aws-sdk-go-v2/service/sts v1.57.6 // indirect
+	github.com/aws/smithy-go v1.33.1 // indirect
 	github.com/aymerick/douceur v0.2.0 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
@@ -115,7 +131,6 @@ require (
 	golang.org/x/crypto v0.61.0 // indirect
 	golang.org/x/image v0.45.0 // indirect
 	golang.org/x/mod v0.44.0 // indirect
-	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/term v0.49.0 // indirect
 	golang.org/x/text v0.45.0 // indirect

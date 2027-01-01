@@ -108,7 +108,7 @@ func (p PluginStatus) WritePlugins(ctx context.Context, bot workspaceaccess.Bot,
 		return nil
 	}
 	status := map[string]any{"plugins": nil, "workspaceRestartObserved": nil}
-	meta := map[string]any{"uid": uid}
+	meta := map[string]any{uidKey: uid}
 	if conditionsChanged {
 		// The list is one value of a merge patch, so the manager's own conditions ride with it, and the
 		// patch holds the version they were read at: a write of the manager between the two is a conflict
@@ -123,8 +123,8 @@ func (p PluginStatus) WritePlugins(ctx context.Context, bot workspaceaccess.Bot,
 		status["workspaceRestartObserved"] = observed
 	}
 	raw, err := json.Marshal(map[string]any{
-		"metadata": meta,
-		"status":   status,
+		metadataKey: meta,
+		statusKey:   status,
 	})
 	if err != nil {
 		return fmt.Errorf("encode the Bot's plugin states: %w", err)

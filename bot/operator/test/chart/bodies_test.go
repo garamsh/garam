@@ -249,7 +249,8 @@ func TestChart_RefusesBodiesItCannotRun(t *testing.T) {
 			route(`{"modelProvider":"one","secret":"key-one","host":"one.example:443","maxTaskMicroUSD":5,` + routeModels + `}`),
 			"needs price.input and price.output", nil},
 		"no image of the engine moved from": {"--set=images.agents.adam=null", "need images.agents.adam", nil},
-		"ModelProviders not read":           {"--set=connector.readModelProviders=false", "set connector.readModelProviders", nil},
+		"ModelProviders not read": {"--set=connector.readModelProviders=false",
+			"set connector.readModelProviders", nil},
 		"two routes of a Secret": {
 			route(good + `,{"modelProvider":"two","secret":"key-one","host":"one.example:443"}`),
 			"two model routes name", nil},

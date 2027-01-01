@@ -23,11 +23,15 @@ const routes = `[{"modelProvider":"second","secret":"key-second","egressPolicy":
 {"name":"model-b","windowTokens":100000,"maxAnswerTokens":4000,"price":{"input":1,"output":2}}]}]`
 
 var (
-	release = workspaceaccess.Release{Namespace: "garam-system", Name: "garam"}
+	release = workspaceaccess.Release{Namespace: "garam-system", Name: garam}
 	bot     = workspaceaccess.Bot{Namespace: "bots", Name: "mira"}
 )
 
-const uid = "uid-mira"
+const (
+	uid         = "uid-mira"
+	garam       = "garam"
+	providerAPI = "anthropic"
+)
 
 type fake struct {
 	declared  workspaceaccess.Declared
@@ -53,7 +57,7 @@ func served(t *testing.T) (*fake, workspace.Name, *bodyplace.Bodies) {
 	t.Helper()
 	name, labels := workspaceaccess.WorkspaceOf(release, bot, uid, "main")
 	llm := func(name string, allowed ...string) connection.Route {
-		return connection.Route{Name: name, LLM: &connection.RouteLLM{Provider: "anthropic", AllowedModels: allowed}}
+		return connection.Route{Name: name, LLM: &connection.RouteLLM{Provider: providerAPI, AllowedModels: allowed}}
 	}
 	f := &fake{
 		declared:  workspaceaccess.Declared{UID: uid, PaidKeys: true},
@@ -67,7 +71,7 @@ func served(t *testing.T) (*fake, workspace.Name, *bodyplace.Bodies) {
 		Release: release, Computers: f, Bots: f, Providers: f, Routes: parsed, ComputerNamespace: "sandboxes",
 		Endpoint: func(context.Context, string) (string, bool, error) { return f.endpoint, f.endpoint != "", nil },
 		Tools: func(context.Context, workspaceaccess.Bot, string) ([]access.Tool, error) {
-			return []access.Tool{{Name: "garam", URL: "https://tools.example/garam"}}, nil
+			return []access.Tool{{Name: garam, URL: "https://tools.example/garam"}}, nil
 		},
 	})
 	require.NoError(t, err)
@@ -85,13 +89,13 @@ func TestBodies_SaysTheBodyOfABot(t *testing.T) {
 	assert.Equal(t, bodyworkspace.Body{
 		Route: "second", MaxTaskMicroUSD: 3000000,
 		Models: []bodyworkspace.Model{
-			{Provider: "anthropic", Name: "model-a", WindowTokens: 200000, MaxAnswerTokens: 8000,
+			{Provider: providerAPI, Name: "model-a", WindowTokens: 200000, MaxAnswerTokens: 8000,
 				Price: &bodyworkspace.Price{Input: 3000000, Output: 15000000}},
-			{Provider: "anthropic", Name: "model-b", WindowTokens: 100000, MaxAnswerTokens: 4000,
+			{Provider: providerAPI, Name: "model-b", WindowTokens: 100000, MaxAnswerTokens: 4000,
 				Price: &bodyworkspace.Price{Input: 1, Output: 2}},
 		},
 		Computer: bodyworkspace.Computer{URL: "https://node.example:8443", Namespace: "sandboxes"},
-		Tools:    []bodyworkspace.Tool{{Name: "garam", URL: "https://tools.example/garam"}},
+		Tools:    []bodyworkspace.Tool{{Name: garam, URL: "https://tools.example/garam"}},
 	}, body)
 }
 

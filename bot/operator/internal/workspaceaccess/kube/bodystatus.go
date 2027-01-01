@@ -18,6 +18,13 @@ import (
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
 
+// The members of a merge patch of a Bot's status.
+const (
+	metadataKey = "metadata"
+	statusKey   = "status"
+	uidKey      = "uid"
+)
+
 // conditionBodyReady says whether the body of a Bot on Adam runs, and why not (bot ADR 0153). It is the
 // connector's own, and no name of interface 1.
 const conditionBodyReady = "bot.garam.sh/BodyReady"
@@ -55,8 +62,8 @@ func (p PluginStatus) WriteBody(ctx context.Context, bot workspaceaccess.Bot, ui
 	}
 	// The list is one value of a merge patch, so the version it was read at goes with it.
 	raw, err := json.Marshal(map[string]any{
-		"metadata": map[string]any{"uid": uid, "resourceVersion": held.ResourceVersion},
-		"status":   map[string]any{"conditions": conditions},
+		metadataKey: map[string]any{uidKey: uid, "resourceVersion": held.ResourceVersion},
+		statusKey:   map[string]any{"conditions": conditions},
 	})
 	if err != nil {
 		return fmt.Errorf("encode the Bot's body condition: %w", err)

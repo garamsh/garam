@@ -607,7 +607,8 @@ func TestNoBodyIsMadeAnewOnceThePolicyIsGone(t *testing.T) {
 	require.NoError(t, p.admin.AdmissionregistrationV1().ValidatingAdmissionPolicies().Delete(t.Context(), p.policy,
 		metav1.DeleteOptions{}))
 	p.awaitProbe(t, "the policy is gone", func(err error) bool { return err == nil })
-	spec := v1alpha1.Spec{Image: adamImage, Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 256 << 20, DiskBytes: 1 << 30}}
+	spec := v1alpha1.Spec{Image: adamImage,
+		Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 256 << 20, DiskBytes: 1 << 30}}
 
 	_, _, err = p.Create(t.Context(), workspace, spec)
 	require.NoError(t, err)

@@ -74,7 +74,8 @@ func connectorArgs(t *testing.T, objects []runtime.Object) map[string]string {
 // renders for bodies, and runs the place as the connector's ServiceAccount, with the rights the chart's
 // Roles give it and nothing more.
 func TestChart_TheConnectorMakesNoBodyWithoutThePolicyItRenders(t *testing.T) {
-	environment := &envtest.Environment{CRDDirectoryPaths: []string{"../bodyworkspace/testdata"}, ErrorIfCRDPathMissing: true}
+	environment := &envtest.Environment{CRDDirectoryPaths: []string{"../bodyworkspace/testdata"},
+		ErrorIfCRDPathMissing: true}
 	config, err := environment.Start()
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = environment.Stop() })
@@ -82,8 +83,8 @@ func TestChart_TheConnectorMakesNoBodyWithoutThePolicyItRenders(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, name := range []string{releaseNamespace, bodiesNamespace, sandboxNamespace} {
-		require.NoError(t, admin.Create(t.Context(), &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
-			Name: name, Labels: map[string]string{"pod-security.kubernetes.io/enforce": podSecurityRestricted}}}))
+		require.NoError(t, admin.Create(t.Context(), &corev1.Namespace{
+			Name: name, Labels: map[string]string{"pod-security.kubernetes.io/enforce": podSecurityRestricted}}))
 	}
 	var typed []runtime.Object
 	var policy, binding client.Object
@@ -146,7 +147,7 @@ func TestChart_TheConnectorMakesNoBodyWithoutThePolicyItRenders(t *testing.T) {
 		require.Eventually(t, func() bool {
 			_, err := connector.CoreV1().Pods(bodiesNamespace).Create(t.Context(), &corev1.Pod{
 				// A Pod of a body's name and another ServiceAccount, which the policy alone refuses.
-				ObjectMeta: metav1.ObjectMeta{Name: string(name("9"))},
+				Name: string(name("9")),
 				Spec: corev1.PodSpec{
 					SecurityContext: &corev1.PodSecurityContext{RunAsNonRoot: ptr.To(true),
 						SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault}},

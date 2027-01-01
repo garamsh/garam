@@ -23,7 +23,7 @@ func TestPluginStatus_SaysWhyABodyDoesNotRunAndTakesItBack(t *testing.T) {
 	bot := workspaceaccess.Bot{Namespace: "bots", Name: "mira"}
 	scheme := runtime.NewScheme()
 	require.NoError(t, botv1.AddToScheme(scheme))
-	declared := &botv1.Bot{ObjectMeta: metav1.ObjectMeta{Namespace: bot.Namespace, Name: bot.Name, UID: "uid-mira"}}
+	declared := &botv1.Bot{Namespace: bot.Namespace, Name: bot.Name, UID: "uid-mira"}
 	declared.Status.Conditions = []metav1.Condition{{
 		Type: botv1.ConditionRunning, Status: metav1.ConditionTrue, Reason: "Running",
 		LastTransitionTime: metav1.Unix(1, 0),

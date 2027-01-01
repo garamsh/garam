@@ -182,8 +182,8 @@ class _TaskScreenState extends State<TaskScreen> {
   }
 
   /// Carries out one change, answering what to say where it did not go.
-  Future<String?> _change(Future<void> Function() change) async {
-    if (_busy) return null;
+  Future<ChangeEnd> _change(Future<void> Function() change) async {
+    if (_busy) return const ChangeSkipped();
     final words = Words.of(context);
     setState(() {
       _busy = true;
@@ -203,14 +203,16 @@ class _TaskScreenState extends State<TaskScreen> {
       problem = words.openFailed;
     }
     if (mounted) setState(() => _busy = false);
-    return problem;
+    return problem == null ? const ChangeDone() : ChangeFailed(problem);
   }
 
   /// A change whose failure the screen says.
   Future<bool> _do(Future<void> Function() change) async {
-    final problem = await _change(change);
-    if (mounted) setState(() => _problem = problem);
-    return problem == null;
+    final end = await _change(change);
+    if (end case ChangeFailed(:final problem) when mounted) {
+      setState(() => _problem = problem);
+    }
+    return end is ChangeDone;
   }
 
   Future<void> _step(OpenTask task, TaskStep step) =>

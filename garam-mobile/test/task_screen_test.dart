@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/auth/lock_gate.dart';
@@ -212,6 +214,26 @@ void main() {
     await _tap(tester, '돌려보내기');
     expect(tasks.changes.last, ('step', (TaskStep.handBack, '날짜가 달라요')));
     expect(find.byType(BottomSheet), findsNothing);
+  });
+
+  testWidgets('a reason on its way is not sent twice, and is kept', (
+    tester,
+  ) async {
+    final (tasks, _) = await _open(tester, _poster);
+    await _tap(tester, '내 차례');
+    await _tap(tester, '돌려보내기');
+    await tester.enterText(find.byType(TextField).last, '날짜가 달라요');
+    await tester.pump();
+    final held = tasks.held = Completer<void>();
+    await _tap(tester, '돌려보내기');
+    await _tap(tester, '돌려보내기');
+    tasks.unchanged = const TaskUnsure();
+    held.complete();
+    await _turn(tester);
+    expect(tasks.changes, hasLength(1));
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('날짜가 달라요'), findsOneWidget);
+    expect(find.textContaining('답이 없어'), findsOneWidget);
   });
 
   testWidgets('a reason stops at its longest', (tester) async {

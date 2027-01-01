@@ -106,6 +106,9 @@ class FakeTasks implements TasksPort {
   /// What reading a task fails with.
   Object? unopened;
 
+  /// Set to keep a step of a task unanswered until it completes.
+  Completer<void>? held;
+
   /// Set to make the next change to a task fail.
   Object? unchanged;
 
@@ -140,8 +143,10 @@ class FakeTasks implements TasksPort {
   void show(OpenTask task) => _opened.add(shown = task);
 
   @override
-  Future<void> step(OpenTask task, TaskStep step, {String? note}) async =>
-      _change('step', (step, note));
+  Future<void> step(OpenTask task, TaskStep step, {String? note}) async {
+    await held?.future;
+    _change('step', (step, note));
+  }
 
   @override
   Future<void> assign(OpenTask task, String assignee) async =>

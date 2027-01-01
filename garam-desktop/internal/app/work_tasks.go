@@ -19,6 +19,10 @@ type OrgWorkTasks interface {
 	OrgWorkSetDue(ctx context.Context, org, id, due string, version int) (worktask.Task, error)
 	OrgWorkAnswer(ctx context.Context, org, id, question string, d worktask.AnswerDraft) (worktask.Task, error)
 	OrgWorkWithdraw(ctx context.Context, org, id, question string) (worktask.Task, error)
+	OrgWorkChange(ctx context.Context, org, id string, title, text *string, version int) (worktask.Task, error)
+	OrgWorkUnlink(ctx context.Context, org, id, link string, version int) (worktask.Task, error)
+	OrgWorkEditComment(ctx context.Context, org, id, comment, body string) error
+	OrgWorkDeleteComment(ctx context.Context, org, id, comment string) error
 	OrgWorkComment(ctx context.Context, org, id, comment, body string) error
 	OrgWorkDelete(ctx context.Context, org, id string) error
 	OrgWorkLink(ctx context.Context, org, id, link string, version int) (worktask.Task, error)
@@ -173,6 +177,43 @@ func (s *WorkTaskService) Comment(ctx context.Context, space, id, comment, body 
 		return s.orgs.OrgWorkComment(ctx, space, id, comment, body)
 	}
 	_, err := ofRecords(s, func() (struct{}, error) { return struct{}{}, s.own.Comment(ctx, id, comment, body) })
+	return err
+}
+
+// Change rewrites the title or the text of a task, over the version of
+// it the person read. A null one stays.
+func (s *WorkTaskService) Change(
+	ctx context.Context, space, id string, title, text *string, version int,
+) (worktask.Task, error) {
+	if space != "" {
+		return s.orgs.OrgWorkChange(ctx, space, id, title, text, version)
+	}
+	return ofRecords(s, func() (worktask.Task, error) { return s.own.Change(ctx, id, title, text, version) })
+}
+
+// Unlink takes a link off a task.
+func (s *WorkTaskService) Unlink(ctx context.Context, space, id, link string, version int) (worktask.Task, error) {
+	if space != "" {
+		return s.orgs.OrgWorkUnlink(ctx, space, id, link, version)
+	}
+	return ofRecords(s, func() (worktask.Task, error) { return s.own.Unlink(ctx, id, link, version) })
+}
+
+// EditComment changes a comment of the person's on a task.
+func (s *WorkTaskService) EditComment(ctx context.Context, space, id, comment, body string) error {
+	if space != "" {
+		return s.orgs.OrgWorkEditComment(ctx, space, id, comment, body)
+	}
+	_, err := ofRecords(s, func() (struct{}, error) { return struct{}{}, s.own.EditComment(ctx, id, comment, body) })
+	return err
+}
+
+// DeleteComment deletes a comment from a task.
+func (s *WorkTaskService) DeleteComment(ctx context.Context, space, id, comment string) error {
+	if space != "" {
+		return s.orgs.OrgWorkDeleteComment(ctx, space, id, comment)
+	}
+	_, err := ofRecords(s, func() (struct{}, error) { return struct{}{}, s.own.DeleteComment(ctx, id, comment) })
 	return err
 }
 

@@ -2,7 +2,7 @@ import type { InboxRead, InboxRow, OwnTask } from "./model";
 
 // What a link is of: the link without its place, as `#comment=` or
 // `#question=`. Rows of one thing are of one link (listMyInbox).
-const thingOf = (link: string) => link.split("#", 1)[0];
+export const thingOf = (link: string) => link.split("#", 1)[0];
 
 // The rows of one link, drawn as one line with the newest on top. `rows`
 // run from the oldest to the newest.

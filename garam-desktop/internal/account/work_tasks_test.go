@@ -56,7 +56,12 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body, _ := io.ReadAll(r.Body)
-	a.asked = append(a.asked, strings.TrimSpace(r.Method+" "+path+" "+string(body)))
+	asked := path
+	// What a DELETE is over is in its query.
+	if r.Method == http.MethodDelete && r.URL.RawQuery != "" {
+		asked += "?" + r.URL.RawQuery
+	}
+	a.asked = append(a.asked, strings.TrimSpace(r.Method+" "+asked+" "+string(body)))
 	answer := func(status int, out any) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
@@ -122,6 +127,12 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(http.StatusOK, workTask("t"))
 	case path == "/v1/orgs/acme/tasks/t" && r.Method == http.MethodPatch:
 		answer(http.StatusOK, workTask("t"))
+	case path == "/v1/orgs/acme/tasks/t/links" && r.Method == http.MethodDelete:
+		answer(http.StatusOK, workTask("t"))
+	case path == "/v1/orgs/acme/tasks/t/comments/"+newTask && r.Method == http.MethodPatch:
+		answer(http.StatusOK, comment(newTask))
+	case path == "/v1/orgs/acme/tasks/t/comments/"+newTask && r.Method == http.MethodDelete:
+		w.WriteHeader(http.StatusNoContent)
 	case path == "/v1/orgs/acme/tasks/t/moves" && r.Method == http.MethodGet:
 		answer(http.StatusOK, map[string]any{"moves": []any{move("m2"), move("m1")}})
 	case path == "/v1/orgs/acme/tasks/t/questions":
@@ -475,4 +486,25 @@ func TestOrgLists_NameAnOrganizationBeingMovedWhereNoneWasRead(t *testing.T) {
 
 	_, err = c.OrgWorkList(t.Context(), "dune", false)
 	require.Error(t, err)
+}
+
+func TestOrgWorkChanges_SendWhatTheyAreGiven(t *testing.T) {
+	api := &workAPI{}
+	c := api.client(t)
+	title := "choose"
+
+	_, err := c.OrgWorkChange(t.Context(), "acme", "t", &title, nil, 3)
+	require.NoError(t, err)
+	_, err = c.OrgWorkUnlink(t.Context(), "acme", "t", "page:acme/d", 4)
+	require.NoError(t, err)
+	require.NoError(t, c.OrgWorkEditComment(t.Context(), "acme", "t", newTask, "read"))
+	require.NoError(t, c.OrgWorkDeleteComment(t.Context(), "acme", "t", newTask))
+
+	require.Len(t, api.asked, 4)
+	// The words that did not change are not sent, so they stay.
+	assert.Equal(t, `PATCH /v1/orgs/acme/tasks/t {"title":"choose","version":3}`, api.asked[0])
+	assert.True(t, strings.HasPrefix(api.asked[1], "DELETE /v1/orgs/acme/tasks/t/links?"), api.asked[1])
+	assert.Contains(t, api.asked[1], "version=4")
+	assert.Equal(t, `PATCH /v1/orgs/acme/tasks/t/comments/`+newTask+` {"body":"read"}`, api.asked[2])
+	assert.True(t, strings.HasPrefix(api.asked[3], "DELETE /v1/orgs/acme/tasks/t/comments/"+newTask), api.asked[3])
 }

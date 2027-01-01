@@ -318,6 +318,69 @@ func (c *Client) OrgWorkSetDue(ctx context.Context, org, id, due string, version
 	return taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
 }
 
+// OrgWorkChange rewrites the title or the text of an organization's
+// task, over the version of it the person read. A nil one stays.
+func (c *Client) OrgWorkChange(
+	ctx context.Context, org, id string, title, text *string, version int,
+) (worktask.Task, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return worktask.Task{}, err
+	}
+	resp, err := api.ChangeTaskWithResponse(ctx, org, id,
+		platformsdk.TaskChange{Title: title, Text: text, Version: version})
+	if err != nil {
+		return worktask.Task{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	return taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+}
+
+// OrgWorkUnlink takes a link off an organization's task.
+func (c *Client) OrgWorkUnlink(ctx context.Context, org, id, link string, version int) (worktask.Task, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return worktask.Task{}, err
+	}
+	resp, err := api.UnlinkTaskWithResponse(ctx, org, id,
+		&platformsdk.UnlinkTaskParams{Link: link, Version: version})
+	if err != nil {
+		return worktask.Task{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	return taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+}
+
+// OrgWorkEditComment changes a comment of the person's.
+func (c *Client) OrgWorkEditComment(ctx context.Context, org, id, comment, body string) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.ChangeTaskCommentWithResponse(ctx, org, id, comment, platformsdk.TaskCommentChange{Body: body})
+	if err != nil {
+		return errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	if resp.StatusCode() != http.StatusOK {
+		return refusedTask(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
+// OrgWorkDeleteComment deletes a comment.
+func (c *Client) OrgWorkDeleteComment(ctx context.Context, org, id, comment string) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.DeleteTaskCommentWithResponse(ctx, org, id, comment)
+	if err != nil {
+		return errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	if resp.StatusCode() != http.StatusNoContent {
+		return refusedTask(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
 // OrgWorkAnswer answers a question of an organization's task.
 func (c *Client) OrgWorkAnswer(
 	ctx context.Context, org, id, question string, d worktask.AnswerDraft,

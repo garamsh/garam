@@ -30,6 +30,7 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
 	"github.com/garamsh/garam/bot/pkg/bodyworkspace"
+	"github.com/garamsh/garam/bot/pkg/podguest"
 )
 
 const (
@@ -61,8 +62,10 @@ func TestMain(m *testing.M) { os.Exit(run(m)) }
 
 func run(m *testing.M) int {
 	env := &envtest.Environment{CRDDirectoryPaths: []string{"testdata"}, ErrorIfCRDPathMissing: true}
-	if entries, _ := os.ReadDir(filepath.Join("..", "..", "bin", "k8s")); len(entries) > 0 {
-		env.BinaryAssetsDirectory = filepath.Join("..", "..", "bin", "k8s", entries[0].Name())
+	entries, _ := os.ReadDir(filepath.Join("..", "..", "bin", "k8s"))
+	// The newest fetched, where the caller names none.
+	if os.Getenv("KUBEBUILDER_ASSETS") == "" && len(entries) > 0 {
+		env.BinaryAssetsDirectory = filepath.Join("..", "..", "bin", "k8s", entries[len(entries)-1].Name())
 	}
 	cfg, err := env.Start()
 	if err != nil {
@@ -161,6 +164,9 @@ func newPlace(t *testing.T) *place {
 
 	return p
 }
+
+// Leaving says that no bot here leaves its body.
+func (p *place) Leaving(context.Context, v1alpha1.Name) (bool, error) { return false, nil }
 
 // Body answers a body with one tool server.
 func (p *place) Body(context.Context, v1alpha1.Name) (bodyworkspace.Body, error) {
@@ -269,8 +275,8 @@ func refusedByRights(t *testing.T, err error) {
 	require.NotContains(t, err.Error(), "ValidatingAdmissionPolicy")
 }
 
-// computers are interface 3's reference implementation, in which the command that deletes the tokens of
-// an engine before finds none.
+// computers are interface 3's reference implementation, in which the commands that delete the tokens of
+// an engine before and end what it left running find nothing to do.
 type computers struct{ *workspacefake.Provider }
 
 func newComputers() computers {
@@ -285,7 +291,7 @@ func (c computers) Ended(ctx context.Context, name v1alpha1.Name) (bool, error) 
 func (c computers) Exec(
 	ctx context.Context, name v1alpha1.Name, req v1alpha1.ExecRequest,
 ) (v1alpha1.ExecResult, error) {
-	if len(req.Command) > 0 && req.Command[0] == "sh" {
+	if len(req.Command) > 0 && (req.Command[0] == "sh" || req.Command[0] == podguest.HelperPath) {
 		return v1alpha1.ExecResult{}, nil
 	}
 

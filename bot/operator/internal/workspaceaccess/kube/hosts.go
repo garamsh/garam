@@ -157,8 +157,8 @@ func (h Hosts) WriteAvailable(ctx context.Context, bot workspaceaccess.Bot, uid 
 	// The list is one value of a merge patch, so the others' conditions ride with it, and the patch holds
 	// the version they were read at: a write between the two is a conflict the next pass takes again.
 	raw, err := json.Marshal(map[string]any{
-		"metadata": map[string]any{"uid": uid, "resourceVersion": held.ResourceVersion},
-		"status":   map[string]any{"conditions": conditions},
+		metadataKey: map[string]any{uidKey: uid, "resourceVersion": held.ResourceVersion},
+		statusKey:   map[string]any{"conditions": conditions},
 	})
 	if err != nil {
 		return fmt.Errorf("encode the Bot's conditions: %w", err)

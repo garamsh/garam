@@ -410,12 +410,18 @@ chart-crds: ## Copy interface 1's CRDs from the pinned api module into the conne
 	cp "$$(go list -m -f '{{.Dir}}' github.com/garamsh/garam/bot/api)"/declaration/v1alpha1/crds/*.yaml $(CHART)/crds/
 	chmod 644 $(CHART)/crds/*.yaml
 
+# The oldest Kubernetes the chart admits, read from its kubeVersion.
+CHART_FLOOR_K8S_VERSION = $(shell sed -n 's/^kubeVersion: ">= \([0-9]*\.[0-9]*\)\..*/\1/p' $(CHART)/Chart.yaml)
+
 # Renders the connector chart with the pinned helm, checks what it renders, and installs it into
-# envtest's API server (test/chart).
+# envtest's API server (test/chart). What holds the connector to its admission policy runs on the oldest
+# Kubernetes the chart admits too.
 .PHONY: chart-check
 chart-check: helm setup-envtest ## Render and install the connector chart, and check its rights, inbound paths, Pods and claims.
 	HELM="$(HELM)" KUBEBUILDER_ASSETS="$$("$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" \
 		go test -tags chart -count=1 ./test/chart/
+	HELM="$(HELM)" KUBEBUILDER_ASSETS="$$("$(ENVTEST)" use $(CHART_FLOOR_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" \
+		go test -tags chart -count=1 -run TheConnectorMakesNoBody ./test/chart/
 
 # The connector chart as a release publishes it (ADR 0118): packaged under the release's version as both
 # its version and its appVersion, so one version names the chart and the images its release notes list.

@@ -82,8 +82,8 @@ func TestOrgRecipients_ReadsEveryPageAsTheServerOrdersIt(t *testing.T) {
 // failure; any other answer is one.
 func TestOrgRecipients_AServerWithoutMessagesOffersNone(t *testing.T) {
 	for status, fails := range map[int]bool{
-		http.StatusNotFound:            false,
-		http.StatusNotImplemented:      false,
+		http.StatusNotFound:           false,
+		http.StatusNotImplemented:     false,
 		http.StatusServiceUnavailable: true,
 	} {
 		c, _ := messagesClient(t, func(w http.ResponseWriter, _ *http.Request, _ string) {

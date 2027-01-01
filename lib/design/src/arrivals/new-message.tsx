@@ -18,6 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import { SpaceBadge } from "./badge";
 import { useEnv } from "./env";
 import { Face } from "./face";
+import type { Space } from "./model";
 import type { Composing, Reached, Recipient } from "./port";
 
 const DRAFT = { org: "", screen: "arrivalsNewMessage" };
@@ -169,6 +170,16 @@ export function NewMessage({
   );
 }
 
+// A recipient's organization, as wide as its words, so that it ends
+// where the row or the chip does.
+function Of({ one, space }: { one: Recipient; space: Space }) {
+  return (
+    <span className="flex shrink-0 [&>span]:min-w-0">
+      <SpaceBadge space={space} team={one.team} />
+    </span>
+  );
+}
+
 // The chip that says whom the message is to, and the list that finds
 // them by name.
 function Picker({
@@ -233,9 +244,7 @@ function Picker({
           <>
             <Face sender={chosen} size={24} />
             {chosen.name}
-            {spaced && chosen.space && (
-              <SpaceBadge space={chosen.space} team={chosen.team} />
-            )}
+            {spaced && chosen.space && <Of one={chosen} space={chosen.space} />}
           </>
         ) : (
           t("arrivals.new.to")
@@ -261,8 +270,8 @@ function Picker({
             value={query}
             onValueChange={setQuery}
           />
-          {/* Six rows of 38 pixels, and then it scrolls. */}
-          <CommandList className="max-h-59 p-1">
+          {/* Six rows of 40 pixels, and then it scrolls. */}
+          <CommandList className="max-h-62 p-1">
             {none ? (
               <p className="px-2 py-2 text-sm text-muted-foreground">
                 {t("arrivals.new.noName")}
@@ -272,7 +281,8 @@ function Picker({
                 <CommandItem
                   key={keyOf(one)}
                   value={keyOf(one)}
-                  className="h-9.5 gap-2.5"
+                  // No tick: the badge stands at the row's end.
+                  className="h-10 gap-2 [&>svg]:hidden"
                   onSelect={() => {
                     pick(one);
                     setOpen(false);
@@ -282,9 +292,7 @@ function Picker({
                 >
                   <Face sender={one} size={24} />
                   <span className="min-w-0 flex-1 truncate">{one.name}</span>
-                  {spaced && one.space && (
-                    <SpaceBadge space={one.space} team={one.team} />
-                  )}
+                  {spaced && one.space && <Of one={one} space={one.space} />}
                 </CommandItem>
               ))
             )}

@@ -159,7 +159,7 @@ func (c Client) Wait(ctx context.Context, p connectors.Provider, d connectors.De
 		case "expired_token":
 			return connectors.Tokens{}, connectors.ErrSignInExpired
 		default:
-			return connectors.Tokens{}, refusal(a)
+			return connectors.Tokens{}, refusal(a, string(d.Code))
 		}
 	}
 }
@@ -192,7 +192,7 @@ func (c Client) Refresh(ctx context.Context, p connectors.Provider, refresh conn
 	case "invalid_grant", "bad_refresh_token", "invalid_client":
 		return connectors.Tokens{}, connectors.ErrSignInAgain
 	default:
-		return connectors.Tokens{}, refusal(a)
+		return connectors.Tokens{}, refusal(a, string(refresh))
 	}
 }
 
@@ -208,12 +208,19 @@ func tokens(a answer) (connectors.Tokens, error) {
 }
 
 // refusal is an error the provider answered that the hub has no step
-// for, said by its code and its description, which hold no secret.
-func refusal(a answer) error {
-	if a.ErrorDescription == "" {
-		return fmt.Errorf("%w: %s", connectors.ErrSignInFailed, a.Error)
+// for, said by its code and its description, with each of secrets taken
+// out of them should the provider have echoed one.
+func refusal(a answer, secrets ...string) error {
+	said := a.Error
+	if a.ErrorDescription != "" {
+		said += " (" + a.ErrorDescription + ")"
 	}
-	return fmt.Errorf("%w: %s (%s)", connectors.ErrSignInFailed, a.Error, a.ErrorDescription)
+	for _, secret := range secrets {
+		if secret != "" {
+			said = strings.ReplaceAll(said, secret, "[redacted]")
+		}
+	}
+	return fmt.Errorf("%w: %w: %s", connectors.ErrSignInFailed, connectors.ErrSignInRejected, said)
 }
 
 // post sends form to endpoint and reads its JSON answer. A provider

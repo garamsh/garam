@@ -131,7 +131,10 @@ const (
 	// SignInCancelled is a sign-in the owner cancelled, or a newer one
 	// to the same provider replaced.
 	SignInCancelled SignInState = "cancelled"
-	// SignInFailed is a sign-in that failed otherwise; Detail says why.
+	// SignInRejected is a sign-in the service answered with an error.
+	SignInRejected SignInState = "rejected"
+	// SignInFailed is a sign-in that failed otherwise, as where the
+	// service was not reached.
 	SignInFailed SignInState = "failed"
 )
 
@@ -140,8 +143,6 @@ type SignInProgress struct {
 	State SignInState `json:"state"`
 	// Connector is set where State is done.
 	Connector *Connector `json:"connector,omitempty"`
-	// Detail says why a sign-in failed. It holds no token.
-	Detail string `json:"detail"`
 }
 
 var (
@@ -157,4 +158,7 @@ var (
 	// ErrSignInFailed is a provider that answered a sign-in or a
 	// refresh with an error of its own, or with no answer it reads.
 	ErrSignInFailed = errorx.New(errorx.KindUnavailable, "the service did not sign in")
+	// ErrSignInRejected is, beside ErrSignInFailed, a provider that
+	// answered with an error of its own.
+	ErrSignInRejected = errorx.New(errorx.KindUnavailable, "the service refused the request")
 )

@@ -662,7 +662,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   replaces this one, or after 10 minutes. The registered client's
   identifier is kept in the keyring with the tokens, which renew and are
   removed as GitHub's are. The page shows a dialog while it waits and
-  says there why a sign-in did not connect.
+  says there why a sign-in did not connect. Notion's search can reach
+  other apps connected to that Notion, and a call believed read-only
+  still sends its search words out.
 - The hub lists a connector's tools (name, description and the JSON
   Schema of their arguments) and calls one with arguments, through
   `internal/connectors/mcp/` over MCP's streamable HTTP transport
@@ -1410,11 +1412,11 @@ refuse such a bot when they are built (decision 16).
     earlier release keeps it, reads as marked. What a turn wrote before
     marks were kept (migration 0093) has none, though the turn read
     outside content.
-  - A connector's or a web answer is no hub tool's and marks nothing,
-    and what a shell writes is not marked. **Decided, not built: a
-    connector's answer marks the turn as a hub's tool does**
+  - A web answer is no hub tool's and marks nothing, and what a shell
+    writes is not marked. A connector's answer marks the turn as outside
+    words, and the turn keeps its tools
     ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)
-    decision 12), and the turn keeps its tools.
+    decision 12).
   - A message between the owner's bots wakes its recipient, where both
     are of this PC, registered with no organization and isolated, and
     the message has no mark, and the recipient's owner has not turned

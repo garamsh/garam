@@ -111,6 +111,15 @@ const refreshWait = 10 * time.Second
 func (s *service) refresh(ctx context.Context, c Connector, refused Token) (Token, error) {
 	s.refreshing.Lock()
 	defer s.refreshing.Unlock()
+	// Read again under the lock: the connector may have gone, or been
+	// signed in to another account, since refused was read.
+	kept, err := s.repository.Get(ctx, c.ID)
+	if err != nil {
+		return "", err
+	}
+	if kept.Connected != c.Connected {
+		return "", ErrChangedSince
+	}
 	now, err := s.keyring.Get(ctx, c.KeyringRef)
 	if err != nil {
 		return "", err
@@ -138,9 +147,9 @@ func (s *service) refresh(ctx context.Context, c Connector, refused Token) (Toke
 	// A provider may end the old refresh token as it gives a new one, so
 	// from here the app's closing cuts off neither the answer nor the
 	// keeping of it.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), refreshWait)
+	asking, cancel := context.WithTimeout(context.WithoutCancel(ctx), refreshWait)
 	defer cancel()
-	tokens, err := s.authorizer.Refresh(ctx, p, refresh)
+	tokens, err := s.authorizer.Refresh(asking, p, refresh)
 	if err != nil {
 		return "", err
 	}
@@ -149,7 +158,12 @@ func (s *service) refresh(ctx context.Context, c Connector, refused Token) (Toke
 	if p.DeviceURL == "" && tokens.Refresh == "" {
 		tokens.Refresh = refresh
 	}
-	if err := s.keep(ctx, c, tokens); err != nil {
+	// The registered client is the one already kept.
+	tokens.Client = ""
+	// Its own time, so that a slow answer leaves some to keep it in.
+	keeping, stop := context.WithTimeout(context.WithoutCancel(ctx), refreshWait)
+	defer stop()
+	if err := s.keep(keeping, c, tokens); err != nil {
 		return "", err
 	}
 	return tokens.Access, nil

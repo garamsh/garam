@@ -75,26 +75,33 @@ func (s *service) settle(ctx context.Context, k Connector, tokens Tokens) error 
 	return s.keep(ctx, k, tokens)
 }
 
-// keep puts tokens in the keyring under k's reference, in place of what
-// it held. A connector of a provider whose tokens now do not expire
-// keeps no refresh token.
+// keep puts tokens in the keyring under k's references, in place of
+// what they held. The refresh token goes first: a provider may end the
+// old one as it gives the new, so a keeping that stops part way leaves
+// the one the next renewal can use. A connector of a provider whose
+// tokens now do not expire keeps no refresh token.
 func (s *service) keep(ctx context.Context, k Connector, tokens Tokens) error {
-	if err := s.keyring.Set(ctx, k.KeyringRef, string(tokens.Access)); err != nil {
-		return redact(err, tokens)
-	}
-	if k.Provider == "" {
-		return nil
-	}
-	if tokens.Client != "" {
-		if err := s.keyring.Set(ctx, clientRef(k), tokens.Client); err != nil {
+	set := func(ref, value string) error {
+		if err := s.keyring.Set(ctx, ref, value); err != nil {
 			return redact(err, tokens)
 		}
+		return nil
 	}
-	if tokens.Refresh == "" {
+	if k.Provider != "" && tokens.Client != "" {
+		if err := set(clientRef(k), tokens.Client); err != nil {
+			return err
+		}
+	}
+	if k.Provider != "" && tokens.Refresh != "" {
+		if err := set(refreshRef(k), string(tokens.Refresh)); err != nil {
+			return err
+		}
+	}
+	if err := set(k.KeyringRef, string(tokens.Access)); err != nil {
+		return err
+	}
+	if k.Provider != "" && tokens.Refresh == "" {
 		return s.keyring.Delete(ctx, refreshRef(k))
-	}
-	if err := s.keyring.Set(ctx, refreshRef(k), string(tokens.Refresh)); err != nil {
-		return redact(err, tokens)
 	}
 	return nil
 }
@@ -150,6 +157,9 @@ func (s *service) List(ctx context.Context) ([]Connector, error) {
 // grants, then the connector, so a removal that stops part way is
 // finished by removing again.
 func (s *service) Remove(ctx context.Context, id string) error {
+	// A renewal under way would put tokens back after they are deleted.
+	s.refreshing.Lock()
+	defer s.refreshing.Unlock()
 	c, err := s.repository.Get(ctx, id)
 	if err != nil {
 		return err

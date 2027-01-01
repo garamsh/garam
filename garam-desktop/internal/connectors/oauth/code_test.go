@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -31,6 +32,8 @@ type codeServer struct {
 	registered map[string]any
 	answer     map[string]any
 	forms      []url.Values
+	// echo has the token endpoint say back what it was sent.
+	echo bool
 }
 
 func serveCode(t *testing.T) *codeServer {
@@ -51,6 +54,10 @@ func serveCode(t *testing.T) *codeServer {
 		defer s.mu.Unlock()
 		assert.NoError(t, r.ParseForm())
 		s.forms = append(s.forms, r.PostForm)
+		if s.echo {
+			write(w, map[string]any{"error": "invalid_grant", "error_description": r.PostForm.Encode()})
+			return
+		}
 		write(w, s.answer)
 	})
 	s.Server = httptest.NewServer(mux)
@@ -270,4 +277,90 @@ func TestRefresh_OfARegisteredClientNamesItAndTheServer(t *testing.T) {
 	s.answer = map[string]any{"error": "invalid_client"}
 	_, err = oauth.New().Refresh(t.Context(), p, refresh)
 	assert.ErrorIs(t, err, connectors.ErrSignInAgain)
+}
+
+func TestCodeWait_ARefusalThatNamesNoIssuerIsStillARefusal(t *testing.T) {
+	s := serveCode(t)
+	one := start(t, s)
+	refused := url.Values{"state": {one.query.Get("state")}, "error": {"access_denied"}}
+
+	status, err := one.comeBack(t, refused)
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusBadRequest, status)
+	_, err = one.wait(t.Context(), s)
+
+	assert.ErrorIs(t, err, connectors.ErrSignInRefused)
+}
+
+func TestCodeWait_ACodeOrAnErrorOfAWrongIssuerIsRefused(t *testing.T) {
+	s := serveCode(t)
+	for name, change := range map[string]func(url.Values){
+		"a code with none":      func(q url.Values) { q.Del("iss") },
+		"an issuer twice":       func(q url.Values) { q.Add("iss", issuer) },
+		"an error of another's": func(q url.Values) { q.Set("iss", "https://other.example"); q.Set("error", "access_denied") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			one := start(t, s)
+			query := one.approved()
+			change(query)
+
+			_, err := one.comeBack(t, query)
+			require.NoError(t, err)
+			_, err = one.wait(t.Context(), s)
+
+			assert.ErrorIs(t, err, connectors.ErrSignInFailed)
+			assert.NotErrorIs(t, err, connectors.ErrSignInRefused)
+			assert.Empty(t, s.asked())
+		})
+	}
+}
+
+func TestCodeWait_AReturnToAnotherHostIsRefused(t *testing.T) {
+	s := serveCode(t)
+	one := start(t, s)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet,
+		one.query.Get("redirect_uri")+"?"+one.approved().Encode(), nil)
+	require.NoError(t, err)
+	req.Host = "attacker.example"
+
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
+
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	status, err := one.comeBack(t, one.approved())
+	require.NoError(t, err)
+	assert.Equal(t, http.StatusOK, status)
+}
+
+func TestCodeWait_AConnectionThatAsksNothingDoesNotHoldTheEndUp(t *testing.T) {
+	s := serveCode(t)
+	one := start(t, s)
+	redirect, err := url.Parse(one.query.Get("redirect_uri"))
+	require.NoError(t, err)
+	idle, err := net.Dial("tcp", redirect.Host)
+	require.NoError(t, err)
+	defer func() { _ = idle.Close() }()
+	_, err = one.comeBack(t, one.approved())
+	require.NoError(t, err)
+	began := time.Now()
+
+	_, err = one.wait(t.Context(), s)
+
+	require.NoError(t, err)
+	assert.Less(t, time.Since(began), 2*time.Second)
+}
+
+func TestCodeWait_AnErrorThatEchoesTheCodeOrVerifierHoldsNeither(t *testing.T) {
+	s := serveCode(t)
+	one := start(t, s)
+	_, err := one.comeBack(t, one.approved())
+	require.NoError(t, err)
+	s.echo = true
+
+	_, err = one.wait(t.Context(), s)
+
+	require.ErrorIs(t, err, connectors.ErrSignInRejected)
+	assert.NotContains(t, err.Error(), "the-code")
+	assert.NotContains(t, err.Error(), s.asked()[0].Get("code_verifier"))
 }

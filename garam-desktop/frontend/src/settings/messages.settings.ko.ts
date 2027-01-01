@@ -173,13 +173,18 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "connectors.lapsed": "10분 안에 허용하지 않아 연결하지 못했습니다.",
   "connectors.close": "닫기",
   "connectors.retry": "다시 하기",
-  "connectors.startFailed": "{service} 로그인을 시작하지 못했습니다: {reason}",
+  "connectors.rejectedStart": "서비스에서 요청을 거절했습니다.",
+  "connectors.signInRejected": "{service}에서 요청을 거절했습니다.",
+  "connectors.notOpened":
+    "브라우저를 열지 못했습니다. 다시 열기를 눌러 주세요.",
+  "connectors.removeAlso": "접근 권한은 {name}의 설정에서도 끊을 수 있습니다.",
+  "connectors.startFailed": "{service}에 연결하지 못했습니다.",
   "connectors.starting": "시작하는 중…",
   "connectors.refusedAt": "{service}에서 로그인을 거부했습니다.",
   "connectors.expired":
     "코드를 입력하기 전에 만료되었습니다. 다시 시도해 주세요.",
   "connectors.connected": "{name}을(를) 연결했습니다.",
-  "connectors.signInFailed": "{service}에 로그인하지 못했습니다: {reason}",
+  "connectors.signInFailed": "{service}에 연결하지 못했습니다.",
   "connectors.cancelFailed": "취소하지 못했습니다: {reason}",
   "connectors.signingIn": "{service}에 로그인하는 중",
   "connectors.enterCode":

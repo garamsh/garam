@@ -87,11 +87,15 @@ func (c Client) authorize(ctx context.Context, p connectors.Provider) (connector
 		ctx, cancel := context.WithTimeout(ctx, codeWait)
 		defer cancel()
 		defer func() {
-			// The answer that ended the wait may still be being written.
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
 			_ = listener.Close()
-			_ = server.Shutdown(ctx)
+			// The answer that ended the wait may still be being written,
+			// and a connection that asks nothing would hold the end up.
+			go func() {
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				_ = server.Shutdown(ctx)
+				_ = server.Close()
+			}()
 		}()
 		var back returned
 		select {
@@ -114,7 +118,7 @@ func (c Client) authorize(ctx context.Context, p connectors.Provider) (connector
 			return connectors.Tokens{}, err
 		}
 		if a.Error != "" {
-			return connectors.Tokens{}, refusal(a)
+			return connectors.Tokens{}, refusal(a, back.code, verifier)
 		}
 		t, err := tokens(a)
 		t.Client = client
@@ -135,6 +139,11 @@ func (l *loopback) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	// A page of another name made to resolve to this PC is refused.
+	if r.Host != l.listener.Addr().String() {
+		http.Error(w, "This sign-in was not started by garam on this computer.", http.StatusBadRequest)
+		return
+	}
 	q := r.URL.Query()
 	if len(q["state"]) != 1 || subtle.ConstantTimeCompare([]byte(q.Get("state")), []byte(l.state)) != 1 {
 		http.Error(w, "This sign-in was not started by garam on this computer.", http.StatusBadRequest)
@@ -147,7 +156,9 @@ func (l *loopback) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = l.listener.Close()
 	var back returned
 	switch {
-	case len(q["iss"]) != 1 || q.Get("iss") != l.issuer:
+	// A code is taken only with the issuer's name (RFC 9207); an error
+	// that names no issuer at all is still said as what it is.
+	case (len(q["iss"]) != 0 || q.Get("error") == "") && (len(q["iss"]) != 1 || q.Get("iss") != l.issuer):
 		back.err = fmt.Errorf("%w: the return names another issuer", connectors.ErrSignInFailed)
 	case q.Get("error") == "access_denied":
 		back.err = connectors.ErrSignInRefused
@@ -159,7 +170,12 @@ func (l *loopback) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		back.code = q.Get("code")
 	}
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	_, _ = fmt.Fprintln(w, "Go back to garam. You can close this tab.")
+	if back.err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = fmt.Fprintln(w, "garam could not connect. Go back to the app to try again.")
+	} else {
+		_, _ = fmt.Fprintln(w, "Go back to garam. You can close this tab.")
+	}
 	l.answer <- back
 }
 
@@ -190,7 +206,11 @@ func (c Client) register(parent context.Context, p connectors.Provider, redirect
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusCreated && resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("%w: registering, it answered %d", connectors.ErrSignInFailed, resp.StatusCode)
+		err := fmt.Errorf("%w: registering, it answered %d", connectors.ErrSignInFailed, resp.StatusCode)
+		if resp.StatusCode >= 400 && resp.StatusCode < 500 {
+			err = fmt.Errorf("%w: %w", connectors.ErrSignInRejected, err)
+		}
+		return "", err
 	}
 	var registered struct {
 		ClientID string `json:"client_id"`

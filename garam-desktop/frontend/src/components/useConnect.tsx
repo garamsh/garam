@@ -27,7 +27,7 @@ import type { Word } from "../messages.en";
 // What the connectors screen asks of the core: the hub, and the system's
 // browser and clipboard for a sign-in.
 export type ConnectorsCore = HubCore & {
-  openLink: (url: string) => void;
+  openLink: (url: string) => void | Promise<unknown>;
   copy: (text: string) => Promise<unknown>;
 };
 
@@ -58,6 +58,8 @@ export const unanswered = (
       return t("connectors.signInAgain");
     case ConnectorState.ConnectorNoAnswer:
       return t("connectors.noAnswer", { detail: message(answer.detail, t) });
+    case ConnectorState.ConnectorRejected:
+      return t("connectors.rejectedStart");
     case ConnectorState.ConnectorDone:
       return "";
     default:
@@ -103,6 +105,13 @@ export function useConnect({
   const [ended, setEnded] = useState<string>();
   // Why a sign-in with no code to enter did not connect.
   const [unconnected, setUnconnected] = useState<string>();
+  const [unopened, setUnopened] = useState(false);
+  const open = (url: string) => {
+    setUnopened(false);
+    new Promise((resolve) => resolve(core.openLink(url))).catch(() =>
+      setUnopened(true),
+    );
+  };
   // The core waits for the browser, and another app would not.
   useBusyHands(!!signIn);
 
@@ -120,12 +129,10 @@ export function useConnect({
             return;
           }
           setSignIn(answer.signIn);
-          core.openLink(answer.signIn.verificationUri);
+          open(answer.signIn.verificationUri);
         },
-        (error) =>
-          setFailure(
-            t("connectors.startFailed", { service, reason: message(error) }),
-          ),
+        // Why is in the core's log.
+        () => setFailure(t("connectors.startFailed", { service })),
       )
       .finally(() => setBusy(false));
   };
@@ -144,6 +151,8 @@ export function useConnect({
           core={core}
           service={service}
           signIn={signIn}
+          open={open}
+          unopened={unopened}
           end={end}
         />
       ),
@@ -236,11 +245,16 @@ function SignInWaiting({
   core,
   service,
   signIn,
+  open,
+  unopened,
   end,
 }: {
   core: ConnectorsCore;
   service: string;
   signIn: SignIn;
+  open: (url: string) => void;
+  // The system's browser did not open.
+  unopened: boolean;
   end: (words?: string, connected?: boolean) => void;
 }) {
   const t = useT();
@@ -271,12 +285,10 @@ function SignInWaiting({
         );
         return;
       case SignInState.SignInFailed:
-        end(
-          t("connectors.signInFailed", {
-            service,
-            reason: message(progress.detail, t),
-          }),
-        );
+        end(t("connectors.signInFailed", { service }));
+        return;
+      case SignInState.SignInRejected:
+        end(t("connectors.signInRejected", { service }));
         return;
       default: {
         const ending = (signIn.userCode ? ENDINGS : CODE_ENDINGS)[
@@ -299,6 +311,11 @@ function SignInWaiting({
     );
   };
 
+  const notOpened = unopened && (
+    <p role="alert" className="text-xs text-danger">
+      {t("connectors.notOpened")}
+    </p>
+  );
   if (!signIn.userCode) {
     return (
       <SignInDialog service={service} close={cancel}>
@@ -315,6 +332,7 @@ function SignInWaiting({
           />
           {t("connectors.waitingShort")}
         </p>
+        {notOpened}
         {failure && (
           <p role="alert" className="text-xs text-danger">
             {t("connectors.signInUnreadable", { reason: failure })}
@@ -329,7 +347,7 @@ function SignInWaiting({
           <Button variant="outline" onClick={cancel}>
             {t("secrets.cancel")}
           </Button>
-          <Button onClick={() => core.openLink(signIn.verificationUri)}>
+          <Button onClick={() => open(signIn.verificationUri)}>
             {t("connectors.openAgain", { service })}
           </Button>
         </DialogFooter>
@@ -348,6 +366,7 @@ function SignInWaiting({
       <p role="status" className="text-xs text-muted-foreground">
         {t("connectors.waiting", { service })}
       </p>
+      {notOpened}
       {failure && (
         <p role="alert" className="text-xs text-danger">
           {t("connectors.signInUnreadable", { reason: failure })}
@@ -365,7 +384,7 @@ function SignInWaiting({
         <Button
           variant="outline"
           size="sm"
-          onClick={() => core.openLink(signIn.verificationUri)}
+          onClick={() => open(signIn.verificationUri)}
         >
           {t("connectors.openAgain", { service })}
         </Button>

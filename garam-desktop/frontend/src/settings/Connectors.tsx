@@ -123,9 +123,9 @@ function ConnectorCard({
   const [removing, setRemoving] = useState(false);
   const [chosen, setChosen] = useState("");
   // A service's connector says what it does in place of its server, and
-  // that it is connected until its server refuses the sign-in.
+  // that it is connected once its server has answered.
   const about = ABOUT[connector.provider as keyof typeof ABOUT];
-  const [refused, setRefused] = useState(false);
+  const [answered, setAnswered] = useState(false);
   const nameOf = (id: string) => bots.find((bot) => bot.id === id)?.name ?? id;
   const given = connector.bots ?? [];
   const others = bots.filter((bot) => !given.includes(bot.id));
@@ -169,7 +169,7 @@ function ConnectorCard({
         }
         wrap
       >
-        {about && !refused && (
+        {about && answered && (
           <span className="text-xs text-ok">{t("connectors.isConnected")}</span>
         )}
         <SettingsButton disabled={busy} onClick={() => setRemoving(true)}>
@@ -185,6 +185,11 @@ function ConnectorCard({
           <p className="text-sm">
             {t("connectors.removeWarn", { name: connector.name })}
           </p>
+          {about && (
+            <p className="text-sm">
+              {t("connectors.removeAlso", { name: connector.name })}
+            </p>
+          )}
           <div className="flex justify-end gap-2">
             <SettingsButton disabled={busy} onClick={() => setRemoving(false)}>
               {t("secrets.keep")}
@@ -203,7 +208,7 @@ function ConnectorCard({
         <Tools
           core={core}
           connector={connector}
-          refusedSignIn={setRefused}
+          answered={setAnswered}
           signInAgain={
             connector.provider in PROVIDERS
               ? (read: () => void) => (
@@ -292,12 +297,12 @@ function Tools({
   core,
   connector,
   signInAgain,
-  refusedSignIn,
+  answered,
 }: {
   core: HubCore;
   connector: Connector;
-  // Told each reading whether the server refused the sign-in.
-  refusedSignIn: (refused: boolean) => void;
+  // Told whether the server answered the last reading with its tools.
+  answered: (done: boolean) => void;
   // How the owner signs a provider's connector in again, given how the
   // tools are read again once they have.
   signInAgain?: (read: () => void) => React.ReactNode;
@@ -313,18 +318,19 @@ function Tools({
     let current = true;
     setAnswer(undefined);
     setFailure(undefined);
+    answered(false);
     core.connectorTools(id).then(
       (next) => {
         if (!current) return;
         setAnswer(next);
-        refusedSignIn(next.state === "signInAgain");
+        answered(next.state === "done");
       },
       (error) => current && setFailure(message(error)),
     );
     return () => {
       current = false;
     };
-  }, [core, id, refusedSignIn]);
+  }, [core, id, answered]);
   useEffect(read, [read, asked]);
 
   const again = (

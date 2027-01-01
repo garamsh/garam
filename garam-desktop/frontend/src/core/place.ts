@@ -423,7 +423,7 @@ const calls = {
   openLeftRecords: async (harness: string) =>
     await EngineAccountService.OpenLeftRecords(harness),
   // Opens a link in the system's browser, never in the app's window.
-  openLink: (url: string) => void Browser.OpenURL(url),
+  openLink: (url: string): void | Promise<unknown> => Browser.OpenURL(url),
   // What this computer runs.
   platform: async () => await PlatformService.Platform(),
 };

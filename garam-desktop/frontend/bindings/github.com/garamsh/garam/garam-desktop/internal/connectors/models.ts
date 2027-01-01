@@ -69,11 +69,6 @@ export interface SignInProgress {
      * Connector is set where State is done.
      */
     "connector"?: Connector | null;
-
-    /**
-     * Detail says why a sign-in failed. It holds no token.
-     */
-    "detail": string;
 }
 
 /**
@@ -114,7 +109,13 @@ export enum SignInState {
     SignInCancelled = "cancelled",
 
     /**
-     * SignInFailed is a sign-in that failed otherwise; Detail says why.
+     * SignInRejected is a sign-in the service answered with an error.
+     */
+    SignInRejected = "rejected",
+
+    /**
+     * SignInFailed is a sign-in that failed otherwise, as where the
+     * service was not reached.
      */
     SignInFailed = "failed",
 };

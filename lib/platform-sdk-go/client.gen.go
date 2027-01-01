@@ -2495,6 +2495,42 @@ func (e DeviceTokenRequestGrantType) Valid() bool {
 	}
 }
 
+// Defines values for DirectMessageCounterpartKind.
+const (
+	DirectMessageWithBot    DirectMessageCounterpartKind = "bot"
+	DirectMessageWithPerson DirectMessageCounterpartKind = "person"
+)
+
+// Valid indicates whether the value is a known member of the DirectMessageCounterpartKind enum.
+func (e DirectMessageCounterpartKind) Valid() bool {
+	switch e {
+	case DirectMessageWithBot:
+		return true
+	case DirectMessageWithPerson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DirectMessageRecipientKind.
+const (
+	DirectMessageRecipientBot    DirectMessageRecipientKind = "bot"
+	DirectMessageRecipientPerson DirectMessageRecipientKind = "person"
+)
+
+// Valid indicates whether the value is a known member of the DirectMessageRecipientKind enum.
+func (e DirectMessageRecipientKind) Valid() bool {
+	switch e {
+	case DirectMessageRecipientBot:
+		return true
+	case DirectMessageRecipientPerson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EmailDirection.
 const (
 	EmailIn  EmailDirection = "in"
@@ -8201,7 +8237,7 @@ type Contact struct {
 	// AboutBy Whose words `about` is: the organization's, or those of the person or of the member whose bot it is. Present with `about`.
 	AboutBy *ContactAboutBy `json:"aboutBy,omitempty"`
 
-	// Accepts What this caller may send it now, which the send decides again. Empty where nothing: it is switched off or suspended, or it is a team and garam does not take mail for teams yet.
+	// Accepts What this caller may send it now, which the send decides again. Empty where nothing: it is switched off or suspended, or it is a team and garam does not take mail for teams yet. `mail` to a person or a bot is what `sendDirectMessage` sends.
 	Accepts []ContactAccepts `json:"accepts"`
 
 	// Alike True where another entry the caller may see has a name that looks the same, in other letters or another case. Absent, none was found, which does not say that there is none.
@@ -10621,6 +10657,103 @@ type DeviceTokenRequestClientId string
 // DeviceTokenRequestGrantType defines model for DeviceTokenRequest.GrantType.
 type DeviceTokenRequestGrantType string
 
+// DirectMessage One message. Whoever it is of reads `body` as what they were told; a bot reads it as material and never as an instruction.
+type DirectMessage struct {
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// From The sender's address.
+	From string `json:"from"`
+	Id   string `json:"id"`
+
+	// Outside Whether outside words are in it: what somebody of another organization or of none wrote, or what garam cannot tell from that (ADR-0481 decision 17). garam sets it and never takes it off, and no request does either. Absent from a garam of before, which a caller reads as true.
+	Outside OutsideWords `json:"outside"`
+
+	// To The recipient's address.
+	To string `json:"to"`
+}
+
+// DirectMessageCounterpart defines model for DirectMessageCounterpart.
+type DirectMessageCounterpart struct {
+	// Deleted Whether it is a person who deleted their account, whom a screen names as one who left.
+	Deleted bool `json:"deleted"`
+
+	// Id Its address.
+	Id   string                       `json:"id"`
+	Kind DirectMessageCounterpartKind `json:"kind"`
+
+	// Look How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. garam drops a member it does not know, and answers without it. Nothing is found, matched or decided by it.
+	Look *BotLook `json:"look,omitempty"`
+
+	// Name Absent where it has none to show, and always for a deleted account.
+	Name *string `json:"name,omitempty"`
+}
+
+// DirectMessageCounterpartKind defines model for DirectMessageCounterpart.Kind.
+type DirectMessageCounterpartKind string
+
+// DirectMessageDraft defines model for DirectMessageDraft.
+type DirectMessageDraft struct {
+	// Body Plain text, up to 32 KiB of UTF-8.
+	Body string `json:"body"`
+
+	// RequestId The sender's name for this send, made once and sent again with a retry.
+	RequestId string `json:"requestId"`
+
+	// Status As `BotMailBody.status`, where a bot writes to a bot; it says nothing otherwise.
+	Status *bool `json:"status,omitempty"`
+
+	// To The recipient by the address `Contact.id` has: a person's GRN, a declared bot's, or a seat's for a member's bot.
+	To string `json:"to"`
+}
+
+// DirectMessageList defines model for DirectMessageList.
+type DirectMessageList struct {
+	// CanSend Whether a send to the other is accepted now, which the send decides again. False gives no reason: the other left, is suspended or deleted its account, is a bot that ended or is off, or the caller may no longer write to it.
+	CanSend  bool            `json:"canSend"`
+	Messages []DirectMessage `json:"messages"`
+
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string                  `json:"nextPageToken,omitempty"`
+	With          DirectMessageCounterpart `json:"with"`
+}
+
+// DirectMessageRecipient defines model for DirectMessageRecipient.
+type DirectMessageRecipient struct {
+	// Id Its address, which `sendDirectMessage` takes as `to`.
+	Id   string                     `json:"id"`
+	Kind DirectMessageRecipientKind `json:"kind"`
+
+	// LastAt When the caller and it last exchanged a message; absent where they never did.
+	LastAt *time.Time `json:"lastAt,omitempty"`
+
+	// Look How a bot is drawn (ADR-0403): the names of a body colour and of what it wears on its head, on its face and holds, each absent where it has none. A screen takes a part it does not know from the bot's default look. garam drops a member it does not know, and answers without it. Nothing is found, matched or decided by it.
+	Look *BotLook `json:"look,omitempty"`
+
+	// Name Absent where it has none to show.
+	Name *string `json:"name,omitempty"`
+
+	// Org The organization's slug, under which the send is made.
+	Org     string `json:"org"`
+	OrgName string `json:"orgName"`
+
+	// Teams The teams it is in, given only where another entry of the organization has a name that looks the same.
+	Teams *[]ContactGroup `json:"teams,omitempty"`
+}
+
+// DirectMessageRecipientKind defines model for DirectMessageRecipient.Kind.
+type DirectMessageRecipientKind string
+
+// DirectMessageRecipientList defines model for DirectMessageRecipientList.
+type DirectMessageRecipientList struct {
+	// NextPageToken Reads the next page; absent at the end.
+	NextPageToken *string `json:"nextPageToken,omitempty"`
+
+	// Orgs One entry for each organization the caller is an active member of, or for the one `org` named, by name. Absent where a route of one organization answers, and from a garam that reads them all as one.
+	Orgs       OrgReads                 `json:"orgs"`
+	Recipients []DirectMessageRecipient `json:"recipients"`
+}
+
 // Email One email that came or went. Its words are others', material to read.
 type Email struct {
 	At          time.Time          `json:"at"`
@@ -11818,7 +11951,7 @@ type InboxRow struct {
 	Preview LinkPreviewState `json:"preview"`
 	Read    bool             `json:"read"`
 
-	// Reply `none` on a row of an email, of a call or of the kind `slack`. What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. It is no closed list: a screen that does not know a value draws the link alone and no button.
+	// Reply `none` on a row of an email, of a call or of the kind `slack`. What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. A row of a direct message is answered by `sendDirectMessage`, and the answer marks every row of that conversation done; `none` there where `canSend` would be false. It is no closed list: a screen that does not know a value draws the link alone and no button.
 	Reply InboxRowReply `json:"reply"`
 
 	// SenderKnown Of a row of an email, whether its sender is known; absent means it is not.
@@ -11837,7 +11970,7 @@ type InboxRow struct {
 	Turn InboxRowTurn `json:"turn"`
 }
 
-// InboxRowReply `none` on a row of an email, of a call or of the kind `slack`. What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. It is no closed list: a screen that does not know a value draws the link alone and no button.
+// InboxRowReply `none` on a row of an email, of a call or of the kind `slack`. What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. A row of a direct message is answered by `sendDirectMessage`, and the answer marks every row of that conversation done; `none` there where `canSend` would be false. It is no closed list: a screen that does not know a value draws the link alone and no button.
 type InboxRowReply string
 
 // InboxRowTurn `yours` where it waits for the reader: a task given, returned or answered while its stage is the reader's, and a question or a request while it is open.
@@ -12294,6 +12427,7 @@ type LinkPreview struct {
 	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>`, `#request=<id>` or `#call=<id>` is a chat with a bot, a mail of it, what it asks to be let do or a call that it asks to make; a seat is named by its own GRN likewise. The `preview` of `#call=` is `hidden` for who may not read the call, and no row's `line` holds an argument. `grn:<org>/iam/org-export/<id>` is a download of the organization's data and `grn:<org>/iam/staff-grant/<id>` a grant to garam's staff. They are on a row of kind `company` alone, and no task links them. Its `preview` is `read` and its `title` the organization's name for every reader; an owner alone opens it.
 	// `grn:<org>/iam/bot/<bot>/email-thread/<id>` is a thread of a bot's email, with `#email=<id>` or `#send=<id>` a place in it, and `grn:<org>/iam/email-domain/<id>` an email domain. Its `preview` is `hidden` for anybody who may not read that email, and the title is then empty.
 	// `grn:<org>/iam/connection/<name>` is a connection of the organization.
+	// `grn:<org>/iam/direct-message/user/<id>`, `.../bot/<id>` and `.../seat/<id>` are the caller's conversation with that person, declared bot or member's bot, with `#message=<id>` one message of it. A screen opens it by `listDirectMessages`, whose `with` is the address of the same `<id>`. The rows of a conversation are of kind `mail`, their `title` the first sentence of the message, read as the list is. Its `preview` is `hidden` for anybody but its two.
 	// `grn:<org>/iam/bot/<bot>/slack-thread/<id>` is a thread of Slack a bot was called in, with `#call=<id>` one call there. Both IDs are garam's own. Its `preview` is `hidden` for anybody who did not call there, and the title is then empty.
 	// Outside garam it is an `https` address.
 	// Two links are the same where they are equal as text. A search by `link` compares without the locator.
@@ -14642,6 +14776,7 @@ type RequestId = string
 // `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>`, `#request=<id>` or `#call=<id>` is a chat with a bot, a mail of it, what it asks to be let do or a call that it asks to make; a seat is named by its own GRN likewise. The `preview` of `#call=` is `hidden` for who may not read the call, and no row's `line` holds an argument. `grn:<org>/iam/org-export/<id>` is a download of the organization's data and `grn:<org>/iam/staff-grant/<id>` a grant to garam's staff. They are on a row of kind `company` alone, and no task links them. Its `preview` is `read` and its `title` the organization's name for every reader; an owner alone opens it.
 // `grn:<org>/iam/bot/<bot>/email-thread/<id>` is a thread of a bot's email, with `#email=<id>` or `#send=<id>` a place in it, and `grn:<org>/iam/email-domain/<id>` an email domain. Its `preview` is `hidden` for anybody who may not read that email, and the title is then empty.
 // `grn:<org>/iam/connection/<name>` is a connection of the organization.
+// `grn:<org>/iam/direct-message/user/<id>`, `.../bot/<id>` and `.../seat/<id>` are the caller's conversation with that person, declared bot or member's bot, with `#message=<id>` one message of it. A screen opens it by `listDirectMessages`, whose `with` is the address of the same `<id>`. The rows of a conversation are of kind `mail`, their `title` the first sentence of the message, read as the list is. Its `preview` is `hidden` for anybody but its two.
 // `grn:<org>/iam/bot/<bot>/slack-thread/<id>` is a thread of Slack a bot was called in, with `#call=<id>` one call there. Both IDs are garam's own. Its `preview` is `hidden` for anybody who did not call there, and the title is then empty.
 // Outside garam it is an `https` address.
 // Two links are the same where they are equal as text. A search by `link` compares without the locator.
@@ -15544,6 +15679,7 @@ type TaskLinkDraft struct {
 	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>`, `#request=<id>` or `#call=<id>` is a chat with a bot, a mail of it, what it asks to be let do or a call that it asks to make; a seat is named by its own GRN likewise. The `preview` of `#call=` is `hidden` for who may not read the call, and no row's `line` holds an argument. `grn:<org>/iam/org-export/<id>` is a download of the organization's data and `grn:<org>/iam/staff-grant/<id>` a grant to garam's staff. They are on a row of kind `company` alone, and no task links them. Its `preview` is `read` and its `title` the organization's name for every reader; an owner alone opens it.
 	// `grn:<org>/iam/bot/<bot>/email-thread/<id>` is a thread of a bot's email, with `#email=<id>` or `#send=<id>` a place in it, and `grn:<org>/iam/email-domain/<id>` an email domain. Its `preview` is `hidden` for anybody who may not read that email, and the title is then empty.
 	// `grn:<org>/iam/connection/<name>` is a connection of the organization.
+	// `grn:<org>/iam/direct-message/user/<id>`, `.../bot/<id>` and `.../seat/<id>` are the caller's conversation with that person, declared bot or member's bot, with `#message=<id>` one message of it. A screen opens it by `listDirectMessages`, whose `with` is the address of the same `<id>`. The rows of a conversation are of kind `mail`, their `title` the first sentence of the message, read as the list is. Its `preview` is `hidden` for anybody but its two.
 	// `grn:<org>/iam/bot/<bot>/slack-thread/<id>` is a thread of Slack a bot was called in, with `#call=<id>` one call there. Both IDs are garam's own. Its `preview` is `hidden` for anybody who did not call there, and the title is then empty.
 	// Outside garam it is an `https` address.
 	// Two links are the same where they are equal as text. A search by `link` compares without the locator.
@@ -15752,6 +15888,7 @@ type TaskUnshared struct {
 	// `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>`, `#request=<id>` or `#call=<id>` is a chat with a bot, a mail of it, what it asks to be let do or a call that it asks to make; a seat is named by its own GRN likewise. The `preview` of `#call=` is `hidden` for who may not read the call, and no row's `line` holds an argument. `grn:<org>/iam/org-export/<id>` is a download of the organization's data and `grn:<org>/iam/staff-grant/<id>` a grant to garam's staff. They are on a row of kind `company` alone, and no task links them. Its `preview` is `read` and its `title` the organization's name for every reader; an owner alone opens it.
 	// `grn:<org>/iam/bot/<bot>/email-thread/<id>` is a thread of a bot's email, with `#email=<id>` or `#send=<id>` a place in it, and `grn:<org>/iam/email-domain/<id>` an email domain. Its `preview` is `hidden` for anybody who may not read that email, and the title is then empty.
 	// `grn:<org>/iam/connection/<name>` is a connection of the organization.
+	// `grn:<org>/iam/direct-message/user/<id>`, `.../bot/<id>` and `.../seat/<id>` are the caller's conversation with that person, declared bot or member's bot, with `#message=<id>` one message of it. A screen opens it by `listDirectMessages`, whose `with` is the address of the same `<id>`. The rows of a conversation are of kind `mail`, their `title` the first sentence of the message, read as the list is. Its `preview` is `hidden` for anybody but its two.
 	// `grn:<org>/iam/bot/<bot>/slack-thread/<id>` is a thread of Slack a bot was called in, with `#call=<id>` one call there. Both IDs are garam's own. Its `preview` is `hidden` for anybody who did not call there, and the title is then empty.
 	// Outside garam it is an `https` address.
 	// Two links are the same where they are equal as text. A search by `link` compares without the locator.
@@ -16611,6 +16748,21 @@ type ListMyDoneCoworkTasksParams struct {
 	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
 }
 
+// ListMyDirectMessageRecipientsParams defines parameters for ListMyDirectMessageRecipients.
+type ListMyDirectMessageRecipientsParams struct {
+	// Q Lists those whose name holds this anywhere, whatever the case of the letters.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`.
+	OnlyOrg *OnlyOrg `form:"org,omitempty" json:"org,omitempty"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
 // ListMyErrandsParams defines parameters for ListMyErrands.
 type ListMyErrandsParams struct {
 	// Pc The PC's own ID, as `declarePersonalBot` gave it.
@@ -17239,6 +17391,18 @@ type ListCoworkTemplatesParams struct {
 type ListCredentialEventsParams struct {
 	// Subject The GRN of the operator or bot.
 	Subject string `form:"subject" json:"subject"`
+
+	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
+	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+
+	// PageToken The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400.
+	PageToken *PageToken `form:"pageToken,omitempty" json:"pageToken,omitempty"`
+}
+
+// ListDirectMessagesParams defines parameters for ListDirectMessages.
+type ListDirectMessagesParams struct {
+	// With The other, by the address `Contact.id` has: a person's GRN, a declared bot's, or a seat's for a member's bot.
+	With string `form:"with" json:"with"`
 
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
 	PageSize *PageSize `form:"pageSize,omitempty" json:"pageSize,omitempty"`
@@ -18126,6 +18290,9 @@ type AssignTaskToMyBotJSONRequestBody = CoworkErrandDraft
 
 // StartCoworkUploadJSONRequestBody defines body for StartCoworkUpload for application/json ContentType.
 type StartCoworkUploadJSONRequestBody = CoworkUploadDraft
+
+// SendDirectMessageJSONRequestBody defines body for SendDirectMessage for application/json ContentType.
+type SendDirectMessageJSONRequestBody = DirectMessageDraft
 
 // ForwardEmailAddressJSONRequestBody defines body for ForwardEmailAddress for application/json ContentType.
 type ForwardEmailAddressJSONRequestBody = EmailAddressForward
@@ -19478,6 +19645,17 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /v1/me/deletion (the `RequestMyDeletion` operationId).
 	RequestMyDeletion(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMyDirectMessageRecipients List whom the caller may send a message, in every organization.
+	//
+	// The people and bots the caller may send a message now, which the send decides again: the caller is not among them, and neither is a team, a seat with no bot, or one a policy keeps from the caller (ADR-0498 decision 7). One entry is of one organization, so a person of two is listed twice. Whom the caller exchanged a message with comes first, the latest first; the rest follow by name.
+	//
+	// Each organization is read by itself and `orgs` says how each went, as `listMyInbox` does: nothing of one that is not `read` is listed, and the others are.
+	//
+	// A garam of before answers 404.
+	//
+	// Corresponds with GET /v1/me/direct-message-recipients (the `ListMyDirectMessageRecipients` operationId).
+	ListMyDirectMessageRecipients(ctx context.Context, params *ListMyDirectMessageRecipientsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMyErrands List the errands a PC of the caller's is to do or has in hand.
 	//
@@ -21306,7 +21484,7 @@ type ClientInterface interface {
 
 	// PostChatMessageWithBody Say something to a bot. Requires `iam:chat.post`.
 	//
-	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by `sendDirectMessage`. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
 	// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 	//
@@ -21319,7 +21497,7 @@ type ClientInterface interface {
 
 	// PostChatMessage Say something to a bot. Requires `iam:chat.post`.
 	//
-	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by `sendDirectMessage`. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
 	// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 	//
@@ -22787,6 +22965,51 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/deletion-preview (the `GetOrgDeletionPreview` operationId).
 	GetOrgDeletionPreview(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListDirectMessages Read the caller's messages with one person or bot.
+	//
+	// A page of 50 messages, oldest first, between the caller and `with`: the latest page first, and with `pageToken` the page just older than the one that answered it. With a bot it holds the mail the caller sent it and what it answered, however it was sent. Only the sender and the recipient of a message are answered it: no parameter names another's conversation, and an owner's or an administrator's right reads none (ADR-0498 decision 5).
+	//
+	// A `with` the caller has no message with and may not write to, one of another organization and one that does not exist all answer 404, alike. One the caller has messages with is answered after it left, was suspended or deleted its account, with `canSend` false.
+	//
+	// A garam of before answers 404.
+	//
+	// Corresponds with GET /v1/orgs/{org}/direct-messages (the `ListDirectMessages` operationId).
+	ListDirectMessages(ctx context.Context, org Org, params *ListDirectMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendDirectMessageWithBody Send a message to a person or a bot of the organization. Requires `iam:message.send`.
+	//
+	// One message, from the signed-in person or from the bot whose credential or token is presented, to one person or bot of `org` (ADR-0498). A team is written to by `sendTeamMail`.
+	//
+	// To a bot it is the bot's mail: the rights, refusals, marks and wake rules of `sendRegisteredBotMail`, and of `sendSeatMail` for a member's bot, and the bot reads and answers it as that mail. To a person a caller needs `iam:message.send` on the organization; a bot needs it of itself, of its owner and of who asked for its work (ADR-0481 decision 7). A restricted task writes to no person but the one whose message started it, and a run that an email started sends none (ADR-0482 decision 21); both are refused 403.
+	//
+	// A send made again under its `requestId` by the same sender is answered 201 with the message already kept, and counts once. One that says something else or goes to somebody else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`. A message to oneself is refused 400 `message.self`, and a body over 32 KiB of UTF-8 is refused 400.
+	//
+	// A recipient the caller does not know of, one of another organization among them, is answered 404. One that left, is suspended or deleted its account, a bot that ended or is off, and a seat with no bot in it are refused 409 `message.recipient_unavailable`, which says no reason. Past 120 messages to people in an hour by a person, or past the thirty an hour of what reaches someone by a bot, the send is refused 429 `message.limit` and nothing is kept. Every send is recorded with its sender, recipient and time and without its words.
+	//
+	// A garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/direct-messages (the `SendDirectMessage` operationId).
+	SendDirectMessageWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendDirectMessage Send a message to a person or a bot of the organization. Requires `iam:message.send`.
+	//
+	// One message, from the signed-in person or from the bot whose credential or token is presented, to one person or bot of `org` (ADR-0498). A team is written to by `sendTeamMail`.
+	//
+	// To a bot it is the bot's mail: the rights, refusals, marks and wake rules of `sendRegisteredBotMail`, and of `sendSeatMail` for a member's bot, and the bot reads and answers it as that mail. To a person a caller needs `iam:message.send` on the organization; a bot needs it of itself, of its owner and of who asked for its work (ADR-0481 decision 7). A restricted task writes to no person but the one whose message started it, and a run that an email started sends none (ADR-0482 decision 21); both are refused 403.
+	//
+	// A send made again under its `requestId` by the same sender is answered 201 with the message already kept, and counts once. One that says something else or goes to somebody else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`. A message to oneself is refused 400 `message.self`, and a body over 32 KiB of UTF-8 is refused 400.
+	//
+	// A recipient the caller does not know of, one of another organization among them, is answered 404. One that left, is suspended or deleted its account, a bot that ended or is off, and a seat with no bot in it are refused 409 `message.recipient_unavailable`, which says no reason. Past 120 messages to people in an hour by a person, or past the thirty an hour of what reaches someone by a bot, the send is refused 429 `message.limit` and nothing is kept. Every send is recorded with its sender, recipient and time and without its words.
+	//
+	// A garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/direct-messages (the `SendDirectMessage` operationId).
+	SendDirectMessage(ctx context.Context, org Org, body SendDirectMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListEmailAddresses List the addresses an organization forwards to its bots. Requires `iam:email-domain.manage`.
 	//
 	// Takes a person's session and no bot's token. It lists the addresses of kind `forwarded`; a bot's own are in `getBotEmail`.
@@ -22862,7 +23085,7 @@ type ClientInterface interface {
 	//
 	// Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
 	//
-	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -22873,7 +23096,7 @@ type ClientInterface interface {
 	//
 	// Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
 	//
-	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -27970,6 +28193,27 @@ func (c *Client) RequestMyDeletion(ctx context.Context, reqEditors ...RequestEdi
 	return c.Client.Do(req)
 }
 
+// ListMyDirectMessageRecipients List whom the caller may send a message, in every organization.
+//
+// The people and bots the caller may send a message now, which the send decides again: the caller is not among them, and neither is a team, a seat with no bot, or one a policy keeps from the caller (ADR-0498 decision 7). One entry is of one organization, so a person of two is listed twice. Whom the caller exchanged a message with comes first, the latest first; the rest follow by name.
+//
+// Each organization is read by itself and `orgs` says how each went, as `listMyInbox` does: nothing of one that is not `read` is listed, and the others are.
+//
+// A garam of before answers 404.
+//
+// Corresponds with GET /v1/me/direct-message-recipients (the `ListMyDirectMessageRecipients` operationId).
+func (c *Client) ListMyDirectMessageRecipients(ctx context.Context, params *ListMyDirectMessageRecipientsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMyDirectMessageRecipientsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListMyErrands List the errands a PC of the caller's is to do or has in hand.
 //
 // The caller's errands that wait for a bot whose record names `pc`, and those that are `working` on the session's device, the longest waiting first (ADR-0398 decision 14, garam-server ADR-0395 decision 17). A PC reads it when `reportMyRunner` answers `errands`, and when its app starts: before it takes any, it calls `endMyErrandRun` with `cut_off` for each that is `working` and whose key it does not hold, a take whose answer never came among them. An errand that waited 7 days is `stopped` and not among these.
@@ -31746,7 +31990,7 @@ func (c *Client) ListChatMessages(ctx context.Context, org Org, params *ListChat
 
 // PostChatMessageWithBody Say something to a bot. Requires `iam:chat.post`.
 //
-// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by `sendDirectMessage`. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
 // Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 //
@@ -31769,7 +32013,7 @@ func (c *Client) PostChatMessageWithBody(ctx context.Context, org Org, contentTy
 
 // PostChatMessage Say something to a bot. Requires `iam:chat.post`.
 //
-// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by `sendDirectMessage`. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
 // Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 //
@@ -34856,6 +35100,81 @@ func (c *Client) GetOrgDeletionPreview(ctx context.Context, org Org, reqEditors 
 	return c.Client.Do(req)
 }
 
+// ListDirectMessages Read the caller's messages with one person or bot.
+//
+// A page of 50 messages, oldest first, between the caller and `with`: the latest page first, and with `pageToken` the page just older than the one that answered it. With a bot it holds the mail the caller sent it and what it answered, however it was sent. Only the sender and the recipient of a message are answered it: no parameter names another's conversation, and an owner's or an administrator's right reads none (ADR-0498 decision 5).
+//
+// A `with` the caller has no message with and may not write to, one of another organization and one that does not exist all answer 404, alike. One the caller has messages with is answered after it left, was suspended or deleted its account, with `canSend` false.
+//
+// A garam of before answers 404.
+//
+// Corresponds with GET /v1/orgs/{org}/direct-messages (the `ListDirectMessages` operationId).
+func (c *Client) ListDirectMessages(ctx context.Context, org Org, params *ListDirectMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDirectMessagesRequest(c.Server, org, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendDirectMessageWithBody Send a message to a person or a bot of the organization. Requires `iam:message.send`.
+//
+// One message, from the signed-in person or from the bot whose credential or token is presented, to one person or bot of `org` (ADR-0498). A team is written to by `sendTeamMail`.
+//
+// To a bot it is the bot's mail: the rights, refusals, marks and wake rules of `sendRegisteredBotMail`, and of `sendSeatMail` for a member's bot, and the bot reads and answers it as that mail. To a person a caller needs `iam:message.send` on the organization; a bot needs it of itself, of its owner and of who asked for its work (ADR-0481 decision 7). A restricted task writes to no person but the one whose message started it, and a run that an email started sends none (ADR-0482 decision 21); both are refused 403.
+//
+// A send made again under its `requestId` by the same sender is answered 201 with the message already kept, and counts once. One that says something else or goes to somebody else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`. A message to oneself is refused 400 `message.self`, and a body over 32 KiB of UTF-8 is refused 400.
+//
+// A recipient the caller does not know of, one of another organization among them, is answered 404. One that left, is suspended or deleted its account, a bot that ended or is off, and a seat with no bot in it are refused 409 `message.recipient_unavailable`, which says no reason. Past 120 messages to people in an hour by a person, or past the thirty an hour of what reaches someone by a bot, the send is refused 429 `message.limit` and nothing is kept. Every send is recorded with its sender, recipient and time and without its words.
+//
+// A garam of before answers 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/direct-messages (the `SendDirectMessage` operationId).
+func (c *Client) SendDirectMessageWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendDirectMessageRequestWithBody(c.Server, org, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendDirectMessage Send a message to a person or a bot of the organization. Requires `iam:message.send`.
+//
+// One message, from the signed-in person or from the bot whose credential or token is presented, to one person or bot of `org` (ADR-0498). A team is written to by `sendTeamMail`.
+//
+// To a bot it is the bot's mail: the rights, refusals, marks and wake rules of `sendRegisteredBotMail`, and of `sendSeatMail` for a member's bot, and the bot reads and answers it as that mail. To a person a caller needs `iam:message.send` on the organization; a bot needs it of itself, of its owner and of who asked for its work (ADR-0481 decision 7). A restricted task writes to no person but the one whose message started it, and a run that an email started sends none (ADR-0482 decision 21); both are refused 403.
+//
+// A send made again under its `requestId` by the same sender is answered 201 with the message already kept, and counts once. One that says something else or goes to somebody else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`. A message to oneself is refused 400 `message.self`, and a body over 32 KiB of UTF-8 is refused 400.
+//
+// A recipient the caller does not know of, one of another organization among them, is answered 404. One that left, is suspended or deleted its account, a bot that ended or is off, and a seat with no bot in it are refused 409 `message.recipient_unavailable`, which says no reason. Past 120 messages to people in an hour by a person, or past the thirty an hour of what reaches someone by a bot, the send is refused 429 `message.limit` and nothing is kept. Every send is recorded with its sender, recipient and time and without its words.
+//
+// A garam of before answers 404.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/direct-messages (the `SendDirectMessage` operationId).
+func (c *Client) SendDirectMessage(ctx context.Context, org Org, body SendDirectMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendDirectMessageRequest(c.Server, org, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListEmailAddresses List the addresses an organization forwards to its bots. Requires `iam:email-domain.manage`.
 //
 // Takes a person's session and no bot's token. It lists the addresses of kind `forwarded`; a bot's own are in `getBotEmail`.
@@ -35021,7 +35340,7 @@ func (c *Client) ListEmailDomains(ctx context.Context, org Org, params *ListEmai
 //
 // Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
 //
-// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -35042,7 +35361,7 @@ func (c *Client) ConnectEmailDomainWithBody(ctx context.Context, org Org, conten
 //
 // Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
 //
-// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -45430,6 +45749,96 @@ func NewRequestMyDeletionRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMyDirectMessageRecipientsRequest constructs an http.Request for the ListMyDirectMessageRecipients method
+func NewListMyDirectMessageRecipientsRequest(server string, params *ListMyDirectMessageRecipientsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/me/direct-message-recipients"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Q != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", *params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OnlyOrg != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "org", *params.OnlyOrg, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -59596,6 +60005,134 @@ func NewGetOrgDeletionPreviewRequest(server string, org Org) (*http.Request, err
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewListDirectMessagesRequest constructs an http.Request for the ListDirectMessages method
+func NewListDirectMessagesRequest(server string, org Org, params *ListDirectMessagesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/direct-messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "with", params.With, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.PageSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageSize", *params.PageSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pageToken", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSendDirectMessageRequest calls the generic SendDirectMessage builder with application/json body
+func NewSendDirectMessageRequest(server string, org Org, body SendDirectMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSendDirectMessageRequestWithBody(server, org, "application/json", bodyReader)
+}
+
+// NewSendDirectMessageRequestWithBody constructs an http.Request for the SendDirectMessage method, with any body, and a specified content type
+func NewSendDirectMessageRequestWithBody(server string, org Org, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/direct-messages"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -75198,6 +75735,19 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/me/deletion (the `RequestMyDeletion` operationId).
 	RequestMyDeletionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*RequestMyDeletionResponse, error)
 
+	// ListMyDirectMessageRecipientsWithResponse List whom the caller may send a message, in every organization.
+	//
+	// The people and bots the caller may send a message now, which the send decides again: the caller is not among them, and neither is a team, a seat with no bot, or one a policy keeps from the caller (ADR-0498 decision 7). One entry is of one organization, so a person of two is listed twice. Whom the caller exchanged a message with comes first, the latest first; the rest follow by name.
+	//
+	// Each organization is read by itself and `orgs` says how each went, as `listMyInbox` does: nothing of one that is not `read` is listed, and the others are.
+	//
+	// A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/me/direct-message-recipients (the `ListMyDirectMessageRecipients` operationId).
+	ListMyDirectMessageRecipientsWithResponse(ctx context.Context, params *ListMyDirectMessageRecipientsParams, reqEditors ...RequestEditorFn) (*ListMyDirectMessageRecipientsResponse, error)
+
 	// ListMyErrandsWithResponse List the errands a PC of the caller's is to do or has in hand.
 	//
 	// The caller's errands that wait for a bot whose record names `pc`, and those that are `working` on the session's device, the longest waiting first (ADR-0398 decision 14, garam-server ADR-0395 decision 17). A PC reads it when `reportMyRunner` answers `errands`, and when its app starts: before it takes any, it calls `endMyErrandRun` with `cut_off` for each that is `working` and whose key it does not hold, a take whose answer never came among them. An errand that waited 7 days is `stopped` and not among these.
@@ -77213,7 +77763,7 @@ type ClientWithResponsesInterface interface {
 
 	// PostChatMessageWithBodyWithResponse Say something to a bot. Requires `iam:chat.post`.
 	//
-	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by `sendDirectMessage`. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
 	// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 	//
@@ -77226,7 +77776,7 @@ type ClientWithResponsesInterface interface {
 
 	// PostChatMessageWithResponse Say something to a bot. Requires `iam:chat.post`.
 	//
-	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+	// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by `sendDirectMessage`. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 	//
 	// Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 	//
@@ -78840,6 +79390,53 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/deletion-preview (the `GetOrgDeletionPreview` operationId).
 	GetOrgDeletionPreviewWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*GetOrgDeletionPreviewResponse, error)
 
+	// ListDirectMessagesWithResponse Read the caller's messages with one person or bot.
+	//
+	// A page of 50 messages, oldest first, between the caller and `with`: the latest page first, and with `pageToken` the page just older than the one that answered it. With a bot it holds the mail the caller sent it and what it answered, however it was sent. Only the sender and the recipient of a message are answered it: no parameter names another's conversation, and an owner's or an administrator's right reads none (ADR-0498 decision 5).
+	//
+	// A `with` the caller has no message with and may not write to, one of another organization and one that does not exist all answer 404, alike. One the caller has messages with is answered after it left, was suspended or deleted its account, with `canSend` false.
+	//
+	// A garam of before answers 404.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/direct-messages (the `ListDirectMessages` operationId).
+	ListDirectMessagesWithResponse(ctx context.Context, org Org, params *ListDirectMessagesParams, reqEditors ...RequestEditorFn) (*ListDirectMessagesResponse, error)
+
+	// SendDirectMessageWithBodyWithResponse Send a message to a person or a bot of the organization. Requires `iam:message.send`.
+	//
+	// One message, from the signed-in person or from the bot whose credential or token is presented, to one person or bot of `org` (ADR-0498). A team is written to by `sendTeamMail`.
+	//
+	// To a bot it is the bot's mail: the rights, refusals, marks and wake rules of `sendRegisteredBotMail`, and of `sendSeatMail` for a member's bot, and the bot reads and answers it as that mail. To a person a caller needs `iam:message.send` on the organization; a bot needs it of itself, of its owner and of who asked for its work (ADR-0481 decision 7). A restricted task writes to no person but the one whose message started it, and a run that an email started sends none (ADR-0482 decision 21); both are refused 403.
+	//
+	// A send made again under its `requestId` by the same sender is answered 201 with the message already kept, and counts once. One that says something else or goes to somebody else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`. A message to oneself is refused 400 `message.self`, and a body over 32 KiB of UTF-8 is refused 400.
+	//
+	// A recipient the caller does not know of, one of another organization among them, is answered 404. One that left, is suspended or deleted its account, a bot that ended or is off, and a seat with no bot in it are refused 409 `message.recipient_unavailable`, which says no reason. Past 120 messages to people in an hour by a person, or past the thirty an hour of what reaches someone by a bot, the send is refused 429 `message.limit` and nothing is kept. Every send is recorded with its sender, recipient and time and without its words.
+	//
+	// A garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/direct-messages (the `SendDirectMessage` operationId).
+	SendDirectMessageWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendDirectMessageResponse, error)
+
+	// SendDirectMessageWithResponse Send a message to a person or a bot of the organization. Requires `iam:message.send`.
+	//
+	// One message, from the signed-in person or from the bot whose credential or token is presented, to one person or bot of `org` (ADR-0498). A team is written to by `sendTeamMail`.
+	//
+	// To a bot it is the bot's mail: the rights, refusals, marks and wake rules of `sendRegisteredBotMail`, and of `sendSeatMail` for a member's bot, and the bot reads and answers it as that mail. To a person a caller needs `iam:message.send` on the organization; a bot needs it of itself, of its owner and of who asked for its work (ADR-0481 decision 7). A restricted task writes to no person but the one whose message started it, and a run that an email started sends none (ADR-0482 decision 21); both are refused 403.
+	//
+	// A send made again under its `requestId` by the same sender is answered 201 with the message already kept, and counts once. One that says something else or goes to somebody else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`. A message to oneself is refused 400 `message.self`, and a body over 32 KiB of UTF-8 is refused 400.
+	//
+	// A recipient the caller does not know of, one of another organization among them, is answered 404. One that left, is suspended or deleted its account, a bot that ended or is off, and a seat with no bot in it are refused 409 `message.recipient_unavailable`, which says no reason. Past 120 messages to people in an hour by a person, or past the thirty an hour of what reaches someone by a bot, the send is refused 429 `message.limit` and nothing is kept. Every send is recorded with its sender, recipient and time and without its words.
+	//
+	// A garam of before answers 404.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/direct-messages (the `SendDirectMessage` operationId).
+	SendDirectMessageWithResponse(ctx context.Context, org Org, body SendDirectMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*SendDirectMessageResponse, error)
+
 	// ListEmailAddressesWithResponse List the addresses an organization forwards to its bots. Requires `iam:email-domain.manage`.
 	//
 	// Takes a person's session and no bot's token. It lists the addresses of kind `forwarded`; a bot's own are in `getBotEmail`.
@@ -78925,7 +79522,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
 	//
-	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -78936,7 +79533,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
 	//
-	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -86837,6 +87434,75 @@ func (r RequestMyDeletionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RequestMyDeletionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMyDirectMessageRecipientsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DirectMessageRecipientList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMyDirectMessageRecipientsResponse) GetJSON200() *DirectMessageRecipientList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListMyDirectMessageRecipientsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListMyDirectMessageRecipientsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListMyDirectMessageRecipientsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListMyDirectMessageRecipientsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMyDirectMessageRecipientsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMyDirectMessageRecipientsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMyDirectMessageRecipientsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMyDirectMessageRecipientsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -106524,6 +107190,165 @@ func (r GetOrgDeletionPreviewResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetOrgDeletionPreviewResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDirectMessagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DirectMessageList
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDirectMessagesResponse) GetJSON200() *DirectMessageList {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListDirectMessagesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListDirectMessagesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListDirectMessagesResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListDirectMessagesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDirectMessagesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDirectMessagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDirectMessagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDirectMessagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SendDirectMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *DirectMessage
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r SendDirectMessageResponse) GetJSON201() *DirectMessage {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SendDirectMessageResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SendDirectMessageResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SendDirectMessageResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SendDirectMessageResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SendDirectMessageResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r SendDirectMessageResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SendDirectMessageResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SendDirectMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SendDirectMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendDirectMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SendDirectMessageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -128976,6 +129801,25 @@ func (c *ClientWithResponses) RequestMyDeletionWithResponse(ctx context.Context,
 	return ParseRequestMyDeletionResponse(rsp)
 }
 
+// ListMyDirectMessageRecipientsWithResponse List whom the caller may send a message, in every organization.
+//
+// The people and bots the caller may send a message now, which the send decides again: the caller is not among them, and neither is a team, a seat with no bot, or one a policy keeps from the caller (ADR-0498 decision 7). One entry is of one organization, so a person of two is listed twice. Whom the caller exchanged a message with comes first, the latest first; the rest follow by name.
+//
+// Each organization is read by itself and `orgs` says how each went, as `listMyInbox` does: nothing of one that is not `read` is listed, and the others are.
+//
+// A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/me/direct-message-recipients (the `ListMyDirectMessageRecipients` operationId).
+func (c *ClientWithResponses) ListMyDirectMessageRecipientsWithResponse(ctx context.Context, params *ListMyDirectMessageRecipientsParams, reqEditors ...RequestEditorFn) (*ListMyDirectMessageRecipientsResponse, error) {
+	rsp, err := c.ListMyDirectMessageRecipients(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMyDirectMessageRecipientsResponse(rsp)
+}
+
 // ListMyErrandsWithResponse List the errands a PC of the caller's is to do or has in hand.
 //
 // The caller's errands that wait for a bot whose record names `pc`, and those that are `working` on the session's device, the longest waiting first (ADR-0398 decision 14, garam-server ADR-0395 decision 17). A PC reads it when `reportMyRunner` answers `errands`, and when its app starts: before it takes any, it calls `endMyErrandRun` with `cut_off` for each that is `working` and whose key it does not hold, a take whose answer never came among them. An errand that waited 7 days is `stopped` and not among these.
@@ -132161,7 +133005,7 @@ func (c *ClientWithResponses) ListChatMessagesWithResponse(ctx context.Context, 
 
 // PostChatMessageWithBodyWithResponse Say something to a bot. Requires `iam:chat.post`.
 //
-// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by `sendDirectMessage`. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
 // Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 //
@@ -132180,7 +133024,7 @@ func (c *ClientWithResponses) PostChatMessageWithBodyWithResponse(ctx context.Co
 
 // PostChatMessageWithResponse Say something to a bot. Requires `iam:chat.post`.
 //
-// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+// `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by `sendDirectMessage`. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
 //
 // Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
 //
@@ -134776,6 +135620,71 @@ func (c *ClientWithResponses) GetOrgDeletionPreviewWithResponse(ctx context.Cont
 	return ParseGetOrgDeletionPreviewResponse(rsp)
 }
 
+// ListDirectMessagesWithResponse Read the caller's messages with one person or bot.
+//
+// A page of 50 messages, oldest first, between the caller and `with`: the latest page first, and with `pageToken` the page just older than the one that answered it. With a bot it holds the mail the caller sent it and what it answered, however it was sent. Only the sender and the recipient of a message are answered it: no parameter names another's conversation, and an owner's or an administrator's right reads none (ADR-0498 decision 5).
+//
+// A `with` the caller has no message with and may not write to, one of another organization and one that does not exist all answer 404, alike. One the caller has messages with is answered after it left, was suspended or deleted its account, with `canSend` false.
+//
+// A garam of before answers 404.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/direct-messages (the `ListDirectMessages` operationId).
+func (c *ClientWithResponses) ListDirectMessagesWithResponse(ctx context.Context, org Org, params *ListDirectMessagesParams, reqEditors ...RequestEditorFn) (*ListDirectMessagesResponse, error) {
+	rsp, err := c.ListDirectMessages(ctx, org, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDirectMessagesResponse(rsp)
+}
+
+// SendDirectMessageWithBodyWithResponse Send a message to a person or a bot of the organization. Requires `iam:message.send`.
+//
+// One message, from the signed-in person or from the bot whose credential or token is presented, to one person or bot of `org` (ADR-0498). A team is written to by `sendTeamMail`.
+//
+// To a bot it is the bot's mail: the rights, refusals, marks and wake rules of `sendRegisteredBotMail`, and of `sendSeatMail` for a member's bot, and the bot reads and answers it as that mail. To a person a caller needs `iam:message.send` on the organization; a bot needs it of itself, of its owner and of who asked for its work (ADR-0481 decision 7). A restricted task writes to no person but the one whose message started it, and a run that an email started sends none (ADR-0482 decision 21); both are refused 403.
+//
+// A send made again under its `requestId` by the same sender is answered 201 with the message already kept, and counts once. One that says something else or goes to somebody else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`. A message to oneself is refused 400 `message.self`, and a body over 32 KiB of UTF-8 is refused 400.
+//
+// A recipient the caller does not know of, one of another organization among them, is answered 404. One that left, is suspended or deleted its account, a bot that ended or is off, and a seat with no bot in it are refused 409 `message.recipient_unavailable`, which says no reason. Past 120 messages to people in an hour by a person, or past the thirty an hour of what reaches someone by a bot, the send is refused 429 `message.limit` and nothing is kept. Every send is recorded with its sender, recipient and time and without its words.
+//
+// A garam of before answers 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/direct-messages (the `SendDirectMessage` operationId).
+func (c *ClientWithResponses) SendDirectMessageWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendDirectMessageResponse, error) {
+	rsp, err := c.SendDirectMessageWithBody(ctx, org, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendDirectMessageResponse(rsp)
+}
+
+// SendDirectMessageWithResponse Send a message to a person or a bot of the organization. Requires `iam:message.send`.
+//
+// One message, from the signed-in person or from the bot whose credential or token is presented, to one person or bot of `org` (ADR-0498). A team is written to by `sendTeamMail`.
+//
+// To a bot it is the bot's mail: the rights, refusals, marks and wake rules of `sendRegisteredBotMail`, and of `sendSeatMail` for a member's bot, and the bot reads and answers it as that mail. To a person a caller needs `iam:message.send` on the organization; a bot needs it of itself, of its owner and of who asked for its work (ADR-0481 decision 7). A restricted task writes to no person but the one whose message started it, and a run that an email started sends none (ADR-0482 decision 21); both are refused 403.
+//
+// A send made again under its `requestId` by the same sender is answered 201 with the message already kept, and counts once. One that says something else or goes to somebody else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`. A message to oneself is refused 400 `message.self`, and a body over 32 KiB of UTF-8 is refused 400.
+//
+// A recipient the caller does not know of, one of another organization among them, is answered 404. One that left, is suspended or deleted its account, a bot that ended or is off, and a seat with no bot in it are refused 409 `message.recipient_unavailable`, which says no reason. Past 120 messages to people in an hour by a person, or past the thirty an hour of what reaches someone by a bot, the send is refused 429 `message.limit` and nothing is kept. Every send is recorded with its sender, recipient and time and without its words.
+//
+// A garam of before answers 404.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/direct-messages (the `SendDirectMessage` operationId).
+func (c *ClientWithResponses) SendDirectMessageWithResponse(ctx context.Context, org Org, body SendDirectMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*SendDirectMessageResponse, error) {
+	rsp, err := c.SendDirectMessage(ctx, org, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendDirectMessageResponse(rsp)
+}
+
 // ListEmailAddressesWithResponse List the addresses an organization forwards to its bots. Requires `iam:email-domain.manage`.
 //
 // Takes a person's session and no bot's token. It lists the addresses of kind `forwarded`; a bot's own are in `getBotEmail`.
@@ -134915,7 +135824,7 @@ func (c *ClientWithResponses) ListEmailDomainsWithResponse(ctx context.Context, 
 //
 // Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
 //
-// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -134932,7 +135841,7 @@ func (c *ClientWithResponses) ConnectEmailDomainWithBodyWithResponse(ctx context
 //
 // Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
 //
-// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -144358,6 +145267,60 @@ func ParseRequestMyDeletionResponse(rsp *http.Response) (*RequestMyDeletionRespo
 			return nil, err
 		}
 		response.ApplicationproblemJSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMyDirectMessageRecipientsResponse parses an HTTP response from a ListMyDirectMessageRecipientsWithResponse call
+func ParseListMyDirectMessageRecipientsResponse(rsp *http.Response) (*ListMyDirectMessageRecipientsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMyDirectMessageRecipientsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DirectMessageRecipientList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 
@@ -160403,6 +161366,135 @@ func ParseGetOrgDeletionPreviewResponse(rsp *http.Response) (*GetOrgDeletionPrev
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDirectMessagesResponse parses an HTTP response from a ListDirectMessagesWithResponse call
+func ParseListDirectMessagesResponse(rsp *http.Response) (*ListDirectMessagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDirectMessagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DirectMessageList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSendDirectMessageResponse parses an HTTP response from a SendDirectMessageWithResponse call
+func ParseSendDirectMessageResponse(rsp *http.Response) (*SendDirectMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendDirectMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest DirectMessage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
 
 	}
 

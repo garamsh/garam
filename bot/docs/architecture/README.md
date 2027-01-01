@@ -170,6 +170,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0148` — A bot's mailbox piles up and starts nothing, and a task begins with its owner's instruction or a person's turn
 - `0149` — A run's processes, and its way to the place's own tools, end before another run begins
 - `0152` — The daemon keeps a record of changes of Bot objects for reference, not as evidence
+- `0153` — A bot whose harness is `adam` runs on Adam's body behind interface 2, and changes engine between two runs
 
 ### Modules
 

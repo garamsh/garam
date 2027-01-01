@@ -5,6 +5,7 @@ import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
 
+import 'fake_comments.dart';
 import 'fake_cowork.dart';
 import 'fake_host.dart';
 import 'fake_inbox.dart';
@@ -25,6 +26,7 @@ void main() => runApp(
     link: _link ? FakeLink() : null,
     tasks: _link ? null : FakeTasks(),
     inbox: _link ? null : FakeInbox(),
+    comments: _link ? null : FakeComments(),
     startTab: AppTab.values.byName(_tab),
     now: () => demoNow,
   ),

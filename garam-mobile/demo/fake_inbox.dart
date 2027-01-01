@@ -34,9 +34,10 @@ InboxRow _row(
   String? orgName,
   bool turn = false,
   String kind = 'document',
+  String place = '',
 }) => InboxRow(
   id: '$demoMarker $title',
-  link: 'grn:$demoMarker/iam/$kind/$title',
+  link: 'grn:$demoMarker/iam/$kind/$title$place',
   at: DateTime(demoNow.year, demoNow.month, demoNow.day, hour, minute),
   what: what,
   title: title,
@@ -90,7 +91,15 @@ final demoInbox = InboxList(
       turn: true,
       kind: 'task',
     ),
-    _row('1월 매장 행사 안내', InboxWhat.mention, _jimin, 14, 25, orgName: '세움'),
+    _row(
+      '1월 매장 행사 안내',
+      InboxWhat.mention,
+      _jimin,
+      14,
+      25,
+      orgName: '세움',
+      place: '#comment=$demoMarker c1',
+    ),
     _row(
       '1월 촬영 날짜가 정해졌습니다',
       InboxWhat.mail,

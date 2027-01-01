@@ -151,6 +151,10 @@ class GaramInbox implements InboxPort {
       settled: row['done'] == true || ended,
       asks: asked is Map && !ended,
       question: asked is Map && !ended ? text(asked['question']) : null,
+      commentThread: switch (row['of']) {
+        {'thread': final Object? thread} => text(thread),
+        _ => null,
+      },
       later: time(row['later']),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../auth/lock_gate.dart';
+import '../comments/comments_port.dart';
 import '../cowork/cowork_port.dart';
 import '../auth/lock_port.dart';
 import '../auth/session_gate.dart';
@@ -26,6 +27,7 @@ class GaramApp extends StatelessWidget {
     this.notices,
     this.tasks,
     this.inbox,
+    this.comments,
     this.startTab = AppTab.home,
     required this.cowork,
     this.now = DateTime.now,
@@ -53,6 +55,7 @@ class GaramApp extends StatelessWidget {
 
   /// Null where this build has no Inbox.
   final InboxPort? inbox;
+  final CommentsPort? comments;
   final AppTab startTab;
 
   /// Where Cowork is read from.
@@ -88,6 +91,7 @@ class GaramApp extends StatelessWidget {
         notices: notices,
         tasks: tasks,
         inbox: inbox,
+        comments: comments,
         startTab: startTab,
         cowork: cowork,
         now: now,

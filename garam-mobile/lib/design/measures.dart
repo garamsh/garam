@@ -983,3 +983,38 @@ abstract final class NewTaskMeasures {
   static const date = TextSpec(size: 16, tabular: true);
   static const chosenDate = TextSpec(size: 16, weight: 600, tabular: true);
 }
+
+abstract final class CommentMeasures {
+  static const double side = 16;
+  static const double top = 22;
+  static const double bottom = 24;
+  static const double gap = 22;
+  static const double face = 32;
+  static const double faceGap = 12;
+  static const double nameLine = 24;
+  static const double timeGap = 8;
+  static const double textTop = 2;
+  static const double boxTop = 18;
+  static const double boxMin = 50;
+  static const double boxRadius = 12;
+  static const double boxSide = 14;
+  static const double boxPadding = 13;
+  static const double problemTop = 10;
+  static const double openHeight = 44;
+  static const double openSide = 14;
+  static const double openRadius = 12;
+  static const double openEnd = 10;
+  static const double openGap = 8;
+  static const title = TextSpec(
+    size: 22,
+    weight: 680,
+    height: 1.35,
+    letterSpacing: -0.015,
+  );
+  static const name = TextSpec(size: 15.5, weight: 600);
+  static const time = TextSpec(size: 13.5, tabular: true);
+  static const text = TextSpec(size: 16, height: 1.5);
+  static const box = TextSpec(size: 16);
+  static const note = TextSpec(size: 14, height: 1.5);
+  static const open = TextSpec(size: 15, weight: 550);
+}

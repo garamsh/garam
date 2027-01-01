@@ -45,7 +45,7 @@ void main() {
         'GET /v1/me/inbox',
         _page([
           _row('a', {'type': 'move', 'move': 'return'}),
-          _row('b', {'type': 'comment', 'mentioned': true}),
+          _row('b', {'type': 'comment', 'mentioned': true, 'thread': 'c1'}),
           _row('c', {'type': 'request'}, kind: 'request'),
           _row('d', {'type': 'move', 'move': 'assign'}, kind: 'slack'),
           _row('e', {'type': 'dance'}),
@@ -69,6 +69,10 @@ void main() {
       ],
     );
     expect(list.rows.first.title, '제목 a');
+    expect(
+      [for (final row in list.rows.take(2)) row.commentThread],
+      [null, 'c1'],
+    );
     // A title is drawn only where it was read.
     expect(list.rows.last.title, '');
     expect((list.rows.last.turn, list.rows.last.settled), (true, true));

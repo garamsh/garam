@@ -914,5 +914,15 @@
   "andOthers": "{name} and {count} more",
   "@andOthers": {"placeholders": {"name": {"type": "String"}, "count": {"type": "int"}}},
   "whyLater": "Again {when}",
-  "@whyLater": {"placeholders": {"when": {"type": "String"}}}
+  "@whyLater": {"placeholders": {"when": {"type": "String"}}},
+  "openDocument": "Open document",
+  "replyComment": "Reply with a comment",
+  "commentGone": "You can no longer see this comment.",
+  "commentTaskGone": "You can no longer see this task.",
+  "commentOlder": "An older comment is read in the document.",
+  "commentOlderTask": "An older comment is read on the PC.",
+  "commentUnreadable": "This comment does not open.",
+  "commentResolved": "This conversation is resolved and takes no reply.",
+  "replyUnsure": "No reply came, so it may have been sent. Check the comments before sending again.",
+  "replyFailed": "Not sent."
 }

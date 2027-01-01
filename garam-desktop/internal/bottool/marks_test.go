@@ -1,6 +1,7 @@
 package bottool_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -665,19 +666,24 @@ func TestCall_EveryToolTheHubServesHasItsMarkDecided(t *testing.T) {
 func TestCall_ATasksRowIsHeldAsItsListIs(t *testing.T) {
 	unisolated := func(context.Context, string) (bool, error) { return true, nil }
 	for name, c := range map[string]struct {
-		by           string
+		by string
+		// lineBy wrote the row's line, by where empty.
+		lineBy       string
 		marked       bool
 		title, words bool
 	}{
-		"the owner's":        {participant.OwnerID, false, true, true},
-		"another bot's line": {"noor", false, true, false},
-		"of a marked task":   {participant.OwnerID, true, false, false},
+		"the owner's":        {participant.OwnerID, "", false, true, true},
+		"another bot's line": {"noor", "", false, true, false},
+		"of a marked task":   {participant.OwnerID, "", true, false, false},
+		// A row of an answer says the question it answered.
+		"the owner's answer to another bot": {participant.OwnerID, "noor", false, true, false},
+		"another's answer to the bot":       {"noor", "mira", false, true, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			sent := &messages{}
 			rows := []bottool.Notice{{
 				ID: "n1", Kind: "task", Task: "k1", Title: "the title", Line: "the words",
-				By: document.CommentPerson{ID: c.by},
+				By: document.CommentPerson{ID: c.by}, LineBy: cmp.Or(c.lineBy, c.by),
 			}}
 			s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(),
 				bottool.Coworks{PersonalComments: &comments{rows: rows}}, &servers{}, nil, never,

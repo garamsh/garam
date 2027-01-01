@@ -41,6 +41,9 @@ var (
 // secret marks every token, so that one that leaks is found.
 const secret = "s3cret"
 
+// invalidScope is the token endpoint's refusal of an action.
+const invalidScope = "invalid_scope"
+
 type exchange struct {
 	bot, run, audience, jkt string
 	scope                   []string
@@ -51,6 +54,8 @@ type delegation struct {
 	mu   sync.Mutex
 	took []exchange
 	err  error
+	// refused, where set, is an action no token is given for.
+	refused string
 }
 
 func (d *delegation) Exchange(_ context.Context, bot, run string, _ any, jkt, audience string, scope []string) (machinetoken.Delegated, error) {
@@ -58,6 +63,9 @@ func (d *delegation) Exchange(_ context.Context, bot, run string, _ any, jkt, au
 	defer d.mu.Unlock()
 	if d.err != nil {
 		return machinetoken.Delegated{}, d.err
+	}
+	if d.refused != "" && slices.Contains(scope, d.refused) {
+		return machinetoken.Delegated{}, &machinetoken.DelegationError{Status: http.StatusBadRequest, Code: invalidScope}
 	}
 	d.took = append(d.took, exchange{bot: bot, run: run, audience: audience, jkt: jkt, scope: scope})
 	return machinetoken.Delegated{AccessToken: secret + "." + base64.RawURLEncoding.EncodeToString([]byte(bot+" "+strings.Join(scope, " ")))}, nil
@@ -152,7 +160,7 @@ func subject(t *testing.T, garam http.Handler) hubtooltest.Subject {
 	d := &delegation{}
 	s := serve(t, handler, both(), d, &clock{now: time.Now()})
 	refuse := func() {
-		d.err = &machinetoken.DelegationError{Status: http.StatusBadRequest, Code: "invalid_scope"}
+		d.err = &machinetoken.DelegationError{Status: http.StatusBadRequest, Code: invalidScope}
 	}
 	return hubtooltest.Subject{Scopes: scopes, RefuseScopes: refuse, Call: func(tool, arguments string) (string, error) {
 		text, failed := said(t, s, keeper, tool, arguments)
@@ -345,7 +353,7 @@ func TestService_SaysWhatCameOfAWriteAndATokenRefusal(t *testing.T) {
 		"failed":    {&delegation{}, http.StatusBadGateway, "it is not known whether it was done"},
 		"no answer": {&delegation{}, 0, "it is not known whether it was done"},
 		"refused":   {&delegation{}, http.StatusForbidden, "refused it: 403 Forbidden"},
-		"no token": {&delegation{err: &machinetoken.DelegationError{Status: http.StatusBadRequest, Code: "invalid_scope"}},
+		"no token": {&delegation{err: &machinetoken.DelegationError{Status: http.StatusBadRequest, Code: invalidScope}},
 			http.StatusOK, "refused this bot a token for that, so nothing was done"},
 		"garam away": {&delegation{err: &machinetoken.DelegationError{Status: http.StatusServiceUnavailable}},
 			http.StatusOK, "could not be reached, so nothing was done"},

@@ -2137,14 +2137,21 @@ hub decides is how a bot reaches them:
   happened, what it links and whether it waits for the bot, and
   `mark_notices_read` marks them. They are answered whether the bot's
   Cowork is on or off, read when the bot looks and at no other time, so
-  none starts a task. A registered bot's are `listBotInbox`'s without
-  the mail's rows, marked through `markBotInbox`, with a delegated token
-  for `iam:task.read`. A personal bot's are what its owner's pages tell
-  it and, once the tasks have moved, the rows of the personal tasks in
-  place of what the task pages told (`inbox.Tasks` read as the bot); it
+  none starts a task. At most 50 are answered, those that wait for the
+  bot kept before the others. A registered bot's are `listBotInbox`'s,
+  without the rows of the mail that is listed as mail, so an email's row
+  stays, read over at most three pages and marked through
+  `markBotInbox`. It reads them with a delegated token for
+  `iam:task.read` and `iam:document.read`, the latter for the words of a
+  page's row, and with the former alone where it is given no such token.
+  Each says where its sender stands as the platform does. A personal
+  bot's are what its owner's pages tell it and, once the tasks have
+  moved, the rows of the personal tasks it is in now, in place of what
+  the pages that became them told (`inbox.Tasks` read as the bot); it
   marks those in `inbox_marks` under its own key, and the move starts
   read what does not wait for it. The words of a row of a personal task
-  or page are held from its bot as those of a list are.
+  or page are held from its bot as those of a list are, a line by who
+  wrote it: a row of an answer says the question answered.
 
 ## Organizations
 

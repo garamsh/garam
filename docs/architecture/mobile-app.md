@@ -466,7 +466,10 @@ again. It links to no PC, and says so on Home and Chat.
   comment or its organization's page, and opening it marks it read; a
   row of a kind the build does not know draws its title alone and opens
   nothing. News is counted only where every page was read. The header
-  leads to every task.
+  leads to every task. The phone adds the person's own tasks to the
+  number itself; **decided, not built:** the number is the server's,
+  with what waits on the PCs
+  ([ADR-0499](./adr/0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)).
 - **A held line is put off or finished** (`lib/inbox/line_actions.dart`):
   until tomorrow or next week at nine by the phone's clock, moved to
   done, or marked unread. A line with an open question, or for an

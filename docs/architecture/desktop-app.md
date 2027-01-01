@@ -403,7 +403,9 @@ assigned or answer for,
 ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
 The core joins garam's with the PC's own, a task's question is a row
 of its task and a chat's card a row of its own, and the menu counts
-what is the person's turn. A row is what came and does not change: it
+what is the person's turn, which is to be the lines that group lists
+([ADR-0499](./adr/0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)). A row is what came and does
+not change: it
 is answered once, by a button or one line, and holds no comments. A task
 has a screen that is no page, with its comments, and its links drawn as
 previews. The desktop and the phone alone have these screens; what they

@@ -2036,7 +2036,9 @@ hub decides is how a bot reaches them:
   reviews, is in the first, by its rows or, where it has none, by the
   task itself, so beginning one, setting it to wait on something outside
   or putting its row away does not take it from the list; one put off
-  stays off until its time. The menu's number still counts rows alone.
+  stays off until its time. The menu's number still counts rows alone;
+  **decided, not built:** it is the number of lines listed there
+  ([ADR-0499](./adr/0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)).
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves
   too

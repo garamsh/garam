@@ -100,12 +100,12 @@ func TestStartGiven_GoesOnInTheConversationOfItsThing(t *testing.T) {
 func TestStartGiven_AnAnsweredCallOfTheOwnersChatIsATurnOfIt(t *testing.T) {
 	h := newHub(t)
 	chat := h.turn(t, "mira", "pay it", "I asked").Conversation
-	h.startGiven(t, "g1", message.GivenWork{Calls: 1, Owners: true})
+	h.startGiven(t, "g1", message.GivenWork{Calls: []string{"c-1"}, Owners: true})
 
 	given := h.answer(t, message.Message{ID: "g1", Recipient: "mira"}, "Paid.")
 
 	assert.Equal(t, chat, given.Conversation)
-	assert.Contains(t, given.Content, "1 call that you asked a person for was answered")
+	assert.Contains(t, given.Content, "1 call that you asked a person for was answered: c-1. Read how each ended with read_connection_call")
 	assert.NotContains(t, given.Content, "pay it", "the engine holds the chat itself")
 	said := h.said(t)
 	assert.Equal(t, [3]string{"mira", "Paid.", ""}, said[len(said)-1])
@@ -256,7 +256,7 @@ func TestDeliver_GivenWorkThePCCutOffIsNotDoneAgainByItself(t *testing.T) {
 func TestSend_AgainBeginsNoGivenWork(t *testing.T) {
 	r := &told{}
 	h := hubOfRuns(t, r)
-	h.startGiven(t, "g1", message.GivenWork{Calls: 1, Owners: true})
+	h.startGiven(t, "g1", message.GivenWork{Calls: []string{"c-1"}, Owners: true})
 	h.end(t, "mira", "g1", v1alpha1.OutcomeFailed)
 
 	again, err := h.Send(t.Context(), message.Draft{
@@ -272,7 +272,7 @@ func TestSend_AgainBeginsNoGivenWork(t *testing.T) {
 
 func TestFollowing_OfGivenWorkIsTheOwners(t *testing.T) {
 	h := newHub(t)
-	h.startGiven(t, "g1", message.GivenWork{Calls: 1, Owners: true})
+	h.startGiven(t, "g1", message.GivenWork{Calls: []string{"c-1"}, Owners: true})
 	turn, err := h.Turn(t.Context(), "g1")
 	require.NoError(t, err)
 

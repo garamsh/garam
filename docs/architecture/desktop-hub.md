@@ -2519,8 +2519,10 @@ hub decides is how a bot reaches them:
   - What the service answered is outside words. The turn is marked
     before the bot is given them, and where it cannot be marked in time
     the bot is told only how the call ended.
-  - A call that waits for a person is answered as not made yet. What came
-    of it reaches the bot in no turn of its own yet.
+  - A call that waits for a person is answered as not made yet, with its
+    ID. The turn that begins once it was answered names it again, and
+    `read_connection_call` reads there how it ended. Every bot that is in
+    a run is served that tool.
   - A garam-server from before these tools gives a bot none, and changes
     nothing else.
 - A registered bot uses its organization's app connections through

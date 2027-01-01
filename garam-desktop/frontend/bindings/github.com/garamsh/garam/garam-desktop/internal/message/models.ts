@@ -397,12 +397,16 @@ export interface GivenWork {
     "on"?: string;
 
     /**
-     * Changes and Comments count what happened to it, and Calls the
-     * answered calls of a tool of the organization.
+     * Changes and Comments count what happened to it.
      */
     "changes"?: number;
     "comments"?: number;
-    "calls"?: number;
+
+    /**
+     * Calls are garam's IDs of the answered calls of a tool of the
+     * organization.
+     */
+    "calls"?: string[] | null;
 
     /**
      * Conversation is garam's name for the conversation it goes on in.

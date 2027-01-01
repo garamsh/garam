@@ -41,6 +41,8 @@ type Row struct {
 	Move string
 	// Mentioned says the comment it is of mentions the bot.
 	Mentioned bool
+	// Call is garam's ID of the call, of a row of one.
+	Call string
 	// Outside says outside words are in it.
 	Outside bool
 	// From is the GRN of who did it, empty where garam names none, and
@@ -59,6 +61,9 @@ const (
 // character in it.
 var link = regexp.MustCompile(`^grn:[A-Za-z0-9._~:/-]{1,300}$`)
 
+// callID is an ID of a call a bot can be told of.
+var callID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+
 // starts says whether a bot may be started on r. Outside words start
 // nothing: a person confirms the task that holds them first. What was
 // answered of the bot's own calls goes on with what it was at.
@@ -67,7 +72,7 @@ func (r Row) starts() bool {
 	case !link.MatchString(r.Link):
 		return false
 	case r.Of == OfCall:
-		return true
+		return callID.MatchString(r.Call)
 	case r.Outside:
 		return false
 	case r.Of == OfMove:
@@ -151,7 +156,9 @@ func (t thing) maybeOf(owner string) bool {
 func (t thing) work(conversation string) message.GivenWork {
 	w := message.GivenWork{Conversation: conversation}
 	if t.calls() {
-		w.Calls = len(t.rows)
+		for _, r := range t.rows {
+			w.Calls = append(w.Calls, r.Call)
+		}
 		return w
 	}
 	w.Thing, w.On = t.rows[0].Link, message.GivenTask

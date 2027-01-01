@@ -79,7 +79,7 @@ func givenRow(r platformsdk.InboxRow) (givenwork.Row, bool) {
 	case r.Of.Type == platformsdk.InboxOfComment:
 		out.Of, out.Mentioned = givenwork.OfComment, r.Of.Mentioned != nil && *r.Of.Mentioned
 	case r.Kind == platformsdk.InboxEvent && r.Of.Type == platformsdk.InboxOfCall:
-		out.Of = givenwork.OfCall
+		out.Of, out.Call = givenwork.OfCall, r.Of.Id
 	default:
 		return givenwork.Row{}, false
 	}

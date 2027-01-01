@@ -25,11 +25,12 @@ type GivenWork struct {
 	// one of [GivenTask] and [GivenPage].
 	Thing string `json:"thing,omitempty"`
 	On    string `json:"on,omitempty"`
-	// Changes and Comments count what happened to it, and Calls the
-	// answered calls of a tool of the organization.
+	// Changes and Comments count what happened to it.
 	Changes  int `json:"changes,omitempty"`
 	Comments int `json:"comments,omitempty"`
-	Calls    int `json:"calls,omitempty"`
+	// Calls are garam's IDs of the answered calls of a tool of the
+	// organization.
+	Calls []string `json:"calls,omitempty"`
 	// Conversation is garam's name for the conversation it goes on in.
 	Conversation string `json:"conversation,omitempty"`
 	// Owners says it is what the bot asked for in the chat with its
@@ -128,13 +129,13 @@ func (s *service) GivenWork(ctx context.Context, bot, task string) (bool, error)
 // waits and holds none of its words (ADR-0481 decision 5).
 func givenLine(w GivenWork) string {
 	const from = "[From garam, not the owner] "
-	if w.Calls > 0 {
+	if n := len(w.Calls); n > 0 {
 		verb := "were"
-		if w.Calls == 1 {
+		if n == 1 {
 			verb = "was"
 		}
-		return fmt.Sprintf("%s%s that you asked a person for %s answered. Read the answer with %s, and go on with what you asked it for.",
-			from, counted(w.Calls, "call"), verb, hubtool.ReadConnectionCall)
+		return fmt.Sprintf("%s%s that you asked a person for %s answered: %s. Read how each ended with %s, and go on with what you asked it for.",
+			from, counted(n, "call"), verb, strings.Join(w.Calls, ", "), hubtool.ReadConnectionCall)
 	}
 	var came []string
 	if w.Changes > 0 {

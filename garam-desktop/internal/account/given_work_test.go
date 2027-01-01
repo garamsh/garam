@@ -79,7 +79,7 @@ func TestGiven_AnswersTheRowsThatMayStartTheBot(t *testing.T) {
 		},
 		"an answered call": {
 			map[string]any{"kind": "event", "of": map[string]any{"type": "call", "id": "q1"}},
-			[]givenwork.Row{{ID: "n1", Link: "grn:acme/iam/task/t1", Of: givenwork.OfCall, From: kimGRN, At: at}},
+			[]givenwork.Row{{ID: "n1", Link: "grn:acme/iam/task/t1", Of: givenwork.OfCall, Call: "q1", From: kimGRN, At: at}},
 		},
 		"one that started the bot":           {map[string]any{"started": true}, nil},
 		"one of a garam that starts nothing": {map[string]any{"started": nil}, nil},

@@ -137,12 +137,20 @@ func (p *Program) daemonMark() string { return p.Holder.Work + ".answered" }
 // looks whether the Linux runs has its disk locked for a moment.
 func (p *Program) start(ctx context.Context, which func() (update.LinuxSystem, error), how try) (answered bool, err error) {
 	again, anew := true, how.replace
+	// A system that once did not start may be what cannot read the disk of
+	// the logins, and has none put aside.
+	suspect := false
+	asked := func() (update.LinuxSystem, error) {
+		got, err := which()
+		suspect = got.DidNotStart
+		return got, err
+	}
 	for {
-		answered, err = p.once(ctx, which, how)
+		answered, err = p.once(ctx, asked, how)
 		switch {
 		case ctx.Err() != nil || !errors.Is(err, ErrNotStarted):
 			return answered, err
-		case anew && errors.Is(err, ErrLogins):
+		case anew && !suspect && errors.Is(err, ErrLogins):
 			p.Holder.Log.Warn("the disk of the logins is put aside, and the person signs in again on a new one")
 			if err := p.changes(ctx, p.newLogins); err != nil {
 				return false, err

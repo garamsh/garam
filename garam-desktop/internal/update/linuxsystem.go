@@ -109,6 +109,9 @@ type LinuxSystem struct {
 
 	// Passed is why a newer system on the PC was passed over for this one.
 	Passed error
+	// DidNotStart is one that once did not start, whatever the list and the
+	// app were then.
+	DidNotStart bool
 
 	// name is its folder among the systems, and number that of its list.
 	name   string
@@ -612,7 +615,7 @@ var errFailedBefore = errors.New("it did not start when it was last tried")
 
 // newest is the newest system here whose list has the number most, or a
 // lower one. One that is not the one signed gives way to the one before,
-// and so does one that did not start, while there is another.
+// and so does one that did not start, while there is another that may.
 func (s *LinuxSystems) newest(most int64) (LinuxSystem, error) {
 	keys, err := s.keys()
 	if err != nil {
@@ -648,17 +651,23 @@ func (s *LinuxSystems) newest(most int64) (LinuxSystem, error) {
 		}
 	}
 	slices.SortFunc(here, func(a, b found) int { return cmp.Compare(b.number, a.number) })
-	var passed error
+	// tooOld is kept apart: beside another reason it does not say that there
+	// is nothing to start.
+	var passed, tooOld error
 	try := func(f found) (LinuxSystem, error, bool) {
 		got, err := s.check(filepath.Join(s.folder, f.name), latest.Oldest, keys)
 		if err == nil {
-			got.Passed = passed
+			got.Passed = cmp.Or(passed, tooOld)
 			return got, nil, true
 		}
-		if !errors.Is(err, ErrChanged) {
-			return LinuxSystem{}, cmp.Or(passed, err), true
+		switch {
+		case errors.Is(err, ErrTooOld):
+			tooOld = cmp.Or(tooOld, err)
+		case errors.Is(err, ErrChanged):
+			passed = cmp.Or(passed, err)
+		default:
+			return LinuxSystem{}, errors.Join(passed, err), true
 		}
-		passed = cmp.Or(passed, err)
 		return LinuxSystem{}, nil, false
 	}
 	for _, f := range here {
@@ -678,7 +687,10 @@ func (s *LinuxSystems) newest(most int64) (LinuxSystem, error) {
 			return got, err
 		}
 	}
-	return LinuxSystem{}, cmp.Or(passed, unread, error(ErrNoSystem))
+	if why := cmp.Or(passed, unread); why != nil && tooOld != nil {
+		return LinuxSystem{}, fmt.Errorf("%w, and the one before: %v", why, tooOld) //nolint:errorlint // see tooOld
+	}
+	return LinuxSystem{}, cmp.Or(passed, unread, tooOld, error(ErrNoSystem))
 }
 
 // latest is the list that was kept last. One that is numbered below a list
@@ -728,6 +740,9 @@ func (s *LinuxSystems) check(dir, oldest string, keys openpgp.EntityList) (Linux
 		return LinuxSystem{}, fmt.Errorf("%w: %w", ErrChanged, err)
 	}
 	system := LinuxSystem{System: filepath.Join(dir, systemFile), CommandLine: string(bytes.TrimSpace(line)), Snapshot: l.Snapshot, name: filepath.Base(dir), number: l.Number}
+	// A mark that cannot be looked at counts as one.
+	_, err = os.Lstat(filepath.Join(dir, failedName))
+	system.DidNotStart = !errors.Is(err, fs.ErrNotExist)
 	for name, at := range map[string]*string{kernelFile: &system.Kernel, initrdFile: &system.Initrd} {
 		f, err := s.private(filepath.Join(dir, name), files[name])
 		if err != nil {

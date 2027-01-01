@@ -6,6 +6,10 @@ mask() {
 	test -z "$1" || echo "::add-mask::$1"
 }
 
+# holder_in_app is where the program that holds garam's Linux lies in the
+# app, as a login item does.
+holder_in_app=Contents/Library/LoginItems/garam-linux-holder.app
+
 # only_garam fails where the bundle at $1 holds a link, or a file that is
 # not one of garam's own or the text of a licence: no other company's
 # program ships in the app.
@@ -19,6 +23,11 @@ only_garam() {
 			-e ./Contents/Resources/garam.icns \
 			-e ./Contents/Resources/licenses/purego.txt \
 			-e ./Contents/Resources/licenses/vz.txt \
+			-e ./Contents/embedded.provisionprofile \
+			-e "./$holder_in_app/Contents/Info.plist" \
+			-e "./$holder_in_app/Contents/MacOS/garam-linux-holder" \
+			-e "./$holder_in_app/Contents/embedded.provisionprofile" \
+			-e "./$holder_in_app/Contents/_CodeSignature/CodeResources" \
 			-e ./Contents/_CodeSignature/CodeResources) || true
 	test -z "$others" || fail "the app holds files that are not garam's: $others"
 }

@@ -2,6 +2,13 @@ import {
   CoworkTaskService,
   WorkTaskService,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import { telling } from "./tasks";
+
+// A call that changes what is counted of the tasks.
+const told =
+  <A extends unknown[], R>(call: (...args: A) => Promise<R>) =>
+  (...args: A) =>
+    telling(call(...args));
 
 // The tasks of garam's own records (ADR-0475) as the core answers them.
 // Which bots a task may be given to is still asked of the Cowork tasks'
@@ -9,12 +16,12 @@ import {
 export const workTaskCalls = {
   list: WorkTaskService.List,
   task: WorkTaskService.Task,
-  create: WorkTaskService.Create,
-  move: WorkTaskService.Move,
-  setDue: WorkTaskService.SetDue,
-  answer: WorkTaskService.Answer,
-  comment: WorkTaskService.Comment,
-  remove: WorkTaskService.Delete,
+  create: told(WorkTaskService.Create),
+  move: told(WorkTaskService.Move),
+  setDue: told(WorkTaskService.SetDue),
+  answer: told(WorkTaskService.Answer),
+  comment: told(WorkTaskService.Comment),
+  remove: told(WorkTaskService.Delete),
   link: WorkTaskService.Link,
   give: WorkTaskService.Give,
   share: WorkTaskService.Share,

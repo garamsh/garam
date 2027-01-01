@@ -12,6 +12,7 @@ import type * as inbox from "../../bindings/github.com/garamsh/garam/garam-deskt
 import type * as worktask from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/worktask";
 import type { WorkTaskCalls } from "../core/workTasks";
 import { type HubCore, OWNER } from "../core/hub";
+import { telling } from "../core/tasks";
 import { call } from "../cowork/coworkRefusal";
 import type { Application } from "./applications";
 
@@ -39,7 +40,7 @@ export interface ArrivalsCalls {
 
 export const myInboxCalls = {
   list: MyInboxService.List,
-  mark: MyInboxService.Mark,
+  mark: (marks: inbox.Marks) => telling(MyInboxService.Mark(marks)),
 };
 
 // What a row of a thing that waits on this PC is headed by where the

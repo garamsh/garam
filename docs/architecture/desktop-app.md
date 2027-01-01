@@ -103,9 +103,11 @@ answered, or did not, no count of it or of who is in no team is given.
 Bots that could not be read are said, and the teams are drawn without
 their names. Teams whose parents lead back to them are drawn at the top,
 where they can be moved. Whether the dashboard or the list was chosen is
-kept on the PC. What a person is on is read from the tasks of the Inbox,
-which are those that name the viewer: no route reads an organization's
-tasks, so a person shown with none may still be doing some.
+kept on the PC. What a person is on is read from the viewer's list
+of tasks, which holds those that name them: a person shown with none may
+still be doing some. "Give a task" opens the window every task is made
+in, on the first of the team, its contact first, who may be given one,
+and else on the person themself.
 Who may change a team is the platform's answer, which the screen says
 where it refuses. The administration has no menu: its screens are Settings',
 and the requests of bots to register are answered in the Inbox's
@@ -265,15 +267,17 @@ replies to it, which takes the mark off, and to a bot of this PC it
 keeps the original's body, automation and author, so an automation's
 allowed tools still hold.
 A message's menu makes a task from it
-([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)):
-the draft is kept on this PC until it is sent, and the task is drawn
-under the message as a card that opens the shared small window. A
-personal task names the message as its `origin` and is found by it
-again; an organization's gets none, since only this PC keeps the message,
-so this PC keeps the message and the page's ID, never a title, with what
-is unsent. A card in sight that the list does not read is read again as
-the screen polls: one the person may no longer open shows no title, one
-made a moment ago included.
+([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md))
+in the window every task is made in, the task screens' own, with the
+message's first line as its title and its words as its text. The window
+holds what was written while the chat is open. The task is drawn under
+the message as a card of its stage, title and assignee, read again as
+the screen polls, which opens the task's screen; one the person may not
+read says that alone. A task names the message as its `origin`, but for
+an organization's task made from a message only this PC keeps, which
+names none. A personal task is found again by its `origin`; for an
+organization's, this PC keeps the message and the task's ID, never a
+title, and one it could not keep is said.
 An automation's form, on This computer and on a bot's profile, has "When a
 request comes in" beside its schedules
 ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)):
@@ -307,9 +311,9 @@ whoever gave it where it was given to them, and whoever has it where they
 gave it. A
 comment being written keeps the box at the foot when a question comes,
 which then takes its answer under its own buttons. The
-Inbox's row of the menu counts the tasks that are the person's turn and
-the held tasks and comments, read again as one is answered, moved or
-decided.
+Inbox's row of the menu counts the lines under the Inbox's "your turn",
+from the same read, and says "+" where a part of it was not read; it is
+read again every half minute and as a task or a row is changed here.
 Notifications holds what needs the person
 (the applications to register a bot that a bot asks to send, ADR-0335,
 grant requests, held mails, held tasks and comments), then the

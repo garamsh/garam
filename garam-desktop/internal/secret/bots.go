@@ -149,19 +149,24 @@ func (s *service) TakeBack(ctx context.Context, id, bot string) error {
 	}
 	s.end(id, bot)
 	dropped, dropErr := s.gateway.Drop(ctx, id, bot)
+	// What the bot's workers were lent of it goes with it.
+	lentErr := s.dropLent(ctx, id, bot)
 	if dropped && dropErr == nil {
 		delete(s.given, use{bot: bot, secret: id})
-		return nil
+		if lentErr == nil {
+			return nil
+		}
 	}
 	if dropErr != nil {
 		// The sync takes it out, and is tried again until it did.
 		s.given[use{bot: bot, secret: id}] = true
 	}
+	dropErr = joined(dropErr, lentErr)
 	// Another bot's copy left out is no failure of taking this one's back,
 	// nor is a locked keyring where this app gave the gateway no copy yet:
 	// Drop then had it forget all that it held.
 	_, err := s.sync(ctx)
-	if dropErr == nil && errors.Is(err, ErrKeyringLocked) {
+	if dropErr == nil && errors.Is(err, ErrKeyringLocked) && !errors.Is(err, errStayed) {
 		return nil
 	}
 	return err

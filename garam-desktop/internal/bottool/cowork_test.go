@@ -4,20 +4,24 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
-
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/hubtool"
+	"github.com/garamsh/garam/bot/api/tasktool"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
+	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
 
 // personalCowork is a bot of the owner's tools over a personal Cowork
@@ -253,4 +257,37 @@ func TestCowork_RecallSaysWhereSomeOfTheMemoryIsNotHere(t *testing.T) {
 			assert.Equal(t, left, strings.HasSuffix(recalled.Text, bottool.LeftMemoryNote))
 		})
 	}
+}
+
+// askedTasks fails every read of questions and counts them.
+type askedTasks struct {
+	orgTasks
+	asked int
+}
+
+func (a *askedTasks) Questions(context.Context, string, string) ([]tasktool.Question, error) {
+	a.asked++
+	return nil, errors.New("no such task")
+}
+
+// TestCowork_AnOrganizationsPageIsReadWithNoQuestion holds that a
+// registered bot's read of a page asks its tasks for no question, though
+// the body still holds a line of one.
+func TestCowork_AnOrganizationsPageIsReadWithNoQuestion(t *testing.T) {
+	_, store, _ := personalCowork(t)
+	page, err := store.CreateNode(t.Context(), participant.OwnerID, document.NodeDraft{
+		Name: "Plan", Type: document.NodePage, Body: new("The plan.\n\n[](question:q1)"),
+	})
+	require.NoError(t, err)
+	tasks := &askedTasks{}
+	s := bottool.NewService(&messages{}, twoBots{}, newDocuments(), newBoard(),
+		bottool.Coworks{Organization: bottool.PersonalCowork{Nodes: store}, OrganizationTasks: tasks},
+		&servers{}, nil, always)
+
+	read := s.Call(t.Context(), call(hubtool.ReadNode, `{"id":"`+page.ID+`"}`))
+
+	require.False(t, read.Failed, read.Text)
+	assert.Contains(t, read.Text, "The plan.")
+	assert.NotContains(t, read.Text, "could not be read")
+	assert.Zero(t, tasks.asked)
 }

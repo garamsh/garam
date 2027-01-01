@@ -889,6 +889,7 @@ function Screens({ core }: { core: Core }) {
                               .then(readOrganizations, readOrganizations),
                         )
                       }
+                      listOpened={() => void readOrganizations()}
                       join={() =>
                         enter(screenOf("settings"), {
                           drill: true,

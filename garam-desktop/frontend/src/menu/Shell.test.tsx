@@ -1030,6 +1030,36 @@ test("reads a role that could not be read again on coming back to the window", a
   expect(consoleRow()).not.toBeNull();
 });
 
+test("reads the organizations again when their list is opened", async () => {
+  const core = stubCore(organizationsOf(orgs, "o1"));
+  const organizations = vi.fn(core.organizations);
+  await show({ ...core, organizations });
+  await act(async () => {});
+  const before = organizations.mock.calls.length;
+
+  fireEvent.keyDown(
+    screen.getByRole("button", { name: /switch organization$/ }),
+    { key: "Enter" },
+  );
+  await act(async () => {});
+
+  expect(organizations.mock.calls.length).toBe(before + 1);
+});
+
+test("reads the organizations again when the window shows again", async () => {
+  const core = stubCore(organizationsOf(orgs, "o1"));
+  const organizations = vi.fn(core.organizations);
+  await show({ ...core, organizations });
+  await act(async () => {});
+  const before = organizations.mock.calls.length;
+
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+
+  expect(organizations.mock.calls.length).toBe(before + 1);
+});
+
 const consoleRow = () =>
   screen.queryByRole("button", { name: "Garam Console" });
 

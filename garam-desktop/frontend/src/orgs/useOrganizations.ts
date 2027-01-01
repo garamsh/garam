@@ -62,8 +62,17 @@ export function useOrganizations(
       void readOrganizations();
       setAsked((n) => n + 1);
     };
+    // A window brought back up may be told it shows and not that it
+    // has the focus.
+    const shown = () => {
+      if (document.visibilityState === "visible") read();
+    };
     window.addEventListener("focus", read);
-    return () => window.removeEventListener("focus", read);
+    document.addEventListener("visibilitychange", shown);
+    return () => {
+      window.removeEventListener("focus", read);
+      document.removeEventListener("visibilitychange", shown);
+    };
   }, [readOrganizations]);
   useEffect(() => {
     if (!screenOrgId) return;

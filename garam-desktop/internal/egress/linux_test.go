@@ -51,20 +51,27 @@ func inLinux(t *testing.T, linux string, instead ...func() bridge.Target) (f bri
 	t.Cleanup(egress.LinuxAt(egresssocket.Sockets(linux)))
 	t.Cleanup(egress.ReleaseIs("")) // what the tests' gateway says of itself
 	f = bridge.Folder(gatewayDir(t))
+	return f, joined(t, f, bridge.Socket(egresssocket.Control(linux)), take)
+}
+
+// joined joins the app's folder f to a Linux that answers for its gateway
+// by gateway and takes lists by take, and answers what cuts the bridge.
+func joined(t *testing.T, f bridge.Folder, gateway, take bridge.Target) (cut func()) {
+	t.Helper()
 	quiet := slog.New(slog.DiscardHandler)
 	pc, there := net.Pipe()
-	joined := make(chan *bridge.Bridge, 1)
+	ends := make(chan *bridge.Bridge, 1)
 	go func() {
 		b, err := bridge.Join(context.Background(), there, bridge.Linux, map[string]bridge.Target{
-			bridge.Egress: bridge.Socket(egresssocket.Control(linux)),
+			bridge.Egress: gateway,
 			bridge.Lists:  take,
 		}, quiet)
 		assert.NoError(t, err)
-		joined <- b
+		ends <- b
 	}()
 	b, err := bridge.Join(t.Context(), pc, bridge.PC, f.Targets(), quiet)
 	require.NoError(t, err)
-	end := <-joined
+	end := <-ends
 	require.NotNil(t, end)
 	offered := make(chan struct{})
 	go func() { defer close(offered); assert.NoError(t, b.Offer(context.Background(), f)) }()
@@ -72,7 +79,71 @@ func inLinux(t *testing.T, linux string, instead ...func() bridge.Target) (f bri
 	t.Cleanup(cut)
 	require.Eventually(t, func() bool { _, err := os.Stat(f.Egress()); return err == nil }, 5*time.Second, 10*time.Millisecond)
 	require.Eventually(t, func() bool { return f.Remove(t.Context(), "models-listed") == nil }, 5*time.Second, 10*time.Millisecond)
-	return f, cut
+	return cut
+}
+
+// The bridge has the gateway of garam's Linux end once the app has been
+// gone for its lease, and the same app, back, gives its table to the one
+// that started in its place.
+func TestInLinux_GivesItsTableAgainOnceTheBridgeEndedTheGateway(t *testing.T) {
+	linux, copied := gatewayDir(t), gatewayDir(t)
+	require.NoError(t, os.MkdirAll(egresssocket.Sockets(linux), 0o700))
+	t.Cleanup(egress.LinuxAt(egresssocket.Sockets(linux)))
+	t.Cleanup(egress.ReleaseIs(""))
+	f := bridge.Folder(gatewayDir(t))
+	var mu sync.Mutex
+	stopGateway := sluiceIn(t, linux)
+	var ended atomic.Int32
+	// What the bridge's command does: the manager starts the gateway again.
+	lease := bridge.NewLease(t.Context(), time.Second, func(context.Context) error {
+		mu.Lock()
+		defer mu.Unlock()
+		stopGateway()
+		stopGateway = sluiceIn(t, linux)
+		ended.Add(1)
+		return nil
+	}, slog.New(slog.DiscardHandler))
+	gateway := lease.Hold(bridge.Socket(egresssocket.Control(linux)))
+	files := bridge.Files(t.TempDir(), egresssocket.Sockets(linux))
+	cut := joined(t, f, gateway, files)
+
+	l, err := egress.NewLinux(copied, f, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	g := egress.NewInLinux(copied, f, confirmed)
+	key := modelKey("ann")
+	ups := make(chan bool, 8)
+	ctx, stop := context.WithCancel(t.Context())
+	kept := make(chan struct{})
+	go func() {
+		defer close(kept)
+		l.Keep(ctx, func(ctx context.Context, again bool) {
+			_, err := g.Set(ctx, []secret.Copy{key}, nil)
+			assert.NoError(t, err)
+			ups <- again
+		})
+	}()
+	t.Cleanup(func() { stop(); <-kept })
+	next := func() bool {
+		select {
+		case again := <-ups:
+			return again
+		case <-time.After(20 * time.Second):
+			t.Fatal("no table was given")
+			return false
+		}
+	}
+	assert.False(t, next())
+	time.Sleep(2500 * time.Millisecond)
+	require.Zero(t, ended.Load(), "ended with its app there")
+
+	cut()
+	require.Eventually(t, func() bool { return ended.Load() == 1 }, 20*time.Second, 10*time.Millisecond)
+	time.Sleep(2500 * time.Millisecond)
+	require.EqualValues(t, 1, ended.Load(), "ended over and over with no app")
+	joined(t, f, gateway, files)
+	assert.True(t, next())
+	code, said := ask(t, linux, "ann", key.Binding.Gateway, key.Binding.Placeholder)
+	assert.Equal(t, http.StatusBadGateway, code, said)
 }
 
 // The daemon of garam's Linux reads there what the app says on the PC, and

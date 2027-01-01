@@ -38,6 +38,9 @@ type WorkTaskService struct {
 	move PersonalMove
 	// errands runs this PC's, and is nil where it runs none.
 	errands Errands
+	// names is what a signed-in owner is called, and nil where nobody
+	// signs in.
+	names *OwnName
 }
 
 // PersonalMove is how far the personal tasks' move off the pages is.
@@ -55,6 +58,11 @@ type WorkTaskOption func(*WorkTaskService)
 // once, rather than at garam's next answer.
 func WithWorkErrands(errands Errands) WorkTaskOption {
 	return func(s *WorkTaskService) { s.errands = errands }
+}
+
+// WithOwnName has the owner called by the name they are signed in under.
+func WithOwnName(names *OwnName) WorkTaskOption {
+	return func(s *WorkTaskService) { s.names = names }
 }
 
 // NewWorkTaskService returns the service. It answers no personal task
@@ -114,6 +122,15 @@ func (s *WorkTaskService) List(ctx context.Context, done bool) (worktask.List, e
 	}
 	worktask.Sort(out.Tasks, done)
 	return out, nil
+}
+
+// OwnName is what the owner is called where that is not this PC's
+// account's name, for the list of whom a task of theirs may go to.
+func (s *WorkTaskService) OwnName(ctx context.Context) string {
+	if s.names == nil {
+		return ""
+	}
+	return s.names.Nickname(ctx)
 }
 
 // FromChat answers the personal tasks made from a message of a chat,

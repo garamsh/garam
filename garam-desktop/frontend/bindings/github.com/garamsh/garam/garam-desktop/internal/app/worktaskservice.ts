@@ -87,6 +87,14 @@ export function Move(space: string, id: string, d: worktask$0.MoveDraft): $Cance
 }
 
 /**
+ * OwnName is what the owner is called where that is not this PC's
+ * account's name, for the list of whom a task of theirs may go to.
+ */
+export function OwnName(): $CancellablePromise<string> {
+    return $Call.ByID(4125931680);
+}
+
+/**
  * SetDue sets the day a task is due, over the version of it the person
  * read. An empty due takes it off.
  */

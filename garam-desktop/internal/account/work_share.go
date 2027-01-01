@@ -90,7 +90,8 @@ func (c *Client) OrgWorkGive(ctx context.Context, org, id, errand, bot, over str
 
 // OrgWorkShare lets the assignee of an organization's task edit one page
 // it links (ADR-0475 decision 14). The share is Cowork's own, with the
-// page alone, and the shares the page has stay. assignee is the one the
+// page alone, and the shares the page has stay as they are. One who
+// reads the page by a share already keeps what that share reaches. assignee is the one the
 // person was shown; a task that is another's by now shares nothing.
 func (c *Client) OrgWorkShare(ctx context.Context, org, id, link, assignee string) error {
 	page, err := grn.Parse(link)
@@ -118,12 +119,16 @@ func (c *Client) OrgWorkShare(ctx context.Context, org, id, link, assignee strin
 		return err
 	}
 	shares := make([]document.ShareDraft, 0, len(now.Shares)+1)
-	mine := document.ShareDraft{Recipient: assignee, Role: document.RoleEdit}
+	mine := document.ShareDraft{Recipient: assignee, Role: document.RoleEdit, PageOnly: true}
 	for _, s := range now.Shares {
-		if s.Recipient != mine.Recipient {
-			shares = append(shares, document.ShareDraft{Recipient: s.Recipient, Role: s.Role})
-		} else if s.Role == document.RoleEdit || s.Role == document.RoleManage {
+		switch {
+		case s.Recipient != mine.Recipient:
+			shares = append(shares, document.ShareDraft{Recipient: s.Recipient, Role: s.Role, PageOnly: s.PageOnly})
+		case s.Role == document.RoleEdit || s.Role == document.RoleManage:
 			return nil
+		default:
+			// The share they have keeps what it reaches; its role alone rises.
+			mine.PageOnly = s.PageOnly
 		}
 	}
 	_, err = c.SetOrgCoworkShares(ctx, org, page.Identifier, append(shares, mine), nil)

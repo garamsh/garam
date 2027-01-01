@@ -8909,7 +8909,7 @@ export interface paths {
          *
          *     `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
          *
-         *     An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+         *     An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
          *
          *     A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
          *

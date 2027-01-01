@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyPane } from "../components/empty-pane";
 import { Rows } from "../components/rows-loading";
 import { ScreenHead } from "../components/screen-head";
+import { useRetryAfter } from "../hooks/use-retry-after";
 import { OrgUnread } from "../inbox/org-filter";
 import { useRead } from "../skills/env";
 import { cn } from "../lib/class-names";
@@ -14,7 +15,14 @@ import type { MoveKind, TaskSummary, Unshared } from "./model";
 import { NewTask } from "./new-task";
 import type { TaskPort } from "./port";
 import { NO_NARROW } from "./rows";
+import { ReturnWindow } from "./return-window";
 import { useShare } from "./share";
+
+const UNREAD = {
+  failed: "taskPages.orgFailed",
+  old: "taskPages.orgOld",
+  moving: "taskPages.orgMoving",
+} as const;
 
 /**
  * The tasks of one organization (ADR-0475): the list, one task's own
@@ -36,7 +44,9 @@ export function TasksScreen({
   useEffect(() => port.subscribe?.(changed), [port, changed]);
   const load = useCallback(() => port.list(), [port]);
   const read = useRead(load, stamp);
+  useRetryAfter(read.data?.unread, changed);
   const [writing, setWriting] = useState(false);
+  const [returning, setReturning] = useState<TaskSummary>();
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<{ error: unknown }>();
   const [narrow, setNarrow] = useState(NO_NARROW);
@@ -74,8 +84,16 @@ export function TasksScreen({
   // A task given asks about the pages its assignee cannot read.
   const giving = (id: string, call: () => Promise<readonly Unshared[]>) =>
     act(id, () => call().then((pages) => share.ask(id, pages)));
-  const move = (one: TaskSummary, to: MoveKind, assignee?: string) =>
-    giving(one.id, () => port.move(one, to, assignee));
+  const move = (one: TaskSummary, to: MoveKind, assignee?: string) => {
+    // A task is handed back with why, which is written first.
+    if (to === "return") setReturning(one);
+    else giving(one.id, () => port.move(one, to, assignee));
+  };
+  const handBack = async (one: TaskSummary, note: string) => {
+    const pages = await port.move(one, "return", undefined, note);
+    share.ask(one.id, pages);
+    changed();
+  };
   const remove = (one: TaskSummary) =>
     act(
       one.id,
@@ -126,10 +144,7 @@ export function TasksScreen({
         {read.data?.unread.map((one) => (
           <OrgUnread
             key={one.id}
-            line={t(
-              one.why === "old" ? "taskPages.orgOld" : "taskPages.orgFailed",
-              { name: one.name },
-            )}
+            line={t(UNREAD[one.why], { name: one.name })}
             retry={t("taskPages.retry")}
             onRetry={read.reload}
           />
@@ -182,6 +197,11 @@ export function TasksScreen({
     <>
       {listed}
       {share.question}
+      <ReturnWindow
+        task={returning}
+        send={handBack}
+        close={() => setReturning(undefined)}
+      />
       {task && (
         <div
           ref={page}

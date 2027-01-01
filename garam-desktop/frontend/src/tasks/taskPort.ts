@@ -2,6 +2,7 @@ import type { Outcome } from "@garam/design/arrivals/model";
 import type {
   Sender,
   TaskDetail,
+  TaskRead,
   TaskSummary,
   Unshared,
 } from "@garam/design/task-pages/model";
@@ -11,6 +12,9 @@ import type * as worktask from "../../bindings/github.com/garamsh/garam/garam-de
 import type { Person } from "../core/coworkCore";
 import type { WorkTaskCalls } from "../core/workTasks";
 import { call } from "../cowork/coworkRefusal";
+
+// How often the tasks are read again.
+const EVERY = 15_000;
 
 // The shared task screens' port over one organization's tasks and the
 // person's own beside them (ADR-0475), or over their own alone where
@@ -134,6 +138,7 @@ export function taskPort(
       })),
       // A task of their own takes no organization's page, and their
       // bots are handed it by the assignee's menu.
+      redates: task.writes,
       writes: task.writes && !!task.org,
       givable: !!task.org && task.mayErrand === "yes" && !task.errand,
     };
@@ -148,12 +153,17 @@ export function taskPort(
       mine().catch(() => []),
     ]);
     const both = [open, done];
-    const unread: { id: string; name: string; why: "failed" }[] = [];
+    const unread: TaskRead["unread"][number][] = [];
     const state = both
       .flatMap((one) => one.orgs ?? [])
       .find((one) => one.org === org && one.state !== "read");
     if (org && (state || both.some((one) => one.orgsUnread)))
-      unread.push({ id: org, name: state?.name || orgName, why: "failed" });
+      unread.push({
+        id: org,
+        name: state?.name || orgName,
+        why: state?.state === "moving" ? "moving" : "failed",
+        retryAfter: state?.retryAfter,
+      });
     if (both.some((one) => one.locked || one.pcUnread || one.unopened))
       unread.push({ id: "personal", name: ownName, why: "failed" });
     return {
@@ -167,6 +177,11 @@ export function taskPort(
 
   return {
     beside: org ? orgName : undefined,
+    // Nothing tells this app of another's change, so it is read again.
+    subscribe: (changed) => {
+      const every = setInterval(changed, EVERY);
+      return () => clearInterval(every);
+    },
     list: () => {
       const reading = list();
       listing = reading;
@@ -182,16 +197,23 @@ export function taskPort(
         state: one.state as "read" | "hidden" | "off" | "unavailable",
         title: one.title || undefined,
       })),
-    move: async (task, move, to) =>
+    move: async (task, move, to, note) =>
       unshared(
         await call(
           calls.move(await spaceOf(task.id), task.id, {
             move,
             to,
+            note,
             over: read.get(task.id)?.over ?? "",
           }),
         ),
       ),
+    setDue: async (task, day) => {
+      const space = await spaceOf(task.id);
+      await call(
+        calls.setDue(space, task.id, day, read.get(task.id)?.version ?? 0),
+      );
+    },
     remove: async (task) => call(calls.remove(await spaceOf(task.id), task.id)),
     answer: async (task, question, answer) => {
       const space = await spaceOf(task.id);

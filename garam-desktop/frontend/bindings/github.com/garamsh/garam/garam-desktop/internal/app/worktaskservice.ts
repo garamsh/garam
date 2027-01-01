@@ -79,6 +79,14 @@ export function Move(space: string, id: string, d: worktask$0.MoveDraft): $Cance
 }
 
 /**
+ * SetDue sets the day a task is due, over the version of it the person
+ * read. An empty due takes it off.
+ */
+export function SetDue(space: string, id: string, due: string, version: number): $CancellablePromise<worktask$0.Task> {
+    return $Call.ByID(471485635, space, id, due, version);
+}
+
+/**
  * Share lets a task's assignee, the one shown to the person, edit one
  * page the task links.
  */

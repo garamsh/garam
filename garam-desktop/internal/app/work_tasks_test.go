@@ -16,8 +16,10 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"github.com/garamsh/garam/garam-desktop/internal/worktask"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/task"
 )
 
 // orgWork answers the organizations' open tasks with what it holds, or
@@ -144,6 +146,24 @@ func TestWorkTaskService_ListsBothSpacesAndActsOnAPersonalTask(t *testing.T) {
 	assert.Empty(t, kept)
 }
 
+func TestWorkTaskService_SetsAPersonalTasksDueOverTheVersionRead(t *testing.T) {
+	s := app.NewWorkTaskService(ownRecords(t), orgWork{}, movedTo{is: true})
+	made, err := s.Create(t.Context(), "", worktask.Draft{ID: "t1", Title: "pick"})
+	require.NoError(t, err)
+
+	dated, err := s.SetDue(t.Context(), "", "t1", "2027-01-08", made.Version)
+	require.NoError(t, err)
+	assert.Equal(t, "2027-01-08", dated.Due)
+	_, err = s.SetDue(t.Context(), "", "t1", "2027-01-09", made.Version)
+	require.Error(t, err, "a due date written since the version read")
+	_, err = s.SetDue(t.Context(), "", "t1", "soon", dated.Version)
+	require.Error(t, err, "what is no day")
+
+	cleared, err := s.SetDue(t.Context(), "", "t1", "", dated.Version)
+	require.NoError(t, err)
+	assert.Empty(t, cleared.Due)
+}
+
 func TestWorkTaskService_AnswersThePersonalPartWhereTheOrganizationsAreNotRead(t *testing.T) {
 	s := app.NewWorkTaskService(ownRecords(t), orgWork{err: errorx.New(errorx.KindUnavailable, "down")}, movedTo{is: true})
 	_, err := s.Create(t.Context(), "", worktask.Draft{ID: "t1", Title: "pick"})
@@ -190,4 +210,17 @@ func TestWorkTaskService_WakesTheErrandsForAGivenTaskAlone(t *testing.T) {
 			t.Errorf("%s: woken %d times, want %d", name, errands.times, want)
 		}
 	}
+}
+
+func TestWorkTaskService_RefusesADueDateOfAPersonalTaskTheOwnerDoesNotWrite(t *testing.T) {
+	records := ownRecords(t)
+	_, err := records.Store.Create(t.Context(), personaltask.Task{
+		ID: "t1", Title: "pick", Status: task.StatusPlanned, Assignee: "bot-a", RequestedBy: "bot-b",
+	})
+	require.NoError(t, err)
+	s := app.NewWorkTaskService(records, orgWork{}, movedTo{is: true})
+
+	_, err = s.SetDue(t.Context(), "", "t1", "2027-01-08", 1)
+
+	require.ErrorIs(t, err, task.ErrParty)
 }

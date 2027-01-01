@@ -18,13 +18,17 @@ export interface TaskPort {
   list(): Promise<TaskRead>;
   get(id: string): Promise<TaskDetail>;
   documents(task: TaskDetail): Promise<readonly LinkPreview[]>;
-  // `to` names the new assignee of `assign`. Giving a task, here and
-  // in `create` and `give`, answers the pages to ask about sharing.
+  // `to` names the new assignee of `assign`, and `note` says why of a
+  // `return`, which is refused without one. Giving a task, here and in
+  // `create` and `give`, answers the pages to ask about sharing.
   move(
     task: TaskSummary,
     move: MoveKind,
     to?: string,
+    note?: string,
   ): Promise<readonly Unshared[]>;
+  // The day as YYYY-MM-DD, empty to take it off.
+  setDue(task: TaskDetail, day: string): Promise<void>;
   remove(task: TaskSummary): Promise<void>;
   answer(task: TaskDetail, question: string, answer: Answer): Promise<void>;
   comment(task: TaskDetail, body: string): Promise<void>;

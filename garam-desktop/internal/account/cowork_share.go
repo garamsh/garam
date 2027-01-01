@@ -28,7 +28,11 @@ func sharesOf(drafts []document.ShareDraft, listedOnly *bool) platformsdk.Cowork
 		if role == "" {
 			role = platformsdk.CoworkShareComment
 		}
-		out.Shares = append(out.Shares, platformsdk.CoworkShareDraft{Recipient: d.Recipient, Role: &role})
+		share := platformsdk.CoworkShareDraft{Recipient: d.Recipient, Role: &role}
+		if d.PageOnly {
+			share.PageOnly = &d.PageOnly
+		}
+		out.Shares = append(out.Shares, share)
 	}
 	return out
 }

@@ -8,10 +8,14 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { OrgCoworkService } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import {
+  OrgCoworkService,
+  WorkTaskService,
+} from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { ShareRole } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import { Cowork } from "./Cowork";
 import { coworkCore, NodeType, type PageSharing } from "../core/coworkCore";
+import { workTaskCalls } from "../core/workTasks";
 import { coworkNode, fakeCowork } from "../testing/stubCowork";
 
 afterEach(cleanup);
@@ -83,6 +87,22 @@ test("the narrowing cannot be set before the sharing is read", async () => {
   expect(
     screen.getByRole("button", { name: /^Share/, hidden: true }).textContent,
   ).not.toMatch(/organization/i);
+});
+
+// A task's window may share the page the screen shows: a list read
+// before that would take the new share away as it is written.
+test("a page shared from a task's window is read again", async () => {
+  const read = vi
+    .spyOn(OrgCoworkService, "Sharing")
+    .mockResolvedValue({ ...held });
+  vi.spyOn(WorkTaskService, "Share").mockResolvedValue(undefined as never);
+  await openShare();
+  await waitFor(() => expect(read).toHaveBeenCalled());
+  read.mockClear();
+
+  await workTaskCalls.share("acme", "t1", "grn:acme/iam/document/p1", "Bob");
+
+  await waitFor(() => expect(read).toHaveBeenCalled());
 });
 
 test("a role changed alone says nothing of the narrowing", async () => {

@@ -11,7 +11,6 @@ import type { Word } from "../messages.en";
 import type { Port } from "./coworkPort";
 import { drawnPerson } from "./drawnPerson";
 import { useCommentEnv } from "./useCommentEnv";
-import { useTaskEnv } from "./useTaskEnv";
 
 // The person's own space is theirs: the core names its owner.
 export const OWNER = "owner";
@@ -31,7 +30,7 @@ export function useSpaceEnv({
   go,
   openLink,
 }: {
-  core: Parameters<typeof useTaskEnv>[0] & Parameters<typeof useCommentEnv>[0];
+  core: CoworkCore;
   // The organization's id, empty for the person's own space.
   space: string;
   owner: string;
@@ -60,11 +59,6 @@ export function useSpaceEnv({
         name: r.org ? `${r.name} (${r.org})` : r.name,
         bot: r.bot,
       });
-  // One port for the space's life: the shared screens read it again as
-  // it changes.
-  const open = useRef<(page: string) => void>(() => {});
-  open.current = go;
-  const tasks = useTaskEnv(core, space, open, port);
   const openComment = useRef<(page: string, comment: string) => void>(() => {});
   openComment.current = go;
   // What the open page's list of comments left out.
@@ -97,7 +91,6 @@ export function useSpaceEnv({
     viewer,
     // What is typed and not sent is kept by these two.
     signedIn: { person: owner || OWNER, org: space },
-    tasks,
     comments,
     files: files,
     people: [...named.values()],

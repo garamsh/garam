@@ -302,6 +302,10 @@ const askOf = (ask: NewTask["ask"]) =>
 // withdrawn: what is counted of the tasks is then read again.
 export const TASK_CHANGED = "garam:task-changed";
 
+// Raised on the window as a task's window shares a page: who the page
+// is shared with is then read again.
+export const PAGE_SHARED = "garam:page-shared";
+
 // Raised whatever the call answered, since one that went unanswered may
 // have been done.
 export const telling = <T>(work: Promise<T>): Promise<T> =>

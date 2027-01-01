@@ -14,6 +14,7 @@ import type { CommentWord } from "../comments/words";
 import { DEFAULT_DESIGN, type Design } from "./design";
 import type { BlockType, Role } from "../port/model";
 import type { CommentPort, CoworkPort, TaskPort } from "../port/port";
+import type { PageTaskPort } from "../../page-tasks/port";
 import type { TaskWord } from "../task/words";
 import type { Word } from "./words";
 
@@ -41,6 +42,23 @@ export interface Team {
 export interface TaskEnv {
   port: TaskPort & Pick<CoworkPort, "getPage" | "listPages">;
   t: (word: TaskWord, vars?: Record<string, string | number>) => string;
+}
+
+// The tasks of the core as a page shows and makes them (ADR-0475
+// decision 14). Their lines are drawn inside TaskPagesProvider.
+export interface PageTaskEnv {
+  port: PageTaskPort;
+  // A page's title, asked for a page line the app holds nothing of.
+  getPage: CoworkPort["getPage"];
+  // Opens the task's screen.
+  open: (task: string) => void;
+  // Opens the window a task is written in, holding what is given.
+  // `made` is told the ID of the task made in it.
+  make: (
+    from: { title: string; text: string; origin: string },
+    made: (task: string) => void,
+  ) => void;
+  words: { make: string; new: string; shut: string };
 }
 
 // An app's comments (ADR-0379), given as its tasks are.
@@ -91,6 +109,8 @@ interface ScreenEnv {
   // of its own: a link to a page then opens here whatever keys are
   // held. Without it an address opens in a new tab.
   openExternal?: (url: string) => void;
+  // Absent where a page makes and draws no task.
+  pageTasks?: PageTaskEnv;
 }
 
 // The account that is signed in and the organization shown, which is

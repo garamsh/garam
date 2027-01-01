@@ -6,11 +6,13 @@ import type {
   TaskSummary,
   Unshared,
 } from "@garam/design/task-pages/model";
+import type { PageTaskPort } from "@garam/design/page-tasks/port";
 import type { TaskPort } from "@garam/design/task-pages/port";
 
 import type * as worktask from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/worktask";
 import type { Person } from "../core/coworkCore";
 import type { WorkTaskCalls } from "../core/workTasks";
+import { TASK_CHANGED } from "../core/tasks";
 import { call } from "../cowork/coworkRefusal";
 
 // How often the tasks are read again.
@@ -30,7 +32,7 @@ export function taskPort(
   ownPeople: () => Promise<Person[]>,
   // What the person's own tasks are called where they are not read.
   ownName: string,
-): TaskPort {
+): TaskPort & PageTaskPort {
   // Each task's side: the organization's slug, or empty for their own.
   const spaces = new Map<string, string>();
   let listing: Promise<unknown> | undefined;
@@ -174,12 +176,30 @@ export function taskPort(
     };
   };
 
+  // A page's tasks, and those a body names, read as the list reads them.
+  // Looks are read once beside them.
+  let seen: Promise<unknown> | undefined;
+  const some = async (reading: Promise<worktask.Task[] | null>) => {
+    const [got] = await Promise.all([
+      call(reading),
+      (seen ??= (org ? everyone() : mine()).catch(() => [])),
+    ]);
+    return (got ?? []).map(summary);
+  };
+
   return {
+    ofPage: (page) => some(calls.ofPage(org, page)),
+    byIds: (ids) => some(calls.byIds(org, [...ids])),
     beside: org ? orgName : undefined,
     // Nothing tells this app of another's change, so it is read again.
+    // What is changed in this app is told at once.
     subscribe: (changed) => {
       const every = setInterval(changed, EVERY);
-      return () => clearInterval(every);
+      addEventListener(TASK_CHANGED, changed);
+      return () => {
+        clearInterval(every);
+        removeEventListener(TASK_CHANGED, changed);
+      };
     },
     list: () => {
       const reading = list();

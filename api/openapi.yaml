@@ -9897,7 +9897,7 @@ paths:
         connection whose list of bots has this one, given or not, by
         name (ADR-0483 decisions 1, 5 and 14). The owner of a registered
         bot reads it without `iam:bot.configure` and changes nothing by
-        that: `mayChange` says which. Who holds neither `iam:org.update`
+        that: `mayChange` says which. Who holds neither `iam:connection.manage`
         nor `iam:bot.configure` is told no account.
       parameters:
         - $ref: '#/components/parameters/org'
@@ -23969,7 +23969,7 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-      summary: Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+      summary: Turn a service of an organization on or off. Requires `iam:org.edit`; takes a person's session alone.
       description: >-
         Off deletes nothing, and on again shows all of it at the same
         addresses. While Cowork is off every Cowork operation of the
@@ -32268,7 +32268,7 @@ components:
             The account at the service that the connection acts as, of
             garam's own Slack app the workspace's name; absent where the
             service names none, and for who holds neither
-            `iam:org.update` nor `iam:bot.configure`.
+            `iam:connection.manage` nor `iam:bot.configure`.
         tools:
           type: boolean
           description: >-
@@ -32298,7 +32298,7 @@ components:
           type: array
           description: >-
             All the bots that were given the connection, of those the list
-            allows, told to who holds `iam:org.update` or
+            allows, told to who holds `iam:connection.manage` or
             `iam:bot.configure`. Absent from a garam of before, where `allowList`
             alone says who may use it.
           items:
@@ -34733,7 +34733,7 @@ components:
           type: string
           description: >-
             The account at the service; absent where the service names
-            none, and for who holds neither `iam:org.update` nor
+            none, and for who holds neither `iam:connection.manage` nor
             `iam:bot.configure`.
         given:
           type: boolean

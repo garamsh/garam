@@ -6330,7 +6330,7 @@ type BotAvailabilityStatus string
 
 // BotConnection A connection a bot can have.
 type BotConnection struct {
-	// Account The account at the service; absent where the service names none, and for who holds neither `iam:org.update` nor `iam:bot.configure`.
+	// Account The account at the service; absent where the service names none, and for who holds neither `iam:connection.manage` nor `iam:bot.configure`.
 	Account *string `json:"account,omitempty"`
 
 	// Attribution What the provider asks to be shown. A screen that does not draw the line of `ContentSource` offers no connection that has this.
@@ -7972,7 +7972,7 @@ type ClusterRouteLlmProvider string
 
 // Connection One app an organization connected by OAuth, whose tokens garam keeps sealed and from which it issues a gateway a short access token for an allowed bot (ADR-0342). It never carries a token, sealed or not.
 type Connection struct {
-	// Account The account at the service that the connection acts as, of garam's own Slack app the workspace's name; absent where the service names none, and for who holds neither `iam:org.update` nor `iam:bot.configure`.
+	// Account The account at the service that the connection acts as, of garam's own Slack app the workspace's name; absent where the service names none, and for who holds neither `iam:connection.manage` nor `iam:bot.configure`.
 	Account *string `json:"account,omitempty"`
 
 	// AllowList Which of the organization's bots may use a connection: all of them where `allBots` is true, and otherwise the bots `bots` names.
@@ -7987,7 +7987,7 @@ type Connection struct {
 	// ConnectedBy The GRN of the person who last connected it.
 	ConnectedBy string `json:"connectedBy"`
 
-	// GivenBots All the bots that were given the connection, of those the list allows, told to who holds `iam:org.update` or `iam:bot.configure`. Absent from a garam of before, where `allowList` alone says who may use it.
+	// GivenBots All the bots that were given the connection, of those the list allows, told to who holds `iam:connection.manage` or `iam:bot.configure`. Absent from a garam of before, where `allowList` alone says who may use it.
 	GivenBots *[]GivenBot `json:"givenBots,omitempty"`
 
 	// Name The connection's name within the organization.
@@ -20918,7 +20918,7 @@ type ClientInterface interface {
 
 	// ListBotConnections List the connections a bot can have, and which it has. Requires `iam:bot.configure`, or the registered bot's ownership.
 	//
-	// Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which. Who holds neither `iam:org.update` nor `iam:bot.configure` is told no account.
+	// Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which. Who holds neither `iam:connection.manage` nor `iam:bot.configure` is told no account.
 	//
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/connections (the `ListBotConnections` operationId).
 	ListBotConnections(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -25703,7 +25703,7 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/services (the `ListOrgServices` operationId).
 	ListOrgServices(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SetOrgServiceWithBody Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+	// SetOrgServiceWithBody Turn a service of an organization on or off. Requires `iam:org.edit`; takes a person's session alone.
 	//
 	// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
 	//
@@ -25712,7 +25712,7 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/orgs/{org}/services (the `SetOrgService` operationId).
 	SetOrgServiceWithBody(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SetOrgService Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+	// SetOrgService Turn a service of an organization on or off. Requires `iam:org.edit`; takes a person's session alone.
 	//
 	// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
 	//
@@ -30765,7 +30765,7 @@ func (c *Client) ListBotConnectionTools(ctx context.Context, org Org, botSlug Bo
 
 // ListBotConnections List the connections a bot can have, and which it has. Requires `iam:bot.configure`, or the registered bot's ownership.
 //
-// Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which. Who holds neither `iam:org.update` nor `iam:bot.configure` is told no account.
+// Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which. Who holds neither `iam:connection.manage` nor `iam:bot.configure` is told no account.
 //
 // Corresponds with GET /v1/orgs/{org}/bots/{bot}/connections (the `ListBotConnections` operationId).
 func (c *Client) ListBotConnections(ctx context.Context, org Org, botSlug BotSlug, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -40856,7 +40856,7 @@ func (c *Client) ListOrgServices(ctx context.Context, org Org, reqEditors ...Req
 	return c.Client.Do(req)
 }
 
-// SetOrgServiceWithBody Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+// SetOrgServiceWithBody Turn a service of an organization on or off. Requires `iam:org.edit`; takes a person's session alone.
 //
 // Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
 //
@@ -40875,7 +40875,7 @@ func (c *Client) SetOrgServiceWithBody(ctx context.Context, org Org, contentType
 	return c.Client.Do(req)
 }
 
-// SetOrgService Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+// SetOrgService Turn a service of an organization on or off. Requires `iam:org.edit`; takes a person's session alone.
 //
 // Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
 //
@@ -77188,7 +77188,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListBotConnectionsWithResponse List the connections a bot can have, and which it has. Requires `iam:bot.configure`, or the registered bot's ownership.
 	//
-	// Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which. Who holds neither `iam:org.update` nor `iam:bot.configure` is told no account.
+	// Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which. Who holds neither `iam:connection.manage` nor `iam:bot.configure` is told no account.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -82443,7 +82443,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/services (the `ListOrgServices` operationId).
 	ListOrgServicesWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListOrgServicesResponse, error)
 
-	// SetOrgServiceWithBodyWithResponse Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+	// SetOrgServiceWithBodyWithResponse Turn a service of an organization on or off. Requires `iam:org.edit`; takes a person's session alone.
 	//
 	// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
 	//
@@ -82452,7 +82452,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/orgs/{org}/services (the `SetOrgService` operationId).
 	SetOrgServiceWithBodyWithResponse(ctx context.Context, org Org, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetOrgServiceResponse, error)
 
-	// SetOrgServiceWithResponse Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+	// SetOrgServiceWithResponse Turn a service of an organization on or off. Requires `iam:org.edit`; takes a person's session alone.
 	//
 	// Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
 	//
@@ -132110,7 +132110,7 @@ func (c *ClientWithResponses) ListBotConnectionToolsWithResponse(ctx context.Con
 
 // ListBotConnectionsWithResponse List the connections a bot can have, and which it has. Requires `iam:bot.configure`, or the registered bot's ownership.
 //
-// Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which. Who holds neither `iam:org.update` nor `iam:bot.configure` is told no account.
+// Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which. Who holds neither `iam:connection.manage` nor `iam:bot.configure` is told no account.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -140563,7 +140563,7 @@ func (c *ClientWithResponses) ListOrgServicesWithResponse(ctx context.Context, o
 	return ParseListOrgServicesResponse(rsp)
 }
 
-// SetOrgServiceWithBodyWithResponse Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+// SetOrgServiceWithBodyWithResponse Turn a service of an organization on or off. Requires `iam:org.edit`; takes a person's session alone.
 //
 // Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
 //
@@ -140578,7 +140578,7 @@ func (c *ClientWithResponses) SetOrgServiceWithBodyWithResponse(ctx context.Cont
 	return ParseSetOrgServiceResponse(rsp)
 }
 
-// SetOrgServiceWithResponse Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+// SetOrgServiceWithResponse Turn a service of an organization on or off. Requires `iam:org.edit`; takes a person's session alone.
 //
 // Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
 //

@@ -5945,7 +5945,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "setOrgService", Method: "PUT", Path: "/v1/orgs/{org}/services",
-		Words: []string{"services"}, Verb: "set", Short: "Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.",
+		Words: []string{"services"}, Verb: "set", Short: "Turn a service of an organization on or off. Requires `iam:org.edit`; takes a person's session alone.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
 			{Name: "name", In: "body", Kind: "string", Required: true, Help: "A service over the base."},

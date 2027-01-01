@@ -4446,7 +4446,7 @@ export interface paths {
         };
         /**
          * List the connections a bot can have, and which it has. Requires `iam:bot.configure`, or the registered bot's ownership.
-         * @description Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which. Who holds neither `iam:org.update` nor `iam:bot.configure` is told no account.
+         * @description Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which. Who holds neither `iam:connection.manage` nor `iam:bot.configure` is told no account.
          */
         get: operations["listBotConnections"];
         put?: never;
@@ -10341,7 +10341,7 @@ export interface paths {
          */
         get: operations["listOrgServices"];
         /**
-         * Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+         * Turn a service of an organization on or off. Requires `iam:org.edit`; takes a person's session alone.
          * @description Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
          */
         put: operations["setOrgService"];
@@ -14169,7 +14169,7 @@ export interface components {
              */
             status: "connected" | "reconnect_needed";
             allowList: components["schemas"]["ConnectionAllowList"];
-            /** @description The account at the service that the connection acts as, of garam's own Slack app the workspace's name; absent where the service names none, and for who holds neither `iam:org.update` nor `iam:bot.configure`. */
+            /** @description The account at the service that the connection acts as, of garam's own Slack app the workspace's name; absent where the service names none, and for who holds neither `iam:connection.manage` nor `iam:bot.configure`. */
             account?: string;
             /** @description Whether garam calls the service itself and gives a gateway no token; absent means it does not. */
             tools?: boolean;
@@ -14179,7 +14179,7 @@ export interface components {
             attribution?: components["schemas"]["Attribution"];
             /** @description Whether the deployment takes the service for work a person asked for alone, so that no automation uses it; absent means it does not. */
             personOnly?: boolean;
-            /** @description All the bots that were given the connection, of those the list allows, told to who holds `iam:org.update` or `iam:bot.configure`. Absent from a garam of before, where `allowList` alone says who may use it. */
+            /** @description All the bots that were given the connection, of those the list allows, told to who holds `iam:connection.manage` or `iam:bot.configure`. Absent from a garam of before, where `allowList` alone says who may use it. */
             givenBots?: components["schemas"]["GivenBot"][];
         };
         /** @description Which of the organization's bots may use a connection: all of them where `allBots` is true, and otherwise the bots `bots` names. */
@@ -15217,7 +15217,7 @@ export interface components {
             /** @description The connection's name. */
             connection: string;
             provider: string;
-            /** @description The account at the service; absent where the service names none, and for who holds neither `iam:org.update` nor `iam:bot.configure`. */
+            /** @description The account at the service; absent where the service names none, and for who holds neither `iam:connection.manage` nor `iam:bot.configure`. */
             account?: string;
             /** @description Whether the bot has it. */
             given: boolean;

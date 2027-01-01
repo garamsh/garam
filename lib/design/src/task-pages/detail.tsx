@@ -118,6 +118,11 @@ export function TaskPage({
               without={["finish", "reopen"]}
               move={(to) => move(task, to)}
               remove={() => remove(task)}
+              takeBack={
+                task.takesBack
+                  ? () => act(() => port.takeBack(task))
+                  : undefined
+              }
               edit={
                 task.edits && !writing
                   ? () => setWriting(begin(task))
@@ -228,6 +233,7 @@ export function TaskPage({
                   {t("taskPages.moreQuestions")}
                 </p>
               )}
+              {env.errand?.(task, changed)}
               <Documents
                 of={`${task.id} ${task.links.join(" ")}`}
                 load={() => port.documents(task)}

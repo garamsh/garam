@@ -9,6 +9,7 @@ import { type WorkTaskCalls, workTaskCalls } from "../core/workTasks";
 import { useFormat, useLanguage, useT } from "../i18n";
 import { message } from "../lib/message";
 import { PagePicker } from "../cowork/PagePicker";
+import { TaskErrand } from "./TaskErrand";
 import { taskPort } from "./taskPort";
 
 // A page of an organization, as a task links one.
@@ -100,6 +101,21 @@ export function TasksPage({
         day(new Date(due.length === 10 ? `${due}T00:00:00` : due)),
       language: spoken,
       why: (error: unknown) => message(error, t),
+      errand: (task: { id: string }, changed: () => void) => {
+        const read = port.errandTask(task.id);
+        return (
+          !!read?.org &&
+          core.tasks && (
+            <TaskErrand
+              core={core}
+              calls={core.tasks}
+              task={read}
+              changed={changed}
+              openPage={openPage}
+            />
+          )
+        );
+      },
       openLink: (link: string) => {
         const page = PAGE.exec(link);
         if (page) openPage(page[1]!, page[2]!);
@@ -123,7 +139,7 @@ export function TasksPage({
             )
         : undefined,
     };
-  }, [t, spoken, format, org, openPage]);
+  }, [t, spoken, format, org, openPage, core, port]);
   return (
     <TaskPagesProvider env={env}>
       <TasksScreen

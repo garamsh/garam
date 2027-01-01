@@ -6,6 +6,7 @@
 package worktask
 
 import (
+	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -61,11 +62,9 @@ type Task struct {
 	DoneAt    *time.Time `json:"doneAt,omitempty"`
 }
 
-// Errand is a task a bot of the person's does for them.
-type Errand struct {
-	ID    string `json:"id"`
-	State string `json:"state"`
-}
+// Errand is a task a bot does for its assignee, with what the bot last
+// asked (ADR-0398).
+type Errand = document.TaskErrand
 
 // Unshared is a linked page the assignee cannot read, told only in the
 // answer to a request that gave the task or linked to it. MayShare

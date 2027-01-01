@@ -44,6 +44,7 @@ function show(one: TaskDetail, over: Partial<TaskPort> = {}) {
     editComment: vi.fn(async () => {}),
     deleteComment: vi.fn(async () => {}),
     unlink: vi.fn(async () => {}),
+    takeBack: vi.fn(async () => {}),
     people: vi.fn(async () => []),
     create: vi.fn(async () => []),
     myBots: vi.fn(async () => []),
@@ -226,5 +227,24 @@ describe("a linked page", () => {
     const port = show(one);
     await press("taskPages.unlink Plan");
     expect(port.unlink).toHaveBeenCalledWith(one, "grn:page");
+  });
+});
+
+describe("a task a bot of the reader's has", () => {
+  it("is taken back from the menu", async () => {
+    const one = detail({ takesBack: true });
+    const port = show(one);
+    await press("taskPages.more");
+    await pick("taskPages.takeBack");
+    expect(port.takeBack).toHaveBeenCalledWith(one);
+  });
+
+  it("is not offered back where no bot of theirs has it", async () => {
+    show(detail({ edits: true }));
+    await press("taskPages.more");
+    expect(await screen.findByRole("menuitem", { name: "taskPages.edit" }));
+    expect(
+      screen.queryByRole("menuitem", { name: "taskPages.takeBack" }),
+    ).toBeNull();
   });
 });

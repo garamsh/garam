@@ -117,6 +117,13 @@ export function Share(org: string, id: string, link: string, assignee: string): 
 }
 
 /**
+ * TakeBack takes a task back from the person's bot.
+ */
+export function TakeBack(org: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(2634378225, org, id);
+}
+
+/**
  * Task answers one task with what happened to it.
  */
 export function Task(space: string, id: string): $CancellablePromise<worktask$0.Detail> {

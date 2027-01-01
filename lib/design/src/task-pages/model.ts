@@ -95,6 +95,8 @@ export interface TaskDetail extends TaskSummary {
   // Whether there are earlier moves, or later comments, not here.
   moreHistory?: boolean;
   moreComments?: boolean;
+  // Whether a bot of the reader's has it, which they may take back.
+  takesBack?: boolean;
   // Whether the reader may give it to a bot of their own.
   givable: boolean;
 }

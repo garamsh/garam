@@ -28,6 +28,7 @@ type OrgWorkTasks interface {
 	OrgWorkLink(ctx context.Context, org, id, link string, version int) (worktask.Task, error)
 	OrgWorkGive(ctx context.Context, org, id, errand, bot, over string) (worktask.Task, error)
 	OrgWorkShare(ctx context.Context, org, id, link, assignee string) error
+	OrgWorkTakeBack(ctx context.Context, org, id string) error
 }
 
 // WorkTaskService is the tasks of both spaces by what replaces the
@@ -239,6 +240,15 @@ func (s *WorkTaskService) Give(ctx context.Context, org, id, errand, bot, over s
 		s.errands.Touch()
 	}
 	return t, err
+}
+
+// TakeBack takes a task back from the person's bot.
+func (s *WorkTaskService) TakeBack(ctx context.Context, org, id string) error {
+	err := s.orgs.OrgWorkTakeBack(ctx, org, id)
+	if err == nil && s.errands != nil {
+		s.errands.Touch()
+	}
+	return err
 }
 
 // Share lets a task's assignee, the one shown to the person, edit one

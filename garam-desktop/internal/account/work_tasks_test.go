@@ -133,6 +133,8 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(http.StatusOK, comment(newTask))
 	case path == "/v1/orgs/acme/tasks/t/comments/"+newTask && r.Method == http.MethodDelete:
 		w.WriteHeader(http.StatusNoContent)
+	case path == "/v1/orgs/acme/tasks/t/errand" && r.Method == http.MethodDelete:
+		w.WriteHeader(http.StatusNoContent)
 	case path == "/v1/orgs/acme/tasks/t/moves" && r.Method == http.MethodGet:
 		answer(http.StatusOK, map[string]any{"moves": []any{move("m2"), move("m1")}})
 	case path == "/v1/orgs/acme/tasks/t/questions":
@@ -507,4 +509,12 @@ func TestOrgWorkChanges_SendWhatTheyAreGiven(t *testing.T) {
 	assert.Contains(t, api.asked[1], "version=4")
 	assert.Equal(t, `PATCH /v1/orgs/acme/tasks/t/comments/`+newTask+` {"body":"read"}`, api.asked[2])
 	assert.True(t, strings.HasPrefix(api.asked[3], "DELETE /v1/orgs/acme/tasks/t/comments/"+newTask), api.asked[3])
+}
+
+func TestOrgWorkTakeBack_EndsTheErrandOfTheTask(t *testing.T) {
+	api := &workAPI{}
+
+	require.NoError(t, api.client(t).OrgWorkTakeBack(t.Context(), "acme", "t"))
+
+	assert.Equal(t, []string{"DELETE /v1/orgs/acme/tasks/t/errand"}, api.asked)
 }

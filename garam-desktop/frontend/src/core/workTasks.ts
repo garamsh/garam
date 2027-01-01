@@ -18,6 +18,7 @@ export const workTaskCalls = {
   withdraw: WorkTaskService.Withdraw,
   editComment: WorkTaskService.EditComment,
   deleteComment: WorkTaskService.DeleteComment,
+  takeBack: WorkTaskService.TakeBack,
   unlink: WorkTaskService.Unlink,
   remove: WorkTaskService.Delete,
   link: WorkTaskService.Link,

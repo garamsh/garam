@@ -32,6 +32,7 @@ export function TaskMenu({
   move,
   remove,
   edit,
+  takeBack,
 }: {
   task: TaskSummary;
   // Moves that stand as buttons of their own.
@@ -40,13 +41,15 @@ export function TaskMenu({
   remove: () => void;
   // Rewrites its title and words, where the reader may.
   edit?: () => void;
+  // Takes it back from the reader's bot, which ends what the bot does.
+  takeBack?: () => void;
 }) {
   const { t } = useEnv();
   const [asking, setAsking] = useState(false);
   const moves = MOVES.filter(
     (kind) => task.moves.includes(kind) && !without.includes(kind),
   );
-  if (moves.length === 0 && !task.deletes && !edit) return null;
+  if (moves.length === 0 && !task.deletes && !edit && !takeBack) return null;
   return (
     <>
       <DropdownMenu>
@@ -65,6 +68,11 @@ export function TaskMenu({
           {edit && (
             <DropdownMenuItem onSelect={edit}>
               {t("taskPages.edit")}
+            </DropdownMenuItem>
+          )}
+          {takeBack && (
+            <DropdownMenuItem onSelect={takeBack}>
+              {t("taskPages.takeBack")}
             </DropdownMenuItem>
           )}
           {moves.map((kind) => (

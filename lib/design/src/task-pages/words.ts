@@ -98,6 +98,7 @@ export type Word =
   | "taskPages.withdraw.resumes"
   | "taskPages.withdraw.yes"
   | "taskPages.unlink"
+  | "taskPages.takeBack"
   | "taskPages.history"
   | `taskPages.history.${Happened["move"]}`
   | "taskPages.moreHistory"

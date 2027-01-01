@@ -54,6 +54,7 @@ export interface TaskPort {
   // The reader's own bots, and handing one a task.
   myBots(): Promise<readonly Sender[]>;
   give(task: TaskDetail, bot: string): Promise<readonly Unshared[]>;
+  takeBack(task: TaskDetail): Promise<void>;
   // Lets the task's assignee edit one page it links, and no other. The
   // pages `move`, `create` and `give` answer are those the giver may
   // share: one they may not is left out, and none is not asked about.

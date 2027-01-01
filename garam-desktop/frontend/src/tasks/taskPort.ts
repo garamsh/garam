@@ -31,7 +31,10 @@ export function taskPort(
   ownPeople: () => Promise<Person[]>,
   // What the person's own tasks are called where they are not read.
   ownName: string,
-): TaskPort {
+): TaskPort & {
+  // A task as it was last read, for what this app alone draws of it.
+  errandTask(id: string): worktask.Task | undefined;
+} {
   // Each task's side: the organization's slug, or empty for their own.
   const spaces = new Map<string, string>();
   let listing: Promise<unknown> | undefined;
@@ -43,6 +46,7 @@ export function taskPort(
   };
   const read = new Map<string, { over: string; version: number }>();
   const previews = new Map<string, readonly worktask.LinkPreview[]>();
+  const opened = new Map<string, worktask.Task>();
   // Names and looks fall back to the ones a task carries.
   const looks = new Map<string, Person["look"]>();
   // The person, as each side names them.
@@ -122,6 +126,7 @@ export function taskPort(
   const detail = (from: worktask.Detail): TaskDetail => {
     const task = from.task;
     previews.set(task.id, from.previews ?? []);
+    opened.set(task.id, task);
     return {
       ...summary(task),
       space: { id: task.org, name: task.orgName },
@@ -168,6 +173,8 @@ export function taskPort(
       redates: task.writes,
       writes: task.writes && !!task.org,
       givable: !!task.org && task.mayErrand === "yes" && !task.errand,
+      // Only the assignee takes a task back from their bot.
+      takesBack: !!task.org && !!task.errand && task.mine,
     };
   };
 
@@ -328,6 +335,9 @@ export function taskPort(
           ),
         ),
       ),
+    takeBack: async (task) =>
+      call(calls.takeBack(await spaceOf(task.id), task.id)),
+    errandTask: (id) => opened.get(id),
     share: (task, link) =>
       call(calls.share(org, task, link, named.get(task) ?? "")),
   };

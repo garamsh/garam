@@ -205,32 +205,40 @@ type request struct {
 	} `json:"tools"`
 }
 
-// next is the model's one block for req: a call of the tool that takes a command where the last message
-// asks for one to be run, what that command answered where it holds a tool's result, and a line else.
-func next(req request) (map[string]any, string) {
-	var last []block
-	if n := len(req.Messages); n > 0 {
-		last = blocks(req.Messages[n-1].Content)
+// asked is what the model's answer is to: the blocks of the messages after the last one the model said,
+// since a harness may put messages of its own after the person's.
+func asked(req request) []block {
+	var after []block
+	for i := len(req.Messages) - 1; i >= 0 && req.Messages[i].Role != "assistant"; i-- {
+		after = append(blocks(req.Messages[i].Content), after...)
 	}
-	asked := ""
-	for _, b := range last {
+
+	return after
+}
+
+// next is the model's one block for req: a call of the tool that takes a command where it is asked for one
+// to be run, what that command answered where it is given a tool's result, and a line else.
+func next(req request) (map[string]any, string) {
+	run := ""
+	for _, b := range asked(req) {
 		if b.Type == "tool_result" {
-			var out []string
-			for _, c := range blocks(b.Content) {
+			answers := blocks(b.Content)
+			out := make([]string, 0, len(answers))
+			for _, c := range answers {
 				out = append(out, c.Text)
 			}
 
 			return map[string]any{keyType: text, text: "ran: " + strings.Join(out, "\n")}, "end_turn"
 		}
 		if _, after, found := strings.Cut(b.Text, command); found {
-			asked, _, _ = strings.Cut(after, "\n")
+			run, _, _ = strings.Cut(after, "\n")
 		}
 	}
 	for _, tool := range req.Tools {
-		if _, takes := tool.Schema.Properties["command"]; takes && asked != "" {
+		if _, takes := tool.Schema.Properties["command"]; takes && run != "" {
 			return map[string]any{
 				keyType: toolUse, "id": fmt.Sprintf("toolu_%d", time.Now().UnixNano()), "name": tool.Name,
-				"input": map[string]any{"command": asked},
+				"input": map[string]any{"command": run},
 			}, toolUse
 		}
 	}

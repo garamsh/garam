@@ -2544,6 +2544,47 @@ within thirty seconds of its lapse
 mail, trace, presence, board, Cowork and the connection tokens that are
 not a service. A personal bot's own calls still use the person's
 session.
+
+**A registered bot's turn is a run at garam**
+([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)
+decisions 15 to 19). `internal/botrun/` begins one before it gives the
+bot a turn of any kind, renews it every 40 seconds while the bot is at
+it, and ends it with the turn.
+
+- garam is told `byPerson` of a turn whose words the owner sent in the
+  chat themselves, what they typed in answer to a card among them, and
+  not of one that a card's button began. It is told `outside` of a turn
+  with outside words in it. Where
+  a tool answers outside words, the run is renewed with `outside`
+  before the bot is given the answer.
+- The run and the request that begins it are kept in the hub's database
+  (`bot_runs`) before garam is asked, so a request sent again begins no
+  second run. At a start the hub goes on with the turns it finds kept
+  and ends the runs of those that ended.
+- A turn whose run garam refuses does not start, and its chat says why.
+  One that garam cannot be asked about waits. garam is asked aside: a
+  turn whose answer takes over a second waits for it while the other
+  bots' turns go on. A garam from before the runs of a desktop is told
+  of none, and the bot works there as it did. Once garam served a run,
+  an answer that is not garam's own is waited out.
+- garam's answer that a run stops ends its turn. A run that lapsed
+  while this PC could not reach garam is followed by another, which
+  names it, and the turn goes on.
+- A token asked for a turn names its run. The hub keeps one for each
+  run, and the gateway, which knows no runs, keeps one for ten seconds
+  at most, so within those a bot's next run may be lent the last one's.
+  What the hub asks while the bot is at no work (its presence,
+  reading and taking its mail, and who opened it) names none.
+- An answer names the run of the turn that wrote it, and none once that
+  run ended. The turn of each is kept with it (`turn_letters`).
+- What the hub asks of garam for a bot outside its turns has a run of
+  its own, begun as no person's and ended with it: a held action that
+  the owner approved, which carries the mark it was held with, the
+  bot's memory brought to this PC, and the orders a screen counts.
+  Where garam begins none, nothing is done and a held action stays held.
+- What a screen shows the owner of a page, a comment or a contact is
+  read with the owner's session, never as the bot.
+- A personal bot has no run.
 [ADR-0367](./adr/0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)
 decides what replaces them, and garam-server ADR-0362 what the issuer
 signs.

@@ -35,7 +35,11 @@ function show(space: string, read: object = {}) {
   } as unknown as WorkTaskCalls;
   const core = {
     tasks: {},
-    coworkSpace: () => ({ people: async () => [sam], tree: async () => [] }),
+    coworkSpace: () => ({
+      people: async () => [sam],
+      taskPeople: async () => [sam],
+      tree: async () => [],
+    }),
   } as unknown as CoworkCore;
   const made = vi.fn();
   const open = vi.fn();

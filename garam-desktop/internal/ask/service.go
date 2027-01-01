@@ -641,7 +641,7 @@ func (s *Service) following(
 	if w.Answer.Words != "" {
 		body = w.Answer.Words
 	}
-	next, err := s.messages.Following(asked, body, r.ID, s.noted(tell, body))
+	next, err := s.messages.Following(asked, body, r.ID, s.noted(tell, body), w.Answer.Words == "")
 	if err != nil {
 		return nil, err
 	}

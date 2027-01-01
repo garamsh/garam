@@ -12,6 +12,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
+	"github.com/garamsh/garam/garam-desktop/internal/botrun"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -28,10 +29,12 @@ type cardWorld struct {
 	messages     message.Repository
 	restricted   bottool.Restricted
 	contacts     bottool.Contacts
-	connectors   connectors.Service
-	held         *bottool.HeldTasks
-	tasks        bottool.PersonalTasks
-	skills       skillOffers
+	// shown is the organization as the owner is shown it.
+	shown      bottool.OwnersView
+	connectors connectors.Service
+	held       *bottool.HeldTasks
+	tasks      bottool.PersonalTasks
+	skills     skillOffers
 	// organization answers the name of the organization bot is
 	// registered with.
 	organization func(ctx context.Context, bot string) (string, error)
@@ -41,7 +44,31 @@ var _ cardask.World = cardWorld{}
 
 // Contacts implements cardask.World.
 func (w cardWorld) Contacts(ctx context.Context, bot string, ids []string) (map[string]string, error) {
-	return bottool.Reachable(ctx, w.participants, w.restricted, w.contacts, bot, ids)
+	contacts := w.contacts
+	if botrun.Of(ctx) == "" && w.shown != nil {
+		contacts = shownContacts{view: w.shown}
+	}
+	return bottool.Reachable(ctx, w.participants, w.restricted, contacts, bot, ids)
+}
+
+// shownContacts are the contacts a card of no turn names, which its
+// owner reads.
+type shownContacts struct {
+	bottool.Contacts
+	view bottool.OwnersView
+}
+
+// Lookup implements bottool.Contacts.
+func (c shownContacts) Lookup(ctx context.Context, bot string, ids []string) (map[string]hubtool.Contact, error) {
+	names, err := c.view.Names(ctx, bot, ids)
+	if err != nil {
+		return nil, err
+	}
+	found := make(map[string]hubtool.Contact, len(names))
+	for id, name := range names {
+		found[id] = hubtool.Contact{Name: name}
+	}
+	return found, nil
 }
 
 // Name implements cardask.World.
@@ -190,19 +217,19 @@ func (w cardWorld) heldComment(ctx context.Context, id string) (cardask.Held, bo
 // names answers what those of ids are called, as the organization or
 // this PC names them, and empty where one of them cannot be named.
 func (w cardWorld) names(ctx context.Context, bot string, organization bool, ids []string) string {
-	var found map[string]hubtool.Contact
+	var found map[string]string
 	if organization {
-		if w.contacts == nil {
+		if w.shown == nil {
 			return ""
 		}
 		var err error
-		if found, err = w.contacts.Lookup(ctx, bot, ids); err != nil {
+		if found, err = w.shown.Names(ctx, bot, ids); err != nil {
 			return ""
 		}
 	}
 	names := make([]string, 0, len(ids))
 	for _, id := range ids {
-		name := found[id].Name
+		name := found[id]
 		if !organization {
 			name, _ = w.Name(ctx, id)
 		}

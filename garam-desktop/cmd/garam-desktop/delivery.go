@@ -30,6 +30,8 @@ type delivery struct {
 	// those bots (ADR-0258).
 	registered registeredbot.Service
 	access     botaccess.Service
+	// tellRuns tells garam how the runs of those bots go on (ADR-0481).
+	tellRuns func(ctx context.Context) error
 	// egress narrows each registered bot's declared hosts by its
 	// organization's decision (bot ADR 0083).
 	egress *app.EgressNarrower
@@ -53,12 +55,18 @@ type delivery struct {
 // carrierEvery is how often the carrier asks the organizations.
 const carrierEvery = 30 * time.Second
 
+// runsEvery is how often the turns of the registered bots are looked at
+// for what garam is to be told of them. Nothing is asked of garam where
+// none is due.
+const runsEvery = 2 * time.Second
+
 // ServiceStartup starts the courier and the tools' server, which ctx
 // ends with the app.
 func (d *delivery) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	go app.NewCourier(d.messages, place.ClockSleep).Run(ctx, func(err error) { log.Print(err) })
 	go d.tools.Run(ctx, func(err error) { log.Print(err) })
 	go d.carry(ctx)
+	go d.followRuns(ctx)
 	d.running.Go(func() { d.errands.Run(ctx, func(err error) { log.Print(err) }) })
 	d.running.Go(func() { d.sweep(ctx) })
 	go d.presence.Run(ctx, func(err error) { log.Print(err) })
@@ -88,6 +96,23 @@ func onlyWhile(held func() bool, run func(context.Context) error) func(context.C
 			return nil
 		}
 		return run(ctx)
+	}
+}
+
+// followRuns tells garam of the registered bots' runs until ctx ends. A
+// failure is logged and the next round tries again.
+func (d *delivery) followRuns(ctx context.Context) {
+	tick := time.NewTicker(runsEvery)
+	defer tick.Stop()
+	for {
+		if err := d.tellRuns(ctx); err != nil && ctx.Err() == nil {
+			log.Print(err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
 	}
 }
 

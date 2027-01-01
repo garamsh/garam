@@ -69,15 +69,20 @@ import (
 // Hub is the hub's services as the app wires them (ADR-0219): the one
 // graph cmd/garam-desktop runs and tests/scenario drives.
 type Hub struct {
+	// TaskWakes is nil on a PC that keeps no Cowork.
+	TaskWakes *bottool.TaskWakes
 	// taskRecords are the personal tasks once tasksMoved says so, nil
 	// where none are kept.
-	// TaskWakes is nil on a PC that keeps no Cowork.
-	TaskWakes    *bottool.TaskWakes
 	taskRecords  *personaltask.Store
 	tasksMoved   func() bool
 	Participants participant.Service
 	Permissions  permission.Service
 	Messages     message.Service
+	// TellRuns tells garam once how the runs of this PC's bots go on and
+	// which ended.
+	TellRuns func(ctx context.Context) error
+	// Apart is botrun.Service's.
+	Apart bottool.Apart
 	// WakeBarrier says why a bot can neither wake nor be woken.
 	WakeBarrier WakeBarrier
 	// GitHubWaits ends bots' waits for GitHub while the app runs it.
@@ -352,8 +357,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		return "", nil
 	}
 	hereAlone := KeptHere(registrations.Standing, parts.Seats)
+	botRuns := &lateRuns{}
 	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
-		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone),
+		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone), message.WithRuns(botRuns),
 		// Only a bot of this PC that no organization registered and that
 		// runs isolated wakes and is woken (ADR-0450 decisions 6 and 8).
 		message.WithWaking(func(ctx context.Context, bot string) (bool, error) {
@@ -408,7 +414,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 				(*a).Purge()
 			}
 		},
-	}, platform2, orgHub, organizations, parts.Now, seatPC(pc))
+	}, platform2, orgHub, organizations, parts.Now, seatPC(pc), registeredbot.WithRuns(botRuns))
+	botRuns.make(db, platform2, registered, messages, parts.Now)
 	// A locked keyring can raise an unlock prompt or wait for one, so the
 	// cleanup runs beside the start and never holds it.
 	go func() {
@@ -495,10 +502,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if parts.Daemon != nil {
 		local = parts.Daemon
 	}
-	apps, broker := appsOf(platform2, registered, following, local, participants, parts.TokenServices, parts.PersonalRemovals)
+	apps, broker := appsOf(platform2, registered, following, local, participants, parts.TokenServices, parts.PersonalRemovals, botRuns.InHand)
 	ownKept := skill.NewService(skillsqlite.New(db), ownBots(participants, registeredBots{registered}.Registered), parts.Now)
 	offers := skillOffers{kept: ownKept, list: parts.PublicSkills, tongue: parts.Tongue}
 	toolOptions := []bottool.Option{
+		bottool.WithRuns(botRuns.In),
 		bottool.WithAutomations(automationTasks{messages: kept, automations: automations}),
 		bottool.WithApplications(applicationAsks{
 			messages: messages, organizations: organizations, registered: registeredBots{registered}, souls: soulsOf(parts.Daemon),
@@ -525,7 +533,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	board := boardOf(platform2, registered)
 	coworks := bottool.Coworks{
 		Organization: coworkOf(platform2, registered), OrganizationTasks: botTasksOf(platform2, registered),
-		OrganizationComments: botCommentsOf(platform2, registered),
+		OrganizationComments: botCommentsOf(platform2, registered), Shown: shownOf(platform2, registered),
 	}
 	tasks := tasksOf(parts.Tasks, participants, kept, parts.Now)
 	var botComments *BotComments
@@ -555,13 +563,14 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			return permissions.Grant(ctx, permission.Grant{Principal: bot, Action: permission.ActionMailSend, Resource: to})
 		}, parts.Now)
 		held.OnDone(messages.Happened)
+		held.WithApart(botRuns.Apart)
 		toolOptions = append(toolOptions, bottool.WithHeldTasks(held))
 	}
 	// Its zero value answers no question, where no task is kept.
 	cardTasks, _ := coworks.PersonalTasks.(bottool.PersonalTasks)
 	cards := cardask.NewService(cardRepository, messages, permissions, cardWorld{
 		participants: participants, messages: kept, restricted: restricted, contacts: contactsOf(platform2, registered),
-		connectors: connected, held: held, tasks: cardTasks, skills: offers,
+		shown: coworks.Shown, connectors: connected, held: held, tasks: cardTasks, skills: offers,
 		organization: func(ctx context.Context, bot string) (string, error) {
 			id, _, ok, err := registered.Standing(ctx, bot)
 			switch {
@@ -601,6 +610,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
 		TaskWakes:        taskWakes,
+		TellRuns:         botRuns.Pass,
+		Apart:            botRuns.Apart,
 		taskRecords:      parts.TaskRecords,
 		tasksMoved:       parts.TasksMoved,
 		record:           kept,

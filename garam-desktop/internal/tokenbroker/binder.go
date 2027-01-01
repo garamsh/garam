@@ -79,6 +79,7 @@ type Binder struct {
 	gateway       Gateway
 	services      map[string]Service
 	personal      PersonalBots
+	inHand        func(ctx context.Context, bot string) (context.Context, error)
 
 	mu   sync.Mutex
 	apps []egress.App
@@ -100,6 +101,12 @@ func WithServices(services map[string]Service) BinderOption {
 // WithPersonalBots binds the services to the personal bots too.
 func WithPersonalBots(personal PersonalBots) BinderOption {
 	return func(b *Binder) { b.personal = personal }
+}
+
+// WithRuns has the tokens of a registered bot name the run it is at:
+// inHand answers ctx naming it, and ctx itself of a bot at none.
+func WithRuns(inHand func(ctx context.Context, bot string) (context.Context, error)) BinderOption {
+	return func(b *Binder) { b.inHand = inHand }
 }
 
 // NewBinder returns the Binder over its parts.
@@ -307,6 +314,12 @@ func (b *Binder) PrincipalFor(ctx context.Context, sandboxName, uid string) (Pri
 		r := regs[i]
 		return Principal{
 			Bot: grn.New(r.Organization, "bot", r.Slug).String(),
+			InRun: func(ctx context.Context) (context.Context, error) {
+				if b.inHand == nil {
+					return ctx, nil
+				}
+				return b.inHand(ctx, r.Bot)
+			},
 			Acting: func(ctx context.Context) (registeredbot.Acting, bool, error) {
 				acting, err := b.registrations.Acting(ctx, r.Bot)
 				switch {

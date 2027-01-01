@@ -529,6 +529,9 @@ that holds anything else.
 {{- if not .Values.connector.tokenBroker.senders -}}
 {{- fail "bots on Adam get their tokens at the egress gateway: set connector.tokenBroker.senders" -}}
 {{- end -}}
+{{- if not .Values.connector.tokenBroker.caNamespaces -}}
+{{- fail "bots on Adam reach their tools through the egress gateway, which verifies the tool proxy by the roots the connector writes beside it: set connector.tokenBroker.caNamespaces to the gateway's namespace" -}}
+{{- end -}}
 {{- if not $bodies.namespace -}}
 {{- fail "workspaces.agentSandbox.bodies.namespace is required where bots on Adam are on" -}}
 {{- end -}}

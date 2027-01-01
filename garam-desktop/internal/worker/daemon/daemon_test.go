@@ -5,6 +5,9 @@ package daemon_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -97,6 +100,29 @@ func reads(t *testing.T, d *workerdaemon.Daemon, sideBot, id string, want func(w
 	return got
 }
 
+// inHand waits until the side Bot's host has a task in hand. Only then
+// does the daemon have the host end a message's task.
+func inHand(t *testing.T, sideBot string) {
+	t.Helper()
+	socket := os.Getenv(v1alpha1.SocketEnv)
+	local := &http.Client{Transport: &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+		},
+		DisableKeepAlives: true,
+	}}
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		said, err := local.Get("http://localhost/daemon/v1alpha1/objects/Bot/" + sideBot)
+		if !assert.NoError(c, err) {
+			return
+		}
+		defer func() { _ = said.Body.Close() }()
+		var entry v1alpha1.Entry
+		assert.NoError(c, json.NewDecoder(said.Body).Decode(&entry))
+		assert.True(c, entry.Activity != nil && entry.Activity.Current != nil)
+	}, 60*time.Second, 200*time.Millisecond)
+}
+
 // TestDaemon runs the contract against the built daemon: a turn taken
 // back goes on under its identifier, and one that was ended never runs
 // again.
@@ -120,6 +146,7 @@ func TestDaemon(t *testing.T) {
 	reads(t, d, w.SideBot, held, func(p worker.Progress) bool { return p.Given && p.Stopped && !p.Ended })
 	require.NoError(t, d.Give(ctx, w.SideBot, held, agentfake.HoldText))
 	reads(t, d, w.SideBot, held, running)
+	inHand(t, w.SideBot)
 
 	require.NoError(t, d.End(ctx, w.SideBot, []string{held, "turn-never-000009"}))
 	over := reads(t, d, w.SideBot, held, func(p worker.Progress) bool { return p.Ended })

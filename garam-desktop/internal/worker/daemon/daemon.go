@@ -118,9 +118,10 @@ func (d *Daemon) Suspend(ctx context.Context, sideBot string) error {
 }
 
 // End implements worker.Daemon. The messages are stopped while the Bot
-// still runs, so that its host ends their tasks in the engine: one ended
-// on a stopped Bot leaves the engine at work (STEPS-4), and the next turn
-// waits behind it.
+// still runs, so that its host ends their tasks in the engine. The daemon
+// ends by itself one whose Bot no host holds, a stopped one or one just
+// started (STEPS-4): the engine is not told, works on until the Bot's
+// workspace ends, and a turn given before then waits behind it.
 func (d *Daemon) End(ctx context.Context, sideBot string, ids []string) error {
 	for _, id := range ids {
 		if err := d.client.StopMessage(ctx, sideBot, id); err != nil && !errors.Is(err, place.ErrNotFound) {

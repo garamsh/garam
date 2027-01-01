@@ -119,7 +119,6 @@ func TestMyInboxService_WhatWaitsHereIsARowOfItsOwnAndTheOwnersTurn(t *testing.T
 
 	assert.ElementsMatch(t, []string{"pc:held_message:m1", "pc:held_task:h1", "pc:card:c1", "pc:site_address:a.local"},
 		rowIDs(list.Rows))
-	assert.Equal(t, 4, list.Yours)
 	for _, r := range list.Rows {
 		assert.Equal(t, inbox.TurnYours, r.Turn, r.ID)
 		assert.Nil(t, r.Ask, "a row of what waits holds no button: %s", r.ID)
@@ -148,7 +147,6 @@ func TestMyInboxService_WhatWasAnsweredStaysAmongThosePutAway(t *testing.T) {
 	require.Equal(t, []string{"pc:held_task:h1"}, rowIDs(done.Rows))
 	assert.Equal(t, &inbox.Outcome{At: now}, done.Rows[0].Outcome)
 	assert.Empty(t, done.Rows[0].Title, "no words are kept of what waited")
-	assert.Zero(t, done.Yours+open.Yours)
 
 	asked.tasks = held
 	assert.Equal(t, []string{"pc:held_task:h1"}, rowIDs(inboxList(t, s, false).Rows), "it waits again")
@@ -215,7 +213,6 @@ func TestMyInboxService_AMailToTheOwnerIsARowThatKeepsItsReadMark(t *testing.T) 
 
 	require.ElementsMatch(t, []string{"pc:mail:new", "pc:mail:seen"}, rowIDs(list.Rows))
 	assert.Equal(t, 1, list.Unread)
-	assert.Zero(t, list.Yours)
 	for _, r := range list.Rows {
 		assert.Equal(t, "hello", r.Line)
 		assert.Equal(t, "mail", r.Reply)

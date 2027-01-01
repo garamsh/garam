@@ -1,9 +1,7 @@
 import {
-  act,
   cleanup,
   fireEvent,
   render,
-  renderHook,
   screen,
   waitFor,
 } from "@testing-library/react";
@@ -14,7 +12,7 @@ import {
   Kind as MessageKind,
   State,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
-import { drawnCard, placeCards, waitsInInbox } from "./cardsPort";
+import { drawnCard, placeCards } from "./cardsPort";
 import { Conversation } from "./Conversation";
 import {
   type Entry,
@@ -29,7 +27,6 @@ import { stubCore } from "../testing/stubCore";
 import { stubHub } from "../testing/stubHub";
 import { stubOrganization } from "../testing/stubOrganization";
 import { stubRegisteredBots } from "../testing/stubRegisteredBots";
-import { useHeldCount } from "../inbox/waiting";
 
 afterEach(() => {
   cleanup();
@@ -217,28 +214,6 @@ test("lists a cluster bot's card and answers it on the platform", async () => {
   expect(answerCard).not.toHaveBeenCalled();
 });
 
-test("counts each waiting card once beside the menu", async () => {
-  const core = hubOf({
-    openCards: async () => [
-      card(),
-      // Listed as the question it is.
-      card({ ID: "c3", RefKind: "cowork_question" as never, Ref: "q" }),
-      // Its asked text is unread, so what it points at is listed.
-      card({
-        ID: "c4",
-        RefKind: "held_task" as never,
-        Ref: "t",
-        unread: true,
-      }),
-    ],
-    orgCards: async () => [orgCard()],
-  });
-  const { result } = renderHook(() => useHeldCount(core, "bots"));
-  await waitFor(() => expect(result.current).toBe(2));
-  await act(async () => {});
-  expect(result.current).toBe(2);
-});
-
 test("draws a card under the answer of the turn that asked, once it ended", () => {
   const cards = [drawnCard(card())];
   const said = entry({ id: "m2", sender: "ada", repliedTo: "m1" });
@@ -250,9 +225,6 @@ test("draws a card under the answer of the turn that asked, once it ended", () =
     expect(
       placeCards(cards, [entry({ task: task as never }), said], "ada").size,
     ).toBe(0);
-  expect(waitsInInbox(drawnCard(card({ State: "answered" as never })))).toBe(
-    false,
-  );
 });
 
 test("hands the card the services whose content it shows, and how long it waited", () => {

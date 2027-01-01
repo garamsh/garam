@@ -48,6 +48,17 @@ import { stubHub } from "../testing/stubHub";
 import { stubOrganization } from "../testing/stubOrganization";
 import { stubRegisteredBots } from "../testing/stubRegisteredBots";
 
+// What a chat asks of the tasks, where a test makes one.
+const work = vi.hoisted(() => ({
+  create: undefined as unknown as ReturnType<typeof vi.fn>,
+}));
+vi.mock("../core/workTasks", () => ({
+  workTaskCalls: {
+    fromChat: async () => [],
+    create: (...args: unknown[]) => Reflect.apply(work.create, null, args),
+  },
+}));
+
 afterEach(() => {
   cleanup();
   forgetHeld();
@@ -2085,15 +2096,11 @@ const taskChat = (
   chatBots: (org: string) => Promise<(typeof placed)[]>,
   organizations: { id: string; name: string }[],
 ) => {
+  work.create = create;
   const calls = {
     ...taskCalls,
-    fromChat: async () => [],
-    drafts: async () => [],
-    keepDraft: async () => {},
-    dropDraft: async () => {},
     cards: async () => ({}),
     keepCard: async () => {},
-    create,
   } as unknown as TaskCalls;
   const core = hubOf({
     participants: async () => [ada, owner],
@@ -2112,7 +2119,7 @@ const taskChat = (
       signInToClaude={() => {}}
       openLink={() => {}}
       organizations={of}
-      account="u1"
+      openTask={() => {}}
       cowork={{
         coworkSpace: () => ({
           ...fakeCowork([]),

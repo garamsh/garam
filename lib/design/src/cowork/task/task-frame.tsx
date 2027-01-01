@@ -1,6 +1,5 @@
-import type { ComponentProps, ReactNode, Ref } from "react";
+import type { ReactNode, Ref } from "react";
 
-import { Face } from "../env/env";
 import type { Stage } from "../port/model";
 import { StageIcon } from "./stage";
 
@@ -70,37 +69,5 @@ export function TaskFrame({
       />
       {children}
     </div>
-  );
-}
-
-// A task made in a chat, as its card there; pressed, it opens the
-// task's window.
-export function TaskChatCard({
-  stage,
-  title,
-  state,
-  who,
-  ...button
-}: {
-  stage?: Stage;
-  title: string;
-  state?: string;
-  // Whose it is, and the words that say so.
-  who?: { id: string; called: string; line: string };
-} & Omit<ComponentProps<"button">, "title">) {
-  return (
-    <button
-      type="button"
-      {...button}
-      className={`${FRAME} w-full max-w-117.5 min-w-0 text-left [&_span]:leading-read outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50`}
-    >
-      <Head stage={stage} title={title} state={state} />
-      {who && (
-        <span className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Face id={who.id} called={who.called} size={20} />
-          <span className="min-w-0 truncate">{who.line}</span>
-        </span>
-      )}
-    </button>
   );
 }

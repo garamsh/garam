@@ -9,7 +9,7 @@ type Translate = ReturnType<typeof useT>;
 
 // Whether a site's address asks something the owner answers here, which
 // the Inbox lists and counts.
-export const waits = (one: SiteAddress) => one.found.length > 0 || one.taken;
+const waits = (one: SiteAddress) => one.found.length > 0 || one.taken;
 
 // Whether the secrets' screen says something of it: also why nothing is
 // sent, which no answer changes.

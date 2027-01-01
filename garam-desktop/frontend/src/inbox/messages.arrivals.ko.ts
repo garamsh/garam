@@ -10,7 +10,7 @@ export const arrivalsKo: Record<keyof typeof arrivalsEn, string> = {
   "arrivals.thread.copy": "복사",
   "arrivals.new": "새 메시지",
   "arrivals.new.to": "받는 이",
-  "arrivals.new.text": "내용",
+  "arrivals.new.text": "메시지",
   "arrivals.new.noOne": "지금 메시지를 받을 수 있는 상대가 없습니다",
   "arrivals.new.botReadsLater":
     "{name}의 다음 작업 때 읽힙니다. 바로 답을 받으려면 채팅으로 이야기하세요.",

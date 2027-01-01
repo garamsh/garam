@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { detail, person, task } from "../../task-pages/__tests__/records";
@@ -84,17 +84,15 @@ function Make({
   port: PageTaskPort;
   made: (task: string) => void;
 }) {
-  const at = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button ref={at} type="button" onClick={() => setOpen(true)}>
+      <button type="button" onClick={() => setOpen(true)}>
         line
       </button>
       <MakeTask
         port={port}
         page={{ link: "grn:page", title: "Plan" }}
-        at={at}
         open={open}
         close={() => setOpen(false)}
         made={made}
@@ -129,6 +127,8 @@ describe("MakeTask", () => {
     await userEvent.click(await button("line"));
     await userEvent.type(title(), "Half");
     await userEvent.keyboard("{Escape}");
+    // The focus goes back to what opened the window.
+    expect(await button("line")).toHaveFocus();
     await userEvent.click(await button("line"));
     expect(title()).toHaveValue("Half");
     await userEvent.click(await button("taskPages.cancel"));

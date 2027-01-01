@@ -1,6 +1,8 @@
 import { FileTextIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { chipClass, ComposeWindow } from "../components/compose-window";
+import { cn } from "../lib/class-names";
 import { Button } from "../ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "../ui/popover";
 import { useEnv } from "./env";
@@ -18,8 +20,8 @@ const anchorOf = (task: string) =>
     (at) => at.dataset.shareAt === task && !at.closest("[hidden]"),
   );
 
-// How long a task's line is waited for before the question stands at
-// `otherwise`, for a task that is not listed.
+// How long a task's line is waited for before the question stands in the
+// middle of the screen, for a task that is not listed.
 const PATIENCE = 1000;
 
 // How long after the question opens a closing menu or window may still
@@ -30,24 +32,19 @@ const SETTLING = 500;
  * Asks whether to share too the pages a task links that its assignee
  * cannot read (ADR-0475 decision 14). The task is given either way.
  * Draw `question` once, somewhere that outlives the window that gave.
- * It stands under the task's line or assignee, and a press elsewhere or
- * Escape closes it with nothing shared.
+ * It stands under the task's line or assignee, or in the middle where
+ * none is on show, and a press elsewhere or Escape closes it with
+ * nothing shared.
  */
 export function useShare(share: (task: string, link: string) => Promise<void>) {
   const { why } = useEnv();
   const [asked, setAsked] = useState<Asked>();
-  const [otherwise, setOtherwise] = useState<Element | null>(null);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<string>();
 
-  const ask = (
-    task: string,
-    pages: readonly Unshared[],
-    fallback: Element | null = null,
-  ) => {
+  const ask = (task: string, pages: readonly Unshared[]) => {
     if (pages.length === 0) return;
     setFailed(undefined);
-    setOtherwise(fallback);
     setAsked({ task, pages });
   };
 
@@ -75,7 +72,6 @@ export function useShare(share: (task: string, link: string) => Promise<void>) {
     <Question
       key={asked.task}
       asked={asked}
-      otherwise={otherwise}
       failed={failed}
       sending={sending}
       share={() => void press()}
@@ -86,9 +82,12 @@ export function useShare(share: (task: string, link: string) => Promise<void>) {
   return { ask, question };
 }
 
-// Where the question stands, once that is drawn.
-function useAnchor(task: string, otherwise: Element | null) {
-  const [at, setAt] = useState<HTMLElement | undefined>(() => anchorOf(task));
+// Where the question stands, once that is drawn: the task's line, or
+// null for the middle of the screen.
+function useAnchor(task: string) {
+  const [at, setAt] = useState<HTMLElement | null | undefined>(() =>
+    anchorOf(task),
+  );
   // A line comes with the read after the change, and another takes its
   // place as the reader goes between the screens.
   useEffect(() => {
@@ -103,16 +102,16 @@ function useAnchor(task: string, otherwise: Element | null) {
       subtree: true,
       attributeFilter: ["hidden"],
     });
-    const late = setTimeout(
-      () =>
-        setAt((was) => was ?? ((otherwise ?? document.body) as HTMLElement)),
-      PATIENCE,
-    );
+    // A question already in the middle stays there.
+    const late = setTimeout(() => {
+      if (!anchorOf(task)) watch.disconnect();
+      setAt((was) => was ?? null);
+    }, PATIENCE);
     return () => {
       watch.disconnect();
       clearTimeout(late);
     };
-  }, [task, otherwise]);
+  }, [task]);
   // The line is shown as the one asked about.
   useEffect(() => {
     if (!at?.matches("[data-share-at]")) return;
@@ -124,26 +123,67 @@ function useAnchor(task: string, otherwise: Element | null) {
 
 function Question({
   asked,
-  otherwise,
   failed,
   sending,
   share,
   close,
 }: {
   asked: Asked;
-  otherwise: Element | null;
   failed: string | undefined;
   sending: boolean;
   share: () => void;
   close: () => void;
 }) {
   const { t } = useEnv();
-  const at = useAnchor(asked.task, otherwise);
+  const at = useAnchor(asked.task);
   const title = useId();
   const box = useRef<HTMLDivElement>(null);
   const opened = useRef(0);
   const left = useRef(false);
-  if (!at) return null;
+  if (at === undefined) return null;
+  const heading = t("taskPages.share.title", { name: asked.pages[0].to });
+  const refused = failed && (
+    <p role="alert" className="mt-2 text-sm text-danger">
+      {failed}
+    </p>
+  );
+  if (!at)
+    return (
+      <ComposeWindow
+        narrow
+        label={heading}
+        close={close}
+        cancel={{ label: t("taskPages.share.no"), run: close }}
+        submit={{
+          label: t("taskPages.share.yes"),
+          run: share,
+          disabled: sending,
+          busy: sending,
+        }}
+      >
+        <div className="px-6 pt-5.5 pb-5">
+          <h2 className="mb-2.5 text-lg font-semibold">{heading}</h2>
+          <ul className="flex flex-wrap gap-2">
+            {asked.pages.map((page) => (
+              <li
+                key={page.link}
+                className={cn(chipClass(true), "border-transparent bg-muted")}
+              >
+                <FileTextIcon
+                  aria-hidden
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+                <span className="truncate">{page.title}</span>
+                <span className="text-xs text-muted-foreground">
+                  {t("taskPages.share.role")}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {refused}
+        </div>
+      </ComposeWindow>
+    );
   return (
     <Popover open onOpenChange={(open) => !open && close()}>
       <PopoverAnchor virtualRef={{ current: at }} />
@@ -175,7 +215,7 @@ function Question({
         }}
       >
         <h2 id={title} className="mb-2.5 text-name font-semibold">
-          {t("taskPages.share.title", { name: asked.pages[0].to })}
+          {heading}
         </h2>
         <ul>
           {asked.pages.map((page) => (
@@ -191,11 +231,7 @@ function Question({
             </li>
           ))}
         </ul>
-        {failed && (
-          <p role="alert" className="mt-2 text-sm text-danger">
-            {failed}
-          </p>
-        )}
+        {refused}
         <div className="mt-3.5 flex justify-end gap-2">
           <Button
             variant="outline"

@@ -2008,7 +2008,10 @@ hub decides is how a bot reaches them:
   among them in every organization, each marked and filterable as
   theirs, and a new task is either: the organization's unless the list
   is filtered to their own, and what is chosen stays once the task is
-  made. In no organization the row follows
+  made. A new task and a new message are written in one window in the
+  middle of the screen, whatever opens it (`lib/design`'s
+  `ComposeWindow`), and what was written stays until it is sent or given
+  up. In no organization the row follows
   the person's five and lists their own alone. The list is joined on
   this PC: a call about one of their own tasks names no organization,
   and finding is done over the tasks already read. A task links a page

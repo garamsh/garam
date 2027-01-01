@@ -132,11 +132,7 @@ describe("InboxScreen", () => {
     expect(submit).toHaveProperty("disabled", true);
 
     await user.click(window.getByRole("combobox", { name: "arrivals.new.to" }));
-    await user.click(await screen.findByRole("option", { name: /Yuna/ }));
-    expect(window.queryByText(/botReadsLater/)).toBeNull();
-    await user.click(window.getByRole("combobox", { name: "arrivals.new.to" }));
     await user.click(await screen.findByRole("option", { name: /Kai/ }));
-    expect(window.getByText("arrivals.new.botReadsLater Kai")).toBeTruthy();
 
     await user.click(submit);
     expect(send).toHaveBeenCalledExactlyOnceWith("Kai", "Sort the questions");

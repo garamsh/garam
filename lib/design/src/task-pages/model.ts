@@ -34,6 +34,8 @@ export interface Question {
   at: string;
   // Whether the reader is the one to answer.
   yours: boolean;
+  // Whether somebody outside the organization may have had words in it.
+  outside?: boolean;
   outcome?: Outcome;
 }
 

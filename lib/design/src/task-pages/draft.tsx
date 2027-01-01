@@ -1,9 +1,8 @@
-import { PlusIcon, XIcon } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
+import { PlusIcon } from "lucide-react";
+import { type KeyboardEvent, useEffect, useState } from "react";
 
 import { Face } from "../arrivals/face";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
+import { AddedChip, Chip, chipClass } from "../components/compose-window";
 import {
   Select,
   SelectContent,
@@ -165,7 +164,7 @@ export function AssigneeSelect({ draft }: { draft: Writing }) {
     >
       <SelectTrigger
         aria-label={t("taskPages.draft.assignee")}
-        className="w-full rounded-row pl-3 data-[size=default]:h-10"
+        className={chipClass(true)}
       >
         <SelectValue />
       </SelectTrigger>
@@ -181,24 +180,36 @@ export function AssigneeSelect({ draft }: { draft: Writing }) {
   );
 }
 
-// The answer buttons being written, one line each.
+// A box as wide as what is written in it, where a Korean letter takes
+// twice the room of a Latin one.
+const widthOf = (label: string) => {
+  const cells = [...label].reduce(
+    (all, one) => all + (one.charCodeAt(0) > 0x2e7f ? 2 : 1),
+    0,
+  );
+  return `${Math.max(9, cells + 1)}ch`;
+};
+
+// The answer buttons being written, one chip each.
 export function ButtonLines({ draft }: { draft: Writing }) {
   const { t } = useEnv();
   const { buttons } = draft.written;
   return buttons.map((label, place) => (
-    <Removable
+    <AddedChip
       key={place}
+      removeLabel={t("taskPages.draft.remove")}
       remove={() =>
         draft.write({ buttons: buttons.filter((_, at) => at !== place) })
       }
     >
-      <Input
+      <input
         autoFocus
         value={label}
         maxLength={LABEL}
         aria-label={t("taskPages.draft.button")}
         placeholder={t("taskPages.draft.button")}
-        className="h-9 flex-1 rounded-row px-3 text-sm"
+        className="max-w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground"
+        style={{ width: widthOf(label) }}
         onChange={(event) =>
           draft.write({
             buttons: buttons.map((was, at) =>
@@ -208,7 +219,7 @@ export function ButtonLines({ draft }: { draft: Writing }) {
         }
         onKeyDown={(event) => draft.enter(event, false)}
       />
-    </Removable>
+    </AddedChip>
   ));
 }
 
@@ -216,58 +227,11 @@ export function AddButton({ draft }: { draft: Writing }) {
   const { t } = useEnv();
   return (
     <Chip
-      icon={<PlusIcon aria-hidden />}
       disabled={draft.written.buttons.length >= BUTTONS}
       onClick={() => draft.write({ buttons: [...draft.written.buttons, ""] })}
     >
+      <PlusIcon aria-hidden />
       {t("taskPages.draft.addButton")}
     </Chip>
-  );
-}
-
-export function Chip({
-  icon,
-  children,
-  ...props
-}: {
-  icon: ReactNode;
-  children: ReactNode;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <Button
-      variant="outline"
-      className="h-8 rounded-row px-3 text-sm font-normal text-muted-foreground"
-      {...props}
-    >
-      {icon}
-      {children}
-    </Button>
-  );
-}
-
-// Something added to the task, with a way to take it off again.
-export function Removable({
-  remove,
-  children,
-}: {
-  remove: () => void;
-  children: ReactNode;
-}) {
-  const { t } = useEnv();
-  return (
-    <div className="mt-2 flex items-center gap-2">
-      {children}
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className="text-muted-foreground"
-        aria-label={t("taskPages.draft.remove")}
-        onClick={remove}
-      >
-        <XIcon aria-hidden />
-      </Button>
-    </div>
   );
 }

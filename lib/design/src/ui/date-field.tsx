@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { useState, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent, type ReactElement } from "react";
 
 import { cn } from "../lib/class-names";
 import { Button } from "./button";
@@ -37,6 +37,7 @@ export function DateField({
   language,
   words,
   className,
+  trigger,
 }: {
   id?: string;
   /** YYYY-MM-DD, empty where no day is picked. */
@@ -51,6 +52,8 @@ export function DateField({
     clear: string;
   };
   className?: string;
+  /** The button that opens the month, in place of the field. */
+  trigger?: ReactElement;
 }) {
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(() => monthOf(value));
@@ -90,6 +93,7 @@ export function DateField({
       }}
     >
       <PopoverTrigger asChild>
+        {trigger ?? (
         <Button
           id={id}
           type="button"
@@ -109,6 +113,7 @@ export function DateField({
             : words.none}
           <CalendarIcon aria-hidden className="text-muted-foreground" />
         </Button>
+        )}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto p-2">
         <div className="flex items-center justify-between gap-2 pb-1">

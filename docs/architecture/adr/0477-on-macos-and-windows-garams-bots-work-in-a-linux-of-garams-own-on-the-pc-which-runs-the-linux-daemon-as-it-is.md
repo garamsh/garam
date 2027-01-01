@@ -1,6 +1,8 @@
 # ADR 0477: On macOS and Windows garam's bots work in a Linux of garam's own on the PC, which runs the Linux daemon as it is
 
-> Status: accepted, not built
+> Status: accepted, not built; decisions 5, 6 and 9 superseded in part,
+> on macOS, by
+> [ADR-0501](./0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)
 > Date: 2026-12-28
 
 Drafted for #3008. It answers the sandbox on macOS and on Windows that

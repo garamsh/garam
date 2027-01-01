@@ -5,8 +5,8 @@
 #                                            adapters, sluice and the bridge, its dm-verity hashes after it
 #   <out>/linux-programs.json                the list that names it, which the release signs
 #
-# The same commit and version make the same files. It needs Go, squashfs-tools and cryptsetup-bin, and
-# no root.
+# The same commit and version make the same files with the same versions of Go, squashfs-tools and
+# cryptsetup. It needs those three, cryptsetup as cryptsetup-bin has it, and no root.
 set -eu
 
 test $# = 3 || { echo "usage: programs.sh <out> <version> <architecture>" >&2; exit 2; }
@@ -20,6 +20,7 @@ amd64 | arm64) ;;
 *) echo "programs.sh: no architecture $arch" >&2; exit 2 ;;
 esac
 umask 022
+unset SOURCE_DATE_EPOCH # mksquashfs is told the times and refuses both
 export LC_ALL=C TZ=UTC
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
@@ -54,6 +55,8 @@ hash=$(veritysetup format --data-block-size=4096 --hash-block-size=4096 \
 	--data-blocks=$((offset / 4096)) --hash-offset="$offset" --salt="$salt" --uuid="$uuid" \
 	"$image" "$image" | awk '/^Root hash:/ { print $3 }')
 test -n "$hash"
+# The list's hash opens the image: a published one cannot be replaced.
+veritysetup verify --hash-offset="$offset" "$image" "$image" "$hash"
 
 printf '{"product":"garam-linux-programs","architecture":"%s","version":"%s","image":{"name":"%s","size":%s,"sha256":"%s"},"rootHash":"%s","hashOffset":%s}\n' \
 	"$arch" "$version" "$name" "$(stat -c %s "$image")" "$(sha256sum "$image" | cut -d ' ' -f 1)" "$hash" "$offset" \

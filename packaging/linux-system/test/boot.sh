@@ -16,6 +16,7 @@
 # <disk> of `refused` is the system disk to start, and the root hash is that of <build>/macos/cmdline
 # unless GARAM_CMDLINE gives another. The image of garam's programs and the words that open it are those
 # of GARAM_PROGRAMS, a folder sign.sh has checked, and GARAM_IMAGE and GARAM_WORDS give others.
+# GARAM_SERIAL names the disk of the programs otherwise.
 set -eu
 
 test $# = 3 || { echo "usage: boot.sh pass|refused|locked <macos folder> <test disk | system disk | logins>" >&2; exit 2; }
@@ -91,7 +92,7 @@ locked)
 esac
 
 set -- "$@" -drive "if=none,id=programs,format=raw,readonly=on,file=$image_of_programs" \
-	-device virtio-blk-pci,drive=programs,serial=garam-programs
+	-device "virtio-blk-pci,drive=programs,serial=${GARAM_SERIAL:-garam-programs}"
 
 # The PC gives the key over vsock once in a start. A system that is refused never asks for it.
 cid=$((3 + $$ % 1000000))

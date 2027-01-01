@@ -2,7 +2,8 @@
 # The whole test of a build on KVM, one machine at a time: the system as built passes, on a new disk of
 # logins and again on the same, and it does not start with another key of theirs, nor where their disk is
 # no such disk, is in another form or is not read, nor with another root hash, nor with one byte of its own
-# disk changed, nor with that of garam's programs changed, named by another hash or not named. sign.sh has
+# disk changed, nor with that of garam's programs changed, named by another hash, not named, named without
+# the place of its hashes or on a disk of another name. sign.sh has
 # GARAM_PROGRAMS ready, as boot.sh wants it.
 set -eu
 
@@ -72,3 +73,9 @@ GARAM_WORDS=$(echo "$words" | sed "s/$hash/$other/") GARAM_REASON=$corrupt \
 echo 'another root hash of the programs: refused'
 GARAM_WORDS='' GARAM_REASON="names no root hash of garam's programs" "$here/boot.sh" refused "$system" "$system/system.img"
 echo 'no root hash of the programs: refused'
+GARAM_WORDS="garam.programs=$hash" GARAM_REASON="names no place of their hashes" \
+	"$here/boot.sh" refused "$system" "$system/system.img"
+echo 'no place of the hashes of the programs: refused'
+GARAM_SERIAL=garam-other GARAM_REASON="there is no disk of garam's programs" \
+	"$here/boot.sh" refused "$system" "$system/system.img"
+echo 'the programs on a disk of another name: refused'

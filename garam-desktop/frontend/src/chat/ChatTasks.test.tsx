@@ -103,13 +103,15 @@ const show = (
     task: async () => detail(),
     ...over,
   } as unknown as WorkTaskCalls;
+  const named = async () => [
+    { id: "u2", name: "Ada", bot: false, you: false },
+    { id: "u1", name: "Sam", bot: false, you: true },
+  ];
   const cowork: CoworkCore = {
     coworkSpace: () => ({
       ...fakeCowork([]),
-      people: async () => [
-        { id: "u2", name: "Ada", bot: false, you: false },
-        { id: "u1", name: "Sam", bot: false, you: true },
-      ],
+      people: named,
+      taskPeople: named,
       ...pages,
     }),
   };
@@ -305,7 +307,7 @@ test("reads the people once for a space's cards, and none without a card", async
   const people = vi.fn(async () => [
     { id: "u1", name: "Sam", bot: false, you: true },
   ]);
-  show("", {}, {}, { people });
+  show("", {}, {}, { taskPeople: people });
   await screen.findByRole("button", { name: "Message actions" });
   expect(people).not.toHaveBeenCalled();
   cleanup();
@@ -316,7 +318,7 @@ test("reads the people once for a space's cards, and none without a card", async
     "",
     { fromChat: two as unknown as WorkTaskCalls["fromChat"] },
     {},
-    { people },
+    { taskPeople: people },
   );
   expect(
     await screen.findAllByRole("button", { name: /Ship the notes/ }),

@@ -47,7 +47,7 @@ export function NewTaskHere(props: NewTaskHereProps) {
           ...calls,
           create: (space, draft) => calls.create(space, { ...draft, origin }),
         },
-        () => cowork.people(),
+        () => cowork.taskPeople(),
         () => ownPeople(own, calls),
         ownName,
       ),

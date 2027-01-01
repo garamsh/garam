@@ -237,7 +237,7 @@ func (r *Repository) WorksOf(ctx context.Context, messages []string) ([]message.
 // works answers the works where holds, in the order of their messages.
 func (r *Repository) works(ctx context.Context, where string, args ...any) (all []message.Work, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT t.message, t.bot, t.state, t.stop, t.started_at, t.ended_at, t.news_at, "+
+		"SELECT t.message, t.bot, COALESCE(m.chat, ''), t.state, t.stop, t.started_at, t.ended_at, t.news_at, "+
 			"t.work_name, t.work_done, t.work_total, t.steps_total "+
 			"FROM tasks t JOIN messages m ON m.id = t.message WHERE "+where+" ORDER BY m.seq", args...)
 	if err != nil {
@@ -250,7 +250,7 @@ func (r *Repository) works(ctx context.Context, where string, args ...any) (all 
 		var state message.TaskState
 		var stop bool
 		var started, ended, news sql.NullInt64
-		if err := rows.Scan(&w.Message, &w.Bot, &state, &stop, &started, &ended, &news,
+		if err := rows.Scan(&w.Message, &w.Bot, &w.Chat, &state, &stop, &started, &ended, &news,
 			&w.Name, &w.Done, &w.Total, &w.Steps); err != nil {
 			return nil, fmt.Errorf("list the works: %w", err)
 		}

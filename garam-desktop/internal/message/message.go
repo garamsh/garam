@@ -269,6 +269,10 @@ type Draft struct {
 	Recipient string
 	Body      string
 	RepliedTo string
+	// Chat is the recipient's chat that the owner writes in, empty for the
+	// first. Only the owner's chat to a bot names one, and another bot's
+	// chat is ErrUnknownChat.
+	Chat string
 	// Files are the files the message carries; only the owner's chat to
 	// a bot carries any.
 	Files []Upload

@@ -135,3 +135,20 @@ func TestSetChat_NamesAndArchivesAChatWhichAMessageTakesOutOfTheArchive(t *testi
 	long := strings.Repeat("a", message.MaxChatName+1)
 	assert.ErrorIs(t, h.SetChat(t.Context(), "mira", message.ChatChange{Name: &long}), message.ErrChatName)
 }
+
+func TestSend_RefusesAChatTheMessageCannotBeIn(t *testing.T) {
+	h := newHub(t)
+	for name, d := range map[string]message.Draft{
+		"a chat the bot has none of": {Kind: message.KindChat, Sender: "owner", Recipient: "mira", Chat: "juno"},
+		"a chat for mail":            {Kind: message.KindMail, Sender: "owner", Recipient: "mira", Chat: "mira"},
+	} {
+		d.Body = name
+		_, err := h.Send(t.Context(), d)
+		assert.ErrorIs(t, err, message.ErrUnknownChat, name)
+	}
+
+	m, err := h.Send(t.Context(), message.Draft{Kind: message.KindChat, Sender: "owner", Recipient: "mira", Chat: "mira", Body: "in the first"})
+
+	require.NoError(t, err)
+	assert.Equal(t, "mira", m.Chat)
+}

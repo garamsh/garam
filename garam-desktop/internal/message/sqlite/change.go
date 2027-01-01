@@ -204,7 +204,7 @@ func list(ids []string) string {
 // UnreadIn answers which messages of its chat with sender the recipient
 // has not read.
 func (r *Repository) UnreadIn(ctx context.Context, recipient, sender string) ([]string, error) {
-	ids, err := r.ids(ctx, "SELECT m.id FROM messages m WHERE m.recipient = ?1 AND "+from+" AND "+unreadChat, recipient, sender)
+	ids, err := r.ids(ctx, "SELECT m.id FROM messages m WHERE "+from+" AND "+unreadChat, recipient, sender)
 	if err != nil {
 		return nil, fmt.Errorf("read what is unread in the chat: %w", err)
 	}

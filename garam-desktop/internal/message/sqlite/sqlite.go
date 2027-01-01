@@ -227,13 +227,16 @@ func (r *Repository) unreadChats(
 	return unread, rows.Err()
 }
 
-// from holds for a message m that the chat or sender ?2 names.
-const from = "(m.chat = ?2 OR (m.chat IS NULL AND m.sender = ?2))"
+// from holds for a message m that the recipient ?1 got from the sender ?2.
+// Beside the owner, the other of the two names a chat; a message of no chat
+// is one between the two themselves.
+const from = "((?2 <> 'owner' AND m.recipient = ?1 AND (m.chat = ?2 OR (m.chat IS NULL AND m.sender = ?2))) OR " +
+	"(?2 = 'owner' AND m.sender = 'owner' AND (m.chat = ?1 OR (m.chat IS NULL AND m.recipient = ?1))))"
 
 // ReadChat implements message.Repository.
 func (r *Repository) ReadChat(ctx context.Context, recipient, sender string) error {
 	_, err := r.db.ExecContext(ctx,
-		"UPDATE messages AS m SET read = 1 WHERE "+unreadChat+" AND m.recipient = ?1 AND "+from, recipient, sender)
+		"UPDATE messages AS m SET read = 1 WHERE "+unreadChat+" AND "+from, recipient, sender)
 	if err != nil {
 		return errorx.Wrap(err, "mark the chat read")
 	}
@@ -243,7 +246,7 @@ func (r *Repository) ReadChat(ctx context.Context, recipient, sender string) err
 // ReadChatThrough is ReadChat of the messages up to a place alone.
 func (r *Repository) ReadChatThrough(ctx context.Context, recipient, sender string, place int64) error {
 	_, err := r.db.ExecContext(ctx,
-		"UPDATE messages AS m SET read = 1 WHERE "+unreadChat+" AND m.recipient = ?1 AND "+from+" AND m.seq <= ?3",
+		"UPDATE messages AS m SET read = 1 WHERE "+unreadChat+" AND "+from+" AND m.seq <= ?3",
 		recipient, sender, place)
 	return errorx.Wrap(err, "mark the chat read")
 }

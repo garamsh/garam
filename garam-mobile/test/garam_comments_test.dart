@@ -159,6 +159,34 @@ void main() {
     expect(talk.mayReply, true);
   });
 
+  // ADR-0481 decision 17: what does not say is read as outside words.
+  const marks = [
+    <String, Object?>{},
+    {'outside': true},
+    {'outside': false},
+  ];
+
+  test('a task comment that does not say is of outside words', () async {
+    final all = [
+      for (final (index, mark) in marks.indexed)
+        {
+          ..._said('c$index', mark),
+          'by': {'id': 'g', 'name': '박서연', 'bot': false},
+        },
+    ];
+    final api = FakeApi()..answer('GET $_taskComments', {'comments': all});
+    final talk = await GaramComments(api.call).read(_task);
+    expect([for (final said in talk.said) said.outside], [true, true, false]);
+  });
+
+  test('a page comment that does not say is of outside words', () async {
+    final all = [
+      for (final (index, mark) in marks.indexed) _said('c$index', mark),
+    ];
+    final talk = await GaramComments(_api(all: all).call).read(_page);
+    expect([for (final said in talk.said) said.outside], [true, true, false]);
+  });
+
   test('a reply is sent once, by what its place takes', () async {
     final api = FakeApi()
       ..answer('POST $_comments', {}, 201)

@@ -162,7 +162,8 @@ class GaramComments implements CommentsPort {
       body: text(comment['body']) ?? '',
       bot: writer['bot'] == true,
       look: lookOf(writer['look']),
-      outside: comment['outside'] == true,
+      // Absent, from a garam of before, reads as true.
+      outside: comment['outside'] != false,
       unreadable: comment['unreadable'] == true,
     );
   }

@@ -11,6 +11,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -28,6 +29,21 @@ import (
 	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
+// hostTurns are turns that keep what was begun.
+type hostTurns struct {
+	begun []string
+	fails error
+}
+
+func (h *hostTurns) Begin(_ context.Context, _ daemon.Service, name, id string) error {
+	if h.fails == nil {
+		h.begun = append(h.begun, name+" "+id)
+	}
+	return h.fails
+}
+
+func (h *hostTurns) Reached(daemon.Service, string, string) bool { return false }
+
 // The conformance run reads the server through a fixture's own instances and key, so this is what
 // proves the daemon's own: its listener, and the credential it signs for its host child.
 func TestTheDaemonsHostChildReadsItsAssignment(t *testing.T) {
@@ -41,8 +57,9 @@ func TestTheDaemonsHostChildReadsItsAssignment(t *testing.T) {
 
 	listener, origin, trust, err := daemon.ListenHosting(time.Now())
 	require.NoError(t, err)
+	turns := &hostTurns{}
 	handler, err := daemon.NewHostingHandler(daemon.HostingOptions{
-		Places: daemon.HostChild(svc), Origin: origin, Logger: f.opts.Logger,
+		Places: daemon.HostChild(svc), Origin: origin, Logger: f.opts.Logger, Turns: turns,
 	})
 	require.NoError(t, err)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -122,6 +139,13 @@ func TestTheDaemonsHostChildReadsItsAssignment(t *testing.T) {
 	status, _, env = environment("task-2")
 	require.Equal(t, http.StatusOK, status)
 	assert.Empty(t, env, "a message given no variables")
+	// Each request is the start of a run of the task, and none starts where its turn is not kept (MSG-20).
+	assert.Equal(t, []string{"reviewer task-1", "reviewer task-2"}, turns.begun)
+	turns.fails = errors.New("no room")
+	status, _, env = environment("task-2")
+	assert.Equal(t, http.StatusServiceUnavailable, status)
+	assert.Empty(t, env)
+	turns.fails = nil
 	assert.NotContains(t, f.logs.String(), "granted-value", "the call's log holds no value")
 
 	// The host child hands on the suggestion after a message (SUGGEST-1).

@@ -29,7 +29,7 @@ done
 
 // heldBrowsers is a launcher whose browsers run on in runners of their own, which a stand-in for systemctl starts,
 // and a start of one of build for ada.
-func heldBrowsers(t *testing.T) (l *browserLauncher, start func(build string) *hostworkspace.HeldBrowser) {
+func heldBrowsers(t *testing.T) (l *browserLauncher, start func(build string, changes ...func(*hostworkspace.BrowserSpec)) *hostworkspace.HeldBrowser) {
 	t.Helper()
 	cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
 	needsHostSandbox(t, cfg)
@@ -52,10 +52,14 @@ func heldBrowsers(t *testing.T) (l *browserLauncher, start func(build string) *h
 	t.Setenv("PATH", filepath.Join(dir, "bin")+":"+os.Getenv("PATH"))
 	l = newBrowserLauncher(cfg)
 
-	return l, func(build string) *hostworkspace.HeldBrowser {
+	return l, func(build string, changes ...func(*hostworkspace.BrowserSpec)) *hostworkspace.HeldBrowser {
 		sandbox, err := hostworkspace.NewSandbox(hostworkspace.SandboxConfig{Bwrap: cfg.sandbox.bwrap, HelperArgs: []string{guestCommand}})
 		require.NoError(t, err)
-		spec := hostworkspace.BrowserSpec{Executable: filepath.Join(dir, "bin", "chrome"), Profile: t.TempDir(), Downloads: t.TempDir(), Hosts: []string{"allowed.test"}}
+		spec := hostworkspace.BrowserSpec{Executable: filepath.Join(dir, "bin", "chrome"), Profile: t.TempDir(), Downloads: t.TempDir(), Hosts: []string{"allowed.test"},
+			Turns: hostworkspace.TurnDir(cfg.options.StateDir, "u-1")}
+		for _, change := range changes {
+			change(&spec)
+		}
 		label, err := json.Marshal(browserLabel{browserOwner: browserOwner{Bot: "ada", UID: "u-1"}, Build: build})
 		require.NoError(t, err)
 		held, err := l.runners(sandbox).StartBrowser(t.Context(), digest("u-1"), spec, label)
@@ -114,6 +118,15 @@ func TestBrowserLauncher_ABrowserThatIsLeftIsTheNextDaemonsAndHoldsItsBuild(t *t
 	require.Eventually(t, func() bool { return !next.InUse("1.0.0.1") }, 10*time.Second, 5*time.Millisecond)
 	assert.Empty(t, newBrowserLauncher(l.cfg).Running(t.Context()))
 	assert.Empty(t, launcherOf(browserConfig{}).Running(t.Context()), "a browser with no runner ends with its daemon")
+}
+
+// One that a program before turns started would reach GitHub unrecorded.
+func TestBrowserLauncher_ABrowserThatHoldsNothingToTurnsIsNotTakenOver(t *testing.T) {
+	l, start := heldBrowsers(t)
+	held := start("1.0.0.1", func(spec *hostworkspace.BrowserSpec) { spec.Turns = "" })
+	held.Leave()
+
+	assert.Empty(t, newBrowserLauncher(l.cfg).Running(t.Context()))
 }
 
 func TestHeldTarget_ClosesWhereTheNextDaemonTakesItNotOver(t *testing.T) {

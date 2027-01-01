@@ -78,6 +78,9 @@ func (s *service) GiveMessage(name, id string, given v1alpha1.NewMessage) (v1alp
 	if err == nil && given.ScreenConfirmed {
 		err = records.ConfirmsScreen(id)
 	}
+	if err == nil && given.GitHubRefused {
+		err = records.RefusesGitHub(id)
+	}
 	if err == nil && given.Conversation != "" {
 		err = records.TurnOf(id, given.Conversation, given.Earlier)
 	}
@@ -503,7 +506,9 @@ func message(r bot.MessageRecord) v1alpha1.Message {
 		m.Outcome = v1alpha1.OutcomeCancelled
 	default:
 		m.Outcome = v1alpha1.OutcomeFailed
-		if r.NoSandbox {
+		if r.GitHubNotHeld {
+			m.Reason = v1alpha1.ReasonGitHubNotHeld
+		} else if r.NoSandbox {
 			m.Reason = v1alpha1.ReasonNoSandbox
 		} else if r.LoginEnded {
 			m.Reason = v1alpha1.ReasonSignInLost

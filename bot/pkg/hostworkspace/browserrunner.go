@@ -49,6 +49,10 @@ func (b *HeldBrowser) Version() string { return b.launch.Version }
 // Hosts are the names the browser reaches.
 func (b *HeldBrowser) Hosts() []string { return b.launch.Hosts }
 
+// Turns is the turn folder the browser's connections to GitHub are held to, empty for one started by a
+// program that held them to none.
+func (b *HeldBrowser) Turns() string { return string(b.launch.Turns) }
+
 // Note is what the place before last had the runner keep, empty for nothing.
 func (b *HeldBrowser) Note() json.RawMessage { return b.note }
 

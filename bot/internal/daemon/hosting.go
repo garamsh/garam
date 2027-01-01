@@ -99,6 +99,8 @@ type HostingOptions struct {
 	// Attachments puts a message's files in its Bot's workspace (FILES-1). Nil, a message with files
 	// is refused no_home.
 	Attachments Attachments
+	// Turns keeps a Bot's tasks from GitHub, or that they reached it (MSG-20). Nil keeps neither.
+	Turns Turns
 }
 
 // hostingServer answers interface 9.
@@ -108,6 +110,7 @@ type hostingServer struct {
 	now    func() time.Time
 	auth   *placeAuth
 	files  Attachments
+	turns  Turns
 }
 
 // NewHostingHandler serves interface 9. A credential issued before this call is refused (CRED-2).
@@ -122,7 +125,7 @@ func NewHostingHandler(opts HostingOptions) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &hostingServer{places: opts.Places, log: opts.Logger, now: opts.Now, auth: auth, files: opts.Attachments}
+	s := &hostingServer{places: opts.Places, log: opts.Logger, now: opts.Now, auth: auth, files: opts.Attachments, turns: opts.Turns}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+hosting.AssignmentPath, s.authenticated(s.assignment))
 	mux.HandleFunc("PUT "+hosting.BotsPath+"{name}"+hosting.AvailabilitySuffix, s.authenticated(s.report))
@@ -361,6 +364,14 @@ func (s *hostingServer) environment(w http.ResponseWriter, r *http.Request, sess
 	// The last call before the message's task starts, so the login is looked at here. A message whose
 	// task ended is refused whatever the login is, since it never starts again.
 	env, err := session.Place.MessageEnvironment(name, message)
+	if err == nil && s.turns != nil {
+		if err = s.turns.Begin(r.Context(), session.Place, name, message); err != nil && !errors.Is(err, ErrMessageDone) {
+			s.log.Warn("a message's task does not begin: its turn cannot be kept", "bot", name, "message", message, "error", err)
+			w.Header().Set("Retry-After", "1")
+			refuseHost(w, http.StatusServiceUnavailable, hosting.CodeTemporarilyUnavailable, "the task's turn is not kept now")
+			return
+		}
+	}
 	if errors.Is(err, ErrMessageDone) {
 		refuseHost(w, http.StatusConflict, hosting.CodeMessageDone, "the message's task ended")
 		return

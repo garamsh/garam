@@ -18,10 +18,11 @@ export interface NewTaskHereProps {
   org: string;
   orgName: string;
   open: boolean;
-  // What the window holds from the start.
+  // What the window holds from the start, and what the task links.
   start?: Start;
+  links?: { link: string; title: string }[];
   prefer?: readonly string[];
-  // Where the task is made from, as `chat/<message>`.
+  // Where the task is made from, as `chat/<message>` or `page/<id>`.
   origin?: string;
   close: () => void;
   made?: (task: string) => void;
@@ -65,6 +66,7 @@ function Window({
   port,
   open,
   start,
+  links,
   prefer,
   close,
   made,
@@ -76,6 +78,7 @@ function Window({
         port={port}
         open={open}
         start={start}
+        links={links}
         prefer={prefer}
         close={close}
         made={(task, unshared) => {

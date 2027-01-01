@@ -87,7 +87,7 @@ export function BlockLine({
   alwaysHint: boolean;
   close: () => void;
 }) {
-  const { t, tasks, files, openExternal } = useEnv();
+  const { t, pageTasks, files, openExternal } = useEnv();
   const inside = useContext(CollectionContext);
   // Ctrl or Cmd keeps this page and opens another in a tab, where the
   // app has tabs to open.
@@ -97,11 +97,11 @@ export function BlockLine({
     return <div className="my-2 [&>section]:mt-0">{inside}</div>;
   if (b.type === "page") {
     if (file && files) return <FileLine file={file} port={files} preview />;
-    if (shut && tasks)
+    if (shut && pageTasks)
       return (
         <p className="flex items-center gap-2 py-1 text-page text-muted-foreground">
           <LockIcon aria-hidden className="size-4 shrink-0" />
-          {tasks.t("task.shut")}
+          {pageTasks.words.shut}
         </p>
       );
     const target = b.ref ? titleOf(b.ref) : undefined;
@@ -109,9 +109,9 @@ export function BlockLine({
       <button
         type="button"
         onClick={(e) => {
-          // A page the app holds nothing of may be one of theirs still:
-          // its tree leaves out those under a task.
-          if (!b.ref || (target === undefined && !tasks)) return;
+          // A page the app holds nothing of may be one of theirs still,
+          // which only a core that can be asked tells.
+          if (!b.ref || (target === undefined && !pageTasks)) return;
           // Ctrl or Cmd keeps this page and opens the link in a tab.
           if (inTab(e)) open(`#/p/${b.ref}`, "_blank");
           else actions.go(b.ref);

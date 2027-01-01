@@ -81,7 +81,7 @@ export const tasksKo: Record<keyof typeof tasksEn, string> = {
   "taskPages.share.yes": "공유",
   "taskPages.share.no": "안 함",
   "taskPages.ofPage": "이 문서의 태스크",
-  "taskPages.openTask": "태스크 열기",
+  "taskPages.unreadableTask": "열 수 없는 태스크",
   "taskPages.ownSpace": "내 공간",
   "taskPages.edit": "제목과 내용 고치기",
   "taskPages.save": "저장",

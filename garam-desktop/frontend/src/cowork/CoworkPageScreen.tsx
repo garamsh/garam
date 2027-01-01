@@ -1,7 +1,9 @@
 import { Blocks, type BlocksActions } from "@garam/design/cowork/blocks/blocks";
 import { Collection } from "@garam/design/cowork/collection/collection";
 import { useShownView } from "@garam/design/cowork/collection/use-shown-view";
+import { useEnv } from "@garam/design/cowork/env/env";
 import { FilePage } from "@garam/design/cowork/files/file-page";
+import { PageTasks } from "@garam/design/page-tasks/lines";
 import { History } from "@garam/design/cowork/history/history";
 import { useVersions } from "@garam/design/cowork/history/use-versions";
 import { fromMarkdown } from "@garam/design/cowork/editor/markdown";
@@ -137,6 +139,7 @@ export function PageScreen({
   find,
 }: PageScreenProps) {
   const botsHere = useBotsHere();
+  const { pageTasks } = useEnv();
   const t = useT();
   const p = usePage(port, id);
   const [failure, setFailure] = useState<string>();
@@ -611,19 +614,31 @@ export function PageScreen({
           />
         )}
         footer={
-          <PageFooter
-            cowork={cowork}
-            id={id}
-            node={node}
-            people={people}
-            nodes={nodes}
-            sharing={sharing}
-            asked={asked}
-            templated={templated === id}
-            write={write}
-            stale={nodeRead.refresh}
-            open={open}
-          />
+          <>
+            {pageTasks && (stored?.kind ?? "page") === "page" && !preview && (
+              <div className="mt-6">
+                <PageTasks
+                  key={id}
+                  port={pageTasks.port}
+                  page={id}
+                  openTask={pageTasks.open}
+                />
+              </div>
+            )}
+            <PageFooter
+              cowork={cowork}
+              id={id}
+              node={node}
+              people={people}
+              nodes={nodes}
+              sharing={sharing}
+              asked={asked}
+              templated={templated === id}
+              write={write}
+              stale={nodeRead.refresh}
+              open={open}
+            />
+          </>
         }
       />
       <LeaveDialog leaving={p.leaving} />

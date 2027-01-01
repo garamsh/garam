@@ -2,7 +2,6 @@ import {
   Fragment,
   type KeyboardEvent,
   type ReactNode,
-  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -10,6 +9,8 @@ import {
 } from "react";
 
 import { linkTo } from "../../lib/references";
+import { NamedTaskLine } from "../../page-tasks/line";
+import { useNamedTasks } from "../../page-tasks/named";
 import { cn } from "../../lib/class-names";
 import { BotCursorTag } from "../bot/cursor-tag";
 import {
@@ -28,7 +29,7 @@ import {
   splitAtCaret,
   textLength,
 } from "../editor/caret";
-import { block, newId, plain } from "../editor/blocks";
+import { block, plain } from "../editor/blocks";
 import {
   addColumns,
   collectionOf,
@@ -56,16 +57,8 @@ import { SendingLine } from "../files/sending-line";
 import { type Sending, uploadsOf, useUploads } from "../files/upload";
 import { useFiles } from "../files/use-files";
 import { useKeeps } from "../files/use-keeps";
-import type { Block, Page, TaskDraft, ViewType } from "../port/model";
-import { codeOf, refusalOf } from "../port/port";
-import { cut, MAX_TITLE, taskOf } from "../task/draft";
-import { madeAs } from "../task/made-as";
-import { QuestionCard } from "../task/question";
-import { DraftLine, TaskLine } from "../task/task-line";
-import { refuseSending, sentAs, takeToSend } from "../window/sending";
-import { useDrafts } from "../task/use-drafts";
+import type { Block, Page, ViewType } from "../port/model";
 import { useOpened } from "../task/use-opened";
-import { usePageTasks } from "../task/use-page-tasks";
 import { AuthorMark, BlockLine } from "./block-line";
 import { CARET, CONTINUES, SHORTCUTS, TEXTUAL } from "./kinds";
 import { RowHandles } from "./row-handles";
@@ -94,14 +87,6 @@ type FileDrag = Pick<
 
 // How long the page says that it took no file.
 const NO_FILES_MS = 6000;
-
-const refused4xx = (error: unknown) =>
-  !!error &&
-  typeof error === "object" &&
-  "status" in error &&
-  typeof error.status === "number" &&
-  error.status >= 400 &&
-  error.status < 500;
 
 interface Slash {
   blockId: string;
@@ -142,7 +127,7 @@ export function Blocks({
   people?: People;
 }) {
   const env = useEnv();
-  const { t, viewer, omit, tasks: taskEnv, marks, comments } = env;
+  const { t, viewer, omit, pageTasks, marks, comments } = env;
   const filePort = env.files;
   const keeps = useKeeps(filePort);
   const link = useCommentLink();
@@ -161,97 +146,34 @@ export function Blocks({
   // The line whose menu is open from the keyboard (Ctrl+/).
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const blocks = drawnLines(page.blocks);
-  const {
-    tasks,
-    whole,
-    questions,
-    failed: tasksUnread,
-    put,
-    reread,
-  } = usePageTasks(page.id, blocks);
-  // Of the lines that name a page the app does not hold, which is no
-  // task either, the port says whether the person may read it.
+  // What the body's lines of one type name, each once.
+  const named = (type: Block["type"]) => [
+    ...new Set(blocks.flatMap((b) => (b.type === type && b.ref ? b.ref : []))),
+  ];
+  // Of the lines that name a page the app does not hold, the port says
+  // whether the person may read it.
   const read = useOpened(
-    whole
-      ? [
-          ...new Set(
-            blocks.flatMap((b) =>
-              b.type === "page" &&
-              b.ref &&
-              !tasks.has(b.ref) &&
-              titleOf(b.ref) === undefined
-                ? [b.ref]
-                : [],
-            ),
-          ),
-        ]
-      : [],
+    named("page").filter((ref) => titleOf(ref) === undefined),
   );
-  const { files, put: putFile } = useFiles(
-    filePort,
-    [
-      ...new Set(
-        blocks.flatMap((b) =>
-          b.type === "page" && b.ref && !tasks.has(b.ref) ? [b.ref] : [],
-        ),
-      ),
-    ],
-    stamp,
-  );
+  const { files, put: putFile } = useFiles(filePort, named("page"), stamp);
   const sendings = useUploads(filePort).filter(
     (s) => s.host === page.id && "parent" in s.target && !s.folder,
   );
-  const drafts = useDrafts(page.id);
-  // Until the tasks are read, a page line may yet be a task's.
-  const known = !taskEnv || whole || tasksUnread;
-  // The page line pressed before then, which is opened once they are.
-  const waiting = useRef<string | null>(null);
-  const goTo = actions.go;
-  useEffect(() => {
-    const ref = waiting.current;
-    if (!known || !ref) return;
-    waiting.current = null;
-    if (!tasks.has(ref)) goTo(ref);
-  }, [known, tasks, goTo]);
-  // The task, or the draft of one, whose window is open, by its line.
-  const [opened, setOpened] = useState<string | null>(null);
-  // The lines a reader sees: a hidden one, a mark of columns and one of
-  // a question the page does not have keep their place among them.
+  const tasks = useNamedTasks(pageTasks?.port, named("task").join(" "));
+  // The lines a reader sees: a hidden one, a mark of columns, a question
+  // of an older body and, where the app has no tasks, a task's line keep
+  // their place among them.
   const drawn = (b: Block) =>
     b.type !== "hidden" &&
+    b.type !== "question" &&
     !isMark(b.type) &&
-    (b.type !== "question" || !!questions?.has(b.ref ?? ""));
+    (b.type !== "task" || !!pageTasks);
   const seen = blocks.filter(drawn);
   // The places a line is moved through: a mark is one, so that a line
   // goes into a column and out of it.
   const places = blocks.filter((b) => drawn(b) || isMark(b.type));
   const set = (next: Block[]) =>
-    actions.setBlocks(
-      settleLines(latest.current, next).map((b) =>
-        b.type === "page" && !b.task && tasks.has(b.ref ?? "")
-          ? { ...b, task: true }
-          : b,
-      ),
-    );
-  // A page just linked may be a task, whose title stays out of the body
-  // (ADR-0377 decision 9): it is written without one until the port says
-  // it is a page and no task.
-  const askTask = async (ref: string) => {
-    if (!taskEnv) return;
-    try {
-      put(await taskEnv.port.getTask(ref));
-    } catch (error) {
-      if (codeOf(error) !== "cowork.task" || writable.current !== page.id)
-        return;
-      const next = latest.current.map((b) =>
-        b.type === "page" && b.ref === ref && b.task
-          ? { ...b, task: undefined, source: undefined }
-          : b,
-      );
-      latest.current = next;
-      set(next);
-    }
-  };
+    actions.setBlocks(settleLines(latest.current, next));
   // The page's lines as they stand when a page that is asked for comes
   // back, which is later than the line it was asked from.
   const latest = useRef(blocks);
@@ -304,7 +226,7 @@ export function Blocks({
     setBlocks: set,
     focus: (id, at) => focus(id, at),
   });
-  // The line of a task just sent, which takes the focus of its draft.
+  // The line of a task just made, which takes the focus.
   const focusTask = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (!focusTask.current) return;
@@ -315,73 +237,6 @@ export function Blocks({
     focusTask.current = null;
     line.focus();
   });
-
-  // The line a draft stands after: the one it was begun at, or the one
-  // that says the same where the body was read again, or the last.
-  const standsAfter = (draft: TaskDraft, lines: Block[]) => {
-    const { id, text, at } = draft.after;
-    const held = lines.find((b) => b.id === id);
-    if (held) return held;
-    // Of several lines that say the same, an empty one above all, the
-    // nearest to where it was.
-    const alike = lines
-      .map((line, i) => ({ line, off: Math.abs(i - at) }))
-      .filter(({ line }) => TEXTUAL.includes(line.type))
-      .filter(({ line }) => plain(line.text) === text)
-      .sort((a, b) => a.off - b.off);
-    return alike[0]?.line ?? lines[Math.min(at, lines.length - 1)];
-  };
-  const placeOf = (b: Block): TaskDraft["after"] => ({
-    id: b.id,
-    text: plain(b.text),
-    at: blocks.findIndex((x) => x.id === b.id),
-  });
-  const beginTask = (after: Block, title: string, origin?: string) => {
-    if (!drafts.writer) return;
-    const draft: TaskDraft = {
-      id: newId("task"),
-      writer: drafts.writer,
-      page: page.id,
-      after: placeOf(after),
-      title: cut(title.replace(/\s+/g, " ").trim(), MAX_TITLE),
-      assignee: viewer,
-      text: "",
-      buttons: [],
-      ...(origin && { origin }),
-    };
-    drafts.keep(draft);
-    setOpened(draft.id);
-  };
-  // The words stay in their line, and the task stands under it.
-  const taskOfWords = (words: string, line: HTMLElement) => {
-    const id = line.closest<HTMLElement>("[data-block]")?.dataset.block;
-    const after = latest.current.find((b) => b.id === id);
-    if (after) beginTask(after, words);
-  };
-  // One begun from a comment stands under the comment's words, or at the
-  // end where it is about the page.
-  const taskOfComment = useRef<(from: FromComment) => void>(() => {});
-  useLayoutEffect(() => {
-    taskOfComment.current = ({ title, origin, block: id }) => {
-      const after = blocks.find((b) => b.id === id) ?? blocks.at(-1);
-      if (after) beginTask(after, title, origin);
-    };
-  });
-  const takeTasks = link?.takeTasks;
-  useEffect(() => {
-    if (readOnly || !takeTasks) return;
-    takeTasks((from) => taskOfComment.current(from));
-    return () => takeTasks(null);
-  }, [readOnly, takeTasks]);
-  // Puts the line of the task a draft was sent as where the draft stood.
-  const settleDraft = (draft: TaskDraft, ref: string) => {
-    const after = standsAfter(draft, latest.current);
-    const made = block("page", viewer, "", { ref, task: true });
-    const empty = after?.type === "p" && after.text === "";
-    insertAt(after?.id ?? "", made, empty);
-    drafts.drop(draft.id);
-    return empty ? after.id : made.id;
-  };
   // The page whose lines can be written here now, if any.
   const writable = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -390,83 +245,54 @@ export function Blocks({
       writable.current = null;
     };
   }, [readOnly, page.id]);
-  // The page may be written in while a task is on its way.
-  const settle = useRef(settleDraft);
+  // Puts the line of a task just made under the line it was asked from,
+  // or in its place where that holds no words.
+  const placeTask = useRef((_after: string, _task: string) => {});
   useLayoutEffect(() => {
-    settle.current = settleDraft;
-  });
-  // The pages a line or a draft names already, none of which is the task
-  // of a send that got no answer.
-  const named = () =>
-    new Set(
-      [
-        ...latest.current.map((b) => b.ref),
-        ...drafts.drafts.map((d) => d.sent),
-      ].filter((ref) => ref !== undefined),
-    );
-  const sendTask = async (draft: TaskDraft) => {
-    if (!taskEnv || !takeToSend(draft.id)) return;
-    const tried = { ...draft, tried: draft.tried ?? Date.now() };
-    try {
-      let task =
-        draft.tried === undefined
-          ? undefined
-          : await madeAs(taskEnv.port, draft, viewer, named());
-      if (!task) {
-        // Kept before it goes: the page may be left before the answer.
-        await drafts.keep(tried);
-        task = await taskEnv.port.createTask(taskOf(draft));
-      }
-      // The page was left, or shows an old version, by the time it was
-      // sent: its line is put in when the page can next be written.
-      if (writable.current !== draft.page) {
-        drafts.keep({ ...tried, sent: task.page });
-        sentAs(draft.id, task.page);
-        return;
-      }
-      put(task);
-      setOpened(null);
-      focusTask.current = settle.current(draft, task.page);
-    } catch (error) {
-      // garam answered that it made nothing.
-      if (refused4xx(error)) drafts.keep({ ...draft, tried: undefined });
-      refuseSending(draft.id, refusalOf(error));
-    }
-  };
-  // The drafts whose send got no answer before this screen was drawn are
-  // looked for once; sending one looks again.
-  const looked = useRef(new Set<string>());
-  const lost = drafts.drafts.filter(
-    (d) => d.tried !== undefined && !d.sent && !drafts.sending.has(d.id),
-  );
-  const look = useRef(async () => {});
-  useLayoutEffect(() => {
-    look.current = async () => {
-      if (!taskEnv || readOnly) return;
-      const claimed = named();
-      for (const d of lost) {
-        if (looked.current.has(d.id)) continue;
-        looked.current.add(d.id);
-        try {
-          const task = await madeAs(taskEnv.port, d, viewer, claimed);
-          if (!task || !takeToSend(d.id)) continue;
-          claimed.add(task.page);
-          drafts.keep({ ...d, sent: task.page });
-          sentAs(d.id, task.page);
-        } catch {
-          // It stays as it is: sending it asks again.
-        }
-      }
+    placeTask.current = (after, task) => {
+      const lines = latest.current;
+      const on = lines.find((b) => b.id === after) ?? lines.at(-1);
+      const line = block("task", viewer, "", { ref: task });
+      const empty = on?.type === "p" && on.text === "";
+      insertAt(on?.id ?? "", line, empty);
+      focusTask.current = empty ? on.id : line.id;
     };
   });
-  const lostIds = lost.map((d) => d.id).join(" ");
+  // Where the page was left before the task was made, it links the page
+  // all the same and has no line.
+  const makeTask = (
+    after: string,
+    { title, text }: { title: string; text: string },
+    origin = `page/${page.id}`,
+  ) => {
+    const at = page.id;
+    pageTasks?.make({ title, text, origin }, (task) => {
+      if (writable.current === at) placeTask.current(after, task);
+    });
+  };
+  // The words stay in their line, and the task stands under it.
+  const taskOfWords = (words: string, line: HTMLElement) => {
+    const id = line.closest<HTMLElement>("[data-block]")?.dataset.block;
+    const text = words.trim();
+    if (id) makeTask(id, { title: text.split("\n", 1)[0], text });
+  };
+  // One begun from a comment stands under the comment's words, or at the
+  // end where it is about the page.
+  const taskOfComment = useRef<(from: FromComment) => void>(() => {});
+  useLayoutEffect(() => {
+    taskOfComment.current = ({ text, origin, block: id }) =>
+      makeTask(
+        id ?? blocks.at(-1)?.id ?? "",
+        { title: text.split("\n", 1)[0], text },
+        origin,
+      );
+  });
+  const takeTasks = link?.takeTasks;
   useEffect(() => {
-    if (lostIds) void look.current();
-  }, [lostIds, readOnly]);
-  const sent = drafts.drafts.find((d) => d.sent !== undefined);
-  useEffect(() => {
-    if (sent?.sent && !readOnly) settle.current(sent, sent.sent);
-  }, [sent, readOnly]);
+    if (readOnly || !takeTasks) return;
+    takeTasks((from) => taskOfComment.current(from));
+    return () => takeTasks(null);
+  }, [readOnly, takeTasks]);
 
   // A file that is kept takes the place of the line that showed it on its
   // way, and only then is it in the body. Those kept at once go in as one
@@ -512,14 +338,6 @@ export function Blocks({
   useEffect(() => {
     if (arrived && !readOnly) settleKept.current();
   }, [arrived, readOnly]);
-
-  const taskChanged = useCallback(
-    (task?: Parameters<typeof put>[0]) => {
-      if (task) put(task);
-      else void reread();
-    },
-    [put, reread],
-  );
 
   useLayoutEffect(() => {
     const want = focusNext.current;
@@ -687,21 +505,9 @@ export function Blocks({
             typeof picked === "string"
               ? picked
               : actions.createPage(picked.title),
-          ).then((ref) => {
-            const known = typeof picked !== "string" || !taskEnv;
-            const next = insertAt(
-              b.id,
-              block("page", viewer, "", {
-                ref,
-                ...(!known && { task: true }),
-              }),
-              emptyLine,
-            );
-            if (known) return;
-            // The answer may come before the page is drawn again.
-            latest.current = next;
-            void askTask(ref);
-          });
+          ).then((ref) =>
+            insertAt(b.id, block("page", viewer, "", { ref }), emptyLine),
+          );
         });
         return;
       }
@@ -715,10 +521,9 @@ export function Blocks({
         return;
       }
       case "task": {
-        // The words of the command leave the line; the draft is not in
-        // the body.
+        // The words of the command leave the line.
         set(base);
-        beginTask(b, "");
+        makeTask(b.id, { title: "", text: "" });
         return;
       }
       case "extra": {
@@ -1035,120 +840,71 @@ export function Blocks({
     <SendingLine key={s.key} s={s} uploads={uploadsOf(filePort!)} />
   );
   const rows = blocks.map((b, index) => {
-    const written = (readOnly ? [] : drafts.drafts)
-      .filter((d) => !d.sent && standsAfter(d, blocks) === b)
-      .map((d) => (
-        <DraftLine
-          key={d.id}
-          draft={d}
-          open={opened === d.id}
-          setOpen={(on) => setOpened(on ? d.id : null)}
-          keep={(next) =>
-            drafts.keep({
-              ...next,
-              after: placeOf(b),
-            })
-          }
-          discard={() => {
-            setOpened(null);
-            drafts.drop(d.id);
-            if (refs.current.get(b.id)) focus(b.id, "end");
-          }}
-          send={sendTask}
-          sending={drafts.sending.has(d.id)}
-          failed={
-            drafts.refused.get(d.id) ??
-            (d.tried && !drafts.sending.has(d.id) ? "offline" : undefined)
-          }
-          unkept={drafts.unkept.has(d.id)}
-        />
-      ));
-    if (!drawn(b)) return <Fragment key={b.id}>{written}</Fragment>;
-    const task = b.type === "page" ? tasks.get(b.ref ?? "") : undefined;
-    const question =
-      b.type === "question" ? questions?.get(b.ref ?? "") : undefined;
+    if (!drawn(b)) return <Fragment key={b.id} />;
     const { number, line: lineNo } = counts[index];
     const cell = ty.cells[b.id];
-    const line = task ? (
-      <TaskLine
-        task={task}
-        open={opened === b.id}
-        setOpen={(on) => setOpened(on ? b.id : null)}
-        changed={taskChanged}
-      />
-    ) : question ? (
-      <div className="my-2 max-w-md rounded-lg border p-3 text-sm">
-        <QuestionCard
-          page={page.id}
-          question={question}
-          changed={() => void reread()}
+    const line =
+      b.type === "task" ? (
+        <NamedTaskLine
+          id={b.ref ?? ""}
+          read={tasks}
+          openTask={pageTasks!.open}
         />
-      </div>
-    ) : (
-      <BlockLine
-        file={files.get(b.ref ?? "") ?? undefined}
-        shut={read.get(b.ref ?? "") === null}
-        close={() => closeAsk(b)}
-        titleOf={(ref) => titleOf(ref) ?? read.get(ref) ?? undefined}
-        actions={
-          b.type !== "page" || known
-            ? actions
-            : {
-                ...actions,
-                go: (ref) => {
-                  waiting.current = ref;
-                  setOpened(b.id);
-                },
-              }
-        }
-        botActions={botActions}
-        b={
-          cell && b.rows
-            ? {
-                ...b,
-                // Rows above the cursor's are whole; in its row the
-                // cells before it are whole and those after empty.
-                rows: b.rows
-                  .slice(0, cell.row + 1)
-                  .map((r, i) =>
-                    i < cell.row
-                      ? r
-                      : r.map((c, j) =>
-                          j < cell.col
-                            ? c
-                            : j === cell.col
-                              ? escapeHtml(plain(c).slice(0, cell.chars))
-                              : "",
-                        ),
-                  ),
-              }
-            : ty.shown[b.id] === undefined
-              ? b
-              : {
+      ) : (
+        <BlockLine
+          file={files.get(b.ref ?? "") ?? undefined}
+          shut={read.get(b.ref ?? "") === null}
+          close={() => closeAsk(b)}
+          titleOf={(ref) => titleOf(ref) ?? read.get(ref) ?? undefined}
+          actions={actions}
+          botActions={botActions}
+          b={
+            cell && b.rows
+              ? {
                   ...b,
-                  text: escapeHtml(plain(b.text).slice(0, ty.shown[b.id])),
+                  // Rows above the cursor's are whole; in its row the
+                  // cells before it are whole and those after empty.
+                  rows: b.rows
+                    .slice(0, cell.row + 1)
+                    .map((r, i) =>
+                      i < cell.row
+                        ? r
+                        : r.map((c, j) =>
+                            j < cell.col
+                              ? c
+                              : j === cell.col
+                                ? escapeHtml(plain(c).slice(0, cell.chars))
+                                : "",
+                          ),
+                    ),
                 }
-        }
-        number={number}
-        readOnly={readOnly || ty.shown[b.id] !== undefined}
-        setRef={(el) => refs.current.set(b.id, el)}
-        onInput={(html) => {
-          typing.release(b.id);
-          onInput(b, html);
-        }}
-        onKey={(e) => onKey(b, index, e)}
-        onPasteLines={(lines) => pasteLines(index, lines)}
-        onPasteOwn={(data) => pasteOwn(b, data)}
-        onPasteFiles={
-          takesFiles ? (chosen) => addFiles(chosen, b.id) : undefined
-        }
-        onRefuseFiles={() => setNoFiles({ after: b.id })}
-        patch={(change) => replace(b.id, change)}
-        toggle={() => replace(b.id, { checked: !b.checked })}
-        placeholder={seen.length === 1 ? t("emptyLine") : t("typeSlash")}
-        alwaysHint={seen.length === 1 && b.text === "" && b.type === "p"}
-      />
-    );
+              : ty.shown[b.id] === undefined
+                ? b
+                : {
+                    ...b,
+                    text: escapeHtml(plain(b.text).slice(0, ty.shown[b.id])),
+                  }
+          }
+          number={number}
+          readOnly={readOnly || ty.shown[b.id] !== undefined}
+          setRef={(el) => refs.current.set(b.id, el)}
+          onInput={(html) => {
+            typing.release(b.id);
+            onInput(b, html);
+          }}
+          onKey={(e) => onKey(b, index, e)}
+          onPasteLines={(lines) => pasteLines(index, lines)}
+          onPasteOwn={(data) => pasteOwn(b, data)}
+          onPasteFiles={
+            takesFiles ? (chosen) => addFiles(chosen, b.id) : undefined
+          }
+          onRefuseFiles={() => setNoFiles({ after: b.id })}
+          patch={(change) => replace(b.id, change)}
+          toggle={() => replace(b.id, { checked: !b.checked })}
+          placeholder={seen.length === 1 ? t("emptyLine") : t("typeSlash")}
+          alwaysHint={seen.length === 1 && b.text === "" && b.type === "p"}
+        />
+      );
     return (
       <Fragment key={b.id}>
         <div
@@ -1249,7 +1005,6 @@ export function Blocks({
         </div>
         {sendings.filter((s) => s.after === b.id).map(sendingLine)}
         {noFiles?.after === b.id && refusal}
-        {written}
       </Fragment>
     );
   });
@@ -1265,7 +1020,7 @@ export function Blocks({
         <div key={`columns-${blocks[group.open].id}`} className="@container">
           <div className="flex flex-col gap-y-0.5 @lg:flex-row @lg:gap-x-7">
             {columnsOf(blocks, group).map((lines) => {
-              // With the mark after them, where a draft may stand too.
+              // With the mark after them.
               const own = rows.slice(from, (from += lines.length + 1));
               return lines.some(drawn) ? (
                 <div
@@ -1320,18 +1075,14 @@ export function Blocks({
         .filter((s) => !seen.some((b) => b.id === s.after))
         .map(sendingLine)}
       {noFiles && !seen.some((b) => b.id === noFiles.after) && refusal}
-      {(tasksUnread || drafts.unread) && taskEnv && (
-        <p role="status" className="text-xs text-muted-foreground">
-          {taskEnv.t("task.unread")}
-        </p>
-      )}
-      {(link?.begin || (!readOnly && (taskEnv || marks))) && (
+      {(link?.begin || (!readOnly && (pageTasks || marks))) && (
         <FormatBubble
           {...marks}
           task={
-            taskEnv && drafts.writer
-              ? { label: taskEnv.t("task.make"), make: taskOfWords }
-              : undefined
+            pageTasks && {
+              label: pageTasks.words.make,
+              make: taskOfWords,
+            }
           }
           comment={
             comments && link?.begin
@@ -1365,7 +1116,7 @@ export function Blocks({
           rect={slash.rect}
           chosen={slash.chosen}
           bot={bot}
-          task={drafts.writer && taskEnv?.t("task.new")}
+          task={pageTasks?.words.new}
           t={t}
           choose={runSlash}
           close={() => setSlash(null)}

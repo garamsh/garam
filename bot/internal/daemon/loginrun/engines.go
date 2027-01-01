@@ -90,7 +90,7 @@ const madeUpLogin = `{"claudeAiOauth":{"accessToken":"made-up","refreshToken":"m
 func (e *Engines) Takes(ctx context.Context, harness string) error {
 	if harness != hostworkspace.ClaudeHarness {
 		if missing := e.Provider.MissingPrograms(harness); len(missing) > 0 {
-			return fmt.Errorf("%w: %s is not on the system's paths", daemon.ErrNoEngine, strings.Join(missing, " and "))
+			return fmt.Errorf("%w: %s is not on the system's paths, or links to a file no bot sees", daemon.ErrNoEngine, strings.Join(missing, " and "))
 		}
 		return nil
 	}

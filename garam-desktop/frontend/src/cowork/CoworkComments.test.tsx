@@ -14,6 +14,7 @@ import { Cowork } from "./Cowork";
 import { type CoworkSpace, NodeType } from "../core/coworkCore";
 import { coworkNode, fakeCowork } from "../testing/stubCowork";
 import { taskCalls, type TaskCalls } from "../core/tasks";
+import { PageTasksFrame } from "../tasks/PageTasksFrame";
 
 // jsdom lays nothing out, so nothing resizes.
 vi.stubGlobal(
@@ -94,6 +95,7 @@ const page = (
       openLink={() => {}}
       account="grn:user:sam"
       core={{ coworkSpace: () => space, comments: comments(list), tasks }}
+      taskFrame={(of) => <PageTasksFrame {...of} open={() => {}} />}
       space=""
       title="You"
       opening={opening ?? { id: "n-Readme" }}

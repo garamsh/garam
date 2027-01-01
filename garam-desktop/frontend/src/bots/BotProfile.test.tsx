@@ -687,6 +687,26 @@ test("is where it was left on the bot's page, and keeps an unsaved edit", async 
   ).toBe("true");
 });
 
+test("Access names the bot as people do", async () => {
+  const core = {
+    ...fake(busy),
+    participants: async () => [
+      {
+        id: "reviewer",
+        kind: "bot",
+        name: "reviewer Rita",
+        role: "",
+        look: "",
+      },
+    ],
+  };
+  await openBot(core as never);
+  await settings("Access");
+  await screen.findByRole("heading", {
+    name: "Allowed to reach reviewer Rita",
+  });
+});
+
 test("Chat on the bot's page opens the chat with the bot, not a chat in Bots", async () => {
   const core = {
     ...fake(busy),

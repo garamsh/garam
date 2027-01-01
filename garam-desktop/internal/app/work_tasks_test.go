@@ -292,3 +292,31 @@ func TestWorkTaskService_RefusesTheWordsOfAPersonalTaskTheOwnerDoesNotWrite(t *t
 
 	require.ErrorIs(t, err, task.ErrParty)
 }
+
+func TestWorkTaskService_AnswersThePersonalTasksOfAPageAndThoseNamed(t *testing.T) {
+	s := app.NewWorkTaskService(ownRecords(t), orgWork{}, movedTo{is: true})
+	linked, err := s.Create(t.Context(), "", worktask.Draft{
+		ID: "t1", Title: "pick", Assignee: participant.OwnerID, Links: []string{"page/p1#comment=c"},
+	})
+	require.NoError(t, err)
+	_, err = s.Create(t.Context(), "", worktask.Draft{ID: "t2", Title: "other", Links: []string{"page/p12"}})
+	require.NoError(t, err)
+	_, err = s.Move(t.Context(), "", "t1", worktask.MoveDraft{Move: "finish", Over: linked.Last.ID})
+	require.NoError(t, err)
+
+	of, err := s.OfPage(t.Context(), "", "p1")
+	require.NoError(t, err)
+	require.Len(t, of, 1, "a done task stays on its page, and page/p12 is another")
+	assert.Equal(t, "t1", of[0].ID)
+	named, err := s.ByIDs(t.Context(), "", []string{"t2", "gone"})
+	require.NoError(t, err)
+	require.Len(t, named, 1)
+	assert.Equal(t, "t2", named[0].ID)
+}
+
+func TestWorkTaskService_ReadsNoPersonalTasksOfAPageBeforeTheyMove(t *testing.T) {
+	s := app.NewWorkTaskService(ownRecords(t), orgWork{}, movedTo{is: false})
+
+	_, err := s.OfPage(t.Context(), "", "p1")
+	require.ErrorIs(t, err, worktask.ErrNotMoved)
+}

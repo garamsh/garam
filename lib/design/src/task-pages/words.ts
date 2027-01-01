@@ -78,7 +78,6 @@ export type Word =
   | "taskPages.share.yes"
   | "taskPages.share.no"
   | "taskPages.ofPage"
-  | "taskPages.openTask"
   | "taskPages.ownSpace"
   | "taskPages.edit"
   | "taskPages.save"
@@ -111,4 +110,5 @@ export type Word =
   | `taskPages.history.${Happened["move"]}`
   | "taskPages.moreHistory"
   | "taskPages.moreTasks"
-  | "taskPages.moreComments";
+  | "taskPages.moreComments"
+  | "taskPages.unreadableTask";

@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type * as worktask from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/worktask";
 import type { CoworkCore } from "../core/coworkCore";
+import { TASK_CHANGED } from "../core/tasks";
 import type { WorkTaskCalls } from "../core/workTasks";
 import type { TaskDetail } from "@garam/design/task-pages/model";
 import { taskPort } from "./taskPort";
@@ -525,4 +526,29 @@ test("draws what the bot doing a task asks, and sends the answer", async () => {
     await screen.findByRole("menuitem", { name: "Take back from my bot" }),
   );
   await waitFor(() => expect(takeBack).toHaveBeenCalledWith("acme", "a"));
+});
+
+test("reads a page's tasks and those named, and is told of this app's changes", async () => {
+  const ofPage = vi.fn(async (..._: unknown[]) => [task("a", "acme")]);
+  const byIds = vi.fn(async (..._: unknown[]) => null);
+  const port = taskPort(
+    "acme",
+    "Acme",
+    calls({ ofPage, byIds } as unknown as Partial<WorkTaskCalls>),
+    async () => [],
+    async () => [],
+    "Personal",
+  );
+
+  expect((await port.ofPage("p")).map((one) => one.title)).toEqual(["Task a"]);
+  expect(ofPage).toHaveBeenCalledWith("acme", "p");
+  expect(await port.byIds(["gone"])).toEqual([]);
+  expect(byIds).toHaveBeenCalledWith("acme", ["gone"]);
+
+  const changed = vi.fn();
+  const stop = port.subscribe!(changed);
+  dispatchEvent(new Event(TASK_CHANGED));
+  stop();
+  dispatchEvent(new Event(TASK_CHANGED));
+  expect(changed).toHaveBeenCalledTimes(1);
 });

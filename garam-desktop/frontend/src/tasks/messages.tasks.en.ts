@@ -81,7 +81,7 @@ export const tasksEn = {
   "taskPages.share.yes": "Share",
   "taskPages.share.no": "Not now",
   "taskPages.ofPage": "Tasks of this document",
-  "taskPages.openTask": "Open the task",
+  "taskPages.unreadableTask": "A task you may not open",
   "taskPages.ownSpace": "My space",
   "taskPages.edit": "Edit title and text",
   "taskPages.save": "Save",

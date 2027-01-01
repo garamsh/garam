@@ -915,14 +915,14 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Remove a member from the organization. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+         * Remove a member from the organization. Requires `iam:org.member-remove`, and `iam:org.delete` where the member is an owner.
          * @description Deletes the membership and the member's group and project memberships in this organization in one transaction, so the member loses access on the next authorization check. Their sessions and their memberships in other organizations stand. A policy attached to the member stays. Removing the last owner is refused with 409 `last_owner`; a member leaves with `leaveOrg`. Removing a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
          */
         delete: operations["removeOrgMember"];
         options?: never;
         head?: never;
         /**
-         * Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+         * Change a member's role. Requires `iam:org.member-role`, and `iam:org.delete` where the change touches an owner.
          * @description An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role. Giving a role above member, to oneself included, and changing whoever holds one also require `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
          */
         patch: operations["updateOrgMember"];
@@ -937,13 +937,13 @@ export interface paths {
         };
         get?: never;
         /**
-         * Suspend a member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+         * Suspend a member. Requires `iam:org.member-suspend`, and `iam:org.delete` where the member is an owner.
          * @description A suspended member stays in the organization with their role, teams and projects, and holds no access in it until resumed: the policy service drops their role, so they lose access on the next authorization check. Their sessions and their memberships in other organizations stand. Suspending a member who is suspended already changes nothing. The caller cannot suspend themselves: 409 `suspend_self`. An organization keeps an owner who is not suspended, so suspending the last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the change. Suspending a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
          */
         put: operations["suspendOrgMember"];
         post?: never;
         /**
-         * Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+         * Resume a suspended member. Requires `iam:org.member-suspend`, and `iam:org.delete` where the member is an owner.
          * @description Gives the member back the role they hold, so they have access on the next authorization check. Resuming a member who is not suspended changes nothing. A member who is not in the organization is 404. The answer waits until the policy service holds the change. Resuming a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
          */
         delete: operations["resumeOrgMember"];
@@ -2038,8 +2038,8 @@ export interface paths {
         get: operations["listGroupMembers"];
         put?: never;
         /**
-         * Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
-         * @description A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
+         * Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:group.grant` on the organization where the group holds grants.
+         * @description A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:group.grant` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
          */
         post: operations["addGroupMember"];
         delete?: never;
@@ -2077,8 +2077,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
-         * @description Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+         * Give a team a role on the organization or one of its projects. Requires `iam:group.grant` on the organization.
+         * @description Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:group.grant`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
          */
         put: operations["putGroupGrant"];
         post?: never;
@@ -2099,7 +2099,7 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Take a team's role on a resource away. Requires `iam:policy.attach` on the organization.
+         * Take a team's role on a resource away. Requires `iam:group.grant` on the organization.
          * @description Every member of the team loses the role the grant gave them; what they hold from elsewhere stays. A resource the team holds no grant on is 404, and so is a team that is not one of the organization's, including a team of another organization, and an organization the caller may not read. The answer waits until the policy service no longer holds the grant; at the bound it is 503 `change_not_applied` with the grant removed, and repeating the delete is safe: it answers 404, the grant being gone.
          */
         delete: operations["deleteGroupGrant"];
@@ -4241,7 +4241,7 @@ export interface paths {
         get?: never;
         /**
          * Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
-         * @description Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+         * @description Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:plugin.manage` on the organization.
          */
         put: operations["putPluginReferences"];
         post?: never;
@@ -4301,13 +4301,13 @@ export interface paths {
         get?: never;
         /**
          * Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
-         * @description garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+         * @description garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:plugin.manage` on the organization.
          */
         put: operations["putPluginRegistryCredential"];
         post?: never;
         /**
          * Remove the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
-         * @description Deletes the sealed credential; the host is read anonymously from the next read on. A host with no credential answers 404. Authorized as `iam:org.update` on the organization.
+         * @description Deletes the sealed credential; the host is read anonymously from the next read on. A host with no credential answers 404. Authorized as `iam:plugin.manage` on the organization.
          */
         delete: operations["deletePluginRegistryCredential"];
         options?: never;
@@ -4350,7 +4350,7 @@ export interface paths {
         put?: never;
         /**
          * Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
-         * @description Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+         * @description Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:connection.manage` on the organization.
          *
          *     An organization has one connection of garam's own Slack app: a second, by another name, is 409 `slack_connected` until the first is disconnected (ADR-0485 decision 1).
          */
@@ -4446,7 +4446,7 @@ export interface paths {
         };
         /**
          * List the connections a bot can have, and which it has. Requires `iam:bot.configure`, or the registered bot's ownership.
-         * @description Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which. Who holds neither `iam:org.update` nor `iam:bot.configure` is told no account.
+         * @description Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which. Who holds neither `iam:connection.manage` nor `iam:bot.configure` is told no account.
          */
         get: operations["listBotConnections"];
         put?: never;
@@ -4563,7 +4563,7 @@ export interface paths {
         post?: never;
         /**
          * Disconnect an app and forget its tokens. Requires the `owner` or `admin` role.
-         * @description Deletes the connection, its sealed tokens and its allow list, and from then on no access token is issued for it. Where the provider names a revocation endpoint, garam asks it to revoke the refresh token first (RFC 7009); a provider that refuses or cannot be reached does not keep the connection. An access token a gateway already holds lapses on its own, within five minutes of its issue at most (ADR-0342). A name the organization does not hold answers 404. Authorized as `iam:org.update` on the organization.
+         * @description Deletes the connection, its sealed tokens and its allow list, and from then on no access token is issued for it. Where the provider names a revocation endpoint, garam asks it to revoke the refresh token first (RFC 7009); a provider that refuses or cannot be reached does not keep the connection. An access token a gateway already holds lapses on its own, within five minutes of its issue at most (ADR-0342). A name the organization does not hold answers 404. Authorized as `iam:connection.manage` on the organization.
          *
          *     Its calls that wait are `canceled` (ADR-0483 decision 11).
          */
@@ -4583,7 +4583,7 @@ export interface paths {
         get?: never;
         /**
          * Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
-         * @description Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:org.update` on the organization.
+         * @description Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:connection.manage` on the organization.
          */
         put: operations["putConnectionAllowList"];
         post?: never;
@@ -4602,7 +4602,7 @@ export interface paths {
         };
         /**
          * Complete connecting an app, as the provider redirects back to it.
-         * @description The redirect URI garam registers with every provider. It spends the flow `state` names, which only the person who started it can, exchanges `code` with the PKCE verifier for the provider's tokens, seals them and keeps the connection, with the status `connected` (ADR-0342). The person must still hold `iam:org.update` on the organization. It redirects to the organization's connections in the console, with `connection` naming it and `result` set to `connected`, `denied` where the provider answered `error` (the person declined), or `failed` where the provider's token endpoint refused the code or could not be reached. A `state` no live flow of this person holds answers 400 and redirects nowhere. No token, code or verifier is logged or answered.
+         * @description The redirect URI garam registers with every provider. It spends the flow `state` names, which only the person who started it can, exchanges `code` with the PKCE verifier for the provider's tokens, seals them and keeps the connection, with the status `connected` (ADR-0342). The person must still hold `iam:connection.manage` on the organization. It redirects to the organization's connections in the console, with `connection` naming it and `result` set to `connected`, `denied` where the provider answered `error` (the person declined), or `failed` where the provider's token endpoint refused the code or could not be reached. A `state` no live flow of this person holds answers 400 and redirects nowhere. No token, code or verifier is logged or answered.
          *
          *     Where garam does not take what Slack installed, `result` is `failed` and `reason` says why (ADR-0485 decision 1): `slack_workspace_taken`, another organization of garam has that workspace, and which one is not said; `slack_enterprise`, the app was installed over a whole Enterprise organization; `slack_other_workspace`, a connection was made again with another workspace than the one it has.
          */
@@ -4751,13 +4751,13 @@ export interface paths {
         get: operations["getTrustPolicy"];
         /**
          * Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
-         * @description Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+         * @description Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:trust-policy.manage` on the organization.
          */
         put: operations["putTrustPolicy"];
         post?: never;
         /**
          * Stop keeping trusted signers for the organization's clusters. Requires the `owner` or `admin` role.
-         * @description Declarations answers leave `trustPolicy` out from now on, which changes nothing on a cluster: each keeps the policy it holds, now its operator's to change (DECL-17). An organization keeping none answers 204 as well. Authorized as `iam:org.update` on the organization.
+         * @description Declarations answers leave `trustPolicy` out from now on, which changes nothing on a cluster: each keeps the policy it holds, now its operator's to change (DECL-17). An organization keeping none answers 204 as well. Authorized as `iam:trust-policy.manage` on the organization.
          */
         delete: operations["deleteTrustPolicy"];
         options?: never;
@@ -5465,7 +5465,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the invitations that can still be accepted. Requires `iam:org.invite`.
+         * List the invitations that can still be accepted. Requires `iam:org.invitation-manage`.
          * @description Answers each invitation neither spent nor expired, newest first, by its `id`. A token is a bearer secret and no answer here carries one, so a link is shown only when it is created (ADR-0136).
          */
         get: operations["listInvitations"];
@@ -5492,7 +5492,7 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Revoke an invitation no one has used. Requires `iam:org.invite`.
+         * Revoke an invitation no one has used. Requires `iam:org.invitation-manage`.
          * @description Deletes the invitation, so its token is answered 404 from then on, as a token that never existed is, by `getInvitation`, `acceptInvitation` and registering. An invitation already used is refused with 409 `invitation_accepted`, and a revocation and a use of one invitation never both take effect. Revoking leaves a member who joined by an earlier invitation where they are.
          */
         delete: operations["revokeInvitation"];
@@ -10341,7 +10341,7 @@ export interface paths {
          */
         get: operations["listOrgServices"];
         /**
-         * Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+         * Turn a service of an organization on or off. Requires `iam:org.edit`; takes a person's session alone.
          * @description Off deletes nothing, and on again shows all of it at the same addresses. While Cowork is off every Cowork operation of the organization answers 403 `service.off` and a public link of it 404; tasks, questions and the Inbox go on, and a bot's memory, the skills the organization applied and its sealing key stay served. It is recorded, and refused with 409 `org.tasks_not_moved` until the organization's tasks are moved. Saying what already holds answers the list as it is.
          */
         put: operations["setOrgService"];
@@ -11449,6 +11449,10 @@ export interface components {
             documents: number;
             /** @description Files in Cowork, those in the trash as well. */
             files: number;
+            /** @description Apps installed in the organization, as `listInstallations` lists them: those garam installs in every organization and the connector of its clusters are among them. Absent from a server that does not count them. */
+            installations?: number;
+            /** @description Instances of those installations, its clusters among them, each taking its keys and tokens with it. Absent from a server that does not count them. */
+            instances?: number;
         };
         InvitationCreate: {
             /**
@@ -14169,7 +14173,7 @@ export interface components {
              */
             status: "connected" | "reconnect_needed";
             allowList: components["schemas"]["ConnectionAllowList"];
-            /** @description The account at the service that the connection acts as, of garam's own Slack app the workspace's name; absent where the service names none, and for who holds neither `iam:org.update` nor `iam:bot.configure`. */
+            /** @description The account at the service that the connection acts as, of garam's own Slack app the workspace's name; absent where the service names none, and for who holds neither `iam:connection.manage` nor `iam:bot.configure`. */
             account?: string;
             /** @description Whether garam calls the service itself and gives a gateway no token; absent means it does not. */
             tools?: boolean;
@@ -14179,7 +14183,7 @@ export interface components {
             attribution?: components["schemas"]["Attribution"];
             /** @description Whether the deployment takes the service for work a person asked for alone, so that no automation uses it; absent means it does not. */
             personOnly?: boolean;
-            /** @description All the bots that were given the connection, of those the list allows, told to who holds `iam:org.update` or `iam:bot.configure`. Absent from a garam of before, where `allowList` alone says who may use it. */
+            /** @description All the bots that were given the connection, of those the list allows, told to who holds `iam:connection.manage` or `iam:bot.configure`. Absent from a garam of before, where `allowList` alone says who may use it. */
             givenBots?: components["schemas"]["GivenBot"][];
         };
         /** @description Which of the organization's bots may use a connection: all of them where `allBots` is true, and otherwise the bots `bots` names. */
@@ -15217,7 +15221,7 @@ export interface components {
             /** @description The connection's name. */
             connection: string;
             provider: string;
-            /** @description The account at the service; absent where the service names none, and for who holds neither `iam:org.update` nor `iam:bot.configure`. */
+            /** @description The account at the service; absent where the service names none, and for who holds neither `iam:connection.manage` nor `iam:bot.configure`. */
             account?: string;
             /** @description Whether the bot has it. */
             given: boolean;
@@ -17476,6 +17480,8 @@ export interface components {
              * @enum {string}
              */
             standing: "in_org" | "out_of_org" | "unknown";
+            /** @description Whether it is a person who deleted their account, whom a screen names as one who left. Absent means not. A screen does not infer it from an empty `name`, which a person who set none has too. */
+            deleted?: boolean;
         };
         /** @description The move, comment, question, card, mail, request, event or company matter a row is of. */
         InboxSubject: {

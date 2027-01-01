@@ -55,6 +55,17 @@ const read = (over: Partial<Read> = {}): Read =>
     ...over,
   }) as Read;
 
+test("says whom a sender may reach by name, and by ID where it was not read", async () => {
+  const core = { ...stubCore(), botPermissions: async () => read() };
+  const shown = (called?: string) => (
+    <BotPermissions core={core} bot={bot} called={called} changed={vi.fn()} />
+  );
+  const { rerender } = render(shown("Ada Lovelace"));
+  await screen.findByRole("heading", { name: "Allowed to reach Ada Lovelace" });
+  rerender(shown());
+  await screen.findByRole("heading", { name: "Allowed to reach ada" });
+});
+
 test("allows a sender and takes a standing allow back", async () => {
   const allowSender = vi.fn(async () => {});
   const takeBackSender = vi.fn(async () => {});

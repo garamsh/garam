@@ -205,8 +205,8 @@ export const en = {
   "advanced.checkFailed": "Couldn’t check for a new version: {reason}",
   "advanced.devBuild":
     "This is a development build, so it asks garam.sh nothing.",
-  "advanced.newest": "garam {version} is the newest version.",
-  "advanced.available": "garam {latest} is available. You have {current}.",
+  "advanced.newest": "This is the newest version.",
+  "advanced.available": "garam {latest} is available.",
   "advanced.download": "Download from garam.sh",
   "advanced.checkNow": "Check now",
   "advanced.daemon": "garam bot service",

@@ -113,7 +113,8 @@ jobs:
             case $f in
             .github/workflows/bot-ci.yml | bot/go.mod | bot/go.sum | bot/api/agent/* | \
               bot/internal/agentserver/* | bot/internal/bodyadapter/* | bot/cmd/body-adapter/* | \
-              bot/cmd/workspacefile/* | bot/internal/runleft/* | bot/pkg/guestfile/*) adapter=true ;;
+              bot/cmd/workspacefile/* | bot/internal/runleft/* | bot/pkg/guestfile/* | \
+              bot/pkg/bodyworkspace/* | bot/operator/test/k3s/versions.env) adapter=true ;;
             esac
           done <<EOF
           $files
@@ -200,6 +201,16 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           echo "ADAM_CONFORMANCE=$RUNNER_TEMP/$name/adam-conformance" >>"$GITHUB_ENV"
           echo "GARAM_BOT_REQUIRE_ADAM=1" >>"$GITHUB_ENV"
+      # The real core, out of the release's image by digest, which checks a body's spec as the
+      # fake one does not. Its name and version are the k3s test's.
+      - name: Fetch Adam's real core
+        if: needs.changes.outputs.adapter == 'true'
+        run: |
+          . operator/test/k3s/versions.env
+          container=$(docker create "$ADAM_IMAGE")
+          docker cp --follow-link "$container:/usr/libexec/adam/adam-core" "$RUNNER_TEMP/adam-core"
+          docker rm "$container" >/dev/null
+          echo "ADAM_CORE=$RUNNER_TEMP/adam-core" >>"$GITHUB_ENV"
       # The runner is not root, so the user-namespace cases in `make ci`
       # take the unprivileged NoNetwork path (ADR 0010), and on a contributor's
       # host that refuses the clone they skip. Here a refusal would leave the

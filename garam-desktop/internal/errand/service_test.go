@@ -1481,6 +1481,22 @@ func TestTools_HoldNoneOfTheOrganizationsSkills(t *testing.T) {
 	}
 }
 
+// A take says that no outside words are in a run because garam sees all
+// that comes into it: every tool below is answered by garam, except
+// read_skill_file, which reads the owner's own skills. A tool answered
+// by this PC alone (a connector, a message, a file or a document of the
+// PC's) would have the take say nothing instead.
+func TestTools_AreTheOnesGaramSeesTheAnswersOf(t *testing.T) {
+	var names []string
+	for _, tool := range errand.Tools() {
+		names = append(names, tool.Name)
+	}
+	assert.ElementsMatch(t, []string{
+		"read_task", "update_task", "return_task", "finish_task", "ask_about_task", "hand_back",
+		"ask_to_read_page", "read_page", "create_page", "edit_page", "list_comments", "read_skill_file",
+	}, names)
+}
+
 // A task is no page, so a page an errand makes names the one it goes
 // under.
 func TestCall_APageWithNoParentIsNotMade(t *testing.T) {

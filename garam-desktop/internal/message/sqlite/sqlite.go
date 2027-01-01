@@ -92,8 +92,12 @@ func (r *Repository) Add(ctx context.Context, m message.Message, bot string) err
 				return err
 			}
 		}
-		if m.Turn != "" && m.Kind == message.KindChat {
-			if _, err := tx.ExecContext(ctx, "INSERT INTO turn_chats (message, task) VALUES (?, ?)",
+		if m.Turn != "" {
+			into := "turn_chats"
+			if m.Kind == message.KindMail {
+				into = "turn_letters"
+			}
+			if _, err := tx.ExecContext(ctx, "INSERT INTO "+into+" (message, task) VALUES (?, ?)",
 				m.ID, m.Turn); err != nil {
 				return err
 			}

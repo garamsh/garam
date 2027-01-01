@@ -157,18 +157,33 @@ type service struct {
 	// replying is held while answers go to the organization, as each is
 	// kept as told only after it went.
 	replying sync.Mutex
-	// inHand is WithRuns's.
-	inHand func(ctx context.Context, bot string) (context.Context, error)
+	runs     Runs
+}
+
+// Runs names the runs of this PC's bots to what is asked of garam as
+// one (ADR-0481). botrun.Service is it.
+type Runs interface {
+	// In is ctx naming the run of bot's turn, and ctx itself where the
+	// turn has none that stands.
+	In(ctx context.Context, bot, turn string) (context.Context, error)
+	// Apart has f done as bot in a run of its own, which f's ctx names.
+	Apart(ctx context.Context, bot string, outside bool, f func(ctx context.Context) error) error
+}
+
+// noRuns are those of a PC whose garam is told of none.
+type noRuns struct{}
+
+func (noRuns) In(ctx context.Context, _, _ string) (context.Context, error) { return ctx, nil }
+
+func (noRuns) Apart(ctx context.Context, _ string, _ bool, f func(ctx context.Context) error) error {
+	return f(ctx)
 }
 
 // Option sets what a service is given beyond NewService's arguments.
 type Option func(*service)
 
-// WithRuns has what is asked of garam as a bot named with the run the
-// bot is at, where it is at one: inHand answers ctx naming it.
-func WithRuns(inHand func(ctx context.Context, bot string) (context.Context, error)) Option {
-	return func(s *service) { s.inHand = inHand }
-}
+// WithRuns has what is asked of garam as a bot name a run of runs.
+func WithRuns(runs Runs) Option { return func(s *service) { s.runs = runs } }
 
 // NewService returns the Service over its parts, which tells the time
 // by now.
@@ -180,7 +195,7 @@ func NewService(
 		repository: repository, platform: platform, hub: hub,
 		organizations: organizations, now: now, pc: pc,
 		turn: make(chan struct{}, 1), brought: map[string]bool{}, unwritten: map[string]int{},
-		inHand: func(ctx context.Context, _ string) (context.Context, error) { return ctx, nil },
+		runs: noRuns{},
 	}
 	for _, opt := range opts {
 		opt(s)

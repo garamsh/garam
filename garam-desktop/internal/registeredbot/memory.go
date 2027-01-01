@@ -167,14 +167,22 @@ type bringing struct {
 // left to try until the app starts again. garam lists so many pages
 // under one, so it reads again while pages still leave.
 func (s *service) bringMemory(ctx context.Context, r Registration) (bool, error) {
-	ctx, err := s.inHand(ctx, r.Bot)
-	if err != nil {
-		return false, err
-	}
 	recorded, err := s.repository.MovedMemory(ctx, r.ID)
 	if err != nil {
 		return false, err
 	}
+	done := false
+	// A turn the bot has in hand read none of this.
+	err = s.runs.Apart(ctx, r.Bot, false, func(ctx context.Context) error {
+		var err error
+		done, err = s.bringAll(ctx, r, recorded)
+		return err
+	})
+	return done, err
+}
+
+// bringAll is bringMemory with the pages written before, recorded.
+func (s *service) bringAll(ctx context.Context, r Registration, recorded map[string]int) (bool, error) {
 	b := &bringing{r: r, recorded: recorded, skip: map[string]bool{}, gone: map[string]bool{}}
 	for {
 		deleted, err := s.bringOnce(ctx, b)

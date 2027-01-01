@@ -63,7 +63,7 @@ func TestBotStatusIsolation_ReadsTheKindTheBotNamesOrTheDefault(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			s := NewBotStatusService(place.New(nil), fakeParticipants{own: c.own, fallback: c.fallback, kinds: c.kinds}, nil, nil)
+			s := NewBotStatusService(place.New(nil), fakeParticipants{own: c.own, fallback: c.fallback, kinds: c.kinds}, nil, nil, inNoRun)
 			got, err := s.Isolation(context.Background(), "ada")
 			if err != nil {
 				t.Fatal(err)
@@ -83,7 +83,7 @@ func TestBotStatusMixed_CountsDeliveredOrdersOfEachOrganizationOnce(t *testing.T
 		{Maker: "c", State: "withdrawn"},
 		{Maker: "", State: "delivered"},
 	}
-	s := NewBotStatusService(nil, nil, fakeOrders{got: orders}, fakeMaterial{})
+	s := NewBotStatusService(nil, nil, fakeOrders{got: orders}, fakeMaterial{}, inNoRun)
 	got, err := s.Mixed(context.Background(), "ada")
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +91,7 @@ func TestBotStatusMixed_CountsDeliveredOrdersOfEachOrganizationOnce(t *testing.T
 	if got.Count != 2 || !got.Mixed {
 		t.Fatalf("got %+v, want two organizations, mixed", got)
 	}
-	one, err := NewBotStatusService(nil, nil, fakeOrders{got: orders[:2]}, fakeMaterial{}).Mixed(context.Background(), "ada")
+	one, err := NewBotStatusService(nil, nil, fakeOrders{got: orders[:2]}, fakeMaterial{}, inNoRun).Mixed(context.Background(), "ada")
 	if err != nil || one.Count != 1 || one.Mixed {
 		t.Fatalf("got %+v, %v, want one organization, not mixed", one, err)
 	}
@@ -99,7 +99,7 @@ func TestBotStatusMixed_CountsDeliveredOrdersOfEachOrganizationOnce(t *testing.T
 
 func TestBotStatusMixed_CountsTheOrganizationsOfMailChatAndDocumentsWithThoseOfOrders(t *testing.T) {
 	orders := []bottool.Order{{Maker: "a", State: "delivered"}}
-	s := NewBotStatusService(nil, nil, fakeOrders{got: orders}, fakeMaterial{got: []string{"a", "b"}})
+	s := NewBotStatusService(nil, nil, fakeOrders{got: orders}, fakeMaterial{got: []string{"a", "b"}}, inNoRun)
 	got, err := s.Mixed(context.Background(), "ada")
 	if err != nil {
 		t.Fatal(err)
@@ -107,7 +107,7 @@ func TestBotStatusMixed_CountsTheOrganizationsOfMailChatAndDocumentsWithThoseOfO
 	if got.Count != 2 || !got.Mixed {
 		t.Fatalf("got %+v, want a and b counted once each, mixed", got)
 	}
-	none, err := NewBotStatusService(nil, nil, fakeOrders{}, fakeMaterial{got: []string{"b"}}).Mixed(context.Background(), "ada")
+	none, err := NewBotStatusService(nil, nil, fakeOrders{}, fakeMaterial{got: []string{"b"}}, inNoRun).Mixed(context.Background(), "ada")
 	if err != nil || none.Count != 1 || none.Mixed {
 		t.Fatalf("got %+v, %v, want the one organization of what it handled, not mixed", none, err)
 	}
@@ -115,14 +115,19 @@ func TestBotStatusMixed_CountsTheOrganizationsOfMailChatAndDocumentsWithThoseOfO
 
 func TestBotStatusMixed_ReadsNoOrdersOfABotThatIsNoOrganizations(t *testing.T) {
 	for _, err := range []error{registeredbot.ErrNotRegistered} {
-		s := NewBotStatusService(nil, nil, fakeOrders{err: err}, fakeMaterial{got: []string{"b"}})
+		s := NewBotStatusService(nil, nil, fakeOrders{err: err}, fakeMaterial{got: []string{"b"}}, inNoRun)
 		got, mixedErr := s.Mixed(context.Background(), "ada")
 		if mixedErr != nil || got.Count != 1 || got.Mixed {
 			t.Fatalf("got %+v, %v, want the one organization of what it handled", got, mixedErr)
 		}
 	}
 	gone := errors.New("offline")
-	if _, err := NewBotStatusService(nil, nil, fakeOrders{err: gone}, fakeMaterial{}).Mixed(context.Background(), "ada"); !errors.Is(err, gone) {
+	if _, err := NewBotStatusService(nil, nil, fakeOrders{err: gone}, fakeMaterial{}, inNoRun).Mixed(context.Background(), "ada"); !errors.Is(err, gone) {
 		t.Fatalf("err = %v, want the platform's failure", err)
 	}
+}
+
+// inNoRun is a bottool.Apart that names no run.
+func inNoRun(ctx context.Context, _ string, _ bool, f func(ctx context.Context) error) error {
+	return f(ctx)
 }

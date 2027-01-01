@@ -361,7 +361,7 @@ func main() {
 		ShouldQuit: func() bool { return mayQuit(closing.Hold, func() { window.Show() }) },
 		Services: []application.Service{
 			app.Bound(places),
-			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
+			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material, hub.Apart)),
 			app.Bound(switcher),
 			app.Bound(app.NewMaterialService(hub.Material)),
 			app.Bound(app.NewLoginService(local)),

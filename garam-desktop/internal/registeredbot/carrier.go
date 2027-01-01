@@ -55,10 +55,6 @@ func (s *service) carry(ctx context.Context, r Registration) error {
 	if err := s.receive(ctx, r, from); err != nil {
 		return err
 	}
-	ctx, err = s.inHand(ctx, r.Bot)
-	if err != nil {
-		return err
-	}
 	return s.reply(ctx, r, from)
 }
 
@@ -183,7 +179,10 @@ func (e *ReplyRefused) told(message string) string {
 
 // reply tells the organization of what the bot answered to its mail. A
 // mail of the bot that answers none of the organization's crosses
-// nowhere: the organization's mail is answered, not started.
+// nowhere: the organization's mail is answered, not started. Each
+// answer names the run of the turn that wrote it, and none where that
+// run is over: the run the bot is at since knows nothing of what that
+// turn read.
 func (s *service) reply(ctx context.Context, r Registration, from string) error {
 	s.replying.Lock()
 	defer s.replying.Unlock()
@@ -206,7 +205,11 @@ func (s *service) reply(ctx context.Context, r Registration, from string) error 
 		if !ok || told {
 			continue
 		}
-		err = s.platform.Reply(ctx, r.Organization, r.Slug, remote, m.Body)
+		in, err := s.runs.In(ctx, r.Bot, m.Turn)
+		if err != nil {
+			return err
+		}
+		err = s.platform.Reply(in, r.Organization, r.Slug, remote, m.Body)
 		if refused, ok := errors.AsType[*ReplyRefused](err); ok {
 			// It waits for no other try, which would hold the replies after
 			// it. The bot is told, and with it the owner, as of any mail.

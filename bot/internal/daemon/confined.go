@@ -110,12 +110,11 @@ func (s *service) planLocked(harness string, a accounts.Account) LoginPlan {
 }
 
 // confinedWaitLocked is why the Bot, were it confined, would do no work, of the accounts given: those it may
-// use, or the one it is about to run on. It is empty where it would. In developer mode no Bot is confined,
-// for a workspace is then no sandbox. s.mu is held.
+// use, or the one it is about to run on. It is empty where it would. s.mu is held.
 func (s *service) confinedWaitLocked(bot *declaration.Bot, of func(accounts.Account) bool) string {
 	harness := bot.Spec.Agent.Harness
 	switch {
-	case harness != hostworkspace.ClaudeHarness, s.guard == nil, s.opts.UnsandboxedProvider != "", s.worksElsewhere(s.providerLocked(bot)):
+	case harness != hostworkspace.ClaudeHarness, s.guard == nil, s.worksElsewhere(s.providerLocked(bot)):
 		return v1alpha1.ReasonEngineNotConfined
 	case s.engineManaged(harness):
 		return v1alpha1.ReasonEngineManaged

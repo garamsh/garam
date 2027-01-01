@@ -26,9 +26,9 @@ func New(db *sql.DB) *Repository {
 // Add implements connectors.Repository.
 func (r *Repository) Add(ctx context.Context, c connectors.Connector) error {
 	result, err := r.db.ExecContext(ctx,
-		"INSERT INTO connectors (id, name, server_url, keyring_ref, provider) VALUES (?, ?, ?, ?, ?) "+
+		"INSERT INTO connectors (id, name, server_url, keyring_ref, provider, connected) VALUES (?, ?, ?, ?, ?, ?) "+
 			"ON CONFLICT (id) DO NOTHING",
-		c.ID, c.Name, c.ServerURL, c.KeyringRef, c.Provider)
+		c.ID, c.Name, c.ServerURL, c.KeyringRef, c.Provider, c.Connected)
 	if err != nil {
 		return fmt.Errorf("keep the connector %q: %w", c.ID, err)
 	}
@@ -42,12 +42,20 @@ func (r *Repository) Add(ctx context.Context, c connectors.Connector) error {
 	return nil
 }
 
+// Connected implements connectors.Repository.
+func (r *Repository) Connected(ctx context.Context, id, connected string) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE connectors SET connected = ? WHERE id = ?", connected, id); err != nil {
+		return fmt.Errorf("keep the connector %q connected: %w", id, err)
+	}
+	return nil
+}
+
 // Get implements connectors.Repository.
 func (r *Repository) Get(ctx context.Context, id string) (connectors.Connector, error) {
 	var c connectors.Connector
 	err := r.db.QueryRowContext(ctx,
-		"SELECT id, name, server_url, keyring_ref, provider FROM connectors WHERE id = ?", id).
-		Scan(&c.ID, &c.Name, &c.ServerURL, &c.KeyringRef, &c.Provider)
+		"SELECT id, name, server_url, keyring_ref, provider, connected FROM connectors WHERE id = ?", id).
+		Scan(&c.ID, &c.Name, &c.ServerURL, &c.KeyringRef, &c.Provider, &c.Connected)
 	if errors.Is(err, sql.ErrNoRows) {
 		return connectors.Connector{}, connectors.ErrNotFound
 	}
@@ -59,7 +67,7 @@ func (r *Repository) Get(ctx context.Context, id string) (connectors.Connector, 
 
 // List implements connectors.Repository.
 func (r *Repository) List(ctx context.Context) (_ []connectors.Connector, err error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT id, name, server_url, keyring_ref, provider FROM connectors ORDER BY id")
+	rows, err := r.db.QueryContext(ctx, "SELECT id, name, server_url, keyring_ref, provider, connected FROM connectors ORDER BY id")
 	if err != nil {
 		return nil, fmt.Errorf("read the connectors: %w", err)
 	}
@@ -67,7 +75,7 @@ func (r *Repository) List(ctx context.Context) (_ []connectors.Connector, err er
 	list := []connectors.Connector{}
 	for rows.Next() {
 		var c connectors.Connector
-		if err := rows.Scan(&c.ID, &c.Name, &c.ServerURL, &c.KeyringRef, &c.Provider); err != nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.ServerURL, &c.KeyringRef, &c.Provider, &c.Connected); err != nil {
 			return nil, fmt.Errorf("read a connector: %w", err)
 		}
 		list = append(list, c)

@@ -20,6 +20,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/garamsh/garam/bot/internal/enginetest"
 	"github.com/garamsh/garam/bot/internal/hostnet"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
@@ -70,7 +71,7 @@ func TestMain(m *testing.M) {
 			os.Exit(sessionKeys())
 		}
 	}
-	code := m.Run()
+	code := enginetest.Run(m, "GARAM_BOT_CLAUDE", "GARAM_BOT_CODEX", "OPENCODE_1", "OPENCODE_2")
 	// The image is one for every test, so no test's cleanup is the place to remove it.
 	if imageMade != "" {
 		if err := os.RemoveAll(imageMade); err != nil {

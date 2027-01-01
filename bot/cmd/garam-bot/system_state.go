@@ -15,6 +15,9 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// daemonUnit is the packaged daemon's unit, a systemd --user unit (ADR 0100).
+const daemonUnit = "garam-bot-daemon.service"
+
 // systemWants is where `systemctl enable` linked the system service of an earlier release, which
 // the package that replaces it with the user unit no longer ships.
 const systemWants = "/etc/systemd/system/multi-user.target.wants/" + daemonUnit

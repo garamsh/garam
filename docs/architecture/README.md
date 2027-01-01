@@ -2893,7 +2893,7 @@ ADRs:
   registered to one; supersedes 0368 decision 3 in part; decision 10
   superseded in part by 0395 and
   decision 2 by 0399, itself superseded
-  by 0443; accepted
+  by 0443; decision 6 superseded in part by 0487; accepted
 - [0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)
   — everything said about a Cowork page is a comment, in a conversation
   on some of its words or on the page; no page has a room beside it; the
@@ -3265,7 +3265,7 @@ ADRs:
   the phone app; the devices sign their own list, seal every word for
   each other and garam carries it unread; the phone's Home is a view of
   the PC's Inbox and states; supersedes 0417 in part (decision
-  10); superseded in part by 0457 and 0459; accepted, built in part
+  10); superseded in part by 0457, 0459 and 0488; accepted, built in part
 - [0449](./adr/0449-a-name-a-bots-secret-or-service-goes-to-is-reached-inside-a-network-only-at-the-addresses-the-owner-confirmed.md)
   — on a PC, a name a bot's HTTP secret or service goes to is reached at
   a public address or at one inside a network that the owner confirmed
@@ -3325,7 +3325,7 @@ ADRs:
   no other device and not to garam; the phone's app lock is on from the
   start; supersedes 0398, 0447 and 0451 in part; superseded in part by
   0459 and 0468; accepted, not built;
-  superseded in part by 0476
+  superseded in part by 0476; amended by an erratum (§Errata)
 - [0458](./adr/0458-the-phone-app-is-a-flutter-app-in-garam-mobile.md)
   — the phone app is a Flutter app in `garam-mobile/`, for iOS 17 and
   Android 11, as `sh.garam.mobile`; made-up data stays outside `lib/`;
@@ -3505,3 +3505,27 @@ ADRs:
   — who may delete a task is decided by those who may delete it, so its
   assignee does not change who is accountable; supersedes 0475 in part;
   accepted, not built in garam-server
+- [0487](./adr/0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md)
+  — the signed list of garam's Linux is one file,
+  `garam/linux-system/list.json`, holding the list and its signature and
+  replaced in place; the list is numbered and expires after 45 days, the
+  app keeping to the higher number and taking no new system from an
+  expired list; files, licences and sources are never overwritten; a
+  person starts every publication; supersedes 0376 decision 6 in part;
+  decision 6 superseded in part by 0493; accepted, the app not built
+- [0488](./adr/0488-a-release-holds-remote-use-garams-answer-says-who-uses-it-and-no-answer-is-a-no.md)
+  — a release holds remote use, on Linux alone; garam's answer says who
+  uses it, and no answer is a no; supersedes 0447 in part; accepted,
+  built
+- [0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)
+  — the source of every package of garam's Linux is published once by
+  name and version under `garam/linux-system/sources/`, held to the
+  hashes of its `.dsc`, taken from the snapshot or else Launchpad, named
+  in the signed list, and kept while a system that holds it can be had;
+  supersedes 0487 decision 6 in part; accepted
+- [0494](./adr/0494-the-texts-of-the-roles-skills-are-published-under-mit-and-the-rest-of-what-garam-wrote-carries-no-license.md)
+  — the 16 texts of the roles' skills are published in `skills/roles/`
+  under the MIT license, which applies to that folder alone; the rest of
+  what garam wrote, code and documents, carries no license, and what
+  others made keeps its own; permission given by a published version is
+  not taken back, so a changed text is a new version; accepted

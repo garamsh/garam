@@ -50,9 +50,13 @@ type Notice struct {
 	// Share names a page someone shared with the bot.
 	Share       string
 	Title, Line string
+	// LineBy is who wrote Line on this PC, who may not be By.
+	LineBy string
 	// Turn says the row waits for the bot.
 	Turn bool
 	By   document.CommentPerson
+	// Standing is By's as garam says it, empty on a row of this PC's.
+	Standing tasktool.Standing
 	At   time.Time
 	Read bool
 }
@@ -256,8 +260,11 @@ func (a commentsAs) Notices(ctx context.Context, unread bool) ([]hubtool.Notice,
 			Comment: n.Comment, Thread: n.Thread, Share: n.Share, Title: n.Title, Line: n.Line, Turn: n.Turn,
 			By: a.person(n.By, !a.limited), At: n.At, Read: n.Read,
 		}
+		if n.Standing != "" {
+			one.By.Standing = n.Standing
+		}
 		if !a.limited {
-			if err := a.held(ctx, &one, n.By.ID); err != nil {
+			if err := a.held(ctx, &one, n.LineBy); err != nil {
 				return nil, false, err
 			}
 		}

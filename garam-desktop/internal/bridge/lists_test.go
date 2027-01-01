@@ -4,6 +4,7 @@ package bridge_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -27,7 +28,7 @@ func TestFiles_PutsEachListWholeInItsOwnFolder(t *testing.T) {
 	hosts := egresssocket.ID("ada") + ".hosts"
 	require.NoError(t, b.Put(t.Context(), hosts, []byte("one")))
 	require.NoError(t, b.Put(t.Context(), hosts, []byte(strings.Repeat("2", 1<<17))))
-	require.NoError(t, b.Put(t.Context(), bridge.PCAddresses, []byte(`{"networks":[]}`)))
+	require.NoError(t, b.Put(t.Context(), bridge.PCAddresses, says(`{"networks":[]}`, 0)))
 	require.NoError(t, b.Put(t.Context(), "models-listed", nil))
 
 	got, err := os.ReadFile(filepath.Join(gateway, hosts))
@@ -44,7 +45,7 @@ func TestFiles_PutsEachListWholeInItsOwnFolder(t *testing.T) {
 // networks is what the PC tells of its addresses in so many bytes.
 func networks(size int) []byte {
 	const around = `{"networks":[""]}`
-	return []byte(`{"networks":["` + strings.Repeat("1", size-len(around)) + `"]}`)
+	return says(`{"networks":["`+strings.Repeat("1", size-len(around))+`"]}`, 0)
 }
 
 func TestFiles_TakesNoOtherNameAndNoLargerList(t *testing.T) {
@@ -117,7 +118,8 @@ func TestFiles_DropsAListThatComesAfterALaterOne(t *testing.T) {
 	assert.Equal(t, "new", string(got))
 	assert.Equal(t, "+", say("models-listed", "7 -1\n"))
 	assert.Equal(t, "!", say("models-listed", "6 3\nold"))
-	assert.Equal(t, "+", say(bridge.PCAddresses, "1 15\n{\"networks\":[]}"), "each name has its own numbers")
+	own := says(`{"networks":[]}`, 0)
+	assert.Equal(t, "+", say(bridge.PCAddresses, fmt.Sprintf("1 %d\n%s", len(own), own)), "each name has its own numbers")
 	assert.Empty(t, names(t, gateway))
 }
 

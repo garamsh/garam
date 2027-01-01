@@ -25,7 +25,7 @@ import type { RemoteFarCalls } from "../core/remote";
 import { useFormat, useT } from "../i18n";
 import { message } from "../lib/message";
 import { useWindowInUse } from "../lib/useWindowInUse";
-import { FarCard } from "./FarCard";
+import { FarCard, SendWaits } from "./FarCard";
 import { FarPlace, FarStatusFace } from "./FarFace";
 import { Named } from "./Named";
 import { atDate, ga, isolated, type FarBot } from "./useFars";
@@ -160,7 +160,7 @@ export function FarConversation({
         ),
         text: item.Text || undefined,
         quote: item.Quoted ? { text: plainText(item.Quoted) } : undefined,
-        under: (item.Cut || item.Files > 0 || card) && (
+        under: (item.Cut || item.Files > 0 || card || item.SendWaits) && (
           <div className="flex w-full flex-col items-start gap-1">
             {item.Cut && (
               <Button
@@ -209,6 +209,7 @@ export function FarConversation({
                 }}
               />
             )}
+            {item.SendWaits && <SendWaits name={pc.Name} />}
             {card?.Open && failedPress && (
               <p role="status" className="text-xs text-muted-foreground">
                 <Named

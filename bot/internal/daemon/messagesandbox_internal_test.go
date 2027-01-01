@@ -48,65 +48,6 @@ func endsForNoSandbox(t *testing.T, svc Service) {
 	assert.FileExists(t, filepath.Join(InboxDir(state), "ada", "any"))
 }
 
-func TestMessageEnvironment_AMessageForASandboxAloneRunsInOneAndEndsWithout_MSG17(t *testing.T) {
-	_, _, _, svc := socketAccess(t, v1alpha1.PlacePC, "")
-	giveBoth(t, svc)
-	_, err := svc.MessageEnvironment("ada", "only")
-	require.NoError(t, err, "its workspace has a sandbox")
-
-	// The workspace lost its sandbox before the task ran again, as where another account takes it on.
-	svc.(*service).opts.UnsandboxedProvider = "container"
-
-	endsForNoSandbox(t, svc)
-}
-
-func TestMessageEnvironment_ADaemonStartedAnewInDeveloperModeGoesOnWithNoMessageForASandboxAlone_MSG17(t *testing.T) {
-	for name, began := range map[string]bool{"one whose task began": true, "one that waited": false} {
-		t.Run(name, func(t *testing.T) {
-			_, _, _, svc := socketAccess(t, v1alpha1.PlacePC, "")
-			giveBoth(t, svc)
-			if began {
-				_, err := svc.MessageEnvironment("ada", "only")
-				require.NoError(t, err)
-			}
-			opts := svc.(*service).opts
-			opts.UnsandboxedProvider = "container"
-
-			again, err := NewService(opts)
-
-			require.NoError(t, err)
-			endsForNoSandbox(t, again)
-		})
-	}
-}
-
-func TestMessageEnvironment_AWorkspaceWithNoSandboxThatItsBotIsYetToLeaveRunsNoMessageForOneAlone_MSG17(t *testing.T) {
-	_, _, _, svc := socketAccess(t, v1alpha1.PlacePC, "")
-	kept := svc.(*service)
-	kept.opts.UnsandboxedProvider = "container"
-	kept.opts.WorkspaceProviders["other"] = kept.opts.WorkspaceProviders["container"]
-	require.NoError(t, svc.PutWorkspace(v1alpha1.Workspace{
-		Name: "gws-1", Provider: "container", Phase: "Running", For: v1alpha1.Ref{Kind: v1alpha1.KindBot, Name: "ada"},
-	}))
-	_, _, err := svc.PutObject(v1alpha1.KindWorkspaceClass, "standard", []byte(`{"apiVersion":"bot.garam.sh/v1alpha1","kind":"WorkspaceClass",`+
-		`"metadata":{"name":"standard"},"spec":{"provider":"other","resources":{"cpu":"1","memory":"1Gi","disk":"1Gi"}}}`), Precondition{})
-	require.NoError(t, err)
-	kept.mu.Lock()
-	decl, _ := kept.botLocked("ada")
-	require.False(t, kept.declaredUnsandboxedLocked(decl), "it is declared at a provider with a sandbox")
-	kept.mu.Unlock()
-	giveBoth(t, svc)
-
-	endsForNoSandbox(t, svc)
-
-	// Once it has left it, the next one runs.
-	svc.RemoveWorkspace("gws-1")
-	_, err = svc.GiveMessage("ada", "next", v1alpha1.NewMessage{Content: "hello", SandboxOnly: true})
-	require.NoError(t, err)
-	_, err = svc.MessageEnvironment("ada", "next")
-	assert.NoError(t, err)
-}
-
 func TestFinishNoSandbox_LeavesAnEndAsItIs(t *testing.T) {
 	_, _, _, svc := socketAccess(t, v1alpha1.PlacePC, "")
 	giveBoth(t, svc)

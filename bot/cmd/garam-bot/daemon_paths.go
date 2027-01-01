@@ -1,9 +1,7 @@
 package main
 
 import (
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -65,21 +63,4 @@ func ownStateDir(dir string) error {
 		}
 	}
 	return nil
-}
-
-// developerModeFromFile reports whether file exists, which turns developer mode on (ADR 0078). An
-// empty name is no file.
-func developerModeFromFile(file string) (bool, error) {
-	if file == "" {
-		return false, nil
-	}
-	_, err := os.Stat(file)
-	switch {
-	case err == nil:
-		return true, nil
-	case errors.Is(err, fs.ErrNotExist):
-		return false, nil
-	default:
-		return false, fmt.Errorf("read the developer mode file: %w", err)
-	}
 }

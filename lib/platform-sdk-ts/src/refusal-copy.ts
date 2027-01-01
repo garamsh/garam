@@ -281,6 +281,10 @@ const BY_REASON: Record<string, () => string> = {
     "No device is being approved right now. Start on a device you already use.",
   "remote.unlisted": () => "That device is no longer one of your devices.",
   sign_in_again: () => "Sign in again to do this.",
+  "automation.email_off": () => "Turn on this bot's email first.",
+  "automation.email_on": () =>
+    "Another automation on new email is on. Turn it off first.",
+  "automation.trigger": () => "Choose either a schedule or new email.",
   "automation.changed": () =>
     "The automation changed meanwhile. Read what's there now.",
   "automation.maker": () => "Only who made an automation can change it.",
@@ -309,6 +313,31 @@ const BY_REASON: Record<string, () => string> = {
   "skill.text": () =>
     "The bots can't be given this text. Make sure it isn't empty or too long and has no hidden characters.",
   "skill.too_many": () => "50 skills are on. Switch one off first.",
+  slack_account_taken: () =>
+    "Another member has already linked this Slack account.",
+  slack_channel_not_found: () =>
+    "garam can't find this channel for you. If it is private, link the Slack account that is in it and invite @garam there.",
+  slack_channel_shared: () =>
+    "This channel is shared with another company, so bots cannot be called here.",
+  slack_connected: () =>
+    "Your organization already connected a Slack workspace. Disconnect it before you connect another.",
+  slack_denied: () => "Slack did not allow it, so your account was not linked.",
+  slack_enterprise: () =>
+    "garam can't be installed over a whole Enterprise organization of Slack yet. Install it in one workspace.",
+  slack_link_expired: () =>
+    "This took too long, so your account was not linked. Link it again.",
+  slack_linked: () =>
+    "You already linked a Slack account. End that link before you link another.",
+  slack_no_answer: () =>
+    "Slack did not answer, so your account was not linked. Try again in a moment.",
+  slack_not_connected: () =>
+    "Your organization has not connected Slack. An administrator can connect it.",
+  slack_not_given: () =>
+    "This bot can't be called there. Give it Slack and this channel first.",
+  slack_other_workspace: () =>
+    "You signed in to a Slack workspace that your organization did not connect. Sign in to your organization's workspace.",
+  slack_workspace_taken: () =>
+    "This Slack workspace is already connected to garam. Whoever looks after the workspace can remove garam's app in Slack, and then you connect again.",
   staff_grant_over: () =>
     "This access has ended. Allow it again if it is still needed.",
   suspend_self: () =>
@@ -347,20 +376,27 @@ const BY_REASON: Record<string, () => string> = {
   "task.no_assignee": () => "Choose who the task is assigned to.",
   "task.no_person": () => "At least one person has to be in a task.",
   "task.org": () => "That person or bot isn't in the organization.",
-  "task.owner_question": () =>
-    "A task given for someone else can't carry a question.",
   "task.party": () => "That step is for someone else in this task.",
   "task.question": () =>
     "Ask in up to 200 characters, with no more than 6 buttons that each read differently.",
   "task.question_withdrawn": () => "This question was taken back.",
   "task.readers": () =>
     "A task has a limited number of added readers, each once.",
+  "task.reference": () =>
+    "You can't open what this links to, or it no longer exists.",
   "task.text": () => "A task's text can't hold a file.",
   "task.text_long": () =>
     "The text is too long. Put the rest in a page and link it.",
   "task.title": () =>
     "Give the task a title on one line, up to 100 characters.",
   "task.to": () => "Choose someone else to give the task to.",
+  "task.unknown": () =>
+    "This task isn't there. It may have been deleted, or you're not in it.",
+  "task.unknown_comment": () =>
+    "That comment is no longer there. Read what's there now.",
+  "task.unknown_question": () =>
+    "That question is no longer there. Read what's there now.",
+  "task.unreadable": () => "This task can't be opened, so nothing was changed.",
   way_added_recently: () =>
     "A method can remove others seven days after it was added.",
   way_elsewhere: () =>
@@ -400,8 +436,9 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * `remote.other_list` tells of a newer device list,
  * for which a device shows nothing on garam's word alone.
  *
- * `task.id`, `task.note` and `task.origin` refuse a request an app made
- * wrongly.
+ * `cowork.bot_writes`, `task.message` and `task.owner_question` refuse a
+ * bot's write, and no screen is told. `task.id`, `task.note` and
+ * `task.origin` refuse a request an app made wrongly.
  *
  * `id_token_rejected`, `invalid_dpop_proof` and `use_dpop_nonce` answer
  * garam's own app's sign-in, which no web screen calls.
@@ -423,6 +460,7 @@ export const UNMAPPED_REASONS: readonly string[] = [
   "connection.not_given",
   "connection.request_reused",
   "connection.too_many_asks",
+  "cowork.bot_writes",
   "email.send_reused",
   "id_token_rejected",
   "invalid_dpop_proof",
@@ -439,8 +477,10 @@ export const UNMAPPED_REASONS: readonly string[] = [
   "remote.reader",
   "remote.sequence",
   "task.id",
+  "task.message",
   "task.note",
   "task.origin",
+  "task.owner_question",
   "use_dpop_nonce",
   "wait.time",
   "wait.too_many",

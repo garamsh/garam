@@ -13,6 +13,20 @@ func SetTellAddresses(every time.Duration) (back func()) {
 	return func() { tellAddresses = was }
 }
 
+// SetStays has a holder look at its lock each every.
+func SetStays(every time.Duration) (back func()) {
+	was := stays
+	stays = every
+	return func() { stays = was }
+}
+
+// SetLingers has a machine that goes on for wait be one that runs.
+func SetLingers(wait time.Duration) (back func()) {
+	was := lingers
+	lingers = wait
+	return func() { lingers = was }
+}
+
 // SetTellWait bounds one time that something is told by wait.
 func SetTellWait(wait time.Duration) (back func()) {
 	was := tellWait

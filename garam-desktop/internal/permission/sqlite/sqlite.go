@@ -62,12 +62,45 @@ func (r *Repository) RemoveGrantsOn(ctx context.Context, action permission.Actio
 	return nil
 }
 
+// SetAsks implements permission.Repository.
+func (r *Repository) SetAsks(ctx context.Context, g permission.Grant, asks bool) error {
+	result, err := r.db.ExecContext(ctx,
+		"UPDATE grants SET asks = ? WHERE principal = ? AND action = ? AND resource = ?",
+		asks, g.Principal, g.Action, g.Resource)
+	if err != nil {
+		return fmt.Errorf("set whether %q asks first for %q: %w", g.Principal, g.Resource, err)
+	}
+	set, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("set whether %q asks first for %q: %w", g.Principal, g.Resource, err)
+	}
+	if set == 0 {
+		return permission.ErrNotGiven
+	}
+	return nil
+}
+
 // Principals implements permission.Repository.
 func (r *Repository) Principals(
 	ctx context.Context, action permission.Action, resource string,
-) (_ []string, err error) {
-	rows, err := r.db.QueryContext(ctx,
+) ([]string, error) {
+	return r.holders(ctx,
 		"SELECT principal FROM grants WHERE action = ? AND resource = ? ORDER BY principal", action, resource)
+}
+
+// Asking implements permission.Repository.
+func (r *Repository) Asking(
+	ctx context.Context, action permission.Action, resource string,
+) ([]string, error) {
+	return r.holders(ctx,
+		"SELECT principal FROM grants WHERE action = ? AND resource = ? AND asks = 1 ORDER BY principal",
+		action, resource)
+}
+
+func (r *Repository) holders(
+	ctx context.Context, query string, action permission.Action, resource string,
+) (_ []string, err error) {
+	rows, err := r.db.QueryContext(ctx, query, action, resource)
 	if err != nil {
 		return nil, fmt.Errorf("read the grants of %s on %q: %w", action, resource, err)
 	}

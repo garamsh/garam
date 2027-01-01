@@ -204,6 +204,7 @@ export const en = {
   "advanced.checkNow": "Check now",
   "advanced.daemon": "garam bot service",
   "advanced.daemonReading": "Reading the garam bot service…",
+  "advanced.daemonUnisolated": "Bots without isolation: {names}",
   "advanced.daemonBehind":
     "Still working on the version before: {names}. Once the new version has proved to run, each moves after the task it is on.",
   "advanced.daemonVersion": "Version {version}",
@@ -237,32 +238,29 @@ export const en = {
   "advanced.unlimitedRefused":
     "Some limits are not set: the system did not take them.",
   "advanced.unlimitedOther": "This PC does not let garam limit bots: {reason}",
-  "advanced.developer": "Developer mode",
-  "advanced.developerOn":
-    "Developer mode is on: bots’ work runs with no sandbox.",
-  "advanced.developerOff":
-    "Developer mode is off: bots’ work runs in the sandbox.",
-  "advanced.developerUnknown":
-    "The service is too old to say whether developer mode is on.",
-  "advanced.developerTurnOn": "Turn on developer mode…",
-  "advanced.developerTurnOff": "Turn off developer mode…",
-  "advanced.developerAskOn": "Turn on developer mode?",
-  "advanced.developerAskOff": "Turn off developer mode?",
-  "advanced.developerWarnOn":
-    "Every bot’s work on this PC will run with no sandbox. Each bot’s harness runs with its permission prompts off and can reach every file and network address of the garam-bot account. Bots registered with an organization do not run while it is on. Use it only to develop garam.",
-  "advanced.developerWarnOff":
-    "Every bot’s work on this PC will run in the sandbox again.",
-  "advanced.developerRestart":
-    "The service restarts, which stops the work in progress in the sandbox and starts it again. This PC asks for your password.",
-  "advanced.developerConfirmOn": "Turn on",
-  "advanced.developerConfirmOff": "Turn off",
-  "advanced.developerCancel": "Cancel",
-  "advanced.developerWorking": "Changing developer mode…",
-  "advanced.developerFailed": "Couldn’t change developer mode: {reason}",
-  "advanced.developerStuck":
-    "The daemon still runs in developer mode: its settings file in /etc/garam-bot/daemon.env gives the flag.",
-  "advanced.developerNotRead":
-    "The daemon didn’t answer after the restart. Read again in a moment.",
+  "earlier.title": "Developer mode is gone",
+  "earlier.ask": "Which bots should run without isolation?",
+  "earlier.alreadyOff":
+    "{names} already runs without isolation. Keeping all isolated turns their isolation on.",
+  "earlier.reaches":
+    "A bot without isolation reaches every file and sign-in on this PC, your other bots' included.",
+  "earlier.mayBeOff":
+    "Isolation wasn't turned off, and the settings couldn't be taken back. A bot may run without isolation: check the bots' settings and turn isolation on. {reason}",
+  "earlier.password": "One password covers the ones you choose.",
+  "earlier.act": "Turn off isolation",
+  "earlier.keep": "Keep all isolated",
+  "earlier.later": "Later",
+  "earlier.kept":
+    "An earlier version of garam put back on this PC would read the old developer mode setting and open every bot.",
+  "earlier.choose": "Choose…",
+  "earlier.working": "Changing…",
+  "earlier.refused": "No password was given. Nothing changed.",
+  "earlier.noPkexec": "This PC has no pkexec, so nothing was changed.",
+  "earlier.needsSignIn":
+    "{name} needs its own sign-in first. Set it up on the bot’s screen, or leave it out here.",
+  "earlier.notAllowed": "{name} can’t run without isolation.",
+  "earlier.busy": "{name} is working or has work waiting.",
+  "earlier.failed": "It wasn’t changed. {reason}",
 
   "profile.signIn": "Sign in",
   "profile.disconnectedUnreached":

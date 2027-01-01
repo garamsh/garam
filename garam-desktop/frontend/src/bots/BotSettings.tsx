@@ -1,10 +1,11 @@
 import { Button } from "@garam/design/ui/button";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { AccountSetting } from "./AccountSetting";
 import { BotConnectors } from "./BotConnectors";
 import { BotInstructions } from "./BotInstructions";
+import { BotIsolationSetting } from "./BotIsolationSetting";
 import { BotIsolationStatus } from "./BotIsolationStatus";
 import { BotLookSetting } from "./BotLookSetting";
 import { BotMemory } from "./BotMemory";
@@ -25,14 +26,18 @@ import { WorkspaceKindSetting } from "./WorkspaceKindSetting";
 export function BotSettings({
   core,
   bot,
+  called,
   now,
   changed,
   restart,
   remove,
   pause,
+  showConnectors,
 }: {
   core: Core;
   bot: Bot;
+  // The name the bot is shown by.
+  called: string;
   now: number;
   // The Bot was changed: the list is read again.
   changed: () => void;
@@ -40,6 +45,8 @@ export function BotSettings({
   remove: () => void;
   // Pause or Resume, where the screen has no other place for it.
   pause?: ReactNode;
+  // Opens the connectors' section, and is called once it is open.
+  showConnectors?: () => void;
 }) {
   const t = useT();
   const { name } = bot;
@@ -83,9 +90,15 @@ export function BotSettings({
           now={now}
           changed={changed}
         />
+        <BotIsolationSetting
+          key={`unisolate-${name}`}
+          core={core}
+          bot={name}
+          called={called}
+        />
         <BotIsolationStatus key={`isolation-${name}`} core={core} bot={name} />
       </Section>
-      <Section title={t("settings.connectors")}>
+      <Section title={t("settings.connectors")} show={showConnectors}>
         <BotConnectors core={core} bot={name} />
       </Section>
       <Section title={t("settings.access")}>
@@ -113,15 +126,24 @@ export function BotSettings({
 function Section({
   title,
   keep,
+  show,
   children,
 }: {
   title: string;
   // Stays mounted, hidden, once it has been opened.
   keep?: boolean;
+  // Set where something else asks for this section: it opens.
+  show?: () => void;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [opened, setOpened] = useState(false);
+  useEffect(() => {
+    if (!show) return;
+    setOpen(true);
+    setOpened(true);
+    show();
+  }, [show]);
   return (
     <section className="border-b">
       <h3>

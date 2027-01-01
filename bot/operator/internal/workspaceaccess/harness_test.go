@@ -426,6 +426,8 @@ type options struct {
 	hosts workspaceaccess.Hosts
 	// startedAgo is how long before the harness is made its service started, by the service's clock.
 	startedAgo time.Duration
+	// after, where set, is the harness whose API server and Bots the service starts over.
+	after *harness
 }
 
 // advance moves the service's clock by d. Proofs are signed by the wall clock, so a test that
@@ -447,6 +449,9 @@ func newHarness(t *testing.T, o options) *harness {
 		},
 		issuer: &issuer{catalog: []workspaceaccess.PlaceTool{{Name: "github"}}},
 		log:    &syncBuffer{},
+	}
+	if o.after != nil {
+		h.api, h.namespaces = o.after.api, o.after.namespaces
 	}
 	place := workspaceaccess.Place{
 		Provider: h.provider, ModelURL: "https://gateway.invalid/v1", ToolProxyURL: "https://tools.invalid",

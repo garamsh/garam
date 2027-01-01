@@ -67,7 +67,7 @@ const (
 // runnerVersion is what a runner speaks.
 type runnerVersion struct {
 	Protocol int `json:"protocol"`
-	// Unsandboxed is set once it runs a workspace of developer mode, which a place without it ends whatever
+	// Unsandboxed is set once it runs a workspace with no sandbox, which a provider that would now sandbox it ends whatever
 	// protocol the runner speaks.
 	Unsandboxed bool `json:"unsandboxed,omitempty"`
 }
@@ -128,7 +128,7 @@ type runnerMade struct {
 	Settings string `json:"settings"`
 	// Version is the program's that the runner was asked to run.
 	Version string `json:"version,omitempty"`
-	// Unsandboxed is set for one of developer mode.
+	// Unsandboxed is set for one with no sandbox.
 	Unsandboxed bool `json:"unsandboxed,omitempty"`
 }
 
@@ -302,6 +302,8 @@ func (l runnerBrowser) reaches(network hostnet.Net) BrowserSpec {
 type runnerProcess struct {
 	gone <-chan struct{}
 	kill func()
+	// pid is its number while it has not ended, zero where it is not held.
+	pid int
 	// tell has it end by itself, its sandbox first, whatever protocol it speaks. Only a runner taken over has it.
 	tell func()
 }

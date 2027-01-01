@@ -253,11 +253,14 @@ func TestBotComments_ReadsAPageAndItsInboxAsQuotedMaterial(t *testing.T) {
 	require.False(t, do(bottool.MarkNoticesRead, `{"ids":["n1"]}`).Failed)
 	assert.NotContains(t, do(bottool.ListInbox, `{"unreadOnly":true}`).Text, "n1")
 	for _, c := range g.garam.seen() {
-		scope := "iam:document.read"
-		if strings.HasSuffix(c.Route, "/inbox") {
-			scope = "iam:task.read"
+		scope := []string{"iam:document.read"}
+		switch {
+		case c.Route == "GET /v1/orgs/acme/bots/keeper/inbox":
+			scope = []string{"iam:document.read", "iam:task.read"}
+		case strings.HasSuffix(c.Route, "/inbox"):
+			scope = []string{"iam:task.read"}
 		}
-		assert.Equal(t, []string{scope}, c.Scope, c.Route)
+		assert.Equal(t, scope, c.Scope, c.Route)
 	}
 }
 

@@ -393,56 +393,6 @@ func TestTakeOver_AnotherVersionsRunnerFinishesFirst(t *testing.T) {
 	assert.False(t, u.twice, "two runners of a workspace")
 }
 
-func TestTakeOver_EndsWhereDeveloperModeWasTurnedOnOrOff(t *testing.T) {
-	for name, on := range map[string]bool{"on": true, "off": false} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			cfg, _ := outlivedConfig(t)
-			cfg.ReadOnly = append(cfg.ReadOnly, cfg.Helper)
-			cfg.Unsandboxed = !on
-			before := newTestProvider(t, cfg)
-			running(t, before, "one", v1alpha1.Spec{})
-			says(t, before, "one", agent.SessionWorking)
-			processes := sandboxProcesses(t, runOf(before, "one"))
-			require.NoError(t, before.Close())
-
-			cfg.Unsandboxed = on
-			p := newTestProvider(t, cfg)
-			assert.Zero(t, left(processes), "before the place answers anything")
-			_, err := p.Start(t.Context(), "one")
-			require.NoError(t, err)
-			waitPhase(t, p, "one", v1alpha1.PhaseRunning)
-			assert.Equal(t, on, runOf(p, "one").made.Unsandboxed)
-		})
-	}
-}
-
-func TestTakeOver_EndsAnotherVersionsRunnerWhereDeveloperModeWasTurnedOnOrOff(t *testing.T) {
-	for name, on := range map[string]bool{"on": true, "off": false} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			cfg, u := outlivedConfig(t)
-			cfg.ReadOnly = append(cfg.ReadOnly, cfg.Helper)
-			cfg.Unsandboxed = !on
-			before := newTestProvider(t, cfg)
-			running(t, before, "one", v1alpha1.Spec{})
-			says(t, before, "one", agent.SessionWorking)
-			processes := sandboxProcesses(t, runOf(before, "one"))
-			require.NoError(t, before.Close())
-			ofALaterProtocol(t, cfg, u)
-
-			cfg.Unsandboxed = on
-			p := newTestProvider(t, cfg)
-			require.Eventually(t, func() bool { return left(processes) == 0 }, leaseGrace, 10*time.Millisecond, "its task is not waited for")
-			_, err := p.Start(t.Context(), "one")
-			require.NoError(t, err)
-			waitPhase(t, p, "one", v1alpha1.PhaseRunning)
-			assert.Equal(t, on, runOf(p, "one").made.Unsandboxed)
-			assert.False(t, u.twice, "two runners of a workspace")
-		})
-	}
-}
-
 // A run whose record names a login its engine gives no workspace does not go on (bot ADR 0138).
 func TestTakeOver_EndsAWorkspaceGivenALoginItsEngineGivesNone(t *testing.T) {
 	for name, later := range map[string]bool{"of this protocol": false, "of another": true} {

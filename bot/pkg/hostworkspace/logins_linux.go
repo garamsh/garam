@@ -607,7 +607,7 @@ func (p *Provider) engineSandbox(c EngineCommand, account AccountLogin, dir, scr
 		program = e.Command
 	}
 	if c.Harness == CodexHarness && (p.engine(spec) == nil || len(p.engine(spec).Command) == 0) {
-		if file := p.outOfView("codex", p.cfg.Unsandboxed); file != "" {
+		if file := p.outOfView("codex", false); file != "" {
 			s.binds = append(s.binds, "--ro-bind", file, file)
 			program = []string{file}
 		}

@@ -204,7 +204,8 @@ func TestMessageService_SendsAClusterBotsMessageAgainAsAReplyToIt(t *testing.T) 
 func TestMessageService_QuotesAMessageOfAClusterBotsChat(t *testing.T) {
 	chats := &platformChat{said: []account.ChatMessage{{
 		ID: "m-9", Sender: "grn:root/iam/user/u-1", Recipient: clusterHelper, Body: "why?", RepliedTo: "m-8",
-		Quoted: &account.ChatQuote{Sender: clusterHelper, Body: "sales rose"},
+		Quoted:      &account.ChatQuote{Sender: clusterHelper, Body: "sales rose"},
+		ContentFrom: []message.ContentSource{{Name: "Asana"}},
 	}}}
 	s := app.WithClusterChat(app.NewMessageService(noHub{t: t}), chats)
 
@@ -213,6 +214,7 @@ func TestMessageService_QuotesAMessageOfAClusterBotsChat(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, got, 1)
 	assert.Equal(t, &message.Quoted{Sender: clusterHelper, Body: "sales rose"}, got[0].Quoted)
+	assert.Equal(t, []message.ContentSource{{Name: "Asana"}}, got[0].ContentFrom)
 }
 
 func TestOrgChats_ReadsEveryOrganizationOrOne(t *testing.T) {

@@ -691,15 +691,15 @@ and not in the same place on every surface.
   where they come from.** `putGroupGrant` gives a team `admin` or
   `member` on its organization or one of its projects, one role per
   resource, and `deleteGroupGrant` takes it back; both are authorized
-  on `iam:policy.attach` on the organization, as writing a role link
-  was, and answer once the grant is delivered to the policy service,
+  on `iam:group.grant` on the organization (garam-server ADR-0473),
+  and answer once the grant is delivered to the policy service,
   so the next request is decided by it; at the bound the answer is 503
   `change_not_applied` with the grant stored, and repeating the call is
   safe. A team of another organization is 404. `owner` is a person's
   alone and is refused. A `Group` carries its `grants`. Who is in the
   team is still changed on the team, and a member added holds its
   grants, so `addGroupMember` on a team that holds a grant also
-  requires `iam:policy.attach`, for the caller adding themself too.
+  requires `iam:group.grant`, for the caller adding themself too.
   `getMemberAccess` answers each role a person or a bot holds in the
   organization with its source (the membership, a team, a project)
   and a standing: `held`, or not held because a registered bot's owner

@@ -5,7 +5,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net"
 	"strconv"
+	"strings"
 
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
@@ -276,7 +278,8 @@ func (p *Provider) bindingOf(name v1alpha1.Name) *rbacv1.RoleBinding {
 }
 
 // policiesOf are the EgressPolicies of the body's containers: each opens the one host its container calls,
-// with the one token it uses. The brain's is the route's, which is the place's.
+// with the one token it uses. The brain's is the route's, which is the place's. A name is in hosts too,
+// since MICA opens an address inside the cluster only for a host named there.
 func (p *Provider) policiesOf(name v1alpha1.Name, body Body) ([]*unstructured.Unstructured, error) {
 	addresses := map[string]string{containerAdapter: body.Computer.URL, containerComputer: body.Computer.URL}
 	containers := []string{containerAdapter, containerComputer}
@@ -290,11 +293,15 @@ func (p *Provider) policiesOf(name v1alpha1.Name, body Body) ([]*unstructured.Un
 		if err != nil {
 			return nil, err
 		}
+		spec := map[string]any{"connections": []any{
+			map[string]any{"name": connectionOf(container), "hosts": []any{host}},
+		}}
+		// MICA takes no IP address in hosts.
+		if !isAddress(host) {
+			spec["hosts"] = []any{host}
+		}
 		policy := &unstructured.Unstructured{Object: map[string]any{
-			"apiVersion": egressPolicies.GroupVersion().String(), "kind": "EgressPolicy",
-			"spec": map[string]any{"connections": []any{
-				map[string]any{"name": connectionOf(container), "hosts": []any{host}},
-			}},
+			"apiVersion": egressPolicies.GroupVersion().String(), "kind": "EgressPolicy", "spec": spec,
 		}}
 		policy.SetName(policyOf(name, container))
 		policy.SetNamespace(p.cfg.Namespace)
@@ -303,4 +310,12 @@ func (p *Provider) policiesOf(name v1alpha1.Name, body Body) ([]*unstructured.Un
 	}
 
 	return policies, nil
+}
+
+// isAddress reports whether host, with or without its port, is an IP address.
+func isAddress(host string) bool {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return net.ParseIP(strings.Trim(host, "[]")) != nil
 }

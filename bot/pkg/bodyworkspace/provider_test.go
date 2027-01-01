@@ -89,10 +89,10 @@ func TestEachContainerHasWhatItsPartNeeds(t *testing.T) {
 	}
 	// The brain's policy is the place's to make, and each other opens one host for one token.
 	assert.Equal(t, map[string]string{
-		"workspace-1.adapter":  "map[connections:[map[hosts:[node.example:9443] name:node-api]]]",
-		"workspace-1.computer": "map[connections:[map[hosts:[node.example:9443] name:node-api]]]",
-		"workspace-1.tools-0":  "map[connections:[map[hosts:[tools.example:8443] name:tool]]]",
-		"workspace-1.tools-1":  "map[connections:[map[hosts:[tools.example:8443] name:tool]]]",
+		"workspace-1.adapter":  "map[connections:[map[hosts:[node.example:9443] name:node-api]] hosts:[node.example:9443]]",
+		"workspace-1.computer": "map[connections:[map[hosts:[node.example:9443] name:node-api]] hosts:[node.example:9443]]",
+		"workspace-1.tools-0":  "map[connections:[map[hosts:[tools.example:8443] name:tool]] hosts:[tools.example:8443]]",
+		"workspace-1.tools-1":  "map[connections:[map[hosts:[tools.example:8443] name:tool]] hosts:[tools.example:8443]]",
 	}, c.policies(t))
 }
 
@@ -665,4 +665,12 @@ func TestNoBodyIsMadeWhereThePolicyIsGoneByTheTimeItWouldBe(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.PhaseUnknown, ws.Status.Phase)
 	assert.Nil(t, c.pod(t, workspace))
+}
+
+func TestAnIPAddressIsInNoPolicysHosts(t *testing.T) {
+	c := newCluster(t)
+	c.body.Computer.URL = "https://192.0.2.7:7443"
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	assert.Equal(t, "map[connections:[map[hosts:[192.0.2.7:7443] name:node-api]]]", c.policies(t)["workspace-1.computer"])
 }

@@ -74,7 +74,9 @@ export function InboxPane({
                 subscribe={port.subscribe}
                 read={sent}
               />
-              <div className="sticky bottom-0 bg-background pb-2 empty:hidden">
+              {/* It covers the padding under it too, where a long
+                  exchange would show through. */}
+              <div className="sticky bottom-0 bg-background pb-2 empty:hidden after:absolute after:inset-x-0 after:top-full after:h-9 after:bg-background">
                 <AnswerArea
                   key={head.id}
                   row={head}

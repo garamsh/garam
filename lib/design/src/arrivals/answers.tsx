@@ -153,8 +153,8 @@ export function Answers({
               value={words}
               rows={1}
               disabled={busy}
-              // Eight lines of 24 pixels, and then it scrolls.
-              className="max-h-51 overflow-y-auto px-3 py-2.5 text-sm leading-6"
+              // Eight lines of 23 pixels, and then it scrolls.
+              className="max-h-[202px] overflow-y-auto px-3 pt-2.5 pb-2 text-sm leading-[23px]"
               onChange={(event) => setWords(event.target.value)}
               onKeyDown={(event) => {
                 // WebKit reports the Enter that ends a Hangul syllable
@@ -173,7 +173,7 @@ export function Answers({
             {words.trim() !== "" && (
               <div className="flex justify-end px-2.5 pb-2.5">
                 <Button
-                  className={cn(press, "h-9")}
+                  className={cn(press, "h-8.5")}
                   disabled={busy}
                   aria-busy={sending === -1}
                   onClick={submit}

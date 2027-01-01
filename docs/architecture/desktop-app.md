@@ -436,7 +436,8 @@ to, in every organization, and beside them the bots of this PC that are
 in no organization; a name typed is looked for on the server. Against a
 garam without the routes, and signed out, the PC's bots alone are
 offered. A row of a conversation opens the messages of it, answered in a
-box of several lines. A send carries a request ID that stays while the
+box of several lines, and one longer than what is read at once offers
+its older messages. A send carries a request ID that stays while the
 words and the recipient do, so one made again after no answer arrives
 once. The core and the page log no message's words.
 

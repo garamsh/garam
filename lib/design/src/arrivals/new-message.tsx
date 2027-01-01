@@ -263,6 +263,7 @@ function Picker({
       </PopoverTrigger>
       <PopoverContent
         align="start"
+        sideOffset={8}
         className="w-75 p-0"
         // The Escape that ends a composed character closes nothing.
         onEscapeKeyDown={(event) => {
@@ -285,8 +286,8 @@ function Picker({
               {why(failed)}
             </p>
           )}
-          {/* Six rows of 40 pixels, and then it scrolls. */}
-          <CommandList className="max-h-62 p-1">
+          {/* Six rows of 38 pixels, and then it scrolls. */}
+          <CommandList className="max-h-59 p-1">
             {none ? (
               <p className="px-2 py-2 text-sm text-muted-foreground">
                 {t("arrivals.new.noName")}
@@ -297,7 +298,7 @@ function Picker({
                   key={keyOf(one)}
                   value={keyOf(one)}
                   // No tick: the badge stands at the row's end.
-                  className="h-10 gap-2 [&>svg]:hidden"
+                  className="h-9.5 gap-2 [&>svg]:hidden"
                   onSelect={() => {
                     pick(one);
                     setOpen(false);

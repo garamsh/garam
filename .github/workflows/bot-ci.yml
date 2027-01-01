@@ -101,7 +101,8 @@ jobs:
             # What the body adapter's tests build or start.
             case $f in
             .github/workflows/bot-ci.yml | bot/go.mod | bot/go.sum | bot/api/agent/* | \
-              bot/internal/agentserver/* | bot/internal/bodyadapter/* | bot/cmd/body-adapter/*) adapter=true ;;
+              bot/internal/agentserver/* | bot/internal/bodyadapter/* | bot/cmd/body-adapter/* | \
+              bot/cmd/workspacefile/* | bot/internal/runleft/* | bot/pkg/guestfile/*) adapter=true ;;
             esac
           done <<EOF
           $files

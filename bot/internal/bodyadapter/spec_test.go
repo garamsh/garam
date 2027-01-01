@@ -1,14 +1,13 @@
 package bodyadapter_test
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/bodyadapter"
 )
 
 func TestAdapter_ConfiguresTheBrainWithTheBotsInstructionsAndModel(t *testing.T) {
@@ -43,6 +42,14 @@ func TestAdapter_RefusesASessionThatAsksForWhatABodyHasNot(t *testing.T) {
 	}
 	// The control: the session as it is, is taken.
 	assert.NoError(t, r.adapter().Check(r.spec))
-	require.NoError(t, os.Remove(filepath.Clean(r.config.SpecFile)))
-	assert.Error(t, r.adapter().Check(r.spec))
+}
+
+func TestReadSpec_RefusesWhatIsNoSpecOfABody(t *testing.T) {
+	for name, text := range map[string]string{
+		"no JSON":  "name: example",
+		"no brain": `{"name":"example","plugins":[{"name":"desk","connection":{}}]}`,
+	} {
+		_, err := bodyadapter.ReadSpec(text)
+		assert.Error(t, err, name)
+	}
 }

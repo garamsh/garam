@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -31,6 +32,9 @@ import (
 // readAfterHung is how long the caller has to read that a task failed before the program ends.
 const readAfterHung = 10 * time.Second
 
+// specVariable holds the body's spec, a Spec in protobuf's JSON form, as the place writes it.
+const specVariable = "ADAM_SPEC"
+
 // maxMessage is the most bytes one message of the Body contract has.
 const maxMessage = 16 << 20
 
@@ -48,24 +52,24 @@ func main() {
 func run(ctx context.Context, args []string, log *slog.Logger) error {
 	flags := flag.NewFlagSet("body-adapter", flag.ContinueOnError)
 	folder := flags.String("body", "", "the body's folder, which holds the core's socket")
-	spec := flags.String("spec", "", "the file of the body's spec without the bot's instructions and model")
-	computer := nodeapi.Computer{}
-	flags.StringVar(&computer.URL, "node-url", "", "the node API's https URL")
-	flags.StringVar(&computer.Namespace, "namespace", "", "the namespace of the computer's Sandbox")
-	flags.StringVar(&computer.Sandbox, "sandbox", "", "the computer's Sandbox")
-	flags.StringVar(&computer.TokenFile, "computer-token-file", "", "the file of what is sent as the node API's token")
-	flags.StringVar(&computer.Gateway, "gateway", "", "the socket of this container's gateway, empty for none")
-	flags.StringVar(&computer.CAFile, "node-ca-file", "", "the node API's authority where there is no gateway")
+	gateway := flags.String("gateway", "", "the socket of this container's gateway")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	for name, value := range map[string]string{
-		"body": *folder, "spec": *spec, "node-url": computer.URL, "namespace": computer.Namespace,
-		"sandbox": computer.Sandbox, "computer-token-file": computer.TokenFile,
-	} {
-		if value == "" {
-			return errors.New("--" + name + " is needed")
-		}
+	if *folder == "" || *gateway == "" {
+		return errors.New("--body and --gateway are needed")
+	}
+	text := os.Getenv(specVariable)
+	if text == "" {
+		return errors.New(specVariable + " is not set")
+	}
+	spec, err := bodyadapter.ReadSpec(text)
+	if err != nil {
+		return fmt.Errorf("%s: %w", specVariable, err)
+	}
+	computer, err := nodeapi.Of(spec, *gateway)
+	if err != nil {
+		return fmt.Errorf("%s: %w", specVariable, err)
 	}
 	socket := agentserver.TakeSocket()
 	quick := backoff.DefaultConfig
@@ -81,7 +85,7 @@ func run(ctx context.Context, args []string, log *slog.Logger) error {
 	hung := make(chan struct{})
 	adapter := bodyadapter.New(bodyadapter.Config{
 		Body: bodyv1.NewBodyServiceClient(conn), Computer: computer,
-		SpecFile: *spec, StateFile: filepath.Join(*folder, "adapter.json"),
+		Spec: spec, StateFile: filepath.Join(*folder, "adapter.json"),
 		Version: version(), Hung: func() { close(hung) }, Log: log,
 	})
 	go adapter.Watch(ctx)

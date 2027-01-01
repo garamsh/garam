@@ -145,10 +145,10 @@ func newRig(t *testing.T, change ...func(*bodyadapter.Config)) *rig {
 	r.body = bodyv1.NewBodyServiceClient(conn)
 	r.computer = &computer{body: r.body}
 
-	specFile := filepath.Join(root, "spec.json")
-	require.NoError(t, os.WriteFile(specFile, r.bodySpec(), 0o600))
+	spec, err := bodyadapter.ReadSpec(string(r.bodySpec()))
+	require.NoError(t, err)
 	r.config = bodyadapter.Config{
-		Body: &watched{BodyServiceClient: r.body}, Computer: r.computer, SpecFile: specFile,
+		Body: &watched{BodyServiceClient: r.body}, Computer: r.computer, Spec: spec,
 		StateFile: filepath.Join(r.folder, "adapter.json"), Version: "test",
 		Hung:        func() { close(r.hung) },
 		StatusEvery: 100 * time.Millisecond, HungAfter: 3 * time.Second,

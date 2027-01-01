@@ -2,11 +2,9 @@ package nodeapi_test
 
 import (
 	"encoding/json"
-	"encoding/pem"
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -19,12 +17,18 @@ import (
 
 const placeholder = "the-computer-placeholder"
 
-func tokenFile(t *testing.T) string {
+// gateway answers on a socket as a container's gateway does, and returns it and the computer
+// reached through it.
+func gateway(t *testing.T, answer http.HandlerFunc) nodeapi.Computer {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "token")
-	require.NoError(t, os.WriteFile(path, []byte(placeholder+"\n"), 0o600))
+	socket := filepath.Join(t.TempDir(), "g.sock")
+	listener, err := net.Listen("unix", socket)
+	require.NoError(t, err)
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: answer}}
+	server.Start()
+	t.Cleanup(server.Close)
 
-	return path
+	return nodeapi.Computer{URL: "https://node.example", Namespace: "ns", Sandbox: "box", Token: placeholder, Gateway: socket}
 }
 
 // exits answers an exec as the node API does, with said on stderr and then the exit code.
@@ -40,21 +44,15 @@ func TestHelperPath_IsWhereThePlacePutsTheHelper(t *testing.T) {
 }
 
 func TestComputer_TellsTheGatewayTheWholeAddressAndRunsTheHelper(t *testing.T) {
-	socket := filepath.Join(t.TempDir(), "g.sock")
-	listener, err := net.Listen("unix", socket)
-	require.NoError(t, err)
 	var method, address, authorization string
 	var sent map[string][]string
-	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	computer := gateway(t, func(w http.ResponseWriter, r *http.Request) {
 		method, address, authorization = r.Method, r.RequestURI, r.Header.Get("Authorization")
 		_ = json.NewDecoder(r.Body).Decode(&sent)
 		exits(0, "")(w, r)
-	})}}
-	server.Start()
-	defer server.Close()
+	})
 
-	err = nodeapi.Computer{URL: "https://node.example", Namespace: "ns", Sandbox: "box",
-		TokenFile: tokenFile(t), Gateway: socket}.EndProcesses(t.Context())
+	err := computer.EndProcesses(t.Context())
 
 	require.NoError(t, err)
 	assert.Equal(t, http.MethodPost, method)
@@ -82,14 +80,7 @@ func TestComputer_FailsWhereNothingSaysThatTheComputerIsEmpty(t *testing.T) {
 		}, "307"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			server := httptest.NewTLSServer(tt.answer)
-			defer server.Close()
-			authority := filepath.Join(t.TempDir(), "ca.pem")
-			require.NoError(t, os.WriteFile(authority,
-				pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}), 0o600))
-
-			err := nodeapi.Computer{URL: server.URL, Namespace: "ns", Sandbox: "box",
-				TokenFile: tokenFile(t), CAFile: authority}.EndProcesses(t.Context())
+			err := gateway(t, tt.answer).EndProcesses(t.Context())
 
 			require.ErrorContains(t, err, tt.says)
 			assert.NotContains(t, err.Error(), placeholder)

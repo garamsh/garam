@@ -12,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -44,9 +43,8 @@ type Config struct {
 	Body bodyv1.BodyServiceClient
 	// Computer is the body's computer.
 	Computer Computer
-	// SpecFile holds the body's spec as the place wrote it, a Spec in protobuf's JSON form, without
-	// the bot's instructions and model.
-	SpecFile string
+	// Spec is the body's spec as the place wrote it, without the bot's instructions (ReadSpec).
+	Spec *bodyv1.Spec
 	// StateFile is on the body's volume and holds the name of the body's one conversation.
 	StateFile string
 	// Version is this program's, as INFO-1 answers it.
@@ -151,23 +149,29 @@ func (a *Adapter) Start(spec v1alpha1.SessionSpec) (agentserver.Session, error) 
 	return &session{adapter: a, home: spec.Home != nil, spec: raw}, nil
 }
 
-// spec is the place's spec with the session's instructions and model in each brain.
-func (a *Adapter) spec(spec v1alpha1.SessionSpec) (*bodyv1.Spec, error) {
-	raw, err := os.ReadFile(a.cfg.SpecFile)
-	if err != nil {
-		return nil, fmt.Errorf("read the body's spec: %w", err)
-	}
-	body := &bodyv1.Spec{}
-	if err := protojson.Unmarshal(raw, body); err != nil {
+// ReadSpec reads a body's spec in protobuf's JSON form, which has to name a brain.
+func ReadSpec(text string) (*bodyv1.Spec, error) {
+	spec := &bodyv1.Spec{}
+	if err := protojson.Unmarshal([]byte(text), spec); err != nil {
 		return nil, fmt.Errorf("the body's spec: %w", err)
 	}
-	brains := 0
+	for _, plugin := range spec.GetPlugins() {
+		if plugin.GetBrain().GetSettings() != nil {
+			return spec, nil
+		}
+	}
+
+	return nil, errors.New("the body's spec has no brain")
+}
+
+// spec is the place's spec with the session's instructions and model in each brain.
+func (a *Adapter) spec(spec v1alpha1.SessionSpec) (*bodyv1.Spec, error) {
+	body := proto.CloneOf(a.cfg.Spec)
 	for _, plugin := range body.GetPlugins() {
 		settings := plugin.GetBrain().GetSettings()
 		if settings == nil {
 			continue
 		}
-		brains++
 		if text := instructions(spec); text != "" {
 			settings.Instructions = text
 		}
@@ -187,10 +191,6 @@ func (a *Adapter) spec(spec v1alpha1.SessionSpec) (*bodyv1.Spec, error) {
 		chosen := settings.Models[at]
 		settings.Models = slices.Insert(slices.Delete(settings.Models, at, at+1), 0, chosen)
 	}
-	if brains == 0 {
-		return nil, errors.New("the body's spec has no brain")
-	}
-
 	return body, nil
 }
 

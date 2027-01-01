@@ -3,8 +3,6 @@ package nodeapi
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,8 +10,9 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
+
+	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1alpha1"
 
 	"github.com/garamsh/garam/bot/internal/bodyadapter"
 )
@@ -31,33 +30,69 @@ const (
 	maxSaid   = 1 << 10
 )
 
+// computerPlugin is the name the body's spec gives the plugin that works on the computer.
+const computerPlugin = "computer"
+
 // Computer is the one Sandbox that is a body's computer, reached through exec of the node API.
 type Computer struct {
 	// URL is the node API's base URL, https.
 	URL, Namespace, Sandbox string
-	// TokenFile holds what is sent as the bearer token, read for each call. Behind a gateway it is the
-	// placeholder the gateway puts the token in the place of.
-	TokenFile string
+	// Token is sent as the bearer token. It is the placeholder the gateway puts the token in the
+	// place of, and is not secret.
+	Token string
 	// Gateway is the Unix socket of the container's gateway, which is told the whole address as an
-	// HTTP proxy is and carries the call on over TLS. Empty, the call goes to URL itself.
+	// HTTP proxy is and carries the call on over TLS.
 	Gateway string
-	// CAFile holds the authority of the node API's certificate where there is no gateway. Empty, the
-	// system's.
-	CAFile string
 }
 
 var _ bodyadapter.Computer = Computer{}
 
+// Of is the computer that the spec's plugin "computer" works on, reached through gateway: its
+// settings url, namespace and sandbox, and as the token the placeholder of the secret of its box
+// that its setting secret names (ADR 0153 decision 5).
+func Of(spec *bodyv1.Spec, gateway string) (Computer, error) {
+	for _, plugin := range spec.GetPlugins() {
+		if plugin.GetName() != computerPlugin {
+			continue
+		}
+		settings := plugin.GetSettings().GetFields()
+		computer := Computer{
+			URL:       settings["url"].GetStringValue(),
+			Namespace: settings["namespace"].GetStringValue(),
+			Sandbox:   settings["sandbox"].GetStringValue(),
+			Gateway:   gateway,
+		}
+		secret := settings["secret"].GetStringValue()
+		for _, named := range []struct{ name, value string }{
+			{"url", computer.URL}, {"namespace", computer.Namespace}, {"sandbox", computer.Sandbox}, {"secret", secret},
+		} {
+			if named.value == "" {
+				return Computer{}, fmt.Errorf("the plugin %q has no setting %q", computerPlugin, named.name)
+			}
+		}
+		for _, held := range plugin.GetBox().GetSecrets() {
+			if held.GetName() == secret {
+				computer.Token = held.GetPlaceholder()
+			}
+		}
+		if computer.Token == "" {
+			return Computer{}, fmt.Errorf("the box of the plugin %q has no placeholder for its setting %q", computerPlugin, "secret")
+		}
+		if _, err := computer.target(); err != nil {
+			return Computer{}, err
+		}
+
+		return computer, nil
+	}
+
+	return Computer{}, fmt.Errorf("the body's spec has no plugin %q", computerPlugin)
+}
+
 // EndProcesses runs the helper in the computer, which exits 0 once nothing is left.
 func (n Computer) EndProcesses(ctx context.Context) error {
-	client, target, err := n.client()
+	target, err := n.target()
 	if err != nil {
 		return err
-	}
-	defer client.CloseIdleConnections()
-	token, err := os.ReadFile(n.TokenFile)
-	if err != nil {
-		return fmt.Errorf("read the computer's token: %w", err)
 	}
 	body, err := json.Marshal(map[string][]string{"command": {HelperPath, endCommand}})
 	if err != nil {
@@ -67,8 +102,10 @@ func (n Computer) EndProcesses(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(token)))
+	request.Header.Set("Authorization", "Bearer "+n.Token)
 	request.Header.Set("Content-Type", "application/json")
+	client := n.client()
+	defer client.CloseIdleConnections()
 	answer, err := client.Do(request)
 	if err != nil {
 		return fmt.Errorf("exec in the computer: %w", err)
@@ -110,40 +147,31 @@ func ended(answer io.Reader) error {
 	}
 }
 
-// client is the client of one call and the address of the Sandbox's exec for it.
-func (n Computer) client() (*http.Client, string, error) {
+// target is the address of the Sandbox's exec as the gateway is told it: the gateway speaks TLS to
+// the node and has to see the port, the default one too.
+func (n Computer) target() (string, error) {
 	base, err := url.Parse(n.URL)
 	if err != nil || base.Scheme != "https" || base.Host == "" {
-		return nil, "", errors.New("the node API's URL is not an https one")
+		return "", errors.New("the node API's URL is not an https one")
 	}
-	transport := &http.Transport{}
-	switch {
-	case n.Gateway != "":
-		// The gateway speaks TLS to the node and has to see the port, the default one too.
-		base.Scheme = "http"
-		if base.Port() == "" {
-			base.Host = net.JoinHostPort(base.Hostname(), "443")
-		}
-		transport.Proxy = http.ProxyURL(&url.URL{Scheme: "http", Host: "gateway"})
-		transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "unix", n.Gateway)
-		}
-	case n.CAFile != "":
-		pem, err := os.ReadFile(n.CAFile)
-		if err != nil {
-			return nil, "", fmt.Errorf("read the node API's authority: %w", err)
-		}
-		authorities := x509.NewCertPool()
-		if !authorities.AppendCertsFromPEM(pem) {
-			return nil, "", errors.New("the node API's authority holds no certificate")
-		}
-		transport.TLSClientConfig = &tls.Config{RootCAs: authorities, MinVersion: tls.VersionTLS12}
+	base.Scheme = "http"
+	if base.Port() == "" {
+		base.Host = net.JoinHostPort(base.Hostname(), "443")
 	}
-	client := &http.Client{
-		Transport: transport,
+
+	return base.JoinPath("v1", "namespaces", n.Namespace, "sandboxes", n.Sandbox, "exec").String(), nil
+}
+
+// client is the client of one call.
+func (n Computer) client() *http.Client {
+	return &http.Client{
+		Transport: &http.Transport{
+			Proxy: http.ProxyURL(&url.URL{Scheme: "http", Host: "gateway"}),
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, "unix", n.Gateway)
+			},
+		},
 		// A redirected exec would run a second time.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
-
-	return client, base.JoinPath("v1", "namespaces", n.Namespace, "sandboxes", n.Sandbox, "exec").String(), nil
 }

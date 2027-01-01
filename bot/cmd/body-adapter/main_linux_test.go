@@ -1,0 +1,266 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+)
+
+const (
+	// inSystem marks the test run again in a user and mount namespace of its own, and builtIn the
+	// folder of the programs built for it.
+	inSystem = "GARAM_BOT_ADAPTER_IN_SYSTEM"
+	builtIn  = "GARAM_BOT_ADAPTER_BUILT_IN"
+	// podUser is the user of a body's adapter container.
+	podUser = 65532
+
+	interfaceToken = "interface-token"
+)
+
+// The program runs as its container runs it in a body's Pod: the command the provider gives it, the
+// user 65532, a read-only root that has no /tmp, and beside it only the body's volume, 4 MiB of
+// memory for the tokens and the gateway's socket. The core and its plugins are Adam's fakes.
+func TestProgram_RunsATaskOnAReadOnlyRootWithoutTmp(t *testing.T) {
+	adam := os.Getenv("ADAM_CONFORMANCE")
+	if adam == "" {
+		if os.Getenv("GARAM_BOT_REQUIRE_ADAM") != "" {
+			t.Fatal("GARAM_BOT_REQUIRE_ADAM is set and ADAM_CONFORMANCE names no program")
+		}
+		t.Skip("ADAM_CONFORMANCE names no adam-conformance program")
+	}
+	if os.Getenv(inSystem) != "" {
+		runTask(t, adam, os.Getenv(builtIn))
+		return
+	}
+	built := t.TempDir()
+	build := exec.Command("go", "build", "-o", built+"/", ".", "../workspacefile")
+	build.Env = append(os.Environ(), "CGO_ENABLED=0")
+	out, err := build.CombinedOutput()
+	require.NoError(t, err, string(out))
+
+	child := exec.Command("/proc/self/exe", "-test.run=^"+t.Name()+"$", "-test.v")
+	child.Env = append(os.Environ(), inSystem+"=1", builtIn+"="+built)
+	child.SysProcAttr = &syscall.SysProcAttr{
+		Cloneflags:  syscall.CLONE_NEWUSER | syscall.CLONE_NEWNS,
+		UidMappings: []syscall.SysProcIDMap{{ContainerID: 0, HostID: os.Getuid(), Size: 1}},
+		GidMappings: []syscall.SysProcIDMap{{ContainerID: 0, HostID: os.Getgid(), Size: 1}},
+	}
+	out, err = child.CombinedOutput()
+	var exited *exec.ExitError
+	if err != nil && !errors.As(err, &exited) {
+		if os.Getenv("GARAM_BOT_REQUIRE_USERNS") != "" {
+			t.Fatalf("GARAM_BOT_REQUIRE_USERNS is set but this host lets the test make no system: %v", err)
+		}
+		t.Skipf("this host lets the test make no system: %v", err)
+	}
+	require.NoError(t, err, string(out))
+}
+
+// inRoot is a command of the container: in root, as its user.
+func inRoot(root, path string, args ...string) *exec.Cmd {
+	cmd := exec.Command(path, args...)
+	cmd.Dir = "/"
+	cmd.Env = []string{}
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		Chroot:      root,
+		Cloneflags:  syscall.CLONE_NEWUSER,
+		UidMappings: []syscall.SysProcIDMap{{ContainerID: podUser, HostID: 0, Size: 1}},
+		GidMappings: []syscall.SysProcIDMap{{ContainerID: podUser, HostID: 0, Size: 1}},
+	}
+
+	return cmd
+}
+
+func runTask(t *testing.T, adam, built string) {
+	// A socket's path is at most 107 bytes.
+	dir, err := os.MkdirTemp("", "ba-")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	root, body, work, door := filepath.Join(dir, "r"), filepath.Join(dir, "b"), filepath.Join(dir, "w"), filepath.Join(dir, "g")
+	for _, d := range []string{root, body, work, door} {
+		require.NoError(t, os.Mkdir(d, 0o700))
+	}
+
+	// The container's root.
+	require.NoError(t, syscall.Mount("", "/", "", syscall.MS_REC|syscall.MS_PRIVATE, ""))
+	require.NoError(t, syscall.Mount("tmpfs", root, "tmpfs", 0, "mode=0755"))
+	t.Cleanup(func() { assert.NoError(t, syscall.Unmount(root, syscall.MNT_DETACH)) })
+	for _, d := range []string{"var/lib/adam", "run/garam-bot", "run/sandbox/gateway", ".garam-bot/bin"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(root, d), 0o755))
+	}
+	for from, to := range map[string]string{"body-adapter": "body-adapter", "workspacefile": ".garam-bot/bin/workspacefile"} {
+		program, err := os.ReadFile(filepath.Join(built, from))
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(root, to), program, 0o755))
+	}
+	require.NoError(t, syscall.Mount(body, filepath.Join(root, "var/lib/adam"), "", syscall.MS_BIND, ""))
+	require.NoError(t, syscall.Mount("tmpfs", filepath.Join(root, "run/garam-bot"), "tmpfs", 0, "size=4m,mode=0700"))
+	require.NoError(t, syscall.Mount(door, filepath.Join(root, "run/sandbox/gateway"), "", syscall.MS_BIND, ""))
+	require.NoError(t, syscall.Mount("", root, "", syscall.MS_REMOUNT|syscall.MS_BIND|syscall.MS_RDONLY, ""))
+	require.ErrorIs(t, os.WriteFile(filepath.Join(root, "probe"), nil, 0o600), syscall.EROFS)
+
+	// The node API behind the gateway.
+	var mu sync.Mutex
+	var execs []string
+	listener, err := net.Listen("unix", filepath.Join(door, "gateway.sock"))
+	require.NoError(t, err)
+	gateway := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		execs = append(execs, r.RequestURI+" "+r.Header.Get("Authorization"))
+		mu.Unlock()
+		_, _ = io.WriteString(w, `{"exit":{"code":0}}`+"\n")
+	})}}
+	gateway.Start()
+	t.Cleanup(gateway.Close)
+
+	core := exec.Command(adam, "fake", "body", "--dir", body)
+	core.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	var coreSaid bytes.Buffer
+	core.Stderr = &coreSaid
+	core.WaitDelay = time.Second
+	require.NoError(t, core.Start())
+	t.Cleanup(func() {
+		_ = syscall.Kill(-core.Process.Pid, syscall.SIGKILL)
+		_ = core.Wait()
+	})
+	require.Eventually(t, func() bool {
+		_, err := os.Stat(filepath.Join(body, "body.sock"))
+		return err == nil
+	}, 10*time.Second, 10*time.Millisecond, "the fake body does not listen: %s", &coreSaid)
+
+	// The token of interface 2, written as the provider writes it.
+	write := inRoot(root, "/.garam-bot/bin/workspacefile", "write", v1alpha1.TokenPath)
+	write.Stdin = strings.NewReader(interfaceToken)
+	out, err := write.CombinedOutput()
+	require.NoError(t, err, string(out))
+
+	adapter := inRoot(root, "/body-adapter", "--body=/var/lib/adam", "--gateway=/run/sandbox/gateway/gateway.sock")
+	adapter.Env = []string{specVariable + "=" + placedSpec(t, adam, work), v1alpha1.SocketVariable + "=/run/garam-bot/agent.sock"}
+	var said bytes.Buffer
+	adapter.Stdout, adapter.Stderr = &said, &said
+	require.NoError(t, adapter.Start())
+	var once sync.Once
+	stop := func() {
+		once.Do(func() {
+			_ = adapter.Process.Signal(syscall.SIGTERM)
+			assert.NoError(t, adapter.Wait())
+		})
+	}
+	t.Cleanup(func() {
+		stop()
+		if t.Failed() {
+			t.Logf("body-adapter said: %s", &said)
+		}
+	})
+
+	socket := filepath.Join(root, "run/garam-bot/agent.sock")
+	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+	}}}
+	defer client.CloseIdleConnections()
+	require.Eventually(t, func() bool {
+		conn, err := net.Dial("unix", socket)
+		if err == nil {
+			_ = conn.Close()
+		}
+		return err == nil
+	}, 10*time.Second, 10*time.Millisecond, "the adapter does not listen")
+	call := func(method, path string, in, out any) int {
+		raw, err := json.Marshal(in)
+		require.NoError(t, err)
+		request, err := http.NewRequestWithContext(t.Context(), method, "http://adapter"+v1alpha1.PathPrefix+path, bytes.NewReader(raw))
+		require.NoError(t, err)
+		request.Header.Set("Authorization", "Bearer "+interfaceToken)
+		response, err := client.Do(request)
+		require.NoError(t, err)
+		defer func() { _ = response.Body.Close() }()
+		answer, err := io.ReadAll(response.Body)
+		require.NoError(t, err)
+		if out != nil && len(answer) > 0 {
+			require.NoError(t, json.Unmarshal(answer, out), string(answer))
+		}
+		return response.StatusCode
+	}
+
+	require.Equal(t, http.StatusCreated, call(http.MethodPut, "sessions/s", v1alpha1.SessionSpec{
+		Bot:   v1alpha1.Bot{Name: "adam-bot", GRN: "grn:garam:bot::acme:adam-bot"},
+		Model: v1alpha1.Model{BaseURL: "http://127.0.0.1:1", KeyFile: "/run/garam-bot/model-key", Name: "a-model"},
+		Home:  &v1alpha1.Home{Soul: "You are a careful bot."},
+	}, nil))
+	require.Equal(t, http.StatusAccepted, call(http.MethodPost, "sessions/s/tasks", v1alpha1.TaskRequest{
+		ID: "one", Conversation: "conversation-chat-1", Input: []v1alpha1.Input{{Text: "say hello", From: "a person"}},
+	}, nil))
+
+	require.Eventually(t, func() bool {
+		var session v1alpha1.Session
+		call(http.MethodGet, "sessions/s", nil, &session)
+		var page v1alpha1.EventPage
+		call(http.MethodGet, "sessions/s/events?wait=1&after=0", nil, &page)
+		for _, event := range page.Events {
+			if event.Type == v1alpha1.EventTaskDone {
+				require.Equal(t, v1alpha1.OutcomeCompleted, event.Outcome, event.Reason)
+				return session.State == v1alpha1.SessionIdle
+			}
+		}
+		return false
+	}, 30*time.Second, 50*time.Millisecond)
+	stop()
+
+	mu.Lock()
+	defer mu.Unlock()
+	assert.Equal(t, []string{"http://node.example:443/v1/namespaces/computers/sandboxes/bot-1/exec Bearer {sandbox-route:node-api}"}, execs)
+	assert.FileExists(t, filepath.Join(body, "adapter.json"))
+}
+
+// placedSpec is a spec in the form pkg/bodyworkspace writes, with Adam's fakes as the programs and
+// no key of a model, which the fake body has none to give.
+func placedSpec(t *testing.T, adam, work string) string {
+	t.Helper()
+	content, err := os.ReadFile(adam)
+	require.NoError(t, err)
+	digest := sha256.Sum256(content)
+	program := func(role string) string {
+		return fmt.Sprintf(`{"path": %q, "digest": %q, "arguments": ["fake", "plugin", %q]}`,
+			adam, base64.StdEncoding.EncodeToString(digest[:]), role)
+	}
+
+	return fmt.Sprintf(`{
+  "name": "bot-1",
+  "plugins": [
+    {"name": "brain", "program": %s,
+     "brain": {"settings": {
+       "models": [{"provider": "anthropic", "name": "a-model", "windowTokens": 1000, "maxAnswerTokens": 100}]}}},
+    {"name": "computer", "program": %s,
+     "box": {"hosts": ["node.example:443"], "privateHosts": ["node.example:443"], "secrets": [
+       {"name": "node-api", "hosts": ["node.example:443"], "placeholder": "{sandbox-route:node-api}"}]},
+     "settings": {"url": "https://node.example", "namespace": "computers", "sandbox": "bot-1",
+       "secret": "node-api", "folder": %q},
+     "connection": {}}
+  ],
+  "routes": [
+    {"connection": "host", "brain": "brain", "trustedSources": ["person"]},
+    {"connection": "computer", "brain": "brain"}
+  ]
+}`, program("brain"), program("computer"), work)
+}

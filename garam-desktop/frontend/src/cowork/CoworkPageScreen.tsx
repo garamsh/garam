@@ -141,7 +141,7 @@ export function PageScreen({
   const botsHere = useBotsHere();
   const { pageTasks } = useEnv();
   const t = useT();
-  const p = usePage(port, id);
+  const p = usePage(port, id, changed);
   const [failure, setFailure] = useState<string>();
   const [historyOpen, setHistoryOpen] = useState(false);
   useReturnable("cowork.history", historyOpen, setHistoryOpen);

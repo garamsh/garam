@@ -463,7 +463,12 @@ const LEAVE_WAIT = 3000;
 // and one left behind all the same is written when its page is opened
 // again. It is left with the port, so an app that keeps one port for as
 // long as it runs loses nothing by taking a screen down.
-export function usePage(port: CoworkPort, id: string) {
+export function usePage(
+  port: CoworkPort,
+  id: string,
+  // Hears that a title was kept, which an app's lists of pages show.
+  renamed?: () => void,
+) {
   const live = useRef<LivePage>(null);
   const [cursors, setCursors] = useState<{
     id: string;
@@ -497,6 +502,10 @@ export function usePage(port: CoworkPort, id: string) {
     session: Session;
   } | null>(null);
   const ses = useRef<Session | null>(null);
+  const onRenamed = useRef(renamed);
+  useEffect(() => {
+    onRenamed.current = renamed;
+  });
   const [writing, setWriting] = useState<{
     id: string;
     kept: Keeping | null;
@@ -581,6 +590,7 @@ export function usePage(port: CoworkPort, id: string) {
           // What was typed while the write was out stays, over what the
           // answer holds of others' writing.
           settle(s, s.pending && { base: sent, change: s.pending }, to);
+          if (change.title !== undefined) onRenamed.current?.();
         } catch (e) {
           const was = unkept(s);
           const fresh = s.arrived;

@@ -81,6 +81,9 @@ export const en = {
   "aiAccounts.signInFailed": "Could not sign in",
   "aiAccounts.signInUnsupported": "This sign-in cannot be used now",
   "aiAccounts.needed": "{engine} needs a sign-in",
+  "help.menu": "Help",
+  "help.get": "Get help",
+  "help.keywords": "help contact",
   "aiAccounts.old": "Claude Code needs an update",
   "aiAccounts.oldHow":
     "Run claude update in a terminal, and the bot goes on with its answer.",

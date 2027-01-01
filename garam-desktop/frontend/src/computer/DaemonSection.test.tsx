@@ -14,6 +14,7 @@ import {
   StartOutcome,
   SwitchOutcome,
 } from "../core/place";
+import { HelpOpener } from "../lib/help";
 
 afterEach(cleanup);
 
@@ -206,4 +207,27 @@ it("says so when the core could not read the daemon", async () => {
   expect(
     await screen.findByText(/Couldn’t read the service: .*boom/),
   ).toBeDefined();
+});
+
+it("offers help beside a start that did not happen", async () => {
+  const open = vi.fn();
+  const c = core(async () =>
+    answer({ state: ListingState.ListingDown, detail: "x" }),
+  );
+  c.startService.mockImplementation(async () => ({
+    outcome: StartOutcome.Refused,
+    detail: "",
+  }));
+  render(
+    <HelpOpener.Provider value={open}>
+      <DaemonSection core={c} />
+    </HelpOpener.Provider>,
+  );
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Start the service" }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Get help" }));
+
+  expect(open).toHaveBeenCalledWith("contact");
 });

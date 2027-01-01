@@ -82,6 +82,9 @@ export const ko: Record<Word, string> = {
   "aiAccounts.signInFailed": "로그인하지 못했습니다",
   "aiAccounts.signInUnsupported": "이 로그인은 지금 쓸 수 없습니다",
   "aiAccounts.needed": "{engine} 로그인이 필요합니다",
+  "help.menu": "도움말",
+  "help.get": "도움말 보기",
+  "help.keywords": "도움말 문의",
   "aiAccounts.old": "Claude Code 업데이트가 필요합니다",
   "aiAccounts.oldHow":
     "터미널에서 claude update를 실행하면 봇이 이어서 답합니다.",

@@ -1,4 +1,6 @@
+import { MenuEntry } from "@garam/design/menu/entry";
 import { MenuProvider } from "@garam/design/menu/env";
+import { CircleHelpIcon } from "lucide-react";
 import { SettingsPage, useShownRow } from "@garam/design/settings/frame";
 import { RemoteDevices } from "@garam/design/settings/remote-devices";
 import { SettingsEntries, SettingsFind } from "@garam/design/settings/menu";
@@ -12,6 +14,7 @@ import {
   type ReactNode,
   Fragment,
   useCallback,
+  useContext,
   useMemo,
   useState,
 } from "react";
@@ -28,7 +31,8 @@ import { Groups } from "../orgs/Groups";
 import { HubSettings } from "./HubSettings";
 import { JoinOrg } from "../orgs/JoinOrg";
 import { message } from "../lib/message";
-import { useFormat, useT } from "../i18n";
+import { translate, useFormat, useT } from "../i18n";
+import { HelpOpener } from "../lib/help";
 import { useBotsHere } from "../lib/platform";
 import { useHasLinux } from "../linux/useLinux";
 import { Wipe } from "../linux/Wipe";
@@ -142,6 +146,7 @@ export function Settings({
   reached?: () => void;
 }) {
   const t = useT();
+  const openHelp = useContext(HelpOpener);
   const env = useMemo(() => ({ t }), [t]);
   const remote = useRemoteOffered(core.remote);
   const botsHere = useBotsHere();
@@ -203,6 +208,15 @@ export function Settings({
             current={shown === "join" ? undefined : shown}
             to={(key) => ({ onSelect: () => press(key) })}
           />
+          {/* The help page is no screen of Settings, so it stands apart. */}
+          <ul className="pt-4 pb-2">
+            <MenuEntry
+              icon={CircleHelpIcon}
+              label={t("help.menu")}
+              outward
+              onSelect={() => openHelp()}
+            />
+          </ul>
         </MenuProvider>
       </InColumn>
       <SettingsFind
@@ -215,6 +229,16 @@ export function Settings({
           show(screen);
           setRow(to);
         }}
+        more={[
+          {
+            label: t("help.menu"),
+            words: [
+              ...translate("en", "help.keywords").split(" "),
+              ...translate("ko", "help.keywords").split(" "),
+            ],
+            run: () => openHelp(),
+          },
+        ]}
       />
       <div
         ref={scrolled}

@@ -3,6 +3,7 @@ import { createContext, type ReactNode, useEffect, useState } from "react";
 
 import { Disclosure } from "../components/Disclosure";
 import { useT } from "../i18n";
+import { HELP, HelpLink } from "../lib/help";
 import { message } from "../lib/message";
 import { usePlatform } from "../lib/platform";
 import { SetupBots } from "../linux/SetupBots";
@@ -98,9 +99,12 @@ export function ServiceDown({
           {t("place.moveAsksPassword")}
         </p>
         {reason && (
-          <p role="alert" className="text-sm text-danger">
-            {reason}
-          </p>
+          <div className="flex flex-col items-start gap-2">
+            <p role="alert" className="text-sm text-danger">
+              {reason}
+            </p>
+            <HelpLink place={HELP.contact} />
+          </div>
         )}
       </Screen>
     );
@@ -121,6 +125,7 @@ export function ServiceDown({
           <p role="alert" className="text-sm text-danger">
             {t("place.startFromTerminal", { reason })}
           </p>
+          <HelpLink place={HELP.contact} />
           <Command core={core} text={START} />
         </div>
       )}

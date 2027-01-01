@@ -3,6 +3,7 @@ package hubtool_test
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -72,6 +73,8 @@ func TestConnectionCall_TellsEachEndInASentence(t *testing.T) {
 			assert.Equal(t, test.want, said.Text)
 			assert.Equal(t, test.failed, failed)
 			assert.Equal(t, name == "still handed", call.Handing())
+			assert.Equal(t, strings.HasPrefix(test.want, "Waiting"), call.Waiting())
+			assert.Equal(t, strings.HasPrefix(test.want, "Not known"), call.Unknown())
 		})
 	}
 }

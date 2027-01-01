@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -41,6 +42,10 @@ const republishEvery = time.Minute
 // where either changed, so that a bot's next task lists a connector
 // given to it, and is told a name or role changed, a moment before.
 const checkEvery = 2 * time.Second
+
+// putWithin is how long one bot's list may take to be put, which the
+// other bots' lists wait for.
+const putWithin = 10 * time.Second
 
 // Client is the daemon's routes the server uses. place.Client is it.
 type Client interface {
@@ -92,6 +97,9 @@ type Server struct {
 	republish    time.Duration
 	check        time.Duration
 	hand         hand
+	// putting holds a bot's list from its reading to its putting, so that
+	// of two puttings at once the later one's list stays.
+	putting sync.Mutex
 }
 
 // New returns the Server of tools, which puts each bot's list on the
@@ -270,27 +278,61 @@ func (s *Server) publish(ctx context.Context) published {
 		if b.Kind != participant.KindBot {
 			continue
 		}
-		list, left := fit(lists.For(b.ID))
-		list.Instructions = instructions(b, ownerName(all), list.Tools)
-		if left > 0 {
-			failures = append(failures, fmt.Errorf(
-				"%s's tool list leaves out %d tools the daemon does not take: a name or a schema it refuses, "+
-					"or past %d tools or %d bytes", b.ID, left, v1alpha1.MaxTools, v1alpha1.MaxBody))
-		}
-		err := s.put(ctx, b.ID, list)
-		switch {
-		case err == nil, errors.Is(err, place.ErrToolNotDeclared), errors.Is(err, place.ErrNotFound),
-			errors.Is(err, place.ErrReadOnly), errors.Is(err, place.ErrOwnerConflict):
-		case errors.Is(err, place.ErrUnsupported), errors.Is(err, place.ErrUnreachable),
-			errors.Is(err, place.ErrNotAdmitted):
+		err := s.list(ctx, b, ownerName(all), lists)
+		if _, waits := pause(err); waits {
 			p.err = err
 			return p
-		default:
-			failures = append(failures, fmt.Errorf("put the hub's tools on %s: %w", b.ID, err))
 		}
+		failures = append(failures, err)
 	}
 	p.err = errors.Join(failures...)
 	return p
+}
+
+// Ready puts bot's list as it is in the run that ctx names, before the
+// bot is given the run's turn, where the list depends on the run.
+func (s *Server) Ready(ctx context.Context, bot string) error {
+	all, err := s.participants.List(ctx)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(all, func(p participant.Participant) bool { return p.ID == bot })
+	if i < 0 {
+		return nil
+	}
+	lists, listed, err := s.tools.Ready(ctx, bot)
+	if !listed {
+		return err
+	}
+	return errors.Join(err, s.list(ctx, all[i], ownerName(all), lists))
+}
+
+// list puts b's list on its hub entry, and passes over a bot that has no
+// such entry and may not be given one.
+func (s *Server) list(ctx context.Context, b participant.Participant, owner string, lists bottool.Lists) error {
+	s.putting.Lock()
+	defer s.putting.Unlock()
+	var failures []error
+	list, left := fit(lists.For(b.ID))
+	list.Instructions = instructions(b, owner, list.Tools)
+	if len(left) > 0 {
+		failures = append(failures, fmt.Errorf(
+			"%s's tool list leaves out %d tools the daemon does not take: a name or a schema it refuses, "+
+				"or past %d tools or %d bytes: %q", b.ID, len(left), v1alpha1.MaxTools, v1alpha1.MaxBody, left))
+	}
+	putting, cancel := context.WithTimeout(ctx, putWithin)
+	defer cancel()
+	err := s.put(putting, b.ID, list)
+	switch {
+	case err != nil && putting.Err() != nil && ctx.Err() == nil:
+		// The daemon may still take the other bots' lists.
+		failures = append(failures, fmt.Errorf("put the hub's tools on %s: no answer within %s", b.ID, putWithin))
+	case err == nil, errors.Is(err, place.ErrToolNotDeclared), errors.Is(err, place.ErrNotFound),
+		errors.Is(err, place.ErrReadOnly), errors.Is(err, place.ErrOwnerConflict):
+	default:
+		failures = append(failures, fmt.Errorf("put the hub's tools on %s: %w", b.ID, err))
+	}
+	return errors.Join(failures...)
 }
 
 // instructions is who b is, whose it is and the tools listed, for its
@@ -349,13 +391,14 @@ const listOverhead = len(`{"tools":[]}`)
 
 // fit answers the part of tools the daemon takes as one list, in their
 // order: each tool TOOLS-1 admits and that no tool before it names, up
-// to v1alpha1.MaxTools and a body of v1alpha1.MaxBody bytes. It counts
+// to v1alpha1.MaxTools and a body of v1alpha1.MaxBody bytes. It names
 // the tools it leaves out. The hub's own tools come first, so a
 // connector's tools never push them out.
-func fit(tools []bottool.Tool) (v1alpha1.ToolList, int) {
+func fit(tools []bottool.Tool) (v1alpha1.ToolList, []string) {
 	list := v1alpha1.ToolList{Tools: make([]v1alpha1.Tool, 0, min(len(tools), v1alpha1.MaxTools))}
 	named := map[string]bool{}
-	size, left := listOverhead, 0
+	size := listOverhead
+	var left []string
 	for _, t := range tools {
 		tool := v1alpha1.Tool{
 			Name: t.Name, Description: t.Description, InputSchema: t.Schema, Annotations: t.Annotations,
@@ -364,7 +407,7 @@ func fit(tools []bottool.Tool) (v1alpha1.ToolList, int) {
 		if err != nil || named[tool.Name] || len(list.Tools) == v1alpha1.MaxTools ||
 			size+len(data)+1 > v1alpha1.MaxBody ||
 			v1alpha1.CheckToolList(v1alpha1.ToolList{Tools: []v1alpha1.Tool{tool}}) != nil {
-			left++
+			left = append(left, tool.Name)
 			continue
 		}
 		named[tool.Name] = true

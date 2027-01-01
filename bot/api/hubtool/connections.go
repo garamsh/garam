@@ -117,6 +117,18 @@ func (p *callPerson) nameOr(nobody string) string {
 // Handing is whether the service has the call and has not answered yet, so that garam knows more of it soon.
 func (c ConnectionCall) Handing() bool { return c.State == callHanding }
 
+// Waiting is whether a person is asked first, so that the service has nothing of the call.
+func (c ConnectionCall) Waiting() bool { return c.State == callWaiting }
+
+// Unknown is whether nobody can tell that the call was done or was not.
+func (c ConnectionCall) Unknown() bool {
+	switch c.State {
+	case callWaiting, callDone, callFailed, callDenied, callCanceled, callLapsed:
+		return false
+	}
+	return true
+}
+
 // Said is what a bot is told of the call, and whether it is told as a failure.
 func (c ConnectionCall) Said() (said Answer, failed bool) {
 	service := strings.Join(strings.Fields(c.Service), " ")

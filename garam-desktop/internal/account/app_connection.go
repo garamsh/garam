@@ -67,7 +67,8 @@ func (p RegisteredBots) ConnectionToken(ctx context.Context, acting registeredbo
 }
 
 // AppConnections answers the organization's app connections as the
-// signed-in member reads them, each with the hosts of its provider.
+// signed-in member reads them, each with the hosts of its provider, but
+// for those whose service garam calls itself: it gives no token of one.
 func (p RegisteredBots) AppConnections(ctx context.Context, organization string) ([]AppConnection, error) {
 	api, err := p.Client.session.SignedIn(ctx)
 	if err != nil {
@@ -93,6 +94,9 @@ func (p RegisteredBots) AppConnections(ctx context.Context, organization string)
 	}
 	all := make([]AppConnection, 0, len(resp.JSON200.Connections))
 	for _, c := range resp.JSON200.Connections {
+		if c.Tools != nil && *c.Tools {
+			continue
+		}
 		all = append(all, AppConnection{Name: c.Name, AllBots: c.AllowList.AllBots, Bots: c.AllowList.Bots,
 			Hosts: hosts[c.Provider]})
 	}

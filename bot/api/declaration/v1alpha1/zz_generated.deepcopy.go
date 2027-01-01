@@ -105,6 +105,10 @@ func (in *BotSpec) DeepCopyInto(out *BotSpec) {
 		in, out := &in.WorkspaceStart, &out.WorkspaceStart
 		*out = (*in).DeepCopy()
 	}
+	if in.WorkspaceStop != nil {
+		in, out := &in.WorkspaceStop, &out.WorkspaceStop
+		*out = (*in).DeepCopy()
+	}
 	if in.Plugins != nil {
 		in, out := &in.Plugins, &out.Plugins
 		*out = make([]Plugin, len(*in))

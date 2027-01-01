@@ -86,6 +86,11 @@ func (f Files) removing() bool {
 	return !errors.Is(err, fs.ErrNotExist)
 }
 
+// stopped is what the holder stopped for want of room.
+func (f Files) stopped() holder.Stopped {
+	return holder.StoppedAt(folders.Linux{Disks: f.Disks}.Full())
+}
+
 // markRemoving keeps that a removal began.
 func (f Files) markRemoving() error {
 	if err := os.MkdirAll(f.Disks, 0o700); err != nil {
@@ -148,7 +153,7 @@ func (f Files) remove() error {
 	if err != nil {
 		return err
 	}
-	for _, path := range append(left, at.LoginOff()) {
+	for _, path := range append(left, at.LoginOff(), at.Full()) {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}

@@ -26,6 +26,22 @@ export function Answer(space: string, id: string, question: string, d: worktask$
 }
 
 /**
+ * ByIDs answers those of the tasks of a space a body names that the
+ * person is in. Nothing is said of the others.
+ */
+export function ByIDs(space: string, ids: string[] | null): $CancellablePromise<worktask$0.Task[] | null> {
+    return $Call.ByID(3389780346, space, ids);
+}
+
+/**
+ * Change rewrites the title or the text of a task, over the version of
+ * it the person read. A null one stays.
+ */
+export function Change(space: string, id: string, title: string | null, text: string | null, version: number): $CancellablePromise<worktask$0.Task> {
+    return $Call.ByID(1925982385, space, id, title, text, version);
+}
+
+/**
  * Comment writes the person's comment on a task, under the ID the page
  * made for it.
  */
@@ -46,6 +62,20 @@ export function Create(space: string, d: worktask$0.Draft): $CancellablePromise<
  */
 export function Delete(space: string, id: string): $CancellablePromise<void> {
     return $Call.ByID(2014960294, space, id);
+}
+
+/**
+ * DeleteComment deletes a comment from a task.
+ */
+export function DeleteComment(space: string, id: string, comment: string): $CancellablePromise<void> {
+    return $Call.ByID(537925419, space, id, comment);
+}
+
+/**
+ * EditComment changes a comment of the person's on a task.
+ */
+export function EditComment(space: string, id: string, comment: string, body: string): $CancellablePromise<void> {
+    return $Call.ByID(2993463358, space, id, comment, body);
 }
 
 /**
@@ -87,6 +117,14 @@ export function Move(space: string, id: string, d: worktask$0.MoveDraft): $Cance
 }
 
 /**
+ * OfPage answers the tasks of a space that link a page and name the
+ * person, the open ones before the done ones.
+ */
+export function OfPage(space: string, page: string): $CancellablePromise<worktask$0.Task[] | null> {
+    return $Call.ByID(3736432303, space, page);
+}
+
+/**
  * OwnName is what the owner is called where that is not this PC's
  * account's name, for the list of whom a task of theirs may go to.
  */
@@ -111,10 +149,24 @@ export function Share(org: string, id: string, link: string, assignee: string): 
 }
 
 /**
+ * TakeBack takes a task back from the person's bot.
+ */
+export function TakeBack(org: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(2634378225, org, id);
+}
+
+/**
  * Task answers one task with what happened to it.
  */
 export function Task(space: string, id: string): $CancellablePromise<worktask$0.Detail> {
     return $Call.ByID(1053973344, space, id);
+}
+
+/**
+ * Unlink takes a link off a task.
+ */
+export function Unlink(space: string, id: string, link: string, version: number): $CancellablePromise<worktask$0.Task> {
+    return $Call.ByID(1603583102, space, id, link, version);
 }
 
 /**

@@ -678,6 +678,20 @@ The app around them is [desktop-app.md](./desktop-app.md).
   says there why a sign-in did not connect. Notion's search can reach
   other apps connected to that Notion, and a call believed read-only
   still sends its search words out.
+- Below them stands a Slack row for each of the person's organizations
+  that connected a workspace, and none of one that did not or whose link
+  could not be read
+  ([ADR-0485](./adr/0485-garams-own-slack-app-lets-a-linked-member-call-a-bot-from-a-channel-as-given-work-everybody-elses-words-stay-outside-words-and-what-was-read-goes-within-three-days.md)
+  decision 3). It links the person's own Slack account: the app opens the
+  console's page, which begins the link in that browser's session, with
+  the organization and the account the app is signed in as in the
+  address and nothing that links whoever opens it. It reads
+  `getMySlackLink` every two seconds until the account is there, a try
+  that began since has failed, the person cancels or ten minutes are
+  over, and says each failure in its own words. Canceling ends the wait
+  and not what the browser began. The row's menu ends the link, after a
+  dialog that says what follows. The app holds no token and no ID of
+  Slack's.
 - The hub lists a connector's tools (name, description and the JSON
   Schema of their arguments) and calls one with arguments, through
   `internal/connectors/mcp/` over MCP's streamable HTTP transport
@@ -2009,13 +2023,21 @@ hub decides is how a bot reaches them:
   ([ADR-0497](./adr/0497-an-organization-whose-tasks-are-not-moved-answers-as-one-being-moved-does.md)).
   **No task is written by both services:** until a copy of this PC's
   pages has been made whole (`app.TaskMoving.Moved`) the new one answers
-  no personal task, and from then on `app.CoworkTaskService` refuses every
-  write of one with 410 `app.update_needed`; an organization's are
-  refused so by garam.
+  no personal task; an organization's writes of the old operations are
+  refused by garam. The desktop calls none of the operations that answer
+  410 once tasks have moved (ADR-0475 decision 22), and a test of its
+  sources and one of the operator's hold that. Of the errands it calls
+  `app.ErrandService`, and the rest of a task is
+  `app.WorkTaskService`'s.
 - **Built: the Tasks screen.** The menu's Tasks row mounts
   `lib/design/task-pages` over that service (`frontend/src/tasks`): an
-  organization's tasks with the moves, comments, a page to link and a
-  bot of the person's to give one to. The person's own tasks are listed
+  organization's tasks with the moves, their history, comments, a page
+  to link or take off, and a bot of the person's to give one to. Where
+  one has it, the task draws what it asks and its state with
+  `lib/design`'s errand screen (`cowork/errand`), and the assignee takes
+  the task back from it. The title, the text and one's own comments are
+  written again, and one's open question is withdrawn. A list that
+  leaves tasks out says so, and counts none. The person's own tasks are listed
   among them in every organization, each marked and filterable as
   theirs, and a new task is either: the organization's unless the list
   is filtered to their own, and what is chosen stays once the task is
@@ -2039,16 +2061,20 @@ hub decides is how a bot reaches them:
   (`inbox.your_turn`). Of its own it makes the rows of the personal
   tasks (`inbox.Tasks`): one for each move and comment of another's, read
   off the records. It makes a row too for each thing on this PC that
-  waits for the owner, as a card, a held send, a request or a seat, and
-  for a comment on a page of this PC's.
+  waits for the owner, as a card, a held send, a request or a seat, for
+  a comment on a page of this PC's, and for each writing of a page by an
+  earlier version that could not be copied to its task.
 - **The Inbox's screen** (`lib/design` `arrivals`) lists what waits for
   the reader, then what else came, then what is done. Every task the
   reader is the assignee of that is not done, but one another person
   reviews, is in the first, by its rows or, where it has none, by the
   task itself, so beginning one, setting it to wait on something outside
   or putting its row away does not take it from the list; one put off
-  stays off until its time. The menu's number still counts rows alone;
-  **decided, not built:** it is the number of lines listed there
+  stays off until its time. A question or a request that ended and
+  is not read is with what else came, and is done once read. Rows of one
+  link are one line, whatever place in it each leads to. The menu's
+  number is how many lines wait for the person: garam's own count, and
+  the lines listed there that garam counted none of
   ([ADR-0499](./adr/0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)).
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves
@@ -2074,8 +2100,9 @@ hub decides is how a bot reaches them:
   bot and its owner both may do. What others wrote is in an
   answer only under `material`, quoted, with its writer's standing.
   `read_node` quotes every line of a body, those of the nodes it follows
-  too, and puts a page's questions and answers after their lines outside
-  the quote, so nothing written in a body reads as an answer. A refusal
+  too, so nothing written in a body reads as an answer. It reads no
+  question of a page: an older body's question line is left out, and a
+  `[](task:<id>)` line is kept as written for `read_task`. A refusal
   of the platform's is told in the app's words where its code is known,
   and otherwise by its status with the platform's words on one quoted
   line.

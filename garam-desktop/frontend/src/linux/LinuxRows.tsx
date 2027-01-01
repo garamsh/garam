@@ -9,8 +9,9 @@ import type { LinuxPort, Status } from "../core/linux";
 import { useFormat, useT } from "../i18n";
 import { usePolled } from "../lib/usePolled";
 import { Bar } from "./Bar";
+import { SizeRow } from "./SizeRow";
 import { press, useStatus } from "./useLinux";
-import { sizeOf, useWhy } from "./words";
+import { roomOf, sizeOf, useWhy } from "./words";
 
 // The rows of the separate space in Settings, under the bot service.
 export function LinuxRows({ port }: { port: LinuxPort }) {
@@ -20,7 +21,10 @@ export function LinuxRows({ port }: { port: LinuxPort }) {
   return (
     <>
       <SpaceRow port={port} status={status} asked={refresh} />
-      {status.state === "ready" && <KeepRow port={port} />}
+      {status.state !== "notReady" && <SizeRow port={port} />}
+      {(status.state === "ready" || status.state === "full") && (
+        <KeepRow port={port} />
+      )}
       <OldRows port={port} />
     </>
   );
@@ -50,7 +54,19 @@ function SpaceRow({
         {why(status)}
       </p>
     );
-  else if (status.state === "notReady")
+  else if (status.state === "full" || status.short) {
+    const full = status.state === "full" || status.short === "held";
+    const more = roomOf(status.more);
+    detail = (
+      <p
+        role={full ? "alert" : "status"}
+        className={full ? "text-danger" : "text-foreground"}
+      >
+        {t(full ? "linux.full" : "linux.low")}.{" "}
+        {t(full ? "linux.fullAbout" : "linux.lowAbout", { more })}
+      </p>
+    );
+  } else if (status.state === "notReady")
     detail =
       status.download > 0
         ? t("linux.rowGet", { size: sizeOf(status.download) })

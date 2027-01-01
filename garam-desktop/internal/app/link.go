@@ -11,30 +11,64 @@ import (
 // too.
 const LinkOpened = "link:opened"
 
-// SeatLink is what a garam://inbox/seat/ address names (ADR-0426). Any
-// web page can open one, so the two are only matched against what the
-// Inbox read from garam, and never put in a request, a command or a
-// log.
-type SeatLink struct {
+// Link is what a garam:// address names. Any web page can open one, so
+// its values are only matched against what the app read from garam, and
+// never put in a request, a command or a log.
+type Link struct {
+	// Screen is the screen it moves to.
+	Screen LinkScreen `json:"screen"`
+	// Organization is the organization whose screen it is.
 	Organization string `json:"organization"`
-	Request      string `json:"request"`
+	// Request is the seat request of a [LinkSeat], empty of another.
+	Request string `json:"request"`
 }
 
-func (s SeatLink) address() string {
-	return "garam://inbox/seat/" + s.Organization + "/" + s.Request
+// LinkScreen is a screen an address moves to.
+type LinkScreen string
+
+const (
+	// LinkSeat is the Inbox at a seat request (ADR-0426).
+	LinkSeat LinkScreen = "seat"
+	// LinkSlack is Settings at the person's own Slack account
+	// (ADR-0489).
+	LinkSlack LinkScreen = "slack"
+)
+
+func (l Link) address() string {
+	if l.Screen == LinkSlack {
+		return "garam://settings/slack/" + l.Organization
+	}
+	return "garam://inbox/seat/" + l.Organization + "/" + l.Request
 }
 
-// seatLink is the whole of an address the app takes: an organization's
-// identifier and a request's, each at most 63 and 64 characters.
-var seatLink = regexp.MustCompile(`^garam://inbox/seat/` +
-	`([a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?)/` +
-	`([a-z0-9](?:[-a-z0-9]{0,62}[a-z0-9])?)$`)
+// organizationPart is an organization's identifier in an address, of at
+// most 63 characters.
+const organizationPart = `([a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?)`
+
+// seatLink and slackLink are each the whole of an address the app
+// takes. A request's identifier is at most 64 characters.
+var (
+	seatLink = regexp.MustCompile(`^garam://inbox/seat/` + organizationPart +
+		`/([a-z0-9](?:[-a-z0-9]{0,62}[a-z0-9])?)$`)
+	slackLink = regexp.MustCompile(`^garam://settings/slack/` + organizationPart + `$`)
+)
+
+// linkOf reads address, and answers nil for one the app does not take.
+func linkOf(address string) *Link {
+	if parts := seatLink.FindStringSubmatch(address); parts != nil {
+		return &Link{Screen: LinkSeat, Organization: parts[1], Request: parts[2]}
+	}
+	if parts := slackLink.FindStringSubmatch(address); parts != nil {
+		return &Link{Screen: LinkSlack, Organization: parts[1]}
+	}
+	return nil
+}
 
 // Links holds the address last opened until the page takes it, so one
 // opened before the page listens is not lost.
 type Links struct {
 	mu      sync.Mutex
-	pending *SeatLink
+	pending *Link
 	raise   func()
 	told    func()
 	// forward takes a launch in the window's place once it is set.
@@ -68,15 +102,13 @@ func (l *Links) Attach(raise, told func()) {
 // address the app takes raises it and is held for the page; any other
 // does nothing.
 func (l *Links) Launched(args []string) {
-	var opened *SeatLink
+	var opened *Link
 	switch len(args) {
 	case 1:
 	case 2:
-		parts := seatLink.FindStringSubmatch(args[1])
-		if parts == nil {
+		if opened = linkOf(args[1]); opened == nil {
 			return
 		}
-		opened = &SeatLink{Organization: parts[1], Request: parts[2]}
 	default:
 		return
 	}
@@ -100,7 +132,7 @@ func (l *Links) Launched(args []string) {
 	}
 }
 
-func (l *Links) take() *SeatLink {
+func (l *Links) take() *Link {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	taken := l.pending
@@ -115,4 +147,4 @@ type LinkService struct{ links *Links }
 func NewLinkService(links *Links) *LinkService { return &LinkService{links: links} }
 
 // Take answers the address opened and not yet taken, or nil.
-func (s *LinkService) Take(context.Context) *SeatLink { return s.links.take() }
+func (s *LinkService) Take(context.Context) *Link { return s.links.take() }

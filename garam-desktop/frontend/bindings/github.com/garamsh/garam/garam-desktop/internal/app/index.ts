@@ -17,13 +17,13 @@ import * as CoworkPageService from "./coworkpageservice.js";
 import * as CoworkRoomService from "./coworkroomservice.js";
 import * as CoworkService from "./coworkservice.js";
 import * as CoworkShareService from "./coworkshareservice.js";
-import * as CoworkTaskService from "./coworktaskservice.js";
 import * as CoworkUnsentService from "./coworkunsentservice.js";
 import * as DaemonService from "./daemonservice.js";
 import * as DocumentAskService from "./documentaskservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
 import * as EngineService from "./engineservice.js";
+import * as ErrandService from "./errandservice.js";
 import * as IsolationSwitchService from "./isolationswitchservice.js";
 import * as LinkService from "./linkservice.js";
 import * as LinuxService from "./linuxservice.js";
@@ -53,6 +53,7 @@ import * as SharedWithService from "./sharedwithservice.js";
 import * as ShopService from "./shopservice.js";
 import * as SkillAdminService from "./skilladminservice.js";
 import * as SkillService from "./skillservice.js";
+import * as SlackLinkService from "./slacklinkservice.js";
 import * as StopSwitchService from "./stopswitchservice.js";
 import * as TeamService from "./teamservice.js";
 import * as UpdateService from "./updateservice.js";
@@ -75,13 +76,13 @@ export {
     CoworkRoomService,
     CoworkService,
     CoworkShareService,
-    CoworkTaskService,
     CoworkUnsentService,
     DaemonService,
     DocumentAskService,
     DocumentService,
     EngineAccountService,
     EngineService,
+    ErrandService,
     IsolationSwitchService,
     LinkService,
     LinuxService,
@@ -111,6 +112,7 @@ export {
     ShopService,
     SkillAdminService,
     SkillService,
+    SlackLinkService,
     StopSwitchService,
     TeamService,
     UpdateService,
@@ -123,6 +125,7 @@ export {
     AdmitOutcome,
     ConnectorState,
     IsolationState,
+    LinkScreen,
     ListingState,
     LoginState,
     MemoryState,
@@ -156,6 +159,7 @@ export type {
     Import,
     IsolationSwitch,
     LeftAnswer,
+    Link,
     Listing,
     LoginAnswer,
     MemoryLine,
@@ -166,7 +170,6 @@ export type {
     NewerSkill,
     Offer,
     OldLogins,
-    OrgInbox,
     OrgKeys,
     OrgPreview,
     OrganizationDecisions,
@@ -193,7 +196,6 @@ export type {
     RemoteOther,
     RemoteStatus,
     ScreenActivity,
-    SeatLink,
     SecretAnswer,
     Sender,
     SignedOut,
@@ -203,7 +205,5 @@ export type {
     StartAnswer,
     StopAnswer,
     StopSwitchState,
-    TaskInbox,
-    TaskNoticeInbox,
     Update
 } from "./models.js";

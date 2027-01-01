@@ -155,6 +155,31 @@ func TestRoom_BigOnesWaitInTurnAndHoldBackNoUsualOne(t *testing.T) {
 	second.waits(t)
 }
 
+func TestRoom_NoneStartsWhereItIsRefusedOutrightTheOnlyOneAndOneThatWaitsAmongThem(t *testing.T) {
+	var refused atomic.Bool
+	r := newTestRoom(t, func(room *Room) {
+		room.read.Refuses = func() string {
+			if refused.Load() {
+				return "the disk is full"
+			}
+			return ""
+		}
+	})
+	r.used.Store(9 * gib)
+	running := r.ask(t, roomBig, 6*gib, roomNone)
+	require.Equal(t, roomGo, running.answer(t))
+	waiting := r.ask(t, roomBig, 6*gib, roomNone)
+	require.Contains(t, waiting.answer(t), "waiting")
+
+	refused.Store(true)
+
+	assert.Equal(t, roomNo+"the disk is full; it was not run", waiting.answer(t))
+	require.NoError(t, running.conn.Close())
+	assert.Equal(t, roomNo+"the disk is full; it was not run", r.ask(t, roomUsual, gib, roomNone).answer(t))
+	refused.Store(false)
+	assert.Equal(t, roomGo, r.ask(t, roomUsual, gib, roomNone).answer(t), "control: one starts once none is refused")
+}
+
 func TestRoom_ACommandCountsNoFurtherOnceItsTimeIsUp(t *testing.T) {
 	var passed atomic.Int64
 	start := time.Now()

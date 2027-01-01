@@ -220,6 +220,8 @@ type service struct {
 	dials      *dials
 	reads      *reads
 	sweeper    *sweeper
+	// halted is each paused Bot whose workspaces were seen stopped, by its UID. The availability pass alone uses it.
+	halted map[Bot]string
 	// calls are those served now, and settled the workspace the last pass over the Bots' engines came to, empty
 	// where it came to all.
 	calls   *calls
@@ -311,6 +313,7 @@ func NewService(cfg Config) (Service, error) {
 		dials:      newDials(cfg.MaxDials, cfg.Now),
 		reads:      newReads(),
 		sweeper:    newSweeper(),
+		halted:     map[Bot]string{},
 		calls:      newCalls(),
 		unnamed:    newUnnamed(),
 	}, nil

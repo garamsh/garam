@@ -18,8 +18,8 @@ again. It links to no PC, and says so on Home and Chat.
   the name a person reads is `garam`. It is built for the iPhone alone,
   not the iPad.
 - **Folders by subject under `lib/`**: `app`, `home`, `chat`, `cowork`,
-  `auth`, `settings`, `host`, `tasks`, `inbox`, `api`, `design`, and
-  `l10n` for the Korean and English words.
+  `auth`, `settings`, `host`, `tasks`, `inbox`, `messages`, `api`,
+  `design`, and `l10n` for the Korean and English words.
 - **Every screen reaches a PC's data through one port,**
   `HostPort` (`lib/host/`). `lib/main.dart` is the composition site and
   gives it the implementation of a phone that no PC has approved, or in
@@ -576,6 +576,20 @@ again. It links to no PC, and says so on Home and Chat.
   ID and keeps it while what is sent is the same, so a lost answer is
   asked for again without a second task. What is written is kept
   nowhere, and closing the screen drops it.
+- **A message to a person or a bot is garam's** (`MessagesPort`,
+  `lib/messages/`,
+  [ADR-0498](./adr/0498-people-and-bots-of-an-organization-send-each-other-messages-one-at-a-time-and-only-the-two-read-them.md)).
+  Home offers to write one only where the list of recipients answers; a
+  garam without the route shows nothing of it. The list is people and
+  bots together, and marks the person's own bot from their seats, since
+  the list does not say. A message and a reply are sent under a request
+  ID kept while the organization, the recipient and the words are the
+  same, so sending again after a lost answer sends one. What is being
+  written is held in memory while the app runs, one new message and one
+  reply for each conversation. An Inbox row of a conversation opens it;
+  what was read of it is dropped when the app locks, and nothing of a
+  message is logged. Where `canSend` is false there is a line and no box
+  to answer in.
 
 ## Rationale
 

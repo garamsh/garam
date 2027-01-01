@@ -7,6 +7,11 @@ export const linuxKo: Record<keyof typeof linuxEn, string> = {
   "linux.only": "봇은 이 PC의 파일과 분리된 공간에서 일합니다.",
   "linux.bodyRoom": "디스크에 빈 자리가 {need} 이상 있어야 합니다.",
   "linux.start": "준비하기",
+  "linux.low": "디스크에 빈 자리가 모자라 봇이 새 일을 시작하지 못합니다",
+  "linux.lowAbout":
+    "하던 일도 지금 실행 중인 명령까지만 합니다. {more}를 더 비우면 봇이 다시 일할 수 있습니다.",
+  "linux.full": "디스크가 거의 차서 봇을 껐습니다",
+  "linux.fullAbout": "{more}를 더 비우면 봇이 저절로 다시 켜집니다.",
   "linux.here": "이 PC에서도 봇을 쓸 준비를 해 주세요",
   "linux.hereAbout":
     "봇은 이 PC의 파일과 분리된 공간에서 일합니다. 처음 한 번만 {size}를 받습니다.",
@@ -30,6 +35,17 @@ export const linuxKo: Record<keyof typeof linuxEn, string> = {
   "linux.row": "봇이 일하는 분리된 공간",
   "linux.rowGet": "처음 한 번만 {size}를 받습니다.",
   "linux.rowReady": "준비됨, {size}",
+  "linux.max": "봇이 쓸 수 있는 디스크 크기",
+  "linux.maxAbout":
+    "처음부터 이만큼 차지하지는 않고, 봇이 쓰면서 이 크기까지 커집니다. 늘릴 수만 있고 줄일 수는 없습니다.",
+  "linux.maxNone":
+    "처음부터 이만큼 차지하지는 않고, 봇이 쓰면서 이 크기까지 커집니다. 지금은 이 PC에 빈 자리가 모자라 더 늘릴 수 없습니다.",
+  "linux.maxAsk": "디스크 크기를 {size}로 늘릴까요?",
+  "linux.maxWarn":
+    "한번 늘리면 {now}로 다시 줄일 수 없습니다. 늘리는 동안 봇이 잠시 멈춥니다.",
+  "linux.maxGrow": "늘리기",
+  "linux.growing": "늘리는 중…",
+  "linux.growFailed": "크기를 늘리지 못했습니다. 다시 시도해 주세요.",
   "linux.keep": "이 PC에 로그인하면 봇도 일하기",
   "linux.keepAbout": "끄면 garam을 열 때까지 봇이 일하지 않습니다.",
   "linux.keepBlocked":

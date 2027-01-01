@@ -100,6 +100,9 @@ int turnCount(int onPcs, InboxList? inbox, List<TaskSummary> mine) =>
 
 final _task = RegExp(r'^grn:([^/]+)/iam/task/([^/]+)$');
 final _bot = RegExp(r'^grn:([^/]+)/iam/bot/[^/]+$');
+final _message = RegExp(
+  r'^grn:([^/]+)/iam/direct-message/(user|bot|seat)/([^/]+)$',
+);
 final _page = RegExp(r'^grn:([^/]+)/iam/document/([^/]+)$');
 
 /// The task whose question a line opens, where it has one to show.
@@ -147,6 +150,20 @@ TaskKey? taskOf(InboxLine line) {
   if (at == null || at[1] == 'root') return null;
   if (head.what == InboxWhat.unknown || head.title.isEmpty) return null;
   return (org: at[1]!, orgName: head.orgName ?? at[1]!, id: at[2]!);
+}
+
+/// The conversation a line opens, and the address of the other in it.
+({String org, String orgName, String other})? messageOf(InboxLine line) {
+  final head = line.head;
+  final at = _message.firstMatch(head.thing);
+  if (at == null) return null;
+  final (org, kind, id) = (at[1]!, at[2]!, at[3]!);
+  return (
+    org: org,
+    orgName: head.orgName ?? org,
+    // A person's address is in no organization.
+    other: kind == 'user' ? 'grn:root/iam/user/$id' : 'grn:$org/iam/$kind/$id',
+  );
 }
 
 /// The comment a line opens, where its newest words are one. The copy of

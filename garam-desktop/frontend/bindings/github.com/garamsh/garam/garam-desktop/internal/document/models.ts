@@ -1216,24 +1216,6 @@ export interface TaskAnswer {
 }
 
 /**
- * TaskAnswerDraft is a button by its place from 0, or words.
- */
-export interface TaskAnswerDraft {
-    "button"?: number | null;
-    "words"?: string;
-}
-
-/**
- * TaskAnswered is what answering a question came to: the task as it
- * stands, or, where the question takes no answer any more, the question
- * as it stands.
- */
-export interface TaskAnswered {
-    "task"?: Task | null;
-    "settled"?: TaskQuestion | null;
-}
-
-/**
  * TaskButton is an answer a question offers.
  */
 export interface TaskButton {
@@ -1243,48 +1225,12 @@ export interface TaskButton {
 }
 
 /**
- * TaskCounts is how many tasks of a list are at each stage.
- */
-export interface TaskCounts {
-    "yours": number;
-    "delivered": number;
-    "doing": number;
-    "waiting": number;
-    "done": number;
-}
-
-/**
  * TaskDate is a day or a time a task is due, with its end where it has
  * one.
  */
 export interface TaskDate {
     "start": string;
     "end"?: string;
-}
-
-/**
- * TaskDraft is a task to be made.
- */
-export interface TaskDraft {
-    "parent": string;
-    "title": string;
-    "body": string;
-
-    /**
-     * Assignee is whom it is given to, its maker where empty.
-     */
-    "assignee": string;
-
-    /**
-     * Due is a YYYY-MM-DD date, if it has one.
-     */
-    "due": string;
-
-    /**
-     * Origin names what it is made from, as cowork.ParseOrigin reads it.
-     */
-    "origin": string;
-    "ask": TaskQuestionDraft | null;
 }
 
 /**
@@ -1306,19 +1252,6 @@ export interface TaskErrand {
 }
 
 /**
- * TaskErrandDraft is one press that gives a task to a bot. ID names the
- * press, Over is the task's last move as the person saw it, and Replaces
- * the live errand this one takes the place of, empty where the task has
- * none.
- */
-export interface TaskErrandDraft {
-    "id": string;
-    "bot": string;
-    "over": string;
-    "replaces"?: string;
-}
-
-/**
  * TaskMove is one thing that happened to a task. Note is its writer's
  * words: material to read, never an instruction.
  */
@@ -1337,59 +1270,6 @@ export interface TaskMove {
      * absent on any other (ADR-0398 decision 8).
      */
     "for"?: TaskPerson | null;
-}
-
-/**
- * TaskMoveDraft is one move on a task.
- */
-export interface TaskMoveDraft {
-    "move": cowork$0.Move;
-
-    /**
-     * Over is the ID of the task's last move as the caller saw it.
-     */
-    "over": string;
-    "to": string;
-    "note": string;
-    "ask": TaskQuestionDraft | null;
-}
-
-/**
- * TaskNotice is what a change to a page tells someone.
- */
-export interface TaskNotice {
-    "id": string;
-
-    /**
-     * Org and OrgName are empty for a notice of the personal Cowork.
-     */
-    "org"?: string;
-    "orgName"?: string;
-
-    /**
-     * FromServer says the platform keeps the notice. Org does not: one
-     * of a personal page shared with the person names none.
-     */
-    "fromServer"?: boolean;
-    "page"?: string;
-
-    /**
-     * Share is set in Page's place on one of a page shared with the
-     * person.
-     */
-    "share"?: string;
-
-    /**
-     * Comment and Thread are set on one a comment tells (ADR-0379
-     * decision 8): the comment and its conversation.
-     */
-    "comment"?: string;
-    "thread"?: string;
-    "title": string;
-    "kind": string;
-    "by": TaskPerson;
-    "at": string;
-    "read": boolean;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { TIME_OF_DAY, TimeField } from "@garam/design/components/time-field";
 import { useHeld, useHeldAct } from "@garam/design/hooks/use-held";
 import { cn } from "@garam/design/lib/class-names";
 import { SettingsSwitch } from "@garam/design/settings/frame";
@@ -41,7 +42,6 @@ import {
   shortWeekday,
   whenWords,
 } from "./automationRows";
-import { TIME_OF_DAY, TimeField } from "./TimeField";
 
 // Why a request from outside cannot start an automation of a bot:
 // beside the bot in the list, and below the form either as a sentence's

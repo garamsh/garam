@@ -35,6 +35,7 @@ const status = (over: Partial<Status> = {}): Status => ({
   more: 0,
   stuck: false,
   left: null,
+  short: "",
   ...over,
 });
 
@@ -48,7 +49,11 @@ const holds = (over: Partial<Holds> = {}): Holds => ({
 
 // A space that says what the test last put in it.
 const space = (first: Status) => {
-  const now = { status: first, holds: holds() };
+  const now = {
+    status: first,
+    holds: holds(),
+    disk: { size: 0, choices: null as number[] | null, growing: false },
+  };
   const port = {
     status: vi.fn(async () => now.status),
     setUp: vi.fn(async () => {}),
@@ -58,6 +63,8 @@ const space = (first: Status) => {
     openLoginSettings: vi.fn(async () => {}),
     holds: vi.fn(async () => now.holds),
     removeAll: vi.fn(async () => {}),
+    disk: vi.fn(async () => now.disk),
+    grow: vi.fn(async () => {}),
     signInAnew: vi.fn(async () => {}),
     oldLogins: vi.fn(
       async () => [] as { name: string; at: string; bytes: number }[],
@@ -363,5 +370,121 @@ describe("the list of bots of a Mac that has the space to set up", () => {
     rerender(drawn("down"));
     await screen.findByRole("button", { name: "Set up" });
     expect(container.firstElementChild?.className).not.toContain("md:px-10");
+  });
+});
+
+describe("a Mac whose disk is filling", () => {
+  const apart: Platform = {
+    os: "darwin",
+    botsHere: true,
+    noBots: "",
+    botsApart: true,
+  };
+  const far = {
+    id: "far:desk:mira",
+    pc: { ID: "desk", Name: "Desk" },
+    bot: { ID: "mira", Name: "mira", Look: "" },
+  } as unknown as FarBot;
+  const drawn = (port: LinuxPort, bots: FarBot[]) =>
+    render(
+      <PlatformContext value={apart}>
+        <FarsContext value={{ pcs: [], bots, lost: [], offered: true }}>
+          <BotsContent
+            state={{
+              blocked: { state: "down", detail: "" } as never,
+              busy: false,
+            }}
+            core={{ ...stubCore(), linux: port }}
+            retry={() => {}}
+            setOpen={() => {}}
+            paused={() => {}}
+            admitAsked={{ current: false }}
+            newBot={() => {}}
+            chat={() => {}}
+          />
+        </FarsContext>
+      </PlatformContext>,
+    );
+
+  it("says that new work does not start, and how much to free", async () => {
+    const { port } = space(
+      status({ state: "ready", short: "low", more: 3_100_000_000 }),
+    );
+    inSettings(<LinuxRows port={port} />);
+    expect(
+      await screen.findByText(/new work.*Free up 4\sGB more/),
+    ).toBeDefined();
+  });
+
+  it("says that the bots are off while the space is up", async () => {
+    const { port } = space(status({ state: "ready", short: "held", more: 1 }));
+    inSettings(<LinuxRows port={port} />);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(linuxEn["linux.full"]);
+  });
+
+  it("lists another PC's bots under the line while the space is off", async () => {
+    const { port } = space(status({ state: "full", more: 1 }));
+    drawn(port, [far]);
+    expect(await screen.findByText(linuxEn["linux.full"])).toBeDefined();
+    expect(screen.getByText("mira")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "New bot" })).toBeNull();
+  });
+
+  it("stands the line alone where no other PC has a bot", async () => {
+    const { port } = space(status({ state: "full", more: 1 }));
+    drawn(port, []);
+    expect(await screen.findByText(linuxEn["linux.full"])).toBeDefined();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+});
+
+// jsdom has neither, and the list of a Select asks for both.
+Element.prototype.hasPointerCapture = () => false;
+Element.prototype.scrollIntoView = () => {};
+
+describe("the size of the disk the bots work on", () => {
+  const GIB = 1024 ** 3;
+  const disk = (choices: number[] | null, growing = false) => ({
+    size: 64 * GIB,
+    choices: choices && choices.map((n) => n * GIB),
+    growing,
+  });
+  const drawn = (of: ReturnType<typeof disk>) => {
+    const made = space(status({ state: "ready" }));
+    made.now.disk = of;
+    inSettings(<LinuxRows port={made.port} />);
+    return made.port;
+  };
+
+  it("makes it larger only once that is confirmed", async () => {
+    const port = drawn(disk([96, 128]));
+    const box = await screen.findByRole("combobox", {
+      name: linuxEn["linux.max"],
+    });
+    expect(box.textContent).toContain("64 GB");
+    fireEvent.click(box);
+    fireEvent.click(await screen.findByRole("option", { name: "128 GB" }));
+    const asked = await screen.findByRole("alertdialog");
+    expect(asked.textContent).toContain("128 GB");
+    expect(asked.textContent).toContain("64 GB");
+    expect(port.grow).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: linuxEn["linux.maxGrow"] }),
+    );
+    expect(port.grow).toHaveBeenCalledWith(128 * GIB);
+  });
+
+  it("offers nothing where the PC has no room for more", async () => {
+    drawn(disk(null));
+    expect(await screen.findByText(linuxEn["linux.maxNone"])).toBeDefined();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.getByText("64 GB")).toBeDefined();
+  });
+
+  it("says that it is being made larger, and holds the choice", async () => {
+    drawn(disk([128], true));
+    expect(await screen.findByText(linuxEn["linux.growing"])).toBeDefined();
+    expect(screen.getByRole("combobox").hasAttribute("disabled")).toBe(true);
   });
 });

@@ -150,7 +150,7 @@ export function usePageComments({
   door?: PageDoor;
   go: (page: string) => void;
 }) {
-  const { comments: env, tasks, t: say } = useEnv();
+  const { comments: env, pageTasks, t: say } = useEnv();
   const on = !!env && !!door;
   const { read, failed, reread } = useComments(page);
   const [root, setRoot] = useState<HTMLElement | null>(null);
@@ -335,12 +335,12 @@ export function usePageComments({
     beginTask.current = begin;
   }, []);
   const mayMakeTask =
-    !!tasks && door?.makesTasks !== false && current && canEdit(role);
+    !!pageTasks && door?.makesTasks !== false && current && canEdit(role);
   const makeTask = useCallback(
     (thread: string, first: Comment) => {
       setView(null);
       beginTask.current?.({
-        title: plain(inlineIn(first.body).replace(/<br>/g, " ")),
+        text: plain(inlineIn(first.body).replace(/<br>/g, "\n")),
         origin: `comment/${page.id}/${first.id}`,
         block: latest.current.marked.get(thread)?.drawn[0].block,
       });

@@ -326,6 +326,16 @@ How garam-server stores, wakes and judges these is garam-server's
   that writes the Bot whole does not undo the word. The place starts
   the workspace once, where the word is later than the stop (bot ADR
   0093, interface 1 START-1, interface 7 WS-1).
+- **A bot is stopped and started again by two times in its spec.**
+  `stopBotWorkspace` (`POST /orgs/{org}/bots/{bot}/stop`) writes the
+  time into `spec.workspaceStop` under the rights of
+  `startBotWorkspace`, which writes a later `spec.workspaceStart` and
+  so runs the bot again. The bot is stopped while its stop is not
+  before its start (bot ADR 0154, interface 1 PAUSE-1), and its
+  availability is then `False` with the reason `Paused`, which is no
+  fault. Its workspace's files are kept, and messages wait for it. A
+  place whose definitions are of a release before 0.20.0 is answered
+  409 `cluster_update_needed`, and the bot runs on.
 - **A placed bot's token is minted by an RFC 8693 exchange** at the
   machine listener's token endpoint (`exchangeClientAssertion`), with
   the connector's token as the actor, for a bot a live `Bot`

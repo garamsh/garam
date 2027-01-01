@@ -1,20 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { OrgMailPage } from "../core/orgMail";
 import { type OrgRead, unreadOrg } from "../core/orgReads";
-import type { InboxNotices, InboxTasks, OrgInbox } from "../core/tasks";
 import { usePolled } from "../lib/usePolled";
-
-// What was read of one organization alone; a part it has none of where
-// there is nothing to read it with or the read failed.
-export type OrgPart = Partial<OrgInbox> & { mail?: OrgMailPage };
 
 // The organizations asked for again, each read alone as often as the
 // lists are, or every so often where that is given, until the list of
 // every organization holds it (ADR-0398 decision 7). One that fails
 // keeps its last answer and holds no other back. read must keep its
 // identity between renders.
-export function useOrgsAlone<P = OrgPart>(
+export function useOrgsAlone<P>(
   read: (org: string) => Promise<P>,
   every?: number,
 ) {
@@ -90,40 +84,4 @@ export function filled<
     };
   }
   return out;
-}
-
-const time = (at: unknown) => Date.parse((at as string) || "") || 0;
-
-export const latestMove = (
-  a: InboxTasks["tasks"][number],
-  b: InboxTasks["tasks"][number],
-) => time(b.last.at) - time(a.last.at);
-export const latestDone = (
-  a: InboxTasks["tasks"][number],
-  b: InboxTasks["tasks"][number],
-) => time(b.doneAt) - time(a.doneAt);
-export const latestNotice = (
-  a: InboxNotices["notices"][number],
-  b: InboxNotices["notices"][number],
-) => time(b.at) - time(a.at);
-export const latestMail = (
-  a: OrgMailPage["mail"][number],
-  b: OrgMailPage["mail"][number],
-) => time(b.sentAt) - time(a.sentAt);
-
-// The tasks with those of the organizations read alone, and their
-// counts.
-export function filledTasks(
-  whole: InboxTasks | undefined,
-  parts: (InboxTasks | undefined)[],
-  order: typeof latestMove,
-): InboxTasks | undefined {
-  return parts.reduce((list, part) => {
-    const next = filled(list, [part], "tasks", order);
-    if (!next || next === list || !part?.counts) return next;
-    const counts = { ...next.counts };
-    for (const stage of Object.keys(counts) as (keyof typeof counts)[])
-      counts[stage] += part.counts[stage] ?? 0;
-    return { ...next, counts };
-  }, whole);
 }

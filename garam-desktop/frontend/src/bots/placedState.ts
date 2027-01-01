@@ -34,8 +34,9 @@ export function availabilityState({
   if (status === AvailabilityStatus.StatusTrue) return "working";
   if (status === AvailabilityStatus.StatusFalse) {
     if (reason === "BotInvalid") return "setupFailed";
-    // A bot its cluster runs none of is stopped: garam did not make it.
-    if (["Stopped", "DiskFull", "NotFromGaram"].includes(reason)) {
+    // A bot its cluster runs none of is stopped: garam did not make it, or
+    // someone stopped it.
+    if (["Stopped", "Paused", "DiskFull", "NotFromGaram"].includes(reason)) {
       return "stopped";
     }
     if (STARTING.has(reason)) return "starting";

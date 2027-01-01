@@ -180,6 +180,11 @@ func (h *hosted) judge(host Host, now time.Time) (*Available, bool) {
 	}
 	seen := h.see(host, now)
 	switch {
+	case host.Paused:
+		// Whatever runs it still takes no message, and nothing that runs it is no fault (PAUSE-1).
+		return place(botv1.ReasonPaused, "Someone stopped the bot. Once it is started again, it takes the messages that wait for it.")
+	case !host.Exists && host.Held == botv1.ReasonPaused:
+		return place(reasonStarting, "The bot starts again.")
 	case !host.Exists && host.Held == "":
 		// Nothing has run it yet, or what ran it never reported.
 		return nil, false
@@ -271,6 +276,7 @@ func (s *service) syncAvailability(ctx context.Context) {
 			}
 		}
 		s.hosted.keep(namespace, there)
+		s.haltPaused(ctx, namespace, hosts)
 	}
 }
 

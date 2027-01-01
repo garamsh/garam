@@ -118,6 +118,10 @@ type WayRequest struct {
 	Run string `json:"run,omitempty"`
 }
 
+// ReasonPaused is the reason of a stopped workspace whose bot someone had stop (interface 1 PAUSE-1, WS-1).
+// Added in release 0.22.0.
+const ReasonPaused = "paused"
+
 // MaxWay is the longest name of a way, and of a run.
 const MaxWay = 64
 

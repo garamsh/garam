@@ -57,6 +57,9 @@ type Declared struct {
 	// WorkspaceStart is when someone answerable for it last asked that a workspace its place stopped
 	// on its own run again, and zero where nobody did (interface 1 START-1).
 	WorkspaceStart time.Time
+	// Paused is whether someone answerable for it had it stop, and nobody has had it start since
+	// (interface 1 PAUSE-1).
+	Paused bool
 	// Plugins are its plugins, and WorkspaceRestart when someone answerable for it last asked that its
 	// workspaces restart, zero where nobody did (interface 1 PLUG-1, PLUG-3).
 	Plugins          []botv1.Plugin

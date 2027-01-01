@@ -2,7 +2,12 @@ import { PlusIcon } from "lucide-react";
 import { type KeyboardEvent, useEffect, useState } from "react";
 
 import { Face } from "../arrivals/face";
-import { AddedChip, Chip, chipClass } from "../components/compose-window";
+import {
+  AddedChip,
+  Chip,
+  chipClass,
+  GIVES,
+} from "../components/compose-window";
 import {
   Select,
   SelectContent,
@@ -10,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
+import { cn } from "../lib/class-names";
 import { useEnv } from "./env";
 import type { Assignable, Draft, Unshared } from "./model";
 import type { TaskPort } from "./port";
@@ -179,9 +185,16 @@ export function AssigneeSelect({ draft }: { draft: Writing }) {
     >
       <SelectTrigger
         aria-label={t("taskPages.draft.assignee")}
-        className={chipClass(!!draft.assignee)}
+        className={cn(chipClass(!!draft.assignee), GIVES)}
       >
-        <SelectValue placeholder={t("taskPages.draft.assignee")} />
+        <SelectValue placeholder={t("taskPages.draft.assignee")}>
+          {draft.assignee && (
+            <>
+              <Face sender={draft.assignee} size={24} />
+              <span className="truncate">{draft.assignee.name}</span>
+            </>
+          )}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         {draft.people.map((one) => (

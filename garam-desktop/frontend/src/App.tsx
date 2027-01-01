@@ -60,6 +60,7 @@ import { SeatLinkDialog } from "./inbox/SeatLinkDialog";
 import { OrgBots } from "./bots/OrgBots";
 import { OrgHome } from "./orgs/OrgHome";
 import { OrgPeople } from "./orgs/OrgPeople";
+import { PageTasksFrame } from "./tasks/PageTasksFrame";
 import { TasksPage } from "./tasks/TasksPage";
 import { Teams, type TeamsPart } from "./teams/Teams";
 import { HeldFor } from "@garam/design/hooks/use-held";
@@ -69,6 +70,7 @@ import {
   consolePath,
   consoleScreens,
   useMakesProducts,
+  slackRow,
 } from "./settings/consoleScreens";
 import { useSkills } from "./skills/skillsPort";
 import { message } from "./lib/message";
@@ -128,7 +130,10 @@ import { Toast, type Undoable } from "./components/Toast";
 import { MessageToasts } from "./chat/MessageToasts";
 import { UpdateNotice } from "./computer/UpdateNotice";
 import { UnsavedDialog } from "./computer/UnsavedDialog";
-import type { SeatLink } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import {
+  type Link,
+  LinkScreen,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { useLinkOpening } from "./menu/useLinkOpening";
 import { UpdatesProvider } from "./computer/updates";
 
@@ -449,9 +454,10 @@ function Screens({ core }: { core: Core }) {
     [onOpenChat],
   );
   // A garam:// address opens the Inbox, at the request it names where
-  // that is the person's, and does nothing else (ADR-0426). It waits out a sign-in and the making of a bot, the
-  // first one included.
-  const [linked, setLinked] = useState<SeatLink>();
+  // that is the person's (ADR-0426), or Settings at their own Slack
+  // account (ADR-0489), and does nothing else. It waits out a sign-in
+  // and the making of a bot, the first one included.
+  const [linked, setLinked] = useState<Link>();
   // The applications to review are rows of the Inbox that wait.
   const review = () => setView("inbox");
   useLinkOpening(
@@ -459,6 +465,11 @@ function Screens({ core }: { core: Core }) {
     signingIn || view === "new" || shown === "first",
     (link) => {
       moved();
+      if (link.screen === LinkScreen.LinkSlack) {
+        openConnectors();
+        setSought(slackRow(link.organization));
+        return;
+      }
       setLinked(link);
       setView("inbox");
     },
@@ -1216,6 +1227,17 @@ function Screens({ core }: { core: Core }) {
                       openLink={core.openLink}
                       offerViews={offerViews}
                       offerCommands={offerCommands}
+                      taskFrame={(of) => (
+                        <PageTasksFrame
+                          {...of}
+                          open={(org, task) =>
+                            enter(screenOf("tasks", org || screenOrg?.id), {
+                              drill: true,
+                              task,
+                            })
+                          }
+                        />
+                      )}
                       account={person?.id}
                       accountFailure={
                         personFailure && t("shell.readPersonFailed")

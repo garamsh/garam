@@ -278,6 +278,13 @@ an organization's task made from a message only this PC keeps, which
 names none. A personal task is found again by its `origin`; for an
 organization's, this PC keeps the message and the task's ID, never a
 title, and one it could not keep is said.
+A page makes a task in the same window, from `/task`, from selected
+words and from a comment, with the page as a link and the place as the
+`origin`, `page/<page>` or `comment/<page>/<comment>`. The body holds a
+line that names the task by its ID alone, and "Tasks of this document"
+under it lists the tasks that link the page and that the reader is in.
+A line and a row open the task's screen; a line whose task the reader
+may not read says that alone. No body holds a question.
 An automation's form, on This computer and on a bot's profile, has "When a
 request comes in" beside its schedules
 ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)):
@@ -420,11 +427,7 @@ A space's tasks reach the shared screens through one port of the core's,
 of one shape for both spaces: the personal tasks from this PC's pages, an
 organization's through the public API, each call ended within a bound
 time and answered with status 0 past it, when the call is cancelled, and
-a refusal with the status and code the server gave. A task asked for that
-got no answer may have been made, and its draft says so, kept as sent
-before the call goes. A page under the draft's page that was made as the
-draft says and that no line names is taken as its task, looked for as the
-page is opened and before it is sent again. A page search
+a refusal with the status and code the server gave. A page search
 leaves tasks out, and a listing without tasks leaves out the pages under
 them too. A task and a reply not yet sent, and the cards of a chat, are
 kept on this PC by organization, sealed as the personal Cowork's pages
@@ -1660,9 +1663,12 @@ developer-mode on|off` under a polkit action of its own, which asks
   daemon again after the restart and says so where it still runs in
   developer mode because `daemon.env` gives the flag.
 - A web page opens a seat request with
-  `garam://inbox/seat/<organization>/<request id>`, which the packages
-  register. The app shows the Inbox, with the request selected where it
-  is one that waits for the person, and does nothing else; an address
+  `garam://inbox/seat/<organization>/<request id>`, and the person's own
+  Slack account with `garam://settings/slack/<organization>`
+  ([ADR-0489](./adr/0489-a-web-page-opens-the-slack-row-of-the-desktops-settings-by-a-second-garam-address-that-only-moves-the-screen.md)).
+  The packages register the scheme. The app shows the Inbox, with the
+  request selected where it is one that waits for the person, or
+  Settings, Connectors, at that row, and does nothing else; an address
   of another shape does nothing. It
   waits while a sign-in, a new bot or the first bot's screen is up, a
   dialog is open, a typed field holds its text or the caret is in an
@@ -1731,6 +1737,23 @@ developer-mode on|off` under a polkit action of its own, which asks
   with it. The way out is the person's choice to sign in again, which is
   taken of such a disk alone and puts it aside for a new one. A disk put
   aside is removed by the person alone.
+- **A filling disk stops the bots before it stops their Linux**
+  (ADR-0477). The program that holds the Linux watches the room of the
+  Mac's disk and tells the daemon in it. Below 10 GiB the daemon starts
+  no command. Below 5 GiB it holds every bot stopped, and the Linux and
+  its daemon stay up, so the bots are still listed. Below 2 GiB the
+  Linux is ended in order. What was stopped starts by itself once more
+  than 10 GiB is free, and a bot its person stopped stays stopped. A
+  mark beside the disks keeps which of the two is stopped, across a
+  restart of the app or the Mac. A new start of the daemon may assign
+  its bots for the moment before the room is told to it.
+- **The disk of the work is made larger and never smaller**
+  (ADR-0477). The person picks one of the sizes offered, each larger
+  than the disk and no larger than the room free on the Mac. The app
+  ends the Linux, lengthens the file in one step and starts the Linux,
+  which grows its file system as it mounts the disk. An app or a Mac
+  that goes off between leaves a disk that is whole at either size. A
+  disk the Linux has yet to make is not lengthened.
 - **Removing all of that Linux removes the bots first.** A mark is kept
   before anything is removed, and until the removal ended the app sets
   nothing up and the holder starts nothing. The person's bots are deleted

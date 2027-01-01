@@ -412,7 +412,7 @@ export interface paths {
          *     `urn:ietf:params:oauth:grant-type:token-exchange` is RFC 8693's exchange (ADR-0141). The `subject_token` is the access token of a live CLI session, named by `subject_token_type` `urn:ietf:params:oauth:token-type:access_token`, and the exchange answers an RS256 JWT for the one service named by `audience`, `policy` or `codehub`. The JWT carries `iss`, `sub` (the user's GRN), `aud`, `iat`, `exp`, `jti` and `sid`, the id of the session it was exchanged from. It lives at most 300 seconds and no longer than the session does, and `expires_in` says how long. The exchange reads the session by its token, so a refresh token, an ID token, a browser session's cookie and a machine token each answer `invalid_grant`, as does a session revoked or expired. An `audience` outside the list answers `invalid_target`. Without an `actor_token` the form takes no `scope` or `resource`.
          *     **A desktop's exchange for a bot** (garam-server ADR-0362 decision 4, ADR-0372) adds an `actor_token` of `actor_token_type` `urn:ietf:params:oauth:token-type:jwt`. The `subject_token` is then the access token of a native client's session bound to a key (ADR-0370), and the `actor_token` is a bot assertion the desktop signed with that same session key: an ES256 JWT whose header has `typ` `bot-assertion+jwt` and carries that key as `jwk`, and whose claims are `sub` (the bot's GRN), `aud` (the token endpoint's URL), `iat`, `exp` (at most 60 seconds after `iat`), a `jti` and `cnf` holding the public `jwk` the delegated token is to be bound to. The request names one `audience`, and as RFC 8693's `scope` the action names asked for, at least one, and no `resource`. The answer is an RS256 JWT of `sub`, the person who owns the bot's record and not whoever the request names, `act.sub`, the bot's GRN, `aud`, `scope`, `client_id`, the client the session was opened for, `cnf.jkt`, the RFC 7638 thumbprint of the assertion's `cnf.jwk`, `iat`, `exp`, `jti` and `sid`. It lives at most 600 seconds and no longer than the session does.
          *     Each of these answers `invalid_grant` and issues nothing: a subject token whose session is bound to no key; an assertion signed by another key than the session's, malformed, lapsed, older than 60 seconds, naming another audience or carrying a `cnf.jwk` that is not a public P-256 key; an assertion whose `jti` garam has seen, so that a replay of the same request is refused; and a bot the session's person does not own, one under no organization, whose owner no record names yet, and one whose registration is not active. An `actor_token` of another `actor_token_type`, a missing `scope`, and an `actor_token_type` without an `actor_token` answer `invalid_request`, as does a `scope` of more than 32 names, a repeated name, or a name that is no action of the audience's service in garam's catalogue. The scope only names what is asked: what the bot may do is decided when the token is used, by the policy service, for the owner and the bot both.
-         *     **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is any of `iam:document.read`, `iam:document.write`, `iam:task.read` and `iam:task.write`, the last two for the errand's own task alone (ADR-0475, garam-server ADR-0467 decision 8). The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other. Of the operations on a task those are `getTask`, `listTaskMoves`, `moveTask`, `listTaskQuestions`, `listTaskComments` and `commentTask`, on the errand's task.
+         *     **`errand`** makes it a token for one run of an errand (garam-server ADR-0395 decision 12): the bot is a personal one, the `audience` is the issuer's own URL, and the scope is any of `iam:document.read`, `iam:document.write`, `iam:task.read` and `iam:task.write`, the last two for the errand's own task alone (ADR-0475, garam-server ADR-0467 decision 8). The JWT also carries `errand` and `run`, the number of the errand's last run. `invalid_grant` answers an errand that is not the person's or not that bot's, one that is not `working`, and a session or a `cnf.jwk` other than those that took the run. The token is presented under the `DPoP` scheme with a proof of its key, and reaches the routes garam-server ADR-0395 decision 13 lists and no other. Of the operations on a task those are `getTask`, `listTaskMoves`, `moveTask`, `listTaskQuestions`, `listTaskComments` and `commentTask`, on the errand's task. The run's own word is reached too: `askMyOwner` and `handBackToMyOwner` with `iam:task.write`, and `keepMyErrandRun`, which needs no scope of its own.
          *     **`bot_run`** is a claim the assertion may carry: the ID of the run of an organization's bot the token is for, as `beginBotRun` answered it (ADR-0481 decision 18). The JWT then carries `bot_run` too, for whatever audience, and it is part of its contract: a service that is shown it sends it with its question to the policy service. A run that is not that bot's, not of that session or has ended is `invalid_grant` with the `reason` `bot.run_over`, and no token without the claim is given in its place. An assertion without it is answered a token without it, until the session began a run; from then on one of a bot of an organization is `invalid_grant` with `bot.no_run`. For an `audience` whose service is not registered as sending the run, a run of the kind `given`, `automation` or `wait` is `invalid_target`. An assertion with `bot_run` and a request with `errand` is `invalid_request`: no token has both.
          */
         post: operations["requestIssuerToken"];
@@ -4836,10 +4836,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
-         * @description Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot whose place is not known to carry interface 1 release 0.18.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
+         * Ask that a bot someone stopped, or whose workspace its place stopped on its own, run again. Requires `iam:bot.place` on the bot's instance.
+         * @description Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. The same word runs a bot again that `stopBotWorkspace` stopped (interface 1's PAUSE-1, garam-bot ADR 0154), which takes the messages that waited for it; the time written is then later than the stop's. Taken only for such a bot, and while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot whose place is not known to carry interface 1 release 0.18.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
          */
         post: operations["startBotWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a bot and its workspace at its place, keeping its files, until someone starts it. Requires `iam:bot.place` on the bot's instance.
+         * @description Writes the time of the call as the bot's `spec.workspaceStop` (interface 1's PAUSE-1, garam-bot ADR 0154), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. Once its place reads the word the bot takes no new work, its task in hand goes on up to the limit its place has for one, and then its workspace stops with its files kept. The bot's availability reason is then `Paused`. No message, automation or restart of the place's connector runs it again: `startBotWorkspace` does, and the messages that came meanwhile wait for it. A bot that is stopped already stays so, and nothing is written. A bot whose place is not known to carry interface 1 release 0.20.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written: the bot runs on. A bot of another organization and one that does not exist are both 404. Authorized as `startBotWorkspace`.
+         */
+        post: operations["stopBotWorkspace"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14112,6 +14132,8 @@ export interface components {
             scopes: string[];
             /** @description Whether the service is asked for every permission it has, whatever the organization's bots go on to use; a screen says so before a connection is made. Absent means the scopes are what is asked. */
             everyScope?: boolean;
+            /** @description Whether the permissions are chosen on the service's own page and what is chosen there holds for everyone of the account there; a screen says so before a connection is made. Absent means it does not. */
+            chosenThereForEveryone?: boolean;
             /** @description The hosts a gateway sends the connection's access token to; none where `tools` is true. */
             hosts: string[];
             /** @description Whether garam calls the service itself and gives a gateway no token; absent means it does not. */
@@ -17480,6 +17502,8 @@ export interface components {
              * @enum {string}
              */
             standing: "in_org" | "out_of_org" | "unknown";
+            /** @description Whether it is a person who deleted their account, whom a screen names as one who left. Absent means not. A screen does not infer it from an empty `name`, which a person who set none has too. */
+            deleted?: boolean;
         };
         /** @description The move, comment, question, card, mail, request, event or company matter a row is of. */
         InboxSubject: {
@@ -18048,7 +18072,7 @@ export interface components {
             org: string;
             /** @description The ID of the task's page, which is the task's ID where the task is no page (ADR-0475 decision 21). */
             page: string;
-            /** @description The task's ID; absent from a garam of before. */
+            /** @description The task's ID, on a task's errand alone; absent from the errand of a page, and from a garam of before. */
             task?: string;
             /** @description The personal bot's GRN. */
             bot: string;
@@ -27321,7 +27345,37 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The word is written; the place starts the workspace when it reads it. */
+            /** @description The word is written; the place runs the bot and starts its workspace when it reads it. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    stopBotWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The bot's declaration identifier (the last GRN segment). */
+                bot: components["parameters"]["botDeclaration"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The word is written, or stood already; the place stops the bot when it reads it. */
             204: {
                 headers: {
                     [name: string]: unknown;

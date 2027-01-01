@@ -10,6 +10,7 @@ import '../host/bot_look.dart';
 import '../host/host_port.dart';
 import '../inbox/inbox_port.dart';
 import '../inbox/inbox_sections.dart';
+import '../inbox/sender_name.dart';
 import '../l10n/app_localizations.dart';
 import '../seats/seat_rows.dart';
 import '../tasks/tasks_port.dart';
@@ -56,6 +57,7 @@ class InboxLineRow extends StatelessWidget {
       );
     }
     final from = head.from;
+    final fromName = from?.called(words) ?? '';
     final others = {for (final row in line.rows) ?row.from?.id}
       ..remove(from?.id);
     return HomeRow(
@@ -66,14 +68,14 @@ class InboxLineRow extends StatelessWidget {
           state: null,
           size: HomeMeasures.rowFace,
         ),
-        _ => InitialAvatar(from.name, size: HomeMeasures.rowFace),
+        _ => InitialAvatar(fromName, size: HomeMeasures.rowFace),
       },
       title: title,
       from: from == null
           ? ''
           : others.isEmpty
-          ? from.name
-          : words.andOthers(from.name, others.length),
+          ? fromName
+          : words.andOthers(fromName, others.length),
       space: switch (head.orgName) {
         final name? => Organization(name),
         null when from?.bot ?? false => const Personal(),

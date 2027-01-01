@@ -55,9 +55,9 @@ func (c *adapterConnector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.Copy(conn, adapter)
 }
 
-// runWithAnInbox runs a process of one Bot on p, whose tasks are the files of the inbox answered, and answers how
-// to end it as SIGTERM does.
-func runWithAnInbox(t *testing.T, p *adapterPlace, wait time.Duration) (inbox string, stop func() error) {
+// runWithAnInbox runs a process of one Bot on p, whose tasks are the files of inbox, and answers how to end it as
+// SIGTERM does.
+func runWithAnInbox(t *testing.T, p *adapterPlace, inbox string, wait time.Duration) (stop func() error) {
 	t.Helper()
 	server := httptest.NewTLSServer(&adapterConnector{p: p})
 	t.Cleanup(server.Close)
@@ -68,7 +68,7 @@ func runWithAnInbox(t *testing.T, p *adapterPlace, wait time.Duration) (inbox st
 	writeFile(t, credential, "a credential the stand-in does not check")
 	o := options(f)
 	o.ConnectorURL, o.ConnectorTrustFile, o.WorkspaceCredentialFile = server.URL, trust, credential
-	o.InboxDir, o.TaskWait = t.TempDir(), wait
+	o.InboxDir, o.TaskWait = inbox, wait
 	stop = runInBackground(t, o)
 	require.Eventually(t, func() bool {
 		if _, err := os.Stat(f.status); err != nil {
@@ -77,7 +77,7 @@ func runWithAnInbox(t *testing.T, p *adapterPlace, wait time.Duration) (inbox st
 		status := readStatus(t, f.status)
 		return status.Workspace != nil && !status.Workspace.TokensWrittenAt.IsZero() && status.Session.State == agent.SessionIdle
 	}, 10*time.Second, 5*time.Millisecond, "the bot waits for a message")
-	return o.InboxDir, stop
+	return stop
 }
 
 // ending ends the process and has its end come on the channel answered.
@@ -123,7 +123,8 @@ func waiting(t *testing.T, inbox string) []string {
 // next process (bot ADR 0154).
 func TestRun_EndsOnceItsTaskInHandHasEndedAndTakesNoOther(t *testing.T) {
 	p := startAdapter(t)
-	inbox, stop := runWithAnInbox(t, p, time.Minute)
+	inbox := t.TempDir()
+	stop := runWithAnInbox(t, p, inbox, time.Minute)
 	give(t, inbox, "1", agentfake.HoldText)
 	require.Eventually(t, taskRunning(p, "1"), 10*time.Second, 5*time.Millisecond)
 
@@ -135,12 +136,18 @@ func TestRun_EndsOnceItsTaskInHandHasEndedAndTakesNoOther(t *testing.T) {
 	require.NoError(t, soon(t, ended), "its task has ended")
 	assert.Equal(t, []string{"2"}, waiting(t, inbox), "the ended task's message is done with, and the other waits")
 	assert.False(t, taskRunning(p, "2")())
+
+	next := runWithAnInbox(t, p, inbox, time.Minute)
+	require.Eventually(t, func() bool { return len(waiting(t, inbox)) == 0 }, 10*time.Second, 5*time.Millisecond,
+		"the next process takes it")
+	require.NoError(t, soon(t, ending(next)))
 }
 
 // A task that goes on for longer than the process may wait is left to run, and its message stays in the inbox.
 func TestRun_LeavesATaskThatOutlastsItsWait(t *testing.T) {
 	p := startAdapter(t)
-	inbox, stop := runWithAnInbox(t, p, 200*time.Millisecond)
+	inbox := t.TempDir()
+	stop := runWithAnInbox(t, p, inbox, 200*time.Millisecond)
 	give(t, inbox, "1", agentfake.HoldText)
 	require.Eventually(t, taskRunning(p, "1"), 10*time.Second, 5*time.Millisecond)
 
@@ -152,7 +159,8 @@ func TestRun_LeavesATaskThatOutlastsItsWait(t *testing.T) {
 // A process with no task in hand ends at once, whatever it may wait.
 func TestRun_EndsAtOnceWithNoTaskInHand(t *testing.T) {
 	p := startAdapter(t)
-	inbox, stop := runWithAnInbox(t, p, time.Hour)
+	inbox := t.TempDir()
+	stop := runWithAnInbox(t, p, inbox, time.Hour)
 	give(t, inbox, "1", "hello")
 	require.Eventually(t, func() bool { return len(waiting(t, inbox)) == 0 }, 10*time.Second, 5*time.Millisecond, "the task ends")
 

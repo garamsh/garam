@@ -36,7 +36,6 @@ import (
 	"time"
 
 	"github.com/garamsh/sluice/egressapi"
-	"github.com/garamsh/sluice/sealed"
 
 	"github.com/garamsh/garam/bot/api/egresssocket"
 	"github.com/garamsh/garam/garam-desktop/internal/bridge"
@@ -473,7 +472,8 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 		}
 	}
 	grants, addresses := grantsOf(table), addressesOf(table)
-	if err := g.mayGive(ctx, grants, addresses); err != nil {
+	table, err = g.mayGive(ctx, table, grants, addresses)
+	if err != nil {
 		return nil, g.withheld(ctx, grants, err)
 	}
 	if err := errors.Join(g.willHold(grantedFile, grants), g.willHold(addressesFile, addresses)); err != nil {
@@ -704,11 +704,6 @@ func missingWord(why secret.Missing) string {
 // secret is s, in w, nil for a workspace not made yet: the gateway's own
 // check refuses s alone, or w would go past MaxHosts or MaxBindings.
 func copyFits(w *egressapi.Workspace, c secret.Copy, s egressapi.Secret) error {
-	for _, site := range c.Binding.Sites {
-		if _, err := egressapi.ParseDestination(site); err != nil {
-			return ErrSite
-		}
-	}
 	alone := egressapi.Table{Secrets: []egressapi.Secret{s}, Workspaces: []egressapi.Workspace{}}
 	if _, err := alone.Check(); err != nil {
 		return errorx.Wrap(ErrRefused, unquoted(err.Error()))
@@ -794,14 +789,19 @@ func appFits(w *egressapi.Workspace, a App) bool {
 }
 
 // sealedSecret is c as the gateway's secret: an HTTP secret put in as
-// it is, as a cloud's key below its path, or a model key with its LLM settings, its value sealed to key
-// under every other field of it. The owner's limit of a day is the
-// app's to hold (ADR-0444), so the gateway is given none. The seal
-// binds no address.
+// it is, a cloud's key, or a model key with its LLM settings, its value
+// sealed to key under every field of it that a seal binds. An HTTP
+// secret is put in wherever a request of the bot's holds its stand-in in
+// a header, as the owner names its sites and no header (sluice ADR
+// 0036). A cloud's key is put in below its path, and only as the bearer
+// of Authorization, which is how the engine sends it. The owner's limit
+// of a day is the app's to hold (ADR-0444), so the gateway is given
+// none. The seal binds no address.
 func sealedSecret(key egressapi.Key, c secret.Copy, addresses func(host string) []string) (egressapi.Secret, error) {
-	s := egressapi.Secret{SecretRef: egressapi.SecretRef{Caller: Caller, Name: c.Binding.Gateway}, Hosts: slices.Clone(c.Binding.Sites), KeyID: key.ID}
+	s := egressapi.Secret{SecretRef: egressapi.SecretRef{Caller: Caller, Name: c.Binding.Gateway}, Hosts: slices.Clone(c.Binding.Sites)}
 	if c.LLM != nil && c.LLM.Direct != nil {
 		s.PathPrefix = c.LLM.Direct.PathPrefix
+		s.Header = &egressapi.Header{Name: "Authorization", Scheme: "Bearer"}
 	} else if c.LLM != nil {
 		models := slices.Clone(c.LLM.AllowedModels)
 		slices.Sort(models)
@@ -812,16 +812,21 @@ func sealedSecret(key egressapi.Key, c secret.Copy, addresses func(host string) 
 			host, _, _ := strings.Cut(site, ":")
 			s.Addresses = addHosts(s.Addresses, addresses(host))
 		}
+	} else {
+		s.Anywhere = true
 	}
-	info, err := s.Fields().Info(sealed.ValueLabel)
-	if err != nil {
-		return egressapi.Secret{}, errorx.Wrap(ErrRefused, err.Error())
+	// Before the seal, which refuses one too and in the gateway's
+	// words.
+	for _, site := range c.Binding.Sites {
+		if _, err := egressapi.ParseDestination(site); err != nil {
+			return egressapi.Secret{}, ErrSite
+		}
 	}
-	s.Sealed, err = sealed.Seal(key.PublicKey, info, []byte(c.Value))
+	sealedOne, err := s.Seal(key.PublicKey, egressapi.Value(c.Value), "")
 	if err != nil {
 		return egressapi.Secret{}, errorx.Wrap(ErrRefused, "seal "+c.Binding.Gateway+": "+err.Error())
 	}
-	return s, nil
+	return sealedOne, nil
 }
 
 // botFileSuffixes end the names of the files egresssocket names for a

@@ -156,6 +156,46 @@ test("keeps the upper menu and the screen shown where another organization is ch
   expect(row("Cowork").getAttribute("aria-current")).toBeNull();
 });
 
+test("opens the new organization's tasks on switching from the other's", async () => {
+  const task = (org: string, title: string) => ({
+    org,
+    orgName: org,
+    id: title,
+    title,
+    status: "todo",
+    stage: "doing",
+    assignee: { id: "grn:acme/iam/bot/jin", name: "Jin", bot: true },
+    requestedBy: { id: "grn:user:sam", name: "Sam", bot: false },
+    links: [],
+    moves: [],
+    version: 1,
+    last: {
+      id: "m",
+      move: "assign",
+      at: "2026-12-20T09:00:00Z",
+      status: "todo",
+    },
+  });
+  vi.spyOn(workTaskCalls, "list").mockImplementation((async (
+    done: boolean,
+  ) => ({
+    tasks: done ? [] : [task("o1", "Of Acme"), task("o2", "Of Globex")],
+    orgs: [],
+    orgsUnread: false,
+    moving: false,
+    more: false,
+  })) as never);
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+  toMenu("Tasks");
+  const main = () => within(screen.getByRole("main"));
+  expect(await main().findByText("Of Acme")).toBeDefined();
+
+  toOrg("Globex");
+
+  expect(await main().findByText("Of Globex")).toBeDefined();
+  expect(main().queryByText("Of Acme")).toBeNull();
+});
+
 test("opens a screen of the person's own without changing the chosen organization", async () => {
   const chooseOrganization = vi.fn(async () => {});
   await show(stubCore({ ...organizationsOf(orgs, "o1"), chooseOrganization }));

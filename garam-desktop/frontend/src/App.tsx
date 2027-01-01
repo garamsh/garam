@@ -879,15 +879,19 @@ function Screens({ core }: { core: Core }) {
                     <SpaceMenu
                       orgs={orgs}
                       org={org}
-                      // The screen shown stays; the organization's home
+                      // The screen shown stays, but the tasks, which open
+                      // on the chosen one's list; the organization's home
                       // opens from its name.
                       choose={(id) =>
-                        leave(
-                          () =>
-                            void core
-                              .chooseOrganization(id)
-                              .then(readOrganizations, readOrganizations),
-                        )
+                        leave(() => {
+                          if (shown === "tasks") {
+                            setOpenedTask(undefined);
+                            setAt(id);
+                          }
+                          void core
+                            .chooseOrganization(id)
+                            .then(readOrganizations, readOrganizations);
+                        })
                       }
                       listOpened={() => void readOrganizations()}
                       join={() =>

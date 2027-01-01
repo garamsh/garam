@@ -18,8 +18,8 @@ again. It links to no PC, and says so on Home and Chat.
   the name a person reads is `garam`. It is built for the iPhone alone,
   not the iPad.
 - **Folders by subject under `lib/`**: `app`, `home`, `chat`, `cowork`,
-  `auth`, `settings`, `host`, `design`, and `l10n` for the Korean and
-  English words.
+  `auth`, `settings`, `host`, `tasks`, `inbox`, `api`, `design`, and
+  `l10n` for the Korean and English words.
 - **Every screen reaches a PC's data through one port,**
   `HostPort` (`lib/host/`). `lib/main.dart` is the composition site and
   gives it the implementation of a phone that no PC has approved, or in
@@ -429,10 +429,21 @@ again. It links to no PC, and says so on Home and Chat.
   build for Android, an unsigned one for iPhone and pictures from an
   iPhone simulator. It runs what the app seals with on an Android 11
   emulator and in the simulator. It keeps pictures and no build.
-- **Decided, not built: the phone has an Inbox and tasks**
+- **The Inbox and tasks are garam's, read over the session the person
+  signed in with**
   ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)),
-  by the same operations and rows as the desktop. The web has neither.
-
+  by the same operations and rows as the desktop. `InboxPort`
+  (`lib/inbox/`) reads `listMyInbox` and marks rows read, `TasksPort`
+  (`lib/tasks/`) reads and writes tasks, and `lib/api/` is what both ask
+  through. Nothing read is kept on the phone, and neither a log nor an
+  error holds an ID or a word of it. The web has neither.
+- **A list is read a page at a time,** the next once its end is in
+  sight, and again when the app returns to the front, when Home is
+  chosen and when a screen over it closes. Nothing asks by the clock.
+- **Nothing is not the same as not there.** A server that answers 404,
+  and an organization it answers as unavailable, are said to have none
+  yet; one that answers slowly is named; and a list that cannot be read
+  says so, over what the PC holds.
 - **What it encrypts with is listed in
   [mobile-cryptography.md](./mobile-cryptography.md).**
 - **Licences are read from Flutter's `LicenseRegistry`.** Settings lists
@@ -442,16 +453,19 @@ again. It links to no PC, and says so on Home and Chat.
   with remote use.
 - **The icon and the launch screen are drawn in `icon/`**; the two
   systems' resources are made from those files.
-- **Tasks are read through their own port,** `TasksPort` (`lib/tasks/`),
-  since they are garam's and no PC's
-  ([ADR-0475](adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
-  A build with no `TasksPort` has no way to the task screens, which is
-  every release until a port that reads them from garam is composed.
-- **Home lists the person's turn:** what waits on them from the PC, and
-  every task the port says is in their turn, newest first. Work that
-  only runs is listed nowhere on it, as on the desktop's Inbox
+- **A build with no `TasksPort` has no way to the task screens,** and
+  one with no `InboxPort` lists no news. A release composes both
+  (`lib/main.dart`).
+- **Home lists the person's turn, then what else came**
   (ADR-0496, which [#4105](https://github.com/garamsh/garam/pull/4105)
-  records). Its header leads to every task.
+  records). The turn is what waits on the PCs, the Inbox's rows that are
+  the person's, and every task the port says is in their turn that no
+  row stands for, newest first. The rows of one thing are one line, but
+  two open questions are two. A line opens its task's question or its
+  organization's page, and opening it marks it read; a row of a kind the
+  build does not know draws its title alone and opens nothing. News is
+  counted only where every page was read. The header leads to every
+  task.
 - **A task with a question opens it** from its row: the buttons it came
   with, each by its kind and with its note, a box for other words, what
   it was answered with once it has an answer, and the titles of the

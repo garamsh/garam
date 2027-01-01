@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app/garam_app.dart';
 import 'auth/account.dart';
 import 'cowork/garam_cowork.dart';
+import 'inbox/garam_inbox.dart';
+import 'tasks/garam_tasks.dart';
 import 'auth/device_key.dart';
 import 'auth/first_run.dart';
 import 'auth/device_lock.dart';
@@ -50,6 +52,8 @@ void main() {
       devices: remoteBuilt ? phoneDevices(account.callApi) : null,
       cowork: GaramCowork((method, path) => account.callApi(method, path)),
       notices: push,
+      tasks: GaramTasks(account.callApi),
+      inbox: GaramInbox(account.callApi),
     ),
   );
 }

@@ -1,0 +1,173 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/api/garam_api.dart';
+import 'package:garam_mobile/inbox/garam_inbox.dart';
+import 'package:garam_mobile/inbox/inbox_port.dart';
+
+import 'fake_api.dart';
+
+Map<String, Object?> _row(
+  String id,
+  Map<String, Object?> of, {
+  String kind = 'task',
+  Map<String, Object?> more = const {},
+}) => {
+  'id': id,
+  'org': 'seum',
+  'orgName': '세움',
+  'at': '2027-01-01T05:00:00Z',
+  'kind': kind,
+  'link': 'grn:seum/iam/task/$id',
+  'of': of,
+  'turn': 'none',
+  'reply': 'none',
+  'preview': 'read',
+  'title': '제목 $id',
+  'read': false,
+  'done': false,
+  ...more,
+};
+
+Map<String, Object?> _page(List<Map<String, Object?>> rows, {String? next}) => {
+  'rows': rows,
+  'yours': 2,
+  'unread': 1,
+  'nextPageToken': ?next,
+};
+
+Future<InboxList> _first(GaramInbox inbox) => inbox.watch().first;
+
+void main() {
+  test('rows say what came, and an unknown one says nothing', () async {
+    final api = FakeApi()
+      ..answer(
+        'GET /v1/me/inbox',
+        _page([
+          _row('a', {'type': 'move', 'move': 'return'}),
+          _row('b', {'type': 'comment', 'mentioned': true}),
+          _row('c', {'type': 'request'}, kind: 'request'),
+          _row('d', {'type': 'move', 'move': 'assign'}, kind: 'slack'),
+          _row('e', {'type': 'dance'}),
+          _row(
+            'f',
+            {'type': 'move', 'move': 'assign'},
+            more: {'preview': 'hidden', 'turn': 'yours', 'outcome': {}},
+          ),
+        ]),
+      );
+    final list = await _first(GaramInbox(api.call));
+    expect(
+      [for (final row in list.rows) row.what],
+      [
+        InboxWhat.sentBack,
+        InboxWhat.mention,
+        InboxWhat.permission,
+        InboxWhat.unknown,
+        InboxWhat.unknown,
+        InboxWhat.assign,
+      ],
+    );
+    expect(list.rows.first.title, '제목 a');
+    // A title is drawn only where it was read.
+    expect(list.rows.last.title, '');
+    expect((list.rows.last.turn, list.rows.last.settled), (true, true));
+    expect(list.yours, 2);
+  });
+
+  test('a page is read when it is asked for, and no sooner', () async {
+    final api = FakeApi()
+      ..on['GET /v1/me/inbox'] = (path, _) {
+        final from = int.parse(path.queryParameters['pageToken'] ?? '0');
+        return (
+          200,
+          _page([
+            _row('$from', {'type': 'move', 'move': 'assign'}),
+          ], next: from < 2 ? '${from + 1}' : null),
+        );
+      };
+    final inbox = GaramInbox(api.call);
+    final lists = <InboxList>[];
+    final watching = inbox.watch().listen(lists.add);
+    addTearDown(watching.cancel);
+    await pumpEventQueue();
+    expect(api.asked, hasLength(1));
+    expect(api.asked.single.$2.queryParameters, {'pageSize': '20'});
+    expect((lists.last.rows.length, lists.last.more), (1, true));
+
+    await inbox.more();
+    await pumpEventQueue();
+    expect(api.asked, hasLength(3));
+    expect((lists.last.rows.length, lists.last.pages), (2, 2));
+
+    await inbox.more();
+    await pumpEventQueue();
+    expect((lists.last.rows.length, lists.last.more), (3, false));
+    final read = api.asked.length;
+    await inbox.more();
+    await pumpEventQueue();
+    expect(api.asked, hasLength(read), reason: 'nothing is left');
+  });
+
+  test('a server without the route is not an empty Inbox', () async {
+    final list = await _first(GaramInbox(FakeApi().call));
+    expect(list.gaps.absent, isTrue);
+  });
+
+  test('an organization not moved or slow is named', () async {
+    final api = FakeApi()
+      ..answer('GET /v1/me/inbox', {
+        ..._page(const []),
+        'orgs': [
+          {'org': 'a', 'name': '옮김 전', 'state': 'unavailable'},
+          {'org': 'b', 'name': '느림', 'state': 'slow'},
+          {'org': 'c', 'name': '읽음', 'state': 'read'},
+        ],
+      });
+    final gaps = (await _first(GaramInbox(api.call))).gaps;
+    expect(gaps.notYet, ['옮김 전']);
+    expect(gaps.slow, ['느림']);
+    expect(gaps.absent, isFalse);
+  });
+
+  test('a read that fails is an error, not an empty list', () async {
+    final api = FakeApi()..answer('GET /v1/me/inbox', const {}, 500);
+    await expectLater(
+      GaramInbox(api.call).watch().first,
+      throwsA(isA<ApiUnanswered>()),
+    );
+  });
+
+  test('rows are marked read by their ids', () async {
+    final api = FakeApi()..answer('POST /v1/me/inbox', const {}, 204);
+    await GaramInbox(api.call).markRead(['a', 'b']);
+    expect(api.asked.single.$3, {
+      'ids': ['a', 'b'],
+      'read': true,
+    });
+    await GaramInbox(api.call).markRead(const []);
+    expect(api.asked, hasLength(1));
+  });
+
+  test('neither the log nor an error holds an id or a word', () async {
+    final logs = keptLogs();
+    Future<(int, Map<String, Object?>)> down(
+      String method,
+      String path, [
+      Object? body,
+    ]) async => throw HttpException('secret-id 비밀 제목 $path $body');
+    await GaramInbox(down).markRead(['secret-id']);
+    Object? thrown;
+    try {
+      await ask(down, 'GET', apiPath(['orgs', 'secret-id']));
+    } on Exception catch (error) {
+      thrown = error;
+    }
+    expect(logs, isNotEmpty);
+    for (final said in [...logs, '$thrown']) {
+      expect(said, isNot(contains('secret-id')));
+      expect(said, isNot(contains('비밀')));
+    }
+    expect('${const ApiRefused(409, '비밀 제목')}', isNot(contains('비밀')));
+  });
+}

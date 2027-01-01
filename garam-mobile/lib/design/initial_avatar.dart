@@ -22,7 +22,8 @@ class InitialAvatar extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(color: palette.muted, shape: BoxShape.circle),
         child: Text(
-          name.characters.first,
+          // A name that did not come draws the circle alone.
+          name.characters.take(1).toString(),
           textScaler: TextScaler.noScaling,
           style: TextSpec(
             size: size * HomeMeasures.initialText,

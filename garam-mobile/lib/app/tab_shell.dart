@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../auth/lock_port.dart';
+import '../api/gaps.dart';
 import '../chat/chat_list_screen.dart';
 import '../chat/chat_screen.dart';
 import '../cowork/cowork_port.dart';
@@ -17,6 +18,9 @@ import '../devices/link_start_screen.dart';
 import '../home/home_screen.dart';
 import '../home/send_screen.dart';
 import '../host/host_port.dart';
+import '../inbox/inbox_port.dart';
+import '../inbox/inbox_sections.dart';
+import '../cowork/page_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../notices/notices_port.dart';
 import '../notices/notify_ask_screen.dart';
@@ -47,6 +51,7 @@ class TabShell extends StatefulWidget {
     this.devices,
     this.notices,
     this.tasks,
+    this.inbox,
   });
 
   final HostPort host;
@@ -56,6 +61,7 @@ class TabShell extends StatefulWidget {
   final DevicesPort? devices;
   final NoticesPort? notices;
   final TasksPort? tasks;
+  final InboxPort? inbox;
   final AppTab startTab;
   final DateTime Function() now;
 
@@ -79,6 +85,10 @@ class _TabShellState extends State<TabShell> {
       ?.watch()
       .asBroadcastStream();
   TaskList? _taskList;
+  late final Stream<InboxList>? _inboxes = widget.inbox
+      ?.watch()
+      .asBroadcastStream();
+  InboxList? _inboxList;
   StreamSubscription<Home>? _unlinked;
   AppLifecycleListener? _resumes;
 
@@ -102,6 +112,7 @@ class _TabShellState extends State<TabShell> {
       onResume: () {
         notices?.refresh();
         unawaited(_readChanges());
+        _readAgain();
       },
     );
     unawaited(_readChanges());
@@ -211,8 +222,15 @@ class _TabShellState extends State<TabShell> {
     super.dispose();
   }
 
+  /// What garam holds may have changed meanwhile.
+  void _readAgain() {
+    unawaited(widget.tasks?.refresh());
+    unawaited(widget.inbox?.refresh());
+  }
+
   /// Choosing the shown tab again goes back to its top.
   void _choose(AppTab tab) {
+    if (tab == AppTab.home) _readAgain();
     if (tab != _tab) {
       HapticFeedback.selectionClick();
       setState(() => _tab = tab);
@@ -276,9 +294,42 @@ class _TabShellState extends State<TabShell> {
     final link => () => _openLink(link),
   };
 
-  void _push(Widget screen) =>
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => screen));
+  /// What opens a line of the Inbox, which marks its rows read.
+  VoidCallback? _openLine(InboxLine line) {
+    final VoidCallback open;
+    final tasks = widget.tasks;
+    if (questionOf(line) case final task? when tasks != null) {
+      open = () =>
+          _push(QuestionScreen(tasks: tasks, task: task, now: widget.now));
+    } else if (pageOf(line) case final page?) {
+      open = () => _push(
+        PageScreen(
+          port: widget.cowork,
+          org: CoworkOrg(slug: page.org, name: page.orgName),
+          id: page.id,
+          now: widget.now,
+        ),
+      );
+    } else {
+      return null;
+    }
+    return () {
+      unawaited(
+        widget.inbox?.markRead([
+          for (final row in line.rows)
+            if (!row.read) row.id,
+        ]),
+      );
+      open();
+    };
+  }
+
+  /// Coming back, what was done on the screen shows.
+  Future<void> _push(Widget screen) async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => screen));
+    if (mounted) _readAgain();
+  }
 
   @override
   Widget build(BuildContext context) => StreamBuilder<Home>(
@@ -287,8 +338,37 @@ class _TabShellState extends State<TabShell> {
     builder: (context, snapshot) => _screens(context, _home = snapshot.data),
   );
 
-  Widget _screens(BuildContext context, Home? home) {
+  Widget _screens(BuildContext context, Home? home) => StreamBuilder<TaskList>(
+    stream: _tasks,
+    initialData: _taskList,
+    builder: (context, tasks) => StreamBuilder<InboxList>(
+      stream: _inboxes,
+      initialData: _inboxList,
+      builder: (context, inbox) {
+        // A read that failed keeps what was read before.
+        _taskList = tasks.data ?? _taskList;
+        _inboxList = inbox.data ?? _inboxList;
+        return _shell(
+          context,
+          home,
+          tasksUnread: tasks.hasError,
+          inboxUnread: inbox.hasError,
+        );
+      },
+    ),
+  );
+
+  Widget _shell(
+    BuildContext context,
+    Home? home, {
+    required bool tasksUnread,
+    required bool inboxUnread,
+  }) {
     final words = Words.of(context);
+    final mine = widget.tasks == null
+        ? const <TaskSummary>[]
+        : _taskList?.open.where((task) => task.inTurn).toList();
+    final news = widget.inbox == null ? const InboxList() : _inboxList;
     return StreamBuilder<ChatList>(
       stream: _chats,
       initialData: _latest,
@@ -319,36 +399,30 @@ class _TabShellState extends State<TabShell> {
                   child: IndexedStack(
                     index: _tab.index,
                     children: [
-                      StreamBuilder<TaskList>(
-                        stream: _tasks,
-                        initialData: _taskList,
-                        builder: (context, snapshot) => HomeScreen(
-                          home: home,
-                          host: widget.host,
-                          now: widget.now,
-                          scroll: _scrolls[AppTab.home]!,
-                          onOpenChat: _open,
-                          onOpenSend: _openSend,
-                          onLink: _relink,
-                          onOpenSettings: _openSettings,
-                          tasks: widget.tasks == null
-                              ? const []
-                              : (_taskList = snapshot.data)?.open
-                                    .where((task) => task.inTurn)
-                                    .toList(),
-                          tasksUnread: snapshot.hasError,
-                          onOpenTasks: switch (widget.tasks) {
-                            final tasks? => () => _openTasks(tasks),
-                            null => null,
-                          },
-                          onOpenTask: switch (widget.tasks) {
-                            final tasks? => (task) => _openQuestion(
-                              tasks,
-                              task,
-                            ),
-                            null => null,
-                          },
-                        ),
+                      HomeScreen(
+                        home: home,
+                        host: widget.host,
+                        now: widget.now,
+                        scroll: _scrolls[AppTab.home]!,
+                        onOpenChat: _open,
+                        onOpenSend: _openSend,
+                        onLink: _relink,
+                        onOpenSettings: _openSettings,
+                        tasks: mine,
+                        tasksUnread: tasksUnread,
+                        taskGaps: _taskList?.gaps ?? const Gaps(),
+                        onOpenTasks: switch (widget.tasks) {
+                          final tasks? => () => _openTasks(tasks),
+                          null => null,
+                        },
+                        onOpenTask: switch (widget.tasks) {
+                          final tasks? => (task) => _openQuestion(tasks, task),
+                          null => null,
+                        },
+                        inbox: news,
+                        inboxUnread: inboxUnread,
+                        onOpenLine: _openLine,
+                        onMoreNews: () => unawaited(widget.inbox?.more()),
                       ),
                       ChatListScreen(
                         chats: chats,
@@ -378,7 +452,7 @@ class _TabShellState extends State<TabShell> {
                 selected: _tab,
                 onChoose: _choose,
                 inset: _inset(context),
-                waiting: home is HostHome ? home.waiting ?? 0 : 0,
+                waiting: homeCount(home, news, mine, widget.now()) ?? 0,
               ),
             ),
           ),

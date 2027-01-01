@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../design/back_arrow.dart';
 import '../design/bot_avatar.dart';
+import '../design/choice_buttons.dart';
 import '../design/icons.dart';
 import '../design/initial_avatar.dart';
 import '../design/measures.dart';
@@ -47,6 +50,7 @@ class TaskListScreen extends StatefulWidget {
 
 class _TaskListScreenState extends State<TaskListScreen> {
   late final Stream<TaskList> _lists = widget.tasks.watch();
+  TaskList? _list;
   var _done = false;
   var _orgs = const <TaskOrg>[];
 
@@ -77,7 +81,7 @@ class _TaskListScreenState extends State<TaskListScreen> {
         child: StreamBuilder<TaskList>(
           stream: _lists,
           builder: (context, snapshot) {
-            final list = snapshot.data;
+            final list = _list = snapshot.data ?? _list;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -94,9 +98,29 @@ class _TaskListScreenState extends State<TaskListScreen> {
                       words.tasksDone(list.doneCount),
                     ],
                     chosen: _done ? 1 : 0,
-                    onChoose: (index) => setState(() => _done = index == 1),
+                    onChoose: _choose,
                   ),
-                  Expanded(child: _rows(_done ? list.done : list.open)),
+                  if (snapshot.hasError) _Line(words.tasksUnreadList),
+                  if (list.gaps.absent) _Line(words.notHereYet),
+                  if (list.gaps.notYet.isNotEmpty)
+                    _Line(words.notHereNames(list.gaps.notYet.join(', '))),
+                  if (list.gaps.slow.isNotEmpty)
+                    _Line(words.slowSources(list.gaps.slow.join(', '))),
+                  Expanded(child: _rows(list)),
+                ] else if (snapshot.hasError) ...[
+                  _Line(words.tasksUnreadList),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: NoticeMeasures.padding,
+                    ),
+                    child: ChoiceButtons([
+                      (
+                        label: words.retry,
+                        primary: false,
+                        onPressed: widget.tasks.refresh,
+                      ),
+                    ]),
+                  ),
                 ],
               ],
             );
@@ -106,25 +130,86 @@ class _TaskListScreenState extends State<TaskListScreen> {
     );
   }
 
-  /// One builder per row, so only what is in sight is drawn.
-  Widget _rows(List<TaskSummary> tasks) => tasks.isEmpty
-      ? Notice(Words.of(context).tasksNone)
-      : ListView.builder(
-          // Each side keeps its own place.
-          key: PageStorageKey(_done),
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.paddingOf(context).bottom,
-          ),
-          itemCount: tasks.length,
-          itemBuilder: (_, index) => _TaskRow(
-            tasks[index],
-            key: ValueKey(tasks[index].id),
-            now: widget.now,
-            onOpen: tasks[index].asks
-                ? () => widget.onOpen(tasks[index])
-                : null,
-          ),
-        );
+  /// The finished ones are read once they are looked at.
+  void _choose(int index) {
+    setState(() => _done = index == 1);
+    if (_done && (_list?.done.isEmpty ?? false)) {
+      unawaited(widget.tasks.more(done: true));
+    }
+  }
+
+  /// One builder per row, so only what is in sight is drawn, and a page
+  /// is read as the end of what is held comes into sight.
+  Widget _rows(TaskList list) {
+    final tasks = _done ? list.done : list.open;
+    final more = _done ? list.moreDone : list.moreOpen;
+    if (tasks.isEmpty && !more) {
+      return list.gaps.none
+          ? Notice(Words.of(context).tasksNone)
+          : const SizedBox.shrink();
+    }
+    return ListView.builder(
+      // Each side keeps its own place.
+      key: PageStorageKey(_done),
+      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+      itemCount: tasks.length + (more ? 1 : 0),
+      itemBuilder: (_, index) => index == tasks.length
+          ? _More(
+              key: ValueKey((_done, tasks.length)),
+              onMore: () => widget.tasks.more(done: _done),
+            )
+          : _TaskRow(
+              tasks[index],
+              key: ValueKey((tasks[index].org, tasks[index].id)),
+              now: widget.now,
+              onOpen: tasks[index].asks
+                  ? () => widget.onOpen(tasks[index])
+                  : null,
+            ),
+    );
+  }
+}
+
+/// Asks for the next page once it is near enough to be built.
+class _More extends StatefulWidget {
+  const _More({super.key, required this.onMore});
+
+  final Future<void> Function() onMore;
+
+  @override
+  State<_More> createState() => _MoreState();
+}
+
+class _MoreState extends State<_More> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(widget.onMore()),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(height: 1);
+}
+
+/// A line saying what is not shown.
+class _Line extends StatelessWidget {
+  const _Line(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: TaskMeasures.side,
+      vertical: ChatRowMeasures.markGap,
+    ),
+    child: Text(
+      text,
+      style: HomeMeasures.unknown.style(paletteOf(context).mutedForeground),
+    ),
+  );
 }
 
 class _Header extends StatelessWidget {

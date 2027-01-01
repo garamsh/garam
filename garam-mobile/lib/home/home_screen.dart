@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../api/gaps.dart';
 import '../chat/chat_row.dart';
 import '../devices/list_differs.dart';
 import '../design/bot_avatar.dart';
@@ -11,13 +12,32 @@ import '../design/notice.dart';
 import '../design/screen_header.dart';
 import '../design/theme.dart';
 import '../host/host_port.dart';
+import '../inbox/inbox_port.dart';
+import '../inbox/inbox_sections.dart';
 import '../l10n/app_localizations.dart';
 import '../tasks/tasks_port.dart';
 import 'entry_card.dart';
 import 'entry_row.dart';
+import 'inbox_line_row.dart';
 
-/// What waits for the owner: what their PCs hold and the tasks that
-/// are theirs (ADR-0496).
+/// How many wait for the person, or null where that is not known.
+int? homeCount(
+  Home? home,
+  InboxList? inbox,
+  List<TaskSummary>? tasks,
+  DateTime now,
+) {
+  final onPcs = switch (home) {
+    null => null,
+    HostHome(:final waiting) => waiting,
+    _ => 0,
+  };
+  return onPcs == null ? null : turnCount(onPcs, inbox, tasks ?? const [], now);
+}
+
+/// What waits for the owner: what their PCs hold, the tasks that are
+/// theirs and the Inbox's rows (ADR-0496), and under them what else
+/// came.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({
     super.key,
@@ -33,6 +53,11 @@ class HomeScreen extends StatelessWidget {
     this.tasksUnread = false,
     this.onOpenTasks,
     this.onOpenTask,
+    this.taskGaps = const Gaps(),
+    this.inbox = const InboxList(),
+    this.inboxUnread = false,
+    this.onOpenLine,
+    this.onMoreNews,
   });
 
   /// Null until the port has answered.
@@ -56,12 +81,28 @@ class HomeScreen extends StatelessWidget {
 
   /// Opens a task that [TaskSummary.asks].
   final ValueChanged<TaskSummary>? onOpenTask;
+  final Gaps taskGaps;
+
+  /// Null until it is read.
+  final InboxList? inbox;
+  final bool inboxUnread;
+
+  /// What opens a line, or null where nothing on the phone does.
+  final VoidCallback? Function(InboxLine line)? onOpenLine;
+
+  /// Reads the next page of the Inbox.
+  final VoidCallback? onMoreNews;
 
   @override
   Widget build(BuildContext context) {
     final words = Words.of(context);
     final home = this.home;
-    final waiting = home is HostHome ? home.waiting ?? 0 : 0;
+    final waiting = homeCount(home, inbox, tasks, now()) ?? 0;
+    final sections = sectionsOf(
+      inbox?.rows ?? const [],
+      tasks ?? const [],
+      now(),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -90,28 +131,47 @@ class HomeScreen extends StatelessWidget {
         Expanded(
           child: switch (home) {
             null => const SizedBox.shrink(),
-            // The tasks are garam's and need no PC.
-            NoHomeHost() when _noTasks => Notice(words.noHost),
-            OtherListHome() when _noTasks => Align(
+            // The tasks and the Inbox are garam's and need no PC.
+            NoHomeHost() when _nothing(sections) => Notice(words.noHost),
+            OtherListHome() when _nothing(sections) => Align(
               alignment: Alignment.topCenter,
               child: ListDiffers(onRelink: onLink),
             ),
             NoHomeHost() => _list(context, [
-              ..._turn(context, const []),
+              ..._turn(context, sections, const []),
               () => _Aside(words.noHost),
+              ..._news(context, sections),
             ]),
             OtherListHome() => _list(context, [
-              ..._turn(context, const []),
+              ..._turn(context, sections, const []),
               () => ListDiffers(onRelink: onLink),
+              ..._news(context, sections),
             ]),
-            HostHome() => _list(context, _hostRows(context, home)),
+            HostHome() => _list(context, _hostRows(context, sections, home)),
           },
         ),
       ],
     );
   }
 
-  bool get _noTasks => (tasks?.isEmpty ?? true) && !tasksUnread;
+  bool get _unread => tasksUnread || inboxUnread;
+
+  Gaps get _gaps {
+    final other = inbox?.gaps ?? const Gaps();
+    return Gaps(
+      absent: taskGaps.absent || other.absent,
+      notYet: {...taskGaps.notYet, ...other.notYet}.toList(),
+      slow: {...taskGaps.slow, ...other.slow}.toList(),
+    );
+  }
+
+  bool _nothing(Sections sections) =>
+      sections.yours.isEmpty &&
+      sections.tasks.isEmpty &&
+      sections.news.isEmpty &&
+      _gaps.none &&
+      !(inbox?.more ?? false) &&
+      !_unread;
 
   Widget _headerButton(
     BuildContext context,
@@ -128,7 +188,11 @@ class HomeScreen extends StatelessWidget {
     ),
   );
 
-  List<Widget Function()> _hostRows(BuildContext context, HostHome home) {
+  List<Widget Function()> _hostRows(
+    BuildContext context,
+    Sections sections,
+    HostHome home,
+  ) {
     final words = Words.of(context);
     final on = home.pcs.where((pc) => pc.on);
     final off = home.pcs.where((pc) => !pc.on);
@@ -136,7 +200,7 @@ class HomeScreen extends StatelessWidget {
       if (home.missing.isNotEmpty)
         () => _Aside(words.missingSources(home.missing.join(', '))),
       for (final name in home.lost) () => _Lost(name),
-      ..._turn(context, [
+      ..._turn(context, sections, [
         for (final pc in on)
           for (final entry in pc.entries) (pc, entry),
       ]),
@@ -145,30 +209,69 @@ class HomeScreen extends StatelessWidget {
           () => _Offline(pc),
           for (final entry in pc.entries) () => _entry(pc, entry),
         ],
-      if (home.waiting == 0 && (tasks?.isEmpty ?? false) && !tasksUnread)
+      if (home.waiting == 0 &&
+          tasks != null &&
+          inbox != null &&
+          sections.yours.isEmpty &&
+          sections.tasks.isEmpty &&
+          !_unread)
         () => const _NothingWaits(),
+      ..._news(context, sections),
     ];
   }
 
-  /// What waits on the PCs that are on, with each task before the first
-  /// of them that is older.
+  /// What else came, and what of garam could not be shown. The count is
+  /// said only where every page was read.
+  List<Widget Function()> _news(BuildContext context, Sections sections) {
+    final words = Words.of(context);
+    final gaps = _gaps;
+    final more = inbox?.more ?? false;
+    return [
+      if (sections.news.isNotEmpty || !gaps.none)
+        () => _Section(
+          words.news,
+          count: more || sections.news.isEmpty ? null : sections.news.length,
+        ),
+      if (gaps.absent) () => _Aside(words.notHereYet),
+      if (gaps.notYet.isNotEmpty)
+        () => _Aside(words.notHereNames(gaps.notYet.join(', '))),
+      if (gaps.slow.isNotEmpty)
+        () => _Aside(words.slowSources(gaps.slow.join(', '))),
+      for (final line in sections.news) () => _line(line),
+      if (more) () => _More(key: ValueKey(inbox!.pages), onMore: onMoreNews),
+    ];
+  }
+
+  Widget _line(InboxLine line) => InboxLineRow(
+    line,
+    key: ValueKey(line.key),
+    now: now,
+    onOpen: onOpenLine?.call(line),
+  );
+
+  /// What waits on the PCs that are on, with each thing of garam's that
+  /// waits before the first of them that is older.
   List<Widget Function()> _turn(
     BuildContext context,
+    Sections sections,
     List<(PcView, Entry)> entries,
   ) {
-    final mine = [...?tasks]..sort((a, b) => b.at.compareTo(a.at));
+    final mine = <(DateTime, Widget Function())>[
+      for (final line in sections.yours) (line.at, () => _line(line)),
+      for (final task in sections.tasks) (task.at, _task(context, task)),
+    ]..sort((a, b) => b.$1.compareTo(a.$1));
     var next = 0;
     final rows = <Widget Function()>[
-      if (tasksUnread) () => _Aside(Words.of(context).missingSources('garam')),
+      if (_unread) () => _Aside(Words.of(context).missingSources('garam')),
     ];
     for (final (pc, entry) in entries) {
-      while (next < mine.length && mine[next].at.isAfter(entry.at)) {
-        rows.add(_task(context, mine[next++]));
+      while (next < mine.length && mine[next].$1.isAfter(entry.at)) {
+        rows.add(mine[next++].$2);
       }
       rows.add(() => _entry(pc, entry));
     }
     while (next < mine.length) {
-      rows.add(_task(context, mine[next++]));
+      rows.add(mine[next++].$2);
     }
     return rows;
   }
@@ -240,6 +343,72 @@ class HomeScreen extends StatelessWidget {
       onOpenChat: _opening(entry.chatId),
     ),
   };
+}
+
+class _Section extends StatelessWidget {
+  const _Section(this.title, {required this.count});
+
+  final String title;
+
+  /// Null where it is not known.
+  final int? count;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = paletteOf(context);
+    return Semantics(
+      container: true,
+      header: true,
+      child: Container(
+        constraints: const BoxConstraints(
+          minHeight: HomeMeasures.sectionHeight,
+        ),
+        margin: EdgeInsets.only(
+          top: Theme.of(context).platform == TargetPlatform.iOS
+              ? HomeMeasures.sectionTopIos
+              : HomeMeasures.sectionTopAndroid,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: HomeMeasures.side),
+        child: Row(
+          spacing: HomeMeasures.sectionGap,
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: HomeMeasures.section.style(palette.foreground),
+              ),
+            ),
+            if (count case final count?)
+              Text(
+                '$count',
+                style: HomeMeasures.sectionCount.style(palette.mutedForeground),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks for the next page once it is near enough to be built.
+class _More extends StatefulWidget {
+  const _More({super.key, required this.onMore});
+
+  final VoidCallback? onMore;
+
+  @override
+  State<_More> createState() => _MoreState();
+}
+
+class _MoreState extends State<_More> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => widget.onMore?.call());
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(height: 1);
 }
 
 /// The line over what waited on a PC that is off.

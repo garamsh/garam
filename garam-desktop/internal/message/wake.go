@@ -50,6 +50,9 @@ type Woke struct {
 	// Given is the given work the line is of, where it is of one: the rest
 	// is empty then.
 	Given *GivenWork `json:"given,omitempty"`
+	// Workers is what a wake by the bot's own workers is for. Given is
+	// beside it where given work started them.
+	Workers *WokeWorkers `json:"workers,omitempty"`
 	// Stopped says the bot started on none of it, as the owner's stop
 	// switch is on. No kept line says it.
 	Stopped bool `json:"stopped,omitempty"`
@@ -127,6 +130,11 @@ type WakeEvent struct {
 	Made time.Time
 	// Isolation is a wait's (Wait).
 	Isolation string
+	// Beginner is who began the turn that made the wait.
+	Beginner Beginner
+	// Worker is the worker of Bot whose turn Ref ended, empty for every
+	// other event.
+	Worker string
 	// Pressed is a request the owner starts by a press, and Unfinished a
 	// held one whose turn did not end.
 	Pressed, Unfinished bool
@@ -643,6 +651,7 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 	m.Chain, m.Depth = deepest.Chain, deepest.Depth
 	// What the owner pressed has a turn to itself, and is their start.
 	m.ByItself, m.Wake, m.Marks = !named[0].event.Pressed, true, marks
+	m.Beginner = oneBeginner(named)
 	m.Woke = &Woke{Messages: messages, Tasks: tasks, Waits: len(ended), Names: s.shownNames(ctx, senders, names)}
 	// The hour's limit counts the senders a wake names, and a wake of
 	// waits alone names the bot. The owner is not counted, so a wake of

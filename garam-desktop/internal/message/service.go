@@ -25,6 +25,7 @@ type Participants interface {
 
 // Service is what the hub does with messages.
 type Service interface {
+	WorkerTurns
 	// Deciding runs f holding the lock every decision is made under, so f
 	// sends, approves and grants nothing through this Service.
 	Deciding(f func() error) error
@@ -473,7 +474,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	if told.Note != "" {
 		m.CardNote, m.Marks = told.Note, m.Marks|told.Marks
 	}
-	m.Wake, m.Woke = d.Wake, d.Woke
+	m.Wake, m.Woke, m.Beginner = d.Wake, d.Woke, d.Beginner
 	if m.Outside != "" {
 		m.Marks |= MarkOutside
 	}
@@ -558,12 +559,12 @@ func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
 		Kind: KindChat, Sender: d.Sender, Recipient: to, Body: first.Body,
 		Automation: first.Automation, Own: first.Own, Here: first.Here, Again: d.Again,
 		ForOrganization: first.ForOrganization, Card: first.Card, CardNote: first.CardNote, Pressed: first.Pressed,
-		Marks: first.Marks, Wake: first.Wake,
+		Marks: first.Marks, Wake: first.Wake, Beginner: first.Beginner,
 	}
 	if first.given() != nil {
 		// The run of given work has ended. The owner begins this one by a
 		// press, which lifts no mark.
-		next.Own, next.Pressed, next.Wake = true, true, false
+		next.Own, next.Pressed, next.Wake, next.Beginner = true, true, false, Beginner{}
 	}
 	return next, nil
 }

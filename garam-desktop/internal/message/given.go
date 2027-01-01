@@ -39,6 +39,9 @@ type GivenWork struct {
 	// Late says it waited so long that it goes before the owner's own
 	// words.
 	Late bool `json:"late,omitempty"`
+	// OnlyOwner says that garam answered that the bot's owner alone asked
+	// for it, and no other person or bot.
+	OnlyOwner bool `json:"onlyOwner,omitempty"`
 }
 
 // What a GivenWork is about.

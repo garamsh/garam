@@ -307,6 +307,13 @@ type Repository interface {
 	Watches(ctx context.Context, now time.Time) ([]Watch, error)
 	Watching(ctx context.Context, id, data string, seen time.Time) error
 	EndWatch(ctx context.Context, id, how string, now time.Time) error
+	// AddWorkerEvent keeps e to wake the worker's lead, once for a turn,
+	// and SeenWorker drops those of turns that no wake named yet.
+	AddWorkerEvent(ctx context.Context, e WorkerEvent) error
+	SeenWorker(ctx context.Context, bot string, turns []string) error
+	// WorkerWakes counts the wakes by workers in bot's chat since the
+	// owner last wrote in it.
+	WorkerWakes(ctx context.Context, bot, chat string) (int, error)
 	// DropWakeEvents forgets events that wake nobody.
 	DropWakeEvents(ctx context.Context, ids []int64) error
 	// AddWake keeps the wake m with its task, as the announcement of

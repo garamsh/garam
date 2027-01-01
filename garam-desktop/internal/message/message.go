@@ -172,6 +172,9 @@ type Message struct {
 	// Woke is what a wake's line counts and names, for a screen to say
 	// in the app's words; nil on every other message.
 	Woke *Woke `json:"woke,omitempty"`
+	// Beginner is who began what a wake is for, and empty on every other
+	// message, which says it itself (TurnStands).
+	Beginner Beginner `json:"-"`
 	// StatusOnly says a bot's letter only tells where things stand, so it
 	// wakes nobody (ADR-0450 decision 4).
 	StatusOnly bool `json:"-"`
@@ -299,6 +302,8 @@ type Draft struct {
 	// Wake is that of the message sent again: what was asked in a woken
 	// turn is run again as one.
 	Wake bool `json:"-"`
+	// Beginner is Message.Beginner, of the message sent again.
+	Beginner Beginner `json:"-"`
 	// Woke is what a wake that no event made, a meeting's start, was for.
 	Woke *Woke `json:"-"`
 	// Again is the owner's chat to Recipient this one sends again: the

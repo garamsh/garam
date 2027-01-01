@@ -220,16 +220,27 @@ func (s *service) PutObject(kind, name string, body []byte, pre Precondition, by
 	} else if s.otherwiseConfinedLocked(o) {
 		return v1alpha1.Entry{}, false, fmt.Errorf("%w: %w", ErrInvalidObject, errConfinedOtherwise)
 	}
+	lead, err := s.admitWorksForLocked(o)
+	if err != nil {
+		return v1alpha1.Entry{}, false, err
+	}
 	o.origin = v1alpha1.OriginAPI
 	homes := maps.Clone(s.homes)
 	s.put(o, old)
+	if !present && lead != "" {
+		s.worksFor[name] = lead
+	}
 	if err := s.saveLocked(); err != nil {
+		if !present && lead != "" {
+			delete(s.worksFor, name)
+		}
 		s.restore(o.key(), old)
 		s.homes = homes
 		return v1alpha1.Entry{}, false, err
 	}
 	s.writeStatus(o)
 	if kind == v1alpha1.KindBot {
+		s.followPauseLocked(old, o)
 		s.recordPutLocked(who, old, o)
 	}
 	return s.entry(o), !present, nil
@@ -256,23 +267,32 @@ func (s *service) DeleteObject(kind, name, owner string, pre Precondition, by ..
 	}
 	// Named before the delete, which forgets the identity of a Bot that deletes itself.
 	byBot := s.botNamedLocked(who.identity)
-	was, held := s.stops[name]
-	delete(s.objects, key)
+	gone := []*object{o}
+	stops := maps.Clone(s.stops)
 	if kind == v1alpha1.KindBot {
-		delete(s.stops, name)
+		// Those that work for it go with it, and before it (OBJ-13).
+		gone = append(s.workingForLocked(name), o)
+	}
+	for _, g := range gone {
+		delete(s.objects, g.key())
+		if g.kind == v1alpha1.KindBot {
+			delete(s.stops, g.name)
+		}
 	}
 	if err := s.saveLocked(); err != nil {
-		s.objects[key] = o
-		if held {
-			s.stops[name] = was
+		for _, g := range gone {
+			s.objects[g.key()] = g
 		}
+		s.stops = stops
 		return err
 	}
-	if kind == v1alpha1.KindBot {
-		s.forgetLocked(name)
-		s.recordChangeLocked(v1alpha1.BotChange{Bot: name, Change: v1alpha1.BotChangeDeleted, Owner: o.owner, UID: who.account, ByBot: byBot})
+	for _, g := range gone {
+		if g.kind == v1alpha1.KindBot {
+			s.forgetLocked(g.name)
+			s.recordChangeLocked(v1alpha1.BotChange{Bot: g.name, Change: v1alpha1.BotChangeDeleted, Owner: g.owner, UID: who.account, ByBot: byBot})
+		}
+		s.changed(v1alpha1.ChangeObject, g.key())
 	}
-	s.changed(v1alpha1.ChangeObject, key)
 	return nil
 }
 
@@ -327,5 +347,8 @@ func (s *service) setStopLocked(o *object, to stop, awaits string) error {
 		s.endBegunStepsLocked(o.name)
 	}
 	s.writeStatus(o)
+	if to == stopDone || was == stopDone {
+		s.followLocked(o.name)
+	}
 	return nil
 }

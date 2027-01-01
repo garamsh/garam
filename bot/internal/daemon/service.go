@@ -94,6 +94,8 @@ type Service interface {
 	// KeepsWorkspace reports whether a workspace of the Bot of the name and the identity uid may run on: the
 	// place holds the Bot and it is not stopped, or the place could not read which it holds.
 	KeepsWorkspace(name, uid string) bool
+	// WorkingFor names the Bots that work for the Bot name (interface 1's WORK-1).
+	WorkingFor(name string) []string
 	// EndForgottenMessages ends the messages whose records are to be removed and answers what is to be
 	// removed of them (MSG-13).
 	EndForgottenMessages(name string, ids []string) (Forgotten, error)
@@ -344,6 +346,8 @@ type service struct {
 	// declares with another confinement than theirs, which the place does not hold.
 	botConfined map[string]bool
 	withheld    map[string]bool
+	// worksFor is, by the name of each Bot that works for another, that other's identity.
+	worksFor map[string]string
 	// unread is set while the declarations directory could not be read at its last scan: a Bot that no object
 	// is of may be declared there, and nothing kept of it is dropped.
 	unread bool
@@ -500,6 +504,7 @@ func NewService(opts Options) (Service, error) {
 		botUIDs:       map[string]string{},
 		homes:         map[string]keptHome{},
 		botConfined:   map[string]bool{},
+		worksFor:      map[string]string{},
 		said:          map[string]saidIsolation{},
 		withheld:      map[string]bool{},
 		egress:        map[string]egressEntry{},
@@ -549,6 +554,9 @@ func (s *service) start() error {
 	for _, name := range kept.ConfinedBots {
 		s.botConfined[name] = true
 	}
+	if kept.WorksFor != nil {
+		s.worksFor = kept.WorksFor
+	}
 	if kept.Isolation != nil {
 		s.said = kept.Isolation
 	}
@@ -560,6 +568,7 @@ func (s *service) start() error {
 	dropped = s.scanDeclarationsLocked() || dropped
 	dropped = s.restoreObjectsLocked(kept.Objects) || dropped
 	dropped = s.restoreStoppedLocked(kept.Stopped, kept.Stopping) || dropped
+	dropped = s.settleSidesLocked() || dropped
 	dropped = s.restoreToolsLocked(kept.Tools) || dropped
 	// What an upgrade finds in the classes is kept at once, so that a class gone later takes no Bot's
 	// home with it.

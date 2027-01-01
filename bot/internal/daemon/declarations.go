@@ -28,6 +28,7 @@ func (s *service) Rescan() {
 	defer s.mu.Unlock()
 	dropped := s.scanBindingsLocked()
 	dropped = s.scanDeclarationsLocked() || dropped
+	dropped = s.settleSidesLocked() || dropped
 	dropped = s.holdHomesLocked() || dropped
 	if dropped {
 		if err := s.saveLocked(); err != nil {
@@ -96,6 +97,9 @@ func (s *service) scanDeclarationsLocked() bool {
 	desired, from := map[string]*object{}, map[string]string{}
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		o, err := s.admit(files[name])
+		if err == nil && worksForAnother(o) {
+			err = errWorksForInFile
+		}
 		if err != nil {
 			s.log.Warn("a declaration file fails admission and is left out", "file", name, "error", err)
 			continue
@@ -133,6 +137,7 @@ func (s *service) scanDeclarationsLocked() bool {
 		}
 		s.put(o, old)
 		s.writeStatus(o)
+		s.followPauseLocked(old, o)
 	}
 	for _, key := range slices.Sorted(maps.Keys(s.objects)) {
 		if o := s.objects[key]; o.origin == v1alpha1.OriginFile && desired[key] == nil {

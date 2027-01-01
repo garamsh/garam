@@ -51,6 +51,10 @@ func (s *service) sweep(ctx context.Context, skew time.Duration) {
 	now := s.cfg.Now().Add(skew)
 	held := map[swept]bool{}
 	for _, provider := range slices.Sorted(maps.Keys(s.cfg.Places)) {
+		if s.cfg.Engines.isComputers(provider) {
+			// The bodies' place deletes the body with the workspace.
+			continue
+		}
 		place := s.cfg.Places[provider]
 		caps, err := place.Provider.Capabilities(ctx)
 		if err != nil || !caps.Labels {

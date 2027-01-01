@@ -157,6 +157,9 @@ type Config struct {
 	// workspace is made at. The sweep deletes a gone Bot's workspace at any of them.
 	Places   map[string]Place
 	Provider string
+	// Engines is set where bodies are on, and nil where they are off: each Bot is then served the harness it
+	// declares.
+	Engines *Engines
 	// DefaultResources are what a workspace is given of each resource its Bot asks none of, each more
 	// than zero.
 	DefaultResources workspace.Resources
@@ -213,7 +216,11 @@ type service struct {
 	dials      *dials
 	reads      *reads
 	sweeper    *sweeper
-	unnamed    *unnamed
+	// calls are those served now, and settled the workspace the last pass over the Bots' engines came to, empty
+	// where it came to all.
+	calls   *calls
+	settled workspace.Name
+	unnamed *unnamed
 	// pinsFailed is whether the last recheck of the pins failed.
 	pinsFailed atomic.Bool
 }
@@ -228,6 +235,9 @@ func NewService(cfg Config) (Service, error) {
 	}
 	if _, runs := cfg.Places[cfg.Provider]; !runs {
 		return nil, fmt.Errorf("workspaces are made at the provider %q, which is none of Places", cfg.Provider)
+	}
+	if err := cfg.Engines.check(cfg.Places); err != nil {
+		return nil, err
 	}
 	if d := cfg.DefaultResources; d.CPU == 0 || d.MemoryBytes == 0 || d.DiskBytes == 0 {
 		return nil, errors.New("DefaultResources names a CPU, a memory and a disk, each more than zero")
@@ -297,6 +307,7 @@ func NewService(cfg Config) (Service, error) {
 		dials:      newDials(cfg.MaxDials, cfg.Now),
 		reads:      newReads(),
 		sweeper:    newSweeper(),
+		calls:      newCalls(),
 		unnamed:    newUnnamed(),
 	}, nil
 }
@@ -343,6 +354,9 @@ func (s *service) Run(ctx context.Context) error {
 	every(s.cfg.SweepEvery, bounded(s.cfg.SweepEvery, func(ctx context.Context) { s.sweep(ctx, 0) }))
 	every(s.cfg.PluginsEvery, bounded(s.cfg.PluginsEvery, s.syncPlugins))
 	every(s.cfg.PluginsEvery, bounded(s.cfg.PluginsEvery, s.syncEgress))
+	if s.cfg.Engines != nil {
+		every(s.cfg.PluginsEvery, bounded(s.cfg.PluginsEvery, s.syncEngines))
+	}
 	<-ctx.Done()
 	loops.Wait()
 	return ctx.Err()

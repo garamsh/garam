@@ -277,6 +277,11 @@ func newComputers() computers {
 	return computers{workspacefake.New(v1alpha1.Capabilities{Stdin: true, BoundedRead: true})}
 }
 
+func (c computers) Ended(ctx context.Context, name v1alpha1.Name) (bool, error) {
+	ws, err := c.Get(ctx, name)
+	return err == nil && ws.Status.Phase == v1alpha1.PhaseStopped, err
+}
+
 func (c computers) Exec(
 	ctx context.Context, name v1alpha1.Name, req v1alpha1.ExecRequest,
 ) (v1alpha1.ExecResult, error) {

@@ -550,6 +550,30 @@ func (p *Provider) Stop(ctx context.Context, name v1alpha1.Name, _ time.Duration
 	return p.Get(ctx, name)
 }
 
+// Ended is whether the Sandbox is suspended and its Pod is known to be gone: agent-sandbox says so of it, and the API server holds no such Pod. One that ends, or whose node does not answer, is still there.
+func (p *Provider) Ended(ctx context.Context, name v1alpha1.Name) (bool, error) {
+	if p.kube == nil {
+		return false, errors.New("the provider reads no Pods")
+	}
+	sandbox, _, err := p.record(ctx, name)
+	if err != nil {
+		return false, err
+	}
+	suspended, reported := conditionsOf(sandbox)[conditionSuspended]
+	if modeOf(sandbox) != modeSuspended || !reported || suspended.Status != metav1.ConditionTrue {
+		return false, nil
+	}
+	_, err = p.kube.CoreV1().Pods(p.cfg.Namespace).Get(ctx, podOf(sandbox), metav1.GetOptions{})
+	if apierrors.IsNotFound(err) {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("get the Pod of %s: %w", name, err)
+	}
+
+	return false, nil
+}
+
 // Delete deletes the Sandbox; Kubernetes' garbage collector deletes its Pod and its data volume's
 // claim, which agent-sandbox made owned by it (LIFE-4).
 func (p *Provider) Delete(ctx context.Context, name v1alpha1.Name) error {

@@ -109,6 +109,21 @@ func (p *Provider) Stop(ctx context.Context, name v1alpha1.Name, grace time.Dura
 	return p.cfg.Computers.Stop(ctx, name, grace)
 }
 
+// Halt stops the workspace as Stop does, and answers whether the Pods of its body and its computer are known to be
+// gone, so that neither does anything more. A Pod on a node that does not answer is not, until the cluster lets go
+// of it. It waits for none (bot ADR 0153 decision 20).
+func (p *Provider) Halt(ctx context.Context, name v1alpha1.Name) (gone bool, err error) {
+	if _, err := p.Stop(ctx, name, 0); err != nil {
+		return false, err
+	}
+	pod, err := p.bodyPod(ctx, name)
+	if err != nil || pod != nil {
+		return false, err
+	}
+
+	return p.cfg.Computers.Ended(ctx, name)
+}
+
 // Delete deletes the body and then the workspace, so that a body never outlives the name it is found by
 // (LIFE-4).
 func (p *Provider) Delete(ctx context.Context, name v1alpha1.Name) error {

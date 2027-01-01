@@ -28,8 +28,8 @@ import { FarCard, SendWaits } from "./FarCard";
 import { FarPlace, FarStatusFace } from "./FarFace";
 import { Named } from "./Named";
 import { atDate, ga, isolated, type FarBot } from "./useFars";
-import { NewBelow } from "../chat/NewBelow";
-import { useFollow } from "../chat/useFollow";
+import { NewBelow } from "../components/NewBelow";
+import { useFollow } from "../components/useFollow";
 
 // How often an open chat is asked for, which keeps its PC saying what
 // changes in it.

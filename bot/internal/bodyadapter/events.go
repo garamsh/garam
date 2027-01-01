@@ -41,10 +41,13 @@ func (t *turn) take(event *bodyv1.Event, emit func(v1alpha1.Event)) (outcome v1a
 		if !answers && (!t.begun || len(say.GetAnswers()) > 0) {
 			return "", "", false
 		}
-		emit(v1alpha1.Event{Type: v1alpha1.EventMessage, Text: say.GetText()})
+		// A report is the brain program's own account of why the work stopped or waits, and no text
+		// of the model's (EVT-5).
+		report := say.GetPurpose() == textv1.Purpose_PURPOSE_REPORT
+		emit(v1alpha1.Event{Type: v1alpha1.EventMessage, Text: say.GetText(), Notice: report})
 		switch {
 		case !answers:
-		case say.GetPurpose() == textv1.Purpose_PURPOSE_REPORT:
+		case report:
 			return v1alpha1.OutcomeFailed, reasonStopped, true
 		default:
 			return v1alpha1.OutcomeCompleted, "", true

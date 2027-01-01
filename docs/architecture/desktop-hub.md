@@ -1948,16 +1948,16 @@ hub decides is how a bot reaches them:
   task given to a bot of this PC wakes its errands. **Not built:**
   linking a page to a task of the person's own; and the screens over the
   pages are still here.
-- **Built: the Inbox's core, which no screen calls yet.**
+- **The Inbox's core.**
   `app.MyInboxService` answers garam's rows of the signed-in person and
   this PC's in one list, newest first, and sets the three marks: garam's
   through garam, and those of a row whose ID starts `pc:` in the hub
   database's `inbox_marks`. A row with an open question is not put away
   (`inbox.your_turn`). Of its own it makes the rows of the personal
   tasks (`inbox.Tasks`): one for each move and comment of another's, read
-  off the records. **Not built:** the rows of the PC's cards, held sends
-  and requests, and of what a personal page tells; the screens still
-  compose those themselves.
+  off the records. It makes a row too for each thing on this PC that
+  waits for the owner, as a card, a held send, a request or a seat, and
+  for a comment on a page of this PC's.
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves
   too

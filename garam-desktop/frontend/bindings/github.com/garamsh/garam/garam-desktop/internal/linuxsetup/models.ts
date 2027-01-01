@@ -99,6 +99,12 @@ export enum Reason {
      * sign in anew (SignInAnew).
      */
     OtherKey = "otherKey",
+
+    /**
+     * NotEnded is a Linux that may hold what was revoked and did not end.
+     * Ending it is tried again meanwhile.
+     */
+    NotEnded = "notEnded",
 };
 
 /**

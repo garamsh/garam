@@ -37,22 +37,36 @@ func TestLateRunsBegin_TheBotHasItsToolsInTheRunBeforeTheTurn(t *testing.T) {
 	require.NoError(t, runs.Begin(t.Context(), "mira", "t1", message.RunStart{}), "the turn goes on without them")
 
 	assert.Equal(t, []string{"run of t1 mira"}, listed)
+	require.NoError(t, runs.Begin(t.Context(), "mira", "t1", message.RunStart{}))
+	assert.Len(t, listed, 1, "the same turn has them already")
 
 	runs.service = begunRuns{fails: message.ErrRunWaits}
 	require.ErrorIs(t, runs.Begin(t.Context(), "mira", "t2", message.RunStart{}), message.ErrRunWaits)
 	assert.Len(t, listed, 1, "no run began")
 }
 
-func TestLateRunsBegin_ATurnWaitsOnlySoLongForItsTools(t *testing.T) {
+func TestLateRunsBegin_ATurnWaitsForItsToolsWithoutTheOtherBots(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		runs := &lateRuns{service: begunRuns{}, ready: func(ctx context.Context, _ string) error {
+		asked := 0
+		runs := &lateRuns{service: begunRuns{}, ready: func(ctx context.Context, bot string) error {
+			if bot != "mira" {
+				return nil
+			}
+			asked++
 			<-ctx.Done()
 			return ctx.Err()
 		}}
 		began := time.Now()
 
-		require.NoError(t, runs.Begin(t.Context(), "mira", "t1", message.RunStart{}))
+		require.ErrorIs(t, runs.Begin(t.Context(), "mira", "t1", message.RunStart{}), message.ErrRunAsked)
+		assert.Equal(t, heldWithin, time.Since(began))
+		require.NoError(t, runs.Begin(t.Context(), "noor", "n1", message.RunStart{}))
+		assert.Equal(t, heldWithin, time.Since(began))
 
+		time.Sleep(readyWithin - heldWithin)
+		synctest.Wait()
+		require.NoError(t, runs.Begin(t.Context(), "mira", "t1", message.RunStart{}), "the turn goes on without them")
 		assert.Equal(t, readyWithin, time.Since(began))
+		assert.Equal(t, 1, asked)
 	})
 }

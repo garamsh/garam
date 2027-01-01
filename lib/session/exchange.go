@@ -60,6 +60,22 @@ func (e *ExchangeRefusal) Error() string {
 	return fmt.Sprintf("the token endpoint refused the exchange (%d %s)", e.Status, said)
 }
 
+// Kind implements errorx.Error: an endpoint that failed, or that was
+// asked too much, may answer the same exchange later.
+func (e *ExchangeRefusal) Kind() errorx.Kind {
+	switch {
+	case e.Status >= http.StatusInternalServerError:
+		return errorx.KindUnavailable
+	case e.Status == http.StatusTooManyRequests:
+		return errorx.KindResourceExhausted
+	}
+	return errorx.KindUnknown
+}
+
+func (e *ExchangeRefusal) Unwrap() error { return nil }
+
+var _ errorx.Error = (*ExchangeRefusal)(nil)
+
 // ExchangeForBot exchanges the session's access token for a token of
 // the bot named by bot, a GRN, for audience and scope, bound to
 // proofJWK, a public P-256 key as a JSON Web Key (RFC 7517). The

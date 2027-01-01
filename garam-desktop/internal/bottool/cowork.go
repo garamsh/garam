@@ -47,6 +47,22 @@ type Coworks struct {
 	// What is said about the pages of each.
 	PersonalComments     OwnersComments
 	OrganizationComments Comments
+	// Shown is the organization's as the owner is shown it, nil where the
+	// hub reaches none.
+	Shown OwnersView
+}
+
+// OwnersView is the organization that bot is registered with as bot's
+// owner is shown it, read as the owner: a screen reads outside the
+// bot's turns, where garam takes nothing from the bot itself.
+type OwnersView interface {
+	// Title answers what the page is called.
+	Title(ctx context.Context, bot, page string) (string, error)
+	// Comments reads what is said about the page.
+	Comments(ctx context.Context, bot, page string, q document.CommentQuery) (document.CommentList, error)
+	// Names answers what those of ids are called, without one that is not
+	// there.
+	Names(ctx context.Context, bot string, ids []string) (map[string]string, error)
 }
 
 // tasks answers the tasks of a bot, registered with an organization or

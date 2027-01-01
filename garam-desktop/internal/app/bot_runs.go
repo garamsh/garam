@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botrun"
@@ -20,13 +21,30 @@ type lateRuns struct {
 	// ready puts on a bot the tools it has in the run that ctx names; nil
 	// puts none.
 	ready func(ctx context.Context, bot string) error
+	// puttings holds the turn whose tools were put on a bot last: a bot's
+	// ID to its *putting.
+	puttings sync.Map
 }
 
-// readyWithin is how long a turn waits for the bot's tools in its run.
-// Where they do not come the bot goes on with the ones it had.
-const readyWithin = 10 * time.Second
+// putting is a turn's tools being put on its bot, which are or came to
+// nothing once done is closed.
+type putting struct {
+	turn string
+	done chan struct{}
+}
 
-var _ message.Runs = (*lateRuns)(nil)
+const (
+	// readyWithin is how long a turn waits for the bot's tools in its run.
+	// Where they do not come the bot goes on with the ones it had.
+	readyWithin = 10 * time.Second
+	// heldWithin is how much of that the other bots' turns wait with it.
+	heldWithin = time.Second
+)
+
+var (
+	_ message.Runs       = (*lateRuns)(nil)
+	_ registeredbot.Runs = (*lateRuns)(nil)
+)
 
 // make has the runs told to platform, where it is told of any.
 func (l *lateRuns) make(db *sql.DB, platform registeredbot.Platform, registered registeredbot.Service, messages message.Service, now func() time.Time) {
@@ -46,21 +64,35 @@ func (l *lateRuns) Begin(ctx context.Context, bot, turn string, start message.Ru
 	if l.ready == nil {
 		return nil
 	}
-	if err := l.tools(ctx, bot, turn); err != nil {
-		slog.WarnContext(ctx, "the bot's tools in its run were not put on it", "bot", bot, "error", err)
+	select {
+	case <-l.put(ctx, bot, turn):
+		return nil
+	case <-time.After(heldWithin):
+		return message.ErrRunAsked
 	}
-	return nil
 }
 
-// tools puts on bot the tools it has in the run of turn.
-func (l *lateRuns) tools(ctx context.Context, bot, turn string) error {
-	ctx, err := l.service.In(ctx, bot, turn)
-	if err != nil {
-		return err
+// put starts putting on bot the tools it has in the run of turn, once for
+// each turn, and answers what is closed when that ended.
+func (l *lateRuns) put(ctx context.Context, bot, turn string) <-chan struct{} {
+	if last, ok := l.puttings.Load(bot); ok && last.(*putting).turn == turn {
+		return last.(*putting).done
 	}
-	ctx, cancel := context.WithTimeout(ctx, readyWithin)
-	defer cancel()
-	return l.ready(ctx, bot)
+	p := &putting{turn: turn, done: make(chan struct{})}
+	l.puttings.Store(bot, p)
+	go func(ctx context.Context) {
+		defer close(p.done)
+		ctx, cancel := context.WithTimeout(ctx, readyWithin)
+		defer cancel()
+		ctx, err := l.service.In(ctx, bot, turn)
+		if err == nil {
+			err = l.ready(ctx, bot)
+		}
+		if err != nil {
+			slog.WarnContext(ctx, "the bot's tools in its run were not put on it", "bot", bot, "error", err)
+		}
+	}(context.WithoutCancel(ctx))
+	return p.done
 }
 
 // Outside implements message.Runs.
@@ -77,6 +109,14 @@ func (l *lateRuns) In(ctx context.Context, bot, turn string) (context.Context, e
 		return ctx, nil
 	}
 	return l.service.In(ctx, bot, turn)
+}
+
+// Apart is botrun.Service's.
+func (l *lateRuns) Apart(ctx context.Context, bot string, outside bool, f func(ctx context.Context) error) error {
+	if l.service == nil {
+		return f(ctx)
+	}
+	return l.service.Apart(ctx, bot, outside, f)
 }
 
 // InHand is botrun.Service's.

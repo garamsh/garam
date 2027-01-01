@@ -145,7 +145,8 @@ func (r *Repository) AddTaskSend(ctx context.Context, bot string, at time.Time) 
 
 // Inbox implements message.Repository.
 func (r *Repository) Inbox(ctx context.Context, recipient string) (all []message.Mail, err error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT "+columns+", m.read FROM messages m "+
+	rows, err := r.db.QueryContext(ctx, "SELECT "+columns+", m.read, COALESCE(l.task, '') FROM messages m "+
+		"LEFT JOIN turn_letters l ON l.message = m.id "+
 		"WHERE m.kind = 'mail' AND m.state = 'sent' AND m.recipient = ? ORDER BY m.seq", recipient)
 	if err != nil {
 		return nil, errorx.Wrap(err, "read the inbox")
@@ -153,7 +154,7 @@ func (r *Repository) Inbox(ctx context.Context, recipient string) (all []message
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var mail message.Mail
-		if err := scan(rows, &mail.Message, &mail.Read); err != nil {
+		if err := scan(rows, &mail.Message, &mail.Read, &mail.Turn); err != nil {
 			return nil, errorx.Wrap(err, "read the inbox")
 		}
 		all = append(all, mail)

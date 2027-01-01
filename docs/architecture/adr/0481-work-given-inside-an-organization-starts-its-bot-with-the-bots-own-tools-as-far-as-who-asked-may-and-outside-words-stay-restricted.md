@@ -465,3 +465,9 @@ itself.
   mark, as what a run garam does not know writes. An app connection's
   token names its run, which the hub tells the gateway. The decision
   stands.
+- 2027-01-01 — Decision 15 gives a run to each turn. The hub also asks
+  garam for a registered bot outside its turns: as its owner approves an
+  action held for them, as it brings the bot's memory to the PC, and as a
+  screen counts the bot's orders. Each is a run of its own that no person
+  began, and an approved action's carries the mark it was held with. The
+  decision stands.

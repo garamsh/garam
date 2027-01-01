@@ -75,8 +75,9 @@ class _TaskScreenState extends State<TaskScreen> {
   /// written, which stays.
   late final _edit = ReplyDraft()..addListener(() => setState(() {}));
 
-  /// The comment being changed.
+  /// The comment being changed, and what it said when that began.
   String? _editing;
+  var _before = '';
 
   /// What is said where a comment was not deleted.
   String? _talkProblem;
@@ -430,7 +431,9 @@ class _TaskScreenState extends State<TaskScreen> {
     );
     if (edit == null || !mounted) return;
     if (edit) {
+      if (!await _leaveEdit() || !mounted) return;
       _edit.start(said.body);
+      _before = _edit.body;
       return setState(() {
         _editing = said.id;
         _talkProblem = null;
@@ -463,10 +466,7 @@ class _TaskScreenState extends State<TaskScreen> {
     final comments = widget.comments;
     if (comment == null || comments == null) return;
     // Words left as they were are not sent.
-    final before = _talk?.said.where((said) => said.id == comment);
-    if (before?.firstOrNull?.body.trim() == _edit.body) {
-      return setState(() => _editing = null);
-    }
+    if (_edit.body == _before) return setState(() => _editing = null);
     final kept = await _edit.change(
       comments,
       _place(task),
@@ -477,6 +477,26 @@ class _TaskScreenState extends State<TaskScreen> {
     if (kept && mounted && _editing == comment) {
       setState(() => _editing = null);
     }
+  }
+
+  /// Ends the changing of a comment, asking first where its words were
+  /// changed. False where the person goes on with it.
+  Future<bool> _leaveEdit() async {
+    final comment = _editing;
+    if (comment == null) return true;
+    if (_edit.body != _before) {
+      final words = Words.of(context);
+      final sure = await askSure(
+        context,
+        title: words.editDiscardAsk,
+        about: words.editDiscardAbout,
+        no: words.editKeep,
+        yes: words.editDiscard,
+      );
+      if (!sure || !mounted) return false;
+    }
+    if (_editing == comment) setState(() => _editing = null);
+    return true;
   }
 
   Future<void> _chooseLink(OpenTask task) async {
@@ -573,7 +593,7 @@ class _TaskScreenState extends State<TaskScreen> {
                 _edit,
                 people: task.people,
                 onSend: () => _sendChange(task),
-                onStop: () => setState(() => _editing = null),
+                onStop: () => unawaited(_leaveEdit()),
               ),
             ],
           ],
@@ -583,7 +603,7 @@ class _TaskScreenState extends State<TaskScreen> {
     return PopScope(
       canPop: _editing == null,
       onPopInvokedWithResult: (popped, _) {
-        if (!popped) setState(() => _editing = null);
+        if (!popped) unawaited(_leaveEdit());
       },
       child: screen,
     );

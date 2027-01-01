@@ -272,7 +272,7 @@ void main() {
       documents: [TaskDocument(_link, '사양표')],
     );
 
-    test('a page is shared alone, and everyone else keeps what they '
+    test('theirs is raised, and everyone else keeps what they '
         'have', () async {
       final api = _api()
         ..answer('GET $_sharing', {
@@ -288,6 +288,37 @@ void main() {
         'shares': [
           {'recipient': 'm', 'role': 'manage'},
           {'recipient': 'v', 'role': 'view', 'pageOnly': true},
+          {'recipient': 'a', 'role': 'edit'},
+        ],
+      });
+    });
+
+    test('a share they have is raised as far as it reaches', () async {
+      for (final had in [
+        {'recipient': 'a', 'role': 'comment'},
+        {'recipient': 'a', 'role': 'view', 'pageOnly': true},
+      ]) {
+        final api = _api()
+          ..answer('GET $_sharing', {
+            'shares': [had],
+          })
+          ..answer('PUT $_sharing', {});
+        await GaramTasks(api.call).share(ask, _link);
+        expect(_sent(api, 'PUT $_sharing').single, {
+          'shares': [
+            {...had, 'role': 'edit'},
+          ],
+        });
+      }
+    });
+
+    test('a new share is of the page alone', () async {
+      final api = _api()
+        ..answer('GET $_sharing', {'shares': <Object>[]})
+        ..answer('PUT $_sharing', {});
+      await GaramTasks(api.call).share(ask, _link);
+      expect(_sent(api, 'PUT $_sharing').single, {
+        'shares': [
           {'recipient': 'a', 'role': 'edit', 'pageOnly': true},
         ],
       });
@@ -364,6 +395,21 @@ void main() {
       expect(body, '[@박서연](person:g1) [@박](person:g2) @모름');
       expect(unmention(body).$1, '@박서연 @박 @모름');
       expect(unmention(body).$2, picked);
+    });
+
+    test('a name is a mention only as often as it was picked', () {
+      const picked = [(ref: 'g', name: 'Kim')];
+      expect(mention('@Kim @Kim', picked), '[@Kim](person:g) @Kim');
+    });
+
+    test('a name that goes on in Latin or digits is another', () {
+      const picked = [(ref: 'g', name: 'Kim')];
+      expect(
+        mention('@Kimberly @Kim2 @Kim', picked),
+        '@Kimberly @Kim2 [@Kim](person:g)',
+      );
+      expect(mention('@Kim님', picked), '[@Kim](person:g)님');
+      expect(mention('@Kim에게', picked), '[@Kim](person:g)에게');
     });
 
     test('a name with brackets stays one mention', () {
@@ -457,6 +503,40 @@ void main() {
       ));
       expect(find.text('댓글 고치기'), findsNothing);
       expect(find.text('쓰던 말'), findsOneWidget);
+    });
+
+    testWidgets('stopping with changed words asks first', (tester) async {
+      await _show(tester, _open());
+      await _tap(tester, _more());
+      await _press(tester, '고치기');
+      await tester.enterText(find.byType(TextField).last, '고친 말');
+      await tester.pump();
+      for (final stop in [
+        () => _tap(tester, find.byTooltip('고치기 그만두기')),
+        () async {
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+        },
+      ]) {
+        await stop();
+        expect(find.text('고친 내용을 버릴까요?'), findsOneWidget);
+        await _press(tester, '계속 고치기');
+        expect(find.text('고친 말'), findsOneWidget);
+      }
+      await _tap(tester, find.byTooltip('고치기 그만두기'));
+      await _press(tester, '버리기');
+      expect(find.text('댓글 고치기'), findsNothing);
+    });
+
+    testWidgets('stopping with the words as they were asks nothing', (
+      tester,
+    ) async {
+      await _show(tester, _open());
+      await _tap(tester, _more());
+      await _press(tester, '고치기');
+      await _tap(tester, find.byTooltip('고치기 그만두기'));
+      expect(find.text('고친 내용을 버릴까요?'), findsNothing);
+      expect(find.text('댓글 고치기'), findsNothing);
     });
 
     testWidgets('one left as it was is not sent', (tester) async {

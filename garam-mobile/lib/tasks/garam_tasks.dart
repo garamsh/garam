@@ -579,14 +579,13 @@ class GaramTasks implements TasksPort {
       final page = link.split('/').last.split('#').first;
       final path = apiPath(['orgs', org, 'cowork', 'nodes', page, 'sharing']);
       final now = objects((await ask(_call, 'GET', path))['shares']).toList();
-      for (final share in now) {
-        if (share['recipient'] == asked.assignee &&
-            (share['role'] == 'edit' || share['role'] == 'manage')) {
-          return;
-        }
-      }
+      final theirs = now
+          .where((share) => share['recipient'] == asked.assignee)
+          .firstOrNull;
+      if (theirs?['role'] == 'edit' || theirs?['role'] == 'manage') return;
       // The list is the whole of who the page is shared with, so each
-      // one keeps the role and the reach they have.
+      // one keeps the role and the reach they have. A share of theirs
+      // is raised as far as it reaches; a new one is of the page alone.
       await ask(_call, 'PUT', path, {
         'shares': [
           for (final share in now)
@@ -596,7 +595,11 @@ class GaramTasks implements TasksPort {
                 'role': share['role'],
                 if (share['pageOnly'] == true) 'pageOnly': true,
               },
-          {'recipient': asked.assignee, 'role': 'edit', 'pageOnly': true},
+          {
+            'recipient': asked.assignee,
+            'role': 'edit',
+            if (theirs == null || theirs['pageOnly'] == true) 'pageOnly': true,
+          },
         ],
       });
       return;

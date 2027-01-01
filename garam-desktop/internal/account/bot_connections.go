@@ -114,6 +114,30 @@ func (b BotConnections) Call(ctx context.Context, bot string, c bottool.Connecti
 	return made, nil
 }
 
+// Read implements bottool.OrganizationConnections.
+func (b BotConnections) Read(ctx context.Context, bot, id string) (hubtool.ConnectionCall, error) {
+	// Each of these would name another route.
+	if id == "" || id == "." || id == ".." {
+		return hubtool.ConnectionCall{}, errorx.New(errorx.KindInvalidArgument, "that is no identifier garam gave")
+	}
+	api, a, _, err := BotBoard(b).as(ctx, bot, actionToolCall)
+	if err != nil {
+		return hubtool.ConnectionCall{}, err
+	}
+	resp, err := api.ReadConnectionCallWithResponse(ctx, a.Organization, a.Slug, id)
+	if err != nil {
+		return hubtool.ConnectionCall{}, errorx.Wrap(err, "read the connection's call", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return hubtool.ConnectionCall{}, refusedAs(resp.HTTPResponse, resp.Body)
+	}
+	var made hubtool.ConnectionCall
+	if err := json.Unmarshal(resp.Body, &made); err != nil {
+		return hubtool.ConnectionCall{}, errorx.Wrap(err, "read the connection's call")
+	}
+	return made, nil
+}
+
 // refusedAs is garamRefused of the refusal's kind.
 func refusedAs(resp *http.Response, body []byte) error {
 	return errorx.New(errorx.KindOf(refusal(resp, body)), garamRefused(resp, body).Error())

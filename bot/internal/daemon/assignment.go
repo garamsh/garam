@@ -290,6 +290,7 @@ func (s *service) completeStopLocked(name string) {
 	if o, ok := s.objects[v1alpha1.KindBot+"/"+name]; ok {
 		s.writeStatus(o)
 	}
+	s.followLocked(name)
 }
 
 // hostEndedLocked is the end of the host child's instance, whose state is set: its reports no longer hold,
@@ -376,11 +377,14 @@ func (s *service) availableLocked(bot *declaration.Bot) metav1.Condition {
 		Message: "the host child has not reported the Bot", ObservedGeneration: bot.Generation,
 	}
 	latest, reported := s.reports[bot.Name]
+	leadReason, leadMessage := s.leadOffLocked(bot.Name)
 	switch {
 	case bot.Spec.Paused():
 		condition.Reason, condition.Message = declaration.ReasonPaused, pausedMessage
 	case s.stops[bot.Name] == stopDone:
 		condition.Reason, condition.Message = v1alpha1.ReasonStopped, "stopped through the daemon's local API"
+	case leadReason != "":
+		condition.Reason, condition.Message = leadReason, leadMessage
 	case s.noRoom:
 		condition.Reason, condition.Message = v1alpha1.ReasonStopped, "stopped while this computer's disk is almost full"
 	case s.hostEnded:

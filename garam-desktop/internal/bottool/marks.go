@@ -51,6 +51,15 @@ var errAway = errorx.New(errorx.KindPermissionDenied,
 var errWithheld = errorx.New(errorx.KindPermissionDenied,
 	"hidden: it came from outside, and a turn that garam started is not given it. Ask your owner about it.")
 
+// hiddenGiven stands for the same in work that was given to the bot, and
+// errGiven is a read there (ADR-0481 decision 9).
+const hiddenGiven = "[Hidden: it came from outside, and work that was given to you is not given it. " +
+	"Tell who asked you that it came from outside, and that they can ask you about it in your chat.]"
+
+var errGiven = errorx.New(errorx.KindPermissionDenied,
+	"hidden: it came from outside, and work that was given to you is not given it. "+
+		"Tell who asked you that it came from outside, and that they can ask you about it in your chat.")
+
 // withheld answers what a list of c's says in place of item's words,
 // empty where it gives them: the item's marks, or its being another's
 // task of a bot with no sandbox, has them withheld.
@@ -126,11 +135,13 @@ func (s *service) took(ctx context.Context, c Call, outside bool, items ...strin
 	if err != nil {
 		return err
 	}
-	return s.tookMarked(ctx, c, marks)
+	return s.tookMarked(ctx, c, marks, outside)
 }
 
-// tookMarked is took of what bears marks.
-func (s *service) tookMarked(ctx context.Context, c Call, marks message.Marks) error {
+// tookMarked is took of what bears marks itself. Work that was given to
+// the bot is given none that came from outside: what garam keeps for the
+// organization is judged there, by the run its requests name.
+func (s *service) tookMarked(ctx context.Context, c Call, marks message.Marks, fromGaram bool) error {
 	if marks.Outside() {
 		if open, err := s.open(ctx, c); err != nil {
 			return err
@@ -143,6 +154,13 @@ func (s *service) tookMarked(ctx context.Context, c Call, marks message.Marks) e
 		}
 		if woken {
 			return errWithheld
+		}
+		given, err := s.messages.GivenWork(ctx, c.Bot, c.Task)
+		if err != nil {
+			return err
+		}
+		if given && !fromGaram {
+			return errGiven
 		}
 	}
 	return s.gave(ctx, c, marks)

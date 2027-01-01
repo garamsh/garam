@@ -19,6 +19,10 @@ const LabelAccount = "bot.garam.sh/engine-account"
 // reaches the engine's WorkHosts and what the spec's egress names, and no other host.
 const LabelConfined = "bot.garam.sh/confined"
 
+// LabelWorker is the label of a workspace's spec whose Bot works for another as a worker (interface 1's
+// WORK-1): what waits for that other Bot has the CPUs before it.
+const LabelWorker = "bot.garam.sh/worker"
+
 // LabelEngineHosts is the label of a workspace's spec that reaches the Hosts of its engine's profile with no
 // login: its model is the engine's own and needs none.
 const LabelEngineHosts = "bot.garam.sh/engine-hosts"

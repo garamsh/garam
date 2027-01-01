@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -33,10 +35,13 @@ func (p RegisteredBots) BeginRun(ctx context.Context, r botrun.Run) (botrun.Held
 	if r.Outside {
 		beginning.Outside = &r.Outside
 	}
-	if r.After == "" {
+	switch {
+	case r.After == "" && len(r.Rows) > 0:
+		beginning.Rows = &r.Rows
+	case r.After == "":
 		owner := true
 		beginning.Owner, beginning.ByPerson = &owner, &r.ByPerson
-	} else {
+	default:
 		after, err := uuid.Parse(r.After)
 		if err != nil {
 			return botrun.Held{}, errorx.Wrap(err, "read the run this one follows", errorx.KindInternal)
@@ -52,10 +57,31 @@ func (p RegisteredBots) BeginRun(ctx context.Context, r botrun.Run) (botrun.Held
 		return botrun.Held{}, errorx.Wrap(err, "begin the bot's run", errorx.KindUnavailable)
 	}
 	if resp.JSON200 == nil {
-		return botrun.Held{}, p.runRefusal(resp.HTTPResponse, resp.Body)
+		err := p.runRefusal(resp.HTTPResponse, resp.Body)
+		if beginning.Rows != nil && resp.StatusCode() == http.StatusTooManyRequests {
+			after, _ := strconv.Atoi(resp.HTTPResponse.Header.Get("Retry-After"))
+			return botrun.Held{}, &botrun.LimitError{After: time.Duration(max(after, 0)) * time.Second, Err: err}
+		}
+		return botrun.Held{}, err
 	}
 	p.Client.servesRuns.Store(true)
-	return botrun.Held{ID: resp.JSON200.Run.String(), Kind: string(resp.JSON200.Kind), Stop: resp.JSON200.Stop}, nil
+	return heldRun(*resp.JSON200), nil
+}
+
+func heldRun(run platformsdk.BotRunHeld) botrun.Held {
+	held := botrun.Held{ID: run.Run.String(), Kind: string(run.Kind), Stop: run.Stop, Outside: run.Outside}
+	if run.Rows != nil {
+		held.Rows = *run.Rows
+	}
+	if run.Conversation != nil {
+		held.Conversation = *run.Conversation
+	}
+	if run.Askers != nil {
+		for _, a := range *run.Askers {
+			held.Askers = append(held.Askers, botrun.Asker{ID: a.Id, Name: a.Name, Bot: a.Bot})
+		}
+	}
+	return held
 }
 
 // RenewRun implements botrun.Platform.

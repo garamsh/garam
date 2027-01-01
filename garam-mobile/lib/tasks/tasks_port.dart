@@ -213,17 +213,95 @@ class NewTask {
   final List<TaskButton> buttons;
 }
 
-/// No answer came, so the task may have been made all the same.
+/// A step on a task, but for giving it to someone.
+enum TaskStep { take, handBack, finish, reopen }
+
+/// A document a task links. [title] is null where the person may not
+/// read it.
+class TaskLinked {
+  const TaskLinked(this.link, this.title);
+
+  final String link;
+  final String? title;
+}
+
+/// One task as its own screen shows it. What the person may do to it is
+/// what garam says they may, and nothing worked out here.
+class OpenTask {
+  const OpenTask({
+    required this.key,
+    required this.orgName,
+    required this.title,
+    required this.stage,
+    required this.assignee,
+    required this.requester,
+    required this.over,
+    required this.version,
+    this.text = '',
+    this.unreadable = false,
+    this.due,
+    this.steps = const {},
+    this.assigns = false,
+    this.writes = false,
+    this.deletes = false,
+    this.documents = const [],
+    this.question,
+  });
+
+  final TaskKey key;
+  final String orgName, title;
+
+  /// Markdown, as its writers wrote it.
+  final String text;
+
+  /// Whether what it says does not open.
+  final bool unreadable;
+  final TaskStage stage;
+  final TaskPerson assignee, requester;
+
+  /// A day, or a moment in the phone's time.
+  final DateTime? due;
+
+  /// The steps the person may take now.
+  final Set<TaskStep> steps;
+
+  /// Whether they may give it to someone else.
+  final bool assigns;
+
+  /// Whether they may change its due day and links.
+  final bool writes;
+  final bool deletes;
+
+  /// Its last move and version as read, which a change is made over.
+  final String over;
+  final int version;
+  final List<TaskLinked> documents;
+
+  /// The first question the person may answer, or where there is none
+  /// the one answered last, or one taken back.
+  final TaskQuestion? question;
+}
+
+/// The task is not there, or no longer the person's to read.
+class TaskGone implements Exception {
+  const TaskGone();
+}
+
+/// No answer came, so the task may have been made or changed all the
+/// same.
 class TaskUnsure implements Exception {
   const TaskUnsure();
 }
 
 /// The task was not made, or the answer not kept, or nothing was read.
 class TaskRefused implements Exception {
-  const TaskRefused({this.notHere = false});
+  const TaskRefused({this.notHere = false, this.changed = false});
 
   /// The organization does not have tasks yet.
   final bool notHere;
+
+  /// Whether the task was changed since it was read.
+  final bool changed;
 }
 
 /// Where the screens read tasks from.
@@ -241,6 +319,24 @@ abstract interface class TasksPort {
   /// the one answered last. Once one has its answer, the next open one
   /// follows.
   Stream<TaskQuestion> question(TaskKey task);
+
+  /// One task as it stands, read again after each change made here. It
+  /// errs with [TaskGone] or [TaskRefused].
+  Stream<OpenTask> open(TaskKey task);
+
+  /// Takes a step. [note] is why, which [TaskStep.handBack] needs.
+  Future<void> step(OpenTask task, TaskStep step, {String? note});
+
+  /// Gives it to the [TaskAssignee.ref] of one of its organization.
+  Future<void> assign(OpenTask task, String assignee);
+
+  /// Sets the due day, or takes it off where null.
+  Future<void> setDue(OpenTask task, DateTime? due);
+
+  /// Links a document, or takes its link off where not [on].
+  Future<void> link(OpenTask task, String link, {required bool on});
+
+  Future<void> delete(OpenTask task);
 
   /// The organizations of the person. A task is made in one of them.
   Future<List<TaskOrg>> orgs();

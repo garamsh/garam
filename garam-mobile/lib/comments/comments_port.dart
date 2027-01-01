@@ -4,14 +4,13 @@ library;
 
 import '../host/bot_look.dart';
 
-/// Where the comment of a row is: on an organization's page, or on a
-/// task.
+/// Where comments are: on an organization's page, or on a task.
 class CommentPlace {
   const CommentPlace({
     required this.org,
     required this.orgName,
     required this.id,
-    required this.comment,
+    this.comment,
     this.thread,
     this.task = false,
   });
@@ -22,8 +21,8 @@ class CommentPlace {
   /// The page's ID, or the task's.
   final String id;
 
-  /// The comment the row is of.
-  final String comment;
+  /// The comment the row is of; null where all of a task's are read.
+  final String? comment;
 
   /// The page's conversation it is in, where the row names it.
   final String? thread;

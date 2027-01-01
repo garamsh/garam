@@ -25,8 +25,8 @@ class GaramTasks implements TasksPort {
     };
   });
 
-  /// The questions being watched, each read again once answered.
-  final _questions = <TaskKey, Set<Future<void> Function()>>{};
+  /// What is watched of one task, each read again once it changes.
+  final _watched = <TaskKey, Set<Future<void> Function()>>{};
 
   @override
   Stream<TaskList> watch() => _feeds.watch();
@@ -160,71 +160,150 @@ class GaramTasks implements TasksPort {
   }
 
   @override
-  Stream<TaskQuestion> question(TaskKey task) {
-    final controller = StreamController<TaskQuestion>();
+  Stream<TaskQuestion> question(TaskKey task) =>
+      _watchOne(task, 'question', () => _question(task));
+
+  @override
+  Stream<OpenTask> open(TaskKey task) =>
+      _watchOne(task, 'task', () => _open(task));
+
+  /// [read] now and again after each change made to [task] here.
+  Stream<T> _watchOne<T>(TaskKey task, String what, Future<T> Function() read) {
+    final controller = StreamController<T>();
     var asked = 0;
     Future<void> load() async {
       final mine = ++asked;
       try {
-        final question = await _question(task);
-        if (mine == asked && !controller.isClosed) controller.add(question);
+        final found = await read();
+        if (mine == asked && !controller.isClosed) controller.add(found);
       } on Exception catch (error) {
         if (mine == asked && !controller.isClosed) {
-          controller.addError(const TaskRefused());
-          debugPrint('question unread: ${error.runtimeType}');
+          controller.addError(
+            error is ApiRefused &&
+                    error.reason != 'service.off' &&
+                    (error.status == 403 || error.status == 404)
+                ? const TaskGone()
+                : const TaskRefused(),
+          );
+          debugPrint('$what unread: ${error.runtimeType}');
         }
       }
     }
 
     controller
       ..onListen = () {
-        (_questions[task] ??= {}).add(load);
+        (_watched[task] ??= {}).add(load);
         unawaited(load());
       }
       ..onCancel = () {
-        _questions[task]?.remove(load);
-        if (_questions[task]?.isEmpty ?? false) _questions.remove(task);
+        _watched[task]?.remove(load);
+        if (_watched[task]?.isEmpty ?? false) _watched.remove(task);
       };
     return controller.stream;
   }
 
+  static List<String> _path(TaskKey key) => ['orgs', key.org, 'tasks', key.id];
+
   Future<TaskQuestion> _question(TaskKey key) async {
-    final path = ['orgs', key.org, 'tasks', key.id];
-    final task = await ask(_call, 'GET', apiPath(path));
-    Map<String, Object?>? shown;
+    final task = await ask(_call, 'GET', apiPath(_path(key)));
+    final shown = await _shown(key, task);
+    return _asked(shown, key, task, await _titles(key.org, task['links'])) ??
+        (throw const ApiRefused(0));
+  }
+
+  Future<OpenTask> _open(TaskKey key) async {
+    final task = await ask(_call, 'GET', apiPath(_path(key)));
+    final title = text(task['title']);
+    final stage = TaskStage.values.asNameMap()[task['stage']];
+    final last = task['last'];
+    final over = last is Map ? text(last['id']) : null;
+    final version = task['version'];
+    if (title == null || stage == null || over == null || version is! int) {
+      throw const ApiRefused(0);
+    }
+    final moves = switch (task['moves']) {
+      final List<Object?> moves => moves,
+      _ => const <Object?>[],
+    };
+    final (question, documents) = await (
+      _shown(key, task),
+      _linked(key.org, task['links']),
+    ).wait;
+    final due = text(task['due']);
+    return OpenTask(
+      key: key,
+      orgName: text(task['orgName']) ?? key.org,
+      title: title,
+      text: text(task['text']) ?? '',
+      unreadable: task['unreadable'] == true,
+      stage: stage,
+      assignee: _person(task['assignee']),
+      requester: _person(task['requestedBy']),
+      due: due == null ? null : DateTime.tryParse(due)?.toLocal(),
+      steps: {
+        for (final MapEntry(key: step, value: move) in _moves.entries)
+          if (moves.contains(move)) step,
+      },
+      assigns: moves.contains('assign'),
+      writes: task['writes'] == true,
+      deletes: task['deletes'] == true,
+      over: over,
+      version: version,
+      documents: documents,
+      question: _asked(question, key, task, const []),
+    );
+  }
+
+  static const _moves = {
+    TaskStep.take: 'take',
+    TaskStep.handBack: 'return',
+    TaskStep.finish: 'finish',
+    TaskStep.reopen: 'reopen',
+  };
+
+  /// The question of [task] to show, null where it has none.
+  Future<Map<String, Object?>?> _shown(
+    TaskKey key,
+    Map<String, Object?> task,
+  ) async {
     Map<String, Object?>? answered;
     if (task['answered'] case final Map<String, Object?> last) answered = last;
     final open = switch (task['questions']) {
       final int count => count,
       _ => 0,
     };
-    if (open > 0 || answered == null) {
-      Map<String, Object?>? other;
-      String? token;
-      do {
-        final body = await ask(
-          _call,
-          'GET',
-          apiPath([...path, 'questions'], {'pageToken': ?token}),
-        );
-        for (final question in objects(body['questions'])) {
-          other = question;
-          if (question['yours'] == true) {
-            shown = question;
-            break;
-          }
+    if (open == 0 && answered != null) return answered;
+    Map<String, Object?>? shown;
+    Map<String, Object?>? other;
+    String? token;
+    do {
+      final body = await ask(
+        _call,
+        'GET',
+        apiPath([..._path(key), 'questions'], {'pageToken': ?token}),
+      );
+      for (final question in objects(body['questions'])) {
+        other = question;
+        if (question['yours'] == true) {
+          shown = question;
+          break;
         }
-        token = text(body['nextPageToken']);
-      } while (shown == null && token != null);
-      shown ??= answered ?? other;
-    }
-    shown ??= answered;
+      }
+      token = text(body['nextPageToken']);
+    } while (shown == null && token != null);
+    return shown ?? answered ?? other;
+  }
+
+  static TaskQuestion? _asked(
+    Map<String, Object?>? shown,
+    TaskKey key,
+    Map<String, Object?> task,
+    List<String> documents,
+  ) {
     final id = text(shown?['id']);
     final at = time(shown?['at']);
     final said = text(shown?['text']);
-    if (shown == null || id == null || at == null || said == null) {
-      throw const ApiRefused(0);
-    }
+    if (shown == null || id == null || at == null || said == null) return null;
     final answer = shown['answer'];
     final answeredAt = time(answer is Map ? answer['at'] : null);
     return TaskQuestion(
@@ -245,7 +324,7 @@ class GaramTasks implements TasksPort {
             note: text(button['note']),
           ),
       ],
-      documents: await _titles(key.org, task['links']),
+      documents: documents,
       yours: shown['yours'] == true,
       answered: answer is Map && answeredAt != null
           ? TaskAnswered(
@@ -259,32 +338,35 @@ class GaramTasks implements TasksPort {
     );
   }
 
-  /// The titles of the pages a task links. One that cannot be read is
-  /// left out.
-  Future<List<String>> _titles(String org, Object? links) async {
-    Future<String?> title(String page) async {
+  /// The documents a task links, each with its title where the person
+  /// can read it.
+  Future<List<TaskLinked>> _linked(String org, Object? links) {
+    Future<TaskLinked> linked(String link, String page) async {
       try {
         final body = await ask(
           _call,
           'GET',
           apiPath(['orgs', org, 'cowork', 'pages', page]),
         );
-        return text(body['title']);
+        return TaskLinked(link, text(body['title']));
       } on Exception catch (error) {
         debugPrint('title unread: ${error.runtimeType}');
-        return null;
+        return TaskLinked(link, null);
       }
     }
 
     final prefix = 'grn:$org/iam/document/';
-    final titles = await Future.wait([
+    return Future.wait([
       if (links is List)
         for (final link in links.whereType<String>())
           if (link.startsWith(prefix))
-            title(link.substring(prefix.length).split('#').first),
+            linked(link, link.substring(prefix.length).split('#').first),
     ]);
-    return titles.nonNulls.toList();
   }
+
+  Future<List<String>> _titles(String org, Object? links) async => [
+    for (final linked in await _linked(org, links)) ?linked.title,
+  ];
 
   @override
   Future<List<TaskOrg>> orgs() => _kept(() async {
@@ -357,7 +439,6 @@ class GaramTasks implements TasksPort {
   @override
   Future<void> create(String org, NewTask task) => _kept(() async {
     final due = task.due;
-    String two(int n) => '$n'.padLeft(2, '0');
     await ask(_call, 'POST', apiPath(['orgs', org, 'tasks']), {
       'id': task.id,
       'title': task.title,
@@ -380,7 +461,7 @@ class GaramTasks implements TasksPort {
         }
       else if (task.text.isNotEmpty)
         'text': task.text,
-      if (due != null) 'due': '${due.year}-${two(due.month)}-${two(due.day)}',
+      if (due != null) 'due': _day(due),
       if (task.links.isNotEmpty) 'links': task.links,
     });
     unawaited(_feeds.refresh());
@@ -392,37 +473,84 @@ class GaramTasks implements TasksPort {
     String questionId, {
     int? button,
     String? words,
-  }) async {
-    void again() {
-      for (final load in [...?_questions[task]]) {
-        unawaited(load());
+  }) => _changing(
+    task,
+    'POST',
+    apiPath([..._path(task), 'questions', questionId, 'answer']),
+    {'button': ?button, 'words': ?words},
+  );
+
+  @override
+  Future<void> step(OpenTask task, TaskStep step, {String? note}) => _changing(
+    task.key,
+    'POST',
+    apiPath([..._path(task.key), 'moves']),
+    {'move': _moves[step], 'over': task.over, 'note': ?note},
+  );
+
+  @override
+  Future<void> assign(OpenTask task, String assignee) => _changing(
+    task.key,
+    'POST',
+    apiPath([..._path(task.key), 'moves']),
+    {'move': 'assign', 'over': task.over, 'to': assignee},
+  );
+
+  @override
+  Future<void> setDue(OpenTask task, DateTime? due) => _changing(
+    task.key,
+    'PATCH',
+    apiPath(_path(task.key)),
+    {'version': task.version, 'due': due == null ? '' : _day(due)},
+  );
+
+  @override
+  Future<void> link(OpenTask task, String link, {required bool on}) =>
+      _changing(
+        task.key,
+        on ? 'POST' : 'DELETE',
+        apiPath([
+          ..._path(task.key),
+          'links',
+        ], on ? null : {'link': link, 'version': '${task.version}'}),
+        on ? {'link': link, 'version': task.version} : null,
+        // A 404 may be the document, not the organization.
+        on,
+      );
+
+  @override
+  Future<void> delete(OpenTask task) =>
+      _changing(task.key, 'DELETE', apiPath(_path(task.key)));
+
+  /// One change to [task], after which what is watched of it is read
+  /// again, whatever came of it: it may have been kept, or the task
+  /// changed by someone else.
+  Future<void> _changing(
+    TaskKey task,
+    String method,
+    Uri path, [
+    Map<String, Object?>? body,
+    bool linked = false,
+  ]) async {
+    try {
+      await _kept(
+        () async => await ask(_call, method, path, body),
+        linked: linked,
+      );
+    } finally {
+      // A task deleted has nothing left to read.
+      if (!(method == 'DELETE' && path.pathSegments.last == task.id)) {
+        for (final load in [...?_watched[task]]) {
+          unawaited(load());
+        }
       }
       unawaited(_feeds.refresh());
     }
+  }
 
-    try {
-      await _kept(
-        () async => await ask(
-          _call,
-          'POST',
-          apiPath([
-            'orgs',
-            task.org,
-            'tasks',
-            task.id,
-            'questions',
-            questionId,
-            'answer',
-          ]),
-          {'button': ?button, 'words': ?words},
-        ),
-      );
-    } on Exception {
-      // It may have been kept, or answered by someone else.
-      again();
-      rethrow;
-    }
-    again();
+  static String _day(DateTime day) {
+    String two(int n) => '$n'.padLeft(2, '0');
+    return '${day.year}-${two(day.month)}-${two(day.day)}';
   }
 
   /// [call] with what it throws put in the port's words. A 404 is an
@@ -434,7 +562,10 @@ class GaramTasks implements TasksPort {
     } on ApiUnanswered {
       throw const TaskUnsure();
     } on ApiRefused catch (refused) {
-      throw TaskRefused(notHere: refused.status == 404 && !linked);
+      throw TaskRefused(
+        notHere: refused.status == 404 && !linked,
+        changed: refused.status == 409,
+      );
     }
   }
 }

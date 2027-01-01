@@ -100,6 +100,61 @@ class FakeTasks implements TasksPort {
     );
   }
 
+  /// The task [open] answers, in place of the drawing's.
+  OpenTask? shown;
+
+  /// What reading a task fails with.
+  Object? unopened;
+
+  /// Set to make the next change to a task fail.
+  Object? unchanged;
+
+  /// Every change asked for: what, and with what.
+  final changes = <(String, Object?)>[];
+  final _opened = StreamController<OpenTask>.broadcast();
+
+  @override
+  Stream<OpenTask> open(TaskKey task) async* {
+    final error = unopened;
+    if (error != null) {
+      unopened = null;
+      throw error;
+    }
+    yield shown ??= demoOpenTask(task);
+    yield* _opened.stream;
+  }
+
+  void _change(String what, Object? with_) {
+    changes.add((what, with_));
+    final error = unchanged;
+    if (error != null) {
+      unchanged = null;
+      throw error;
+    }
+  }
+
+  /// As a change or another person leaves it.
+  void show(OpenTask task) => _opened.add(shown = task);
+
+  @override
+  Future<void> step(OpenTask task, TaskStep step, {String? note}) async =>
+      _change('step', (step, note));
+
+  @override
+  Future<void> assign(OpenTask task, String assignee) async =>
+      _change('assign', assignee);
+
+  @override
+  Future<void> setDue(OpenTask task, DateTime? due) async =>
+      _change('due', due);
+
+  @override
+  Future<void> link(OpenTask task, String link, {required bool on}) async =>
+      _change('link', (link, on));
+
+  @override
+  Future<void> delete(OpenTask task) async => _change('delete', task.key);
+
   /// As another device or person changes it.
   void replace(TaskQuestion question) {
     _question = question;
@@ -137,6 +192,90 @@ TaskQuestion _retryQuestion({bool yours = false, TaskAnswered? answered}) =>
       yours: yours,
       answered: answered,
     );
+
+const _kai = TaskPerson(
+  '카이',
+  look: BotLook(BotColor.teal, head: BotHeadwear.antenna),
+);
+const _sam = TaskPerson('샘');
+
+/// The tasks of the drawing of one task, by the title in their ID. Any
+/// other ID is the first of them.
+OpenTask demoOpenTask(TaskKey key) {
+  DateTime day(int by) =>
+      DateTime(demoNow.year, demoNow.month, demoNow.day + by);
+  OpenTask task({
+    required String title,
+    required String text,
+    required TaskStage stage,
+    required TaskPerson assignee,
+    TaskPerson requester = _sam,
+    DateTime? due,
+    Set<TaskStep> steps = const {TaskStep.finish},
+    List<String> documents = const [],
+    TaskQuestion? question,
+  }) => OpenTask(
+    key: key,
+    orgName: '세움',
+    title: title,
+    text: text,
+    stage: stage,
+    assignee: assignee,
+    requester: requester,
+    due: due,
+    steps: steps,
+    assigns: true,
+    writes: true,
+    deletes: true,
+    over: '$demoMarker move',
+    version: 1,
+    documents: [
+      for (final each in documents) TaskLinked('$demoMarker $each', each),
+    ],
+    question: question,
+  );
+  return switch (key.id) {
+    final id when id.endsWith('결제 재시도 간격 정하기') => task(
+      title: '결제 재시도 간격 정하기',
+      text:
+          '결제사 점검이 끝나면 실패한 결제를 자동으로 다시 시도하게 해 주세요. '
+          '세 번 실패하면 멈추고 알려 주세요.',
+      stage: TaskStage.yours,
+      assignee: _jin,
+      due: day(0),
+      documents: ['결제 실패 기록', '결제사 점검 안내'],
+      question: demoTaskQuestion,
+    ),
+    final id when id.endsWith('고객 문의 정리') => task(
+      title: '고객 문의 정리',
+      text: '이번 주에 들어온 문의를 종류별로 나눠 주세요.',
+      stage: TaskStage.done,
+      assignee: _kai,
+      due: day(-1),
+      steps: {TaskStep.reopen},
+      documents: ['12월 고객 문의'],
+      question: answeredDemoQuestion('따로 나눠요', by: '샘'),
+    ),
+    final id when id.endsWith('1월 행사 포스터 확인') => task(
+      title: '1월 행사 포스터 확인',
+      text: '행사 첫날과 매장 주소가 맞는지 봐 주세요.',
+      stage: TaskStage.yours,
+      assignee: _sam,
+      requester: const TaskPerson('이지민'),
+      due: day(4),
+      steps: {TaskStep.take, TaskStep.handBack, TaskStep.finish},
+      documents: ['1월 매장 행사 안내'],
+    ),
+    _ => task(
+      title: '신제품 소개 글 확인',
+      text: '사양표와 다른 곳이 있으면 고쳐 주세요.',
+      stage: TaskStage.doing,
+      assignee: _loa,
+      due: day(3),
+      documents: ['신제품 소개 글', '사양표 2027'],
+    ),
+  };
+}
 
 const _jin = TaskPerson(
   '진',

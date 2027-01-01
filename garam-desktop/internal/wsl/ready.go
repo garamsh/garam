@@ -28,7 +28,9 @@ const (
 	Missing Finding = "missing"
 	// Old is a WSL that has to be updated.
 	Old Finding = "old"
-	// VirtualizationOff is virtualization turned off in the firmware.
+	// VirtualizationOff is a PC that cannot start a virtual machine:
+	// virtualization turned off in the firmware, or Windows' Virtual
+	// Machine Platform not running. WSL names one code for both.
 	VirtualizationOff Finding = "virtualization-off"
 	// FullDisk is too little room for the Linux.
 	FullDisk Finding = "full-disk"
@@ -73,6 +75,10 @@ type PC struct {
 	WSL Runner
 	// Forbidden says whether a policy turns WSL off.
 	Forbidden func() (bool, error)
+	// Machines says whether Windows has its service that runs virtual
+	// machines, which WSL 2 needs and which is there only once the Virtual
+	// Machine Platform is on and the PC has started since.
+	Machines func() (bool, error)
 	// Memory is the memory installed, in bytes.
 	Memory func() (uint64, error)
 	// Free is what the account may still write beside folder.
@@ -132,7 +138,7 @@ func (p PC) wsl(ctx context.Context) State {
 			return State{Finding: Old, Said: string(status)}
 		}
 		s := Why(statusErr)
-		if s.Finding == Other {
+		if s.Finding == Other && p.noMachines(s.Said) {
 			s.Finding = Missing
 		}
 		return s
@@ -142,12 +148,35 @@ func (p PC) wsl(ctx context.Context) State {
 	}
 	status, err := p.WSL.Run(ctx, nil, "--status")
 	if err != nil {
-		return Why(err)
+		s := Why(err)
+		if s.Finding == Other && p.noMachines(s.Said) {
+			s.Finding = Missing
+		}
+		return s
 	}
 	if finding, ok := coded(string(status)); ok {
 		return State{Finding: finding, Said: string(status)}
 	}
+	// WSL ends a --status that has no virtual machines to run with success
+	// and words in the PC's language.
+	if p.noMachines(string(status)) {
+		return State{Finding: Missing, Said: string(status)}
+	}
 	return State{Finding: Ready}
+}
+
+// machinesAddress is the one part of WSL's words on a PC without virtual
+// machines that is the same in every language.
+const machinesAddress = "aka.ms/enablevirtualization"
+
+// noMachines says whether this PC has nothing that runs a virtual machine.
+// Windows is asked; where it cannot be, what WSL said is read.
+func (p PC) noMachines(said string) bool {
+	has, err := p.Machines()
+	if err != nil {
+		return strings.Contains(said, machinesAddress)
+	}
+	return !has
 }
 
 // Why says what a run of wsl.exe failed of.

@@ -20,7 +20,8 @@ func ThisPC(folder string) (PC, error) {
 		return PC{}, err
 	}
 	return PC{
-		WSL: exe, Folder: folder, Forbidden: forbidden, Memory: installedMemory, Free: freeRoom,
+		WSL: exe, Folder: folder, Forbidden: forbidden, Machines: func() (bool, error) { return hasService(machinesService) },
+		Memory: installedMemory, Free: freeRoom,
 		Elevate: func(ctx context.Context, args ...string) (int, error) { return elevate(ctx, exe.Path, args...) },
 	}, nil
 }
@@ -47,6 +48,34 @@ func policyForbids(root registry.Key, path string) (_ bool, err error) {
 		return false, fmt.Errorf("read WSL's policy: %w", err)
 	}
 	return allowed == 0, nil
+}
+
+// machinesService is Windows' Host Compute Service.
+const machinesService = "vmcompute"
+
+// hasService says whether Windows has a service of that name, which any
+// account may ask.
+func hasService(name string) (_ bool, err error) {
+	wide, err := windows.UTF16PtrFromString(name)
+	if err != nil {
+		return false, err
+	}
+	manager, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
+	if err != nil {
+		return false, fmt.Errorf("open Windows' services: %w", err)
+	}
+	defer func() { err = errors.Join(err, windows.CloseServiceHandle(manager)) }()
+	service, err := windows.OpenService(manager, wide, windows.SERVICE_QUERY_STATUS)
+	switch {
+	case errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST):
+		return false, nil
+	// A service that may not be asked of is there.
+	case errors.Is(err, windows.ERROR_ACCESS_DENIED):
+		return true, nil
+	case err != nil:
+		return false, fmt.Errorf("ask for the service %s: %w", name, err)
+	}
+	return true, windows.CloseServiceHandle(service)
 }
 
 var (

@@ -107,13 +107,16 @@ func (b *Broker) issueToBox(ctx context.Context, box Box, connection string, at 
 	if grant.OfRun {
 		answered := b.discards.asking(grant.Bot, at)
 		defer func() { answered(held) }()
+		if _, err := b.runOf(ctx, log, grant.Bot); err != nil {
+			return nil, err
+		}
 	}
 	token, life, err := grant.Issue(ctx)
 	if err != nil {
 		return nil, refuse(err)
 	}
 	if grant.OfRun {
-		life = b.runTokenLife(life, at)
+		life = min(life, runTokenReuse)
 	}
 	expires := b.cfg.Now().Add(life)
 	if grant.OfRun {

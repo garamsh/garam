@@ -137,17 +137,6 @@ func (d *discards) prune() {
 	}
 }
 
-// reaches is whether the gateway of at can be told now to drop what it holds there.
-func (d *discards) reaches(at place) bool {
-	if at.workspace == "" {
-		return false
-	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	g := d.gateways[at.gateway]
-	return g != nil && g.open != nil
-}
-
 // discard tells each gateway that may hold a token of bot to drop it.
 func (d *discards) discard(bot string) {
 	d.mu.Lock()
@@ -301,7 +290,7 @@ func (b *Broker) Discard(uid string) { b.discards.discard(uid) }
 
 // Wait waits until no gateway may send a token of a run of the Bot of uid that ended, or until ctx ends, and
 // answers how much longer one may, which is nothing once none does. A gateway that opened no stream is not
-// waited for: it was given a run's tokens for runTokenReuseUntold.
+// waited for: it was given a run's tokens for runTokenReuse.
 func (b *Broker) Wait(ctx context.Context, uid string) time.Duration {
 	return b.discards.wait(ctx, uid)
 }

@@ -3,6 +3,7 @@ package workspaceaccess
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"time"
@@ -13,6 +14,9 @@ import (
 
 // haltGrace is how long a paused Bot's workspace may take to end, where its provider carries a grace.
 const haltGrace = 30 * time.Second
+
+// runGrace is the same for the workspace of a run that does not stand, whose processes had their time to end.
+const runGrace = 5 * time.Second
 
 // answerPaused answers an acquire of a Bot someone had stop: its workspace as it is, neither made nor started
 // (interface 1 PAUSE-1, WS-1). The process may still end its task in one that runs.
@@ -50,26 +54,15 @@ func (s *service) haltPaused(ctx context.Context, namespace string, hosts []Host
 		return
 	}
 	left := map[Bot]bool{}
-	for _, provider := range s.providers() {
-		place := s.cfg.Places[provider]
-		all, err := place.Provider.List(ctx)
-		if err != nil {
-			s.cfg.Log.Warn("the workspaces of a stopped Bot cannot be listed", "provider", provider, "error", err)
-			return
-		}
-		if s.cfg.Engines.isComputers(provider) {
-			// The bodies' place stops the body with the workspace.
-			place = s.cfg.Places[s.cfg.Engines.Bodies]
-		}
-		for _, ws := range all {
-			o, ok := s.ownerOf(ws.Name, ws.Spec.Labels)
-			if !ok || due[o.bot] != o.uid || ws.Status.Phase == workspace.PhaseStopped {
-				continue
-			}
-			left[o.bot] = true
-			if ws.Status.Phase != workspace.PhaseStopping {
-				s.halt(ctx, place, o, ws.Name)
-			}
+	running, err := s.unstopped(ctx, func(o owner) bool { return due[o.bot] == o.uid })
+	if err != nil {
+		s.cfg.Log.Warn("the workspaces of a stopped Bot cannot be listed", "error", err)
+		return
+	}
+	for _, held := range running {
+		left[held.of.bot] = true
+		if !held.stopping {
+			s.halt(ctx, held.place, held.of, held.name)
 		}
 	}
 	for bot, uid := range due {
@@ -77,6 +70,50 @@ func (s *service) haltPaused(ctx context.Context, namespace string, hosts []Host
 			s.halted[bot] = uid
 		}
 	}
+}
+
+// heldWorkspace is a workspace of a Bot that is not stopped: its place, and whether it stops already.
+type heldWorkspace struct {
+	place    Place
+	of       owner
+	name     workspace.Name
+	stopping bool
+}
+
+// unstopped are the workspaces of the owners whose answers true that are not stopped.
+func (s *service) unstopped(ctx context.Context, whose func(owner) bool) ([]heldWorkspace, error) {
+	var held []heldWorkspace
+	for _, provider := range s.providers() {
+		place := s.cfg.Places[provider]
+		all, err := place.Provider.List(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("list the workspaces of %s: %w", provider, err)
+		}
+		if s.cfg.Engines.isComputers(provider) {
+			// The bodies' place stops the body with the workspace.
+			place = s.cfg.Places[s.cfg.Engines.Bodies]
+		}
+		for _, ws := range all {
+			if o, ok := s.ownerOf(ws.Name, ws.Spec.Labels); ok && ws.Status.Phase != workspace.PhaseStopped && whose(o) {
+				held = append(held, heldWorkspace{place, o, ws.Name, ws.Status.Phase == workspace.PhaseStopping})
+			}
+		}
+	}
+	return held, nil
+}
+
+// StopWorkspaces implements Service.
+func (s *service) StopWorkspaces(ctx context.Context, bot Bot, uid string) error {
+	running, err := s.unstopped(ctx, func(o owner) bool { return o.bot == bot && o.uid == uid })
+	for _, held := range running {
+		if held.stopping {
+			continue
+		}
+		if _, stopErr := held.place.Provider.Stop(ctx, held.name, runGrace); stopErr != nil {
+			err = errors.Join(err, fmt.Errorf("stop the workspace of %s: %w", held.of.attachment, stopErr))
+		}
+	}
+	return err
 }
 
 // halt stops the workspace name of o, unless its Bot is read started again by now.

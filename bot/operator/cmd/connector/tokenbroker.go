@@ -45,6 +45,8 @@ type brokerEnv struct {
 	delegation tokenbroker.Delegator
 	// run answers the run a Bot is at.
 	run func(uid string) (string, bool)
+	// stands answers whether a run of a Bot stands.
+	stands func(ctx context.Context, uid, run string) bool
 	// ownAudience answers whether a service of the cluster's own accepts an audience.
 	ownAudience func(ctx context.Context, audience string) (bool, error)
 }
@@ -119,6 +121,7 @@ func tokenBroker(o options, w workspaceOptions, env brokerEnv, senders []string)
 		Garam:       tokenbroker.HTTPGaram{BaseURL: env.garamURL, Client: env.garam},
 		Delegation:  env.delegation,
 		Run:         env.run,
+		Stands:      env.stands,
 		OwnAudience: env.ownAudience,
 		Log:         env.log,
 	}

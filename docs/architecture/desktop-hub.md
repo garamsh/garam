@@ -816,8 +816,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   known by its own proxy and LLM sockets in `sock/`, each copy a secret
   of the caller `garam`
   named by `secret.GatewayName`, its value sealed with `sealed` to the
-  first key `GET /v1/keys` answers, under every other field of it; a
-  model key is an `llm` secret with its model API and models.
+  first key `GET /v1/keys` answers, under every field of it that a seal
+  binds; a model key is an `llm` secret with its model API and models.
+  Every value is sealed with `egressapi`'s `Secret.Seal`, and an HTTP
+  secret says `anywhere`: the owner names its sites and no header, and a
+  bot writes its stand-in where the site reads it (sluice ADR 0036). A
+  gateway in garam's Linux of another release than the app's is given no
+  such word, which one before it would refuse the table for, and no
+  secret of a header.
   The key of the owner's Foundry resource (`secret.ProviderFoundry`, bot
   ADR 0137) is one too, at the resource's host below `/anthropic`. Its
   value and its models are read from the owner's settings of Claude Code

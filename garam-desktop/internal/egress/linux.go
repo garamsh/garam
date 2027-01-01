@@ -60,24 +60,44 @@ var release = sync.OnceValue(func() string {
 	return built.Deps[at].Version
 })
 
-// mayGive says why a table of grants and addresses is not to be given.
-// Between an update of the app and that of garam's Linux the gateway there
-// is of another release, and the control API holds within one: it goes on
-// with what it has, and what it has is taken back all the same.
-func (g *Gateway) mayGive(ctx context.Context, grants, addresses []string) error {
+// mayGive answers table as the gateway is to be given it, or why a table of
+// grants and addresses is not to be given. Between an update of the app and
+// that of garam's Linux the gateway there is of another release, and the
+// control API holds within one: it goes on with what it has, and what it
+// has is taken back all the same.
+func (g *Gateway) mayGive(ctx context.Context, table egressapi.Table, grants, addresses []string) (egressapi.Table, error) {
 	if g.linux == "" {
-		return nil
+		return table, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, g.limit)
 	defer cancel()
 	health, err := g.client.Health(ctx)
 	if err != nil {
-		return called(err)
+		return table, called(err)
 	}
-	if health.Version == release() || g.gave(grantedFile, grants) && g.gave(addressesFile, addresses) {
-		return nil
+	if health.Version == release() {
+		return table, nil
 	}
-	return ErrOtherRelease
+	if older, takes := forOtherRelease(table); takes && g.gave(grantedFile, grants) && g.gave(addressesFile, addresses) {
+		return older, nil
+	}
+	return table, ErrOtherRelease
+}
+
+// forOtherRelease is table as a gateway of another release takes it, and
+// false where it is not to be given it. One before sluice ADR 0036 refuses
+// a table that says where a secret is put in. A secret put in anywhere is
+// the same to every release without the word, which no seal binds. One of
+// a header is for a gateway that holds it to that header, and no other.
+func forOtherRelease(table egressapi.Table) (egressapi.Table, bool) {
+	table.Secrets = slices.Clone(table.Secrets)
+	for i := range table.Secrets {
+		if table.Secrets[i].Header != nil {
+			return egressapi.Table{}, false
+		}
+		table.Secrets[i].Anywhere = false
+	}
+	return table, true
 }
 
 // OnNotTakenBack has told called where garam's Linux may still hold a

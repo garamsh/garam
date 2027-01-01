@@ -1236,7 +1236,9 @@ for the PC, and draws no choice while one kind is all there is.
   The list of them and the code that fetches by it are in garam-bot
   (`bot/internal/engines/`). A daemon given `--engines-dir` serves the
   engines, fetches one when the place's owner asks and runs its bots on
-  what is there; the unit in garam's Linux does not name the folder yet,
+  what is there, and turns no bot's isolation off
+  ([ADR-0503](./adr/0503-a-daemon-that-fetches-the-engines-turns-no-bots-isolation-off.md));
+  the unit in garam's Linux does not name the folder yet,
   and the app has no screen for it. A Linux PC keeps the engines the
   person installs.
 

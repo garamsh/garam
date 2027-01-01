@@ -3580,3 +3580,6 @@ ADRs:
   — on macOS the daemon fetches each engine from its maker when the
   person asks, by a list built into garam-bot; supersedes 0477 in part;
   accepted, not built
+- [0503](./adr/0503-a-daemon-that-fetches-the-engines-turns-no-bots-isolation-off.md)
+  — a daemon that fetches the engines turns no bot's isolation off;
+  supersedes 0451 in part; accepted, not built

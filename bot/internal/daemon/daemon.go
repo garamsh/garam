@@ -56,7 +56,7 @@ type Options struct {
 	// (garam ADR-0451). HostProvider names the provider whose workspaces can then run with no sandbox.
 	// Nil, every Bot is isolated.
 	Unisolates func(uid string) bool
-	// IsolationRefused is set for a place that fetches engines (garam ADR-0502): one that runs with no
+	// IsolationRefused is set for a place that fetches engines (garam ADR-0503): one that runs with no
 	// sandbox could write the engines the others run, so no Bot's isolation is off there, and one whose
 	// owner turned it off before does not work until they turn it on again.
 	IsolationRefused bool

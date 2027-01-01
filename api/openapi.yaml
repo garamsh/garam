@@ -5673,7 +5673,11 @@ paths:
 
 
         A line that has no reverse is refused with 409, `reason`
-        `undo_none`. One whose thing was changed since is refused with
+        `undo_none`. So are a line that was already undone, with
+        `changedBy` and `changedAt` saying who undid it and when, so that
+        one who presses twice sees it was done; a line that undid
+        another; and a line written before garam kept the values its
+        reverse needs. `undoable` is false on all of these. One whose thing was changed since is refused with
         409, `reason` `undo_changed`, with `changedBy` and `changedAt`
         of the last change.
       parameters:
@@ -33482,7 +33486,9 @@ components:
             none is open; `remote.approval_over`, `remote.part_given`
             and `remote.part_order`, on the 409s of an approval's part.
             Access log: `undo_none`, on the 409 that refuses undoing a
-            line that has no reverse, and `undo_changed`, on the 409 that
+            line that has no reverse, that was already undone (with
+            `changedBy` and `changedAt`), that undid another, or that was
+            written without the values its reverse needs, and `undo_changed`, on the 409 that
             says its thing was changed since, with `changedBy` and
             `changedAt`.
             Writes: `other_site`, on the 403 that refuses a write
@@ -33492,11 +33498,13 @@ components:
           $ref: '#/components/schemas/AccessLogName'
           description: >-
             Who changed the thing last, its name only where the caller
-            may read it. Present with `undo_changed`.
+            may read it. Present with `undo_changed`, and with
+            `undo_none` for a line already undone, where it is who undid
+            it.
         changedAt:
           type: string
           format: date-time
-          description: When it was. Present with `undo_changed`.
+          description: When it was. Present where `changedBy` is.
         path:
           type: string
           description: >-

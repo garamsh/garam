@@ -1,0 +1,34 @@
+# The garam-connector chart as the test installs it. install.sh sets the images and the node's address.
+watchNamespaces: [bots]
+apiServer:
+  port: 6443
+connector:
+  garamURL: https://garam.peers.svc:443
+  garamAudience: https://garam.peers.svc/api
+  workloadIdentity:
+    audience: https://garam.peers.svc:443/oauth/token
+  garamRoot:
+    configMap: garam-root
+  # The cluster's Pod range: k3s checks a Service's traffic at the Pod it reaches.
+  garamEgressCIDR: 10.42.0.0/16
+workspaces:
+  namespace: workspaces
+  provider: agent-sandbox
+  pod:
+    egressLLMURL: http://10.77.255.1:3129
+    egress:
+      - {cidr: 0.0.0.0/0, protocol: udp, port: 53}
+      - {cidr: 0.0.0.0/0, protocol: tcp, port: 53}
+  agentSandbox:
+    namespace: sandboxes
+    runtimeClass: mica-computer
+    dataVolume: none
+    egressLLMURL: http://10.77.255.1:3129
+    egressProxyURL: http://10.77.255.1:3128
+toolProxy:
+  enabled: true
+  namespace: tool-proxy
+  credentialsNamespace: tool-credentials
+  replicas: 1
+  # k3s's Pod and Service ranges.
+  ownRanges: [10.42.0.0/16, 10.43.0.0/16]

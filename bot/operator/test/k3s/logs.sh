@@ -17,7 +17,7 @@ mask() {
   kubectl get nodes,pods,sandboxes -A -o wide
   kubectl describe node | tail -60
   kubectl get events -A --sort-by=.lastTimestamp | tail -150
-  for ns in mica-system mica-gateway; do
+  for ns in mica-system mica-gateway peers garam-system tool-proxy sandboxes workspaces bots; do
     kubectl -n "$ns" describe pods
     for pod in $(kubectl -n "$ns" get pods -o name); do
       kubectl -n "$ns" logs "$pod" --all-containers --prefix --tail=300

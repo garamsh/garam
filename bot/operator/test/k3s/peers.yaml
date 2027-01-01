@@ -1,0 +1,30 @@
+# The stand-in for garam: the cluster-connection reference server, built from the commit under test. Its
+# certificate names the Service, which the connector dials.
+apiVersion: v1
+kind: Namespace
+metadata: {name: peers}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: garam, namespace: peers}
+spec:
+  selector: {app: garam}
+  ports: [{port: 443}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: garam, namespace: peers}
+spec:
+  selector: {matchLabels: {app: garam}}
+  template:
+    metadata: {labels: {app: garam}}
+    spec:
+      containers:
+        - name: garam
+          image: PEERS_IMAGE
+          command:
+            - sh
+            - -c
+            - mkdir -p /data && exec cluster-connection-reference --dir /data serve --listen 0.0.0.0:443 --host garam.peers.svc
+          readinessProbe:
+            exec: {command: [test, -s, /data/ca.pem]}

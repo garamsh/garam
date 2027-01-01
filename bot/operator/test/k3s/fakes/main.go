@@ -26,6 +26,8 @@ const (
 	longPoll = 10 * time.Second
 	// modelPath is the one path the model answers at: its basePath, /api, before the API's own.
 	modelPath = "/api/v1/messages"
+	// conversation is the one conversation every turn is of, as garam names the one of a person and a bot.
+	conversation = "conversation-1"
 	// command is what a turn writes before a command the model is to have run.
 	command = "run-command: "
 	// The Messages API's names the model repeats.
@@ -141,7 +143,7 @@ func (f *fakes) poll(w http.ResponseWriter, r *http.Request) {
 			answer(w, map[string]any{
 				"cursor": fmt.Sprintf("%s-%d", t.ID, t.outs),
 				// A run's name is letters, digits and '-', as the connector takes it.
-				"turn": map[string]any{"id": t.ID, "sender": "tester", "body": t.Body, "run": fmt.Sprintf("%s-%d", t.ID, t.outs)},
+				"turn": map[string]any{"id": t.ID, "sender": "tester", "contextId": conversation, "body": t.Body, "run": fmt.Sprintf("%s-%d", t.ID, t.outs)},
 			})
 
 			return

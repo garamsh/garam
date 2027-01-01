@@ -61,6 +61,8 @@ type fakes struct {
 	mu    sync.Mutex
 	turns []*turn
 	calls []call
+	// refusing has the model answer every request as one whose key it does not take.
+	refusing bool
 	// other is every request neither service knows, so a run shows what was asked of them.
 	other []string
 }
@@ -82,7 +84,8 @@ func main() {
 	log.Fatal((&http.Server{Addr: *listen, Handler: f, ReadHeaderTimeout: lease}).ListenAndServeTLS(*cert, *key))
 }
 
-// control serves POST /say, whose body is a message of the tester, and GET /seen.
+// control serves POST /say, whose body is a message of the tester, GET /seen, and POST and DELETE
+// /refuse, between which the model refuses its key.
 func (f *fakes) control() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /say", func(w http.ResponseWriter, r *http.Request) {
@@ -97,6 +100,15 @@ func (f *fakes) control() http.Handler {
 		f.turns = append(f.turns, t)
 		_, _ = io.WriteString(w, t.ID)
 	})
+	refuse := func(refusing bool) http.HandlerFunc {
+		return func(http.ResponseWriter, *http.Request) {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			f.refusing = refusing
+		}
+	}
+	mux.HandleFunc("POST /refuse", refuse(true))
+	mux.HandleFunc("DELETE /refuse", refuse(false))
 	mux.HandleFunc("GET /seen", func(w http.ResponseWriter, _ *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -237,8 +249,9 @@ func next(req request) (map[string]any, string) {
 
 			return map[string]any{keyType: text, text: "ran: " + strings.Join(out, "\n")}, "end_turn"
 		}
-		if _, after, found := strings.Cut(b.Text, command); found {
-			run, _, _ = strings.Cut(after, "\n")
+		// A harness may put the conversation before in the same block, so the last command is the asked one.
+		if i := strings.LastIndex(b.Text, command); i >= 0 {
+			run, _, _ = strings.Cut(b.Text[i+len(command):], "\n")
 		}
 	}
 	for _, tool := range req.Tools {
@@ -268,8 +281,9 @@ func (f *fakes) message(w http.ResponseWriter, r *http.Request) {
 	}
 	f.mu.Lock()
 	f.calls = append(f.calls, seen)
+	refusing := f.refusing
 	f.mu.Unlock()
-	if !seen.KeyOK {
+	if !seen.KeyOK || refusing {
 		http.Error(w, "the request carries no key of this model", http.StatusUnauthorized)
 		return
 	}

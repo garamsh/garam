@@ -14,7 +14,8 @@ calls() { seen | jq '.calls | length'; }
 uids() { kubectl -n "$1" get pods -o json | jq -r '.items[].metadata.uid'; }
 
 # running TEXT says TEXT, which has a command run, and returns once the model was asked for it and the
-# command has had time to start. It sets turn to the turn's id.
+# command has had time to start. It sets turn to the turn's id, and fails where the turn has a reply
+# already, since what comes next would not be in the middle of a run.
 running() {
   local before end=$((SECONDS + 300))
   before=$(calls)
@@ -24,6 +25,8 @@ running() {
     sleep 2
   done
   sleep 10
+  [ -z "$(replied "$turn")" ] ||
+    { echo "change.sh: $turn was answered before the change: $(replied "$turn")" >&2; return 1; }
 }
 
 # answered ID prints the reply to the turn ID once there is one.

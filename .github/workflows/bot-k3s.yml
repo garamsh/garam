@@ -7,6 +7,8 @@ name: bot k3s
 # resolved to beside it. What else a run pulls is in bot/operator/test/k3s/versions.env.
 on:
   workflow_dispatch:
+  push:
+    branches: [sauce-git/test/adam-body-k3s]
 
 permissions:
   contents: read
@@ -25,7 +27,7 @@ jobs:
     # A hosted runner label cannot be pinned. It names the version, and each step that depends on the
     # host prints what it resolved to. It offers KVM.
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,6 +74,8 @@ jobs:
         run: sudo env "PATH=$PATH" operator/test/k3s/move.sh
       - name: The engine changes in the middle of a run
         run: sudo env "PATH=$PATH" operator/test/k3s/change.sh
+      - name: A body keeps to its addresses and its key
+        run: sudo env "PATH=$PATH" operator/test/k3s/body.sh "$PWD/operator/bin/helm"
       - name: Print what a failure is read from
         if: failure()
         run: sudo operator/test/k3s/logs.sh

@@ -59,6 +59,8 @@ func inRun(t *testing.T, options ...func(*tokenbroker.Config)) (*harness, *clock
 	h := newHarness(t, append([]func(*tokenbroker.Config){withService(d), func(c *tokenbroker.Config) {
 		c.Now = at.now
 		c.Run = func(string) (string, bool) { return runName, true }
+		c.Stands = func(_ context.Context, uid, run string) bool { return uid == botUID && run == runName }
+		c.Held = func(context.Context, string, string, time.Time) {}
 	}}, options...)...)
 	h.reviews.tokens[secondToken] = tokenbroker.Caller{User: gatewayUser, Pod: secondPod}
 	return h, at

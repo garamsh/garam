@@ -1059,7 +1059,7 @@ test("a message to a bot that runs on a model key alone says why it waits and wh
   expect(screen.getByText("an earlier message")).toBeDefined();
   expect(
     screen.getByText(
-      "Waiting: this bot runs on a model key alone. Choose its model and give it that model’s key",
+      "Waiting: this bot runs on a model key alone. Give it a model key, or choose a free model",
     ),
   ).toBeDefined();
 });

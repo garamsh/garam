@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -175,8 +176,8 @@ test("asks for the model of an opencode bot, which runs on a model key alone, be
   fireEvent.click(screen.getByRole("combobox", { name: "Model" }));
   expect(
     screen.getAllByRole("option").map((option) => option.textContent),
-  ).toEqual(["Claude Opus 5.5", "Claude Sonnet 5.5", "big-pickle", "one-free"]);
-  fireEvent.click(screen.getByRole("option", { name: /Opus 5.5/ }));
+  ).toEqual(["big-pickle", "one-free"]);
+  fireEvent.click(screen.getByRole("option", { name: /big-pickle/ }));
   fireEvent.click(create);
 
   await waitFor(() => expect(createBot).toHaveBeenCalledOnce());
@@ -184,7 +185,7 @@ test("asks for the model of an opencode bot, which runs on a model key alone, be
   await act(async () => {});
   expect(createBot.mock.calls[0]![0]).toMatchObject({
     harness: "opencode",
-    model: "anthropic/claude-opus-5-5",
+    model: "opencode/big-pickle",
   });
 });
 
@@ -193,6 +194,8 @@ test("makes an opencode bot on a free model, whose tasks run on none that needs 
   codexCard(
     stubCore({
       createBot,
+      secrets: async () => [workKey],
+      giveSecret: async () => {},
       engines: async () =>
         catalog
           .filter((each) => each.id === "opencode")
@@ -200,16 +203,20 @@ test("makes an opencode bot on a free model, whose tasks run on none that needs 
     }),
   );
   await screen.findByText(/opencode runs on a model key/);
+  fireEvent.change(await screen.findByRole("combobox", { name: "Model key" }), {
+    target: { value: "work" },
+  });
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Loa" } });
   fireEvent.change(screen.getByLabelText("Instructions"), {
     target: { value: "Plans my week" },
   });
   const choose = (field: string, model: RegExp) => {
     fireEvent.click(screen.getByRole("combobox", { name: field }));
-    const offered = screen
+    const list = within(screen.getByRole("listbox"));
+    const offered = list
       .getAllByRole("option")
       .map((option) => option.textContent);
-    fireEvent.click(screen.getByRole("option", { name: model }));
+    fireEvent.click(list.getByRole("option", { name: model }));
     return offered;
   };
   fireEvent.click(screen.getByRole("button", { name: /More/ }));

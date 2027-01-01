@@ -179,6 +179,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Retry" }
         "503": { $ref: "#/components/responses/Retry" }
     delete:
@@ -338,7 +339,7 @@ components:
         expiresIn: { type: integer, minimum: 1, maximum: 3600, description: The seconds the token lives. }
     Code:
       type: string
-      enum: [invalid, invalid_credential, invalid_dpop_proof, invalid_key, unknown_bot, not_found, not_running, deleting, unsupported, waiting_for_gateway, temporarily_unavailable, machine_limit]
+      enum: [invalid, invalid_credential, invalid_dpop_proof, invalid_key, unknown_bot, not_found, not_running, deleting, unsupported, waiting_for_gateway, temporarily_unavailable, machine_limit, run_over]
       description: Names a refusal. A client keeps a code it does not know as the string it is and acts on the status.
     ErrorBody:
       type: object

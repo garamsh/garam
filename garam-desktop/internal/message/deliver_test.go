@@ -34,6 +34,8 @@ import (
 
 // hub is the app over the reference daemon, with the bot mira.
 type hub struct {
+	// signedIn is the nickname the owner is signed in under.
+	signedIn string
 	// stopped are the works told of as stopped.
 	stopped []string
 	// later is how far the clock has been moved on.
@@ -235,6 +237,7 @@ func (h *hub) start(t *testing.T) {
 		message.WithRuns(h.runs),
 		message.WithTold(func(bot, turn string) string { return h.told[bot+" "+turn] }),
 		message.WithGivenWaiting(func(string) (bool, bool) { return h.workWaits, h.workLate }),
+		message.WithOwnerName(func(context.Context) string { return h.signedIn }),
 		message.WithKeptHere(func(_ context.Context, bot string) (bool, error) { return h.keptHere == bot, h.keptUnknown }),
 		message.WithEngines(h),
 		message.WithIsolation(func(_ context.Context, bot string) (string, error) {

@@ -97,7 +97,9 @@ type Event struct {
 
 // Errors of the workers.
 var (
-	ErrUnknown   = errorx.New(errorx.KindNotFound, "there is no such worker")
+	ErrUnknown = errorx.New(errorx.KindNotFound, "there is no such worker")
+	// ErrAsked is a second question of one turn.
+	ErrAsked     = errorx.New(errorx.KindFailedPrecondition, "you have asked in this turn already: end it")
 	ErrNameTaken = errorx.New(errorx.KindAlreadyExists, "a worker of this chat has that name")
 	// ErrState is what cannot happen to a worker as it stands.
 	ErrState = errorx.New(errorx.KindFailedPrecondition, "the worker does not stand so that this can happen")
@@ -168,24 +170,19 @@ func Ending(failed Why, asked bool) Event {
 }
 
 // BeginnerKind is who began the turn that started a worker (decision 8).
-type BeginnerKind string
+type BeginnerKind = message.BeginnerKind
 
-// The beginners of a worker.
+// The beginners of a worker. BeginnerGiven is work the owner alone asked
+// for in their organization.
 const (
-	BeginnerOwner      BeginnerKind = "owner"
-	BeginnerAutomation BeginnerKind = "automation"
-	BeginnerBot        BeginnerKind = "bot"
-	// BeginnerGiven is work the owner alone asked for in their
-	// organization.
-	BeginnerGiven BeginnerKind = "given"
+	BeginnerOwner      = message.BeginnerOwner
+	BeginnerAutomation = message.BeginnerAutomation
+	BeginnerBot        = message.BeginnerBot
+	BeginnerGiven      = message.BeginnerGiven
 )
 
-// Beginner is a beginner. ID is the automation, the bot or the given
-// work's conversation, and empty for the owner.
-type Beginner struct {
-	Kind BeginnerKind
-	ID   string
-}
+// Beginner is a beginner.
+type Beginner = message.Beginner
 
 // ItemKind is what a worker was handed.
 type ItemKind string

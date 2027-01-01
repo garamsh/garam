@@ -53,6 +53,9 @@ type Repository interface {
 	// TurnsIn answers every worker's turns in state, the first queued
 	// first.
 	TurnsIn(ctx context.Context, state TurnState) ([]Turn, error)
+	// Untold answers every worker's ended turns the lead was not told
+	// of, the first ended first. One that was stopped is none of them.
+	Untold(ctx context.Context) ([]Turn, error)
 	// Told keeps that the lead was told how the turn ended.
 	Told(ctx context.Context, turn string) error
 

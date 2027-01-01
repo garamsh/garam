@@ -15,6 +15,9 @@ import * as connectors$0 from "../connectors/models.js";
 import * as document$0 from "../document/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as givenwork$0 from "../givenwork/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as message$0 from "../message/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -146,6 +149,26 @@ export interface AutomationTool {
     "name": string;
     "connector"?: string;
     "description": string;
+}
+
+/**
+ * BotGivenWork is what a bot's settings show of whose work starts it.
+ */
+export interface BotGivenWork {
+    "on": boolean;
+
+    /**
+     * Everybody says everybody who may write to the bot, and Chosen names
+     * them where it is not.
+     */
+    "everybody": boolean;
+    "chosen": givenwork$0.Chosen[] | null;
+
+    /**
+     * Isolated says the bot runs isolated, without which nobody's work
+     * starts it.
+     */
+    "isolated": boolean;
 }
 
 /**

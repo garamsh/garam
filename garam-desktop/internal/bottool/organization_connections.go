@@ -38,6 +38,9 @@ type OrganizationConnections interface {
 	// Call answers ErrUnsure of a call that may have been made, and any
 	// other error of one that was not.
 	Call(ctx context.Context, bot string, c ConnectionRequest) (hubtool.ConnectionCall, error)
+	// Read answers how the call id of the bot's stands, which the run
+	// made or was begun for.
+	Read(ctx context.Context, bot, id string) (hubtool.ConnectionCall, error)
 }
 
 // WithOrganizationConnections has the registered bots call the tools of
@@ -49,32 +52,39 @@ func WithOrganizationConnections(o OrganizationConnections) Option {
 // connectionTools is the tools each bot had when last asked.
 type connectionTools struct {
 	mu   sync.Mutex
-	kept map[string][]hubtool.ConnectionTool
+	kept map[string]connected
 }
 
-func (t *connectionTools) keep(bot string, tools []hubtool.ConnectionTool) {
+// connected is the connections' tools of a bot, and whether it was in a
+// run.
+type connected struct {
+	inRun bool
+	tools []hubtool.ConnectionTool
+}
+
+func (t *connectionTools) keep(bot string, had connected) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.kept == nil {
-		t.kept = map[string][]hubtool.ConnectionTool{}
+		t.kept = map[string]connected{}
 	}
-	t.kept[bot] = tools
+	t.kept[bot] = had
 }
 
-// keepFirst keeps tools of a bot that was not asked about meanwhile.
-func (t *connectionTools) keepFirst(bot string, tools []hubtool.ConnectionTool) {
+// keepFirst keeps had of a bot that was not asked about meanwhile.
+func (t *connectionTools) keepFirst(bot string, had connected) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if _, ok := t.kept[bot]; ok {
 		return
 	}
 	if t.kept == nil {
-		t.kept = map[string][]hubtool.ConnectionTool{}
+		t.kept = map[string]connected{}
 	}
-	t.kept[bot] = tools
+	t.kept[bot] = had
 }
 
-func (t *connectionTools) of(bot string) []hubtool.ConnectionTool {
+func (t *connectionTools) of(bot string) connected {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.kept[bot]
@@ -100,14 +110,24 @@ func (s *service) Ready(ctx context.Context, bot string) (Lists, bool, error) {
 	return Lists{limited: map[string]bool{bot: true}, restricted: s.restrictedList}, true, err
 }
 
+// readOnly is the annotations of a tool that changes nothing.
+var readOnly = json.RawMessage(`{"readOnlyHint":true}`)
+
 // restrictedList is the list of a bot registered with an organization.
 func (s *service) restrictedList(bot string) []Tool {
 	list := restrictedTools()
-	for _, t := range s.connectionTools.of(bot) {
+	had := s.connectionTools.of(bot)
+	if had.inRun {
+		said := hubtool.ConnectionCallTool()
+		list = append(list, Tool{
+			Name: said.Name, Description: said.Description, Schema: said.Schema, Annotations: readOnly,
+		})
+	}
+	for _, t := range had.tools {
 		said := t.Listed()
 		tool := Tool{Name: said.Name, Description: said.Description, Schema: said.Schema}
 		if t.Reads {
-			tool.Annotations = json.RawMessage(`{"readOnlyHint":true}`)
+			tool.Annotations = readOnly
 		}
 		list = append(list, tool)
 	}
@@ -118,14 +138,14 @@ func (s *service) restrictedList(bot string) []Tool {
 // garam does not say, the ones it had stay.
 func (s *service) askConnections(ctx context.Context, bot string) error {
 	if botrun.Of(ctx) == "" {
-		s.connectionTools.keep(bot, nil)
+		s.connectionTools.keep(bot, connected{})
 		return nil
 	}
 	tools, err := s.connections.Tools(ctx, bot)
 	if err != nil {
 		return fmt.Errorf("list the tools of the organization's connections: %w", err)
 	}
-	s.connectionTools.keep(bot, tools)
+	s.connectionTools.keep(bot, connected{inRun: true, tools: tools})
 	return nil
 }
 
@@ -149,12 +169,12 @@ func (s *service) resumeConnections(ctx context.Context, bots map[string]bool) {
 			continue
 		}
 		asking.Go(func() {
-			tools, err := s.connectionsInHand(ctx, bot)
+			had, err := s.connectionsInHand(ctx, bot)
 			if err != nil {
 				slog.WarnContext(ctx, "the bot's tools in the run it is in are not known", "bot", bot, "error", err)
 				return
 			}
-			s.connectionTools.keepFirst(bot, tools)
+			s.connectionTools.keepFirst(bot, had)
 		})
 	}
 	asking.Wait()
@@ -162,19 +182,20 @@ func (s *service) resumeConnections(ctx context.Context, bots map[string]bool) {
 
 // connectionsInHand is the tools bot has in the run it is in, none where
 // it is in none.
-func (s *service) connectionsInHand(ctx context.Context, bot string) ([]hubtool.ConnectionTool, error) {
+func (s *service) connectionsInHand(ctx context.Context, bot string) (connected, error) {
 	ctx, err := s.inHand(ctx, bot)
 	if err != nil || botrun.Of(ctx) == "" {
-		return nil, err
+		return connected{}, err
 	}
-	return s.connections.Tools(ctx, bot)
+	tools, err := s.connections.Tools(ctx, bot)
+	return connected{inRun: true, tools: tools}, err
 }
 
 // connectionTool is the tool bot calls by name. One that is not kept is
 // asked for, since the app may have begun in the middle of the run.
 func (s *service) connectionTool(ctx context.Context, bot, name string) (hubtool.ConnectionTool, error) {
 	for range 2 {
-		for _, t := range s.connectionTools.of(bot) {
+		for _, t := range s.connectionTools.of(bot).tools {
 			if t.Name == name {
 				return t, nil
 			}
@@ -208,15 +229,35 @@ func (s *service) callConnection(ctx context.Context, c Call) Answer {
 	if err != nil {
 		return failed(err.Error())
 	}
-	said := connectionSaid(t, made)
+	return s.connectionAnswer(ctx, c, t.Reads, made)
+}
+
+// readConnectionCall tells a bot how a call of its ended that a person
+// was asked about. It makes none.
+func (s *service) readConnectionCall(ctx context.Context, c Call) Answer {
+	id, err := hubtool.ConnectionCallID(c.Arguments)
+	if err != nil {
+		return failed(err.Error())
+	}
+	made, err := s.connections.Read(ctx, c.Bot, id)
+	if err != nil {
+		return failed(err.Error())
+	}
+	return s.connectionAnswer(ctx, c, true, made)
+}
+
+// connectionAnswer is what the bot of c is told of made. reads says that
+// asking once more changes nothing.
+func (s *service) connectionAnswer(ctx context.Context, c Call, reads bool, made hubtool.ConnectionCall) Answer {
+	said := connectionSaid(reads, made)
 	if made.Answer == "" && made.Words == "" {
 		return said
 	}
 	if err := s.gaveInTime(ctx, c, message.MarkOutside); err != nil {
 		made.Answer, made.Words = "", ""
-		without := connectionSaid(t, made)
+		without := connectionSaid(reads, made)
 		without.Text = fmt.Sprintf("%s\nWhat the service said is not given to you: %v", without.Text, err)
-		without.Unknown = without.Unknown || !without.Failed
+		without.Unknown = without.Unknown || !without.Failed && c.Name != hubtool.ReadConnectionCall
 		without.Failed = true
 		return without
 	}
@@ -293,13 +334,16 @@ func mayAnswerSoon(err error) bool {
 	return false
 }
 
-// connectionSaid is what a bot is told of how its call of t ended.
-func connectionSaid(t hubtool.ConnectionTool, made hubtool.ConnectionCall) Answer {
+// connectionSaid is what a bot is told of how its call ended. reads says
+// that the call changes nothing.
+func connectionSaid(reads bool, made hubtool.ConnectionCall) Answer {
 	if made.Waiting() {
-		// No turn begins here once it is answered, as Said would have it.
+		// A turn begins for the answer only where the bot may be started
+		// by itself, so none is promised.
 		return Answer{Text: "Waiting: nothing was sent yet, because a person is asked first, and garam makes the call " +
-			"once they allow it. End your turn now. Do not make this call again."}
+			"once they allow it. End your turn now. Do not make this call again. Its id is " + made.ID + ". Where a turn of " +
+			"yours begins because it was answered, read there how it ended with " + hubtool.ReadConnectionCall + "."}
 	}
 	said, failed := made.Said()
-	return Answer{Text: said.Text, Failed: failed, Unknown: made.Unknown() && !t.Reads}
+	return Answer{Text: said.Text, Failed: failed, Unknown: made.Unknown() && !reads}
 }

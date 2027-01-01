@@ -309,3 +309,29 @@ func TestSluice_ASideWithASecretOfItsOwnReachesTheModelByItsBotsSocket(t *testin
 	require.ErrorIs(t, err, os.ErrNotExist)
 	assert.NoFileExists(t, egresssocket.HostsFile(dir, "w1"))
 }
+
+// A start of the app has the gateway of before forget all it holds, one
+// that gave a worker a secret of its own among it: its workspace's LLM
+// socket is the link to its bot's, which the table must not name.
+func TestSluice_AStartOfTheAppForgetsAllWhereAWorkerHadASecret(t *testing.T) {
+	for name, forget := range map[string]func(*egress.Gateway) error{
+		"drop": func(g *egress.Gateway) error {
+			_, err := g.Drop(t.Context(), "mail", "w1")
+			return err
+		},
+		"leave": func(g *egress.Gateway) error { return g.Leave(t.Context(), nil, nil) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := sluice(t)
+			key, mail := modelKey("ann"), httpSecret("mail", "w1", "mail.invalid")
+			_, err := egress.New(dir, confirmed).Set(t.Context(), []secret.Copy{key, mail}, map[string][]string{"ann": {"w1"}})
+			require.NoError(t, err)
+			status, said := ask(t, dir, "ann", key.Binding.Gateway, key.Binding.Placeholder)
+			require.Equal(t, http.StatusBadGateway, status, "the control: the key is put in: %s", said)
+
+			require.NoError(t, forget(egress.New(dir, confirmed)))
+
+			assert.NoFileExists(t, egresssocket.LLM(dir, "ann"), "the key's workspace is gone from the table")
+		})
+	}
+}

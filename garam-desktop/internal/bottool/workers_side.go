@@ -10,7 +10,6 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/worker"
-	"github.com/garamsh/garam/lib/errorx"
 )
 
 // WorkerRecords is what a worker's own calls read and keep.
@@ -115,7 +114,7 @@ func (s *WorkerSide) allows(ctx context.Context, w worker.Worker, tool string) (
 func (s *WorkerSide) Call(ctx context.Context, sideBot, task, name string, arguments json.RawMessage) Answer {
 	w, err := s.records.InTurn(ctx, sideBot, task)
 	if err != nil {
-		return failed("the call cannot be answered: " + err.Error())
+		return failed("the call cannot be answered: " + told(ctx, sideBot, err).Error())
 	}
 	if name == AskLead {
 		return s.ask(ctx, sideBot, task, arguments)
@@ -128,14 +127,14 @@ func (s *WorkerSide) Call(ctx context.Context, sideBot, task, name string, argum
 	// every call.
 	granted, err := s.granted(ctx, w)
 	if err != nil {
-		return failed(err.Error())
+		return failed(told(ctx, sideBot, err).Error())
 	}
 	if !slices.ContainsFunc(granted, func(k connectors.Connector) bool { return k.ID == id }) {
 		return failed(fmt.Sprintf("you are not given the connector %q", id))
 	}
 	allowed, err := s.allows(ctx, w, name)
 	if err != nil {
-		return failed(err.Error())
+		return failed(told(ctx, sideBot, err).Error())
 	}
 	if !allowed {
 		return failed(name + " is not on the allow list of the automation this work began in.")
@@ -144,7 +143,7 @@ func (s *WorkerSide) Call(ctx context.Context, sideBot, task, name string, argum
 	if !read {
 		asks, err := s.connectors.Asks(ctx, id, w.Bot)
 		if err != nil {
-			return failed(err.Error())
+			return failed(told(ctx, sideBot, err).Error())
 		}
 		if asks {
 			return failed(askedFirst)
@@ -153,7 +152,7 @@ func (s *WorkerSide) Call(ctx context.Context, sideBot, task, name string, argum
 	// What a service answers is outside words: the worker is marked before
 	// it is given them, and for a call that was cut short too.
 	if err := s.records.Mark(ctx, w.ID, message.MarkOutside); err != nil {
-		return failed("the worker could not be marked, so " + name + " was not called: " + err.Error())
+		return failed("the worker could not be marked, so " + name + " was not called: " + told(ctx, sideBot, err).Error())
 	}
 	answer, err := s.connectors.Call(ctx, id, connectors.Call{Tool: tool, Arguments: arguments})
 	unsure := !read && !errors.Is(err, connectors.ErrNotSent)
@@ -181,10 +180,7 @@ func (s *WorkerSide) ask(ctx context.Context, sideBot, task string, data json.Ra
 		return failed(err.Error())
 	}
 	if err := s.records.Ask(ctx, sideBot, task, a.Question); err != nil {
-		if errorx.IsKind(err, errorx.KindInvalidArgument) {
-			return failed(err.Error())
-		}
-		return failed("your question was not kept, try again: " + err.Error())
+		return failed("your question was not kept: " + told(ctx, sideBot, err).Error())
 	}
 	return Answer{Text: "Your lead is asked. End your turn now: the answer begins your next one."}
 }

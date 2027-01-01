@@ -144,7 +144,7 @@ type service struct {
 	grants     Grants
 	requests   Requests
 	gateway    Gateway
-	// sides answers the workers with a turn in hand, nil where none is.
+	// sides answers the workers there are, nil where none is lent to.
 	sides Sides
 	// step holds one change of the secrets, their values and grants, with
 	// the sync after it, at a time, so that no sync marks as listed what
@@ -168,6 +168,9 @@ type service struct {
 	// leads are the bots of the workers whose copy given may name. step
 	// guards it.
 	leads map[string]string
+	// known is the bot of every worker, by its name, as sides last told,
+	// nil where it has not yet. step guards it.
+	known map[string]string
 	// asked says that every use was asked about once since the start, and
 	// since the organizations' decisions were last forgotten. step guards
 	// it.

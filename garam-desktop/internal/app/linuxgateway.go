@@ -71,6 +71,13 @@ func (h heldGateway) Set(ctx context.Context, copies []secret.Copy, errands map[
 	return h.gateway.Set(ctx, copies, errands)
 }
 
+func (h heldGateway) SetUnlisted(ctx context.Context, copies []secret.Copy, sides map[string][]string) (secret.LeftOut, error) {
+	if !h.holds() {
+		return nil, nil
+	}
+	return h.gateway.SetUnlisted(ctx, copies, sides)
+}
+
 func (h heldGateway) Leave(ctx context.Context, names []string, spent map[string]time.Time) error {
 	if !h.holds() {
 		return nil

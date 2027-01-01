@@ -98,6 +98,10 @@ func TestOff_IsKnownOnceTheHolderSaysSo(t *testing.T) {
 	defer cancel()
 	_, err = f.Runs(ctx, work)
 	require.ErrorIs(t, err, context.DeadlineExceeded, "another holder")
+	back := bridge.SetLingers(50 * time.Millisecond)
+	_, err = f.Runs(t.Context(), work)
+	back()
+	require.ErrorIs(t, err, bridge.ErrRuns, "another holder that goes on, where the caller sets no end")
 
 	require.NoError(t, release())
 	assert.True(t, f.Off())
@@ -142,9 +146,14 @@ func TestOff_IsNotSaidOfALinuxWhoseLockWasRemoved(t *testing.T) {
 	assert.Never(t, f.Off, 100*time.Millisecond, time.Millisecond)
 
 	require.NoError(t, os.Remove(at))
-	other, err := f.Runs(t.Context(), work)
+	// It waits where the first made the lock anew before it came.
+	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+	defer cancel()
+	other, err := f.Runs(ctx, work)
 	if err == nil { // it was there before the lock was made anew
 		require.NoError(t, other())
+	} else {
+		require.ErrorIs(t, err, context.DeadlineExceeded)
 	}
 	require.Eventually(t, func() bool { return !f.Off() }, 5*time.Second, time.Millisecond)
 	assert.Never(t, f.Off, 100*time.Millisecond, time.Millisecond)

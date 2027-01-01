@@ -196,6 +196,9 @@ func (g *Controller) EndWay(uid, way string) { g.ways.end(uid, way) }
 // EndWays ends every way of the bot of uid, as EndWay.
 func (g *Controller) EndWays(uid string) { g.ways.endAll(uid) }
 
+// EndRun ends each way of the bot of uid that is open for run, as EndWay, and answers whether one was.
+func (g *Controller) EndRun(uid, run string) bool { return g.ways.endRun(uid, run, g.cfg.Now()) }
+
 // RunOf is the run the bot of uid is at, by its open ways: none's name where they name none, and false
 // where they are of several, or some of one and some of none.
 func (g *Controller) RunOf(uid string) (run string, ok bool) { return g.ways.runOf(uid, g.cfg.Now()) }

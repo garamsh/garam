@@ -100,7 +100,8 @@ func serveBy(t *testing.T, handler http.Handler, held bots, d *delegation, at *c
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	service, err := bottasks.NewService(bottasks.Config{
-		Bots: held, Delegation: d, Garam: server.URL, HTTP: &http.Client{Transport: transport}, Now: at.read,
+		Stands: func(context.Context, string, string) bool { return true },
+		Bots:   held, Delegation: d, Garam: server.URL, HTTP: &http.Client{Transport: transport}, Now: at.read,
 	})
 	require.NoError(t, err)
 	return service

@@ -21,7 +21,8 @@ KillMode=mixed
 TimeoutStopSec=210
 OOMPolicy=continue
 
-# The daemon's own, line for line, whose reasons are in its unit: `go test ./cmd/garam-bot` compares them.
+# The daemon's own, line for line but for one named below, whose reasons are in its unit:
+# `go test ./cmd/garam-bot` compares them.
 UMask=0077
 NoNewPrivileges=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
@@ -33,4 +34,8 @@ SystemCallFilter=@system-service @mount unshare setns pivot_root sethostname
 SystemCallFilter=landlock_create_ruleset landlock_add_rule landlock_restrict_self
 # A Bot's browser protects its own memory with pkey_alloc, and ends at once without it.
 SystemCallFilter=@pkey
+# The one line the daemon's unit has not: a Bot's browser, which runs here alone, confines its own
+# processes with this call. A filter it installs only narrows this one. @system-service holds the
+# call on some releases of systemd and not on others.
+SystemCallFilter=seccomp
 SystemCallFilter=~io_uring_setup:EPERM io_uring_enter:EPERM io_uring_register:EPERM

@@ -365,7 +365,12 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	botRuns := &lateRuns{}
 	// given is made after the registrations and the runs.
 	var given *givenwork.Service
+	var ownerName func(context.Context) string
+	if signed, ok := account.(AccountOrganizations); ok && signed.Client != nil {
+		ownerName = NewOwnName(participants, signed.Client, parts.Now).Nickname
+	}
 	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
+		message.WithOwnerName(ownerName),
 		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone), message.WithRuns(botRuns),
 		message.WithTold(botRuns.told),
 		message.WithGivenWaiting(func(bot string) (waits, late bool) {

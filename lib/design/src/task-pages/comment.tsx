@@ -28,7 +28,7 @@ export function CommentRow({
   remove: () => Promise<void>;
   changed: () => void;
 }) {
-  const { t, when, why } = useEnv();
+  const { t, when, why, words: drawn } = useEnv();
   // The words being rewritten, absent where they are not.
   const [body, setBody] = useState<string>();
   const [asking, setAsking] = useState(false);
@@ -106,7 +106,9 @@ export function CommentRow({
         text={comment.body}
         action={menu}
       >
-        {body !== undefined && (
+        {body === undefined ? (
+          drawn && <div className="wrap-anywhere">{drawn(comment.body)}</div>
+        ) : (
           <div className="flex flex-col gap-2">
             <Textarea
               aria-label={t("taskPages.comment.editing")}

@@ -408,7 +408,7 @@ func TestService_ReadsACallThatWasAnswered(t *testing.T) {
 	garam.read = reply{200, callDoneIs}
 	s := inRun(t, garam, &delegation{}, &clock{now: time.Now()})
 
-	said, failed := calledBy(t, s, aWay, "run-1", hubtool.ReadConnectionCall, map[string]any{"id": "c-1"})
+	said, failed := calledBy(t, s, aWay, "run-1", hubtool.ReadConnectionCall, map[string]any{"id": aCall})
 
 	assert.False(t, failed, said)
 	assert.Equal(t, foundIt, said)
@@ -435,7 +435,7 @@ func TestService_ReadsACallInARunOfNoConnection(t *testing.T) {
 			s := inRun(t, garam, &delegation{}, &clock{now: time.Now()})
 
 			assert.Contains(t, toolsOf(t, opened(t, s, aWay, "run-1")), hubtool.ReadConnectionCall)
-			said, failed := calledBy(t, s, aWay, "run-1", hubtool.ReadConnectionCall, map[string]any{"id": "c-1"})
+			said, failed := calledBy(t, s, aWay, "run-1", hubtool.ReadConnectionCall, map[string]any{"id": aCall})
 
 			assert.False(t, failed, said)
 			assert.Equal(t, foundIt, said)

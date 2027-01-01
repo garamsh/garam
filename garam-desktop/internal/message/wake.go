@@ -70,7 +70,7 @@ func (s *service) held(ctx context.Context, bot string) (*Entry, error) {
 	if err != nil {
 		return nil, err
 	}
-	var names, senders []string
+	var senders []string
 	var last time.Time
 	count := 0
 	for _, e := range letters {
@@ -85,22 +85,21 @@ func (s *service) held(ctx context.Context, bot string) (*Entry, error) {
 		if m.SentAt.After(last) {
 			last = m.SentAt
 		}
-		if slices.Contains(senders, e.Sender) {
-			continue
+		if !slices.Contains(senders, e.Sender) {
+			senders = append(senders, e.Sender)
 		}
-		p, err := s.participants.Resolve(ctx, e.Sender)
-		if err != nil {
-			return nil, err
-		}
-		senders, names = append(senders, e.Sender), append(names, OneLine(p.Name))
 	}
 	if count == 0 {
 		return nil, nil
 	}
+	names, err := s.namesOf(ctx, senders)
+	if err != nil {
+		return nil, err
+	}
 	return &Entry{Message: Message{
 		ID: heldLine + bot, Kind: KindChat, Sender: participant.OwnerID, Recipient: bot,
 		SentAt: last, State: StateSent, Wake: true,
-		Woke: &Woke{Messages: count, Names: names, Stopped: true},
+		Woke: &Woke{Messages: count, Names: s.shownNames(ctx, senders, names), Stopped: true},
 	}}, nil
 }
 
@@ -635,20 +634,16 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 			deepest = a.message
 		}
 	}
-	names := make([]string, len(senders))
-	for i, id := range senders {
-		p, err := s.participants.Resolve(ctx, id)
-		if err != nil {
-			return err
-		}
-		names[i] = OneLine(p.Name)
+	names, err := s.namesOf(ctx, senders)
+	if err != nil {
+		return err
 	}
 	messages := len(named) - tasks - len(ended)
 	m := s.message(KindChat, participant.OwnerID, bot, wakeLine(messages, tasks, names, ended), "")
 	m.Chain, m.Depth = deepest.Chain, deepest.Depth
 	// What the owner pressed has a turn to itself, and is their start.
 	m.ByItself, m.Wake, m.Marks = !named[0].event.Pressed, true, marks
-	m.Woke = &Woke{Messages: messages, Tasks: tasks, Waits: len(ended), Names: names}
+	m.Woke = &Woke{Messages: messages, Tasks: tasks, Waits: len(ended), Names: s.shownNames(ctx, senders, names)}
 	// The hour's limit counts the senders a wake names, and a wake of
 	// waits alone names the bot. The owner is not counted, so a wake of
 	// what they did alone is none of the hour's.
@@ -658,6 +653,41 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 	}
 	senders = counted
 	return s.repository.AddWake(ctx, m, ids, senders)
+}
+
+// namesOf are the names of senders as a wake's line tells them to a
+// bot.
+func (s *service) namesOf(ctx context.Context, senders []string) ([]string, error) {
+	names := make([]string, len(senders))
+	for i, id := range senders {
+		p, err := s.participants.Resolve(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		names[i] = OneLine(p.Name)
+	}
+	return names, nil
+}
+
+// shownNames are names, those of senders, as the app says them to the
+// owner: the owner under the name they are signed in by, never this
+// PC's account. Where they have none the line names nobody, since naming
+// the others alone would give them what the owner did.
+func (s *service) shownNames(ctx context.Context, senders, names []string) []string {
+	i := slices.Index(senders, participant.OwnerID)
+	if i < 0 {
+		return names
+	}
+	own := ""
+	if s.ownerName != nil {
+		own = OneLine(s.ownerName(ctx))
+	}
+	if own == "" {
+		return []string{}
+	}
+	shown := slices.Clone(names)
+	shown[i] = own
+	return shown
 }
 
 // wakeLine is all a wake says: how many messages and task changes came

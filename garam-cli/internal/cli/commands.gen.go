@@ -5794,7 +5794,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "state", "revision", "thread", "from.id", "from.address", "from.kind", "from.confirmed", "from.forwardingAddress", "fromName", "replyTo", "subject", "text", "createdAt", "lapsesAt", "again"},
+		Columns: []string{"id", "state", "revision", "thread", "from.id", "from.address", "from.kind", "from.confirmed", "from.forwardingAddress", "fromName", "replyTo", "subject", "text", "createdAt", "lapsesAt", "again", "contentDeletedAt"},
 		Rows:    "sends",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListBotEmailSendsRequest(server, path[0], path[1], nil)
@@ -5804,7 +5804,7 @@ var apiOperations = []apiOperation{
 		ID: "getBotEmailSend", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/email/sends/{send}",
 		Words: []string{"bots", "email", "sends"}, Verb: "get", Short: "Read a send, with all of what goes and why it waits. Requires `iam:email.read`.",
 		Args: []string{"bot", "send"}, FromOrg: true,
-		Columns: []string{"id", "state", "revision", "thread", "from.id", "from.address", "from.kind", "from.confirmed", "from.forwardingAddress", "fromName", "replyTo", "subject", "text", "createdAt", "lapsesAt", "again"},
+		Columns: []string{"id", "state", "revision", "thread", "from.id", "from.address", "from.kind", "from.confirmed", "from.forwardingAddress", "fromName", "replyTo", "subject", "text", "createdAt", "lapsesAt", "again", "contentDeletedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetBotEmailSendRequest(server, path[0], path[1], path[2])
 		},

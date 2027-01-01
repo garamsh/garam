@@ -10132,7 +10132,7 @@ export interface paths {
         };
         /**
          * Read an attachment of a send, as it goes. Requires `iam:email.read`.
-         * @description Admits the callers `getBotEmailSend` admits. It is the copy made as the bot asked, whatever became of the page or file since. It is answered as a download, never to be drawn or run. A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
+         * @description Admits the callers `getBotEmailSend` admits. It is the copy made as the bot asked, whatever became of the page or file since. It is answered as a download, never to be drawn or run. A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them. Once the send's `contentDeletedAt` is there it is 404.
          */
         get: operations["getBotEmailSendAttachment"];
         put?: never;
@@ -11789,6 +11789,11 @@ export interface components {
             lapsesAt?: string;
             /** @description Of an `ended` one that was sent again, the ID of the new send. */
             again?: string;
+            /**
+             * Format: date-time
+             * @description When what the send said was deleted for its age, which is only of one that did not go. Where it is there, `to`, `replyTo`, `subject`, `text` and `attachments` are absent. Where it is absent, nothing was deleted.
+             */
+            contentDeletedAt?: string;
         };
         EmailSendPage: {
             sends: components["schemas"]["EmailSend"][];

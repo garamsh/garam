@@ -10895,8 +10895,11 @@ type EmailSend struct {
 	// Again Of an `ended` one that was sent again, the ID of the new send.
 	Again       *string            `json:"again,omitempty"`
 	Attachments *[]EmailAttachment `json:"attachments,omitempty"`
-	CreatedAt   *time.Time         `json:"createdAt,omitempty"`
-	From        *EmailAddress      `json:"from,omitempty"`
+
+	// ContentDeletedAt When what the send said was deleted for its age, which is only of one that did not go. Where it is there, `to`, `replyTo`, `subject`, `text` and `attachments` are absent. Where it is absent, nothing was deleted.
+	ContentDeletedAt *time.Time    `json:"contentDeletedAt,omitempty"`
+	CreatedAt        *time.Time    `json:"createdAt,omitempty"`
+	From             *EmailAddress `json:"from,omitempty"`
 
 	// FromName The name garam writes beside the address.
 	FromName *string `json:"fromName,omitempty"`
@@ -20862,7 +20865,7 @@ type ClientInterface interface {
 
 	// GetBotEmailSendAttachment Read an attachment of a send, as it goes. Requires `iam:email.read`.
 	//
-	// Admits the callers `getBotEmailSend` admits. It is the copy made as the bot asked, whatever became of the page or file since. It is answered as a download, never to be drawn or run. A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
+	// Admits the callers `getBotEmailSend` admits. It is the copy made as the bot asked, whatever became of the page or file since. It is answered as a download, never to be drawn or run. A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them. Once the send's `contentDeletedAt` is there it is 404.
 	//
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/email/sends/{send}/attachments/{attachment} (the `GetBotEmailSendAttachment` operationId).
 	GetBotEmailSendAttachment(ctx context.Context, org Org, botSlug BotSlug, emailSendId EmailSendId, emailAttachmentId EmailAttachmentId, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -30808,7 +30811,7 @@ func (c *Client) AnswerBotEmailSend(ctx context.Context, org Org, botSlug BotSlu
 
 // GetBotEmailSendAttachment Read an attachment of a send, as it goes. Requires `iam:email.read`.
 //
-// Admits the callers `getBotEmailSend` admits. It is the copy made as the bot asked, whatever became of the page or file since. It is answered as a download, never to be drawn or run. A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
+// Admits the callers `getBotEmailSend` admits. It is the copy made as the bot asked, whatever became of the page or file since. It is answered as a download, never to be drawn or run. A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them. Once the send's `contentDeletedAt` is there it is 404.
 //
 // Corresponds with GET /v1/orgs/{org}/bots/{bot}/email/sends/{send}/attachments/{attachment} (the `GetBotEmailSendAttachment` operationId).
 func (c *Client) GetBotEmailSendAttachment(ctx context.Context, org Org, botSlug BotSlug, emailSendId EmailSendId, emailAttachmentId EmailAttachmentId, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -76636,7 +76639,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBotEmailSendAttachmentWithResponse Read an attachment of a send, as it goes. Requires `iam:email.read`.
 	//
-	// Admits the callers `getBotEmailSend` admits. It is the copy made as the bot asked, whatever became of the page or file since. It is answered as a download, never to be drawn or run. A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
+	// Admits the callers `getBotEmailSend` admits. It is the copy made as the bot asked, whatever became of the page or file since. It is answered as a download, never to be drawn or run. A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them. Once the send's `contentDeletedAt` is there it is 404.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -131273,7 +131276,7 @@ func (c *ClientWithResponses) AnswerBotEmailSendWithResponse(ctx context.Context
 
 // GetBotEmailSendAttachmentWithResponse Read an attachment of a send, as it goes. Requires `iam:email.read`.
 //
-// Admits the callers `getBotEmailSend` admits. It is the copy made as the bot asked, whatever became of the page or file since. It is answered as a download, never to be drawn or run. A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them.
+// Admits the callers `getBotEmailSend` admits. It is the copy made as the bot asked, whatever became of the page or file since. It is answered as a download, never to be drawn or run. A person who may not read the bot's email is 404, whether or not the thing exists, an owner and an administrator among them. Once the send's `contentDeletedAt` is there it is 404.
 //
 // Returns a wrapper object for the known response body format(s).
 //

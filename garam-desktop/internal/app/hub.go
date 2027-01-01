@@ -367,6 +367,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	var given *givenwork.Service
 	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
 		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone), message.WithRuns(botRuns),
+		message.WithTold(botRuns.told),
 		message.WithGivenWaiting(func(bot string) (waits, late bool) {
 			if given == nil {
 				return false, false

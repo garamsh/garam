@@ -335,6 +335,8 @@ type service struct {
 	keptHere func(ctx context.Context, bot string) (bool, error)
 	// runs is WithRuns's; nil tells garam of no turn.
 	runs Runs
+	// told is WithTold's, nil for nothing.
+	told func(bot, turn string) string
 	// givenWaiting is WithGivenWaiting's, nil for none.
 	givenWaiting func(bot string) (waits, late bool)
 	now          func() time.Time

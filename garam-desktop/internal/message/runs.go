@@ -38,6 +38,25 @@ func WithRuns(r Runs) Option {
 	return func(s *service) { s.runs = r }
 }
 
+// WithTold has a turn that begins open with what told says of it, which
+// is garam's and not the sender's. Empty says nothing.
+func WithTold(told func(bot, turn string) string) Option {
+	return func(s *service) { s.told = told }
+}
+
+// telling is content with what the bot is told as its turn begins. One
+// near the longest a task takes goes without it.
+func (s *service) telling(bot, turn, content string) string {
+	if s.told == nil {
+		return content
+	}
+	said := s.told(bot, turn)
+	if said == "" || !s.bots.Fits(said+"\n\n"+content) {
+		return content
+	}
+	return said + "\n\n" + content
+}
+
 // The errors of Runs.
 var (
 	ErrRunAsked     = errorx.New(errorx.KindUnavailable, "garam was asked whether the bot may begin and has not answered yet")

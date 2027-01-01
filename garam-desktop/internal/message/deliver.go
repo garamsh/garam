@@ -324,6 +324,7 @@ func (s *service) give(ctx context.Context, task Task) error {
 	if begins, err := s.begins(ctx, task); err != nil || !begins {
 		return err
 	}
+	given.Content = s.telling(task.Bot, id, given.Content)
 	err = s.bots.Give(ctx, task.Bot, id, given)
 	switch {
 	// A given identifier is one an earlier run gave and did not

@@ -2,6 +2,7 @@
 # manager, as the app runs it on a Linux PC in garam-egress@.service (ADR-0477, ADR-0501). Its table is
 # the app's, given over the bridge. Its folder is the one a Linux PC has: the daemon shows no workspace
 # any of it, the control socket and the app's token broker among them.
+# The sockets are therefore there and not in /run/garam-bridge, which a folder grant could show a bot.
 [Unit]
 Description=garam's egress gateway
 # Without the disk of garam's programs there is none to run.

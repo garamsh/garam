@@ -28,6 +28,7 @@ export function pageShares(
       return (sharing.shares ?? []).map((s) => ({
         who: s.recipient,
         role: s.role as Role,
+        ...(s.pageOnly && { pageOnly: true }),
       }));
     },
     tookEarlier: (id) => earlier.delete(id),
@@ -44,6 +45,7 @@ export function pageShares(
           shares.map((g) => ({
             recipient: g.who,
             role: g.role as ShareRole,
+            ...(g.pageOnly && { pageOnly: true }),
           })),
           restricted,
         ),

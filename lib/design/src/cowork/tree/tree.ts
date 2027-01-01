@@ -61,8 +61,14 @@ export function grantsOf(
 ): { grants: Grant[]; from: Page | null } {
   let at: Page | undefined = page;
   while (at) {
-    if (at.share || at.restricted || at.orgRole)
-      return { grants: at.share ?? [], from: at };
+    // A grant of one page alone is taken by none of the pages under it.
+    let share: Grant[] | undefined = at.share;
+    if (at !== page && share?.some((g) => g.pageOnly)) {
+      share = share.filter((g) => !g.pageOnly);
+      if (!share.length) share = undefined;
+    }
+    if (share || at.restricted || at.orgRole)
+      return { grants: share ?? [], from: at };
     at = at.parent ? pages[at.parent] : undefined;
   }
   return { grants: [], from: null };

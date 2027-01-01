@@ -567,3 +567,51 @@ func TestInLinux_GivesAGatewayOfAnotherReleaseNothingNew(t *testing.T) {
 	// An app that knows nothing of what the Linux holds has it hold nothing.
 	require.NoError(t, egress.NewInLinux(gatewayDir(t), f, confirmed).Leave(t.Context(), nil, nil))
 }
+
+// A table that takes something away and gives something new is not one
+// another release is given: what it holds is taken back whole.
+func TestInLinux_TakesAllBackWhereAnotherReleaseCannotBeGivenWhatWasRevoked(t *testing.T) {
+	linux, copied := gatewayDir(t), gatewayDir(t)
+	f, _ := inLinux(t, linux)
+	sluiceIn(t, linux)
+	_, err := egress.NewLinux(copied, f, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	g := egress.NewInLinux(copied, f, confirmed)
+	told := 0
+	g.OnNotTakenBack(func() { told++ })
+	key, web := modelKey("ann"), httpSecret("web", "bob", "web.invalid")
+	setAll(t, g, []secret.Copy{key})
+
+	t.Cleanup(egress.ReleaseIs("v9"))
+	_, err = g.Set(t.Context(), []secret.Copy{web}, nil)
+
+	require.ErrorIs(t, err, egress.ErrOtherRelease)
+	assert.NoFileExists(t, egresssocket.LLM(linux, "ann"), "the key that was taken away is gone")
+	assert.Zero(t, told, "it was taken back")
+}
+
+// A Linux that runs and does not answer may hold what was revoked, which
+// is told, and TakeBack says so until it took it.
+func TestInLinux_TellsOfWhatAGatewayThatDoesNotAnswerStillHolds(t *testing.T) {
+	gateway, linux, copied := gatewayDir(t), gatewayDir(t), gatewayDir(t)
+	sluiceIn(t, gateway)
+	held, _ := late(t, gateway, linux, true)
+	f, _ := inLinux(t, linux)
+	_, err := egress.NewLinux(copied, f, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	g := egress.NewInLinux(copied, f, confirmed)
+	told := 0
+	g.OnNotTakenBack(func() { told++ })
+	setAll(t, g, []secret.Copy{modelKey("ann")})
+	require.Zero(t, told)
+
+	held()
+	egress.Limit(g, 500*time.Millisecond)
+	_, err = g.Drop(t.Context(), "claude", "ann")
+
+	require.ErrorIs(t, err, egress.ErrUnreachable)
+	assert.Equal(t, 1, told)
+	egress.Limit(g, 5*time.Second)
+	require.NoError(t, g.TakeBack(t.Context()))
+	assert.Equal(t, 1, told)
+}

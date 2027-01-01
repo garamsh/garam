@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -8,6 +10,7 @@ import '../design/measures.dart';
 import '../design/theme.dart';
 import '../design/type.dart';
 import '../l10n/app_localizations.dart';
+import 'share_sheet.dart';
 import 'task_sheets.dart';
 import 'tasks_port.dart';
 
@@ -112,8 +115,12 @@ class _NewTaskScreenState extends State<NewTaskScreen> {
       buttons: [for (final label in _buttons) TaskButton(label)],
     );
     try {
-      await widget.tasks.create(_org.slug, task);
-      if (mounted) Navigator.of(context).pop();
+      final share = await widget.tasks.create(_org.slug, task);
+      if (!mounted) return;
+      final navigator = Navigator.of(context)..pop();
+      if (share != null) {
+        unawaited(askShare(navigator.context, widget.tasks, share));
+      }
       return;
     } on TaskUnsure {
       _problem = words.taskUnsure;

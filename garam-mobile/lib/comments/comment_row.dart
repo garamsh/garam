@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../cowork/page_blocks.dart';
 import '../design/bot_avatar.dart';
+import '../design/icons.dart';
 import '../design/initial_avatar.dart';
 import '../design/measures.dart';
 import '../design/theme.dart';
@@ -18,7 +19,11 @@ class CommentRow extends StatelessWidget {
     required this.now,
     required this.onLink,
     this.top = CommentMeasures.gap,
+    this.onMore,
   });
+
+  /// Opens what can be done to it; null where nothing can.
+  final VoidCallback? onMore;
 
   /// The room over it.
   final double top;
@@ -32,7 +37,7 @@ class CommentRow extends StatelessWidget {
     final words = Words.of(context);
     final palette = paletteOf(context);
     final muted = palette.mutedForeground;
-    return Padding(
+    final row = Padding(
       padding: EdgeInsets.only(top: top),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,6 +85,11 @@ class CommentRow extends StatelessWidget {
                               taskTime(said.at, now(), words),
                               style: CommentMeasures.time.style(muted),
                             ),
+                            // Its room is kept where it stands out of
+                            // the line, so that every name line is one
+                            // height.
+                            if (onMore != null)
+                              const SizedBox(width: CommentMeasures.more),
                           ],
                         ),
                       ),
@@ -109,6 +119,34 @@ class CommentRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+    final more = onMore;
+    if (more == null) return row;
+    return Stack(
+      children: [
+        row,
+        Positioned(
+          top: top + CommentMeasures.moreTop,
+          right: CommentMeasures.moreEnd,
+          child: IconButton(
+            onPressed: more,
+            tooltip: words.commentMore,
+            padding: EdgeInsets.zero,
+            style: const ButtonStyle(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            constraints: const BoxConstraints.tightFor(
+              width: CommentMeasures.more,
+              height: CommentMeasures.more,
+            ),
+            icon: Line(
+              LineIcon.more,
+              size: CommentMeasures.moreIcon,
+              color: muted,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

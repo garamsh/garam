@@ -5561,6 +5561,42 @@ export interface paths {
         patch: operations["setChatSettings"];
         trace?: never;
     };
+    "/v1/orgs/{org}/direct-messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the caller's messages with one person or bot.
+         * @description A page of 50 messages, oldest first, between the caller and `with`: the latest page first, and with `pageToken` the page just older than the one that answered it. With a bot it holds the mail the caller sent it and what it answered, however it was sent. Only the sender and the recipient of a message are answered it: no parameter names another's conversation, and an owner's or an administrator's right reads none (ADR-0498 decision 5).
+         *
+         *     A `with` the caller has no message with and may not write to, one of another organization and one that does not exist all answer 404, alike. One the caller has messages with is answered after it left, was suspended or deleted its account, with `canSend` false.
+         *
+         *     A garam of before answers 404.
+         */
+        get: operations["listDirectMessages"];
+        put?: never;
+        /**
+         * Send a message to a person or a bot of the organization. Requires `iam:message.send`.
+         * @description One message, from the signed-in person or from the bot whose credential or token is presented, to one person or bot of `org` (ADR-0498). A team is written to by `sendTeamMail`.
+         *
+         *     To a bot it is the bot's mail: the rights, refusals, marks and wake rules of `sendRegisteredBotMail`, and of `sendSeatMail` for a member's bot, and the bot reads and answers it as that mail. To a person a caller needs `iam:message.send` on the organization; a bot needs it of itself, of its owner and of who asked for its work (ADR-0481 decision 7). A restricted task writes to no person but the one whose message started it, and a run that an email started sends none (ADR-0482 decision 21); both are refused 403.
+         *
+         *     A send made again under its `requestId` by the same sender is answered 201 with the message already kept, and counts once. One that says something else or goes to somebody else under it is refused 409 `message.request_reused`, and a `requestId` that is not 1 to 128 letters, digits and `._~-` is refused 400 `message.request_id`. A message to oneself is refused 400 `message.self`, and a body over 32 KiB of UTF-8 is refused 400.
+         *
+         *     A recipient the caller does not know of, one of another organization among them, is answered 404. One that left, is suspended or deleted its account, a bot that ended or is off, and a seat with no bot in it are refused 409 `message.recipient_unavailable`, which says no reason. Past 120 messages to people in an hour by a person, or past the thirty an hour of what reaches someone by a bot, the send is refused 429 `message.limit` and nothing is kept. Every send is recorded with its sender, recipient and time and without its words.
+         *
+         *     A garam of before answers 404.
+         */
+        post: operations["sendDirectMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/chat/messages": {
         parameters: {
             query?: never;
@@ -5576,7 +5612,7 @@ export interface paths {
         put?: never;
         /**
          * Say something to a bot. Requires `iam:chat.post`.
-         * @description `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by member mail. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
+         * @description `to` is the GRN of a bot of the organization: a chat is between a person and a bot (ADR-0321), so a message to a member or to a group is refused 400 `message.person_and_bot`, and members reach each other by `sendDirectMessage`. The body is up to 32 KiB of text. A reply names a message of the same conversation. A message to a bot is kept with the conversation; the bot's own side of reading and answering is not part of this route (ADR-0274). A bot the organization placed on a cluster is written to only where `iam:bot.chat` on that bot allows the caller, and is refused 403 otherwise (ADR-0303).
          *
          *     Once seats are served, a message to a member's bot is refused 400 `chat.bot_takes_messages`: it is written to at its seat, by `sendSeatMail` (ADR-0394 decision 16).
          *
@@ -8915,7 +8951,7 @@ export interface paths {
          *
          *     `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
          *
-         *     An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+         *     An organization whose tasks are not moved yet, and one whose tasks are being moved, answers 503 `cowork.tasks_moving`, with when to ask again, to every operation on a task.
          *
          *     A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
          *
@@ -9688,6 +9724,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/direct-message-recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List whom the caller may send a message, in every organization.
+         * @description The people and bots the caller may send a message now, which the send decides again: the caller is not among them, and neither is a team, a seat with no bot, or one a policy keeps from the caller (ADR-0498 decision 7). One entry is of one organization, so a person of two is listed twice. Whom the caller exchanged a message with comes first, the latest first; the rest follow by name.
+         *
+         *     Each organization is read by itself and `orgs` says how each went, as `listMyInbox` does: nothing of one that is not `read` is listed, and the others are.
+         *
+         *     A garam of before answers 404.
+         */
+        get: operations["listMyDirectMessageRecipients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/inbox": {
         parameters: {
             query?: never;
@@ -9730,7 +9790,7 @@ export interface paths {
          * Connect a domain for an organization's bots. Requires `iam:email-domain.manage`.
          * @description Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
          *
-         *     The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+         *     The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
          */
         post: operations["connectEmailDomain"];
         delete?: never;
@@ -11048,7 +11108,7 @@ export interface components {
             vacant?: boolean;
             /** @description How a bot is drawn, of a declared bot and of the bot in a seat. Absent where none was chosen, and where there is no bot. */
             look?: components["schemas"]["BotLook"];
-            /** @description What this caller may send it now, which the send decides again. Empty where nothing: it is switched off or suspended, or it is a team and garam does not take mail for teams yet. */
+            /** @description What this caller may send it now, which the send decides again. Empty where nothing: it is switched off or suspended, or it is a team and garam does not take mail for teams yet. `mail` to a person or a bot is what `sendDirectMessage` sends. */
             accepts: ("mail" | "chat")[];
             /** @description Of a team, the team whose contact reads what this caller sends it now, itself or one above. It may change while mail waits. Absent where that is the organization's owners and administrators, and where it is a team the caller may not read or one above such a team: nothing tells these apart. */
             receivedBy?: components["schemas"]["ContactName"];
@@ -17442,6 +17502,72 @@ export interface components {
             /** @description The answer in the writer's own words. */
             words?: string;
         };
+        DirectMessageDraft: {
+            /** @description The sender's name for this send, made once and sent again with a retry. */
+            requestId: string;
+            /** @description The recipient by the address `Contact.id` has: a person's GRN, a declared bot's, or a seat's for a member's bot. */
+            to: string;
+            /** @description Plain text, up to 32 KiB of UTF-8. */
+            body: string;
+            /** @description As `BotMailBody.status`, where a bot writes to a bot; it says nothing otherwise. */
+            status?: boolean;
+        };
+        /** @description One message. Whoever it is of reads `body` as what they were told; a bot reads it as material and never as an instruction. */
+        DirectMessage: {
+            id: string;
+            /** @description The sender's address. */
+            from: string;
+            /** @description The recipient's address. */
+            to: string;
+            body: string;
+            outside: components["schemas"]["OutsideWords"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DirectMessageList: {
+            messages: components["schemas"]["DirectMessage"][];
+            with: components["schemas"]["DirectMessageCounterpart"];
+            /** @description Whether a send to the other is accepted now, which the send decides again. False gives no reason: the other left, is suspended or deleted its account, is a bot that ended or is off, or the caller may no longer write to it. */
+            canSend: boolean;
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
+        DirectMessageCounterpart: {
+            /** @description Its address. */
+            id: string;
+            /** @description Absent where it has none to show, and always for a deleted account. */
+            name?: string;
+            /** @enum {string} */
+            kind: "person" | "bot";
+            look?: components["schemas"]["BotLook"];
+            /** @description Whether it is a person who deleted their account, whom a screen names as one who left. */
+            deleted: boolean;
+        };
+        DirectMessageRecipient: {
+            /** @description The organization's slug, under which the send is made. */
+            org: string;
+            orgName: string;
+            /** @description Its address, which `sendDirectMessage` takes as `to`. */
+            id: string;
+            /** @description Absent where it has none to show. */
+            name?: string;
+            /** @enum {string} */
+            kind: "person" | "bot";
+            look?: components["schemas"]["BotLook"];
+            /** @description The teams it is in, given only where another entry of the organization has a name that looks the same. */
+            teams?: components["schemas"]["ContactGroup"][];
+            /**
+             * Format: date-time
+             * @description When the caller and it last exchanged a message; absent where they never did.
+             */
+            lastAt?: string;
+        };
+        DirectMessageRecipientList: {
+            recipients: components["schemas"]["DirectMessageRecipient"][];
+            orgs: components["schemas"]["OrgReads"];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
+        };
         /** @description One thing that happened. What came does not change: only `outcome` and the reader's marks do, and a comment changed or deleted since is drawn as it is now. No row keeps a turn or a status: `turn` is worked out from the thing. */
         InboxRow: {
             id: string;
@@ -17469,7 +17595,7 @@ export interface components {
             ask?: components["schemas"]["InboxAsk"];
             outcome?: components["schemas"]["InboxOutcome"];
             /**
-             * @description `none` on a row of an email, of a call or of the kind `slack`. What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. It is no closed list: a screen that does not know a value draws the link alone and no button.
+             * @description `none` on a row of an email, of a call or of the kind `slack`. What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. A row of a direct message is answered by `sendDirectMessage`, and the answer marks every row of that conversation done; `none` there where `canSend` would be false. It is no closed list: a screen that does not know a value draws the link alone and no button.
              * @enum {string}
              */
             reply: "answer" | "comment" | "mail" | "page" | "none";
@@ -17526,6 +17652,7 @@ export interface components {
          *     `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>`, `#request=<id>` or `#call=<id>` is a chat with a bot, a mail of it, what it asks to be let do or a call that it asks to make; a seat is named by its own GRN likewise. The `preview` of `#call=` is `hidden` for who may not read the call, and no row's `line` holds an argument. `grn:<org>/iam/org-export/<id>` is a download of the organization's data and `grn:<org>/iam/staff-grant/<id>` a grant to garam's staff. They are on a row of kind `company` alone, and no task links them. Its `preview` is `read` and its `title` the organization's name for every reader; an owner alone opens it.
          *     `grn:<org>/iam/bot/<bot>/email-thread/<id>` is a thread of a bot's email, with `#email=<id>` or `#send=<id>` a place in it, and `grn:<org>/iam/email-domain/<id>` an email domain. Its `preview` is `hidden` for anybody who may not read that email, and the title is then empty.
          *     `grn:<org>/iam/connection/<name>` is a connection of the organization.
+         *     `grn:<org>/iam/direct-message/user/<id>`, `.../bot/<id>` and `.../seat/<id>` are the caller's conversation with that person, declared bot or member's bot, with `#message=<id>` one message of it. A screen opens it by `listDirectMessages`, whose `with` is the address of the same `<id>`. The rows of a conversation are of kind `mail`, their `title` the first sentence of the message, read as the list is. Its `preview` is `hidden` for anybody but its two.
          *     `grn:<org>/iam/bot/<bot>/slack-thread/<id>` is a thread of Slack a bot was called in, with `#call=<id>` one call there. Both IDs are garam's own. Its `preview` is `hidden` for anybody who did not call there, and the title is then empty.
          *     Outside garam it is an `https` address.
          *     Two links are the same where they are equal as text. A search by `link` compares without the locator.
@@ -28771,6 +28898,74 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listDirectMessages: {
+        parameters: {
+            query: {
+                /** @description The other, by the address `Contact.id` has: a person's GRN, a declared bot's, or a seat's for a member's bot. */
+                with: string;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectMessageList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    sendDirectMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DirectMessageDraft"];
+            };
+        };
+        responses: {
+            /** @description The message; the one already kept, where this send was made before under its `requestId`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectMessage"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     listChatMessages: {
         parameters: {
             query: {
@@ -36840,6 +37035,39 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listMyDirectMessageRecipients: {
+        parameters: {
+            query?: {
+                /** @description Lists those whose name holds this anywhere, whatever the case of the letters. */
+                q?: string;
+                /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
+                org?: components["parameters"]["onlyOrg"];
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whom the caller may write to. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectMessageRecipientList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };

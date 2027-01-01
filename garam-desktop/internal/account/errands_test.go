@@ -138,9 +138,10 @@ func errandRun(t *testing.T) (errand.Cowork, *errandGaram, *botGaram, *account.C
 			"errand": map[string]any{"id": errandID, "org": "acme", "page": "p", "bot": errandBot, "run": 2, "state": "working"}})
 	}
 	run, err := account.RegisteredBots{Client: c, PC: "pc1"}.Errands().Take(t.Context(),
-		errand.Errand{ID: errandID, Org: "acme", Page: "p", Bot: errandBot, Run: 1, State: errand.StateWaiting})
+		errand.Errand{ID: errandID, Org: "acme", Page: "p", Bot: errandBot, Run: 1, State: errand.StateWaiting}, true)
 	require.NoError(t, err)
 	assert.Equal(t, 2, run.Run)
+	assert.Contains(t, taken, `"outside":false`)
 	assert.Contains(t, taken, `"pc":"pc1"`)
 	return run.Cowork, g, bots, c
 }
@@ -311,4 +312,23 @@ func TestErrands_ReadsWhatItsTaskLinks(t *testing.T) {
 		{ID: "grn:acme/cowork/page/u", State: "unavailable"},
 		{ID: "grn:acme/cowork/page/x", State: "unavailable"},
 	}, detail.Links)
+}
+
+// garam marks a run it is told nothing of, so a PC that does not know
+// says nothing rather than that there are outside words or none.
+func TestErrands_ATakeThatDoesNotKnowSaysNothingOfOutsideWords(t *testing.T) {
+	var taken string
+	c, bots := botClient(t, (&errandGaram{}).handle)
+	bots.person = func(w http.ResponseWriter, r *http.Request, _ string) {
+		body, _ := io.ReadAll(r.Body)
+		taken = string(body)
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"run": 2, "conversation": 1, "fresh": false,
+			"errand": map[string]any{"id": errandID, "org": "acme", "page": "p", "bot": errandBot, "run": 2, "state": "working"}})
+	}
+	_, err := account.RegisteredBots{Client: c, PC: "pc1"}.Errands().Take(t.Context(),
+		errand.Errand{ID: errandID, Org: "acme", Page: "p", Bot: errandBot, Run: 1, State: errand.StateWaiting}, false)
+	require.NoError(t, err)
+	assert.Contains(t, taken, `"pc":"pc1"`)
+	assert.NotContains(t, taken, "outside")
 }

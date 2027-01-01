@@ -43,6 +43,7 @@ Future<T?> chooseRow<T>(
   BuildContext context,
   List<SheetRow<T>> rows, {
   Widget? head,
+  Set<T> danger = const {},
 }) => showSheet<T>(
   context,
   radius: NewTaskMeasures.sheetRadius,
@@ -99,7 +100,9 @@ Future<T?> chooseRow<T>(
                           child: Text(
                             row.label,
                             style: TaskScreenMeasures.sheetName.style(
-                              paletteOf(context).foreground,
+                              danger.contains(row.value)
+                                  ? paletteOf(context).danger
+                                  : paletteOf(context).foreground,
                             ),
                           ),
                         ),
@@ -115,11 +118,32 @@ Future<T?> chooseRow<T>(
   ),
 );
 
-/// Asks before a task is deleted.
-Future<bool> askDeleteTask(BuildContext context) async =>
+/// Asks once before something that cannot be taken back: [yes] does it.
+Future<bool> askSure(
+  BuildContext context, {
+  required String title,
+  required String about,
+  required String yes,
+  String? no,
+}) async =>
     await showSheet<bool>(context, (context) {
       final words = Words.of(context);
       final palette = paletteOf(context);
+      final stacked =
+          MediaQuery.textScalerOf(context).scale(1) >= ButtonMeasures.stackFrom;
+      final buttons = [
+        WideButton(
+          label: no ?? words.cancel,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+        WideButton(
+          label: yes,
+          fill: palette.danger,
+          edge: palette.danger,
+          ink: palette.background,
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+      ];
       return SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -136,38 +160,31 @@ Future<bool> askDeleteTask(BuildContext context) async =>
               Semantics(
                 header: true,
                 child: Text(
-                  words.openDeleteAsk,
+                  title,
                   textAlign: TextAlign.center,
                   style: LinkMeasures.title.style(palette.foreground),
                 ),
               ),
               const SizedBox(height: LinkMeasures.lineTop),
               Text(
-                words.openDeleteAbout,
+                about,
                 textAlign: TextAlign.center,
                 style: LinkMeasures.line.style(palette.mutedForeground),
               ),
               const SizedBox(height: SheetMeasures.buttonsTop),
-              Row(
-                spacing: SheetMeasures.buttonGap,
-                children: [
-                  Expanded(
-                    child: WideButton(
-                      label: words.cancel,
-                      onPressed: () => Navigator.of(context).pop(false),
-                    ),
-                  ),
-                  Expanded(
-                    child: WideButton(
-                      label: words.openDelete,
-                      fill: palette.danger,
-                      edge: palette.danger,
-                      ink: palette.background,
-                      onPressed: () => Navigator.of(context).pop(true),
-                    ),
-                  ),
-                ],
-              ),
+              if (stacked)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: SheetMeasures.buttonGap,
+                  children: buttons,
+                )
+              else
+                Row(
+                  spacing: SheetMeasures.buttonGap,
+                  children: [
+                    for (final button in buttons) Expanded(child: button),
+                  ],
+                ),
             ],
           ),
         ),

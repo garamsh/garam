@@ -21,6 +21,7 @@ import (
 	botaccesssqlite "github.com/garamsh/garam/garam-desktop/internal/botaccess/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	bottooldaemon "github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
+	"github.com/garamsh/garam/garam-desktop/internal/bridge"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	connectormcp "github.com/garamsh/garam/garam-desktop/internal/connectors/mcp"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/oauth"
@@ -240,6 +241,22 @@ type HubParts struct {
 	// EgressDir is the folder of the egress gateway the app runs (bot ADR
 	// 0096); empty, the hub keeps no secret in a gateway.
 	EgressDir string
+	// EgressLinux has that gateway be the one of garam's Linux, where this
+	// PC runs none itself, with EgressDir its copy (ADR-0477).
+	EgressLinux *EgressLinux
+}
+
+// EgressLinux is the way to the egress gateway of garam's Linux.
+type EgressLinux struct {
+	Folder bridge.Folder
+	// Holds says whether this PC has a Linux that may hold anything: one
+	// that was set up and not wholly removed, or whose holder runs. While
+	// it has none the hub reaches no gateway.
+	Holds func() bool
+	// NotTakenBack is told that the Linux may hold what was revoked, and
+	// TakeBack is set to what takes it back.
+	NotTakenBack func()
+	TakeBack     func(ctx context.Context) error
 }
 
 // DecisionMaxAgeVariable names the environment variable that sets
@@ -423,13 +440,25 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	ledger := secret.NewLedger(secretRepository)
 	gatewayOpts := []secret.Option{secret.WithUsage(ledger)}
 	var gateway *egress.Gateway
+	// following is nil where the hub runs no gateway.
+	var following followingGateway
 	addresses := newSiteAddresses(siteaddresssqlite.New(db), func(ctx context.Context) (map[siteaddress.Use][]string, error) {
 		return sitesInUse(ctx, secretRepository, parts.TokenServices)
 	}, parts.Addresses)
 	if parts.EgressDir != "" {
-		gateway = egress.New(parts.EgressDir, addresses.Confirmed)
-		addresses.gateway = gateway
-		gatewayOpts = append(gatewayOpts, secret.WithGateway(gateway))
+		var kept secret.Gateway
+		if linux := parts.EgressLinux; linux != nil {
+			gateway = egress.NewInLinux(parts.EgressDir, linux.Folder, addresses.Confirmed)
+			gateway.OnNotTakenBack(linux.NotTakenBack)
+			held := heldGateway{gateway: gateway, holds: linux.Holds}
+			linux.TakeBack = held.TakeBack
+			kept, following = held, held
+		} else {
+			gateway = egress.New(parts.EgressDir, addresses.Confirmed)
+			kept, following = gateway, gateway
+		}
+		addresses.gateway = following
+		gatewayOpts = append(gatewayOpts, secret.WithGateway(kept))
 	}
 	workspaces := errandsqlite.New(db)
 	sites := parts.Sites
@@ -464,7 +493,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if parts.Daemon != nil {
 		local = parts.Daemon
 	}
-	apps, broker := appsOf(platform2, registered, gateway, local, participants, parts.TokenServices, parts.PersonalRemovals)
+	apps, broker := appsOf(platform2, registered, following, local, participants, parts.TokenServices, parts.PersonalRemovals)
 	ownKept := skill.NewService(skillsqlite.New(db), ownBots(participants, registeredBots{registered}.Registered), parts.Now)
 	offers := skillOffers{kept: ownKept, list: parts.PublicSkills, tongue: parts.Tongue}
 	toolOptions := []bottool.Option{

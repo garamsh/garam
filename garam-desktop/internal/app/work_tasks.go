@@ -16,6 +16,7 @@ type OrgWorkTasks interface {
 	OrgWorkTask(ctx context.Context, org, id string) (worktask.Detail, error)
 	OrgWorkCreate(ctx context.Context, org string, d worktask.Draft) (worktask.Task, error)
 	OrgWorkMove(ctx context.Context, org, id string, d worktask.MoveDraft) (worktask.Task, error)
+	OrgWorkSetDue(ctx context.Context, org, id, due string, version int) (worktask.Task, error)
 	OrgWorkAnswer(ctx context.Context, org, id, question string, d worktask.AnswerDraft) (worktask.Task, error)
 	OrgWorkWithdraw(ctx context.Context, org, id, question string) (worktask.Task, error)
 	OrgWorkComment(ctx context.Context, org, id, comment, body string) error
@@ -136,6 +137,15 @@ func (s *WorkTaskService) Move(ctx context.Context, space, id string, d worktask
 		return s.orgs.OrgWorkMove(ctx, space, id, d)
 	}
 	return ofRecords(s, func() (worktask.Task, error) { return s.own.Move(ctx, id, d) })
+}
+
+// SetDue sets the day a task is due, over the version of it the person
+// read. An empty due takes it off.
+func (s *WorkTaskService) SetDue(ctx context.Context, space, id, due string, version int) (worktask.Task, error) {
+	if space != "" {
+		return s.orgs.OrgWorkSetDue(ctx, space, id, due, version)
+	}
+	return ofRecords(s, func() (worktask.Task, error) { return s.own.SetDue(ctx, id, due, version) })
 }
 
 // Answer answers a question of a task.

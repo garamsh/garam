@@ -465,6 +465,7 @@ export function fakeCowork(
           s.recipients?.find((r) => r.id === d.recipient)?.name ?? d.recipient,
         bot: false,
         role: d.role || ShareRole.RoleComment,
+        ...(d.pageOnly && { pageOnly: true }),
         by: me,
         at: "2026-12-14T09:00:00Z",
       }));

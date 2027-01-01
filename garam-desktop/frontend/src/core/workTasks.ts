@@ -11,6 +11,7 @@ export const workTaskCalls = {
   task: WorkTaskService.Task,
   create: WorkTaskService.Create,
   move: WorkTaskService.Move,
+  setDue: WorkTaskService.SetDue,
   answer: WorkTaskService.Answer,
   comment: WorkTaskService.Comment,
   remove: WorkTaskService.Delete,

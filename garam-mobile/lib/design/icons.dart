@@ -40,6 +40,7 @@ enum LineIcon {
   more,
   reopen,
   trash,
+  pencil,
   sunrise,
   undo,
   list,
@@ -411,6 +412,16 @@ class _LinePainter extends CustomPainter {
           ..lineTo(20, 12)
           ..moveTo(4, 17)
           ..lineTo(20, 17);
+      case LineIcon.pencil:
+        path
+          ..moveTo(4, 20)
+          ..lineTo(8, 20)
+          ..lineTo(19, 9)
+          ..lineTo(15, 5)
+          ..lineTo(4, 16)
+          ..close()
+          ..moveTo(13.5, 6.5)
+          ..lineTo(17.5, 10.5);
       case LineIcon.trash:
         path
           ..moveTo(4, 7)

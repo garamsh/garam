@@ -48,17 +48,19 @@ const PAGE = 50;
 // when it changed.
 // On a narrow page the rows share the table's tracks, so that the
 // title takes what the other columns' words leave; the due column goes
-// first. A wide page gives every column its own width.
+// first. A page wide enough that the title still has room beside them
+// gives every column its own width.
 const TRACKS =
-  "grid gap-x-4 grid-cols-[auto_minmax(0,1fr)_fit-content(180px)_auto] @xl:grid-cols-[auto_minmax(0,1fr)_fit-content(180px)_fit-content(130px)_auto] @4xl:block";
+  "grid gap-x-4 grid-cols-[auto_minmax(0,1fr)_fit-content(180px)_auto] @xl:grid-cols-[auto_minmax(0,1fr)_fit-content(180px)_fit-content(130px)_auto] @6xl:block";
 const COLUMNS =
-  "col-span-full grid grid-cols-subgrid items-center gap-4 px-3 @4xl:grid-cols-[130px_minmax(0,1fr)_180px_180px_130px_130px_28px]";
+  "col-span-full grid grid-cols-subgrid items-center gap-4 px-3 @6xl:grid-cols-[130px_minmax(0,1fr)_180px_180px_130px_130px_28px]";
 const DUE = "hidden @xl:flex";
-const WIDE = "hidden @4xl:flex";
+const WIDE = "hidden @6xl:flex";
 
 export function TaskTable({
   tasks,
   beside,
+  partial,
   busy,
   narrow,
   setNarrow,
@@ -70,6 +72,8 @@ export function TaskTable({
   // The organization's name, where the reader's own tasks are among
   // its tasks.
   beside?: string;
+  // Not all of them were read, so none is counted or said to be missing.
+  partial?: boolean;
   // The tasks a move of which is on its way.
   busy: ReadonlySet<string>;
   // What the list is narrowed to, kept by the screen: a new task
@@ -151,13 +155,15 @@ export function TaskTable({
           {(["open", "done"] as const).map((key) => (
             <TabsTrigger key={key} value={key} className={PAGE_TAB}>
               {t(`taskPages.${key}`)}
-              <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                {
-                  tasks.filter(
-                    (task) => (task.stage === "done") === (key === "done"),
-                  ).length
-                }
-              </span>
+              {!partial && (
+                <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                  {
+                    tasks.filter(
+                      (task) => (task.stage === "done") === (key === "done"),
+                    ).length
+                  }
+                </span>
+              )}
             </TabsTrigger>
           ))}
         </TabsList>
@@ -312,7 +318,7 @@ export function TaskTable({
           </div>
         ))}
       </div>
-      {shown.length === 0 && (
+      {shown.length === 0 && !(partial && tab.length === 0) && (
         <p
           role="note"
           className="px-3 py-6 text-center text-sm text-muted-foreground"

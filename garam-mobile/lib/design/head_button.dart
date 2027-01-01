@@ -11,6 +11,7 @@ class HeadButton extends StatelessWidget {
     required this.onPressed,
     required this.scaler,
     this.leading,
+    this.side = CommentMeasures.openSide,
   });
 
   final String label;
@@ -19,6 +20,9 @@ class HeadButton extends StatelessWidget {
 
   /// A mark before the label.
   final Widget? leading;
+
+  /// The room beside the label.
+  final double side;
 
   @override
   Widget build(BuildContext context) {
@@ -38,9 +42,7 @@ class HeadButton extends StatelessWidget {
           constraints: const BoxConstraints(
             minHeight: CommentMeasures.openHeight,
           ),
-          padding: const EdgeInsets.symmetric(
-            horizontal: CommentMeasures.openSide,
-          ),
+          padding: EdgeInsets.symmetric(horizontal: side),
           decoration: BoxDecoration(
             borderRadius: radius,
             border: Border.all(color: palette.border),

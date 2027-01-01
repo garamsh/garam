@@ -34,6 +34,12 @@ type workAPI struct {
 	assignee string
 	// unshared answers a new task with a page its assignee cannot read.
 	unshared bool
+	// closed adds to the list of tasks, and to the Inbox, cove and dune
+	// that neither could read: cove's tasks are being moved.
+	closed bool
+	// none answers the lists of every organization as ones that read
+	// none, cove being moved.
+	none bool
 }
 
 func workTask(id string) map[string]any {
@@ -64,7 +70,7 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	first := r.URL.Query().Get("pageToken") == ""
 	switch {
-	case path == "/v1/me/inbox" && r.Method == http.MethodGet:
+	case path == "/v1/me/inbox" && r.Method == http.MethodGet && !a.none:
 		row := func(id string) map[string]any {
 			return map[string]any{"id": id, "org": "acme", "at": placedAt, "kind": "task", "link": "grn:acme/iam/task/" + id,
 				"of": map[string]any{"type": "move", "id": "m", "move": "assign"}, "turn": "yours", "reply": "comment",
@@ -77,7 +83,17 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			out["rows"], out["nextPageToken"] = []any{row("r1")}, "r1"
 			out["more"], out["outsideOrgs"] = []any{"grn:acme/iam/task/r1"}, "read"
 		}
+		if a.closed {
+			out["orgs"] = closedOrgs()
+		}
 		answer(http.StatusOK, out)
+	case a.none && (path == "/v1/me/tasks" || path == "/v1/me/inbox"):
+		w.WriteHeader(http.StatusServiceUnavailable)
+	case path == "/v1/orgs":
+		answer(http.StatusOK, map[string]any{"organizations": []any{
+			map[string]any{"grn": "grn:root/iam/org/cove", "name": "Cove"},
+			map[string]any{"grn": "grn:root/iam/org/dune", "name": "Dune"},
+		}})
 	case path == "/v1/me/inbox" || path == "/v1/me/inbox/marks":
 		w.WriteHeader(http.StatusNoContent)
 	case path == "/v1/me/tasks":
@@ -92,8 +108,19 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// acme answers the first page and not the second.
 		state := map[bool]string{true: "read", false: "slow"}[first]
 		out["orgs"] = []any{map[string]any{"org": "acme", "name": "Acme", "state": state}}
+		if a.closed {
+			out["orgs"] = closedOrgs()
+		}
 		answer(http.StatusOK, out)
+	case path == "/v1/orgs/cove/tasks" && r.Method == http.MethodGet:
+		w.Header().Set("Content-Type", "application/problem+json")
+		w.Header().Set("Retry-After", "30")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"kind": "unavailable", "reason": "cowork.tasks_moving", "status": 503, "detail": "moving"})
 	case path == "/v1/orgs/acme/tasks/t" && r.Method == http.MethodGet:
+		answer(http.StatusOK, workTask("t"))
+	case path == "/v1/orgs/acme/tasks/t" && r.Method == http.MethodPatch:
 		answer(http.StatusOK, workTask("t"))
 	case path == "/v1/orgs/acme/tasks/t/moves" && r.Method == http.MethodGet:
 		answer(http.StatusOK, map[string]any{"moves": []any{move("m2"), move("m1")}})
@@ -138,6 +165,13 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func closedOrgs() []any {
+	return []any{
+		map[string]any{"org": "cove", "name": "Cove", "state": "unavailable"},
+		map[string]any{"org": "dune", "name": "Dune", "state": "unavailable"},
+	}
+}
+
 func (a *workAPI) client(t *testing.T) *account.Client {
 	t.Helper()
 	srv := httptest.NewServer(a)
@@ -174,6 +208,33 @@ func TestOrgWorkList_MarksTheTasksThePersonIsTheAssigneeOf(t *testing.T) {
 	require.Len(t, got.Tasks, 2)
 	assert.True(t, got.Tasks[0].Mine)
 	assert.False(t, got.Tasks[1].Mine)
+}
+
+func TestOrgWorkSetDue_SendsTheDayOverTheVersionRead(t *testing.T) {
+	api := &workAPI{}
+	c := api.client(t)
+
+	_, err := c.OrgWorkSetDue(t.Context(), "acme", "t", "", 3)
+
+	require.NoError(t, err)
+	// An empty due is sent, which takes the day off.
+	assert.Equal(t, []string{`PATCH /v1/orgs/acme/tasks/t {"due":"","version":3}`}, api.asked)
+}
+
+func TestOrgLists_TellAnOrganizationBeingMovedFromOneNotRead(t *testing.T) {
+	c := (&workAPI{closed: true}).client(t)
+	want := []worktask.OrgRead{
+		{Org: "cove", Name: "Cove", State: "moving", RetryAfter: 30},
+		{Org: "dune", Name: "Dune", State: "unavailable"},
+	}
+
+	tasks, err := c.OrgWorkList(t.Context(), "", false)
+	require.NoError(t, err)
+	rows, err := c.OrgInboxRows(t.Context(), false)
+	require.NoError(t, err)
+
+	assert.Equal(t, want, tasks.Orgs)
+	assert.Equal(t, want, rows.Orgs)
 }
 
 func TestOrgWorkTask_ReadsItWithWhatHappenedTheEarliestFirst(t *testing.T) {
@@ -332,6 +393,7 @@ func TestOrgWorkShare_AddsTheAssigneeAndKeepsTheOthers(t *testing.T) {
 
 	require.NoError(t, client.OrgWorkShare(t.Context(), "acme", "t", "grn:acme/iam/document/d", assignee))
 	require.Len(t, api.sent, 1)
+	// The share they had reached the pages under it too, and still does.
 	assert.JSONEq(t, `{"shares":[{"recipient":"u-9","role":"manage"},{"recipient":"`+assignee+
 		`","role":"edit"}]}`, api.sent[0])
 
@@ -352,6 +414,31 @@ func TestOrgWorkShare_AddsTheAssigneeAndKeepsTheOthers(t *testing.T) {
 	assert.Len(t, api.sent, 1, "nothing is shared with either")
 }
 
+func TestOrgWorkShare_ReachesThePageAloneAndWidensNoOnesShare(t *testing.T) {
+	alone := map[string]any{
+		"id": "u-9", "recipient": "u-9", "name": "u-9", "bot": false, "role": "comment", "pageOnly": true,
+		"by": "u-9", "at": placedAt,
+	}
+	assignee := "grn:user:u-1"
+	api := &shareAPI{shares: []any{alone}}
+	srv := httptest.NewServer(api)
+	t.Cleanup(srv.Close)
+	client := account.New(newSession(t, srv.URL, srv.Client()))
+	signIn(t, client, srv)
+
+	require.NoError(t, client.OrgWorkShare(t.Context(), "acme", "t", "grn:acme/iam/document/d", assignee))
+	api.shares = []any{map[string]any{
+		"id": "a", "recipient": assignee, "name": "a", "bot": false, "role": "view", "pageOnly": true,
+		"by": "u-9", "at": placedAt,
+	}}
+	require.NoError(t, client.OrgWorkShare(t.Context(), "acme", "t", "grn:acme/iam/document/d", assignee))
+
+	require.Len(t, api.sent, 2)
+	assert.JSONEq(t, `{"shares":[{"recipient":"u-9","role":"comment","pageOnly":true},
+		{"recipient":"`+assignee+`","role":"edit","pageOnly":true}]}`, api.sent[0])
+	assert.JSONEq(t, `{"shares":[{"recipient":"`+assignee+`","role":"edit","pageOnly":true}]}`, api.sent[1])
+}
+
 func TestOrgWorkTask_SaysThereAreMoreQuestionsThanItRead(t *testing.T) {
 	c := (&workAPI{endless: true}).client(t)
 
@@ -369,4 +456,23 @@ func TestOrgWorkCreate_AnswersWhatTheAssigneeCannotRead(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []worktask.Unshared{{Link: "page:acme/d", MayShare: true, Title: "Draft"}},
 		got.Unshared)
+}
+
+func TestOrgLists_NameAnOrganizationBeingMovedWhereNoneWasRead(t *testing.T) {
+	c := (&workAPI{none: true}).client(t)
+	want := []worktask.OrgRead{
+		{Org: "cove", Name: "Cove", State: "moving", RetryAfter: 30},
+		{Org: "dune", Name: "Dune", State: "unavailable"},
+	}
+
+	list, err := c.OrgWorkList(t.Context(), "", false)
+	require.NoError(t, err)
+	assert.Equal(t, want, list.Orgs)
+
+	rows, err := c.OrgInboxRows(t.Context(), false)
+	require.NoError(t, err)
+	assert.Equal(t, want, rows.Orgs)
+
+	_, err = c.OrgWorkList(t.Context(), "dune", false)
+	require.Error(t, err)
 }

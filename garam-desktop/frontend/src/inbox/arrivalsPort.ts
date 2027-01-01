@@ -233,7 +233,12 @@ export function arrivalsPort(
         ).size;
       const unread: InboxRead["unread"][number][] = orgs
         .filter((one) => one.state !== "read")
-        .map((one) => ({ id: one.org, name: one.name, why: "failed" }));
+        .map((one) => ({
+          id: one.org,
+          name: one.name,
+          why: one.state === "moving" ? "moving" : "failed",
+          retryAfter: one.retryAfter,
+        }));
       if (list.orgsUnread)
         unread.push({
           id: "orgs",

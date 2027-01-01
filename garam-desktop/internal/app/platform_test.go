@@ -24,3 +24,12 @@ func TestStartUnrunDaemon_WithNoRunnerStartsNothing(t *testing.T) {
 
 	assert.Equal(t, app.StartFailed, s.Start(t.Context()).Outcome)
 }
+
+func TestPlatformService_SaysThatAMacCameToRunBotsAndThatItRunsThemNoMore(t *testing.T) {
+	s := app.NewPlatformService(app.PlatformOf("darwin"))
+
+	s.SetBotsHere(true)
+	assert.Equal(t, app.Platform{OS: "darwin", BotsHere: true}, s.Platform(t.Context()))
+	s.SetBotsHere(false)
+	assert.Equal(t, app.PlatformOf("darwin"), s.Platform(t.Context()))
+}

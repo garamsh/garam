@@ -1068,6 +1068,12 @@ export interface Share {
     "name": string;
     "bot": boolean;
     "role": ShareRole;
+
+    /**
+     * PageOnly says it reaches this page and none of the pages under it
+     * (ADR-0377).
+     */
+    "pageOnly"?: boolean;
     "by": string;
     "at": string;
 }
@@ -1078,6 +1084,13 @@ export interface Share {
 export interface ShareDraft {
     "recipient": string;
     "role": ShareRole;
+
+    /**
+     * PageOnly shares this page and none of the pages under it. A list
+     * replaces the page's shares, so a share read with it is written with
+     * it.
+     */
+    "pageOnly"?: boolean;
 }
 
 /**

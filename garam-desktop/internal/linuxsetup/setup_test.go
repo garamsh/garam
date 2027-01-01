@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -32,10 +33,12 @@ type pc struct {
 	// there, answers and why are the holder's, and silent one that is
 	// started and never there.
 	there, answers, silent bool
-	why                    holder.Why
-	stops, left            error
-	registered, blocked    bool
-	key                    bool
+	// ending is a holder that was told to end and is there still.
+	ending              bool
+	why                 holder.Why
+	stops, left         error
+	registered, blocked bool
+	key                 bool
 	// unreached is a daemon of the bots that does not answer, and
 	// otherRelease what is said of one of another release.
 	unreached    bool
@@ -96,6 +99,21 @@ func (p *pc) Stop(context.Context) error {
 }
 
 func (p *pc) There() bool { p.mu.Lock(); defer p.mu.Unlock(); return p.there }
+
+func (p *pc) Ending() bool { p.mu.Lock(); defer p.mu.Unlock(); return p.there && p.ending }
+
+func (p *pc) Outlast(ctx context.Context) error {
+	for p.Ending() {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	return nil
+}
+
+func (p *pc) Abandon() { p.mu.Lock(); defer p.mu.Unlock(); p.did("abandon") }
 
 func (p *pc) Answers(context.Context) bool { p.mu.Lock(); defer p.mu.Unlock(); return p.answers }
 
@@ -333,7 +351,19 @@ func TestRemoveAll_RemovesWhatItSaidItWould(t *testing.T) {
 	assert.Positive(t, holds.Logins)
 	assert.Positive(t, holds.System)
 	p.there, p.registered = true, true
+	// What the app kept of it is forgotten, and a removal that could not do
+	// so has not ended.
+	forgotten, refuses := 0, errBusy
+	s.Files.Forget = func() error { forgotten++; return refuses }
+	require.ErrorIs(t, s.RemoveAll(t.Context()), errBusy)
+	require.True(t, s.Files.removing())
+	refuses = nil
+	p.mu.Lock()
+	p.calls = nil
+	p.mu.Unlock()
+	p.key, p.there, p.registered = true, true, true
 	require.NoError(t, s.RemoveAll(t.Context()))
+	assert.Equal(t, 2, forgotten)
 	for _, path := range paths {
 		_, err := os.Lstat(path)
 		assert.ErrorIs(t, err, fs.ErrNotExist, path)
@@ -491,4 +521,42 @@ func TestSetUp_UnregistersTheLoginItemThatWasTurnedOff(t *testing.T) {
 	over(t, s)
 	assert.False(t, p.registered)
 	assert.Equal(t, []string{"bring", "unregister", "start"}, p.done())
+}
+
+// An app that opens again while the one it ended still ends its Linux
+// opens a new holder once that one is gone.
+func TestSetUp_WaitsForAHolderThatEndsAndStartsAnew(t *testing.T) {
+	s, p := setupOf(t)
+	p.here, p.there, p.answers, p.ending = true, true, true, true
+	s.SetUp(t.Context())
+	require.Eventually(t, func() bool {
+		status := s.Status(t.Context())
+		return status.State == Starting
+	}, 5*time.Second, 10*time.Millisecond)
+	assert.Never(t, func() bool { return slices.Contains(p.done(), "start") }, 200*time.Millisecond, 10*time.Millisecond)
+	assert.Equal(t, Starting, s.Status(t.Context()).State, "one that ends answers still")
+
+	p.mu.Lock()
+	p.there = false
+	p.mu.Unlock()
+	require.Eventually(t, func() bool { return slices.Contains(p.done(), "start") }, 5*time.Second, 10*time.Millisecond)
+}
+
+// A holder that was opened as the app ended is told to end.
+func TestCancel_EndsAHolderThatWasJustOpened(t *testing.T) {
+	s, p := setupOf(t)
+	p.here, p.silent = true, true
+	s.SetUp(t.Context())
+	require.Eventually(t, func() bool { return slices.Contains(p.done(), "start") }, 5*time.Second, 10*time.Millisecond)
+	s.Cancel()
+	assert.Contains(t, p.done(), "abandon")
+}
+
+func TestStatus_SaysThatALinuxDidNotEnd(t *testing.T) {
+	s, p := setupOf(t)
+	p.here, p.there, p.answers = true, true, true
+	s.SetStuck(true)
+	assert.Equal(t, Status{State: Failed, Reason: NotEnded}, s.Status(t.Context()))
+	s.SetStuck(false)
+	assert.Equal(t, Ready, s.Status(t.Context()).State)
 }

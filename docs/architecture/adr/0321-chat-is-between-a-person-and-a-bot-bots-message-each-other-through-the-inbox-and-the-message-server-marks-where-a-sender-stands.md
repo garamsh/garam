@@ -6,7 +6,10 @@
 > decisions 1 and 5 superseded in part by
 > [ADR-0450](./0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md);
 > the hold of a message removed by
-> [ADR-0453](./0453-a-letter-between-the-owners-bots-on-one-pc-goes-with-no-allow.md)
+> [ADR-0453](./0453-a-letter-between-the-owners-bots-on-one-pc-goes-with-no-allow.md);
+> decisions 1 and 6, that members reach each other by member mail,
+> superseded by
+> [ADR-0498](./0498-people-and-bots-of-an-organization-send-each-other-messages-one-at-a-time-and-only-the-two-read-them.md)
 > Date: 2026-12-15
 
 Drafted for #2949, under the decision of #2465 (section 1 of its

@@ -1651,6 +1651,14 @@ refuse such a bot when they are built (decision 16).
     tools and no other, and only while its run lasts.
   - Each run has a key of its own in memory, and its calls to garam
     present the token taken with it, never the bot's other one.
+  - A take says `outside: false`
+    ([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md))
+    where no Bot is kept for the task and the bot, or the kept one is
+    recorded as holding no outside words, and nothing otherwise. Every
+    tool of an errand is answered by garam, so garam knows what comes in,
+    but for the owner's own skill files; a tool answered by this PC alone
+    would have the take say nothing. No call raises the mark during a run:
+    nothing of the PC's comes in then.
   - One press is one run. The PC says every 30 seconds that a run goes
     on and tells garam of one that failed. As the app starts, and before
     it takes any, it tells garam of each run it holds no key of.
@@ -1995,8 +2003,11 @@ hub decides is how a bot reaches them:
   `personaltask.Store` in the same shape, `internal/worktask`'s. It lists
   both together, and where the organizations are not read it says so and
   answers the personal ones. None of its organization calls falls back to
-  the Cowork's task operations, so one whose tasks are not moved answers
-  404. **No task is written by both services:** until a copy of this PC's
+  the Cowork's task operations, so one whose tasks are not moved, or are
+  being moved, answers 503 `cowork.tasks_moving` and the screens say its
+  tasks are being moved and read again after the time garam names
+  ([ADR-0497](./adr/0497-an-organization-whose-tasks-are-not-moved-answers-as-one-being-moved-does.md)).
+  **No task is written by both services:** until a copy of this PC's
   pages has been made whole (`app.TaskMoving.Moved`) the new one answers
   no personal task, and from then on `app.CoworkTaskService` refuses every
   write of one with 410 `app.update_needed`; an organization's are

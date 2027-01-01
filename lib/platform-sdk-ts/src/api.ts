@@ -9398,11 +9398,15 @@ export interface paths {
          * Begin a run of the caller's registered bot. Takes a person's session alone.
          * @description A run is one piece of work a bot is at (ADR-0481, garam-server ADR-0475). The desktop begins one before it starts the bot, and garam makes its ID, which the desktop then says in the claim `bot_run` of each assertion of that run (`requestIssuerToken`). It is asked for the caller's own bot, any other being 404.
          *
-         *     A run is `owner`, a turn of the caller's own, or it is for the rows of the bot's Inbox that `rows` names, or it goes on in place of `after`, a run of this bot that ended, whose askers, mark, depth and conversation it takes. Exactly one of the three is given, else 400. Of rows garam reads who asked, whether outside words are in it and how deep it is itself, and nothing the desktop says takes any of that back. `outside` can say that outside words are in the run and never that they are not.
+         *     A run is `owner`, a turn of the caller's own, or it is for the rows of the bot's Inbox that `rows` names, or it goes on in place of `after`, a run of this bot that ended, whose askers, mark, depth and conversation it takes, or it is split from `splitFrom`, a run of given work. Exactly one of the four is given, else 400. Of rows garam reads who asked, whether outside words are in it and how deep it is itself, and nothing the desktop says takes any of that back. `outside` can say that outside words are in the run and never that they are not.
          *
          *     For rows it refuses with 403 `bot.outside_words` where one bears the mark and is no task confirmed at its version (`confirmTask`), `bot.no_asker` where who asked is not known, is more than 20 or may not start the bot, and `bot.too_deep` past depth 10; with 409 `bot.started` where the first has started a run or is closed; and with 429, and `Retry-After`, past a limit. A refusal starts nothing, and the row goes on waiting. Of rows with other askers it takes those with the askers of the first, and answers which.
          *
          *     `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
+         *
+         *     `splitFrom` is for a worker of a run of given work, and for a turn of the lead about that worker (ADR-0505 decision 22). It names a run of this bot and this session of the kind `given` that was not itself begun by `splitFrom`. The run that begins is `given` and takes the askers, the mark, the depth and the conversation from what garam keeps of the run named, and nothing the desktop says takes any of that back; `outside` adds the mark, and so does a mark on any run of that conversation. Who wrote to the task after the run named ended, while it could still be split from, is among its askers as one who wrote while it stood. It is for no row, so it starts none, and ending it as `not_begun` has none wait again. It counts in no limit of a bot, an organization or who asked, and does count in the open runs of a session.
+         *
+         *     The run named stands, or ended as `done`, as `failed`, or as `stopped` by the desktop's own `endBotRun`: a lead's turn that is over does not end its work. One told to stop, ended or not, one that ended another way, one of another kind, and one itself begun by `splitFrom` are 409 `bot.run_state`. One of another bot or another session, and one garam keeps no longer, are 404. Who asked is asked again, and 403 `bot.no_asker` is one who may no longer start the bot. The hour of given work is counted from the first run of the work, and past it the split is 409 `bot.run_state`. A run split from another is told to stop where that one is, by `stopBotRun` or by a write of its task, whether or not that one has ended, and where one who asked may no longer start the bot. It takes no `after`: 409 `bot.run_state`, and the desktop splits again.
          *
          *     `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
          *
@@ -9412,7 +9416,7 @@ export interface paths {
          *
          *     Rows of `call` are all of one run that asked, else 400. The run that begins takes its kind and its askers, the mark of every run there was in the conversation, and the greatest depth of them. It is not refused for the mark and counts in no limit. It goes on in the conversation of the run that asked only where those askers may (garam-server ADR-0477 decision 10), which `follows` says.
          *
-         *     `byPerson` with `rows` or `after` is 400. A run of `rows` is judged by who asked, as garam reads it, and a run of `after` or of rows of `call` keeps what the run before it had.
+         *     `byPerson` with `rows`, `after` or `splitFrom` is 400. A run of `rows` is judged by who asked, as garam reads it, and a run of `after`, of `splitFrom` or of rows of `call` keeps what the run before it had.
          *
          *     A row of the kind `slack` is one call from Slack and begins a run of its own, of the kind `slack`, whose one asker is the member who called: two of them in one run are 400, those of one thread too. Every check of given work is made of it (ADR-0485 decision 4). A place that has not said that it deletes the conversation of a call as garam deletes its words begins none, 403 `bot.run_restricted`.
          *
@@ -9519,7 +9523,7 @@ export interface paths {
         put?: never;
         /**
          * Stop one run of a bot. Is who asked for it, or requires `iam:bot.configure` on the bot.
-         * @description The run is told to stop and is ended 30 seconds later whatever its place does. `iam:bot.chat` is not asked, so one who lost it can still stop what they asked for. A run that ended is left as it is and answered 204. A caller who may not stop a run they may see is 403, and one they may not see is 404.
+         * @description The run is told to stop and is ended 30 seconds later whatever its place does. `iam:bot.chat` is not asked, so one who lost it can still stop what they asked for. Stopping a run of given work that another can be split from stops the whole work: every run split from it is told to stop, and no more is split from it, whether or not it has ended. Stopping a run split from another stops that one alone. Any other run that ended is left as it is and answered 204. A caller who may not stop a run they may see is 403, and one they may not see is 404.
          */
         post: operations["stopBotRun"];
         delete?: never;
@@ -17201,7 +17205,7 @@ export interface components {
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
-        /** @description Exactly one of `owner`, `rows` and `after` beside `id`. */
+        /** @description Exactly one of `owner`, `rows`, `after` and `splitFrom` beside `id`. */
         BotRunBeginning: {
             /**
              * Format: uuid
@@ -17217,6 +17221,11 @@ export interface components {
              * @description The run of this bot that was `cut_off` and that this one goes on in place of, once.
              */
             after?: string;
+            /**
+             * Format: uuid
+             * @description The run of given work that this one is split from, whose askers, mark, depth and conversation it takes. Any number of runs are split from one. The desktop keeps the ID of the first for every later turn of the worker.
+             */
+            splitFrom?: string;
             /** @description True where the desktop knows of outside words in it. */
             outside?: boolean;
             /** @description Of `owner` alone, else 400: true where the owner themselves sent the words of this turn in a chat. An automation, a turn that waited for a time or a signal and one an Inbox notice woke send none. Absent means no, and then only a connection that is `personOnly` is refused; it widens no other right. The desktop says it and garam cannot check it. */

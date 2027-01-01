@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
+	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -19,8 +21,10 @@ import (
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 	"github.com/garamsh/garam/bot/operator/internal/ownaudience"
+	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
 	"github.com/garamsh/garam/bot/operator/internal/tokenbroker"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
+	workspacekube "github.com/garamsh/garam/bot/operator/internal/workspaceaccess/kube"
 )
 
 // brokerEnv is what the token broker is built from beside its options.
@@ -205,4 +209,26 @@ func brokerWorkspace(
 			BotUID:       labels[workspaceaccess.LabelBotUID],
 		}, true, nil
 	}
+}
+
+// toolProxyRootsEvery is how often the tool proxy's roots are read. It publishes a new root long before it
+// serves it, interface 7's TrustOverlap and ten minutes.
+const toolProxyRootsEvery = time.Minute
+
+// copyToolProxyRoots keeps the tool proxy's roots in each gateway's copy of the trust bundle until ctx ends.
+// It does nothing where bodies are off: only a body's token is put in at a gateway that calls the tool proxy.
+func copyToolProxyRoots(
+	ctx context.Context, o workspaceOptions, gateway botkube.GatewayTrust, kube kubernetes.Interface,
+	every time.Duration, log *slog.Logger,
+) error {
+	on, err := o.bodies.on()
+	if err != nil || !on || len(gateway.Namespaces) == 0 {
+		return err
+	}
+	namespace, name, ok := strings.Cut(o.podToolTrust, "/")
+	if !ok {
+		return errors.New("--bodies-namespace needs --pod-tool-proxy-trust-configmap, as <namespace>/<name>")
+	}
+	source := workspacekube.PublishedRoots{Kube: kube, Namespace: namespace, Name: name, Key: servingkube.TrustKey}
+	return botkube.CopyRoots(ctx, source.Roots, gateway.ToolProxyStores(kube), every, log)
 }

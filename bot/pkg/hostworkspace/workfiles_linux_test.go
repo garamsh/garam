@@ -1,6 +1,7 @@
 package hostworkspace
 
 import (
+	"context"
 	"net"
 	"os"
 	"os/exec"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/sys/unix"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
@@ -99,7 +101,7 @@ func TestCloneRepository_NothingTheSourceNamesRunsForTheWorker(t *testing.T) {
 	mark := filepath.Join(home, "ran")
 	program := "#!/bin/sh\necho ran >>" + v1alpha1.DataPath + "/ran\n"
 	require.NoError(t, os.WriteFile(filepath.Join(repo, ".git", "hooks", "post-checkout"), []byte(program), 0o700)) //nolint:gosec // a hook
-	require.NoError(t, os.WriteFile(filepath.Join(repo, ".git", "run"), []byte(program), 0o700))                  //nolint:gosec // a program
+	require.NoError(t, os.WriteFile(filepath.Join(repo, ".git", "run"), []byte(program), 0o700))                    //nolint:gosec // a program
 	for _, key := range []string{"core.fsmonitor", "core.sshCommand"} {
 		hostGit(t, repo, "config", key, v1alpha1.DataPath+"/repo/.git/run")
 	}
@@ -179,22 +181,74 @@ func TestCloneRepository_ARepositoryReachesNoNetwork(t *testing.T) {
 }
 
 // A workspace is not removed while a repository is copied into it.
-func TestCloneRepository_ADeleteWaitsForACopy(t *testing.T) {
-	p, _, home := leadAndWorker(t)
-	copying := p.copies.of("worker")
-	copying.Lock()
+// blockedCopy begins a clone that stays in its first step: the source's
+// settings name a pipe, which git waits on.
+func blockedCopy(t *testing.T, p *Provider, repo string) chan error {
+	t.Helper()
+	require.NoError(t, unix.Mkfifo(filepath.Join(repo, ".git", "pipe"), 0o600))
+	hostGit(t, repo, "config", "include.path", "pipe")
 	done := make(chan error, 1)
-	go func() { done <- p.Delete(t.Context(), "worker") }()
-
+	go func() { _, err := cloneMain(t, p); done <- err }()
 	select {
 	case err := <-done:
-		t.Fatalf("the workspace was removed during a copy: %v", err)
+		t.Fatalf("the copy did not wait: %v", err)
 	case <-time.After(time.Second):
 	}
-	assert.DirExists(t, home)
-	copying.Unlock()
-	require.NoError(t, <-done)
-	assert.NoDirExists(t, home)
+
+	return done
+}
+
+func TestCloneRepository_ARemovalCancelsACopy(t *testing.T) {
+	for _, removed := range []v1alpha1.Name{"worker", "lead"} {
+		t.Run(string(removed), func(t *testing.T) {
+			p, repo, home := leadAndWorker(t)
+			done := blockedCopy(t, p, repo)
+			ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+			defer cancel()
+
+			deleted := make(chan error, 1)
+			go func() { deleted <- p.Delete(ctx, removed) }()
+			select {
+			case err := <-deleted:
+				require.NoError(t, err)
+			case <-ctx.Done():
+				// Let go of the pipe, so the copy and the removal end.
+				pipe, err := os.OpenFile(filepath.Join(repo, ".git", "pipe"), os.O_WRONLY|unix.O_NONBLOCK, 0)
+				require.NoError(t, err)
+				require.NoError(t, pipe.Close())
+				t.Fatal("the removal waits for the copy")
+			}
+
+			select {
+			case err := <-done:
+				require.Error(t, err)
+			case <-ctx.Done():
+				t.Fatal("the copy goes on")
+			}
+			assert.NoDirExists(t, p.layout(removed, false).data)
+			if removed == "lead" {
+				assert.Empty(t, leftIn(t, home))
+			}
+		})
+	}
+}
+
+func TestCloneRepository_RefusesASourceWithoutItsWholeHistory(t *testing.T) {
+	p, repo, home := leadAndWorker(t)
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "file"), []byte("two\n"), 0o600))
+	hostGit(t, repo, "commit", "--quiet", "-am", "two")
+	data := p.layout("lead", false).data
+	hostGit(t, repo, "config", "uploadpack.allowFilter", "true")
+	hostGit(t, data, "clone", "--quiet", "--depth", "1", "file://"+repo, "shallow")
+	hostGit(t, data, "clone", "--quiet", "--filter=blob:none", "--no-checkout", "file://"+repo, "partial")
+	for _, folder := range []string{"shallow", "partial"} {
+		t.Run(folder, func(t *testing.T) {
+			_, err := p.CloneRepository(t.Context(), p, "lead", "worker", Clone{folder, "main", "copy"})
+
+			require.ErrorIs(t, err, ErrIncomplete)
+			assert.Empty(t, leftIn(t, home))
+		})
+	}
 }
 
 func TestCloneRepository_Refusals(t *testing.T) {

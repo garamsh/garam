@@ -22,7 +22,7 @@
 // workspace and sends nothing out: it confines itself and starts itself again the same way, and runs
 // one command on its own standard streams, ending with the command's exit code.
 //
-// "prepare", "set-aside", "records", "copy-records", "bundle" and "clone" are no stages but commands the run stage runs,
+// "prepare", "set-aside", "records", "copy-records", "bundle", "clone", "fetch-branch", "pack" and "place" are no stages but commands the run stage runs,
 // each on folders a Bot could have written in, in a sandbox that shows those folders alone: they ready
 // a workspace's folders and the login it runs on (PrepareRequest), take everything but the login out of
 // an account's folder (SetAsideRequest), and find and copy the records an engine kept of its runs
@@ -57,7 +57,7 @@ const ListenFD = 3
 // Main runs the stage args name and returns the process's exit code.
 func Main(args []string, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: sandbox-guest net [flags] -- <bwrap> <args>... | serve [flags] [-- <entrypoint>...] | run [flags] -- <command>... | prepare | set-aside | records | copy-records | bundle | clone")
+		fmt.Fprintln(stderr, "usage: sandbox-guest net [flags] -- <bwrap> <args>... | serve [flags] [-- <entrypoint>...] | run [flags] -- <command>... | prepare | set-aside | records | copy-records | bundle | clone | fetch-branch | pack | place")
 		return 2
 	}
 	err := unreadable()
@@ -72,7 +72,7 @@ func Main(args []string, stderr io.Writer) int {
 		err = serve(args[1:])
 	case "run":
 		err = run(args[1:])
-	case "prepare", "set-aside", "records", "copy-records", "bundle", "clone":
+	case "prepare", "set-aside", "records", "copy-records", "bundle", "clone", "fetch-branch", "pack", "place":
 		err = folders(args[0], os.Stdin, os.Stdout)
 	default:
 		err = fmt.Errorf("unknown stage %q", args[0])

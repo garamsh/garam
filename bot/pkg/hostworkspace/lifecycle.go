@@ -517,9 +517,8 @@ func (p *Provider) Delete(ctx context.Context, name v1alpha1.Name) error {
 
 // remove removes the folder of a workspace whose run ended. The caller holds its lock of p.starts.
 func (p *Provider) remove(name v1alpha1.Name) error {
-	copying := p.copies.of(string(name))
-	copying.Lock()
-	defer copying.Unlock()
+	// A copy in hand is cancelled, so the removal does not wait it out.
+	defer p.copies.remove(name)()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	delete(p.live, name)

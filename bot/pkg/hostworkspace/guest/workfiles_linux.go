@@ -81,18 +81,37 @@ func bundle(req BundleRequest) (BundleAnswer, error) {
 	if err != nil {
 		return BundleAnswer{Refused: RefusedNoBranch}, nil
 	}
+	// A clone of a shallow repository's bundle lacks the parents.
+	if shallow, err := gitLine(repo, "rev-parse", "--is-shallow-repository"); err != nil || shallow != "false" {
+		return BundleAnswer{Refused: RefusedIncomplete}, err
+	}
 	// None is an exit of 1.
 	origin, _ := gitLine(repo, "config", "--get", "remote.origin.url")
 	files, err := treeBytes(repo, base)
 	if err != nil {
-		return BundleAnswer{}, err
+		return incomplete(repo, ref, err)
 	}
 	size, refused, err := writeBundle(repo, ref, req)
-	if err != nil || refused != "" {
+	if err != nil {
+		return incomplete(repo, ref, err)
+	}
+	if refused != "" {
 		return BundleAnswer{Refused: refused}, err
 	}
 
 	return BundleAnswer{Base: base, Origin: origin, Bytes: size + files}, nil
+}
+
+// incomplete answers a refusal where the bundling failed for objects the
+// repository lacks, as a partial clone does, and err otherwise.
+func incomplete(repo, ref string, err error) (BundleAnswer, error) {
+	var out bytes.Buffer
+	if gitIn(repo, &out, "rev-list", "--objects", "--missing=print", ref) == nil &&
+		(bytes.HasPrefix(out.Bytes(), []byte("?")) || bytes.Contains(out.Bytes(), []byte("\n?"))) {
+		return BundleAnswer{Refused: RefusedIncomplete}, nil
+	}
+
+	return BundleAnswer{}, err
 }
 
 // treeBytes is the size of the files of commit.

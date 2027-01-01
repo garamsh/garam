@@ -75,7 +75,8 @@ An implementation conforms to spec version X when it passes every statement for 
 - **TMPL-1.** With `sandbox.garam.sh/template-snapshot: "true"`, a later Sandbox of the template starts from the template's snapshot (it does not boot), with its own hostname.
 - **TMPL-2.** Two Sandboxes restored from the same template have different hostnames and machine IDs.
 - **TMPL-3.** Without the annotation every Sandbox boots.
-- **TMPL-4.** With `plugins` also announced, a plugin set listed in `sandbox.garam.sh/prebake` is snapshotted with those plugins applied, and a Sandbox of that set starts from it with the plugins already `Applied`.
+- **TMPL-4.** Retired in 1.0.0-rc.9. TMPL-5 took its place.
+- **TMPL-5.** With `plugins` also announced, a plugin set listed in `sandbox.garam.sh/prebake` is snapshotted with those of its plugins that are no [engine](annotations.md#sandboxgaramshengine-inside-snapshot) applied, and a Sandbox of that set starts from it with them already `Applied`. An engine of the set reaches `Applied` after the restore, on a Sandbox that has the mark.
 
 ## plugins (PLUG)
 

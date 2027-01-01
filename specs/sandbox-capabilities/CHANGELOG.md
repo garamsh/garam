@@ -6,7 +6,8 @@ The spec's own versions, [semver](https://semver.org/). Capability versions are 
 
 - `snapshot`: new Sandbox annotation `sandbox.garam.sh/engine-inside`, whose one value is `"true"`, written by the caller or the implementation and never taken off. No snapshot is taken of a Sandbox that has it: its `SandboxSnapshot` is `Ready` `False` with the new reason `EngineInside`.
 - A template's snapshot holds no engine that a plugin brings.
-- Conformance: SNAP-5 to SNAP-9 are new.
+- `snapshot`: the reason `ClaimMounted`, for a Sandbox whose Pod mounts a PersistentVolumeClaim, of which no snapshot is taken.
+- Conformance: SNAP-5 to SNAP-9 are new. TMPL-4 is retired and TMPL-5 takes its place, which leaves an engine out of a prebaked snapshot.
 - `snapshot` stays at v1, as the spec is before its first release. A caller that does not know `EngineInside` still reads that the snapshot is not `Ready`, and one that does not know the annotation meets it only on a Sandbox with an engine. Such a caller, if it replaces a whole Sandbox without the annotation, is refused.
 
 ## 1.0.0-rc.8

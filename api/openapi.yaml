@@ -21673,6 +21673,8 @@ paths:
           description: >-
             Past a limit of the bot or of who asked, where the row waits until
             `Retry-After`, or past the open runs one session has of the bot.
+            The `reason` is `bot.asker_limit` for the limit of who asked,
+            which rests their work alone, and `bot.limit` for any other.
           headers:
             Retry-After:
               description: Seconds until the run may begin.
@@ -21742,11 +21744,15 @@ paths:
       description: >-
         From its answer on no token of the run opens anything. `not_begun`
         says that the bot was never started in it: its rows wait again, and
-        after the third such run they are set aside. `not_chosen` says that
-        the bot's owner did not choose somebody who asked: its rows wait
-        again, and it is no attempt. Every other end leaves them started, and
-        only a person starts that work again. A run that ended before is left
-        as it is and answered 204, and a run of another session is 404.
+        after the third such run since a person last started them again they
+        are set aside. `not_chosen` says that the bot's owner did not choose
+        somebody who asked: its rows wait again, and it is no attempt. Of a
+        run told to stop, either sets it aside, for who asked to start again.
+        Every other end leaves them started, and only a person starts that
+        work again. A run that ended before is answered 204 and left as it is,
+        but that `not_begun` or `not_chosen` of one ended as `cut_off`, with
+        none in its place, has its rows wait again; how it ended stays. A run
+        of another session is 404.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -33454,7 +33460,8 @@ components:
             garam cannot say who asked, or whoever confirms may not chat
             with the bot; `bot.too_deep`, on the 403 past the
             depth of a chain; `bot.started`, on the 409 that says a row has
-            started a run; `bot.run_state`, on the 409 that refuses starting
+            started a run; `bot.limit` and `bot.asker_limit`, on the 429
+            past a limit of the bot, or of who asked; `bot.run_state`, on the 409 that refuses starting
             a run again, or going on in its place, that was not broken off or
             was started again before, and beginning another by the same `id`; `bot.subscription`, on the
             403 that refuses turning a bot on to anyone but whose

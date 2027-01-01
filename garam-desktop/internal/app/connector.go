@@ -144,6 +144,23 @@ func (s *ConnectorService) TakeBack(ctx context.Context, id, bot string) error {
 	return s.connectors.TakeBack(ctx, id, bot)
 }
 
+// SetForWorkers sets the switch "Give to workers too" of a connector for
+// a bot given it (ADR-0505 decision 15).
+func (s *ConnectorService) SetForWorkers(ctx context.Context, id, bot string, on bool) error {
+	return s.connectors.SetForWorkers(ctx, id, bot, on)
+}
+
+// ConnectionsKeptFromWorkers lists the connections of a bot's
+// organization whose switch is off.
+func (s *ConnectorService) ConnectionsKeptFromWorkers(ctx context.Context, bot string) ([]string, error) {
+	return s.connectors.ConnectionsKeptFromWorkers(ctx, bot)
+}
+
+// SetConnectionForWorkers sets that switch for one connection.
+func (s *ConnectorService) SetConnectionForWorkers(ctx context.Context, connection, bot string, on bool) error {
+	return s.connectors.SetConnectionForWorkers(ctx, connection, bot, on)
+}
+
 // SetAsks sets whether a bot given a connector asks before a call of it
 // that is no certain read.
 func (s *ConnectorService) SetAsks(ctx context.Context, id, bot string, asks bool) error {

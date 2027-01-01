@@ -88,11 +88,13 @@ func TestLimitsOf_SetsTheSliceAndEachUnit(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, limits.holdUnit(t.Context(), "0123", hostworkspace.Bound{Memory: 8 * testGiB, CPUs: 4}))
 	require.NoError(t, limits.holdBrowser(t.Context(), "4567"))
+	require.NoError(t, limits.holdUnit(t.Context(), "89ab", hostworkspace.Bound{Memory: 8 * testGiB, CPUs: 4, Weight: 50}))
 
 	assert.Equal(t, []string{
 		sliceCeiling(16 * testGiB),
 		"garam-bot-runner@0123.service MemoryMax=8589934592 MemorySwapMax=0 CPUQuota=400%",
 		"garam-bot-runner@4567.service MemoryMax=2147483648 MemorySwapMax=0",
+		"garam-bot-runner@89ab.service MemoryMax=8589934592 MemorySwapMax=0 CPUQuota=400% CPUWeight=50",
 	}, m.set(t))
 }
 

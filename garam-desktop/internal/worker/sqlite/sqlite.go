@@ -395,6 +395,24 @@ func (r *Repository) EndTurn(ctx context.Context, turn, result string, failed wo
 	})
 }
 
+// RequeueTurn implements worker.Repository.
+func (r *Repository) RequeueTurn(ctx context.Context, turn string, held worker.Event, at time.Time) (worker.Worker, error) {
+	if held.Kind != worker.EventHeld {
+		return worker.Worker{}, errorx.Wrap(worker.ErrInvalid, "a turn is taken back by what holds it")
+	}
+	return r.change(ctx, "take a worker's turn back", func(tx *sql.Tx) (string, error) {
+		id, err := turnOf(ctx, tx, turn, worker.TurnGiven)
+		if err != nil {
+			return "", err
+		}
+		if err := apply(ctx, tx, id, held, at); err != nil {
+			return "", err
+		}
+		_, err = tx.ExecContext(ctx, "UPDATE worker_turns SET state = ?, began_at = 0 WHERE id = ?", worker.TurnQueued, turn)
+		return id, err
+	})
+}
+
 func scanTurn(s scanner) (worker.Turn, error) {
 	var (
 		t                    worker.Turn

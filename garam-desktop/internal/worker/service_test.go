@@ -86,10 +86,10 @@ func (b *bots) begin(t *testing.T, w worker.Worker) {
 	require.NoError(t, b.Follow(t.Context()))
 }
 
-func newService(t *testing.T) (*bots, *worker.Service) {
+func newService(t *testing.T) (*pc, *worker.Service) {
 	t.Helper()
-	b := newBots(t)
-	return b, worker.NewService(b.repository, b, b, b.clock)
+	p := newPC(t, 8)
+	return p, p.service
 }
 
 func TestService_KeepsAStartedWorkersWorkAsItsFirstTurn(t *testing.T) {

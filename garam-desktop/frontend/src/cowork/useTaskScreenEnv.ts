@@ -41,7 +41,7 @@ export function useTaskScreenEnv({
     // Names fall back to the ones a task carries, and one not read is
     // read again as the person comes back.
     const read = () =>
-      void cowork.people().then(
+      void cowork.taskPeople().then(
         (all) => {
           if (!current) return;
           removeEventListener("focus", read);

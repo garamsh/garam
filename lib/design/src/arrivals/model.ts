@@ -63,7 +63,9 @@ export type RowWhat =
   | "permission"
   | "send"
   | "seat"
-  | "connector";
+  | "connector"
+  // A page written apart from the task made of it.
+  | "diverged";
 
 // What one line sent from a row becomes, or nothing.
 export type ReplyKind = "answer" | "comment" | "page" | "mail" | "none";

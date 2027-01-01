@@ -148,7 +148,7 @@ var apiOperations = []apiOperation{
 		ID: "getOrgDeletionPreview", Method: "GET", Path: "/v1/orgs/{org}/deletion-preview",
 		Words: []string{"orgs"}, Verb: "deletion-preview", Short: "What deleting the organization would destroy. Requires the `owner` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"counts.groups", "counts.projects", "counts.members", "counts.invitations", "counts.policies", "counts.bots", "counts.operators", "counts.documents", "counts.files", "ordersKept", "confirmation"},
+		Columns: []string{"counts.groups", "counts.projects", "counts.members", "counts.invitations", "counts.policies", "counts.bots", "counts.operators", "counts.documents", "counts.files", "counts.installations", "counts.instances", "ordersKept", "confirmation"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetOrgDeletionPreviewRequest(server, path[0])
 		},

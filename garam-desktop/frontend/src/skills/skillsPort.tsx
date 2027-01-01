@@ -97,7 +97,9 @@ export function useSkillsEnv(): SkillsEnv {
 
 // What the organization's server answers of its skills to account: what
 // it answers no list to is offered no screen of them, so data is absent
-// while it is read, on a server without them and where the read failed.
+// while it is first read, on a server without them and where the read
+// failed. An organization come back to has what it last answered while it
+// is read again.
 export function useSkills(
   calls: SkillCalls | undefined,
   account: string | undefined,
@@ -110,7 +112,11 @@ export function useSkills(
         : undefined,
     [calls, account, org],
   );
-  const read = useRead(load);
+  const read = useRead(
+    load,
+    undefined,
+    org ? { org, screen: "organization skills", id: account } : undefined,
+  );
   return {
     ...read,
     reading: !!calls && !!account && !!org && !read.data && !read.failure,

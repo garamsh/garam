@@ -11449,6 +11449,10 @@ export interface components {
             documents: number;
             /** @description Files in Cowork, those in the trash as well. */
             files: number;
+            /** @description Apps installed in the organization, as `listInstallations` lists them: those garam installs in every organization and the connector of its clusters are among them. Absent from a server that does not count them. */
+            installations?: number;
+            /** @description Instances of those installations, its clusters among them, each taking its keys and tokens with it. Absent from a server that does not count them. */
+            instances?: number;
         };
         InvitationCreate: {
             /**

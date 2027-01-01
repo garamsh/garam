@@ -19,15 +19,15 @@ const SystemPath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 const ClaudeInstalled = ".local/bin/claude"
 
 // programs are the commands of each engine a Bot of it needs: the one
-// its sign-in runs and the one its adapter starts.
+// its sign-in runs and, last, the one its adapter starts.
 var programs = map[string][]string{
 	"claude-code": {"claude"},
 	"codex":       {"codex", "codex-acp"},
 	"opencode":    {"opencode"},
 }
 
-// Of answers the programs a Bot of harness needs, none where this
-// package does not know them.
+// Of answers the programs a Bot of harness needs, the one its adapter
+// starts last, none where this package does not know them.
 func Of(harness string) []string { return slices.Clone(programs[harness]) }
 
 // Claude answers the claude a Bot runs: the first a folder of path, a

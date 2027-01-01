@@ -13162,6 +13162,12 @@ type OrgDeletionCounts struct {
 	// Groups Groups, each taking its membership rows with it.
 	Groups int `json:"groups"`
 
+	// Installations Apps installed in the organization, as `listInstallations` lists them: those garam installs in every organization and the connector of its clusters are among them. Absent from a server that does not count them.
+	Installations *int `json:"installations,omitempty"`
+
+	// Instances Instances of those installations, its clusters among them, each taking its keys and tokens with it. Absent from a server that does not count them.
+	Instances *int `json:"instances,omitempty"`
+
 	// Invitations Invitations issued for this organization, accepted and pending alike. A pending one stops admitting anybody.
 	Invitations int `json:"invitations"`
 

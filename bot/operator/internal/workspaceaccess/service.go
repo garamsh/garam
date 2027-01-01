@@ -58,6 +58,10 @@ type Place struct {
 	// gateway that reads it: a Bot's service is then held unavailable, and what the Bot declares it may
 	// reach is not applied (bot ADR 0108).
 	EgressHost EgressHost
+	// Boxes is set at a place whose workspaces are given placeholders, and the tokens to the gateway as a
+	// container of the bot's body asks for one (bot ADR 0153 decision 11). Nil, a workspace is given its
+	// tokens.
+	Boxes Boxes
 	// Providers names the model providers of the place's cluster, whose names a service cannot take. Nil,
 	// none is.
 	Providers ProviderNames
@@ -189,6 +193,9 @@ type Service interface {
 	// gone, deletes the workspaces of Bots that are gone, and writes each Bot's Available condition, until
 	// ctx ends (DIAL-3, DIAL-4, PIN-1, ADR 0099 decision 6, interface 9 REP-3).
 	Run(ctx context.Context) error
+	// Tool answers the tool name as WS-1 answers it now to the Bot of uid at the place provider, and false
+	// where it does not. Its error says that it cannot be told now.
+	Tool(ctx context.Context, bot Bot, uid, provider, name string) (PlaceTool, bool, error)
 }
 
 type service struct {

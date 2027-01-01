@@ -156,6 +156,28 @@ func (g *Controller) IssueOf(ctx context.Context, bot Bot, tool, way, run string
 	return token, g.cfg.TokenLife, err
 }
 
+// IssueOpen is IssueOf by the one way bot has open. It opens none and keeps none open: the token ends with
+// the last one IssueOf answered of the way at the latest. It answers ErrNoWay where bot has not one way open.
+func (g *Controller) IssueOpen(ctx context.Context, bot Bot, tool string) (string, time.Duration, error) {
+	if _, err := g.cfg.Sink.ControllerTools(ctx, bot, tool); err != nil {
+		return "", 0, err
+	}
+	now := g.cfg.Now()
+	open, ok := g.ways.only(bot.UID, now)
+	if !ok {
+		return "", 0, ErrNoWay
+	}
+	life := min(g.cfg.TokenLife, open.until.Sub(now))
+	token, err := g.tokens.issue(bot, tool, open.opening, now, life)
+	return token, life, err
+}
+
+// AtWay is whether the bot of uid has one way open, and no other.
+func (g *Controller) AtWay(uid string) bool {
+	_, ok := g.ways.only(uid, g.cfg.Now())
+	return ok
+}
+
 // EndWay ends the way of the bot of uid, whose tokens are refused from then on. A call made before is
 // answered. It does nothing where the way is not open.
 func (g *Controller) EndWay(uid, way string) { g.ways.end(uid, way) }

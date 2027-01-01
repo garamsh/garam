@@ -13,6 +13,9 @@ var ErrOtherRun = errors.New("the way is open for another run")
 // ErrTooManyWays is a bot that has as many ways open as it may.
 var ErrTooManyWays = errors.New("the bot has too many ways open")
 
+// ErrNoWay is a token asked for by the way a bot has open, where it has none, or more than one.
+var ErrNoWay = errors.New("the bot has no one way open")
+
 // maxWays bounds the ways of one bot open at a time.
 const maxWays = 16
 
@@ -90,6 +93,21 @@ func (w *ways) runOf(bot string, now time.Time) (string, bool) {
 	}
 
 	return run, true
+}
+
+// only is bot's one open way, and false where it has none, or more than one.
+func (w *ways) only(bot string, now time.Time) (way, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.prune(now)
+	if len(w.open[bot]) != 1 {
+		return way{}, false
+	}
+	for _, held := range w.open[bot] {
+		return held, true
+	}
+
+	return way{}, false
 }
 
 // end ends bot's way name.

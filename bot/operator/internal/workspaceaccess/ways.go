@@ -45,6 +45,11 @@ func (s *service) openWay(w http.ResponseWriter, r *http.Request, c caller) erro
 	if err != nil {
 		return err
 	}
+	if t.place.Boxes != nil {
+		for name, token := range answer.Tools {
+			answer.Tools[name] = access.Token{Token: t.place.Boxes.Placeholder(), ExpiresIn: token.ExpiresIn}
+		}
+	}
 	if unread {
 		shorten(&answer)
 	}

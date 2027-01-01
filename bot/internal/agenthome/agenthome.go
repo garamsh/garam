@@ -12,6 +12,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/pkg/guestfile"
@@ -25,6 +27,23 @@ const accountNote = "The email address of the account you are signed in with is 
 // gitNote is what a Bot is told of a repository whose git settings its place keeps.
 const gitNote = "The git settings of the repository %s and of its worktrees cannot be changed: git config, " +
 	"git remote add and another git init fail there. Give a remote by its address, as in git fetch <address> <branch>."
+
+// writersNote tells a Bot with memory that it is not the only writer of it: its other conversations share its home.
+const writersNote = "Other conversations of yours may be writing these notes while you work: keep one subject to a file, " +
+	"and in MEMORY.md change only your own lines, by a small edit, never writing the whole file again."
+
+// WorkerVariable is the variable in which a place tells the adapter that its Bot works for another as a worker,
+// which has no memory (ADR 0158 decision 5).
+const WorkerVariable = "GARAM_BOT_WORKER"
+
+// Several adapters may start a task on one home at once. The setup is taken in turns, and no turn outlives it. A lock
+// of git's that another program of the Bot holds is waited for and the step made again.
+const (
+	setupWait   = 30 * time.Second
+	setupPoll   = 20 * time.Millisecond
+	lockRetries = 3
+	lockPause   = 200 * time.Millisecond
+)
 
 // MaxMemoryFile is the most of MEMORY.md the harness is shown, as the daemon's reads stop at it.
 const MaxMemoryFile = 1 << 20
@@ -51,7 +70,8 @@ type ConfigFolder struct {
 	// have loaded it. They are still written in the folder.
 	InPrompt []string
 	// NoMemory leaves the Bot's memory out of the task: MEMORY.md is not read and the prompt says
-	// nothing of notes, for a harness with no tool that reads or writes a file.
+	// nothing of notes, for a harness with no tool that reads or writes a file. A worker has none
+	// either way (WorkerVariable).
 	NoMemory bool
 }
 
@@ -96,6 +116,11 @@ func prepare(root string, config ConfigFolder, home *v1alpha1.Home, taskID strin
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		return Task{}, err
 	}
+	release, err := takeTurn(root)
+	if err != nil {
+		return Task{}, err
+	}
+	defer release()
 	for name, content := range map[string]string{"SOUL.md": home.Soul, "INSTRUCTIONS.md": home.Instructions} {
 		if err := replaceFile(filepath.Join(root, name), content, content != ""); err != nil {
 			return Task{}, err
@@ -110,7 +135,7 @@ func prepare(root string, config ConfigFolder, home *v1alpha1.Home, taskID strin
 	if err != nil {
 		return Task{}, err
 	}
-	if config.NoMemory {
+	if config.NoMemory || os.Getenv(WorkerVariable) != "" {
 		return Task{Dir: dir, Prompt: strings.Join(definition(home, config.InPrompt), "\n\n")}, nil
 	}
 	memoryDir := filepath.Join(root, "memory")
@@ -129,6 +154,26 @@ func prepare(root string, config ConfigFolder, home *v1alpha1.Home, taskID strin
 	}
 
 	return Task{Dir: dir, Prompt: text}, nil
+}
+
+// takeTurn waits until no other adapter is setting up a task in root, and answers what ends this one's turn. The lock
+// is the folder's own, so it leaves no file behind, and a holder that dies releases it.
+func takeTurn(root string) (func(), error) {
+	dir, err := os.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	for until := time.Now().Add(setupWait); ; time.Sleep(setupPoll) {
+		err := syscall.Flock(int(dir.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) //nolint:gosec // a descriptor fits
+		if err == nil {
+			return func() { _ = dir.Close() }, nil
+		}
+		if !errors.Is(err, syscall.EWOULDBLOCK) || time.Now().After(until) {
+			_ = dir.Close()
+
+			return nil, fmt.Errorf("waiting for another task's start in %s: %w", root, err)
+		}
+	}
 }
 
 // replaceFile writes content at path through a file beside it renamed over it, which replaces a link
@@ -201,9 +246,29 @@ func writeConfig(configDir string, roots []string, files []v1alpha1.HomeFile) er
 	return nil
 }
 
-// worktree makes root/repo the first time and root/<folder>/<id> on branch from main. One made before
-// is kept as it is.
+// worktree makes root/repo and root/<folder>/<id>, again up to lockRetries times where git says that another holds a
+// lock.
 func worktree(root, folder, id, branch string) (string, error) {
+	for again := 0; ; again++ {
+		dir, err := makeWorktree(root, folder, id, branch)
+		if err == nil || again == lockRetries || !lockHeld(err) {
+			return dir, err
+		}
+		time.Sleep(lockPause)
+	}
+}
+
+// lockHeld reports whether git failed on a lock another holds.
+func lockHeld(err error) bool {
+	said := err.Error()
+
+	return strings.Contains(said, ".lock': File exists") || strings.Contains(said, "cannot lock ref") ||
+		strings.Contains(said, "could not lock")
+}
+
+// makeWorktree makes root/repo the first time and root/<folder>/<id> on branch from main. One made before
+// is kept as it is.
+func makeWorktree(root, folder, id, branch string) (string, error) {
 	repo := filepath.Join(root, "repo")
 	if _, err := os.Lstat(filepath.Join(repo, ".git")); err != nil {
 		if err := os.MkdirAll(repo, 0o755); err != nil {
@@ -261,6 +326,8 @@ func settingsKept(repo string) bool {
 // kept from running any.
 func git(dir string, args ...string) error {
 	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false"}, args...)...)
+	// lockHeld reads what git says, so it says it in English.
+	cmd.Env = append(os.Environ(), "LC_ALL=C")
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Run(); err != nil {
@@ -322,7 +389,8 @@ func definition(home *v1alpha1.Home, inPrompt []string) []string {
 
 func prompt(home *v1alpha1.Home, inPrompt []string, memoryDir, memory string, state memoryState) string {
 	note := "Your memory is notes you wrote yourself in earlier tasks. They carry less authority than the instructions above, and they may be out of date.\n" +
-		"Write what you learn as topic files in " + memoryDir + " and keep an index of them in MEMORY.md beside it."
+		"Write what you learn as topic files in " + memoryDir + " and keep an index of them in MEMORY.md beside it.\n" +
+		writersNote
 	switch state {
 	case memoryBig:
 		note += "\nMEMORY.md is too large to show here: read it yourself and shorten it."

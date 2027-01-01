@@ -1,4 +1,6 @@
-import { type FocusEvent, useState } from "react";
+import { type FocusEvent, type KeyboardEvent } from "react";
+
+import { type HeldAbout, useHeldAct } from "../hooks/use-held";
 
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -31,6 +33,11 @@ export function rewritten({ over, title, text }: Writing) {
 export const isRewritten = (writing: Writing) =>
   Object.keys(rewritten(writing)).length > 0;
 
+// Whether a key is the input method's, as the Escape that drops a
+// half-built syllable is.
+export const composing = (event: KeyboardEvent) =>
+  event.nativeEvent.isComposing || event.keyCode === 229;
+
 // A box opened on words already written takes the caret after them.
 export const caretAtEnd = ({
   currentTarget: box,
@@ -39,12 +46,15 @@ export const caretAtEnd = ({
 
 // The title and the words in boxes. What did not go stays in them.
 export function EditWords({
+  about,
   writing,
   write,
   save,
   saved,
   cancel,
 }: {
+  // What the saving is held under, so a page come back to knows of it.
+  about: HeldAbout;
   writing: Writing;
   write: (next: Writing) => void;
   save: (writing: Writing) => Promise<void>;
@@ -52,32 +62,29 @@ export function EditWords({
   cancel: () => void;
 }) {
   const { t, why } = useEnv();
-  const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState<string>();
+  const [acting, act, forget] = useHeldAct(about);
+  const sending = !!acting.busy;
   const ready = !sending && isRewritten(writing) && writing.title.trim() !== "";
-  const submit = async () => {
-    if (!ready) return;
-    setSending(true);
-    setFailed(undefined);
-    try {
-      await save(writing);
-      saved();
-    } catch (error) {
-      setFailed(why(error));
-      setSending(false);
-    }
+  const submit = () => {
+    if (ready) act(() => save(writing).then(saved), why);
+  };
+  // What is on its way may still be saved, so it is not cancelled.
+  const stop = () => {
+    if (sending) return;
+    forget();
+    cancel();
   };
   return (
     <form
       className="mb-4 flex flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        void submit();
+        submit();
       }}
       onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
+        if (event.key !== "Escape" || composing(event)) return;
         event.preventDefault();
-        cancel();
+        stop();
       }}
     >
       <Input
@@ -86,7 +93,7 @@ export function EditWords({
         onFocus={caretAtEnd}
         value={writing.title}
         readOnly={sending}
-        className="h-11 rounded-row px-3 text-lg font-title"
+        className="h-11 rounded-row px-3 text-2xl leading-10 font-title md:text-2xl"
         onChange={(event) => write({ ...writing, title: event.target.value })}
       />
       <Textarea
@@ -97,9 +104,9 @@ export function EditWords({
         className="min-h-32 rounded-row px-3 text-read leading-7"
         onChange={(event) => write({ ...writing, text: event.target.value })}
       />
-      {failed && (
+      {acting.failure && (
         <p role="alert" className="text-sm text-danger">
-          {failed}
+          {acting.failure}
         </p>
       )}
       <div className="flex justify-end gap-2">
@@ -107,7 +114,8 @@ export function EditWords({
           type="button"
           variant="ghost"
           className="h-9 rounded-row px-3 text-sm"
-          onClick={cancel}
+          disabled={sending}
+          onClick={stop}
         >
           {t("taskPages.cancel")}
         </Button>

@@ -121,7 +121,7 @@ export function taskPort(
       return undefined;
     const resumes = isMe(task.assignee.id);
     const answerer = resumes ? (task.next ?? task.requestedBy) : task.assignee;
-    return { answerer: sender(answerer).name, resumes };
+    return { answerer: sender(answerer), resumes };
   };
   const detail = (from: worktask.Detail): TaskDetail => {
     const task = from.task;

@@ -13,7 +13,7 @@ import { useCallback } from "react";
 
 import type * as document from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import type * as worktask from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/worktask";
-import { UNABLE } from "../bots/unable";
+import { UNABLE } from "../lib/unable";
 import { HubAvatar } from "../components/HubAvatar";
 import type { CoworkCore } from "../core/coworkCore";
 import { answeredInTime, type TaskCalls, telling } from "../core/tasks";

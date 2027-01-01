@@ -11,7 +11,7 @@ import {
 } from "../ui/dropdown-menu";
 import { Textarea } from "../ui/textarea";
 import { Confirm } from "./confirm";
-import { caretAtEnd } from "./edit";
+import { caretAtEnd, composing } from "./edit";
 import { useEnv } from "./env";
 import type { Comment } from "./model";
 
@@ -32,6 +32,7 @@ export function CommentRow({
   // The words being rewritten, absent where they are not.
   const [body, setBody] = useState<string>();
   const [asking, setAsking] = useState(false);
+  const [dropping, setDropping] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
   const run = async (call: () => Promise<void>, done?: () => void) => {
@@ -48,6 +49,17 @@ export function CommentRow({
     }
   };
   const words = body?.trim();
+  const close = () => {
+    setBody(undefined);
+    setFailed(undefined);
+  };
+  // What is on its way may still be saved, so it is not cancelled, and
+  // what was changed is asked about before it is dropped.
+  const cancel = () => {
+    if (busy) return;
+    if (words === comment.body) close();
+    else setDropping(true);
+  };
   const save = () => {
     if (!words || busy) return;
     if (words === comment.body) return setBody(undefined);
@@ -105,21 +117,17 @@ export function CommentRow({
               className="rounded-row px-3 text-sm leading-6"
               onChange={(event) => setBody(event.target.value)}
               onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  setBody(undefined);
-                  setFailed(undefined);
-                }
+                if (event.key !== "Escape" || composing(event)) return;
+                event.preventDefault();
+                cancel();
               }}
             />
             <div className="flex justify-end gap-2">
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => {
-                  setBody(undefined);
-                  setFailed(undefined);
-                }}
+                disabled={busy}
+                onClick={cancel}
               >
                 {t("taskPages.cancel")}
               </Button>
@@ -140,6 +148,15 @@ export function CommentRow({
           {failed}
         </p>
       )}
+      <Confirm
+        open={dropping}
+        close={() => setDropping(false)}
+        title={t("taskPages.discard.ask")}
+        about={t("taskPages.discard.about")}
+        no={t("taskPages.discard.keep")}
+        yes={t("taskPages.discard.yes")}
+        run={close}
+      />
       <Confirm
         open={asking}
         close={() => setAsking(false)}

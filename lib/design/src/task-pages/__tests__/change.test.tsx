@@ -1,6 +1,14 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+
+import { forgetHeld, HeldFor } from "../../hooks/use-held";
 
 import { type TaskPagesEnv, TaskPagesProvider } from "../env";
 import type { TaskDetail } from "../model";
@@ -26,8 +34,8 @@ const comment = (over: Partial<TaskDetail["comments"][number]> = {}) => ({
   ...over,
 });
 
-function show(one: TaskDetail, over: Partial<TaskPort> = {}) {
-  const port: TaskPort = {
+function portOf(one: TaskDetail, over: Partial<TaskPort> = {}): TaskPort {
+  return {
     list: vi.fn(async () => ({ tasks: [task()], unread: [] })),
     get: vi.fn(async () => one),
     documents: vi.fn(async () => [
@@ -52,15 +60,25 @@ function show(one: TaskDetail, over: Partial<TaskPort> = {}) {
     share: vi.fn(async () => {}),
     ...over,
   };
-  render(
-    <TaskPagesProvider env={env}>
-      <TasksScreen port={port} task="t" choose={choose} />
-    </TaskPagesProvider>,
-  );
+}
+
+function show(one: TaskDetail, over: Partial<TaskPort> = {}) {
+  const port = portOf(one, over);
+  render(screenOf(port, "t"));
   return port;
 }
 
 const choose = vi.fn();
+const screenOf = (port: TaskPort, task?: string) => (
+  <TaskPagesProvider env={env}>
+    <TasksScreen port={port} task={task} choose={choose} />
+  </TaskPagesProvider>
+);
+// Escape as an input method sends it while a syllable is half built.
+const composingEscapes = (target: HTMLElement) => {
+  fireEvent.keyDown(target, { key: "Escape", isComposing: true });
+  fireEvent.keyDown(target, { key: "Escape", keyCode: 229 });
+};
 const button = (name: RegExp | string) => screen.findByRole("button", { name });
 const press = async (name: RegExp | string) =>
   userEvent.click(await button(name));
@@ -123,6 +141,48 @@ describe("rewriting a task", () => {
     ).toBeNull();
   });
 
+  it("keeps the boxes open on the input method's Escape", async () => {
+    show(one);
+    await open();
+    composingEscapes(box("taskPages.draft.title"));
+    expect(box("taskPages.draft.title")).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(
+      screen.queryByRole("textbox", { name: "taskPages.draft.title" }),
+    ).toBeNull();
+  });
+
+  it("is not cancelled while it is on its way", async () => {
+    let refuse: (error: Error) => void = () => {};
+    show(one, {
+      change: vi.fn(() => new Promise<void>((_, reject) => (refuse = reject))),
+    });
+    await open();
+    await userEvent.type(box("taskPages.draft.title"), "!");
+    await press("taskPages.save");
+    expect(await button("taskPages.cancel")).toBeDisabled();
+    fireEvent.keyDown(box("taskPages.draft.title"), { key: "Escape" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(box("taskPages.draft.title")).toHaveValue("Title!");
+    refuse(new Error("not sent"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("not sent");
+    expect(await button("taskPages.cancel")).toBeEnabled();
+  });
+
+  it("is still there when the task is come back to", async () => {
+    const port = portOf(one);
+    const held = () => <HeldFor account="sam">{screenOf(port, "t")}</HeldFor>;
+    const view = render(held());
+    await open();
+    await userEvent.type(box("taskPages.draft.title"), "!");
+    view.unmount();
+    render(held());
+    expect(
+      await screen.findByRole("textbox", { name: "taskPages.draft.title" }),
+    ).toHaveValue("Title!");
+    forgetHeld();
+  });
+
   it("is not offered to who may not", async () => {
     show(detail({ deletes: true }));
     await press("taskPages.more");
@@ -143,7 +203,7 @@ describe("a question the reader asked", () => {
         by: person("Sam"),
         at: "2026-12-28T14:00:00Z",
         yours: false,
-        withdrawal: { answerer: "Jin", resumes: true },
+        withdrawal: { answerer: person("Jin"), resumes: true },
       },
     ],
   });
@@ -151,7 +211,9 @@ describe("a question the reader asked", () => {
   it("is taken back after asking once", async () => {
     const port = show(asked);
     await press("taskPages.withdraw");
-    expect(await dialog()).toHaveTextContent("taskPages.withdraw.about Jin");
+    expect(await dialog()).toHaveTextContent(
+      "taskPages.withdraw.about taskPages.person.topic Jin",
+    );
     expect(await dialog()).toHaveTextContent("taskPages.withdraw.resumes");
     expect(port.withdraw).not.toHaveBeenCalled();
     await inDialog("taskPages.withdraw.yes");
@@ -177,6 +239,49 @@ describe("a comment", () => {
       "c",
       "First words, better",
     );
+  });
+
+  const rewriting = async (over: Partial<TaskPort> = {}) => {
+    const port = show(detail({ comments: [comment({ mine: true })] }), over);
+    await press("taskPages.comment.more");
+    await pick("taskPages.comment.edit");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    return port;
+  };
+  const editing = () =>
+    screen.queryByRole("textbox", { name: "taskPages.comment.editing" });
+
+  it("asks before dropping what was changed, and only then", async () => {
+    await rewriting();
+    composingEscapes(box("taskPages.comment.editing"));
+    expect(editing()).not.toBeNull();
+    await press("taskPages.cancel");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(editing()).toBeNull();
+
+    await press("taskPages.comment.more");
+    await pick("taskPages.comment.edit");
+    await userEvent.type(box("taskPages.comment.editing"), "!");
+    composingEscapes(box("taskPages.comment.editing"));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    fireEvent.keyDown(box("taskPages.comment.editing"), { key: "Escape" });
+    await inDialog("taskPages.discard.keep");
+    expect(box("taskPages.comment.editing")).toHaveValue("First words!");
+    await press("taskPages.cancel");
+    await inDialog("taskPages.discard.yes");
+    expect(editing()).toBeNull();
+  });
+
+  it("is not cancelled while it is on its way", async () => {
+    await rewriting({
+      editComment: vi.fn(() => new Promise<void>(() => {})),
+    });
+    await userEvent.type(box("taskPages.comment.editing"), "!");
+    await press("taskPages.save");
+    expect(await button("taskPages.cancel")).toBeDisabled();
+    fireEvent.keyDown(box("taskPages.comment.editing"), { key: "Escape" });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(editing()).not.toBeNull();
   });
 
   it("is deleted after asking once, and not rewritten by another", async () => {
@@ -219,11 +324,56 @@ describe("what happened to a task", () => {
       }),
     );
     expect(
-      await screen.findByText("taskPages.history.return Jin"),
+      await screen.findByText(
+        /^taskPages\.history\.return taskPages\.person\.subject Jin/,
+      ),
     ).toBeInTheDocument();
     expect(screen.getByText("No access to the sheet")).toBeInTheDocument();
     expect(screen.getByText("taskPages.moreHistory")).toBeInTheDocument();
     expect(screen.getByText("taskPages.moreComments")).toBeInTheDocument();
+  });
+});
+
+describe("a long history", () => {
+  const happened = (id: string, move: string, name: string, bot = false) => ({
+    id,
+    move: move as "take",
+    by: { ...person(name), bot },
+    at: "2026-12-28T14:00:00Z",
+  });
+  const lines = () =>
+    screen
+      .getAllByText(/^taskPages\.history\./)
+      .map((line) => line.textContent);
+
+  it("shows the last three until the earlier ones are asked for", async () => {
+    show(
+      detail({
+        history: ["take", "wait", "ask", "answer", "finish"].map((move) =>
+          happened(move, move, "Jin"),
+        ),
+      }),
+    );
+    await press("taskPages.earlier 2");
+    expect(lines()).toHaveLength(5);
+  });
+
+  it("names a bot plainly, and says a move it does not know as a change", async () => {
+    show(
+      detail({
+        history: [
+          happened("a", "take", "로아", true),
+          happened("b", "take", "Sam", true),
+          happened("c", "moved_elsewhere", "Jin"),
+        ],
+      }),
+    );
+    await screen.findByText(/taskPages\.history\.change/);
+    expect(lines().map((line) => line?.trim())).toEqual([
+      "taskPages.history.take taskPages.bot.subject 로아 가",
+      "taskPages.history.take taskPages.bot.subject Sam 이(가)",
+      "taskPages.history.change taskPages.person.subject Jin",
+    ]);
   });
 });
 

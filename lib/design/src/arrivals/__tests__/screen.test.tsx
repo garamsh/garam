@@ -298,8 +298,13 @@ describe("InboxScreen", () => {
       }),
     ]);
     await userEvent.click(await line(/Six of us|arrivals\.news\.count/));
-    expect(pane().getByText("arrivals.why.assign")).toBeInTheDocument();
-    expect(pane().getByText("Six of us.")).toBeInTheDocument();
+    // The app's word for what came is told apart from what was said.
+    expect(pane().getByText("arrivals.why.assign")).toHaveClass(
+      "text-muted-foreground",
+    );
+    expect(pane().getByText("Six of us.")).not.toHaveClass(
+      "text-muted-foreground",
+    );
   });
 
   it("says once how many linked pages cannot be seen", async () => {

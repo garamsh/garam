@@ -1,3 +1,4 @@
+import { cn } from "../lib/class-names";
 import type { ReactNode } from "react";
 
 import { Face } from "./face";
@@ -9,6 +10,7 @@ export function Said({
   time,
   text,
   action,
+  quiet,
   children,
 }: {
   from?: Sender;
@@ -16,6 +18,8 @@ export function Said({
   text: string;
   // What may be done to it, after its time.
   action?: ReactNode;
+  // The words are the app's, of what came, and nobody's own.
+  quiet?: boolean;
   // Stands in place of the words, as a box rewriting them.
   children?: ReactNode;
 }) {
@@ -32,7 +36,12 @@ export function Said({
       {children ? (
         <div className="col-start-2">{children}</div>
       ) : (
-        <p className="col-start-2 leading-6 whitespace-pre-wrap wrap-anywhere">
+        <p
+          className={cn(
+            "col-start-2 leading-6 whitespace-pre-wrap wrap-anywhere",
+            quiet && "text-muted-foreground",
+          )}
+        >
           <Mentions text={text} />
         </p>
       )}

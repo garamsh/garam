@@ -64,7 +64,7 @@ export const arrivalsEn = {
   "arrivals.why.send": "Send request",
   "arrivals.why.seat": "Seat request",
   "arrivals.why.connector": "Connector request",
-  "arrivals.why.diverged": "Page changed by an older version",
+  "arrivals.why.diverged": "Page changed in an older version of the app",
   "arrivals.why.answered": "Answered",
   "arrivals.why.replied": "Replied",
   "arrivals.why.doing": "In progress",

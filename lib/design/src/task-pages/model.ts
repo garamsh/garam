@@ -39,7 +39,7 @@ export interface Question {
   outcome?: Outcome;
   // Present where the reader may take it back: who could answer it, and
   // whether the task is then the reader's to go on with.
-  withdrawal?: { answerer: string; resumes: boolean };
+  withdrawal?: { answerer: Sender; resumes: boolean };
 }
 
 export interface Comment {

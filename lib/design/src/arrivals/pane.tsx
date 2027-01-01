@@ -109,6 +109,7 @@ export function InboxPane({
                   time={when(row.at)}
                   // News with no words of its own says what came.
                   text={row.line || whyOf(t, row, 1)}
+                  quiet={!row.line}
                 />
               ))}
               {answer?.(head, answered) ?? (

@@ -181,11 +181,11 @@ export function useHeldRead<T>(
 // An act on its way, which a screen that is left and come back to still
 // shows as on its way, so it is not sent twice. `send` says when it is
 // done and does what follows; `failed` words why it was not.
-export function useHeldAct(
-  about: HeldAbout,
-): [
+export function useHeldAct(about: HeldAbout): [
   HeldActing,
   (send: () => Promise<unknown>, failed: (error: unknown) => string) => void,
+  // Forgets a failure that no longer stands.
+  () => void,
 ] {
   const [acting, setActing, drop] = useHeld<HeldActing>(about, IDLE);
   const act = useCallback(
@@ -197,7 +197,7 @@ export function useHeldAct(
     },
     [setActing, drop],
   );
-  return [acting, act];
+  return [acting, act, drop];
 }
 
 // How long a box is waited on to grow back to where it was left.

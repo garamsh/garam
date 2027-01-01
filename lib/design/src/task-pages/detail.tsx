@@ -7,6 +7,7 @@ import { Face } from "../arrivals/face";
 import { Mentions } from "../arrivals/said";
 import { EmptyPane } from "../components/empty-pane";
 import { Rows } from "../components/rows-loading";
+import { useHeld } from "../hooks/use-held";
 import { useRead } from "../skills/env";
 import { Button } from "../ui/button";
 import {
@@ -16,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { TaskMenu } from "./actions";
+import { called } from "./called";
 import { CommentRow } from "./comment";
 import { CommentBox } from "./comment-box";
 import { Confirm } from "./confirm";
@@ -62,7 +64,13 @@ export function TaskPage({
   const read = useRead(load, stamp);
   const task = read.data;
   const title = task ? task.title || t("taskPages.untitled") : "";
-  const [writing, setWriting] = useState<Writing>();
+  // Held, so what is being written is still here when the task is come
+  // back to.
+  const about = { org: "", screen: "task-words", id };
+  const [writing, setWriting, dropWriting] = useHeld<Writing | undefined>(
+    about,
+    undefined,
+  );
   // What is asked before what was written is dropped.
   const [leaving, setLeaving] = useState<() => void>();
   const leave = (after: () => void) => {
@@ -140,7 +148,7 @@ export function TaskPage({
         no={t("taskPages.discard.keep")}
         yes={t("taskPages.discard.yes")}
         run={() => {
-          setWriting(undefined);
+          dropWriting();
           leaving?.();
         }}
       />
@@ -160,14 +168,15 @@ export function TaskPage({
             <>
               {writing ? (
                 <EditWords
+                  about={about}
                   writing={writing}
                   write={setWriting}
                   save={(now) => port.change(now.over, rewritten(now))}
                   saved={() => {
-                    setWriting(undefined);
+                    dropWriting();
                     changed();
                   }}
-                  cancel={() => leave(() => setWriting(undefined))}
+                  cancel={() => leave(dropWriting)}
                 />
               ) : (
                 <h1 className="mb-4 text-2xl leading-10 font-title wrap-anywhere">
@@ -525,7 +534,7 @@ function Asked({
             close={() => setAsking(false)}
             title={t("taskPages.withdraw.ask")}
             about={`${t("taskPages.withdraw.about", {
-              name: withdrawal.answerer,
+              name: called(t, withdrawal.answerer, "topic"),
             })}\n${t(
               withdrawal.resumes
                 ? "taskPages.withdraw.resumes"

@@ -7,6 +7,8 @@ import { CodeBlock } from "./code-block";
 /** Draws a Cowork reference (ADR-0298) as a chip. */
 type Chip = (reference: Reference) => ReactNode;
 
+type Open = (url: string) => void;
+
 /**
  * A body as Markdown, as the desktop draws it
  * (`garam-desktop/frontend/src/Markdown.tsx` in garam). The text is
@@ -16,20 +18,23 @@ type Chip = (reference: Reference) => ReactNode;
  * `node:` or `person:` is drawn by it. It renders on the server: only a
  * code block's copy button runs in the browser. A `page` is a document
  * read on its own, set as the desktop sets one. `copyLabel` names that
- * button in the app's own words.
+ * button in the app's own words. Where `open` is given a link is handed
+ * to it rather than followed, for an app whose window cannot leave.
  */
 export function Markdown({
   text,
   copyLabel,
   chip,
   page,
+  open,
 }: {
   text: string;
   copyLabel: string;
   chip?: Chip;
   page?: boolean;
+  open?: Open;
 }) {
-  const draw = { copyLabel, chip, page };
+  const draw = { copyLabel, chip, page, open };
   return (
     <div
       className={`flex flex-col leading-relaxed break-words ${page ? "gap-2" : "gap-3"}`}
@@ -77,15 +82,19 @@ const referenceOf = (link: Tokens.Link): Reference | undefined => {
 /** Only these reach an href; any other scheme is shown as plain text. */
 const linkable = (href: string) => /^(https?:|mailto:)/i.test(href.trim());
 
-function inline(tokens: Token[] | undefined, chip?: Chip): ReactNode[] {
+function inline(
+  tokens: Token[] | undefined,
+  chip?: Chip,
+  open?: Open,
+): ReactNode[] {
   return (tokens ?? []).map((token, index) => {
     switch (token.type) {
       case "strong":
-        return <strong key={index}>{inline(token.tokens, chip)}</strong>;
+        return <strong key={index}>{inline(token.tokens, chip, open)}</strong>;
       case "em":
-        return <em key={index}>{inline(token.tokens, chip)}</em>;
+        return <em key={index}>{inline(token.tokens, chip, open)}</em>;
       case "del":
-        return <del key={index}>{inline(token.tokens, chip)}</del>;
+        return <del key={index}>{inline(token.tokens, chip, open)}</del>;
       case "codespan":
         return (
           <code key={index} className="rounded bg-muted px-1 py-0.5 text-xs">
@@ -105,11 +114,12 @@ function inline(tokens: Token[] | undefined, chip?: Chip): ReactNode[] {
             target="_blank"
             rel="noopener noreferrer"
             className="underline underline-offset-2"
+            {...handed(link, open)}
           >
-            {inline(link.tokens, chip)}
+            {inline(link.tokens, chip, open)}
           </a>
         ) : (
-          <span key={index}>{inline(link.tokens, chip)}</span>
+          <span key={index}>{inline(link.tokens, chip, open)}</span>
         );
       }
       case "image":
@@ -118,7 +128,7 @@ function inline(tokens: Token[] | undefined, chip?: Chip): ReactNode[] {
       case "text": {
         const text = token as Tokens.Text;
         return text.tokens ? (
-          <span key={index}>{inline(text.tokens, chip)}</span>
+          <span key={index}>{inline(text.tokens, chip, open)}</span>
         ) : (
           <span key={index}>{text.text}</span>
         );
@@ -129,6 +139,23 @@ function inline(tokens: Token[] | undefined, chip?: Chip): ReactNode[] {
     }
   });
 }
+
+/**
+ * What makes a link the app's to open. Its address is told where its
+ * words are not it.
+ */
+const handed = (link: Tokens.Link, open?: Open) => {
+  if (!open) return {};
+  const { href, text } = link;
+  const spelled = [text, `mailto:${text}`, `http://${text}`].includes(href);
+  return {
+    title: spelled ? undefined : href,
+    onClick: (event: { preventDefault: () => void }) => {
+      event.preventDefault();
+      open(href.trim());
+    },
+  };
+};
 
 /** Heading sizes, set apart from the body by size and the space above. */
 // A page's headings are a step lighter than the screen's bold title and
@@ -152,10 +179,15 @@ const PAGE_HEADINGS = [
 ];
 
 /** What every block of one body is drawn with. */
-type Draw = { copyLabel: string; chip?: Chip; page?: boolean };
+type Draw = {
+  copyLabel: string;
+  chip?: Chip;
+  page?: boolean;
+  open?: Open;
+};
 
 function blocks(tokens: Token[], draw: Draw): ReactNode[] {
-  const { copyLabel, chip, page } = draw;
+  const { copyLabel, chip, page, open } = draw;
   return tokens.flatMap((token, index): ReactNode[] => {
     switch (token.type) {
       case "space":
@@ -168,17 +200,21 @@ function blocks(tokens: Token[], draw: Draw): ReactNode[] {
             key={index}
             className={(page ? PAGE_HEADINGS : HEADINGS)[heading.depth - 1]}
           >
-            {inline(heading.tokens, chip)}
+            {inline(heading.tokens, chip, open)}
           </Tag>,
         ];
       }
       case "paragraph":
         return [
-          <p key={index}>{inline((token as Tokens.Paragraph).tokens, chip)}</p>,
+          <p key={index}>
+            {inline((token as Tokens.Paragraph).tokens, chip, open)}
+          </p>,
         ];
       case "text": {
         const text = token as Tokens.Text;
-        return [<p key={index}>{inline(text.tokens ?? [token], chip)}</p>];
+        return [
+          <p key={index}>{inline(text.tokens ?? [token], chip, open)}</p>,
+        ];
       }
       case "code":
         return [
@@ -214,7 +250,7 @@ function blocks(tokens: Token[], draw: Draw): ReactNode[] {
                       className="border px-2 py-1 text-left font-medium"
                       style={{ textAlign: table.align[at] ?? undefined }}
                     >
-                      {inline(cell.tokens, chip)}
+                      {inline(cell.tokens, chip, open)}
                     </th>
                   ))}
                 </tr>
@@ -228,7 +264,7 @@ function blocks(tokens: Token[], draw: Draw): ReactNode[] {
                         className="border px-2 py-1"
                         style={{ textAlign: table.align[to] ?? undefined }}
                       >
-                        {inline(cell.tokens, chip)}
+                        {inline(cell.tokens, chip, open)}
                       </td>
                     ))}
                   </tr>

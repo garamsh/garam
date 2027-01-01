@@ -29,6 +29,7 @@ export function AnswerArea({
   const box = row.reply !== "none" && (row.reply !== "answer" || !!row.ask);
   return (
     <Answers
+      about={row.id}
       buttons={row.ask?.buttons.map((button, place) => ({
         ...button,
         press: () => port.answer(row, { button: place }),

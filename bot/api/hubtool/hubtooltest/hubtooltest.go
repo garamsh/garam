@@ -137,7 +137,7 @@ func (g *garam) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	at := strings.TrimPrefix(r.URL.Path, "/v1/orgs/"+Org)
-	if r.Method == http.MethodDelete || strings.HasSuffix(at, "/notices/read") {
+	if r.Method == http.MethodDelete || r.Method == http.MethodPost && strings.HasSuffix(at, "/inbox") {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -205,10 +205,11 @@ type request struct {
 }
 
 const (
-	read    = "iam:document.read"
-	write   = "iam:document.write"
-	say     = "iam:document.comment"
-	mention = "iam:document.comment iam:message.send"
+	read     = "iam:document.read"
+	taskRead = "iam:task.read"
+	write    = "iam:document.write"
+	say      = "iam:document.comment"
+	mention  = "iam:document.comment iam:message.send"
 	// The server asks to read as well where its answer tells what the page says: a comment on words of
 	// it, and a conversation resolved or opened again.
 	onWords = "iam:document.comment iam:document.read"
@@ -220,7 +221,7 @@ const (
 	cowork    = "/v1/orgs/acme/cowork"
 	memory    = cowork + "/memory/keeper"
 	page      = cowork + "/nodes/p"
-	bots      = "/v1/orgs/acme/registered-bots/keeper/cowork"
+	inbox     = "/v1/orgs/acme/bots/keeper/inbox"
 )
 
 // examples are calls that are done: what each asks of garam. What the bot is told of each is
@@ -311,7 +312,7 @@ var examples = []struct {
 	{"reopen", hubtool.ResolveConversation, `{"page":"p","thread":"c1","reopen":true}`,
 		[]request{{"PATCH " + page + "/comments/c1", onWords, `{"resolved":false}`}}},
 	{"mark_notices_read", hubtool.MarkNoticesRead, `{"ids":["n1"]}`,
-		[]request{{"POST " + bots + "/notices/read", read, `{"ids":["n1"]}`}}},
+		[]request{{"POST " + inbox, taskRead, `{"ids":["n1"],"read":true}`}}},
 }
 
 // Mailed is an implementation whose bot, Bot, was sent one mail.

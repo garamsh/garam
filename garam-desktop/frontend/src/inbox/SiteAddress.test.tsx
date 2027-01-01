@@ -11,7 +11,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { GrantRequest, HubCore, Secret, SiteAddress } from "../core/hub";
 import { SecretKind, SecretState } from "../core/hub";
 import { GrantAsk } from "./GrantAsk";
-import { Inbox } from "./Inbox";
+import { WaitingAnswer } from "./WaitingAnswer";
 import { Secrets } from "../settings/Secrets";
 import { isOf } from "./SiteAddress";
 import { stubCore } from "../testing/stubCore";
@@ -59,47 +59,26 @@ const hub = (all: SiteAddress[], over: Partial<HubCore> = {}) => {
   };
 };
 
-const toNotifications = async () =>
-  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
+const asked = (core: Parameters<typeof WaitingAnswer>[0]["core"]) => (
+  <WaitingAnswer
+    core={core}
+    held={{ source: "site_address", id: "nas.example" }}
+    answered={() => {}}
+  />
+);
 
 test("the Inbox shows the address before and now, and confirms the one shown", async () => {
   const { core, answered } = hub([changed]);
-  render(<Inbox core={core} />);
-  await toNotifications();
-  fireEvent.click(
-    await screen.findByRole("button", {
-      name: /The address of nas.example changed/,
-    }),
-  );
-  const opened = screen.getByRole("region", { name: "Opened" });
+  const view = render(asked(core));
+  await screen.findByText("The address of nas.example changed");
+  const opened = view.container;
   expect(opened.textContent).toContain("Confirmed address10.1.0.5");
   expect(opened.textContent).toContain("Address now10.1.0.6");
-  fireEvent.click(
-    within(opened).getByRole("button", { name: "Confirm this address" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Confirm this address" }));
 
   await waitFor(() =>
     expect(answered).toHaveBeenCalledWith("nas.example", ["10.1.0.6"]),
   );
-  await waitFor(() =>
-    expect(screen.queryByText("The address of nas.example changed")).toBeNull(),
-  );
-});
-
-test("the Inbox lists no name that asks nothing of the owner", async () => {
-  const { core } = hub([
-    address({ confirmed: ["10.1.0.5"] }),
-    address({ host: "blocked.example", barred: ["0.0.0.0"] }),
-    fresh,
-  ]);
-  render(<Inbox core={core} />);
-  await toNotifications();
-
-  await screen.findByRole("button", {
-    name: /Confirm the address of nas.example/,
-  });
-  expect(screen.queryByText(/The address for/)).toBeNull();
-  expect(screen.queryByText(/Nothing can be sent/)).toBeNull();
 });
 
 test("a secret's card says what became of its sites' addresses", async () => {
@@ -129,14 +108,8 @@ test("what was taken is told though nothing can be sent there now", async () => 
   const { core, answered } = hub([
     address({ confirmed: ["10.1.0.5"], barred: ["0.0.0.0"], taken: true }),
   ]);
-  render(<Inbox core={core} />);
-  await toNotifications();
-  fireEvent.click(
-    await screen.findByRole("button", {
-      name: /Nothing can be sent to nas.example/,
-    }),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "OK" }));
+  render(asked(core));
+  fireEvent.click(await screen.findByRole("button", { name: "OK" }));
 
   await waitFor(() => expect(answered).toHaveBeenCalledWith("nas.example"));
 });

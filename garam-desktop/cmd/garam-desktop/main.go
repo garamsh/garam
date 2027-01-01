@@ -41,6 +41,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/engine/opencode"
 	"github.com/garamsh/garam/garam-desktop/internal/fileserve"
 	"github.com/garamsh/garam/garam-desktop/internal/handover"
+	"github.com/garamsh/garam/garam-desktop/internal/inbox"
+	inboxsqlite "github.com/garamsh/garam/garam-desktop/internal/inbox/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/launched"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -250,6 +252,12 @@ func main() {
 		hub.Organizations)
 	app.FinishSignOut(working, accountService)
 	moving := app.NewTaskMoving(working, parts.ready, cowork, place.ClockSleep)
+	myInbox := app.NewMyInboxService(inbox.Tasks{Store: cowork.TaskRecords(), People: hub.Participants},
+		inboxsqlite.New(db), signedIn, moving, time.Now,
+		app.WithWaiting(app.OwnerWaiting{Asked: chats, Sites: hub.Addresses, People: hub.Participants,
+			Seats: registeredBots}),
+		app.WithAnnouncements(signedIn), app.WithPageNotices(hub.Tasks))
+	moving.Then(myInbox.Settle)
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
 		disk.OpenMenus(disk.MenusPath(cowork.Location())), hub.Messages),
 		func(ctx context.Context) error {
@@ -367,7 +375,8 @@ func main() {
 				app.WithMoved(moving.Moved))),
 			app.Bound(app.NewWorkTaskService(worktask.Personal{
 				Store: cowork.TaskRecords(), People: hub.Participants, Pages: bottool.PersonalCowork{Nodes: cowork},
-			}, signedIn, moving)),
+			}, signedIn, moving, app.WithWorkErrands(hub.Errands))),
+			app.Bound(myInbox),
 			app.Bound(app.NewCoworkUnsentService(unsent)),
 			app.Bound(shares),
 			app.Bound(comments),
@@ -612,7 +621,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		Foundry: app.FoundryOf(os.UserHomeDir),
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
 		Registered: garam, Errands: garam.Errands(), Notify: notify.opened, NotifyEnded: notify.ended,
-		Isolation: app.IsolationOf(local), Egress: local, Seats: local, Cowork: cowork, Tasks: cowork, TaskRecords: cowork.TaskRecords(), TasksMoved: cowork.TasksMoved, HeldTasks: cowork, Comments: cowork, Automations: automations,
+		Isolation: app.IsolationOf(local), Egress: local, Seats: local, Cowork: cowork, Tasks: cowork, TaskRecords: cowork.TaskRecords(), TasksMoved: cowork.TasksMoved, InboxMarks: inboxsqlite.New(db), HeldTasks: cowork, Comments: cowork, Automations: automations,
 		EgressDir: egressDir, TokenServices: services,
 		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),
 		PublicSkills:     skills.PublicSkills, Tongue: skills.Tongue, OrgSkills: skills.OrgSkills,

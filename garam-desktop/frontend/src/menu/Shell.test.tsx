@@ -83,7 +83,7 @@ const eight = Array.from({ length: 8 }, (_, i) => ({
   name: `Org ${i + 1}`,
 }));
 const upper = ["Chat", "Inbox", "My bots", "My documents", "Skills"];
-const lower = ["Teams", "Cowork"];
+const lower = ["Teams", "Tasks", "Cowork"];
 
 test.each([
   ["no", []],
@@ -92,7 +92,9 @@ test.each([
 ])("draws the menu of a person in %s organization", async (_, joined) => {
   await show(stubCore({ ...organizationsOf(joined, joined[0]?.id ?? "") }));
 
-  expect(rows()).toEqual(joined.length ? [...upper, ...lower] : upper);
+  expect(rows()).toEqual(
+    joined.length ? [...upper, ...lower] : [...upper, "Tasks"],
+  );
   expect(within(spaceMenu()).getByText("My space")).toBeDefined();
   expect(within(spaceMenu()).queryByText("Organization") === null).toBe(
     !joined.length,
@@ -186,7 +188,9 @@ test("lists the organization's bots and its people under Teams", async () => {
 
 test("gives a member the products alone in Settings", async () => {
   await show(stubCore({ ...organizationsOf(orgs, "o1", "member") }));
-  await waitFor(() => expect(rows()).toEqual([...upper, "Teams", "Cowork"]));
+  await waitFor(() =>
+    expect(rows()).toEqual([...upper, "Teams", "Tasks", "Cowork"]),
+  );
 
   click("Settings");
   const settings = await within(spaceMenu()).findByRole("list", {
@@ -319,9 +323,9 @@ test("gives a menu with no list no fold, and keeps its list on its screen", asyn
   expect(inbox.hasAttribute("aria-expanded")).toBe(false);
   expect(inbox.querySelector("svg.lucide-chevron-right")).toBeNull();
   expect(
-    within(screen.getByRole("main")).getByRole("tablist", { name: "Inbox" }),
+    within(screen.getByRole("main")).getByRole("region", { name: "Inbox" }),
   ).toBeDefined();
-  expect(within(spaceMenu()).queryByRole("tablist")).toBeNull();
+  expect(within(spaceMenu()).queryByRole("region")).toBeNull();
 });
 
 test("walks the menu by the keys: Up and Down, Right to fold out, Left to fold", async () => {
@@ -516,6 +520,7 @@ test("Ctrl+K lists the ways to go and the commands with their keys before a word
     ["My documents", "false"],
     ["Skills", "false"],
     ["Teams", "false"],
+    ["Tasks", "false"],
     ["Cowork", "false"],
     ["Organization bots", "false"],
     ["Store", "false"],
@@ -676,6 +681,7 @@ test("words the column and the menu in Korean", async () => {
     "내 문서",
     "스킬",
     "팀",
+    "태스크",
     "Cowork",
   ]);
 });

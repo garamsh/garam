@@ -10,6 +10,7 @@ const ORDER = [
   "menu",
   "skills",
   "cowork",
+  "tasks",
   "computer",
   "auth",
   "teams",
@@ -29,7 +30,8 @@ const DOORS = {
   menu: "AppNotices|Commands|ListColumn|Shell|SpaceMenu|messages.shell.en|messages.shell.ko|places|shellMenu|shortcuts|useLinkOpening|useSearchFinds|useWayBack",
   skills: "Skills|botSkills|libraryPort|skillsPort",
   cowork:
-    "Cowork|CoworkItem|CoworkPageScreen|canvasImages|coworkDrafts|coworkFiles|liveEditor|messages.canvas.en|messages.canvas.ko|messages.comments.en|messages.comments.ko|messages.cowork.en|messages.cowork.ko|messages.coworkUi.en|messages.coworkUi.ko|messages.tasks.en|messages.tasks.ko|coworkKept|useOwnLock|useTaskScreenEnv",
+    "Cowork|CoworkItem|CoworkPageScreen|PagePicker|canvasImages|coworkDrafts|coworkFiles|liveEditor|messages.canvas.en|messages.canvas.ko|messages.comments.en|messages.comments.ko|messages.cowork.en|messages.cowork.ko|messages.coworkUi.en|messages.coworkUi.ko|messages.tasks.en|messages.tasks.ko|coworkKept|coworkRefusal|useOwnLock|useTaskScreenEnv",
+  tasks: "TasksPage|messages.tasks.en|messages.tasks.ko|taskPort",
   computer:
     "Advanced|CloseGuard|EarlierMode|KeyringNotice|PlaceState|UnsavedDialog|UpdateNotice|VersionChange|updates",
   auth: "AccountMenu|AiAccounts|ClaudeLogin|EngineInstall|Profile|SignIn|SignIns|accounts|useSession",
@@ -40,7 +42,7 @@ const DOORS = {
   orgs: "Computers|Groups|JoinOrg|Members|OrgAccess|OrgGeneral|OrgHome|OrgInvitations|OrgPeople|Permissions|messages.org.en|messages.org.ko|orgAlone|orgPresence|useOrganizations",
   chat: "Chat|KeptNotices|MessageToasts|Transcript|cardsPort|drafts|messages.chat.en|messages.chat.ko|works",
   inbox:
-    "Inbox|OrgFilter|SiteAddress|applications|messages.inbox.en|messages.inbox.ko|waiting",
+    "ArrivalsPage|OrgFilter|SeatLinkDialog|SiteAddress|applications|messages.arrivals.en|messages.arrivals.ko|messages.inbox.en|messages.inbox.ko|waiting",
   store: "OProducts|Store|messages.store.en|messages.store.ko",
   settings:
     "InSettings|Settings|consoleScreens|messages.settings.en|messages.settings.ko|theme",

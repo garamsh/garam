@@ -7,6 +7,8 @@ import { canvasKo } from "./cowork/messages.canvas.ko";
 import { coworkKo } from "./cowork/messages.cowork.ko";
 import type { Word } from "./messages.en";
 import { inboxKo } from "./inbox/messages.inbox.ko";
+import { tasksKo } from "./tasks/messages.tasks.ko";
+import { arrivalsKo } from "./inbox/messages.arrivals.ko";
 import { settingsKo } from "./settings/messages.settings.ko";
 import { seatsKo } from "./teams/messages.seats.ko";
 import { orgKo } from "./orgs/messages.org.ko";
@@ -24,6 +26,7 @@ export const ko: Record<Word, string> = {
   "menu.documents": "내 문서",
   "menu.skills": "스킬",
   "menu.teams": "팀",
+  "menu.tasks": "태스크",
   "team.reading": "팀을 읽는 중…",
   "menu.bots": "봇",
   "chat.myBot": "내 봇",
@@ -340,6 +343,8 @@ export const ko: Record<Word, string> = {
   "groups.leadShort": "그룹은 리더를 통해 움직입니다.",
   ...settingsKo,
   "error.app.unanswered": "제때 답이 없습니다",
+  "error.task.assignee_changed":
+    "담당자가 바뀌어 아무것도 공유하지 않았습니다.",
   "error.skill.changed": "본 뒤에 글이 바뀌었습니다. 다시 확인하세요.",
   "error.skill.tooMany": "스킬을 더 보관할 수 없습니다.",
   "error.skill.botFull": "봇에게 스킬을 더 줄 수 없습니다.",
@@ -372,6 +377,8 @@ export const ko: Record<Word, string> = {
   ...canvasKo,
   ...storeKo,
   ...inboxKo,
+  ...tasksKo,
+  ...arrivalsKo,
   ...shellKo,
   ...orgKo,
   ...seatsKo,

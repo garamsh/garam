@@ -13,6 +13,7 @@ import { TaskTable } from "./list";
 import type { MoveKind, TaskSummary, Unshared } from "./model";
 import { NewTask } from "./new-task";
 import type { TaskPort } from "./port";
+import { NO_NARROW } from "./rows";
 import { useShare } from "./share";
 
 /**
@@ -38,6 +39,7 @@ export function TasksScreen({
   const [writing, setWriting] = useState(false);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<{ error: unknown }>();
+  const [narrow, setNarrow] = useState(NO_NARROW);
   const page = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const last = useRef<string>(undefined);
@@ -104,6 +106,7 @@ export function TasksScreen({
       <NewTask
         port={port}
         open={writing}
+        personal={narrow.kind === "personal"}
         close={() => setWriting(false)}
         made={(id, unshared) => {
           // Under "new task" where the list does not show the line.
@@ -168,6 +171,9 @@ export function TasksScreen({
         {tasks && !none && (
           <TaskTable
             tasks={tasks}
+            beside={port.beside}
+            narrow={narrow}
+            setNarrow={setNarrow}
             busy={busy}
             open={choose}
             move={move}

@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"strconv"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
@@ -43,19 +42,6 @@ type thread struct {
 		Quote string `json:"quote"`
 		Start *int   `json:"start"`
 	} `json:"place"`
-}
-
-type notice struct {
-	ID      string    `json:"id"`
-	Kind    string    `json:"kind"`
-	Title   string    `json:"title"`
-	Page    string    `json:"page"`
-	Share   string    `json:"share"`
-	Comment string    `json:"comment"`
-	Thread  string    `json:"thread"`
-	By      person    `json:"by"`
-	At      time.Time `json:"at"`
-	Read    bool      `json:"read"`
 }
 
 func orgComment(c comment) hubtool.Comment {
@@ -157,33 +143,4 @@ func (c comments) Add(ctx context.Context, on hubtool.CommentedPage, d hubtool.C
 func (c comments) Resolve(ctx context.Context, on hubtool.CommentedPage, id string, resolved bool) error {
 	return c.as.writeAt(ctx, http.MethodPatch, "/cowork/nodes/{}/comments/{}", []string{scopeComment, scopeRead},
 		map[string]bool{"resolved": resolved}, nil, on.Page, id)
-}
-
-// Notices implements hubtool.Comments. Reading them starts nothing.
-func (c comments) Notices(ctx context.Context, unread bool) ([]hubtool.Notice, bool, error) {
-	query := url.Values{pageSize: {strconv.Itoa(noticesListed)}}
-	if unread {
-		query.Set("unread", "true")
-	}
-	var listed struct {
-		Notices       []notice `json:"notices"`
-		NextPageToken string   `json:"nextPageToken"`
-	}
-	if err := c.as.readAt(ctx, "/registered-bots/"+c.as.slug+"/cowork/notices", query, &listed); err != nil {
-		return nil, false, err
-	}
-	out := make([]hubtool.Notice, 0, len(listed.Notices))
-	for _, n := range listed.Notices {
-		out = append(out, hubtool.Notice{
-			ID: n.ID, Kind: n.Kind, Title: n.Title, Page: n.Page, Comment: n.Comment, Thread: n.Thread, Share: n.Share,
-			By: orgPerson(n.By), At: n.At, Read: n.Read,
-		})
-	}
-	return out, listed.NextPageToken != "", nil
-}
-
-// ReadNotices implements hubtool.Comments.
-func (c comments) ReadNotices(ctx context.Context, ids []string) error {
-	return c.as.writeAt(ctx, http.MethodPost, "/registered-bots/"+c.as.slug+"/cowork/notices/read", []string{scopeRead},
-		map[string][]string{"ids": ids}, nil)
 }

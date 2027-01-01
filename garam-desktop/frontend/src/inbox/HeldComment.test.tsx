@@ -20,7 +20,7 @@ import {
   State as RegistrationState,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
 import type { CoworkCore } from "../core/coworkCore";
-import { Inbox } from "./Inbox";
+import { WaitingAnswer } from "./WaitingAnswer";
 import { stubCore } from "../testing/stubCore";
 import { fakeCowork } from "../testing/stubCowork";
 import { useHeldCount } from "./waiting";
@@ -53,12 +53,17 @@ const participants = async () =>
 
 const show = async (
   over: Parameters<typeof stubCore>[0],
-  props: Partial<Parameters<typeof Inbox>[0]> = {},
+  props: Partial<Parameters<typeof WaitingAnswer>[0]> = {},
 ) => {
-  render(<Inbox core={stubCore({ participants, ...over })} {...props} />);
-  fireEvent.click(
-    await screen.findByRole("button", { name: /Ada wants to mention/ }),
+  render(
+    <WaitingAnswer
+      core={stubCore({ participants, ...over })}
+      held={{ source: "held_comment", id: "c1" }}
+      answered={() => {}}
+      {...props}
+    />,
   );
+  await screen.findByRole("heading", { name: /wants to mention/ });
 };
 
 const button = (name: string) =>
@@ -82,10 +87,6 @@ test("shows whom a comment mentions, its words as text and the words it is on", 
   expect(screen.getByText("Plan")).toBeTruthy();
   expect(screen.getByText("by Friday")).toBeTruthy();
   expect(screen.getByText("<b>Kim</b>, is this right?")).toBeTruthy();
-  expect(
-    screen.getByRole("tab", { name: /Notifications/ }).textContent,
-  ).toContain("1");
-
   await act(async () => press("Approve"));
   await act(async () => press("Always allow to Kim"));
   await act(async () => press("Refuse"));

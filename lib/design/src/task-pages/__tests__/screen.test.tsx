@@ -178,6 +178,14 @@ describe("TasksScreen", () => {
     expect(screen.queryByRole("button", { name: "Two" })).toBeNull();
   });
 
+  it("says where later questions are not shown", async () => {
+    show([task()], {}, detail({ moreQuestions: true }));
+    await openTask();
+    expect(
+      await screen.findByText("taskPages.moreQuestions"),
+    ).toBeInTheDocument();
+  });
+
   it("sends a comment on Enter and keeps one that did not go", async () => {
     let down = true;
     const port = show([task()], {
@@ -341,5 +349,63 @@ describe("TasksScreen", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(share).not.toHaveBeenCalled();
     expect(document.querySelector("[data-asked]")).toBeNull();
+  });
+
+  it("narrows to the reader's own tasks, and makes one of theirs", async () => {
+    const port = show(
+      [task(), task({ id: "p", title: "Own", personal: true })],
+      { beside: "Acme" },
+    );
+    await userEvent.click(await button("taskPages.kind"));
+    await userEvent.click(
+      screen.getByRole("menuitemradio", { name: "taskPages.personal" }),
+    );
+    expect(screen.queryByRole("button", { name: "Title" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Own" })).toBeInTheDocument();
+
+    // The window starts as the list is narrowed.
+    await userEvent.click(await button("taskPages.new"));
+    expect(
+      screen.getByRole("combobox", { name: "taskPages.kind" }),
+    ).toHaveTextContent("taskPages.personal");
+    expect(port.people).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByRole("button", { name: "taskPages.link" })).toBeNull();
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "taskPages.draft.title" }),
+      "Mine",
+    );
+    await userEvent.click(await button("taskPages.create"));
+    expect(port.create).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Mine", personal: true }),
+    );
+  });
+
+  it("starts a task as the organization's, and takes another kind", async () => {
+    const port = show([task()], { beside: "Acme" });
+    await userEvent.click(await button("taskPages.new"));
+    const kind = screen.getByRole("combobox", { name: "taskPages.kind" });
+    expect(kind).toHaveTextContent("Acme");
+    await userEvent.click(kind);
+    await userEvent.click(
+      screen.getByRole("option", { name: "taskPages.personal" }),
+    );
+    expect(port.people).toHaveBeenLastCalledWith(true);
+  });
+
+  it("shows a task's kind, and offers no change of it", async () => {
+    show(
+      [task({ personal: true })],
+      { beside: "Acme" },
+      detail({ personal: true }),
+    );
+    await userEvent.click(await button(/^Title/));
+    const name = await screen.findByText("taskPages.kind", { selector: "dt" });
+    expect(name.nextElementSibling).toHaveTextContent("taskPages.personal");
+    expect(
+      screen.queryByRole("combobox", { name: "taskPages.kind" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "taskPages.personal" }),
+    ).toBeNull();
   });
 });

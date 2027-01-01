@@ -29,6 +29,7 @@ export interface Written {
   due?: string;
   links: { link: string; title: string }[];
   buttons: string[];
+  personal: boolean;
 }
 
 const blank = (links: Written["links"]): Written => ({
@@ -38,7 +39,17 @@ const blank = (links: Written["links"]): Written => ({
   assignee: "",
   links,
   buttons: [],
+  personal: false,
 });
+
+// Nothing is written in the window yet.
+export const untouched = (written: Written) =>
+  !written.title &&
+  !written.text &&
+  !written.assignee &&
+  written.due === undefined &&
+  !written.links.length &&
+  !written.buttons.length;
 
 // A task being written: what is in the window, who it may go to, and the
 // making of it. What was written is kept while the window is closed.
@@ -57,7 +68,11 @@ export function useDraft({
 }) {
   const { why } = useEnv();
   const [written, setWritten] = useState(() => blank(links));
-  const [people, setPeople] = useState<readonly Sender[]>([]);
+  // Who was read, and for which side of the window.
+  const [known, setKnown] = useState<{
+    personal: Written["personal"];
+    all: readonly Sender[];
+  }>();
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<string>();
   const write = (part: Partial<Written>) =>
@@ -66,15 +81,17 @@ export function useDraft({
   useEffect(() => {
     if (!open) return;
     let gone = false;
-    port.people().then(
-      (all) => !gone && setPeople(all),
+    const personal = written.personal;
+    port.people(personal).then(
+      (all) => !gone && setKnown({ personal, all }),
       (error: unknown) => !gone && setFailed(why(error)),
     );
     return () => {
       gone = true;
     };
-  }, [open, port, why]);
+  }, [open, port, why, written.personal]);
 
+  const people = known?.personal === written.personal ? known.all : [];
   const assignee =
     people.find((one) => one.id === written.assignee) ?? people[0];
   const ready = !!written.title.trim() && !sending;
@@ -100,6 +117,7 @@ export function useDraft({
         label,
         kind: place === 0 ? "primary" : "default",
       })),
+      personal: written.personal || undefined,
     };
     try {
       const unshared = await port.create(draft);

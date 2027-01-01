@@ -121,7 +121,7 @@ export function ProfileTop({
   );
 }
 
-export type BotTab = "doing" | "automations" | "skills" | "settings";
+export type BotTab = "doing" | "inbox" | "automations" | "skills" | "settings";
 
 // A bot's own page: its head, and under it the tabs. What each tab holds
 // is the app's.
@@ -134,6 +134,7 @@ export function BotPage({
   actions,
   more,
   doing,
+  inbox,
   automations,
   skills,
   settings,
@@ -153,6 +154,8 @@ export function BotPage({
   // The bot's menu, on the narrow screen's bar.
   more?: ReactNode;
   doing: ReactNode;
+  // The tab of what the bot was written, where the app holds that.
+  inbox?: ReactNode;
   // The tab of what starts the bot by itself, where the app has one.
   automations?: (counted: (count: number) => void) => ReactNode;
   // Drawn while another tab shows too, and says how many it lists.
@@ -167,9 +170,13 @@ export function BotPage({
   const [count, setCount] = useState<number>();
   const [automationCount, setAutomationCount] = useState<number>();
   const counts = { skills: count, automations: automationCount };
-  const tabs: BotTab[] = automations
-    ? ["doing", "automations", "skills", "settings"]
-    : ["doing", "skills", "settings"];
+  const tabs: BotTab[] = [
+    "doing",
+    ...(inbox ? (["inbox"] as const) : []),
+    ...(automations ? (["automations"] as const) : []),
+    "skills",
+    "settings",
+  ];
   const here = tab ?? own;
   const move = (next: string) => (show ?? setOwn)(next as BotTab);
   return (
@@ -236,6 +243,7 @@ export function BotPage({
             ))}
           </TabsList>
           <TabsContent value="doing">{doing}</TabsContent>
+          {inbox && <TabsContent value="inbox">{inbox}</TabsContent>}
           {automations && (
             <TabsContent
               value="automations"

@@ -1,0 +1,23 @@
+import {
+  CoworkTaskService,
+  WorkTaskService,
+} from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+
+// The tasks of garam's own records (ADR-0475) as the core answers them.
+// Which bots a task may be given to is still asked of the Cowork tasks'
+// service, which reads the person's bots and writes no task.
+export const workTaskCalls = {
+  list: WorkTaskService.List,
+  task: WorkTaskService.Task,
+  create: WorkTaskService.Create,
+  move: WorkTaskService.Move,
+  answer: WorkTaskService.Answer,
+  comment: WorkTaskService.Comment,
+  remove: WorkTaskService.Delete,
+  link: WorkTaskService.Link,
+  give: WorkTaskService.Give,
+  share: WorkTaskService.Share,
+  errandBots: CoworkTaskService.ErrandBots,
+};
+
+export type WorkTaskCalls = typeof workTaskCalls;

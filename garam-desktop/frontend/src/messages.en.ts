@@ -3,6 +3,8 @@ import { coworkWordsEn } from "./cowork/messages.coworkUi.en";
 import { canvasEn } from "./cowork/messages.canvas.en";
 import { coworkEn } from "./cowork/messages.cowork.en";
 import { inboxEn } from "./inbox/messages.inbox.en";
+import { tasksEn } from "./tasks/messages.tasks.en";
+import { arrivalsEn } from "./inbox/messages.arrivals.en";
 import { settingsEn } from "./settings/messages.settings.en";
 import { botsEn } from "./bots/messages.bots.en";
 import { chatEn } from "./chat/messages.chat.en";
@@ -23,6 +25,7 @@ export const en = {
   "menu.documents": "My documents",
   "menu.skills": "Skills",
   "menu.teams": "Teams",
+  "menu.tasks": "Tasks",
   "team.reading": "Reading the teams…",
   "menu.bots": "Bots",
   "chat.myBot": "My bot",
@@ -341,6 +344,8 @@ export const en = {
   "groups.participants": "Participants",
   "groups.leadShort": "A group acts through its lead.",
   "error.app.unanswered": "no answer in time",
+  "error.task.assignee_changed":
+    "The assignee has changed, so nothing was shared.",
   "error.skill.changed": "The text changed since you saw it. Read it again.",
   "error.skill.tooMany": "You keep as many skills as can be kept.",
   "error.skill.botFull": "A bot is given as many skills as it can take.",
@@ -373,6 +378,8 @@ export const en = {
   ...canvasEn,
   ...storeEn,
   ...inboxEn,
+  ...tasksEn,
+  ...arrivalsEn,
   ...shellEn,
   ...orgEn,
   ...seatsEn,

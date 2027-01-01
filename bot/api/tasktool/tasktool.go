@@ -25,6 +25,8 @@ const (
 	StandingOwnersBot Standing = "owners_bot"
 	// StandingInOrg is a member or a bot of the organization whose Cowork the task is in.
 	StandingInOrg Standing = "in_org"
+	// StandingOutOfOrg is a writer of none of it.
+	StandingOutOfOrg Standing = "out_of_org"
 	// StandingUnknown is a writer nothing is known of.
 	StandingUnknown Standing = "unknown"
 )

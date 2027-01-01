@@ -16,6 +16,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"github.com/garamsh/garam/garam-desktop/internal/remote"
 	"github.com/garamsh/garam/lib/card"
 	"github.com/garamsh/garam/lib/cowork"
@@ -399,4 +400,42 @@ func TestRemoteHub_PlacesACardAsThePageOfItsChatDoes(t *testing.T) {
 		assert.NotZero(t, one.Place, one.Message)
 	}
 	assert.Contains(t, said, "EARLY", "the message the card is now under")
+}
+
+// TestRemoteHub_TellsWhatWaitsOfATaskOnceTasksAreRecords holds that a
+// task made after the move, which has no page, is told of: a move of it
+// that waits, a comment on it that waits, and the owner's turn on it.
+func TestRemoteHub_TellsWhatWaitsOfATaskOnceTasksAreRecords(t *testing.T) {
+	own := ownRecords(t)
+	_, err := own.Store.Give(t.Context(), personaltask.Gift{ID: "k1", By: "hana", To: participant.OwnerID, Title: "July"})
+	require.NoError(t, err)
+	held := []bottool.HeldTask{{ID: "T", Bot: "mira", To: "noah", Page: "k1", State: bottool.TaskHeld}}
+	comments := []bottool.HeldComment{
+		{ID: "C", Bot: "mira", Page: "k1", OnTask: true, Mentions: []string{"noah"}, State: bottool.TaskHeld},
+	}
+	for name, moved := range map[string]bool{"moved": true, "the control, not moved": false} {
+		t.Run(name, func(t *testing.T) {
+			h := newRemoteHub(t)
+			h.WithWaiting(app.Waits{
+				Cards: waitingCards{}, Inbox: waitingInbox{tasks: held, comments: comments},
+				Messages: allHeld{}, Held: heldBeside{tasks: held, comments: comments},
+				Tasks:   personalTasks{bots: map[string]document.PageBots{}},
+				Records: own.Store, Moved: func() bool { return moved },
+			})
+
+			all := byKey(t, h)
+
+			if !moved {
+				assert.Empty(t, all)
+				return
+			}
+			require.Len(t, all, 3)
+			assert.Equal(t, []string{"noah", "hana"}, all["held-task:T"].Also)
+			assert.Equal(t, []string{"hana", "noah"}, all["held-comment:C"].Also)
+			turn := all["task:k1"]
+			assert.Equal(t, []string{"task", "hana", "July"}, []string{turn.Kind, turn.Bot, turn.Title})
+			require.Len(t, turn.Made, 1)
+			assert.Equal(t, "hana", turn.Made[0].Bot)
+		})
+	}
 }

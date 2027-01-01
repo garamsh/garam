@@ -412,7 +412,7 @@ test("opens the chat with no account, where this PC holds no bot", async () => {
   expect(await screen.findByRole("button", { name: "New bot" })).toBeDefined();
 
   toMenu("Inbox");
-  expect(await screen.findByRole("list", { name: "Messages" })).toBeDefined();
+  expect(await screen.findByRole("region", { name: "Inbox" })).toBeDefined();
 
   fireEvent.click(screen.getByRole("button", { name: "Settings" }));
   fireEvent.click(screen.getByRole("button", { name: "This computer" }));
@@ -499,7 +499,7 @@ test("opens the chat a clicked chat names at its message, from any screen", asyn
     />,
   );
   toMenu("Inbox");
-  await screen.findByRole("list", { name: "Messages" });
+  await screen.findByRole("region", { name: "Inbox" });
 
   act(() => openChat({ participant: "ada", message: "m2" }));
 

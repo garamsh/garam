@@ -9,6 +9,7 @@ export type {
     Comment,
     Detail,
     Draft,
+    Errand,
     LinkPreview,
     List,
     Move,

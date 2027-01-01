@@ -26,15 +26,17 @@ type Person struct {
 // Task is one task. Space is the organization's slug, empty for the
 // personal space.
 type Task struct {
-	Space       string  `json:"org"`
-	SpaceName   string  `json:"orgName"`
-	ID          string  `json:"id"`
-	Title       string  `json:"title"`
-	Text        string  `json:"text,omitempty"`
-	Unreadable  bool    `json:"unreadable,omitempty"`
-	Status      string  `json:"status"`
-	Stage       string  `json:"stage"`
-	Assignee    Person  `json:"assignee"`
+	Space      string `json:"org"`
+	SpaceName  string `json:"orgName"`
+	ID         string `json:"id"`
+	Title      string `json:"title"`
+	Text       string `json:"text,omitempty"`
+	Unreadable bool   `json:"unreadable,omitempty"`
+	Status     string `json:"status"`
+	Stage      string `json:"stage"`
+	Assignee   Person `json:"assignee"`
+	// Mine says the person is the assignee.
+	Mine        bool    `json:"mine,omitempty"`
 	Accountable *Person `json:"accountable,omitempty"`
 	Next        *Person `json:"next,omitempty"`
 	RequestedBy Person  `json:"requestedBy"`
@@ -45,23 +47,33 @@ type Task struct {
 	// Questions is how many are open.
 	Questions int `json:"questions"`
 	// Moves are what the person may do now.
-	Moves     []string   `json:"moves"`
-	Writes    bool       `json:"writes"`
-	Deletes   bool       `json:"deletes"`
+	Moves   []string `json:"moves"`
+	Writes  bool     `json:"writes"`
+	Deletes bool     `json:"deletes"`
+	// MayErrand is `yes` where the person may have a bot of theirs do
+	// the task, and Errand is there where one does.
+	MayErrand string     `json:"mayErrand,omitempty"`
+	Errand    *Errand    `json:"errand,omitempty"`
+	Unshared  []Unshared `json:"unshared,omitempty"`
 	Version   int        `json:"version"`
 	Last      Move       `json:"last"`
 	CreatedAt time.Time  `json:"createdAt"`
 	DoneAt    *time.Time `json:"doneAt,omitempty"`
-	// Unshared are the linked pages the assignee cannot read. Only the
-	// answer to the request that gave the task carries it.
-	Unshared []Unshared `json:"unshared,omitempty"`
 }
 
-// Unshared is a linked page the assignee cannot read, and whether the
-// person may share it with them.
+// Errand is a task a bot of the person's does for them.
+type Errand struct {
+	ID    string `json:"id"`
+	State string `json:"state"`
+}
+
+// Unshared is a linked page the assignee cannot read, told only in the
+// answer to a request that gave the task or linked to it. MayShare
+// says the person may share it, and Title is what they read it as.
 type Unshared struct {
 	Link     string `json:"link"`
 	MayShare bool   `json:"mayShare"`
+	Title    string `json:"title"`
 }
 
 // Move is one thing that happened to a task.
@@ -163,6 +175,9 @@ type List struct {
 	Unopened int `json:"unopened"`
 	// Locked says the keychain keeps the personal tasks shut.
 	Locked bool `json:"locked"`
+	// PCUnread says the personal tasks could not be read for another
+	// reason.
+	PCUnread bool `json:"pcUnread"`
 }
 
 // Ask is a question to send with a task or a move.

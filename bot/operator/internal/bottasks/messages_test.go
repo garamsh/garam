@@ -65,8 +65,8 @@ func (p *post) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		"standing": cmp.Or(p.standing, "in_org"), "createdAt": "2026-12-22T09:00:00Z",
 	}
 	switch path := r.URL.Path; {
-	case strings.HasSuffix(path, "/cowork/notices"):
-		_, _ = io.WriteString(w, `{"notices":[],"unread":0}`)
+	case strings.HasSuffix(path, "/inbox"):
+		_, _ = io.WriteString(w, `{"rows":[],"yours":0,"unread":0}`)
 	case strings.HasSuffix(path, "/taking"):
 		p.read = true
 		w.WriteHeader(http.StatusNoContent)
@@ -163,8 +163,8 @@ func (q *queue) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	parts := strings.Split(r.URL.Path, "/")
 	switch {
-	case strings.HasSuffix(r.URL.Path, "/cowork/notices"):
-		_, _ = io.WriteString(w, `{"notices":[],"unread":0}`)
+	case strings.HasSuffix(r.URL.Path, "/inbox"):
+		_, _ = io.WriteString(w, `{"rows":[],"yours":0,"unread":0}`)
 	case strings.HasSuffix(r.URL.Path, "/taking"):
 		if q.taking != nil {
 			q.taking(w, r)
@@ -463,7 +463,7 @@ func TestService_ReadsTheBotsOwnInboxAsMaterial(t *testing.T) {
 	}
 	const own = "/v1/orgs/acme/registered-bots/keeper/"
 	assert.Equal(t, []string{
-		"GET " + own + "mail", "GET " + own + "mail", "GET " + own + "cowork/notices",
+		"GET " + own + "mail", "GET " + own + "mail", "GET /v1/orgs/acme/bots/keeper/inbox",
 		"GET " + own + "mail",
 		"POST " + own + "mail/m1/taking", "GET " + own + "mail", "GET " + own + "mail",
 	}, p.taken)

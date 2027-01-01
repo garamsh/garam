@@ -33,6 +33,7 @@ import (
 	erranddaemon "github.com/garamsh/garam/garam-desktop/internal/errand/daemon"
 	errandsqlite "github.com/garamsh/garam/garam-desktop/internal/errand/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/githubwait"
+	"github.com/garamsh/garam/garam-desktop/internal/inbox"
 	"github.com/garamsh/garam/garam-desktop/internal/material"
 	materialsqlite "github.com/garamsh/garam/garam-desktop/internal/material/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -67,6 +68,10 @@ import (
 // Hub is the hub's services as the app wires them (ADR-0219): the one
 // graph cmd/garam-desktop runs and tests/scenario drives.
 type Hub struct {
+	// taskRecords are the personal tasks once tasksMoved says so, nil
+	// where none are kept.
+	taskRecords  *personaltask.Store
+	tasksMoved   func() bool
 	Participants participant.Service
 	Permissions  permission.Service
 	Messages     message.Service
@@ -219,6 +224,9 @@ type HubParts struct {
 	// TasksMoved says the records hold the personal tasks. Nil means they
 	// do.
 	TasksMoved func() bool
+	// InboxMarks keeps the marks a bot sets on the rows of the personal
+	// tasks. Nil has its notices hold none of them.
+	InboxMarks inbox.Repository
 	// HeldTasks keeps what a bot sends another in a task until the owner
 	// approves it, sealed. Nil keeps none, and refuses what would wait.
 	HeldTasks bottool.HeldStore
@@ -504,6 +512,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		if tasks != nil && parts.Comments != nil {
 			botComments = NewBotComments(parts.Tasks, parts.Comments, tasks, participants)
 			coworks.PersonalComments = botComments
+			if parts.TaskRecords != nil && parts.InboxMarks != nil && parts.TasksMoved != nil {
+				botComments.WithTaskRows(inbox.Tasks{Store: parts.TaskRecords, People: participants},
+					parts.InboxMarks, parts.TasksMoved)
+			}
 		}
 	}
 	var held *bottool.HeldTasks
@@ -553,6 +565,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		participants, parts.Daemon, parts.Sleep, served...)
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
+		taskRecords:      parts.TaskRecords,
+		tasksMoved:       parts.TasksMoved,
 		record:           kept,
 		Board:            board,
 		Organizations:    organizations,

@@ -140,6 +140,11 @@ export function TaskPage({
                 <Property name={t("taskPages.column.requester")}>
                   <Who person={task.requestedBy} />
                 </Property>
+                {port.beside !== undefined && (
+                  <Property name={t("taskPages.kind")}>
+                    {task.personal ? t("taskPages.personal") : port.beside}
+                  </Property>
+                )}
                 {task.due && (
                   <Property name={t("taskPages.column.due")}>
                     {env.due(task.due)}
@@ -165,6 +170,11 @@ export function TaskPage({
                   changed={changed}
                 />
               ))}
+              {task.moreQuestions && (
+                <p className="pt-4 text-sm text-muted-foreground">
+                  {t("taskPages.moreQuestions")}
+                </p>
+              )}
               <Documents
                 of={`${task.id} ${task.links.join(" ")}`}
                 load={() => port.documents(task)}
@@ -275,7 +285,7 @@ function Assignee({
   if (!task.moves.includes("assign")) return <Who person={task.assignee} />;
   return (
     <Pick
-      load={() => port.people()}
+      load={() => port.people(task.personal)}
       none=""
       choose={(person) => move(task, "assign", person.id)}
     >
@@ -388,6 +398,7 @@ function Asked({
         question.yours && (
           <Answers
             low
+            about={question.id}
             buttons={question.buttons.map((button, place) => ({
               ...button,
               press: () => answer({ button: place }),

@@ -59,6 +59,8 @@ if test "$os" = darwin; then
 	go test -c -o "$out/holder.test" ./internal/holder/
 	codesign -s - -f --entitlements packaging/garam-linux-holder.entitlements "$out/holder.test"
 	GARAM_TEST_ENTITLED=1 "$out/holder.test" -test.count=1 -test.timeout 1m -test.v -test.run '^TestNewVM_IsOneThatMacOSTakes$'
+	# What a Mac brings of that Linux, whose files it opens in a way of its own.
+	go test -count=1 -timeout 1m -run '^Test(LinuxSystems|Look|Bring_(Takes|Leaves|Names)|System)_' ./internal/update/
 fi
 
 if test "$os" = windows; then

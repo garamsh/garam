@@ -1,7 +1,8 @@
 #!/bin/busybox sh
 # The first program of garam's Linux on macOS. It opens the system's disk through dm-verity, with the
 # root hash of the command line, which the holder checked against the signed list (ADR-0477 decision 6),
-# and hands over to it. Anything that fails turns the machine off: no other root is ever started.
+# has that system open the disk of the logins with the PC's key, and hands over to it. Anything that
+# fails turns the machine off: no other root is ever started.
 set -eu
 
 off() {
@@ -45,5 +46,14 @@ DM_DISABLE_UDEV=1 /usr/sbin/veritysetup open --panic-on-corruption --hash-offset
 for d in dev sys proc; do
 	/bin/busybox mount -o move "/$d" "/newroot/$d"
 done
+
+# The kernel finds no module by itself here, so those that this and cryptsetup need are loaded first.
+# One that is built in is none.
+/bin/busybox chroot /newroot /usr/sbin/modprobe -a \
+	vmw_vsock_virtio_transport dm_crypt xts algif_skcipher algif_hash || off 'a module is not there'
+/bin/busybox chroot /newroot /usr/lib/garam/logins.py || {
+	echo 'garam: the logins were not opened'
+	/bin/busybox poweroff -f
+}
 trap - EXIT
 exec /bin/busybox switch_root /newroot /usr/sbin/init

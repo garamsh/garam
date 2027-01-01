@@ -177,7 +177,7 @@ func (p Precondition) check(revision string, present bool) error {
 	return nil
 }
 
-func (s *service) PutObject(kind, name string, body []byte, pre Precondition) (v1alpha1.Entry, bool, error) {
+func (s *service) PutObject(kind, name string, body []byte, pre Precondition, by ...Actor) (v1alpha1.Entry, bool, error) {
 	if !validKind(kind) {
 		return v1alpha1.Entry{}, false, fmt.Errorf("%w: %s is not a kind of interface 1", ErrNotFound, kind)
 	}
@@ -186,6 +186,7 @@ func (s *service) PutObject(kind, name string, body []byte, pre Precondition) (v
 		// network with the service locked (NET-1).
 		s.prepareEgress(name, body)
 	}
+	who := s.whoAsks(by)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if kind == v1alpha1.KindBot {
@@ -228,12 +229,16 @@ func (s *service) PutObject(kind, name string, body []byte, pre Precondition) (v
 		return v1alpha1.Entry{}, false, err
 	}
 	s.writeStatus(o)
+	if kind == v1alpha1.KindBot {
+		s.recordPutLocked(who, old, o)
+	}
 	return s.entry(o), !present, nil
 }
 
-func (s *service) DeleteObject(kind, name, owner string, pre Precondition) error {
+func (s *service) DeleteObject(kind, name, owner string, pre Precondition, by ...Actor) error {
 	// After the lock is let go, since removing a login takes it.
 	defer s.sweepOwnLogins()
+	who := s.whoAsks(by)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	key := kind + "/" + name
@@ -249,6 +254,8 @@ func (s *service) DeleteObject(kind, name, owner string, pre Precondition) error
 	if err := pre.check(o.revision, true); err != nil {
 		return err
 	}
+	// Named before the delete, which forgets the identity of a Bot that deletes itself.
+	byBot := s.botNamedLocked(who.identity)
 	was, held := s.stops[name]
 	delete(s.objects, key)
 	if kind == v1alpha1.KindBot {
@@ -263,6 +270,7 @@ func (s *service) DeleteObject(kind, name, owner string, pre Precondition) error
 	}
 	if kind == v1alpha1.KindBot {
 		s.forgetLocked(name)
+		s.recordChangeLocked(v1alpha1.BotChange{Bot: name, Change: v1alpha1.BotChangeDeleted, Owner: o.owner, UID: who.account, ByBot: byBot})
 	}
 	s.changed(v1alpha1.ChangeObject, key)
 	return nil

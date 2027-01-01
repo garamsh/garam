@@ -1,6 +1,6 @@
 # ADR 0487: The signed list of garam's Linux is one file, replaced in place, numbered and expiring, with its files, licences and sources at paths of its own
 
-> Status: accepted; supersedes decision 6 of [ADR-0376](./0376-each-release-tag-publishes-signed-apt-dnf-and-pacman-repositories-under-garam-on-the-release-storage-built-from-what-they-list-and-checked-before-they-are-signed.md) in part
+> Status: accepted; supersedes decision 6 of [ADR-0376](./0376-each-release-tag-publishes-signed-apt-dnf-and-pacman-repositories-under-garam-on-the-release-storage-built-from-what-they-list-and-checked-before-they-are-signed.md) in part; decision 6 superseded in part by [ADR-0493](./0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)
 > Date: 2027-01-01
 
 The PM gave the number and decided the points below.

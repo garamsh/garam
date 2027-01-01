@@ -445,6 +445,9 @@ export const botsEn = {
   "delete.noTrash": "This PC has no trash to use. Delete for good?",
   "delete.permanent": "Delete for good",
   "left.title": "Folders of deleted bots",
+  "left.keptTitle": "Bots with a second work folder",
+  "left.keptNote":
+    "Each works in the folder it used last. The other one is kept on this PC.",
   "left.toTrash": "Move to trash",
   "left.unread":
     "Couldn’t read the folders of deleted bots. Check the garam bot service.",
@@ -458,6 +461,8 @@ export const botsEn = {
   "unisolate.onDetail": "It uses only its own folder and what you allow.",
   "unisolate.offDetail":
     "This bot reaches every file and sign-in on this PC, your other bots' included.",
+  "unisolate.asYou":
+    "It can also act as you in garam: it can confirm, invite people and change permissions.",
   "unisolate.mark": "Not isolated",
   "unisolate.others":
     "{names} on this PC runs without isolation and can see {name}'s files.",
@@ -469,6 +474,20 @@ export const botsEn = {
   "unisolate.changes": "What changes",
   "unisolate.onlyHere":
     "It can be used on this PC only. It leaves your other devices, and the chats they took are deleted.",
+  "unisolate.recent": "Recent changes of this bot's settings",
+  "unisolate.recentNote":
+    "The latest 5. Memory, starts and stops, turning isolation off or on, and declaration files are not recorded. For reference only: a bot without isolation can change this record or have another bot named.",
+  "unisolate.recordUnsupported": "This version keeps no record of changes.",
+  "unisolate.recordFailed": "The record of changes could not be read.",
+  "unisolate.recordEmpty":
+    "Nothing is recorded. Changes from before this version are not in it.",
+  "unisolate.created": "Made",
+  "unisolate.changed": "Changed {fields}",
+  "unisolate.changedSome": "Changed",
+  "unisolate.deleted": "Deleted",
+  "unisolate.byBot": "by {name}'s run",
+  "unisolate.byUnknown": "not known who asked",
+  "unisolate.times": "{count} times",
   "unisolate.stops": "What stops",
   "unisolate.seats": "The organization bots on this PC ({names}) stop.",
   "unisolate.webhooks":
@@ -497,6 +516,8 @@ export const botsEn = {
   "unisolate.onDevices":
     "It shows on your other devices again. The chats from while isolation was off stay on this PC.",
   "unisolate.onKeeps": "What {name} already changed on this PC is not undone.",
+  "unisolate.onSignIns":
+    "A garam sign-in the bot copied may still work. In Settings › Profile, under Devices, sign out and sign in again.",
   "unisolate.onFailed": "Isolation wasn't turned on. {reason}",
   "unisolate.loginLeft":
     "Isolation is on. {name}'s own sign-in couldn't be removed; it is removed the next time isolation is turned on.",

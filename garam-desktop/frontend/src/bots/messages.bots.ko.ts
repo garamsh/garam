@@ -446,6 +446,9 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "delete.noTrash": "이 PC에서는 휴지통을 쓸 수 없습니다. 영구히 삭제할까요?",
   "delete.permanent": "영구 삭제",
   "left.title": "지운 봇의 폴더",
+  "left.keptTitle": "작업 폴더가 두 개인 봇",
+  "left.keptNote":
+    "마지막에 쓰던 폴더에서 일합니다. 다른 폴더는 이 PC에 그대로 있습니다.",
   "left.toTrash": "휴지통으로 옮기기",
   "left.unread":
     "지운 봇의 폴더를 읽지 못했습니다. garam 봇 서비스를 확인해 주세요.",
@@ -458,6 +461,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "unisolate.onDetail": "자기 폴더와 허용한 것만 씁니다.",
   "unisolate.offDetail":
     "이 봇은 이 PC의 모든 파일과 로그인에 접근합니다. 다른 봇의 것도 포함됩니다.",
+  "unisolate.asYou":
+    "garam에서도 나로 행동할 수 있습니다. 확인을 누르고, 초대하고, 권한을 바꿀 수 있습니다.",
   "unisolate.mark": "격리 안 됨",
   "unisolate.others":
     "이 PC의 {names}은(는) 격리되지 않아 {name}의 파일을 볼 수 있습니다.",
@@ -468,6 +473,20 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "unisolate.changes": "바뀌는 것",
   "unisolate.onlyHere":
     "이 PC에서만 쓸 수 있습니다. 다른 기기에서는 사라지고, 받아 둔 대화도 지웁니다.",
+  "unisolate.recent": "이 봇 설정의 최근 변경",
+  "unisolate.recentNote":
+    "최근 5건입니다. 기억, 시작과 멈춤, 격리 전환, 선언 파일의 변경은 기록하지 않습니다. 참고 기록이며, 격리 없이 도는 봇은 이 기록을 바꾸거나 다른 봇의 이름이 적히게 할 수 있습니다.",
+  "unisolate.recordUnsupported": "이 버전은 변경 기록을 남기지 않습니다.",
+  "unisolate.recordFailed": "변경 기록을 읽지 못했습니다.",
+  "unisolate.recordEmpty":
+    "남은 기록이 없습니다. 이 버전 전의 변경은 들어 있지 않습니다.",
+  "unisolate.created": "만듦",
+  "unisolate.changed": "{fields} 바꿈",
+  "unisolate.changedSome": "바꿈",
+  "unisolate.deleted": "지움",
+  "unisolate.byBot": "{name}의 실행",
+  "unisolate.byUnknown": "누가 바꿨는지 알 수 없음",
+  "unisolate.times": "{count}번",
   "unisolate.stops": "멈추는 것",
   "unisolate.seats": "이 PC에 있는 조직의 봇({names})이 멈춥니다.",
   "unisolate.webhooks":
@@ -497,6 +516,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
     "다른 기기에 다시 나옵니다. 격리를 끈 동안의 대화는 이 PC에만 둡니다.",
   "unisolate.onKeeps":
     "{name}이(가) 이 PC에서 이미 바꾼 것은 되돌리지 않습니다.",
+  "unisolate.onSignIns":
+    "봇이 복사해 둔 garam 로그인은 남을 수 있습니다. 설정 › 프로필의 기기에서 로그아웃하고 다시 로그인하세요.",
   "unisolate.onFailed": "격리를 켜지 못했습니다. {reason}",
   "unisolate.loginLeft":
     "격리를 켰습니다. {name}의 자기 로그인은 지우지 못했고, 다음에 격리를 켤 때 지웁니다.",

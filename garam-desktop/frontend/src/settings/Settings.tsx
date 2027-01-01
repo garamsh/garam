@@ -38,7 +38,7 @@ import { type Joined, type Overview } from "../core/organization";
 import { type Core } from "../core/place";
 import { Profile } from "../auth/Profile";
 import { Secrets } from "./Secrets";
-import { useRemoteBuilt } from "../lib/useRemoteBuilt";
+import { useRemoteOffered } from "../lib/useRemoteOffered";
 import { WorkspaceDefault } from "../bots/WorkspaceDefault";
 
 // A screen of Settings, or "join": joining or making an organization,
@@ -140,7 +140,7 @@ export function Settings({
 }) {
   const t = useT();
   const env = useMemo(() => ({ t }), [t]);
-  const remote = useRemoteBuilt(core);
+  const remote = useRemoteOffered(core.remote);
   const botsHere = useBotsHere();
   const screens = settingsScreens(org, remote, botsHere);
   // A screen the organization chosen does not offer gives way.

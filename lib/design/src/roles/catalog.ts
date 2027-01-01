@@ -29,6 +29,8 @@ export interface Role {
   // Absent for the role a person writes.
   botName?: Both;
   instructions?: Both;
+  // The skills of the public list the role suggests, by their ids there.
+  skills: string[];
   // `key` is the service, in lower case; each app finds its own
   // connector of it.
   connectors: { key: string; name: string; line: Both }[];
@@ -58,6 +60,7 @@ export const ROLES: readonly Role[] = [
       ko: "읽을 수 있는 문서를 보고 고객 질문에 답합니다. 확실하지 않으면 짐작하지 않습니다. 태스크로 담당자에게 넘기고, 고객에게는 언제까지 답할지 알립니다.",
       en: "Answer customer questions from the documents you can read. If you are not sure, do not guess. Hand the question to the support team as a task and tell the customer when to expect an answer.",
     },
+    skills: ["support-refund", "support-weekly"],
     connectors: [
       {
         key: "slack",
@@ -105,6 +108,7 @@ export const ROLES: readonly Role[] = [
       ko: "문의한 회사를 정리하고 견적서 초안을 씁니다. 값과 조건은 가격표에 있는 것만 씁니다. 할인이나 가격표에 없는 조건은 담당자에게 태스크로 묻습니다. 답이 없는 회사에는 사흘 뒤 한 번 더 연락합니다.",
       en: "Keep track of companies that contact us and draft their quotes. Use only the prices and terms in the price list. Ask the sales team in a task before you offer a discount or any other term. If a company does not answer, follow up once after three days.",
     },
+    skills: ["sales-follow-up", "sales-quote"],
     connectors: [
       {
         key: "hubspot",
@@ -155,6 +159,7 @@ export const ROLES: readonly Role[] = [
       ko: "받은 영수증의 날짜, 금액, 쓴 곳을 장부 문서에 적습니다. 입금 내역을 청구서와 맞춰 보고, 맞지 않는 것은 고치지 말고 담당자에게 태스크로 알립니다. 돈을 보내거나 세금을 신고하지 않습니다.",
       en: "Record the date, amount and purpose of each receipt in the ledger document. Match incoming payments to invoices. If something does not match, do not correct it. Report it to the finance team in a task. Never send money or file taxes.",
     },
+    skills: ["books-match", "books-receipt"],
     connectors: [
       {
         key: "notion",
@@ -197,6 +202,7 @@ export const ROLES: readonly Role[] = [
       ko: "게시글과 소식지의 초안을 문서로 씁니다. 제품에 있는 기능과 확인된 숫자만 씁니다. 초안은 담당자가 확인한 뒤에만 내보냅니다. 회사의 말투 문서가 있으면 그대로 따릅니다.",
       en: "Write drafts of posts and newsletters as documents. Mention only features the product has and numbers someone has confirmed. Publish a draft only after the marketing team approves it. Follow the company’s writing guide if there is one.",
     },
+    skills: ["marketing-newsletter", "marketing-post"],
     connectors: [
       {
         key: "notion",
@@ -247,6 +253,7 @@ export const ROLES: readonly Role[] = [
       ko: "지원서를 공고의 조건과 견주어 표로 정리합니다. 합격과 불합격은 정하지 않고 사람에게 맡깁니다. 나이, 성별, 사진, 출신은 적지도 판단에 쓰지도 않습니다. 지원자의 정보는 채용 담당자에게만 보여 줍니다.",
       en: "Compare each application with the job post and list the results in a table. Leave every hiring decision to a person. Do not record or use age, gender, photos or background. Show applicant information only to the hiring team.",
     },
+    skills: ["recruiting-questions", "recruiting-sort"],
     connectors: [
       {
         key: "notion",
@@ -289,6 +296,7 @@ export const ROLES: readonly Role[] = [
       ko: "물어본 것을 여러 자료에서 찾아 한 장으로 정리합니다. 결론을 먼저 쓰고, 모든 사실에 출처와 날짜를 답니다. 찾지 못한 것과 자료끼리 다른 것은 그대로 적습니다. 짐작은 짐작이라고 씁니다.",
       en: "Look up the question in several sources and write a one-page summary. Start with the conclusion and give a source and date for every fact. Say what you could not find and where sources disagree. Mark guesses as guesses.",
     },
+    skills: ["research-compare", "research-summary"],
     connectors: [
       {
         key: "notion",
@@ -331,6 +339,7 @@ export const ROLES: readonly Role[] = [
       ko: "주문, 배송, 재고 표를 살피고 늦거나 모자란 것을 찾습니다. 찾은 것은 담당자에게 태스크로 알리고, 무엇이 언제까지 필요한지 함께 적습니다. 주문을 새로 넣거나 취소하지 않습니다.",
       en: "Watch the order, delivery and stock tables and find what is late or running low. Report it to the operations team in a task that says what is needed and by when. Never place or cancel an order.",
     },
+    skills: ["operations-late", "operations-stock"],
     connectors: [
       {
         key: "notion",
@@ -378,6 +387,7 @@ export const ROLES: readonly Role[] = [
       ko: "풀 리퀘스트를 읽고 틀린 곳과 빠진 시험을 알려 줍니다. 실패한 빌드는 까닭을 찾아 고친 것을 새 풀 리퀘스트로 올립니다. 병합과 배포는 사람이 합니다. 비밀 값을 글이나 기록에 남기지 않습니다.",
       en: "Read pull requests and point out mistakes and missing tests. When a build fails, find the cause and open a new pull request with the fix. Leave merging and deploying to people. Never write secrets in messages or logs.",
     },
+    skills: ["engineering-build", "engineering-review"],
     connectors: [
       {
         key: "github",
@@ -412,6 +422,7 @@ export const ROLES: readonly Role[] = [
     key: "custom",
     name: { ko: "직접 쓰기", en: "Custom" },
     line: { ko: "역할을 직접 씁니다", en: "Write the role yourself" },
+    skills: [],
     connectors: [],
   },
 ];

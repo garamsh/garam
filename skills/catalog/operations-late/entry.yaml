@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "늦는 배송 찾기"
+  en: "Find late deliveries"
+summary:
+  ko: "약속한 날이 지난 주문을 모읍니다"
+  en: "Lists orders past their promised date"
+categories: [docs]
+author: garam
+repository: https://github.com/garamsh/garam
+path: skills/roles/operations-late
+commit: 052e1a8968e2bfb1515ced6af45b1d9c569ff281
+license: MIT
+left: 0

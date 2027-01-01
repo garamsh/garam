@@ -1088,5 +1088,29 @@
   "unarchiveChat": "Unarchive",
   "deleteChat": "Delete",
   "chatWorking": "Working",
-  "chatYours": "Waiting for your answer"
+  "chatYours": "Waiting for your answer",
+  "stopBot": "Stop",
+  "stopAsk": "Stop {name}?",
+  "@stopAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
+  "stopMeans": "The workers {name} started stop too.\nThe files they made stay.",
+  "@stopMeans": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
+  "stopKeep": "Keep going"
 }

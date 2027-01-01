@@ -14,7 +14,7 @@ import (
 // +kubebuilder:printcolumn:name="Placement",type=string,JSONPath=`.spec.placement`
 // +kubebuilder:printcolumn:name="Running",type=string,JSONPath=`.status.conditions[?(@.type=="Running")].status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
-// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.20.0"
+// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.21.0"
 type Bot struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -29,6 +29,7 @@ type Bot struct {
 // +kubebuilder:validation:XValidation:rule="!has(self.agent.confined) || !self.agent.confined || !has(self.screenTargets) || self.screenTargets.size() == 0",message="a confined bot works at no screen"
 // +kubebuilder:validation:XValidation:rule="!has(self.agent.confined) || !self.agent.confined || !has(self.permissions) || !has(self.permissions.internet) || self.permissions.internet != 'Open'",message="a confined bot reaches the hosts it names alone"
 // +kubebuilder:validation:XValidation:rule="(has(self.agent.confined) && self.agent.confined) == (has(oldSelf.agent.confined) && oldSelf.agent.confined)",message="whether a bot is confined does not change: make another bot"
+// +kubebuilder:validation:XValidation:rule="has(self.worksFor) == has(oldSelf.worksFor) && (!has(self.worksFor) || self.worksFor == oldSelf.worksFor)",message="which bot a bot works for does not change: make another bot"
 type BotSpec struct {
 	Persona Persona `json:"persona"`
 	Agent   Agent   `json:"agent"`
@@ -81,7 +82,35 @@ type BotSpec struct {
 	// +kubebuilder:validation:MaxItems=8
 	// +kubebuilder:validation:XValidation:rule="self.all(a, self.filter(b, b.kind == a.kind && (has(a.placement) ? a.placement : '') == (has(b.placement) ? b.placement : '')).size() == 1)",message="a kind and placement is named once"
 	ScreenTargets []ScreenTarget `json:"screenTargets,omitempty"`
+
+	// WorksFor is the bot of its place that the bot works for: it is run, held and deleted with that
+	// bot, and does one piece of its work in a workspace of its own. It never changes (WORK-1, bot ADR
+	// 0158). Added in release 0.21.0.
+	// +optional
+	WorksFor *WorksFor `json:"worksFor,omitempty"`
 }
+
+// WorksFor names the bot that a bot works for, and as what.
+type WorksFor struct {
+	// Bot is that bot's name.
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
+	Bot string `json:"bot"`
+
+	As WorksAs `json:"as"`
+}
+
+// WorksAs is what a bot works for another as.
+//
+// +kubebuilder:validation:Enum=Chat;Worker
+type WorksAs string
+
+const (
+	// WorksAsChat is another conversation of the bot worked for, which shares that bot's home.
+	WorksAsChat WorksAs = "Chat"
+	// WorksAsWorker is a piece of work that the bot worked for handed over, with a home of its own.
+	WorksAsWorker WorksAs = "Worker"
+)
 
 // Persona is who the bot is: its whole definition, which the place writes into its home at every
 // task's start (ADR 0074).

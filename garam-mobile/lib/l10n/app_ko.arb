@@ -758,5 +758,9 @@
   "unarchiveChat": "보관 해제",
   "deleteChat": "삭제",
   "chatWorking": "일하는 중",
-  "chatYours": "내 답을 기다림"
+  "chatYours": "내 답을 기다림",
+  "stopBot": "멈추기",
+  "stopAsk": "{name}{joiner} 멈출까요?",
+  "stopMeans": "{name}{joiner} 시킨 작업자도 함께 멈춥니다.\n만든 파일은 남습니다.",
+  "stopKeep": "계속하기"
 }

@@ -66,6 +66,27 @@ func (p RegisteredBots) ConnectionToken(ctx context.Context, acting registeredbo
 		HeaderName: t.Header.Name, HeaderScheme: t.Header.Scheme, UserAgentComment: t.UserAgentComment, Kind: t.Kind}, nil
 }
 
+// ConnectionNames answers the name of every connection of the
+// organization, as the signed-in member reads them.
+func (p RegisteredBots) ConnectionNames(ctx context.Context, organization string) ([]string, error) {
+	api, err := p.Client.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := api.ListConnectionsWithResponse(ctx, organization)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the app connections", errorx.KindUnavailable)
+	}
+	if resp.JSON200 == nil {
+		return nil, refusal(resp.HTTPResponse, resp.Body)
+	}
+	names := make([]string, 0, len(resp.JSON200.Connections))
+	for _, c := range resp.JSON200.Connections {
+		names = append(names, c.Name)
+	}
+	return names, nil
+}
+
 // AppConnections answers the organization's app connections as the
 // signed-in member reads them, each with the hosts of its provider, but
 // for those whose service garam calls itself: it gives no token of one.

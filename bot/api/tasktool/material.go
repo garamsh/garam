@@ -391,46 +391,18 @@ func renderDetail(d Detail) (string, error) {
 	}{t, links, asked, older, comments, olderComments, d.MoreComments, history, earlier, d.More, d.Unreadable, Note})
 }
 
-// questionLine is where a body draws a question: a line of its own.
-var questionLine = regexp.MustCompile(`(?m)^[ \t]*\[\]\(question:([A-Za-z0-9_-]+)\)[ \t]*\r?$`)
+// questionLine is where an older body drew a question of its page,
+// which draws nothing now.
+var questionLine = regexp.MustCompile(`(?m)^[ \t]*\[\]\(question:[^)\s]*\)[ \t]*(\r?\n|$)`)
 
-// HasQuestions says whether body has a line that draws a question.
-func HasQuestions(body string) bool { return questionLine.MatchString(body) }
-
-// QuoteBody is a page's markdown body as material, each of its lines quoted, with each of questions,
-// its buttons and its answer after the first line that draws it, and Note at its end. Only a line that
-// is not quoted says who asked and who answered, so nothing written in the body reads as an answer.
-func QuoteBody(body string, questions []Question) string {
-	put := map[string]bool{}
-	parts, from := []string{}, 0
-	for _, at := range questionLine.FindAllStringSubmatchIndex(body, -1) {
-		id := body[at[2]:at[3]]
-		i := slices.IndexFunc(questions, func(q Question) bool { return q.ID == id })
-		if i < 0 || put[id] || len(put) == shownQuestions {
-			continue
-		}
-		put[id] = true
-		parts = append(parts, "material: body\n"+Quote(body[from:at[1]]), questionText(questions[i]))
-		// The newline that ends the line is not a line of the rest.
-		from = min(at[1]+1, len(body))
+// QuoteBody is a page's markdown body as material, each of its lines
+// quoted and Note at its end, so that nothing written in the body reads
+// as said by anyone. A line that drew a question is left out, and an
+// empty body is answered empty.
+func QuoteBody(body string) string {
+	body = questionLine.ReplaceAllString(body, "")
+	if body == "" {
+		return ""
 	}
-	if from < len(body) || len(parts) == 0 {
-		parts = append(parts, "material: body\n"+Quote(body[from:]))
-	}
-	return strings.Join(append(parts, Note), "\n\n")
-}
-
-func questionText(q Question) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "material: question %s, by %s (%s), %s\n%s", q.ID, q.By.ID, standing(q.By), q.state(), Quote(q.Text))
-	for i, button := range q.Buttons {
-		fmt.Fprintf(&b, "\n\nmaterial: button %d (%s)\n%s", i, button.Kind, Quote(button.Label))
-		if button.Note != "" {
-			b.WriteString("\n" + Quote(button.Note))
-		}
-	}
-	if a := q.Answer; a != nil {
-		fmt.Fprintf(&b, "\n\nmaterial: answer, by %s (%s)\n%s", a.By.ID, standing(a.By), Quote(a.said()))
-	}
-	return b.String()
+	return "material: body\n" + Quote(body) + "\n\n" + Note
 }

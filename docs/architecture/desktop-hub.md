@@ -2027,9 +2027,12 @@ hub decides is how a bot reaches them:
   ([ADR-0497](./adr/0497-an-organization-whose-tasks-are-not-moved-answers-as-one-being-moved-does.md)).
   **No task is written by both services:** until a copy of this PC's
   pages has been made whole (`app.TaskMoving.Moved`) the new one answers
-  no personal task, and from then on `app.CoworkTaskService` refuses every
-  write of one with 410 `app.update_needed`; an organization's are
-  refused so by garam.
+  no personal task; an organization's writes of the old operations are
+  refused by garam. The desktop calls none of the operations that answer
+  410 once tasks have moved (ADR-0475 decision 22), and a test of its
+  sources and one of the operator's hold that. Of the errands it calls
+  `app.ErrandService`, and the rest of a task is
+  `app.WorkTaskService`'s.
 - **Built: the Tasks screen.** The menu's Tasks row mounts
   `lib/design/task-pages` over that service (`frontend/src/tasks`): an
   organization's tasks with the moves, their history, comments, a page
@@ -2101,8 +2104,9 @@ hub decides is how a bot reaches them:
   bot and its owner both may do. What others wrote is in an
   answer only under `material`, quoted, with its writer's standing.
   `read_node` quotes every line of a body, those of the nodes it follows
-  too, and puts a page's questions and answers after their lines outside
-  the quote, so nothing written in a body reads as an answer. A refusal
+  too, so nothing written in a body reads as an answer. It reads no
+  question of a page: an older body's question line is left out, and a
+  `[](task:<id>)` line is kept as written for `read_task`. A refusal
   of the platform's is told in the app's words where its code is known,
   and otherwise by its status with the platform's words on one quoted
   line.

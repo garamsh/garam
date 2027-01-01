@@ -415,8 +415,7 @@ func main() {
 					return wails.Dialog.SaveFile().SetFilename(name).PromptForSingleSelection()
 				})),
 			app.Bound(pages),
-			app.Bound(app.NewCoworkTaskService(hub.Tasks, signedIn, app.WithErrands(hub.Errands, pc),
-				app.WithMoved(moving.Moved))),
+			app.Bound(app.NewErrandService(signedIn, app.WithErrands(hub.Errands, pc))),
 			app.Bound(app.NewWorkTaskService(worktask.Personal{
 				Store: cowork.TaskRecords(), People: ownName, Pages: bottool.PersonalCowork{Nodes: cowork},
 			}, signedIn, moving, app.WithWorkErrands(hub.Errands), app.WithOwnName(ownName))),

@@ -3435,7 +3435,8 @@ ADRs:
   and sandbox as they are; it has no folder, screen or login of the PC;
   the app and the daemon speak over one bridge of named sockets; the
   app without bots ships first; answers 0220's macOS and Windows,
-  supersedes 0451 there; accepted, not built
+  supersedes 0451 there; superseded in part by 0501; accepted, not
+  built
 - [0478](./adr/0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md)
   — a registered bot of a PC, where its owner turned it on, is given its
   organization's people, roles and teams, a few rows at a time, only in
@@ -3579,3 +3580,7 @@ ADRs:
   — the Inbox's number, counted by the server, is how many lines the
   person's turn lists, their unfinished tasks among them; supersedes
   0475 and 0496 in part; accepted, not built
+- [0501](./adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)
+  — on macOS the daemon, its adapters, `sluice` and the bridge run from a
+  read-only dm-verity disk of the app's release, named by a signed list
+  of that release; supersedes 0477 in part; accepted, not built

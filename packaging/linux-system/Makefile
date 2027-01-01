@@ -9,7 +9,11 @@ SOURCES ?= https://dl.garam.sh/garam/linux-system/sources
 OUT ?= out
 TEST_DISK ?= $(OUT)/test-disk.img
 
-.PHONY: build reproducible test-disk test test-boot check
+# The version the programs of a test say.
+VERSION ?= 0.0.0-dev
+ARCH ?= $(shell dpkg --print-architecture)
+
+.PHONY: build reproducible programs test-disk test test-boot check
 
 build:
 	sudo SOURCES=$(SOURCES) ./build.sh $(OUT) $(SNAPSHOT)
@@ -26,13 +30,23 @@ check:
 	./test/sources.sh
 	./test/plan.sh
 
+# The image of garam's programs, made twice to see that the same commit makes the same files, signed with
+# a key of the test's own and held to it by the code the app holds it with.
+programs:
+	rm -rf $(OUT)/programs $(OUT)/programs-again
+	./programs.sh $(OUT)/programs $(VERSION) $(ARCH)
+	./programs.sh $(OUT)/programs-again $(VERSION) $(ARCH)
+	diff -r $(OUT)/programs $(OUT)/programs-again
+	rm -rf $(OUT)/programs-again
+	./test/sign.sh $(OUT)/programs $(VERSION) $(ARCH)
+
 test-disk:
 	./test/make-disk.sh $(TEST_DISK)
 
-test: test-disk
-	./test/run.sh $(OUT)/macos $(TEST_DISK)
+test: test-disk programs
+	GARAM_PROGRAMS=$(abspath $(OUT)/programs) ./test/run.sh $(OUT)/macos $(TEST_DISK)
 
-test-boot:
+test-boot: programs
 	GARAM_TEST_BOOT_ONLY=1 ./test/make-disk.sh $(OUT)/boot-disk.img
-	GARAM_KEY=$$(od -A n -t x1 -v -N 64 /dev/urandom | tr -d ' \n') \
+	GARAM_PROGRAMS=$(abspath $(OUT)/programs) GARAM_KEY=$$(od -A n -t x1 -v -N 64 /dev/urandom | tr -d ' \n') \
 		GARAM_VM_ACCEL=tcg ./test/boot.sh pass $(OUT)/macos $(OUT)/boot-disk.img

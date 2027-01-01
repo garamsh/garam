@@ -22862,7 +22862,7 @@ type ClientInterface interface {
 	//
 	// Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
 	//
-	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -22873,7 +22873,7 @@ type ClientInterface interface {
 	//
 	// Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
 	//
-	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -35021,7 +35021,7 @@ func (c *Client) ListEmailDomains(ctx context.Context, org Org, params *ListEmai
 //
 // Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
 //
-// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 //
 // Takes any type of body and a specified content type.
 //
@@ -35042,7 +35042,7 @@ func (c *Client) ConnectEmailDomainWithBody(ctx context.Context, org Org, conten
 //
 // Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
 //
-// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -78925,7 +78925,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
 	//
-	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -78936,7 +78936,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
 	//
-	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+	// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -134915,7 +134915,7 @@ func (c *ClientWithResponses) ListEmailDomainsWithResponse(ctx context.Context, 
 //
 // Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
 //
-// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -134932,7 +134932,7 @@ func (c *ClientWithResponses) ConnectEmailDomainWithBodyWithResponse(ctx context
 //
 // Takes a person's session and no bot's token (ADR-0482 decision 4). The domain is `pending` until garam finds its value in the domain's DNS. With `receives` false it is connected for sending alone, and no record that takes email is asked for.
 //
-// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, or the deployment's room for pending ones, it is 409 `email.domain_limit`. A garam that has no email is 409 `email_unconfigured`.
+// The name is exactly this one, and nothing is given on the name above it or below. A name this organization has and has not ended is 409 `email.domain_state`. A name that is not a domain, or that garam sends its own email from, is 400 `email.domain_name`. One whose MX record is another service's, with `receives`, is 409 `email.domain_in_use`. Past the 5 domains not ended of an organization, 3 of them `pending`, 6 `pending` ones of a person, or the deployment's room for pending ones, it is 409 `email.domain_limit`. So is one past 20 connectings in an hour of an organization or of a person, or 200 of the deployment; a refused one counts, and one the mail service or the DNS failed to answer does not. A garam that has no email is 409 `email_unconfigured`.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

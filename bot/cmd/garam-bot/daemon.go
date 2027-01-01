@@ -21,6 +21,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/daemon/accounts"
 	"github.com/garamsh/garam/bot/internal/isolation"
 	"github.com/garamsh/garam/bot/internal/pcaddress"
+	"github.com/garamsh/garam/bot/internal/pcdisk"
 	"github.com/garamsh/garam/bot/pkg/containerworkspace"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -400,6 +401,8 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		return fmt.Errorf("start the place: %w", err)
 	}
 	cfg.sandbox.chosen = daemon.ChosenResources(svc)
+	// Before the host child runs, so that it is assigned no Bot where there is no room.
+	followDisk(ctx, pcdisk.FromEnvironment(), diskLook, svc.SetNoRoom)
 	cfg.progress()
 	// Before the socket, through which a Bot could be made: only the Bots the place already holds
 	// take the browser folders named after theirs.

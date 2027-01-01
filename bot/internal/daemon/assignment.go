@@ -44,7 +44,7 @@ type report struct {
 }
 
 // Assignment is what the host child runs: every Bot of the place that is not stopped (STOP-3,
-// STOP-6, ASSIGN-1, PLACE-1). The channel closes on the next change of the place.
+// STOP-6, ASSIGN-1, PLACE-1), and none while there is no room (SetNoRoom). The channel closes on the next change of the place.
 func (s *service) Assignment() (hosting.Assignment, <-chan struct{}) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -70,7 +70,7 @@ func (s *service) Assignment() (hosting.Assignment, <-chan struct{}) {
 // assignedLocked reports whether the host child is assigned the Bot name. s.mu is held.
 func (s *service) assignedLocked(name string) bool {
 	_, ok := s.objects[v1alpha1.KindBot+"/"+name]
-	return ok && s.stops[name] != stopDone
+	return ok && !s.noRoom && s.stops[name] != stopDone
 }
 
 // fileForm is the Bot as the host child takes it: without its status,
@@ -378,6 +378,8 @@ func (s *service) availableLocked(bot *declaration.Bot) metav1.Condition {
 	switch {
 	case s.stops[bot.Name] == stopDone:
 		condition.Reason, condition.Message = v1alpha1.ReasonStopped, "stopped through the daemon's local API"
+	case s.noRoom:
+		condition.Reason, condition.Message = v1alpha1.ReasonStopped, "stopped while this computer's disk is almost full"
 	case s.hostEnded:
 		condition.Reason, condition.Message = v1alpha1.ReasonStopped, "the host child stopped"
 		if s.hostReason != "" {

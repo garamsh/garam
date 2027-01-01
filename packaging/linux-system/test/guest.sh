@@ -26,9 +26,11 @@ tell() {
 		told="\"until\":${times% *},\"wall\":${times#* }"
 		printf '{%s,"networks":["192.168.0.4/24"]}\n' "$told" >/run/garam-pc/.addresses
 		printf '{%s,"total":17179869184,"available":8589934592}\n' "$told" >/run/garam-pc/.memory
-		chown garam:garam /run/garam-pc/.addresses /run/garam-pc/.memory
+		printf '{%s,"free":68719476736}\n' "$told" >/run/garam-pc/.disk
+		chown garam:garam /run/garam-pc/.addresses /run/garam-pc/.memory /run/garam-pc/.disk
 		mv /run/garam-pc/.addresses /run/garam-pc/pc-addresses
 		mv /run/garam-pc/.memory /run/garam-pc/pc-memory
+		mv /run/garam-pc/.disk /run/garam-pc/pc-disk
 		sleep 5
 	done
 }
@@ -91,13 +93,16 @@ except OSError as e:
 ')
 test "$refusal" = EACCES || fail "the account that runs the bots and port 477: $refusal"
 
-# What the PC tells reaches the daemon's unit and a runner's.
+# What the PC tells reaches the daemon's unit and a runner's, and what it
+# tells of its disk the daemon's alone.
 for unit in garam-bot-daemon.service garam-bot-runner@test.service; do
 	told=$(as_garam systemctl --user show -p Environment --value "$unit")
 	for variable in GARAM_PC_ADDRESSES=/run/garam-pc/pc-addresses GARAM_PC_MEMORY=/run/garam-pc/pc-memory; do
 		case " $told " in *" $variable "*) ;; *) fail "$unit lacks $variable" ;; esac
 	done
 done
+told=$(as_garam systemctl --user show -p Environment --value garam-bot-daemon.service)
+case " $told " in *" GARAM_PC_DISK=/run/garam-pc/pc-disk "*) ;; *) fail "the daemon lacks GARAM_PC_DISK" ;; esac
 # The user manager lets a unit of its own end in the time that unit has, and is not ended before it.
 manager=$(systemctl show -p TimeoutStopUSec --value user@1000.service)
 for unit in garam-bot-daemon.service garam-bot-runner@test.service; do

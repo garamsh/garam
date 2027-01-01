@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/netip"
 	"slices"
+	"sync"
 	"time"
 )
 
@@ -33,6 +34,14 @@ type Memory struct {
 	Available uint64 `json:"available"`
 }
 
+// Disk is the free room of the PC's disk that holds the Linux's, in
+// bytes.
+type Disk struct {
+	Free uint64 `json:"free"`
+	// Full has the Linux's daemon hold every bot stopped.
+	Full bool `json:"full"`
+}
+
 type addresses struct {
 	// Networks are the PC's addresses, each with its network's prefix
 	// length.
@@ -43,7 +52,7 @@ type addresses struct {
 type word struct {
 	// PC is the PC's time since 1970, in seconds.
 	PC float64 `json:"pc"`
-	// Told is a Memory or addresses.
+	// Told is a Memory, a Disk or addresses.
 	Told json.RawMessage `json:"told"`
 }
 
@@ -91,6 +100,20 @@ func (c clocks) stamp(name string, said []byte, asked time.Duration) ([]byte, er
 			until
 			Memory
 		}{to, m})
+	} else if name == PCDisk {
+		var d struct {
+			Free *uint64 `json:"free"`
+			Full bool    `json:"full"`
+		}
+		if err = strictly(content, &d); err == nil && d.Free == nil {
+			err = errors.New("it names no free room")
+		}
+		if err == nil {
+			stamped, _ = json.Marshal(struct {
+				until
+				Disk
+			}{to, Disk{Free: *d.Free, Full: d.Full}})
+		}
 	} else {
 		var a addresses
 		if err = strictly(content, &a); err == nil && a.Networks == nil {
@@ -135,7 +158,8 @@ var (
 )
 
 const (
-	// tellMemory is how often the memory is told, which always changes.
+	// tellMemory is how often the memory and the disk are told, which
+	// always change.
 	tellMemory = 5 * time.Second
 	// look is how often a change of the addresses is looked for.
 	look = time.Second
@@ -154,6 +178,8 @@ type Told struct {
 	// error, and none is left out in silence.
 	Addresses func(context.Context) ([]netip.Prefix, error)
 	Memory    func(context.Context) (Memory, error)
+	// Disk is nil where none is told.
+	Disk func(context.Context) (Disk, error)
 }
 
 // Tell tells the Linux t until ctx or the bridge ends: at once, again
@@ -175,9 +201,8 @@ func (b *Bridge) Tell(ctx context.Context, t Told) {
 		case <-ctx.Done():
 		}
 	}()
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
+	var done sync.WaitGroup
+	done.Go(func() {
 		keep(ctx, b, PCMemory, tellMemory, false, func(ctx context.Context) ([]byte, error) {
 			m, err := t.Memory(ctx)
 			if err != nil {
@@ -185,7 +210,18 @@ func (b *Bridge) Tell(ctx context.Context, t Told) {
 			}
 			return json.Marshal(m)
 		})
-	}()
+	})
+	if t.Disk != nil {
+		done.Go(func() {
+			keep(ctx, b, PCDisk, tellMemory, false, func(ctx context.Context) ([]byte, error) {
+				d, err := t.Disk(ctx)
+				if err != nil {
+					return nil, err
+				}
+				return json.Marshal(d)
+			})
+		})
+	}
 	keep(ctx, b, PCAddresses, tellAddresses, true, func(ctx context.Context) ([]byte, error) {
 		networks, err := t.Addresses(ctx)
 		if err != nil {
@@ -193,7 +229,7 @@ func (b *Bridge) Tell(ctx context.Context, t Told) {
 		}
 		return addressesOf(networks)
 	})
-	<-done
+	done.Wait()
 }
 
 // addressesOf is networks as the Linux takes them: an IPv4 address as one,

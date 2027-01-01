@@ -13,9 +13,8 @@ import type { Renderer } from "../files/registry";
 import type { CommentWord } from "../comments/words";
 import { DEFAULT_DESIGN, type Design } from "./design";
 import type { BlockType, Role } from "../port/model";
-import type { CommentPort, CoworkPort, TaskPort } from "../port/port";
+import type { CommentPort, CoworkPort, ReplyStore } from "../port/port";
 import type { PageTaskPort } from "../../page-tasks/port";
-import type { TaskWord } from "../task/words";
 import type { Word } from "./words";
 
 export type Lang = "ko" | "en";
@@ -37,11 +36,10 @@ export interface Team {
   members: string[];
 }
 
-// An app's tasks (ADR-0377): what they are read and written through, and
-// their words, which an app without them does not hold.
+// What an app keeps unsent of the answers to the person's bots, with the
+// errands of its tasks (ADR-0398).
 export interface TaskEnv {
-  port: TaskPort & Pick<CoworkPort, "getPage" | "listPages">;
-  t: (word: TaskWord, vars?: Record<string, string | number>) => string;
+  port: ReplyStore;
 }
 
 // The tasks of the core as a page shows and makes them (ADR-0475

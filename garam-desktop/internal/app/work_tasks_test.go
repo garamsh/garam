@@ -3,7 +3,6 @@ package app_test
 import (
 	"context"
 	"errors"
-	"net/http"
 	"path/filepath"
 	"testing"
 	"time"
@@ -12,7 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
-	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -68,49 +66,6 @@ func TestWorkTaskService_WritesNoPersonalTaskWhileThePagesAreWritten(t *testing.
 	list, err := s.List(t.Context(), false)
 	require.NoError(t, err)
 	assert.True(t, list.Moving)
-}
-
-func TestCoworkTaskService_WritesNoPersonalTaskOnceTheyHaveLeftThePages(t *testing.T) {
-	pages := ownTasks(t)
-	task, question := askedOfOwner(t, pages)
-	orgs := &orgTasks{}
-	s := app.NewCoworkTaskService(pages, orgs, app.WithMoved(moved(true)))
-	before, err := pages.Task(t.Context(), participant.OwnerID, task.Page)
-	require.NoError(t, err)
-
-	writes := map[string]func() error{
-		"create": func() error {
-			_, err := s.Create(t.Context(), "", document.TaskDraft{Title: "more"})
-			return err
-		},
-		"move": func() error {
-			_, err := s.Move(t.Context(), "", task.Page, document.TaskMoveDraft{Move: "start", Over: task.Last.ID})
-			return err
-		},
-		"defer": func() error {
-			return s.Defer(t.Context(), "", task.Page, time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC))
-		},
-		"resume": func() error { return s.Resume(t.Context(), "", task.Page) },
-		"answer": func() error {
-			_, err := s.Answer(t.Context(), "", task.Page, question, document.TaskAnswerDraft{Words: "a"})
-			return err
-		},
-		"withdraw": func() error {
-			_, err := s.Withdraw(t.Context(), "", task.Page, question)
-			return err
-		},
-		"read a notice": func() error { return s.ReadNotice(t.Context(), false, "n") },
-	}
-	for name, write := range writes {
-		var refused *document.Refused
-		require.ErrorAs(t, write(), &refused, name)
-		assert.Equal(t, http.StatusGone, refused.Status, name)
-		code, _, _ := errorx.CodeOf(refused.Err)
-		assert.Equal(t, "app.update_needed", code, name)
-	}
-	after, err := pages.Task(t.Context(), participant.OwnerID, task.Page)
-	require.NoError(t, err)
-	assert.Equal(t, before, after)
 }
 
 func TestWorkTaskService_ListsBothSpacesAndActsOnAPersonalTask(t *testing.T) {

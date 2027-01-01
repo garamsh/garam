@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "../../lib/class-names";
 import { Button } from "../../ui/button";
-import { TONE } from "../task/question";
+import type { ButtonKind } from "../port/model";
 import { ErrandFace, type ErrandFaceOf } from "./face";
 import { particles } from "./josa";
 import type {
@@ -13,6 +13,13 @@ import type {
   ErrandReader,
 } from "./model";
 import type { ErrandT } from "./words";
+
+const TONE: Record<ButtonKind, string> = {
+  primary:
+    "border-transparent dark:border-transparent bg-foreground text-background hover:bg-foreground/85 hover:text-background dark:bg-foreground dark:hover:bg-foreground/85",
+  default: "",
+  danger: "text-destructive hover:text-destructive",
+};
 
 const readerName = (reader: ErrandReader, t: ErrandT) => {
   if (reader.kind === "organization") return t("errand.read.organization");

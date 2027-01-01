@@ -1,17 +1,11 @@
 import type {
-  AnswerDraft,
   Block,
   Comment,
   CommentDraft,
   CommentList,
   Grant,
-  NewTask,
   Page,
-  Question,
   Role,
-  Task,
-  TaskDraft,
-  TaskMoveDraft,
   Value,
   Version,
   ViewSort,
@@ -67,41 +61,6 @@ export interface CommentPort extends ReplyStore {
   ): Promise<Comment>;
   // Goes to the page with the conversation a comment is in open.
   openComment(page: string, comment: string): void;
-}
-
-// What the screens of tasks (ADR-0377) reach. An app that has them gives
-// them all, in `CoworkEnv.tasks` too; one that does not draws no task.
-// A call garam refuses rejects with an Error that holds garam's `code`
-// beside its `status`. Every call ends: one that gets no answer in the
-// time the app gives it rejects with status 0, since a screen waits for
-// it with what was sent held shut.
-export interface TaskPort extends ReplyStore {
-  // The tasks the page's body names. One the person may not read is
-  // left out, and its line drawn as a page they may not open.
-  listPageTasks(page: string): Promise<Task[]>;
-  // Rejects with 400 `cowork.task` for a page that is no task.
-  getTask(page: string): Promise<Task>;
-  // Every question of the page's task, the first first, those answered
-  // and withdrawn included.
-  listQuestions(page: string): Promise<Question[]>;
-  createTask(task: NewTask): Promise<Task>;
-  moveTask(page: string, move: TaskMoveDraft): Promise<Task>;
-  // Rejects with QuestionSettled where the question has its answer or
-  // was withdrawn.
-  answerQuestion(
-    page: string,
-    question: string,
-    answer: AnswerDraft,
-  ): Promise<Task>;
-  withdrawQuestion(page: string, question: string): Promise<Task>;
-  // Goes to the task's page.
-  openTask(page: string): void;
-
-  // The tasks being written on a page: kept on this device, told to
-  // nobody and emptied as the person signs out.
-  readTaskDrafts(page: string): Promise<TaskDraft[]>;
-  keepTaskDraft(draft: TaskDraft): Promise<void>;
-  dropTaskDraft(id: string): Promise<void>;
 }
 
 // Another person in the open page: `id` tells their screens apart,
@@ -168,7 +127,7 @@ export interface DraftStore {
 // page has moved on from the version named). One that never reached it
 // rejects with status 0, or with the TypeError a fetch throws. A write
 // refused because the page already says so has the `code` NO_CHANGE.
-export interface CoworkPort extends Partial<TaskPort & CommentPort> {
+export interface CoworkPort extends Partial<CommentPort> {
   // Absent, unsaved writing is in memory alone.
   drafts?: DraftStore;
 
@@ -295,12 +254,3 @@ export const codeOf = (error: unknown): string | undefined =>
     : undefined;
 
 export const NO_CHANGE = "document.no_change";
-
-// An answer refused because the question has one already or was
-// withdrawn, with the question as it stands.
-export class QuestionSettled extends Error {
-  readonly status = 409;
-  constructor(readonly question: Question) {
-    super("the question was answered or withdrawn");
-  }
-}

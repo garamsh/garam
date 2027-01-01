@@ -9,15 +9,15 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/worktask"
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
 
 // An organization's tasks by garam's task operations (ADR-0475 decision
-// 21), read and moved as the signed-in person. The old Cowork
-// operations are in cowork_tasks.go: none of these falls back to them,
-// so an organization whose tasks are not moved answers these 503
+// 21), read and moved as the signed-in person. None of these falls back
+// to the old Cowork operations, so an organization whose tasks are not moved answers these 503
 // cowork.tasks_moving, as one being moved does.
 
 // listPages is how many pages of the person's tasks are read, of
@@ -367,3 +367,22 @@ func (c *Client) OrgWorkComment(ctx context.Context, org, id, comment, body stri
 	}
 	return nil
 }
+
+// worstReads joins how the organizations went on two pages of a list:
+// one that a page could not read stays unread.
+func worstReads(was, now []document.OrgRead) []document.OrgRead {
+	out := slices.Clone(was)
+	for _, one := range now {
+		i := slices.IndexFunc(out, func(o document.OrgRead) bool { return o.Org == one.Org })
+		switch {
+		case i < 0:
+			out = append(out, one)
+		case one.State != orgRead:
+			out[i] = one
+		}
+	}
+	return out
+}
+
+// orgRead is the state of an organization that was read.
+const orgRead = "read"

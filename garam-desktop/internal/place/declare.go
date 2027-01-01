@@ -801,27 +801,10 @@ func (c *Client) DeleteNow(ctx context.Context, name string) error {
 	return c.deleteNow(ctx, name, nil)
 }
 
-// DeleteErrandBot is DeleteNow for the Bot of an errand, whose folders
-// and conversations are removed for good: they are no record of the
-// owner's, so none goes to the trash or stays to be listed. A daemon
-// that removes no folders keeps them. A Bot that does no errand is
-// ErrOwnerConflict.
+// DeleteErrandBot is DeleteSide for the Bot of an errand. A Bot that
+// does no errand is ErrOwnerConflict.
 func (c *Client) DeleteErrandBot(ctx context.Context, name string) error {
-	bot, err := c.Describe(ctx, name)
-	if errors.Is(err, ErrNotFound) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if bot.object.Annotations[annotationErrand] == "" {
-		return ErrOwnerConflict
-	}
-	removal, err := c.errandRemoval(ctx)
-	if err != nil {
-		return err
-	}
-	return c.deleteNow(ctx, name, removal)
+	return c.deleteSide(ctx, name, func(kind SideKind) bool { return kind == SideErrand })
 }
 
 // DeleteIdleErrandBot is DeleteErrandBot for a Bot that has idled since
@@ -841,13 +824,13 @@ func (c *Client) DeleteIdleErrandBot(ctx context.Context, name string, before ti
 	if err != nil {
 		return err
 	}
-	if bot.object.Annotations[annotationErrand] == "" {
+	if bot.sideKind() != SideErrand {
 		return ErrOwnerConflict
 	}
 	if bot.Stopping || !idleSince(bot.Stopped, bot.object.Annotations, before) {
 		return nil
 	}
-	removal, err := c.errandRemoval(ctx)
+	removal, err := c.sideRemoval(ctx)
 	if err != nil {
 		return err
 	}
@@ -856,18 +839,6 @@ func (c *Client) DeleteIdleErrandBot(ctx context.Context, name string, before ti
 		return nil
 	}
 	return err
-}
-
-// errandRemoval is what goes of an errand's Bot's folders, nil where the
-// daemon removes none.
-func (c *Client) errandRemoval(ctx context.Context) (*FolderRemoval, error) {
-	switch err := c.requires(ctx, foldersSince); {
-	case errors.Is(err, ErrUnsupported):
-		return nil, nil
-	case err != nil:
-		return nil, err
-	}
-	return &FolderRemoval{Conversations: true, Permanent: true}, nil
 }
 
 // DeleteWithChat is DeleteNow that runs chat right before the Bot goes,

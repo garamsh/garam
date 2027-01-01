@@ -26899,9 +26899,10 @@ components:
           type: integer
           minimum: 0
           description: >-
-            Apps the organization installed, its own and the connector of
-            its clusters among them. Absent from a server that does not
-            count them.
+            Apps installed in the organization, as `listInstallations`
+            lists them: those garam installs in every organization and
+            the connector of its clusters are among them. Absent from a
+            server that does not count them.
         instances:
           type: integer
           minimum: 0

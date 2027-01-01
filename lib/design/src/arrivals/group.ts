@@ -74,7 +74,8 @@ export function sectionsOf(
   const own = ownOf(read);
   // A row put off is not waiting until its time.
   const waits = (group: Group) =>
-    own.has(thingOf(headOf(group).link)) || group.rows.some(asks);
+    own.has(thingOf(headOf(group).link)) ||
+    group.rows.some((row) => row.turn && !row.outcome && !putOff(row));
   const yours: Turn[] = groups.filter(waits).map((group) => ({
     key: group.key,
     at: group.rows[group.rows.length - 1].at,
@@ -89,10 +90,6 @@ export function sectionsOf(
     news: groups.filter((group) => !waits(group)),
   };
 }
-
-// A row that waits for the reader: theirs to act on, neither ended nor
-// put off.
-const asks = (row: InboxRow) => row.turn && !row.outcome && !putOff(row);
 
 // The reader's tasks by link, but for one they put off.
 function ownOf({ rows, mine }: Pick<InboxRead, "rows" | "mine">) {
@@ -121,7 +118,8 @@ export function yoursCount(
     garam +
     sectionsOf(read).yours.filter(
       ({ group, task }) =>
-        !task?.space && !group?.rows.some((row) => !here(row) && asks(row)),
+        !task?.space &&
+        !group?.rows.some((row) => !here(row) && row.turn && !putOff(row)),
     ).length
   );
 }

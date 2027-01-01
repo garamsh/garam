@@ -140,6 +140,13 @@ func (s *service) List(ctx context.Context) ([]Connector, error) {
 		if len(asking) > 0 {
 			kept[i].Asking = asking
 		}
+		off, err := s.repository.KeptFromWorkers(ctx, c.ID)
+		if err != nil {
+			return nil, err
+		}
+		if len(off) > 0 {
+			kept[i].KeptFromWorkers = off
+		}
 		for _, bot := range kept[i].Bots {
 			answer, err := s.grants.Check(ctx, bot, permission.ActionToolCall, c.ID, permission.About{})
 			if err != nil {

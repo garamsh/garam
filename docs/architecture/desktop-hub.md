@@ -624,6 +624,15 @@ The app around them is [desktop-app.md](./desktop-app.md).
   and nothing falls back to a file. A token goes only to an `https`
   server, and a URL holding a user, a password, a query or a fragment
   is refused.
+- Each HTTP secret and connector a bot is given, and each connection of
+  its organization, has a switch, "Give to workers too" (ADR-0505
+  decision 15): whether the bot may pick it for a worker of its own. It
+  is on at first, and `hub.db` keeps only those turned off
+  (`bot_worker_items`). The database drops that row with the grant, so a
+  secret or connector given again starts on. A connection has no grant
+  on this PC, so its switch stays as it was set. A model key has no
+  switch. `internal/app/` binds reading and setting it; no screen sets it
+  yet.
 - The bots given a connector are the `tool.call` grants on its
   identifier, which `internal/permission/` now also takes back.
   Removing a connector deletes its keyring entry, then closes every

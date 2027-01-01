@@ -27,7 +27,7 @@ func TestForgetGrants_TakesBackInTheHubWithNoLinuxToAsk(t *testing.T) {
 	require.Len(t, listed, 2)
 	for _, s := range listed {
 		if s.ID == web.ID {
-			assert.Equal(t, []secret.Use{{Bot: "bob"}}, s.Uses)
+			assert.Equal(t, []secret.Use{{Bot: "bob", ForWorkers: &onForWorkers}}, s.Uses)
 		} else {
 			assert.Empty(t, s.Uses)
 		}

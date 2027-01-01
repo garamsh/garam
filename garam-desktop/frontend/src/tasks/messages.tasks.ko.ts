@@ -1,6 +1,8 @@
 import type { tasksEn } from "./messages.tasks.en";
 
 export const tasksKo: Record<keyof typeof tasksEn, string> = {
+  "assign.leftOut":
+    "Claude Code나 Codex로 일하는 봇만 조직의 일을 맡을 수 있습니다",
   "taskPages.title": "태스크",
   "taskPages.new": "새 태스크",
   "taskPages.open": "열린 태스크",
@@ -46,6 +48,7 @@ export const tasksKo: Record<keyof typeof tasksEn, string> = {
   "taskPages.delete.ask": "이 태스크를 삭제할까요?",
   "taskPages.delete.about": "댓글과 질문도 함께 사라지고 되돌릴 수 없습니다.",
   "taskPages.give": "내 봇에게 맡기기",
+  "taskPages.assign.change": "담당 바꾸기",
   "taskPages.give.none": "맡길 수 있는 봇이 없습니다",
   "taskPages.crumbs": "위치",
   "taskPages.unreadable": "내용을 읽지 못했습니다",

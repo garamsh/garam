@@ -247,6 +247,29 @@ describe("what stands of an errand", () => {
     expect(restart).toHaveBeenCalled();
   });
 
+  it("leads the owner of a held one to the sign-in it waits for", async () => {
+    const open = vi.fn();
+    const signIn = { label: "sign in", open };
+    const waiting: Errand = { ...errand, state: "waiting" };
+    const line = (mine: boolean, why?: string) => (
+      <ErrandLine
+        errand={waiting}
+        mine={mine}
+        why={why}
+        signIn={signIn}
+        face={face}
+        t={t}
+      />
+    );
+    const { rerender } = render(line(true, "Signed out"));
+    await press("sign in");
+    expect(open).toHaveBeenCalled();
+    rerender(line(true));
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(line(false, "Signed out"));
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("offers a waiting one no button but that of its paused bot", () => {
     const waiting: Errand = { ...errand, state: "waiting" };
     render(<ErrandLine errand={waiting} mine why="Off" face={face} t={t} />);

@@ -118,7 +118,7 @@ func (s *service) unallowed(ctx context.Context, c Call) (Answer, bool) {
 		allowed = s.allowedOfBefore(ctx, c)
 	}
 	if !allowed {
-		return failed(c.Name + " is not on the allow list of the automation that gave this task."), true
+		return failed(hubtool.NotAllowed(c.Name)), true
 	}
 	return Answer{}, false
 }

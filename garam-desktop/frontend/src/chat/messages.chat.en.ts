@@ -1,6 +1,9 @@
 // The words of Chat, its dialogs and what waits for the owner, in
 // English. Merged into `en` in messages.en.ts.
+import { workersEn } from "./messages.workers.en";
+
 export const chatEn = {
+  ...workersEn,
   "chat.list": "Chat list",
   "chat.new": "New chat",
   "chat.noMatch": "No bot matches",

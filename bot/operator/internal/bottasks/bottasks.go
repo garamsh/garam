@@ -70,6 +70,9 @@ type Config struct {
 	HTTP  *http.Client
 	// Stands is whether a run of the bot of uid stands, asked before each use of a connection of the organization's.
 	Stands func(ctx context.Context, uid, run string) bool
+	// Allow is what a run of the bot of uid may use of these tools, asked before each of them, and nil where nothing
+	// bounds it. Its error is garam saying nothing of it, or runstate.ErrOver of a run that stands no more.
+	Allow func(ctx context.Context, uid, run string) (*hubtool.Allow, error)
 	// Now is the clock and Random the source of the key and of each proof's jti. Nil is time.Now and
 	// crypto/rand.
 	Now    func() time.Time
@@ -199,9 +202,9 @@ func (s *Service) took(bot, id string) {
 
 // NewService returns the Service under cfg, with a key made now.
 func NewService(cfg Config) (*Service, error) {
-	if cfg.Bots == nil || cfg.Delegation == nil || cfg.Garam == "" || cfg.HTTP == nil || cfg.Stands == nil {
+	if cfg.Bots == nil || cfg.Delegation == nil || cfg.Garam == "" || cfg.HTTP == nil || cfg.Stands == nil || cfg.Allow == nil {
 		return nil, errors.New("the garam tools need the bots, the delegation, garam's identifier, an HTTP client and " +
-			"what says whether a run stands")
+			"what says whether a run stands and what it may use")
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now

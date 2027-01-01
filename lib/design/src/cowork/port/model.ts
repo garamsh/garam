@@ -64,8 +64,11 @@ export type BlockType =
   | "quote"
   | "divider"
   | "page"
-  // Where a question of the page's task is drawn; `ref` names it.
+  // A question's line of an older body, which draws nothing and is kept
+  // (ADR-0475 decision 8).
   | "question"
+  // A task of the base where the body names one; `ref` is its ID.
+  | "task"
   | "bot"
   | "canvas"
   | "table"
@@ -94,7 +97,7 @@ export interface Block {
   // line says the same.
   source?: { markdown: string; place: number };
   checked?: boolean;
-  // A page block's page, or a question block's question.
+  // A page block's page, a task block's task, or a question block's.
   ref?: string;
   // Set on a page block whose page is a task: its title is not written
   // in the body, whose readers may not all read the task (ADR-0377).

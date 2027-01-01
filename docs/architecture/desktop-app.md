@@ -41,7 +41,7 @@ system's web view, with a TypeScript and React front end that uses
 The page's files are in folders by subject, one level deep, under
 `frontend/src/`: `core/` (what calls the Go core for more than one
 subject), `chat/`, `far/` (the bots of the owner's other PCs), `inbox/`,
-`cowork/`, `bots/`, `teams/`, `orgs/`,
+`cowork/`, `linux/` (the screens of the Linux bots work in on a Mac), `bots/`, `teams/`, `orgs/`,
 `settings/`, `skills/`, `store/`, `auth/` (the account and the engines'
 sign-ins), `computer/` (this PC, its daemon and the app's updates),
 `menu/`, `components/`, `lib/` and `testing/`. At the bottom is what
@@ -278,6 +278,13 @@ an organization's task made from a message only this PC keeps, which
 names none. A personal task is found again by its `origin`; for an
 organization's, this PC keeps the message and the task's ID, never a
 title, and one it could not keep is said.
+A page makes a task in the same window, from `/task`, from selected
+words and from a comment, with the page as a link and the place as the
+`origin`, `page/<page>` or `comment/<page>/<comment>`. The body holds a
+line that names the task by its ID alone, and "Tasks of this document"
+under it lists the tasks that link the page and that the reader is in.
+A line and a row open the task's screen; a line whose task the reader
+may not read says that alone. No body holds a question.
 An automation's form, on This computer and on a bot's profile, has "When a
 request comes in" beside its schedules
 ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)):
@@ -420,11 +427,7 @@ A space's tasks reach the shared screens through one port of the core's,
 of one shape for both spaces: the personal tasks from this PC's pages, an
 organization's through the public API, each call ended within a bound
 time and answered with status 0 past it, when the call is cancelled, and
-a refusal with the status and code the server gave. A task asked for that
-got no answer may have been made, and its draft says so, kept as sent
-before the call goes. A page under the draft's page that was made as the
-draft says and that no line names is taken as its task, looked for as the
-page is opened and before it is sent again. A page search
+a refusal with the status and code the server gave. A page search
 leaves tasks out, and a listing without tasks leaves out the pages under
 them too. A task and a reply not yet sent, and the cards of a chat, are
 kept on this PC by organization, sealed as the personal Cowork's pages
@@ -1772,6 +1775,17 @@ developer-mode on|off` under a polkit action of its own, which asks
   and an app that is opened meanwhile waits for it to be gone before it
   opens another, showing the Linux as starting. A setup that is cancelled
   or an app that quits while a holder is being opened has that holder end.
+- **One value says where bots work.** The page hides what is of this
+  PC's own daemon (its start, its update, the notice of one that went
+  back, the isolation switch of an earlier version and the opening of a
+  bot's folders) where bots work in a space apart, and never by the
+  operating system. A Mac that can hold the Linux and holds none is set
+  up where the first bot is named and where bots are listed, and in
+  Settings, where the start at log-in, the sign-ins put aside and the
+  removal of everything are too. A download goes on as the person moves
+  between screens. A removal cut short goes on at the app's next start,
+  and while one runs its screens offer nothing else, or try again what
+  it left.
 - **Decided, not built:** macOS has a signed and notarized app in a disk
   image, which updates itself, and Windows an MSIX package in the
   Microsoft Store, which updates it. Neither carries the Linux bots work

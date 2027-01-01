@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"net/http/httptest"
+	"net/url"
+	"strconv"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,6 +30,8 @@ const newTask = "7b0c6c1e-2f63-4a55-9a3d-4c2f9c6b1a10"
 type workAPI struct {
 	signIn shopAPI
 	asked  []string
+	// queried is the queries of the lists of acme's tasks.
+	queried []url.Values
 	// endless answers a next page of the questions every time.
 	endless bool
 	// assignee, where given, is the assignee of task "a" in the list.
@@ -147,6 +151,17 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/v1/orgs/acme/links/preview":
 		answer(http.StatusOK, map[string]any{"previews": []any{
 			map[string]any{"link": "page:acme/d", "state": "read", "kind": "page", "title": "Draft"}}})
+	case path == "/v1/orgs/acme/tasks" && r.Method == http.MethodGet:
+		a.queried = append(a.queried, r.URL.Query())
+		out := map[string]any{"tasks": []any{workTask("b")}}
+		if first {
+			one := workTask("a")
+			if a.assignee != "" {
+				one["assignee"] = map[string]any{"id": a.assignee, "name": "Me", "bot": false}
+			}
+			out["tasks"], out["nextPageToken"] = []any{one}, "a"
+		}
+		answer(http.StatusOK, out)
 	case path == "/v1/orgs/acme/tasks" && r.Method == http.MethodPost:
 		out := workTask("n")
 		if a.unshared {
@@ -475,4 +490,48 @@ func TestOrgLists_NameAnOrganizationBeingMovedWhereNoneWasRead(t *testing.T) {
 
 	_, err = c.OrgWorkList(t.Context(), "dune", false)
 	require.Error(t, err)
+}
+
+func TestOrgWorkLinking_AsksByThePagesLinkAndReadsEveryPage(t *testing.T) {
+	api := &workAPI{}
+	client := api.client(t)
+	me, err := client.Person()
+	require.NoError(t, err)
+	api.assignee = me
+
+	got, err := client.OrgWorkLinking(t.Context(), "acme", "d")
+
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.True(t, got[0].Mine)
+	assert.False(t, got[1].Mine)
+	require.Len(t, api.queried, 2)
+	assert.Equal(t, "grn:acme/iam/document/d", api.queried[0].Get("link"))
+	assert.Empty(t, api.queried[0]["id"])
+}
+
+func TestOrgWorkByIDs_AsksAHundredAtATime(t *testing.T) {
+	api := &workAPI{}
+	client := api.client(t)
+	ids := make([]string, 101)
+	for i := range ids {
+		ids[i] = strconv.Itoa(i)
+	}
+
+	_, err := client.OrgWorkByIDs(t.Context(), "acme", ids)
+
+	require.NoError(t, err)
+	require.Len(t, api.queried, 4, "two lists of two pages")
+	assert.Len(t, api.queried[0]["id"], 100)
+	assert.Equal(t, []string{"100"}, api.queried[2]["id"])
+}
+
+func TestOrgWorkLinking_SaysAnOrganizationIsBeingMoved(t *testing.T) {
+	client := (&workAPI{}).client(t)
+
+	_, err := client.OrgWorkLinking(t.Context(), "cove", "d")
+
+	require.Error(t, err)
+	code, _, _ := errorx.CodeOf(err)
+	assert.Equal(t, "cowork.tasks_moving", code)
 }

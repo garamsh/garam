@@ -254,13 +254,24 @@ func (p *Provider) outOfView(name string, open bool) string {
 
 // MissingPrograms answers those of harness's programs that a workspace
 // finds no command of, none where the place names the engine's own
-// program (Engine.Command).
+// program (Engine.Command). The one the adapter starts is missing too
+// where it links to a file the workspace does not see (outOfView). What
+// runs Claude Code and a sign-in of Codex is given such a file.
 func (p *Provider) MissingPrograms(harness string) []string {
 	if e, ok := p.cfg.Engines[harness]; ok && len(e.Command) > 0 {
 		return nil
 	}
 
-	return engineprograms.Missing(harness, p.searchPath(), "")
+	missing := engineprograms.Missing(harness, p.searchPath(), "")
+	programs := engineprograms.Of(harness)
+	if harness == ClaudeHarness || len(programs) == 0 {
+		return missing
+	}
+	if starts := programs[len(programs)-1]; p.outOfView(starts, false) != "" {
+		missing = append(missing, starts)
+	}
+
+	return missing
 }
 
 // searchPath is the host's paths a workspace looks its commands up on.

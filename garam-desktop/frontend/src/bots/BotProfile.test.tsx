@@ -12,6 +12,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "../App";
+import { PlatformContext } from "../lib/platform";
 import { BotProfile } from "./BotProfile";
 import { toMenu, toTeamsList } from "../testing/shellTesting";
 import { LanguageProvider } from "../i18n";
@@ -689,6 +690,26 @@ test("is where it was left on the bot's page, and keeps an unsaved edit", async 
   ).toBe("true");
 });
 
+test("Access names the bot as people do", async () => {
+  const core = {
+    ...fake(busy),
+    participants: async () => [
+      {
+        id: "reviewer",
+        kind: "bot",
+        name: "reviewer Rita",
+        role: "",
+        look: "",
+      },
+    ],
+  };
+  await openBot(core as never);
+  await settings("Access");
+  await screen.findByRole("heading", {
+    name: "Allowed to reach reviewer Rita",
+  });
+});
+
 test("Chat on the bot's page opens the chat with the bot, not a chat in Bots", async () => {
   const core = {
     ...fake(busy),
@@ -988,6 +1009,27 @@ test("opens the bot's folders from the delete dialog", async () => {
 
   expect(core.openBotFolders).toHaveBeenCalledWith("reviewer");
   expect(core.deleteBot).not.toHaveBeenCalled();
+});
+
+test("offers no folders to open where bots work apart", async () => {
+  const core = fake(busy);
+  render(
+    <PlatformContext
+      value={{ os: "darwin", botsHere: true, noBots: "", botsApart: true }}
+    >
+      <App core={core} />
+    </PlatformContext>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "My bots" }));
+  fireEvent.click(
+    within(await screen.findByRole("table")).getByRole("button", {
+      name: /^reviewer/,
+    }),
+  );
+  await choose("Delete…");
+
+  await screen.findByRole("button", { name: "Delete" });
+  expect(screen.queryByRole("button", { name: "Open folder" })).toBeNull();
 });
 
 test("Delete on a bot's row asks in that bot's profile", async () => {

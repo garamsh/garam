@@ -16,6 +16,7 @@ import {
   RegisteredBotService,
   ScreenService,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import { linux, type LinuxPort } from "./linux";
 import type * as app from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as engine from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/engine";
 import type * as place from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
@@ -427,6 +428,7 @@ const calls = {
   // Opens a link in the system's browser, never in the app's window.
   openLink: (url: string): void | Promise<unknown> => Browser.OpenURL(url),
   // What this computer runs.
+  linux,
   platform: async () => await PlatformService.Platform(),
   onPlatformChanged: (changed: () => void) =>
     Events.On(PLATFORM_CHANGED, () => changed()),
@@ -437,8 +439,10 @@ export const core = countWrites(calls, NOT_WRITES);
 
 export type Core = Omit<
   typeof calls,
-  "accountSwitching" | "clouds" | "platform" | "onPlatformChanged"
+  "accountSwitching" | "clouds" | "linux" | "platform" | "onPlatformChanged"
 > & {
+  // Absent where this computer keeps no separate space for bots.
+  linux?: LinuxPort;
   // Absent where the app moves no bot between accounts.
   accountSwitching?: AccountSwitching;
   clouds?: Clouds;

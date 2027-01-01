@@ -78,5 +78,5 @@ export type Word =
   | "taskPages.share.yes"
   | "taskPages.share.no"
   | "taskPages.ofPage"
-  | "taskPages.openTask"
+  | "taskPages.unreadableTask"
   | "taskPages.ownSpace";

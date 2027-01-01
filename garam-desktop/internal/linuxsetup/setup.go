@@ -71,6 +71,12 @@ type Status struct {
 	// while the list of the system did not come.
 	Download int64 `json:"download"`
 	Need     int64 `json:"need"`
+	// More is the room that is to be made where a set-up failed for Space.
+	More int64 `json:"more"`
+	// Stuck says of Removing that it ended with something left, and Left
+	// names the bots that are. It goes on when RemoveAll is asked again.
+	Stuck bool     `json:"stuck"`
+	Left  []string `json:"left"`
 }
 
 // Systems are garam's Linux as it lies on this PC
@@ -142,10 +148,16 @@ type Setup struct {
 	// nothing is set up meanwhile.
 	changing bool
 	reason   Reason
+	// more is what Status says of a set-up without room.
+	more int64
+	// removal says that RemoveAll runs, and removed how the last one that
+	// failed did.
+	removal bool
+	removed error
 	// listed says that the list of the system came, for what NotReady says.
 	listed bool
-	// stuck says what NotEnded does.
-	stuck bool
+	// notEnded says what NotEnded does.
+	notEnded bool
 
 	// login is held while the login item is told what to do, which is not
 	// what ends a set-up (alone).
@@ -160,7 +172,7 @@ type Setup struct {
 func (s *Setup) SetStuck(stuck bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.stuck = stuck
+	s.notEnded = stuck
 }
 
 // startWithin is how long a holder that was started may take to be there
@@ -178,7 +190,7 @@ func (s *Setup) SetUp(ctx context.Context) {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
-	s.working, s.done, s.reason, s.bringing = cancel, done, "", true
+	s.working, s.done, s.reason, s.more, s.bringing = cancel, done, "", 0, true
 	go func() {
 		defer close(done)
 		defer cancel()
@@ -333,6 +345,9 @@ func (s *Setup) room() error {
 		return err
 	}
 	if free < need {
+		s.mu.Lock()
+		s.more = need - free
+		s.mu.Unlock()
 		return errRoom
 	}
 	return nil
@@ -413,12 +428,23 @@ func (s *Setup) Cancel() {
 // Status is how far garam's Linux is now.
 func (s *Setup) Status(ctx context.Context) Status {
 	s.mu.Lock()
-	working, bringing, reason, stuck := s.working != nil, s.bringing, s.reason, s.stuck
+	working, bringing, reason, more, notEnded := s.working != nil, s.bringing, s.reason, s.more, s.notEnded
+	removal, removed := s.removal, s.removed
 	s.mu.Unlock()
 	switch {
-	case s.Files.removing():
-		return Status{State: Removing}
-	case stuck:
+	// One that could not even keep that it began, as on a full disk, is
+	// said all the same.
+	case s.Files.removing() || !removal && removed != nil:
+		status := Status{State: Removing}
+		if !removal && removed != nil {
+			status.Stuck = true
+			var left interface{ Left() []string }
+			if errors.As(removed, &left) {
+				status.Left = left.Left()
+			}
+		}
+		return status
+	case notEnded:
 		return Status{State: Failed, Reason: NotEnded}
 	case bringing:
 		// Until there is a list, nothing is known of how much is to come.
@@ -438,7 +464,7 @@ func (s *Setup) Status(ctx context.Context) Status {
 	case working:
 		return Status{State: Starting}
 	case reason != "":
-		return Status{State: Failed, Reason: reason}
+		return Status{State: Failed, Reason: reason, More: more}
 	}
 	if why := s.Holding.Why(); why != holder.WhyNone {
 		return Status{State: Failed, Reason: Reason(why)}

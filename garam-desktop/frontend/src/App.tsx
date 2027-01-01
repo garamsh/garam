@@ -60,6 +60,7 @@ import { SeatLinkDialog } from "./inbox/SeatLinkDialog";
 import { OrgBots } from "./bots/OrgBots";
 import { OrgHome } from "./orgs/OrgHome";
 import { OrgPeople } from "./orgs/OrgPeople";
+import { PageTasksFrame } from "./tasks/PageTasksFrame";
 import { TasksPage } from "./tasks/TasksPage";
 import { Teams, type TeamsPart } from "./teams/Teams";
 import { HeldFor } from "@garam/design/hooks/use-held";
@@ -113,7 +114,8 @@ import { useStored } from "./lib/stored";
 import { usePlaces } from "./menu/places";
 
 import { useFormat, useT } from "./i18n";
-import { useBotsHere } from "./lib/platform";
+import { useBotsHere, usePlatform } from "./lib/platform";
+import { SetupBots } from "./linux/SetupBots";
 import { useSession } from "./auth/useSession";
 import { useOrganizations } from "./orgs/useOrganizations";
 import { useBotList } from "./bots/useBotList";
@@ -178,6 +180,7 @@ function Screens({ core }: { core: Core }) {
   const t = useT();
   const remote = useRemoteOffered(core.remote);
   const botsHere = useBotsHere();
+  const notSetUp = usePlatform().noBots === "notSetUp";
   const fars = useContext(FarsContext);
   const format = useFormat();
   const due = useDue();
@@ -354,6 +357,11 @@ function Screens({ core }: { core: Core }) {
     // of another PC or an organization, else the person's own documents.
     if (!botsHere) {
       if (!fars.pcs) return;
+      // A Mac with no bot anywhere begins where one is set up.
+      if (notSetUp && !fars.pcs.length && !looks.size) {
+        setView("first");
+        return;
+      }
       if (fars.pcs.length || looks.size) {
         setAt(org?.id);
         setView("chat");
@@ -376,7 +384,17 @@ function Screens({ core }: { core: Core }) {
     }
     // Unread participants leave no telling that there is no bot.
     else setView(hub ? "first" : "bots");
-  }, [view, state.read, state.blocked, hub, looks, org, fars.pcs, botsHere]);
+  }, [
+    view,
+    state.read,
+    state.blocked,
+    hub,
+    looks,
+    org,
+    fars.pcs,
+    botsHere,
+    notSetUp,
+  ]);
 
   // Back and Forward, which walk the screens shown. What a click or the
   // search had opened goes, as it does on leaving for another screen.
@@ -1089,6 +1107,8 @@ function Screens({ core }: { core: Core }) {
                       }}
                       back={() => setSigningIn(false)}
                     />
+                  ) : shown === "first" && notSetUp && core.linux ? (
+                    <SetupBots port={core.linux} />
                   ) : shown === "first" ? (
                     <FirstBot
                       core={core}
@@ -1197,6 +1217,17 @@ function Screens({ core }: { core: Core }) {
                       openLink={core.openLink}
                       offerViews={offerViews}
                       offerCommands={offerCommands}
+                      taskFrame={(of) => (
+                        <PageTasksFrame
+                          {...of}
+                          open={(org, task) =>
+                            enter(screenOf("tasks", org || screenOrg?.id), {
+                              drill: true,
+                              task,
+                            })
+                          }
+                        />
+                      )}
                       account={person?.id}
                       accountFailure={
                         personFailure && t("shell.readPersonFailed")

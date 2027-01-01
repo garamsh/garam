@@ -217,3 +217,50 @@ func (s *Service) List(ctx context.Context, bot, chat string) ([]Worker, error) 
 	}
 	return of, nil
 }
+
+// Holds says whether sideBot is a worker's Bot.
+func (s *Service) Holds(ctx context.Context, sideBot string) (bool, error) {
+	_, found, err := s.repository.BySideBot(ctx, sideBot)
+	return found, err
+}
+
+// InTurn answers the worker whose Bot sideBot is, where turn is the turn
+// it has in hand, and else ErrState.
+func (s *Service) InTurn(ctx context.Context, sideBot, turn string) (Worker, error) {
+	w, found, err := s.repository.BySideBot(ctx, sideBot)
+	if err != nil {
+		return Worker{}, err
+	}
+	if !found {
+		return Worker{}, ErrUnknown
+	}
+	turns, err := s.repository.Turns(ctx, w.ID)
+	if err != nil {
+		return Worker{}, err
+	}
+	for _, t := range turns {
+		if t.ID == turn && t.State == TurnGiven {
+			return w, nil
+		}
+	}
+	return Worker{}, errorx.Wrap(ErrState, "the worker has no such turn in hand")
+}
+
+// Ask keeps a question of the worker's turn in hand to its lead. The
+// worker stands as asking once the turn ends.
+func (s *Service) Ask(ctx context.Context, sideBot, turn, question string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	w, err := s.InTurn(ctx, sideBot, turn)
+	if err != nil {
+		return err
+	}
+	return s.repository.Ask(ctx, Question{ID: drawn("q"), Worker: w.ID, Turn: turn, Text: question, Asked: s.now()})
+}
+
+// Mark adds marks of outside words to the worker's. None is taken away.
+func (s *Service) Mark(ctx context.Context, id string, marks message.Marks) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.repository.Mark(ctx, id, marks)
+}

@@ -174,8 +174,19 @@ func (s *service) marksOf(ctx context.Context, outside bool, items []string) (me
 }
 
 func (s *service) mark(ctx context.Context, c Call, marks message.Marks) error {
+	return s.markFrom(ctx, c, marks, "")
+}
+
+// markFrom is mark of words that come from the worker from, empty for
+// those of anything else, which the hub of workers is told first.
+func (s *service) markFrom(ctx context.Context, c Call, marks message.Marks, from string) error {
 	if marks == 0 {
 		return nil
+	}
+	if s.workers != nil {
+		if err := s.workers.Turns.TookMarks(ctx, c.Bot, c.Task, from); err != nil {
+			return fmt.Errorf("keep where the turn's marks come from: %w", err)
+		}
 	}
 	if err := s.messages.MarkTurn(ctx, c.Bot, c.Task, marks); err != nil {
 		return fmt.Errorf("mark the turn: %w", err)

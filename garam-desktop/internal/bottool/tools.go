@@ -271,6 +271,11 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		value, err = s.listWaits(ctx, c)
 	case CancelWait:
 		value, err = s.cancelWait(ctx, c)
+	case StartWorker, ListWorkers, ReadWorker, TellWorker, StopWorker, DismissWorker:
+		if s.workers == nil {
+			return failed(fmt.Sprintf("the hub serves no tool %q", c.Name))
+		}
+		value, err = s.callWorkers(ctx, c)
 	case ListSecrets:
 		value, err = s.listSecrets(ctx, c)
 	case SendWithSecret:

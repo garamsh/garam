@@ -76,11 +76,23 @@ type Outside interface {
 	Admit(ctx context.Context, bot, task, name string) (owner string, confined bool, err error)
 }
 
+// Workers answers the calls of workers' Bots, which have ask_lead and the
+// tools of the connectors they were given, and none of the hub's.
+// *bottool.WorkerSide is it.
+type Workers interface {
+	Holds(ctx context.Context, bot string) (bool, error)
+	Tools(ctx context.Context, bot, turn string) ([]bottool.Tool, error)
+	Call(ctx context.Context, bot, task, name string, arguments json.RawMessage) bottool.Answer
+}
+
 // Option sets what New is not given positionally.
 type Option func(*Server)
 
 // WithErrands has the calls of an errand's bot answered by errands.
 func WithErrands(errands Errands) Option { return func(s *Server) { s.errands = errands } }
+
+// WithWorkers has the calls of a worker's Bot answered by workers.
+func WithWorkers(workers Workers) Option { return func(s *Server) { s.workers = workers } }
 
 // WithOutside has the calls of a request's confined Bot admitted by
 // outside.
@@ -89,6 +101,7 @@ func WithOutside(outside Outside) Option { return func(s *Server) { s.outside = 
 // Server serves the hub's tools to the bots at the daemon.
 type Server struct {
 	errands      Errands
+	workers      Workers
 	outside      Outside
 	tools        bottool.Service
 	participants Participants
@@ -307,6 +320,28 @@ func (s *Server) Ready(ctx context.Context, bot string) error {
 	return errors.Join(err, s.list(ctx, all[i], ownerName(all), lists))
 }
 
+// ReadyWorker puts the list of the worker's Bot bot, before it is given
+// the turn turn.
+func (s *Server) ReadyWorker(ctx context.Context, bot, turn string) error {
+	if s.workers == nil {
+		return nil
+	}
+	tools, unlisted := s.workers.Tools(ctx, bot, turn)
+	if len(tools) == 0 {
+		return unlisted
+	}
+	s.putting.Lock()
+	defer s.putting.Unlock()
+	list, left := fit(tools)
+	list.Instructions = bottool.WorkerGuide
+	if len(left) > 0 {
+		unlisted = errors.Join(unlisted, fmt.Errorf("the worker's list leaves out %d tools: %q", len(left), left))
+	}
+	putting, cancel := context.WithTimeout(ctx, putWithin)
+	defer cancel()
+	return errors.Join(unlisted, s.put(putting, bot, list))
+}
+
 // list puts b's list on its hub entry, and passes over a bot that has no
 // such entry and may not be given one.
 func (s *Server) list(ctx context.Context, b participant.Participant, owner string, lists bottool.Lists) error {
@@ -344,7 +379,7 @@ func instructions(b participant.Participant, owner string, listed []v1alpha1.Too
 	}
 	return tasktool.Instructions(tasktool.Identity{
 		Name: b.Name, Role: b.Role, Owner: owner, RunsOn: tasktool.ThisPC,
-	}, names) + "\n\n" + othersWork
+	}, names) + "\n\n" + othersWork + bottool.WorkersGuide(names)
 }
 
 // othersWork is what a bot is told of what another bot of its owner's
@@ -451,6 +486,16 @@ func (s *Server) called(ctx context.Context, call v1alpha1.ToolCall) bottool.Ans
 			return bottool.Answer{Text: a.Text, Structured: a.Structured}
 		}
 	}
+	if s.workers != nil {
+		held, err := s.workers.Holds(ctx, call.Bot)
+		if err != nil {
+			return bottool.Answer{Text: "the call cannot be answered now: try again in a while", Failed: true}
+		}
+		// A worker's call never goes on to the hub's tools.
+		if held {
+			return s.workers.Call(ctx, call.Bot, call.Task, call.Name, call.Arguments)
+		}
+	}
 	bot := call.Bot
 	if s.outside != nil {
 		owner, confined, err := s.outside.Admit(ctx, call.Bot, call.Task, call.Name)
@@ -458,6 +503,10 @@ func (s *Server) called(ctx context.Context, call v1alpha1.ToolCall) bottool.Ans
 			return bottool.Answer{Text: err.Error(), Failed: true}
 		}
 		if confined {
+			// A restricted task has no tool for workers (ADR-0505 decision 17).
+			if bottool.IsWorkerTool(call.Name) {
+				return bottool.Answer{Text: "This task cannot use workers. Go on alone: it has no tool for them.", Failed: true}
+			}
 			bot = owner
 		}
 	}

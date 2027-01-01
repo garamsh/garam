@@ -16083,13 +16083,13 @@ type WorkState string
 
 // WorkTask A task of one of the organization's bots, as this reader may know it. Who is not in the task is answered `bot` and `at` alone, so neither its title, what was said, its people nor its ID, and nothing says why (ADR-0490).
 type WorkTask struct {
-	// At When it began to wait or was done.
+	// At When a task that waits was last moved, or a finished one was done.
 	At time.Time `json:"at"`
 
 	// Bot A person, a bot, or the seat of a member's bot, as a task names one.
 	Bot TaskPerson `json:"bot"`
 
-	// Said Of a task that waits, what it waits with: the question that is open, the one asked last where there are several, and else the note of its last move. Of a finished one, the note it was finished with. Its writer's words, material to read. Absent where `task` is, and where nothing was said.
+	// Said Of a task that waits, what it waits with: the question its assignee asked that is open, the one asked last where there are several, and else the note of its last move. Of a finished one, the note it was finished with. Its writer's words, material to read. Absent where `task` is, and where nothing was said.
 	Said *string `json:"said,omitempty"`
 
 	// Task The task, without `text`; absent for who is not in it, and a screen then says "Not shared with you".
@@ -20889,7 +20889,7 @@ type ClientInterface interface {
 
 	// ListBotFinishedTasks List the tasks a bot of the organization finished. Requires `iam:bot.read` on the bot.
 	//
-	// The tasks the bot was the assignee of as they were done, of the last 30 days, so as many as `listWorkBots` counts, the latest done first and at most 100 to a page. Who is told what is as `listWorkWaiting` says. A bot `listWorkBots` does not answer the caller is 404.
+	// The tasks that were done in the last 30 days and have the bot as their assignee now, so as many as `listWorkBots` counts, the latest done first and at most 100 to a page. Who is told what is as `listWorkWaiting` says. A bot `listWorkBots` does not answer the caller is 404.
 	//
 	// Corresponds with GET /v1/orgs/{org}/bots/{bot}/finished-tasks (the `ListBotFinishedTasks` operationId).
 	ListBotFinishedTasks(ctx context.Context, org Org, botSlug BotSlug, params *ListBotFinishedTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -25579,7 +25579,7 @@ type ClientInterface interface {
 
 	// GetMySlackLink Read the caller's own Slack account in the organization's workspace. Requires the `member` role.
 	//
-	// Takes a person's session and no bot's token. It is the caller's own and nobody else's: no operation says which account another member linked, or that they did (ADR-0485 decision 3).
+	// Takes a person's session and no bot's token. Which account it is is told to its member alone (ADR-0485 decision 3). That one was linked, and that the link ended, stays in the access log and in the company's file.
 	//
 	// An app that opened the console's page reads this until `linked` is there or `lastTry` is a later one that `failed`.
 	//
@@ -30885,7 +30885,7 @@ func (c *Client) ListBotEvents(ctx context.Context, org Org, botSlug BotSlug, pa
 
 // ListBotFinishedTasks List the tasks a bot of the organization finished. Requires `iam:bot.read` on the bot.
 //
-// The tasks the bot was the assignee of as they were done, of the last 30 days, so as many as `listWorkBots` counts, the latest done first and at most 100 to a page. Who is told what is as `listWorkWaiting` says. A bot `listWorkBots` does not answer the caller is 404.
+// The tasks that were done in the last 30 days and have the bot as their assignee now, so as many as `listWorkBots` counts, the latest done first and at most 100 to a page. Who is told what is as `listWorkWaiting` says. A bot `listWorkBots` does not answer the caller is 404.
 //
 // Corresponds with GET /v1/orgs/{org}/bots/{bot}/finished-tasks (the `ListBotFinishedTasks` operationId).
 func (c *Client) ListBotFinishedTasks(ctx context.Context, org Org, botSlug BotSlug, params *ListBotFinishedTasksParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -40791,7 +40791,7 @@ func (c *Client) EndSlackLink(ctx context.Context, org Org, reqEditors ...Reques
 
 // GetMySlackLink Read the caller's own Slack account in the organization's workspace. Requires the `member` role.
 //
-// Takes a person's session and no bot's token. It is the caller's own and nobody else's: no operation says which account another member linked, or that they did (ADR-0485 decision 3).
+// Takes a person's session and no bot's token. Which account it is is told to its member alone (ADR-0485 decision 3). That one was linked, and that the link ended, stays in the access log and in the company's file.
 //
 // An app that opened the console's page reads this until `linked` is there or `lastTry` is a later one that `failed`.
 //
@@ -76673,7 +76673,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListBotFinishedTasksWithResponse List the tasks a bot of the organization finished. Requires `iam:bot.read` on the bot.
 	//
-	// The tasks the bot was the assignee of as they were done, of the last 30 days, so as many as `listWorkBots` counts, the latest done first and at most 100 to a page. Who is told what is as `listWorkWaiting` says. A bot `listWorkBots` does not answer the caller is 404.
+	// The tasks that were done in the last 30 days and have the bot as their assignee now, so as many as `listWorkBots` counts, the latest done first and at most 100 to a page. Who is told what is as `listWorkWaiting` says. A bot `listWorkBots` does not answer the caller is 404.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -81819,7 +81819,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetMySlackLinkWithResponse Read the caller's own Slack account in the organization's workspace. Requires the `member` role.
 	//
-	// Takes a person's session and no bot's token. It is the caller's own and nobody else's: no operation says which account another member linked, or that they did (ADR-0485 decision 3).
+	// Takes a person's session and no bot's token. Which account it is is told to its member alone (ADR-0485 decision 3). That one was linked, and that the link ended, stays in the access log and in the company's file.
 	//
 	// An app that opened the console's page reads this until `linked` is there or `lastTry` is a later one that `failed`.
 	//
@@ -131340,7 +131340,7 @@ func (c *ClientWithResponses) ListBotEventsWithResponse(ctx context.Context, org
 
 // ListBotFinishedTasksWithResponse List the tasks a bot of the organization finished. Requires `iam:bot.read` on the bot.
 //
-// The tasks the bot was the assignee of as they were done, of the last 30 days, so as many as `listWorkBots` counts, the latest done first and at most 100 to a page. Who is told what is as `listWorkWaiting` says. A bot `listWorkBots` does not answer the caller is 404.
+// The tasks that were done in the last 30 days and have the bot as their assignee now, so as many as `listWorkBots` counts, the latest done first and at most 100 to a page. Who is told what is as `listWorkWaiting` says. A bot `listWorkBots` does not answer the caller is 404.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -139630,7 +139630,7 @@ func (c *ClientWithResponses) EndSlackLinkWithResponse(ctx context.Context, org 
 
 // GetMySlackLinkWithResponse Read the caller's own Slack account in the organization's workspace. Requires the `member` role.
 //
-// Takes a person's session and no bot's token. It is the caller's own and nobody else's: no operation says which account another member linked, or that they did (ADR-0485 decision 3).
+// Takes a person's session and no bot's token. Which account it is is told to its member alone (ADR-0485 decision 3). That one was linked, and that the link ended, stays in the access log and in the company's file.
 //
 // An app that opened the console's page reads this until `linked` is there or `lastTry` is a later one that `failed`.
 //

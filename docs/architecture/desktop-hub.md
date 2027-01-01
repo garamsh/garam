@@ -424,6 +424,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
       comment for its page and for whoever began its conversation, and a
       task for its own. Each of them must be shown now, and have been
       shown as it wrote.
+    - Once the personal tasks have moved, a task is read off its record
+      and not its page: a held move of it, a held comment on it and the
+      owner's turn on it tell of every bot in the record, as each wrote
+      there.
     - Where that cannot be read, a send is held no more, or its page is
       an organization's, no device is told of it.
   - **A word waits for the bots' daemon** where that does not answer yet,

@@ -72,6 +72,9 @@ func waitsOf(hub Hub, speech *Speech) Waits {
 	if hub.Tasks != nil {
 		w.Tasks = hub.Tasks
 	}
+	if hub.taskRecords != nil {
+		w.Records, w.Moved = hub.taskRecords, hub.tasksMoved
+	}
 	w.Inbox = inbox
 	return w
 }

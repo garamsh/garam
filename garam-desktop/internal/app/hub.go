@@ -68,6 +68,10 @@ import (
 // Hub is the hub's services as the app wires them (ADR-0219): the one
 // graph cmd/garam-desktop runs and tests/scenario drives.
 type Hub struct {
+	// taskRecords are the personal tasks once tasksMoved says so, nil
+	// where none are kept.
+	taskRecords  *personaltask.Store
+	tasksMoved   func() bool
 	Participants participant.Service
 	Permissions  permission.Service
 	Messages     message.Service
@@ -557,6 +561,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		participants, parts.Daemon, parts.Sleep, served...)
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
+		taskRecords:      parts.TaskRecords,
+		tasksMoved:       parts.TasksMoved,
 		record:           kept,
 		Board:            board,
 		Organizations:    organizations,

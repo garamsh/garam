@@ -14,11 +14,13 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"github.com/garamsh/garam/garam-desktop/internal/remote"
 	"github.com/garamsh/garam/lib/card"
 	"github.com/garamsh/garam/lib/cowork"
 	"github.com/garamsh/garam/lib/errorx"
 	format "github.com/garamsh/garam/lib/remote"
+	"github.com/garamsh/garam/lib/task"
 )
 
 // The kinds of what waits beside a card, which is of its card's kind.
@@ -73,7 +75,17 @@ type Waits struct {
 		Tasks(ctx context.Context, caller string) (document.TaskList, error)
 		Bots(ctx context.Context, page string) (document.PageBots, error)
 	}
+	// Records hold the personal tasks in place of their pages once Moved
+	// says so. Both are nil where no such records are kept.
+	Records interface {
+		Get(ctx context.Context, id string) (personaltask.Task, error)
+		List(ctx context.Context) ([]personaltask.Task, []string, error)
+	}
+	Moved func() bool
 }
+
+// moved says the records hold the personal tasks.
+func (w waiting) moved() bool { return w.Records != nil && w.Moved != nil && w.Moved() }
 
 type waitingReads interface {
 	read(ctx context.Context) ([]remote.Waiting, error)
@@ -285,6 +297,56 @@ func (w waiting) onPage(ctx context.Context, page string) (tells, error) {
 	return on, nil
 }
 
+// onTask is what words of the task id tell of: its page's, and once the
+// tasks have moved its record's.
+func (w waiting) onTask(ctx context.Context, id string) (tells, error) {
+	if !w.moved() {
+		return w.onPage(ctx, id)
+	}
+	kept, err := w.Records.Get(ctx, id)
+	if err != nil {
+		return tells{}, err
+	}
+	return onRecord(kept), nil
+}
+
+// onRecord is what words of the task kept tell of: each bot in it, and
+// when each of them wrote what it holds.
+func onRecord(kept personaltask.Task) tells {
+	var out tells
+	named := append(kept.Rules().Parties(), kept.Readers...)
+	wrote := func(who string, at time.Time) {
+		if who != "" && !document.IsPerson(who) {
+			out.wrote(who, at)
+		}
+	}
+	for _, m := range kept.Moves {
+		named = append(named, m.To)
+		wrote(m.By, m.At)
+	}
+	for _, q := range kept.Questions {
+		named = append(named, q.To)
+		wrote(q.By, q.At)
+		if a := q.Answer; a != nil {
+			wrote(a.By, a.At)
+		}
+	}
+	for _, c := range kept.Comments {
+		wrote(c.By, c.At)
+		if c.EditedAt != nil {
+			wrote(c.By, *c.EditedAt)
+		}
+	}
+	for _, id := range named {
+		if id != "" && !document.IsPerson(id) {
+			out.also = append(out.also, id)
+		}
+	}
+	slices.Sort(out.also)
+	out.also = slices.Compact(out.also)
+	return out
+}
+
 var errNoPages = errorx.New(errorx.KindUnavailable, "the pages of the Cowork are not read here")
 
 // wrote adds words of bot.
@@ -296,11 +358,14 @@ func (t *tells) wrote(bot string, at time.Time) {
 // the page that it moves, and who the page that it goes under.
 func (w waiting) heldTask(ctx context.Context, t bottool.HeldTask) (tells, error) {
 	out := tells{also: []string{t.To}}
-	for _, id := range []string{t.Page, t.Parent} {
-		if id == "" {
+	for _, of := range []struct {
+		id   string
+		read func(context.Context, string) (tells, error)
+	}{{t.Page, w.onTask}, {t.Parent, w.onPage}} {
+		if of.id == "" {
 			continue
 		}
-		on, err := w.onPage(ctx, id)
+		on, err := of.read(ctx, of.id)
 		if err != nil {
 			return tells{}, err
 		}
@@ -312,7 +377,11 @@ func (w waiting) heldTask(ctx context.Context, t bottool.HeldTask) (tells, error
 // heldComment is what the held comment c tells of: whom it brings in,
 // who wrote the page and who began the conversation.
 func (w waiting) heldComment(ctx context.Context, c bottool.HeldComment) (tells, error) {
-	out, err := w.onPage(ctx, c.Page)
+	read := w.onPage
+	if c.OnTask {
+		read = w.onTask
+	}
+	out, err := read(ctx, c.Page)
 	if err != nil {
 		return tells{}, err
 	}
@@ -624,6 +693,9 @@ func (w waiting) asks(ctx context.Context, _ map[string]string, _ heldSends) ([]
 // neither is a bot's is none of a bot's. Its title and note can be of
 // any bot that moved it, asked for it or has it.
 func (w waiting) cowork(ctx context.Context, _ map[string]string, _ heldSends) ([]remote.Waiting, error) {
+	if w.moved() {
+		return w.records(ctx)
+	}
 	if w.Tasks == nil {
 		return nil, nil
 	}
@@ -657,6 +729,38 @@ func (w waiting) cowork(ctx context.Context, _ map[string]string, _ heldSends) (
 		all = append(all, remote.Waiting{
 			Key: "task:" + t.Page, Kind: waitingTask, Bot: bot.ID, Also: of.also,
 			Title: t.Title, Text: t.Last.Note, At: t.Last.At, Made: append([]remote.Made{}, of.made...),
+		})
+	}
+	return all, nil
+}
+
+// records are cowork's once the tasks have moved, read off their
+// records.
+func (w waiting) records(ctx context.Context) ([]remote.Waiting, error) {
+	kept, _, err := w.Records.List(ctx)
+	if page.IsLocked(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var all []remote.Waiting
+	for _, t := range kept {
+		if t.Rules().StageFor(participant.OwnerID) != task.StageYours {
+			continue
+		}
+		last := t.LastMove()
+		bot := last.By
+		if document.IsPerson(bot) {
+			bot = t.RequestedBy
+		}
+		if bot == "" || document.IsPerson(bot) {
+			continue
+		}
+		of := onRecord(t)
+		all = append(all, remote.Waiting{
+			Key: "task:" + t.ID, Kind: waitingTask, Bot: bot, Also: of.also,
+			Title: t.Title, Text: last.Note, At: last.At, Made: append([]remote.Made{}, of.made...),
 		})
 	}
 	return all, nil

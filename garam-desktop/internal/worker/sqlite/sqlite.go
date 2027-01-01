@@ -1,0 +1,470 @@
+// Package sqlite keeps the workers in the hub's database.
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/worker"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// Repository is the worker.Repository over the hub's database.
+type Repository struct{ db *sql.DB }
+
+var _ worker.Repository = (*Repository)(nil)
+
+// New returns the repository over db, which store opened.
+func New(db *sql.DB) *Repository { return &Repository{db: db} }
+
+const columns = "id, bot, chat, side_bot, name, work, model, state, why, why_until, since, marks, " +
+	"started_by, beginner_kind, beginner, held_any, isolation, created_at, spoken_at, kept_bytes"
+
+const turnColumns = "place, id, worker, words, state, queued_at, began_at, ended_at, result, told"
+
+// queryer is a database or a transaction of it.
+type queryer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+type scanner interface{ Scan(dest ...any) error }
+
+func nanos(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
+	}
+	return t.UnixNano()
+}
+
+func instant(n int64) time.Time {
+	if n == 0 {
+		return time.Time{}
+	}
+	return time.Unix(0, n).UTC()
+}
+
+// in runs do in one transaction, kept where do answers no error.
+func (r *Repository) in(ctx context.Context, what string, do func(tx *sql.Tx) error) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return errorx.Wrap(err, what)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := do(tx); err != nil {
+		return errorx.Wrap(err, what)
+	}
+	if err := tx.Commit(); err != nil {
+		return errorx.Wrap(err, what)
+	}
+	return nil
+}
+
+// list answers every row of query as read reads it.
+func list[T any](ctx context.Context, q queryer, read func(scanner) (T, error), query string, args ...any) (all []T, err error) {
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		one, err := read(rows)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, one)
+	}
+	return all, rows.Err()
+}
+
+func scanWorker(s scanner) (worker.Worker, error) {
+	var (
+		w                             worker.Worker
+		until, since, created, spoken int64
+		kept                          sql.NullInt64
+	)
+	err := s.Scan(&w.ID, &w.Bot, &w.Chat, &w.SideBot, &w.Name, &w.Work, &w.Model, &w.State, &w.Why, &until, &since, &w.Marks,
+		&w.StartedBy, &w.Beginner.Kind, &w.Beginner.ID, &w.HeldAny, &w.Isolation, &created, &spoken, &kept)
+	if err != nil {
+		return worker.Worker{}, err
+	}
+	w.Until, w.Since, w.Created, w.Spoken = instant(until), instant(since), instant(created), instant(spoken)
+	if kept.Valid {
+		w.Kept = &kept.Int64
+	}
+	return w, nil
+}
+
+// handed fills in what w was given and its clones.
+func handed(ctx context.Context, q queryer, w *worker.Worker) error {
+	var err error
+	w.Given, err = list(ctx, q, func(s scanner) (i worker.Item, err error) {
+		return i, s.Scan(&i.Kind, &i.ID, &i.Name)
+	}, "SELECT kind, item, name FROM worker_given WHERE worker = ? ORDER BY kind, item", w.ID)
+	if err != nil {
+		return err
+	}
+	w.Clones, err = list(ctx, q, func(s scanner) (c worker.Clone, err error) {
+		return c, s.Scan(&c.Folder, &c.Name, &c.Branch, &c.Base, &c.Taken)
+	}, "SELECT folder, name, branch, base, taken FROM worker_clones WHERE worker = ? ORDER BY name", w.ID)
+	return err
+}
+
+func load(ctx context.Context, q queryer, id string) (worker.Worker, error) {
+	w, err := scanWorker(q.QueryRowContext(ctx, "SELECT "+columns+" FROM workers WHERE id = ?", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return worker.Worker{}, worker.ErrUnknown
+	}
+	if err != nil {
+		return worker.Worker{}, err
+	}
+	return w, handed(ctx, q, &w)
+}
+
+// Create implements worker.Repository.
+func (r *Repository) Create(ctx context.Context, w worker.Worker, first worker.Turn) error {
+	if err := w.Check(); err != nil {
+		return err
+	}
+	if first.ID == "" || first.Worker != w.ID || first.Words == "" {
+		return errorx.Wrap(worker.ErrInvalid, "a worker starts with a turn of its own")
+	}
+	return r.in(ctx, "keep a new worker", func(tx *sql.Tx) error {
+		var taken bool
+		err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM workers WHERE bot = ? AND chat = ? AND name = ? AND state != ?)",
+			w.Bot, w.Chat, w.Name, worker.StateDismissed).Scan(&taken)
+		if err != nil {
+			return err
+		}
+		if taken {
+			return worker.ErrNameTaken
+		}
+		_, err = tx.ExecContext(ctx, "INSERT INTO workers ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+			w.ID, w.Bot, w.Chat, w.SideBot, w.Name, w.Work, w.Model, worker.StateWaiting, worker.WhyRoom, 0, nanos(w.Created), w.Marks,
+			w.StartedBy, w.Beginner.Kind, w.Beginner.ID, len(w.Given) > 0, w.Isolation, nanos(w.Created), nanos(w.Created))
+		if err != nil {
+			return err
+		}
+		for _, i := range w.Given {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO worker_given (worker, kind, item, name) VALUES (?, ?, ?, ?)",
+				w.ID, i.Kind, i.ID, i.Name); err != nil {
+				return err
+			}
+		}
+		for _, c := range w.Clones {
+			if err := keepClone(ctx, tx, w.ID, c); err != nil {
+				return err
+			}
+		}
+		return queue(ctx, tx, first)
+	})
+}
+
+// Worker implements worker.Repository.
+func (r *Repository) Worker(ctx context.Context, id string) (w worker.Worker, err error) {
+	err = r.in(ctx, "read a worker", func(tx *sql.Tx) error {
+		w, err = load(ctx, tx, id)
+		return err
+	})
+	return w, err
+}
+
+// BySideBot implements worker.Repository.
+func (r *Repository) BySideBot(ctx context.Context, name string) (w worker.Worker, found bool, err error) {
+	err = r.in(ctx, "read a side Bot's worker", func(tx *sql.Tx) error {
+		var id string
+		err := tx.QueryRowContext(ctx, "SELECT id FROM workers WHERE side_bot = ?", name).Scan(&id)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		w, err = load(ctx, tx, id)
+		found = err == nil
+		return err
+	})
+	return w, found, err
+}
+
+// Workers implements worker.Repository.
+func (r *Repository) Workers(ctx context.Context, bot string) (all []worker.Worker, err error) {
+	err = r.in(ctx, "list the workers", func(tx *sql.Tx) error {
+		all, err = list(ctx, tx, scanWorker, "SELECT "+columns+" FROM workers WHERE ? = '' OR bot = ? ORDER BY created_at, id", bot, bot)
+		if err != nil {
+			return err
+		}
+		for i := range all {
+			if err := handed(ctx, tx, &all[i]); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return all, err
+}
+
+// apply keeps what e does to the worker id, and nothing else writes a
+// state.
+func apply(ctx context.Context, tx *sql.Tx, id string, e worker.Event, at time.Time) error {
+	w, err := load(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	to, err := worker.Next(w.Status, e, at)
+	if err != nil {
+		return errorx.Wrap(err, string(e.Kind)+" of a worker that is "+string(w.State))
+	}
+	if _, err := tx.ExecContext(ctx, "UPDATE workers SET state = ?, why = ?, why_until = ?, since = ? WHERE id = ?",
+		to.State, to.Why, nanos(to.Until), nanos(to.Since), id); err != nil {
+		return err
+	}
+	if e.Kind != worker.EventStopped && e.Kind != worker.EventDismissed {
+		return nil
+	}
+	_, err = tx.ExecContext(ctx, "UPDATE worker_turns SET state = CASE state WHEN ? THEN ? ELSE ? END, ended_at = ? "+
+		"WHERE worker = ? AND state IN (?, ?)",
+		worker.TurnQueued, worker.TurnDropped, worker.TurnEnded, nanos(at), id, worker.TurnQueued, worker.TurnGiven)
+	return err
+}
+
+// change runs do and answers the worker as it left it.
+func (r *Repository) change(ctx context.Context, what string, do func(tx *sql.Tx) (id string, err error)) (w worker.Worker, err error) {
+	err = r.in(ctx, what, func(tx *sql.Tx) error {
+		id, err := do(tx)
+		if err != nil {
+			return err
+		}
+		w, err = load(ctx, tx, id)
+		return err
+	})
+	return w, err
+}
+
+// Apply implements worker.Repository.
+func (r *Repository) Apply(ctx context.Context, id string, e worker.Event, at time.Time) (worker.Worker, error) {
+	return r.change(ctx, "change a worker's state", func(tx *sql.Tx) (string, error) {
+		return id, apply(ctx, tx, id, e, at)
+	})
+}
+
+// one runs an update of a single row, and answers missing where there is
+// none.
+func one(ctx context.Context, q queryer, missing error, query string, args ...any) error {
+	result, err := q.ExecContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if changed == 0 {
+		return missing
+	}
+	return nil
+}
+
+// Mark implements worker.Repository.
+func (r *Repository) Mark(ctx context.Context, id string, marks message.Marks) error {
+	if err := one(ctx, r.db, worker.ErrUnknown, "UPDATE workers SET marks = marks | ? WHERE id = ?", marks, id); err != nil {
+		return errorx.Wrap(err, "mark a worker")
+	}
+	return nil
+}
+
+// SetKept implements worker.Repository.
+func (r *Repository) SetKept(ctx context.Context, id string, bytes *int64) error {
+	if err := one(ctx, r.db, worker.ErrUnknown, "UPDATE workers SET kept_bytes = ? WHERE id = ?", bytes, id); err != nil {
+		return errorx.Wrap(err, "keep the size of a worker's files")
+	}
+	return nil
+}
+
+func keepClone(ctx context.Context, q queryer, id string, c worker.Clone) error {
+	_, err := q.ExecContext(ctx, "INSERT INTO worker_clones (worker, folder, name, branch, base, taken) VALUES (?, ?, ?, ?, ?, ?) "+
+		"ON CONFLICT (worker, name) DO UPDATE SET folder = excluded.folder, branch = excluded.branch, "+
+		"base = excluded.base, taken = excluded.taken", id, c.Folder, c.Name, c.Branch, c.Base, c.Taken)
+	return err
+}
+
+// KeepClone implements worker.Repository.
+func (r *Repository) KeepClone(ctx context.Context, id string, c worker.Clone) error {
+	if err := keepClone(ctx, r.db, id, c); err != nil {
+		return errorx.Wrap(err, "keep a worker's clone")
+	}
+	return nil
+}
+
+func queue(ctx context.Context, tx *sql.Tx, t worker.Turn) error {
+	_, err := tx.ExecContext(ctx, "INSERT INTO worker_turns (id, worker, words, state, queued_at) VALUES (?, ?, ?, ?, ?)",
+		t.ID, t.Worker, t.Words, worker.TurnQueued, nanos(t.Queued))
+	return err
+}
+
+// QueueTurn implements worker.Repository.
+func (r *Repository) QueueTurn(ctx context.Context, t worker.Turn) (worker.Worker, error) {
+	if t.ID == "" || t.Words == "" {
+		return worker.Worker{}, errorx.Wrap(worker.ErrInvalid, "a turn has an ID and words")
+	}
+	return r.change(ctx, "queue a worker's turn", func(tx *sql.Tx) (string, error) {
+		if err := apply(ctx, tx, t.Worker, worker.Event{Kind: worker.EventQueued}, t.Queued); err != nil {
+			return "", err
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE worker_questions SET answer = ?, answered_at = ? WHERE worker = ? AND answered_at = 0",
+			t.Words, nanos(t.Queued), t.Worker); err != nil {
+			return "", err
+		}
+		if _, err := tx.ExecContext(ctx, "UPDATE workers SET spoken_at = ? WHERE id = ?", nanos(t.Queued), t.Worker); err != nil {
+			return "", err
+		}
+		return t.Worker, queue(ctx, tx, t)
+	})
+}
+
+// turnOf answers the worker of the turn where the turn is in state.
+func turnOf(ctx context.Context, tx *sql.Tx, turn string, state worker.TurnState) (string, error) {
+	var (
+		id string
+		is worker.TurnState
+	)
+	err := tx.QueryRowContext(ctx, "SELECT worker, state FROM worker_turns WHERE id = ?", turn).Scan(&id, &is)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", worker.ErrUnknown
+	}
+	if err != nil {
+		return "", err
+	}
+	if is != state {
+		return "", errorx.Wrap(worker.ErrState, "the turn is "+string(is))
+	}
+	return id, nil
+}
+
+// BeginTurn implements worker.Repository.
+func (r *Repository) BeginTurn(ctx context.Context, turn string, at time.Time) (worker.Worker, error) {
+	return r.change(ctx, "begin a worker's turn", func(tx *sql.Tx) (string, error) {
+		id, err := turnOf(ctx, tx, turn, worker.TurnQueued)
+		if err != nil {
+			return "", err
+		}
+		var given bool
+		if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM worker_turns WHERE worker = ? AND state = ?)",
+			id, worker.TurnGiven).Scan(&given); err != nil {
+			return "", err
+		}
+		if given {
+			return "", errorx.Wrap(worker.ErrState, "the worker has a turn given")
+		}
+		if err := apply(ctx, tx, id, worker.Event{Kind: worker.EventBegan}, at); err != nil {
+			return "", err
+		}
+		_, err = tx.ExecContext(ctx, "UPDATE worker_turns SET state = ?, began_at = ? WHERE id = ?", worker.TurnGiven, nanos(at), turn)
+		return id, err
+	})
+}
+
+// EndTurn implements worker.Repository.
+func (r *Repository) EndTurn(ctx context.Context, turn, result string, failed worker.Why, at time.Time) (worker.Worker, error) {
+	return r.change(ctx, "end a worker's turn", func(tx *sql.Tx) (string, error) {
+		id, err := turnOf(ctx, tx, turn, worker.TurnGiven)
+		if err != nil {
+			return "", err
+		}
+		var asked, queued bool
+		if err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM worker_questions WHERE turn = ? AND answered_at = 0), "+
+			"EXISTS (SELECT 1 FROM worker_turns WHERE worker = ? AND state = ?)",
+			turn, id, worker.TurnQueued).Scan(&asked, &queued); err != nil {
+			return "", err
+		}
+		if err := apply(ctx, tx, id, worker.Ending(failed, asked), at); err != nil {
+			return "", err
+		}
+		if queued {
+			if err := apply(ctx, tx, id, worker.Event{Kind: worker.EventQueued}, at); err != nil {
+				return "", err
+			}
+		}
+		_, err = tx.ExecContext(ctx, "UPDATE worker_turns SET state = ?, ended_at = ?, result = ? WHERE id = ?",
+			worker.TurnEnded, nanos(at), result, turn)
+		return id, err
+	})
+}
+
+func scanTurn(s scanner) (worker.Turn, error) {
+	var (
+		t                    worker.Turn
+		queued, began, ended int64
+	)
+	if err := s.Scan(&t.Place, &t.ID, &t.Worker, &t.Words, &t.State, &queued, &began, &ended, &t.Result, &t.Told); err != nil {
+		return worker.Turn{}, err
+	}
+	t.Queued, t.Began, t.Ended = instant(queued), instant(began), instant(ended)
+	return t, nil
+}
+
+// Turns implements worker.Repository.
+func (r *Repository) Turns(ctx context.Context, id string) ([]worker.Turn, error) {
+	all, err := list(ctx, r.db, scanTurn, "SELECT "+turnColumns+" FROM worker_turns WHERE worker = ? ORDER BY place", id)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list a worker's turns")
+	}
+	return all, nil
+}
+
+// TurnsIn implements worker.Repository.
+func (r *Repository) TurnsIn(ctx context.Context, state worker.TurnState) ([]worker.Turn, error) {
+	all, err := list(ctx, r.db, scanTurn, "SELECT "+turnColumns+" FROM worker_turns WHERE state = ? ORDER BY place", state)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list the workers' turns")
+	}
+	return all, nil
+}
+
+// Told implements worker.Repository.
+func (r *Repository) Told(ctx context.Context, turn string) error {
+	if err := one(ctx, r.db, worker.ErrUnknown, "UPDATE worker_turns SET told = 1 WHERE id = ?", turn); err != nil {
+		return errorx.Wrap(err, "keep that the lead was told")
+	}
+	return nil
+}
+
+// Ask implements worker.Repository.
+func (r *Repository) Ask(ctx context.Context, q worker.Question) error {
+	if q.ID == "" || q.Text == "" {
+		return errorx.Wrap(worker.ErrInvalid, "a question has an ID and words")
+	}
+	return r.in(ctx, "keep a worker's question", func(tx *sql.Tx) error {
+		id, err := turnOf(ctx, tx, q.Turn, worker.TurnGiven)
+		if err != nil {
+			return err
+		}
+		if id != q.Worker {
+			return errorx.Wrap(worker.ErrInvalid, "the turn is another worker's")
+		}
+		_, err = tx.ExecContext(ctx, "INSERT INTO worker_questions (id, worker, turn, question, asked_at) VALUES (?, ?, ?, ?, ?)",
+			q.ID, q.Worker, q.Turn, q.Text, nanos(q.Asked))
+		return err
+	})
+}
+
+// Questions implements worker.Repository.
+func (r *Repository) Questions(ctx context.Context, id string) ([]worker.Question, error) {
+	all, err := list(ctx, r.db, func(s scanner) (worker.Question, error) {
+		var (
+			q               worker.Question
+			asked, answered int64
+		)
+		err := s.Scan(&q.ID, &q.Worker, &q.Turn, &q.Text, &asked, &q.Answer, &answered)
+		q.Asked, q.Answered = instant(asked), instant(answered)
+		return q, err
+	}, "SELECT id, worker, turn, question, asked_at, answer, answered_at FROM worker_questions WHERE worker = ? ORDER BY asked_at, id", id)
+	if err != nil {
+		return nil, errorx.Wrap(err, "list a worker's questions")
+	}
+	return all, nil
+}

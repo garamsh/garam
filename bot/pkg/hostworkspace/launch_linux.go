@@ -123,7 +123,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec, limits Limits,
 	}
 	launch := runnerLaunch{
 		Workspace:        name,
-		runnerMade:       runnerMade{Spec: digest(spec), Settings: p.settings, Version: release.version, Unsandboxed: sb.unsandboxed},
+		runnerMade:       runnerMade{Spec: digest(spec), Settings: p.settings, Version: release.version, Unsandboxed: sb.unsandboxed, Turns: true},
 		Guest:            hostText(l.control),
 		Log:              hostText(filepath.Join(dir, "log")),
 		Placeholders:     sb.placeholders,
@@ -186,6 +186,7 @@ func (p *Provider) egress(name v1alpha1.Name, spec v1alpha1.Spec, sb sandboxSpec
 		Any:               sb.unsandboxed,
 		Login:             sb.loginHosts,
 		PCTold:            pcaddress.FromEnvironment().Set(),
+		Turns:             hostText(TurnDir(p.cfg.StateDir, spec.Labels[LabelBotUID])),
 	}
 	if account := profileOf(spec).Account.kept(sb.login); account != nil && sb.login != "" {
 		renews := p.renewing(*account, name, sb.login)

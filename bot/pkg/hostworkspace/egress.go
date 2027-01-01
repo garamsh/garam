@@ -52,6 +52,9 @@ type egressRules struct {
 	// pcTold is set where whoever made the rules follows the addresses of a PC around this Linux, which the
 	// proxy then does too: with none told in its own environment, it reaches nothing.
 	pcTold bool
+	// turns, where set, is the Bot's turn folder (TurnDir): a connection to GitHub is recorded against its
+	// turn, and refused where the turn is kept from GitHub.
+	turns string
 }
 
 // newBrowserRules are the rules of a browser sandbox, which reaches the names alone.
@@ -395,7 +398,12 @@ func (e *egressProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.IsAbs() && r.URL.Scheme == "http" && e.llm != nil && isLLMHost(r.URL.Host):
 		e.llm.ServeHTTP(w, r)
 	case r.URL.IsAbs() && r.URL.Scheme == "http":
-		e.forward.ServeHTTP(w, r)
+		held, err := enterGitHub(e.rules.turns, r.URL.Hostname())
+		if err != nil {
+			e.refuse(w, r, err)
+			return
+		}
+		e.forward.ServeHTTP(held.request(w, r))
 	default:
 		http.Error(w, "the egress proxy takes CONNECT or an absolute http URL", http.StatusBadRequest)
 	}
@@ -411,6 +419,12 @@ func (e *egressProxy) connect(w http.ResponseWriter, r *http.Request) {
 				renews.forget()
 			}
 		}()
+	}
+	// Before the dial, so that the record is there before the first byte of the connection.
+	held, err := enterGitHub(e.rules.turns, hostOf(r.Host))
+	if err != nil {
+		e.refuse(w, r, err)
+		return
 	}
 	upstream, err := e.dial(r.Context(), "tcp", r.Host)
 	if err != nil {
@@ -446,13 +460,18 @@ func (e *egressProxy) connect(w http.ResponseWriter, r *http.Request) {
 		defer e.tunnels.Done()
 		defer client.Close()
 		defer upstream.Close()
+		// A connection to GitHub carries no byte once its task's turn is over.
+		end := func() {
+			_ = client.Close()
+			_ = upstream.Close()
+		}
 		done := make(chan struct{})
 		go func() {
-			_, _ = io.Copy(sent, buffered)
+			_, _ = io.Copy(held.writer(sent, end), buffered)
 			closeWrite(upstream)
 			close(done)
 		}()
-		_, _ = io.Copy(client, upstream)
+		_, _ = io.Copy(held.writer(client, end), upstream)
 		closeWrite(client)
 		<-done
 	}()

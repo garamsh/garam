@@ -1,6 +1,6 @@
-/// The places organizations keep for members' bots (ADR-0394), as far as
-/// a phone answers them: it declines and it approves. Accepting is done
-/// where the bot runs.
+/// The places organizations keep for members' bots (ADR-0394), as
+/// far as a phone answers them: it declines and it approves. Accepting
+/// is done where the bot runs.
 library;
 
 /// What a seat waits for the person to answer.

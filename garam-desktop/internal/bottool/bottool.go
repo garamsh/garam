@@ -154,6 +154,8 @@ type service struct {
 	restricted Restricted
 	// inRun is WithRuns's; nil names no run.
 	inRun func(ctx context.Context, bot, task string) (context.Context, error)
+	// inHand answers ctx naming the run a bot is in; nil names none.
+	inHand func(ctx context.Context, bot string) (context.Context, error)
 	// automations holds the task of an automation's firing to what it
 	// allows; nil holds none.
 	automations Automations
@@ -228,6 +230,13 @@ func WithUnisolated(unisolated func(ctx context.Context, bot string) (bool, erro
 // none.
 func WithRuns(in func(ctx context.Context, bot, task string) (context.Context, error)) Option {
 	return func(s *service) { s.inRun = in }
+}
+
+// WithRunInHand has the lists made as the app begins hold what each bot
+// has in the run it is in: inHand answers ctx naming it, and ctx itself
+// of a bot that is in none.
+func WithRunInHand(inHand func(ctx context.Context, bot string) (context.Context, error)) Option {
+	return func(s *service) { s.inHand = inHand }
 }
 
 // WithAutomations holds each task an automation's firing gives to the

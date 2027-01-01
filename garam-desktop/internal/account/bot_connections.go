@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
@@ -32,7 +33,7 @@ func (p RegisteredBots) Connections(acting Acting) bottool.OrganizationConnectio
 // Tools implements bottool.OrganizationConnections.
 func (b BotConnections) Tools(ctx context.Context, bot string) ([]hubtool.ConnectionTool, error) {
 	api, a, _, err := BotBoard(b).as(ctx, bot, actionToolCall)
-	if refusal, ok := errors.AsType[*session.ExchangeRefusal](err); ok && hasNone(refusal.Status, refusal.Code, refusal.Reason) {
+	if refusal, ok := errors.AsType[*session.ExchangeRefusal](err); ok && hasNone(ctx, bot, refusal.Status, refusal.Code, refusal.Reason) {
 		return nil, nil
 	}
 	if err != nil {
@@ -47,7 +48,7 @@ func (b BotConnections) Tools(ctx context.Context, bot string) ([]hubtool.Connec
 		if resp.JSON200 == nil {
 			err := refusal(resp.HTTPResponse, resp.Body)
 			code, _, _ := errorx.CodeOf(err)
-			if r, ok := errors.AsType[refused](err); ok && (code == codeUnsupported || hasNone(r.status, r.code, r.code)) {
+			if r, ok := errors.AsType[refused](err); ok && (code == codeUnsupported || hasNone(ctx, bot, r.status, r.code, r.code)) {
 				return nil, nil
 			}
 			return nil, err
@@ -68,11 +69,24 @@ func (b BotConnections) Tools(ctx context.Context, bot string) ([]hubtool.Connec
 	}
 }
 
+// codeRunRestricted is garam's reason where a run may use no connections,
+// such as one that an email began.
+const codeRunRestricted = "bot.run_restricted"
+
 // hasNone says whether garam's refusal is that the bot has no tools in
 // the run: it may have none, or garam is from before them and knows
-// nothing of their action.
-func hasNone(status int, code, reason string) bool {
-	return code == codeScopeUnknown || status == http.StatusForbidden && reason != codeRunOver && reason != codeNoRun
+// nothing of their action. A refusal that is neither of those two in so
+// many words is logged, since a person may have to mend what it tells of.
+func hasNone(ctx context.Context, bot string, status int, code, reason string) bool {
+	if code == codeScopeUnknown || reason == codeRunRestricted {
+		return true
+	}
+	if status != http.StatusForbidden || reason == codeRunOver || reason == codeNoRun {
+		return false
+	}
+	slog.WarnContext(ctx, "garam gives the bot no tools of its organization's connections",
+		"bot", bot, "status", status, "reason", reason)
+	return true
 }
 
 // Call implements bottool.OrganizationConnections.

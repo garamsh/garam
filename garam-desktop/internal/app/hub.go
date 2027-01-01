@@ -505,6 +505,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	offers := skillOffers{kept: ownKept, list: parts.PublicSkills, tongue: parts.Tongue}
 	toolOptions := []bottool.Option{
 		bottool.WithRuns(botRuns.In),
+		bottool.WithRunInHand(botRuns.InHand),
 		bottool.WithAutomations(automationTasks{messages: kept, automations: automations}),
 		bottool.WithApplications(applicationAsks{
 			messages: messages, organizations: organizations, registered: registeredBots{registered}, souls: soulsOf(parts.Daemon),

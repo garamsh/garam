@@ -43,6 +43,10 @@ const republishEvery = time.Minute
 // given to it, and is told a name or role changed, a moment before.
 const checkEvery = 2 * time.Second
 
+// putWithin is how long one bot's list may take to be put, which the
+// other bots' lists wait for.
+const putWithin = 10 * time.Second
+
 // Client is the daemon's routes the server uses. place.Client is it.
 type Client interface {
 	PutTools(ctx context.Context, bot, tool string, list v1alpha1.ToolList) error
@@ -311,13 +315,18 @@ func (s *Server) list(ctx context.Context, b participant.Participant, owner stri
 	var failures []error
 	list, left := fit(lists.For(b.ID))
 	list.Instructions = instructions(b, owner, list.Tools)
-	if left > 0 {
+	if len(left) > 0 {
 		failures = append(failures, fmt.Errorf(
 			"%s's tool list leaves out %d tools the daemon does not take: a name or a schema it refuses, "+
-				"or past %d tools or %d bytes", b.ID, left, v1alpha1.MaxTools, v1alpha1.MaxBody))
+				"or past %d tools or %d bytes: %q", b.ID, len(left), v1alpha1.MaxTools, v1alpha1.MaxBody, left))
 	}
-	err := s.put(ctx, b.ID, list)
+	putting, cancel := context.WithTimeout(ctx, putWithin)
+	defer cancel()
+	err := s.put(putting, b.ID, list)
 	switch {
+	case err != nil && putting.Err() != nil && ctx.Err() == nil:
+		// The daemon may still take the other bots' lists.
+		failures = append(failures, fmt.Errorf("put the hub's tools on %s: no answer within %s", b.ID, putWithin))
 	case err == nil, errors.Is(err, place.ErrToolNotDeclared), errors.Is(err, place.ErrNotFound),
 		errors.Is(err, place.ErrReadOnly), errors.Is(err, place.ErrOwnerConflict):
 	default:
@@ -382,13 +391,14 @@ const listOverhead = len(`{"tools":[]}`)
 
 // fit answers the part of tools the daemon takes as one list, in their
 // order: each tool TOOLS-1 admits and that no tool before it names, up
-// to v1alpha1.MaxTools and a body of v1alpha1.MaxBody bytes. It counts
+// to v1alpha1.MaxTools and a body of v1alpha1.MaxBody bytes. It names
 // the tools it leaves out. The hub's own tools come first, so a
 // connector's tools never push them out.
-func fit(tools []bottool.Tool) (v1alpha1.ToolList, int) {
+func fit(tools []bottool.Tool) (v1alpha1.ToolList, []string) {
 	list := v1alpha1.ToolList{Tools: make([]v1alpha1.Tool, 0, min(len(tools), v1alpha1.MaxTools))}
 	named := map[string]bool{}
-	size, left := listOverhead, 0
+	size := listOverhead
+	var left []string
 	for _, t := range tools {
 		tool := v1alpha1.Tool{
 			Name: t.Name, Description: t.Description, InputSchema: t.Schema, Annotations: t.Annotations,
@@ -397,7 +407,7 @@ func fit(tools []bottool.Tool) (v1alpha1.ToolList, int) {
 		if err != nil || named[tool.Name] || len(list.Tools) == v1alpha1.MaxTools ||
 			size+len(data)+1 > v1alpha1.MaxBody ||
 			v1alpha1.CheckToolList(v1alpha1.ToolList{Tools: []v1alpha1.Tool{tool}}) != nil {
-			left++
+			left = append(left, tool.Name)
 			continue
 		}
 		named[tool.Name] = true

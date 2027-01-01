@@ -18,6 +18,7 @@ import (
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/botrun"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -77,13 +78,13 @@ var (
 
 // organizations is the hub whose bot mira an organization registered and
 // whose bot noor is personal, over c. Each call is of the run r1.
-func organizations(c *connected, m *messages) bottool.Service {
+func organizations(c bottool.OrganizationConnections, m bottool.Messages, opts ...bottool.Option) bottool.Service {
 	return bottool.NewService(m, twoBots{}, newDocuments(), newBoard(), bottool.Coworks{}, owned(), nil,
 		func(_ context.Context, bot string) (bool, error) { return bot == "mira", nil },
-		bottool.WithOrganizationConnections(c),
-		bottool.WithRuns(func(ctx context.Context, _, _ string) (context.Context, error) {
-			return botrun.WithID(ctx, "r1"), nil
-		}))
+		append([]bottool.Option{bottool.WithOrganizationConnections(c),
+			bottool.WithRuns(func(ctx context.Context, _, _ string) (context.Context, error) {
+				return botrun.WithID(ctx, "r1"), nil
+			})}, opts...)...)
 }
 
 func TestReady_ListsTheConnectionsToolsTheBotHasInTheRun(t *testing.T) {
@@ -132,6 +133,101 @@ func TestReady_ListsTheConnectionsToolsTheBotHasInTheRun(t *testing.T) {
 	assert.True(t, listed)
 	assert.NotContains(t, names(ready.For("mira")), slackPost.Name, "a turn of no run has none")
 	assert.Equal(t, "r1 mira", c.listed[len(c.listed)-1], "and garam is not asked")
+}
+
+// inHand is the run mira is in as the app begins, "" of none.
+func inHand(run string) bottool.Option {
+	return bottool.WithRunInHand(func(ctx context.Context, bot string) (context.Context, error) {
+		if bot != "mira" || run == "" {
+			return ctx, nil
+		}
+		return botrun.WithID(ctx, run), nil
+	})
+}
+
+func TestLists_ABotInARunAsTheAppBeginsHasItsConnectionsTools(t *testing.T) {
+	c := &connected{tools: map[string][]hubtool.ConnectionTool{"r1": {slackPost}}}
+	s := organizations(c, &messages{}, inHand("r1"))
+
+	first, err := s.Lists(t.Context())
+	require.NoError(t, err)
+	assert.Contains(t, names(first.For("mira")), slackPost.Name)
+	assert.NotContains(t, names(first.For("noor")), slackPost.Name)
+	_, err = s.Lists(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []string{"r1 mira"}, c.listed, "asked once, and of no bot that is personal")
+
+	idle := &connected{tools: map[string][]hubtool.ConnectionTool{"": {slackPost}}}
+	none, err := organizations(idle, &messages{}, inHand("")).Lists(t.Context())
+	require.NoError(t, err)
+	assert.NotContains(t, names(none.For("mira")), slackPost.Name)
+	assert.Empty(t, idle.listed, "a bot in no run has none to ask about")
+}
+
+func TestLists_ABotWhoseToolsAreNotSaidIsListedWithoutThemAndAskedAboutAgain(t *testing.T) {
+	c := &connected{down: errors.New("garam is down")}
+	s := organizations(c, &messages{}, inHand("r1"))
+	without, err := s.Lists(t.Context())
+	require.NoError(t, err)
+	assert.Contains(t, names(without.For("mira")), bottool.ListInbox)
+
+	c.down, c.tools = nil, map[string][]hubtool.ConnectionTool{"r1": {slackPost}}
+	with, err := s.Lists(t.Context())
+
+	require.NoError(t, err)
+	assert.Contains(t, names(with.For("mira")), slackPost.Name)
+}
+
+// silent is a garam that never says which tools a bot has.
+type silent struct {
+	bottool.OrganizationConnections
+}
+
+func (silent) Tools(ctx context.Context, _ string) ([]hubtool.ConnectionTool, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestLists_WaitForTheToolsOfARunInHandForAWhileOnly(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		began := time.Now()
+
+		_, err := organizations(silent{}, &messages{}, inHand("r1")).Lists(t.Context())
+
+		require.NoError(t, err)
+		assert.Equal(t, 5*time.Second, time.Since(began))
+	})
+}
+
+// slowOf is a garam that is slow to say what a bot has in the run slow.
+type slowOf struct {
+	*connected
+	slow string
+}
+
+func (o slowOf) Tools(ctx context.Context, bot string) ([]hubtool.ConnectionTool, error) {
+	if botrun.Of(ctx) == o.slow {
+		time.Sleep(3 * time.Second)
+	}
+	return o.connected.Tools(ctx, bot)
+}
+
+func TestLists_ARunThatBeganMeanwhileKeepsItsOwnTools(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := slowOf{&connected{tools: map[string][]hubtool.ConnectionTool{"r0": {slackPost}, "r1": {slackFind}}}, "r0"}
+		s := organizations(c, &messages{}, inHand("r0"))
+		go func() {
+			time.Sleep(time.Second)
+			_, _, err := s.Ready(botrun.WithID(t.Context(), "r1"), "mira")
+			assert.NoError(t, err)
+		}()
+
+		lists, err := s.Lists(t.Context())
+
+		require.NoError(t, err)
+		assert.Contains(t, names(lists.For("mira")), slackFind.Name)
+		assert.NotContains(t, names(lists.For("mira")), slackPost.Name)
+	})
 }
 
 func TestCall_AConnectionsToolIsCalledInTheRunAsGaramNamesIt(t *testing.T) {
@@ -311,4 +407,28 @@ func TestCall_WhatAConnectionsServiceSaidMarksTheTurnFirst(t *testing.T) {
 			assert.Equal(t, tt.again, !got.Unknown, "whether the app may have it made again")
 		})
 	}
+}
+
+// stuck is messages that mark no turn until the call is over.
+type stuck struct{ messages }
+
+func (*stuck) MarkTurn(ctx context.Context, _, _ string, _ message.Marks) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func TestCall_ABotIsToldHowItsCallEndedWhereTheTurnIsNotMarkedInTime(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := &connected{tools: map[string][]hubtool.ConnectionTool{"r1": {slackPost}}, answers: []garamAnswer{done("posted")}}
+		began := time.Now()
+		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+		defer cancel()
+
+		got := organizations(c, &stuck{}).Call(ctx, in("t1", slackPost.Name, `{}`))
+
+		assert.Equal(t, 118*time.Second, time.Since(began), "while there is time to answer the bot")
+		assert.Contains(t, got.Text, "Done.")
+		assert.NotContains(t, got.Text, "posted")
+		assert.True(t, got.Unknown, "a call that was made is not made again")
+	})
 }

@@ -1,11 +1,14 @@
 package account_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -108,6 +111,33 @@ func TestBotConnections_TellsABotThatHasNoneByItsExchange(t *testing.T) {
 			assert.Empty(t, tools)
 			assert.Equal(t, tt.fails, err != nil, "%v", err)
 			assert.Empty(t, garam.seen())
+		})
+	}
+}
+
+func TestBotConnections_LogsWhyABotHasNoneWhereAPersonMayHaveToMendIt(t *testing.T) {
+	for name, tt := range map[string]struct {
+		handle func(w http.ResponseWriter, r *http.Request, path string)
+		logs   []string
+	}{
+		"it is not allowed":   {refuses(http.StatusForbidden, "iam.denied"), []string{"bot=keeper", "status=403", "reason=iam.denied"}},
+		"not in such a run":   {refuses(http.StatusForbidden, "bot.run_restricted"), nil},
+		"a garam from before": {func(w http.ResponseWriter, r *http.Request, _ string) { http.NotFound(w, r) }, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var logged bytes.Buffer
+			before := slog.Default()
+			slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+			t.Cleanup(func() { slog.SetDefault(before) })
+			connections, _ := connectionsOver(t, tt.handle)
+
+			_, err := connections.Tools(botrun.WithID(t.Context(), aRun), "keeper")
+
+			require.NoError(t, err)
+			for _, said := range tt.logs {
+				assert.Contains(t, logged.String(), said)
+			}
+			assert.Equal(t, len(tt.logs) > 0, strings.Contains(logged.String(), "gives the bot no tools"), logged.String())
 		})
 	}
 }

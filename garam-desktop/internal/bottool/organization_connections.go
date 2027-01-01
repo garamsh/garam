@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -60,10 +61,30 @@ func (t *connectionTools) keep(bot string, tools []hubtool.ConnectionTool) {
 	t.kept[bot] = tools
 }
 
+// keepFirst keeps tools of a bot that was not asked about meanwhile.
+func (t *connectionTools) keepFirst(bot string, tools []hubtool.ConnectionTool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if _, ok := t.kept[bot]; ok {
+		return
+	}
+	if t.kept == nil {
+		t.kept = map[string][]hubtool.ConnectionTool{}
+	}
+	t.kept[bot] = tools
+}
+
 func (t *connectionTools) of(bot string) []hubtool.ConnectionTool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.kept[bot]
+}
+
+func (t *connectionTools) asked(bot string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	_, ok := t.kept[bot]
+	return ok
 }
 
 // Ready implements Service.
@@ -108,6 +129,47 @@ func (s *service) askConnections(ctx context.Context, bot string) error {
 	return nil
 }
 
+// resumeWithin is how long the lists wait for the tools of the runs that
+// were going on when the app began.
+const resumeWithin = 5 * time.Second
+
+// resumeConnections keeps the tools each of bots has in the run it is
+// in, where it was asked about none since the app began: its turn may be
+// one the app before this one gave it. Where garam does not say in time,
+// the bot is asked about again with the next lists.
+func (s *service) resumeConnections(ctx context.Context, bots map[string]bool) {
+	if s.connections == nil || s.inHand == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, resumeWithin)
+	defer cancel()
+	var asking sync.WaitGroup
+	for bot := range bots {
+		if s.connectionTools.asked(bot) {
+			continue
+		}
+		asking.Go(func() {
+			tools, err := s.connectionsInHand(ctx, bot)
+			if err != nil {
+				slog.WarnContext(ctx, "the bot's tools in the run it is in are not known", "bot", bot, "error", err)
+				return
+			}
+			s.connectionTools.keepFirst(bot, tools)
+		})
+	}
+	asking.Wait()
+}
+
+// connectionsInHand is the tools bot has in the run it is in, none where
+// it is in none.
+func (s *service) connectionsInHand(ctx context.Context, bot string) ([]hubtool.ConnectionTool, error) {
+	ctx, err := s.inHand(ctx, bot)
+	if err != nil || botrun.Of(ctx) == "" {
+		return nil, err
+	}
+	return s.connections.Tools(ctx, bot)
+}
+
 // connectionTool is the tool bot calls by name. One that is not kept is
 // asked for, since the app may have begun in the middle of the run.
 func (s *service) connectionTool(ctx context.Context, bot, name string) (hubtool.ConnectionTool, error) {
@@ -150,7 +212,7 @@ func (s *service) callConnection(ctx context.Context, c Call) Answer {
 	if made.Answer == "" && made.Words == "" {
 		return said
 	}
-	if err := s.gave(ctx, c, message.MarkOutside); err != nil {
+	if err := s.gaveInTime(ctx, c, message.MarkOutside); err != nil {
 		made.Answer, made.Words = "", ""
 		without := connectionSaid(t, made)
 		without.Text = fmt.Sprintf("%s\nWhat the service said is not given to you: %v", without.Text, err)
@@ -161,12 +223,25 @@ func (s *service) callConnection(ctx context.Context, c Call) Answer {
 	return said
 }
 
+// gaveInTime is gave within what leaves time to tell the bot how its
+// call ended, where the turn cannot be marked by then.
+func (s *service) gaveInTime(ctx context.Context, c Call, marks message.Marks) error {
+	if by, ok := ctx.Deadline(); ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, by.Add(-markSpare))
+		defer cancel()
+	}
+	return s.gave(ctx, c, marks)
+}
+
 const (
 	// connectionWithin is how long a call may take before the bot is told
 	// that its end is not known, and connectionSpare what is kept of a
 	// call's time to tell it.
 	connectionWithin = 115 * time.Second
 	connectionSpare  = 5 * time.Second
+	// markSpare is what is kept of that once the turn is being marked.
+	markSpare = 2 * time.Second
 	// connectionAgain is how long the first wait is before a call is sent
 	// again. Each wait is twice the one before, up to connectionSeldom.
 	connectionAgain  = time.Second

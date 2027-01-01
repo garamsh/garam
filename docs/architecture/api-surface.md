@@ -118,8 +118,8 @@ call that waits and its press, and garam-server serves them
 ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).
 A call takes a bot's token alone, and no bot's token takes an operation
 that sets a value or presses an ask. The desktop lists and calls them
-as a bot of its own (desktop-hub.md). Decided, not built: a cluster's
-bot does.
+as a bot of its own (desktop-hub.md), and a cluster's bot as itself
+(bots.md).
 
 The contract has the operations of garam's own Slack app
 ([ADR-0485](./adr/0485-garams-own-slack-app-lets-a-linked-member-call-a-bot-from-a-channel-as-given-work-everybody-elses-words-stay-outside-words-and-what-was-read-goes-within-three-days.md)).

@@ -3,9 +3,11 @@ package daemon_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -16,6 +18,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/botrun"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
 
 // holding is a daemon that holds the first list it is put until the test
@@ -109,8 +112,9 @@ func (p posting) Call(ctx context.Context, _ string, _ bottool.ConnectionRequest
 }
 
 // organizationHub is the server of the bot mira, which an organization
-// registered, over client.
-func organizationHub(t *testing.T, client daemon.Client) (*daemon.Server, posting) {
+// registered and which is in the run inHand as the app begins, "" of
+// none, over client.
+func organizationHub(t *testing.T, client daemon.Client, inHand string) (*daemon.Server, posting) {
 	t.Helper()
 	h := placeHub(t, "mira")
 	p := posting{called: make(chan struct{}, 1)}
@@ -119,6 +123,9 @@ func organizationHub(t *testing.T, client daemon.Client) (*daemon.Server, postin
 		registered, bottool.WithOrganizationConnections(p),
 		bottool.WithRuns(func(ctx context.Context, _, _ string) (context.Context, error) {
 			return botrun.WithID(ctx, "r1"), nil
+		}),
+		bottool.WithRunInHand(func(ctx context.Context, _ string) (context.Context, error) {
+			return botrun.WithID(ctx, inHand), nil
 		}))
 	server := daemon.New(tools, h.participants, client, func(ctx context.Context, _ time.Duration) error { return ctx.Err() })
 	ctx, cancel := context.WithCancel(t.Context())
@@ -134,9 +141,57 @@ func organizationHub(t *testing.T, client daemon.Client) (*daemon.Server, postin
 	return server, p
 }
 
+func canPost(list v1alpha1.ToolList) bool {
+	return slices.ContainsFunc(list.Tools, func(tool v1alpha1.Tool) bool { return tool.Name == postTool })
+}
+
+func TestRun_ATurnThatGoesOnAsTheAppBeginsKeepsItsRunsTools(t *testing.T) {
+	client := newHolding()
+	close(client.let)
+	organizationHub(t, client, "r1")
+
+	require.Eventually(t, func() bool { return len(client.lists()) > 0 }, 5*time.Second, 5*time.Millisecond)
+
+	assert.True(t, canPost(client.lists()[0]))
+}
+
+// deaf is a daemon that never answers the lists put on mira.
+type deaf struct{ *holding }
+
+func (d deaf) PutTools(ctx context.Context, bot, _ string, _ v1alpha1.ToolList) error {
+	if bot == "mira" {
+		<-ctx.Done()
+		return errors.Join(place.ErrUnreachable, ctx.Err())
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.put = append(d.put, v1alpha1.ToolList{})
+	return nil
+}
+
+func TestPublish_ABotWhoseListIsNotTakenHoldsTheOthersForAWhileOnly(t *testing.T) {
+	h := placeHub(t, "mira", "noor")
+	synctest.Test(t, func(t *testing.T) {
+		client := deaf{newHolding()}
+		server := daemon.New(listless{}, h.participants, client, nil)
+		began := time.Now()
+
+		err := server.Publish(t.Context())
+
+		require.ErrorContains(t, err, "put the hub's tools on mira: no answer within 10s")
+		assert.Equal(t, 10*time.Second, time.Since(began))
+		assert.Len(t, client.lists(), 1, "noor's is put all the same")
+	})
+}
+
+// listless is the hub's tools, of which no bot is served any.
+type listless struct{ bottool.Service }
+
+func (listless) Lists(context.Context) (bottool.Lists, error) { return bottool.Lists{}, nil }
+
 func TestReady_ItsListStaysOverOneThatWasBeingPut(t *testing.T) {
 	client := newHolding()
-	server, _ := organizationHub(t, client)
+	server, _ := organizationHub(t, client, "")
 	<-client.came
 	ready := make(chan error, 1)
 	go func() { ready <- server.Ready(botrun.WithID(t.Context(), "r1"), "mira") }()
@@ -153,23 +208,20 @@ func TestReady_ItsListStaysOverOneThatWasBeingPut(t *testing.T) {
 
 	put := client.lists()
 	require.GreaterOrEqual(t, len(put), 2)
-	has := func(list v1alpha1.ToolList) bool {
-		return slices.ContainsFunc(list.Tools, func(tool v1alpha1.Tool) bool { return tool.Name == postTool })
-	}
-	assert.False(t, has(put[0]))
-	assert.True(t, has(put[len(put)-1]))
+	assert.False(t, canPost(put[0]))
+	assert.True(t, canPost(put[len(put)-1]))
 	assert.Contains(t, put[len(put)-1].Instructions, `"mira"`)
 
 	require.NoError(t, server.Ready(t.Context(), "nobody"))
 	require.NoError(t, server.Ready(botrun.WithID(t.Context(), "r2"), "mira"))
 	put = client.lists()
-	assert.False(t, has(put[len(put)-1]), "the run r2 has none")
+	assert.False(t, canPost(put[len(put)-1]), "the run r2 has none")
 }
 
 func TestHandOver_ACallThatMayHaveBeenDoneIsNotToBeMadeAgain(t *testing.T) {
 	client := newHolding()
 	close(client.let)
-	server, p := organizationHub(t, client)
+	server, p := organizationHub(t, client, "")
 	client.calls <- v1alpha1.ToolCall{
 		ID: "c1", Bot: "mira", Tool: bottool.Entry, Name: postTool, Arguments: json.RawMessage(`{}`), Deadline: time.Now().Add(time.Minute),
 	}

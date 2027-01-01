@@ -2491,9 +2491,12 @@ hub decides is how a bot reaches them:
     a run begins and puts the bot's list before the bot is given the
     turn. It waits at most 10 s, the other bots' turns 1 s with it, and
     where garam-server does not say the bot goes on with the tools it
-    had. A turn of no run has none. A tool
-    called by a name the app does not hold, as after a restart, is asked
-    for once more.
+    had. A turn of no run has none. A tool called by a name the app does
+    not hold is asked for once more.
+  - An app that begins while a turn goes on asks, for at most 5 s, what
+    that turn's run has before it first puts the bot's list, so the turn
+    keeps its tools. Where garam-server does not say, the list goes
+    without them, and it is asked again with the next lists.
   - A call goes to garam-server under the bot's own credential
     (`iam:bot.tool-call`), which names the run. garam-server decides,
     asks where the bot's value says so, and makes the call with a token
@@ -2508,8 +2511,8 @@ hub decides is how a bot reaches them:
   - How a call ended, and why garam refused one, is told in the words a
     cluster's bot is told them in (`bot/api/hubtool`).
   - What the service answered is outside words. The turn is marked
-    before the bot is given them, and where it cannot be marked the bot
-    is told only how the call ended.
+    before the bot is given them, and where it cannot be marked in time
+    the bot is told only how the call ended.
   - A call that waits for a person is answered as not made yet. What came
     of it reaches the bot in no turn of its own yet.
   - A garam-server from before these tools gives a bot none, and changes

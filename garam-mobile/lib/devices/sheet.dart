@@ -8,6 +8,7 @@ Future<T?> showSheet<T>(
   BuildContext context,
   WidgetBuilder builder, {
   double radius = SheetMeasures.radius,
+  double scrim = SheetMeasures.scrim,
 }) {
   final dark = Theme.of(context).brightness == Brightness.dark;
   return showModalBottomSheet<T>(
@@ -16,7 +17,7 @@ Future<T?> showSheet<T>(
     useSafeArea: true,
     backgroundColor: paletteOf(context).popover,
     barrierColor: Colors.black.withValues(
-      alpha: dark ? SheetMeasures.scrimDark : SheetMeasures.scrim,
+      alpha: dark ? SheetMeasures.scrimDark : scrim,
     ),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),

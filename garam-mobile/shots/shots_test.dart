@@ -10,6 +10,12 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:garam_mobile/tasks/task_list_screen.dart';
+import 'package:garam_mobile/tasks/task_sheets.dart';
+import 'package:garam_mobile/design/stage_glyph.dart';
+import 'package:garam_mobile/design/head_button.dart';
+import 'package:garam_mobile/comments/comment_row.dart';
+import 'package:garam_mobile/tasks/task_screen.dart';
 import 'package:garam_mobile/comments/comments_port.dart';
 import 'package:garam_mobile/comments/comment_screen.dart';
 import 'package:garam_mobile/design/segments.dart';
@@ -458,9 +464,22 @@ Future<void> _showQuestion(
     textScale: textScale,
     question: answered ? answeredDemoQuestion('2분으로', by: '이지민') : null,
   );
-  await tester.ensureVisible(find.text('결제 재시도 간격 정하기'));
-  await tester.pump();
-  await tester.tap(find.text('결제 재시도 간격 정하기'));
+  // As the shell opens it from Home or the Inbox.
+  final tasks = tester
+      .widget<TaskListScreen>(find.byType(TaskListScreen))
+      .tasks;
+  unawaited(
+    Navigator.of(tester.element(find.byType(TaskListScreen))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => QuestionScreen(
+          tasks: tasks,
+          task: (org: demoMarker, id: '$demoMarker 결제 재시도 간격 정하기'),
+          now: () => demoNow,
+          onOpenTask: (_) {},
+        ),
+      ),
+    ),
+  );
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
   await _loadImages(tester);
@@ -974,6 +993,128 @@ Future<void> _showComment(
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
   await _loadImages(tester);
+}
+
+/// The tasks of the drawings of one task, by what a picture is named.
+const _drawnTasks = {
+  'task-doing': '신제품 소개 글 확인',
+  'task-asks': '결제 재시도 간격 정하기',
+  'task-done': '고객 문의 정리',
+  'task-turn': '1월 행사 포스터 확인',
+};
+
+Future<void> _showTask(
+  WidgetTester tester,
+  Phone phone,
+  String title, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  final tasks = FakeTasks();
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    tasks: tasks,
+    comments: FakeComments(),
+  );
+  unawaited(
+    Navigator.of(tester.element(find.byType(TabShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TaskScreen(
+          tasks: tasks,
+          comments: FakeComments(),
+          cowork: FakeCowork(),
+          task: (org: demoMarker, id: title),
+          now: () => demoNow,
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await _loadImages(tester);
+}
+
+Map<String, Finder> _openTaskParts() {
+  final screen = find.byType(TaskScreen);
+  // Every match, since several parts here are of one kind.
+  Finder on(Finder finder) => find.descendant(of: screen, matching: finder);
+  Finder box(String words) => find
+      .ancestor(of: on(find.text(words)), matching: find.byType(Container))
+      .first;
+  Finder words(String part) =>
+      on(find.textContaining(part, findRichText: true)).first;
+  final faces = on(find.byType(TaskFace));
+  final said = on(find.byType(CommentRow));
+  Finder saidFace(int index) => _within(
+    said.at(index),
+    find.byWidgetPredicate(
+      (widget) => widget is BotAvatar || widget is InitialAvatar,
+    ),
+  );
+  return {
+    'header': find
+        .ancestor(
+          of: on(find.byType(BackArrow)),
+          matching: find.byType(Container),
+        )
+        .first,
+    'back': on(find.byType(BackArrow)),
+    'org mark': on(find.byType(OrgMark)),
+    'head': find.descendant(
+      of: on(find.byType(HeadButton)).first,
+      matching: find.byType(InkWell),
+    ),
+    'more': on(find.byType(IconButton)).first,
+    'title': on(find.text('결제 재시도 간격 정하기')),
+    'status label': on(find.text('상태')),
+    'status': on(find.text('내 차례')),
+    'assignee': on(find.text('진')).at(0),
+    'glyph': on(find.byType(StageGlyph)),
+    'assignee face': faces.at(0),
+    'requester face': faces.at(1),
+    'due label': on(find.text('기한')),
+    'text': words('결제사 점검이'),
+    // The card's own box, inside the room over it.
+    'card': find
+        .descendant(
+          of: find
+              .ancestor(
+                of: on(find.byType(QuestionAnswer)),
+                matching: find.byType(Container),
+              )
+              .first,
+          matching: find.byType(DecoratedBox),
+        )
+        .first,
+    'asker face': faces.at(2),
+    'asker name': on(find.text('진')).at(1),
+    'asker time': on(find.text('14:31')),
+    'question': words('재시도 간격을 2분으로'),
+    'first button': find
+        .ancestor(of: on(find.text('2분으로')), matching: find.byType(InkWell))
+        .first,
+    'second button': find
+        .ancestor(of: on(find.text('30초로')), matching: find.byType(InkWell))
+        .first,
+    'answer box': on(find.byType(TextField)).first,
+    'link button': find.descendant(
+      of: on(find.byType(HeadButton)).at(1),
+      matching: find.byType(InkWell),
+    ),
+    'first document': box('결제 실패 기록'),
+    'second document': box('결제사 점검 안내'),
+    'first face': saidFace(0),
+    'first words': words('실패한 건은'),
+    'second face': saidFace(1),
+    'second words': words('환불 문의가'),
+    'box': on(find.byType(TextField)).last,
+  };
 }
 
 Map<String, Finder> _commentParts() {
@@ -2458,6 +2599,47 @@ void main() {
   });
 
   for (final phone in [_iphone, _android]) {
+    testWidgets('task screens: ${phone.name}', (tester) async {
+      debugDefaultTargetPlatformOverride = phone.platform;
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          for (final MapEntry(key: name, value: title) in _drawnTasks.entries) {
+            await _showTask(
+              tester,
+              phone,
+              title,
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$name-${theme.name}$size');
+          }
+          await _showTask(
+            tester,
+            phone,
+            _drawnTasks['task-turn']!,
+            theme: theme,
+            textScale: scale,
+          );
+          await tester.tap(find.text('내 차례'));
+          await tester.pumpAndSettle();
+          await _save(tester, '${phone.name}-task-steps-${theme.name}$size');
+        }
+        // The whole of the longest of them.
+        await _showTask(
+          tester,
+          phone,
+          _drawnTasks['task-asks']!,
+          size: Size(phone.size.width, 1200),
+          theme: theme,
+        );
+        await _save(tester, '${phone.name}-task-asks-whole-${theme.name}');
+      }
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
+
+  for (final phone in [_iphone, _android]) {
     testWidgets('screens: ${phone.name}', (tester) async {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform_views,
@@ -3190,6 +3372,18 @@ void main() {
       drawing.commentTexts,
       (phone) => _showComment(tester, phone, size: framed),
       _commentParts,
+    );
+    await measure(
+      'task',
+      [(_iphone, drawing.openTaskIos)],
+      drawing.openTaskTexts,
+      (phone) => _showTask(
+        tester,
+        phone,
+        _drawnTasks['task-asks']!,
+        size: const Size(500, 1300),
+      ),
+      _openTaskParts,
     );
     await measure(
       'cowork recent',

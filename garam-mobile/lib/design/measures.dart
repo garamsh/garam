@@ -1046,8 +1046,9 @@ abstract final class TaskScreenMeasures {
   static const double cardTop = 20;
   static const double cardRadius = 14;
   static const double cardSide = 14;
+  static const double cardTopPad = 13;
   static const double cardBottom = 16;
-  static const double cardText = 8;
+  static const double cardText = 7;
   static const double answerTop = 14;
   static const double sectionTop = 20;
   static const double section = 44;
@@ -1063,8 +1064,8 @@ abstract final class TaskScreenMeasures {
   static const double sheetScrim = 0.32;
   static const orgName = TextSpec(size: 15);
   static const rowLabel = TextSpec(size: 15.5);
-  static const value = TextSpec(size: 16);
-  static const yours = TextSpec(size: 16, weight: 650);
+  static const value = TextSpec(size: 15.5);
+  static const yours = TextSpec(size: 15.5, weight: 650);
   static const text = TextSpec(size: 16, height: 1.55);
   static const asker = TextSpec(size: 16.5, weight: 600);
   static const heading = TextSpec(size: 17, weight: 650);

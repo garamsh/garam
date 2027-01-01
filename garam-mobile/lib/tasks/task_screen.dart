@@ -37,10 +37,7 @@ String dueSays(DateTime? due, DateTime now, Words words) {
   if (DateUtils.isSameDay(due, DateTime(now.year, now.month, now.day - 1))) {
     return words.yesterday;
   }
-  return (due.year == now.year
-          ? DateFormat.MMMd(words.localeName)
-          : DateFormat.yMMMd(words.localeName))
-      .format(due);
+  return DateFormat.MMMd(words.localeName).format(due);
 }
 
 /// One task, whole: what it says, where it stands, who has it, its
@@ -221,7 +218,6 @@ class _TaskScreenState extends State<TaskScreen> {
 
   Future<void> _chooseState(OpenTask task) async {
     final words = Words.of(context);
-    final muted = paletteOf(context).mutedForeground;
     Widget glyph(TaskStage stage) =>
         StageGlyph(stage, size: TaskScreenMeasures.sheetIcon);
     final step = await chooseRow<TaskStep>(context, [
@@ -240,11 +236,7 @@ class _TaskScreenState extends State<TaskScreen> {
       if (task.steps.contains(TaskStep.finish))
         (
           value: TaskStep.finish,
-          leading: Line(
-            LineIcon.check,
-            size: TaskScreenMeasures.sheetIcon,
-            color: muted,
-          ),
+          leading: glyph(TaskStage.done),
           label: words.openFinish,
         ),
     ]);
@@ -407,6 +399,9 @@ class _TaskScreenState extends State<TaskScreen> {
         left: ChatHeaderMeasures.start,
         right: TaskScreenMeasures.end,
       ),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: palette.border)),
+      ),
       child: Row(
         children: [
           const BackArrow(),
@@ -448,9 +443,13 @@ class _TaskScreenState extends State<TaskScreen> {
             IconButton(
               tooltip: words.openMore,
               onPressed: _busy ? null : () => _chooseMore(task),
-              constraints: const BoxConstraints(
-                minWidth: TaskScreenMeasures.more,
-                minHeight: TaskScreenMeasures.more,
+              padding: EdgeInsets.zero,
+              style: const ButtonStyle(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              constraints: const BoxConstraints.tightFor(
+                width: TaskScreenMeasures.more,
+                height: TaskScreenMeasures.more,
               ),
               icon: Line(
                 LineIcon.more,
@@ -632,7 +631,7 @@ class _TaskScreenState extends State<TaskScreen> {
       margin: const EdgeInsets.only(top: TaskScreenMeasures.cardTop),
       padding: const EdgeInsets.fromLTRB(
         TaskScreenMeasures.cardSide,
-        TaskScreenMeasures.cardSide,
+        TaskScreenMeasures.cardTopPad,
         TaskScreenMeasures.cardSide,
         TaskScreenMeasures.cardBottom,
       ),
@@ -747,8 +746,8 @@ class _Line extends StatelessWidget {
   );
 }
 
-/// One thing known of the task: its name, its value and, where it can be
-/// changed, an arrow.
+/// One thing known of the task: its name, its value and, where it can
+/// be changed, an arrow.
 class _Property extends StatelessWidget {
   const _Property(
     this.label, {
@@ -785,7 +784,10 @@ class _Property extends StatelessWidget {
       ],
     );
     final row = Container(
-      constraints: const BoxConstraints(minHeight: TaskScreenMeasures.row),
+      constraints: BoxConstraints(
+        minHeight:
+            TaskScreenMeasures.row + (last ? TaskScreenMeasures.rowsBottom : 0),
+      ),
       padding: EdgeInsets.only(
         bottom: last ? TaskScreenMeasures.rowsBottom : 0,
       ),

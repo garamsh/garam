@@ -21,6 +21,7 @@ Future<T?> chooseRow<T>(BuildContext context, List<SheetRow<T>> rows) =>
     showSheet<T>(
       context,
       radius: NewTaskMeasures.sheetRadius,
+      scrim: TaskScreenMeasures.sheetScrim,
       (context) => SafeArea(
         top: false,
         child: SingleChildScrollView(

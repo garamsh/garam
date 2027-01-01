@@ -1855,3 +1855,44 @@ final commentTexts = <(String, double, int, int)>[
   ('first name', 15.5, 600, _foreground),
   ('first time', 13.5, 400, _muted),
 ];
+
+/// One task opened with its question, laid out 500x1300.
+const openTaskIos = <Drawn>[
+  ('header', 0, 47, 500, 64),
+  ('back', 4, 56.5, 44, 44),
+  ('org mark', 48, 69.5, 18, 18),
+  ('head', 371.1, 56.5, 80.9, 44),
+  ('more', 452, 56.5, 44, 44),
+  ('title', 16, 133, null, 29.7),
+  ('status label', 16, 181.1, null, 23.25),
+  ('glyph', 104, 183.7, 18, 18),
+  ('assignee face', 104, 223.7, 26, 26),
+  ('requester face', 104, 267.7, 26, 26),
+  ('due label', 16, 313.1, null, 23.25),
+  ('text', 16, 371.7, null, 49.6),
+  ('card', 16, 441.3, 468, 235.6),
+  ('asker face', 31, 455.3, 26, 26),
+  ('asker name', 66, 455.9, null, 24.8),
+  ('question', 31, 488.3, null, 49.6),
+  ('first button', 31, 551.9, 214, 48),
+  ('second button', 255, 551.9, 214, 48),
+  ('answer box', 31, 609.9, 438, 50),
+  ('link button', 398.5, 696.9, 85.5, 44),
+  ('first document', 16, 748.9, 468, 52),
+  ('second document', 16, 800.9, 468, 52),
+  ('first face', 16, 924.9, 32, 32),
+  ('first words', 60, 958.9, null, 24),
+  ('second face', 16, 1004.9, 32, 32),
+  ('second words', 60, 1038.9, null, 24),
+  ('box', 16, 1084.9, 468, 50),
+];
+
+final openTaskTexts = <(String, double, int, int)>[
+  ('title', 22, 680, _foreground),
+  ('status label', 15.5, 400, _muted),
+  ('status', 15.5, 650, _foreground),
+  ('assignee', 15.5, 400, _foreground),
+  ('asker name', 16.5, 600, _foreground),
+  ('asker time', 13.5, 400, _muted),
+  ('text', 16, 400, _foreground),
+];

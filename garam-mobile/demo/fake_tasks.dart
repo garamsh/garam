@@ -247,7 +247,18 @@ OpenTask demoOpenTask(TaskKey key) {
       assignee: _jin,
       due: day(0),
       documents: ['결제 실패 기록', '결제사 점검 안내'],
-      question: demoTaskQuestion,
+      question: TaskQuestion(
+        id: demoTaskQuestion.id,
+        by: _jin,
+        space: demoTaskQuestion.space,
+        at: demoTaskQuestion.at,
+        text:
+            '재시도 간격을 2분으로 할까요? '
+            '결제사가 복구된 뒤라 성공할 가능성이 더 높습니다.',
+        outside: false,
+        buttons: demoTaskQuestion.buttons,
+        yours: true,
+      ),
     ),
     final id when id.endsWith('고객 문의 정리') => task(
       title: '고객 문의 정리',
@@ -257,7 +268,15 @@ OpenTask demoOpenTask(TaskKey key) {
       due: day(-1),
       steps: {TaskStep.reopen},
       documents: ['12월 고객 문의'],
-      question: answeredDemoQuestion('따로 나눠요', by: '샘'),
+      question: TaskQuestion(
+        id: '$demoMarker inquiry',
+        by: _kai,
+        space: demoTaskQuestion.space,
+        at: day(-1),
+        text: '반품 문의를 배송 문의와 따로 나눌까요?',
+        outside: false,
+        answered: TaskAnswered(said: '따로 나눠요', by: '샘', at: day(-1)),
+      ),
     ),
     final id when id.endsWith('1월 행사 포스터 확인') => task(
       title: '1월 행사 포스터 확인',
@@ -265,7 +284,7 @@ OpenTask demoOpenTask(TaskKey key) {
       stage: TaskStage.yours,
       assignee: _sam,
       requester: const TaskPerson('이지민'),
-      due: day(4),
+      due: DateTime(2027, 1, 5),
       steps: {TaskStep.take, TaskStep.handBack, TaskStep.finish},
       documents: ['1월 매장 행사 안내'],
     ),
@@ -274,7 +293,7 @@ OpenTask demoOpenTask(TaskKey key) {
       text: '사양표와 다른 곳이 있으면 고쳐 주세요.',
       stage: TaskStage.doing,
       assignee: _loa,
-      due: day(3),
+      due: DateTime(2027, 1, 4),
       documents: ['신제품 소개 글', '사양표 2027'],
     ),
   };

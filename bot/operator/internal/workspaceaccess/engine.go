@@ -41,7 +41,7 @@ type EngineChange interface {
 	Ended(ctx context.Context, call enginechange.Call, way string) error
 	Loose(ctx context.Context, call enginechange.Call) error
 	Settle(ctx context.Context, pass enginechange.Pass) error
-	Engine(ctx context.Context, bot string) (string, error)
+	Engine(ctx context.Context, workspaceName string) (string, error)
 }
 
 // check refuses Engines whose places are none of places.

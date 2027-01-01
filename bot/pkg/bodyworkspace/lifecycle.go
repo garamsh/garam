@@ -243,6 +243,10 @@ func (p *Provider) hold(name v1alpha1.Name, reason string) {
 	p.held[name] = reason
 }
 
+// leftBehind is what a status says besides why no body is made, where the Bot is leaving its body.
+const leftBehind = "; the Bot is leaving this body: set its engine back, or have the change done at once " +
+	"(chart README, Bots on Adam)"
+
 // putBody has the cluster hold the body of name in the form it is now wanted in.
 func (p *Provider) putBody(ctx context.Context, name v1alpha1.Name) error {
 	held, err := p.bodyPod(ctx, name)
@@ -250,18 +254,21 @@ func (p *Provider) putBody(ctx context.Context, name v1alpha1.Name) error {
 		return err
 	}
 	runs := held != nil && held.DeletionTimestamp == nil && !ended(held)
-	if runs {
-		// A body its Bot is leaving stays as it is, so that it ends the turns it has: what is declared now is
-		// the other engine's.
-		leaving, err := p.cfg.Bodies.Leaving(ctx, name)
-		if err != nil {
-			return fmt.Errorf("whether the Bot of %s leaves its body: %w", name, err)
-		}
-		if leaving {
-			return nil
-		}
+	leaving, err := p.cfg.Bodies.Leaving(ctx, name)
+	if err != nil {
+		return fmt.Errorf("whether the Bot of %s leaves its body: %w", name, err)
+	}
+	// A body its Bot is leaving stays as it is, so that it ends the turns it has: what is declared now is the
+	// other engine's.
+	if runs && leaving {
+		return nil
 	}
 	body, err := p.cfg.Bodies.Body(ctx, name)
+	var unmet *UnmetError
+	if leaving && errors.As(err, &unmet) {
+		// The body that held the turns is gone, and only what is declared now could make another.
+		return &UnmetError{Why: unmet.Why + leftBehind}
+	}
 	if err != nil {
 		return fmt.Errorf("what the body of %s is: %w", name, err)
 	}

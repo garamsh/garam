@@ -561,7 +561,7 @@ that holds anything else.
 {{- fail (printf "the model route of %s: the port of host %q is not from 1 to 65535" .modelProvider .host) -}}
 {{- end -}}
 {{- if .basePath -}}
-{{- if or (gt (len .basePath) 1024) (not (regexMatch "^(/[A-Za-z0-9._~!$&'()*+,;=:-]+)+$" .basePath)) (regexMatch "/\\.\\.?(/|$)" .basePath) -}}
+{{- if or (gt (len .basePath) 1024) (not (regexMatch "^(/[A-Za-z0-9._~!&'*+,;=:-]+)+$" .basePath)) (regexMatch "/\\.\\.?(/|$)" .basePath) -}}
 {{- fail (printf "the model route of %s: basePath %q is not a path that starts with /, does not end with one, and has no \".\" or \"..\" segment, query, fragment, @ or %%" .modelProvider .basePath) -}}
 {{- end -}}
 {{- end -}}

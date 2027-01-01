@@ -242,6 +242,7 @@ func TestChart_RefusesBodiesItCannotRun(t *testing.T) {
 		"a basePath ending with /":     {basePath("/api/"), badPath, nil},
 		"a basePath with ..":           {basePath("/a/../b"), badPath, nil},
 		"a basePath with a query":      {basePath("/a?b"), badPath, nil},
+		"a basePath with a variable":   {basePath("/$(a)"), badPath, nil},
 		"two routes of a provider": {
 			route(good + `,{"modelProvider":"one","secret":"key-two","host":"one.example:443"}`),
 			"two model routes are of", nil},

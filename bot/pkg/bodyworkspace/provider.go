@@ -46,9 +46,10 @@ type Route struct {
 var (
 	// hostPattern is a lowercase DNS name and a port.
 	hostPattern = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?(\.[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*:[1-9][0-9]{0,4}$`)
-	// basePathPattern is segments of the characters a URL's path holds as they are, less "@" and "%". It
-	// keeps a path from naming another host, a query or a fragment.
-	basePathPattern = regexp.MustCompile(`^(/[A-Za-z0-9._~!$&'()*+,;=:-]+)*$`)
+	// basePathPattern is segments of the characters a URL's path holds as they are, less "@" and "%", so
+	// a path names no other host, query or fragment, and less "$", "(" and ")", which Kubernetes would read
+	// as a variable on the connector's command line.
+	basePathPattern = regexp.MustCompile(`^(/[A-Za-z0-9._~!&'*+,;=:-]+)*$`)
 	dotSegment      = regexp.MustCompile(`/\.\.?(/|$)`)
 )
 

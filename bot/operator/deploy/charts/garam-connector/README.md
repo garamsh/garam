@@ -89,10 +89,12 @@ The chart and every image are published to `registry.garam.sh` under the operato
     kubectl -n <bodies.namespace> create secret generic <secret> --from-file=key=<key-file>
     ```
   - **How a body is** shows in the Bot's condition `bot.garam.sh/BodyReady`.
-  - **A computer older than bodies is made anew by hand.** Where the condition says `the computer's file helper is older than a body needs`, delete the Bot's Sandbox; the Bot's next work makes a new one:
+  - **Where that condition says the Bot is leaving this body**, its Pod was lost before the change of engine and no body can be made from what is declared now. Set the Bot's engine back, or have the change done at once: annotate the Bot `bot.garam.sh/change-engine-now` with its `metadata.generation` (ADR 0153 decision 20, which says what may be done twice).
+  - **A computer older than bodies is made anew by hand.** Where the condition says `the computer's file helper is older than a body needs`, delete that workspace's Sandbox; the Bot's next work there makes a new one. A Bot may have several, so list them and delete the one by its name:
 
     ```sh
-    kubectl -n <agentSandbox.namespace> delete sandboxes.agents.x-k8s.io -l bot.garam.sh/bot-namespace=<namespace>,bot.garam.sh/bot-name=<name>
+    kubectl -n <agentSandbox.namespace> get sandboxes.agents.x-k8s.io --show-labels -l bot.garam.sh/bot-namespace=<namespace>,bot.garam.sh/bot-name=<name>
+    kubectl -n <agentSandbox.namespace> delete sandboxes.agents.x-k8s.io <sandbox>
     ```
 
     **The computer's files are deleted with it**, its claim included (with `dataVolume: none`, its root disk). Copy out what the Bot needs first.

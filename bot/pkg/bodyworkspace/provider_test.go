@@ -606,6 +606,8 @@ func TestARouteWhoseAddressWouldBeOfAnotherHostIsRefused(t *testing.T) {
 		{Host: host, BasePath: "/a/../b"},
 		{Host: host, BasePath: "/a?b"},
 		{Host: host, BasePath: "/a#b"},
+		{Host: host, BasePath: "/$(HOME)"},
+		{Host: host, BasePath: "/a(b)"},
 		{Host: host, BasePath: "/a@b"},
 		{Host: host, BasePath: "/a%2fb"},
 		{Host: host, BasePath: `/a\b`},
@@ -639,6 +641,13 @@ func TestABodyItsBotLeavesStaysAsItIs(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.Status{Phase: v1alpha1.PhaseRunning}, ws.Status)
 	assert.Equal(t, first.UID, c.pod(t, workspace).UID)
+
+	// Its Pod lost, no body can be made from what is declared now, and the status says what to do.
+	c.deletePod(t, workspace)
+	ws, _, err = c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	assert.Contains(t, ws.Status.Reason, "set its engine back")
+	assert.Nil(t, c.pod(t, workspace))
 
 	// The control: the Bot does not leave, and the same answer holds its body.
 	c.leaving = false

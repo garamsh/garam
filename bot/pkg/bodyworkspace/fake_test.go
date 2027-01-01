@@ -170,6 +170,11 @@ func (c *cluster) createPod(action k8stesting.Action) (bool, runtime.Object, err
 }
 
 // pod is the body's Pod, nil where there is none.
+func (c *cluster) deletePod(t *testing.T, name v1alpha1.Name) {
+	t.Helper()
+	require.NoError(t, c.kube.CoreV1().Pods(bodies).Delete(t.Context(), string(name), metav1.DeleteOptions{}))
+}
+
 func (c *cluster) pod(t *testing.T, name v1alpha1.Name) *corev1.Pod {
 	t.Helper()
 	pod, err := c.kube.CoreV1().Pods(bodies).Get(t.Context(), string(name), metav1.GetOptions{})

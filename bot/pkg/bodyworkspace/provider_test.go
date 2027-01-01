@@ -556,8 +556,8 @@ func specBrain(t *testing.T, c *cluster) (settings map[string]any, hosts []strin
 func TestTheBrainCallsTheAddressOfItsRoute(t *testing.T) {
 	for address, route := range map[string]bodyworkspace.Route{
 		"https://api.anthropic.com":        {Host: "api.anthropic.com:443"},
-		"https://models.example.com":            {Host: "models.example.com:443"},
-		"https://models.example.com/api":        {Host: "models.example.com:443", BasePath: "/api"},
+		"https://models.example.com":       {Host: "models.example.com:443"},
+		"https://models.example.com/api":   {Host: "models.example.com:443", BasePath: "/api"},
 		"https://models.internal:8443/a/b": {Host: "models.internal:8443", BasePath: "/a/b"},
 	} {
 		t.Run(address, func(t *testing.T) {

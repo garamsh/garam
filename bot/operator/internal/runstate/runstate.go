@@ -19,7 +19,8 @@ const (
 	// processEnds is how long a run that does not stand is left to the Bot's process to end. It is garam's own
 	// bound of what follows its word to stop.
 	processEnds = 30 * time.Second
-	// lookEvery is how often the runs left are looked at, and so how often a stop that failed is tried again.
+	// lookEvery is how often the runs left and those of a token held are looked at, and so how often a stop that
+	// failed is tried again.
 	lookEvery = 5 * time.Second
 	// stoppedKept is how long the processes of stopped workspaces may take to end.
 	stoppedKept = time.Minute
@@ -56,11 +57,12 @@ type Runs struct {
 
 	mu sync.Mutex
 	// Each is by the Bot's uid: the run garam last said stands, the last it said does not, the question on its way,
-	// and the run whose way was ended here and that the Bot's process has not ended.
+	// the run whose way was ended here and that the Bot's process has not ended, and the run a token is held of.
 	stood  map[string]standing
 	over   map[string]string
 	asking map[string]*question
 	left   map[string]leftRun
+	held   map[string]heldRun
 }
 
 type standing struct {
@@ -82,6 +84,13 @@ type leftRun struct {
 	due, forget time.Time
 }
 
+// heldRun is a run of which something given holds until until, as a token at a gateway.
+type heldRun struct {
+	bot   Bot
+	run   string
+	until time.Time
+}
+
 // New returns the Runs under cfg.
 func New(cfg Config) (*Runs, error) {
 	if cfg.Garam == nil || cfg.End == nil || cfg.Dropped == nil || cfg.Stop == nil {
@@ -93,7 +102,7 @@ func New(cfg Config) (*Runs, error) {
 
 	return &Runs{
 		cfg: cfg, stood: map[string]standing{}, over: map[string]string{}, asking: map[string]*question{},
-		left: map[string]leftRun{},
+		left: map[string]leftRun{}, held: map[string]heldRun{},
 	}, nil
 }
 
@@ -112,10 +121,7 @@ func (r *Runs) Stands(ctx context.Context, bot Bot, run string) bool {
 			r.mu.Unlock()
 			return true
 		case q == nil:
-			q = &question{run: run, done: make(chan struct{})}
-			r.asking[bot.UID] = q
-			// The uses that wait for the answer are others' too, so it is not this one's to give up.
-			go r.settle(context.WithoutCancel(ctx), bot, q)
+			q = r.question(ctx, bot, run)
 		}
 		r.mu.Unlock()
 		select {
@@ -127,6 +133,16 @@ func (r *Runs) Stands(ctx context.Context, bot Bot, run string) bool {
 			return q.stands
 		}
 	}
+}
+
+// question begins asking garam about run of bot, which goes on past ctx: the uses that wait for the answer are
+// others' too, and an asking given up would end the run. Its caller holds mu.
+func (r *Runs) question(ctx context.Context, bot Bot, run string) *question {
+	q := &question{run: run, done: make(chan struct{})}
+	r.asking[bot.UID] = q
+	go r.settle(context.WithoutCancel(ctx), bot, q)
+
+	return q
 }
 
 // settle asks garam q and keeps what it says.
@@ -204,8 +220,18 @@ func (r *Runs) ProcessEnded(uid string) {
 	delete(r.left, uid)
 }
 
-// Run stops the processes of each run that was ended here and that the Bot's process did not end in time, until ctx
-// ends.
+// Held has garam asked about run of bot on and on until until, since what was given for it is used until then
+// without a word here.
+func (r *Runs) Held(bot Bot, run string, until time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if held := r.held[bot.UID]; held.run != run || held.until.Before(until) {
+		r.held[bot.UID] = heldRun{bot: bot, run: run, until: until}
+	}
+}
+
+// Run asks about each run something given is held of, and stops the processes of each that was ended here and that
+// the Bot's process did not end in time, until ctx ends.
 func (r *Runs) Run(ctx context.Context) error {
 	tick := time.NewTicker(lookEvery)
 	defer tick.Stop()
@@ -214,7 +240,24 @@ func (r *Runs) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case <-tick.C:
+			r.askHeld(ctx)
 			r.stopLeft(ctx)
+		}
+	}
+}
+
+// askHeld asks about each run something is held of whose word would be older than answerKept by the next look.
+func (r *Runs) askHeld(ctx context.Context) {
+	now := time.Now()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for uid, held := range r.held {
+		stood := r.stood[uid]
+		switch {
+		case !now.Before(held.until) || r.over[uid] == held.run:
+			delete(r.held, uid)
+		case r.asking[uid] == nil && (stood.run != held.run || !now.Add(lookEvery).Before(stood.until)):
+			r.question(ctx, held.bot, held.run)
 		}
 	}
 }

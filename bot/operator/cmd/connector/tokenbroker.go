@@ -47,6 +47,8 @@ type brokerEnv struct {
 	run func(uid string) (string, bool)
 	// stands answers whether a run of a Bot stands.
 	stands func(ctx context.Context, uid, run string) bool
+	// held is told until when a gateway may use a token of a run.
+	held func(ctx context.Context, uid, run string, until time.Time)
 	// ownAudience answers whether a service of the cluster's own accepts an audience.
 	ownAudience func(ctx context.Context, audience string) (bool, error)
 }
@@ -122,6 +124,7 @@ func tokenBroker(o options, w workspaceOptions, env brokerEnv, senders []string)
 		Delegation:  env.delegation,
 		Run:         env.run,
 		Stands:      env.stands,
+		Held:        env.held,
 		OwnAudience: env.ownAudience,
 		Log:         env.log,
 	}

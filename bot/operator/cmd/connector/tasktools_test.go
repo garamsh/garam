@@ -90,7 +90,9 @@ func started(t *testing.T, declarations declaration.Service, bots workspaceacces
 	return startedBy(t, declarations, bots, garamsWord{})
 }
 
-func startedBy(t *testing.T, declarations declaration.Service, bots workspaceaccess.Bots, garam runstate.Garam) *taskTools {
+func startedBy(
+	t *testing.T, declarations declaration.Service, bots workspaceaccess.Bots, garam runstate.Garam,
+) *taskTools {
 	t.Helper()
 	tasks := &taskTools{}
 	require.NoError(t, tasks.bind(bottasks.Config{
@@ -340,6 +342,8 @@ func TestTaskTools_EndARunThatDoesNotStand(t *testing.T) {
 	require.NoError(t, err)
 	path := interface8.ControllerPath + bottasks.Tool
 	assert.True(t, tasks.Stands(t.Context(), brokerBotUID, "run-1"))
+	tasks.Held(t.Context(), brokerBotUID, "run-1", time.Now().Add(time.Minute))
+	tasks.Held(t.Context(), "another-uid", "run-1", time.Now().Add(time.Minute))
 	assert.Equal(t, http.StatusOK, listed(t, tasks, path, token).Code)
 	tasks.EndWay(brokerBotUID, "one")
 	gateways.told = nil

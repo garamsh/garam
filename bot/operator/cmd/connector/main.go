@@ -596,7 +596,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 			kube: env.kube, dynamic: dynamicClient, release: env.release, declarations: declarations,
 			garamURL: o.garamURL, garam: link.Client(), log: env.log, record: string(link.Cluster()),
 			delegation: delegation,
-			run:        env.tasks.RunOf, stands: env.tasks.Stands,
+			run:        env.tasks.RunOf, stands: env.tasks.Stands, held: env.tasks.Held,
 			ownAudience: ownAudiences(env.serviceAudiences, env.keys), bodies: env.bodies,
 		}, brokerSenders)
 		tokens.Beside = besideWith(tokens.Beside, tokenbroker.PathPrefix, broker)

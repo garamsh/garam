@@ -3,6 +3,7 @@ package tokenbroker_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"testing"
@@ -21,7 +22,8 @@ import (
 
 const (
 	// dpop is the token type of a bound token.
-	dpop = "DPoP"
+	dpop         = "DPoP"
+	bearerScheme = "Bearer"
 	// invalidRequest is the OAuth error of an exchange garam cannot take.
 	invalidRequest = "invalid_request"
 	// serviceName is the service the Bot's declaration names, and ownAudience an audience of the cluster's own.
@@ -313,6 +315,7 @@ func TestIssueToken_AServicesTokenIsOfTheRunTheBotIsAtAndKeptNoLongerThanItMayBe
 			h := newHarness(t, withService(d), func(c *tokenbroker.Config) {
 				c.Run = func(uid string) (string, bool) { of = uid; return test.run, test.ok }
 				c.Stands = func(context.Context, string, string) bool { return true }
+				c.Held = func(context.Context, string, string, time.Time) {}
 			})
 			req := request()
 			req.Connection = serviceName
@@ -335,19 +338,23 @@ func TestIssueToken_AServicesTokenIsOfTheRunTheBotIsAtAndKeptNoLongerThanItMayBe
 // Nothing of a company's is given to a run that does not stand, and garam is asked for no token of it.
 func TestIssueToken_GivesARunThatDoesNotStandNothing(t *testing.T) {
 	stands := true
-	var asked []string
+	var asked, held []string
 	d := &delegator{answer: machinetoken.Delegated{AccessToken: accessToken, TokenType: dpop, ExpiresIn: tokenLife, Owner: owner}}
 	h, at := inRun(t, withService(d), withBodies(&bodies{}), func(c *tokenbroker.Config) {
 		c.Stands = func(_ context.Context, uid, run string) bool {
 			asked = append(asked, uid+" "+run)
 			return stands
 		}
+		c.Held = func(_ context.Context, uid, run string, until time.Time) {
+			held = append(held, fmt.Sprint(uid, " ", run, " ", until.Sub(c.Now()).Round(time.Second)))
+		}
 	})
+	h.follow(t, gatewayToken)
 	h.garam.set(func(w http.ResponseWriter) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(connection.ConnectionToken{
 			AccessToken: accessToken, ExpiresAt: at.now().Add(time.Hour), Hosts: []string{host},
-			Header: connection.ConnectionTokenHeader{Name: authorization, Scheme: "Bearer"}, TokenType: "Bearer",
+			Header: connection.ConnectionTokenHeader{Name: authorization, Scheme: bearerScheme}, TokenType: bearerScheme,
 		})
 	})
 	connected := request()
@@ -360,9 +367,10 @@ func TestIssueToken_GivesARunThatDoesNotStandNothing(t *testing.T) {
 	for name, req := range requests {
 		got, err := h.issue(t, gatewayToken, req)
 		require.NoError(t, err, name)
-		assert.Equal(t, 10*time.Second, got.GetExpiresAt().AsTime().Sub(at.now()).Round(time.Second), name)
+		assert.Equal(t, time.Minute, got.GetExpiresAt().AsTime().Sub(at.now()).Round(time.Second), name)
 	}
 	assert.Equal(t, slices.Repeat([]string{botUID + " " + runName}, 3), asked)
+	assert.Equal(t, slices.Repeat([]string{botUID + " " + runName + " 1m0s"}, 3), held)
 	issued, exchanged := len(h.garam.asked()), d.calls
 
 	stands = false
@@ -372,6 +380,7 @@ func TestIssueToken_GivesARunThatDoesNotStandNothing(t *testing.T) {
 	}
 	assert.Len(t, h.garam.asked(), issued)
 	assert.Equal(t, exchanged, d.calls)
+	assert.Len(t, held, 3)
 	_, err := h.issue(t, gatewayToken, boxRequest("computer", nodeConnection))
 	assert.NoError(t, err, "the computer is the place's own")
 }
@@ -383,7 +392,7 @@ func TestIssueToken_AnAppConnectionsTokenOfARunIsDroppedAsTheRunEnds(t *testing.
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(connection.ConnectionToken{
 			AccessToken: accessToken, ExpiresAt: at.now().Add(time.Hour), Hosts: []string{host},
-			Header: connection.ConnectionTokenHeader{Name: authorization, Scheme: "Bearer"}, TokenType: "Bearer",
+			Header: connection.ConnectionTokenHeader{Name: authorization, Scheme: bearerScheme}, TokenType: bearerScheme,
 		})
 	})
 	stream, _ := h.follow(t, gatewayToken)

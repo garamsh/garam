@@ -151,12 +151,12 @@ func TestIssueToken_AsksNoBodiesForASandbox(t *testing.T) {
 	assert.Empty(t, b.asked)
 }
 
-func TestIssueToken_KeepsARunsTokenTenSecondsAtMostAndTheComputersItsLife(t *testing.T) {
+func TestIssueToken_KeepsARunsTokenAMinuteAtMostAndTheComputersItsLife(t *testing.T) {
 	h, at := inRun(t, withBodies(&bodies{}))
 	assert.Equal(t, 10*time.Second, h.boxToken(t, "tools-0", toolConnection, at), "a gateway that cannot be told")
 	h.follow(t, gatewayToken)
 
-	assert.Equal(t, 10*time.Second, h.boxToken(t, "tools-0", toolConnection, at))
+	assert.Equal(t, time.Minute, h.boxToken(t, "tools-0", toolConnection, at))
 	assert.Equal(t, tokenLife, h.boxToken(t, "computer", nodeConnection, at))
 	assert.NotContains(t, h.logged(), accessToken)
 }
@@ -174,7 +174,7 @@ func TestIssueToken_TheNextWayWaitsForEachContainerThatTookARunsToken(t *testing
 	assert.ElementsMatch(t, []string{"c-tools-0", "c-tools-1"},
 		[]string{first.GetWorkspace().GetId(), second.GetWorkspace().GetId()}, "the computer's is of no run")
 	answer(t, stream, first)
-	assert.Equal(t, 10*time.Second, h.waits(t), "one has not answered")
+	assert.Equal(t, 40*time.Second, h.waits(t), "one has not answered")
 	answer(t, stream, second)
 	h.settles(t)
 }

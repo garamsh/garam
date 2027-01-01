@@ -16,6 +16,11 @@ import (
 	"github.com/garamsh/garam/bot/operator/internal/runstate"
 )
 
+const (
+	runOne = "run-1"
+	runTwo = "run-2"
+)
+
 var mira = runstate.Bot{Namespace: "bots", Name: "mira", UID: "uid-1", GRN: "grn:acme/iam/bot/mira"}
 
 // world is garam, and a place with the ways and the workspaces of Bots.
@@ -91,47 +96,47 @@ func (w *world) stops() (stopped []string, fail int) {
 
 func TestRuns_AskOnceForTheUsesOfTenSeconds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		w := &world{says: map[string]bool{"run-1": true}, open: map[string]bool{"run-1": true}, takes: time.Second}
+		w := &world{says: map[string]bool{runOne: true}, open: map[string]bool{runOne: true}, takes: time.Second}
 		runs := w.runs(t)
 		var uses sync.WaitGroup
 		for range 5 {
-			uses.Go(func() { assert.True(t, runs.Stands(t.Context(), mira, "run-1")) })
+			uses.Go(func() { assert.True(t, runs.Stands(t.Context(), mira, runOne)) })
 		}
 		uses.Wait()
 		assert.Equal(t, []string{mira.GRN + " run-1"}, w.asked)
 
 		// The ten seconds are from the asking and not from the answer, a second later.
 		time.Sleep(9*time.Second - time.Millisecond)
-		assert.True(t, runs.Stands(t.Context(), mira, "run-1"))
+		assert.True(t, runs.Stands(t.Context(), mira, runOne))
 		assert.Len(t, w.asked, 1)
 		time.Sleep(time.Millisecond)
-		w.says["run-1"] = false
-		assert.False(t, runs.Stands(t.Context(), mira, "run-1"), "a run told to stop meanwhile")
+		w.says[runOne] = false
+		assert.False(t, runs.Stands(t.Context(), mira, runOne), "a run told to stop meanwhile")
 		assert.Len(t, w.asked, 2)
 	})
 }
 
 func TestRuns_EndARunGaramSaysDoesNotStand(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		w := &world{says: map[string]bool{"run-2": true}, open: map[string]bool{"run-1": true}}
+		w := &world{says: map[string]bool{runTwo: true}, open: map[string]bool{runOne: true}}
 		runs := w.runs(t)
-		assert.False(t, runs.Over(mira.UID, "run-1"))
+		assert.False(t, runs.Over(mira.UID, runOne))
 
-		assert.False(t, runs.Stands(t.Context(), mira, "run-1"))
+		assert.False(t, runs.Stands(t.Context(), mira, runOne))
 
 		assert.Empty(t, w.open)
 		assert.Equal(t, []string{mira.UID}, w.dropped)
-		assert.True(t, runs.Over(mira.UID, "run-1"))
+		assert.True(t, runs.Over(mira.UID, runOne))
 		assert.True(t, runs.Left(mira.UID))
-		assert.False(t, runs.Stands(t.Context(), mira, "run-1"))
+		assert.False(t, runs.Stands(t.Context(), mira, runOne))
 		assert.Len(t, w.asked, 1, "garam's word on a run that ended does not change")
 
 		// Its process ends it, and begins another.
 		runs.ProcessEnded(mira.UID)
-		w.open["run-2"] = true
+		w.open[runTwo] = true
 		assert.False(t, runs.Left(mira.UID))
-		assert.True(t, runs.Stands(t.Context(), mira, "run-2"))
-		assert.False(t, runs.Over(mira.UID, "run-2"))
+		assert.True(t, runs.Stands(t.Context(), mira, runTwo))
+		assert.False(t, runs.Over(mira.UID, runTwo))
 		time.Sleep(2 * time.Minute)
 		stopped, _ := w.stops()
 		assert.Empty(t, stopped)
@@ -140,9 +145,9 @@ func TestRuns_EndARunGaramSaysDoesNotStand(t *testing.T) {
 
 func TestRuns_StopTheWorkspacesOfARunItsProcessDoesNotEnd(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		w := &world{open: map[string]bool{"run-1": true}, stopFails: 1}
+		w := &world{open: map[string]bool{runOne: true}, stopFails: 1}
 		runs := w.runs(t)
-		assert.False(t, runs.Stands(t.Context(), mira, "run-1"))
+		assert.False(t, runs.Stands(t.Context(), mira, runOne))
 
 		time.Sleep(30*time.Second - time.Millisecond)
 		_, fail := w.stops()
@@ -165,24 +170,24 @@ func TestRuns_StopTheWorkspacesOfARunItsProcessDoesNotEnd(t *testing.T) {
 
 func TestRuns_TakeNoAnswerForNo(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		w := &world{says: map[string]bool{"run-1": true}, open: map[string]bool{"run-1": true}, fails: 3}
+		w := &world{says: map[string]bool{runOne: true}, open: map[string]bool{runOne: true}, fails: 3}
 		runs := w.runs(t)
-		assert.True(t, runs.Stands(t.Context(), mira, "run-1"), "garam answers the fourth asking")
+		assert.True(t, runs.Stands(t.Context(), mira, runOne), "garam answers the fourth asking")
 		assert.Len(t, w.asked, 4)
 		time.Sleep(10 * time.Second)
 
 		w.fails = -1
 		from := time.Now()
-		assert.False(t, runs.Stands(t.Context(), mira, "run-1"))
+		assert.False(t, runs.Stands(t.Context(), mira, runOne))
 		assert.LessOrEqual(t, time.Since(from), 8*time.Second)
 		assert.Empty(t, w.open)
 		assert.True(t, runs.Left(mira.UID))
 
 		// garam said nothing of the run, so it is asked again once its process opened a way for it again.
-		assert.False(t, runs.Over(mira.UID, "run-1"))
+		assert.False(t, runs.Over(mira.UID, runOne))
 		runs.ProcessEnded(mira.UID)
-		w.fails, w.open["run-1"] = 0, true
-		assert.True(t, runs.Stands(t.Context(), mira, "run-1"))
+		w.fails, w.open[runOne] = 0, true
+		assert.True(t, runs.Stands(t.Context(), mira, runOne))
 		time.Sleep(2 * time.Minute)
 		stopped, _ := w.stops()
 		assert.Empty(t, stopped)
@@ -192,10 +197,10 @@ func TestRuns_TakeNoAnswerForNo(t *testing.T) {
 // A garam that hangs is no answer either, and keeps nobody longer.
 func TestRuns_BoundAnAskingThatHangs(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		w := &world{open: map[string]bool{"run-1": true}, takes: time.Hour}
+		w := &world{open: map[string]bool{runOne: true}, takes: time.Hour}
 		runs := w.runs(t)
 		from := time.Now()
-		assert.False(t, runs.Stands(t.Context(), mira, "run-1"))
+		assert.False(t, runs.Stands(t.Context(), mira, runOne))
 		assert.Equal(t, 8*time.Second, time.Since(from))
 		assert.Empty(t, w.open)
 	})
@@ -203,29 +208,67 @@ func TestRuns_BoundAnAskingThatHangs(t *testing.T) {
 
 func TestRuns_AUseThatIsGivenUpEndsNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		w := &world{says: map[string]bool{"run-1": true}, open: map[string]bool{"run-1": true}, takes: time.Second}
+		w := &world{says: map[string]bool{runOne: true}, open: map[string]bool{runOne: true}, takes: time.Second}
 		runs := w.runs(t)
 		ctx, giveUp := context.WithCancel(t.Context())
 		go func() {
 			time.Sleep(time.Millisecond)
 			giveUp()
 		}()
-		assert.False(t, runs.Stands(ctx, mira, "run-1"))
+		assert.False(t, runs.Stands(ctx, mira, runOne))
 
-		assert.True(t, runs.Stands(t.Context(), mira, "run-1"))
+		assert.True(t, runs.Stands(t.Context(), mira, runOne))
 		assert.Len(t, w.asked, 1, "the asking went on for the next use")
-		assert.True(t, w.open["run-1"])
+		assert.True(t, w.open[runOne])
+	})
+}
+
+// A gateway uses the token it holds without a word here, so garam is asked on.
+func TestRuns_AskOnWhileATokenOfTheRunIsHeld(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := &world{says: map[string]bool{runOne: true}, open: map[string]bool{runOne: true}}
+		runs := w.runs(t)
+		asked := func() int {
+			synctest.Wait()
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			return len(w.asked)
+		}
+		require.True(t, runs.Stands(t.Context(), mira, runOne))
+		runs.Held(mira, runOne, time.Now().Add(time.Minute))
+		runs.Held(mira, runOne, time.Now().Add(time.Second))
+		for range 11 {
+			before := asked()
+			time.Sleep(5 * time.Second)
+			assert.LessOrEqual(t, asked()-before, 1)
+		}
+		assert.GreaterOrEqual(t, asked(), 7, "no word of more than ten seconds ago")
+		time.Sleep(10 * time.Second)
+		before := asked()
+		time.Sleep(time.Minute)
+		assert.Equal(t, before, asked(), "nothing is held any more")
+
+		runs.Held(mira, runOne, time.Now().Add(time.Minute))
+		w.mu.Lock()
+		w.says[runOne] = false
+		w.mu.Unlock()
+		time.Sleep(10 * time.Second)
+		before = asked()
+		assert.True(t, runs.Over(mira.UID, runOne))
+		assert.Equal(t, []string{mira.UID}, w.dropped)
+		time.Sleep(15 * time.Second)
+		assert.Equal(t, before, asked(), "garam's word on a run that ended does not change")
 	})
 }
 
 // A run its process ended while garam was asked leaves nothing to stop.
 func TestRuns_LeaveWhatItsProcessEnded(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		w := &world{says: map[string]bool{"run-2": true}, open: map[string]bool{"run-2": true}}
+		w := &world{says: map[string]bool{runTwo: true}, open: map[string]bool{runTwo: true}}
 		runs := w.runs(t)
-		assert.False(t, runs.Stands(t.Context(), mira, "run-1"))
+		assert.False(t, runs.Stands(t.Context(), mira, runOne))
 		assert.False(t, runs.Left(mira.UID))
-		assert.True(t, w.open["run-2"], "another run's way stays")
+		assert.True(t, w.open[runTwo], "another run's way stays")
 		assert.Empty(t, w.dropped)
 		time.Sleep(2 * time.Minute)
 		stopped, _ := w.stops()
@@ -260,7 +303,7 @@ func TestHTTPGaram_ReadsAnythingButStandsAsNo(t *testing.T) {
 			}))
 			defer garam.Close()
 
-			stands, err := runstate.HTTPGaram{BaseURL: garam.URL + "/", Client: garam.Client()}.Stands(t.Context(), mira.GRN, "run-1")
+			stands, err := runstate.HTTPGaram{BaseURL: garam.URL + "/", Client: garam.Client()}.Stands(t.Context(), mira.GRN, runOne)
 
 			assert.Equal(t, c.stands, stands)
 			assert.Equal(t, c.silent, err != nil, "%v", err)

@@ -23,10 +23,11 @@ import (
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
-// aWay names a way a test opens, and runEnded is what a bot is told of a run that is over.
+// aWay names a way a test opens, runEnded is what a bot is told of a run that is over, and aCall is a call garam made.
 const (
 	aWay     = "way"
 	runEnded = "the work this belongs to has ended"
+	aCall    = "c-1"
 )
 
 type bearer string
@@ -187,7 +188,7 @@ func TestService_UsesAConnectionInARunThatStandsAlone(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	uses := map[string]map[string]any{searchTool: {"q": "a"}, hubtool.ReadConnectionCall: {"id": "c-1"}}
+	uses := map[string]map[string]any{searchTool: {"q": "a"}, hubtool.ReadConnectionCall: {"id": aCall}}
 	for name, arguments := range uses {
 		said, failed := calledBy(t, s, aWay, "run-1", name, arguments)
 		assert.False(t, failed, said)

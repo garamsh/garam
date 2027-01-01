@@ -158,16 +158,26 @@ func (t *taskTools) bind(cfg bottasks.Config, runs runstate.Config, log *slog.Lo
 
 // Stands is whether run of the Bot of uid stands by garam's word, which ends one that does not.
 func (t *taskTools) Stands(ctx context.Context, uid, run string) bool {
+	bot, ok := t.botAt(ctx, uid)
+	return ok && t.runs.Stands(ctx, bot, run)
+}
+
+// Held has garam asked about run of the Bot of uid until until, while a gateway may use a token of it.
+func (t *taskTools) Held(ctx context.Context, uid, run string, until time.Time) {
+	if bot, ok := t.botAt(ctx, uid); ok {
+		t.runs.Held(bot, run, until)
+	}
+}
+
+// botAt is the Bot of uid, and false for one no way was opened of here, which is at no run.
+func (t *taskTools) botAt(ctx context.Context, uid string) (runstate.Bot, bool) {
 	named, ok := t.named.Load(uid)
 	if !ok {
-		return false // no way of the Bot was opened here, so none is of a run
+		return runstate.Bot{}, false
 	}
 	bot, _ := named.(toolproxy.Bot)
 	held, ok, err := t.bots.Bot(ctx, bot)
-	if err != nil || !ok {
-		return false
-	}
-	return t.runs.Stands(ctx, runstate.Bot{Namespace: bot.Namespace, Name: bot.Name, UID: uid, GRN: held.GRN}, run)
+	return runstate.Bot{Namespace: bot.Namespace, Name: bot.Name, UID: uid, GRN: held.GRN}, ok && err == nil
 }
 
 // Reserved implements workspaceaccess.ControllerIssuer: while the task tools are bound, their entry's

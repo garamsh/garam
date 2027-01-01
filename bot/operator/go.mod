@@ -6,7 +6,7 @@ require (
 	github.com/distribution/reference v0.6.0
 	github.com/garamsh/garam/bot v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/bot/api v0.0.0-00010101000000-000000000000
-	github.com/garamsh/sluice/tokenapi v0.1.0-dev.15
+	github.com/garamsh/sluice/tokenapi v0.1.0-dev.16
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/go-logr/logr v1.4.4
 	github.com/google/uuid v1.6.0

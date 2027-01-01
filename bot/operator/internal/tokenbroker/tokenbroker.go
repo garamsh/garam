@@ -173,12 +173,15 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // IssueToken admits the gateway, names the Bot whose workspace asks, and answers garam's token or its
 // refusal by the gRPC code CTOK-6 names. A Sandbox this release did not make for a Bot it applied is
-// refused without asking (CTOK-2).
+// refused without asking (CTOK-2). A container's request is answered of Bodies alone.
 func (b *Broker) IssueToken(ctx context.Context, req *tokenv1.IssueTokenRequest) (*tokenv1.IssueTokenResponse, error) {
 	caller, err := b.admit(ctx)
 	if err != nil {
 		b.cfg.Log.Warn("a token request is refused: the caller is not admitted", "error", err)
 		return nil, errNotAdmitted
+	}
+	if req.GetWorkspace().GetContainer() != nil {
+		return b.containerToken(ctx, req, caller.Pod)
 	}
 	sandbox := req.GetWorkspace().GetSandbox()
 	if sandbox == nil {

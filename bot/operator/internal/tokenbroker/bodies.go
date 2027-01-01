@@ -45,11 +45,30 @@ var (
 	ErrNoRun = errors.New("the bot is at no run")
 )
 
-// issueToBox answers the token box may have by the name connection, which the gateway then holds at. Its
-// caller has admitted the gateway.
-//
-// sluice's IssueTokenRequest names no container yet, so IssueToken has no box to hand it (mica ADR 0261 §What
-// sluice lacks).
+// containerToken is IssueToken for a container: the gateway's table names one in a Sandbox's place, whole and with
+// no principal (sluice ADR 0035), so a request that says otherwise is refused. gateway is the caller's Pod.
+func (b *Broker) containerToken(ctx context.Context, req *tokenv1.IssueTokenRequest, gateway string) (*tokenv1.IssueTokenResponse, error) {
+	named := req.GetWorkspace().GetContainer()
+	box := Box{PodUID: named.GetPodUid(), Container: named.GetName(), Namespace: named.GetNamespace(), Pod: named.GetPod()}
+	wrong := ""
+	switch {
+	case req.GetWorkspace().GetSandbox() != nil:
+		wrong = "the request names both a Sandbox and a container"
+	case box.PodUID == "" || box.Container == "" || box.Namespace == "" || box.Pod == "":
+		wrong = "the request does not name the whole container"
+	case req.GetPrincipal() != "":
+		wrong = "the request names a principal for a container"
+	}
+	if wrong != "" {
+		b.cfg.Log.Info("a container's token request is refused", "connection", req.GetConnection(),
+			"code", codes.InvalidArgument.String(), "error", wrong)
+		return nil, status.Error(codes.InvalidArgument, wrong)
+	}
+
+	return b.issueToBox(ctx, box, req.GetConnection(), place{gateway: gateway, workspace: req.GetWorkspace().GetId()})
+}
+
+// issueToBox answers the token box may have by the name connection, which the gateway then holds at.
 func (b *Broker) issueToBox(ctx context.Context, box Box, connection string, at place) (*tokenv1.IssueTokenResponse, error) {
 	log := b.cfg.Log.With("connection", connection, "namespace", box.Namespace, "pod", box.Pod, "container", box.Container)
 	refuse := func(err error) error {

@@ -34,6 +34,14 @@ export function CancelSignIn(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * ConnectionsKeptFromWorkers lists the connections of a bot's
+ * organization whose switch is off.
+ */
+export function ConnectionsKeptFromWorkers(bot: string): $CancellablePromise<string[] | null> {
+    return $Call.ByID(4283777098, bot);
+}
+
+/**
  * Connectors lists the connectors with the bots given each.
  */
 export function Connectors(): $CancellablePromise<connectors$0.Connector[] | null> {
@@ -60,6 +68,21 @@ export function Remove(id: string): $CancellablePromise<$models.ConnectorAnswer>
  */
 export function SetAsks(id: string, bot: string, asks: boolean): $CancellablePromise<void> {
     return $Call.ByID(1910457408, id, bot, asks);
+}
+
+/**
+ * SetConnectionForWorkers sets that switch for one connection.
+ */
+export function SetConnectionForWorkers(connection: string, bot: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(467998000, connection, bot, on);
+}
+
+/**
+ * SetForWorkers sets the switch "Give to workers too" of a connector for
+ * a bot given it (ADR-0505 decision 15).
+ */
+export function SetForWorkers(id: string, bot: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(835032396, id, bot, on);
 }
 
 /**

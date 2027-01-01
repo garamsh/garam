@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -254,6 +255,9 @@ func TestRun_RefusesAnInvalidDeclarationAndAppliesNothingOfIt(t *testing.T) {
 		"persona": map[string]any{"role": "r"}, "agent": map[string]any{"harness": "claude-code"},
 		"permissions": map[string]any{"secrets": []any{"sk-live-not-a-reference"}},
 	}
+	worker := maps.Clone(bot)
+	delete(worker, "permissions")
+	worker["worksFor"] = map[string]any{"bot": "mira", "as": "Worker"}
 	cases := map[string]map[string]any{
 		"an undeclared kind (DECL-7)": declaredObject("v1", "ConfigMap", watched, "a", map[string]any{}),
 		"a kind a cluster takes none of (DECL-7)": declaredObject(declaration.APIVersion, "WorkspaceClass", watched, "a",
@@ -262,6 +266,7 @@ func TestRun_RefusesAnInvalidDeclarationAndAppliesNothingOfIt(t *testing.T) {
 		"an image (DECL-9)": declaredObject(declaration.APIVersion, kindWorkspace, watched, "a",
 			map[string]any{"image": "ghcr.io/x/y:1"}),
 		"a secret value in place of a reference (DECL-8)": declaredObject(declaration.APIVersion, kindBot, watched, "a", bot),
+		"a Bot that works for another (WORK-1)":           declaredObject(declaration.APIVersion, kindBot, watched, "a", worker),
 	}
 	for name, invalid := range cases {
 		t.Run(name, func(t *testing.T) {

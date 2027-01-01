@@ -223,6 +223,19 @@ func (b *botFolders) Remove(ctx context.Context, name string, r v1alpha1.FolderR
 	if err != nil {
 		return err
 	}
+	// Those that work for it may still use its folders until their workspaces have ended, also where one of them
+	// is deleted meanwhile.
+	sides := b.svc.WorkingFor(name)
+	for side := range sides {
+		defer b.svc.HoldTasks(side)()
+	}
+	used, err := b.matching(ctx, func(f keptFolder, _ bool) bool { return f.UID != "" && sides[f.Bot] == f.UID })
+	if err != nil {
+		return err
+	}
+	if err := haltAll(ctx, used); err != nil {
+		return err
+	}
 	if b.screens != nil {
 		b.screens.drop(name)
 	}
@@ -321,14 +334,8 @@ func (b *botFolders) RemoveLeft(ctx context.Context, r v1alpha1.LeftFolderRemova
 // remove stops each workspace of folders and removes them. Each is asked whether it can go before
 // any is changed.
 func (b *botFolders) remove(ctx context.Context, folders []keptFolder, r hostworkspace.Removal) error {
-	for _, f := range folders {
-		provider, ok := f.store.(workspace.Provider)
-		if !ok {
-			continue
-		}
-		if err := halt(ctx, provider, f.Name); err != nil {
-			return fmt.Errorf("%w: the workspace could not be seen to stop: %v", ErrNotKept, err)
-		}
+	if err := haltAll(ctx, folders); err != nil {
+		return err
 	}
 	for _, f := range folders {
 		if err := f.store.Holds(f.Name); err != nil {
@@ -343,6 +350,20 @@ func (b *botFolders) remove(ctx context.Context, folders []keptFolder, r hostwor
 	for _, f := range folders {
 		if err := f.store.RemoveFolder(ctx, f.Name, r); err != nil {
 			return removalRefusal(err)
+		}
+	}
+	return nil
+}
+
+// haltAll stops each workspace of folders and sees it stopped.
+func haltAll(ctx context.Context, folders []keptFolder) error {
+	for _, f := range folders {
+		provider, ok := f.store.(workspace.Provider)
+		if !ok {
+			continue
+		}
+		if err := halt(ctx, provider, f.Name); err != nil {
+			return fmt.Errorf("%w: the workspace could not be seen to stop: %v", ErrNotKept, err)
 		}
 	}
 	return nil

@@ -24,14 +24,25 @@ var confinedMessages = map[string]string{
 // errConfinedOtherwise is a Bot declared with another confinement than the workspaces of its name were made with.
 var errConfinedOtherwise = errors.New("whether a bot is confined does not change, and the workspaces of this one were made for the other: make another bot")
 
-// otherwiseConfinedLocked reports whether the object declares a Bot whose workspaces were made for it confined,
-// where it is not now, or the other way round. What they hold from before would run in it (CONF-1). It is
-// asked where the place holds no object to compare with, as after a start. s.mu is held.
-func (s *service) otherwiseConfinedLocked(o *object) bool {
+// madeOtherwiseLocked refuses an object that declares a Bot whose workspaces were made for it confined, where it
+// is not now, or the other way round (CONF-1), or for one that works for another where it works for none, or
+// the other way round (WORK-1). What they hold from before would run in it. It is asked where the place holds
+// no object to compare with, as after a start. s.mu is held.
+func (s *service) madeOtherwiseLocked(o *object) error {
 	bot, ok := o.value.(*declaration.Bot)
+	if !ok {
+		return nil
+	}
 	_, held := s.botUIDs[o.name]
+	worked := s.worksFor[o.name] != ""
+	switch {
+	case held && bot.Spec.Agent.Confined != s.botConfined[o.name]:
+		return errConfinedOtherwise
+	case worked && !worksForAnother(o), held && !worked && worksForAnother(o):
+		return errWorksForOtherwise
+	}
 
-	return ok && held && bot.Spec.Agent.Confined != s.botConfined[o.name]
+	return nil
 }
 
 // BotUID is the identity the Bot name holds, which it keeps while stopped.
@@ -68,6 +79,7 @@ func (s *service) forgetUIDLocked(name string) {
 	delete(s.botConfined, name)
 	delete(s.said, name)
 	delete(s.withheld, name)
+	delete(s.worksFor, name)
 	delete(s.homes, v1alpha1.KindBot+"/"+name)
 }
 

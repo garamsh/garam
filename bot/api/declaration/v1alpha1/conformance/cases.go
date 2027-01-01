@@ -297,6 +297,11 @@ func Cases() []Case {
 		{Requirement: "PAUSE-1", Name: "a Bot naming a stop and a later start is admitted with both", Admit: true,
 			Manifest: bot("  workspaceStop: \"2027-01-01T01:02:03Z\"\n  workspaceStart: \"2027-01-01T01:02:04Z\"\n")},
 		{Requirement: "PAUSE-1", Name: "a stop that is no time is refused", Manifest: bot("  workspaceStop: now\n")},
+		{Requirement: "WORK-1", Name: "a Bot that works for another as a worker is admitted", Admit: true, Manifest: bot("  worksFor: {bot: ada, as: Worker}\n")},
+		{Requirement: "WORK-1", Name: "a Bot that works for another as a chat is admitted", Admit: true, Manifest: bot("  worksFor: {bot: ada, as: Chat}\n")},
+		{Requirement: "WORK-1", Name: "a Bot that works for another as something else is refused", Manifest: bot("  worksFor: {bot: ada, as: Helper}\n")},
+		{Requirement: "WORK-1", Name: "a Bot that works for no named Bot is refused", Manifest: bot("  worksFor: {as: Worker}\n")},
+		{Requirement: "WORK-1", Name: "a Bot that works for another as nothing is refused", Manifest: bot("  worksFor: {bot: ada}\n")},
 
 		{Requirement: "SCREEN-1", Name: "a Bot naming a browser and a desktop target is admitted", Admit: true,
 			Manifest: bot("  screenTargets:\n  - {kind: browser, hosts: [{host: example.com}, {host: docs.example.com}], enabled: true}\n  - {kind: desktop, placement: virtual, enabled: false}\n")},

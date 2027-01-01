@@ -94,6 +94,31 @@ var _ = Describe("Bot Controller on a cluster connected to garam", func() {
 		Entry("of another controller", thisRecord, func(b *botv1.Bot) { b.Labels[botv1.LabelManagedBy] = botBinding }),
 	)
 
+	It("builds no process for a Bot that works for another, and says so on it", func() {
+		namespace := newBotNamespace(botRelease, nil)
+		worker := createGarams(namespace, "fix", thisRecord, func(b *botv1.Bot) {
+			b.Spec.WorksFor = &botv1.WorksFor{Bot: toolBotName, As: botv1.WorksAsWorker}
+		})
+
+		for _, r := range []*BotReconciler{garamConnected(), newBotReconciler()} {
+			reconcileBot(r, worker)
+
+			Expect(absentIn(namespace, "fix", &appsv1.StatefulSet{})).To(BeTrue())
+			available := availableOf(namespace, "fix")
+			Expect(available).NotTo(BeNil())
+			Expect(available.Reason).To(Equal("Stopped"))
+			Expect(available.Message).To(ContainSubstring("spec.worksFor"))
+		}
+
+		By("keeping which Bot it works for")
+		held := getIn(namespace, "fix", &botv1.Bot{})
+		held.Spec.WorksFor.Bot = "other"
+		Expect(k8sClient.Update(ctx, held)).To(MatchError(ContainSubstring("does not change")))
+		held = getIn(namespace, "fix", &botv1.Bot{})
+		held.Spec.WorksFor = nil
+		Expect(k8sClient.Update(ctx, held)).To(MatchError(ContainSubstring("does not change")))
+	})
+
 	It("ends the process of a Bot that ran before garam was connected and deletes nothing, and runs it again without garam", func() {
 		namespace := newBotNamespace(botRelease, nil)
 		bot := createBotOwned(namespace, "local", false)

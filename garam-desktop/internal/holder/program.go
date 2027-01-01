@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bridge"
@@ -20,9 +21,11 @@ const (
 	// the PC only as it is written.
 	WorkSize = 64 << 30
 	// answerWithin is how long the daemon of a system that has one to go
-	// back to may take to answer, from the disk of the logins being open.
+	// back to may take to answer, from the disk of the logins being open,
+	// on a disk of the work that a daemon answered from before.
 	answerWithin = 3 * time.Minute
-	// startAgain is how long the second try of a start waits.
+	// startAgain is how long the second try of a start waits, and the next
+	// try to keep that a system answered.
 	startAgain = 2 * time.Second
 )
 
@@ -32,6 +35,8 @@ type Systems interface {
 	System() (update.LinuxSystem, error)
 	Before(update.LinuxSystem) (update.LinuxSystem, error)
 	Answered(update.LinuxSystem) error
+	Failed(update.LinuxSystem) error
+	Runs(update.LinuxSystem) (release func(), err error)
 }
 
 // Program is the holder as a program of its own.
@@ -46,6 +51,8 @@ type Program struct {
 	// of Spec and whose system is one of Systems.
 	Machine func(s Spec) (Machine, error)
 	Spec    Spec
+	// Said is the end of what the machines wrote at their console.
+	Said func() string
 
 	// They are those above where they are not set.
 	answerWithin, startAgain time.Duration
@@ -54,8 +61,19 @@ type Program struct {
 // Run makes the disks where there are none and holds the newest system
 // until ctx ends. One that does not start, or whose daemon does not
 // answer, gives way to the one before, while that is kept (ADR-0477
-// decision 10).
-func (p *Program) Run(ctx context.Context) error {
+// decision 10). It is bridge.ErrRuns where another holds the Linux.
+func (p *Program) Run(ctx context.Context) (err error) {
+	release, err := p.Holder.Folder.Alone(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, release()) }()
+	// A new disk of the work has no daemon yet.
+	if _, err := os.Lstat(p.Holder.Work); errors.Is(err, fs.ErrNotExist) {
+		if err := os.Remove(p.daemonMark()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
 	if err := MakeWork(p.Holder.Work, WorkSize); err != nil {
 		return err
 	}
@@ -73,30 +91,54 @@ func (p *Program) Run(ctx context.Context) error {
 	}
 	before, err := p.Systems.Before(newest)
 	back := err == nil
+	// With nothing to go back to, a new disk of the logins may be made. A
+	// read that failed for a moment does not say that there is nothing.
+	only := errors.Is(err, update.ErrNoSystem) || errors.Is(err, update.ErrTooOld)
 	if err != nil && !errors.Is(err, update.ErrNoSystem) {
 		p.Holder.Log.Warn("garam's Linux before this one is not one to go back to", "error", err)
 	}
 	if err := errors.Join(newest.Close(), before.Close()); err != nil {
 		return err
 	}
-	answered, err := p.start(ctx, p.Systems.System, back)
-	if err == nil || !back || answered || ctx.Err() != nil || errors.Is(err, bridge.ErrRuns) {
+	answered, err := p.start(ctx, p.Systems.System, try{back: back, replace: only})
+	if err == nil || !back || answered || ctx.Err() != nil || errors.Is(err, bridge.ErrRuns) || errors.Is(err, ErrNotStopped) {
 		return err
 	}
-	p.Holder.Log.Warn("the new system of garam's Linux did not start, and the one before is started", "error", err)
-	_, err = p.start(ctx, func() (update.LinuxSystem, error) { return p.Systems.Before(newest) }, false)
+	p.Holder.Log.Warn("the new system of garam's Linux did not start, and the one before is started", "error", err, "console", p.said())
+	_, err = p.start(ctx, func() (update.LinuxSystem, error) { return p.Systems.Before(newest) }, try{replace: true, failed: &newest})
 	return err
 }
 
+// try is how a system is started.
+type try struct {
+	// back has a daemon that does not answer end the Linux, for another
+	// system.
+	back bool
+	// replace has a disk of the logins that the key does not open put
+	// aside for a new one.
+	replace bool
+	// failed is the system that was gone back from.
+	failed *update.LinuxSystem
+}
+
+func (p *Program) said() string {
+	if p.Said == nil {
+		return ""
+	}
+	return p.Said()
+}
+
+// daemonMark is the file beside the disk of the work that says that a
+// daemon answered from it.
+func (p *Program) daemonMark() string { return p.Holder.Work + ".answered" }
+
 // start holds the system that which answers, and says whether its
 // daemon answered. A start that failed is tried once more: an app that
-// looks whether the Linux runs has its disk locked for a moment. Where
-// there is no system to go back to, a disk of the logins that the key
-// does not open is put aside for a new one.
-func (p *Program) start(ctx context.Context, which func() (update.LinuxSystem, error), back bool) (answered bool, err error) {
-	again, anew := true, !back
+// looks whether the Linux runs has its disk locked for a moment.
+func (p *Program) start(ctx context.Context, which func() (update.LinuxSystem, error), how try) (answered bool, err error) {
+	again, anew := true, how.replace
 	for {
-		answered, err = p.once(ctx, which, back)
+		answered, err = p.once(ctx, which, how)
 		switch {
 		case ctx.Err() != nil || !errors.Is(err, ErrNotStarted):
 			return answered, err
@@ -123,7 +165,7 @@ func (p *Program) start(ctx context.Context, which func() (update.LinuxSystem, e
 // once holds one machine. The system is asked for anew each time: what
 // starts a machine is read from copies that a machine before has read
 // to their end.
-func (p *Program) once(ctx context.Context, which func() (update.LinuxSystem, error), back bool) (answered bool, err error) {
+func (p *Program) once(ctx context.Context, which func() (update.LinuxSystem, error), how try) (answered bool, err error) {
 	system, err := which()
 	if err != nil {
 		return false, err
@@ -138,6 +180,15 @@ func (p *Program) once(ctx context.Context, which func() (update.LinuxSystem, er
 		}
 	}
 	defer end()
+	if system.Passed != nil {
+		p.Holder.Log.Warn("a newer system of garam's Linux is passed over", "error", system.Passed)
+	}
+	// The one that runs is not removed as a newer one is brought.
+	leave, err := p.Systems.Runs(system)
+	if err != nil {
+		return false, fmt.Errorf("%w: %w", ErrNotStarted, err)
+	}
+	defer leave()
 	spec := p.Spec
 	spec.Kernel, spec.Initrd, spec.System, spec.CommandLine = system.Kernel, system.Initrd, system.System, system.CommandLine
 	spec.Work, spec.Logins = p.Holder.Work, p.Logins
@@ -152,17 +203,49 @@ func (p *Program) once(ctx context.Context, which func() (update.LinuxSystem, er
 		Folder: of.Folder, Work: of.Work, Told: of.Told, Sleeps: of.Sleeps, Key: of.Key, Log: of.Log,
 		offLimit: of.offLimit, pressAgain: of.pressAgain, booted: end,
 	}
-	if back {
+	// A first daemon is installed in the Linux, which takes as long as it
+	// does, and says nothing of the system.
+	if _, err := os.Stat(p.daemonMark()); how.back && err == nil {
 		h.within = cmp.Or(p.answerWithin, answerWithin)
+	} else if how.failed != nil || system.Passed != nil {
+		h.within, h.patient = cmp.Or(p.answerWithin, answerWithin), true
 	}
+	keeping, stop := context.WithCancel(ctx)
+	var kept sync.WaitGroup
+	defer func() { stop(); kept.Wait() }()
 	h.answered = func() {
 		answered = true
-		if err := p.Systems.Answered(system); err != nil {
-			h.Log.Warn("the system of garam's Linux before this one is kept", "error", err)
+		if err := os.WriteFile(p.daemonMark(), nil, 0o600); err != nil {
+			h.Log.Warn("it is not kept that a daemon of garam's Linux answered", "error", err)
 		}
+		if how.failed != nil {
+			if err := p.Systems.Failed(*how.failed); err != nil {
+				h.Log.Warn("the system of garam's Linux that did not start is tried again", "error", err)
+			}
+		}
+		kept.Go(func() { p.keeps(keeping, system) })
 	}
 	err = h.Run(ctx, m)
 	return answered, err
+}
+
+// keeps has it kept that got answered, which another that brings a system
+// holds up, until ctx ends.
+func (p *Program) keeps(ctx context.Context, got update.LinuxSystem) {
+	for said := false; ; said = true {
+		err := p.Systems.Answered(got)
+		if err == nil {
+			return
+		}
+		if !said {
+			p.Holder.Log.Warn("the system of garam's Linux before this one is kept for now", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(cmp.Or(p.startAgain, startAgain)):
+		}
+	}
 }
 
 // changes has the Linux not run while change does to its disks.

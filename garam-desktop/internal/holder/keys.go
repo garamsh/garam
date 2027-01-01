@@ -3,6 +3,7 @@ package holder
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 var (
@@ -18,6 +19,27 @@ type Keys interface {
 	Read() ([]byte, error)
 	// Add keeps key where none is, and is ErrKeyThere otherwise.
 	Add(key []byte) error
+}
+
+// loginsGroup ends the name of the keychain's access group that holds the
+// key, which begins with the number of the team that signed.
+const loginsGroup = ".sh.garam.desktop.logins"
+
+// loginsGroupOf is the access group of the key among those that a program
+// is entitled to. It is named for every read and add: without a name a
+// program reads its own groups alone and is told that there is no item,
+// and would make a key that opens no disk.
+func loginsGroupOf(groups []string) (string, error) {
+	var found []string
+	for _, g := range groups {
+		if strings.HasSuffix(g, loginsGroup) && len(g) > len(loginsGroup) {
+			found = append(found, g)
+		}
+	}
+	if len(found) != 1 {
+		return "", fmt.Errorf("the program is signed for %d access groups of the logins and not one", len(found))
+	}
+	return found[0], nil
 }
 
 // KeyIn is the key that k keeps, made now where it keeps none. A key

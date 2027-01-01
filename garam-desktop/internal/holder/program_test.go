@@ -6,8 +6,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -15,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/bridge"
 	"github.com/garamsh/garam/garam-desktop/internal/update"
 )
 
@@ -45,9 +48,14 @@ func (k *keychain) Add(key []byte) error {
 // systems are a new system and the one before it, where there is one.
 type systems struct {
 	one bool
+	// before is why there is none to go back to, and busy how often it is
+	// not kept that one answered.
+	before error
+	busy   int
 
-	mu       sync.Mutex
-	answered []string
+	mu               sync.Mutex
+	answered, failed []string
+	runs, left       int
 }
 
 func (s *systems) System() (update.LinuxSystem, error) {
@@ -55,8 +63,11 @@ func (s *systems) System() (update.LinuxSystem, error) {
 }
 
 func (s *systems) Before(update.LinuxSystem) (update.LinuxSystem, error) {
-	if s.one {
+	switch {
+	case s.one:
 		return update.LinuxSystem{}, update.ErrNoSystem
+	case s.before != nil:
+		return update.LinuxSystem{}, s.before
 	}
 	return update.LinuxSystem{Snapshot: "old"}, nil
 }
@@ -64,8 +75,36 @@ func (s *systems) Before(update.LinuxSystem) (update.LinuxSystem, error) {
 func (s *systems) Answered(got update.LinuxSystem) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.busy > 0 {
+		s.busy--
+		return errors.New("another brings a system")
+	}
 	s.answered = append(s.answered, got.Snapshot)
 	return nil
+}
+
+func (s *systems) Failed(got update.LinuxSystem) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.failed = append(s.failed, got.Snapshot)
+	return nil
+}
+
+func (s *systems) Runs(update.LinuxSystem) (func(), error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.runs++
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.left++
+	}, nil
+}
+
+func (s *systems) didNotStart() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string{}, s.failed...)
 }
 
 func (s *systems) said() []string {
@@ -178,7 +217,9 @@ func TestProgram_GoesBackFromASystemThatDoesNotStart(t *testing.T) {
 				}
 			})
 			p.answerWithin = 500 * time.Millisecond
+			p.hadADaemon(t)
 			p.holdsUntil(t, "old")
+			assert.Equal(t, []string{"new"}, p.s.didNotStart())
 			starts := p.starts()
 			assert.Equal(t, "old", starts[len(starts)-1])
 			assert.LessOrEqual(t, len(starts), 3)
@@ -208,6 +249,13 @@ func TestProgram_WaitsForTheDaemonOfTheOnlySystem(t *testing.T) {
 	require.Eventually(t, func() bool { return len(p.s.said()) == 1 }, soon, time.Millisecond)
 	end()
 	require.NoError(t, <-over)
+}
+
+// hadADaemon makes the disk of the work one that a daemon answered from.
+func (p *program) hadADaemon(t *testing.T) {
+	t.Helper()
+	require.NoError(t, MakeWork(p.Holder.Work, WorkSize))
+	require.NoError(t, os.WriteFile(p.daemonMark(), nil, 0o600))
 }
 
 func aside(t *testing.T, p *program) []string {
@@ -324,4 +372,201 @@ func (r *raced) Read() ([]byte, error) {
 func (r *raced) Add([]byte) error {
 	r.kept = r.theirs
 	return ErrKeyThere
+}
+
+// written is a log that a test reads while it is written.
+type written struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (w *written) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.b.Write(p)
+}
+
+func (w *written) String() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.b.String()
+}
+
+// goes runs p, and answers what ends it and what it came to.
+func (p *program) goes(t *testing.T) (end context.CancelFunc, over <-chan error) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	came := make(chan error, 1)
+	go func() { came <- p.Run(ctx) }()
+	return cancel, came
+}
+
+func came(t *testing.T, over <-chan error) error {
+	t.Helper()
+	select {
+	case err := <-over:
+		return err
+	case <-time.After(soon):
+		require.Fail(t, "it did not end")
+		return nil
+	}
+}
+
+func TestProgram_StartsNothingAfterALinuxThatWouldNotStop(t *testing.T) {
+	for name, fails := range map[string]func(m *linux){
+		"one that did not start": func(m *linux) { m.start, m.unstoppable = errors.New("no"), true },
+		"one whose logins":       func(m *linux) { m.answer, m.unstoppable = failed, true },
+		"one with no daemon":     func(m *linux) { m.serves.Store(false); m.hangs, m.unstoppable = true, true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := programOf(t, func(_ string, _ int, m *linux) { fails(m) })
+			p.answerWithin = 100 * time.Millisecond
+			p.Holder.offLimit, p.Holder.pressAgain = 50*time.Millisecond, 10*time.Millisecond
+			p.hadADaemon(t)
+			_, over := p.goes(t)
+			require.ErrorIs(t, came(t, over), ErrNotStopped)
+			assert.Equal(t, []string{"new"}, p.starts())
+		})
+	}
+}
+
+func TestProgram_IsTheOneHolder(t *testing.T) {
+	first := programOf(t, func(string, int, *linux) {})
+	end, over := first.goes(t)
+	require.Eventually(t, func() bool { return len(first.s.said()) > 0 }, soon, time.Millisecond)
+
+	second := programOf(t, func(string, int, *linux) {})
+	second.Holder.Folder, second.Holder.Work = first.Holder.Folder, first.Holder.Work
+	second.Logins = first.logins
+	_, other := second.goes(t)
+	require.ErrorIs(t, came(t, other), bridge.ErrRuns)
+	end()
+	require.NoError(t, came(t, over))
+	assert.Empty(t, second.starts())
+}
+
+// A read that failed does not say that there is nothing to go back to.
+func TestProgram_PutsLoginsAsideWhereThereIsSurelyNothingToGoBackTo(t *testing.T) {
+	for name, of := range map[string]struct {
+		before error
+		aside  int
+	}{
+		"too old":  {update.ErrTooOld, 1},
+		"changed":  {update.ErrChanged, 0},
+		"not read": {errors.New("the disk was not read"), 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := programOf(t, func(_ string, _ int, m *linux) { m.answer = unreadable })
+			p.s.before = of.before
+			_, over := p.goes(t)
+			require.ErrorIs(t, came(t, over), ErrLogins)
+			assert.Len(t, aside(t, p), of.aside)
+		})
+	}
+}
+
+func TestProgram_PutsOneDiskAsideWhereNeitherSystemReadsIt(t *testing.T) {
+	p := programOf(t, func(_ string, _ int, m *linux) { m.answer = unreadable })
+	_, over := p.goes(t)
+	require.ErrorIs(t, came(t, over), ErrLogins)
+	assert.Equal(t, []string{"new", "old", "old"}, p.starts())
+	assert.Len(t, aside(t, p), 1)
+	assert.Empty(t, p.s.didNotStart(), "the one before did not start either")
+}
+
+// A power cut may leave the disk under both names, or under the new one
+// alone.
+func TestProgram_StartsAfterADiskThatWasHalfPutAside(t *testing.T) {
+	for name, cut := range map[string]func(logins, aside string) error{
+		"linked":  os.Link,
+		"removed": os.Rename,
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := programOf(t, func(string, int, *linux) {})
+			was := filepath.Join(filepath.Dir(p.logins), "logins-cut.img")
+			require.NoError(t, os.WriteFile(p.logins, []byte("the logins of before"), 0o600))
+			require.NoError(t, cut(p.logins, was))
+			p.holdsUntil(t, "new")
+			kept, err := os.ReadFile(was)
+			require.NoError(t, err)
+			assert.Equal(t, "the logins of before", string(kept))
+		})
+	}
+}
+
+func TestProgram_TriesAgainToKeepThatASystemAnswered(t *testing.T) {
+	p := programOf(t, func(string, int, *linux) {})
+	p.s.busy = 3
+	p.holdsUntil(t, "new")
+}
+
+func TestProgram_KeepsTheSystemForAsLongAsItRuns(t *testing.T) {
+	p := programOf(t, func(string, int, *linux) {})
+	end, over := p.goes(t)
+	require.Eventually(t, func() bool { return len(p.s.said()) > 0 }, soon, time.Millisecond)
+	p.s.mu.Lock()
+	assert.Equal(t, []int{1, 0}, []int{p.s.runs, p.s.left})
+	p.s.mu.Unlock()
+	end()
+	require.NoError(t, came(t, over))
+	assert.Equal(t, 1, p.s.left)
+}
+
+// A first daemon is installed once the Linux runs, however long that
+// takes. A disk of the work that is made anew has none again.
+func TestProgram_BlamesNoSystemForADaemonThatWasNeverThere(t *testing.T) {
+	for name, before := range map[string]func(t *testing.T, p *program){
+		"a first start": func(*testing.T, *program) {},
+		"a new disk": func(t *testing.T, p *program) {
+			require.NoError(t, os.WriteFile(p.daemonMark(), nil, 0o600))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := programOf(t, func(_ string, _ int, m *linux) { m.serves.Store(false) })
+			p.answerWithin = 100 * time.Millisecond
+			before(t, p)
+			end, over := p.goes(t)
+			select {
+			case err := <-over:
+				require.Fail(t, "it was ended", err)
+			case <-time.After(600 * time.Millisecond):
+			}
+			end()
+			require.NoError(t, came(t, over))
+			assert.Equal(t, []string{"new"}, p.starts())
+		})
+	}
+}
+
+func TestProgram_SaysInTheLogThatTheOneGoneBackToDoesNotAnswer(t *testing.T) {
+	p := programOf(t, func(_ string, _ int, m *linux) { m.serves.Store(false) })
+	log := &written{}
+	p.Holder.Log = slog.New(slog.NewTextHandler(log, nil))
+	p.Said = func() string { return "the end of the console" }
+	p.answerWithin = 100 * time.Millisecond
+	p.hadADaemon(t)
+	end, over := p.goes(t)
+	require.Eventually(t, func() bool { return strings.Contains(log.String(), "gone back to does not answer") }, soon, time.Millisecond)
+	assert.Contains(t, log.String(), "the end of the console")
+	end()
+	require.NoError(t, came(t, over))
+	assert.Equal(t, []string{"new", "old"}, p.starts())
+	assert.Empty(t, p.s.didNotStart())
+}
+
+func TestLoginsGroupOf_IsTheOneThatNamesTheLogins(t *testing.T) {
+	const ours = "ABCDE12345.sh.garam.desktop.logins"
+	got, err := loginsGroupOf([]string{"ABCDE12345.sh.garam.desktop.linux", ours})
+	require.NoError(t, err)
+	assert.Equal(t, ours, got)
+	for name, groups := range map[string][]string{
+		"none":        nil,
+		"another":     {"ABCDE12345.sh.garam.desktop"},
+		"with no one": {".sh.garam.desktop.logins"},
+		"two":         {ours, "ZZZZZ99999.sh.garam.desktop.logins"},
+	} {
+		_, err := loginsGroupOf(groups)
+		assert.Error(t, err, name)
+	}
 }

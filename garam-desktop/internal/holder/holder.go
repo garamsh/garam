@@ -23,9 +23,10 @@ var (
 	// ErrStopped is a Linux that ended though nobody asked it to.
 	ErrStopped = errors.New("garam's Linux ended by itself")
 	// ErrNotStarted is a Linux whose machine did not start, or whose disk
-	// of the logins did not open. It runs no more, unless the error also
-	// says that it could not be stopped.
+	// of the logins did not open. It runs no more.
 	ErrNotStarted = errors.New("start garam's Linux")
+	// ErrNotStopped is a Linux that could not be ended, and may run still.
+	ErrNotStopped = errors.New("stop garam's Linux")
 	// errSilent is a Linux whose daemon did not answer in the time it had.
 	errSilent = errors.New("the daemon of garam's Linux did not answer")
 )
@@ -87,9 +88,11 @@ type Holder struct {
 	offLimit, pressAgain time.Duration
 	// booted is called once the disk of the logins is open, and answered
 	// once the daemon answered. Where within is set, a daemon that did not
-	// answer by then has the Linux ended.
+	// answer by then has the Linux ended, or, of a patient holder, is said
+	// in the log.
 	booted, answered func()
 	within           time.Duration
+	patient          bool
 	sleep            sleeper
 }
 
@@ -106,18 +109,19 @@ func (h *Holder) Run(ctx context.Context, m Machine) error {
 		return errors.Join(err, off())
 	}
 	defer stop()
-	if err := m.Start(ctx); err != nil {
-		if gone(m) {
-			err = errors.Join(err, off())
+	// failed is err of a machine that is ended before it was any use.
+	failed := func(err error) error {
+		if !gone(m) {
+			return fmt.Errorf("%w, which did not start: %w", ErrNotStopped, err)
 		}
-		return fmt.Errorf("%w: %w", ErrNotStarted, err)
+		return fmt.Errorf("%w: %w", ErrNotStarted, errors.Join(err, off()))
+	}
+	if err := m.Start(ctx); err != nil {
+		return failed(err)
 	}
 	if err := h.Key.open(ctx, m); err != nil {
 		// No bot is there yet, so nothing is lost by ending it at once.
-		if gone(m) {
-			err = errors.Join(err, off())
-		}
-		return fmt.Errorf("%w: %w", ErrNotStarted, err)
+		return failed(err)
 	}
 	if h.booted != nil {
 		h.booted()
@@ -145,6 +149,11 @@ func (h *Holder) Run(ctx context.Context, m Machine) error {
 			answers, late = nil, nil
 			h.answered()
 		case <-late:
+			if h.patient {
+				late = nil
+				h.Log.Warn("the daemon of the system of garam's Linux that was gone back to does not answer", "after", h.within)
+				continue
+			}
 			silent, waiting = fmt.Errorf("%w in %s", errSilent, h.within), false
 		case <-ctx.Done():
 			waiting = false
@@ -256,7 +265,7 @@ func (h *Holder) end(m Machine) error {
 	}
 	h.Log.Warn("garam's Linux did not turn off and is stopped", "after", limit, "error", last)
 	if err := stopped(m); err != nil {
-		return fmt.Errorf("stop garam's Linux: %w", err)
+		return fmt.Errorf("%w: %w", ErrNotStopped, err)
 	}
 	return nil
 }

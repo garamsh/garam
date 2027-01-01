@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/lib/versions"
 	"github.com/garamsh/garam/lib/versions/versionstest"
 )
 
@@ -38,7 +40,7 @@ type linuxes struct {
 func newLinuxes(t *testing.T) *linuxes {
 	t.Helper()
 	w := newWorld(t)
-	s := &LinuxSystems{u: w.u, folder: filepath.Join(t.TempDir(), "linux"), app: "0.1.6"}
+	s := &LinuxSystems{u: w.u, folder: filepath.Join(t.TempDir(), "linux"), app: "0.1.6", keys: func() (openpgp.EntityList, error) { return versions.ReadKeys(w.u.keys) }}
 	w.u.free = func(string) (uint64, error) { return 1 << 40, nil }
 	return &linuxes{w, s, "0.1.0"}
 }
@@ -463,12 +465,12 @@ func TestBefore_IsTheSystemToGoBackTo(t *testing.T) {
 func TestBefore_IsNoneThatIsTooOldByTheNewestList(t *testing.T) {
 	w := newLinuxes(t)
 	w.has(1, december)
-	newer := w.list(2, january)
+	w.has(2, january)
+	newer := w.list(3, january)
 	newer["oldest"] = january
 	w.publish(newer, w.key)
 	_, err := w.s.Look(t.Context())
 	require.NoError(t, err)
-	require.NoError(t, w.s.Bring(t.Context()))
 	got, err := w.start()
 	require.NoError(t, err)
 	_, err = w.s.Before(got)
@@ -542,4 +544,127 @@ func TestBring_NamesAListWithoutThisPCsFiles(t *testing.T) {
 	require.NoError(t, err)
 	require.ErrorIs(t, w.s.Bring(t.Context()), ErrRefused, "a command line that is longer than any")
 	assert.NotContains(t, strings.Join(w.asked, "\n"), "vmlinuz")
+}
+
+func (w *linuxes) dir(release, snapshot string) string {
+	return filepath.Join(w.s.folder, snapshot+"-"+release)
+}
+
+// Another that brings a system holds the folder for as long as that takes.
+func TestAnswered_KeepsTheMarkWhileAnotherBrings(t *testing.T) {
+	w := newLinuxes(t)
+	w.has(1, december)
+	w.release = "0.2.0"
+	w.has(2, january)
+	got, err := w.start()
+	require.NoError(t, err)
+	unlock, err := alone(w.s.folder)
+	require.NoError(t, err)
+	require.ErrorIs(t, w.s.Answered(got), ErrDownload)
+	assert.FileExists(t, filepath.Join(w.dir("0.2.0", january), answeredName))
+	unlock()
+	w.release = "0.3.0"
+	w.has(3, january)
+	assert.DirExists(t, w.dir("0.2.0", january))
+	assert.NoDirExists(t, w.dir("0.1.0", december))
+}
+
+// It has not answered yet, and its machine reads it.
+func TestBring_RemovesNoSystemThatRuns(t *testing.T) {
+	w := newLinuxes(t)
+	w.has(1, december)
+	first, err := w.start()
+	require.NoError(t, err)
+	require.NoError(t, w.s.Answered(first))
+	w.release = "0.2.0"
+	w.has(2, january)
+	running, err := w.start()
+	require.NoError(t, err)
+	leave, err := w.s.Runs(running)
+	require.NoError(t, err)
+	w.release = "0.3.0"
+	w.has(3, january)
+	assert.DirExists(t, w.dir("0.2.0", january))
+	leave()
+	w.release = "0.4.0"
+	w.has(4, january)
+	assert.NoDirExists(t, w.dir("0.2.0", january))
+	assert.DirExists(t, w.dir("0.1.0", december))
+
+	_, err = w.s.Runs(running)
+	require.ErrorIs(t, err, fs.ErrNotExist, "one that was removed is not run")
+}
+
+func TestBring_KeepsNoneToGoBackToThatIsTooOld(t *testing.T) {
+	w := newLinuxes(t)
+	w.has(1, december)
+	first, err := w.start()
+	require.NoError(t, err)
+	require.NoError(t, w.s.Answered(first))
+	newer := w.list(2, january)
+	newer["oldest"] = january
+	w.release = "0.2.0"
+	w.publish(newer, w.key)
+	_, err = w.s.Look(t.Context())
+	require.NoError(t, err)
+	require.NoError(t, w.s.Bring(t.Context()))
+	assert.NoDirExists(t, w.dir("0.1.0", december))
+}
+
+func TestSystem_GivesWayToTheOneBeforeWhereTheNewestWasChanged(t *testing.T) {
+	w := newLinuxes(t)
+	w.has(1, december)
+	w.release = "0.2.0"
+	w.has(2, january)
+	upper(t, w.at(january, "vmlinuz"))
+	got, err := w.start()
+	require.NoError(t, err)
+	assert.Equal(t, december, got.Snapshot)
+	require.ErrorIs(t, got.Passed, ErrChanged)
+}
+
+func TestSystem_PassesOverOneThatDidNotStartUntilTheListOrTheAppIsAnother(t *testing.T) {
+	w := newLinuxes(t)
+	w.has(1, december)
+	only, err := w.start()
+	require.NoError(t, err)
+	require.NoError(t, w.s.Failed(only))
+	got, err := w.start()
+	require.NoError(t, err, "with no other it is tried again")
+	assert.Equal(t, december, got.Snapshot)
+
+	require.NoError(t, w.s.Answered(only))
+	w.release = "0.2.0"
+	w.has(2, january)
+	failed, err := w.start()
+	require.NoError(t, err)
+	require.NoError(t, w.s.Failed(failed))
+	starts := func(want, why string) {
+		t.Helper()
+		got, err := w.start()
+		require.NoError(t, err)
+		assert.Equal(t, want, got.Snapshot, why)
+	}
+	starts(december, "it did not start")
+	w.s.app = "0.1.7"
+	starts(january, "another app")
+	w.s.app = "0.1.6"
+	starts(december, "the same app")
+	w.publish(w.list(3, january), w.key)
+	_, err = w.s.Look(t.Context())
+	require.NoError(t, err)
+	starts(january, "a newer list")
+}
+
+// A list that was signed once is not one that may be put back.
+func TestSystem_StartsNothingByAListOlderThanOneItTook(t *testing.T) {
+	w := newLinuxes(t)
+	w.has(1, december)
+	old, err := os.ReadFile(filepath.Join(w.s.folder, listName))
+	require.NoError(t, err)
+	w.release = "0.2.0"
+	w.has(2, january)
+	require.NoError(t, os.WriteFile(filepath.Join(w.s.folder, listName), old, 0o600))
+	_, err = w.start()
+	require.ErrorIs(t, err, ErrChanged)
 }

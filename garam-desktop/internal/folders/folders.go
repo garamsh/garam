@@ -70,8 +70,10 @@ func garamsLinux(goos string, env Env) (Linux, error) {
 	return Linux{
 		Disks:   disks,
 		Systems: filepath.Join(disks, "systems"),
-		Bridge:  filepath.Join(home, "Library", "Caches", "garam", "linux"),
-		Log:     filepath.Join(home, "Library", "Logs", "garam", "linux-holder.log"),
+		// Short for the name of a socket, which holds 103 bytes, and no
+		// place that is cleaned while the sockets are in use.
+		Bridge: filepath.Join(home, "Library", "Application Support", "garam", "bridge"),
+		Log:    filepath.Join(home, "Library", "Logs", "garam", "linux-holder.log"),
 	}, nil
 }
 

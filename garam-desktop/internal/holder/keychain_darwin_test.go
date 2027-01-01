@@ -12,5 +12,5 @@ import (
 // the person's is.
 func TestKeychain_GivesNoKeyToAProgramThatIsNotSignedForIt(t *testing.T) {
 	_, err := KeyIn(Keychain{})
-	require.ErrorContains(t, err, "the keychain answers")
+	require.ErrorContains(t, err, "signed for 0 access groups")
 }

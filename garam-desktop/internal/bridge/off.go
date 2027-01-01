@@ -15,6 +15,10 @@ import (
 // run.
 const lockName = "linux.lock"
 
+// holderName is the file in a Folder that a holder has locked for as long
+// as it is there.
+const holderName = "holder.lock"
+
 // They are variables for the tests.
 var (
 	// stays is how often a holder looks that its lock is still in its place.
@@ -22,10 +26,31 @@ var (
 	// lingers is how long the machine of a holder that was killed may take to
 	// be gone, which was a tenth of a second on a Mac.
 	lingers = 5 * time.Second
+	// another is how long a holder waits for the one before it to be gone.
+	another = time.Second
 )
 
 // ErrRuns is a Linux that runs already, whoever holds it.
 var ErrRuns = errors.New("garam's Linux runs already")
+
+// Alone has this process be the one holder of f until release is called or
+// it ends. It is ErrRuns soon after where there is another, which is not
+// waited for: the person may be ending it.
+func (f Folder) Alone(ctx context.Context) (release func() error, err error) {
+	if err := Ours(string(f), 0o077); err != nil {
+		return nil, fmt.Errorf("the folder of the holder's lock: %w", err)
+	}
+	waiting, cancel := context.WithTimeout(ctx, another)
+	defer cancel()
+	file, err := f.lock(waiting, holderName)
+	if err != nil {
+		if waiting.Err() != nil && ctx.Err() == nil {
+			err = ErrRuns
+		}
+		return nil, fmt.Errorf("lock that garam's Linux has a holder: %w", err)
+	}
+	return file.Close, nil
+}
 
 // Runs says in f, until release is called or this process ends, that the
 // Linux of the disk work may run. The process that holds the Linux calls it
@@ -43,7 +68,7 @@ func (f Folder) Runs(ctx context.Context, work string) (release func() error, er
 	if !filepath.IsAbs(work) {
 		return nil, fmt.Errorf("lock that garam's Linux runs: %q is no path of its disk", work)
 	}
-	file, err := f.lock(ctx)
+	file, err := f.lock(ctx, lockName)
 	if err != nil {
 		return nil, fmt.Errorf("lock that garam's Linux runs: %w", err)
 	}
@@ -60,8 +85,8 @@ func (f Folder) Runs(ctx context.Context, work string) (release func() error, er
 }
 
 // lock waits until file is this holder's alone.
-func (f Folder) lock(ctx context.Context) (*os.File, error) {
-	file, err := f.open(os.O_CREATE | os.O_RDWR)
+func (f Folder) lock(ctx context.Context, name string) (*os.File, error) {
+	file, err := f.open(name, os.O_CREATE|os.O_RDWR)
 	if err != nil {
 		return nil, err
 	}
@@ -86,14 +111,14 @@ func (f Folder) lock(ctx context.Context) (*os.File, error) {
 
 // open opens the lock, which a holder writes over: a link in its place, or
 // anything that is no file, is refused.
-func (f Folder) open(how int) (*os.File, error) {
-	file, err := os.OpenFile(filepath.Join(string(f), lockName), how|itself, 0o600)
+func (f Folder) open(name string, how int) (*os.File, error) {
+	file, err := os.OpenFile(filepath.Join(string(f), name), how|itself, 0o600)
 	if err != nil {
 		return nil, err
 	}
 	info, err := file.Stat()
 	if err == nil && !info.Mode().IsRegular() {
-		err = fmt.Errorf("%s is no file", lockName)
+		err = fmt.Errorf("%s is no file", name)
 	}
 	if err != nil {
 		return nil, errors.Join(err, file.Close())
@@ -113,17 +138,17 @@ func (f Folder) keep(ctx context.Context, file *os.File, work string) *os.File {
 		if f.has(file) {
 			continue
 		}
-		another, err := f.lock(ctx)
+		next, err := f.lock(ctx, lockName)
 		if err != nil {
 			continue
 		}
 		// Until it names the disk, it says nothing to an app that looks.
-		if names(another, work) != nil {
-			_ = another.Close()
+		if names(next, work) != nil {
+			_ = next.Close()
 			continue
 		}
 		_ = file.Close()
-		file = another
+		file = next
 	}
 }
 
@@ -185,7 +210,7 @@ func (f Folder) Off() bool {
 	if Ours(string(f), 0o077) != nil {
 		return false
 	}
-	lock, err := f.open(os.O_RDONLY)
+	lock, err := f.open(lockName, os.O_RDONLY)
 	if err != nil {
 		return false
 	}

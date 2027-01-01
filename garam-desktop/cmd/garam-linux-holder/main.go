@@ -73,8 +73,6 @@ func run() (err error) {
 	if err != nil {
 		return err
 	}
-	// The key is in the app, whose signature covers it.
-	keys := filepath.Join(app.Bundle(), "Contents", "Resources", "packages-key.asc")
 	program := &holder.Program{
 		Holder: &holder.Holder{
 			Folder: bridge.Folder(at.Bridge),
@@ -85,7 +83,7 @@ func run() (err error) {
 		},
 		Logins:  filepath.Join(at.Disks, "logins.img"),
 		Keys:    holder.Keychain{},
-		Systems: update.NewLinuxSystems("", keys, at.Systems, version),
+		Systems: update.NewLinuxSystems("", update.PackagesKey(), at.Systems, version),
 		Machine: func(s holder.Spec) (holder.Machine, error) {
 			m, err := holder.NewVM(s)
 			if err != nil {
@@ -94,6 +92,7 @@ func run() (err error) {
 			return m, nil
 		},
 		Spec: holder.Spec{Memory: holder.MemoryOf(memory.Total), CPUs: runtime.NumCPU(), Console: console},
+		Said: console.Last,
 	}
 	if err := program.Run(ctx); err != nil {
 		log.Error("garam's Linux is not held", "error", err, "console", console.Last())

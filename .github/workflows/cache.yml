@@ -63,6 +63,11 @@ jobs:
           # Test results are cached only without -count=1.
           GO_TEST_COUNT: ''
         run: tooling/ci/warm.sh root
+      # The zips the modules were unpacked from are over half of what the
+      # cache holds once compressed, and no build reads them again: go
+      # reads the unpacked folders and the hashes beside them.
+      - if: steps.go.outputs.cache-hit != 'true'
+        run: find "$(go env GOMODCACHE)/cache/download" -name '*.zip' -delete
       - if: steps.go.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -86,6 +91,8 @@ jobs:
           lookup-only: 'true'
       - if: steps.go.outputs.cache-hit != 'true'
         run: tooling/ci/warm.sh bot
+      - if: steps.go.outputs.cache-hit != 'true'
+        run: find "$(go env GOMODCACHE)/cache/download" -name '*.zip' -delete
       - if: steps.go.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

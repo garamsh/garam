@@ -30,7 +30,7 @@ This section states which names exist and what each owes, not the commands behin
 
 - Before code leaves the machine, run the cheap entry points: lint and format, and whatever the project folds into them. They catch the ordinary mistakes in seconds, so they are the first line of defence, and CI is not the only one.
 - Where a pipeline run against the change being pushed will be the record §One entry point per task requires, test and build are the pipeline's to run. Where no pipeline run will be that change's record, they run locally before pushing too.
-- **What waits for the merge.** Which checks a pull request passes before it merges, and which run on `dev` after it, is decided by garam's ADR-0460 (`docs/architecture/adr/0460-a-pull-request-runs-the-fast-checks-and-the-run-on-dev-takes-the-whole-set.md`). Nothing else defers a test or a build, in the development stage or out of it.
+- **What waits for the merge.** Which checks run on a pull request, which in the merge queue and which on `dev`, is decided by garam's ADR-0495 (`docs/architecture/adr/0495-the-merge-queue-runs-every-slow-check-a-change-reaches-and-dev-runs-the-whole-set-every-six-hours.md`). Nothing else defers a test or a build, in the development stage or out of it.
 - Running more locally, the whole set included, is always allowed. This rule sets the least that runs before pushing, not the most.
 - Automating the local run — a version-control hook, a watch task, an on-save editor command — is the contributor's choice. No tool is mandated, and running the checks by hand satisfies this section.
 

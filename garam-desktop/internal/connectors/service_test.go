@@ -48,6 +48,10 @@ type keyring struct {
 	absent  bool
 	refuse  bool
 	deletes []string
+	// refuseOnce is a reference whose next keeping is refused.
+	refuseOnce string
+	// deadline is the one the latest keeping was given.
+	deadline time.Time
 }
 
 func (k *keyring) Available(context.Context) error {
@@ -68,6 +72,11 @@ func (k *keyring) Get(_ context.Context, ref string) (connectors.Token, error) {
 func (k *keyring) Set(ctx context.Context, ref, token string) error {
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	k.deadline, _ = ctx.Deadline()
+	if k.refuseOnce == ref {
+		k.refuseOnce = ""
+		return errors.New("the keyring would not keep it")
 	}
 	if k.refuse {
 		return errors.New("the keyring would not keep " + token + " under " + ref)
@@ -118,6 +127,8 @@ type client struct {
 	tokens  []connectors.Token
 	calls   []connectors.Call
 	refused map[connectors.Token]bool
+	// during runs as a listing is asked of the server.
+	during func()
 	// ran has a refused call be one whose tool may have run.
 	ran bool
 }
@@ -125,6 +136,9 @@ type client struct {
 func (c *client) Tools(_ context.Context, server string, token connectors.Token) ([]connectors.Tool, error) {
 	c.servers = append(c.servers, server)
 	c.tokens = append(c.tokens, token)
+	if c.during != nil {
+		c.during()
+	}
 	if c.refused[token] {
 		return nil, connectors.ErrSignInAgain
 	}
@@ -168,7 +182,7 @@ func open(t *testing.T, path string, k *keyring, options ...permission.Option) h
 	c := &client{refused: map[connectors.Token]bool{}}
 	a := newAuthorizer()
 	return hub{
-		connectors:  connectors.NewService(sqlite.New(db), k, permissions, messages, c, a, provider),
+		connectors:  connectors.NewService(sqlite.New(db), k, permissions, messages, c, a, provider, byCode),
 		permissions: permissions,
 		messages:    messages,
 		keyring:     k,

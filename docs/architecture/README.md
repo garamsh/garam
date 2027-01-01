@@ -262,21 +262,25 @@ images, its chart and its stack are garam-server's, and so are the
 workflows that build and test them (ADR-0334).
 
 - `.github/workflows/ci.yml` and `.github/workflows/bot-ci.yml` trigger
-  on `pull_request` into `main`, `dev` or a `goal/**` branch, on a push
-  to `dev`, and by hand. `.github/workflows/cache.yml` triggers on a
-  push to `dev`, and on a pull request into `dev` that changes the
-  caching itself. `.github/workflows/release.yml` triggers on a `v*` tag
+  on `pull_request` into `main`, `dev` or a `goal/**` branch, on
+  `merge_group`, the run of `dev`'s merge queue, on a push to `dev`,
+  every six hours on `dev`, and by hand. `.github/workflows/cache.yml`
+  triggers on a push to `dev`, and on a pull request into `dev` that
+  changes the caching itself. `.github/workflows/release.yml` triggers
+  on a `v*` tag
   (ADR-0039); `bot-release.yml` on a `bot/v*` tag and
   `operator-release.yml` on a `bot/operator/v*` tag, and each of the
-  three first stops unless `ci.yml` and `bot-ci.yml` have each passed
-  the tagged commit in a push to `dev` or a run by hand.
+  three first stops unless `ci.yml` and `bot-ci.yml` have each run every
+  job on the tagged commit and passed it, in `dev`'s merge queue, on
+  `dev` or by hand (`tooling/ci/passed.mjs`).
   `operator-checks.yml` runs only when `bot-ci.yml` calls it;
   `operator-connector-e2e.yml`, the connector chart's end-to-end run,
   when `bot-ci.yml` calls it or by hand. `dev` is the default branch,
   and every pull request but the promotion pull request targets it
   (`docs/convention/git.md` §Promotion).
-- **A pull request runs every fast gate, `dev` runs the whole set, and
-  one check per workflow reports it (#1661).** `ci.yml`'s `changes` job
+- **A pull request runs every fast gate, the merge queue the slow checks
+  it reaches, `dev` the whole set, and one check per workflow reports
+  each (#1661).** `ci.yml`'s `changes` job
   runs `make affected` against the pull request's base, which prints the
   jobs and the slow checks with their reasons
   (`tooling/ci/affected.sh`, over the table `tooling/ci/modules`). One
@@ -288,23 +292,26 @@ workflows that build and test them (ADR-0334).
   module whose tests read a file outside it runs them every time
   (`tooling/make/go.mk`,
   [ADR-0466](./adr/0466-a-pull-request-runs-every-fast-gate-and-only-the-slow-checks-are-chosen-by-path.md)).
-  `bot-ci.yml` selects
-  by path. The slow jobs wait for `dev`: `packages` (`make
-  packages-check`), `engines-privileged`, `mobile-android` and
-  `mobile-ios`, the operator's kind suite and the connector's. The whole
-  set, every module and every slow job, runs on a push to `dev`, on a
-  run by hand and on a promotion into `main`. A pull request that
-  carries the `full-ci` label or changes a path the same script names as
-  sensitive runs the slow jobs of what it reaches before the merge:
-  logins, permissions, secrets, data removed or moved, shapes hard to
-  take back, isolation, and the pipeline itself. `ci-ok` and `bot-ok`
+  `bot-ci.yml` selects by path, from the same script. The slow jobs wait
+  for the merge queue: `packages` (`make packages-check`),
+  `engines-privileged`, `desktop-macos`, `mobile-android` and
+  `mobile-ios`, the operator's kind suite and the connector's. The queue
+  runs those a change reaches on the squashed commit `dev` then moves to,
+  and every job where the change is to the pipeline, a root build file, a
+  lock or a path the script does not know (`reaches_everything`); the
+  `full-ci` label runs them on the pull request too. The push that
+  follows looks the queue's pass up and runs nothing. The whole set runs
+  on `dev` every six hours where it moved since the last such run, on a
+  push no queue read, on a run by hand and on a promotion into `main`.
+  `ci-ok` and `bot-ok`
   need their workflow's jobs and fail when one failed, was cancelled, or
   was skipped while selected. A draft runs none of these jobs, or
   `cache.yml`'s, `ci-ok` and `bot-ok` included, and marking it ready for
   review runs the checks on the same head. Each gate's name is an
   expression over the event, which a skipped job leaves unevaluated, so
   no `ci-ok` or `bot-ok` check is on a head before a run has read it.
-  Requiring `ci-ok` is a repository setting and so the account owner's
+  The queue is a ruleset on `dev` that requires both, a repository
+  setting and so the account owner's
   ([ADR-0392](./adr/0392-a-pull-request-skips-packaging-only-for-documents-and-tests-and-the-pipelines-caches-are-saved-on-dev-alone.md)).
   - **Caches are saved on `dev` and restored elsewhere (ADR-0392).**
   `.github/workflows/cache.yml` runs on a push to `dev` and saves the Go
@@ -317,13 +324,15 @@ workflows that build and test them (ADR-0334).
   (`tooling/ci/retry-refused.sh`). No pnpm store is cached: restoring it took as long as
   installing without it. `tooling/ci/cache-key.sh` names their folders
   and keys, and the run on `dev` leaves only the newest of each, the one
-  a restore takes (`tooling/ci/cache-prune.sh`). The split between the two runs is
-  [ADR-0460](./adr/0460-a-pull-request-runs-the-fast-checks-and-the-run-on-dev-takes-the-whole-set.md).
+  a restore takes (`tooling/ci/cache-prune.sh`). The split between the runs is
+  [ADR-0495](./adr/0495-the-merge-queue-runs-every-slow-check-a-change-reaches-and-dev-runs-the-whole-set-every-six-hours.md).
 - **A superseded pull request run is cancelled; a `dev` run and a
   release run are not.** `ci.yml` and `bot-ci.yml` each declare a
   concurrency group keyed on `github.workflow` and the pull request's
-  number or the ref. On a pull request it cancels in progress, so a push
-  that replaces a head stops the run reading the old one, and so does
+  number, or on the event and the ref, so that a push does not replace
+  the six-hourly run that waits. On a pull request it cancels in
+  progress, so a push that replaces a head stops the run reading the old
+  one, and so does
   closing or merging the pull request (`ci-closed.yml`,
   `bot-ci-closed.yml`), whose run takes no runner. On `dev` the run in
   progress finishes and the newest of those waiting replaces the rest,
@@ -3339,7 +3348,8 @@ ADRs:
 - [0460](./adr/0460-a-pull-request-runs-the-fast-checks-and-the-run-on-dev-takes-the-whole-set.md)
   — a pull request waits for the fast checks over what it reaches and
   `dev` runs the whole set; sensitive changes run it before the merge,
-  and a release needs a commit it passed on; accepted, superseded in part by 0466
+  and a release needs a commit it passed on; superseded by 0466 in part
+  and by 0495
 - [0461](./adr/0461-the-phone-app-signs-and-seals-with-boringssl-through-one-file-and-writes-only-the-order-that-hpke-gives.md)
   — the phone app signs and seals with BoringSSL, which one file of
   `garam-mobile/remote/` calls; of HPKE we write only the order of its
@@ -3369,7 +3379,8 @@ ADRs:
 - [0466](./adr/0466-a-pull-request-runs-every-fast-gate-and-only-the-slow-checks-are-chosen-by-path.md)
   — a pull request runs every module's fast gate in three jobs, takes
   unchanged Go tests from the cache, and only the slow checks are chosen
-  by path; supersedes 0460 and 0392 in part; accepted
+  by path; supersedes 0460 and 0392 in part; accepted, where the slow
+  checks run superseded by 0495
 - [0467](./adr/0467-the-approved-browsers-format-is-a-typescript-package-of-its-own-that-holds-the-viewers-part-alone-and-loads-no-library.md)
   — the browser's form of `specs/remote-devices/` is the package
   `lib/remote-ts/`, which holds the viewer's part alone, loads no
@@ -3542,3 +3553,8 @@ ADRs:
   the engine's error and never by its words, which are not sent; the
   message keeps it, and a screen says it in the reader's language;
   accepted
+- [0495](./adr/0495-the-merge-queue-runs-every-slow-check-a-change-reaches-and-dev-runs-the-whole-set-every-six-hours.md)
+  — a pull request runs its fast checks, the merge queue every slow check
+  the change reaches, and all of them where no list of paths can place it;
+  `dev` runs the whole set every six hours and a failure there stops other
+  merges; supersedes 0460, and 0466 in part; accepted, built

@@ -99,8 +99,15 @@ Format: `<type>: <imperative summary>`
   commit the default branch never held. Its title becomes no commit;
   the commits it carries keep the titles and trailers their own squash
   merges gave them.
-- PRs other than a promotion are squash-merged. Branch commits do not
+- PRs other than a promotion are squash-merged, by `dev`'s merge queue
+  (`ci.md` §What runs before and after a merge). Branch commits do not
   appear on the default branch; do not rewrite them to be pretty.
+- `tooling/ci/enqueue.sh <n> <head>` puts a PR in the queue, with `<head>`
+  the commit that was reviewed: GitHub refuses it where the head has
+  moved since, or where the PR's checks have not passed, and refuses a
+  push to the branch of a PR that is in the queue. The queue takes the
+  commit's title from the PR's and its trailers from the branch's
+  commits.
 - The one exception is a PR that brings in another repository's history
   (garam#3237 did so for the two spec repositories): it is merged with a
   merge commit, since a squash drops the imported commits and the tags
@@ -144,7 +151,7 @@ procedure.
   publishes whatever commit a `v*` tag names, so a tag on a commit only
   `dev` holds releases what the gate never passed.
 - **A tag on a commit with no run of the whole set needs one by hand**:
-  one that shared a `dev` run with later merges. Push the tag, run `gh
+  one the merge queue ran a part of the set on. Push the tag, run `gh
   workflow run ci.yml --ref <tag>` and `gh workflow run bot-ci.yml --ref
   <tag>`, and re-run the release once they pass.
 - **A failed run is fixed on `dev`, not on the promotion PR.** No commit

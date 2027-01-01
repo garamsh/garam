@@ -5,12 +5,18 @@ name: ci
 # together only while the comment ends with that version, so a note
 # appended to one leaves it naming a version the SHA is not.
 
-# A pull request runs the fast checks over what its change reaches, and
-# the slow ones of those parts too where they must pass before the
-# merge: a sensitive path (tooling/ci/affected.sh) or the `full-ci`
-# label. A push to `dev`, a promotion into `main` and a run by hand, on
-# any ref, a release tag among them, check every module with every slow
-# job (ci.md §What runs before and after a merge).
+# A pull request runs the fast checks over what its change reaches. The
+# slow ones it reaches run in the merge queue, on the commit that is
+# about to land, and on the pull request itself with the `full-ci` label.
+# A change to what no list of paths can place, the pipeline, a root build
+# file, a lock or an unknown path, runs every job there
+# (tooling/ci/affected.sh, ci.md §What runs before and after a merge).
+#
+# What the queue passed is the commit `dev` then moves to, so the push
+# that follows looks that pass up and ends; a push no queue read runs
+# every job. So do a promotion into `main`, a run by hand on any ref, a
+# release tag among them, and a run of `dev` every six hours where it
+# moved, which finds what the lists of paths miss.
 
 # `dev` is the default branch and every pull request but the
 # promotion pull request targets it (`docs/convention/git.md`
@@ -35,6 +41,10 @@ on:
     branches: [main, dev, "goal/**"]
     # `labeled` starts the run again when `full-ci` is added.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, labeled]
+  merge_group:
+  # dev as it stands, where it moved since the last such run.
+  schedule:
+    - cron: "17 */6 * * *"
   push:
     branches: [dev]
   workflow_dispatch:
@@ -45,10 +55,12 @@ permissions: read-all
 # the old one. The group is keyed on the pull request's number, by which
 # ci-closed.yml joins it. On `dev` the run in progress finishes, and of
 # the merges that wait behind it the newest runs, whose tree holds the
-# others'. `github.workflow` keeps this group apart from another
+# others'. The event is in the group too, so a push that only looks its
+# pass up does not replace the run of every six hours that waits.
+# `github.workflow` keeps this group apart from another
 # workflow's, a group being scoped to the repository.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || format('{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -59,8 +71,9 @@ jobs:
   # and `HEAD^1` names it. The event's `base.sha` is not that parent
   # once the base branch moved after the event: it is then absent from
   # the checkout, and git answers `Not a valid commit name` (#1733).
-  # Every job runs on `dev`, on a promotion into `main` (git.md
-  # §Promotion) and on a run by hand.
+  # The commit the queue reads is one squashed commit, so its parent is
+  # what it lands on. A push to `dev` may hold several commits no queue
+  # read, so it is not asked what it changed.
   changes:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
@@ -70,6 +83,7 @@ jobs:
       mobile: ${{ steps.affected.outputs.mobile }}
       desktop: ${{ steps.affected.outputs.desktop }}
       full: ${{ steps.affected.outputs.full }}
+      passed: ${{ steps.passed.outputs.passed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,15 +101,35 @@ jobs:
         run: git diff --quiet HEAD^1 -- skills/catalog || echo changed=true >> "$GITHUB_OUTPUT"
       - if: steps.catalog.outputs.changed == 'true'
         run: tooling/ci/catalog-versions.sh HEAD^1
+      # A push finds what the merge queue passed, and the run every six
+      # hours finds dev where the last one left it.
+      - id: passed
+        if: github.event_name == 'push' || github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASKED: ${{ github.event_name == 'push' && 'queue' || 'taken' }}
+        run: |
+          if node tooling/ci/passed.mjs "$ASKED" "$GITHUB_SHA" ci.yml; then
+            echo 'passed=these checks have run on this commit' >>"$GITHUB_OUTPUT"
+          fi
       - id: affected
         env:
           BASE: HEAD^1
+          AFFECTED_PASSED: ${{ steps.passed.outputs.passed }}
           AFFECTED_EVERY: >-
-            ${{ github.event_name != 'pull_request' && 'a run on dev runs every module'
-            || github.base_ref == 'main' && 'a promotion into main runs every module'
+            ${{ github.event_name == 'push' && 'a push to dev no queue read'
+            || github.event_name == 'schedule' && 'dev as it stands'
+            || github.event_name == 'workflow_dispatch' && 'a run by hand'
+            || github.base_ref == 'main' && 'a promotion into main'
             || '' }}
+          AFFECTED_QUEUE: ${{ github.event_name == 'merge_group' && 'the merge queue' || '' }}
           AFFECTED_FULL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') && 'the full-ci label' || '' }}
         run: AFFECTED_OUTPUT="$GITHUB_OUTPUT" make affected BASE="$BASE"
+      # tooling/ci/passed.mjs reads this step's name and result: it is how
+      # a run that took the whole set is told from one that did not.
+      - name: every module is selected
+        if: steps.affected.outputs.whole == 'true'
+        run: echo 'every module is selected'
 
   # Every module's fast gate, `make -C <module> ci` for each: a job for
   # garam-desktop's, one for the screens' and one for the others, whose
@@ -146,8 +180,9 @@ jobs:
           sudo loginctl enable-linger "$USER"
           sudo systemctl start "user@$(id -u).service"
           echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >>"$GITHUB_ENV"
-      # An ordinary pull request takes a Go test's result from the cache
-      # dev saved; one that runs the slow checks, and dev, run every test.
+      # A pull request takes a Go test's result from the cache dev saved;
+      # where the slow checks run, the merge queue's among them, every
+      # test runs.
       - env:
           MODULES: ${{ matrix.modules }}
           GO_TEST_COUNT: ${{ needs.changes.outputs.full == 'true' && '-count=1' || '' }}
@@ -190,8 +225,8 @@ jobs:
           VERSION: ${{ github.event.pull_request.number && format('0.0.0-pr.{0}', github.event.pull_request.number) || format('0.0.0-dev.{0}', github.run_number) }}
         run: make -j4 -O packages-check VERSION="$VERSION"
 
-  # Slow checks: these two run on `dev` and where the pull request's slow
-  # checks run (`full`), `full-ci` for one that needs the screen pictures.
+  # Slow checks: these two run in the merge queue and on `dev` (`full`),
+  # and with `full-ci` on a pull request that needs the screen pictures.
   #
   # The phone app's pictures and its release build for Android
   # (ADR-0458): the screens drawn on made-up data and measured against
@@ -347,11 +382,13 @@ jobs:
           path: garam-desktop/packaging/out/garam.dmg
           retention-days: 1
 
-  # The one check branch protection needs (#1661). It fails when a job
+  # The one check the merge queue needs (#1661), beside bot-ci.yml's
+  # `bot-ok`. It fails when a job
   # above failed or was cancelled, and when one was skipped although
   # `changes` selected it; a job is skipped rightly only when its list
-  # is empty, the change waits for `dev` for it, or `package` answered
-  # false. alls-green reads every job's
+  # is empty, the pull request leaves it to the merge queue, or the
+  # change does not reach it. After a push the queue had passed there is
+  # nothing to gather, and it is skipped. alls-green reads every job's
   # result from `needs`.
   #
   # A cancelled run ends it as cancelled, which is not a pass. always()
@@ -359,7 +396,7 @@ jobs:
   # this one waits for that.
   ci-ok:
     name: ${{ github.event.pull_request.draft && 'draft, not checked (ci-ok)' || 'ci-ok' }}
-    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && !needs.changes.outputs.passed }}
     needs: [changes, ci, packages, mobile-android, mobile-ios, desktop-page, desktop-windows, desktop-macos]
     runs-on: ubuntu-24.04
     steps:

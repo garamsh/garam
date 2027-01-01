@@ -115,6 +115,7 @@ export const tasksEn = {
   "taskPages.history.unassign": "{name} unassigned it",
   "taskPages.history.change": "{name} changed it",
   "taskPages.moreHistory": "Earlier history is not shown here.",
+  "taskPages.moreTasks": "Some tasks are not shown here.",
   "taskPages.moreComments": "Later comments are not shown here.",
   "tasks.linkPage": "Link a document",
   "tasks.linkPage.about": "Choose the document the task links",

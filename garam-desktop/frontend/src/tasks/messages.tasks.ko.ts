@@ -115,6 +115,7 @@ export const tasksKo: Record<keyof typeof tasksEn, string> = {
   "taskPages.history.unassign": "{name} 님이 담당을 뺌",
   "taskPages.history.change": "{name} 님이 고침",
   "taskPages.moreHistory": "이전 이력은 여기에 다 나오지 않습니다.",
+  "taskPages.moreTasks": "여기에 보이지 않는 태스크가 더 있습니다.",
   "taskPages.moreComments": "뒤의 댓글은 여기에 다 나오지 않습니다.",
   "tasks.linkPage": "문서 연결",
   "tasks.linkPage.about": "태스크에 연결할 문서를 고릅니다",

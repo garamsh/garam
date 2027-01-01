@@ -136,7 +136,11 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/v1/orgs/acme/tasks/t/errand" && r.Method == http.MethodDelete:
 		w.WriteHeader(http.StatusNoContent)
 	case path == "/v1/orgs/acme/tasks/t/moves" && r.Method == http.MethodGet:
-		answer(http.StatusOK, map[string]any{"moves": []any{move("m2"), move("m1")}})
+		out := map[string]any{"moves": []any{move("m1")}}
+		if first || a.endless {
+			out["moves"], out["nextPageToken"] = []any{move("m2")}, "m2"
+		}
+		answer(http.StatusOK, out)
 	case path == "/v1/orgs/acme/tasks/t/questions":
 		id := map[bool]string{true: "q", false: "q2"}[first]
 		question := map[string]any{"id": id, "text": "Which?",
@@ -459,6 +463,7 @@ func TestOrgWorkTask_SaysThereAreMoreQuestionsThanItRead(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.True(t, got.MoreQuestions)
+	assert.True(t, got.MoreMoves)
 }
 
 func TestOrgWorkCreate_AnswersWhatTheAssigneeCannotRead(t *testing.T) {

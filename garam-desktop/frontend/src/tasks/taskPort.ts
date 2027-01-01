@@ -206,6 +206,7 @@ export function taskPort(
         .filter((task) => !task.org || task.org === org)
         .map(summary),
       unread,
+      more: both.some((one) => one.more),
     };
   };
 

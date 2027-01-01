@@ -103,6 +103,8 @@ export interface TaskDetail extends TaskSummary {
 
 export interface TaskRead {
   tasks: readonly TaskSummary[];
+  // There are tasks the list leaves out.
+  more?: boolean;
   // The organizations or places that could not be read, by name.
   unread: readonly {
     id: string;

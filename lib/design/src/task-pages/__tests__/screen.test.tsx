@@ -86,6 +86,16 @@ describe("TasksScreen", () => {
     expect(await button("Old")).toBeInTheDocument();
   });
 
+  it("says the list is short of some, and counts none", async () => {
+    show([task()], {
+      list: vi.fn(async () => ({ tasks: [task()], unread: [], more: true })),
+    });
+    expect(await screen.findByText("taskPages.moreTasks")).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: "taskPages.open" }),
+    ).toBeInTheDocument();
+  });
+
   it("says where a search leaves nothing", async () => {
     show([task()]);
     await userEvent.type(await screen.findByRole("searchbox"), "zzz");

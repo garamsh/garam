@@ -102,4 +102,5 @@ export type Word =
   | "taskPages.history"
   | `taskPages.history.${Happened["move"]}`
   | "taskPages.moreHistory"
+  | "taskPages.moreTasks"
   | "taskPages.moreComments";

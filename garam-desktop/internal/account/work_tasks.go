@@ -35,8 +35,12 @@ const (
 	orgMoving      = "moving"
 )
 
-// questionPages is how many pages of a task's questions are read.
-const questionPages = 10
+// questionPages and movePages are how many pages of a task's questions
+// and of its moves are read.
+const (
+	questionPages = 10
+	movePages     = 10
+)
 
 // OrgWorkList reads the open or the done tasks that name the person in
 // every organization, or in only where it is given.
@@ -168,18 +172,25 @@ func (c *Client) OrgWorkTask(ctx context.Context, org, id string) (worktask.Deta
 	}
 
 	size := platformsdk.PageSize(movesRead)
-	moves, err := api.ListTaskMovesWithResponse(ctx, org, id, &platformsdk.ListTaskMovesParams{PageSize: &size})
-	if err != nil {
-		return worktask.Detail{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	listing := &platformsdk.ListTaskMovesParams{PageSize: &size}
+	for range movePages {
+		resp, err := api.ListTaskMovesWithResponse(ctx, org, id, listing)
+		if err != nil {
+			return worktask.Detail{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+		}
+		page, err := taskAnswer[worktask.Detail](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+		if err != nil {
+			return worktask.Detail{}, err
+		}
+		out.Moves = append(out.Moves, page.Moves...)
+		out.MoreMoves = resp.JSON200.NextPageToken != nil
+		if !out.MoreMoves {
+			break
+		}
+		listing.PageToken = resp.JSON200.NextPageToken
 	}
-	happened, err := taskAnswer[worktask.Detail](nil, moves.HTTPResponse, moves.Body, moves.JSON200, moves.JSON200 != nil)
-	if err != nil {
-		return worktask.Detail{}, err
-	}
-	out.Moves = append(out.Moves, happened.Moves...)
 	// garam answers the latest first.
 	slices.Reverse(out.Moves)
-	out.MoreMoves = moves.JSON200.NextPageToken != nil
 
 	records := platformsdk.PageSize(recordsRead)
 	asking := &platformsdk.ListTaskQuestionsParams{PageSize: &records}

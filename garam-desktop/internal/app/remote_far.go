@@ -7,12 +7,17 @@ import (
 	"fmt"
 
 	"github.com/garamsh/garam/garam-desktop/internal/remote"
+	"github.com/garamsh/garam/lib/card"
 	format "github.com/garamsh/garam/lib/remote"
 )
 
 // RemoteFarChanged is emitted when what another PC of the owner's said
 // changes, or what was said to it does.
 const RemoteFarChanged = "remote-far-changed"
+
+// RemoteAccountChanged is emitted when who is signed in changed, for the
+// page to ask again whether remote use is offered.
+const RemoteAccountChanged = "remote-account-changed"
 
 // farOwner is what an item says it is from where the owner wrote it.
 const farOwner = "owner"
@@ -69,6 +74,9 @@ type RemoteFarItem struct {
 	Kept   bool
 	Quoted string
 	Card   *RemoteFarCard
+	// SendWaits says that a send asked under it waits to be let go,
+	// which is allowed on that PC alone and has nothing else of it here.
+	SendWaits bool
 }
 
 // RemoteFarCard is what a bot asks under a message.
@@ -242,7 +250,7 @@ func farChatOf(chat remote.FarChat, err error) (RemoteFarChat, error) {
 	for _, one := range chat.Items {
 		item := RemoteFarItem{
 			ID: one.ID, Place: int(one.Place), Mine: one.From == farOwner, At: one.At, Files: int(one.Files),
-			Kept: one.Line == format.StaysOnHost,
+			Kept: one.Line == format.StaysOnHost, SendWaits: one.SendWaits,
 		}
 		if item.Kept {
 			// A line has no ID; its place tells it from the others.
@@ -269,20 +277,25 @@ func farChatOf(chat remote.FarChat, err error) (RemoteFarChat, error) {
 }
 
 func farCardOf(one format.WaitingEntry) *RemoteFarCard {
-	card := &RemoteFarCard{
+	// An item says of a send by SendWaits alone, so that what one sends,
+	// and to whom, cannot reach this page.
+	if one.Kind == string(card.KindSend) {
+		return nil
+	}
+	out := &RemoteFarCard{
 		ID: one.ID, Title: one.Title, Text: one.Text, Digest: one.Digest, Open: one.State == remote.EntryOpen, Here: one.Here,
 		Facts: []RemoteFarFact{}, Buttons: []RemoteFarButton{},
 	}
 	for _, fact := range one.Facts {
-		card.Facts = append(card.Facts, RemoteFarFact{Name: fact.Name, Value: fact.Value})
+		out.Facts = append(out.Facts, RemoteFarFact{Name: fact.Name, Value: fact.Value})
 	}
 	for _, button := range one.Buttons {
-		card.Buttons = append(card.Buttons, RemoteFarButton(button))
+		out.Buttons = append(out.Buttons, RemoteFarButton(button))
 	}
 	if one.Answer != nil {
-		card.Pick = one.Answer.Pick
+		out.Pick = one.Answer.Pick
 	}
-	return card
+	return out
 }
 
 // OlderFar asks for the messages before those held.

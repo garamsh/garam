@@ -446,6 +446,7 @@ describe("the inbox", () => {
   test("lists the bot and the question's first line", () => {
     render(
       <InboxCardRow
+        contentLabel="Content from"
         card={card({ message: "First line\nsecond" })}
         bot="Loa"
         avatar={null}
@@ -478,6 +479,7 @@ describe("the inbox", () => {
   ])("lists a held send by %s", (_, held, line) => {
     render(
       <InboxCardRow
+        contentLabel="Content from"
         card={{ ...held, message: "" }}
         bot="Loa"
         avatar={null}

@@ -26,11 +26,15 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "usage.diskFull": "{bot} 작업 공간 중지됨: 디스크를 가득 채움",
   "usage.readFailed": "봇 멈춤을 읽지 못했습니다: {reason}",
 
+  "botConnectors.add": "추가",
+  "botConnectors.blocked": "조직에서 막아 이 봇은 쓸 수 없습니다.",
+  "botConnectors.github": "저장소와 이슈를 읽고 씁니다",
+  "botConnectors.notIsolated":
+    "격리하지 않은 봇이라 묻지 않고 씁니다. 물어보게 하려면 격리를 켜 주세요.",
+  "botConnectors.signInAgain": "다시 로그인해야 씁니다",
+  "botConnectors.takeBack": "회수",
   "botConnectors.title": "커넥터",
   "botConnectors.none": "아직 커넥터가 없습니다.",
-  "botConnectors.give": "부여",
-  "botConnectors.takeBack": "회수",
-  "botConnectors.giveNamed": "{name} 부여",
   "botConnectors.takeBackNamed": "{name} 회수",
   "botConnectors.giveFailed": "부여하지 못했습니다: {reason}",
   "botConnectors.takeBackFailed": "회수하지 못했습니다: {reason}",
@@ -275,9 +279,9 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "isolation.shellReadsLogin":
     "봇의 셸이 이 PC의 엔진 로그인을 읽을 수 있습니다: 엔진 자체의 셸 샌드박스가 이 PC의 샌드박스 안에서 돌지 않습니다.",
   "isolation.developerMode":
-    "개발자 모드가 켜져 있습니다: PC의 파일과 다른 봇의 폴더가 보입니다.",
+    "격리가 꺼져 있습니다: PC의 파일과 다른 봇의 폴더가 보입니다.",
   "isolation.developerModeUnknown":
-    "데몬이 개발자 모드가 켜져 있는지 알려 주지 않아 샌드박스를 보증할 수 없습니다.",
+    "데몬이 격리가 꺼져 있는지 알려 주지 않아 샌드박스를 보증할 수 없습니다.",
   "isolation.unreadable": "격리 상태를 읽지 못했습니다: {reason}",
   "isolation.mixed":
     "이 봇은 {count}개 조직의 자료를 다뤘습니다. 막는 것은 없습니다. 한 조직에서 알게 된 것이 다른 조직의 일에 나타날 수 있다는 점을 염두에 두세요.",
@@ -442,10 +446,96 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "delete.noTrash": "이 PC에서는 휴지통을 쓸 수 없습니다. 영구히 삭제할까요?",
   "delete.permanent": "영구 삭제",
   "left.title": "지운 봇의 폴더",
+  "left.keptTitle": "작업 폴더가 두 개인 봇",
+  "left.keptNote":
+    "마지막에 쓰던 폴더에서 일합니다. 다른 폴더는 이 PC에 그대로 있습니다.",
   "left.toTrash": "휴지통으로 옮기기",
   "left.unread":
     "지운 봇의 폴더를 읽지 못했습니다. garam 봇 서비스를 확인해 주세요.",
   "left.noTrash": "휴지통을 쓸 수 없어 영구히 삭제합니다.",
   "left.askPermanent": "{name} 폴더를 영구히 삭제할까요?",
   "left.mounted": "지우지 않았습니다. 폴더에 붙은 디스크를 빼고 다시 하세요.",
+  "unisolate.label": "격리",
+  "unisolate.on": "켜짐",
+  "unisolate.off": "꺼짐",
+  "unisolate.onDetail": "자기 폴더와 허용한 것만 씁니다.",
+  "unisolate.offDetail":
+    "이 봇은 이 PC의 모든 파일과 로그인에 접근합니다. 다른 봇의 것도 포함됩니다.",
+  "unisolate.asYou":
+    "garam에서도 나로 행동할 수 있습니다. 확인을 누르고, 초대하고, 권한을 바꿀 수 있습니다.",
+  "unisolate.mark": "격리 안 됨",
+  "unisolate.others":
+    "이 PC의 {names}은(는) 격리되지 않아 {name}의 파일을 볼 수 있습니다.",
+  "unisolate.registered": "조직에 등록된 봇은 격리를 끌 수 없습니다.",
+  "unisolate.confined": "이 봇은 격리를 끌 수 없습니다.",
+  "unisolate.title": "{name}의 격리 끄기",
+  "unisolate.act": "격리 끄기",
+  "unisolate.changes": "바뀌는 것",
+  "unisolate.onlyHere":
+    "이 PC에서만 쓸 수 있습니다. 다른 기기에서는 사라지고, 받아 둔 대화도 지웁니다.",
+  "unisolate.recent": "이 봇 설정의 최근 변경",
+  "unisolate.recentNote":
+    "최근 5건입니다. 기억, 시작과 멈춤, 격리 전환, 선언 파일의 변경은 기록하지 않습니다. 참고 기록이며, 격리 없이 도는 봇은 이 기록을 바꾸거나 다른 봇의 이름이 적히게 할 수 있습니다.",
+  "unisolate.recordUnsupported": "이 버전은 변경 기록을 남기지 않습니다.",
+  "unisolate.recordFailed": "변경 기록을 읽지 못했습니다.",
+  "unisolate.recordEmpty":
+    "남은 기록이 없습니다. 이 버전 전의 변경은 들어 있지 않습니다.",
+  "unisolate.created": "만듦",
+  "unisolate.changed": "{fields} 바꿈",
+  "unisolate.changedSome": "바꿈",
+  "unisolate.deleted": "지움",
+  "unisolate.byBot": "{name}의 실행",
+  "unisolate.byUnknown": "누가 바꿨는지 알 수 없음",
+  "unisolate.times": "{count}번",
+  "unisolate.stops": "멈추는 것",
+  "unisolate.seats": "이 PC에 있는 조직의 봇({names})이 멈춥니다.",
+  "unisolate.webhooks":
+    "외부 요청 {count}개가 지워집니다. 다시 만들어야 합니다.",
+  "unisolate.signIn": "{name}의 AI 로그인",
+  "unisolate.signedIn": "로그인됨",
+  "unisolate.signInWhy":
+    "다른 봇이 함께 쓰는 로그인을 바꿀 수 있어, {name}만의 로그인이 필요합니다.",
+  "unisolate.instructions": "지금 지침",
+  "unisolate.password": "비밀번호",
+  "unisolate.passwordNote":
+    "다음에 시스템 창이 열립니다. 격리 끄기를 직접 눌렀을 때만 비밀번호를 넣으세요.",
+  "unisolate.busy":
+    "{name}의 하던 일과 기다리는 일이 끝나면 비밀번호를 묻습니다.",
+  "unisolate.waiting": "일이 끝나길 기다리는 중",
+  "unisolate.stopNow": "지금 멈추기",
+  "unisolate.refused":
+    "비밀번호를 넣지 않아 격리를 끄지 않았습니다. {name}은(는) 그대로 일합니다.",
+  "unisolate.noPkexec":
+    "이 PC에는 pkexec이 없어 격리를 끌 수 없습니다. {name}은(는) 그대로 일합니다.",
+  "unisolate.failed":
+    "격리를 끄지 못했습니다. {reason} {name}은(는) 그대로 일합니다.",
+  "unisolate.onTitle": "{name}의 격리를 켤까요?",
+  "unisolate.onAct": "격리 켜기",
+  "unisolate.onStops": "하던 일이 바로 멈춥니다.",
+  "unisolate.onDevices":
+    "다른 기기에 다시 나옵니다. 격리를 끈 동안의 대화는 이 PC에만 둡니다.",
+  "unisolate.onKeeps":
+    "{name}이(가) 이 PC에서 이미 바꾼 것은 되돌리지 않습니다.",
+  "unisolate.onSignIns":
+    "봇이 복사해 둔 garam 로그인은 남을 수 있습니다. 설정 › 프로필의 기기에서 로그아웃하고 다시 로그인하세요.",
+  "unisolate.onFailed": "격리를 켜지 못했습니다. {reason}",
+  "unisolate.loginLeft":
+    "격리를 켰습니다. {name}의 자기 로그인은 지우지 못했고, 다음에 격리를 켤 때 지웁니다.",
+  "unisolate.unknown":
+    "이 PC의 서비스가 답하지 않아 격리 상태를 알 수 없습니다.",
+  "unisolate.kept": "끄기 설정이 남아 있음",
+  "unisolate.keptDetail":
+    "격리를 끈 설정이 남아 있습니다. 지금은 효과가 없지만 봇의 엔진이나 작업하는 곳이 바뀌면 다시 꺼질 수 있습니다. 격리를 켜면 설정을 지웁니다.",
+  "unisolate.ownKept": "{name}의 자기 로그인이 이 PC에 있습니다.",
+  "unisolate.onAfter":
+    "격리를 켰습니다. 계정에서도 끊으려면 그 서비스의 계정 설정에서 로그아웃하세요.",
+  "unisolate.previewFailed":
+    "격리를 끌 수 있는지 확인하지 못했습니다. {reason}",
+  "unisolate.instructionsChanged":
+    "그 사이 지침이 바뀌었습니다. 다시 읽고 눌러 주세요.",
+  "unisolate.refusedStopped":
+    "격리는 켜진 상태입니다. 멈춘 일은 다시 시작하지 않습니다.",
+  "unisolate.mayBeOff":
+    "격리를 끄지 못했고 되돌리지도 못했습니다. {name}의 격리가 꺼져 있을 수 있으니 봇 설정에서 확인하고 켜 주세요. {reason}",
+  "unisolate.usesKey": "API 키를 씁니다",
 };

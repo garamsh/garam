@@ -15,6 +15,12 @@ type Repository interface {
 	// Principals answers who holds a grant of action on resource, in
 	// identifier order.
 	Principals(ctx context.Context, action Action, resource string) ([]string, error)
+	// SetAsks sets whether g's holder asks first. It answers
+	// ErrNotGiven where g is not kept.
+	SetAsks(ctx context.Context, g Grant, asks bool) error
+	// Asking answers who holds a grant of action on resource and asks
+	// first, in identifier order.
+	Asking(ctx context.Context, action Action, resource string) ([]string, error)
 	// Settings answers the settings, the defaults until changed.
 	Settings(ctx context.Context) (Settings, error)
 	// SetSettings keeps s.

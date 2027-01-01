@@ -84,9 +84,8 @@ func (p *Provider) person() map[string]string {
 	return env
 }
 
-// unsandboxed reports whether a run of spec has no sandbox: the place's developer mode, or its Bot's own
-// isolation turned off.
-func (p *Provider) unsandboxed(spec v1alpha1.Spec) bool { return p.cfg.Unsandboxed || p.opened(spec) }
+// unsandboxed reports whether a run of spec has no sandbox: its Bot's own isolation turned off.
+func (p *Provider) unsandboxed(spec v1alpha1.Spec) bool { return p.opened(spec) }
 
 // RunsOpen reports whether a run of a workspace of the Bot of identity goes on with no sandbox, or may:
 // one that is not known to be in a sandbox, and one whose Bot is not known, count.

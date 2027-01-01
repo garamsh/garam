@@ -255,6 +255,24 @@ test("draws a card under the answer of the turn that asked, once it ended", () =
   );
 });
 
+test("hands the card the services whose content it shows, and how long it waited", () => {
+  const contentFrom = [
+    { name: "Asana", url: "https://asana.com", mark: "asana" },
+  ];
+  const drawn = drawnCard(card({ contentFrom } as Partial<HubCard>));
+  expect(drawn.contentFrom).toEqual(contentFrom);
+  const ended = (endedAt: string) =>
+    drawnCard(
+      card({
+        State: "withdrawn" as never,
+        AskedAt: "2026-12-01T00:00:00Z",
+        endedAt,
+      } as never),
+    ).expired;
+  expect(ended("2026-12-08T00:00:00Z")).toBe(true);
+  expect(ended("2026-12-02T00:00:00Z")).toBe(false);
+});
+
 test("says in the chat and the Inbox that a listed skill is unchecked, and reads its text", async () => {
   const skillCardText = vi.fn(async () => "Answer within a day.");
   const offered = card({

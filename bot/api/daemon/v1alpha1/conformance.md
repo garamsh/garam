@@ -45,7 +45,7 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/transport/answers-an-error-with-its-code` | T-8 |
 | `server/versions/discovery-names-v1alpha1` | VER-1, VER-2 |
 | `server/place/answers-the-place` | PLACE-1 |
-| `server/place/answers-developer-mode` | PLACE-2: the answer holds `developerMode` as a bool, and it is `false` for a daemon started without developer mode |
+| `server/place/answers-developer-mode` | PLACE-2: the answer holds `developerMode` as a bool, and it is `false` where no Bot runs without isolation |
 | `server/objects/put-creates-then-replaces` | OBJ-1, OBJ-2 |
 | `server/objects/lists-sorted-by-kind-then-name` | OBJ-1 |
 | `server/objects/refuses-a-body-the-path-does-not-name` | OBJ-2 |
@@ -78,6 +78,8 @@ Each subcommand exits 0 and prints its answer as one JSON object, or exits non-z
 | `server/steps/stops-a-waiting-message-alone` | STEPS-4: a stop of a waiting message ends it `cancelled` with no result, a repeated stop changes nothing, the next message waits on, and a message whose task began is left to its host |
 | `server/messages/refuses-a-message-it-cannot-take` | MSG-1's 404 and its identifier and content rules |
 | `server/messages/keeps-across-a-restart-and-drops-with-the-bot` | MSG-6, MSG-8 |
+| `server/changes-of-bots/are-the-place-owners-alone` | CHG-1's 403 and 400 |
+| `server/changes-of-bots/records-what-changed` | CHG-1, CHG-2 but `byBot`, CHG-4's joined repeats and delete |
 | `server/folders/are-the-place-owners-alone` | DIR-1 |
 | `server/folders/refuses-what-it-cannot-remove` | DIR-2's 404, DIR-3's 404, 409 and 204, DIR-6's request rule and 204, DIR-7's 204 and 404, DIR-8's answer for nothing left |
 | `server/memory/is-the-place-owners-alone` | MEM-4 |
@@ -171,10 +173,11 @@ What the suite does not hold, and why:
 - MSG-13's account needs an engine whose account reached its limit, and is held by the daemon's own tests (`internal/daemon/accountinuse_internal_test.go`).
 - MSG-16's conversation needs a harness that keeps one, and is held by the daemon's own tests (`internal/daemon/messages_test.go`, `internal/bot/driver_test.go`, `pkg/hostworkspace/forget_test.go`) and the adapters' (interface 2's CONV-1 to CONV-4).
 - MSG-17's message for a sandbox alone needs a place whose workspaces run with none, and is held by the daemon's own tests (`internal/daemon/messagesandbox_internal_test.go`).
-- DIR-4, DIR-5 and what DIR-7 and DIR-8 answer of a folder need folders on a PC, and are held by the daemon's own tests (`internal/daemon/folders_internal_test.go`, `pkg/hostworkspace/folders_linux_test.go`, `pkg/trash`).
+- CHG-2's `byBot`, CHG-4's 200 lines, 500 lines, 10 minutes and 90 days need a run with no sandbox and a clock the suite does not have, and are held by the daemon's own tests (`internal/daemon/botchanges_internal_test.go`, `pkg/hostworkspace/caller_linux_test.go`). A runner in a unit of its own is tried with control groups the test states, not with a unit of the system.
+- DIR-4, DIR-5, DIR-9 and what DIR-7 and DIR-8 answer of a folder need folders on a PC, and are held by the daemon's own tests (`internal/daemon/folders_internal_test.go`, `pkg/hostworkspace/folders_linux_test.go`, `pkg/trash`).
 - LOGIN-3's `timedOut` is not waited out, and is held by the daemon's own tests (`internal/daemon/botsignin_internal_test.go`).
 - OBJ-11 needs an engine that names its plan, and is held by the daemon's own tests (`internal/daemon/confined_internal_test.go`) and, for the look at an installed engine, by `pkg/hostworkspace/enginelogin_linux_test.go`, with the Claude Code that ships too.
-- OBJ-10 needs a place in developer mode and LOGIN-2's `unsupported` an engine of another version, and are held by the daemon's own tests (`internal/daemon/accessworkspace_internal_test.go`, `internal/daemon/folderlogin_internal_test.go`, `pkg/hostworkspace/enginelogin_linux_test.go`).
+- OBJ-10 needs a workspace with no sandbox and LOGIN-2's `unsupported` an engine of another version, and are held by the daemon's own tests (`internal/daemon/unisolated_internal_test.go`, `internal/daemon/folderlogin_internal_test.go`, `pkg/hostworkspace/enginelogin_linux_test.go`).
 - ACCT-5's session that signs an account in needs an engine's own device sign-in, and is held by the daemon's own tests (`internal/daemon/loginrun`, `internal/daemon/accountlogin_internal_test.go`).
 - ACCT-4's removal of an account that is held changes the accounts the tests after it read, so it is held by the daemon's own tests (`internal/daemon/accountsvc_internal_test.go`). The daemon's choice of account, its rest at a usage limit and its expiry at a refusal need an engine that fails, and are held there too.
 - CRED-4 binds the server that verifies a credential, not the daemon. VER-3 to VER-5 bind the client.

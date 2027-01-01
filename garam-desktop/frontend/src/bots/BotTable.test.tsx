@@ -1,3 +1,4 @@
+import { ListingState } from "../core/place";
 import {
   act,
   cleanup,
@@ -29,6 +30,7 @@ const row = (name: string, stopped = false): BotRow => ({
 
 const core = {
   start: vi.fn(async () => ({ notReconnected: false })),
+  daemonStatus: () => new Promise<never>(() => {}),
   stop: vi.fn(async () => ({ afterCurrentUnsupported: false })),
 };
 
@@ -196,4 +198,27 @@ test("a row's ⋯ and a right click on it open one menu, which pauses or deletes
   expect(items()).toEqual(["Start", "Delete"]);
   await user.click(screen.getByRole("menuitem", { name: "Delete" }));
   expect(remove).toHaveBeenCalledWith(expect.objectContaining({ name: "b" }));
+});
+
+test("a bot without isolation is marked in its row", async () => {
+  const daemonStatus = async () => ({
+    state: ListingState.ListingRead,
+    status: { unisolated: ["b"] },
+  });
+  render(
+    <BotTable
+      title="Bots"
+      held={{ org: "", screen: "bots" }}
+      rows={[row("a"), row("b")]}
+      choose={vi.fn()}
+      core={{ ...core, daemonStatus: daemonStatus as never }}
+      changed={() => {}}
+      remove={() => {}}
+    />,
+  );
+
+  const mark = await screen.findByText("Not isolated");
+
+  expect(mark.closest("tr")?.textContent).toContain("b");
+  expect(screen.getAllByText("Not isolated")).toHaveLength(1);
 });

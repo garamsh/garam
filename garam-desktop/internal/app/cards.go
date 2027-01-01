@@ -2,13 +2,13 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
-	"github.com/garamsh/garam/bot/api/tasktool"
-	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"slices"
 	"strings"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
+	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
@@ -17,6 +17,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"github.com/garamsh/garam/lib/card"
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -64,6 +65,41 @@ func (w cardWorld) Connector(ctx context.Context, id string) (string, bool, erro
 		}
 	}
 	return "", false, nil
+}
+
+// Server implements cardask.World.
+func (w cardWorld) Server(ctx context.Context, id string) (cardask.Place, bool, error) {
+	all, err := w.connectors.List(ctx)
+	if err != nil {
+		return cardask.Place{}, false, err
+	}
+	for _, c := range all {
+		if c.ID == id {
+			return cardask.Place{Server: c.ServerURL, Connected: c.Connected}, true, nil
+		}
+	}
+	return cardask.Place{}, false, nil
+}
+
+// Call implements cardask.World.
+func (w cardWorld) Call(
+	ctx context.Context, id string, at cardask.Place, tool string, arguments json.RawMessage,
+) cardask.Outcome {
+	answer, err := w.connectors.Call(ctx, id, connectors.Call{
+		Tool: tool, Arguments: arguments,
+		Shown: &connectors.Shown{ServerURL: at.Server, Connected: at.Connected},
+	})
+	switch {
+	case errors.Is(err, connectors.ErrNotSent):
+		return cardask.Outcome{NotSent: true, Text: err.Error()}
+	case err != nil:
+		return cardask.Outcome{Text: err.Error()}
+	}
+	text := answer.Text
+	if text == "" {
+		text = string(answer.Structured)
+	}
+	return cardask.Outcome{Done: !answer.Failed, Failed: answer.Failed, Text: text}
 }
 
 // Skill implements cardask.World.
@@ -393,6 +429,22 @@ type lateWakes struct{ messages message.Service }
 
 // lateCards is the cards, which are made after the participants.
 type lateCards struct{ service *cardask.Service }
+
+// untold is what bot has yet to be told of its calls.
+func (l *lateCards) untold(ctx context.Context, bot, body string) (message.Untold, error) {
+	if l.service == nil {
+		return message.Untold{}, nil
+	}
+	return l.service.Untold(ctx, bot, body)
+}
+
+// stopped ends the calls that the stopped turn left waiting.
+func (l *lateCards) stopped(ctx context.Context, task string) error {
+	if l.service == nil {
+		return nil
+	}
+	return l.service.Stopped(ctx, task)
+}
 
 // Retire implements participant.Service.
 func (p cardedParticipants) Retire(ctx context.Context, id string) error {

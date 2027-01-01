@@ -122,3 +122,22 @@ func TestWays_OfAPlaceThatServesNoControllerModeToolAreEmpty(t *testing.T) {
 	assert.Empty(t, sessionTokensOf(t, p.call(http.MethodPut, waysPath+"/run-1", nil)).Tools)
 	assert.Equal(t, http.StatusNoContent, p.call(http.MethodDelete, waysPath+"/run-1", nil).status)
 }
+
+func TestWays_AreOpenedForTheRunTheBodyNames(t *testing.T) {
+	entries := &controllers{served: []string{taskEntry}}
+	p, declared := waysHarness(t, entries)
+	open := func(body any) answered { return p.call(http.MethodPut, waysPath+"/one", body) }
+
+	require.Equal(t, http.StatusOK, open(access.WayRequest{Run: "run-1"}).status)
+	require.Equal(t, http.StatusOK, open(access.WayRequest{}).status)
+	assert.Equal(t, []string{mira + "/" + declared.UID + "/hub/one/run-1", mira + "/" + declared.UID + "/hub/one"}, entries.issued)
+
+	for name, body := range map[string]any{
+		"a name that is no run's":   access.WayRequest{Run: "run 1"},
+		"a member it does not know": map[string]string{"run": "run-1", "bot": "ada"},
+	} {
+		assert.Equal(t, http.StatusBadRequest, open(body).status, name)
+	}
+	entries.wayErr = workspaceaccess.ErrOtherRun
+	assert.Equal(t, access.CodeInvalid, open(access.WayRequest{Run: "run-2"}).code, "a way stays of its run")
+}

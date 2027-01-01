@@ -72,7 +72,7 @@ func (p *Provider) layout(name v1alpha1.Name, egress bool) layout {
 }
 
 // sendsOut reports whether a workspace of spec may send anything out: it has egress rules, or the
-// place gives a rule-less workspace the public network (NET-1), or the place is in developer mode,
+// place gives a rule-less workspace the public network (NET-1), or it has no sandbox,
 // where it sends anywhere, or it reaches its engine's login or the PC's egress gateway.
 func (p *Provider) sendsOut(spec v1alpha1.Spec) bool {
 	return p.unsandboxed(spec) || len(spec.Egress) > 0 || p.cfg.PublicNetwork || p.reachesLogin(spec) || p.gatewayBot(spec) != ""
@@ -182,7 +182,7 @@ const adapterPath = "/.garam/adapter"
 func (p *Provider) adapterMount(s *sandboxSpec) {
 	file := s.argv[0]
 	shown := func(dir string) bool { return within(file, dir) }
-	if p.cfg.Unsandboxed || s.unsandboxed || !filepath.IsAbs(file) || slices.ContainsFunc(systemPaths, shown) || slices.ContainsFunc(p.cfg.ReadOnly, shown) {
+	if s.unsandboxed || !filepath.IsAbs(file) || slices.ContainsFunc(systemPaths, shown) || slices.ContainsFunc(p.cfg.ReadOnly, shown) {
 		return
 	}
 	s.binds = append(s.binds, "--ro-bind", file, adapterPath)
@@ -207,7 +207,7 @@ func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
 	if p.engine(spec) != nil {
 		return nil
 	}
-	file := p.outOfView("claude", s.unsandboxed || p.cfg.Unsandboxed)
+	file := p.outOfView("claude", s.unsandboxed)
 	if file == "" {
 		if p.cfg.ClaudeCommand == "" || p.onCommandPath("claude") != "" {
 			return nil
@@ -325,7 +325,7 @@ func (p *Provider) loginMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) err
 	return p.ownMounts(s, spec, l)
 }
 
-// unsandboxedMounts lays developer mode's files out: the host's as they are, devices and all, with
+// unsandboxedMounts lays out the files of a run with no sandbox: the host's as they are, devices and all, with
 // the workspace's folder, /tmp and /run laid over them. The host's root and /run are not writable to
 // its account, so each is a fresh folder with every one of the host's entries bound back in beside
 // the workspace's own.

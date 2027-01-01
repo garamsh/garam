@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -844,6 +845,9 @@ func (s *service) RemoveAccount(harness, id string) error {
 	s.mu.Lock()
 	guard := s.guard
 	s.mu.Unlock()
+	if guard != nil {
+		signOutOwn(store, guard, harness, id)
+	}
 	remove := func() error { return store.Remove(harness, id) }
 	if guard != nil {
 		err = guard.forget(harness, id, remove)
@@ -859,6 +863,23 @@ func (s *service) RemoveAccount(harness, id string) error {
 	s.afterAccountChange(harness)
 
 	return nil
+}
+
+// signOutWait is the longest an engine's logout is given.
+const signOutWait = 30 * time.Second
+
+// signOutOwn has the engine log out of the account where it is a Bot's own, before its folder goes. A
+// logout that fails holds no removal.
+func signOutOwn(store *accounts.Store, guard *LoginGuard, harness, id string) {
+	list, err := store.List(harness)
+	if err != nil || !slices.ContainsFunc(list, func(a accounts.Account) bool { return a.ID == id && a.Bot != "" }) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), signOutWait)
+	defer cancel()
+	if err := guard.opts.Engine.SignOut(ctx, harness, id); err != nil {
+		slog.Warn("an engine did not log out of a Bot's own login", "harness", harness, "account", id, "error", err)
+	}
 }
 
 // afterAccountChange tells a watcher the harness's accounts changed, and has each Bot of the harness

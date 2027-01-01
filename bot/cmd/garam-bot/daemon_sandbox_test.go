@@ -44,14 +44,6 @@ func needsHostSandbox(t *testing.T, cfg daemonConfig) {
 	t.Skip("this host cannot run the host sandbox: " + why)
 }
 
-func TestHostSandboxOf_RefusesDeveloperModeWithNoSandboxToRunItsWorkspaces(t *testing.T) {
-	cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
-	cfg.sandbox.developerMode, cfg.sandbox.off = true, true
-	_, _, err := hostSandboxOf(cfg)
-	assert.ErrorContains(t, err, "--no-host-sandbox turns off")
-
-}
-
 func TestHostSandboxOf_LinksNoneWhereItIsTurnedOff(t *testing.T) {
 	for name, cfg := range map[string]daemonConfig{
 		"turned off": func() daemonConfig {
@@ -136,39 +128,37 @@ func TestHostEngines_NameNoFolderOfThePersonsForOpencode(t *testing.T) {
 	}
 }
 
-func TestDaemonOptions_ReportsDeveloperModeOnlyWhereTheHostSandboxIsLinked(t *testing.T) {
+// A daemon given a flag of the developer mode that is gone still starts (garam ADR-0451 decision 26).
+func TestNewDaemonCommand_TakesTheFlagsOfTheDeveloperModeThatIsGone(t *testing.T) {
+	command := newDaemonCommand()
+
+	require.NoError(t, command.ParseFlags([]string{"--sandbox-developer-mode", "--developer-mode-file=/etc/garam-bot/developer-mode"}))
+}
+
+func TestDaemonOptions_TakesNoRunToHaveEndedBeforeTheProvidersAreLinked(t *testing.T) {
 	cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
 	cfg.options.StateDir = filepath.Join(t.TempDir(), "state")
 	opts, err := daemonOptions(cfg)
 	require.NoError(t, err)
-	assert.Empty(t, opts.UnsandboxedProvider, "off unless the flag is given")
-	assert.True(t, opts.OpenRunsNamedLater, "no run is taken to have ended before the providers are linked")
-
-	cfg.sandbox.developerMode = true
-	opts, err = daemonOptions(cfg)
-	require.NoError(t, err)
-	assert.Equal(t, hostProvider, opts.UnsandboxedProvider, "--sandbox-developer-mode reaches the place's answer (PLACE-2)")
+	assert.True(t, opts.OpenRunsNamedLater)
 }
 
-func TestLinkHostSandbox_SaysThatDeveloperModeRunsWorkspacesWithNoSandbox(t *testing.T) {
-	for _, developer := range []bool{false, true} {
-		cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
-		needsHostSandbox(t, cfg)
-		cfg.options.StateDir = filepath.Join(t.TempDir(), "state")
-		runtime, err := os.MkdirTemp("", "gb")
-		require.NoError(t, err)
-		t.Cleanup(func() { _ = os.RemoveAll(runtime) })
-		cfg.sandbox.runtimeDir, cfg.sandbox.developerMode = runtime, developer
-		cfg.options.Logger = slog.New(slog.DiscardHandler)
-		opts, err := daemonOptions(cfg)
-		require.NoError(t, err)
-		cfg.options = opts
-		linked, closeAll, err := linkHostSandbox(cfg, "pc")
-		require.NoError(t, err)
-		require.NoError(t, closeAll())
-		assert.Equal(t, developer, linked.Unsandboxed, "what keeps a bot that requires a sandbox out (OBJ-10)")
-		assert.True(t, linked.Loginless, "what has a bot with no model key wait")
-	}
+func TestLinkHostSandbox_HasABotWithNoModelKeyWaitWhereThereAreNoLoginFolders(t *testing.T) {
+	cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
+	needsHostSandbox(t, cfg)
+	cfg.options.StateDir = filepath.Join(t.TempDir(), "state")
+	runtime, err := os.MkdirTemp("", "gb")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(runtime) })
+	cfg.sandbox.runtimeDir = runtime
+	cfg.options.Logger = slog.New(slog.DiscardHandler)
+	opts, err := daemonOptions(cfg)
+	require.NoError(t, err)
+	cfg.options = opts
+	linked, closeAll, err := linkHostSandbox(cfg, "pc")
+	require.NoError(t, err)
+	require.NoError(t, closeAll())
+	assert.True(t, linked.Loginless)
 }
 
 func TestLoginless_SaysAPCHasNoLoginFolders(t *testing.T) {

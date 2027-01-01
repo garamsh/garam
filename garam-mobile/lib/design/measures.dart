@@ -759,6 +759,19 @@ abstract final class StartOverMeasures {
 }
 
 /// The line of what a bot did for a message, and the sheet of its steps.
+/// The line of a send that waits, under what asked for it.
+abstract final class SendLineMeasures {
+  static const double height = 44;
+  static const double gap = 8;
+  static const double icon = 19;
+  static const double chevron = 16;
+  static const text = TextSpec(size: 16, weight: 600, height: 1.55);
+  static const under = TextSpec(size: 15, height: 22 / 15);
+
+  /// Above one that names a PC, under the line of a work.
+  static const double namedTop = 10;
+}
+
 abstract final class WorkMeasures {
   static const double height = 26;
 

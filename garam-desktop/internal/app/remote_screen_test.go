@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"fmt"
+	"os"
 	"testing"
 	"time"
 
@@ -29,7 +30,10 @@ type screened struct {
 	asked    format.RandomID
 	typed    string
 	err      error
+	offered  bool
 }
+
+func (s *screened) Offered(context.Context) bool { return s.offered }
 
 func (s *screened) Status(context.Context) (remote.Status, error) { return s.status, s.err }
 
@@ -46,6 +50,23 @@ func (s *screened) Remove(_ context.Context, id format.Hash) error {
 func (s *screened) Told(_ context.Context, device format.Hash) error {
 	s.seen = device
 	return s.err
+}
+
+func TestRemoteScreen_OffersWhatTheServiceDoes(t *testing.T) {
+	for _, offered := range []bool{true, false} {
+		screen := app.NewRemoteScreenService(&screened{offered: offered})
+
+		assert.Equal(t, offered, screen.Offered(t.Context()))
+	}
+}
+
+// The page hears an event by a name that it writes out itself.
+func TestRemoteEvents_AreHeardByTheirNames(t *testing.T) {
+	raw, err := os.ReadFile("../../frontend/src/core/remote.ts")
+	require.NoError(t, err)
+	for _, event := range []string{app.RemoteAccountChanged, app.RemoteFarChanged} {
+		assert.Contains(t, string(raw), `Events.On("`+event+`"`)
+	}
 }
 
 func TestRemoteScreen_SaysWhoAllowedEachDevice(t *testing.T) {

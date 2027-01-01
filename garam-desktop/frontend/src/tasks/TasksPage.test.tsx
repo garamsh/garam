@@ -223,8 +223,10 @@ const listing = (tasks: worktask.Task[]) =>
 test("keeps everything of the person's own tasks off the organization", async () => {
   const made = calls({
     list: listing([task("a", "acme"), ownTask("p")]),
+    // A task of their own offers nothing an organization's call does,
+    // whatever is said of it.
     task: vi.fn(async () => ({
-      task: ownTask("p"),
+      task: { ...ownTask("p"), writes: true, mayErrand: "yes" },
     })) as unknown as WorkTaskCalls["task"],
     create: vi.fn(async () =>
       ownTask("n"),
@@ -247,6 +249,7 @@ test("keeps everything of the person's own tasks off the organization", async ()
 
   // A page opened before the list is read still asks this PC.
   const detail = await port.get("p");
+  expect([detail.writes, detail.givable]).toEqual([false, false]);
   await port.move(detail, "finish");
   await port.answer(detail, "q", { words: "Secret words" });
   await port.comment(detail, "Secret comment");

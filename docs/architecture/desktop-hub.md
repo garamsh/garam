@@ -1939,7 +1939,9 @@ hub decides is how a bot reaches them:
   organization's tasks with the moves, comments, a page to link and a
   bot of the person's to give one to. The person's own tasks are listed
   among them in every organization, each marked and filterable as
-  theirs, and a new task is either. In no organization the row follows
+  theirs, and a new task is either: the organization's unless the list
+  is filtered to their own, and what is chosen stays once the task is
+  made. In no organization the row follows
   the person's five and lists their own alone. The list is joined on
   this PC: a call about one of their own tasks names no organization,
   and finding is done over the tasks already read. A task links a page

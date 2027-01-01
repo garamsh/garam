@@ -363,13 +363,11 @@ describe("TasksScreen", () => {
     expect(screen.queryByRole("button", { name: "Title" })).toBeNull();
     expect(screen.getByRole("button", { name: "Own" })).toBeInTheDocument();
 
+    // The window starts as the list is narrowed.
     await userEvent.click(await button("taskPages.new"));
-    await userEvent.click(
+    expect(
       screen.getByRole("combobox", { name: "taskPages.kind" }),
-    );
-    await userEvent.click(
-      screen.getByRole("option", { name: "taskPages.personal" }),
-    );
+    ).toHaveTextContent("taskPages.personal");
     expect(port.people).toHaveBeenLastCalledWith(true);
     expect(screen.queryByRole("button", { name: "taskPages.link" })).toBeNull();
     await userEvent.type(
@@ -380,5 +378,34 @@ describe("TasksScreen", () => {
     expect(port.create).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Mine", personal: true }),
     );
+  });
+
+  it("starts a task as the organization's, and takes another kind", async () => {
+    const port = show([task()], { beside: "Acme" });
+    await userEvent.click(await button("taskPages.new"));
+    const kind = screen.getByRole("combobox", { name: "taskPages.kind" });
+    expect(kind).toHaveTextContent("Acme");
+    await userEvent.click(kind);
+    await userEvent.click(
+      screen.getByRole("option", { name: "taskPages.personal" }),
+    );
+    expect(port.people).toHaveBeenLastCalledWith(true);
+  });
+
+  it("shows a task's kind, and offers no change of it", async () => {
+    show(
+      [task({ personal: true })],
+      { beside: "Acme" },
+      detail({ personal: true }),
+    );
+    await userEvent.click(await button(/^Title/));
+    const name = await screen.findByText("taskPages.kind", { selector: "dt" });
+    expect(name.nextElementSibling).toHaveTextContent("taskPages.personal");
+    expect(
+      screen.queryByRole("combobox", { name: "taskPages.kind" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "taskPages.personal" }),
+    ).toBeNull();
   });
 });

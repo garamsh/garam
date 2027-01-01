@@ -140,6 +140,11 @@ export function TaskPage({
                 <Property name={t("taskPages.column.requester")}>
                   <Who person={task.requestedBy} />
                 </Property>
+                {port.beside !== undefined && (
+                  <Property name={t("taskPages.kind")}>
+                    {task.personal ? t("taskPages.personal") : port.beside}
+                  </Property>
+                )}
                 {task.due && (
                   <Property name={t("taskPages.column.due")}>
                     {env.due(task.due)}

@@ -6,7 +6,13 @@ import {
   ChevronUpIcon,
   SearchIcon,
 } from "lucide-react";
-import { type KeyboardEvent, type MouseEvent, useState } from "react";
+import {
+  type Dispatch,
+  type KeyboardEvent,
+  type MouseEvent,
+  type SetStateAction,
+  useState,
+} from "react";
 
 import { Face } from "../arrivals/face";
 import { PAGE_TAB, PAGE_TABS } from "../components/page-tabs";
@@ -48,6 +54,8 @@ export function TaskTable({
   tasks,
   beside,
   busy,
+  narrow,
+  setNarrow,
   open,
   move,
   remove,
@@ -58,13 +66,16 @@ export function TaskTable({
   beside?: string;
   // The tasks a move of which is on its way.
   busy: ReadonlySet<string>;
+  // What the list is narrowed to, kept by the screen: a new task
+  // starts as the kind chosen here.
+  narrow: Narrow;
+  setNarrow: Dispatch<SetStateAction<Narrow>>;
   open: (id: string) => void;
   move: (task: TaskSummary, to: MoveKind) => void;
   remove: (task: TaskSummary) => void;
 }) {
   const { t, when, due } = useEnv();
   const [done, setDone] = useState(false);
-  const [narrow, setNarrow] = useState<Narrow>(NO_NARROW);
   const [chosen, setSort] = useState<Sort>();
   const [page, setPage] = useState(0);
 

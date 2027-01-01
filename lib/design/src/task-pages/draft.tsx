@@ -42,6 +42,15 @@ const blank = (links: Written["links"]): Written => ({
   personal: false,
 });
 
+// Nothing is written in the window yet.
+export const untouched = (written: Written) =>
+  !written.title &&
+  !written.text &&
+  !written.assignee &&
+  written.due === undefined &&
+  !written.links.length &&
+  !written.buttons.length;
+
 // A task being written: what is in the window, who it may go to, and the
 // making of it. What was written is kept while the window is closed.
 export function useDraft({

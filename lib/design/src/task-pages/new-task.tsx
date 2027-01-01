@@ -21,6 +21,7 @@ import {
   Removable,
   TEXT,
   TITLE,
+  untouched,
   useDraft,
 } from "./draft";
 import { useEnv } from "./env";
@@ -35,12 +36,15 @@ import type { TaskPort } from "./port";
 export function NewTask({
   port,
   open,
+  personal,
   close,
   made,
   children,
 }: {
   port: TaskPort;
   open: boolean;
+  // The list shows the reader's own tasks alone.
+  personal?: boolean;
   close: () => void;
   made: (task: string, unshared: readonly Unshared[]) => void;
   // The head the window hangs under.
@@ -59,6 +63,14 @@ export function NewTask({
   });
   const { written, write, setWritten, sending, failed, ready } = draft;
   const { create, enter } = draft;
+
+  // A window with nothing written starts as the list is narrowed.
+  useEffect(() => {
+    if (open)
+      setWritten((was) =>
+        untouched(was) ? { ...was, personal: !!personal } : was,
+      );
+  }, [open, personal, setWritten]);
 
   useEffect(() => {
     if (open) opener.current = document.activeElement as HTMLElement | null;

@@ -124,6 +124,15 @@ func (s *service) List(ctx context.Context) ([]Connector, error) {
 		if len(asking) > 0 {
 			kept[i].Asking = asking
 		}
+		for _, bot := range kept[i].Bots {
+			answer, err := s.grants.Check(ctx, bot, permission.ActionToolCall, c.ID, permission.About{})
+			if err != nil {
+				return nil, err
+			}
+			if answer == permission.AnswerDeny {
+				kept[i].Blocked = append(kept[i].Blocked, bot)
+			}
+		}
 	}
 	return kept, nil
 }

@@ -87,6 +87,9 @@ func (e *Ended) Unwrap() error { return e.Err }
 // nor NotSent set it is not known whether it was done.
 type Outcome struct {
 	Done, NotSent bool
+	// Failed is set where the service answered that it failed, so that
+	// part of it may be done and Text is the service's words.
+	Failed bool
 	// Text is what the service answered, or why it was not sent or is not
 	// known, in words that are not garam's.
 	Text string

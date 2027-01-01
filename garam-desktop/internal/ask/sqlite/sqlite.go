@@ -73,12 +73,16 @@ func (r *Repository) Add(ctx context.Context, row ask.Row, withdraw bool) error 
 func scan(row interface{ Scan(...any) error }) (ask.Row, error) {
 	var r ask.Row
 	var choices, facts, answer string
-	var askedAt int64
+	var askedAt, endedAt int64
 	if err := row.Scan(&r.ID, &r.Bot, &r.Task, &r.Kind, &r.Message, &choices, &facts, &r.Effect,
-		&r.Revision, &r.State, &answer, &r.RefKind, &r.Ref, &r.Told, &askedAt, &r.Gone, &r.Unsent, &r.Device, &r.Press); err != nil {
+		&r.Revision, &r.State, &answer, &r.RefKind, &r.Ref, &r.Told, &askedAt, &r.Gone, &r.Unsent, &r.Device, &r.Press, &endedAt); err != nil {
 		return ask.Row{}, err
 	}
 	r.AskedAt = time.UnixMilli(askedAt).UTC()
+	if endedAt != 0 {
+		ended := time.UnixMilli(endedAt).UTC()
+		r.EndedAt = &ended
+	}
 	if err := errors.Join(json.Unmarshal([]byte(choices), &r.Choices), json.Unmarshal([]byte(facts), &r.Facts)); err != nil {
 		return ask.Row{}, err
 	}
@@ -92,7 +96,7 @@ func scan(row interface{ Scan(...any) error }) (ask.Row, error) {
 
 // Get implements ask.Repository.
 func (r *Repository) Get(ctx context.Context, id string) (ask.Row, error) {
-	row, err := scan(r.db.QueryRowContext(ctx, "SELECT "+columns+" FROM cards WHERE id = ?", id))
+	row, err := scan(r.db.QueryRowContext(ctx, "SELECT "+columns+", ended_at FROM cards WHERE id = ?", id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return ask.Row{}, ask.ErrUnknown
 	}
@@ -104,7 +108,7 @@ func (r *Repository) Get(ctx context.Context, id string) (ask.Row, error) {
 
 func (r *Repository) list(ctx context.Context, where string, args ...any) (all []ask.Row, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+columns+" FROM cards WHERE "+where+" ORDER BY asked_at, rowid", args...)
+		"SELECT "+columns+", ended_at FROM cards WHERE "+where+" ORDER BY asked_at, rowid", args...)
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the cards")
 	}
@@ -198,7 +202,11 @@ func (r *Repository) Purge(ctx context.Context, before time.Time) error {
 			return err
 		}
 		_, err := tx.ExecContext(ctx,
-			"UPDATE cards SET effect = '{}', facts = '[]', told = 1 WHERE effect <> '{}' AND "+ended,
+			// Where the call stood, and any doubt of it, stay: its card still says whether it
+			// is known to have been done.
+			"UPDATE cards SET effect = '{}', told = 1, facts = (SELECT json_group_array(json(value)) "+
+				"FROM json_each(cards.facts) WHERE json_extract(value, '$.Name') IN ('state', 'doubt')) "+
+				"WHERE effect <> '{}' AND "+ended,
 			card.KindCall, before.UnixMilli())
 		return err
 	})

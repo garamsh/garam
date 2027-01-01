@@ -29,7 +29,7 @@ func TestCardWorldCall_SaysNotSentOnlyOfWhatRanNoTool(t *testing.T) {
 		want   cardask.Outcome
 	}{
 		"done":               {ending{answer: connectors.Answer{Text: "7"}}, cardask.Outcome{Done: true, Text: "7"}},
-		"the tool's isError": {ending{answer: connectors.Answer{Text: "no", Failed: true}}, cardask.Outcome{Text: "no"}},
+		"the tool's isError": {ending{answer: connectors.Answer{Text: "no", Failed: true}}, cardask.Outcome{Failed: true, Text: "no"}},
 		"no answer in time":  {ending{err: connectors.ErrTimeout}, cardask.Outcome{Text: connectors.ErrTimeout.Error()}},
 		"no text, only an object": {ending{answer: connectors.Answer{Structured: json.RawMessage(`{"id":7}`)}},
 			cardask.Outcome{Done: true, Text: `{"id":7}`}},

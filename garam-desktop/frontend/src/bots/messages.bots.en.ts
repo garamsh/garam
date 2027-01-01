@@ -25,11 +25,16 @@ export const botsEn = {
   "usage.diskFull": "{bot}’s workspace stopped: it filled its disk",
   "usage.readFailed": "Couldn’t read the bot stops: {reason}",
 
+  "botConnectors.add": "Add",
+  "botConnectors.blocked":
+    "Your organization blocks this, so this bot cannot use it.",
+  "botConnectors.github": "Reads and writes repositories and issues",
+  "botConnectors.notIsolated":
+    "This bot is not isolated, so it uses this without asking. Turn on isolation to make it ask.",
+  "botConnectors.signInAgain": "Sign in again to use it.",
+  "botConnectors.takeBack": "Take back",
   "botConnectors.title": "Connectors",
   "botConnectors.none": "No connectors yet.",
-  "botConnectors.give": "Give",
-  "botConnectors.takeBack": "Take back",
-  "botConnectors.giveNamed": "Give {name}",
   "botConnectors.takeBackNamed": "Take back {name}",
   "botConnectors.giveFailed": "Couldn’t give it: {reason}",
   "botConnectors.takeBackFailed": "Couldn’t take it back: {reason}",

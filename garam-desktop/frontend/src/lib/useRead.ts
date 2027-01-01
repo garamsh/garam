@@ -1,11 +1,14 @@
+import { type HeldAbout, useHeldRead } from "@garam/design/hooks/use-held";
 import { useCallback, useEffect, useState } from "react";
 
 import { message } from "./message";
 
 // Reads from the core once, and again when asked to: for what garam.sh
 // answers, which is not polled. read must keep its identity between
-// renders.
-export function useRead<T>(read: () => Promise<T>) {
+// renders. Where `held` says what it is, a screen come back to draws
+// what was read before while it reads again.
+export function useRead<T>(read: () => Promise<T>, held?: HeldAbout) {
+  const [kept, hold, drop] = useHeldRead<{ data: T }>(held);
   // Absent until the core answers.
   const [data, setData] = useState<T>();
   const [failure, setFailure] = useState<string>();
@@ -18,13 +21,19 @@ export function useRead<T>(read: () => Promise<T>) {
         if (!current) return;
         setData(() => answer);
         setFailure(undefined);
+        hold({ data: answer });
       },
-      (error) => current && setFailure(message(error)),
+      (error) => {
+        if (!current) return;
+        // The account may have lost what was held.
+        drop();
+        setFailure(message(error));
+      },
     );
     return () => {
       current = false;
     };
-  }, [read, asked]);
+  }, [read, asked, hold, drop]);
   const refresh = useCallback(() => setAsked((n) => n + 1), []);
-  return { data, failure, refresh };
+  return { data: data ?? kept?.data, failure, refresh };
 }

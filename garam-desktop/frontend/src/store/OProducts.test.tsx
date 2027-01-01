@@ -358,3 +358,25 @@ test("the products are in Korean", async () => {
   expect(await screen.findByText("스토어에 비공개")).toBeTruthy();
   expect(screen.getByRole("tab", { name: "작업 보드" })).toBeTruthy();
 });
+
+test("draws the products read before while it reads them again", async () => {
+  let answer = async () => [product()];
+  const core = {
+    ...stubShop,
+    orgProducts: () => answer(),
+    productBoard: async () => board(),
+  } as OProductsCore;
+  const screenOf = (
+    <HeldFor account="sam">
+      <OProducts core={core} org="acme" />
+    </HeldFor>
+  );
+  const first = render(screenOf);
+  await screen.findByRole("list", { name: "Products" });
+  first.unmount();
+  answer = () => new Promise(() => {});
+
+  render(screenOf);
+  expect(screen.getByRole("button", { name: product().name })).toBeTruthy();
+  forgetHeld();
+});

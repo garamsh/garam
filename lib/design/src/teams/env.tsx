@@ -26,7 +26,8 @@ export interface TeamSeat {
 }
 
 export interface GiveTaskProps {
-  // Who of the team the task may be written for, the first choice first.
+  // Who of the team the task may be written for, the first choice
+  // first.
   candidates: string[];
   // The button the window opens from; none while it is closed.
   on?: HTMLElement;

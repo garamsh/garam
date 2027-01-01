@@ -22,8 +22,8 @@ const daysFrom = (at: Date) =>
 const OWN_PAGE = /^page\/([^/]+)$/;
 
 // What the shared task screens ask of this app (ADR-0475), and what is
-// drawn beside them while a page is being picked. `org` is empty for the
-// person's own space, which links no page.
+// drawn beside them while a page is being picked. `org` is empty for
+// the person's own space, which links no page.
 export function useTaskPagesEnv(
   cowork: CoworkSpace,
   org: string,

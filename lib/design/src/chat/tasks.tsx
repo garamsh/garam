@@ -71,8 +71,8 @@ interface Chat {
 const ChatContext = createContext<Chat | null>(null);
 
 /**
- * The tasks of one chat (ADR-0475): a task is made from a message's menu
- * and drawn under the message as a card that opens the task.
+ * The tasks of one chat (ADR-0475): a task is made from a message's
+ * menu and drawn under the message as a card that opens the task.
  */
 export function ChatTaskProvider({
   port,
@@ -128,8 +128,8 @@ export function MessageMenu(message: ChatMessage) {
 }
 
 /**
- * The cards of the tasks made from one message. Nothing where the chat is
- * given no tasks.
+ * The cards of the tasks made from one message. Nothing where the chat
+ * is given no tasks.
  */
 export function MessageCards({ id }: { id: string }) {
   const chat = useContext(ChatContext);

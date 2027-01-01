@@ -68,8 +68,8 @@ export function useDraft({
   // What a task of this window links from the start.
   links?: Written["links"];
   start?: Start;
-  // Whom it is for until another is picked: the first of them who may be
-  // given it, or else the reader.
+  // Whom it is for until another is picked: the first of them who may
+  // be given it, or else the reader.
   prefer?: readonly string[];
   // Told the task's ID and the pages its assignee cannot read.
   made: (task: string, unshared: readonly Unshared[]) => void;
@@ -100,9 +100,9 @@ export function useDraft({
   }, [open, port, why, written.personal]);
 
   const people = known?.personal === written.personal ? known.all : [];
-  // Until another is chosen, the first preferred who may be given it, or
-  // else the reader. One who is gone from the list is chosen no longer,
-  // and no one else takes their place.
+  // Until another is chosen, the first preferred who may be given it,
+  // or else the reader. One who is gone from the list is chosen no
+  // longer, and no one else takes their place.
   const assignee = written.assignee
     ? people.find((one) => one.id === written.assignee)
     : (prefer

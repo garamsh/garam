@@ -56,9 +56,9 @@ const firstLine = (text: string) =>
     .find((line) => line.trim() !== "")
     ?.trim() ?? "";
 
-// The tasks of one chat (ADR-0475). A personal task names the message it
-// was made from, and so does an organization's, whose card this PC also
-// keeps for the ones the person does not see listed.
+// The tasks of one chat (ADR-0475). A personal task names the message
+// it was made from, and so does an organization's, whose card this PC
+// also keeps for the ones the person does not see listed.
 export function ChatTasks({
   chat,
   children,
@@ -248,8 +248,8 @@ function Entries({
   }));
 }
 
-// Reads a card's task while the card is on the screen. No title is shown
-// of one the person may no longer open.
+// Reads a card's task while the card is on the screen. No title is
+// shown of one the person may no longer open.
 function useCardRead(
   calls: WorkTaskCalls,
   space: string,

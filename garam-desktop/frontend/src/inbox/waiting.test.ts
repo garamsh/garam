@@ -53,7 +53,8 @@ test("adds the lines only this PC has to garam's count", async () => {
       row("pc:2", "page/p1", "yours"),
       // Not the reader's turn, and no task of theirs.
       row("pc:3", "page/p2", ""),
-      // A task of theirs on this PC, begun: its line waits all the same.
+      // A task of theirs on this PC, begun: its line waits all the
+      // same.
       row("pc:4", "task:t1", ""),
     ],
     // One is the line of its row, and one has no row.

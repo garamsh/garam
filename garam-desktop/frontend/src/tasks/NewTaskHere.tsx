@@ -28,8 +28,8 @@ export interface NewTaskHereProps {
 }
 
 // The one window a task is written in, opened from another screen than
-// the tasks' own, with the question whether to share what the task links.
-// What was written stays while it is closed, so keep it mounted.
+// the tasks' own, with the question whether to share what the task
+// links. What was written stays while it is closed, so keep it mounted.
 export function NewTaskHere(props: NewTaskHereProps) {
   const { core, org, origin, calls = workTaskCalls } = props;
   const t = useT();

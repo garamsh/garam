@@ -255,7 +255,8 @@ func TestSetUp_BringsNothingTheDiskHasNoRoomFor(t *testing.T) {
 	p.free = 10<<30 + 13
 	s.SetUp(t.Context())
 	over(t, s)
-	assert.Equal(t, Status{State: Failed, Reason: Space}, s.Status(t.Context()))
+	// One byte more than twice what is to come and what is kept free.
+	assert.Equal(t, Status{State: Failed, Reason: Space, More: 1}, s.Status(t.Context()))
 	assert.Empty(t, p.done())
 	p.mu.Lock()
 	p.free++
@@ -279,7 +280,9 @@ func TestSetUp_SaysWhyItFailed(t *testing.T) {
 			of(s, p)
 			s.SetUp(t.Context())
 			over(t, s)
-			assert.Equal(t, Status{State: Failed, Reason: want}, s.Status(t.Context()))
+			got := s.Status(t.Context())
+			assert.Equal(t, Failed, got.State)
+			assert.Equal(t, want, got.Reason)
 		})
 	}
 }
@@ -429,7 +432,7 @@ func TestRemoveAll_IsAskedAgainUntilItEnded(t *testing.T) {
 	paths := filled(t, s.Files)
 	p.left = errors.New("mira is left")
 	require.Error(t, s.RemoveAll(t.Context()))
-	assert.Equal(t, Status{State: Removing}, s.Status(t.Context()))
+	assert.Equal(t, Status{State: Removing, Stuck: true}, s.Status(t.Context()))
 	s.SetUp(t.Context())
 	over(t, s)
 	p.here = true
@@ -559,4 +562,48 @@ func TestStatus_SaysThatALinuxDidNotEnd(t *testing.T) {
 	assert.Equal(t, Status{State: Failed, Reason: NotEnded}, s.Status(t.Context()))
 	s.SetStuck(false)
 	assert.Equal(t, Ready, s.Status(t.Context()).State)
+}
+
+type leftBots []string
+
+func (l leftBots) Error() string  { return "bots are left" }
+func (l leftBots) Left() []string { return l }
+
+// What a removal left is said until it is asked again, and a removal that
+// an app before this one did not end goes on.
+func TestRemoveAll_SaysWhatItLeftAndGoesOnFromAStart(t *testing.T) {
+	s, p := setupOf(t)
+	s.Resume(t.Context())
+	assert.Empty(t, p.done(), "none was begun")
+
+	p.left = leftBots{"mira"}
+	require.Error(t, s.RemoveAll(t.Context()))
+	assert.Equal(t, Status{State: Removing, Stuck: true, Left: []string{"mira"}}, s.Status(t.Context()))
+
+	// An app that follows knows only that it was begun, until it goes on.
+	next, q := setupOf(t)
+	next.Files = s.Files
+	assert.Equal(t, Status{State: Removing}, next.Status(t.Context()))
+	next.Resume(t.Context())
+	assert.Contains(t, q.done(), "remove the bots")
+	assert.False(t, p.key)
+	assert.False(t, next.Files.removing())
+}
+
+func TestSetup_RemovesADiskThatWasPutAsideByName(t *testing.T) {
+	s, _ := setupOf(t)
+	name := "logins-20260101T000000.000.img"
+	s.Files.Disks = t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(s.Files.Disks, name), []byte("x"), 0o600))
+	require.NoError(t, os.WriteFile(s.Files.Logins(), []byte("y"), 0o600))
+
+	aside, err := s.Aside()
+	require.NoError(t, err)
+	require.Len(t, aside, 1)
+	assert.Error(t, s.RemoveAside("logins.img"))
+	require.NoError(t, s.RemoveAside(name))
+	assert.FileExists(t, s.Files.Logins())
+	aside, err = s.Aside()
+	require.NoError(t, err)
+	assert.Empty(t, aside)
 }

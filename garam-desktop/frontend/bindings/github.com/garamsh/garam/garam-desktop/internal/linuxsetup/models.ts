@@ -152,4 +152,16 @@ export interface Status {
      */
     "download": number;
     "need": number;
+
+    /**
+     * More is the room that is to be made where a set-up failed for Space.
+     */
+    "more": number;
+
+    /**
+     * Stuck says of Removing that it ended with something left, and Left
+     * names the bots that are. It goes on when RemoveAll is asked again.
+     */
+    "stuck": boolean;
+    "left": string[] | null;
 }

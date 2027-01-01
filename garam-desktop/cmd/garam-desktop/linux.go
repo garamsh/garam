@@ -26,14 +26,25 @@ import (
 // linuxMemory is the memory a PC needs to hold garam's Linux.
 const linuxMemory = 8 << 30
 
-// holdsLinux says whether a Mac of this processor and memory holds one.
-func holdsLinux(arch string, memory uint64) bool { return arch == "arm64" && memory >= linuxMemory }
+// whyNoLinux says why a Mac of this processor, memory and macOS holds
+// none, and is empty where it does. A version that cannot be read is not
+// held to be too old: the machine says so itself where it is.
+func whyNoLinux(arch string, memory uint64, version string) app.NoBots {
+	switch {
+	case arch != "arm64":
+		return app.NoBotsChip
+	case memory < linuxMemory:
+		return app.NoBotsMemory
+	case olderMac(version):
+		return app.NoBotsOldSystem
+	}
+	return ""
+}
 
 // oldestMac is the oldest macOS whose Virtualization.framework runs it.
 const oldestMac = 14
 
-// olderMac says whether version is below that. One that cannot be read is
-// not held to be: the machine says so itself where it is.
+// olderMac says whether version is below that.
 func olderMac(version string) bool {
 	major, _, _ := strings.Cut(version, ".")
 	n, err := strconv.Atoi(major)
@@ -48,6 +59,8 @@ type mac struct {
 	is   func(pid int) bool
 	key  interface{ Remove() error }
 	old  func() bool
+	// settings opens the system's settings at the login items.
+	settings func() error
 	// free is the free space where the disks lie.
 	free func() (int64, error)
 }
@@ -61,6 +74,7 @@ type macLinux struct {
 	// follower follows the gateway of the Linux.
 	follower *egress.Linux
 	log      *slog.Logger
+	settings func() error
 }
 
 // newMacLinux is garam's Linux of m, with the app's side of its gateway in
@@ -69,7 +83,7 @@ func newMacLinux(m mac, gateway string, log *slog.Logger) (*macLinux, error) {
 	folder := bridge.Folder(m.at.Bridge)
 	program := &linuxsetup.Program{Folder: folder, Said: m.at.Why(), Open: m.open, Is: m.is}
 	files := linuxsetup.Files{Folder: folder, Disks: m.at.Disks, Systems: m.at.Systems, Key: m.key}
-	l := &macLinux{folder: folder, program: program, log: log, setup: &linuxsetup.Setup{
+	l := &macLinux{folder: folder, program: program, log: log, settings: m.settings, setup: &linuxsetup.Setup{
 		Systems: update.NewLinuxSystems("", update.PackagesKey(), m.at.Systems, app.Version),
 		Holding: program,
 		Login:   &linuxsetup.Login{Item: m.item, Off: m.at.LoginOff()},
@@ -103,24 +117,25 @@ func newMacLinux(m mac, gateway string, log *slog.Logger) (*macLinux, error) {
 }
 
 // joinLinux is garam's Linux of this Mac, with the app's daemon client
-// joined to it, and nil where this PC holds none. Taking back what was
-// revoked ends with ctx.
-func joinLinux(ctx context.Context, hubPath string) *macLinux {
-	m, holds, err := thisMac(ctx)
-	if !holds {
+// joined to it. It is nil where this PC holds none, with why and the
+// system's version. Taking back what was revoked ends with ctx.
+func joinLinux(ctx context.Context, hubPath string) (*macLinux, app.NoBots, string) {
+	m, why, version, err := thisMac(ctx)
+	if why != "" || err != nil {
 		if err != nil {
 			slog.Error("whether this Mac holds garam's Linux is not known", "error", err)
+			why = app.NoBotsNotYet
 		}
-		return nil
+		return nil, why, version
 	}
 	l, err := newMacLinux(m, linuxGatewayDir(hubPath), slog.Default().With("component", "garam-linux"))
 	if err != nil {
 		slog.Error("garam's Linux is not joined", "error", err)
-		return nil
+		return nil, app.NoBotsNotYet, version
 	}
 	l.dial()
 	l.takesBack(ctx)
-	return l
+	return l, app.NoBotsNotSetUp, version
 }
 
 // takesBack has the Linux ended where what was revoked cannot be taken
@@ -173,9 +188,11 @@ func (l *macLinux) gone() bool { return !l.SetUp() }
 // dial has the app's daemon client reach the daemon of the Linux.
 func (l *macLinux) dial() { place.Reach(l.folder.DialDaemon) }
 
-// start starts one that was set up, which also brings a newer system. It
-// does nothing on a Mac that has none: a person asks for the first.
+// start goes on with a removal that did not end, and else starts one that
+// was set up, which also brings a newer system. It does nothing on a Mac
+// that has none: a person asks for the first.
 func (l *macLinux) start(ctx context.Context) {
+	go l.setup.Resume(ctx)
 	if l.SetUp() {
 		l.setup.SetUp(ctx)
 	}

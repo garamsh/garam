@@ -702,7 +702,6 @@ abstract final class WaysMeasures {
   static const sheetText = TextSpec(size: 15.5, height: 1.5);
 }
 
-/// The task list.
 /// The word that the account's list is another (b-differ).
 abstract final class DifferMeasures {
   static const margin = EdgeInsets.fromLTRB(16, 4, 16, 10);
@@ -728,6 +727,7 @@ abstract final class SessionsMeasures {
   static const double retrySide = 24;
 }
 
+/// The task list.
 abstract final class TaskMeasures {
   static const double side = 16;
   static const double row = 68;
@@ -798,6 +798,36 @@ abstract final class WorkMeasures {
 
   /// The most of the screen the sheet of steps takes.
   static const double sheet = 0.8;
+}
+
+/// A task's question, opened.
+abstract final class QuestionMeasures {
+  static const double side = 16;
+  static const double top = 22;
+  static const double bottom = 24;
+  static const double answerTop = 18;
+  static const double boxMin = 50;
+  static const double boxRadius = 12;
+  static const double boxSide = 14;
+  static const double boxPadding = 13;
+  static const double documentsTop = 24;
+  static const double document = 52;
+  static const double documentIcon = 19;
+  static const double documentGap = 12;
+  static const double answeredIcon = 19;
+  static const double answeredGap = 9;
+  static const double timeGap = 8;
+  static const text = TextSpec(
+    size: 22,
+    weight: 680,
+    height: 1.35,
+    letterSpacing: -0.015,
+  );
+  static const box = TextSpec(size: 16);
+  static const answered = TextSpec(size: 17, weight: 600);
+  static const answeredBy = TextSpec(size: 15);
+  static const documentTitle = TextSpec(size: 16);
+  static const time = TextSpec(size: 14, tabular: true);
 }
 
 /// The lists of Cowork.

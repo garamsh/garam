@@ -1379,6 +1379,44 @@ final taskTexts = <(String, double, int, int)>[
   ('stage', 14, 600, _foreground),
 ];
 
+// A task's question opened (phone-open-ask and phone-open-answered of the
+// inbox drawings), iPhone alone. The "open the task" button is not built,
+// there being no screen it could open. Neither is the question's second
+// line, which a TaskQuestion does not have, so what is under it stands
+// 30.8 higher than drawn.
+const questionIos = <Drawn>[
+  ('header', 0, 47, 500, 64),
+  ('back', 4, 56.5, 44, 44),
+  ('face', 48, 56.5, 44, 44),
+  ('name', 104, 57, null, 23),
+  ('org', 129, 79.5, null, 21),
+  ('question', 16, 133, null, 29.7),
+  ('first', 16, 180.7, 229, 48),
+  ('second', 255, 180.7, 229, 48),
+  ('box', 16, 238.7, 468, 50),
+  ('first document', 16, 312.7, 468, 52),
+  ('second document', 16, 364.7, 468, 52),
+  ('document icon', 16, 329.7, 19, 19),
+];
+
+const answeredIos = <Drawn>[
+  ('check', 16, 184, 19, 19),
+  ('said', 44, 180.7, null, 25.5),
+  ('by', 107.4, 182.2, null, 22.5),
+  ('first document', 16, 230.2, 468, 52),
+];
+
+final questionTexts = <(String, double, int, int)>[
+  ('name', 17, 650, _foreground),
+  ('org', 14, 400, _muted),
+  ('question', 22, 680, _foreground),
+];
+
+final answeredTexts = <(String, double, int, int)>[
+  ('said', 17, 600, _foreground),
+  ('by', 15, 400, _muted),
+];
+
 // A new list of devices (b-start-over and b-start-over-done).
 const startOverIos = <Drawn>[
   ('title', 24, 119, 452, 70.2),

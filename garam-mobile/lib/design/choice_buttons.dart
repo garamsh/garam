@@ -11,11 +11,15 @@ class ChoiceButtons extends StatefulWidget {
     super.key,
     this.tall = false,
     this.gap = ButtonMeasures.gap,
+    this.warned = const {},
   });
 
   final List<Choice> choices;
   final bool tall;
   final double gap;
+
+  /// The places of the choices whose words warn.
+  final Set<int> warned;
 
   @override
   State<ChoiceButtons> createState() => _ChoiceButtonsState();
@@ -50,7 +54,8 @@ class _ChoiceButtonsState extends State<ChoiceButtons> {
     final stacked =
         MediaQuery.textScalerOf(context).scale(1) >= ButtonMeasures.stackFrom;
     final buttons = [
-      for (final choice in widget.choices) _button(context, choice),
+      for (final (index, choice) in widget.choices.indexed)
+        _button(context, choice, warned: widget.warned.contains(index)),
     ];
     return stacked
         ? Column(
@@ -67,7 +72,7 @@ class _ChoiceButtonsState extends State<ChoiceButtons> {
           );
   }
 
-  Widget _button(BuildContext context, Choice choice) {
+  Widget _button(BuildContext context, Choice choice, {bool warned = false}) {
     final palette = paletteOf(context);
     final action = choice.onPressed;
     final press = action == null || _busy ? null : () => _press(action);
@@ -78,6 +83,8 @@ class _ChoiceButtonsState extends State<ChoiceButtons> {
         ? palette.mutedForeground
         : choice.primary
         ? palette.primaryForeground
+        : warned
+        ? palette.danger
         : palette.foreground;
     return Semantics(
       container: true,

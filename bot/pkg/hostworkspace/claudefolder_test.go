@@ -217,3 +217,19 @@ func TestSandbox_GivesNoOpencodeWhereTheSystemHoldsOneOrTheLinkLeadsElsewhere(t 
 	assert.Equal(t, workspacePath, sb.environment()["PATH"])
 	assert.Equal(t, []string{"opencode"}, p.MissingPrograms("opencode"))
 }
+
+// A Bot whose isolation is off has no mount, so its PATH is given the
+// folder the program is in (bot ADR 0157).
+func TestSandbox_PutsTheFolderOfThePersonsOpencodeOnThePathOfAnUnisolatedBot(t *testing.T) {
+	p, _, own := anOpencodePlace(t)
+	opening(&p.cfg)
+	spec := unisolatedSpec(openBot)
+	spec.Labels[HarnessLabel] = "opencode"
+
+	sb := p.sandbox("w", spec, p.layout("w", true), p.release())
+
+	require.NoError(t, sb.err)
+	require.True(t, sb.unsandboxed)
+	assert.Equal(t, filepath.Dir(own)+":"+workspacePath, sb.environment()["PATH"])
+	assert.NotContains(t, sb.binds, "/.garam/engine/opencode")
+}

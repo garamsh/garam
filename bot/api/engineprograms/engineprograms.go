@@ -63,18 +63,50 @@ func Claude(path, own string) string {
 }
 
 // Opencode answers the opencode a Bot runs: the first a folder of path,
-// a PATH, holds that a workspace sees, else the person's own where
-// OpencodeInstalled is and OwnOpencode takes it. It answers the empty
-// string where there is neither.
-func Opencode(path, own string) string {
-	dirs := filepath.SplitList(path)
-	for _, dir := range dirs {
-		if file := filepath.Join(dir, "opencode"); filepath.IsAbs(dir) && executable(file) && seen(file, dirs) {
+// a PATH, holds that is no link into home, else the person's own where
+// OpencodeInstalled is below home and OwnOpencode takes it. It answers
+// the empty string where there is neither.
+//
+// A link to anywhere else counts, though a workspace may not see the
+// file: which other folders it is shown is the place's to say, and the
+// daemon looks again with them.
+func Opencode(path, home string) string {
+	for _, dir := range filepath.SplitList(path) {
+		if file := filepath.Join(dir, "opencode"); filepath.IsAbs(dir) && executable(file) && !linksInto(file, home) {
 			return file
 		}
 	}
-	file, _ := OwnOpencode(own)
+	if home == "" {
+		return ""
+	}
+	file, _ := OwnOpencode(filepath.Join(home, OpencodeInstalled))
 	return file
+}
+
+// linksInto reports whether a link leads file into the folder dir.
+func linksInto(file, dir string) bool {
+	resolved, err := filepath.EvalSymlinks(file)
+	if err != nil || resolved == file || !filepath.IsAbs(dir) {
+		return false
+	}
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = real
+	}
+	return strings.HasPrefix(resolved, filepath.Clean(dir)+string(filepath.Separator))
+}
+
+// OpencodeRefused reports whether something is where OpencodeInstalled is
+// below home that no workspace is given (OwnOpencode).
+func OpencodeRefused(home string) bool {
+	if !filepath.IsAbs(home) {
+		return false
+	}
+	own := filepath.Join(home, OpencodeInstalled)
+	if _, err := os.Lstat(own); err != nil {
+		return false
+	}
+	_, ok := OwnOpencode(own)
+	return !ok
 }
 
 // OwnOpencode answers the file a workspace is given of own, the
@@ -82,7 +114,8 @@ func Opencode(path, own string) string {
 // followed, and false where it is not one to give: a link, a file that
 // is not a program by itself, such as a script, which reads more files
 // than a workspace is given, or one another account than the person's
-// or root's could have written.
+// or root's could have written or could replace, through one of the two
+// folders OpencodeInstalled names.
 func OwnOpencode(own string) (string, bool) {
 	if !filepath.IsAbs(own) {
 		return "", false
@@ -90,6 +123,11 @@ func OwnOpencode(own string) (string, bool) {
 	info, err := os.Lstat(own)
 	if err != nil || !info.Mode().IsRegular() || info.Mode()&0o111 == 0 || !personsAlone(info) {
 		return "", false
+	}
+	for _, dir := range []string{filepath.Dir(own), filepath.Dir(filepath.Dir(own))} {
+		if folder, err := os.Stat(dir); err != nil || !personsFolder(folder) {
+			return "", false
+		}
 	}
 	f, err := os.Open(own)
 	if err != nil {
@@ -130,7 +168,7 @@ func Missing(harness, path, home string) []string {
 		case name == "claude" && home != "":
 			found = Claude(path, filepath.Join(home, ClaudeInstalled)) != ""
 		case name == "opencode" && home != "":
-			found = Opencode(path, filepath.Join(home, OpencodeInstalled)) != ""
+			found = Opencode(path, home) != ""
 		}
 		if !found {
 			missing = append(missing, name)

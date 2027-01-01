@@ -39,6 +39,7 @@ import {
   Fault,
   ListingState,
   LoginState,
+  Advice,
   SignInKind,
 } from "../core/place";
 import { stubCore } from "../testing/stubCore";
@@ -421,6 +422,7 @@ test("sends the draft as a chat, with no other way, and names the AI it runs on"
             keylessKnown: false,
             missing: [],
             elsewhere: false,
+            advice: Advice.AdviceNone,
           },
         ],
       })}

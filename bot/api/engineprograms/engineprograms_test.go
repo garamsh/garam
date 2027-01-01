@@ -96,13 +96,13 @@ func TestOpencodeIsTheSystemsElseTheOneItsInstallerPuts(t *testing.T) {
 	assert.Equal(t, []string{"opencode"}, engineprograms.Missing("opencode", system, home))
 
 	program(t, own, 0o755)
-	assert.Equal(t, own, engineprograms.Opencode(system, own))
+	assert.Equal(t, own, engineprograms.Opencode(system, home))
 	assert.Empty(t, engineprograms.Missing("opencode", system, home))
 
 	// A link of a system folder to the installer's file is that file.
 	link := filepath.Join(system, "opencode")
 	require.NoError(t, os.Symlink(own, link))
-	assert.Equal(t, own, engineprograms.Opencode(system, own))
+	assert.Equal(t, own, engineprograms.Opencode(system, home))
 
 	// One to any other file of the home is none a workspace is given.
 	other := filepath.Join(home, "tools", "opencode")
@@ -114,7 +114,48 @@ func TestOpencodeIsTheSystemsElseTheOneItsInstallerPuts(t *testing.T) {
 
 	require.NoError(t, os.Remove(link))
 	program(t, link, 0o755)
-	assert.Equal(t, link, engineprograms.Opencode(system, own))
+	assert.Equal(t, link, engineprograms.Opencode(system, home))
+}
+
+// Which folders beside the system's a workspace is shown is the place's
+// to say, so a link out of the home is the person's opencode.
+func TestOpencodeCountsALinkOfTheSystemsThatLeadsOutOfTheHome(t *testing.T) {
+	home, system := t.TempDir(), t.TempDir()
+	shown := filepath.Join(t.TempDir(), "opencode")
+	program(t, shown, 0o755)
+	link := filepath.Join(system, "opencode")
+	require.NoError(t, os.Symlink(shown, link))
+
+	assert.Equal(t, link, engineprograms.Opencode(system, home))
+	assert.Empty(t, engineprograms.Missing("opencode", system, home))
+}
+
+func TestOwnOpencodeFollowsALinkedFolderOfItsPlace(t *testing.T) {
+	home := t.TempDir()
+	kept, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	program(t, filepath.Join(kept, "bin", "opencode"), 0o755)
+	require.NoError(t, os.Symlink(kept, filepath.Join(home, ".opencode")))
+	own := filepath.Join(home, engineprograms.OpencodeInstalled)
+
+	file, ok := engineprograms.OwnOpencode(own)
+	assert.True(t, ok)
+	assert.Equal(t, filepath.Join(kept, "bin", "opencode"), file)
+
+	// The folder the link leads to is held to the same.
+	require.NoError(t, os.Chmod(kept, 0o777))
+	_, ok = engineprograms.OwnOpencode(own)
+	assert.False(t, ok)
+}
+
+func TestOpencodeRefusedIsSomethingAtTheInstallersPlaceThatIsNotTaken(t *testing.T) {
+	home := t.TempDir()
+	own := filepath.Join(home, engineprograms.OpencodeInstalled)
+	assert.False(t, engineprograms.OpencodeRefused(home), "nothing there")
+	put(t, filepath.Dir(own), "opencode", 0o700)
+	assert.True(t, engineprograms.OpencodeRefused(home), "a script")
+	program(t, own, 0o755)
+	assert.False(t, engineprograms.OpencodeRefused(home), "a program")
 }
 
 func TestOwnOpencodeTakesOneProgramOnlyThePersonWrites(t *testing.T) {
@@ -129,6 +170,14 @@ func TestOwnOpencodeTakesOneProgramOnlyThePersonWrites(t *testing.T) {
 		"a file others write": func(t *testing.T, own string) { program(t, own, 0o775) },
 		"a file nobody runs":  func(t *testing.T, own string) { program(t, own, 0o644) },
 		"a folder":            func(t *testing.T, own string) { require.NoError(t, os.MkdirAll(own, 0o700)) },
+		"a bin folder others write": func(t *testing.T, own string) {
+			program(t, own, 0o755)
+			require.NoError(t, os.Chmod(filepath.Dir(own), 0o757))
+		},
+		"an .opencode others write": func(t *testing.T, own string) {
+			program(t, own, 0o755)
+			require.NoError(t, os.Chmod(filepath.Dir(filepath.Dir(own)), 0o757))
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			own := filepath.Join(t.TempDir(), engineprograms.OpencodeInstalled)

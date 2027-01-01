@@ -478,6 +478,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
     "이 PC의 {engine}은(는) garam의 봇이 쓸 수 있는 자리에 없습니다.",
   "engine.opencodeElsewhere":
     "이 PC의 {engine}은(는) garam의 봇이 쓸 수 있는 자리에 없습니다. 공식 설치기로 ~/.opencode/bin에 설치하거나 /usr/bin 같은 시스템 폴더에 두세요.",
+  "engine.opencodeReinstall":
+    "이 PC의 ~/.opencode/bin/opencode는 garam의 봇이 쓸 수 없습니다. 링크나 스크립트가 아닌 프로그램이어야 하고, 이 파일과 폴더는 본인만 바꿀 수 있어야 합니다. 지운 뒤 공식 설치기로 다시 설치하세요.",
   "engine.unusable": "봇이 쓸 수 없음",
   "engine.notSignedIn": "로그인되지 않음",
   "engine.preparing": "준비 중입니다.",

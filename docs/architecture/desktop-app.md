@@ -1121,8 +1121,12 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
   the system's paths, `codex` and `codex-acp`: a bot's workspace finds
   none of them in the home folder. opencode is the system's `opencode`,
   else the program its official installer puts at
-  `~/.opencode/bin/opencode` (bot ADR 0157). Where a PC has it only
-  somewhere a bot cannot use, the app says where to install it.
+  `~/.opencode/bin/opencode` (bot ADR 0157), and the app asks that file
+  which models need no key. A link of the system's that leads out of the
+  home counts, since the daemon may be shown where it goes. Where a PC
+  has it only somewhere a bot cannot use, the app on Linux says where to
+  install it, and to install it again where what is at the installer's
+  place is refused.
   Claude Code is the system's `claude`, else the one its official
   installer links at `~/.local/bin/claude`, whether or not that folder
   is on the app's `PATH`; a bot reads that one file and cannot change

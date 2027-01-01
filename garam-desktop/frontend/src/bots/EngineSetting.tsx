@@ -12,8 +12,10 @@ import {
   type Core,
   type Engine,
   SignInKind,
+  Advice,
 } from "../core/place";
 import { SIGNS_IN, unready } from "../auth/accounts";
+import { unusableKey } from "../auth/EngineInstall";
 
 // The owner of the place's own Bot, the one the app may write.
 const OWN = "cluster";
@@ -142,6 +144,7 @@ export function EngineSetting({
             installed: false,
             missing: [],
             elsewhere: false,
+            advice: Advice.AdviceNone,
             signIn: { kind: SignInKind.$zero, command: "" },
             hosts: null,
             models: [],
@@ -217,14 +220,9 @@ export function EngineSetting({
       )}
       {lacked && (
         <p role="status" className="text-xs text-danger">
-          {t(
-            !lacked.elsewhere
-              ? "engine.missingHere"
-              : lacked.id === "opencode"
-                ? "engine.opencodeElsewhere"
-                : "engine.elsewhere",
-            { engine: lacked.name },
-          )}
+          {t(unusableKey(lacked) ?? "engine.missingHere", {
+            engine: lacked.name,
+          })}
         </p>
       )}
       {unread && (

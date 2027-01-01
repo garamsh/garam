@@ -323,6 +323,8 @@ func (noCommands) Missing(string) ([]string, bool) { return nil, false }
 
 func (noCommands) Elsewhere([]string) bool { return false }
 
+func (noCommands) Advice([]string) engine.Advice { return engine.AdviceNone }
+
 func TestRetire_RemovesTheBotAndKeepsTheParticipant(t *testing.T) {
 	daemon := &bots{held: map[string]bool{}}
 	s := serviceOver(t, daemon)

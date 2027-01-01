@@ -33,7 +33,7 @@ export function NewBotEngine({
           !each.installed &&
           (each.id === "claude-code" ||
             (none && (each.id === "codex" || each.id === "opencode")) ||
-            (each.id === "opencode" && each.elsewhere)),
+            (each.id === "opencode" && (each.elsewhere || each.advice))),
       );
   return (
     <>

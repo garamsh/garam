@@ -91,6 +91,18 @@ export function EngineInstall({
   );
 }
 
+// What is said of an engine that is on this PC where no bot uses it, or
+// at its installer's place and refused, and nothing for one that is
+// neither.
+export const unusableKey = (engine: Engine) =>
+  engine.advice === "reinstall"
+    ? "engine.opencodeReinstall"
+    : engine.advice === "install"
+      ? "engine.opencodeElsewhere"
+      : engine.elsewhere
+        ? "engine.elsewhere"
+        : undefined;
+
 // The install of a catalog engine this PC lacks, Claude Code, Codex or
 // opencode.
 export function MissingEngine({
@@ -106,12 +118,13 @@ export function MissingEngine({
   const claude = engine.id === "claude-code";
   const opencode = engine.id === "opencode";
   const named = { engine: engine.name };
+  const unusable = unusableKey(engine);
   return (
     <EngineInstall
       openLink={openLink}
       about={
-        engine.elsewhere
-          ? t(opencode ? "engine.opencodeElsewhere" : "engine.elsewhere", named)
+        unusable
+          ? t(unusable, named)
           : claude
             ? t("claude.notInstalled")
             : t("engine.missingHere", named)

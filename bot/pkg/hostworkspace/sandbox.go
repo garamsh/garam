@@ -232,18 +232,22 @@ func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
 	return nil
 }
 
-// opencodeDir is the folder of a workspace's sandbox that holds the
-// person's own opencode and nothing else.
+// opencodeDir is the folder of a sandbox that holds the person's own
+// opencode and nothing else.
 const opencodeDir = "/.garam/engine"
 
-// opencodeCommand gives an opencode workspace the person's own opencode, the file Config.OpencodeCommand
-// names where engineprograms.OwnOpencode takes it, where the system's paths hold none the sandbox sees: that
-// file alone, read-only, first on the PATH its adapter finds it on (bot ADR 0157). A workspace started after
-// opencode updated itself runs the new file, and one that runs keeps the file it was bound.
+// opencodeCommand gives an opencode workspace the person's own opencode (giveOpencode).
 func (p *Provider) opencodeCommand(s *sandboxSpec, spec v1alpha1.Spec) {
-	if spec.Labels[HarnessLabel] != "opencode" {
-		return
+	if spec.Labels[HarnessLabel] == "opencode" {
+		p.giveOpencode(s)
 	}
+}
+
+// giveOpencode gives a sandbox that runs opencode the person's own, the file Config.OpencodeCommand names
+// where engineprograms.OwnOpencode takes it, where the system's paths hold none the sandbox sees: that file
+// alone, read-only, first on the sandbox's PATH (bot ADR 0157). A sandbox built after opencode updated itself
+// runs the new file, and one that runs keeps the file it was bound.
+func (p *Provider) giveOpencode(s *sandboxSpec) {
 	if p.onCommandPath("opencode") != "" && p.outOfView("opencode", s.unsandboxed) == "" {
 		return
 	}
@@ -258,7 +262,7 @@ func (p *Provider) opencodeCommand(s *sandboxSpec, spec v1alpha1.Spec) {
 		s.binds = append(s.binds, "--ro-bind", file, filepath.Join(opencodeDir, "opencode"))
 	}
 	// Beneath what the spec sets.
-	s.env = slices.Insert(s.env, 1, map[string]string{"PATH": dir + ":" + workspacePath})
+	s.env = slices.Insert(s.env, min(1, len(s.env)), map[string]string{"PATH": dir + ":" + workspacePath})
 }
 
 // outOfView is the real file of the command name on the search path where a link leads it out of what a

@@ -12,7 +12,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 
 import { LanguageProvider } from "../i18n";
 import { NewBotCard } from "./NewBotCard";
-import { type Core, ListingState, LoginState } from "../core/place";
+import { Advice, type Core, ListingState, LoginState } from "../core/place";
 import { PlaceStateContext } from "../computer/PlaceState";
 import { chooseRole } from "../testing/chooseRole";
 import { stubCore } from "../testing/stubCore";
@@ -393,7 +393,12 @@ test("says where opencode has to be where no bot can use the one on this PC", as
       engines: async () =>
         holding("codex").map((each) =>
           each.id === "opencode"
-            ? { ...each, missing: ["opencode"], elsewhere: true }
+            ? {
+                ...each,
+                missing: ["opencode"],
+                elsewhere: true,
+                advice: Advice.AdviceInstall,
+              }
             : each,
         ),
     }),
@@ -402,6 +407,30 @@ test("says where opencode has to be where no bot can use the one on this PC", as
   expect(
     await screen.findByText(
       /opencode isn’t where garam’s bots can use it on this PC\. .*~\/\.opencode\/bin/i,
+    ),
+  ).toBeDefined();
+  expect(screen.getByText(opencodeInstall)).toBeDefined();
+});
+
+test("says to install opencode again where what is at its place is refused", async () => {
+  codexCard(
+    stubCore({
+      engines: async () =>
+        holding("codex").map((each) =>
+          each.id === "opencode"
+            ? {
+                ...each,
+                missing: ["opencode"],
+                advice: Advice.AdviceReinstall,
+              }
+            : each,
+        ),
+    }),
+  );
+
+  expect(
+    await screen.findByText(
+      /can’t use the ~\/\.opencode\/bin\/opencode on this PC\. .*Delete it/,
     ),
   ).toBeDefined();
   expect(screen.getByText(opencodeInstall)).toBeDefined();

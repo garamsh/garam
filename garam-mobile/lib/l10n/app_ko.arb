@@ -34,6 +34,8 @@
   "tasksTitle": "태스크",
   "tasksOpen": "열린 태스크 {count}",
   "tasksDone": "완료 {count}",
+  "answerDifferently": "다르게 답하기",
+  "questionWithdrawn": "취소됨",
   "tasksNone": "태스크가 없습니다",
   "stageDelivered": "전달됨",
   "stageDoing": "진행 중",

@@ -344,3 +344,51 @@ test("reads out what a press led to, and nothing before one", () => {
   // The same region, which a screen reader is already listening to.
   expect(status.textContent).toBe("card.call.notSent Slack");
 });
+
+test.each<[string, Card]>([
+  [
+    "the tool's name",
+    call("waiting", {
+      facts: [
+        { name: "name", value: "Slack" },
+        { name: "tool", value: "post\u200b_message" },
+        { name: "state", value: "waiting" },
+      ],
+    }),
+  ],
+  [
+    "the server's address",
+    call("waiting", {
+      facts: [
+        { name: "name", value: "Slack" },
+        { name: "tool", value: "post_message" },
+        { name: "server", value: "https://slack\u200b.example/mcp" },
+        { name: "state", value: "waiting" },
+      ],
+    }),
+  ],
+  [
+    "the words a failure left",
+    call("not_sent", {
+      facts: [
+        { name: "name", value: "Slack" },
+        { name: "state", value: "not_sent" },
+        { name: "tool", value: "post_message" },
+        { name: "reason", value: "no\u{e0041} channel" },
+      ],
+    }),
+  ],
+])("says above the card that %s holds a hidden character", (_, card) => {
+  const { container } = draw(card);
+  screen.getByText("card.send.hidden");
+  expect(container.textContent).toMatch(/\[U\+(200B|E0041)\]/);
+});
+
+test("says the line before what it is about", () => {
+  draw(call("waiting"));
+  const line = screen.getByText("card.send.hidden");
+  expect(
+    line.compareDocumentPosition(screen.getByText("#support")) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});

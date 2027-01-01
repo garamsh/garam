@@ -8,6 +8,7 @@ package worktask
 import (
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -41,6 +42,8 @@ type Task struct {
 	Next        *Person `json:"next,omitempty"`
 	RequestedBy Person  `json:"requestedBy"`
 	Due         string  `json:"due,omitempty"`
+	// Origin is where the task was made from, as `chat/<message>`.
+	Origin string `json:"origin,omitempty"`
 	// Links are resource links, a page's as the link of its page.
 	Links    []string `json:"links"`
 	Comments int      `json:"comments"`
@@ -61,11 +64,9 @@ type Task struct {
 	DoneAt    *time.Time `json:"doneAt,omitempty"`
 }
 
-// Errand is a task a bot of the person's does for them.
-type Errand struct {
-	ID    string `json:"id"`
-	State string `json:"state"`
-}
+// Errand is a task a bot does for its assignee, with what the bot last
+// asked (ADR-0398).
+type Errand = document.TaskErrand
 
 // Unshared is a linked page the assignee cannot read, told only in the
 // answer to a request that gave the task or linked to it. MayShare
@@ -201,6 +202,9 @@ type Draft struct {
 	Due      string   `json:"due,omitempty"`
 	Links    []string `json:"links,omitempty"`
 	Ask      *Ask     `json:"ask,omitempty"`
+	// Origin is where the task is made from, empty where that is only
+	// on this PC.
+	Origin string `json:"origin,omitempty"`
 }
 
 // MoveDraft is one move, made over the move Over names.

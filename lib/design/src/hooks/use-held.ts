@@ -110,11 +110,12 @@ export function forgetHeld() {
   changed();
 }
 
-function useName({ org, screen, id }: HeldAbout): string | undefined {
+const thing = ({ org, screen, id }: HeldAbout) =>
+  JSON.stringify([org, screen, id ?? ""]);
+
+function useName(about: HeldAbout): string | undefined {
   const owner = useContext(Account);
-  return owner === undefined
-    ? undefined
-    : named(owner, JSON.stringify([org, screen, id ?? ""]));
+  return owner === undefined ? undefined : named(owner, thing(about));
 }
 
 const NOTHING = Symbol("nothing held");
@@ -131,7 +132,7 @@ export function useHeld<T>(
   const name = useName(about);
   const [own] = useState(() => new Map<string, unknown>());
   const store = name === undefined ? own : values;
-  const key = name ?? "";
+  const key = name ?? thing(about);
   const read = () => (store.has(key) ? store.get(key) : NOTHING);
   const held = useSyncExternalStore(subscribe, read, read);
   const set = useCallback(
@@ -181,11 +182,11 @@ export function useHeldRead<T>(
 // An act on its way, which a screen that is left and come back to still
 // shows as on its way, so it is not sent twice. `send` says when it is
 // done and does what follows; `failed` words why it was not.
-export function useHeldAct(
-  about: HeldAbout,
-): [
+export function useHeldAct(about: HeldAbout): [
   HeldActing,
   (send: () => Promise<unknown>, failed: (error: unknown) => string) => void,
+  // Forgets a failure that no longer stands.
+  () => void,
 ] {
   const [acting, setActing, drop] = useHeld<HeldActing>(about, IDLE);
   const act = useCallback(
@@ -197,7 +198,7 @@ export function useHeldAct(
     },
     [setActing, drop],
   );
-  return [acting, act];
+  return [acting, act, drop];
 }
 
 // How long a box is waited on to grow back to where it was left.

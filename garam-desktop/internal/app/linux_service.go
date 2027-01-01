@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/linuxsetup"
 )
@@ -12,12 +13,14 @@ type LinuxService struct {
 	// ctx ends with the app. A set-up goes on past the call that began it.
 	ctx   context.Context
 	setup *linuxsetup.Setup
+	// settings opens the system's settings at the login items.
+	settings func() error
 }
 
 // NewLinuxService returns the service over setup, whose set-ups end with
 // ctx.
-func NewLinuxService(ctx context.Context, setup *linuxsetup.Setup) *LinuxService {
-	return &LinuxService{ctx: ctx, setup: setup}
+func NewLinuxService(ctx context.Context, setup *linuxsetup.Setup, settings func() error) *LinuxService {
+	return &LinuxService{ctx: ctx, setup: setup, settings: settings}
 }
 
 // Status is how far garam's Linux is.
@@ -49,3 +52,36 @@ func (s *LinuxService) RemoveAll(ctx context.Context) error {
 // SignInAnew puts the logins' disk of another key aside and starts on a
 // new one.
 func (s *LinuxService) SignInAnew() error { return s.setup.SignInAnew(s.ctx) }
+
+// Disk is the largest size of the disk the bots work on.
+func (s *LinuxService) Disk() (linuxsetup.Disk, error) { return s.setup.Disk() }
+
+// Grow makes that disk larger.
+func (s *LinuxService) Grow(size int64) error { return s.setup.Grow(s.ctx, size) }
+
+// OpenLoginSettings opens where the person allows a login item that the
+// system holds back.
+func (s *LinuxService) OpenLoginSettings() error { return s.settings() }
+
+// OldLogins is a disk of the logins that was put aside for a new one.
+type OldLogins struct {
+	Name  string    `json:"name"`
+	At    time.Time `json:"at"`
+	Bytes int64     `json:"bytes"`
+}
+
+// OldLogins are those that are still here.
+func (s *LinuxService) OldLogins() ([]OldLogins, error) {
+	aside, err := s.setup.Aside()
+	if err != nil {
+		return nil, err
+	}
+	old := make([]OldLogins, len(aside))
+	for i, a := range aside {
+		old[i] = OldLogins{Name: a.Name, At: a.At, Bytes: a.Bytes}
+	}
+	return old, nil
+}
+
+// RemoveOldLogins removes the one of name.
+func (s *LinuxService) RemoveOldLogins(name string) error { return s.setup.RemoveAside(name) }

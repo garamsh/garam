@@ -3,14 +3,15 @@ import {
   type HeldActing,
   useHeld,
   useHeldAct,
+  useHeldRead,
 } from "@garam/design/hooks/use-held";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
 import { Textarea } from "@garam/design/ui/textarea";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { EmptyPane } from "@garam/design/components/empty-pane";
-import { useT } from "../i18n";
+import { useFormat, useT } from "../i18n";
 import { message } from "../lib/message";
 import type { Word } from "../messages.en";
 import type { Core } from "../core/place";
@@ -65,7 +66,16 @@ const NO_FILES: File[] = [];
 // organization's server holds.
 export function OProducts({ core, org }: { core: OProductsCore; org: string }) {
   const t = useT();
-  const [products, setProducts] = useState<MakerProduct[]>();
+  // What was read before is drawn while it is read again.
+  const [kept, hold, drop] = useHeldRead<MakerProduct[]>({
+    org,
+    screen: "products",
+    id: "list",
+  });
+  const [products, setProducts] = useState(kept);
+  // A change made meanwhile is newer than what a read under way
+  // answers.
+  const changes = useRef(0);
   const [chosen, setChosen] = useHeld<string | undefined>(
     { org, screen: "products", id: "open" },
     undefined,
@@ -82,10 +92,12 @@ export function OProducts({ core, org }: { core: OProductsCore; org: string }) {
   });
   useEffect(() => {
     let current = true;
+    const before = changes.current;
     core.orgProducts(org).then(
       (read) => {
-        if (!current) return;
+        if (!current || changes.current !== before) return;
         setProducts(read);
+        hold(read);
         setChosen((was) =>
           // The first with something waiting, where one has.
           read.some((one) => one.id === was)
@@ -93,20 +105,26 @@ export function OProducts({ core, org }: { core: OProductsCore; org: string }) {
             : (read.find((one) => one.openItems > 0) ?? read[0])?.id,
         );
       },
-      (error) =>
-        current &&
-        setFailure(t("maker.readFailed", { reason: message(error) })),
+      (error) => {
+        if (!current) return;
+        drop();
+        setFailure(t("maker.readFailed", { reason: message(error) }));
+      },
     );
     return () => {
       current = false;
     };
     // A save that ended on a screen since left is read back.
-  }, [core, org, t, saving.busy]);
+  }, [core, org, t, saving.busy, hold, drop]);
   const product = products?.find((one) => one.id === chosen);
   // What a change of the product (the Store's switch, its words)
   // answers replaces what the list held.
-  const changed = (next: MakerProduct) =>
-    setProducts((all) => all?.map((one) => (one.id === next.id ? next : one)));
+  const changed = (next: MakerProduct) => {
+    changes.current += 1;
+    const all = products?.map((one) => (one.id === next.id ? next : one));
+    setProducts(all);
+    if (all) hold(all);
+  };
   return (
     <section aria-label={t("maker.title")} className="flex flex-col gap-4">
       <h1 className="pt-2 screen-title">{t("maker.title")}</h1>
@@ -326,6 +344,7 @@ function Orders({
   id: string;
 }) {
   const t = useT();
+  const format = useFormat();
   const stateWord = useStateWord();
   const [orders, setOrders] = useState<Order[]>();
   const [held, setOpened] = useHeld<string | undefined>(
@@ -385,7 +404,7 @@ function Orders({
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {t("maker.from", { name: last(order.placedBy) })},{" "}
-                    {new Date(order.placedAt).toLocaleDateString()}
+                    {format.date(order.placedAt)}
                   </span>
                 </span>
                 <Badge variant="secondary">{stateWord(order.state)}</Badge>
@@ -422,6 +441,7 @@ function ReceivedOrder({
   back: () => void;
 }) {
   const t = useT();
+  const format = useFormat();
   const stateWord = useStateWord();
   const [detail, setDetail] = useState<OrderDetail>();
   const [failure, setFailure] = useState<string>();
@@ -491,7 +511,8 @@ function ReceivedOrder({
   const attached = files.filter((file) => file.role === "attachment");
   const results = files.filter((file) => file.role === "result");
   const readFile = (file: string) => core.receivedOrderFile(org, id, file);
-  const when = (at: string) => new Date(at).toLocaleString();
+  const when = (at: string) =>
+    format.dateTime(at, { dateStyle: "medium", timeStyle: "short" });
   return (
     <div className="flex flex-col gap-4">
       <div>

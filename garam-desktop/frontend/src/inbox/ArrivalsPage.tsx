@@ -8,15 +8,15 @@ import type { CoworkCore } from "../core/coworkCore";
 import type { HubCore } from "../core/hub";
 import type { Core } from "../core/place";
 import type { Registration } from "../core/registeredBots";
-import { workTaskCalls } from "../core/workTasks";
 import { useFormat, useLanguage, useT } from "../i18n";
 import { arrivalsWhen } from "../lib/arrivalsWhen";
 import { message } from "../lib/message";
 import { useBotsHere } from "../lib/platform";
 import type { Word as AppWord } from "../messages.en";
-import { readApplications } from "./applications";
-import { type ArrivalsCalls, arrivalsPort, myInboxCalls } from "./arrivalsPort";
+import { type ArrivalsCalls, arrivalsPort } from "./arrivalsPort";
 import type { SeatCore } from "./InboxSeat";
+import { CompanyData } from "./CompanyData";
+import { useArrivalsCalls } from "./useArrivalsCalls";
 import { WaitingAnswer } from "./WaitingAnswer";
 
 // The links a row or a linked page holds, in the forms garam and this
@@ -40,6 +40,7 @@ export function ArrivalsPage({
   openPage,
   openChat,
   openLink,
+  openCompanyData,
   calls,
 }: {
   core: HubCore;
@@ -57,6 +58,8 @@ export function ArrivalsPage({
   openPage: (org: string, page: string, comment?: string) => void;
   openChat: (participant: string) => void;
   openLink: (url: string) => void;
+  // Opens an organization's data in the console.
+  openCompanyData?: (org: string) => void;
   calls?: ArrivalsCalls;
 }) {
   const t = useT();
@@ -64,28 +67,16 @@ export function ArrivalsPage({
   const format = useFormat();
   // Where no bot runs on this PC there is none to write to.
   const botsHere = useBotsHere();
+  const built = useArrivalsCalls({
+    core,
+    cowork,
+    keeper,
+    account,
+    organizations,
+  });
   const read = useMemo(
-    () =>
-      arrivalsPort(
-        calls ?? {
-          ...myInboxCalls,
-          tasks: workTaskCalls,
-          sendMail: core.sendMail,
-          participants: core.participants,
-          exchanged: core.exchanged,
-          applications:
-            keeper &&
-            (() =>
-              readApplications(keeper, account ?? "", [
-                ...(organizations?.keys() ?? []),
-              ])),
-          replyPage: async (org, page, thread, body) => {
-            await cowork.comments!.add({ space: org, page }, { body, thread });
-          },
-        },
-        (key) => t(key as AppWord),
-      ),
-    [calls, core, cowork, keeper, account, organizations, t],
+    () => arrivalsPort(calls ?? built, (key) => t(key as AppWord)),
+    [calls, built, t],
   );
   const port = useMemo(
     () => (botsHere ? read : { ...read, compose: undefined }),
@@ -109,6 +100,14 @@ export function ArrivalsPage({
         row.held ? openChat(row.from!.id) : follow(row.link),
       openLink: follow,
       outside: openLink,
+      headActions: (row: InboxRow) =>
+        row.what === "company" && row.space && keeper && openCompanyData ? (
+          <CompanyData
+            core={keeper}
+            org={row.space.id}
+            open={openCompanyData}
+          />
+        ) : undefined,
       answer: (row: InboxRow, answered: () => void) =>
         row.held && !row.outcome ? (
           <WaitingAnswer
@@ -141,6 +140,7 @@ export function ArrivalsPage({
     openPage,
     openChat,
     openLink,
+    openCompanyData,
   ]);
   return (
     <ArrivalsProvider env={env}>

@@ -1,0 +1,81 @@
+package message
+
+import (
+	"context"
+	"errors"
+
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// RunStart is what a turn is as it begins.
+type RunStart struct {
+	// ByPerson says the owner themselves sent its words in the chat.
+	ByPerson bool
+	// Outside says it holds outside words.
+	Outside bool
+}
+
+// Runs tells garam of the turns of a bot that acts in an organization
+// (ADR-0481). Both calls do nothing for any other bot, and for one
+// whose garam is from before.
+type Runs interface {
+	// Begin has garam begin the run of bot's turn, and answers nil of one
+	// it began before. It is ErrRunAsked where garam has not answered yet
+	// and is not to be waited for, and the same is asked again later. It
+	// is ErrRunWaits or ErrRunSignedOut where garam cannot be asked now,
+	// and ErrRunRefused or ErrRunStopped where the turn is not to begin.
+	Begin(ctx context.Context, bot, turn string, start RunStart) error
+	// Outside tells garam that outside words are about to come into the
+	// turn. Where it fails they may not.
+	Outside(ctx context.Context, bot, turn string) error
+}
+
+// WithRuns has each turn begin with garam's word, asked of r.
+func WithRuns(r Runs) Option {
+	return func(s *service) { s.runs = r }
+}
+
+// The errors of Runs.
+var (
+	ErrRunAsked     = errorx.New(errorx.KindUnavailable, "garam was asked whether the bot may begin and has not answered yet")
+	ErrRunWaits     = errorx.New(errorx.KindUnavailable, "garam cannot be asked now whether the bot may begin")
+	ErrRunSignedOut = errorx.New(errorx.KindUnauthenticated, "the bot acts in an organization, and nobody is signed in to garam")
+	ErrRunRefused   = errorx.New(errorx.KindPermissionDenied, "garam did not let the bot begin")
+	ErrRunStopped   = errorx.New(errorx.KindFailedPrecondition, "the bot was stopped at garam")
+)
+
+// begins asks garam to begin the run of task. It answers false where the
+// task is not to be given now: it waits, or has ended.
+func (s *service) begins(ctx context.Context, task Task) (bool, error) {
+	if s.runs == nil {
+		return true, nil
+	}
+	m := task.Message
+	err := s.runs.Begin(ctx, task.Bot, m.ID, RunStart{
+		ByPerson: m.turnOfChat() && m.Own && !m.Pressed,
+		Outside:  task.Sends().Outside() || m.Outside != "",
+	})
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, ErrRunAsked):
+		return false, nil
+	case errors.Is(err, ErrRunSignedOut):
+		return false, s.waitFor(ctx, task, ReasonOrganizationSignedOut)
+	case errors.Is(err, ErrRunWaits):
+		return false, s.waitFor(ctx, task, ReasonOrganizationUnreached)
+	case errors.Is(err, ErrRunStopped):
+		return false, s.notRun(ctx, m.ID, ReasonOrganizationStopped)
+	case errors.Is(err, ErrRunRefused):
+		return false, s.notRun(ctx, m.ID, ReasonOrganizationRefused)
+	}
+	return false, err
+}
+
+// waitFor keeps why task is not given yet.
+func (s *service) waitFor(ctx context.Context, task Task, reason string) error {
+	if task.Reason == reason {
+		return nil
+	}
+	return s.repository.Reason(ctx, task.Message.ID, reason)
+}

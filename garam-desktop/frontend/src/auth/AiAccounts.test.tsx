@@ -19,6 +19,7 @@ import {
 } from "../core/place";
 import { ENGINES, type ShownAccount } from "./accounts";
 import { LanguageProvider } from "../i18n";
+import { HelpOpener } from "../lib/help";
 import { AccountsProvider, SignInNeeded } from "./SignIns";
 import { stubCore } from "../testing/stubCore";
 import { catalog } from "../testing/stubSettings";
@@ -827,15 +828,13 @@ test("a message that waits for a usage limit says when it goes on, with the day 
   at.setHours(23, 5, 0, 0);
 
   draw(at);
-  expect(
-    screen.getByText("Usage limit reached. Goes on: 11:05 PM"),
-  ).toBeDefined();
+  expect(screen.getByText("Usage limit reached. Goes on: 23:05")).toBeDefined();
   cleanup();
   at.setDate(at.getDate() + 2);
   draw(at);
   const day = at.toLocaleDateString("en", { weekday: "long" });
   expect(
-    screen.getByText(`Usage limit reached. Goes on: ${day} 11:05 PM`),
+    screen.getByText(`Usage limit reached. Goes on: ${day} 23:05`),
   ).toBeDefined();
 });
 
@@ -924,6 +923,40 @@ test("a message says in one line that memory stopped its command or it", () => {
   expect(screen.queryByText(/for memory/)).toBeNull();
 });
 
+test("a message its organization's bot did not begin says why in one line", () => {
+  for (const [reason, line] of Object.entries({
+    organizationRefused:
+      "Not started: the organization doesn’t allow this bot to work now",
+    organizationStopped: "Not started: the organization stopped this work",
+  })) {
+    const draw = (task: string) =>
+      render(
+        <Transcript
+          entries={
+            [
+              {
+                id: "1",
+                sender: "me",
+                recipient: "jin",
+                body: "hi",
+                task,
+                reason,
+              },
+            ] as never
+          }
+          left="jin"
+          names={(id) => id}
+        />,
+      );
+    draw("failed");
+    expect(screen.getByText(line)).toBeDefined();
+    cleanup();
+    draw("done");
+    expect(screen.queryByText(line)).toBeNull();
+    cleanup();
+  }
+});
+
 test("a message its bot forgot the older chat with says so in one line", () => {
   const draw = (forgot?: boolean) =>
     render(
@@ -961,6 +994,10 @@ test("a message that waits for a model key or its engine says so in one line", (
     noModelKey: "Waiting: this bot has no key yet",
     engineUnanswered: "The AI is not answering. Checking again",
     usageLimit: "Usage limit reached. Waiting for it to end",
+    organizationUnreached:
+      "Waiting: this bot works for an organization, and garam.sh can’t be reached",
+    organizationSignedOut:
+      "Waiting: this bot works for an organization. Sign in to garam.sh",
   })) {
     const draw = (task: string) =>
       render(
@@ -1198,8 +1235,7 @@ test("says the day a limit ends on another day than this", async () => {
   const day = (at: Date) => at.toLocaleDateString("en", { weekday: "long" });
   const date = (at: Date) =>
     at.toLocaleDateString("en", { month: "short", day: "numeric" });
-  const text = (words: string) =>
-    new RegExp(`${words},? \\d{1,2}:\\d\\d\\s[AP]M$`);
+  const text = (words: string) => new RegExp(`${words},? \\d\\d:\\d\\d$`);
   expect(screen.getByText(text(`^Back at ${day(later)}`))).toBeDefined();
   expect(screen.getByText(text(`^Back at ${date(days(7))}`))).toBeDefined();
   expect(screen.getByTitle(text(`^As of ${date(days(-8))}`))).toBeDefined();
@@ -1584,4 +1620,82 @@ test("says Claude Code is lacked before anyone asked the daemon, until it is ins
 
   expect(screen.getByRole("button", { name: "Sign in" })).toBeDefined();
   expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+});
+
+// The list with a spy where the help page is opened from.
+async function helped(one: Core) {
+  const open = vi.fn();
+  render(
+    <HelpOpener.Provider value={open}>
+      <AccountsProvider core={one}>
+        <AiAccounts core={one} />
+      </AccountsProvider>
+    </HelpOpener.Provider>,
+  );
+  await act(async () => {});
+  return open;
+}
+
+test("offers help beside a sign-in that failed", async () => {
+  const open = await helped(
+    core([account({ state: "missing" })], {
+      startAccountLogin: async () => session("failed"),
+      cancelAccountLogin: async () => session("cancelled"),
+    }),
+  );
+  await click("Sign in");
+
+  await click("Get help");
+
+  expect(open).toHaveBeenCalledWith("ai-sign-in");
+});
+
+test("offers help with a code beside a code that did not work", async () => {
+  const open = await helped(
+    core([account()], {
+      startAccountLogin: async () => pasting,
+      answerAccountLogin: async () => session("failed"),
+    }),
+  );
+  await click("Add an account");
+  fireEvent.paste(screen.getByLabelText("Paste the code"), {
+    clipboardData: { getData: () => "abc" },
+  });
+  await act(async () => {});
+
+  await click("Get help");
+
+  expect(open).toHaveBeenCalledWith("ai-sign-in-code");
+});
+
+test("says an old Claude Code needs an update, as chat does", async () => {
+  await helped(
+    core([account({ state: "missing" })], {
+      login: async () => ({
+        state: LoginState.LoginRead,
+        login: { harness: "claude-code", state: "unsupported" },
+        detail: "",
+      }),
+    }),
+  );
+
+  expect(screen.getByText("Claude Code needs an update")).toBeDefined();
+});
+
+test("says so too of a sign-in an old Claude Code refused", async () => {
+  await helped(
+    core([account({ state: "missing" })], {
+      startAccountLogin: async () =>
+        session("failed", { reason: "unsupported" }),
+      cancelAccountLogin: async () => session("cancelled"),
+    }),
+  );
+
+  await click("Sign in");
+
+  expect(screen.getByText("Claude Code needs an update")).toBeDefined();
+  expect(screen.getByRole("alert").textContent).toBe(
+    "This sign-in cannot be used now",
+  );
+  expect(screen.queryByRole("button", { name: "Get help" })).toBeNull();
 });

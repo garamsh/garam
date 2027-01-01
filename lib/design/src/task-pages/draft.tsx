@@ -2,7 +2,12 @@ import { PlusIcon } from "lucide-react";
 import { type KeyboardEvent, useEffect, useState } from "react";
 
 import { Face } from "../arrivals/face";
-import { AddedChip, Chip, chipClass } from "../components/compose-window";
+import {
+  AddedChip,
+  Chip,
+  chipClass,
+  GIVES,
+} from "../components/compose-window";
 import {
   Select,
   SelectContent,
@@ -10,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
+import { cn } from "../lib/class-names";
 import { useEnv } from "./env";
 import type { Assignable, Draft, Unshared } from "./model";
 import type { TaskPort } from "./port";
@@ -31,10 +37,13 @@ export interface Written {
   personal: boolean;
 }
 
-const blank = (links: Written["links"]): Written => ({
+// What a window opened from somewhere holds from the start.
+export type Start = Partial<Pick<Written, "title" | "text">>;
+
+const blank = (links: Written["links"], start?: Start): Written => ({
   id: crypto.randomUUID(),
-  title: "",
-  text: "",
+  title: start?.title?.slice(0, TITLE) ?? "",
+  text: start?.text?.slice(0, TEXT) ?? "",
   assignee: "",
   links,
   buttons: [],
@@ -56,17 +65,23 @@ export function useDraft({
   port,
   open,
   links = [],
+  start,
+  prefer,
   made,
 }: {
   port: Pick<TaskPort, "people" | "create">;
   open: boolean;
   // What a task of this window links from the start.
   links?: Written["links"];
+  start?: Start;
+  // Whom it is for until another is picked: the first of them who may
+  // be given it, or else the reader.
+  prefer?: readonly string[];
   // Told the task's ID and the pages its assignee cannot read.
   made: (task: string, unshared: readonly Unshared[]) => void;
 }) {
   const { why } = useEnv();
-  const [written, setWritten] = useState(() => blank(links));
+  const [written, setWritten] = useState(() => blank(links, start));
   // Who was read, and for which side of the window.
   const [known, setKnown] = useState<{
     personal: Written["personal"];
@@ -91,15 +106,18 @@ export function useDraft({
   }, [open, port, why, written.personal]);
 
   const people = known?.personal === written.personal ? known.all : [];
-  // The reader until another is chosen. One who is gone from the list is
-  // chosen no longer, and no one else takes their place.
-  const assignee = people.find((one) =>
-    written.assignee ? one.id === written.assignee : one.you,
-  );
+  // Until another is chosen, the first preferred who may be given it,
+  // or else the reader. One who is gone from the list is chosen no
+  // longer, and no one else takes their place.
+  const assignee = written.assignee
+    ? people.find((one) => one.id === written.assignee)
+    : (prefer
+        ?.map((id) => people.find((one) => one.id === id))
+        .find((one) => one !== undefined) ?? people.find((one) => one.you));
   const ready = !!written.title.trim() && !!assignee && !sending;
 
   const clear = () => {
-    setWritten(blank(links));
+    setWritten(blank(links, start));
     setFailed(undefined);
   };
 
@@ -159,7 +177,7 @@ export function useDraft({
 export type Writing = ReturnType<typeof useDraft>;
 
 export function AssigneeSelect({ draft }: { draft: Writing }) {
-  const { t } = useEnv();
+  const { t, leftOut } = useEnv();
   return (
     <Select
       value={draft.assignee?.id ?? ""}
@@ -167,9 +185,16 @@ export function AssigneeSelect({ draft }: { draft: Writing }) {
     >
       <SelectTrigger
         aria-label={t("taskPages.draft.assignee")}
-        className={chipClass(!!draft.assignee)}
+        className={cn(chipClass(!!draft.assignee), GIVES)}
       >
-        <SelectValue placeholder={t("taskPages.draft.assignee")} />
+        <SelectValue placeholder={t("taskPages.draft.assignee")}>
+          {draft.assignee && (
+            <>
+              <Face sender={draft.assignee} size={24} />
+              <span className="truncate">{draft.assignee.name}</span>
+            </>
+          )}
+        </SelectValue>
       </SelectTrigger>
       <SelectContent>
         {draft.people.map((one) => (
@@ -178,6 +203,11 @@ export function AssigneeSelect({ draft }: { draft: Writing }) {
             {one.name}
           </SelectItem>
         ))}
+        {leftOut && !draft.written.personal && (
+          <p className="max-w-64 px-2 py-1 text-xs text-muted-foreground">
+            {leftOut}
+          </p>
+        )}
       </SelectContent>
     </Select>
   );

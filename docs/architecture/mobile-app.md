@@ -18,8 +18,8 @@ again. It links to no PC, and says so on Home and Chat.
   the name a person reads is `garam`. It is built for the iPhone alone,
   not the iPad.
 - **Folders by subject under `lib/`**: `app`, `home`, `chat`, `cowork`,
-  `auth`, `settings`, `host`, `tasks`, `inbox`, `api`, `design`, and
-  `l10n` for the Korean and English words.
+  `auth`, `settings`, `host`, `tasks`, `inbox`, `messages`, `api`,
+  `design`, and `l10n` for the Korean and English words.
 - **Every screen reaches a PC's data through one port,**
   `HostPort` (`lib/host/`). `lib/main.dart` is the composition site and
   gives it the implementation of a phone that no PC has approved, or in
@@ -435,8 +435,9 @@ again. It links to no PC, and says so on Home and Chat.
   by the same operations and rows as the desktop. `InboxPort`
   (`lib/inbox/`) reads `listMyInbox` and marks rows read, `TasksPort`
   (`lib/tasks/`) reads and writes tasks, and `lib/api/` is what both ask
-  through. Nothing read is kept on the phone, and neither a log nor an
-  error holds an ID or a word of it. The web has neither.
+  through. Nothing read is kept on the phone but the marks on an
+  organization's mail (below), and neither a log nor an error holds an
+  ID or a word of it. The web has neither.
 - **A list is read a page at a time,** the next once its end is in
   sight, and again when the app returns to the front, when Home is
   chosen and when a screen over it closes. Nothing asks by the clock.
@@ -465,14 +466,20 @@ again. It links to no PC, and says so on Home and Chat.
   lines of it too (below). A line opens its task's question, its
   comment or its organization's page, and opening it marks it read; a
   row of a kind the build does not know draws its title alone and opens
-  nothing. News is counted only where every page was read. The header
-  leads to every task. The phone adds the person's own tasks to the
-  number itself; **decided, not built:** the number is the server's,
-  with what waits on the PCs
-  ([ADR-0499](./adr/0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)).
+  nothing. A question or a request that ended before the person read
+  it stays in the news until it is read, which pressing it does even
+  where the phone has nothing to open. News is counted only where
+  every page was read. The header leads to every task.
+- **The number of the person's turn is garam's count** of the lines
+  that are theirs (`yours`,
+  [ADR-0499](./adr/0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)),
+  with what waits on the PCs and the seat lines the phone adds. A task
+  is not added to it a second time; only where garam's list was not
+  read are the person's tasks counted on the phone. The header and the
+  Home button ask one function (`lib/inbox/inbox_sections.dart`).
 - **A held line is put off or finished** (`lib/inbox/line_actions.dart`):
   until tomorrow or next week at nine by the phone's clock, moved to
-  done, or marked unread. A line with an open question, or for an
+  done, which marks it read, or marked unread. A line with an open question, or for an
   unfinished task assigned to the person, is not moved to done, and a
   line the PC or a seat holds has none of these.
 - **One organization is looked at alone** on Home and the task list, by
@@ -492,6 +499,27 @@ again. It links to no PC, and says so on Home and Chat.
 - **While an organization's tasks are being moved**
   (`cowork.tasks_moving`) the task screens say so, and the other
   organizations' tasks still list.
+- **A bot's card is answered on the phone where it asks for a choice**
+  (`CardsPort`, `lib/cards/`). A card's row opens it; its words are
+  read as plain outside words. A press sends one of its choices or the
+  words written, with the revision read, and nothing else is sent; the
+  card is read again after it. A kind the phone knows and does not
+  answer says to answer it on the desktop, and only one it does not know
+  asks for an update. Under its words it names the services whose
+  content was read and ask for it (`contentFrom`), in every state, and
+  leads only to an `https` address, once the person said so.
+- **An organization's mail is a line of the Inbox,** put together as
+  the desktop does: `listMyOrgMail` of each organization, the last
+  year's, beside the Inbox's rows. garam holds no mark for it, so read,
+  done and put off are kept on the phone by account
+  (`lib/inbox/mail_marks.dart`), may differ from the desktop's and are
+  cleared at sign-out. Its line's ID is the phone's alone and is never
+  sent to the Inbox. Mail that cannot be read is said, and the rest
+  lists.
+- **What was done with an organization's data is a line too**
+  (`lib/inbox/company_screen.dart`): who asked for the file, when it was
+  downloaded, and that it could not be made. An owner is led to the data
+  in the console; the phone downloads none of it.
 - **A comment is read as its line is opened** (`CommentsPort`,
   `lib/comments/`), since a row holds no copy of the words: the page's
   conversation the comment is in, found among the page's latest comments
@@ -552,6 +580,20 @@ again. It links to no PC, and says so on Home and Chat.
   ID and keeps it while what is sent is the same, so a lost answer is
   asked for again without a second task. What is written is kept
   nowhere, and closing the screen drops it.
+- **A message to a person or a bot is garam's** (`MessagesPort`,
+  `lib/messages/`,
+  [ADR-0498](./adr/0498-people-and-bots-of-an-organization-send-each-other-messages-one-at-a-time-and-only-the-two-read-them.md)).
+  Home offers to write one only where the list of recipients answers; a
+  garam without the route shows nothing of it. The list is people and
+  bots together, and marks the person's own bot from their seats, since
+  the list does not say. A message and a reply are sent under a request
+  ID kept while the organization, the recipient and the words are the
+  same, so sending again after a lost answer sends one. What is being
+  written is held in memory while the app runs, one new message and one
+  reply for each conversation. An Inbox row of a conversation opens it;
+  what was read of it is dropped when the app locks, and nothing of a
+  message is logged. Where `canSend` is false there is a line and no box
+  to answer in.
 
 ## Rationale
 

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useDaemonRead } from "../lib/useDaemonRead";
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import type { HubCore, OrganizationDecisions } from "../core/hub";
-import { useT } from "../i18n";
+import { useFormat, useT } from "../i18n";
 import { message } from "../lib/message";
 import type { Bot, BotSettings, Core } from "../core/place";
 import { usePolled } from "../lib/usePolled";
@@ -31,14 +31,18 @@ const ACTIONS = {
 export function BotPermissions({
   core,
   bot,
+  called = bot.name,
   changed,
 }: {
   core: HubCore & Pick<Core, "readBot" | "updateBot">;
   bot: Bot;
+  // The bot's name to people, absent where it was not read.
+  called?: string;
   changed: () => void;
 }) {
   const { name } = bot;
   const t = useT();
+  const format = useFormat();
   const read = useCallback(() => core.botPermissions(name), [core, name]);
   const { data, failure, refresh } = usePolled(read);
   const [who, setWho] = useHanded(`botAccess.who ${name}`, "");
@@ -141,7 +145,7 @@ export function BotPermissions({
   };
 
   const formatDateTime = (at: string) =>
-    new Date(at).toLocaleString(undefined, {
+    format.dateTime(at, {
       dateStyle: "medium",
       timeStyle: "short",
     });
@@ -160,7 +164,7 @@ export function BotPermissions({
       )}
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold">
-          {t("botPermissions.senders", { name })}
+          {t("botPermissions.senders", { name: called })}
         </h2>
         {data?.senders.length === 0 && (
           <p className="text-sm text-muted-foreground">

@@ -32,6 +32,8 @@ import { SuggestionSetting, suggests } from "./SuggestionSetting";
 import { HubAvatar } from "../components/HubAvatar";
 import { ClusterState } from "./ClusterState";
 import { useFormat, useT } from "../i18n";
+import { HELP, HelpLink } from "../lib/help";
+import { usePlatform } from "../lib/platform";
 import { message } from "../lib/message";
 import { useNames } from "../lib/names";
 import { NotIsolated, useUnisolated } from "./NotIsolated";
@@ -43,6 +45,7 @@ import { RestartDialog } from "./RestartDialog";
 import { StarButton } from "../components/StarButton";
 import { dayClock } from "../lib/dayClock";
 import { botStateWord, clock, stateOf } from "./state";
+import { BotBlocked } from "./BotBlocked";
 import type { Undoable } from "../components/Toast";
 
 // What holds the tab of a bot's own page that shows.
@@ -216,6 +219,8 @@ export function BotProfile({
   const format = useFormat();
   const words = useAIWords(core);
   const stars = useStars();
+  // Folders in a separate space are not this computer's to open.
+  const { botsApart } = usePlatform();
   const dropDrafts = useDropDraftsTo(name);
   const [asking, setAsking] = useState<
     "pause" | "stop-now" | "restart" | "delete"
@@ -313,6 +318,9 @@ export function BotProfile({
     <span className="flex items-center gap-1.5">
       <Dot kind={state.kind} />
       {botStateWord(state.kind, t)}
+      {(state.kind === "unresponsive" || state.kind === "failed") && (
+        <HelpLink place={HELP.botStuck} />
+      )}
     </span>
   );
   const startButton = admin && startable(bot) && !asked && (
@@ -339,6 +347,7 @@ export function BotProfile({
   );
   const notices = (
     <>
+      <BotBlocked state={state} harness={bot.harness} />
       {bot.garam && (
         <ClusterState core={core} org={bot.garam.org} id={bot.garam.id} />
       )}
@@ -427,7 +436,7 @@ export function BotProfile({
         <DeleteDialog
           bot={{ ...bot, name: called }}
           now={now}
-          openFolders={() => core.openBotFolders(name)}
+          openFolders={botsApart ? undefined : () => core.openBotFolders(name)}
           remove={async (withChat, permanent) => {
             // Asked before anything is deleted or stopped, so that a bot
             // that has to be kept stays as it was.

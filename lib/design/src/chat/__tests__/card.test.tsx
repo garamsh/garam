@@ -360,7 +360,11 @@ describe("how far allowing a send for good reaches", () => {
         { name: "text", value: "line\nhi\u{e0041} 👩\u200d💻 ❤\ufe0f" },
       ],
     });
-    screen.getByText("card.send.hidden");
+    const line = screen.getByText("card.send.hidden");
+    expect(
+      line.compareDocumentPosition(screen.getByText("card.send.to")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     const marks = [...container.querySelectorAll("[data-hidden-mark]")].map(
       (one) => one.textContent,
     );

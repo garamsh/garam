@@ -41,7 +41,7 @@ system's web view, with a TypeScript and React front end that uses
 The page's files are in folders by subject, one level deep, under
 `frontend/src/`: `core/` (what calls the Go core for more than one
 subject), `chat/`, `far/` (the bots of the owner's other PCs), `inbox/`,
-`cowork/`, `bots/`, `teams/`, `orgs/`,
+`cowork/`, `linux/` (the screens of the Linux bots work in on a Mac), `bots/`, `teams/`, `orgs/`,
 `settings/`, `skills/`, `store/`, `auth/` (the account and the engines'
 sign-ins), `computer/` (this PC, its daemon and the app's updates),
 `menu/`, `components/`, `lib/` and `testing/`. At the bottom is what
@@ -103,9 +103,11 @@ answered, or did not, no count of it or of who is in no team is given.
 Bots that could not be read are said, and the teams are drawn without
 their names. Teams whose parents lead back to them are drawn at the top,
 where they can be moved. Whether the dashboard or the list was chosen is
-kept on the PC. What a person is on is read from the tasks of the Inbox,
-which are those that name the viewer: no route reads an organization's
-tasks, so a person shown with none may still be doing some.
+kept on the PC. What a person is on is read from the viewer's list
+of tasks, which holds those that name them: a person shown with none may
+still be doing some. "Give a task" opens the window every task is made
+in, on the first of the team, its contact first, who may be given one,
+and else on the person themself.
 Who may change a team is the platform's answer, which the screen says
 where it refuses. The administration has no menu: its screens are Settings',
 and the requests of bots to register are answered in the Inbox's
@@ -115,7 +117,9 @@ A screen of an
 organization stays that organization's: choosing another changes the
 lower group and leaves the screen shown as it was, and a screen of
 another organization than the chosen one marks no row and keeps its list beside
-itself. Opening something from the person's own group chooses nothing.
+itself. The tasks screen alone follows the choice and opens the chosen
+organization's list, with the task that was open closed. Opening
+something from the person's own group chooses nothing.
 The app opens on Chat
 ([ADR-0430](./adr/0430-the-desktop-opens-on-chat-and-an-empty-pane-is-one-line-and-an-outlined-button-without-an-icon.md)).
 The chosen organization's home (`OrgHome.tsx`,
@@ -172,8 +176,8 @@ account and the current one, and binds them through
 `OrganizationService`
 ([desktop-hub.md](./desktop-hub.md) §Organizations,
 [ADR-0434](./adr/0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md));
-the list is read again after a sign-in and when the window gets the
-focus. The
+the list is read again after a sign-in, when the window gets the focus
+or is shown again, and when the list is opened. The
 column's switch reads and changes the current one through it, and
 nothing else does.
 
@@ -195,7 +199,11 @@ holds the bots of the owner's other PCs
 ([desktop-hub.md](./desktop-hub.md)): each is named by that PC where
 its row says whose chat it is, at the head of its chat and in the
 "runs on" column of Bots. Nothing of such a bot is changed or removed
-from here and its composer takes no files. What is said to one while
+from here and its composer takes no files. A conversation read at its
+end follows a new reply, and one read further up stays where it is and
+says a new reply came. A bot of this PC whose session keeps being
+refused for its adapter is said not to have started, with a retry and
+the help page. What is said to one while
 its PC is off is kept and sent once it is on, and can be taken back
 until then. Chat lists, under its row of the menu, those
 the owner has a conversation with, this PC's and every organization's
@@ -265,15 +273,24 @@ replies to it, which takes the mark off, and to a bot of this PC it
 keeps the original's body, automation and author, so an automation's
 allowed tools still hold.
 A message's menu makes a task from it
-([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)):
-the draft is kept on this PC until it is sent, and the task is drawn
-under the message as a card that opens the shared small window. A
-personal task names the message as its `origin` and is found by it
-again; an organization's gets none, since only this PC keeps the message,
-so this PC keeps the message and the page's ID, never a title, with what
-is unsent. A card in sight that the list does not read is read again as
-the screen polls: one the person may no longer open shows no title, one
-made a moment ago included.
+([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md))
+in the window every task is made in, the task screens' own, with the
+message's first line as its title and its words as its text. The window
+holds what was written while the chat is open. The task is drawn under
+the message as a card of its stage, title and assignee, read again as
+the screen polls, which opens the task's screen; one the person may not
+read says that alone. A task names the message as its `origin`, but for
+an organization's task made from a message only this PC keeps, which
+names none. A personal task is found again by its `origin`; for an
+organization's, this PC keeps the message and the task's ID, never a
+title, and one it could not keep is said.
+A page makes a task in the same window, from `/task`, from selected
+words and from a comment, with the page as a link and the place as the
+`origin`, `page/<page>` or `comment/<page>/<comment>`. The body holds a
+line that names the task by its ID alone, and "Tasks of this document"
+under it lists the tasks that link the page and that the reader is in.
+A line and a row open the task's screen; a line whose task the reader
+may not read says that alone. No body holds a question.
 An automation's form, on This computer and on a bot's profile, has "When a
 request comes in" beside its schedules
 ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)):
@@ -307,9 +324,10 @@ whoever gave it where it was given to them, and whoever has it where they
 gave it. A
 comment being written keeps the box at the foot when a question comes,
 which then takes its answer under its own buttons. The
-Inbox's row of the menu counts the tasks that are the person's turn and
-the held tasks and comments, read again as one is answered, moved or
-decided.
+Inbox's row of the menu and the head of its "your turn" say one number:
+garam's count of the lines that wait for the person, and the lines only
+this PC has. The menu says "+" where a part of it was not read, and it is
+read again every half minute and as a task or a row is changed here.
 Notifications holds what needs the person
 (the applications to register a bot that a bot asks to send, ADR-0335,
 grant requests, held mails, held tasks and comments), then the
@@ -415,11 +433,7 @@ A space's tasks reach the shared screens through one port of the core's,
 of one shape for both spaces: the personal tasks from this PC's pages, an
 organization's through the public API, each call ended within a bound
 time and answered with status 0 past it, when the call is cancelled, and
-a refusal with the status and code the server gave. A task asked for that
-got no answer may have been made, and its draft says so, kept as sent
-before the call goes. A page under the draft's page that was made as the
-draft says and that no line names is taken as its task, looked for as the
-page is opened and before it is sent again. A page search
+a refusal with the status and code the server gave. A page search
 leaves tasks out, and a listing without tasks leaves out the pages under
 them too. A task and a reply not yet sent, and the cards of a chat, are
 kept on this PC by organization, sealed as the personal Cowork's pages
@@ -1109,9 +1123,16 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
   command and guide with a "Check again" button, and offer no sign-in;
   the app installs nothing. The screen of a PC's first bot shows the
   same, and so does the Claude card of Settings > AI accounts.
-- Codex and opencode count as installed where every command a bot of
-  theirs runs is on the system's paths, `codex` and `codex-acp` or
-  `opencode`: a bot's workspace finds nothing else in the home folder.
+- Codex counts as installed where every command a bot of its runs is on
+  the system's paths, `codex` and `codex-acp`: a bot's workspace finds
+  none of them in the home folder. opencode is the system's `opencode`,
+  else the program its official installer puts at
+  `~/.opencode/bin/opencode` (bot ADR 0157), and the app asks that file
+  which models need no key. A link of the system's that leads out of the
+  home counts, since the daemon may be shown where it goes. Where a PC
+  has it only somewhere a bot cannot use, the app on Linux says where to
+  install it, and to install it again where what is at the installer's
+  place is refused.
   Claude Code is the system's `claude`, else the one its official
   installer links at `~/.local/bin/claude`, whether or not that folder
   is on the app's `PATH`; a bot reads that one file and cannot change
@@ -1221,6 +1242,13 @@ for the PC, and draws no choice while one kind is all there is.
   ([ADR-0366](./adr/0366-a-bot-works-a-browser-a-phone-or-a-desktop-through-one-versioned-set-of-screen-tools-and-this-desktop-is-a-target-its-owner-turns-on-with-a-visible-stop.md);
   [screen-targets.md](./screen-targets.md) holds the confirmation, the
   indicator and the stop key).
+
+  **The engines there are their makers' files, which the daemon is to
+  fetch when the person asks**
+  ([ADR-0502](./adr/0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md)).
+  The list of them and the code that fetches by it are in garam-bot
+  (`bot/internal/engines/`); the daemon does not do it yet. A Linux PC
+  keeps the engines the person installs.
 
 ## Where a bot lives
 
@@ -1573,8 +1601,9 @@ update
 ([ADR-0376](./adr/0376-each-release-tag-publishes-signed-apt-dnf-and-pacman-repositories-under-garam-on-the-release-storage-built-from-what-they-list-and-checked-before-they-are-signed.md)).
 `tooling/repo-publish.sh` is authoritative for what each holds.
 
-- The package depends on GTK 4, WebKitGTK 6.0 and libsoup 3, among what
-  `packaging/nfpm.yaml` lists.
+- The package depends on GTK 4, WebKitGTK 6.0, libsoup 3 and the
+  `sqlite3` program, without which the daemon cannot remove a deleted
+  chat from opencode's database, among what `packaging/nfpm.yaml` lists.
 - It recommends Noto's CJK fonts, an optdepend on Arch, as its other
   recommendations are. The app ships pdf.js's CMaps and no CJK font, so a
   PDF that embeds none of its Chinese, Japanese or Korean letters is
@@ -1655,9 +1684,12 @@ developer-mode on|off` under a polkit action of its own, which asks
   daemon again after the restart and says so where it still runs in
   developer mode because `daemon.env` gives the flag.
 - A web page opens a seat request with
-  `garam://inbox/seat/<organization>/<request id>`, which the packages
-  register. The app shows the Inbox, with the request selected where it
-  is one that waits for the person, and does nothing else; an address
+  `garam://inbox/seat/<organization>/<request id>`, and the person's own
+  Slack account with `garam://settings/slack/<organization>`
+  ([ADR-0489](./adr/0489-a-web-page-opens-the-slack-row-of-the-desktops-settings-by-a-second-garam-address-that-only-moves-the-screen.md)).
+  The packages register the scheme. The app shows the Inbox, with the
+  request selected where it is one that waits for the person, or
+  Settings, Connectors, at that row, and does nothing else; an address
   of another shape does nothing. It
   waits while a sign-in, a new bot or the first bot's screen is up, a
   dialog is open, a typed field holds its text or the caret is in an
@@ -1707,6 +1739,16 @@ developer-mode on|off` under a polkit action of its own, which asks
   with `garam-desktop/packaging/notarize`, whose API key never reaches
   GitHub, while the job waits, staples the ticket and requires that
   Gatekeeper is on and reads the image and the app as notarized.
+- **garam's programs run from a disk of their release's**
+  ([ADR-0501](./adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)).
+  The release builds the daemon, its adapters, `sluice` and the bridge
+  for arm64 into one read-only dm-verity image, and signs
+  `linux-programs.json`, which names its size, SHA-256 and root hash;
+  `packaging/linux-system/README.md` §garam's programs is authoritative
+  for both. Built: the image, its list, the Linux's opening of it, the
+  service that runs `sluice` from it as a Linux PC runs one, and the
+  code that holds the image to its list (`lib/versions`). Not built:
+  the app fetching it, the holder attaching it, and an update.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as
@@ -1716,6 +1758,23 @@ developer-mode on|off` under a polkit action of its own, which asks
   with it. The way out is the person's choice to sign in again, which is
   taken of such a disk alone and puts it aside for a new one. A disk put
   aside is removed by the person alone.
+- **A filling disk stops the bots before it stops their Linux**
+  (ADR-0477). The program that holds the Linux watches the room of the
+  Mac's disk and tells the daemon in it. Below 10 GiB the daemon starts
+  no command. Below 5 GiB it holds every bot stopped, and the Linux and
+  its daemon stay up, so the bots are still listed. Below 2 GiB the
+  Linux is ended in order. What was stopped starts by itself once more
+  than 10 GiB is free, and a bot its person stopped stays stopped. A
+  mark beside the disks keeps which of the two is stopped, across a
+  restart of the app or the Mac. A new start of the daemon may assign
+  its bots for the moment before the room is told to it.
+- **The disk of the work is made larger and never smaller**
+  (ADR-0477). The person picks one of the sizes offered, each larger
+  than the disk and no larger than the room free on the Mac. The app
+  ends the Linux, lengthens the file in one step and starts the Linux,
+  which grows its file system as it mounts the disk. An app or a Mac
+  that goes off between leaves a disk that is whole at either size. A
+  disk the Linux has yet to make is not lengthened.
 - **Removing all of that Linux removes the bots first.** A mark is kept
   before anything is removed, and until the removal ended the app sets
   nothing up and the holder starts nothing. The person's bots are deleted
@@ -1767,6 +1826,17 @@ developer-mode on|off` under a polkit action of its own, which asks
   and an app that is opened meanwhile waits for it to be gone before it
   opens another, showing the Linux as starting. A setup that is cancelled
   or an app that quits while a holder is being opened has that holder end.
+- **One value says where bots work.** The page hides what is of this
+  PC's own daemon (its start, its update, the notice of one that went
+  back, the isolation switch of an earlier version and the opening of a
+  bot's folders) where bots work in a space apart, and never by the
+  operating system. A Mac that can hold the Linux and holds none is set
+  up where the first bot is named and where bots are listed, and in
+  Settings, where the start at log-in, the sign-ins put aside and the
+  removal of everything are too. A download goes on as the person moves
+  between screens. A removal cut short goes on at the app's next start,
+  and while one runs its screens offer nothing else, or try again what
+  it left.
 - **Decided, not built:** macOS has a signed and notarized app in a disk
   image, which updates itself, and Windows an MSIX package in the
   Microsoft Store, which updates it. Neither carries the Linux bots work
@@ -1821,6 +1891,10 @@ account's places and bots are is the platform's.
   services, which no test calls.
 
 ## Decisions this rests on
+
+- [ADR-0501](./adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)
+  — accepted, not built: on macOS garam's programs run from a verified
+  read-only disk of their release's
 
 - [ADR-0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)
   — accepted: the sources of garam's Linux are published beside it

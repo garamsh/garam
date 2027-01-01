@@ -88,6 +88,23 @@ func (c *Client) OrgWorkGive(ctx context.Context, org, id, errand, bot, over str
 	return titled(ctx, api, org, t), err
 }
 
+// OrgWorkTakeBack takes an organization's task back from the person's
+// bot, which ends its errand.
+func (c *Client) OrgWorkTakeBack(ctx context.Context, org, id string) error {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return err
+	}
+	resp, err := api.TakeTaskFromMyBotWithResponse(ctx, org, id)
+	if err != nil {
+		return errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	if resp.StatusCode() != http.StatusNoContent {
+		return refusedTask(resp.HTTPResponse, resp.Body)
+	}
+	return nil
+}
+
 // OrgWorkShare lets the assignee of an organization's task edit one page
 // it links (ADR-0475 decision 14). The share is Cowork's own, with the
 // page alone, and the shares the page has stay as they are. One who

@@ -6,8 +6,7 @@ import {
   AlertDialogTitle,
 } from "@garam/design/ui/alert-dialog";
 import { Button } from "@garam/design/ui/button";
-import { Input } from "@garam/design/ui/input";
-import { type FormEvent, useState } from "react";
+import { useState } from "react";
 
 import { useT } from "../i18n";
 import { message } from "../lib/message";
@@ -17,8 +16,6 @@ import {
   RegistrationState,
   WithheldKind,
 } from "../core/registeredBots";
-import { useRead } from "../lib/useRead";
-import { WorkspaceKindChoice } from "./WorkspaceKindChoice";
 
 export const stateWord = (state: RegistrationState) =>
   state === RegistrationState.StateRequested
@@ -162,136 +159,5 @@ export function RegistrationCard({
         </AlertDialog>
       )}
     </section>
-  );
-}
-
-// The bots of this PC the owner may offer: not the ones a registration
-// made.
-const ownBots = (
-  bots: { name: string }[] | null | undefined,
-  taken: string[] = [],
-) => (bots ?? []).map((b) => b.name).filter((name) => !taken.includes(name));
-
-function BotSelect({
-  value,
-  names,
-  change,
-}: {
-  value: string;
-  names: string[];
-  change: (name: string) => void;
-}) {
-  return (
-    <select
-      value={value}
-      onChange={(event) => change(event.target.value)}
-      className="h-9 rounded-md border bg-background px-2 text-sm"
-    >
-      {names.map((name) => (
-        <option key={name} value={name}>
-          {name}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-// Offers one of the owner's bots to the organization, under a name the
-// organization will list it by. bot fixes the bot offered, as a bot's
-// profile asks; without it the owner picks one.
-export function OfferForm({
-  core,
-  org,
-  taken,
-  bot,
-  close,
-  sent,
-}: {
-  core: Core;
-  org: { id: string; name: string };
-  // Bots that registrations made: not the owner's to offer.
-  taken: string[];
-  bot?: string;
-  close: () => void;
-  sent: (registration: Registration) => void;
-}) {
-  const t = useT();
-  const listing = useRead(core.listBots);
-  const mine = bot ? [bot] : ownBots(listing.data?.bots, taken);
-  const [picked, setPicked] = useState("");
-  const [name, setName] = useState<string>();
-  const [kind, setKind] = useState("");
-  const [working, setWorking] = useState(false);
-  const [failure, setFailure] = useState<string>();
-  const chosen = picked || mine[0] || "";
-  const called = name ?? chosen;
-  const send = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!chosen || !called.trim()) return;
-    setWorking(true);
-    setFailure(undefined);
-    try {
-      const soul = (await core.readBot(chosen)).settings.definition.soul;
-      sent(await core.offerBot(org.id, called.trim(), soul, kind));
-    } catch (error) {
-      setFailure(t("offer.failed", { reason: message(error, t) }));
-      setWorking(false);
-    }
-  };
-  return (
-    <form
-      onSubmit={send}
-      className={bot ? "flex flex-col gap-3" : "flex max-w-xl flex-col gap-4"}
-    >
-      {!bot && (
-        <h1 className="text-xl font-bold">
-          {t("offer.title", { organization: org.name })}
-        </h1>
-      )}
-      {!bot && listing.data && mine.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("offer.noBot")}</p>
-      ) : (
-        <>
-          {!bot && (
-            <label className="flex flex-col gap-1 text-sm">
-              {t("offer.bot")}
-              <BotSelect
-                value={chosen}
-                names={mine}
-                change={(next) => {
-                  setPicked(next);
-                  setName(undefined);
-                }}
-              />
-            </label>
-          )}
-          <label className="flex flex-col gap-1 text-sm">
-            {t("offer.name")}
-            <Input
-              value={called}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
-          <WorkspaceKindChoice core={core} value={kind} change={setKind} />
-        </>
-      )}
-      <div className="flex gap-2">
-        <Button
-          type="submit"
-          size="sm"
-          disabled={working || !chosen || !called.trim()}
-        >
-          {t("offer.send")}
-        </Button>
-        <Button type="button" variant="outline" size="sm" onClick={close}>
-          {t("orgBots.cancel")}
-        </Button>
-      </div>
-      {failure && (
-        <p role="alert" className="text-xs text-danger">
-          {failure}
-        </p>
-      )}
-    </form>
   );
 }

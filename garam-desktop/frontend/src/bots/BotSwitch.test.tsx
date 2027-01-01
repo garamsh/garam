@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -140,4 +141,20 @@ test("says garam does not hold a bot it holds none for", async () => {
 
   await screen.findByText("garam doesn’t hold this bot yet.");
   expect(screen.queryByRole("switch")).toBeNull();
+});
+
+test("says nothing of a switch with nobody signed in", async () => {
+  const botSwitch = vi.fn(async () => ({
+    declared: false,
+    on: false,
+    signedOut: true,
+  }));
+  const { container } = render(
+    <BotSwitch core={{ botSwitch, setBotOn: vi.fn() }} bot="ada" />,
+  );
+
+  await act(async () => {
+    await botSwitch.mock.results[0]?.value;
+  });
+  expect(container.textContent).toBe("");
 });

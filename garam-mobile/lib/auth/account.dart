@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../deletion/deletion_port.dart';
+import '../inbox/mail_marks.dart';
 import '../sign_ins/closed_changes.dart';
 import '../sign_ins/sessions_port.dart';
 import '../sign_ins/ways_port.dart';
@@ -66,6 +67,7 @@ class Account extends ChangeNotifier implements WaysPort {
     this.forgetDevice,
     this.sessionChanged,
     this.closedChanges = const ClosedChanges(),
+    this.mailMarks = const MailMarks(),
   }) : endpoint = _origin(endpoint),
        _http = http ?? HttpClient();
 
@@ -73,6 +75,9 @@ class Account extends ChangeNotifier implements WaysPort {
   final Uri endpoint;
   final TokenVault vault;
   final ClosedChanges closedChanges;
+
+  /// What was done with organizations' mail, gone at a sign-out.
+  final MailMarks mailMarks;
   final DeviceKey key;
   final IdentityProviders identity;
   final DateTime Function() now;
@@ -1277,7 +1282,7 @@ class Account extends ChangeNotifier implements WaysPort {
   @override
   Future<void> openOrganization(String slug, OrganizationPage page) async {
     await launchUrl(
-      endpoint.replace(pathSegments: ['console', 'orgs', slug, page.name]),
+      endpoint.replace(pathSegments: ['console', 'orgs', slug, ...page.path]),
       mode: LaunchMode.externalApplication,
     );
   }
@@ -1297,6 +1302,11 @@ class Account extends ChangeNotifier implements WaysPort {
     return _inTurn(() async {
       await vault.clear();
       await key.delete();
+      try {
+        await mailMarks.clear();
+      } catch (error) {
+        debugPrint('mail marks not cleared: ${error.runtimeType}');
+      }
     });
   }
 

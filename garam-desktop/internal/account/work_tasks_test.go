@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"net/http/httptest"
+	"net/url"
+	"strconv"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,6 +30,8 @@ const newTask = "7b0c6c1e-2f63-4a55-9a3d-4c2f9c6b1a10"
 type workAPI struct {
 	signIn shopAPI
 	asked  []string
+	// queried is the queries of the lists of acme's tasks.
+	queried []url.Values
 	// endless answers a next page of the questions every time.
 	endless bool
 	// assignee, where given, is the assignee of task "a" in the list.
@@ -40,6 +44,10 @@ type workAPI struct {
 	// none answers the lists of every organization as ones that read
 	// none, cove being moved.
 	none bool
+}
+
+func apiPerson(name string) map[string]any {
+	return map[string]any{"grn": "grn:user:" + name, "name": name}
 }
 
 func workTask(id string) map[string]any {
@@ -56,7 +64,12 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body, _ := io.ReadAll(r.Body)
-	a.asked = append(a.asked, strings.TrimSpace(r.Method+" "+path+" "+string(body)))
+	asked := path
+	// What a DELETE is over is in its query.
+	if r.Method == http.MethodDelete && r.URL.RawQuery != "" {
+		asked += "?" + r.URL.RawQuery
+	}
+	a.asked = append(a.asked, strings.TrimSpace(r.Method+" "+asked+" "+string(body)))
 	answer := func(status int, out any) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
@@ -122,8 +135,20 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(http.StatusOK, workTask("t"))
 	case path == "/v1/orgs/acme/tasks/t" && r.Method == http.MethodPatch:
 		answer(http.StatusOK, workTask("t"))
+	case path == "/v1/orgs/acme/tasks/t/links" && r.Method == http.MethodDelete:
+		answer(http.StatusOK, workTask("t"))
+	case path == "/v1/orgs/acme/tasks/t/comments/"+newTask && r.Method == http.MethodPatch:
+		answer(http.StatusOK, comment(newTask))
+	case path == "/v1/orgs/acme/tasks/t/comments/"+newTask && r.Method == http.MethodDelete:
+		w.WriteHeader(http.StatusNoContent)
+	case path == "/v1/orgs/acme/tasks/t/errand" && r.Method == http.MethodDelete:
+		w.WriteHeader(http.StatusNoContent)
 	case path == "/v1/orgs/acme/tasks/t/moves" && r.Method == http.MethodGet:
-		answer(http.StatusOK, map[string]any{"moves": []any{move("m2"), move("m1")}})
+		out := map[string]any{"moves": []any{move("m1")}}
+		if first || a.endless {
+			out["moves"], out["nextPageToken"] = []any{move("m2")}, "m2"
+		}
+		answer(http.StatusOK, out)
 	case path == "/v1/orgs/acme/tasks/t/questions":
 		id := map[bool]string{true: "q", false: "q2"}[first]
 		question := map[string]any{"id": id, "text": "Which?",
@@ -147,6 +172,17 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/v1/orgs/acme/links/preview":
 		answer(http.StatusOK, map[string]any{"previews": []any{
 			map[string]any{"link": "page:acme/d", "state": "read", "kind": "page", "title": "Draft"}}})
+	case path == "/v1/orgs/acme/tasks" && r.Method == http.MethodGet:
+		a.queried = append(a.queried, r.URL.Query())
+		out := map[string]any{"tasks": []any{workTask("b")}}
+		if first {
+			one := workTask("a")
+			if a.assignee != "" {
+				one["assignee"] = map[string]any{"id": a.assignee, "name": "Me", "bot": false}
+			}
+			out["tasks"], out["nextPageToken"] = []any{one}, "a"
+		}
+		answer(http.StatusOK, out)
 	case path == "/v1/orgs/acme/tasks" && r.Method == http.MethodPost:
 		out := workTask("n")
 		if a.unshared {
@@ -281,7 +317,7 @@ func TestOrgWorkWrites_SendWhatTheyAreGiven(t *testing.T) {
 	c := api.client(t)
 
 	_, err := c.OrgWorkCreate(t.Context(), "acme", worktask.Draft{
-		ID: newTask, Title: "Plans", Links: []string{"page:acme/d"},
+		ID: newTask, Title: "Plans", Links: []string{"page:acme/d"}, Origin: "chat/m7",
 		Ask: &worktask.Ask{Text: "Which?", Buttons: []worktask.Button{{Label: "a", Kind: "default"}}},
 	})
 	require.NoError(t, err)
@@ -289,7 +325,7 @@ func TestOrgWorkWrites_SendWhatTheyAreGiven(t *testing.T) {
 	_, moved := c.OrgWorkMove(t.Context(), "acme", "t", worktask.MoveDraft{Move: "done", Over: "m1"})
 
 	require.Len(t, api.asked, 3)
-	assert.JSONEq(t, `{"id":"`+newTask+`","title":"Plans","links":["page:acme/d"],`+
+	assert.JSONEq(t, `{"id":"`+newTask+`","title":"Plans","links":["page:acme/d"],"origin":"chat/m7",`+
 		`"ask":{"text":"Which?","buttons":[{"label":"a","kind":"default"}]}}`,
 		strings.TrimPrefix(api.asked[0], "POST /v1/orgs/acme/tasks "))
 	assert.JSONEq(t, `{"id":"`+newTask+`","body":"seen"}`,
@@ -446,6 +482,7 @@ func TestOrgWorkTask_SaysThereAreMoreQuestionsThanItRead(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.True(t, got.MoreQuestions)
+	assert.True(t, got.MoreMoves)
 }
 
 func TestOrgWorkCreate_AnswersWhatTheAssigneeCannotRead(t *testing.T) {
@@ -475,4 +512,77 @@ func TestOrgLists_NameAnOrganizationBeingMovedWhereNoneWasRead(t *testing.T) {
 
 	_, err = c.OrgWorkList(t.Context(), "dune", false)
 	require.Error(t, err)
+}
+
+func TestOrgWorkChanges_SendWhatTheyAreGiven(t *testing.T) {
+	api := &workAPI{}
+	c := api.client(t)
+	title := "choose"
+
+	_, err := c.OrgWorkChange(t.Context(), "acme", "t", &title, nil, 3)
+	require.NoError(t, err)
+	_, err = c.OrgWorkUnlink(t.Context(), "acme", "t", "page:acme/d", 4)
+	require.NoError(t, err)
+	require.NoError(t, c.OrgWorkEditComment(t.Context(), "acme", "t", newTask, "read"))
+	require.NoError(t, c.OrgWorkDeleteComment(t.Context(), "acme", "t", newTask))
+
+	require.Len(t, api.asked, 4)
+	// The words that did not change are not sent, so they stay.
+	assert.Equal(t, `PATCH /v1/orgs/acme/tasks/t {"title":"choose","version":3}`, api.asked[0])
+	assert.True(t, strings.HasPrefix(api.asked[1], "DELETE /v1/orgs/acme/tasks/t/links?"), api.asked[1])
+	assert.Contains(t, api.asked[1], "version=4")
+	assert.Equal(t, `PATCH /v1/orgs/acme/tasks/t/comments/`+newTask+` {"body":"read"}`, api.asked[2])
+	assert.True(t, strings.HasPrefix(api.asked[3], "DELETE /v1/orgs/acme/tasks/t/comments/"+newTask), api.asked[3])
+}
+
+func TestOrgWorkTakeBack_EndsTheErrandOfTheTask(t *testing.T) {
+	api := &workAPI{}
+
+	require.NoError(t, api.client(t).OrgWorkTakeBack(t.Context(), "acme", "t"))
+
+	assert.Equal(t, []string{"DELETE /v1/orgs/acme/tasks/t/errand"}, api.asked)
+}
+
+func TestOrgWorkLinking_AsksByThePagesLinkAndReadsEveryPage(t *testing.T) {
+	api := &workAPI{}
+	client := api.client(t)
+	me, err := client.Person()
+	require.NoError(t, err)
+	api.assignee = me
+
+	got, err := client.OrgWorkLinking(t.Context(), "acme", "d")
+
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.True(t, got[0].Mine)
+	assert.False(t, got[1].Mine)
+	require.Len(t, api.queried, 2)
+	assert.Equal(t, "grn:acme/iam/document/d", api.queried[0].Get("link"))
+	assert.Empty(t, api.queried[0]["id"])
+}
+
+func TestOrgWorkByIDs_AsksAHundredAtATime(t *testing.T) {
+	api := &workAPI{}
+	client := api.client(t)
+	ids := make([]string, 101)
+	for i := range ids {
+		ids[i] = strconv.Itoa(i)
+	}
+
+	_, err := client.OrgWorkByIDs(t.Context(), "acme", ids)
+
+	require.NoError(t, err)
+	require.Len(t, api.queried, 4, "two lists of two pages")
+	assert.Len(t, api.queried[0]["id"], 100)
+	assert.Equal(t, []string{"100"}, api.queried[2]["id"])
+}
+
+func TestOrgWorkLinking_SaysAnOrganizationIsBeingMoved(t *testing.T) {
+	client := (&workAPI{}).client(t)
+
+	_, err := client.OrgWorkLinking(t.Context(), "cove", "d")
+
+	require.Error(t, err)
+	code, _, _ := errorx.CodeOf(err)
+	assert.Equal(t, "cowork.tasks_moving", code)
 }

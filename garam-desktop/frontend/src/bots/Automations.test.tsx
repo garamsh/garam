@@ -500,17 +500,17 @@ test("is in Korean, and calls a request from outside 외부 요청", async () =>
 });
 
 test.each([
-  ["en", [1], "Monday 9:00 AM"],
-  ["en", [1, 2, 3, 4, 5], "Weekdays 9:00 AM"],
-  ["en", [0, 6], "Weekends 9:00 AM"],
-  ["en", [0, 1, 2, 3, 4, 5, 6], "Daily 9:00 AM"],
-  ["en", [3, 1], "Mon, Wed 9:00 AM"],
-  ["en", [1, 2, 3, 4, 6], "Mon, Tue, Wed, Thu, Sat 9:00 AM"],
-  ["ko", [1], "월요일 오전 9:00"],
-  ["ko", [1, 2, 3, 4, 5], "평일 오전 9:00"],
-  ["ko", [0, 6], "주말 오전 9:00"],
-  ["ko", [0, 1, 2, 3, 4, 5, 6], "매일 오전 9:00"],
-  ["ko", [1, 3], "월, 수 오전 9:00"],
+  ["en", [1], "Monday 09:00"],
+  ["en", [1, 2, 3, 4, 5], "Weekdays 09:00"],
+  ["en", [0, 6], "Weekends 09:00"],
+  ["en", [0, 1, 2, 3, 4, 5, 6], "Daily 09:00"],
+  ["en", [3, 1], "Mon, Wed 09:00"],
+  ["en", [1, 2, 3, 4, 6], "Mon, Tue, Wed, Thu, Sat 09:00"],
+  ["ko", [1], "월요일 09:00"],
+  ["ko", [1, 2, 3, 4, 5], "평일 09:00"],
+  ["ko", [0, 6], "주말 09:00"],
+  ["ko", [0, 1, 2, 3, 4, 5, 6], "매일 09:00"],
+  ["ko", [1, 3], "월, 수 09:00"],
 ] as const)("says in %s the days %j as %s", async (language, days, words) => {
   localStorage.setItem("garam-desktop:language", language);
   const one = {

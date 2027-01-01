@@ -5,6 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../auth/lock_port.dart';
+import '../cards/card_screen.dart';
+import '../cards/cards_port.dart';
+import '../cowork/page_body.dart';
+import '../inbox/mail_screen.dart';
+import '../deletion/deletion_port.dart';
+import '../inbox/company_screen.dart';
 import '../api/gaps.dart';
 import '../chat/chat_list_screen.dart';
 import '../chat/chat_screen.dart';
@@ -12,6 +18,7 @@ import '../comments/comment_screen.dart';
 import '../comments/comments_port.dart';
 import '../cowork/cowork_port.dart';
 import '../cowork/cowork_screen.dart';
+import '../cowork/link_sheet.dart';
 import '../design/measures.dart';
 import '../devices/devices_port.dart';
 import '../devices/link_port.dart';
@@ -20,12 +27,17 @@ import '../devices/link_start_screen.dart';
 import '../home/home_screen.dart';
 import '../home/line_sheet.dart';
 import '../home/send_screen.dart';
+import '../host/bot_look.dart';
 import '../host/host_port.dart';
 import '../inbox/inbox_port.dart';
 import '../inbox/inbox_sections.dart';
 import '../inbox/line_actions.dart';
 import '../cowork/page_screen.dart';
 import '../l10n/app_localizations.dart';
+import '../messages/draft.dart';
+import '../messages/messages_port.dart';
+import '../messages/talk_screen.dart';
+import '../messages/write_screen.dart';
 import '../seats/seat_rows.dart';
 import '../seats/seat_screen.dart';
 import '../seats/seats_port.dart';
@@ -62,7 +74,9 @@ class TabShell extends StatefulWidget {
     this.tasks,
     this.inbox,
     this.comments,
+    this.cards,
     this.seats,
+    this.messages,
   });
 
   final HostPort host;
@@ -74,7 +88,9 @@ class TabShell extends StatefulWidget {
   final TasksPort? tasks;
   final InboxPort? inbox;
   final CommentsPort? comments;
+  final CardsPort? cards;
   final SeatsPort? seats;
+  final MessagesPort? messages;
   final AppTab startTab;
   final DateTime Function() now;
 
@@ -115,6 +131,15 @@ class _TabShellState extends State<TabShell> {
   SeatWaits? _seats;
   var _seatsUnread = false;
 
+  /// Whether this garam has messages. One that could not be told
+  /// leaves what was known.
+  var _canMessage = false;
+
+  /// What is being written, kept while the app runs: the new message,
+  /// and the replies by organization and whom they are to.
+  final _writing = MessageDraft();
+  final _replies = <(String, String), MessageDraft>{};
+
   /// What is said where something asked of a line did not go.
   String? _problem;
   StreamSubscription<Home>? _unlinked;
@@ -145,6 +170,7 @@ class _TabShellState extends State<TabShell> {
     );
     unawaited(_readChanges());
     unawaited(_readOrgs());
+    unawaited(_readMessages());
     final link = widget.link;
     if (link == null) return;
     _unlinked = _homes.listen((home) {
@@ -246,6 +272,10 @@ class _TabShellState extends State<TabShell> {
     _resumes?.dispose();
     unawaited(_unlinked?.cancel());
     unawaited(_orgReading?.cancel());
+    _writing.dispose();
+    for (final draft in _replies.values) {
+      draft.dispose();
+    }
     for (final scroll in _scrolls.values) {
       scroll.dispose();
     }
@@ -257,7 +287,43 @@ class _TabShellState extends State<TabShell> {
     unawaited(widget.tasks?.refresh());
     unawaited(widget.inbox?.refresh());
     unawaited(_readOrgs());
+    unawaited(_readMessages());
   }
+
+  Future<void> _readMessages() async {
+    final reachable = await widget.messages?.reachable();
+    if (reachable != null && mounted) {
+      setState(() => _canMessage = reachable);
+    }
+  }
+
+  Widget _talkScreen(
+    MessagesPort messages,
+    String org,
+    String orgName,
+    String other,
+  ) => TalkScreen(
+    messages: messages,
+    org: org,
+    orgName: orgName,
+    other: other,
+    draft: _replies.putIfAbsent((org, other), MessageDraft.new),
+    now: widget.now,
+  );
+
+  void _write(MessagesPort messages) => _push(
+    WriteScreen(
+      messages: messages,
+      draft: _writing,
+      onSent: (context, to) => unawaited(
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => _talkScreen(messages, to.org, to.orgName, to.id),
+          ),
+        ),
+      ),
+    ),
+  );
 
   /// Organizations that cannot be read leave those already known.
   Future<void> _readOrgs() async {
@@ -329,14 +395,14 @@ class _TabShellState extends State<TabShell> {
         if (task.inTurn) task,
     ];
     if (org == null) {
-      return homeCount(home, withSeats(_inboxList, _waits), mine, widget.now());
+      return homeCount(home, withSeats(_inboxList, _waits), mine);
     }
     try {
       final inbox = await widget.inbox?.watch(org: org.slug).first;
       return turnCount(0, withSeats(inbox, _waits, org: org.slug), [
         for (final task in mine)
           if (task.org == org.slug) task,
-      ], widget.now());
+      ]);
     } on Exception catch (error) {
       debugPrint('count unread: ${error.runtimeType}');
       return null;
@@ -478,8 +544,13 @@ class _TabShellState extends State<TabShell> {
     final link => () => _openLink(link),
   };
 
-  /// What opens a line of the Inbox, which marks its rows read.
+  /// What opens a line of the Inbox, which marks its rows read. One
+  /// that ended with nothing here to open is still read by pressing it.
   VoidCallback? _openLine(InboxLine line) {
+    Future<void> read() async => await widget.inbox?.markRead([
+      for (final row in line.rows)
+        if (!row.read) row.id,
+    ]);
     final VoidCallback open;
     final tasks = widget.tasks;
     if (seatOf(line, _waits) case final wait? when widget.seats != null) {
@@ -500,19 +571,85 @@ class _TabShellState extends State<TabShell> {
       );
     } else if (taskOf(line) case final task? when tasks != null) {
       open = () => _push(_taskScreen(tasks, task));
+    } else if (cardOf(line) case final card? when widget.cards != null) {
+      open = () => _push(_cardScreen(line, card, widget.cards!));
+    } else if (messageOf(line) case final talk? when widget.messages != null) {
+      open = () => _push(
+        _talkScreen(widget.messages!, talk.org, talk.orgName, talk.other),
+      );
+    } else if (line.head.mail case final mail?) {
+      open = () => _push(_mailScreen(line.head, mail));
+    } else if (line.head.what == InboxWhat.company) {
+      open = () => _push(
+        CompanyScreen(
+          line: line,
+          inbox: widget.inbox!,
+          onOpenData: (org) => widget.session.openOrganization(
+            org,
+            OrganizationPage.companyData,
+          ),
+          now: widget.now,
+        ),
+      );
+    } else if (line.rows.any((row) => row.ended && !row.read)) {
+      // No screen closes after this, so the list is read again here.
+      return () => unawaited(read().then((_) => widget.inbox?.refresh()));
     } else {
       return null;
     }
     return () {
-      unawaited(
-        widget.inbox?.markRead([
-          for (final row in line.rows)
-            if (!row.read) row.id,
-        ]),
-      );
+      unawaited(read());
       open();
     };
   }
+
+  Widget _cardScreen(
+    InboxLine line,
+    ({String org, String orgName, String bot, String card}) card,
+    CardsPort cards,
+  ) => CardScreen(
+    cards: cards,
+    org: card.org,
+    orgName: card.orgName,
+    bot: card.bot,
+    card: card.card,
+    name: line.head.from?.name ?? '',
+    look: line.head.from?.look ?? const BotLook(BotColor.indigo),
+    now: widget.now,
+    onOpenTask: switch (widget.tasks) {
+      final tasks? => (context, task) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => _taskScreen(tasks, (org: card.org, id: task)),
+        ),
+      ),
+      null => null,
+    },
+  );
+
+  Widget _mailScreen(InboxRow row, OrgMail mail) => MailScreen(
+    mail: mail,
+    orgName: row.orgName ?? '',
+    at: row.at,
+    now: widget.now,
+    onLink: (context, address) async {
+      switch (readLink(address)) {
+        case PageTarget(:final id):
+          await Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => PageScreen(
+                port: widget.cowork,
+                org: CoworkOrg(slug: row.org!, name: row.orgName!),
+                id: id,
+                now: widget.now,
+              ),
+            ),
+          );
+        case WebTarget(:final url):
+          await askToOpen(context, url, openInBrowser);
+        case null:
+      }
+    },
+  );
 
   Widget _commentScreen(
     InboxLine line,
@@ -596,7 +733,7 @@ class _TabShellState extends State<TabShell> {
         ? const <TaskSummary>[]
         : _taskList?.open.where((task) => task.inTurn).toList();
     final news = withSeats(
-      widget.inbox == null ? const InboxList() : _inboxList,
+      widget.inbox == null ? const InboxList(counted: false) : _inboxList,
       _waits,
     );
     return StreamBuilder<ChatList>(
@@ -651,6 +788,10 @@ class _TabShellState extends State<TabShell> {
                         onOpenTasks: switch (widget.tasks) {
                           final tasks? => () => _openTasks(tasks),
                           null => null,
+                        },
+                        onWrite: switch (widget.messages) {
+                          final port? when _canMessage => () => _write(port),
+                          _ => null,
                         },
                         onOpenTask: switch (widget.tasks) {
                           final tasks? => (task) => _openMine(tasks, task),
@@ -712,7 +853,7 @@ class _TabShellState extends State<TabShell> {
                 selected: _tab,
                 onChoose: _choose,
                 inset: _inset(context),
-                waiting: homeCount(home, news, mine, widget.now()) ?? 0,
+                waiting: homeCount(home, news, mine) ?? 0,
               ),
             ),
           ),

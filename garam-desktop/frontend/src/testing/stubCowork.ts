@@ -444,6 +444,7 @@ export function fakeCowork(
           (a.todo?.due || "9999").localeCompare(b.todo?.due || "9999"),
         ),
     people: async () => coworkPeople,
+    taskPeople: async () => coworkPeople,
     rooms: new Map<
       string,
       { members: string[]; messages: RoomMessage[]; meetings: Meeting[] }

@@ -259,6 +259,77 @@ describe("InboxScreen", () => {
     expect(pane().queryByRole("textbox")).toBeNull();
   });
 
+  it("keeps a question that ended unseen in place while it is open", async () => {
+    let rows = [
+      {
+        ...question,
+        read: false,
+        outcome: { at: "2026-12-28T14:33:00Z", takenBack: true },
+      },
+      row({ id: "n", link: "n", title: "Other news" }),
+    ];
+    const port = show(rows, {
+      read: vi.fn(async (query) => (query.done ? read() : read({ rows }))),
+      mark: vi.fn(async (ids: readonly string[]) => {
+        rows = rows.map((one) =>
+          ids.includes(one.id) ? { ...one, read: true } : one,
+        );
+      }),
+    });
+    await userEvent.click(await line(/Two minutes/));
+    expect(port.mark).toHaveBeenCalledWith([question.id], { read: true });
+    await act(async () => {});
+    expect(await line(/Two minutes/)).toBeInTheDocument();
+    await userEvent.click(await line(/Other news/));
+    expect(screen.queryByRole("button", { name: /Two minutes/ })).toBeNull();
+    await userEvent.click(await line(/arrivals.done/));
+    expect(await line(/Two minutes/)).toBeInTheDocument();
+  });
+
+  it("says what came where a piece of news of a thing has no words", async () => {
+    show([
+      row({ id: "a", link: "task", what: "assign", line: "" }),
+      row({
+        id: "c",
+        link: "task#comment=1",
+        what: "comment",
+        line: "Six of us.",
+        at: "2026-12-28T15:00:00Z",
+      }),
+    ]);
+    await userEvent.click(await line(/Six of us|arrivals\.news\.count/));
+    // The app's word for what came is told apart from what was said.
+    expect(pane().getByText("arrivals.why.assign")).toHaveClass(
+      "text-muted-foreground",
+    );
+    expect(pane().getByText("Six of us.")).not.toHaveClass(
+      "text-muted-foreground",
+    );
+  });
+
+  it("says of each thing done with a company's data what it was", async () => {
+    const done = {
+      link: "export",
+      kind: "company",
+      what: "company",
+      from: sender("Yuna"),
+    } as const;
+    show([
+      row({ ...done, id: "a", title: "Asked for the company data" }),
+      row({
+        ...done,
+        id: "d",
+        title: "Downloaded the company data",
+        at: "2026-12-28T15:00:00Z",
+      }),
+    ]);
+    await userEvent.click(await line(/Downloaded the company data/));
+    expect(
+      pane().getByRole("heading", { name: "Downloaded the company data" }),
+    ).toBeInTheDocument();
+    expect(pane().getByText("Asked for the company data")).toBeInTheDocument();
+  });
+
   it("says once how many linked pages cannot be seen", async () => {
     show([question], {
       documents: vi.fn(async (): Promise<LinkPreview[]> => [
@@ -420,7 +491,7 @@ describe("InboxScreen", () => {
     ]);
     await userEvent.keyboard("{Escape}");
     await choose(/News/, "arrivals.menu.done");
-    expect(port.mark).toHaveBeenCalledWith(["n"], { done: true });
+    expect(port.mark).toHaveBeenCalledWith(["n"], { done: true, read: true });
   });
 
   it("draws a put-away line at once and again where it did not take", async () => {
@@ -497,7 +568,10 @@ describe("InboxScreen", () => {
     await userEvent.click(await line(/Two minutes/));
     await userEvent.click(pane().getByRole("button", { name: "Two" }));
     await act(async () => {});
-    expect(port.mark).toHaveBeenCalledWith(["o", "q"], { done: true });
+    expect(port.mark).toHaveBeenCalledWith(["o", "q"], {
+      done: true,
+      read: true,
+    });
     expect(port.documents).toHaveBeenCalledOnce();
   });
 
@@ -509,7 +583,10 @@ describe("InboxScreen", () => {
     );
     await userEvent.click(pane().getByRole("button", { name: "Two" }));
     await act(async () => {});
-    expect(port.mark).toHaveBeenCalledWith(["o", "q"], { done: true });
+    expect(port.mark).toHaveBeenCalledWith(["o", "q"], {
+      done: true,
+      read: true,
+    });
   });
 
   it("puts away every row of a line", async () => {
@@ -518,7 +595,10 @@ describe("InboxScreen", () => {
       row({ id: "b", title: "News", at: "2026-12-28T13:00:00Z" }),
     ]);
     await choose(/News/, "arrivals.menu.done");
-    expect(port.mark).toHaveBeenCalledWith(["b", "a"], { done: true });
+    expect(port.mark).toHaveBeenCalledWith(["b", "a"], {
+      done: true,
+      read: true,
+    });
   });
 
   const own = {
@@ -541,6 +621,13 @@ describe("InboxScreen", () => {
     expect(env.open).toHaveBeenCalledWith(
       expect.objectContaining({ link: "task", opens: "task" }),
     );
+  });
+
+  it("heads the reader's turn with the number the read says", async () => {
+    // garam may count more lines than one page lists.
+    show([], listing({ mine: [own], yours: 7 }));
+    const turn = await screen.findByRole("list", { name: "arrivals.yours" });
+    expect(turn.previousElementSibling).toHaveTextContent("7");
   });
 
   it("says a task not yet begun is a new one", async () => {

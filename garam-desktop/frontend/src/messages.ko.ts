@@ -9,6 +9,7 @@ import type { Word } from "./messages.en";
 import { inboxKo } from "./inbox/messages.inbox.ko";
 import { tasksKo } from "./tasks/messages.tasks.ko";
 import { arrivalsKo } from "./inbox/messages.arrivals.ko";
+import { linuxKo } from "./linux/messages.linux.ko";
 import { settingsKo } from "./settings/messages.settings.ko";
 import { seatsKo } from "./teams/messages.seats.ko";
 import { orgKo } from "./orgs/messages.org.ko";
@@ -81,6 +82,9 @@ export const ko: Record<Word, string> = {
   "aiAccounts.signInFailed": "로그인하지 못했습니다",
   "aiAccounts.signInUnsupported": "이 로그인은 지금 쓸 수 없습니다",
   "aiAccounts.needed": "{engine} 로그인이 필요합니다",
+  "help.menu": "도움말",
+  "help.get": "도움말 보기",
+  "help.keywords": "도움말 문의",
   "aiAccounts.old": "Claude Code 업데이트가 필요합니다",
   "aiAccounts.oldHow":
     "터미널에서 claude update를 실행하면 봇이 이어서 답합니다.",
@@ -168,6 +172,14 @@ export const ko: Record<Word, string> = {
   "transcript.noModelOrKey":
     "모델 키로만 일하는 봇이라 기다리고 있습니다. 모델을 고르고 그 모델의 키를 주세요",
   "transcript.engineUnanswered": "AI가 답하지 않아 다시 확인하고 있습니다",
+  "transcript.organizationUnreached":
+    "조직의 봇입니다. garam.sh에 연결되지 않아 기다리고 있습니다",
+  "transcript.organizationSignedOut":
+    "조직의 봇입니다. garam.sh에 로그인하면 시작합니다",
+  "transcript.organizationRefused":
+    "시작하지 않음. 지금은 조직이 이 봇의 일을 허용하지 않습니다",
+  "transcript.organizationStopped":
+    "시작하지 않음. 조직에서 이 일을 멈췄습니다",
   "transcript.restarted": "다시 시작함",
   "transcript.stoppedForMemory": "메모리가 모자라 명령을 멈췄습니다",
   "transcript.outOfMemory": "메모리가 모자라 작업을 멈췄습니다",
@@ -200,9 +212,8 @@ export const ko: Record<Word, string> = {
   "advanced.checking": "확인하는 중…",
   "advanced.checkFailed": "새 버전을 확인하지 못했습니다: {reason}",
   "advanced.devBuild": "개발용 빌드라서 garam.sh에 묻지 않습니다.",
-  "advanced.newest": "garam {version}이(가) 최신 버전입니다.",
-  "advanced.available":
-    "garam {latest}을(를) 받을 수 있습니다. 지금은 {current}입니다.",
+  "advanced.newest": "최신 버전입니다.",
+  "advanced.available": "garam {latest}을(를) 받을 수 있습니다.",
   "advanced.download": "garam.sh에서 받기",
   "advanced.checkNow": "지금 확인",
   "advanced.daemon": "garam 봇 서비스",
@@ -341,6 +352,7 @@ export const ko: Record<Word, string> = {
   "groups.chooseWho": "대상 선택",
   "groups.participants": "참여자",
   "groups.leadShort": "그룹은 리더를 통해 움직입니다.",
+  ...linuxKo,
   ...settingsKo,
   "error.app.unanswered": "제때 답이 없습니다",
   "error.task.assignee_changed":

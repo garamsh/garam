@@ -96,12 +96,16 @@ export function SettingsFind({
   screens,
   rows,
   pick,
+  more = [],
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   screens: readonly SettingsKey[];
   rows: readonly FindRow[];
   pick: (screen: SettingsKey, row?: string) => void;
+  // What is found beside the screens and their rows, under any of its
+  // words.
+  more?: readonly { label: string; words: string[]; run: () => void }[];
 }) {
   const { t } = useEnv();
   const [query, setQuery] = useState("");
@@ -146,6 +150,19 @@ export function SettingsFind({
                     {t(SECTION_WORDS[one.screen])}
                   </span>
                 )}
+              </CommandItem>
+            ))}
+            {more.map((one) => (
+              <CommandItem
+                key={one.label}
+                value={`more:${one.label}`}
+                keywords={[one.label, ...one.words]}
+                onSelect={() => {
+                  change(false);
+                  one.run();
+                }}
+              >
+                <span className="truncate">{one.label}</span>
               </CommandItem>
             ))}
           </CommandGroup>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"slices"
+	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/garam-desktop/internal/worktask"
@@ -19,11 +20,18 @@ type OrgWorkTasks interface {
 	OrgWorkSetDue(ctx context.Context, org, id, due string, version int) (worktask.Task, error)
 	OrgWorkAnswer(ctx context.Context, org, id, question string, d worktask.AnswerDraft) (worktask.Task, error)
 	OrgWorkWithdraw(ctx context.Context, org, id, question string) (worktask.Task, error)
+	OrgWorkChange(ctx context.Context, org, id string, title, text *string, version int) (worktask.Task, error)
+	OrgWorkUnlink(ctx context.Context, org, id, link string, version int) (worktask.Task, error)
+	OrgWorkEditComment(ctx context.Context, org, id, comment, body string) error
+	OrgWorkDeleteComment(ctx context.Context, org, id, comment string) error
 	OrgWorkComment(ctx context.Context, org, id, comment, body string) error
 	OrgWorkDelete(ctx context.Context, org, id string) error
 	OrgWorkLink(ctx context.Context, org, id, link string, version int) (worktask.Task, error)
 	OrgWorkGive(ctx context.Context, org, id, errand, bot, over string) (worktask.Task, error)
 	OrgWorkShare(ctx context.Context, org, id, link, assignee string) error
+	OrgWorkTakeBack(ctx context.Context, org, id string) error
+	OrgWorkLinking(ctx context.Context, org, page string) ([]worktask.Task, error)
+	OrgWorkByIDs(ctx context.Context, org string, ids []string) ([]worktask.Task, error)
 }
 
 // WorkTaskService is the tasks of both spaces by what replaces the
@@ -37,6 +45,9 @@ type WorkTaskService struct {
 	move PersonalMove
 	// errands runs this PC's, and is nil where it runs none.
 	errands Errands
+	// names is what a signed-in owner is called, and nil where nobody
+	// signs in.
+	names *OwnName
 }
 
 // PersonalMove is how far the personal tasks' move off the pages is.
@@ -54,6 +65,11 @@ type WorkTaskOption func(*WorkTaskService)
 // once, rather than at garam's next answer.
 func WithWorkErrands(errands Errands) WorkTaskOption {
 	return func(s *WorkTaskService) { s.errands = errands }
+}
+
+// WithOwnName has the owner called by the name they are signed in under.
+func WithOwnName(names *OwnName) WorkTaskOption {
+	return func(s *WorkTaskService) { s.names = names }
 }
 
 // NewWorkTaskService returns the service. It answers no personal task
@@ -112,6 +128,36 @@ func (s *WorkTaskService) List(ctx context.Context, done bool) (worktask.List, e
 		out.Orgs, out.More = append(out.Orgs, orgs.Orgs...), orgs.More
 	}
 	worktask.Sort(out.Tasks, done)
+	return out, nil
+}
+
+// OwnName is what the owner is called where that is not this PC's
+// account's name, for the list of whom a task of theirs may go to.
+func (s *WorkTaskService) OwnName(ctx context.Context) string {
+	if s.names == nil {
+		return ""
+	}
+	return s.names.Nickname(ctx)
+}
+
+// FromChat answers the personal tasks made from a message of a chat,
+// which is how their cards are found again. It asks garam nothing.
+func (s *WorkTaskService) FromChat(ctx context.Context) ([]worktask.Task, error) {
+	out := []worktask.Task{}
+	if !s.move.Moved() || page.IsLocked(s.own.Store.Locked()) {
+		return out, nil
+	}
+	for _, done := range []bool{false, true} {
+		own, _, err := s.own.List(ctx, done)
+		if err != nil {
+			return nil, refusedOwn(err)
+		}
+		for _, t := range own {
+			if strings.HasPrefix(t.Origin, "chat/") {
+				out = append(out, t)
+			}
+		}
+	}
 	return out, nil
 }
 
@@ -176,6 +222,43 @@ func (s *WorkTaskService) Comment(ctx context.Context, space, id, comment, body 
 	return err
 }
 
+// Change rewrites the title or the text of a task, over the version of
+// it the person read. A null one stays.
+func (s *WorkTaskService) Change(
+	ctx context.Context, space, id string, title, text *string, version int,
+) (worktask.Task, error) {
+	if space != "" {
+		return s.orgs.OrgWorkChange(ctx, space, id, title, text, version)
+	}
+	return ofRecords(s, func() (worktask.Task, error) { return s.own.Change(ctx, id, title, text, version) })
+}
+
+// Unlink takes a link off a task.
+func (s *WorkTaskService) Unlink(ctx context.Context, space, id, link string, version int) (worktask.Task, error) {
+	if space != "" {
+		return s.orgs.OrgWorkUnlink(ctx, space, id, link, version)
+	}
+	return ofRecords(s, func() (worktask.Task, error) { return s.own.Unlink(ctx, id, link, version) })
+}
+
+// EditComment changes a comment of the person's on a task.
+func (s *WorkTaskService) EditComment(ctx context.Context, space, id, comment, body string) error {
+	if space != "" {
+		return s.orgs.OrgWorkEditComment(ctx, space, id, comment, body)
+	}
+	_, err := ofRecords(s, func() (struct{}, error) { return struct{}{}, s.own.EditComment(ctx, id, comment, body) })
+	return err
+}
+
+// DeleteComment deletes a comment from a task.
+func (s *WorkTaskService) DeleteComment(ctx context.Context, space, id, comment string) error {
+	if space != "" {
+		return s.orgs.OrgWorkDeleteComment(ctx, space, id, comment)
+	}
+	_, err := ofRecords(s, func() (struct{}, error) { return struct{}{}, s.own.DeleteComment(ctx, id, comment) })
+	return err
+}
+
 // Delete deletes a task for good. The four calls below are of an
 // organization's task alone.
 func (s *WorkTaskService) Delete(ctx context.Context, space, id string) error {
@@ -198,6 +281,15 @@ func (s *WorkTaskService) Give(ctx context.Context, org, id, errand, bot, over s
 		s.errands.Touch()
 	}
 	return t, err
+}
+
+// TakeBack takes a task back from the person's bot.
+func (s *WorkTaskService) TakeBack(ctx context.Context, org, id string) error {
+	err := s.orgs.OrgWorkTakeBack(ctx, org, id)
+	if err == nil && s.errands != nil {
+		s.errands.Touch()
+	}
+	return err
 }
 
 // Share lets a task's assignee, the one shown to the person, edit one

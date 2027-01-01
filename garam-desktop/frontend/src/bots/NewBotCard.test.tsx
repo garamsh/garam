@@ -12,7 +12,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 
 import { LanguageProvider } from "../i18n";
 import { NewBotCard } from "./NewBotCard";
-import { type Core, ListingState, LoginState } from "../core/place";
+import { Advice, type Core, ListingState, LoginState } from "../core/place";
 import { PlaceStateContext } from "../computer/PlaceState";
 import { chooseRole } from "../testing/chooseRole";
 import { stubCore } from "../testing/stubCore";
@@ -385,6 +385,57 @@ test("names the one engine a bot is made on, and says Claude Code is lacked", as
   expect(screen.queryByText(/npm install/)).toBeNull();
 });
 
+const opencodeInstall = "curl -fsSL https://opencode.ai/install | bash";
+
+test("says where opencode has to be where no bot can use the one on this PC", async () => {
+  codexCard(
+    stubCore({
+      engines: async () =>
+        holding("codex").map((each) =>
+          each.id === "opencode"
+            ? {
+                ...each,
+                missing: ["opencode"],
+                elsewhere: true,
+                advice: Advice.AdviceInstall,
+              }
+            : each,
+        ),
+    }),
+  );
+
+  expect(
+    await screen.findByText(
+      /opencode isn’t where garam’s bots can use it on this PC\. .*~\/\.opencode\/bin/i,
+    ),
+  ).toBeDefined();
+  expect(screen.getByText(opencodeInstall)).toBeDefined();
+});
+
+test("says to install opencode again where what is at its place is refused", async () => {
+  codexCard(
+    stubCore({
+      engines: async () =>
+        holding("codex").map((each) =>
+          each.id === "opencode"
+            ? {
+                ...each,
+                missing: ["opencode"],
+                advice: Advice.AdviceReinstall,
+              }
+            : each,
+        ),
+    }),
+  );
+
+  expect(
+    await screen.findByText(
+      /can’t use the ~\/\.opencode\/bin\/opencode on this PC\. .*Delete it/,
+    ),
+  ).toBeDefined();
+  expect(screen.getByText(opencodeInstall)).toBeDefined();
+});
+
 test("makes no bot on a PC with no engine, until one is installed", async () => {
   let held: string[] = [];
   codexCard(stubCore({ engines: async () => holding(...held) }));
@@ -400,6 +451,7 @@ test("makes no bot on a PC with no engine, until one is installed", async () => 
 
   expect(await screen.findByText(claudeInstall)).toBeDefined();
   expect(screen.getByText(/sudo npm install -g/)).toBeDefined();
+  expect(screen.getByText(opencodeInstall)).toBeDefined();
   expect(screen.getByText("Install an AI to create a bot.")).toBeDefined();
   expect(screen.queryByText(/^AI:/)).toBeNull();
   expect(create.disabled).toBe(true);

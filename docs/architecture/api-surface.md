@@ -112,18 +112,20 @@ the responsible person's session alone; its picked pages have operations
 of their own that no bot's token takes; and what a run of the kind
 `email` may call is a closed list on the bot's token.
 
-Decided, not built: the contract has the operations of a bot's
-connectors, those of an organization's connections as a bot's tools, of
-the value of each, of who a bot's asks go to, and of a call that waits
-and its press, and garam-server serves none of them yet
+The contract has the operations of an organization's connections as a
+bot's tools, of the value of each, of who a bot's asks go to, and of a
+call that waits and its press, and garam-server serves them
 ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).
 A call takes a bot's token alone, and no bot's token takes an operation
-that sets a value or presses an ask.
+that sets a value or presses an ask. The desktop lists and calls them
+as a bot of its own (desktop-hub.md), and a cluster's bot as itself
+(bots.md).
 
-Decided, not built: the contract has the operations of garam's own Slack
-app, those of a member's own link and of the channels a bot is called
-in, and garam-server serves none of them yet
+The contract has the operations of garam's own Slack app
 ([ADR-0485](./adr/0485-garams-own-slack-app-lets-a-linked-member-call-a-bot-from-a-channel-as-given-work-everybody-elses-words-stay-outside-words-and-what-was-read-goes-within-three-days.md)).
+Those of a member's own link are served, and the desktop reads and ends
+it. Decided, not built: those of the channels a bot is called in, which
+garam-server does not serve yet.
 None takes a bot's token, and a link is started and completed by one
 browser's session alone. A run and an Inbox row have the kind `slack`,
 whose words are answered to who called and to the bot in that run. What
@@ -691,15 +693,15 @@ and not in the same place on every surface.
   where they come from.** `putGroupGrant` gives a team `admin` or
   `member` on its organization or one of its projects, one role per
   resource, and `deleteGroupGrant` takes it back; both are authorized
-  on `iam:policy.attach` on the organization, as writing a role link
-  was, and answer once the grant is delivered to the policy service,
+  on `iam:group.grant` on the organization (garam-server ADR-0473),
+  and answer once the grant is delivered to the policy service,
   so the next request is decided by it; at the bound the answer is 503
   `change_not_applied` with the grant stored, and repeating the call is
   safe. A team of another organization is 404. `owner` is a person's
   alone and is refused. A `Group` carries its `grants`. Who is in the
   team is still changed on the team, and a member added holds its
   grants, so `addGroupMember` on a team that holds a grant also
-  requires `iam:policy.attach`, for the caller adding themself too.
+  requires `iam:group.grant`, for the caller adding themself too.
   `getMemberAccess` answers each role a person or a bot holds in the
   organization with its source (the membership, a team, a project)
   and a standing: `held`, or not held because a registered bot's owner

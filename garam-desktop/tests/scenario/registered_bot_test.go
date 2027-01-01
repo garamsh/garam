@@ -2,6 +2,7 @@ package scenario_test
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"net"
@@ -36,6 +37,7 @@ import (
 	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+	registeredbotsqlite "github.com/garamsh/garam/garam-desktop/internal/registeredbot/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
 
@@ -59,7 +61,6 @@ type orgServer struct {
 	// bearers is each call made as a bot, as the organization and slug
 	// it acted for.
 	bearers []string
-	offers  []registeredbot.Offer
 	ended   bool
 	// isolations is each isolation the organization was told, in order.
 	isolations []string
@@ -112,14 +113,6 @@ func (b orgBoard) Products(ctx context.Context, bot string) ([]bottool.Product, 
 }
 
 func (o *orgServer) Identity(context.Context) (string, error) { return "grn:/iam/user/ada", nil }
-
-func (o *orgServer) Request(_ context.Context, _ string, offer registeredbot.Offer) (registeredbot.Remote, error) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.offers = append(o.offers, offer)
-	o.state, o.soul = registeredbot.StateRequested, offer.SOUL
-	return o.remote(), nil
-}
 
 func (o *orgServer) remote() registeredbot.Remote {
 	return registeredbot.Remote{Slug: "reg-1", Name: "Scout", State: o.state, SoulVersion: 1, SOUL: o.soul}
@@ -256,6 +249,22 @@ func (k *keyring) Delete(_ context.Context, ref string) error {
 	return nil
 }
 
+// requested leaves a registration as an app from before the seats did:
+// the organization holds the request and this PC the row it follows it by.
+func requested(t *testing.T, s *story, org *orgServer, soul, isolation string) registeredbot.Registration {
+	t.Helper()
+	org.mu.Lock()
+	org.state, org.soul = registeredbot.StateRequested, soul
+	remote := org.remote()
+	org.mu.Unlock()
+	r := registeredbot.Registration{
+		ID: rand.Text(), Organization: "acme", Slug: remote.Slug, Name: remote.Name, State: remote.State,
+		SoulVersion: remote.SoulVersion, SOUL: soul, Isolation: isolation, CreatedAt: time.Now().UTC(),
+	}
+	require.NoError(t, registeredbotsqlite.New(s.db).Add(t.Context(), r))
+	return r
+}
+
 // beginRegistered is beginWith with the parts a registered bot's story
 // needs, then whatever sets change.
 func beginRegistered(t *testing.T, sets ...func(*app.HubParts)) (*story, *orgServer, *keyring, *[]app.Notice) {
@@ -288,8 +297,7 @@ func TestRegisteredBot_KeepsItsMemoryOnThisPC(t *testing.T) {
 	require.NoError(t, err)
 	s, org, _, _ := beginRegistered(t, func(p *app.HubParts) { p.Cowork = cowork })
 	ctx := t.Context()
-	_, err = s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout", SOUL: "You help Acme.", Isolation: "isolated"})
-	require.NoError(t, err)
+	requested(t, s, org, "You help Acme.", "isolated")
 	org.state = registeredbot.StateActive
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	list, err := s.hub.Registered.List(ctx)
@@ -318,15 +326,10 @@ func TestRegisteredBot_ASecondLocalBotIsSeededWithTheSOULAndTheOwnersBotIsUntouc
 	before, err := place.New(nil).Describe(ctx, scout.ID)
 	require.NoError(t, err)
 
-	reg, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{
-		Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "on_this_pc",
-	})
-	require.NoError(t, err)
+	reg := requested(t, s, org, "You help Acme.", "on_this_pc")
 	assert.Equal(t, registeredbot.StateRequested, reg.State)
-	assert.Equal(t, []registeredbot.Offer{{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "on_this_pc"}}, org.offers,
-		"the organization is handed a name, the SOUL and where it runs")
 
-	t.Run("while the offer waits there is no second bot", func(t *testing.T) {
+	t.Run("while the request waits there is no second bot", func(t *testing.T) {
 		require.NoError(t, s.hub.Registered.Sync(ctx))
 		all, err := s.hub.Participants.List(ctx)
 		require.NoError(t, err)
@@ -378,8 +381,7 @@ func TestRegisteredBot_TheCarrierDeliversMailToItsInboxAsTheBotAndCarriesTheRepl
 	ctx := t.Context()
 	_, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "Scout", SOUL: "You scout."})
 	require.NoError(t, err)
-	_, err = s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
-	require.NoError(t, err)
+	requested(t, s, org, "You help Acme.", "isolated")
 	org.state = registeredbot.StateActive
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	list, _ := s.hub.Registered.List(ctx)
@@ -430,8 +432,7 @@ func TestRegisteredBot_TheCarrierDeliversMailToItsInboxAsTheBotAndCarriesTheRepl
 func TestRegisteredBot_MailStartsNoAutomationAndWaitsInItsInbox(t *testing.T) {
 	s, org, _, _ := beginRegistered(t)
 	ctx := t.Context()
-	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
-	require.NoError(t, err)
+	requested(t, s, org, "You help Acme.", "isolated")
 	org.state = registeredbot.StateActive
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	list, err := s.hub.Registered.List(ctx)
@@ -481,8 +482,7 @@ func TestRegisteredBot_MailStartsNoAutomationAndWaitsInItsInbox(t *testing.T) {
 func TestRegisteredBot_ARunningBotTellsItsOrganizationItIsHereAsTheBot(t *testing.T) {
 	s, org, _, _ := beginRegistered(t)
 	ctx := t.Context()
-	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
-	require.NoError(t, err)
+	requested(t, s, org, "You help Acme.", "isolated")
 
 	require.NoError(t, s.hub.Registered.Present(ctx))
 	assert.Empty(t, org.present, "a registration not yet accepted says nothing")
@@ -502,8 +502,7 @@ func TestRegisteredBot_ARunningBotTellsItsOrganizationItIsHereAsTheBot(t *testin
 func TestRegisteredBot_EndingStopsTheBotAndLeavesItWithItsOwnerAndItOpensNothing(t *testing.T) {
 	s, org, _, _, ended := beginRegisteredEnded(t)
 	ctx := t.Context()
-	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
-	require.NoError(t, err)
+	requested(t, s, org, "You help Acme.", "isolated")
 	org.state = registeredbot.StateActive
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	list, _ := s.hub.Registered.List(ctx)
@@ -533,8 +532,7 @@ func TestRegisteredBot_EndingStopsTheBotAndLeavesItWithItsOwnerAndItOpensNothing
 func TestRegisteredBot_AnEndSyncedAgainIsFinishedOnceAndTheOwnerIsToldOnce(t *testing.T) {
 	s, org, ring, _, ended := beginRegisteredEnded(t)
 	ctx := t.Context()
-	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
-	require.NoError(t, err)
+	requested(t, s, org, "You help Acme.", "isolated")
 	org.state = registeredbot.StateActive
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	list, _ := s.hub.Registered.List(ctx)
@@ -544,7 +542,7 @@ func TestRegisteredBot_AnEndSyncedAgainIsFinishedOnceAndTheOwnerIsToldOnce(t *te
 	require.NoError(t, s.hub.Registered.End(ctx, list[0].ID))
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	require.NoError(t, s.hub.Registered.Sync(ctx), "finished once")
-	_, err = place.New(nil).Describe(ctx, bot)
+	_, err := place.New(nil).Describe(ctx, bot)
 	require.NoError(t, err, "the bot stays")
 	assert.Equal(t, []app.EndedNotice{{Organization: "acme", Name: "Scout"}}, *ended, "the owner is told, once")
 }
@@ -552,8 +550,7 @@ func TestRegisteredBot_AnEndSyncedAgainIsFinishedOnceAndTheOwnerIsToldOnce(t *te
 func TestRegisteredBot_EndingAnOfferNoBotWasMadeFromHasNothingToRemove(t *testing.T) {
 	s, org, _, _, ended := beginRegisteredEnded(t)
 	ctx := t.Context()
-	reg, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
-	require.NoError(t, err)
+	reg := requested(t, s, org, "You help Acme.", "isolated")
 
 	require.NoError(t, s.hub.Registered.End(ctx, reg.ID), "no bot was made, and that is no failure")
 	assert.True(t, org.ended)
@@ -572,8 +569,7 @@ func TestRegisteredBot_TheOrganizationIsToldWhenTheBotsIsolationChangesAndNotAga
 		p.Isolation = func(context.Context, participant.WorkspaceKind) string { return isolation }
 	})
 	ctx := t.Context()
-	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
-	require.NoError(t, err)
+	requested(t, s, org, "You help Acme.", "isolated")
 	org.state = registeredbot.StateActive
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	require.NoError(t, s.hub.Registered.Sync(ctx))
@@ -589,8 +585,7 @@ func TestRegisteredBot_TheOrganizationIsToldWhichAIRunsTheBotAndAgainWhenItChang
 	s, org, _, _ := beginRegistered(t)
 	ctx := t.Context()
 	s.serve(t)
-	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "on_this_pc"})
-	require.NoError(t, err)
+	requested(t, s, org, "You help Acme.", "on_this_pc")
 	assert.Empty(t, org.ais, "an offer no bot was made from runs on nothing")
 	org.state = registeredbot.StateActive
 	require.NoError(t, s.hub.Registered.Sync(ctx))
@@ -618,8 +613,7 @@ func TestRegisteredBot_TheOrganizationIsToldWhichAIRunsTheBotAndAgainWhenItChang
 func TestRegisteredBot_TheOrganizationEndingItIsReadOnTheNextSync(t *testing.T) {
 	s, org, _, _, ended := beginRegisteredEnded(t)
 	ctx := t.Context()
-	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
-	require.NoError(t, err)
+	requested(t, s, org, "You help Acme.", "isolated")
 	org.state = registeredbot.StateActive
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	list, _ := s.hub.Registered.List(ctx)
@@ -641,8 +635,7 @@ func TestAccess_EveryOpenOfAnotherBotIsWrittenAndTheOrganizationReadsThoseOfItsB
 	ctx := t.Context()
 	helper, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "Helper", SOUL: "You help."})
 	require.NoError(t, err)
-	_, err = s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
-	require.NoError(t, err)
+	requested(t, s, org, "You help Acme.", "isolated")
 	org.state = registeredbot.StateActive
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	list, _ := s.hub.Registered.List(ctx)
@@ -717,8 +710,7 @@ func TestRegisteredBot_IsServedNoneOfTheOwnersDocumentsSecretsOrConnectorsAndThe
 	ctx := t.Context()
 	helper, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "Helper", SOUL: "You help."})
 	require.NoError(t, err)
-	_, err = s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
-	require.NoError(t, err)
+	requested(t, s, org, "You help Acme.", "isolated")
 	org.state = registeredbot.StateActive
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	list, _ := s.hub.Registered.List(ctx)
@@ -828,8 +820,7 @@ func TestRegisteredBot_IsContainedBeforeItIsActive(t *testing.T) {
 	s := beginWith(t, func(p *app.HubParts) { p.Registered, p.Values, p.Egress = org, ring, egress })
 	ctx := t.Context()
 	s.serve(t)
-	_, err := s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout", SOUL: "You help.", Isolation: "on_this_pc"})
-	require.NoError(t, err)
+	requested(t, s, org, "You help.", "on_this_pc")
 	org.state = registeredbot.StateActive
 
 	require.Error(t, s.hub.Registered.Sync(ctx), "the bot cannot be contained")
@@ -909,8 +900,7 @@ func narrowings(bot declared.Bot) []string {
 func registeredScout(t *testing.T, sets ...func(*app.HubParts)) (*story, *orgServer, registeredbot.Registration) {
 	t.Helper()
 	s, org, _, _ := beginRegistered(t, sets...)
-	_, err := s.hub.Registered.Request(t.Context(), "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
-	require.NoError(t, err)
+	requested(t, s, org, "You help Acme.", "isolated")
 	org.state = registeredbot.StateActive
 	require.NoError(t, s.hub.Registered.Sync(t.Context()))
 	list, err := s.hub.Registered.List(t.Context())
@@ -988,8 +978,7 @@ func TestRegisteredBot_TheOwnersConnectorsAndSecretsAreTakenFromItAndTheOwnersBo
 	ctx := t.Context()
 	helper, err := s.hub.Participants.CreateBot(ctx, participant.NewBot{Name: "Helper", SOUL: "You help."})
 	require.NoError(t, err)
-	_, err = s.hub.Registered.Request(ctx, "acme", registeredbot.Offer{Name: "Scout at Acme", SOUL: "You help Acme.", Isolation: "isolated"})
-	require.NoError(t, err)
+	requested(t, s, org, "You help Acme.", "isolated")
 	org.state = registeredbot.StateActive
 	require.NoError(t, s.hub.Registered.Sync(ctx))
 	list, err := s.hub.Registered.List(ctx)

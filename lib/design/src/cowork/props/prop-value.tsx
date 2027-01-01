@@ -1,7 +1,10 @@
 import { CheckIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
+import { DayAndTime, isWhole, partsOf } from "../../components/day-and-time";
+import { filledTime } from "../../components/time-field";
 import { cn } from "../../lib/class-names";
+import { DateField } from "../../ui/date-field";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -97,6 +100,7 @@ export function PropValue({
   if (def.kind === "date")
     return (
       <DateValue
+        day={def.day}
         value={isSpan(value) ? value : null}
         set={set}
         label={def.name}
@@ -331,54 +335,156 @@ function SelectOptions({
   );
 }
 
+// A day or a time as a number, read on one clock so that the length
+// between two is the one they show.
+const instant = (at: string) =>
+  Date.parse(`${at.length > 10 ? at.slice(0, 16) : `${at}T00:00`}Z`);
+
+// end moved by as far as a start moved, in the form it was written.
+const movedBy = (end: string, from: string, to: string) =>
+  new Date(instant(end) + instant(to) - instant(from))
+    .toISOString()
+    .slice(0, end.length > 10 ? 16 : 10);
+
+interface Entered {
+  start?: string;
+  end?: string;
+}
+
 // A date's span: a start, an end only where one is added, and a time
 // only where one is wanted.
 function DateValue({
+  day,
   value,
   set,
   label,
   shown,
   cell,
 }: {
+  // The property holds days only.
+  day?: boolean;
   value: Span | null;
   set: (v: Value) => void;
   label: string;
   shown: ReactNode;
   cell: string;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const [open, setOpen] = useState(false);
   const timed = (value?.start.length ?? 10) > 10;
-  const type = timed ? "datetime-local" : "date";
   const span = value ?? { start: "" };
   const write = (next: Span) => set(next.start ? next : null);
+  // What is not kept stays here: a time half written, and an end before
+  // its start.
+  const [half, setHalf] = useState<Entered>({});
+  const complete = (next: string) => !timed || next === "" || isWhole(next);
+  const early = (end: string) => end !== "" && end < span.start.slice(0, 16);
+  // Writes whole or emptied fields. The end keeps its length from a
+  // start that moves. Answers the end it refused.
+  const apply = ({ start, end }: Entered) => {
+    const next = { ...span };
+    if (start !== undefined) {
+      next.start = start;
+      if (next.end && span.start && start)
+        next.end = movedBy(next.end, span.start, start);
+    }
+    const refused = end && end < next.start.slice(0, 16) ? end : undefined;
+    if (end !== undefined && !refused) next.end = end || undefined;
+    if (start !== undefined || (end !== undefined && !refused)) write(next);
+    return refused;
+  };
+  const keep = (which: "start" | "end", next: string) => {
+    const now = { ...half, [which]: next };
+    if (!complete(next)) {
+      setHalf(now);
+      return;
+    }
+    // An end that waited for its start is read again with it.
+    const waiting =
+      which === "start" && half.end && complete(half.end)
+        ? half.end
+        : undefined;
+    const entered = { end: waiting, [which]: next };
+    const refused = apply(entered);
+    setHalf({
+      ...now,
+      [which]: undefined,
+      ...(entered.end !== undefined && { end: refused }),
+    });
+  };
+  // Closing leaves a field as leaving it does, with what was not typed
+  // of the time as zero.
+  const fill = () => {
+    const entered: Entered = {};
+    for (const which of ["start", "end"] as const) {
+      const typed = half[which];
+      if (!typed) continue;
+      const parts = partsOf(typed);
+      const whole = timed ? `${parts.day}T${filledTime(parts.time)}` : typed;
+      if (complete(whole)) entered[which] = whole;
+    }
+    setHalf({ end: apply(entered) });
+  };
+  const field = (which: "start" | "end", name: string) => {
+    const words = {
+      none: t("noDate"),
+      prevMonth: t("prevMonth"),
+      nextMonth: t("nextMonth"),
+      clear: t("clearDate"),
+      time: t("timeOf", { name }),
+    };
+    const held = half[which] ?? span[which] ?? "";
+    return (
+      <div
+        role="group"
+        aria-label={name}
+        // The menu takes no key typed in a field for its own.
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        {timed ? (
+          <DayAndTime
+            value={held.slice(0, 16)}
+            change={(next) => keep(which, next)}
+            language={lang}
+            words={words}
+          />
+        ) : (
+          <DateField
+            value={held}
+            onChange={(next) => keep(which, next)}
+            language={lang}
+            words={words}
+            className="h-9 w-full touch:h-11"
+          />
+        )}
+      </div>
+    );
+  };
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
+    <DropdownMenu
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) fill();
+        setOpen(next);
+      }}
+    >
       <DropdownMenuTrigger className={cell}>{shown}</DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
         className="flex w-auto min-w-60 flex-col gap-1.5 p-2"
       >
-        <input
-          type={type}
-          aria-label={label}
-          value={span.start}
-          onKeyDown={(e) => e.stopPropagation()}
-          onChange={(e) => write({ ...span, start: e.target.value })}
-          className="h-8 rounded-md bg-muted/60 px-2 text-sm outline-none"
-        />
+        {field("start", label)}
         {span.end !== undefined ? (
-          <input
-            type={type}
-            aria-label={t("dateEnd")}
-            value={span.end}
-            min={span.start}
-            onKeyDown={(e) => e.stopPropagation()}
-            onChange={(e) =>
-              write({ ...span, end: e.target.value || undefined })
-            }
-            className="h-8 rounded-md bg-muted/60 px-2 text-sm outline-none"
-          />
+          <>
+            {field("end", t("dateEnd"))}
+            {half.end !== undefined &&
+              complete(half.end) &&
+              early(half.end) && (
+                <p role="alert" className="text-xs text-danger">
+                  {t("endEarly")}
+                </p>
+              )}
+          </>
         ) : (
           <button
             type="button"
@@ -389,31 +495,35 @@ function DateValue({
             + {t("dateEnd")}
           </button>
         )}
-        <button
-          type="button"
-          disabled={!span.start}
-          onClick={() =>
-            write(
-              timed
-                ? {
-                    start: span.start.slice(0, 10),
-                    end: span.end?.slice(0, 10),
-                  }
-                : {
-                    start: `${span.start}T09:00`,
-                    end: span.end ? `${span.end}T10:00` : undefined,
-                  },
-            )
-          }
-          className="h-7 rounded px-1.5 text-left text-sm text-muted-foreground hover:bg-muted disabled:opacity-50 touch:h-11"
-        >
-          {timed ? t("dateNoTime") : `+ ${t("dateTime")}`}
-        </button>
+        {!day && (
+          <button
+            type="button"
+            disabled={!span.start}
+            onClick={() => {
+              setHalf({});
+              write(
+                timed
+                  ? {
+                      start: span.start.slice(0, 10),
+                      end: span.end?.slice(0, 10),
+                    }
+                  : {
+                      start: `${span.start}T09:00`,
+                      end: span.end ? `${span.end}T10:00` : undefined,
+                    },
+              );
+            }}
+            className="h-7 rounded px-1.5 text-left text-sm text-muted-foreground hover:bg-muted disabled:opacity-50 touch:h-11"
+          >
+            {timed ? t("dateNoTime") : `+ ${t("dateTime")}`}
+          </button>
+        )}
         {value && (
           <button
             type="button"
             onClick={() => {
               set(null);
+              setHalf({});
               setOpen(false);
             }}
             className="h-7 rounded px-1.5 text-left text-sm text-muted-foreground hover:bg-muted touch:h-11"

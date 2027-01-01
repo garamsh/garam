@@ -5,6 +5,7 @@ import { coworkEn } from "./cowork/messages.cowork.en";
 import { inboxEn } from "./inbox/messages.inbox.en";
 import { tasksEn } from "./tasks/messages.tasks.en";
 import { arrivalsEn } from "./inbox/messages.arrivals.en";
+import { linuxEn } from "./linux/messages.linux.en";
 import { settingsEn } from "./settings/messages.settings.en";
 import { botsEn } from "./bots/messages.bots.en";
 import { chatEn } from "./chat/messages.chat.en";
@@ -80,6 +81,9 @@ export const en = {
   "aiAccounts.signInFailed": "Could not sign in",
   "aiAccounts.signInUnsupported": "This sign-in cannot be used now",
   "aiAccounts.needed": "{engine} needs a sign-in",
+  "help.menu": "Help",
+  "help.get": "Get help",
+  "help.keywords": "help contact",
   "aiAccounts.old": "Claude Code needs an update",
   "aiAccounts.oldHow":
     "Run claude update in a terminal, and the bot goes on with its answer.",
@@ -170,6 +174,14 @@ export const en = {
   "transcript.noModelOrKey":
     "Waiting: this bot runs on a model key alone. Choose its model and give it that model’s key",
   "transcript.engineUnanswered": "The AI is not answering. Checking again",
+  "transcript.organizationUnreached":
+    "Waiting: this bot works for an organization, and garam.sh can’t be reached",
+  "transcript.organizationSignedOut":
+    "Waiting: this bot works for an organization. Sign in to garam.sh",
+  "transcript.organizationRefused":
+    "Not started: the organization doesn’t allow this bot to work now",
+  "transcript.organizationStopped":
+    "Not started: the organization stopped this work",
   "transcript.restarted": "Started again",
   "transcript.stoppedForMemory": "A command was stopped for memory",
   "transcript.outOfMemory": "Stopped for memory",
@@ -204,8 +216,8 @@ export const en = {
   "advanced.checkFailed": "Couldn’t check for a new version: {reason}",
   "advanced.devBuild":
     "This is a development build, so it asks garam.sh nothing.",
-  "advanced.newest": "garam {version} is the newest version.",
-  "advanced.available": "garam {latest} is available. You have {current}.",
+  "advanced.newest": "This is the newest version.",
+  "advanced.available": "garam {latest} is available.",
   "advanced.download": "Download from garam.sh",
   "advanced.checkNow": "Check now",
   "advanced.daemon": "garam bot service",
@@ -371,6 +383,7 @@ export const en = {
   "error.unreached.garam": "Couldn’t reach garam.sh.",
   "error.unreached": "Couldn’t reach the server.",
   "error.internal": "The app hit an internal error. Restart it and try again.",
+  ...linuxEn,
   ...settingsEn,
   ...chatEn,
   ...farEn,

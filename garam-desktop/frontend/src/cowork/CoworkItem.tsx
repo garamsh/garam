@@ -1,5 +1,6 @@
 import { useHanded } from "@garam/design/hooks/use-handed";
 import { useName } from "@garam/design/cowork/env/env";
+import { DayAndTime, isWhole } from "@garam/design/components/day-and-time";
 import { DateField } from "@garam/design/ui/date-field";
 import {
   Select,
@@ -68,14 +69,15 @@ function localDay(at: string) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-// An instant as a datetime-local input holds it, in this PC's time.
+// An instant as a schedule's fields hold it, "YYYY-MM-DDTHH:MM" in this
+// PC's time.
 function localInput(at: string | null | undefined) {
   if (!at) return "";
   const d = new Date(at);
   return `${localDay(at)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// What a datetime-local input holds, as the instant the API takes.
+// What the fields hold, as the instant the API takes.
 const instant = (value: string) => new Date(value).toISOString();
 
 // A schedule's time, as a cell shows it.
@@ -226,7 +228,18 @@ function ScheduleFields({
   const [room, setRoom] = useHanded(`schedule.room ${id}`, schedule.room ?? "");
   const [saving, setSaving] = useState(false);
   const saved = useSaved(id);
+  // An end may be left out, but not half written, nor before the start.
+  const early = isWhole(start) && isWhole(end) && end < start;
+  const ready = isWhole(start) && (!end || isWhole(end)) && !early;
   const others = people.filter((p) => !attendees.includes(p.id));
+  const { spoken } = useLanguage();
+  const fieldWords = (name: string) => ({
+    none: t("cowork.noDate"),
+    prevMonth: t("cowork.prevMonth"),
+    nextMonth: t("cowork.nextMonth"),
+    clear: t("cowork.clearDate"),
+    time: t("cowork.timeOf", { name }),
+  });
   return (
     <form
       aria-label={t("cowork.type.schedule")}
@@ -234,7 +247,7 @@ function ScheduleFields({
       onChange={saved.changed}
       onSubmit={(e) => {
         e.preventDefault();
-        if (!start) return;
+        if (!ready) return;
         setSaving(true);
         void save({
           start: instant(start),
@@ -249,24 +262,28 @@ function ScheduleFields({
       <label htmlFor="cowork-start" className={label}>
         {t("cowork.start")}
       </label>
-      <input
+      <DayAndTime
         id="cowork-start"
-        type="datetime-local"
-        required
         value={start}
-        onChange={(e) => setStart(e.target.value)}
-        className={input}
+        change={(next) => {
+          setStart(next);
+          saved.changed();
+        }}
+        language={spoken}
+        words={fieldWords(t("cowork.start"))}
       />
       <label htmlFor="cowork-end" className={label}>
         {t("cowork.end")}
       </label>
-      <input
+      <DayAndTime
         id="cowork-end"
-        type="datetime-local"
         value={end}
-        min={start}
-        onChange={(e) => setEnd(e.target.value)}
-        className={input}
+        change={(next) => {
+          setEnd(next);
+          saved.changed();
+        }}
+        language={spoken}
+        words={fieldWords(t("cowork.end"))}
       />
       <span className={label}>{t("cowork.column.attendees")}</span>
       <div className="flex flex-wrap items-center gap-1">
@@ -323,9 +340,14 @@ function ScheduleFields({
       </select>
       <span />
       <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={saving}>
+        <Button type="submit" size="sm" disabled={saving || !ready}>
           {t("cowork.save")}
         </Button>
+        {early && (
+          <span role="alert" className="self-center text-xs text-danger">
+            {t("cowork.endEarly")}
+          </span>
+        )}
         {saved.saved && <Saved />}
       </div>
     </form>

@@ -11,7 +11,15 @@ import { Button } from "../ui/button";
 import { useEnv } from "./env";
 import type { InboxRow } from "./model";
 import type { Answering, InboxPort, Marks } from "./port";
-import { doneOf, type Group, groupsOf, sectionsOf, settled } from "./group";
+import {
+  doneOf,
+  type Group,
+  groupsOf,
+  type Holding,
+  sectionsOf,
+  settled,
+  unseen,
+} from "./group";
 import { InboxLines } from "./list";
 import { NewMessage } from "./new-message";
 import { InboxPane } from "./pane";
@@ -37,6 +45,8 @@ export function InboxScreen({ port }: { port: InboxPort }) {
   // The line last opened, as it stood then: it stays open where a read
   // no longer lists it.
   const [held, setHeld] = useState<Group>();
+  // What of it ended unseen: it stays among the news while it is open.
+  const [holding, setHolding] = useState<Holding>(new Set<string>());
   // Marked here before garam says so.
   const [marked, setMarked] = useState<readonly Marked[]>([]);
   const [unmarked, setUnmarked] = useState<{
@@ -45,7 +55,7 @@ export function InboxScreen({ port }: { port: InboxPort }) {
   }>();
   const list = useRef<HTMLDivElement>(null);
 
-  const shown = lists && readOf(lists, marked);
+  const shown = lists && readOf(lists, marked, holding);
   const partial = !!failed || !!lists?.open.unread.length;
   const current =
     held &&
@@ -78,6 +88,7 @@ export function InboxScreen({ port }: { port: InboxPort }) {
 
   const select = (group: Group) => {
     setHeld(group);
+    setHolding(new Set(group.rows.filter(unseen).map((row) => row.id)));
     const unread = group.rows.filter((row) => !row.read);
     if (unread.length > 0) mark(unread, { read: true });
   };
@@ -93,7 +104,7 @@ export function InboxScreen({ port }: { port: InboxPort }) {
         await port
           .mark(
             group.rows.map((row) => row.id),
-            { done: true },
+            { done: true, read: true },
           )
           .catch(() => {});
     };
@@ -108,6 +119,7 @@ export function InboxScreen({ port }: { port: InboxPort }) {
   const close = () => {
     const key = held?.key;
     setHeld(undefined);
+    setHolding(new Set());
     [...(list.current?.querySelectorAll<HTMLElement>("[data-row]") ?? [])]
       .find((line) => line.dataset.row === key)
       ?.focus();
@@ -179,6 +191,7 @@ export function InboxScreen({ port }: { port: InboxPort }) {
                     choose={(next) => {
                       setOrg(next);
                       setHeld(undefined);
+                      setHolding(new Set());
                     }}
                     words={{
                       label: t("arrivals.orgFilter"),
@@ -230,7 +243,12 @@ export function InboxScreen({ port }: { port: InboxPort }) {
               )}
               {lists && shown && (
                 <InboxLines
-                  sections={sectionsOf({ ...lists.open, rows: shown.openRows })}
+                  sections={sectionsOf(
+                    { ...lists.open, rows: shown.openRows },
+                    holding,
+                  )}
+                  // One organization's lines are counted as listed.
+                  count={org ? undefined : lists.open.yours}
                   current={current?.key}
                   select={select}
                   mark={mark}
@@ -297,8 +315,9 @@ interface Marked {
 }
 
 // The rows as they are shown: those put away, and those a question of
-// ended, under "done", with the marks made here taken up.
-function readOf(lists: Lists, marked: readonly Marked[]) {
+// ended and the reader saw, under "done", with the marks made here
+// taken up.
+function readOf(lists: Lists, marked: readonly Marked[], holding: Holding) {
   const rows = [...lists.open.rows, ...lists.done.rows].map((row) =>
     marked.reduce(
       (as, one) => (one.ids.has(row.id) ? { ...as, ...one.marks } : as),
@@ -308,7 +327,7 @@ function readOf(lists: Lists, marked: readonly Marked[]) {
   const openRows = rows.filter((row) => !row.done);
   return {
     openRows,
-    open: groupsOf(openRows.filter((row) => !settled(row))),
-    done: groupsOf(doneOf({ rows, mine: lists.open.mine })),
+    open: groupsOf(openRows.filter((row) => !settled(row, holding))),
+    done: groupsOf(doneOf({ rows, mine: lists.open.mine }, holding)),
   };
 }

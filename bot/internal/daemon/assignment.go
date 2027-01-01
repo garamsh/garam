@@ -44,7 +44,7 @@ type report struct {
 }
 
 // Assignment is what the host child runs: every Bot of the place that is not stopped (STOP-3,
-// STOP-6, ASSIGN-1, PLACE-1). The channel closes on the next change of the place.
+// STOP-6, ASSIGN-1, PLACE-1), and none while there is no room (SetNoRoom). The channel closes on the next change of the place.
 func (s *service) Assignment() (hosting.Assignment, <-chan struct{}) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -54,7 +54,8 @@ func (s *service) Assignment() (hosting.Assignment, <-chan struct{}) {
 		if o.kind != v1alpha1.KindBot || !s.assignedLocked(o.name) {
 			continue
 		}
-		assigned := hosting.AssignedBot{Bot: fileForm(o), Drain: s.stops[o.name] == stopPending, Resume: s.awaited[o.name], Wake: s.wakes[o.name], StopMessages: s.stoppingLocked(o.name)}
+		drain, resume := s.drainLocked(o.name)
+		assigned := hosting.AssignedBot{Bot: fileForm(o), Drain: drain, Resume: resume, Wake: s.wakes[o.name], StopMessages: s.stoppingLocked(o.name)}
 		if b, bound := s.bindings[o.owner]; bound {
 			b.Origin, b.Revision = "", ""
 			assigned.Binding = encoded(b)
@@ -70,7 +71,7 @@ func (s *service) Assignment() (hosting.Assignment, <-chan struct{}) {
 // assignedLocked reports whether the host child is assigned the Bot name. s.mu is held.
 func (s *service) assignedLocked(name string) bool {
 	_, ok := s.objects[v1alpha1.KindBot+"/"+name]
-	return ok && s.stops[name] != stopDone
+	return ok && !s.noRoom && !s.offLocked(name)
 }
 
 // fileForm is the Bot as the host child takes it: without its status,
@@ -376,8 +377,12 @@ func (s *service) availableLocked(bot *declaration.Bot) metav1.Condition {
 	}
 	latest, reported := s.reports[bot.Name]
 	switch {
+	case bot.Spec.Paused():
+		condition.Reason, condition.Message = declaration.ReasonPaused, pausedMessage
 	case s.stops[bot.Name] == stopDone:
 		condition.Reason, condition.Message = v1alpha1.ReasonStopped, "stopped through the daemon's local API"
+	case s.noRoom:
+		condition.Reason, condition.Message = v1alpha1.ReasonStopped, "stopped while this computer's disk is almost full"
 	case s.hostEnded:
 		condition.Reason, condition.Message = v1alpha1.ReasonStopped, "the host child stopped"
 		if s.hostReason != "" {

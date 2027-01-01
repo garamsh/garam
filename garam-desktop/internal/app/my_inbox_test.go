@@ -77,7 +77,6 @@ func TestMyInboxService_AnOpenQuestionIsNotPutAway(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, list.Rows, 1)
 	assert.False(t, list.Rows[0].Read)
-	assert.Equal(t, 1, list.Yours)
 	assert.Equal(t, 1, list.Unread)
 
 	_, err = own.Answer(t.Context(), "t1", row.Ask.Question, worktask.AnswerDraft{Words: "a"})
@@ -86,7 +85,6 @@ func TestMyInboxService_AnOpenQuestionIsNotPutAway(t *testing.T) {
 	open, err := s.List(t.Context(), false)
 	require.NoError(t, err)
 	assert.Empty(t, open.Rows)
-	assert.Zero(t, open.Yours)
 	away, err := s.List(t.Context(), true)
 	require.NoError(t, err)
 	require.Len(t, away.Rows, 1)
@@ -108,11 +106,10 @@ func TestMyInboxService_JoinsBothAndMarksEachRowWhereItIsKept(t *testing.T) {
 	after, err := s.List(t.Context(), false)
 	require.NoError(t, err)
 
-	assert.Equal(t, 3, list.Yours)
+	assert.Equal(t, 2, list.Yours, "garam's count, which leaves this PC's rows out")
 	assert.Equal(t, 4, list.Unread)
 	require.Len(t, orgs.marked, 1)
 	assert.Equal(t, []string{"r1"}, orgs.marked[0].IDs)
-	assert.Equal(t, 2, after.Yours)
 	assert.Equal(t, 3, after.Unread)
 }
 
@@ -339,4 +336,44 @@ func move(t *testing.T, own worktask.Personal, id, who string, step personaltask
 	step.Over = kept.LastMove().ID
 	_, err = own.Store.Move(t.Context(), id, who, step)
 	require.NoError(t, err)
+}
+
+// TestInboxTasks_SaysOnceForEachWritingThatAPageSplitFromItsTask holds
+// that a page an earlier version wrote after its task was made has a row
+// of the owner's, which keeps its mark, and none of a bot's.
+func TestInboxTasks_SaysOnceForEachWritingThatAPageSplitFromItsTask(t *testing.T) {
+	own := ownRecords(t)
+	page := personaltask.Page{
+		ID: "p1", Title: "Report", Body: "words", Version: 3,
+		Task:      task.Task{Status: task.StatusPlanned, Assignee: "mira", RequestedBy: participant.OwnerID},
+		CreatedAt: time.Now().Add(-time.Hour), ChangedAt: time.Now().Add(-time.Minute),
+	}
+	_, err := own.Store.Copy(t.Context(), []personaltask.Page{page})
+	require.NoError(t, err)
+	owned := inbox.Tasks{Store: own.Store, People: ownerAndBots{}}
+	split := func(tasks inbox.Tasks) (out []inbox.Row) {
+		rows, _, err := tasks.Rows(t.Context(), time.Time{})
+		require.NoError(t, err)
+		for _, row := range rows {
+			if row.Of.Event == inbox.EventDiverged {
+				out = append(out, row)
+			}
+		}
+		return out
+	}
+	assert.Empty(t, split(owned))
+
+	_, err = own.Store.Move(t.Context(), "p1", "mira", personaltask.Step{Move: task.MoveTake})
+	require.NoError(t, err)
+	page.Body = "other words"
+	_, err = own.Store.Copy(t.Context(), []personaltask.Page{page})
+	require.NoError(t, err)
+
+	rows := split(owned)
+	require.Len(t, rows, 1)
+	assert.Equal(t, []string{"task:p1", "Report", inbox.TurnNone}, []string{rows[0].Link, rows[0].Title, rows[0].Turn})
+	gone, err := owned.Gone(t.Context(), []string{rows[0].ID})
+	require.NoError(t, err)
+	assert.Empty(t, gone, "a mark on the row stays while its task does")
+	assert.Empty(t, split(inbox.Tasks{Store: own.Store, People: ownerAndBots{}, Reader: "mira"}))
 }

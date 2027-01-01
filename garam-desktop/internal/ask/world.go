@@ -14,7 +14,7 @@ type Messages interface {
 	Deciding(f func() error) error
 	Turn(ctx context.Context, id string) (message.Message, error)
 	InHandOf(ctx context.Context, bot string) (message.Message, bool, error)
-	Following(asked message.Message, body, card, note string) (message.Message, error)
+	Following(asked message.Message, body, card, note string, pressed bool) (message.Message, error)
 	UseTool(ctx context.Context, bot, tool string) error
 	Requests(ctx context.Context) ([]message.Request, error)
 	StopAsked(ctx context.Context, id string) (bool, error)

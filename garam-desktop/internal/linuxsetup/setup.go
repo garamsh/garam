@@ -29,9 +29,28 @@ const (
 	Starting    State = "starting"
 	Ready       State = "ready"
 	Failed      State = "failed"
+	// Full is a Linux that is off while the PC's disk is almost full, with
+	// its bots. It starts by itself once there is room.
+	Full State = "full"
 	// Removing is a removal of all of it that has not ended. Nothing is set
 	// up until RemoveAll ended.
 	Removing State = "removing"
+)
+
+// Short is what too little free room of the PC's disk does to the bots
+// while the Linux is up.
+type Short string
+
+// The shortages of room.
+const (
+	// NotShort is room enough.
+	NotShort Short = ""
+	// Low is less free than is kept for the bots, so that none starts a
+	// command.
+	Low Short = "low"
+	// Held is bots that are stopped. They start by themselves once there
+	// is room.
+	Held Short = "held"
 )
 
 // Reason is why garam's Linux is Failed.
@@ -71,6 +90,14 @@ type Status struct {
 	// while the list of the system did not come.
 	Download int64 `json:"download"`
 	Need     int64 `json:"need"`
+	// More is the room that is to be made where a set-up failed for Space,
+	// and to be out of Full or of Short.
+	More  int64 `json:"more"`
+	Short Short `json:"short"`
+	// Stuck says of Removing that it ended with something left, and Left
+	// names the bots that are. It goes on when RemoveAll is asked again.
+	Stuck bool     `json:"stuck"`
+	Left  []string `json:"left"`
 }
 
 // Systems are garam's Linux as it lies on this PC
@@ -141,11 +168,19 @@ type Setup struct {
 	// changing says that the disks or the key are being changed, and
 	// nothing is set up meanwhile.
 	changing bool
-	reason   Reason
+	// growing says that the disk of the work is being made larger.
+	growing bool
+	reason  Reason
+	// more is what Status says of a set-up without room.
+	more int64
+	// removal says that RemoveAll runs, and removed how the last one that
+	// failed did.
+	removal bool
+	removed error
 	// listed says that the list of the system came, for what NotReady says.
 	listed bool
-	// stuck says what NotEnded does.
-	stuck bool
+	// notEnded says what NotEnded does.
+	notEnded bool
 
 	// login is held while the login item is told what to do, which is not
 	// what ends a set-up (alone).
@@ -160,7 +195,7 @@ type Setup struct {
 func (s *Setup) SetStuck(stuck bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.stuck = stuck
+	s.notEnded = stuck
 }
 
 // startWithin is how long a holder that was started may take to be there
@@ -178,7 +213,7 @@ func (s *Setup) SetUp(ctx context.Context) {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
-	s.working, s.done, s.reason, s.bringing = cancel, done, "", true
+	s.working, s.done, s.reason, s.more, s.bringing = cancel, done, "", 0, true
 	go func() {
 		defer close(done)
 		defer cancel()
@@ -303,10 +338,6 @@ func (s *Setup) SetLogin(on bool) error {
 	return s.Login.Item.Register()
 }
 
-// keptFree is the room the PC is to keep free while bots work (ADR-0477
-// decision 35).
-const keptFree = 10 << 30
-
 // needs is the bytes that are still to come of the system that was listed,
 // and the room to have free for them: twice them, as bringing it asks,
 // and what is kept free.
@@ -316,7 +347,7 @@ func (s *Setup) needs() (download, need int64, err error) {
 		return 0, 0, err
 	}
 	download = max(total-got, 0)
-	return download, 2*download + keptFree, nil
+	return download, 2*download + holder.KeptFree, nil
 }
 
 var errRoom = fmt.Errorf("%w for garam's Linux", update.ErrSpace)
@@ -333,6 +364,9 @@ func (s *Setup) room() error {
 		return err
 	}
 	if free < need {
+		s.mu.Lock()
+		s.more = need - free
+		s.mu.Unlock()
 		return errRoom
 	}
 	return nil
@@ -413,12 +447,26 @@ func (s *Setup) Cancel() {
 // Status is how far garam's Linux is now.
 func (s *Setup) Status(ctx context.Context) Status {
 	s.mu.Lock()
-	working, bringing, reason, stuck := s.working != nil, s.bringing, s.reason, s.stuck
+	working, bringing, reason, more, notEnded := s.working != nil, s.bringing, s.reason, s.more, s.notEnded
+	removal, removed, growing := s.removal, s.removed, s.growing
 	s.mu.Unlock()
 	switch {
-	case s.Files.removing():
-		return Status{State: Removing}
-	case stuck:
+	// One that could not even keep that it began, as on a full disk, is
+	// said all the same.
+	case s.Files.removing() || !removal && removed != nil:
+		status := Status{State: Removing}
+		if !removal && removed != nil {
+			status.Stuck = true
+			var left interface{ Left() []string }
+			if errors.As(removed, &left) {
+				status.Left = left.Left()
+			}
+		}
+		return status
+	case growing:
+		// The Linux is off for a moment.
+		return Status{State: Starting}
+	case notEnded:
 		return Status{State: Failed, Reason: NotEnded}
 	case bringing:
 		// Until there is a list, nothing is known of how much is to come.
@@ -431,14 +479,31 @@ func (s *Setup) Status(ctx context.Context) Status {
 		// The one before is waited for.
 		return Status{State: Starting}
 	case s.Holding.There():
-		if s.Holding.Answers(ctx) {
-			return Status{State: Ready}
+		// Free is read for what is to be made, and a room that cannot be
+		// read says nothing.
+		more := int64(0)
+		if free, err := s.Free(); err == nil {
+			more = max(holder.KeptFree-free, 0)
 		}
-		return Status{State: Starting}
+		status := Status{State: Starting, More: more}
+		switch s.Files.stopped() {
+		case holder.StoppedLinux:
+			return Status{State: Full, More: more}
+		case holder.StoppedBots:
+			status.Short = Held
+		case holder.StoppedNone:
+			if more > 0 {
+				status.Short = Low
+			}
+		}
+		if s.Holding.Answers(ctx) {
+			status.State = Ready
+		}
+		return status
 	case working:
 		return Status{State: Starting}
 	case reason != "":
-		return Status{State: Failed, Reason: reason}
+		return Status{State: Failed, Reason: reason, More: more}
 	}
 	if why := s.Holding.Why(); why != holder.WhyNone {
 		return Status{State: Failed, Reason: Reason(why)}

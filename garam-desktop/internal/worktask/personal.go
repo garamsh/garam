@@ -106,7 +106,7 @@ func (p Personal) Create(ctx context.Context, d Draft) (Task, error) {
 	}
 	t, err := p.Store.Give(ctx, personaltask.Gift{
 		ID: d.ID, By: me, To: d.Assignee, Title: d.Title, Text: d.Text, Due: d.Due,
-		Links: d.Links, Ask: question(d.Ask),
+		Origin: d.Origin, Links: d.Links, Ask: question(d.Ask),
 	})
 	if err != nil {
 		return Task{}, err
@@ -130,7 +130,7 @@ func sentAs(t personaltask.Task, d Draft) bool {
 	asked := d.Ask == nil || slices.ContainsFunc(t.Questions, func(q personaltask.Question) bool {
 		return q.By == me && q.Question.Text == d.Ask.Text
 	})
-	return t.Title == d.Title && t.Text == d.Text && due == d.Due &&
+	return t.Title == d.Title && t.Text == d.Text && due == d.Due && t.Origin == d.Origin &&
 		slices.Equal(t.Links, d.Links) && given && asked
 }
 
@@ -151,20 +151,70 @@ func (p Personal) Move(ctx context.Context, id string, d MoveDraft) (Task, error
 // SetDue sets the day the task id is due, over the version of it the
 // owner read. An empty due takes it off.
 func (p Personal) SetDue(ctx context.Context, id, due string, version int) (Task, error) {
-	t, err := p.Store.Change(ctx, id, version, func(t *personaltask.Task) error {
-		if !t.Rules().Writes(me) {
-			return task.ErrParty
-		}
+	return p.write(ctx, id, version, func(t *personaltask.Task) error {
 		t.Due = nil
 		if due != "" {
 			t.Due = &personaltask.Due{Start: due}
 		}
 		return nil
 	})
+}
+
+// Change rewrites the title or the text of the task id, over the version
+// of it the owner read. A nil one stays.
+func (p Personal) Change(ctx context.Context, id string, title, text *string, version int) (Task, error) {
+	return p.write(ctx, id, version, func(t *personaltask.Task) error {
+		if title != nil {
+			if err := task.CheckTitle(*title); err != nil {
+				return err
+			}
+			t.Title = *title
+		}
+		if text != nil {
+			if err := task.CheckText(*text); err != nil {
+				return err
+			}
+			t.Text = *text
+		}
+		return nil
+	})
+}
+
+// Unlink takes link off the task id. One the task does not have leaves
+// it as it is.
+func (p Personal) Unlink(ctx context.Context, id, link string, version int) (Task, error) {
+	return p.write(ctx, id, version, func(t *personaltask.Task) error {
+		t.Links = slices.DeleteFunc(t.Links, func(l string) bool { return l == link })
+		return nil
+	})
+}
+
+// write changes what only those who may give the task on change.
+func (p Personal) write(
+	ctx context.Context, id string, version int, change func(*personaltask.Task) error,
+) (Task, error) {
+	t, err := p.Store.Change(ctx, id, version, func(t *personaltask.Task) error {
+		if !t.Rules().Writes(me) {
+			return task.ErrParty
+		}
+		return change(t)
+	})
 	if err != nil {
 		return Task{}, err
 	}
 	return p.task(ctx, t), nil
+}
+
+// EditComment changes a comment of the owner's on the task id.
+func (p Personal) EditComment(ctx context.Context, id, comment, body string) error {
+	_, err := p.Store.EditComment(ctx, id, me, comment, body)
+	return err
+}
+
+// DeleteComment removes a comment from the task id.
+func (p Personal) DeleteComment(ctx context.Context, id, comment string) error {
+	_, err := p.Store.DeleteComment(ctx, id, me, comment)
+	return err
 }
 
 // Answer keeps the owner's answer to a question of the task id.
@@ -280,7 +330,7 @@ func (p Personal) task(ctx context.Context, t personaltask.Task) Task {
 		Assignee: p.person(ctx, t.Assignee), RequestedBy: p.person(ctx, t.RequestedBy), Mine: t.Assignee == me,
 		Accountable: p.optional(ctx, t.Accountable), Next: p.optional(ctx, t.Next),
 		Links: append([]string{}, t.Links...), Comments: len(t.Comments), Moves: []string{},
-		Writes: rules.Writes(me), Deletes: rules.Deletes(me), Version: t.Version,
+		Origin: t.Origin, Writes: rules.Writes(me), Deletes: rules.Deletes(me), Version: t.Version,
 		CreatedAt: t.CreatedAt, DoneAt: t.DoneAt,
 	}
 	if t.Due != nil {

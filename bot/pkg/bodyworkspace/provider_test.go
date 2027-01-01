@@ -667,10 +667,21 @@ func TestNoBodyIsMadeWhereThePolicyIsGoneByTheTimeItWouldBe(t *testing.T) {
 	assert.Nil(t, c.pod(t, workspace))
 }
 
-func TestAnIPAddressIsInNoPolicysHosts(t *testing.T) {
-	c := newCluster(t)
-	c.body.Computer.URL = "https://192.0.2.7:7443"
-	_, _, err := c.Create(t.Context(), workspace, hostSpec)
-	require.NoError(t, err)
-	assert.Equal(t, "map[connections:[map[hosts:[192.0.2.7:7443] name:node-api]]]", c.policies(t)["workspace-1.computer"])
+func TestAnIPAddressIsInAPolicysHostsWithItsPort(t *testing.T) {
+	for url, host := range map[string]string{
+		"https://192.0.2.7:7443":   "192.0.2.7:7443",
+		"https://192.0.2.7":        "192.0.2.7:443",
+		"https://[2001:db8::7]":    "[2001:db8::7]:443",
+		"https://node.example.com": "node.example.com",
+	} {
+		c := newCluster(t)
+		c.body.Computer.URL = url
+		_, _, err := c.Create(t.Context(), workspace, hostSpec)
+		require.NoError(t, err, url)
+		assert.Equal(t, "map[connections:[map[hosts:["+host+"] name:node-api]] hosts:["+host+"]]",
+			c.policies(t)["workspace-1.computer"], url)
+		boxes, err := bodyworkspace.BoxesOf(c.pod(t, workspace))
+		require.NoError(t, err, url)
+		assert.Equal(t, host, boxes["computer"].Host, url)
+	}
 }

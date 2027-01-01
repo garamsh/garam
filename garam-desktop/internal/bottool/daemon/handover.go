@@ -47,7 +47,8 @@ func (h *hand) serves(ctx context.Context) bool {
 }
 
 // unlessCut answers a call, and as one that is made again later where
-// the app could wait for it no longer.
+// the app could wait for it no longer. One that may have been done is
+// not.
 func (h *hand) unlessCut(ctx context.Context, call func(context.Context) bottool.Answer) bottool.Answer {
 	h.mu.Lock()
 	cut := h.cut
@@ -56,7 +57,7 @@ func (h *hand) unlessCut(ctx context.Context, call func(context.Context) bottool
 	defer cancel()
 	defer context.AfterFunc(cut, cancel)()
 	a := call(ctx)
-	if a.Failed && cut.Err() != nil {
+	if a.Failed && !a.Unknown && cut.Err() != nil {
 		return bottool.Answer{Text: "garam is changing to a new version and stopped this call: make it again", Failed: true}
 	}
 	return a

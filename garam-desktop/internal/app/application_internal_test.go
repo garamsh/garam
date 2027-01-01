@@ -86,7 +86,7 @@ func TestApplications_SendTheConfirmedApplicationForANewSeat(t *testing.T) {
 	require.Error(t, a.Register(t.Context(), message.Offer{Organization: "acme", Name: "Painter", SOUL: "Paint."}),
 		"nothing is sent before the page's service is given")
 	inner := &offering{}
-	a.Through(NewRegisteredBotService(inner, nil, func(context.Context) string { return "on_this_pc" }, nil))
+	a.Through(NewRegisteredBotService(inner, nil))
 
 	require.NoError(t, a.Register(t.Context(), message.Offer{Organization: "acme", Bot: "mira", Name: "Painter", SOUL: "Paint."}))
 

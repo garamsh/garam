@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
+	"github.com/garamsh/garam/garam-desktop/internal/botrun"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/lib/errorx"
@@ -30,22 +31,6 @@ var _ registeredbot.Platform = RegisteredBots{}
 // Identity implements registeredbot.Platform.
 func (p RegisteredBots) Identity(ctx context.Context) (string, error) {
 	return p.Client.Identity(ctx)
-}
-
-// Request implements registeredbot.Platform.
-func (p RegisteredBots) Request(ctx context.Context, org string, o registeredbot.Offer) (registeredbot.Remote, error) {
-	api, err := p.Client.session.SignedIn(ctx)
-	if err != nil {
-		return registeredbot.Remote{}, err
-	}
-	resp, err := api.RequestBotRegistrationWithResponse(ctx, org, offer(o))
-	if err != nil {
-		return registeredbot.Remote{}, errorx.Wrap(err, "offer the bot to the organization", errorx.KindUnavailable)
-	}
-	if resp.JSON201 == nil {
-		return registeredbot.Remote{}, refusal(resp.HTTPResponse, resp.Body)
-	}
-	return remote(*resp.JSON201)
 }
 
 // Registrations implements registeredbot.Platform.
@@ -192,9 +177,10 @@ func (p RegisteredBots) SetLook(ctx context.Context, org, slug string, look part
 // org's slug for the actions scope names, which garam checks the route
 // against (garam-server ADR-0374 decision 8). The token is the
 // session's to ask for and keep (session.BotAPI), so the PC holds no
-// credential of the bot's own.
+// credential of the bot's own. It names the run that ctx names
+// (botrun.Of).
 func (p RegisteredBots) bot(ctx context.Context, org, slug string, scope ...string) (*platformsdk.ClientWithResponses, error) {
-	return p.Client.session.BotAPI(ctx, RegisteredBotGRN(org, slug), scope)
+	return p.Client.session.BotAPI(ctx, RegisteredBotGRN(org, slug), botrun.Of(ctx), scope)
 }
 
 // RegisteredBotGRN is the GRN garam holds the registered bot by.
@@ -202,6 +188,8 @@ func RegisteredBotGRN(org, slug string) string { return grn.New(org, "bot", slug
 
 // Mail implements registeredbot.Platform.
 func (p RegisteredBots) Mail(ctx context.Context, org, slug string) ([]registeredbot.Mail, error) {
+	ctx, cancel := p.Client.bounded(ctx)
+	defer cancel()
 	api, err := p.bot(ctx, org, slug, actionMessageSend)
 	if err != nil {
 		return nil, err
@@ -234,6 +222,8 @@ func (p RegisteredBots) Mail(ctx context.Context, org, slug string) ([]registere
 
 // Take implements registeredbot.Platform.
 func (p RegisteredBots) Take(ctx context.Context, org, slug, mail string) error {
+	ctx, cancel := p.Client.bounded(ctx)
+	defer cancel()
 	api, err := p.bot(ctx, org, slug, actionMessageSend)
 	if err != nil {
 		return err
@@ -250,6 +240,8 @@ func (p RegisteredBots) Take(ctx context.Context, org, slug, mail string) error 
 
 // Reply implements registeredbot.Platform.
 func (p RegisteredBots) Reply(ctx context.Context, org, slug, mail, body string) error {
+	ctx, cancel := p.Client.bounded(ctx)
+	defer cancel()
 	api, err := p.bot(ctx, org, slug, actionMessageSend)
 	if err != nil {
 		return err
@@ -261,6 +253,10 @@ func (p RegisteredBots) Reply(ctx context.Context, org, slug, mail, body string)
 	if resp.JSON201 == nil {
 		err := refusal(resp.HTTPResponse, resp.Body)
 		switch {
+		case namesNoOpenRun(err):
+			return err
+		case resp.StatusCode() >= http.StatusInternalServerError:
+			return errorx.Wrap(err, "answer the bot's mail", errorx.KindUnavailable)
 		case errorx.IsKind(err, errorx.KindPermissionDenied), errorx.IsKind(err, errorx.KindNotFound),
 			errorx.IsKind(err, errorx.KindFailedPrecondition):
 			return &registeredbot.ReplyRefused{Err: err}
@@ -272,6 +268,8 @@ func (p RegisteredBots) Reply(ctx context.Context, org, slug, mail, body string)
 
 // Present implements registeredbot.Platform.
 func (p RegisteredBots) Present(ctx context.Context, org, slug, status string) error {
+	ctx, cancel := p.Client.bounded(ctx)
+	defer cancel()
 	api, err := p.bot(ctx, org, slug, actionMessageSend)
 	if err != nil {
 		return err
@@ -290,6 +288,8 @@ func (p RegisteredBots) Present(ctx context.Context, org, slug, status string) e
 
 // Access implements registeredbot.Platform.
 func (p RegisteredBots) Access(ctx context.Context, org, slug string, e botaccess.Entry) error {
+	ctx, cancel := p.Client.bounded(ctx)
+	defer cancel()
 	api, err := p.bot(ctx, org, slug, actionMessageSend)
 	if err != nil {
 		return err
@@ -306,14 +306,6 @@ func (p RegisteredBots) Access(ctx context.Context, org, slug string, e botacces
 		return refusal(resp.HTTPResponse, resp.Body)
 	}
 	return nil
-}
-
-func offer(o registeredbot.Offer) platformsdk.BotOffer {
-	isolation := platformsdk.OnThisPc
-	if o.Isolation == string(platformsdk.Isolated) {
-		isolation = platformsdk.Isolated
-	}
-	return platformsdk.BotOffer{Name: o.Name, Soul: o.SOUL, Isolation: isolation}
 }
 
 func remote(b platformsdk.RegisteredBot) (registeredbot.Remote, error) {

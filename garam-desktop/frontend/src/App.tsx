@@ -60,15 +60,17 @@ import { SeatLinkDialog } from "./inbox/SeatLinkDialog";
 import { OrgBots } from "./bots/OrgBots";
 import { OrgHome } from "./orgs/OrgHome";
 import { OrgPeople } from "./orgs/OrgPeople";
+import { PageTasksFrame } from "./tasks/PageTasksFrame";
 import { TasksPage } from "./tasks/TasksPage";
 import { Teams, type TeamsPart } from "./teams/Teams";
 import { HeldFor } from "@garam/design/hooks/use-held";
 import { InSettings } from "./settings/InSettings";
 import {
-  type ConsoleScreen,
+  type ConsolePlace,
   consolePath,
   consoleScreens,
   useMakesProducts,
+  slackRow,
 } from "./settings/consoleScreens";
 import { useSkills } from "./skills/skillsPort";
 import { message } from "./lib/message";
@@ -84,9 +86,8 @@ import { failedParts } from "./bots/madeParts";
 import { type Core, ListingState, type OpenedChat } from "./core/place";
 import { PlaceStateContext } from "./computer/PlaceState";
 import { DaemonAnsweredContext } from "./lib/useDaemonRead";
+import { useArrivalsCalls } from "./inbox/useArrivalsCalls";
 import {
-  useHeldCount,
-  useSeatCount,
   useUnreadChats,
   useWaitingCount,
   useYoursCount,
@@ -114,21 +115,27 @@ import { useStored } from "./lib/stored";
 import { usePlaces } from "./menu/places";
 
 import { useFormat, useT } from "./i18n";
-import { useBotsHere } from "./lib/platform";
+import { useBotsHere, usePlatform } from "./lib/platform";
+import { SetupBots } from "./linux/SetupBots";
 import { useSession } from "./auth/useSession";
 import { useOrganizations } from "./orgs/useOrganizations";
 import { useBotList } from "./bots/useBotList";
 import { BotsContent, Loading } from "./bots/BotsContent";
 import { useSearchFinds } from "./menu/useSearchFinds";
 import { ofOrganization, type Target, useWayBack } from "./menu/useWayBack";
+import { HelpProvider } from "./lib/help";
 import { LinkOpener } from "./lib/linkOpener";
 import { ConnectorsOpener } from "./lib/connectorsOpener";
+import { AccountsOpener, accountsRow } from "./lib/accountsOpener";
 import { StopSwitchOpener } from "./lib/stopSwitchOpener";
 import { Toast, type Undoable } from "./components/Toast";
 import { MessageToasts } from "./chat/MessageToasts";
 import { UpdateNotice } from "./computer/UpdateNotice";
 import { UnsavedDialog } from "./computer/UnsavedDialog";
-import type { SeatLink } from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import {
+  type Link,
+  LinkScreen,
+} from "../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { useLinkOpening } from "./menu/useLinkOpening";
 import { UpdatesProvider } from "./computer/updates";
 
@@ -146,11 +153,13 @@ type View = MenuKey | "home" | "store" | "settings" | "new" | "first";
 export function App({ core }: { core: Core }) {
   return (
     <LinkOpener.Provider value={core.openLink}>
-      <KeptNotices>
-        <Toasts>
-          <WithFars core={core} />
-        </Toasts>
-      </KeptNotices>
+      <HelpProvider core={core}>
+        <KeptNotices>
+          <Toasts>
+            <WithFars core={core} />
+          </Toasts>
+        </KeptNotices>
+      </HelpProvider>
     </LinkOpener.Provider>
   );
 }
@@ -179,6 +188,7 @@ function Screens({ core }: { core: Core }) {
   const t = useT();
   const remote = useRemoteOffered(core.remote);
   const botsHere = useBotsHere();
+  const notSetUp = usePlatform().noBots === "notSetUp";
   const fars = useContext(FarsContext);
   const format = useFormat();
   const due = useDue();
@@ -325,21 +335,30 @@ function Screens({ core }: { core: Core }) {
     core,
     signedIn && !admin && screenOrgId === orgId ? orgId : undefined,
   );
-  const openInConsole = (of: string, screen?: ConsoleScreen | "products") =>
-    void core.web().then((web) => core.openLink(web + consolePath(of, screen)));
+  const openInConsole = useCallback(
+    (of: string, screen?: ConsolePlace) =>
+      void core
+        .web()
+        .then((web) => core.openLink(web + consolePath(of, screen))),
+    [core],
+  );
+  const openCompanyData = useCallback(
+    (of: string) => openInConsole(of, "companyData"),
+    [openInConsole],
+  );
   // With no organization there is nothing of one to be on, but the
   // tasks, which are then the person's own.
   const shown =
     ofOrganization(view) && view !== "tasks" && !screenOrg ? "bots" : view;
   const [yoursPartial, setYoursPartial] = useState(false);
-  const yours = useYoursCount(core.tasks, shown, setYoursPartial);
-  const held = useHeldCount(core, shown);
-  const seatsAsking = useSeatCount(
-    signedIn ? core : undefined,
-    shown,
-    orgs.map((one) => one.id).join(" "),
-    person?.id,
-  );
+  const arrivals = useArrivalsCalls({
+    core,
+    cowork: core,
+    keeper: signedIn ? core : undefined,
+    account: person?.id,
+    organizations: orgNames,
+  });
+  const yours = useYoursCount(arrivals, shown, setYoursPartial);
   const { count: unread, read: unreadChats } = useUnreadChats(
     core,
     shown,
@@ -355,6 +374,11 @@ function Screens({ core }: { core: Core }) {
     // of another PC or an organization, else the person's own documents.
     if (!botsHere) {
       if (!fars.pcs) return;
+      // A Mac with no bot anywhere begins where one is set up.
+      if (notSetUp && !fars.pcs.length && !looks.size) {
+        setView("first");
+        return;
+      }
       if (fars.pcs.length || looks.size) {
         setAt(org?.id);
         setView("chat");
@@ -377,7 +401,17 @@ function Screens({ core }: { core: Core }) {
     }
     // Unread participants leave no telling that there is no bot.
     else setView(hub ? "first" : "bots");
-  }, [view, state.read, state.blocked, hub, looks, org, fars.pcs, botsHere]);
+  }, [
+    view,
+    state.read,
+    state.blocked,
+    hub,
+    looks,
+    org,
+    fars.pcs,
+    botsHere,
+    notSetUp,
+  ]);
 
   // Back and Forward, which walk the screens shown. What a click or the
   // search had opened goes, as it does on leaving for another screen.
@@ -433,9 +467,10 @@ function Screens({ core }: { core: Core }) {
     [onOpenChat],
   );
   // A garam:// address opens the Inbox, at the request it names where
-  // that is the person's, and does nothing else (ADR-0426). It waits out a sign-in and the making of a bot, the
-  // first one included.
-  const [linked, setLinked] = useState<SeatLink>();
+  // that is the person's (ADR-0426), or Settings at their own Slack
+  // account (ADR-0489), and does nothing else. It waits out a sign-in
+  // and the making of a bot, the first one included.
+  const [linked, setLinked] = useState<Link>();
   // The applications to review are rows of the Inbox that wait.
   const review = () => setView("inbox");
   useLinkOpening(
@@ -443,6 +478,11 @@ function Screens({ core }: { core: Core }) {
     signingIn || view === "new" || shown === "first",
     (link) => {
       moved();
+      if (link.screen === LinkScreen.LinkSlack) {
+        openConnectors();
+        setSought(slackRow(link.organization));
+        return;
+      }
       setLinked(link);
       setView("inbox");
     },
@@ -557,6 +597,10 @@ function Screens({ core }: { core: Core }) {
       : undefined;
   const openAccounts = () =>
     enter(screenOf("settings"), { drill: true, section: "ai" });
+  const openAccountsAt = (harness?: string) => {
+    openAccounts();
+    if (harness) setSought(accountsRow(harness));
+  };
   const openStopSwitch = () => {
     enter(screenOf("settings"), { drill: true, section: "automations" });
     setSought("stop-switch");
@@ -840,16 +884,21 @@ function Screens({ core }: { core: Core }) {
                     <SpaceMenu
                       orgs={orgs}
                       org={org}
-                      // The screen shown stays; the organization's home
+                      // The screen shown stays, but the tasks, which open
+                      // on the chosen one's list; the organization's home
                       // opens from its name.
                       choose={(id) =>
-                        leave(
-                          () =>
-                            void core
-                              .chooseOrganization(id)
-                              .then(readOrganizations, readOrganizations),
-                        )
+                        leave(() => {
+                          if (shown === "tasks") {
+                            setOpenedTask(undefined);
+                            setAt(id);
+                          }
+                          void core
+                            .chooseOrganization(id)
+                            .then(readOrganizations, readOrganizations);
+                        })
                       }
+                      listOpened={() => void readOrganizations()}
                       join={() =>
                         enter(screenOf("settings"), {
                           drill: true,
@@ -870,7 +919,7 @@ function Screens({ core }: { core: Core }) {
                       fold={(out) => setFolded(!out)}
                       pick={(menu) => enter(screenOf(menu, orgId))}
                       waiting={org ? waiting : 0}
-                      yours={yours + held + seatsAsking}
+                      yours={yours}
                       yoursPartial={yoursPartial}
                       unread={unread}
                       search={() => {
@@ -1090,6 +1139,8 @@ function Screens({ core }: { core: Core }) {
                       }}
                       back={() => setSigningIn(false)}
                     />
+                  ) : shown === "first" && notSetUp && core.linux ? (
+                    <SetupBots port={core.linux} />
                   ) : shown === "first" ? (
                     <FirstBot
                       core={core}
@@ -1118,9 +1169,14 @@ function Screens({ core }: { core: Core }) {
                       openDevices={openDevices}
                       organizations={orgs}
                       cowork={core}
-                      account={person?.id}
                       openCowork={openCowork}
                       openLink={core.openLink}
+                      openTask={(org, task) =>
+                        enter(screenOf("tasks", org || screenOrg?.id), {
+                          drill: true,
+                          task,
+                        })
+                      }
                       profile={({ id, cluster }, close, quote) =>
                         cluster ? (
                           <ClusterProfile
@@ -1172,6 +1228,7 @@ function Screens({ core }: { core: Core }) {
                         )
                       }
                       openLink={core.openLink}
+                      openCompanyData={openCompanyData}
                     />
                   ) : shown === "cowork" || shown === "documents" ? (
                     <Cowork
@@ -1193,6 +1250,17 @@ function Screens({ core }: { core: Core }) {
                       openLink={core.openLink}
                       offerViews={offerViews}
                       offerCommands={offerCommands}
+                      taskFrame={(of) => (
+                        <PageTasksFrame
+                          {...of}
+                          open={(org, task) =>
+                            enter(screenOf("tasks", org || screenOrg?.id), {
+                              drill: true,
+                              task,
+                            })
+                          }
+                        />
+                      )}
                       account={person?.id}
                       accountFailure={
                         personFailure && t("shell.readPersonFailed")
@@ -1234,6 +1302,12 @@ function Screens({ core }: { core: Core }) {
                       openPage={openCowork}
                       opened={openedTask}
                       seen={() => setOpenedTask(undefined)}
+                      leftOut={state.read?.bots.some(
+                        (bot) =>
+                          !!bot.harness &&
+                          bot.harness !== "claude-code" &&
+                          bot.harness !== "codex",
+                      )}
                     />
                   ) : shown === "teams" && screenOrg ? (
                     <Teams
@@ -1387,9 +1461,11 @@ function Screens({ core }: { core: Core }) {
   return (
     <ConnectorsOpener.Provider value={openConnectors}>
       <StopSwitchOpener.Provider value={openStopSwitch}>
-        <DaemonAnsweredContext.Provider value={state.read?.at}>
-          {screens}
-        </DaemonAnsweredContext.Provider>
+        <AccountsOpener.Provider value={openAccountsAt}>
+          <DaemonAnsweredContext.Provider value={state.read?.at}>
+            {screens}
+          </DaemonAnsweredContext.Provider>
+        </AccountsOpener.Provider>
       </StopSwitchOpener.Provider>
     </ConnectorsOpener.Provider>
   );

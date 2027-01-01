@@ -11,6 +11,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:garam_mobile/seats/seats_port.dart';
+import 'package:garam_mobile/cards/card_screen.dart';
+import 'package:garam_mobile/cards/cards_port.dart';
+import 'package:garam_mobile/host/bot_look.dart';
+import 'package:garam_mobile/inbox/mail_screen.dart';
 import 'package:garam_mobile/tasks/task_list_screen.dart';
 import 'package:garam_mobile/tasks/task_sheets.dart';
 import 'package:garam_mobile/design/stage_glyph.dart';
@@ -75,6 +79,7 @@ import 'package:garam_mobile/home/entry_card.dart';
 import 'package:garam_mobile/home/send_screen.dart';
 import 'package:garam_mobile/home/entry_row.dart';
 import 'package:garam_mobile/inbox/inbox_port.dart';
+import 'package:garam_mobile/messages/messages_port.dart';
 import 'package:garam_mobile/design/screen_header.dart';
 import 'package:garam_mobile/design/type.dart';
 import 'package:garam_mobile/host/host_port.dart';
@@ -85,11 +90,13 @@ import 'package:garam_mobile/tasks/tasks_port.dart';
 import '../demo/fake_seats.dart';
 import '../demo/fake_comments.dart';
 import '../demo/fake_cowork.dart';
+import '../demo/fake_cards.dart';
 import '../demo/fake_host.dart';
 import '../demo/fake_inbox.dart';
 import '../demo/fake_devices.dart';
 import '../demo/fake_link.dart';
 import '../demo/fake_lock.dart';
+import '../demo/fake_messages.dart';
 import '../demo/fake_notices.dart';
 import '../demo/fake_session.dart';
 import '../demo/fake_tasks.dart';
@@ -142,6 +149,7 @@ Future<void> _show(
   InboxPort? inbox,
   CommentsPort? comments,
   SeatsPort? seats,
+  MessagesPort? messages,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = (size ?? phone.size) * 2;
@@ -165,6 +173,7 @@ Future<void> _show(
         inbox: inbox,
         comments: comments,
         seats: seats,
+        messages: messages,
         startTab: tab,
         themeMode: theme,
         locale: const Locale('ko'),
@@ -476,6 +485,114 @@ Map<String, Finder> _orgSheetParts() {
   };
 }
 
+/// The home of the drawing with its message line, then each screen a
+/// message is written and read on, saved as it stands.
+Future<void> _showMessages(
+  WidgetTester tester,
+  Phone phone,
+  ThemeMode theme,
+  double textScale,
+  Future<void> Function(String name) save,
+) async {
+  Future<void> settle() async {
+    await _turned(tester);
+    await _turned(tester);
+    await _loadImages(tester);
+  }
+
+  Future<void> tap(Finder finder) async {
+    await tester.tap(finder);
+    await settle();
+  }
+
+  /// The keyboard of the drawing.
+  Future<void> keyboard(bool up) async {
+    tester.view.viewInsets = FakeViewPadding(bottom: up ? 318 * 2 : 0);
+    tester.view.padding = FakeViewPadding(
+      top: phone.top * 2,
+      bottom: up ? 0 : phone.bottom * 2,
+    );
+    await settle();
+  }
+
+  await _show(
+    tester,
+    phone,
+    tab: AppTab.home,
+    theme: theme,
+    textScale: textScale,
+    host: const UnlinkedHost(),
+    tasks: FakeTasks(),
+    inbox: FakeInbox(_messageInbox),
+    messages: FakeMessages(),
+  );
+  await save('message-home');
+  await tap(find.byTooltip('새 메시지'));
+  await keyboard(true);
+  await save('message-write-empty');
+  await keyboard(false);
+  await tap(find.text('받는 이'));
+  await save('message-recipients');
+  await tap(find.widgetWithText(TextField, '찾기'));
+  await keyboard(true);
+  await tester.enterText(find.widgetWithText(TextField, '찾기'), '지');
+  await settle();
+  await save('message-search');
+  await tester.enterText(find.widgetWithText(TextField, '찾기'), '없는');
+  await settle();
+  await save('message-no-name');
+  await tester.enterText(find.widgetWithText(TextField, '찾기'), '박');
+  await settle();
+  await keyboard(false);
+  await tap(find.text('박서연'));
+  await tester.enterText(
+    find.widgetWithText(TextField, '메시지'),
+    '1월 10일 행사에 쓸 진열대는 수요일에 도착합니다.\n'
+    '도착하면 매장 뒤쪽에 두고 수량만 확인해 주세요.',
+  );
+  await settle();
+  await save('message-written');
+  await tap(find.byTooltip('닫기'));
+  final line = find.text('금요일 매장 점검은 제가 갑니다');
+  await tester.scrollUntilVisible(
+    line,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.ensureVisible(line);
+  await settle();
+  await save('message-line');
+  await tap(line);
+  await save('message-read');
+  await tap(find.text('박서연에게 답장'));
+  await tester.enterText(
+    find.byType(TextField),
+    '연남점은 새 진열대가 잘 들어갔는지 봐 주세요. 사진도 몇 장 부탁합니다.',
+  );
+  await keyboard(true);
+  await save('message-reply');
+  await keyboard(false);
+  tester.view.resetViewInsets();
+}
+
+final _messageInbox = InboxList(
+  yours: demoInbox.yours,
+  rows: [
+    ...demoInbox.rows.where((row) => row.turn),
+    demoInbox.rows.firstWhere((row) => row.what == InboxWhat.mention),
+    InboxRow(
+      id: 'message',
+      link: 'grn:$demoMarker/iam/direct-message/user/park#message=m2',
+      at: DateTime(demoNow.year, demoNow.month, demoNow.day, 14, 5),
+      what: InboxWhat.mail,
+      title: '금요일 매장 점검은 제가 갑니다',
+      from: const InboxSender('$demoMarker park', '박서연'),
+      org: demoMarker,
+      orgName: '세움',
+    ),
+  ],
+);
+
 /// The new task of the drawing, with everything set.
 Future<void> _showNewTask(
   WidgetTester tester,
@@ -690,6 +807,101 @@ Map<String, Finder> _answeredParts() => {
       .ancestor(of: find.text('결제 실패 기록'), matching: find.byType(Container))
       .first,
 };
+
+/// A bot's card or an organization's mail, opened over Home.
+Future<void> _showOpened(
+  WidgetTester tester,
+  Phone phone,
+  Widget screen, {
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+  );
+  unawaited(
+    Navigator.of(tester.element(find.byType(TabShell)))
+        .push(MaterialPageRoute<void>(builder: (_) => screen)),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await _loadImages(tester);
+}
+
+/// The demo's card, its content read from a service that asks to be
+/// named.
+Widget _cardFromScreen() => _cardScreen(
+  FakeCards(
+    ChatCard(
+      id: demoCard.id,
+      kind: demoCard.kind,
+      message: demoCard.message,
+      revision: demoCard.revision,
+      state: demoCard.state,
+      at: demoCard.at,
+      choices: demoCard.choices,
+      from: [CardSource(demoMarker, url: Uri.parse('https://example.com'))],
+    ),
+  ),
+);
+
+Widget _cardScreen([FakeCards? cards]) => CardScreen(
+  cards: cards ?? FakeCards(),
+  org: demoMarker,
+  orgName: '세움',
+  bot: demoMarker,
+  card: demoCard.id,
+  name: '카이',
+  look: const BotLook(BotColor.teal, head: BotHeadwear.antenna),
+  now: () => demoNow,
+);
+
+Widget _mailScreen() => MailScreen(
+  mail: const OrgMail(
+    subject: '연말 휴무 안내',
+    body:
+        '12월 31일부터 1월 2일까지 쉽니다.\n\n쉬는 동안 들어온 문의는 카이가 '
+        '받아 두고, 1월 3일 아침에 담당자에게 나눕니다. 급한 일은 이지민 '
+        '님에게 알려 주세요.',
+  ),
+  orgName: '세움',
+  at: DateTime(demoNow.year, demoNow.month, demoNow.day, 10),
+  now: () => demoNow,
+  onLink: (_, _) {},
+);
+
+Map<String, Finder> _openedParts(Type type) {
+  final screen = find.byType(type);
+  Finder on(Finder finder) => _within(screen, finder);
+  Finder button(String label) => find
+      .ancestor(of: find.text(label), matching: find.byType(Material))
+      .first;
+  Finder box(Finder finder) =>
+      find.ancestor(of: finder, matching: find.byType(Container)).first;
+  return {
+    'header': box(on(find.byType(BackArrow))),
+    'back': on(find.byType(BackArrow)),
+    if (type == CardScreen) ...{
+      'face': on(find.byType(BotAvatar)),
+      'name': on(find.textContaining('14:12', findRichText: true)).first,
+      'org': on(find.text('세움')),
+      'question': find.text(demoCard.message),
+      'first': button('문자로'),
+      'second': button('메일로'),
+      'box': on(find.byType(TextField)),
+    } else ...{
+      'face': box(on(find.text('세'))),
+      'name': on(find.textContaining('10:00', findRichText: true)).first,
+      'everyone': on(find.text('모든 구성원')),
+      'subject': on(find.text('연말 휴무 안내')),
+      'body': on(find.byType(MarkedWords)),
+    },
+  };
+}
 
 Future<void> _save(WidgetTester tester, String name) async {
   final boundary = tester.renderObject<RenderRepaintBoundary>(
@@ -3601,6 +3813,48 @@ void main() {
     });
   }
 
+  for (final phone in [_iphone, _android]) {
+    testWidgets('card and mail: ${phone.name}', (tester) async {
+      debugDefaultTargetPlatformOverride = phone.platform;
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          for (final (name, screen) in [
+            ('card', _cardScreen),
+            ('card-from', _cardFromScreen),
+            ('org-mail', _mailScreen),
+          ]) {
+            await _showOpened(
+              tester,
+              phone,
+              screen(),
+              theme: theme,
+              textScale: scale,
+            );
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$name-${theme.name}$size');
+          }
+        }
+      }
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
+
+  for (final phone in [_iphone, _android]) {
+    testWidgets('messages: ${phone.name}', (tester) async {
+      debugDefaultTargetPlatformOverride = phone.platform;
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          await _showMessages(tester, phone, theme, scale, (name) async {
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$name-${theme.name}$size');
+          });
+        }
+      }
+      debugDefaultTargetPlatformOverride = null;
+      tester.view.reset();
+    });
+  }
+
   testWidgets('the screens measure as drawn', (tester) async {
     // Apple's button is the system's own view and is not drawn here.
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -3758,6 +4012,20 @@ void main() {
       drawing.questionTexts,
       (phone) => _showQuestion(tester, phone, size: framed),
       _questionParts,
+    );
+    await measure(
+      'bot card',
+      [(_iphone, drawing.cardIos)],
+      drawing.cardTexts,
+      (phone) => _showOpened(tester, phone, _cardScreen()),
+      () => _openedParts(CardScreen),
+    );
+    await measure(
+      'organization mail',
+      [(_iphone, drawing.orgMailIos)],
+      drawing.orgMailTexts,
+      (phone) => _showOpened(tester, phone, _mailScreen()),
+      () => _openedParts(MailScreen),
     );
     await measure(
       'task question answered',

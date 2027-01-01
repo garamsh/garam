@@ -32,4 +32,7 @@ const (
 	// actionSecretUse is a connection's token: no action names a
 	// connection, so it is the action for a bot using a secret.
 	actionSecretUse = "iam:bot.secret-use"
+	// actionToolCall is a tool of an organization's connection, listed
+	// and called.
+	actionToolCall = "iam:bot.tool-call"
 )

@@ -21,8 +21,9 @@ export interface List {
     "rows": Row[] | null;
 
     /**
-     * Yours is how many links wait for the person, and Unread how many
-     * rows they have not opened.
+     * Yours is garam's count of the lines that wait for the person, which
+     * leaves this PC's rows out, and Unread how many rows of both they
+     * have not opened.
      */
     "yours": number;
     "unread": number;
@@ -158,6 +159,7 @@ export interface Subject {
     "id": string;
     "move"?: string;
     "event"?: string;
+    "company"?: string;
     "mentioned"?: boolean;
 
     /**

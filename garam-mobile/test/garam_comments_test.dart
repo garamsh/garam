@@ -231,4 +231,33 @@ void main() {
     );
     expect(logs.join(), isNot(contains('비밀')));
   });
+
+  test('whom a comment calls takes the bots on a cluster once', () async {
+    final api = FakeApi()
+      ..answer('GET /v1/me', {'grn': 'me'})
+      ..answer('GET /v1/orgs/seum/members', {
+        'items': [
+          {'userGrn': 'y', 'nickname': '쉼'},
+        ],
+      })
+      ..answer('GET /v1/orgs/seum/registered-bots', {
+        'bots': [
+          {'grn': 'b', 'name': '로아', 'state': 'active'},
+        ],
+      })
+      ..answer('GET /v1/orgs/seum/chat/bots', {
+        'bots': [
+          {'grn': 'd', 'name': '노바'},
+          {'grn': 'b', 'name': '로아'},
+        ],
+      });
+    Future<List<String>> called() async => [
+      for (final who in await GaramComments(api.call).mentionable(_task))
+        who.ref,
+    ];
+    expect(await called(), ['y', 'b', 'd']);
+
+    api.answer('GET /v1/orgs/seum/chat/bots', {}, 403);
+    expect(await called(), ['y', 'b']);
+  });
 }

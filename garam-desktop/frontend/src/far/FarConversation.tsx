@@ -13,7 +13,6 @@ import {
   type SetStateAction,
   useCallback,
   useEffect,
-  useRef,
   useState,
 } from "react";
 
@@ -29,6 +28,8 @@ import { FarCard, SendWaits } from "./FarCard";
 import { FarPlace, FarStatusFace } from "./FarFace";
 import { Named } from "./Named";
 import { atDate, ga, isolated, type FarBot } from "./useFars";
+import { NewBelow } from "../components/NewBelow";
+import { useFollow } from "../components/useFollow";
 
 // How often an open chat is asked for, which keeps its PC saying what
 // changes in it.
@@ -91,12 +92,14 @@ export function FarConversation({
       void calls.read(pc.ID, id, last).catch(() => {});
   }, [calls, pc.ID, id, bot.Unread, last, inUse]);
 
-  const end = useRef<HTMLDivElement>(null);
-  const atEnd = useRef(true);
-  const count = items.length + wrote.length;
-  useEffect(() => {
-    if (count && atEnd.current) end.current?.scrollIntoView?.({ block: "end" });
-  }, [count]);
+  const newest = items.at(-1);
+  const { pane, end, follow, onScroll, unseen } = useFollow(
+    items.length + wrote.length
+      ? `${newest?.ID ?? ""}/${wrote.length}`
+      : undefined,
+    !!newest && !newest.Mine,
+    AT_END,
+  );
 
   const act = (call: Promise<void>) => {
     setFailure(undefined);
@@ -111,7 +114,10 @@ export function FarConversation({
       .write(pc.ID, id, bot.ID, words)
       .then(
         // What was typed meanwhile stays.
-        () => setDraft((now) => (now === words ? "" : now)),
+        () => {
+          setDraft((now) => (now === words ? "" : now));
+          follow();
+        },
         failed,
       )
       .finally(() => setSending(false));
@@ -299,10 +305,8 @@ export function FarConversation({
       </header>
       <div
         className="min-h-0 flex-1 overflow-y-auto px-4"
-        onScroll={({ currentTarget: at }) => {
-          atEnd.current =
-            at.scrollHeight - at.scrollTop - at.clientHeight < AT_END;
-        }}
+        ref={pane}
+        onScroll={onScroll}
       >
         <div className={chatColumn}>
           {!chat && !failure && <MessagesLoading />}
@@ -339,6 +343,7 @@ export function FarConversation({
       </div>
       <div className={chatFoot}>
         <div className="flex w-full flex-col gap-2">
+          {unseen && <NewBelow go={follow} />}
           {failure && (
             <p role="alert" className="text-xs text-danger">
               {failure}

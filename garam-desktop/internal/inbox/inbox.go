@@ -70,7 +70,7 @@ func taskOf(id string) (string, bool) {
 	rest, ok := strings.CutPrefix(id, own)
 	kind, rest, _ := strings.Cut(rest, ":")
 	kept, _, _ := strings.Cut(rest, ":")
-	return kept, ok && (kind == "task" || kind == "comment")
+	return kept, ok && (kind == "task" || kind == "comment" || kind == "diverged")
 }
 
 // What a row waits for.
@@ -109,12 +109,17 @@ const (
 // title is the seat's name.
 const EventOffer = "offer"
 
+// EventDiverged marks the row of a personal task whose page an earlier
+// version wrote after the task was made of it.
+const EventDiverged = "diverged"
+
 // Subject is the move, comment, question or other thing a row is of.
 type Subject struct {
 	Type      string `json:"type"`
 	ID        string `json:"id"`
 	Move      string `json:"move,omitempty"`
 	Event     string `json:"event,omitempty"`
+	Company   string `json:"company,omitempty"`
 	Mentioned bool   `json:"mentioned,omitempty"`
 	// Source says which of this PC's waiting things ID names, empty on
 	// any other row. The app draws what the thing says before it takes an
@@ -175,8 +180,9 @@ type Row struct {
 // List is the rows, the newest first.
 type List struct {
 	Rows []Row `json:"rows"`
-	// Yours is how many links wait for the person, and Unread how many
-	// rows they have not opened.
+	// Yours is garam's count of the lines that wait for the person, which
+	// leaves this PC's rows out, and Unread how many rows of both they
+	// have not opened.
 	Yours  int                `json:"yours"`
 	Unread int                `json:"unread"`
 	Orgs   []worktask.OrgRead `json:"orgs"`

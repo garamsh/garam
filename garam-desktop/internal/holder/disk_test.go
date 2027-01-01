@@ -12,6 +12,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/bridge"
 )
 
 // last is the last block of the disk at path.
@@ -65,4 +67,39 @@ func TestMakeDisk_LeavesNoneThatIsNotWhole(t *testing.T) {
 	entries, err := os.ReadDir(dir)
 	require.NoError(t, err)
 	assert.Empty(t, entries)
+}
+
+func TestGrowWork_LengthensADiskThatTheLinuxMadeAndKeepsWhatItHolds(t *testing.T) {
+	dir, err := os.MkdirTemp("", "g") // the folder of the lock has a short name
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, os.RemoveAll(dir)) })
+	folder, work := bridge.Folder(filepath.Join(dir, "b")), filepath.Join(dir, "work.img")
+	require.NoError(t, os.Mkdir(string(folder), 0o700))
+	size := func() int64 {
+		info, err := os.Stat(work)
+		require.NoError(t, err)
+		return info.Size()
+	}
+	require.NoError(t, MakeWork(work, 4*4096))
+
+	require.Error(t, GrowWork(t.Context(), folder, work, 8*4096), "the Linux knows it by its last block")
+	assert.Equal(t, int64(4*4096), size())
+
+	// As the Linux leaves a disk that it made.
+	require.NoError(t, os.WriteFile(work, append([]byte("a bot's work"), make([]byte, 4*4096-12)...), 0o600))
+	for _, refused := range []int64{4 * 4096, 2 * 4096, 8*4096 + 1} {
+		require.Error(t, GrowWork(t.Context(), folder, work, refused))
+		assert.Equal(t, int64(4*4096), size())
+	}
+
+	release, err := folder.Alone(t.Context())
+	require.NoError(t, err)
+	require.ErrorIs(t, GrowWork(t.Context(), folder, work, 8*4096), bridge.ErrRuns)
+	require.NoError(t, release())
+
+	require.NoError(t, GrowWork(t.Context(), folder, work, 8*4096))
+	assert.Equal(t, int64(8*4096), size())
+	held, err := os.ReadFile(work) //nolint:gosec // the test's own
+	require.NoError(t, err)
+	assert.Equal(t, "a bot's work", string(held[:12]))
 }

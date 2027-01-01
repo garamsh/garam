@@ -4,31 +4,43 @@ import {
   type ChatTaskPort,
   MessageCards,
   MessageMenu,
-  type TaskSeen,
   useMessageMenu,
 } from "@garam/design/chat/tasks";
-import { CoworkProvider, useEnv } from "@garam/design/cowork/env/env";
-import { refusalOf } from "@garam/design/cowork/port/port";
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import type { Start } from "@garam/design/task-pages/draft";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
-import type { CoworkCore } from "../core/coworkCore";
+import type { CoworkCore, Person } from "../core/coworkCore";
 import type { Entry } from "../core/hub";
+import { answeredInTime, type TaskCalls } from "../core/tasks";
+import { type WorkTaskCalls, workTaskCalls } from "../core/workTasks";
+import { call, gone } from "../cowork/coworkRefusal";
+import { useOwnLock } from "../cowork/useOwnLock";
 import { useFormat, useT } from "../i18n";
 import type { Word } from "../messages.en";
-import { answeredInTime, type TaskCalls } from "../core/tasks";
-import { useOwnLock } from "../cowork/useOwnLock";
 import { usePolled } from "../lib/usePolled";
-import { useTaskScreenEnv } from "../cowork/useTaskScreenEnv";
+import { NewTaskHere } from "../tasks/NewTaskHere";
+
+// How often a card's task is read again, as often as the tasks' screen.
+const EVERY = 15_000;
 
 export interface ChatTasksProps {
-  // A chat is given none of this where the Cowork keeps no tasks.
+  // A chat is given none of this where the app keeps no tasks.
   cowork: CoworkCore;
-  calls: TaskCalls;
+  // Where this PC keeps which of an organization's tasks were made from
+  // which message.
+  unsent: Pick<TaskCalls, "cards" | "keepCard">;
   // The organization whose chat it is, empty for the person's own.
   space: string;
-  account?: string;
-  openCowork?: (space: string, page: string, comment?: string) => void;
-  openLink: (url: string) => void;
+  orgName: string;
+  // Opens the tasks' screen on a task.
+  openTask: (space: string, task: string) => void;
+  calls?: WorkTaskCalls;
 }
 
 // What a chat draws of tasks for one message.
@@ -37,141 +49,205 @@ export interface MessageTasks {
   cards: ReactNode;
 }
 
-interface Card {
-  page: string;
-  // As the personal Cowork last listed it.
-  listed?: TaskSeen;
-  // As it was made here, a moment ago.
-  made?: TaskSeen;
+// Where a card's task is: its organization, or empty for the person's
+// own.
+interface Made {
+  space: string;
+  id: string;
 }
 
-// The tasks of one chat. A message this PC alone keeps gives an
-// organization's task no origin, so the chat keeps the message and the
-// page's ID (ADR-0377) and reads the task as it draws the card.
+const firstLine = (text: string) =>
+  text
+    .split("\n")
+    .find((line) => line.trim() !== "")
+    ?.trim() ?? "";
+
+// The tasks of one chat (ADR-0475). A personal task names the message
+// it was made from, and so does an organization's, whose card this PC
+// also keeps for the ones the person does not see listed.
 export function ChatTasks({
   chat,
-  other,
   children,
 }: {
   chat: ChatTasksProps;
-  // Whom the chat is with, whose tasks being written are kept together.
-  other: string;
-  children: (of: (entry: Entry) => MessageTasks) => ReactNode;
-}) {
-  const env = useTaskScreenEnv({ core: chat.cowork, ...chat });
-  return (
-    <CoworkProvider env={env}>
-      <Messages chat={chat} other={other}>
-        {children}
-      </Messages>
-    </CoworkProvider>
-  );
-}
-
-function Messages({
-  chat,
-  other,
-  children,
-}: {
-  chat: ChatTasksProps;
-  other: string;
   children: (of: (entry: Entry) => MessageTasks) => ReactNode;
 }) {
   const t = useT();
   const format = useFormat();
-  const { calls, space } = chat;
-  // What is written and not sent is sealed with the person's own Cowork,
-  // so none of it is read while that is locked.
+  const { unsent, space, calls = workTaskCalls } = chat;
+  // A locked keychain keeps the person's own tasks shut.
   const lock = useOwnLock(chat.cowork);
-  const readable = lock.known && !lock.locked;
-  // The tasks made here, by message, until a read names them.
-  const [made, setMade] = useState<ReadonlyMap<string, Card[]>>(new Map());
-  const read = useCallback(
-    async () => (space === "" ? calls.fromChat() : []),
-    [calls, space],
-  );
-  const personal = usePolled(read);
+  const readPersonal = useCallback(() => calls.fromChat(), [calls]);
+  const personal = usePolled(readPersonal);
   const readKept = useCallback(
     async (): Promise<Record<string, string[]>> =>
-      space === "" ? {} : answeredInTime(calls.cards(space)),
-    [calls, space],
+      space === "" ? {} : answeredInTime(unsent.cards(space)),
+    [unsent, space],
   );
   const kept = usePolled(readKept);
-  const listed = useMemo(() => {
-    const out = new Map<string, Card[]>();
-    for (const task of personal.data ?? []) {
-      const message = task.origin?.slice("chat/".length) ?? "";
-      out.set(message, [
-        ...(out.get(message) ?? []),
-        { page: task.page, listed: task },
-      ]);
-    }
-    return out;
-  }, [personal.data]);
+  // The tasks made here, by message, until a read names them.
+  const [made, setMade] = useState<ReadonlyMap<string, Made[]>>(new Map());
+  const [unkept, setUnkept] = useState(false);
+  // The messages a task has been written from, whose windows keep what
+  // was written, and the one that is open.
+  const [written, setWritten] = useState<ReadonlyMap<string, Start>>(new Map());
+  const [writing, setWriting] = useState<string>();
 
-  const port: ChatTaskPort<Card> = {
-    cardsOf: (message) => {
-      const all = [
-        ...(listed.get(message) ?? []),
-        ...(made.get(message) ?? []),
-        ...(kept.data?.[message] ?? []).map((page): Card => ({ page })),
-      ];
-      return all.filter(
-        (card, at) => all.findIndex((one) => one.page === card.page) === at,
-      );
-    },
-    named: space === "",
-    made: (message, task) => {
-      const card = { page: task.page, made: task };
+  const { byMessage, spaces } = useMemo(() => {
+    const byMessage = new Map<string, string[]>();
+    const spaces = new Map<string, string>();
+    const add = (message: string, one: Made) => {
+      spaces.set(one.id, one.space);
+      const ids = byMessage.get(message) ?? [];
+      if (!ids.includes(one.id)) byMessage.set(message, [...ids, one.id]);
+    };
+    for (const task of personal.data ?? [])
+      add(task.origin!.slice("chat/".length), { space: "", id: task.id });
+    for (const [message, ids] of Object.entries(kept.data ?? {}))
+      for (const id of ids) add(message, { space, id });
+    for (const [message, all] of made) for (const one of all) add(message, one);
+    return { byMessage, spaces };
+  }, [personal.data, kept.data, made, space]);
+
+  const taskMade = useCallback(
+    (message: string, one: Made) => {
       setMade((was) =>
-        new Map(was).set(message, [...(was.get(message) ?? []), card]),
+        new Map(was).set(message, [...(was.get(message) ?? []), one]),
       );
-      personal.refresh();
-      return space === ""
-        ? undefined
-        : answeredInTime(calls.keepCard(space, message, task.page));
+      // The task is made whatever this answers.
+      if (one.space !== "")
+        void answeredInTime(unsent.keepCard(one.space, message, one.id)).catch(
+          () => setUnkept(true),
+        );
     },
-    useRead: (card, visible) => useCardRead(card, visible, personal.refresh),
+    [unsent],
+  );
+
+  const port: ChatTaskPort = {
+    cardsOf: (message) => byMessage.get(message) ?? [],
+    useRead: (task, visible) =>
+      useCardRead(chat.cowork, calls, spaces.get(task) ?? space, task, visible),
+    open: (task) => chat.openTask(spaces.get(task) ?? space, task),
+    write: ({ id, body }) => {
+      setWritten((was) =>
+        was.has(id)
+          ? was
+          : new Map(was).set(id, { title: firstLine(body), text: body }),
+      );
+      setWriting(id);
+    },
     time: (at) => format.time(at, { hour: "numeric", minute: "2-digit" }),
   };
+  const line = (text: string) => (
+    <p role="status" className="text-xs text-muted-foreground">
+      {text}
+    </p>
+  );
 
   return (
     <ChatTaskProvider
-      other={other}
       port={port}
       words={{
         actions: t("transcript.actions"),
         untitled: t("inbox.untitled"),
         make: t("cowork.task.task.make" as Word),
-        writing: t("cowork.task.task.writing" as Word),
         shut: t("cowork.task.task.shut" as Word),
         unread: t("cowork.task.task.unread" as Word),
-        stage: (stage) => t(`cowork.task.stage.${stage}` as Word),
+        stage: (stage) => t(`taskPages.stage.${stage}` as Word),
         assignedTo: (name) =>
           t("cowork.task.task.assignedTo" as Word, { name }),
-        draftsUnread: t("cowork.task.task.unread" as Word),
-        unkept: t("cowork.task.task.unkept" as Word),
       }}
-      readable={readable}
       notices={
         <>
           {/* The person's keyring is no part of an organization's chat. */}
-          {space === "" && lock.locked && (
-            <p role="status" className="text-xs text-muted-foreground">
-              {t(`error.${lock.locked}` as Word)}
-            </p>
-          )}
-          {readable && kept.failure && (
-            <p role="status" className="text-xs text-muted-foreground">
-              {t("inbox.orgTasksUnread")}
-            </p>
-          )}
+          {space === "" &&
+            lock.locked &&
+            line(t(`error.${lock.locked}` as Word))}
+          {kept.failure && line(t("inbox.orgTasksUnread"))}
+          {unkept && line(t("cowork.task.task.unkept" as Word))}
         </>
       }
     >
       <Entries>{children}</Entries>
+      {[...written].map(([message, start]) => (
+        <Writing
+          key={message}
+          chat={chat}
+          calls={calls}
+          message={message}
+          start={start}
+          open={writing === message}
+          close={() => setWriting(undefined)}
+          made={taskMade}
+        />
+      ))}
     </ChatTaskProvider>
   );
+}
+
+// The window a task of one message is written in.
+function Writing({
+  chat,
+  calls,
+  message,
+  start,
+  open,
+  close,
+  made,
+}: {
+  chat: ChatTasksProps;
+  calls: WorkTaskCalls;
+  message: string;
+  start: Start;
+  open: boolean;
+  close: () => void;
+  made: (message: string, one: Made) => void;
+}) {
+  // The window's port keeps its identity, or it reads the people again
+  // with every read of the chat.
+  const recording = useMemo(
+    (): WorkTaskCalls => ({
+      ...calls,
+      create: ((space, draft) =>
+        calls.create(space, draft).then((task) => {
+          made(message, { space, id: task.id });
+          return task;
+        })) as WorkTaskCalls["create"],
+    }),
+    [calls, message, made],
+  );
+  return (
+    <NewTaskHere
+      core={chat.cowork}
+      org={chat.space}
+      orgName={chat.orgName}
+      open={open}
+      start={start}
+      origin={`chat/${message}`}
+      close={close}
+      calls={recording}
+    />
+  );
+}
+
+type Looks = ReadonlyMap<string, Person["look"]>;
+
+// The looks of each space's people, read once for all its cards.
+const looksRead = new WeakMap<CoworkCore, Map<string, Promise<Looks>>>();
+
+function looksOf(cowork: CoworkCore, space: string) {
+  const spaces = looksRead.get(cowork) ?? new Map<string, Promise<Looks>>();
+  looksRead.set(cowork, spaces);
+  const held = spaces.get(space);
+  if (held) return held;
+  const read = (async () => {
+    const all = await cowork.coworkSpace(space).taskPeople();
+    return new Map(all.map((one) => [one.id, one.look]));
+  })();
+  spaces.set(space, read);
+  // One that failed is asked again by the next card.
+  read.catch(() => spaces.delete(space));
+  return read;
 }
 
 function Entries({
@@ -188,42 +264,54 @@ function Entries({
   }));
 }
 
-// Reads a card's task as the card is drawn.
+// Reads a card's task while the card is on the screen. No title is
+// shown of one the person may no longer open.
 function useCardRead(
-  card: Card,
+  cowork: CoworkCore,
+  calls: WorkTaskCalls,
+  space: string,
+  id: string,
   visible: boolean,
-  // Reads the personal tasks again. It keeps its identity.
-  refresh: () => void,
-) {
-  const port = useEnv().tasks?.port;
-  // As this card or its window last read the task. No title is shown of
-  // one the person may no longer open, one made here included.
+): CardRead {
   const [read, setRead] = useState<CardRead>();
-  const listed = !!card.listed;
-  const made = !!card.made;
-  // The list reads a listed one; one out of sight is not read.
+  const [looks, setLooks] = useState<Looks>();
+  useEffect(() => {
+    if (!visible) return;
+    let gone = false;
+    // A card without its look still says who has the task.
+    looksOf(cowork, space).then(
+      (all) => !gone && setLooks(all),
+      () => {},
+    );
+    return () => {
+      gone = true;
+    };
+  }, [cowork, space, visible]);
   const reread = useCallback(async () => {
-    if (listed || !visible || !port) return;
+    if (!visible) return;
     try {
-      setRead(await port.getTask(card.page));
+      const { task } = await call(calls.task(space, id));
+      setRead({
+        title: task.title,
+        stage: task.stage as Exclude<CardRead, string | undefined>["stage"],
+        assignee: {
+          id: task.assignee.id,
+          name: task.assignee.name,
+          bot: task.assignee.bot,
+        },
+      });
     } catch (error) {
-      const gone =
-        refusalOf(error) === "denied" ||
-        (error instanceof Error && "status" in error && error.status === 404);
+      if (gone(error)) setRead("shut");
       // What was last read stands where only this read failed.
-      if (gone) setRead("shut");
-      else if (!made) setRead((was) => was ?? "unread");
+      else setRead((was) => was ?? "unread");
       throw error;
     }
-  }, [listed, made, visible, port, card.page]);
-  usePolled(reread);
-  // The window reads the task again whenever this changes identity.
-  const changed = useCallback(
-    (task?: TaskSeen) => {
-      if (task) setRead(task);
-      refresh();
-    },
-    [refresh],
-  );
-  return { seen: card.listed ?? read ?? card.made, changed };
+  }, [visible, calls, space, id]);
+  usePolled(reread, EVERY);
+  return typeof read === "object"
+    ? {
+        ...read,
+        assignee: { ...read.assignee, look: looks?.get(read.assignee.id) },
+      }
+    : read;
 }

@@ -50,6 +50,9 @@ import { DoneActivity, LiveActivity } from "./TaskActivity";
 import { SignInNeeded, UpdateNeeded } from "../auth/SignIns";
 import { useAccounts } from "../auth/accounts";
 import { Transcript } from "./Transcript";
+import { useStartRefused } from "./StartRefused";
+import { NewBelow } from "../components/NewBelow";
+import { useFollow } from "../components/useFollow";
 import { unanswered } from "./unanswered";
 import { useResent } from "./resending";
 import { type ChatWorkRecord, useChatWork } from "./useChatWork";
@@ -104,7 +107,8 @@ export function Conversation({
   sent,
   unchosen = false,
   onWrote,
-  notice,
+  notice: given,
+  restart,
   signIn,
   files: attaches = true,
   blocked = false,
@@ -152,6 +156,9 @@ export function Conversation({
   sent: () => void;
   // What stops the other from answering, said above the message box.
   notice?: ReactNode;
+  // Starts the bot again, given while its place cannot open a session for
+  // it.
+  restart?: () => Promise<void>;
   // Opens where the other is signed in, given where it waits for that at
   // a daemon that names no bot that waits; "none" where no sign-in would
   // help it, as with no engine to sign in to, and "update" where the
@@ -218,7 +225,6 @@ export function Conversation({
   );
   const box = useRef<HTMLFormElement>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const end = useRef<HTMLDivElement>(null);
   const marked = useRef<HTMLLIElement>(null);
   // The shown the view last scrolled to, so later messages scroll to
   // the end again.
@@ -226,14 +232,21 @@ export function Conversation({
 
   const count = entries?.length;
   const found = entries?.some((entry) => entry.id === shown?.message);
+  // A cluster's chat is its latest page, whose length stays as messages
+  // arrive, so what is new is told by the last one.
+  const newest = entries?.at(-1);
+  const { pane, end, atEnd, toEnd, follow, onScroll, unseen } = useFollow(
+    newest?.id,
+    newest?.sender === other.id,
+    AT_END,
+  );
+  // After useFollow, so a message asked for wins over the end.
   useEffect(() => {
-    if (found && shown && scrolledTo.current !== shown) {
-      scrolledTo.current = shown;
-      marked.current?.scrollIntoView?.({ block: "center" });
-      return;
-    }
-    end.current?.scrollIntoView?.({ block: "end" });
-  }, [count, found, shown]);
+    if (!found || !shown || scrolledTo.current === shown) return;
+    scrolledTo.current = shown;
+    marked.current?.scrollIntoView?.({ block: "center" });
+    onScroll();
+  }, [found, shown, onScroll]);
   // The sign-in line grows with its step and error. The view follows it
   // only from the end, so that one reading above is left there.
   const waited = cluster ? undefined : accounts.waiting.get(other.id);
@@ -249,21 +262,23 @@ export function Conversation({
       mine?.failed,
       mine?.unsent,
     ]);
-  const atEnd = useRef(true);
   // Parts read apart from the messages are drawn after them, so a view at
   // the end stays there as the chat or the room for it changes height.
-  const stay = useCallback((column: HTMLDivElement) => {
-    if (typeof ResizeObserver === "undefined") return;
-    const watched = new ResizeObserver(() => {
-      if (atEnd.current) end.current?.scrollIntoView?.({ block: "end" });
-    });
-    watched.observe(column);
-    watched.observe(column.parentElement!);
-    return () => watched.disconnect();
-  }, []);
+  const stay = useCallback(
+    (column: HTMLDivElement) => {
+      if (typeof ResizeObserver === "undefined") return;
+      const watched = new ResizeObserver(() => {
+        if (atEnd.current) toEnd();
+      });
+      watched.observe(column);
+      watched.observe(column.parentElement!);
+      return () => watched.disconnect();
+    },
+    [atEnd, toEnd],
+  );
   useEffect(() => {
-    if (step && atEnd.current) end.current?.scrollIntoView?.({ block: "end" });
-  }, [step]);
+    if (step && atEnd.current) toEnd();
+  }, [step, atEnd, toEnd]);
   // What is on the screen of a window in use is read. One the core could
   // not mark stays marked unread in the list, and the next message tries
   // again.
@@ -294,6 +309,12 @@ export function Conversation({
     );
     return () => window.clearTimeout(timer);
   }, [next]);
+  const startRefused = useStartRefused(
+    !!restart && !working,
+    other.name,
+    () => restart?.() ?? Promise.resolve(),
+  );
+  const notice = given || startRefused;
   // What the notice gives the reason of is not said again under each
   // message; once it is gone, those keep their way to be sent again.
   const [explained, setExplained] = useState<ReadonlySet<string>>(new Set());
@@ -323,6 +344,7 @@ export function Conversation({
           setDraft((now) => (now === draft ? "" : now));
           setFiles((now) => (now === going ? [] : now));
           setChosen((now) => (now === replied ? undefined : now));
+          follow();
           refresh();
           tasksOf.refresh();
           sent();
@@ -383,8 +405,8 @@ export function Conversation({
   // The card grows at the chat's foot; a view at the end follows it.
   const grown = running && `${running.work.id}/${running.steps?.length}`;
   useEffect(() => {
-    if (grown && atEnd.current) end.current?.scrollIntoView?.({ block: "end" });
-  }, [grown]);
+    if (grown && atEnd.current) toEnd();
+  }, [grown, atEnd, toEnd]);
   const workLine = (of: HubWork | undefined) =>
     of && (
       <WorkLine
@@ -416,9 +438,8 @@ export function Conversation({
   // Cards come after their message, and a view at the end follows them.
   const askedCount = [...asked.values()].flat().length;
   useEffect(() => {
-    if (askedCount && atEnd.current)
-      end.current?.scrollIntoView?.({ block: "end" });
-  }, [askedCount]);
+    if (askedCount && atEnd.current) toEnd();
+  }, [askedCount, atEnd, toEnd]);
   // A press wakes the bot, whose work the chat then shows.
   const { refresh: refreshWork } = tasksOf;
   const answered = useCallback(() => {
@@ -531,7 +552,7 @@ export function Conversation({
                       onClick={profile}
                       aria-expanded={profiled}
                       title={t("conversation.profile")}
-                      className="-ml-1.5 flex max-w-full items-center gap-1 rounded-md px-1.5 hover:bg-muted"
+                      className="-ml-1.5 flex max-w-[calc(100%+0.375rem)] items-center gap-1 rounded-md px-1.5 hover:bg-muted"
                     >
                       <span className="truncate">{other.name}</span>
                     </button>
@@ -569,10 +590,8 @@ export function Conversation({
         </header>
         <div
           className="min-h-0 flex-1 overflow-y-auto px-4"
-          onScroll={({ currentTarget: at }) => {
-            atEnd.current =
-              at.scrollHeight - at.scrollTop - at.clientHeight < AT_END;
-          }}
+          ref={pane}
+          onScroll={onScroll}
         >
           <div ref={stay} className={chatColumn}>
             {readFailure && (
@@ -593,7 +612,7 @@ export function Conversation({
             )}
             {entries &&
               (tasks ? (
-                <ChatTasks chat={tasks} other={other.id}>
+                <ChatTasks chat={tasks}>
                   {(of) => transcript(entries, of)}
                 </ChatTasks>
               ) : (
@@ -629,6 +648,7 @@ export function Conversation({
         {!gone && (
           <div className={chatFoot}>
             <div className="flex w-full flex-col gap-2">
+              {unseen && <NewBelow go={follow} />}
               {notice}
               {(sendFailure ?? unsent ?? tasksOf.stopFailure) && (
                 <p role="alert" className="text-xs text-danger">

@@ -167,6 +167,9 @@ abstract final class ComposerMeasures {
 }
 
 abstract final class HomeMeasures {
+  /// The text scale from which a row's sender has a line of their own.
+  static const double largeTextScale = 1.6;
+
   static const double sectionChevron = 18;
   static const double countGap = 9;
   static const count = TextSpec(
@@ -273,6 +276,37 @@ abstract final class ButtonMeasures {
   /// Buttons stand one over another from this text scale.
   static const double stackFrom = 1.6;
   static const label = TextSpec(size: 16, weight: 600);
+
+  /// A choice's note, the second line in its button.
+  static const note = TextSpec(size: 13);
+  static const double noteInset = 7;
+
+  /// A choice longer than this many characters takes a line of its own.
+  static const int shortChoice = 10;
+}
+
+/// A mail an organization sent to every member, read.
+abstract final class OrgMailMeasures {
+  static const double mark = 44;
+  static const double markRadius = 12;
+  static const double bodyTop = 10;
+  static const double side = 16;
+  static const double top = 22;
+  static const double bottom = 24;
+  static const markLetter = TextSpec(size: 18, weight: 600);
+  static const subject = TextSpec(
+    size: 22,
+    weight: 680,
+    height: 1.35,
+    letterSpacing: -0.015,
+  );
+  static const body = TextSpec(size: 16, height: 1.65);
+}
+
+abstract final class CompanyMeasures {
+  static const double between = 18;
+  static const said = TextSpec(size: 16, weight: 600, height: 1.5);
+  static const who = TextSpec(size: 14, height: 1.5);
 }
 
 abstract final class SendMeasures {
@@ -811,6 +845,11 @@ abstract final class QuestionMeasures {
   static const double answerTop = 18;
   static const double outsideTop = 6;
   static const outside = TextSpec(size: 14, height: 1.5);
+
+  /// The line of a card's sources: tall enough to press.
+  static const double sourceHeight = 44;
+  static const double sourceGap = 8;
+  static const double sourceBottom = 6;
   static const double boxMin = 50;
   static const double boxRadius = 12;
   static const double boxSide = 14;
@@ -1134,4 +1173,60 @@ abstract final class MentionMeasures {
   static const double wordsStart = 12;
   static const double wordsEnd = 8;
   static const double wordsTop = 10;
+}
+
+/// A message being written, read and answered.
+abstract final class MessageMeasures {
+  /// The text scale from which a recipient's organization has a line
+  /// of its own.
+  static const double largeTextScale = 1.6;
+
+  static const double scrim = 0.32;
+  static const double sheetTop = 292;
+  static const double searchingTop = 15;
+  static const double row = 56;
+  static const double face = 42;
+  static const double searchTop = 16;
+  static const double searchBottom = 10;
+  static const double chipFace = 24;
+  static const double chipInner = 7;
+  static const double chipBottom = 16;
+  static const double textTop = 12;
+  static const double textBottom = 10;
+
+  static const double head = 64;
+  static const double headSide = 4;
+  static const double headFace = 44;
+  static const double headGap = 12;
+  static const double timeGap = 8;
+  static const double listTop = 22;
+  static const double listSide = 16;
+  static const double listBottom = 28;
+  static const double said = 22;
+  static const double saidFace = 32;
+  static const double saidGap = 12;
+  static const double bodyTop = 10;
+  static const double problemTop = 6;
+  static const double box = 50;
+  static const double boxSide = 14;
+  static const double boxRadius = 12;
+  static const double dockTop = 8;
+  static const double dockBottom = 10;
+  static const double dockSide = 12;
+  static const double dockPad = 4;
+  static const double dockRadius = 18;
+  static const dockText = EdgeInsets.fromLTRB(12, 10, 8, 10);
+  static const int dockLines = 8;
+  static const double send = 44;
+  static const double sendRadius = 13;
+  static const double sendIcon = 20;
+
+  static const text = TextSpec(size: 16, height: 1.625);
+  static const person = TextSpec(size: 16);
+  static const org = TextSpec(size: 14.5);
+  static const title = TextSpec(size: 17, weight: 650, height: 1.353);
+  static const time = TextSpec(size: 14, tabular: true);
+  static const name = TextSpec(size: 15.5, weight: 600);
+  static const saidTime = TextSpec(size: 13.5, tabular: true);
+  static const body = TextSpec(size: 16, height: 1.5);
 }

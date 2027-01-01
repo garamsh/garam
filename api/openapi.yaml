@@ -1228,7 +1228,10 @@ paths:
         reaches the routes garam-server ADR-0395 decision 13 lists and no
         other. Of the operations on a task those are `getTask`,
         `listTaskMoves`, `moveTask`, `listTaskQuestions`,
-        `listTaskComments` and `commentTask`, on the errand's task.
+        `listTaskComments` and `commentTask`, on the errand's task. The
+        run's own word is reached too: `askMyOwner` and `handBackToMyOwner`
+        with `iam:task.write`, and `keepMyErrandRun`, which needs no scope
+        of its own.
 
         **`bot_run`** is a claim the assertion may carry: the ID of the run
         of an organization's bot the token is for, as `beginBotRun` answered
@@ -1239,7 +1242,13 @@ paths:
         `invalid_grant` with the `reason` `bot.run_over`, and no token without
         the claim is given in its place. An assertion without it is answered a
         token without it, until the session began a run; from then on one of a
-        bot of an organization is `invalid_grant` with `bot.no_run`. For an
+        bot of an organization is `invalid_grant` with `bot.no_run`. One for
+        garam's own `audience` with the `scope` `iam:message.send` alone is
+        still answered, for what the hub asks while the bot is at no work:
+        it opens `reportRegisteredBotPresence`, `listRegisteredBotMail`,
+        `takeRegisteredBotMail`, `recordRegisteredBotAccess` and, for an
+        answer carried after its run ended, `replyRegisteredBotMail`, and
+        every other route refuses it with 403 `bot.no_run`. For an
         `audience` whose service is not registered as sending the run, a run
         of the kind `given`, `automation` or `wait` is `invalid_target`. An
         assertion with `bot_run` and a request with `errand` is
@@ -2295,7 +2304,7 @@ paths:
     patch:
       operationId: updateOrgMember
       tags: [org]
-      summary: Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+      summary: Change a member's role. Requires `iam:org.member-role`, and `iam:org.delete` where the change touches an owner.
       description: >-
         An owner or an administrator changes a member between `admin`
         and `member`. A change that makes someone an owner, or takes the
@@ -2336,7 +2345,7 @@ paths:
     delete:
       operationId: removeOrgMember
       tags: [org]
-      summary: Remove a member from the organization. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+      summary: Remove a member from the organization. Requires `iam:org.member-remove`, and `iam:org.delete` where the member is an owner.
       description: >-
         Deletes the membership and the member's group and project
         memberships in this organization in one transaction, so the
@@ -2367,7 +2376,7 @@ paths:
     put:
       operationId: suspendOrgMember
       tags: [org]
-      summary: Suspend a member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+      summary: Suspend a member. Requires `iam:org.member-suspend`, and `iam:org.delete` where the member is an owner.
       description: >-
         A suspended member stays in the organization with their role,
         teams and projects, and holds no access in it until resumed:
@@ -2405,7 +2414,7 @@ paths:
     delete:
       operationId: resumeOrgMember
       tags: [org]
-      summary: Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+      summary: Resume a suspended member. Requires `iam:org.member-suspend`, and `iam:org.delete` where the member is an owner.
       description: >-
         Gives the member back the role they hold, so they have access on
         the next authorization check. Resuming a member who is not
@@ -4757,13 +4766,13 @@ paths:
     post:
       operationId: addGroupMember
       tags: [org]
-      summary: Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
+      summary: Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:group.grant` on the organization where the group holds grants.
       description: >-
         A team's membership is authorized on the team itself
         (`iam:group.member-add`). A member added holds the team's own
         roles and every grant the team holds (`putGroupGrant`), so
         adding someone to a team that holds a grant also gives them
-        that grant: it also requires `iam:policy.attach` on the
+        that grant: it also requires `iam:group.grant` on the
         organization, the action that gives a grant, and is 403
         without it (garam-server ADR-0363). The rule holds for the
         caller adding themself, and for a person and a bot alike.
@@ -4824,7 +4833,7 @@ paths:
     put:
       operationId: putGroupGrant
       tags: [org]
-      summary: Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+      summary: Give a team a role on the organization or one of its projects. Requires `iam:group.grant` on the organization.
       description: >-
         Every member of the team, people and bots, holds the role on
         the resource while they are in the team (garam-server
@@ -4835,7 +4844,7 @@ paths:
         is changed on the team (`addGroupMember`, `removeGroupMember`,
         authorized on the team), and each member added holds the
         team's grants with it; for that reason adding a member to a
-        team that holds a grant also requires `iam:policy.attach`.
+        team that holds a grant also requires `iam:group.grant`.
         A team that is not one of the organization's, including a
         team of another organization, is 404, as is an organization
         the caller may not read. The answer waits until the policy
@@ -4873,7 +4882,7 @@ paths:
     delete:
       operationId: deleteGroupGrant
       tags: [org]
-      summary: Take a team's role on a resource away. Requires `iam:policy.attach` on the organization.
+      summary: Take a team's role on a resource away. Requires `iam:group.grant` on the organization.
       description: >-
         Every member of the team loses the role the grant gave them;
         what they hold from elsewhere stays. A resource the team
@@ -5534,10 +5543,10 @@ paths:
         `q` finds nothing by a name the caller may not read.
 
 
-        A change can be undone from its line by `undoable`, `undoneBy`
-        and `undoes`. In this version of the API no change can be
-        undone: `undoable` is false and `undoneBy` and `undoes` are
-        absent on every line.
+        A change is undone from its line: `undoable` says the caller can
+        undo it now, and `undoOrgChange` does. A line that was undone
+        names the line that undid it in `undoneBy`, and that line names
+        it in `undoes`.
 
 
         Where one of the two databases the list is read from does not
@@ -5650,6 +5659,55 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
         '403':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/access-log/{line}/undo:
+    post:
+      operationId: undoOrgChange
+      tags: [org]
+      summary: Undo the change of one line of the access log. Takes a person's session alone.
+      description: >-
+        Does the reverse of the line's operation, with all that the
+        reverse asks of the caller: giving a right back and loosening a
+        guardrail are asked as they are when done by hand. It asks
+        `iam:audit.read` on the organization too, as reading the line
+        does (garam-server ADR-0473 decision 10).
+
+
+        What is there must still be what the line left, and no later line
+        may have changed the same: both are asked again at the press. The
+        undoing is a line of its own. Neither it nor a line that was
+        undone can be undone.
+
+
+        A line that has no reverse is refused with 409, `reason`
+        `undo_none`. So are a line that was already undone, with
+        `changedBy` and `changedAt` saying who undid it and when, so that
+        one who presses twice sees it was done; a line that undid
+        another; and a line written before garam kept the values its
+        reverse needs. `undoable` is false on all of these. One whose thing was changed since is refused with
+        409, `reason` `undo_changed`, with `changedBy` and `changedAt`
+        of the last change.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - name: line
+          in: path
+          required: true
+          description: The line's `id`.
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '204':
+          description: The change was undone.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -9382,7 +9440,7 @@ paths:
         at most 32. A repository is not read here: a reference that is
         not a repository answers 400, and one whose tags hold no plugin
         shows no versions in `listPluginVersions`. Authorized as
-        `iam:org.update` on the organization.
+        `iam:plugin.manage` on the organization.
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -9502,7 +9560,7 @@ paths:
         as the password. The credential is used from the next read; a
         listing kept from before is answered until it is read again.
         Where the platform holds no key for registry credentials, 503.
-        Authorized as `iam:org.update` on the organization.
+        Authorized as `iam:plugin.manage` on the organization.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registryHost'
@@ -9542,7 +9600,7 @@ paths:
       description: >-
         Deletes the sealed credential; the host is read anonymously
         from the next read on. A host with no credential answers 404.
-        Authorized as `iam:org.update` on the organization.
+        Authorized as `iam:plugin.manage` on the organization.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registryHost'
@@ -9628,7 +9686,7 @@ paths:
         its allow list; until the flow completes the connection is
         used as it stands. A new connection allows no bot. Where the
         deployment holds no key for app connections, 503 (ADR-0342).
-        Authorized as `iam:org.update` on the organization.
+        Authorized as `iam:connection.manage` on the organization.
 
 
         An organization has one connection of garam's own Slack app: a
@@ -9848,7 +9906,7 @@ paths:
         connection whose list of bots has this one, given or not, by
         name (ADR-0483 decisions 1, 5 and 14). The owner of a registered
         bot reads it without `iam:bot.configure` and changes nothing by
-        that: `mayChange` says which. Who holds neither `iam:org.update`
+        that: `mayChange` says which. Who holds neither `iam:connection.manage`
         nor `iam:bot.configure` is told no account.
       parameters:
         - $ref: '#/components/parameters/org'
@@ -10101,7 +10159,7 @@ paths:
         cannot be reached does not keep the connection. An access token
         a gateway already holds lapses on its own, within five minutes
         of its issue at most (ADR-0342). A name the organization does
-        not hold answers 404. Authorized as `iam:org.update` on the
+        not hold answers 404. Authorized as `iam:connection.manage` on the
         organization.
 
 
@@ -10131,7 +10189,7 @@ paths:
         connection (ADR-0342). A bot taken off the list loses the
         connection at once, and its calls of it that wait are canceled
         (ADR-0483 decision 14). Answers the connection. Authorized as
-        `iam:org.update` on the organization.
+        `iam:connection.manage` on the organization.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/connection'
@@ -10167,7 +10225,7 @@ paths:
         can, exchanges `code` with the PKCE verifier for the provider's
         tokens, seals them and keeps the connection, with the status
         `connected` (ADR-0342). The person must still hold
-        `iam:org.update` on the organization. It redirects to the
+        `iam:connection.manage` on the organization. It redirects to the
         organization's connections in the console, with `connection`
         naming it and `result` set to `connected`, `denied` where the
         provider answered `error` (the person declined), or `failed`
@@ -10570,7 +10628,7 @@ paths:
         without an issuer or without a subject, a regular expression
         that does not compile, or a trusted root that is not JSON
         answers 400.
-        Authorized as `iam:org.update` on the organization.
+        Authorized as `iam:trust-policy.manage` on the organization.
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:
@@ -10604,7 +10662,7 @@ paths:
         Declarations answers leave `trustPolicy` out from now on, which
         changes nothing on a cluster: each keeps the policy it holds,
         now its operator's to change (DECL-17). An organization keeping
-        none answers 204 as well. Authorized as `iam:org.update` on the
+        none answers 204 as well. Authorized as `iam:trust-policy.manage` on the
         organization.
       parameters:
         - $ref: '#/components/parameters/org'
@@ -10725,14 +10783,18 @@ paths:
     post:
       operationId: startBotWorkspace
       tags: [bot]
-      summary: Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
+      summary: Ask that a bot someone stopped, or whose workspace its place stopped on its own, run again. Requires `iam:bot.place` on the bot's instance.
       description: >-
         Writes the time of the call as the bot's `spec.workspaceStart`
         (interface 1's START-1, garam-bot ADR 0093), the next generation
         of its declaration, which garam keeps on later writes of the bot
         that do not name it. The bot's place starts the workspace once
         it reads the word, and only where the word came after the stop,
-        so a stop after it stays. Taken only while the bot's
+        so a stop after it stays. The same word runs a bot again that
+        `stopBotWorkspace` stopped (interface 1's PAUSE-1, garam-bot ADR
+        0154), which takes the messages that waited for it; the time
+        written is then later than the stop's. Taken only for such a
+        bot, and while the bot's
         availability reason is `EgressLimit`, its workspace stopped by
         its place for its egress, or `DiskFull`, a Machine stopped
         because it filled its disk, which its manager starts once and
@@ -10750,7 +10812,48 @@ paths:
         - $ref: '#/components/parameters/botDeclaration'
       responses:
         '204':
-          description: The word is written; the place starts the workspace when it reads it.
+          description: The word is written; the place runs the bot and starts its workspace when it reads it.
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/bots/{bot}/stop:
+    post:
+      operationId: stopBotWorkspace
+      tags: [bot]
+      summary: Stop a bot and its workspace at its place, keeping its files, until someone starts it. Requires `iam:bot.place` on the bot's instance.
+      description: >-
+        Writes the time of the call as the bot's `spec.workspaceStop`
+        (interface 1's PAUSE-1, garam-bot ADR 0154), the next generation
+        of its declaration, which garam keeps on later writes of the bot
+        that do not name it. Once its place reads the word the bot takes
+        no new work, its task in hand goes on up to the limit its place
+        has for one, and then its workspace stops with its files kept.
+        The bot's availability reason is then `Paused`. No message,
+        automation or restart of the place's connector runs it again:
+        `startBotWorkspace` does, and the messages that came meanwhile
+        wait for it. A bot that is stopped already stays so, and nothing
+        is written. A bot whose place is not known to carry interface 1
+        release 0.20.0, its latest report naming an earlier one or none,
+        answers 409 `cluster_update_needed` and nothing is written: the
+        bot runs on. A bot of another organization and one that does not
+        exist are both 404. Authorized as `startBotWorkspace`.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/botDeclaration'
+      responses:
+        '204':
+          description: The word is written, or stood already; the place stops the bot when it reads it.
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -12371,7 +12474,7 @@ paths:
     get:
       operationId: listInvitations
       tags: [org]
-      summary: List the invitations that can still be accepted. Requires `iam:org.invite`.
+      summary: List the invitations that can still be accepted. Requires `iam:org.invitation-manage`.
       description: >-
         Answers each invitation neither spent nor expired, newest
         first, by its `id`. A token is a bearer secret and no answer
@@ -12451,7 +12554,7 @@ paths:
     delete:
       operationId: revokeInvitation
       tags: [org]
-      summary: Revoke an invitation no one has used. Requires `iam:org.invite`.
+      summary: Revoke an invitation no one has used. Requires `iam:org.invitation-manage`.
       description: >-
         Deletes the invitation, so its token is answered 404 from then
         on, as a token that never existed is, by `getInvitation`,
@@ -23920,7 +24023,7 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-      summary: Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.
+      summary: Turn a service of an organization on or off. Requires `iam:org.edit`; takes a person's session alone.
       description: >-
         Off deletes nothing, and on again shows all of it at the same
         addresses. While Cowork is off every Cowork operation of the
@@ -26895,6 +26998,21 @@ components:
           type: integer
           minimum: 0
           description: Files in Cowork, those in the trash as well.
+        installations:
+          type: integer
+          minimum: 0
+          description: >-
+            Apps installed in the organization, as `listInstallations`
+            lists them: those garam installs in every organization and
+            the connector of its clusters are among them. Absent from a
+            server that does not count them.
+        instances:
+          type: integer
+          minimum: 0
+          description: >-
+            Instances of those installations, its clusters among them,
+            each taking its keys and tokens with it. Absent from a server
+            that does not count them.
     InvitationCreate:
       type: object
       required: [role]
@@ -28345,13 +28463,13 @@ components:
             `signIn` is.
         undoable:
           type: boolean
-          description: Whether the caller can undo this line now. False on every line in this version.
+          description: Whether the caller can undo this line now, by `undoOrgChange`.
         undoneBy:
           $ref: '#/components/schemas/AccessLogUndo'
-          description: Absent on every line in this version.
+          description: Present where this line was undone.
         undoes:
           $ref: '#/components/schemas/AccessLogUndone'
-          description: Absent on every line in this version.
+          description: Present where this line undid another.
         call:
           type: object
           description: >-
@@ -32083,6 +32201,13 @@ components:
             whatever the organization's bots go on to use; a screen says
             so before a connection is made. Absent means the scopes are
             what is asked.
+        chosenThereForEveryone:
+          type: boolean
+          description: >-
+            Whether the permissions are chosen on the service's own page
+            and what is chosen there holds for everyone of the account
+            there; a screen says so before a connection is made. Absent
+            means it does not.
         hosts:
           type: array
           description: The hosts a gateway sends the connection's access token to; none where `tools` is true.
@@ -32219,7 +32344,7 @@ components:
             The account at the service that the connection acts as, of
             garam's own Slack app the workspace's name; absent where the
             service names none, and for who holds neither
-            `iam:org.update` nor `iam:bot.configure`.
+            `iam:connection.manage` nor `iam:bot.configure`.
         tools:
           type: boolean
           description: >-
@@ -32249,7 +32374,7 @@ components:
           type: array
           description: >-
             All the bots that were given the connection, of those the list
-            allows, told to who holds `iam:org.update` or
+            allows, told to who holds `iam:connection.manage` or
             `iam:bot.configure`. Absent from a garam of before, where `allowList`
             alone says who may use it.
           items:
@@ -33128,7 +33253,8 @@ components:
         An RFC 9457 Problem Details object, served as
         `application/problem+json` (ADR-0327). `type`, `title`, `status`,
         `detail` and `instance` are RFC 9457's members; `kind`, `reason`,
-        `path`, `resource` and `line` are garam's extension members.
+        `path`, `resource`, `line`, `changedBy` and `changedAt` are garam's
+        extension members.
       required: [type, title, status, kind]
       properties:
         type:
@@ -33435,9 +33561,26 @@ components:
             no more can wait; `remote.no_approval`, on the 404 where
             none is open; `remote.approval_over`, `remote.part_given`
             and `remote.part_order`, on the 409s of an approval's part.
+            Access log: `undo_none`, on the 409 that refuses undoing a
+            line that has no reverse, that was already undone (with
+            `changedBy` and `changedAt`), that undid another, or that was
+            written without the values its reverse needs, and `undo_changed`, on the 409 that
+            says its thing was changed since, with `changedBy` and
+            `changedAt`.
             Writes: `other_site`, on the 403 that refuses a write
             authenticated by the session cookie and made from another
             origin.
+        changedBy:
+          $ref: '#/components/schemas/AccessLogName'
+          description: >-
+            Who changed the thing last, its name only where the caller
+            may read it. Present with `undo_changed`, and with
+            `undo_none` for a line already undone, where it is who undid
+            it.
+        changedAt:
+          type: string
+          format: date-time
+          description: When it was. Present where `changedBy` is.
         path:
           type: string
           description: >-
@@ -34666,7 +34809,7 @@ components:
           type: string
           description: >-
             The account at the service; absent where the service names
-            none, and for who holds neither `iam:org.update` nor
+            none, and for who holds neither `iam:connection.manage` nor
             `iam:bot.configure`.
         given:
           type: boolean
@@ -38774,15 +38917,17 @@ components:
               x-enum-varnames: [BotWorkGiveEveryone, BotWorkGiveChosen]
             people:
               type: array
-              maxItems: 100
-              description: The GRNs of members. With `chosen`, at least one here or in `teams`.
+              maxItems: 40
+              description: >-
+                The GRNs of members. With `chosen`, at least one here or in
+                `teams`, and at most 40 of the two together.
               items:
                 type: string
                 maxLength: 512
             teams:
               type: array
-              maxItems: 100
-              description: The GRNs of teams.
+              maxItems: 40
+              description: The GRNs of teams. Counted with `people` towards 40.
               items:
                 type: string
                 maxLength: 512
@@ -39159,6 +39304,13 @@ components:
             Where the writer stands to the organization (ADR-0321). A bot is
             given what another wrote as material to read, never as an
             instruction.
+        deleted:
+          type: boolean
+          description: >-
+            Whether it is a person who deleted their account, whom a screen
+            names as one who left. Absent means not. A screen does not
+            infer it from an empty `name`, which a person who set none has
+            too.
     InboxSubject:
       type: object
       required: [type, id]
@@ -40359,7 +40511,9 @@ components:
           description: The ID of the task's page, which is the task's ID where the task is no page (ADR-0475 decision 21).
         task:
           type: string
-          description: The task's ID; absent from a garam of before.
+          description: >-
+            The task's ID, on a task's errand alone; absent from the errand
+            of a page, and from a garam of before.
         bot:
           type: string
           description: The personal bot's GRN.

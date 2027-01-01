@@ -37,7 +37,8 @@ export interface LinkPreview {
   title?: string;
 }
 
-export type RowKind = "task" | "question" | "mail" | "request" | "event";
+export type RowKind =
+  "task" | "question" | "mail" | "request" | "event" | "company";
 
 export type RowWhat =
   | "assign"
@@ -63,7 +64,11 @@ export type RowWhat =
   | "permission"
   | "send"
   | "seat"
-  | "connector";
+  | "connector"
+  // Something done with the organization's data, which the title says.
+  | "company"
+  // A page written apart from the task made of it.
+  | "diverged";
 
 // What one line sent from a row becomes, or nothing.
 export type ReplyKind = "answer" | "comment" | "page" | "mail" | "none";
@@ -131,6 +136,8 @@ export interface InboxRead {
   mine: readonly OwnTask[];
   // The organizations to narrow by, each with what waits there.
   orgs: readonly { id: string; name: string; yours: number }[];
+  // How many wait in the reader's turn over every organization, said
+  // over that part and beside the menu.
   yours: number;
   // The organizations that could not be read, and those whose server has
   // yet to move its tasks, by name.

@@ -27,6 +27,8 @@ import {
 import { orgColor, orgInitial } from "@garam/design/lib/org-color";
 import { stubCore } from "../testing/stubCore";
 import { taskCalls } from "../core/tasks";
+import { workTaskCalls } from "../core/workTasks";
+import { myInboxCalls } from "../inbox/arrivalsPort";
 import { coworkNode, fakeCowork } from "../testing/stubCowork";
 import { NodeType } from "../core/coworkCore";
 import { organizationsOf } from "../testing/stubOrganization";
@@ -37,6 +39,7 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const orgs = [
@@ -153,6 +156,46 @@ test("keeps the upper menu and the screen shown where another organization is ch
   expect(row("Cowork").getAttribute("aria-current")).toBeNull();
 });
 
+test("opens the new organization's tasks on switching from the other's", async () => {
+  const task = (org: string, title: string) => ({
+    org,
+    orgName: org,
+    id: title,
+    title,
+    status: "todo",
+    stage: "doing",
+    assignee: { id: "grn:acme/iam/bot/jin", name: "Jin", bot: true },
+    requestedBy: { id: "grn:user:sam", name: "Sam", bot: false },
+    links: [],
+    moves: [],
+    version: 1,
+    last: {
+      id: "m",
+      move: "assign",
+      at: "2026-12-20T09:00:00Z",
+      status: "todo",
+    },
+  });
+  vi.spyOn(workTaskCalls, "list").mockImplementation((async (
+    done: boolean,
+  ) => ({
+    tasks: done ? [] : [task("o1", "Of Acme"), task("o2", "Of Globex")],
+    orgs: [],
+    orgsUnread: false,
+    moving: false,
+    more: false,
+  })) as never);
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+  toMenu("Tasks");
+  const main = () => within(screen.getByRole("main"));
+  expect(await main().findByText("Of Acme")).toBeDefined();
+
+  toOrg("Globex");
+
+  expect(await main().findByText("Of Globex")).toBeDefined();
+  expect(main().queryByText("Of Acme")).toBeNull();
+});
+
 test("opens a screen of the person's own without changing the chosen organization", async () => {
   const chooseOrganization = vi.fn(async () => {});
   await show(stubCore({ ...organizationsOf(orgs, "o1"), chooseOrganization }));
@@ -208,28 +251,36 @@ test("gives a member the products alone in Settings", async () => {
 });
 
 test("keeps a chat with this PC's bot in the person's own space, whatever organization is chosen", async () => {
+  // Every card is in sight: one out of it is not read.
   vi.stubGlobal(
     "IntersectionObserver",
     class {
-      observe() {}
+      constructor(
+        private seen: (entries: { isIntersecting: boolean }[]) => void,
+      ) {}
+      observe() {
+        this.seen([{ isIntersecting: true }]);
+      }
       disconnect() {}
     },
   );
   const cards = vi.fn(async () => ({}));
-  const fromChat = vi.fn(async () => [
-    {
-      page: "t1",
-      title: "Ship the notes",
-      status: "planned",
-      stage: "delivered",
-      assignee: { id: "ada", name: "Ada", bot: true },
-      requestedBy: { id: "owner", name: "Sam", bot: false },
-      last: { id: "m1", move: "assign", at: "2026-12-22T09:00:00Z" },
-      questions: 0,
-      moves: [],
-      origin: "chat/m7",
-    } as never,
-  ]);
+  const made = {
+    org: "",
+    id: "t1",
+    title: "Ship the notes",
+    status: "todo",
+    stage: "delivered",
+    assignee: { id: "ada", name: "Ada", bot: true },
+    requestedBy: { id: "owner", name: "Sam", bot: false },
+    last: { id: "m1", move: "assign", at: "2026-12-22T09:00:00Z" },
+    questions: 0,
+    moves: [],
+    links: [],
+    origin: "chat/m7",
+  } as never;
+  vi.spyOn(workTaskCalls, "fromChat").mockResolvedValue([made]);
+  vi.spyOn(workTaskCalls, "task").mockResolvedValue({ task: made } as never);
   const said = {
     id: "m7",
     kind: "chat",
@@ -250,7 +301,7 @@ test("keeps a chat with this PC's bot in the person's own space, whatever organi
         { with: "ada", name: "", archived: false, unread: 0, last: said },
       ],
       conversation: async () => [said],
-      tasks: { ...taskCalls, fromChat, cards },
+      tasks: { ...taskCalls, cards },
     }),
   );
   toMenu("Chat");
@@ -393,33 +444,36 @@ test("opens the Store from Ctrl+K in an organization's space", async () => {
   ).toBeDefined();
 });
 
-// An address the owner confirmed, which asks nothing of them.
-const KNOWN = {
-  host: "nas.example",
-  confirmed: ["10.1.0.5"],
-  found: [],
-  barred: [],
-  taken: false,
-};
-
 test("shows beside Inbox how much waits for the person", async () => {
-  const counts = { yours: 3, delivered: 0, doing: 0, waiting: 0, done: 0 };
-  await show({
-    ...stubCore({
-      heldComments: async () => [{ id: "c1" }] as never,
-      siteAddresses: async () => [
-        { ...KNOWN, found: ["10.1.0.6"] },
-        { ...KNOWN, host: "other.example" },
-        { ...KNOWN, host: "blocked.example", barred: ["0.0.0.0"] },
-      ],
-    }),
-    tasks: {
-      ...taskCalls,
-      inbox: async () => ({ tasks: [], counts, orgsUnread: false }),
-    },
+  // A row of this PC's own, which garam's count leaves out.
+  const here = (source: string, id: string) => ({
+    id: `pc:${source}:${id}`,
+    at: "2027-01-01T09:00:00Z",
+    kind: "request",
+    link: `pc:${source}:${id}`,
+    of: { type: "request", id, source },
+    turn: "yours",
+    reply: "none",
+    preview: "read",
+    title: id,
+    read: true,
+    done: false,
   });
+  vi.spyOn(myInboxCalls, "list").mockResolvedValue({
+    rows: [here("held_comment", "c1"), here("address", "nas.example")],
+    yours: 3,
+    unread: 0,
+    orgs: [],
+    orgsUnread: false,
+    pcUnread: false,
+    moving: false,
+    more: false,
+  } as never);
+  vi.spyOn(workTaskCalls, "list").mockResolvedValue({ tasks: [] } as never);
 
-  // Three tasks, a held comment and an address that waits.
+  await show();
+
+  // Three of garam's, and a held comment and an address of this PC's.
   expect(
     (await screen.findByText("5 waiting for you")).previousSibling?.textContent,
   ).toBe("5");
@@ -1014,6 +1068,36 @@ test("reads a role that could not be read again on coming back to the window", a
   });
 
   expect(consoleRow()).not.toBeNull();
+});
+
+test("reads the organizations again when their list is opened", async () => {
+  const core = stubCore(organizationsOf(orgs, "o1"));
+  const organizations = vi.fn(core.organizations);
+  await show({ ...core, organizations });
+  await act(async () => {});
+  const before = organizations.mock.calls.length;
+
+  fireEvent.keyDown(
+    screen.getByRole("button", { name: /switch organization$/ }),
+    { key: "Enter" },
+  );
+  await act(async () => {});
+
+  expect(organizations.mock.calls.length).toBe(before + 1);
+});
+
+test("reads the organizations again when the window shows again", async () => {
+  const core = stubCore(organizationsOf(orgs, "o1"));
+  const organizations = vi.fn(core.organizations);
+  await show({ ...core, organizations });
+  await act(async () => {});
+  const before = organizations.mock.calls.length;
+
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+
+  expect(organizations.mock.calls.length).toBe(before + 1);
 });
 
 const consoleRow = () =>

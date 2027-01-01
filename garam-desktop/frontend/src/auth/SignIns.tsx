@@ -12,6 +12,7 @@ import {
 
 import { settledSwitches } from "./autoSwitch";
 import { useT } from "../i18n";
+import { HELP, HelpLink } from "../lib/help";
 import { useBotsHere } from "../lib/platform";
 import type { AccountsAnswer, Core, LoginAnswer } from "../core/place";
 import { PlaceStateContext } from "../computer/PlaceState";
@@ -436,6 +437,30 @@ export function SignInStep({
   if (one?.account !== account) return null;
   const { session, wrong, failed, unsent, renewing } = one;
   const waits = !failed && session?.state === "waitingForCode";
+  // A Claude Code too old for the sign-in is said as a chat says it,
+  // with what to do.
+  const old = harness === ADDS && failed && session?.reason === "unsupported";
+  const why = one.older
+    ? "aiAccounts.consoleOlder"
+    : failed
+      ? session?.state === "expired"
+        ? "claude.timedOut"
+        : session?.reason === "unsupported"
+          ? "aiAccounts.signInUnsupported"
+          : "aiAccounts.signInFailed"
+      : unsent
+        ? "aiAccounts.codeNotSent"
+        : "aiAccounts.wrongCode";
+  // The place of the help page that answers the line drawn.
+  const shown = wrong || failed || unsent;
+  const helped =
+    !shown || (failed && one.notInstalled)
+      ? undefined
+      : why === "aiAccounts.signInFailed"
+        ? HELP.signIn
+        : why === "aiAccounts.wrongCode"
+          ? HELP.signInCode
+          : undefined;
   const giveUp = (
     <Button
       variant="ghost"
@@ -534,27 +559,17 @@ export function SignInStep({
           {t("aiAccounts.consoleOlder")}
         </p>
       )}
+      {old && <UpdateNeeded />}
       {(!waits || wrong || unsent) && (
         <div className="flex items-center gap-2">
-          {(wrong || failed || unsent) && (
+          {shown && (
             <p role="alert" className="text-sm text-destructive">
               {failed && one.notInstalled
                 ? t("engine.missingHere", { engine: engineName(harness) })
-                : t(
-                    one.older
-                      ? "aiAccounts.consoleOlder"
-                      : failed
-                        ? session?.state === "expired"
-                          ? "claude.timedOut"
-                          : session?.reason === "unsupported"
-                            ? "aiAccounts.signInUnsupported"
-                            : "aiAccounts.signInFailed"
-                        : unsent
-                          ? "aiAccounts.codeNotSent"
-                          : "aiAccounts.wrongCode",
-                  )}
+                : t(why)}
             </p>
           )}
+          {helped && <HelpLink place={helped} />}
           {!waits && giveUp}
         </div>
       )}

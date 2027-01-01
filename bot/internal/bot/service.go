@@ -99,6 +99,9 @@ type Options struct {
 	Sleep func(ctx context.Context, d time.Duration) error
 	// StatusFile is the path the status contract's file is written at.
 	StatusFile string
+	// TaskWait is how long the process, given BotFile, goes on once ctx has ended while the Bot has a task in hand: it
+	// takes no other, and ends as that one does (bot ADR 0154). Zero, it ends at once.
+	TaskWait time.Duration
 	// HeartbeatInterval is how often the status file is rewritten.
 	HeartbeatInterval time.Duration
 	// Now is the clock.
@@ -121,7 +124,9 @@ type service struct {
 	// declared.
 	binding json.RawMessage
 	// newKey makes the Bot's key; NewKey where nil, which a host of one leaves it.
-	newKey    func() (*ecdsa.PrivateKey, error)
+	newKey func() (*ecdsa.PrivateKey, error)
+	// drain is the flag that has a process of one Bot take no other task as it ends; nil where it ends at once.
+	drain     *Drain
 	available func(a Availability, generation int64)
 }
 
@@ -156,6 +161,12 @@ func (s *service) Run(ctx context.Context) error {
 	bot, err := readBot(o.BotFile)
 	if err != nil {
 		return err
+	}
+	if o.TaskWait > 0 {
+		s.drain = &Drain{}
+		var end context.CancelFunc
+		ctx, end = s.drain.outlasting(ctx, o.TaskWait)
+		defer end()
 	}
 	if o.HostingURL != "" {
 		return s.reportsFile(ctx, bot)
@@ -212,7 +223,9 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 				o.Logger.Warn("workspace not ready; retrying", "attachment", space.cfg.Attachment, "error", err)
 			})
 		})
-		config := DriverConfig{Bot: bot, Place: space, Messages: messages, Sleep: o.Sleep, Logger: o.Logger, UserLogin: s.userLogin}
+		config := DriverConfig{
+			Bot: bot, Place: space, Messages: messages, Sleep: o.Sleep, Logger: o.Logger, UserLogin: s.userLogin, Drain: s.drain,
+		}
 		config.Now = o.Now
 		if o.MessagesDir != "" {
 			config.Records = NewMessageRecords(o.MessagesDir)
@@ -237,6 +250,7 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 		}
 		if source, ok := messages.(*ChatSource); ok {
 			source.Forgets(driver.ForgetConversation)
+			source.Takes(driver.TakesWork)
 		}
 		background(driver.Run)
 	}

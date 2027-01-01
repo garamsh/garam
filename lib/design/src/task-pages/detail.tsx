@@ -1,12 +1,18 @@
-import { CheckIcon, ChevronRightIcon, RotateCcwIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  RotateCcwIcon,
+} from "lucide-react";
 import { type ReactNode, useCallback, useState } from "react";
 
 import { Answers, Ended } from "../arrivals/answers";
 import { Documents } from "../arrivals/documents";
 import { Face } from "../arrivals/face";
-import { Mentions, Said } from "../arrivals/said";
+import { Mentions } from "../arrivals/said";
 import { EmptyPane } from "../components/empty-pane";
 import { Rows } from "../components/rows-loading";
+import { useHeld } from "../hooks/use-held";
 import { useRead } from "../skills/env";
 import { Button } from "../ui/button";
 import {
@@ -16,9 +22,14 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { TaskMenu } from "./actions";
+import { called } from "./called";
+import { CommentRow } from "./comment";
 import { CommentBox } from "./comment-box";
+import { Confirm } from "./confirm";
 import { DueField } from "./due-field";
+import { begin, EditWords, isRewritten, rewritten, type Writing } from "./edit";
 import { useEnv } from "./env";
+import { History } from "./history";
 import type { MoveKind, Question, Sender, TaskDetail } from "./model";
 import type { TaskPort } from "./port";
 import { StageMark } from "./stage";
@@ -53,11 +64,24 @@ export function TaskPage({
   changed: () => void;
 }) {
   const env = useEnv();
-  const { t, why, when } = env;
+  const { t, why } = env;
   const load = useCallback(() => port.get(id), [port, id]);
   const read = useRead(load, stamp);
   const task = read.data;
   const title = task ? task.title || t("taskPages.untitled") : "";
+  // Held, so what is being written is still here when the task is come
+  // back to.
+  const about = { org: "", screen: "task-words", id };
+  const [writing, setWriting, dropWriting] = useHeld<Writing | undefined>(
+    about,
+    undefined,
+  );
+  // What is asked before what was written is dropped.
+  const [leaving, setLeaving] = useState<() => void>();
+  const leave = (after: () => void) => {
+    if (writing && isRewritten(writing)) setLeaving(() => after);
+    else after();
+  };
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex h-13 shrink-0 items-center gap-2 pr-6 pl-10 text-sm">
@@ -67,7 +91,7 @@ export function TaskPage({
         >
           <button
             type="button"
-            onClick={back}
+            onClick={() => leave(back)}
             className="rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             {t("taskPages.title")}
@@ -107,10 +131,32 @@ export function TaskPage({
               without={["finish", "reopen"]}
               move={(to) => move(task, to)}
               remove={() => remove(task)}
+              takeBack={
+                task.takesBack
+                  ? () => act(() => port.takeBack(task))
+                  : undefined
+              }
+              edit={
+                task.edits && !writing
+                  ? () => setWriting(begin(task))
+                  : undefined
+              }
             />
           </>
         )}
       </header>
+      <Confirm
+        open={!!leaving}
+        close={() => setLeaving(undefined)}
+        title={t("taskPages.discard.ask")}
+        about={t("taskPages.discard.about")}
+        no={t("taskPages.discard.keep")}
+        yes={t("taskPages.discard.yes")}
+        run={() => {
+          dropWriting();
+          leaving?.();
+        }}
+      />
       <div className="min-h-0 flex-1 overflow-y-auto px-8 pb-10">
         <div className="mx-auto flex w-full max-w-200 flex-col pt-7">
           {!task && !read.failure && (
@@ -125,9 +171,23 @@ export function TaskPage({
           )}
           {task && (
             <>
-              <h1 className="mb-4 text-2xl leading-10 font-title wrap-anywhere">
-                {title}
-              </h1>
+              {writing ? (
+                <EditWords
+                  about={about}
+                  writing={writing}
+                  write={setWriting}
+                  save={(now) => port.change(now.over, rewritten(now))}
+                  saved={() => {
+                    dropWriting();
+                    changed();
+                  }}
+                  cancel={() => leave(dropWriting)}
+                />
+              ) : (
+                <h1 className="mb-4 text-2xl leading-10 font-title wrap-anywhere">
+                  {title}
+                </h1>
+              )}
               <dl className="grid grid-cols-[96px_minmax(0,1fr)] border-b pb-4 text-sm">
                 <Property name={t("taskPages.column.stage")}>
                   <StageMark stage={task.stage} />
@@ -165,6 +225,7 @@ export function TaskPage({
                   {t("taskPages.unreadable")}
                 </p>
               ) : (
+                !writing &&
                 task.text && (
                   <p className="mt-4 text-read leading-7 whitespace-pre-wrap wrap-anywhere">
                     <Mentions text={task.text} />
@@ -176,6 +237,8 @@ export function TaskPage({
                   key={question.id}
                   question={question}
                   answer={(answer) => port.answer(task, question.id, answer)}
+                  withdraw={() => act(() => port.withdraw(task, question.id))}
+                  busy={busy}
                   changed={changed}
                 />
               ))}
@@ -184,11 +247,20 @@ export function TaskPage({
                   {t("taskPages.moreQuestions")}
                 </p>
               )}
+              {env.errand?.(task, changed)}
               <Documents
                 of={`${task.id} ${task.links.join(" ")}`}
                 load={() => port.documents(task)}
                 open={env.openLink}
                 why={why}
+                remove={
+                  task.unlinks
+                    ? {
+                        label: (name) => t("taskPages.unlink", { title: name }),
+                        run: (link) => act(() => port.unlink(task, link)),
+                      }
+                    : undefined
+                }
                 words={{
                   loading: t("taskPages.doc.loading"),
                   retry: t("taskPages.retry"),
@@ -221,18 +293,38 @@ export function TaskPage({
                   />
                 )}
               />
+              {!!task.history?.length && (
+                <>
+                  <Heading
+                    name={t("taskPages.history")}
+                    count={task.history.length}
+                  />
+                  {task.moreHistory && (
+                    <p className="pb-2 text-sm text-muted-foreground">
+                      {t("taskPages.moreHistory")}
+                    </p>
+                  )}
+                  <History history={task.history} />
+                </>
+              )}
               <Heading
                 name={t("taskPages.comments")}
                 count={task.comments.length}
               />
               {task.comments.map((comment) => (
-                <Said
+                <CommentRow
                   key={comment.id}
-                  from={comment.by}
-                  time={when(comment.at)}
-                  text={comment.body}
+                  comment={comment}
+                  edit={(body) => port.editComment(task, comment.id, body)}
+                  remove={() => port.deleteComment(task, comment.id)}
+                  changed={changed}
                 />
               ))}
+              {task.moreComments && (
+                <p className="pt-2 text-sm text-muted-foreground">
+                  {t("taskPages.moreComments")}
+                </p>
+              )}
               <CommentBox
                 send={(body) => port.comment(task, body)}
                 sent={changed}
@@ -291,18 +383,25 @@ function Assignee({
   task: TaskDetail;
   move: (task: TaskDetail, to: MoveKind, assignee?: string) => void;
 }) {
+  const { t } = useEnv();
   if (!task.moves.includes("assign")) return <Who person={task.assignee} />;
   return (
     <Pick
       load={() => port.people(task.personal)}
       none=""
       choose={(person) => move(task, "assign", person.id)}
+      organization={!task.personal}
     >
       <button
         type="button"
-        className="-mx-2 flex h-8 min-w-0 items-center rounded-md px-2 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+        title={t("taskPages.assign.change")}
+        className="-mx-2 flex h-8 min-w-0 items-center gap-1 rounded-md px-2 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Who person={task.assignee} />
+        <ChevronDownIcon
+          aria-hidden
+          className="size-4 shrink-0 text-muted-foreground"
+        />
       </button>
     </Pick>
   );
@@ -316,6 +415,7 @@ function Give({ port, give }: { port: TaskPort; give: (bot: string) => void }) {
       load={() => port.myBots()}
       none={t("taskPages.give.none")}
       choose={(bot) => give(bot.id)}
+      organization
     >
       <Button variant="outline" className="h-9 rounded-row px-3 text-sm">
         {t("taskPages.give")}
@@ -329,14 +429,17 @@ function Pick({
   load,
   none,
   choose,
+  organization,
   children,
 }: {
   load: () => Promise<readonly Sender[]>;
   none: string;
   choose: (one: Sender) => void;
+  // The list is an organization's.
+  organization?: boolean;
   children: ReactNode;
 }) {
-  const { t, why } = useEnv();
+  const { t, why, leftOut } = useEnv();
   const [read, setRead] = useState<{
     all?: readonly Sender[];
     failed?: unknown;
@@ -368,6 +471,11 @@ function Pick({
         {read.all?.length === 0 && none && (
           <p className="px-2 py-1 text-sm text-muted-foreground">{none}</p>
         )}
+        {read.all && organization && leftOut && (
+          <p className="max-w-64 px-2 py-1 text-xs text-muted-foreground">
+            {leftOut}
+          </p>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -378,13 +486,19 @@ function Pick({
 function Asked({
   question,
   answer,
+  withdraw,
+  busy,
   changed,
 }: {
   question: Question;
   answer: (answer: { button?: number; words?: string }) => Promise<void>;
+  withdraw: () => void;
+  busy: boolean;
   changed: () => void;
 }) {
   const { t, when, why } = useEnv();
+  const [asking, setAsking] = useState(false);
+  const { withdrawal } = question;
   return (
     <div className="mt-6 rounded-xl border px-4 pt-4 pb-5">
       <p className="mb-2 flex items-center gap-2 text-sm">
@@ -425,6 +539,33 @@ function Asked({
             sent={changed}
           />
         )
+      )}
+      {withdrawal && (
+        <>
+          <Button
+            variant="outline"
+            className="h-9 rounded-row px-3 text-sm"
+            disabled={busy}
+            onClick={() => setAsking(true)}
+          >
+            {t("taskPages.withdraw")}
+          </Button>
+          <Confirm
+            open={asking}
+            close={() => setAsking(false)}
+            title={t("taskPages.withdraw.ask")}
+            about={`${t("taskPages.withdraw.about", {
+              name: called(t, withdrawal.answerer, "topic"),
+            })}\n${t(
+              withdrawal.resumes
+                ? "taskPages.withdraw.resumes"
+                : "taskPages.withdraw.stays",
+            )}`}
+            no={t("taskPages.cancel")}
+            yes={t("taskPages.withdraw.yes")}
+            run={withdraw}
+          />
+        </>
       )}
     </div>
   );

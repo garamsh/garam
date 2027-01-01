@@ -17,7 +17,7 @@ import { LinkOpener } from "../lib/linkOpener";
 import type { Word } from "../messages.en";
 import type { Names } from "../lib/names";
 import { dayClock } from "../lib/dayClock";
-import { UNABLE } from "../bots/unable";
+import { UNABLE } from "../lib/unable";
 import type { Unanswered } from "./unanswered";
 import { wokeWords } from "../core/wokeWords";
 
@@ -37,12 +37,20 @@ const WAITS = {
   noModelKey: "transcript.noKey",
   engineUnanswered: "transcript.engineUnanswered",
   usageLimit: "transcript.usageLimit",
+  organizationUnreached: "transcript.organizationUnreached",
+  organizationSignedOut: "transcript.organizationSignedOut",
 } as const;
 
 // What is said under a message that failed as its key has nothing left.
 const SPENT = {
   balanceEmpty: "transcript.balanceEmpty",
   keyLimit: "transcript.keyLimit",
+} as const;
+
+// What is said under a message that an organization's bot did not begin.
+const KEPT_BACK = {
+  organizationRefused: "transcript.organizationRefused",
+  organizationStopped: "transcript.organizationStopped",
 } as const;
 
 // Why a request from outside was not done, by the reason its message
@@ -162,6 +170,10 @@ export function Transcript({
     const spent =
       entry.task === "failed"
         ? SPENT[entry.reason as keyof typeof SPENT]
+        : undefined;
+    const keptBack =
+      entry.task === "failed"
+        ? KEPT_BACK[entry.reason as keyof typeof KEPT_BACK]
         : undefined;
     const keyRefused = entry.task === "failed" && entry.reason === "keyRefused";
     const under = below?.(entry);
@@ -318,6 +330,9 @@ export function Transcript({
             </span>
           )}
           {spent && <span className="text-xs text-danger">{t(spent)}</span>}
+          {keptBack && !why && (
+            <span className="text-xs text-danger">{t(keptBack)}</span>
+          )}
           {!unsaid && failed}
           {why && <span className="text-xs text-danger">{t(why)}</span>}
           {keyRefused && !why && (

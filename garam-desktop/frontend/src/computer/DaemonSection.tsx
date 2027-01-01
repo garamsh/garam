@@ -9,10 +9,18 @@ import { useCallback, useContext, useState } from "react";
 
 import { useDaemonRead } from "../lib/useDaemonRead";
 import { useT } from "../i18n";
+import { HELP, HelpLink } from "../lib/help";
 import { message } from "../lib/message";
 import { type Names, useNames } from "../lib/names";
-import { type Core, type DaemonStatus, ListingState } from "../core/place";
+import {
+  type Core,
+  type DaemonStatus,
+  ListingState,
+  StartOutcome,
+} from "../core/place";
 import { BotsMemory } from "./BotsMemory";
+import { usePlatform } from "../lib/platform";
+import { LinuxRows } from "../linux/LinuxRows";
 import { EarlierModeRow } from "./EarlierMode";
 import { PlaceStateContext, whyNot } from "./PlaceState";
 
@@ -38,6 +46,7 @@ export function DaemonSection({
     | "automationRows"
     | "listBots"
     | "participants"
+    | "linux"
   >;
   // Told as a service started here first answers, for what else on the
   // screen read it in vain.
@@ -45,6 +54,9 @@ export function DaemonSection({
 }) {
   const t = useT();
   const place = useContext(PlaceStateContext);
+  // Bots in a separate space are served by what lies there, which this
+  // computer neither starts nor switches (ADR-0477).
+  const { botsApart } = usePlatform();
   const names = useNames(core);
   // Absent until the core answers.
   const [status, setStatus] = useState<DaemonStatus>();
@@ -74,7 +86,13 @@ export function DaemonSection({
     setStarting(true);
     setStartFailure(undefined);
     try {
-      const why = whyNot(await core.startService(), t);
+      const answer = await core.startService();
+      // The line shown already says the service did not start, so a
+      // failed start gives it the detail alone.
+      const why =
+        answer.outcome === StartOutcome.StartFailed
+          ? answer.detail
+          : whyNot(answer, t);
       if (why) {
         setStartFailure(why);
         return;
@@ -98,6 +116,7 @@ export function DaemonSection({
   return (
     <SettingsSection title={t("advanced.daemon")}>
       <SettingsGroup>
+        {botsApart && core.linux && <LinuxRows port={core.linux} />}
         <SettingsRow
           id="daemon"
           title={
@@ -122,11 +141,13 @@ export function DaemonSection({
           }
         >
           <div className="flex gap-2">
-            {status?.state === ListingState.ListingDown && !starting && (
-              <SettingsButton variant="default" onClick={() => void start()}>
-                {t("advanced.daemonStart")}
-              </SettingsButton>
-            )}
+            {!botsApart &&
+              status?.state === ListingState.ListingDown &&
+              !starting && (
+                <SettingsButton variant="default" onClick={() => void start()}>
+                  {t("advanced.daemonStart")}
+                </SettingsButton>
+              )}
             <SettingsButton onClick={read}>
               {t("advanced.daemonRefresh")}
             </SettingsButton>
@@ -144,7 +165,8 @@ export function DaemonSection({
       </SettingsGroup>
       {startFailure && (
         <SettingsFailure>
-          {t("advanced.daemonStartFailed", { reason: startFailure })}
+          {t("advanced.daemonStartFailed", { reason: startFailure })}{" "}
+          <HelpLink place={HELP.contact} />
         </SettingsFailure>
       )}
     </SettingsSection>

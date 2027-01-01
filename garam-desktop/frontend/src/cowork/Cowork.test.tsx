@@ -1,3 +1,4 @@
+import { linkTo } from "@garam/design/lib/references";
 import {
   act,
   cleanup,
@@ -278,6 +279,43 @@ test("a room is made by its name from a page's command line", async () => {
   );
   expect(await screen.findByRole("region", { name: "Lobby" })).toBeTruthy();
 });
+
+// This PC's store lets a folder alone hold what is made here, and an
+// organization's lets a page hold it too.
+test.each([
+  ["this PC's", "pc", "Notes/Plan", "Notes/Sync"],
+  ["this PC's", "pc", "Plan", "Sync"],
+  ["an organization's", "server", "Notes/Plan", "Notes/Plan/Sync"],
+] as const)(
+  "a schedule asked for on %s page is placed where it can be and linked (%s, %s)",
+  async (_, storage, page, made) => {
+    const space = fakeCowork(
+      [
+        coworkNode("Notes", NodeType.NodeDrawer),
+        coworkNode(page, NodeType.NodePage, { body: "Agenda" }),
+      ],
+      storage,
+    );
+    show(space);
+    if (page.includes("/")) await unfold("Notes");
+    fireEvent.click(await row("Plan"));
+    await screen.findByText("Agenda");
+    slash("schedule", /New schedule/);
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByRole("textbox", { name: "Name" }), {
+      target: { value: "Sync" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Create" }));
+
+    await waitFor(() => {
+      const schedule = space.nodes.find((n) => n.name === "Sync");
+      expect(schedule?.path).toBe(made);
+      expect(space.nodes.find((n) => n.name === "Plan")?.body).toContain(
+        linkTo("Sync", schedule?.id ?? ""),
+      );
+    });
+  },
+);
 
 test("a canvas asked for by the app is made by its name", async () => {
   const space = sample();
@@ -2325,4 +2363,66 @@ test("the page made of a template opens though the blank one does not go", async
 
   await waitFor(() => expect(trash).toHaveBeenCalledWith("n-Blank"));
   await waitFor(() => expect(get).toHaveBeenCalledWith(made));
+});
+
+test("a page's new title is its name in the list as soon as it is kept", async () => {
+  // A space another PC keeps says nothing of its own writes.
+  const space = sample();
+  space.storage = "server";
+  show(space, "You", "acme");
+  fireEvent.click(await row("Readme"));
+  await screen.findByText("There.");
+
+  await retitle("Read me first");
+
+  expect(
+    await screen.findByRole("treeitem", { name: /Read me first/ }, SENT),
+  ).toBeTruthy();
+});
+
+const meeting = () => {
+  const space = fakeCowork([coworkNode("Sync", NodeType.NodeSchedule)]);
+  space.nodes[0].schedule = {
+    ...space.nodes[0].schedule!,
+    start: new Date(2027, 0, 4, 13, 30).toISOString(),
+    end: new Date(2027, 0, 4, 15, 0).toISOString(),
+  };
+  return space;
+};
+
+const timeOf = async (name: string) =>
+  (await screen.findByLabelText(`${name} time`)) as HTMLInputElement;
+
+test("a schedule's times are written on a 24-hour clock", async () => {
+  const space = meeting();
+  show(space);
+  fireEvent.click(await row("Sync"));
+
+  expect((await timeOf("Starts")).value).toBe("13:30");
+  fireEvent.change(await timeOf("Ends"), { target: { value: "1745" } });
+  button("Save");
+
+  await waitFor(() =>
+    expect(space.nodes[0].schedule!.end).toBe(
+      new Date(2027, 0, 4, 17, 45).toISOString(),
+    ),
+  );
+});
+
+test("a schedule half written or ending before it starts is not saved", async () => {
+  show(meeting());
+  fireEvent.click(await row("Sync"));
+  const save = () =>
+    screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+  const end = await timeOf("Ends");
+
+  fireEvent.change(end, { target: { value: "09:00" } });
+  expect(save().disabled).toBe(true);
+  expect(screen.getByRole("alert").textContent).toBe("Ends before it starts");
+
+  fireEvent.change(end, { target: { value: "1" } });
+  expect(save().disabled).toBe(true);
+
+  fireEvent.change(end, { target: { value: "14:00" } });
+  expect(save().disabled).toBe(false);
 });

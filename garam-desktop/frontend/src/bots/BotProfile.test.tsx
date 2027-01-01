@@ -12,6 +12,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "../App";
+import { PlatformContext } from "../lib/platform";
 import { BotProfile } from "./BotProfile";
 import { toMenu, toTeamsList } from "../testing/shellTesting";
 import { LanguageProvider } from "../i18n";
@@ -283,10 +284,7 @@ test("shows the task in hand and the finished ones with outcomes", async () => {
   const done = within(screen.getByRole("region", { name: "Done" }))
     .getAllByRole("listitem")
     .map((item) => item.textContent);
-  expect(done).toEqual([
-    "Approved PR #4091:40 PM",
-    "Ran the testsFailed11:12 AM",
-  ]);
+  expect(done).toEqual(["Approved PR #40913:40", "Ran the testsFailed11:12"]);
   fireEvent.click(screen.getByRole("link", { name: "PR #409" }));
   expect(core.openLink).toHaveBeenCalledWith("https://example.test/409");
 });
@@ -327,9 +325,9 @@ test("links the words a title already says, and appends only others", async () =
   ]);
   expect(done.getAllByRole("listitem").map((item) => item.textContent)).toEqual(
     [
-      "Merged pr #409 and closed #412:02 PM",
-      "Closed PR #409PR #402:02 PM",
-      "Wrote notes2:02 PM",
+      "Merged pr #409 and closed #4114:02",
+      "Closed PR #409PR #4014:02",
+      "Wrote notes14:02",
     ],
   );
 });
@@ -621,7 +619,7 @@ test("says the state, the sections and the outcomes in Korean", async () => {
     within(screen.getByRole("region", { name: "완료" }))
       .getAllByRole("listitem")
       .map((item) => item.textContent),
-  ).toEqual(["Approved PR #409오후 1:40", "Ran the tests실패오전 11:12"]);
+  ).toEqual(["Approved PR #40913:40", "Ran the tests실패11:12"]);
   expect(screen.getByRole("region", { name: "작업" })).toBeDefined();
   expect(
     screen.getByRole("complementary", { name: "reviewer 프로필" }),
@@ -687,6 +685,26 @@ test("is where it was left on the bot's page, and keeps an unsaved edit", async 
   expect(
     screen.getByRole("tab", { name: "Settings" }).getAttribute("aria-selected"),
   ).toBe("true");
+});
+
+test("Access names the bot as people do", async () => {
+  const core = {
+    ...fake(busy),
+    participants: async () => [
+      {
+        id: "reviewer",
+        kind: "bot",
+        name: "reviewer Rita",
+        role: "",
+        look: "",
+      },
+    ],
+  };
+  await openBot(core as never);
+  await settings("Access");
+  await screen.findByRole("heading", {
+    name: "Allowed to reach reviewer Rita",
+  });
 });
 
 test("Chat on the bot's page opens the chat with the bot, not a chat in Bots", async () => {
@@ -990,6 +1008,27 @@ test("opens the bot's folders from the delete dialog", async () => {
   expect(core.deleteBot).not.toHaveBeenCalled();
 });
 
+test("offers no folders to open where bots work apart", async () => {
+  const core = fake(busy);
+  render(
+    <PlatformContext
+      value={{ os: "darwin", botsHere: true, noBots: "", botsApart: true }}
+    >
+      <App core={core} />
+    </PlatformContext>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "My bots" }));
+  fireEvent.click(
+    within(await screen.findByRole("table")).getByRole("button", {
+      name: /^reviewer/,
+    }),
+  );
+  await choose("Delete…");
+
+  await screen.findByRole("button", { name: "Delete" });
+  expect(screen.queryByRole("button", { name: "Open folder" })).toBeNull();
+});
+
 test("Delete on a bot's row asks in that bot's profile", async () => {
   const user = userEvent.setup();
   render(<App core={fake(busy)} />);
@@ -1084,4 +1123,28 @@ test("the page's menu opens the chat, for a screen too narrow for the button", a
   fireEvent.click(await screen.findByRole("menuitem", { name: "Chat" }));
 
   expect(screen.queryByRole("tab", { name: "Doing" })).toBeNull();
+});
+
+test.each([Fault.Unresponsive, Fault.FailedStart])(
+  "offers help beside a bot that is stuck: %s",
+  async (fault) => {
+    const openLink = vi.fn();
+    const core = fake({
+      ...busy,
+      fault,
+      available: { status: "False", reason: "NotAnswering", since: AT },
+    });
+    await openBot({ ...core, web: async () => "https://garam.sh", openLink });
+
+    await press("Get help");
+
+    expect(openLink).toHaveBeenCalledWith("https://garam.sh/help#bot-stuck");
+  },
+);
+
+test("offers no help beside a bot at its work", async () => {
+  await openBot(fake(busy));
+
+  expect(await screen.findByText("Reviewing PR #412")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Get help" })).toBeNull();
 });

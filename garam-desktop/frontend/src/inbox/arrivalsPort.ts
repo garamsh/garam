@@ -1,6 +1,8 @@
+import { sectionsOf, yoursCount } from "@garam/design/arrivals/group";
 import type {
   InboxRead,
   InboxRow,
+  OwnTask,
   RowWhat,
   Sender,
 } from "@garam/design/arrivals/model";
@@ -12,6 +14,7 @@ import type * as inbox from "../../bindings/github.com/garamsh/garam/garam-deskt
 import type * as worktask from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/worktask";
 import type { WorkTaskCalls } from "../core/workTasks";
 import { type HubCore, OWNER } from "../core/hub";
+import { telling } from "../core/tasks";
 import { call } from "../cowork/coworkRefusal";
 import type { Application } from "./applications";
 
@@ -39,7 +42,7 @@ export interface ArrivalsCalls {
 
 export const myInboxCalls = {
   list: MyInboxService.List,
-  mark: MyInboxService.Mark,
+  mark: (marks: inbox.Marks) => telling(MyInboxService.Mark(marks)),
 };
 
 // What a row of a thing that waits on this PC is headed by where the
@@ -48,6 +51,14 @@ export type HeldWord = `inbox.row.${string}`;
 
 // How often the lists are read again.
 const EVERY = 5_000;
+
+// What is said of a thing done with an organization's data. garam may
+// name more of them than this build knows.
+const COMPANY: readonly string[] = [
+  "export_asked",
+  "export_downloaded",
+  "export_failed",
+];
 
 const TASK = /^(?:task:|grn:[^/]+\/iam\/task\/)([^#]+)/;
 // A page of this PC's own is linked with no organization.
@@ -67,6 +78,7 @@ function whatOf(row: inbox.Row): RowWhat {
     return event as RowWhat;
   }
   if (type === "mail") return "mail";
+  if (type === "company") return "company";
   if (type === "announcement") return "announcement";
   if (type === "request") return "permission";
   return "question";
@@ -97,13 +109,21 @@ const STANDINGS: Record<string, string> = {
 // and this PC none.
 const APPLICATION = "application:";
 
+// Whether garam's own count leaves a row out: one of this PC's, or an
+// application, of which it keeps no row.
+const onlyHere = ({ id }: InboxRow) =>
+  id.startsWith("pc:") || id.startsWith(APPLICATION);
+
 // The shared Inbox's port over the core's list of garam's rows and this
 // PC's. `word` says a title or a name in the app's words.
 export function arrivalsPort(
   calls: ArrivalsCalls,
   word: (key: string) => string,
 ): InboxPort {
-  const titleOf = ({ title, of: { source, event } }: inbox.Row) => {
+  const titleOf = ({ title, of }: inbox.Row) => {
+    const { type, source, event, company = "" } = of;
+    if (type === "company")
+      return word(`inbox.row.${COMPANY.includes(company) ? company : type}`);
     if (event === "offer") return `${word("inbox.row.seat_offer")}: ${title}`;
     return title || (source ? word(`inbox.row.${source}`) : "");
   };
@@ -220,17 +240,6 @@ export function arrivalsPort(
         return name ? { ...row, space: { id: one.org, name } } : row;
       });
       const all = [...asked, ...(list.rows ?? []).map(model)];
-      const waiting = (of: readonly InboxRow[]) =>
-        new Set(
-          of
-            .filter(
-              (row) =>
-                row.turn &&
-                !row.done &&
-                !(row.later && Date.parse(row.later) > Date.now()),
-            )
-            .map((row) => row.link),
-        ).size;
       const unread: InboxRead["unread"][number][] = orgs
         .filter((one) => one.state !== "read")
         .map((one) => ({
@@ -257,39 +266,46 @@ export function arrivalsPort(
           name: word("inbox.row.here"),
           why: "failed",
         });
+      // One another reviews is their turn and not the reader's.
+      const mine: OwnTask[] = (tasks?.tasks ?? [])
+        .filter(
+          (task) =>
+            task.mine &&
+            task.stage !== "done" &&
+            (task.status !== "review" || task.stage === "yours"),
+        )
+        .map((task) => ({
+          link: task.org
+            ? `grn:${task.org}/iam/task/${task.id}`
+            : `task:${task.id}`,
+          space: task.org
+            ? { id: task.org, name: task.orgName || task.org }
+            : undefined,
+          at: task.last.at,
+          from: sender(task.requestedBy as inbox.Sender),
+          title: task.title,
+          begun:
+            task.status === "doing" || task.status === "waiting"
+              ? task.status
+              : undefined,
+        }));
+      const open = all.filter((row) => !row.done);
+      const of = (id: string) => ({
+        rows: open.filter((row) => row.space?.id === id),
+        mine: mine.filter((task) => task.space?.id === id),
+      });
       const rows = org ? all.filter((row) => row.space?.id === org) : all;
       return {
         rows,
-        // One another reviews is their turn and not the reader's.
-        mine: (tasks?.tasks ?? [])
-          .filter(
-            (task) =>
-              task.mine &&
-              task.stage !== "done" &&
-              (task.status !== "review" || task.stage === "yours") &&
-              (!org || task.org === org),
-          )
-          .map((task) => ({
-            link: task.org
-              ? `grn:${task.org}/iam/task/${task.id}`
-              : `task:${task.id}`,
-            space: task.org
-              ? { id: task.org, name: task.orgName || task.org }
-              : undefined,
-            at: task.last.at,
-            from: sender(task.requestedBy as inbox.Sender),
-            title: task.title,
-            begun:
-              task.status === "doing" || task.status === "waiting"
-                ? task.status
-                : undefined,
-          })),
+        mine: org ? of(org).mine : mine,
         orgs: orgs.map((one) => ({
           id: one.org,
           name: one.name,
-          yours: waiting(all.filter((row) => row.space?.id === one.org)),
+          yours: sectionsOf(of(one.org)).yours.length,
         })),
-        yours: org || done ? waiting(rows) : list.yours + waiting(asked),
+        yours: done
+          ? 0
+          : yoursCount(list.yours, { rows: open, mine }, onlyHere),
         unread,
       };
     },

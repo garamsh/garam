@@ -50,6 +50,13 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "shell.checkingBots": "이 PC의 봇을 확인하는 중입니다",
   "shell.noBots.notYetMac": "이 Mac에서는 아직 봇을 켤 수 없습니다.",
   "shell.noBots.notYetPc": "이 PC에서는 아직 봇을 켤 수 없습니다.",
+  "shell.noBots.notSetUp": "봇을 쓸 준비를 해 주세요",
+  "shell.noBots.chip":
+    "봇은 Apple 칩이 있는 Mac에서만 켤 수 있습니다. 앱의 다른 기능은 그대로 쓸 수 있습니다.",
+  "shell.noBots.memory":
+    "이 Mac은 메모리가 8 GB보다 작아서 봇을 켤 수 없습니다. 앱의 다른 기능은 그대로 쓸 수 있습니다.",
+  "shell.noBots.oldSystem":
+    "봇을 켜려면 macOS 14 이상이 필요합니다. 지금은 macOS {version}입니다.",
   "shell.reading": "읽는 중",
 
   "toast.undo": "되돌리기",
@@ -145,6 +152,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "conversation.profile": "프로필",
   "conversation.sendFailed": "보내지 못했습니다: {reason}",
   "conversation.readFailed": "대화를 읽지 못했습니다: {reason}",
+  "conversation.newBelow": "새 답이 있습니다",
+  "chat.startRefused": "{name} 봇을 시작하지 못했습니다.",
   "conversation.empty": "아직 나눈 말이 없습니다.",
   "conversation.waiting": "{name}의 답을 기다리는 중…",
   "conversation.attach": "파일 붙이기",

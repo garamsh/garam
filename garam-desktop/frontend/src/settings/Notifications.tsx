@@ -1,5 +1,6 @@
 import { NotificationSettings } from "@garam/design/settings/notifications";
-import { useEffect, useState } from "react";
+import { useHeldRead } from "@garam/design/hooks/use-held";
+import { useEffect, useRef, useState } from "react";
 
 import type { Notifications as Kinds } from "../core/account";
 import { useT } from "../i18n";
@@ -26,25 +27,41 @@ export function Notifications({
   signIn?: () => void;
 }) {
   const t = useT();
-  const [kinds, setKinds] = useState<Kinds>();
+  // What was read before is drawn while it is read again.
+  const [kept, hold, drop] = useHeldRead<Kinds>({
+    org: "",
+    screen: "notifications",
+  });
+  const [read, setKinds] = useState<Kinds>();
+  const kinds = read ?? kept;
+  // A change made meanwhile is newer than what a read under way
+  // answers.
+  const changes = useRef(0);
   const [failure, setFailure] = useState<string>();
   // A change is on its way; another waits for its answer.
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (!signedIn) return;
     let current = true;
+    const before = changes.current;
     core.notifications().then(
-      (read) => current && setKinds(read),
-      (error) =>
-        current &&
+      (answer) => {
+        if (!current || changes.current !== before) return;
+        setKinds(answer);
+        hold(answer);
+      },
+      (error) => {
+        if (!current) return;
+        drop();
         setFailure(
           t("notifications.readFailed", { reason: message(error, t) }),
-        ),
+        );
+      },
     );
     return () => {
       current = false;
     };
-  }, [core, t, signedIn]);
+  }, [core, t, signedIn, hold, drop]);
   const choose = (kind: keyof Kinds, on: boolean) => {
     if (!kinds || saving) return;
     setFailure(undefined);
@@ -52,8 +69,10 @@ export function Notifications({
     // Only the kind that changed is sent, so what is changed elsewhere
     // meanwhile is not undone by what this screen last read.
     core.setNotification(kind, on).then(
-      (kept) => {
-        setKinds(kept);
+      (answer) => {
+        changes.current += 1;
+        setKinds(answer);
+        hold(answer);
         setSaving(false);
       },
       (error) => {

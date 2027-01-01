@@ -194,6 +194,30 @@ export const settingsEn = {
   "connectors.openAgain": "Open {service} again",
   "connectors.copied": "Copied",
   "connectors.copy": "Copy code",
+  "slackLink.about": "{org}’s workspace. Receives and sends messages.",
+  "slackLink.of": "Slack of {org}",
+  "slackLink.link": "Link my Slack account",
+  "slackLink.linked": "Linked",
+  "slackLink.linkedAs": "Linked as {name}",
+  "slackLink.more": "More about {org}’s Slack",
+  "slackLink.end": "End the link",
+  "slackLink.endAsk": "End the link to your Slack account?",
+  "slackLink.endBody":
+    "You will not be able to call bots from Slack. Work already started will finish.",
+  "slackLink.inBrowser":
+    "Sign in to Slack in your browser. garam asks Slack who you are, and nothing else.",
+  "slackLink.openAgain": "Open the page again",
+  "slackLink.otherWorkspace":
+    "You signed in to a Slack workspace that {org} did not connect. Sign in to {org}’s workspace.",
+  "slackLink.denied": "Slack did not allow it, so your account was not linked.",
+  "slackLink.accountTaken":
+    "Another member has already linked this Slack account.",
+  "slackLink.expired": "It was not finished in the browser within ten minutes.",
+  "slackLink.noAnswer": "Slack did not answer. Try again in a moment.",
+  "slackLink.failed": "Your Slack account was not linked.",
+  "slackLink.startFailed": "Could not begin: {reason}",
+  "slackLink.endFailed": "Could not end the link: {reason}",
+  "slackLink.unreadable": "Could not read whether it is linked: {reason}",
   "schedule.monday": "Monday",
   "schedule.tuesday": "Tuesday",
   "schedule.wednesday": "Wednesday",
@@ -454,6 +478,10 @@ export const settingsEn = {
   "engine.missingHere": "{engine} isn’t installed on this PC.",
   "engine.elsewhere":
     "{engine} isn’t where garam’s bots can use it on this PC.",
+  "engine.opencodeElsewhere":
+    "{engine} isn’t where garam’s bots can use it on this PC. Install it with its official installer, which puts it in ~/.opencode/bin, or in a system folder such as /usr/bin.",
+  "engine.opencodeReinstall":
+    "garam’s bots can’t use the ~/.opencode/bin/opencode on this PC. It must be the program itself, not a link or a script, and only you may be able to change it or its folders. Delete it, then install it again with the official installer.",
   "engine.unusable": "bots can’t use it",
   "engine.notSignedIn": "not signed in",
   "engine.preparing": "not ready yet",

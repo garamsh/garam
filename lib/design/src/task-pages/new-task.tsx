@@ -10,6 +10,7 @@ import {
   ComposeText,
   ComposeTitle,
   ComposeWindow,
+  GIVES,
 } from "../components/compose-window";
 import { OrgBadge } from "../components/inbox";
 import {
@@ -19,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
+import { cn } from "../lib/class-names";
 import {
   AddButton,
   AssigneeSelect,
@@ -27,6 +29,7 @@ import {
   TITLE,
   untouched,
   useDraft,
+  type Start,
   type Written,
 } from "./draft";
 import { DueField } from "./due-field";
@@ -43,6 +46,8 @@ export function NewTask({
   open,
   personal,
   links,
+  start,
+  prefer,
   close,
   made,
 }: {
@@ -52,6 +57,8 @@ export function NewTask({
   personal?: boolean;
   // What a task of this window links from the start.
   links?: Written["links"];
+  start?: Start;
+  prefer?: readonly string[];
   close: () => void;
   made: (task: string, unshared: readonly Unshared[]) => void;
 }) {
@@ -60,6 +67,8 @@ export function NewTask({
     port,
     open,
     links,
+    start,
+    prefer,
     made: (task, unshared) => {
       made(task, unshared);
       close();
@@ -139,7 +148,7 @@ export function NewTask({
           <ButtonLines draft={draft} />
         </Attached>
       )}
-      <ChipRow>
+      <ChipRow oneLine>
         {port.beside !== undefined && (
           <Select
             value={written.personal ? "personal" : "org"}
@@ -154,13 +163,13 @@ export function NewTask({
           >
             <SelectTrigger
               aria-label={t("taskPages.kind")}
-              className={chipClass(true)}
+              className={cn(chipClass(true), GIVES)}
             >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="org">
-                <span className="flex [&>span]:min-w-0 [&>span]:text-foreground">
+                <span className="flex min-w-0 [&>span]:min-w-0 [&>span]:text-foreground">
                   <OrgBadge name={port.beside} />
                 </span>
               </SelectItem>

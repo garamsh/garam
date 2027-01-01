@@ -148,7 +148,7 @@ var apiOperations = []apiOperation{
 		ID: "getOrgDeletionPreview", Method: "GET", Path: "/v1/orgs/{org}/deletion-preview",
 		Words: []string{"orgs"}, Verb: "deletion-preview", Short: "What deleting the organization would destroy. Requires the `owner` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"counts.groups", "counts.projects", "counts.members", "counts.invitations", "counts.policies", "counts.bots", "counts.operators", "counts.documents", "counts.files", "ordersKept", "confirmation"},
+		Columns: []string{"counts.groups", "counts.projects", "counts.members", "counts.invitations", "counts.policies", "counts.bots", "counts.operators", "counts.documents", "counts.files", "counts.installations", "counts.instances", "ordersKept", "confirmation"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetOrgDeletionPreviewRequest(server, path[0])
 		},
@@ -164,7 +164,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "updateOrgMember", Method: "PATCH", Path: "/v1/orgs/{org}/members/{member}",
-		Words: []string{"members"}, Verb: "update", Short: "Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.",
+		Words: []string{"members"}, Verb: "update", Short: "Change a member's role. Requires `iam:org.member-role`, and `iam:org.delete` where the change touches an owner.",
 		Args: []string{"member"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "role", In: "body", Kind: "string", Required: true, Help: ""},
@@ -177,7 +177,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "removeOrgMember", Method: "DELETE", Path: "/v1/orgs/{org}/members/{member}",
-		Words: []string{"members"}, Verb: "remove", Short: "Remove a member from the organization. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.",
+		Words: []string{"members"}, Verb: "remove", Short: "Remove a member from the organization. Requires `iam:org.member-remove`, and `iam:org.delete` where the member is an owner.",
 		Args: []string{"member"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewRemoveOrgMemberRequest(server, path[0], path[1])
@@ -185,7 +185,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "suspendOrgMember", Method: "PUT", Path: "/v1/orgs/{org}/members/{member}/suspension",
-		Words: []string{"members", "suspension"}, Verb: "suspend", Short: "Suspend a member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.",
+		Words: []string{"members", "suspension"}, Verb: "suspend", Short: "Suspend a member. Requires `iam:org.member-suspend`, and `iam:org.delete` where the member is an owner.",
 		Args: []string{"member"}, FromOrg: true,
 		Columns: []string{"userGrn", "nickname", "role", "since", "suspendedAt", "invitedBy"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -194,7 +194,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "resumeOrgMember", Method: "DELETE", Path: "/v1/orgs/{org}/members/{member}/suspension",
-		Words: []string{"members", "suspension"}, Verb: "resume", Short: "Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.",
+		Words: []string{"members", "suspension"}, Verb: "resume", Short: "Resume a suspended member. Requires `iam:org.member-suspend`, and `iam:org.delete` where the member is an owner.",
 		Args: []string{"member"}, FromOrg: true,
 		Columns: []string{"userGrn", "nickname", "role", "since", "suspendedAt", "invitedBy"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -880,7 +880,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "addGroupMember", Method: "POST", Path: "/v1/orgs/{org}/groups/{group}/members",
-		Words: []string{"groups", "members"}, Verb: "add", Short: "Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.",
+		Words: []string{"groups", "members"}, Verb: "add", Short: "Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:group.grant` on the organization where the group holds grants.",
 		Args: []string{"group"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "memberGrn", In: "body", Kind: "string", Required: true, Help: ""},
@@ -900,7 +900,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "putGroupGrant", Method: "PUT", Path: "/v1/orgs/{org}/groups/{group}/grants",
-		Words: []string{"groups", "grants"}, Verb: "put", Short: "Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.",
+		Words: []string{"groups", "grants"}, Verb: "put", Short: "Give a team a role on the organization or one of its projects. Requires `iam:group.grant` on the organization.",
 		Args: []string{"group"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "resourceGrn", In: "body", Kind: "string", Required: true, Help: ""},
@@ -914,7 +914,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "deleteGroupGrant", Method: "DELETE", Path: "/v1/orgs/{org}/groups/{group}/grants/{resource}",
-		Words: []string{"groups", "grants"}, Verb: "delete", Short: "Take a team's role on a resource away. Requires `iam:policy.attach` on the organization.",
+		Words: []string{"groups", "grants"}, Verb: "delete", Short: "Take a team's role on a resource away. Requires `iam:group.grant` on the organization.",
 		Args: []string{"group", "resource"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewDeleteGroupGrantRequest(server, path[0], path[1], path[2])
@@ -1099,6 +1099,14 @@ var apiOperations = []apiOperation{
 		Rows:    "lines",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListAccessLogRequest(server, path[0], nil)
+		},
+	},
+	{
+		ID: "undoOrgChange", Method: "POST", Path: "/v1/orgs/{org}/access-log/{line}/undo",
+		Words: []string{"access-log"}, Verb: "undo", Short: "Undo the change of one line of the access log. Takes a person's session alone.",
+		Args: []string{"line"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewUndoOrgChangeRequest(server, path[0], path[1])
 		},
 	},
 	{
@@ -2031,7 +2039,7 @@ var apiOperations = []apiOperation{
 		ID: "listConnectionProviders", Method: "GET", Path: "/v1/orgs/{org}/connection-providers",
 		Words: []string{"connection-providers"}, Verb: "list", Short: "List the apps the organization can connect, as this deployment offers them. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"id", "displayName", "everyScope", "tools", "slackApp", "attribution.name", "attribution.url", "attribution.mark", "personOnly"},
+		Columns: []string{"id", "displayName", "everyScope", "chosenThereForEveryone", "tools", "slackApp", "attribution.name", "attribution.url", "attribution.mark", "personOnly"},
 		Rows:    "providers",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListConnectionProvidersRequest(server, path[0])
@@ -2205,10 +2213,18 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "startBotWorkspace", Method: "POST", Path: "/v1/orgs/{org}/bots/{bot}/start",
-		Words: []string{"bots"}, Verb: "start", Short: "Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.",
+		Words: []string{"bots"}, Verb: "start", Short: "Ask that a bot someone stopped, or whose workspace its place stopped on its own, run again. Requires `iam:bot.place` on the bot's instance.",
 		Args: []string{"bot"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewStartBotWorkspaceRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "stopBotWorkspace", Method: "POST", Path: "/v1/orgs/{org}/bots/{bot}/stop",
+		Words: []string{"bots"}, Verb: "stop", Short: "Stop a bot and its workspace at its place, keeping its files, until someone starts it. Requires `iam:bot.place` on the bot's instance.",
+		Args: []string{"bot"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewStopBotWorkspaceRequest(server, path[0], path[1])
 		},
 	},
 	{
@@ -2551,7 +2567,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "listInvitations", Method: "GET", Path: "/v1/orgs/{org}/invitations",
-		Words: []string{"invitations"}, Verb: "list", Short: "List the invitations that can still be accepted. Requires `iam:org.invite`.",
+		Words: []string{"invitations"}, Verb: "list", Short: "List the invitations that can still be accepted. Requires `iam:org.invitation-manage`.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
@@ -2581,7 +2597,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "revokeInvitation", Method: "DELETE", Path: "/v1/orgs/{org}/invitations/{invitation}",
-		Words: []string{"invitations"}, Verb: "revoke", Short: "Revoke an invitation no one has used. Requires `iam:org.invite`.",
+		Words: []string{"invitations"}, Verb: "revoke", Short: "Revoke an invitation no one has used. Requires `iam:org.invitation-manage`.",
 		Args: []string{"invitation"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			p1, err := uuid.Parse(path[1])
@@ -5687,7 +5703,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "org", "orgName", "at", "kind", "link", "senderKnown", "of.type", "of.id", "of.move", "of.event", "of.mentioned", "of.thread", "of.company", "of.emailNotice", "of.connectionNotice", "from.address", "from.id", "from.name", "from.bot", "from.standing", "title", "line", "turn", "ask.question", "ask.text", "outcome.at", "outcome.takenBack", "outcome.label", "outcome.words", "reply", "edited", "deleted", "outside", "started", "preview", "read", "done", "later", "slack.notGiven"},
+		Columns: []string{"id", "org", "orgName", "at", "kind", "link", "senderKnown", "of.type", "of.id", "of.move", "of.event", "of.mentioned", "of.thread", "of.company", "of.emailNotice", "of.connectionNotice", "from.address", "from.id", "from.name", "from.bot", "from.standing", "from.deleted", "title", "line", "turn", "ask.question", "ask.text", "outcome.at", "outcome.takenBack", "outcome.label", "outcome.words", "reply", "edited", "deleted", "outside", "started", "preview", "read", "done", "later", "slack.notGiven"},
 		Rows:    "rows",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListMyInboxRequest(server, nil)
@@ -5876,7 +5892,7 @@ var apiOperations = []apiOperation{
 			{Name: "pageSize", In: "query", Kind: "integer", Required: false, Help: "At most this many entries; 0, and anything above the list's bound, mean the bound."},
 			{Name: "pageToken", In: "query", Kind: "string", Required: false, Help: "The previous page's `nextPageToken`, opaque; absent for the first page."},
 		},
-		Columns: []string{"id", "org", "orgName", "at", "kind", "link", "senderKnown", "of.type", "of.id", "of.move", "of.event", "of.mentioned", "of.thread", "of.company", "of.emailNotice", "of.connectionNotice", "from.address", "from.id", "from.name", "from.bot", "from.standing", "title", "line", "turn", "ask.question", "ask.text", "outcome.at", "outcome.takenBack", "outcome.label", "outcome.words", "reply", "edited", "deleted", "outside", "started", "preview", "read", "done", "later", "slack.notGiven"},
+		Columns: []string{"id", "org", "orgName", "at", "kind", "link", "senderKnown", "of.type", "of.id", "of.move", "of.event", "of.mentioned", "of.thread", "of.company", "of.emailNotice", "of.connectionNotice", "from.address", "from.id", "from.name", "from.bot", "from.standing", "from.deleted", "title", "line", "turn", "ask.question", "ask.text", "outcome.at", "outcome.takenBack", "outcome.label", "outcome.words", "reply", "edited", "deleted", "outside", "started", "preview", "read", "done", "later", "slack.notGiven"},
 		Rows:    "rows",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListBotInboxRequest(server, path[0], path[1], nil)
@@ -5937,7 +5953,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "setOrgService", Method: "PUT", Path: "/v1/orgs/{org}/services",
-		Words: []string{"services"}, Verb: "set", Short: "Turn a service of an organization on or off. Requires `iam:org.update`; takes a person's session alone.",
+		Words: []string{"services"}, Verb: "set", Short: "Turn a service of an organization on or off. Requires `iam:org.edit`; takes a person's session alone.",
 		Args: []string(nil), FromOrg: true,
 		Fields: []apiField{
 			{Name: "name", In: "body", Kind: "string", Required: true, Help: "A service over the base."},

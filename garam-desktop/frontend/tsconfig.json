@@ -22,6 +22,7 @@
       "@garam/design/inbox/*": ["../../lib/design/src/inbox/*"],
       "@garam/design/arrivals/*": ["../../lib/design/src/arrivals/*"],
       "@garam/design/task-pages/*": ["../../lib/design/src/task-pages/*"],
+      "@garam/design/page-tasks/*": ["../../lib/design/src/page-tasks/*"],
       "@garam/design/teams/*": ["../../lib/design/src/teams/*"],
       "@garam/design/menu/*": ["../../lib/design/src/menu/*"],
       "@garam/design/settings/*": ["../../lib/design/src/settings/*"],

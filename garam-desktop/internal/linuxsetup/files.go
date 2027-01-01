@@ -86,6 +86,11 @@ func (f Files) removing() bool {
 	return !errors.Is(err, fs.ErrNotExist)
 }
 
+// stopped is what the holder stopped for want of room.
+func (f Files) stopped() holder.Stopped {
+	return holder.StoppedAt(folders.Linux{Disks: f.Disks}.Full())
+}
+
 // markRemoving keeps that a removal began.
 func (f Files) markRemoving() error {
 	if err := os.MkdirAll(f.Disks, 0o700); err != nil {
@@ -148,7 +153,7 @@ func (f Files) remove() error {
 	if err != nil {
 		return err
 	}
-	for _, path := range append(left, at.LoginOff()) {
+	for _, path := range append(left, at.LoginOff(), at.Full()) {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
@@ -179,6 +184,14 @@ func (s *Setup) RemoveAll(ctx context.Context) (err error) {
 		return err
 	}
 	defer release()
+	s.mu.Lock()
+	s.removal, s.removed = true, nil
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.removal, s.removed = false, err
+	}()
 	if err := s.Files.markRemoving(); err != nil {
 		return err
 	}
@@ -221,6 +234,26 @@ func (s *Setup) RemoveAll(ctx context.Context) (err error) {
 	defer s.mu.Unlock()
 	s.listed = false
 	return nil
+}
+
+// Resume goes on with a removal of all of it that an app before this one
+// did not end, so that what Status says of it is so. It does nothing
+// where none was begun.
+func (s *Setup) Resume(ctx context.Context) {
+	if !s.Files.removing() {
+		return
+	}
+	if err := s.RemoveAll(ctx); err != nil && !errors.Is(err, errBusy) {
+		s.Log.Warn("garam's Linux was not removed", "error", err)
+	}
+}
+
+// Aside are the disks of the logins that were put aside.
+func (s *Setup) Aside() ([]holder.Aside, error) { return holder.PutAside(s.Files.Logins()) }
+
+// RemoveAside removes the disk of name among them.
+func (s *Setup) RemoveAside(name string) error {
+	return holder.RemoveAside(s.Files.Logins(), name)
 }
 
 var errNotOtherKey = errors.New("the disk of the logins is not of another key")

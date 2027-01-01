@@ -41,6 +41,12 @@ class FakeInbox implements InboxPort {
   @override
   Future<void> markUnread(List<String> ids) async => _ask(ids, 'unread');
 
+  /// The organizations the person owns.
+  final owned = <String>{};
+
+  @override
+  Future<bool> owns(String org) async => owned.contains(org);
+
   void _ask(List<String> ids, String what) {
     if (refuses case final refused?) {
       refuses = null;
@@ -69,6 +75,7 @@ InboxRow _row(
   bool turn = false,
   String kind = 'document',
   String place = '',
+  String? card,
 }) => InboxRow(
   id: '$demoMarker $title',
   link: 'grn:$demoMarker/iam/$kind/$title$place',
@@ -79,6 +86,7 @@ InboxRow _row(
   org: orgName == null ? null : demoMarker,
   orgName: orgName,
   turn: turn,
+  card: card,
 );
 
 const _jimin = InboxSender('$demoMarker jimin', '이지민');
@@ -99,6 +107,8 @@ final demoInbox = InboxList(
       20,
       turn: true,
       kind: 'bot',
+      place: '#message=$demoMarker m1',
+      card: '$demoMarker card',
     ),
     _row(
       'Google 캘린더 일정 수정',

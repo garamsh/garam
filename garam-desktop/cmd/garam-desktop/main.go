@@ -139,7 +139,10 @@ func main() {
 	}
 	// A Mac that can hold garam's Linux is joined to it from the start, and
 	// runs bots once one was set up and answers.
-	linux := joinLinux(working, hubPath)
+	linux, noLinux, system := (*macLinux)(nil), app.NoBots(""), ""
+	if runtime.GOOS == "darwin" {
+		linux, noLinux, system = joinLinux(working, hubPath)
+	}
 	egressDir, linuxEgress := gateway.Dir(), (*app.EgressLinux)(nil)
 	if linux != nil {
 		egressDir, linuxEgress = linuxGatewayDir(hubPath), &linux.egress
@@ -184,7 +187,7 @@ func main() {
 	chats := app.WithCards(app.WithSecretGrants(app.WithHeldTasks(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn), hub.HeldTasks), hub.Secrets), hub.Cards)
 	// The page's offers, and the ones the owner sends from the Inbox at a
 	// bot's ask, go through one service (ADR-0335).
-	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))
+	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access)
 	hub.Applications.Through(registeredBots)
 	pc, err := store.PC(context.Background(), db)
 	if err != nil {
@@ -260,12 +263,20 @@ func main() {
 		hub.Organizations)
 	app.FinishSignOut(working, accountService)
 	moving := app.NewTaskMoving(working, parts.ready, cowork, place.ClockSleep)
-	myInbox := app.NewMyInboxService(inbox.Tasks{Store: cowork.TaskRecords(), People: hub.Participants},
+	ownName := app.NewOwnName(hub.Participants, signedIn, time.Now)
+	myInbox := app.NewMyInboxService(inbox.Tasks{Store: cowork.TaskRecords(), People: ownName},
 		inboxsqlite.New(db), signedIn, moving, time.Now,
 		app.WithWaiting(app.OwnerWaiting{Asked: chats, Sites: hub.Addresses, People: hub.Participants,
 			Seats: registeredBots}),
 		app.WithAnnouncements(signedIn), app.WithPageNotices(hub.Tasks))
-	moving.Then(myInbox.Settle)
+	moving.Then(func(ctx context.Context, made []string) error {
+		// What the owner did on a task as the app died wakes its bot now.
+		var woke error
+		if hub.TaskWakes != nil {
+			woke = hub.TaskWakes.Sweep(ctx)
+		}
+		return errors.Join(myInbox.Settle(ctx, made), woke)
+	})
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
 		disk.OpenMenus(disk.MenusPath(cowork.Location())), hub.Messages),
 		func(ctx context.Context) error {
@@ -315,6 +326,9 @@ func main() {
 		return wails.Env.OpenFileManager(folder, false)
 	}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets), app.WithStops(stops))
 	platformService := app.NewPlatformService(platform)
+	if noLinux != "" {
+		platformService.SetNoBots(noLinux, system)
+	}
 	keeper := gatewayKeeper(nil)
 	if gateway != nil {
 		keeper = gateway
@@ -354,7 +368,7 @@ func main() {
 		ShouldQuit: func() bool { return mayQuit(closing.Hold, func() { window.Show() }) },
 		Services: []application.Service{
 			app.Bound(places),
-			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
+			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material, hub.Apart)),
 			app.Bound(switcher),
 			app.Bound(app.NewMaterialService(hub.Material)),
 			app.Bound(app.NewLoginService(local)),
@@ -368,7 +382,7 @@ func main() {
 			})),
 			app.Bound(accountService),
 			app.Bound(app.NewParticipantService(hub.Participants, personalBots, hub.Registered)),
-			app.Bound(app.NewEngineService(engine.NewService(lookpath.Finder{}, opencode.Models{}))),
+			app.Bound(app.NewEngineService(engine.NewService(lookpath.Finder{}, opencode.Models{Program: lookpath.Opencode}))),
 			app.Bound(chats),
 			app.Bound(app.NewSettingsService(hub.Permissions)),
 			app.Bound(app.NewWakingService(hub.Messages, hub.WakeBarrier)),
@@ -394,7 +408,7 @@ func main() {
 			parts.of(&daemonFollows{daemon}),
 			parts.of(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, appsHeld: appsHeld(linux), presence: reporter, errands: hub.Errands,
-				sweep: hub.SweepRequests}),
+				tellRuns: hub.TellRuns, sweep: hub.SweepRequests}),
 			parts.of(&repair{participants: hub.Participants}),
 			app.Bound(app.NewAutomationService(hub.Automations, automations)),
 			app.Bound(app.NewAutomationListService(hub)),
@@ -406,11 +420,10 @@ func main() {
 					return wails.Dialog.SaveFile().SetFilename(name).PromptForSingleSelection()
 				})),
 			app.Bound(pages),
-			app.Bound(app.NewCoworkTaskService(hub.Tasks, signedIn, app.WithErrands(hub.Errands, pc),
-				app.WithMoved(moving.Moved))),
+			app.Bound(app.NewErrandService(signedIn, app.WithErrands(hub.Errands, pc))),
 			app.Bound(app.NewWorkTaskService(worktask.Personal{
-				Store: cowork.TaskRecords(), People: hub.Participants, Pages: bottool.PersonalCowork{Nodes: cowork},
-			}, signedIn, moving, app.WithWorkErrands(hub.Errands))),
+				Store: cowork.TaskRecords(), People: ownName, Pages: bottool.PersonalCowork{Nodes: cowork},
+			}, signedIn, moving, app.WithWorkErrands(hub.Errands), app.WithOwnName(ownName))),
 			app.Bound(myInbox),
 			app.Bound(app.NewCoworkUnsentService(unsent)),
 			app.Bound(shares),
@@ -434,6 +447,7 @@ func main() {
 			app.Bound(app.NewSkillAdminService(account.SkillAdmin{Client: signedIn})),
 			app.Bound(app.NewOrgMailService(signedIn)),
 			app.Bound(app.NewOrgKeyService(signedIn)),
+			app.Bound(app.NewSlackLinkService(signedIn)),
 			app.Bound(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			app.Bound(app.NewShopService(signedIn)),
 			app.Bound(app.NewMakerService(signedIn)),
@@ -453,7 +467,7 @@ func main() {
 		},
 	}
 	if linux != nil {
-		options.Services = append(options.Services, app.Bound(app.NewLinuxService(working, linux.setup)))
+		options.Services = append(options.Services, app.Bound(app.NewLinuxService(working, linux.setup, linux.settings)))
 	}
 	if devices.runs != nil {
 		options.Services = append(options.Services, parts.of(devices.runs), *devices.screen)

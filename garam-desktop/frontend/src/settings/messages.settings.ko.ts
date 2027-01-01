@@ -194,6 +194,29 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "connectors.openAgain": "{service} 다시 열기",
   "connectors.copied": "복사됨",
   "connectors.copy": "코드 복사",
+  "slackLink.about": "{org}의 워크스페이스. 메시지를 받고 보냅니다.",
+  "slackLink.of": "{org}의 Slack",
+  "slackLink.link": "내 Slack 계정 연결",
+  "slackLink.linked": "연결됨",
+  "slackLink.linkedAs": "{name}(으)로 연결됨",
+  "slackLink.more": "{org}의 Slack에 대한 다른 작업",
+  "slackLink.end": "연결 끊기",
+  "slackLink.endAsk": "내 Slack 계정 연결을 끊을까요?",
+  "slackLink.endBody":
+    "연결을 끊으면 Slack에서 봇을 부를 수 없습니다. 하고 있던 일은 끝까지 합니다.",
+  "slackLink.inBrowser":
+    "브라우저에서 Slack에 로그인해 주세요. 가람은 Slack에 내가 누구인지만 묻습니다.",
+  "slackLink.openAgain": "페이지 다시 열기",
+  "slackLink.otherWorkspace":
+    "{org}이(가) 연결한 Slack 워크스페이스가 아닌 곳에 로그인했습니다. {org}의 워크스페이스로 다시 로그인해 주세요.",
+  "slackLink.denied": "Slack에서 허용하지 않아 연결하지 못했습니다.",
+  "slackLink.accountTaken": "이 Slack 계정은 다른 구성원이 이미 연결했습니다.",
+  "slackLink.expired": "10분 안에 브라우저에서 끝내지 못했습니다.",
+  "slackLink.noAnswer": "Slack이 답하지 않았습니다. 잠시 뒤 다시 해 주세요.",
+  "slackLink.failed": "내 Slack 계정을 연결하지 못했습니다.",
+  "slackLink.startFailed": "시작하지 못했습니다: {reason}",
+  "slackLink.endFailed": "연결을 끊지 못했습니다: {reason}",
+  "slackLink.unreadable": "연결됐는지 읽지 못했습니다: {reason}",
   "schedule.monday": "월요일",
   "schedule.tuesday": "화요일",
   "schedule.wednesday": "수요일",
@@ -453,6 +476,10 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "engine.missingHere": "이 PC에 {engine}이(가) 없습니다.",
   "engine.elsewhere":
     "이 PC의 {engine}은(는) garam의 봇이 쓸 수 있는 자리에 없습니다.",
+  "engine.opencodeElsewhere":
+    "이 PC의 {engine}은(는) garam의 봇이 쓸 수 있는 자리에 없습니다. 공식 설치기로 ~/.opencode/bin에 설치하거나 /usr/bin 같은 시스템 폴더에 두세요.",
+  "engine.opencodeReinstall":
+    "이 PC의 ~/.opencode/bin/opencode는 garam의 봇이 쓸 수 없습니다. 링크나 스크립트가 아닌 프로그램이어야 하고, 이 파일과 폴더는 본인만 바꿀 수 있어야 합니다. 지운 뒤 공식 설치기로 다시 설치하세요.",
   "engine.unusable": "봇이 쓸 수 없음",
   "engine.notSignedIn": "로그인되지 않음",
   "engine.preparing": "준비 중입니다.",

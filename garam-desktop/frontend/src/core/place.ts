@@ -16,6 +16,7 @@ import {
   RegisteredBotService,
   ScreenService,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+import { linux, type LinuxPort } from "./linux";
 import type * as app from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import type * as engine from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/engine";
 import type * as place from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
@@ -75,7 +76,10 @@ export type Login = place.Login;
 // An engine of the core's catalog: its name, whether this PC holds it
 // and how it signs in.
 export type Engine = engine.Engine;
-export { SignInKind } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/engine";
+export {
+  Advice,
+  SignInKind,
+} from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/engine";
 export type LoginAnswer = app.LoginAnswer;
 export type AccountsAnswer = app.AccountsAnswer;
 export type LeftRecords = place.LeftRecords;
@@ -241,9 +245,9 @@ const calls = {
   // and answers what ends that.
   onWalk: (walk: (by: -1 | 1) => void) =>
     Events.On(WALK, (event) => walk(event.data === 1 ? 1 : -1)),
-  // The seat request an address named and the page has not taken, or
-  // null. Any web page can have made it: the Inbox only matches it
-  // against what it read, and sends neither value anywhere.
+  // What an address named and the page has not taken, or null. Any web
+  // page can have made it: the page only matches it against what it
+  // read, and sends no value of it anywhere.
   takeLink: async () => await LinkService.Take(),
   copy: (text: string) => Clipboard.SetText(text),
   stop: async (name: string, mode: place.StopMode) =>
@@ -427,6 +431,7 @@ const calls = {
   // Opens a link in the system's browser, never in the app's window.
   openLink: (url: string): void | Promise<unknown> => Browser.OpenURL(url),
   // What this computer runs.
+  linux,
   platform: async () => await PlatformService.Platform(),
   onPlatformChanged: (changed: () => void) =>
     Events.On(PLATFORM_CHANGED, () => changed()),
@@ -437,8 +442,10 @@ export const core = countWrites(calls, NOT_WRITES);
 
 export type Core = Omit<
   typeof calls,
-  "accountSwitching" | "clouds" | "platform" | "onPlatformChanged"
+  "accountSwitching" | "clouds" | "linux" | "platform" | "onPlatformChanged"
 > & {
+  // Absent where this computer keeps no separate space for bots.
+  linux?: LinuxPort;
   // Absent where the app moves no bot between accounts.
   accountSwitching?: AccountSwitching;
   clouds?: Clouds;

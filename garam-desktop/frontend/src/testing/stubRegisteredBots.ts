@@ -29,7 +29,6 @@ export const registrationOf = (over: Partial<Registration>): Registration => ({
 export const stubRegisteredBots: Pick<
   Core,
   | "registrations"
-  | "offerBot"
   | "refreshRegistrations"
   | "endRegistered"
   | "seenWithheld"
@@ -44,8 +43,6 @@ export const stubRegisteredBots: Pick<
   | "declineSeatTerms"
 > = {
   registrations: async () => [],
-  offerBot: async (organization, name) =>
-    registrationOf({ organization, name }),
   refreshRegistrations: async () => {},
   endRegistered: async () => {},
   seenWithheld: async () => {},

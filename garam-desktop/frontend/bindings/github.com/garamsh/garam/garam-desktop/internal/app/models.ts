@@ -563,6 +563,49 @@ export interface LeftAnswer {
 }
 
 /**
+ * Link is what a garam:// address names. Any web page can open one, so
+ * its values are only matched against what the app read from garam, and
+ * never put in a request, a command or a log.
+ */
+export interface Link {
+    /**
+     * Screen is the screen it moves to.
+     */
+    "screen": LinkScreen;
+
+    /**
+     * Organization is the organization whose screen it is.
+     */
+    "organization": string;
+
+    /**
+     * Request is the seat request of a [LinkSeat], empty of another.
+     */
+    "request": string;
+}
+
+/**
+ * LinkScreen is a screen an address moves to.
+ */
+export enum LinkScreen {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * LinkSeat is the Inbox at a seat request (ADR-0426).
+     */
+    LinkSeat = "seat",
+
+    /**
+     * LinkSlack is Settings at the person's own Slack account
+     * (ADR-0489).
+     */
+    LinkSlack = "slack",
+};
+
+/**
  * Listing is the place's Bots, or why there is no list of them.
  */
 export interface Listing {
@@ -857,31 +900,28 @@ export enum NoBots {
      * NoBotsNotYet is a system the app does not run bots on yet.
      */
     NoBotsNotYet = "notYet",
+
+    /**
+     * NoBotsNotSetUp is a Mac whose bots wait for garam's Linux to be set
+     * up (ADR-0477).
+     */
+    NoBotsNotSetUp = "notSetUp",
+
+    /**
+     * The Macs that hold no Linux of garam's.
+     */
+    NoBotsChip = "chip",
+    NoBotsMemory = "memory",
+    NoBotsOldSystem = "oldSystem",
 };
 
 /**
- * Offer is what the owner gives to register a bot: its name and the
- * SOUL text, and nothing else of it.
+ * OldLogins is a disk of the logins that was put aside for a new one.
  */
-export interface Offer {
+export interface OldLogins {
     "name": string;
-    "soul": string;
-
-    /**
-     * WorkspaceKind is where the registered bot works, which the person
-     * chooses among the kinds this PC can run. Empty follows the PC's
-     * default.
-     */
-    "workspaceKind": string;
-}
-
-/**
- * OrgInbox is one organization's part of the lists of the Inbox.
- */
-export interface OrgInbox {
-    "tasks": TaskInbox;
-    "done": TaskInbox;
-    "notices": TaskNoticeInbox;
+    "at": string;
+    "bytes": number;
 }
 
 /**
@@ -1012,6 +1052,11 @@ export interface PersonalBotSwitch {
      * On says garam answers for the bot; false is switched off.
      */
     "on": boolean;
+
+    /**
+     * SignedOut says nobody is signed in, so there is no switch to show.
+     */
+    "signedOut"?: boolean;
 }
 
 /**
@@ -1049,6 +1094,17 @@ export interface Platform {
      * NoBots is why it runs none, and empty where it does.
      */
     "noBots": NoBots;
+
+    /**
+     * BotsApart says that the bots run in a space apart from this
+     * computer's own files and services, garam's Linux (ADR-0477).
+     */
+    "botsApart": boolean;
+
+    /**
+     * Version is the system's, said where it is why no bot runs.
+     */
+    "version": string;
 }
 
 /**
@@ -1521,17 +1577,6 @@ export interface ScreenActivity {
 }
 
 /**
- * SeatLink is what a garam://inbox/seat/ address names (ADR-0426). Any
- * web page can open one, so the two are only matched against what the
- * Inbox read from garam, and never put in a request, a command or a
- * log.
- */
-export interface SeatLink {
-    "organization": string;
-    "request": string;
-}
-
-/**
  * SecretAnswer is what a step on a secret came to, where the owner acts
  * on why it was not taken.
  */
@@ -1805,35 +1850,6 @@ export enum SwitchOutcome {
      */
     SwitchMayBeOff = "mayBeOff",
 };
-
-/**
- * TaskInbox is the tasks that name the person, of every space, in the
- * order they are listed (ADR-0377 decision 18).
- */
-export interface TaskInbox {
-    "tasks": document$0.Task[] | null;
-    "counts": document$0.TaskCounts;
-
-    /**
-     * OrgsUnread says the organizations' part could not be read, so the
-     * list holds the personal tasks alone.
-     */
-    "orgsUnread": boolean;
-
-    /**
-     * Orgs is how each organization went, where garam says.
-     */
-    "orgs"?: document$0.OrgRead[] | null;
-}
-
-/**
- * TaskNoticeInbox is what changes tell the person, of every space.
- */
-export interface TaskNoticeInbox {
-    "notices": document$0.TaskNotice[] | null;
-    "orgsUnread": boolean;
-    "orgs"?: document$0.OrgRead[] | null;
-}
 
 /**
  * Update is what a check found.

@@ -6,7 +6,6 @@ import (
 	"net/url"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
-	"github.com/garamsh/garam/bot/api/tasktool"
 )
 
 // cowork is the organization's Cowork as one bot (hubtool.Cowork). garam decides what the bot reads and
@@ -97,21 +96,6 @@ func (c cowork) Change(ctx context.Context, id string, change hubtool.NodeChange
 	var out hubtool.Node
 	err := c.as.writeAt(ctx, http.MethodPatch, "/cowork/nodes/{}", []string{scopeWrite}, change, &out, id)
 	return out, err
-}
-
-// Questions implements hubtool.Cowork.
-func (c cowork) Questions(ctx context.Context, id string) ([]tasktool.Question, error) {
-	var listed struct {
-		Questions []question `json:"questions"`
-	}
-	if err := c.as.get(ctx, id, "/questions", nil, &listed); err != nil {
-		return nil, err
-	}
-	out := make([]tasktool.Question, 0, len(listed.Questions))
-	for _, q := range listed.Questions {
-		out = append(out, orgQuestion(q))
-	}
-	return out, nil
 }
 
 // memory is the route of the bot's memory: garam refuses it to every other bot.

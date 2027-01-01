@@ -128,7 +128,9 @@ export function CoworkHome({
     groups[spans.findIndex((span) => days <= span.upTo)].rows.push(row);
   }
   // A date of another year says its year and needs the wider column,
-  // which every row then takes so that the columns stay in line.
+  // which every row then takes so that the columns stay in line. The
+  // column is as wide as its longest words, which would otherwise run
+  // into who changed the page.
   const dated = latest.some((row) => saysYear(row.at, now, timeZone));
   return (
     <div className="flex min-h-full flex-1 flex-col gap-6 px-10 py-7 max-md:gap-4 max-md:px-4 max-md:pt-0 max-md:pb-4">
@@ -220,7 +222,7 @@ export function CoworkHome({
                           <span
                             className={cn(
                               "flex shrink-0 justify-end text-xs whitespace-nowrap text-muted-foreground",
-                              dated ? "w-24" : "w-14",
+                              dated ? "min-w-28" : "min-w-18",
                             )}
                           >
                             {edited(

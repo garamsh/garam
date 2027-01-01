@@ -324,7 +324,9 @@ type service struct {
 	keptHere func(ctx context.Context, bot string) (bool, error)
 	// runs is WithRuns's; nil tells garam of no turn.
 	runs Runs
-	now  func() time.Time
+	// ownerName is WithOwnerName's; nil names the owner in no woke line.
+	ownerName func(ctx context.Context) string
+	now       func() time.Time
 }
 
 // Option sets what a service is given beyond NewService's arguments.
@@ -366,6 +368,12 @@ func WithKeySpent(spent func(ctx context.Context, bot string) (bool, error)) Opt
 // tell, the task waits.
 func WithKeptHere(kept func(ctx context.Context, bot string) (bool, error)) Option {
 	return func(s *service) { s.keptHere = kept }
+}
+
+// WithOwnerName has what the app says of a wake name the owner as name
+// answers them, which is empty where nobody is signed in.
+func WithOwnerName(name func(ctx context.Context) string) Option {
+	return func(s *service) { s.ownerName = name }
 }
 
 // NewService returns the Service over its parts, which tells the time

@@ -146,6 +146,8 @@ const space = (state = "notReady", reason = "") =>
     setLogin: async () => {},
     openLoginSettings: async () => {},
     removeAll: async () => {},
+    disk: async () => ({ size: 0, choices: null, growing: false }),
+    grow: async () => {},
     signInAnew: async () => {},
     removeOldLogins: async () => {},
   }) satisfies LinuxPort;

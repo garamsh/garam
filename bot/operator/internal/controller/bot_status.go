@@ -36,6 +36,9 @@ func setRunning(bot *botv1.Bot, generation int64, pod *corev1.Pod, digest, note 
 			reason, message = termination.Reason(terminated)
 		}
 	}
+	if bot.Spec.Paused() && status == metav1.ConditionFalse {
+		reason, message = botv1.ReasonPaused, "Someone stopped the bot, and nothing runs it until it is started again."
+	}
 	setBotCondition(bot, generation, status, reason, message+note)
 }
 

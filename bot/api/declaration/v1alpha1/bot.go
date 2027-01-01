@@ -14,7 +14,7 @@ import (
 // +kubebuilder:printcolumn:name="Placement",type=string,JSONPath=`.spec.placement`
 // +kubebuilder:printcolumn:name="Running",type=string,JSONPath=`.status.conditions[?(@.type=="Running")].status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
-// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.19.0"
+// +kubebuilder:metadata:annotations="bot.garam.sh/spec-release.v1alpha1=0.20.0"
 type Bot struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
@@ -54,6 +54,12 @@ type BotSpec struct {
 	// stop, so a stop that came after the word stays (START-1). Added in release 0.13.0.
 	// +optional
 	WorkspaceStart *metav1.Time `json:"workspaceStart,omitempty"`
+
+	// WorkspaceStop is when someone answerable for the bot last asked that it stop. Where it is not
+	// before WorkspaceStart the bot is paused: nothing runs it, and its workspaces are stopped with
+	// their data kept, until a later WorkspaceStart (PAUSE-1, bot ADR 0154). Added in release 0.20.0.
+	// +optional
+	WorkspaceStop *metav1.Time `json:"workspaceStop,omitempty"`
 
 	// Plugins are the extension layers the bot's workspaces carry over their image, each a built
 	// devcontainer Feature named once (PLUG-1, bot ADR 0098). Added in release 0.15.0.
@@ -415,6 +421,10 @@ const ConditionAvailable = "Available"
 
 // ReasonAvailable is the reason of a True Available condition.
 const ReasonAvailable = "Available"
+
+// ReasonPaused is the reason of a False Available condition of a paused Bot, and of its False Running
+// condition once no process of it is left (PAUSE-1, STA-2). Added in release 0.20.0.
+const ReasonPaused = "Paused"
 
 // ReasonNotFromGaram is the reason of a False Available condition of a Bot garam did not declare, at a
 // place that runs garam's Bots alone (STA-2). Added in release 0.18.0.

@@ -1,6 +1,9 @@
-import { Input } from "@garam/design/ui/input";
+"use client";
+
 import { ClockIcon } from "lucide-react";
 import type { ComponentProps } from "react";
+
+import { Input } from "../ui/input";
 
 export const TIME_OF_DAY = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -19,7 +22,7 @@ function typedTime(raw: string): string {
 }
 
 // The time left when the field is, with what was not typed as zero.
-function filledTime(shown: string): string {
+export function filledTime(shown: string): string {
   if (shown === "") return "";
   const [hour, minute = ""] = shown.split(":");
   return `${hour.padStart(2, "0")}:${minute.padStart(2, "0")}`;

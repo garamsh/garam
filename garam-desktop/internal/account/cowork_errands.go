@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -12,43 +13,6 @@ import (
 )
 
 // An organization's task given to a bot of the person's own (ADR-0398).
-
-// OrgAssignErrand has a bot of the person's do the task at an
-// organization's page, and answers the task.
-func (c *Client) OrgAssignErrand(ctx context.Context, org, page string, d document.TaskErrandDraft) (document.Task, error) {
-	id, err := uuid.Parse(d.ID)
-	if err != nil {
-		return document.Task{}, errorx.Wrap(err, "read the press's id", errorx.KindInvalidArgument)
-	}
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return document.Task{}, err
-	}
-	resp, err := api.AssignTaskToMyBotWithResponse(ctx, org, page, platformsdk.CoworkErrandDraft{
-		Id: id, Bot: d.Bot, Over: d.Over, Replaces: optionalText(d.Replaces),
-	})
-	if err != nil {
-		return document.Task{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
-	}
-	return taskAnswer[document.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
-}
-
-// OrgReleaseErrand takes the task at an organization's page back from
-// the person's bot.
-func (c *Client) OrgReleaseErrand(ctx context.Context, org, page string) error {
-	api, err := c.session.SignedIn(ctx)
-	if err != nil {
-		return err
-	}
-	resp, err := api.ReleaseTaskFromMyBotWithResponse(ctx, org, page)
-	if err != nil {
-		return errorx.Wrap(err, unreachable, errorx.KindUnavailable)
-	}
-	if resp.StatusCode() != http.StatusNoContent {
-		return refusedTask(resp.HTTPResponse, resp.Body)
-	}
-	return nil
-}
 
 // OrgAnswerErrand keeps the person's answer to what their bot asked on
 // an errand, and answers the task.
@@ -124,4 +88,36 @@ func (c *Client) ErrandBots(ctx context.Context) ([]document.ErrandBot, error) {
 		bots = append(bots, bot)
 	}
 	return bots, nil
+}
+
+// refusedTask reads a refused task call into an error that keeps the
+// status and the code the API answered.
+func refusedTask(resp *http.Response, body []byte) error {
+	err := refusal(resp, body)
+	var e platformsdk.Error
+	if json.Unmarshal(body, &e) == nil && e.Reason != nil {
+		err = errorx.WrapWithCode(err, *e.Reason, "the organization's Cowork refused", nil)
+	}
+	return &document.Refused{Status: resp.StatusCode, Err: err}
+}
+
+// taskAnswer carries what a task call answered into T, or reads why
+// there is no answer.
+func taskAnswer[T any](err error, resp *http.Response, body []byte, got any, ok bool) (T, error) {
+	var out T
+	switch {
+	case err != nil:
+		return out, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	case !ok:
+		return out, refusedTask(resp, body)
+	}
+	return out, convert(got, &out)
+}
+
+// optionalText is nil for a field the request leaves out.
+func optionalText(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }

@@ -9,6 +9,7 @@ export {
 } from "./models.js";
 
 export type {
+    Disk,
     Holds,
     Status
 } from "./models.js";

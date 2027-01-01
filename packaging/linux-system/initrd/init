@@ -1,8 +1,10 @@
 #!/bin/busybox sh
 # The first program of garam's Linux on macOS. It opens the system's disk through dm-verity, with the
 # root hash of the command line, which the holder checked against the signed list (ADR-0477 decision 6),
-# has that system open the disk of the logins with the PC's key, and hands over to it. Anything that
-# fails turns the machine off: no other root is ever started.
+# and the disk of garam's programs with theirs, which the holder took from their release's signed list
+# (ADR-0501), has that system open the disk of the logins with the PC's key, and hands over to it.
+# Anything that fails turns the machine off: no other root and no other program of garam's is ever
+# started.
 set -eu
 
 off() {
@@ -21,15 +23,19 @@ if [ -f /modules/order ]; then
 	done </modules/order
 fi
 
-hash='' offset=''
+hash='' offset='' programs='' programsoffset=''
 for word in $(/bin/busybox cat /proc/cmdline); do
 	case $word in
 	garam.verity=*) hash=${word#*=} ;;
 	garam.hashoffset=*) offset=${word#*=} ;;
+	garam.programs=*) programs=${word#*=} ;;
+	garam.programsoffset=*) programsoffset=${word#*=} ;;
 	esac
 done
 case $hash in '' | *[!0-9a-f]*) off 'the command line names no root hash' ;; esac
 case $offset in '' | *[!0-9]*) off 'the command line names no place of the hashes' ;; esac
+case $programs in '' | *[!0-9a-f]*) off "the command line names no root hash of garam's programs" ;; esac
+case $programsoffset in '' | *[!0-9]*) off "the command line names no place of their hashes" ;; esac
 
 # The system is the first disk, which the holder attaches read-only.
 tries=0
@@ -42,6 +48,25 @@ done
 DM_DISABLE_UDEV=1 /usr/sbin/veritysetup open --panic-on-corruption --hash-offset="$offset" \
 	/dev/vda system /dev/vda "$hash" || off 'the root hash does not match'
 /bin/busybox mount -t squashfs -o ro /dev/mapper/system /newroot || off 'the system cannot be read'
+
+# garam's programs are the disk that says it is theirs: nothing here makes links by a disk's name.
+disk='' tries=0
+while [ -z "$disk" ]; do
+	for serial in /sys/block/vd*/serial; do
+		if [ "$(/bin/busybox cat "$serial")" = garam-programs ]; then
+			disk=${serial%/serial}
+			disk=/dev/${disk##*/}
+		fi
+	done
+	[ -z "$disk" ] || break
+	tries=$((tries + 1))
+	[ "$tries" -lt 100 ] || off "there is no disk of garam's programs"
+	/bin/busybox sleep 0.1
+done
+DM_DISABLE_UDEV=1 /usr/sbin/veritysetup open --panic-on-corruption --hash-offset="$programsoffset" \
+	"$disk" programs "$disk" "$programs" || off "the root hash of garam's programs does not match"
+/bin/busybox mount -t squashfs -o ro,nosuid,nodev /dev/mapper/programs /newroot/usr/lib/garam/programs ||
+	off "garam's programs cannot be read"
 
 for d in dev sys proc; do
 	/bin/busybox mount -o move "/$d" "/newroot/$d"

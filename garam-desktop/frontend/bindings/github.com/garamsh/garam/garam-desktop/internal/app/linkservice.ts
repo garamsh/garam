@@ -17,6 +17,6 @@ import * as $models from "./models.js";
 /**
  * Take answers the address opened and not yet taken, or nil.
  */
-export function Take(): $CancellablePromise<$models.SeatLink | null> {
+export function Take(): $CancellablePromise<$models.Link | null> {
     return $Call.ByID(3101877630);
 }

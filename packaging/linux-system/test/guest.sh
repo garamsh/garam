@@ -1,7 +1,7 @@
 #!/bin/sh
-# Runs inside garam's Linux, from the test's disk, as root: lays this commit's daemon over the system,
-# waits for it to answer, and runs the host sandbox's tests as the account that runs the bots. The
-# system itself carries none of this. The console says GARAM-TEST PASS or FAIL.
+# Runs inside garam's Linux, from the test's disk, as root: waits for this commit's daemon, which the
+# system runs from the image of garam's programs, and runs the host sandbox's tests as the account that
+# runs the bots. The system itself carries none of this. The console says GARAM-TEST PASS or FAIL.
 exec >/dev/console 2>&1
 test_disk=/mnt
 uid=1000
@@ -13,9 +13,6 @@ fail() {
 	exit 1
 }
 as_garam() { runuser -u garam -- env XDG_RUNTIME_DIR=/run/user/$uid "$@"; }
-
-# The daemon is where its unit names it, as the program that will start it there will be.
-mount -t overlay overlay -o "lowerdir=$test_disk/bin:/usr/bin" /usr/bin || fail 'no overlay'
 
 # What the PC will tell (ADR-0477 decisions 24, 25 and 32), told again while the test runs.
 tell() {
@@ -56,6 +53,23 @@ say "the daemon answers, $(cut -d ' ' -f 1 /proc/uptime) s after the kernel bega
 # What the system promises of itself.
 test "$(findmnt -n -o FSTYPE /)" = squashfs || fail 'the system is not the read-only one'
 test "$(findmnt -n -o SOURCE /)" = /dev/mapper/system || fail 'the system is not the verified one'
+# garam's programs are the verified image's, mounted read-only with no setuid and no device, and the
+# daemon that answers is the one in it.
+programs=/usr/lib/garam/programs
+test "$(findmnt -n -o SOURCE,FSTYPE $programs | tr -s ' ')" = '/dev/mapper/programs squashfs' ||
+	fail "garam's programs are not the verified ones"
+options=,$(findmnt -n -o OPTIONS $programs),
+for option in ro nosuid nodev; do
+	case $options in *",$option,"*) ;; *) fail "garam's programs are mounted without $option" ;; esac
+done
+test -z "$(find $programs -perm /6000)" || fail "a program of garam's is setuid or setgid"
+daemon=$(as_garam systemctl --user show -p MainPID --value garam-bot-daemon.service)
+test "$(readlink "/proc/$daemon/exe")" = $programs/garam-bot || fail 'the daemon is not that of the image'
+for program in claude-adapter acp-adapter sluice garam-linux-bridge; do
+	test -x "$programs/$program" || fail "the image holds no $program"
+done
+test "$(readlink -f /usr/lib/garam/garam-linux-bridge)" = $programs/garam-linux-bridge ||
+	fail 'the unit of the bridge does not name that of the image'
 for folder in /home/garam /home/garam/.local/state/garam-bot/logins; do
 	test "$(findmnt -n -o FSTYPE "$folder")" = ext4 || fail "$folder is not on a disk of its own"
 	test "$(cat "$folder/.garam-data")" = 1 || fail "$folder does not say its form"

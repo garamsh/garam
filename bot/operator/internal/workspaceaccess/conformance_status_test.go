@@ -35,13 +35,16 @@ func (c connectorStatus) Status(ctx context.Context, bot botv1.Bot, running bool
 	require.NoError(t, botv1.AddToScheme(scheme))
 	held := bot.DeepCopy()
 	held.Namespace, held.Name, held.ResourceVersion = watched, mira, ""
-	runs := metav1.ConditionFalse
-	if running {
+	runs, why := metav1.ConditionFalse, "TheManagers"
+	switch {
+	case running:
 		runs = metav1.ConditionTrue
+	case bot.Spec.Paused():
+		why = botv1.ReasonPaused
 	}
 	held.Status.ObservedGeneration = bot.Generation
 	apimeta.SetStatusCondition(&held.Status.Conditions, metav1.Condition{
-		Type: botv1.ConditionRunning, Status: runs, Reason: "TheManagers", ObservedGeneration: bot.Generation,
+		Type: botv1.ConditionRunning, Status: runs, Reason: why, ObservedGeneration: bot.Generation,
 	})
 	written := &lateHosts{}
 	h := newHarness(t, options{hosts: written})
@@ -74,9 +77,12 @@ func (c connectorStatus) Status(ctx context.Context, bot botv1.Bot, running bool
 		require.Equal(t, http.StatusNoContent, p.call(http.MethodPut, reportPath(mira), report).status)
 	}
 	var got botv1.Bot
-	settled := "Failed"
+	settled := failed
 	if running {
 		settled = available
+	}
+	if bot.Spec.Paused() {
+		settled = botv1.ReasonPaused
 	}
 	// What did not settle is left to the suite to refuse.
 	for deadline := time.Now().Add(reporting); time.Now().Before(deadline); time.Sleep(every) {

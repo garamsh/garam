@@ -65,7 +65,7 @@ export const propDefs = (
 export const BUILTINS = [
   { id: "status", kind: "status", name: "cowork.prop.status" },
   { id: "assignee", kind: "person", name: "cowork.prop.assignee" },
-  { id: "due", kind: "date", name: "cowork.prop.due" },
+  { id: "due", kind: "date", name: "cowork.prop.due", day: true },
 ] as const;
 
 export const isBuiltin = (id: string) => BUILTINS.some((b) => b.id === id);

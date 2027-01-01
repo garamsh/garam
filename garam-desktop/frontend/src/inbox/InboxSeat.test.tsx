@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { LinkScreen } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { forgetHeld } from "@garam/design/hooks/use-held";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -193,7 +194,7 @@ test("opens the request an address names, and nothing for any other", async () =
       <SeatLinkDialog
         core={core}
         participants={async () => []}
-        link={{ organization, request }}
+        link={{ screen: LinkScreen.LinkSeat, organization, request }}
         organizations={organizations}
         addAccount={() => {}}
         close={close}

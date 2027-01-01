@@ -563,6 +563,49 @@ export interface LeftAnswer {
 }
 
 /**
+ * Link is what a garam:// address names. Any web page can open one, so
+ * its values are only matched against what the app read from garam, and
+ * never put in a request, a command or a log.
+ */
+export interface Link {
+    /**
+     * Screen is the screen it moves to.
+     */
+    "screen": LinkScreen;
+
+    /**
+     * Organization is the organization whose screen it is.
+     */
+    "organization": string;
+
+    /**
+     * Request is the seat request of a [LinkSeat], empty of another.
+     */
+    "request": string;
+}
+
+/**
+ * LinkScreen is a screen an address moves to.
+ */
+export enum LinkScreen {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * LinkSeat is the Inbox at a seat request (ADR-0426).
+     */
+    LinkSeat = "seat",
+
+    /**
+     * LinkSlack is Settings at the person's own Slack account
+     * (ADR-0489).
+     */
+    LinkSlack = "slack",
+};
+
+/**
  * Listing is the place's Bots, or why there is no list of them.
  */
 export interface Listing {
@@ -895,15 +938,6 @@ export interface OldLogins {
     "name": string;
     "at": string;
     "bytes": number;
-}
-
-/**
- * OrgInbox is one organization's part of the lists of the Inbox.
- */
-export interface OrgInbox {
-    "tasks": TaskInbox;
-    "done": TaskInbox;
-    "notices": TaskNoticeInbox;
 }
 
 /**
@@ -1554,17 +1588,6 @@ export interface ScreenActivity {
 }
 
 /**
- * SeatLink is what a garam://inbox/seat/ address names (ADR-0426). Any
- * web page can open one, so the two are only matched against what the
- * Inbox read from garam, and never put in a request, a command or a
- * log.
- */
-export interface SeatLink {
-    "organization": string;
-    "request": string;
-}
-
-/**
  * SecretAnswer is what a step on a secret came to, where the owner acts
  * on why it was not taken.
  */
@@ -1838,35 +1861,6 @@ export enum SwitchOutcome {
      */
     SwitchMayBeOff = "mayBeOff",
 };
-
-/**
- * TaskInbox is the tasks that name the person, of every space, in the
- * order they are listed (ADR-0377 decision 18).
- */
-export interface TaskInbox {
-    "tasks": document$0.Task[] | null;
-    "counts": document$0.TaskCounts;
-
-    /**
-     * OrgsUnread says the organizations' part could not be read, so the
-     * list holds the personal tasks alone.
-     */
-    "orgsUnread": boolean;
-
-    /**
-     * Orgs is how each organization went, where garam says.
-     */
-    "orgs"?: document$0.OrgRead[] | null;
-}
-
-/**
- * TaskNoticeInbox is what changes tell the person, of every space.
- */
-export interface TaskNoticeInbox {
-    "notices": document$0.TaskNotice[] | null;
-    "orgsUnread": boolean;
-    "orgs"?: document$0.OrgRead[] | null;
-}
 
 /**
  * Update is what a check found.

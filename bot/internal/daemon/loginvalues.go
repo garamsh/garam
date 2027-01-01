@@ -58,14 +58,14 @@ func (s *service) waitsForEngineLocked(bot *declaration.Bot) bool {
 func (s *service) waitReasonLocked(bot *declaration.Bot) string {
 	agent := bot.Spec.Agent
 	confined := s.confinedReasonLocked(bot)
-	if s.stops[bot.Name] != stopDone && confined != "" && !confinedPasses(confined) {
+	if !s.offLocked(bot.Name) && confined != "" && !confinedPasses(confined) {
 		return confined
 	}
-	if s.stops[bot.Name] != stopDone && s.lacksOwnLoginLocked(bot) || s.signInWaitLocked(bot) != "" {
+	if !s.offLocked(bot.Name) && s.lacksOwnLoginLocked(bot) || s.signInWaitLocked(bot) != "" {
 		return v1alpha1.ReasonSignInNeeded
 	}
 	provider := s.providerLocked(bot)
-	if s.stops[bot.Name] == stopDone || s.worksElsewhere(provider) {
+	if s.offLocked(bot.Name) || s.worksElsewhere(provider) {
 		return ""
 	}
 	if s.waitsForEngineLocked(bot) || confined != "" {
@@ -123,7 +123,7 @@ func (s *service) worksElsewhere(provider string) bool {
 // engine to say whose the login is, which the daemon asks again by itself. s.mu is held.
 func (s *service) signInWaitLocked(bot *declaration.Bot) string {
 	harness := bot.Spec.Agent.Harness
-	if s.guard == nil || !s.accountEngine(harness) || s.stops[bot.Name] == stopDone || !s.usesLoginLocked(bot) || s.goesOnLocked(bot) {
+	if s.guard == nil || !s.accountEngine(harness) || s.offLocked(bot.Name) || !s.usesLoginLocked(bot) || s.goesOnLocked(bot) {
 		return ""
 	}
 	choice, err := s.accountChoiceLocked(bot)

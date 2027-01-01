@@ -191,6 +191,13 @@ export const stubHub: HubCore = {
     throw new Error("no hub");
   },
   orgKeys: async () => [],
+  slackLink: async () => ({
+    connected: false,
+    linked: false,
+    name: "",
+    try: null,
+  }),
+  endSlackLink: async () => {},
   groups: async () => [],
   createGroup: async () => {
     throw new Error("no hub");

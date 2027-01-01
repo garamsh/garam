@@ -74,3 +74,12 @@ export const consolePath = (org: string, screen?: ConsoleScreen | "products") =>
   `/console/orgs/${encodeURIComponent(org)}${
     screen ? `/${screen === "products" ? screen : SECTIONS[screen]}` : ""
   }`;
+
+// The console's page a member links their own Slack account on, below the
+// web's address. It names who the app is signed in as, so that a browser
+// signed in as another says so, and nothing that links whoever opens it.
+export const slackLinkPage = (org: string, account: string) =>
+  `/console/slack-link?${new URLSearchParams({ org, account })}`;
+
+// The row looking through the settings, and a garam:// address, lead to.
+export const slackRow = (org: string) => `slack-${org}`;

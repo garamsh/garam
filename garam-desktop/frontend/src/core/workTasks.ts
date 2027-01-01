@@ -1,5 +1,5 @@
 import {
-  CoworkTaskService,
+  ErrandService,
   WorkTaskService,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { PAGE_SHARED, telling } from "./tasks";
@@ -11,8 +11,8 @@ const told =
     telling(call(...args));
 
 // The tasks of garam's own records (ADR-0475) as the core answers them.
-// Which bots a task may be given to is still asked of the Cowork tasks'
-// service, which reads the person's bots and writes no task.
+// Which bots a task may be given to is asked of the errands' service,
+// which reads the person's bots.
 export const workTaskCalls = {
   list: WorkTaskService.List,
   task: WorkTaskService.Task,
@@ -36,7 +36,7 @@ export const workTaskCalls = {
     Promise.resolve(WorkTaskService.Share(...args)).finally(() =>
       dispatchEvent(new Event(PAGE_SHARED)),
     ),
-  errandBots: CoworkTaskService.ErrandBots,
+  errandBots: ErrandService.ErrandBots,
   // What the person is called where they are signed in, else empty.
   ownName: WorkTaskService.OwnName,
   // The personal tasks made from chat messages.

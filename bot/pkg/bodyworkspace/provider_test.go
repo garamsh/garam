@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	kubefake "k8s.io/client-go/kubernetes/fake"
 	"maps"
 	"net/http"
 	"slices"
@@ -120,6 +121,7 @@ func TestTheAdapterIsGivenAdamsSpec(t *testing.T) {
 	require.Len(t, spec.Plugins, 4)
 	assert.Equal(t, []string{"api.anthropic.com:443"}, spec.Plugins[0].Box.Hosts)
 	assert.Empty(t, spec.Plugins[0].Box.Secrets, "the brain has its key as a file and no placeholder")
+	assert.Equal(t, map[string]any{"base_url": "https://api.anthropic.com"}, spec.Plugins[0].Settings)
 	assert.Equal(t, map[string]any{
 		"url": "https://node.example:9443", "namespace": sandboxes, "sandbox": "workspace-1",
 		"secret": "node-api", "folder": "/workspace",
@@ -528,4 +530,130 @@ func TestHaltEndsBothPodsAndSaysWhetherTheyAreGone(t *testing.T) {
 	assert.Equal(t, v1alpha1.PhaseRunning, ws.Status.Phase, "an engine that goes on after all comes back")
 	stays, c.computers.lingers = true, false
 	assert.False(t, halt(), "the body's is still there")
+}
+
+// specBrain is the brain of the spec the adapter of the body of workspace is given.
+func specBrain(t *testing.T, c *cluster) (settings map[string]any, hosts []string) {
+	t.Helper()
+	var raw string
+	for _, container := range c.pod(t, workspace).Spec.Containers {
+		if container.Name == "adapter" {
+			raw = container.Env[0].Value
+		}
+	}
+	var spec struct {
+		Plugins []struct {
+			Settings map[string]any
+			Box      struct{ Hosts []string }
+		}
+	}
+	require.NoError(t, json.Unmarshal([]byte(raw), &spec))
+	require.NotEmpty(t, spec.Plugins)
+
+	return spec.Plugins[0].Settings, spec.Plugins[0].Box.Hosts
+}
+
+func TestTheBrainCallsTheAddressOfItsRoute(t *testing.T) {
+	for address, route := range map[string]bodyworkspace.Route{
+		"https://api.anthropic.com":        {Host: "api.anthropic.com:443"},
+		"https://models.example.com":            {Host: "models.example.com:443"},
+		"https://models.example.com/api":        {Host: "models.example.com:443", BasePath: "/api"},
+		"https://models.internal:8443/a/b": {Host: "models.internal:8443", BasePath: "/a/b"},
+	} {
+		t.Run(address, func(t *testing.T) {
+			route.Secret, route.EgressPolicy = "anthropic-key-1", "model-anthropic"
+			c := newCluster(t, route)
+
+			_, _, err := c.Create(t.Context(), workspace, hostSpec)
+			require.NoError(t, err)
+
+			settings, hosts := specBrain(t, c)
+			assert.Equal(t, map[string]any{"base_url": address}, settings)
+			assert.Equal(t, []string{route.Host}, hosts, "the box opens the route's host and no other")
+		})
+	}
+}
+
+func TestARouteWhosePathChangesHasAnotherForm(t *testing.T) {
+	route := bodyworkspace.Route{Secret: "anthropic-key-1", EgressPolicy: "model-anthropic", Host: "models.example.com:443"}
+	form := func(path string) string {
+		route.BasePath = path
+		c := newCluster(t, route)
+		_, _, err := c.Create(t.Context(), workspace, hostSpec)
+		require.NoError(t, err)
+
+		return c.pod(t, workspace).Annotations["bot.garam.sh/body-form"]
+	}
+
+	without, with := form(""), form("/api")
+
+	require.NotEmpty(t, without)
+	assert.NotEqual(t, without, with)
+}
+
+func TestARouteWhoseAddressWouldBeOfAnotherHostIsRefused(t *testing.T) {
+	const host = "models.example.com:443"
+	for _, route := range []bodyworkspace.Route{
+		{Host: host, BasePath: "@other.example"},
+		{Host: host, BasePath: ".other.example"},
+		{Host: host, BasePath: ":8443"},
+		{Host: host, BasePath: "8"},
+		{Host: host, BasePath: "/"},
+		{Host: host, BasePath: "/api/"},
+		{Host: host, BasePath: "//other.example"},
+		{Host: host, BasePath: "/a//b"},
+		{Host: host, BasePath: "/."},
+		{Host: host, BasePath: "/a/../b"},
+		{Host: host, BasePath: "/a?b"},
+		{Host: host, BasePath: "/a#b"},
+		{Host: host, BasePath: "/a@b"},
+		{Host: host, BasePath: "/a%2fb"},
+		{Host: host, BasePath: `/a\b`},
+		{Host: host, BasePath: "/a b"},
+		{Host: host, BasePath: "/a\nb"},
+		{Host: host, BasePath: "/" + strings.Repeat("a", 1024)},
+		{Host: "models.example.com"},
+		{Host: "models.example.com:0"},
+		{Host: "models.example.com:70000"},
+		{Host: "user@models.example.com:443"},
+		{Host: "models.example.com/x:443"},
+	} {
+		route.Secret, route.EgressPolicy = "anthropic-key-1", "model-anthropic"
+
+		_, err := bodyworkspace.NewWith(clusterConfig(route), kubefake.NewClientset(), nil, nil)
+
+		assert.Error(t, err, "host %q basePath %q", route.Host, route.BasePath)
+	}
+}
+
+func TestABodyItsBotLeavesStaysAsItIs(t *testing.T) {
+	c := newCluster(t)
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	first := c.pod(t, workspace)
+	// The Bot declares another engine and another model, which no route of a body lists.
+	c.leaving, c.unmet = true, &bodyworkspace.UnmetError{Why: "the Bot's model is not one the model route lists"}
+
+	ws, _, err := c.Create(t.Context(), workspace, hostSpec)
+
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.Status{Phase: v1alpha1.PhaseRunning}, ws.Status)
+	assert.Equal(t, first.UID, c.pod(t, workspace).UID)
+
+	// The control: the Bot does not leave, and the same answer holds its body.
+	c.leaving = false
+	ws, _, err = c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.PhaseUnknown, ws.Status.Phase)
+}
+
+func TestNoBodyIsMadeWhereThePolicyIsGoneByTheTimeItWouldBe(t *testing.T) {
+	c := newCluster(t)
+	c.probes = []error{c.probe, nil}
+
+	ws, _, err := c.Create(t.Context(), workspace, hostSpec)
+
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.PhaseUnknown, ws.Status.Phase)
+	assert.Nil(t, c.pod(t, workspace))
 }

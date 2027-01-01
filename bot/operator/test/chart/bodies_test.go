@@ -61,7 +61,7 @@ var bodiesValues = append(slices.Clone(bodiesPlaceValues),
 	"--set=workspaces.agentSandbox.bodies.namespace="+bodiesNamespace,
 	`--set-json=workspaces.agentSandbox.bodies.routes=[`+
 		`{"modelProvider":"first.provider","secret":"key-first","host":"first.example:443",`+routeModels+`},`+
-		`{"modelProvider":"second","secret":"key-second","host":"second.example:8443",`+routeModels+`}]`,
+		`{"modelProvider":"second","secret":"key-second","host":"second.example:8443","basePath":"/api",`+routeModels+`}]`,
 )
 
 var sourceLine = regexp.MustCompile(`(?m)^---\n# Source: [^\n]+\n`)
@@ -180,12 +180,19 @@ func TestChart_GrantsTheConnectorOnlyWhatABodyNeeds(t *testing.T) {
 	}
 }
 
+// badPath is what the chart says of a basePath it refuses.
+const badPath = "is not a path"
+
 func TestChart_RefusesBodiesItCannotRun(t *testing.T) {
 	const taken = "is the release namespace"
 	route := func(routes string) string { return "--set-json=workspaces.agentSandbox.bodies.routes=[" + routes + "]" }
 	const good = `{"modelProvider":"one","secret":"key-one","host":"one.example:443",` + routeModels + `}`
 	model := func(fields string) string {
 		return route(`{"modelProvider":"one","secret":"key-one","host":"one.example:443","models":[` + fields + `]}`)
+	}
+	basePath := func(path string) string {
+		return route(`{"modelProvider":"one","secret":"key-one","host":"one.example:443","basePath":"` + path + `",` +
+			routeModels + `}`)
 	}
 	namespace := func(name string) string { return "--set=workspaces.agentSandbox.bodies.namespace=" + name }
 	// Turning the tool proxy off takes the rules the chart already has about it out of the way.
@@ -230,6 +237,11 @@ func TestChart_RefusesBodiesItCannotRun(t *testing.T) {
 		"a Secret's name": {
 			route(`{"modelProvider":"one","secret":"Key","host":"one.example:443"}`),
 			"is not a DNS label", nil},
+		"a basePath that names a host": {basePath("@other.example"), badPath, nil},
+		"a basePath with a port":       {basePath(":8443"), badPath, nil},
+		"a basePath ending with /":     {basePath("/api/"), badPath, nil},
+		"a basePath with ..":           {basePath("/a/../b"), badPath, nil},
+		"a basePath with a query":      {basePath("/a?b"), badPath, nil},
 		"two routes of a provider": {
 			route(good + `,{"modelProvider":"one","secret":"key-two","host":"one.example:443"}`),
 			"two model routes are of", nil},
@@ -283,6 +295,7 @@ func TestChart_HandsTheConnectorAndTheManagerTheBodiesTheyRead(t *testing.T) {
 	routes, err := bodyplace.ParseRoutes(connector["--bodies-routes"])
 	require.NoError(t, err)
 	require.Len(t, routes, 2)
+	assert.Equal(t, "/api", routes["second"].BasePath)
 	policy := manifests(t, "bodies-policy.yaml", bodiesValues...)
 	assert.Contains(t, policy[0], "(policy "+connector["--bodies-policy-hash"]+")")
 }

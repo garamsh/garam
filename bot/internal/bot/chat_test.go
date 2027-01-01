@@ -39,6 +39,9 @@ type turn struct {
 	traceparent string
 	// run is the run garam made for the turn.
 	run string
+	// kind is what started the turn, and outside whether its run began with the mark of outside words.
+	kind    string
+	outside bool
 }
 
 // chatFake is the bot's chat at garam: the turns not yet handed out, the one handed out and not
@@ -171,6 +174,12 @@ func (g *garam) chatPoll(w http.ResponseWriter, r *http.Request) {
 	}
 	if run := g.chat.out.run; run != "" {
 		handed["run"] = run
+	}
+	if kind := g.chat.out.kind; kind != "" {
+		handed["kind"] = kind
+	}
+	if g.chat.out.outside {
+		handed["outside"] = true
 	}
 	delivery := map[string]any{"cursor": g.chat.cursor, "attempt": 1, "turn": handed}
 	g.mu.Unlock()
@@ -673,4 +682,45 @@ func TestDriver_WaitsAsBeforeWhereGaramRefusesTheTokenObtained(t *testing.T) {
 	require.Eventually(t, func() bool { g.identity.hold("refused"); return len(backoffs(waits)) >= 4 }, 10*time.Second, time.Millisecond)
 
 	assert.Equal(t, []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second}, backoffs(waits)[:4])
+}
+
+func TestChatSource_GivesABodyOnlyWhatAPersonWrote(t *testing.T) {
+	turns := []turn{
+		{id: "turn-1", sender: person, body: "two arrived", kind: "given"},
+		{id: "turn-2", sender: person, body: "the daily round", kind: "automation"},
+		{id: "turn-3", sender: person, body: "the wait ended", kind: "wait"},
+		{id: "turn-4", sender: person, body: "something new", kind: "no-such-kind"},
+		{id: "turn-5", sender: person, body: "read this page", kind: "chat", outside: true},
+		{id: "turn-6", sender: person, body: "ping", kind: "chat"},
+		{id: "turn-7", sender: person, body: "pong"},
+	}
+	for harness, given := range map[string][]string{
+		"adam":            {"turn-6", "turn-7"},
+		agentfake.Harness: {"turn-1", "turn-2", "turn-3", "turn-4", "turn-5", "turn-6", "turn-7"},
+	} {
+		t.Run(harness, func(t *testing.T) {
+			g := startGaram(t)
+			p := startAdapter(t)
+			release := agent.SpecRelease
+			p.harness = harness
+			p.release.Store(&release)
+			runDriverOn(t, p, driverBot(harness), chatBot(t, g, &logs{}), &sleeps{}, &logs{})
+
+			g.chatPost(turns...)
+			require.Eventually(t, func() bool { acked, _ := g.chatRecord(); return len(acked) == len(turns) },
+				10*time.Second, time.Millisecond)
+
+			var ids []string
+			for _, task := range p.tasksGiven() {
+				ids = append(ids, task.ID)
+			}
+			assert.Equal(t, given, ids)
+			_, replies := g.chatRecord()
+			for _, turn := range turns {
+				if !slices.Contains(given, turn.id) {
+					assert.Equal(t, bot.NoticeNotAPersons, replies[turn.id], turn.id)
+				}
+			}
+		})
+	}
 }

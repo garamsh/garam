@@ -165,6 +165,9 @@ func newPlace(t *testing.T) *place {
 	return p
 }
 
+// Leaving says that no bot here leaves its body.
+func (p *place) Leaving(context.Context, v1alpha1.Name) (bool, error) { return false, nil }
+
 // Body answers a body with one tool server.
 func (p *place) Body(context.Context, v1alpha1.Name) (bodyworkspace.Body, error) {
 	return bodyworkspace.Body{

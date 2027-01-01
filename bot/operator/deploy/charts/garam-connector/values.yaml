@@ -291,13 +291,17 @@ workspaces:
     # the model's key in it. Set only with images.adam and images.bodyAdapter, which turn it on. It needs
     # the right to make a cluster-wide ValidatingAdmissionPolicy, garam, toolProxy,
     # this place with its nodeAPI, connector.tokenBroker.senders, and an egress gateway that gives each
-    # container a socket of its own. The README says how to turn it on and change a key.
+    # container a socket of its own. The README says how to turn it on and change a key. This is still being
+    # tested: turn it on in no cluster before a body has passed its test on a node (bot ADR 0153).
     bodies:
       # namespace holds the bodies, their volumes and the model keys' Secrets, and nothing else of yours.
       # The chart renders it, PodSecurity restricted, closed to all traffic, and keeps it on uninstall.
       namespace: ""
       # routes are the model routes: for each {modelProvider, secret, host}, the ModelProvider's name, the
       # Secret you create in namespace whose item key is the model's API key, and the API's <host>:<port>.
+      # basePath is optional: the path on the host below which the API is, such as /api, where the
+      # ModelProvider has one. It starts with /, does not end with one, and does not hold the /v1 the brain
+      # adds. It is written where anyone who reads the Pods reads it, so it holds no secret.
       # A changed key is a Secret of another name. Each route also lists models, each {name, windowTokens,
       # maxAnswerTokens, price}: the names its ModelProvider allows, with their sizes in tokens. price is
       # {input, cacheWrite, cacheRead, output} in millionths of a US dollar per million tokens, and

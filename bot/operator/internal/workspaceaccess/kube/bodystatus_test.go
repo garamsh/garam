@@ -45,6 +45,10 @@ func TestPluginStatus_SaysWhyABodyDoesNotRunAndTakesItBack(t *testing.T) {
 	assert.Equal(t, pending.Reason, condition.Message)
 	assert.NotNil(t, apimeta.FindStatusCondition(held(), botv1.ConditionRunning), "the manager's condition is kept")
 
+	// A connector that started again does not know why: what was said stays.
+	require.NoError(t, status.WriteBody(t.Context(), bot, "uid-mira", &workspace.Status{Phase: workspace.PhaseStopped}))
+	assert.Equal(t, pending.Reason, apimeta.FindStatusCondition(held(), ready).Message)
+
 	require.NoError(t, status.WriteBody(t.Context(), bot, "uid-mira", &workspace.Status{Phase: workspace.PhaseRunning}))
 	assert.Equal(t, metav1.ConditionTrue, apimeta.FindStatusCondition(held(), ready).Status)
 

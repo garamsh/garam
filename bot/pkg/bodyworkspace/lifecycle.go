@@ -245,6 +245,22 @@ func (p *Provider) hold(name v1alpha1.Name, reason string) {
 
 // putBody has the cluster hold the body of name in the form it is now wanted in.
 func (p *Provider) putBody(ctx context.Context, name v1alpha1.Name) error {
+	held, err := p.bodyPod(ctx, name)
+	if err != nil {
+		return err
+	}
+	runs := held != nil && held.DeletionTimestamp == nil && !ended(held)
+	if runs {
+		// A body its Bot is leaving stays as it is, so that it ends the turns it has: what is declared now is
+		// the other engine's.
+		leaving, err := p.cfg.Bodies.Leaving(ctx, name)
+		if err != nil {
+			return fmt.Errorf("whether the Bot of %s leaves its body: %w", name, err)
+		}
+		if leaving {
+			return nil
+		}
+	}
 	body, err := p.cfg.Bodies.Body(ctx, name)
 	if err != nil {
 		return fmt.Errorf("what the body of %s is: %w", name, err)
@@ -260,12 +276,7 @@ func (p *Provider) putBody(ctx context.Context, name v1alpha1.Name) error {
 	if err != nil {
 		return fmt.Errorf("the policies of the body of %s: %w", name, err)
 	}
-	held, err := p.bodyPod(ctx, name)
-	if err != nil {
-		return err
-	}
-	if held != nil && held.DeletionTimestamp == nil && !ended(held) &&
-		held.Annotations[annotationForm] == pod.Annotations[annotationForm] {
+	if runs && held.Annotations[annotationForm] == pod.Annotations[annotationForm] {
 		return p.putPolicies(ctx, name, policies)
 	}
 
@@ -294,6 +305,10 @@ func (p *Provider) putBody(ctx context.Context, name v1alpha1.Name) error {
 		return err
 	}
 	if err := p.putClaim(ctx, name); err != nil {
+		return err
+	}
+	// Looked at again, since ending what was before may have taken minutes.
+	if err := p.findPolicy(ctx, pod); err != nil {
 		return err
 	}
 	// One that another call made meanwhile is looked at by the next.

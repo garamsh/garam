@@ -12,6 +12,7 @@ import (
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/pkg/bodyworkspace"
 
+	"github.com/garamsh/garam/bot/operator/internal/enginechange"
 	"github.com/garamsh/garam/bot/operator/internal/modelprovider"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
@@ -81,6 +82,16 @@ func (b *Bodies) Body(ctx context.Context, name workspace.Name) (bodyworkspace.B
 	}
 
 	return body, nil
+}
+
+// Leaving implements bodyworkspace.Bodies.
+func (b *Bodies) Leaving(ctx context.Context, name workspace.Name) (bool, error) {
+	_, declared, err := b.owner(ctx, name)
+	if err != nil {
+		return false, err
+	}
+
+	return declared.Harness != enginechange.Body, nil
 }
 
 // owner is the Bot the workspace name is of, as it is declared now.

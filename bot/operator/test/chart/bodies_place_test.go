@@ -51,6 +51,8 @@ type oneBody struct{ body bodyworkspace.Body }
 
 func (b oneBody) Body(context.Context, v1alpha1.Name) (bodyworkspace.Body, error) { return b.body, nil }
 
+func (b oneBody) Leaving(context.Context, v1alpha1.Name) (bool, error) { return false, nil }
+
 // connectorArgs are the connector's flags as the chart renders them, by name.
 func connectorArgs(t *testing.T, objects []runtime.Object) map[string]string {
 	t.Helper()

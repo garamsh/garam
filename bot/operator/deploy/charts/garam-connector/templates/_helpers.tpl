@@ -560,6 +560,11 @@ that holds anything else.
 {{- if gt (atoi (regexFind "[0-9]+$" .host)) 65535 -}}
 {{- fail (printf "the model route of %s: the port of host %q is not from 1 to 65535" .modelProvider .host) -}}
 {{- end -}}
+{{- if .basePath -}}
+{{- if or (gt (len .basePath) 1024) (not (regexMatch "^(/[A-Za-z0-9._~!$&'()*+,;=:-]+)+$" .basePath)) (regexMatch "/\\.\\.?(/|$)" .basePath) -}}
+{{- fail (printf "the model route of %s: basePath %q is not a path that starts with /, does not end with one, and has no \".\" or \"..\" segment, query, fragment, @ or %%" .modelProvider .basePath) -}}
+{{- end -}}
+{{- end -}}
 {{- if hasKey $providers .modelProvider -}}
 {{- fail (printf "two model routes are of the ModelProvider %s" .modelProvider) -}}
 {{- end -}}

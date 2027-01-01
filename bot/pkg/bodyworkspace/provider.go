@@ -1,11 +1,15 @@
 package bodyworkspace
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/url"
 	"regexp"
+	"strconv"
 	"sync"
 	"time"
 
@@ -34,6 +38,51 @@ type Route struct {
 	EgressPolicy string
 	// Host is the <host>:<port> of the model's API.
 	Host string
+	// BasePath is the path on Host below which the API is, such as /api, empty at the host's root. The
+	// brain adds the API's own path, such as /v1/messages, behind it. It is written into the body's Pod.
+	BasePath string
+}
+
+var (
+	// hostPattern is a lowercase DNS name and a port.
+	hostPattern = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?(\.[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*:[1-9][0-9]{0,4}$`)
+	// basePathPattern is segments of the characters a URL's path holds as they are, less "@" and "%". It
+	// keeps a path from naming another host, a query or a fragment.
+	basePathPattern = regexp.MustCompile(`^(/[A-Za-z0-9._~!$&'()*+,;=:-]+)*$`)
+	dotSegment      = regexp.MustCompile(`/\.\.?(/|$)`)
+)
+
+const maxBasePath = 1024
+
+// baseURL is the address of the route's API, as the brain takes it.
+func (r Route) baseURL() (string, error) {
+	if !hostPattern.MatchString(r.Host) {
+		return "", fmt.Errorf("the host %q is not <host>:<port>", r.Host)
+	}
+	if len(r.BasePath) > maxBasePath || !basePathPattern.MatchString(r.BasePath) || dotSegment.MatchString(r.BasePath) {
+		return "", fmt.Errorf("the basePath is not a path that starts with /, does not end with one, and has no "+
+			`"." or ".." segment, query, fragment, "@" or "%%", within %d characters`, maxBasePath)
+	}
+	host, port, err := net.SplitHostPort(r.Host)
+	if err != nil {
+		return "", fmt.Errorf("the host %q: %w", r.Host, err)
+	}
+	if number, err := strconv.ParseUint(port, 10, 16); err != nil || number == 0 {
+		return "", fmt.Errorf("the port of the host %q is not from 1 to 65535", r.Host)
+	}
+	address := "https://" + r.Host
+	if port == "443" {
+		address = "https://" + host
+	}
+	address += r.BasePath
+	// Read back, it names the route's host alone, where the model's key is to go.
+	parsed, err := url.Parse(address)
+	if err != nil || parsed.Hostname() != host || cmp.Or(parsed.Port(), "443") != port || parsed.User != nil ||
+		parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" || parsed.EscapedPath() != r.BasePath {
+		return "", fmt.Errorf("the host %q and the basePath do not make an address of that host", r.Host)
+	}
+
+	return address, nil
 }
 
 // objectName is a DNS label, so a route's policy never has the name of a body's, which holds a dot.
@@ -135,6 +184,10 @@ func newProvider(cfg Config, kube kubernetes.Interface, dyn dynamic.Interface, a
 	for name, route := range cfg.Routes {
 		if err := route.check(name); err != nil {
 			return nil, err
+		}
+		// The policy's text holds no address, so the address is checked where bodies are made.
+		if _, err := route.baseURL(); err != nil {
+			return nil, fmt.Errorf("bodyworkspace: the model route %q: %w", name, err)
 		}
 	}
 	if cfg.VolumeBytes <= 0 {

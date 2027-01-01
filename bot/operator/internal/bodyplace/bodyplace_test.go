@@ -157,3 +157,15 @@ func TestParseRoutes_RefusesWhatItWouldGuessAt(t *testing.T) {
 		})
 	}
 }
+
+func TestBodies_SaysWhetherABotLeavesItsBody(t *testing.T) {
+	f, name, bodies := served(t)
+	for harness, leaving := range map[string]bool{"adam": false, "claude-code": true} {
+		f.declared.Harness = harness
+
+		got, err := bodies.Leaving(t.Context(), name)
+
+		require.NoError(t, err)
+		assert.Equal(t, leaving, got, harness)
+	}
+}

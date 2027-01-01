@@ -13,10 +13,11 @@ import (
 type Route struct {
 	// ModelProvider is the name of the cluster's ModelProvider the route is of.
 	ModelProvider string `json:"modelProvider"`
-	// Secret, EgressPolicy and Host are bodyworkspace.Route's.
+	// Secret, EgressPolicy, Host and BasePath are bodyworkspace.Route's.
 	Secret       string `json:"secret"`
 	EgressPolicy string `json:"egressPolicy"`
 	Host         string `json:"host"`
+	BasePath     string `json:"basePath,omitempty"`
 	// Models are the models of the ModelProvider a body may call, the first one unless its Bot declares another.
 	Models []Model `json:"models"`
 	// MaxTaskMicroUSD ends a task that costs more, in millionths of a US dollar. Zero is no limit.
@@ -92,7 +93,7 @@ func (r Route) check() error {
 func (r Routes) Places() map[string]bodyworkspace.Route {
 	places := make(map[string]bodyworkspace.Route, len(r))
 	for name, route := range r {
-		places[name] = bodyworkspace.Route{Secret: route.Secret, EgressPolicy: route.EgressPolicy, Host: route.Host}
+		places[name] = bodyworkspace.Route{Secret: route.Secret, EgressPolicy: route.EgressPolicy, Host: route.Host, BasePath: route.BasePath}
 	}
 
 	return places

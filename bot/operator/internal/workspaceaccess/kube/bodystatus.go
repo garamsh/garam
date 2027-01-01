@@ -54,6 +54,11 @@ func (p PluginStatus) WriteBody(ctx context.Context, bot workspaceaccess.Bot, ui
 		}
 		if status.Phase != workspace.PhaseRunning {
 			want.Status, want.Reason, want.Message = metav1.ConditionFalse, "BodyNotRunning", status.Reason
+			// A connector that started again does not know why until the Bot's process asks: what was said stays.
+			before := apimeta.FindStatusCondition(conditions, conditionBodyReady)
+			if want.Message == "" && before != nil && before.Status == metav1.ConditionFalse {
+				want.Message = before.Message
+			}
 		}
 		changed = apimeta.SetStatusCondition(&conditions, want)
 	}

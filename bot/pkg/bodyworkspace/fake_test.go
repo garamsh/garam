@@ -64,14 +64,18 @@ type cluster struct {
 	body bodyworkspace.Body
 	// asked, where set, is told that Bodies is asked, which then waits for a word on it.
 	asked chan struct{}
-	// probe is the answer to a dry run of a Pod.
-	probe error
+	// probe is the answer to a dry run of a Pod, and probes, where set, those of the dry runs to come.
+	probe  error
+	probes []error
+	// leaving and unmet are a Bot declared on another engine, and what Bodies then cannot answer.
+	leaving bool
+	unmet   error
 	// made counts the Pods made, and so their UIDs.
 	made int
 }
 
 // newCluster returns a cluster with one provider over it.
-func newCluster(t *testing.T) *cluster {
+func newCluster(t *testing.T, routes ...bodyworkspace.Route) *cluster {
 	t.Helper()
 	c := &cluster{
 		kube:      kubefake.NewClientset(),
@@ -88,17 +92,26 @@ func newCluster(t *testing.T) *cluster {
 	c.dynamic = dynamicfake.NewSimpleDynamicClientWithCustomListKinds(runtime.NewScheme(),
 		map[schema.GroupVersionResource]string{egressPolicies: "EgressPolicyList"})
 	c.kube.PrependReactor("create", "pods", c.createPod)
-	p, err := bodyworkspace.NewWith(bodyworkspace.Config{
-		Computers: c.computers, Bodies: c, Namespace: bodies, ComputerNamespace: sandboxes,
-		AdamImage: adamImage, AdapterImage: adapterImage, Policy: policyName, PolicyHash: policyHash,
-		Routes: map[string]bodyworkspace.Route{
-			"anthropic": {Secret: "anthropic-key-1", EgressPolicy: "model-anthropic", Host: "api.anthropic.com:443"},
-		},
-	}, c.kube, c.dynamic, c.adapter)
+	route := bodyworkspace.Route{Secret: "anthropic-key-1", EgressPolicy: "model-anthropic", Host: "api.anthropic.com:443"}
+	if len(routes) > 0 {
+		route = routes[0]
+	}
+	config := clusterConfig(route)
+	config.Computers, config.Bodies = c.computers, c
+	p, err := bodyworkspace.NewWith(config, c.kube, c.dynamic, c.adapter)
 	require.NoError(t, err)
 	c.Provider = p
 
 	return c
+}
+
+// clusterConfig is a Config of one model route, anthropic.
+func clusterConfig(route bodyworkspace.Route) bodyworkspace.Config {
+	return bodyworkspace.Config{
+		Computers: &computers{}, Bodies: &cluster{}, Namespace: bodies, ComputerNamespace: sandboxes,
+		AdamImage: adamImage, AdapterImage: adapterImage, Policy: policyName, PolicyHash: policyHash,
+		Routes: map[string]bodyworkspace.Route{"anthropic": route},
+	}
 }
 
 // refusal is how the API server refuses a Pod under the policy of name whose text has hash.
@@ -122,7 +135,15 @@ func (c *cluster) Body(context.Context, v1alpha1.Name) (bodyworkspace.Body, erro
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	return c.body, nil
+	return c.body, c.unmet
+}
+
+// Leaving answers whether the Bot is declared on another engine.
+func (c *cluster) Leaving(context.Context, v1alpha1.Name) (bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	return c.leaving, nil
 }
 
 func (c *cluster) createPod(action k8stesting.Action) (bool, runtime.Object, error) {
@@ -131,6 +152,13 @@ func (c *cluster) createPod(action k8stesting.Action) (bool, runtime.Object, err
 	create := action.(k8stesting.CreateActionImpl)
 	pod := create.GetObject().(*corev1.Pod)
 	if len(create.GetCreateOptions().DryRun) > 0 {
+		if len(c.probes) > 0 {
+			next := c.probes[0]
+			c.probes = c.probes[1:]
+
+			return true, pod, next
+		}
+
 		return true, pod, c.probe
 	}
 	c.made++

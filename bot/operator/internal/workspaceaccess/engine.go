@@ -41,6 +41,7 @@ type EngineChange interface {
 	Ended(ctx context.Context, call enginechange.Call, way string) error
 	Loose(ctx context.Context, call enginechange.Call) error
 	Settle(ctx context.Context, pass enginechange.Pass) error
+	Engine(ctx context.Context, bot string) (string, error)
 }
 
 // check refuses Engines whose places are none of places.
@@ -196,14 +197,21 @@ func (s *service) syncEngine(ctx context.Context, ws workspace.Workspace) {
 	}
 }
 
-// syncBody tells the Bot's status what the bodies' place says of the body beside the workspace name.
+// syncBody tells the Bot's status what the bodies' place says of the body beside the workspace name, while the
+// Bot declares the body or still runs in it.
 func (s *service) syncBody(ctx context.Context, bot Bot, uid, harness string, name workspace.Name) error {
 	writer := s.cfg.Engines.Status
 	if writer == nil {
 		return nil
 	}
 	if harness != enginechange.Body {
-		return writer.WriteBody(ctx, bot, uid, nil)
+		runs, err := s.cfg.Engines.Change.Engine(ctx, string(name))
+		if err != nil {
+			return fmt.Errorf("read the engine the Bot runs on: %w", err)
+		}
+		if runs != enginechange.Body {
+			return writer.WriteBody(ctx, bot, uid, nil)
+		}
 	}
 	held, err := s.cfg.Places[s.cfg.Engines.Bodies].Provider.Get(ctx, name)
 	if err != nil {

@@ -25,6 +25,8 @@ const bodyPlace = "agent-sandbox-body"
 
 // engineCalls keeps what a change of engine was told, and answers err.
 type engineCalls struct {
+	// runs is the engine Engine answers.
+	runs    string
 	mu      sync.Mutex
 	err     error
 	called  []enginechange.Call
@@ -80,6 +82,14 @@ func (e *engineCalls) Settle(ctx context.Context, pass enginechange.Pass) error 
 	}
 
 	return nil
+}
+
+// Engine is the engine the Bot's process runs on, as the test has it.
+func (e *engineCalls) Engine(context.Context, string) (string, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	return e.runs, nil
 }
 
 func (e *engineCalls) heard() []string {
@@ -280,7 +290,8 @@ func (w *bodyWords) WriteBody(_ context.Context, _ workspaceaccess.Bot, uid stri
 
 func TestEngine_HasThePassSayHowTheBodyOfABotOnOneIsAndTakeItBackAfter(t *testing.T) {
 	words := &bodyWords{}
-	h := newHarness(t, options{engines: &engineCalls{}, controllers: served(), bodies: words})
+	engines := &engineCalls{}
+	h := newHarness(t, options{engines: engines, controllers: served(), bodies: words})
 	declared := h.bot()
 	declared.Harness, declared.Tools = enginechange.Body, nil
 	h.declare(declared)
@@ -296,8 +307,18 @@ func TestEngine_HasThePassSayHowTheBodyOfABotOnOneIsAndTakeItBackAfter(t *testin
 	}
 	require.Eventually(t, func() bool { status, told := said(); return told && status != nil }, 5*time.Second, 5*time.Millisecond)
 
+	// The Bot declares another engine while its process still runs in the body.
+	engines.mu.Lock()
+	engines.runs = enginechange.Body
+	engines.mu.Unlock()
 	declared.Harness = harnessName
 	h.declare(declared)
+
+	require.Never(t, func() bool { status, told := said(); return told && status == nil }, 200*time.Millisecond, 5*time.Millisecond)
+
+	engines.mu.Lock()
+	engines.runs = harnessName
+	engines.mu.Unlock()
 
 	require.Eventually(t, func() bool { status, told := said(); return told && status == nil }, 5*time.Second, 5*time.Millisecond)
 }

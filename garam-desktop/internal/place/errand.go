@@ -4,8 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
-	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -13,7 +11,6 @@ import (
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
-	"k8s.io/apimachinery/pkg/api/equality"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -110,44 +107,17 @@ func (c *Client) DeclareErrand(ctx context.Context, name, of, soul, instructions
 	if err != nil {
 		return err
 	}
-	bot := errandBot(name, owners, soul, instructions, auth)
-	held, err := c.Describe(ctx, name)
-	if errors.Is(err, ErrNotFound) {
-		_, err = c.Create(ctx, OfBot(bot))
-		return err
-	}
-	if err != nil {
-		return err
-	}
-	if held.object.Annotations[annotationErrand] == "" {
-		return ErrOwnerConflict
-	}
-	if held, err = c.StopErrand(ctx, name); err != nil {
-		return err
-	}
-	if equality.Semantic.DeepEqual(held.object.Spec, bot.Spec) &&
-		maps.Equal(held.object.OldForm.Classes, bot.OldForm.Classes) &&
-		held.object.Annotations[annotationDeclared] == bot.Annotations[annotationDeclared] {
-		return nil
-	}
-	_, err = c.Replace(ctx, OfBot(bot), held.Revision)
-	return err
+	return c.declareSide(ctx, SideErrand, errandBot(name, owners, soul, instructions, auth))
 }
 
 // StopErrand stops the errand's Bot name at once, ending its task, and
 // answers it once it has stopped.
 func (c *Client) StopErrand(ctx context.Context, name string) (Described, error) {
 	bot, err := c.Describe(ctx, name)
-	if err != nil || bot.Stopped {
-		return bot, err
-	}
-	if _, err := c.Stop(ctx, name, StopNow); err != nil {
+	if err != nil {
 		return Described{}, err
 	}
-	if err := c.awaitStopped(ctx, name); err != nil {
-		return Described{}, err
-	}
-	return c.Describe(ctx, name)
+	return c.stopped(ctx, bot)
 }
 
 // idleSince reports whether an errand's Bot with annotations is stopped
@@ -170,12 +140,12 @@ func (c *Client) IdleErrandBots(ctx context.Context, before time.Time) ([]string
 		var object struct {
 			Metadata metav1.ObjectMeta `json:"metadata"`
 		}
-		name, ok := errandOf(e)
-		if !ok || json.Unmarshal(e.Object, &object) != nil {
+		side, _ := sideOf(e)
+		if side.Kind != SideErrand || json.Unmarshal(e.Object, &object) != nil {
 			continue
 		}
 		if idleSince(e.Stopped, object.Metadata.Annotations, before) {
-			names = append(names, name)
+			names = append(names, side.Name)
 		}
 	}
 	sort.Strings(names)

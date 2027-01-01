@@ -54,6 +54,9 @@ type call struct {
 	Tools []string `json:"tools"`
 	// Agent is the caller's User-Agent, which tells one engine's calls from another's.
 	Agent string `json:"agent"`
+	// Shape is the request's messages from the newest back, each as its role, the types of its blocks and
+	// the commands written in them, which a failed run is read from.
+	Shape []string `json:"shape"`
 }
 
 type fakes struct {
@@ -235,6 +238,24 @@ func asked(req request) []block {
 	return after
 }
 
+// shape says how the newest messages of req are made up, and no more of their text than the commands.
+func shape(req request) []string {
+	var out []string
+	for i := len(req.Messages) - 1; i >= 0 && len(out) < 8; i-- {
+		line := req.Messages[i].Role
+		for _, b := range blocks(req.Messages[i].Content) {
+			line += " " + b.Type
+			for _, part := range strings.Split(b.Text, command)[1:] {
+				cmd, _, _ := strings.Cut(part, "\n")
+				line += fmt.Sprintf(" [%.40s]", cmd)
+			}
+		}
+		out = append(out, line)
+	}
+
+	return out
+}
+
 // next is the model's one block for req: a call of the tool that takes a command where it is asked for one
 // to be run, what that command answered where it is given a tool's result, and a line else.
 func next(req request) (map[string]any, string) {
@@ -280,6 +301,7 @@ func (f *fakes) message(w http.ResponseWriter, r *http.Request) {
 		seen.Tools = append(seen.Tools, tool.Name)
 	}
 	f.mu.Lock()
+	seen.Shape = shape(req)
 	f.calls = append(f.calls, seen)
 	refusing := f.refusing
 	f.mu.Unlock()

@@ -243,18 +243,27 @@ The app around them is [desktop-app.md](./desktop-app.md).
   over the format in `lib/remote/`, with its rows in `sqlite/`, its
   Secret Service code in `keyring/` and garam reached by
   `internal/account/`. `NewRemoteDevices` in `internal/app/` puts it
-  together over the hub. Where remote use is off it asks garam nothing
-  and makes no key.
-  - **One build switch has the app start it,** the Go tag
-    `garam_remote`, which no release is built with:
-    `make package-build` fails where what it built holds anything of it,
-    after it found the same in a build with the tag.
-  - **Settings has a Devices screen,** only where the core answers for
-    it: `RemoteScreenService` in `internal/app/` is bound in a build
-    with the tag alone. It turns remote use on and off, adds a
-    device by a QR code or two numbers, removes one and begins a list
-    anew (`lib/design/src/settings/remote-devices.tsx`). It holds no
-    rule of its own: what may happen is the core's to say.
+  together over the hub. Where remote use is off it makes no key, and
+  asks garam only whether it offers it.
+  - **garam says who sees it**
+    ([ADR-0488](./adr/0488-a-release-holds-remote-use-garams-answer-says-who-uses-it-and-no-answer-is-a-no.md)).
+    Every Linux build holds it, and it is offered to an account for which
+    `GET /v1/me/remote` answers one: a refusal, and no answer within 10
+    seconds, is a no. A PC that has it on for who is signed in shows it
+    without asking, so that they can turn it off. The page asks once for
+    all its screens, as it opens, as who is signed in may be another and
+    every 5 minutes; a sign-in that the same person alone could have made
+    is not one. Until a yes it shows no Devices screen, nothing of
+    another PC and nothing that leads to one, and the first screen does
+    not wait for the answer. Under an account that is not offered it, the
+    app asks garam that question and opens no connection. On Windows and
+    macOS nothing of it is started and the page calls nothing of it,
+    since the app has no way there to ask for the person's password.
+  - **Settings has a Devices screen,** where it is offered. It turns
+    remote use on and off, adds a device by a QR code or two numbers,
+    removes one and begins a list anew
+    (`lib/design/src/settings/remote-devices.tsx`). It holds no rule of
+    its own: what may happen is the core's to say.
   - **A cancel takes back the step it was asked in,** until what the
     person confirmed is being signed: from then on the cancel is refused
     and the step is carried through. The screen's confirmation names the
@@ -645,8 +654,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   A newer sign-in cancels one still waiting. The access and refresh
   tokens are in the keyring alone; `hub.db` keeps only which service a
   connector was signed in to. A server that refuses the token gets
-  it refreshed once, one refresh at a time, and the call is made
-  again; where no refresh token is kept or GitHub no longer accepts
+  it refreshed once, one refresh at a time, and the listing, or a call
+  the refusal shows ran no tool, is made again; where no refresh token is kept or GitHub no longer accepts
   it, the connector needs signing in again, which its card offers, and
   signing in again keeps its identifier and the bots given it.
 - The hub lists a connector's tools (name, description and the JSON
@@ -850,8 +859,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
   with what it has: it is given no grant and no address that it was not
   given before, and what it has is taken back all the same.
   The process that holds the Linux has `linux.lock` in the bridge's
-  folder locked for as long as it may run, and a folder without that
-  file says nothing. A copy that lost its `granted` or
+  folder locked for as long as it may run, and its machine has the disk
+  that file names locked until it is gone. Off is both free, and a folder
+  without that file says nothing. A copy that lost its `granted` or
   `addresses` does not say what the Linux holds, so an app that was to
   leave a table standing empties it. A file whose name is not the app's
   is taken out of the copy alone.
@@ -1020,14 +1030,53 @@ The app around them is [desktop-app.md](./desktop-app.md).
   reads from the keyring, and hand the bot the answer; no token reaches
   the daemon, the list, the arguments or the answer by the hub's doing.
   `list_connectors` tells a bot which connectors it is given.
-- **Decided, not built: a connector of a bot asks before it sends or
-  changes anything, where its owner chose so**
+- **A connector of a bot asks before it sends or changes anything, where
+  its owner chose so**
   ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).
-  "Always allow" is the first value. The hub keeps what a server says of
-  a tool that only reads, and believes it for the services garam lists
-  alone. A call it cannot tell to be a read is kept whole, shown in the
-  Inbox and in its chat, and made by the hub itself on a press, once. One
-  that may have been sent is not sent again by itself.
+  The value is kept on the grant, "always allow" first, and only a bot
+  known to run isolated is told to ask. A read is a tool that says it
+  only reads, at a service garam lists.
+  - A call that waits is a card of kind `call` in the hub's database
+    with the connector, its address, the tool and the arguments, 64 KiB
+    at most and 20 to a bot; one nested past 32 levels, or past 256 KiB
+    written out, is refused. It is asked only from a task of the owner's
+    chat that nobody asked to stop; elsewhere the call is refused. A
+    tool's name is 128 characters at most, of letters, digits and
+    `_ . / -`. The bot goes on once the last card of its turn is
+    answered, told of every call in as much of each answer as an input
+    holds.
+  - A press is taken by the card's revision, and none is taken while the
+    call is being made. The call is kept as handed over before the server
+    is dialled, and one cut short reads as not known. It goes only to the
+    address shown, and not where the connector was added or signed in to
+    again since. It is "not sent" only where no tool call left or the
+    server's status or code says none ran; else "not known", sent again
+    only by that press. One press sends one tool call: the client answers
+    no server that asks for more, and a refused token is renewed and the
+    call made again only where no tool can have run.
+  - A call ends unanswered where the connector went, moved or was signed
+    in to again, the bot lost it, a rule blocks it, its turn was stopped
+    or 7 days passed. It begins no turn: the bot is told it was denied as
+    not answered with the next answer or the owner's next message.
+  - Arguments, answers and what a message told of them are deleted 30
+    days after the call ended; where the call stood stays. One that was
+    handed over and not heard from is never said to have been refused or
+    stopped, also where a later try was not sent.
+  - What a connector answers marks the turn as outside words.
+  - No screen sets the value, so no call waits for a press yet. A bot's
+    page lists the connectors it has, with the sign-in one needs or, for
+    a bot that runs without isolation, with that it uses it without
+    asking; one an organization blocks says that in place of the rest; the
+    owner's others are added from there. The arguments are
+    kept with each name once and sent as kept, and the card draws each
+    with a mark for every character that is invisible or turns text. The
+    card is one part of `lib/design/src/chat/card/`, which the chat and
+    the Inbox draw; it has the buttons of its state alone, none of which
+    changes the value. A card an organization keeps is not drawn yet, and
+    no other device is told of one. Under an organization bot's answer,
+    on its card, which the Inbox opens too, stands "Content from" with each
+    service the platform names for it, as its logo where the app has one
+    and its name elsewhere; only an `https` address is a link.
 - **A bot asks its owner with one tool, `ask_in_chat`**
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
   `internal/ask/` keeps each question as a card in the hub's database.

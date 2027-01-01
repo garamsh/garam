@@ -220,7 +220,14 @@ func (s *service) readSteps(ctx context.Context, task Task) error {
 // task that waits is not given while it is stopped. A stop the daemon
 // cannot be asked now is kept and sent once it can; one the daemon
 // refuses is not kept.
-func (s *service) StopWork(ctx context.Context, id string) error {
+func (s *service) StopWork(ctx context.Context, id string) (err error) {
+	// Told after the bot's delivery is let go, since whoever is told may
+	// decide on messages.
+	defer func() {
+		if err == nil && s.stopped != nil {
+			err = s.stopped(ctx, id)
+		}
+	}()
 	task, err := s.repository.Task(ctx, id)
 	if err != nil {
 		return err

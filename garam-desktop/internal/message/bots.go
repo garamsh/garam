@@ -21,6 +21,17 @@ type Given struct {
 	SandboxOnly bool
 }
 
+// Kept is a record of a conversation that stays at the PC's daemon.
+type Kept struct {
+	// By is the engine that keeps it, empty where nothing is left.
+	By string
+	// Missing names the program the PC lacks to remove it, empty where
+	// that is not why it stays.
+	Missing string
+	// Retries says that the daemon goes on trying to remove it.
+	Retries bool
+}
+
 // Bots is the bots' tasks at the daemon.
 type Bots interface {
 	// Fits says whether one Give carries content.
@@ -45,7 +56,7 @@ type Bots interface {
 	// turn of, whole, stopping one that runs, and answers the engine that
 	// keeps a record it cannot remove, empty where none does. A bot the
 	// daemon does not hold has nothing left.
-	Forget(ctx context.Context, bot string, ids []string) (string, error)
+	Forget(ctx context.Context, bot string, ids []string) (Kept, error)
 	// Steps answers what changed of the task id's steps after the
 	// revision after, or ErrGone or ErrUnreachable. A daemon that keeps
 	// no steps answers none at that revision. The read has the task's

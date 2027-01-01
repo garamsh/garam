@@ -17,7 +17,6 @@ const ROWS = {
   secrets: ["connectors", "prefs.secrets"],
   updates: ["computer", "prefs.updates"],
   daemon: ["computer", "prefs.daemon"],
-  developer: ["computer", "prefs.developer"],
   workspace: ["computer", "prefs.workspace"],
   "stop-switch": ["automations", "prefs.stopSwitch"],
   automations: ["automations", "prefs.automations"],

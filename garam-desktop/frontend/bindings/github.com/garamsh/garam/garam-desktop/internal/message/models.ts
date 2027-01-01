@@ -81,6 +81,21 @@ export enum Choice {
 };
 
 /**
+ * ContentSource is a service whose content stands in what a bot said or
+ * asks, and which asks to be named there (ADR-0483).
+ */
+export interface ContentSource {
+    "name": string;
+
+    /**
+     * URL is what the name leads to, and Mark the key of the service's
+     * logo.
+     */
+    "url": string;
+    "mark": string;
+}
+
+/**
  * Conversation is the chat a participant has with another: who that
  * is, the last message either sent, and how many of the other's the
  * participant has not read.
@@ -115,6 +130,17 @@ export interface Deletion {
      * the PC's daemon cannot remove, empty where nothing is left.
      */
     "keptBy": string;
+
+    /**
+     * Missing names the program this PC lacks to remove that record, empty
+     * where that is not why it stays.
+     */
+    "missing": string;
+
+    /**
+     * Retries says that the PC goes on trying to remove that record.
+     */
+    "retries": boolean;
 
     /**
      * BotRemoved says a bot of the conversation is gone from the PC's
@@ -160,6 +186,12 @@ export interface Entry {
      * other. A message the hub keeps has none: its chat is read whole.
      */
     "quoted"?: Quoted | null;
+
+    /**
+     * ContentFrom is filled by a platform's chat alone, from its own
+     * record of the bot's calls.
+     */
+    "contentFrom"?: ContentSource[] | null;
     "state": State;
 
     /**
@@ -387,6 +419,12 @@ export interface Mail {
      * other. A message the hub keeps has none: its chat is read whole.
      */
     "quoted"?: Quoted | null;
+
+    /**
+     * ContentFrom is filled by a platform's chat alone, from its own
+     * record of the bot's calls.
+     */
+    "contentFrom"?: ContentSource[] | null;
     "state": State;
 
     /**
@@ -462,6 +500,12 @@ export interface Message {
      * other. A message the hub keeps has none: its chat is read whole.
      */
     "quoted"?: Quoted | null;
+
+    /**
+     * ContentFrom is filled by a platform's chat alone, from its own
+     * record of the bot's calls.
+     */
+    "contentFrom"?: ContentSource[] | null;
     "state": State;
 
     /**

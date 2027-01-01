@@ -153,6 +153,7 @@ class ChatPages {
       for (final MapEntry(key: id, value: item) in items) ...[
         _entry(id, item),
         if (item['work'] case final Json work) ?_line(work),
+        if (item['sendWaits'] == true) SendLine('send $id'),
       ],
     ];
   }

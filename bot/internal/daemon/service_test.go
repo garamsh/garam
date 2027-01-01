@@ -191,10 +191,6 @@ func TestNewServiceRefusesAPlaceItCannotName(t *testing.T) {
 	assert.Equal(t, v1alpha1.PlacePC, svc.Place().Kind)
 }
 
-func TestPlace_AnswersDeveloperModeAsTheDaemonWasStarted(t *testing.T) {
-	assert.False(t, newFixture(t).start(t).Place().DeveloperMode, "off unless the daemon was started in it (PLACE-2)")
-
-	f := newFixture(t)
-	f.opts.UnsandboxedProvider = "host-sandbox"
-	assert.True(t, f.start(t).Place().DeveloperMode)
+func TestPlace_AnswersNoDeveloperModeWhereNoBotRunsWithoutASandbox(t *testing.T) {
+	assert.False(t, newFixture(t).start(t).Place().DeveloperMode)
 }

@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { ContentFrom } from "@garam/design/chat/content-from";
 import { quoteOf } from "@garam/design/chat/quote";
 import { type ChatLine, ChatTranscript } from "@garam/design/chat/transcript";
 import { Button } from "@garam/design/ui/button";
@@ -10,6 +12,7 @@ import { Disclosure } from "../components/Disclosure";
 import type { Entry } from "../core/hub";
 import { useFormat, useT } from "../i18n";
 import { Markdown, plainText } from "../components/Markdown";
+import { LinkOpener } from "../lib/linkOpener";
 import type { Word } from "../messages.en";
 import type { Names } from "../lib/names";
 import { dayClock } from "../lib/dayClock";
@@ -124,6 +127,7 @@ export function Transcript({
   changeKey?: () => void;
 }) {
   const t = useT();
+  const openLink = useContext(LinkOpener);
   const format = useFormat();
   const today = new Date().toDateString();
   const byId = new Map(all.map((entry) => [entry.id, entry]));
@@ -225,6 +229,15 @@ export function Transcript({
           >
             {entry.outside}
           </Disclosure>
+        </div>
+      ) : entry.contentFrom ? (
+        <div className="flex flex-col gap-1.5">
+          <Markdown text={entry.body} />
+          <ContentFrom
+            sources={entry.contentFrom}
+            label={t("card.from")}
+            open={openLink}
+          />
         </div>
       ) : (
         <Markdown text={entry.body} />

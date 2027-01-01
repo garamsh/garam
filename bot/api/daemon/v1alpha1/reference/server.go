@@ -87,6 +87,8 @@ type Server struct {
 	logins        map[string]*login
 	// botSlots hold the session of each Bot's workspace sign-in, by Bot (LOGIN-11).
 	botSlots map[string]*login
+	// botChanges is the record of changes of Bot objects, oldest first, which a restart keeps (CHG-1).
+	botChanges []v1alpha1.BotChange
 	// accounts are the accounts of AccountHarness, in the place's order (ACCT-1).
 	accounts []v1alpha1.Account
 	// switching is whether a Bot goes on with another account at a limit (ACCT-11).
@@ -286,6 +288,7 @@ func (s *Server) handler(admitted []int, owners []int) http.Handler {
 	route(p+"/logins/{harness}/session/code", map[string]http.HandlerFunc{http.MethodPost: ownerOnly(owners, s.answerCode)})
 	route(p+"/accounts/{harness}", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.listAccounts)})
 	route(p+"/accounts/{harness}/changes", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.listLoginChanges)})
+	route(p+"/bot-changes", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.listBotChanges)})
 	route(p+"/accounts/{harness}/records", map[string]http.HandlerFunc{http.MethodGet: ownerOnly(owners, s.listLeftRecords)})
 	route(p+"/accounts/{harness}/order", map[string]http.HandlerFunc{http.MethodPut: ownerOnly(owners, s.putAccountOrder)})
 	route(p+"/accounts/{harness}/in-use", map[string]http.HandlerFunc{http.MethodPut: ownerOnly(owners, s.putAccountInUse)})
@@ -611,6 +614,9 @@ func (s *Server) putObject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	o.origin = v1alpha1.OriginAPI
+	if kind == v1alpha1.KindBot {
+		s.recordPutLocked(r, old, o)
+	}
 	s.store(o)
 	status := http.StatusOK
 	if !present {
@@ -660,6 +666,7 @@ func (s *Server) deleteObject(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		s.pruneToolsLocked(name)
+		s.recordLocked(r, v1alpha1.BotChange{Bot: name, Change: v1alpha1.BotChangeDeleted, Owner: o.owner})
 	}
 	s.changed(v1alpha1.ChangeObject, kind+"/"+name)
 	w.WriteHeader(http.StatusNoContent)

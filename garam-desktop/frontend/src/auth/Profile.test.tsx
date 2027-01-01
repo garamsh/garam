@@ -252,11 +252,11 @@ test("a failure to sign one device out does not leave the others signed in, and 
   expect(revokeSession.mock.calls).toEqual([["laptop"], ["web"]]);
 });
 
-test("a build with remote use says before signing out here that the phone is to be connected again", async () => {
-  for (const built of [true, false]) {
+test("an account remote use is offered to is told, before signing out here that the phone is to be connected again", async () => {
+  for (const offered of [true, false]) {
     show({
       sessions: async () => [session("here", { current: true })],
-      remote: { built: async () => built } as unknown as Core["remote"],
+      remote: { offered: async () => offered } as unknown as Core["remote"],
     });
     await act(async () => {});
 
@@ -267,7 +267,7 @@ test("a build with remote use says before signing out here that the phone is to 
     expect(
       within(screen.getByRole("alertdialog")).queryByText(/your phone/) !==
         null,
-    ).toBe(built);
+    ).toBe(offered);
     cleanup();
   }
 });

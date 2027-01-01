@@ -24,6 +24,8 @@ export const coworkKo: Record<keyof typeof coworkEn, string> = {
   "cowork.trash": "휴지통",
   "cowork.home": "최근",
   "cowork.files": "파일",
+  "cowork.sharedWithMe": "공유받은 페이지",
+  "cowork.sharedUnread": "공유받은 페이지를 불러오지 못했습니다: {reason}",
   "cowork.noFiles": "아직 파일이 없습니다",
   "cowork.mySchedule": "내 일정",
   "cowork.myTodos": "내 할 일",

@@ -10,6 +10,11 @@ other way round
 
 Documentation lives in [`docs/`](./docs/).
 
+The MIT license in [`skills/roles/LICENSE`](./skills/roles/LICENSE)
+applies to the texts in `skills/roles/` alone. The rest of what garam
+wrote here, code and documents, carries no license, and what others made
+keeps its own license.
+
 - [docs/README.md](./docs/README.md) — start here
 - [docs/architecture/overview.md](./docs/architecture/overview.md) —
   what garam is and is not

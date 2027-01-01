@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	mathrand "math/rand/v2"
 	"net/http"
 	"slices"
 	"sync/atomic"
@@ -18,16 +19,23 @@ import (
 // again beside the next work, and before the next run begins.
 const endWayLimit = 5 * time.Second
 
+// reopenSpread is within how long the Bots of a connector that started again ask it for their ways, each at a
+// moment of its own.
+const reopenSpread = 5 * time.Second
+
 // way is the way of the run in hand: the tokens of the tools the place marks so are of it alone, and
 // are taken no more once it has ended (interface 7's WAY-1, WAY-2).
 type way struct {
 	// turn holds one element while a token file of such a tool is written and while a way is opened or
-	// ended, so that no run is left with another's token. The rest but over is its holder's (takeWay).
+	// ended, so that no run is left with another's token. The rest but over and lost is its holder's (takeWay).
 	turn chan struct{}
 	// over is set where the run in hand has ended, and taken by the next holder of turn.
 	over atomic.Bool
-	// run is the run in hand, empty between runs.
-	run string
+	// lost is set where the connector may hold the way no more, and taken by keepWay.
+	lost atomic.Bool
+	// task is the task of the run in hand, empty between runs, and run garam's name of the run, empty
+	// where garam gave none.
+	task, run string
 	// name is the open way's, empty while none is. It is set before the way is asked for, so that one
 	// whose answer was lost is ended too.
 	name string
@@ -60,14 +68,14 @@ func (w *Workspace) takeWay(ctx context.Context) (func(), error) {
 		return nil, ctx.Err()
 	}
 	if w.way.over.Swap(false) {
-		w.way.run, w.way.owed = "", true
+		w.way.task, w.way.run, w.way.owed = "", "", true
 	}
 
 	return func() { <-w.way.turn }, nil
 }
 
 // BeginRun implements AdapterPlace.
-func (w *Workspace) BeginRun(ctx context.Context, run string, ends bool) error {
+func (w *Workspace) BeginRun(ctx context.Context, task, run string, ends bool) error {
 	done, err := w.takeWay(ctx)
 	if err != nil {
 		return err
@@ -78,10 +86,10 @@ func (w *Workspace) BeginRun(ctx context.Context, run string, ends bool) error {
 		return w.loosen(ctx, space)
 	}
 	w.way.loose = false
-	if w.way.run == run && w.way.written {
+	if w.way.task == task && w.way.run == run && w.way.written {
 		return nil
 	}
-	w.way.run, w.way.written = run, false
+	w.way.task, w.way.run, w.way.written = task, run, false
 
 	return w.followAnew(ctx, space)
 }
@@ -102,11 +110,18 @@ func (w *Workspace) EndRun(ctx context.Context) {
 	}
 }
 
+// Redialled implements AdapterPlace: the open way's tokens are asked for again soon, which opens it anew at a
+// connector that started again and keeps it open at any other.
+func (w *Workspace) Redialled() {
+	w.way.lost.Store(true)
+	w.wakeWay()
+}
+
 // endOver ends the way where no run is in hand, and after a run that a process before this one may have
 // given, that one's. Its caller holds turn.
 func (w *Workspace) endOver(ctx context.Context) error {
 	space, _ := w.Session()
-	if w.way.run != "" || w.way.name == "" && (w.way.cleared || !w.way.owed || len(wayTools(space)) == 0) {
+	if w.way.task != "" || w.way.name == "" && (w.way.cleared || !w.way.owed || len(wayTools(space)) == 0) {
 		return nil
 	}
 
@@ -142,7 +157,14 @@ func (w *Workspace) openWay(ctx context.Context, space access.Workspace) error {
 
 // renewWay writes the open way's tokens anew. Its caller holds turn.
 func (w *Workspace) renewWay(ctx context.Context, space access.Workspace) error {
-	answer, _, err := w.call(ctx, http.MethodPut, access.WaysSuffix+"/"+w.way.name, nil)
+	var body []byte
+	if w.way.run != "" {
+		var err error
+		if body, err = json.Marshal(access.WayRequest{Run: w.way.run}); err != nil {
+			return err
+		}
+	}
+	answer, _, err := w.call(ctx, http.MethodPut, access.WaysSuffix+"/"+w.way.name, body)
 	if err != nil {
 		return err
 	}
@@ -240,7 +262,7 @@ func (w *Workspace) keepWay(ctx context.Context, report func(error)) {
 			}
 			continue
 		}
-		if _, err := w.sleepUntil(ctx, wait, w.way.changed); err != nil {
+		if _, err := sleepUntil(ctx, w.cfg.Sleep, wait, w.way.changed); err != nil {
 			return
 		}
 	}
@@ -254,11 +276,15 @@ func (w *Workspace) wayTurn(ctx context.Context) (time.Duration, error) {
 		return 0, err
 	}
 	defer done()
-	if w.way.run == "" {
+	if w.way.task == "" {
 		return 0, w.endOver(ctx)
 	}
+	lost := w.way.lost.Swap(false)
 	if w.way.name == "" {
 		return 0, nil
+	}
+	if soon := w.cfg.Now().Add(mathrand.N(reopenSpread)); lost && soon.Before(w.way.due) {
+		w.way.due = soon
 	}
 	if !w.way.written || !w.cfg.Now().Before(w.way.due) {
 		space, _ := w.Session()
@@ -277,7 +303,7 @@ func (w *Workspace) wayTurn(ctx context.Context) (time.Duration, error) {
 // followWay writes the tokens of the run in hand's way with the session's, opening one where the place
 // serves a tool of a way since the run began. Its caller holds turn.
 func (w *Workspace) followWay(ctx context.Context, space access.Workspace) error {
-	if w.way.loose || w.way.run == "" {
+	if w.way.loose || w.way.task == "" {
 		return nil
 	}
 	if w.way.written && len(wayTools(space)) > 0 {

@@ -53,8 +53,8 @@ func (r *Repository) Add(ctx context.Context, row ask.Row, withdraw bool) error 
 	err = r.write(ctx, func(tx *sql.Tx) error {
 		if withdraw {
 			if _, err := tx.ExecContext(ctx,
-				"UPDATE cards SET state = ? WHERE bot = ? AND state = ? AND kind <> ?",
-				card.StateWithdrawn, row.Bot, card.StateOpen, card.KindSend); err != nil {
+				"UPDATE cards SET state = ? WHERE bot = ? AND state = ? AND kind NOT IN (?, ?)",
+				card.StateWithdrawn, row.Bot, card.StateOpen, card.KindSend, card.KindCall); err != nil {
 				return err
 			}
 		}
@@ -73,12 +73,16 @@ func (r *Repository) Add(ctx context.Context, row ask.Row, withdraw bool) error 
 func scan(row interface{ Scan(...any) error }) (ask.Row, error) {
 	var r ask.Row
 	var choices, facts, answer string
-	var askedAt int64
+	var askedAt, endedAt int64
 	if err := row.Scan(&r.ID, &r.Bot, &r.Task, &r.Kind, &r.Message, &choices, &facts, &r.Effect,
-		&r.Revision, &r.State, &answer, &r.RefKind, &r.Ref, &r.Told, &askedAt, &r.Gone, &r.Unsent, &r.Device, &r.Press); err != nil {
+		&r.Revision, &r.State, &answer, &r.RefKind, &r.Ref, &r.Told, &askedAt, &r.Gone, &r.Unsent, &r.Device, &r.Press, &endedAt); err != nil {
 		return ask.Row{}, err
 	}
 	r.AskedAt = time.UnixMilli(askedAt).UTC()
+	if endedAt != 0 {
+		ended := time.UnixMilli(endedAt).UTC()
+		r.EndedAt = &ended
+	}
 	if err := errors.Join(json.Unmarshal([]byte(choices), &r.Choices), json.Unmarshal([]byte(facts), &r.Facts)); err != nil {
 		return ask.Row{}, err
 	}
@@ -92,7 +96,7 @@ func scan(row interface{ Scan(...any) error }) (ask.Row, error) {
 
 // Get implements ask.Repository.
 func (r *Repository) Get(ctx context.Context, id string) (ask.Row, error) {
-	row, err := scan(r.db.QueryRowContext(ctx, "SELECT "+columns+" FROM cards WHERE id = ?", id))
+	row, err := scan(r.db.QueryRowContext(ctx, "SELECT "+columns+", ended_at FROM cards WHERE id = ?", id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return ask.Row{}, ask.ErrUnknown
 	}
@@ -104,7 +108,7 @@ func (r *Repository) Get(ctx context.Context, id string) (ask.Row, error) {
 
 func (r *Repository) list(ctx context.Context, where string, args ...any) (all []ask.Row, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+columns+" FROM cards WHERE "+where+" ORDER BY asked_at, rowid", args...)
+		"SELECT "+columns+", ended_at FROM cards WHERE "+where+" ORDER BY asked_at, rowid", args...)
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the cards")
 	}
@@ -145,9 +149,9 @@ func (r *Repository) Change(ctx context.Context, row ask.Row) error {
 }
 
 // Withdraw implements ask.Repository.
-func (r *Repository) Withdraw(ctx context.Context, id string) error {
-	if _, err := r.db.ExecContext(ctx, "UPDATE cards SET state = ?, gone = 1 WHERE id = ? AND state = ?",
-		card.StateWithdrawn, id, card.StateOpen); err != nil {
+func (r *Repository) Withdraw(ctx context.Context, id string, at time.Time) error {
+	if _, err := r.db.ExecContext(ctx, "UPDATE cards SET state = ?, gone = 1, ended_at = ? WHERE id = ? AND state = ?",
+		card.StateWithdrawn, at.UnixMilli(), id, card.StateOpen); err != nil {
 		return errorx.Wrap(err, "withdraw the card")
 	}
 	return nil
@@ -179,6 +183,53 @@ func (r *Repository) Deferred(ctx context.Context) ([]ask.Row, error) {
 func (r *Repository) Drop(ctx context.Context, id string) error {
 	if _, err := r.db.ExecContext(ctx, "DELETE FROM cards WHERE id = ?", id); err != nil {
 		return errorx.Wrap(err, "drop the card")
+	}
+	return nil
+}
+
+// Purge implements ask.Repository.
+func (r *Repository) Purge(ctx context.Context, before time.Time) error {
+	// A card ended when it was withdrawn or answered.
+	const ended = "kind = ? AND state <> 'open' AND " +
+		"COALESCE(NULLIF(ended_at, 0), NULLIF(answered_at, 0), asked_at) < ?"
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		// What the service answered is in the message that told the bot,
+		// and in a copy of it sent again.
+		if _, err := tx.ExecContext(ctx,
+			"UPDATE messages SET card_note = '' WHERE card_note <> '' AND card_note IN "+
+				"(SELECT card_note FROM messages WHERE id IN (SELECT told_in FROM cards WHERE "+ended+"))",
+			card.KindCall, before.UnixMilli()); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx,
+			// Where the call stood, and any doubt of it, stay: its card still says whether it
+			// is known to have been done.
+			"UPDATE cards SET effect = '{}', told = 1, facts = (SELECT json_group_array(json(value)) "+
+				"FROM json_each(cards.facts) WHERE json_extract(value, '$.Name') IN ('state', 'doubt')) "+
+				"WHERE effect <> '{}' AND "+ended,
+			card.KindCall, before.UnixMilli())
+		return err
+	})
+	if err != nil {
+		return errorx.Wrap(err, "delete the old calls")
+	}
+	return nil
+}
+
+// Told implements ask.Repository.
+func (r *Repository) Told(ctx context.Context, ids []string, message string) error {
+	err := r.write(ctx, func(tx *sql.Tx) error { return told(ctx, tx, ids, message) })
+	if err != nil {
+		return errorx.Wrap(err, "record what the bot was told")
+	}
+	return nil
+}
+
+func told(ctx context.Context, tx *sql.Tx, ids []string, message string) error {
+	for _, id := range ids {
+		if _, err := tx.ExecContext(ctx, "UPDATE cards SET told = 1, told_in = ? WHERE id = ?", message, id); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -252,13 +303,11 @@ func apply(ctx context.Context, tx *sql.Tx, w ask.Writes) error {
 			return err
 		}
 	}
-	for _, id := range w.Told {
-		if err := exec("UPDATE cards SET told = 1 WHERE id = ?", id); err != nil {
-			return err
-		}
-	}
 	if w.Message == nil {
-		return nil
+		return told(ctx, tx, w.Told, "")
+	}
+	if err := told(ctx, tx, w.Told, w.Message.ID); err != nil {
+		return err
 	}
 	return messagesqlite.AddIn(ctx, tx, *w.Message, w.Bot)
 }

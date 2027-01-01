@@ -6,6 +6,7 @@ import {
   type Core,
   type Engine,
   SignInKind,
+  SwitchOutcome,
 } from "../core/place";
 
 // The place's own Bot on Claude Code, for a test to override.
@@ -107,7 +108,21 @@ export const stubSettings: Pick<
   | "setModel"
   | "changePending"
   | "cancelChange"
+  | "previewIsolationOff"
+  | "turnIsolationOff"
+  | "turnIsolationOn"
+  | "turnIsolationOffAll"
+  | "earlierMode"
+  | "endEarlierMode"
+  | "dropOwnLogin"
 > = {
+  previewIsolationOff: async () => ({ outcome: SwitchOutcome.SwitchReady }),
+  turnIsolationOff: async () => ({ outcome: SwitchOutcome.Switched }),
+  turnIsolationOn: async () => ({ outcome: SwitchOutcome.Switched }),
+  turnIsolationOffAll: async () => ({ outcome: SwitchOutcome.Switched }),
+  earlierMode: async () => false,
+  endEarlierMode: async () => ({ outcome: SwitchOutcome.Switched }),
+  dropOwnLogin: async () => {},
   changePending: async () => false,
   cancelChange: async () => {},
   engines: async () => catalog,

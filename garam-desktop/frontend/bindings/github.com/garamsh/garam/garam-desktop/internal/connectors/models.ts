@@ -22,6 +22,18 @@ export interface Connector {
      */
     "provider": string;
     "bots": string[] | null;
+
+    /**
+     * Asking are the bots of Bots that ask before a call that is no
+     * certain read: "always ask" (ADR-0483).
+     */
+    "asking"?: string[] | null;
+
+    /**
+     * Blocked are the bots of Bots whose calls of it are refused though
+     * they were given it: an organization's doing.
+     */
+    "blocked"?: string[] | null;
 }
 
 /**
@@ -117,4 +129,11 @@ export interface Tool {
      * Schema is the JSON Schema of the call's arguments, an object.
      */
     "schema": json$0.RawMessage;
+
+    /**
+     * ReadOnly is a tool its server says only reads. It is kept for
+     * the services of garam's own list alone: a server added by its
+     * address is not believed.
+     */
+    "readOnly"?: boolean;
 }

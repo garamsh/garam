@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "실패한 빌드 고치기"
+  en: "Fix a failed build"
+summary:
+  ko: "기록을 읽고 까닭을 찾아 고칩니다"
+  en: "Reads the log, finds the cause and fixes it"
+categories: [development]
+author: garam
+repository: https://github.com/garamsh/garam
+path: skills/roles/engineering-build
+commit: 052e1a8968e2bfb1515ced6af45b1d9c569ff281
+license: MIT
+left: 0

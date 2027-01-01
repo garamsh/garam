@@ -98,14 +98,14 @@ func storesSuccessorBeforeSending(t *testing.T) {
 	h := newHarness(t)
 	client := h.rotating(t)
 	h.connected()
-	var killedAt time.Time
+	killed := make(chan time.Time, 1)
 	h.setIntercept(once(keysPath, func(w http.ResponseWriter, _ *http.Request, _ http.Handler) {
 		client.kill()
-		killedAt = time.Now()
+		killed <- time.Now()
 		drop(w)
 	}))
 	rotation := h.firstRotation(t)
-	require.Eventually(t, client.exited, eventually, tick, "setup: the client was killed mid-rotation")
+	killedAt := await(t, killed, "setup: the client was killed mid-rotation")
 
 	client.restart()
 
@@ -121,13 +121,13 @@ func signsWithSuccessorAfterAnswer(t *testing.T) {
 	h := newHarness(t)
 	h.rotating(t)
 	h.connected()
-	var answeredAt time.Time
+	answered := make(chan time.Time, 1)
 	h.setIntercept(once(keysPath, func(w http.ResponseWriter, r *http.Request, next http.Handler) {
 		next.ServeHTTP(w, r)
-		answeredAt = time.Now()
+		answered <- time.Now()
 	}))
 	rotation := h.firstRotation(t)
-	require.Eventually(t, func() bool { return !answeredAt.IsZero() }, eventually, tick)
+	answeredAt := await(t, answered, "setup: the rotation was answered")
 	h.setIntercept(once(declarationsPath, func(w http.ResponseWriter, _ *http.Request, _ http.Handler) {
 		answer(w, http.StatusUnauthorized, "unauthorized")
 	}))

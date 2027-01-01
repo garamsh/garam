@@ -3,7 +3,7 @@
 # build's target platform still selects each base.
 # Dependabot moves both lines (`.github/dependabot.yml`, the `/build` entry), rewriting
 # tag and digest together.
-# go.mod's go directive is 1.27.4 (the api module it requires is), so the builder is that release.
+# go.mod's go directive is 1.27.5 (the api module it requires is), so the builder is that release.
 FROM mirror.gcr.io/library/golang:1.27.5-alpine3.24@sha256:73ccbb50bd7aee45389a12248d61e76f144a841429551fd6208201b535b09868 AS builder
 ARG TARGETOS
 ARG TARGETARCH

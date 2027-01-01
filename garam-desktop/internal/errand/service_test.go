@@ -32,6 +32,8 @@ type garam struct {
 	// conversation and fresh are what the next take is answered.
 	conversation int
 	fresh        bool
+	// clean is what each take said.
+	clean []bool
 	closed       map[string]time.Time
 	asked        *errand.Asked
 	// down fails every call named in it.
@@ -101,12 +103,13 @@ func (g *garam) ClosedAt(_ context.Context, id string) (time.Time, error) {
 	return g.closed[id], nil
 }
 
-func (g *garam) Take(_ context.Context, e errand.Errand) (errand.Taken, error) {
+func (g *garam) Take(_ context.Context, e errand.Errand, clean bool) (errand.Taken, error) {
 	if err := g.call("take", "take "+e.ID); err != nil {
 		return errand.Taken{}, err
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	g.clean = append(g.clean, clean)
 	held := g.errands[e.ID]
 	held.Run++
 	held.State = errand.StateWorking
@@ -767,6 +770,37 @@ func TestRun_TheConversationGoesOnInItsBotAndAnotherBeginsInANewOne(t *testing.T
 		again("e4", func() { g.fresh, g.conversation = false, 9 })
 		assert.Equal(t, map[string]bool{"errand-4": true}, p.bots)
 		assert.Len(t, m.kept, 1)
+	})
+}
+
+func TestRun_SaysThatNoOutsideWordsAreInARunOnlyWhereItKnows(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g, p, m := newGaram(waiting()), newPlace(), newMemory()
+		r := drive(t, g, p, m, finish)
+		defer r.stop()
+		again := func(id string, change func()) {
+			e := waiting()
+			e.ID = id
+			g.set(func() { g.errands[id] = &e; change() })
+			r.Touch()
+			after(time.Minute)
+		}
+		after(time.Minute)
+		again("e2", func() {})
+		assert.Equal(t, []bool{true, true}, g.clean, "nothing kept, and then a Bot that is known to hold none")
+
+		// A release before this wrote nothing of what its Bot holds.
+		for name, w := range m.kept {
+			w.Clean = false
+			m.kept[name] = w
+		}
+		again("e3", func() {})
+		again("e4", func() {})
+		assert.Equal(t, []bool{true, true, false, false}, g.clean, "the conversation that goes on stays unknown")
+
+		again("e5", func() { g.fresh = true })
+		again("e6", func() { g.fresh = false })
+		assert.Equal(t, []bool{true, true, false, false, false, true}, g.clean, "a new Bot holds nothing of the one before")
 	})
 }
 

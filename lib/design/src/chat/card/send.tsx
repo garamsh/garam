@@ -99,6 +99,9 @@ export function SendPart({ card, port, busy, press }: PartProps) {
     );
   return (
     <div className={cn(cardBox, "flex w-full max-w-138 flex-col gap-2 py-3")}>
+      {invisible && (
+        <p className="text-xs font-semibold">{port.say("card.send.hidden")}</p>
+      )}
       <p id={`${id}to`} className="text-xs text-muted-foreground">
         {to ? (
           <>
@@ -188,9 +191,6 @@ export function SendPart({ card, port, busy, press }: PartProps) {
         <p className="text-xs text-muted-foreground">
           {port.say("card.send.unshown")}
         </p>
-      )}
-      {invisible && (
-        <p className="text-xs font-semibold">{port.say("card.send.hidden")}</p>
       )}
       <div className="flex flex-wrap gap-2 pt-1">
         {button("allow_once", "card.send", "default", true)}

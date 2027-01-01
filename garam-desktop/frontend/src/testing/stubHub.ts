@@ -141,6 +141,7 @@ export const stubHub: HubCore = {
   siteTold: async () => {
     throw new Error("no hub");
   },
+  runningVersion: async () => "",
   checkUpdate: async () => ({
     current: "0.1.0",
     currentDate: "0001-01-01T00:00:00Z",

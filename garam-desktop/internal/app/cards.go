@@ -322,7 +322,8 @@ func (w cardWorld) Answer(ctx context.Context, id, question, pick, words string)
 	if w.tasks.Store == nil {
 		return card.ErrChanged
 	}
-	err := w.tasks.Reply(ctx, id, question, pick, words)
+	// The card's message tells the bot, so the answer does not wake it too.
+	err := w.tasks.Reply(bottool.ByCard(ctx), id, question, pick, words)
 	if errors.Is(err, personaltask.ErrUnknownQuestion) {
 		return card.ErrChanged
 	}

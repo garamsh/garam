@@ -242,6 +242,12 @@ type Repository interface {
 	// AddTaskEvent keeps a task's event, and SeenTask drops those of
 	// the page that wait to wake bot.
 	AddTaskEvent(ctx context.Context, e WakeEvent) error
+	// AddOwnerEvent keeps e, what the owner's act reaches its bot by,
+	// and that the act was told of, both or neither. An act told of
+	// before adds nothing, and told adds no event.
+	AddOwnerEvent(ctx context.Context, e WakeEvent, act string, told bool) error
+	// ActsSince answers since when the owner's acts are told of.
+	ActsSince(ctx context.Context) (time.Time, error)
 	SeenTask(ctx context.Context, bot, page string, upTo int64) error
 	// LastWakeEvent answers the newest event kept, 0 for none.
 	LastWakeEvent(ctx context.Context) (int64, error)

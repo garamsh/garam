@@ -269,7 +269,14 @@ func main() {
 		app.WithWaiting(app.OwnerWaiting{Asked: chats, Sites: hub.Addresses, People: hub.Participants,
 			Seats: registeredBots}),
 		app.WithAnnouncements(signedIn), app.WithPageNotices(hub.Tasks))
-	moving.Then(myInbox.Settle)
+	moving.Then(func(ctx context.Context, made []string) error {
+		// What the owner did on a task as the app died wakes its bot now.
+		var woke error
+		if hub.TaskWakes != nil {
+			woke = hub.TaskWakes.Sweep(ctx)
+		}
+		return errors.Join(myInbox.Settle(ctx, made), woke)
+	})
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
 		disk.OpenMenus(disk.MenusPath(cowork.Location())), hub.Messages),
 		func(ctx context.Context) error {

@@ -8,6 +8,9 @@ export const linuxEn = {
     "Bots work in a separate space, away from your files on this PC.",
   "linux.bodyRoom": "You need at least {need} free on your disk.",
   "linux.start": "Set up",
+  "linux.here": "Get this PC ready for bots too",
+  "linux.hereAbout":
+    "Bots work in a separate space, away from your files on this PC. You download {size}, once.",
   "linux.doing": "Getting ready for bots",
   "linux.got": "{done} of {all}",
   "linux.stop": "Stop",
@@ -23,7 +26,7 @@ export const linuxEn = {
     "The separate space your bots work in didn’t start. Try again.",
   "linux.appTooOld": "Update garam, then try again.",
   "linux.notEnded":
-    "The bots' separated space did not stop. Access you took back may still be used. Trying again.",
+    "Your bots’ separate space didn’t stop. Access you took back may still be used. Trying again.",
   "linux.row": "Separate space your bots work in",
   "linux.rowGet": "You download {size}, once.",
   "linux.rowReady": "Ready, {size}",

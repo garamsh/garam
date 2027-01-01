@@ -56,8 +56,10 @@ export function BotsContent({
       ) : (
         <Unsupported {...again} daemonOlder={blocked.daemonOlder} />
       );
-    // As far from the window's edge as the list of bots stands.
-    return botsApart ? screen : <div className="px-4 md:px-10">{screen}</div>;
+    // As far from the window's edge as the list of bots stands, but for
+    // the preparing screen, which has its own.
+    const prepares = botsApart && core.linux && blocked.state === "down";
+    return prepares ? screen : <div className="px-4 md:px-10">{screen}</div>;
   }
   if (!read) {
     if (!failure) return <Loading />;

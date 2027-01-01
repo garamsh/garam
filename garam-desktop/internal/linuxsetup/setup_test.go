@@ -590,6 +590,22 @@ func TestRemoveAll_SaysWhatItLeftAndGoesOnFromAStart(t *testing.T) {
 	assert.False(t, next.Files.removing())
 }
 
+// A full disk may not even take the mark that a removal began.
+func TestRemoveAll_SaysThatNothingCouldBeBegun(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes to a folder that none may write")
+	}
+	s, p := setupOf(t)
+	s.Files.Disks = t.TempDir()
+	require.NoError(t, os.Chmod(s.Files.Disks, 0o500))                      //nolint:gosec // a folder of the test's
+	t.Cleanup(func() { assert.NoError(t, os.Chmod(s.Files.Disks, 0o700)) }) //nolint:gosec // as above
+
+	require.Error(t, s.RemoveAll(t.Context()))
+
+	assert.Equal(t, Status{State: Removing, Stuck: true}, s.Status(t.Context()))
+	assert.Empty(t, p.done())
+}
+
 func TestSetup_RemovesADiskThatWasPutAsideByName(t *testing.T) {
 	s, _ := setupOf(t)
 	name := "logins-20260101T000000.000.img"

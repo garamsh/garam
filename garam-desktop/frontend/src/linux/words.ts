@@ -14,7 +14,7 @@ export function sizeOf(bytes: number): string {
 // Room that is to be had, which is never said smaller than it is.
 export function roomOf(bytes: number): string {
   if (bytes < 1e9) return `${Math.ceil(bytes / 1e6)}${NBSP}MB`;
-  return `${(Math.ceil(bytes / 1e8) / 10).toFixed(1)}${NBSP}GB`;
+  return `${Math.ceil(bytes / 1e9)}${NBSP}GB`;
 }
 
 const WHY: Record<string, Word> = {

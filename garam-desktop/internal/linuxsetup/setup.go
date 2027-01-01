@@ -432,7 +432,9 @@ func (s *Setup) Status(ctx context.Context) Status {
 	removal, removed := s.removal, s.removed
 	s.mu.Unlock()
 	switch {
-	case s.Files.removing():
+	// One that could not even keep that it began, as on a full disk, is
+	// said all the same.
+	case s.Files.removing() || !removal && removed != nil:
 		status := Status{State: Removing}
 		if !removal && removed != nil {
 			status.Stuck = true

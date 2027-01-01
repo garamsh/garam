@@ -14,6 +14,7 @@ import { type BotRow, BotTable } from "./BotTable";
 import { Dot } from "./Dot";
 import { useFormat, useT } from "../i18n";
 import { useNames } from "../lib/names";
+import { HereBanner } from "../linux/HereBanner";
 import { SetupBots } from "../linux/SetupBots";
 import { useNoBotsLine, usePlatform } from "../lib/platform";
 import type { Bot, Core } from "../core/place";
@@ -183,13 +184,14 @@ export function BotList({
       )}
     </BotProfile>
   );
+  const here = notSetUp && core.linux && <HereBanner port={core.linux} />;
   // A bot that is no longer listed is said so in a panel beside the
   // list.
   if (opened) return <PageScroll name={opened.name}>{profile}</PageScroll>;
   return (
     <>
       {notice}
-      {noBots && (
+      {noBots && !here && (
         <p className="px-4 pt-3 text-sm text-muted-foreground md:px-10">
           {noBots}
         </p>
@@ -198,6 +200,7 @@ export function BotList({
         far={far.bots}
         chat={chat}
         title={t("menu.mybots")}
+        above={here}
         rows={rows}
         chosen={selected}
         choose={open}

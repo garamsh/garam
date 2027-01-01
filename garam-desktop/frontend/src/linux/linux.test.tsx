@@ -8,9 +8,13 @@ import {
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { BotList } from "../bots/BotList";
+import { BotsContent } from "../bots/BotsContent";
 import type { Holds, LinuxPort, Status } from "../core/linux";
+import { type FarBot, FarsContext } from "../far/useFars";
 import { type Platform, PlatformContext } from "../lib/platform";
 import { InSettings } from "../settings/InSettings";
+import { stubCore } from "../testing/stubCore";
 import { LinuxRows } from "./LinuxRows";
 import { linuxEn } from "./messages.linux.en";
 import { linuxKo } from "./messages.linux.ko";
@@ -286,10 +290,78 @@ it("writes sizes in whole megabytes, never less room than wanted", () => {
   expect(sizeOf(165_400_000)).toBe("165\u00a0MB");
   expect(sizeOf(1_240_000_000)).toBe("1.2\u00a0GB");
   expect(roomOf(1)).toBe("1\u00a0MB");
-  expect(roomOf(1_210_000_000)).toBe("1.3\u00a0GB");
+  expect(roomOf(11_067_418_240)).toBe("12\u00a0GB");
 });
 
 it("does not name the operating system of the space", () => {
   for (const words of [...Object.values(linuxKo), ...Object.values(linuxEn)])
     expect(words).not.toMatch(/리눅스|Linux/i);
+});
+
+describe("the list of bots of a Mac that has the space to set up", () => {
+  const notSetUp: Platform = {
+    os: "darwin",
+    botsHere: false,
+    noBots: "notSetUp",
+  };
+
+  it("sets this Mac up from the line above another PC's bots", async () => {
+    const { port } = space(status());
+    const far = {
+      id: "far:desk:mira",
+      pc: { ID: "desk", Name: "Desk" },
+      bot: { ID: "mira", Name: "mira", Look: "" },
+    } as unknown as FarBot;
+    render(
+      <PlatformContext value={notSetUp}>
+        <FarsContext value={{ pcs: [], bots: [far], lost: [], offered: true }}>
+          <BotList
+            core={{ ...stubCore(), linux: port }}
+            bots={[]}
+            open={() => {}}
+            newBot={() => {}}
+            changed={() => {}}
+            paused={() => {}}
+            chat={() => {}}
+          />
+        </FarsContext>
+      </PlatformContext>,
+    );
+    expect(
+      await screen.findByText("Get this PC ready for bots too"),
+    ).toBeDefined();
+    expect(screen.getByText(/You download 165\sMB, once/)).toBeDefined();
+    press("Set up");
+    expect(port.setUp).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the margin of the screens that are not the preparing one", async () => {
+    const { port } = space(status());
+    const drawn = (state: "down" | "unsupported") => (
+      <PlatformContext
+        value={{ os: "darwin", botsHere: true, noBots: "", botsApart: true }}
+      >
+        <BotsContent
+          state={
+            {
+              blocked: { state, detail: "", daemonOlder: true },
+              busy: false,
+            } as never
+          }
+          retry={() => {}}
+          core={{ ...stubCore(), linux: port }}
+          setOpen={() => {}}
+          paused={() => {}}
+          admitAsked={{ current: true }}
+          newBot={() => {}}
+          chat={() => {}}
+        />
+      </PlatformContext>
+    );
+    const { container, rerender } = render(drawn("unsupported"));
+    expect(container.firstElementChild?.className).toContain("md:px-10");
+    rerender(drawn("down"));
+    await screen.findByRole("button", { name: "Set up" });
+    expect(container.firstElementChild?.className).not.toContain("md:px-10");
+  });
 });

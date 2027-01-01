@@ -25,6 +25,9 @@ const (
 	askAgain = 15 * time.Second
 	// askWithin is the longest one question to garam takes.
 	askWithin = 10 * time.Second
+	// turnWithin is how long a run of given work has no turn before it is
+	// ended. garam hears nothing of it so long.
+	turnWithin = renewEvery
 	// beginWithin is how long a turn that is to begin waits for garam's
 	// answer with the turns of every other bot behind it. One that came to
 	// nothing by then is waited for without them.
@@ -164,6 +167,11 @@ func (s *service) beginTurn(ctx context.Context, bot, turn string, start message
 		if r.Stopping {
 			return message.ErrRunStopped
 		}
+		// One of given work began before its turn was there, and another
+		// turn may have come between.
+		if r.given() {
+			return began(s.endOthers(ctx, bot, turn))
+		}
 		return nil
 	}
 	if err := s.resting(bot); err != nil {
@@ -200,6 +208,8 @@ func (s *service) beginTurn(ctx context.Context, bot, turn string, start message
 // began is err as a turn that does not start is told of it.
 func began(err error) error {
 	switch {
+	case err == nil:
+		return nil
 	case errors.Is(err, ErrOver):
 		return fmt.Errorf("%w: %w", message.ErrRunStopped, err)
 	case errorx.IsKind(err, errorx.KindUnauthenticated):
@@ -216,21 +226,96 @@ func began(err error) error {
 // begin asks garam for r, which is kept, and keeps what it answers. The
 // caller holds the bot.
 func (s *service) begin(ctx context.Context, r Run) (Run, error) {
+	r, _, err := s.beginHeld(ctx, r)
+	return r, err
+}
+
+// beginHeld is begin with the whole of garam's answer.
+func (s *service) beginHeld(ctx context.Context, r Run) (Run, Held, error) {
 	ctx, cancel := context.WithTimeout(ctx, askWithin)
 	defer cancel()
 	held, err := s.platform.BeginRun(ctx, r)
+	if _, limited := errors.AsType[*LimitError](err); limited {
+		// It is of given work alone: the bot's other turns are asked for.
+		return r, held, err
+	}
 	if err = s.asked(r.Bot, err); err != nil {
-		return r, err
+		return r, held, err
 	}
 	r.ID, r.Stopping, r.Renewed = held.ID, held.Stop, s.now()
 	if err := s.repository.Keep(context.WithoutCancel(ctx), r); err != nil {
-		return r, err
+		return r, held, err
 	}
-	if held.Kind != KindOwner {
-		return r, errors.Join(errorx.New(errorx.KindUnknown, "garam began a run of a kind this PC does not know"),
+	if !r.knows(held.Kind) {
+		return r, held, errors.Join(errorx.New(errorx.KindUnknown, "garam began a run of a kind this PC does not know"),
 			s.platform.EndRun(ctx, r, EndedNotBegun))
 	}
-	return r, nil
+	return r, held, nil
+}
+
+// BeginGiven implements Service.
+func (s *service) BeginGiven(ctx context.Context, bot string, rows []string) (string, Held, error) {
+	acting, err := s.registrations.Acting(ctx, bot)
+	if err != nil {
+		return "", Held{}, err
+	}
+	defer s.hold(bot)()
+	if err := s.resting(bot); err != nil {
+		return "", Held{}, err
+	}
+	// What the bot answered last goes out under the run of that turn.
+	if err := s.endOthers(ctx, bot, ""); err != nil {
+		return "", Held{}, err
+	}
+	r, unanswered, err := s.unanswered(ctx, bot)
+	if err != nil {
+		return "", Held{}, err
+	}
+	if !unanswered {
+		r = Run{
+			Turn: uuid.NewString(), Bot: bot, Organization: acting.Organization, Slug: acting.Slug,
+			Request: uuid.NewString(), Rows: rows, Renewed: s.now(),
+		}
+		if err := s.repository.Keep(ctx, r); err != nil {
+			return "", Held{}, err
+		}
+	}
+	r, held, err := s.beginHeld(ctx, r)
+	_, limited := errors.AsType[*LimitError](err)
+	switch {
+	case err != nil && !limited && (waits(err) || errorx.IsKind(err, errorx.KindInternal)):
+		return "", Held{}, err
+	case err != nil:
+		return "", Held{}, errors.Join(err, s.drop(ctx, r))
+	case held.Stop:
+		// It was asked for before, and is over or is to stop.
+		return "", Held{}, errors.Join(ErrOver, s.end(ctx, r, EndedNotBegun))
+	}
+	return r.Turn, held, nil
+}
+
+// unanswered is the run of given work that garam was asked to begin for
+// bot and answered nothing of.
+func (s *service) unanswered(ctx context.Context, bot string) (Run, bool, error) {
+	open, err := s.repository.Open(ctx)
+	if err != nil {
+		return Run{}, false, err
+	}
+	i := slices.IndexFunc(open, func(r Run) bool { return r.Bot == bot && r.given() && r.ID == "" && r.After == "" })
+	if i < 0 {
+		return Run{}, false, nil
+	}
+	return open[i], true, nil
+}
+
+// EndGiven implements Service.
+func (s *service) EndGiven(ctx context.Context, bot, turn string, how Ending) error {
+	defer s.hold(bot)()
+	r, kept, err := s.repository.Of(ctx, bot, turn)
+	if err != nil || !kept {
+		return err
+	}
+	return s.end(ctx, r, how)
 }
 
 // start is begin of a request that may have been sent before and not
@@ -307,6 +392,10 @@ func (s *service) renew(ctx context.Context, r Run, outside bool) (stop bool, er
 		if errors.Is(err, ErrUnknown) {
 			// Another session had it, as where the person signed in anew.
 			after = ""
+		}
+		if after == "" && r.given() {
+			// What began it is garam's to answer for that session.
+			return true, s.refused(ctx, r)
 		}
 		next, err := s.follow(ctx, r, after)
 		if err == nil {
@@ -472,17 +561,20 @@ func (s *service) step(ctx context.Context, bot, turn string) (stop bool, err er
 	if r.Apart {
 		return false, s.stepApart(ctx, r)
 	}
-	state, how, err := s.stands(ctx, turn)
+	state, how, err := s.stands(ctx, r)
 	if err != nil {
 		return false, err
 	}
 	switch {
 	case s.resting(bot) != nil:
 		return false, nil
+	case how == EndedNotBegun && r.given() && r.ID == "":
+		return false, s.settle(ctx, r)
 	case how != "":
 		return false, s.end(ctx, r, how)
-	case r.ID == "" && state == message.WorkWaiting:
-		// The next try to give the turn begins it.
+	case r.ID == "" && (state == message.WorkWaiting || state == ""):
+		// The next try to give the turn, or to begin the given work, begins
+		// it.
 		return false, nil
 	case s.now().Sub(r.Renewed) < renewEvery:
 		return false, nil
@@ -498,12 +590,33 @@ func (s *service) step(ctx context.Context, bot, turn string) (stop bool, err er
 	return next.Stopping, err
 }
 
-// stands answers how the turn stands and how its run ends, which is
+// settle ends r, of given work with no turn, which garam may have begun
+// without this PC having heard. The caller holds the bot.
+func (s *service) settle(ctx context.Context, r Run) error {
+	r, err := s.begin(ctx, r)
+	_, limited := errors.AsType[*LimitError](err)
+	switch {
+	case err != nil && waits(err) && !limited, errorx.IsKind(err, errorx.KindInternal):
+		return err
+	case err != nil:
+		return s.drop(ctx, r)
+	}
+	return s.end(ctx, r, EndedNotBegun)
+}
+
+// stands answers how the turn of r stands and how its run ends, which is
 // empty while the turn has not ended.
-func (s *service) stands(ctx context.Context, turn string) (message.WorkState, Ending, error) {
-	works, err := s.turns.WorksOf(ctx, []string{turn})
+func (s *service) stands(ctx context.Context, r Run) (message.WorkState, Ending, error) {
+	works, err := s.turns.WorksOf(ctx, []string{r.Turn})
 	if err != nil {
 		return "", "", errorx.Wrap(err, "read how the turn stands", errorx.KindInternal)
+	}
+	if len(works) == 0 && r.given() {
+		if s.now().Sub(r.Renewed) < turnWithin {
+			return "", "", nil
+		}
+		// The app closed before the turn was made.
+		return "", EndedNotBegun, nil
 	}
 	// Its chat was deleted with the turn in it.
 	if len(works) == 0 {
@@ -535,7 +648,7 @@ func (s *service) endOthers(ctx context.Context, bot, turn string) error {
 		if r.Bot != bot || r.Turn == turn || r.Apart {
 			continue
 		}
-		_, how, err := s.stands(ctx, r.Turn)
+		_, how, err := s.stands(ctx, r)
 		if err != nil {
 			return err
 		}

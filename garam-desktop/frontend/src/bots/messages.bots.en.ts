@@ -460,6 +460,8 @@ export const botsEn = {
   "unisolate.onDetail": "It uses only its own folder and what you allow.",
   "unisolate.offDetail":
     "This bot reaches every file and sign-in on this PC, your other bots' included.",
+  "unisolate.asYou":
+    "It can also act as you in garam: it can confirm, invite people and change permissions.",
   "unisolate.mark": "Not isolated",
   "unisolate.others":
     "{names} on this PC runs without isolation and can see {name}'s files.",
@@ -513,6 +515,8 @@ export const botsEn = {
   "unisolate.onDevices":
     "It shows on your other devices again. The chats from while isolation was off stay on this PC.",
   "unisolate.onKeeps": "What {name} already changed on this PC is not undone.",
+  "unisolate.onSignIns":
+    "A garam sign-in the bot copied may still work. In Settings › Profile, under Devices, sign out and sign in again.",
   "unisolate.onFailed": "Isolation wasn't turned on. {reason}",
   "unisolate.loginLeft":
     "Isolation is on. {name}'s own sign-in couldn't be removed; it is removed the next time isolation is turned on.",

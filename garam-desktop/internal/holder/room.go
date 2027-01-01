@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"time"
 )
 
@@ -59,10 +60,25 @@ func StoppedAt(mark string) Stopped {
 }
 
 func (p *Program) mark(said string) {
-	// It is a few bytes of what the Linux no longer writes.
-	if err := os.WriteFile(p.FullMark, []byte(said), 0o600); err != nil {
+	if err := replace(p.FullMark, said); err != nil {
 		p.Holder.Log.Warn("it is not kept that something is stopped for want of room", "error", err)
 	}
+}
+
+// replace has the file at path hold said. It is whole once it is there.
+func replace(path, said string) error {
+	f, err := os.CreateTemp(filepath.Dir(path), ".new-*.full")
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(said)
+	if err = errors.Join(err, f.Sync(), f.Close()); err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+	if err != nil {
+		err = errors.Join(err, os.Remove(f.Name()))
+	}
+	return err
 }
 
 // look keeps at FullMark what free bytes ask to be stopped, and is

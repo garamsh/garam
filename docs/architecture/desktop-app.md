@@ -1230,6 +1230,13 @@ for the PC, and draws no choice while one kind is all there is.
   [screen-targets.md](./screen-targets.md) holds the confirmation, the
   indicator and the stop key).
 
+  **The engines there are their makers' files, which the daemon is to
+  fetch when the person asks**
+  ([ADR-0502](./adr/0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md)).
+  The list of them and the code that fetches by it are in garam-bot
+  (`bot/internal/engines/`); the daemon does not do it yet. A Linux PC
+  keeps the engines the person installs.
+
 ## Where a bot lives
 
 A personal bot lives on its owner's PC alone

@@ -67,6 +67,7 @@ jobs:
       operator: ${{ steps.affected.outputs.operator }}
       connector: ${{ steps.affected.outputs.connector }}
       adapter: ${{ steps.adapter.outputs.adapter }}
+      engines: ${{ steps.engines.outputs.engines }}
       full: ${{ steps.affected.outputs.full }}
       passed: ${{ steps.passed.outputs.passed }}
     steps:
@@ -119,6 +120,21 @@ jobs:
           $files
           EOF
           echo "adapter=$adapter" >>"$GITHUB_OUTPUT"
+      # The list of the engines the daemon fetches and what writes it. A
+      # run that selects every module does not select this: it asks the
+      # makers, and only a change to these can differ from them.
+      - id: engines
+        run: |
+          engines=false
+          files="$(git diff --name-only HEAD^1 HEAD --)"
+          while IFS= read -r f; do
+            case $f in
+            bot/internal/engines/engines.json | bot/cmd/engine-list/*) engines=true ;;
+            esac
+          done <<EOF
+          $files
+          EOF
+          echo "engines=$engines" >>"$GITHUB_OUTPUT"
 
   ci:
     needs: changes
@@ -269,6 +285,27 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends bubblewrap sqlite3
       - run: make -k test-acp-engines test-privileged-container
 
+  # The list of engines (garam ADR-0502) against what their makers
+  # publish. Every file is taken from its maker, unpacked and thrown
+  # away: none is cached or kept as an artifact, since no file of an
+  # engine is the project's to hand on.
+  engine-list:
+    needs: changes
+    if: needs.changes.outputs.engines == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: bot/go.mod
+          cache: false
+      - uses: ./.github/actions/restore-cache
+        with:
+          name: go-bot
+      - run: make check-engine-list
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
   operator-checks:
     needs: changes
     if: needs.changes.outputs.operator == 'true'
@@ -294,10 +331,10 @@ jobs:
   bot-ok:
     name: ${{ github.event.pull_request.draft && 'draft, not checked (bot-ok)' || 'bot-ok' }}
     if: ${{ !cancelled() && !github.event.pull_request.draft && !needs.changes.outputs.passed }}
-    needs: [changes, ci, docker, engines-privileged, operator-checks, connector-e2e]
+    needs: [changes, ci, docker, engines-privileged, engine-list, operator-checks, connector-e2e]
     runs-on: ubuntu-24.04
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: ${{ needs.changes.outputs.bot != 'true' && 'ci,docker,' || '' }}${{ (needs.changes.outputs.bot != 'true' || needs.changes.outputs.full != 'true') && 'engines-privileged,' || '' }}${{ needs.changes.outputs.operator != 'true' && 'operator-checks,' || '' }}${{ (needs.changes.outputs.connector != 'true' || needs.changes.outputs.full != 'true') && 'connector-e2e' || '' }}
+          allowed-skips: ${{ needs.changes.outputs.bot != 'true' && 'ci,docker,' || '' }}${{ (needs.changes.outputs.bot != 'true' || needs.changes.outputs.full != 'true') && 'engines-privileged,' || '' }}${{ needs.changes.outputs.engines != 'true' && 'engine-list,' || '' }}${{ needs.changes.outputs.operator != 'true' && 'operator-checks,' || '' }}${{ (needs.changes.outputs.connector != 'true' || needs.changes.outputs.full != 'true') && 'connector-e2e' || '' }}
           jobs: ${{ toJSON(needs) }}

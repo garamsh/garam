@@ -3576,3 +3576,7 @@ ADRs:
   — the Inbox's number, counted by the server, is how many lines the
   person's turn lists, their unfinished tasks among them; supersedes
   0475 and 0496 in part; accepted, not built
+- [0502](./adr/0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md)
+  — on macOS the daemon fetches each engine from its maker when the
+  person asks, by a list built into garam-bot; supersedes 0477 in part;
+  accepted, not built

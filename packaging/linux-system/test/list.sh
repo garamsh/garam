@@ -27,6 +27,7 @@ while [ $# -gt 0 ]; do
 done
 echo "$url" >>"$STUB_PUBLIC/../asked"
 url=${url%%\?*}
+url=$(printf '%s' "$url" | sed 's/%2B/+/g')
 file=$STUB_PUBLIC/${url#https://public.invalid/}
 test -f "$file" || { printf 404; exit 0; }
 test "$out" = /dev/null || cp "$file" "$out"
@@ -57,15 +58,28 @@ key() {
 key ours
 key theirs
 
-# builds <dir> <text>: two builds as build.sh leaves them, their contents saying <text>.
+# source_of <builds> <source> <version> <text>: its files as sources.sh leaves them.
+source_of() {
+	folder=$1/sources/$2/$(echo "$3" | sed 's/:/_/')
+	mkdir -p "$folder"
+	echo "$4" >"$folder/$2.tar.xz"
+	printf 'Source: %s\nVersion: %s\nChecksums-Sha256:\n %s %s %s\n' "$2" "$3" \
+		"$(sha256sum "$folder/$2.tar.xz" | cut -d ' ' -f 1)" "$(wc -c <"$folder/$2.tar.xz")" "$2.tar.xz" >"$folder/$2.dsc"
+}
+# builds <dir> <text> [<sources' version>]: two builds as build.sh leaves them, their contents saying
+# <text>, and the sources of their packages: one, and one of another name built into it.
 builds() {
+	of=${3:-$2}
+	source_of "$1" bash "$of" "bash $of"
+	source_of "$1" glibc "2:$of+b" "glibc $of"
 	for arch in amd64 arm64; do
 		mkdir -p "$1/linux-$arch/macos" "$1/linux-$arch/windows" "$1/linux-$arch/source"
 		for file in macos/cmdline macos/initrd.img macos/system.img macos/vmlinuz windows/system.tar.zst \
-			source/licenses.tar.zst source/sources; do
+			source/licenses.tar.zst; do
 			echo "$arch $file $2" >"$1/linux-$arch/$file"
 		done
 		printf 'bash %s %064d\n' "$2" 1 >"$1/linux-$arch/lock"
+		printf '# the sources\nbash %s bash %s built-using: glibc (= 2:%s+b)\n' "$2" "$of" "$of" >"$1/linux-$arch/source/sources"
 	done
 }
 builds "$work/first" 1
@@ -116,7 +130,10 @@ node "$here/list.mjs" seal "$work/altered" "$work/signature" >"$work/forged/list
 refused 'a list changed after it was signed' publish "$work/forged" "$work/first"
 refused 'files that are not the listed ones' publish "$work/b" "$work/second"
 publish "$work/b" "$work/first" || fail 'the first list was not published'
-test "$(wc -l <"$work/sent")" = 15 || fail 'not fourteen files and the list'
+test "$(wc -l <"$work/sent")" = 19 || fail 'not fourteen files of the systems, four of the sources and the list'
+cmp -s "$work/first/sources/glibc/2_1+b/glibc.tar.xz" "$work/public/garam/linux-system/sources/glibc/2_1+b/glibc.tar.xz" ||
+	fail 'a source is not at the path the list names'
+grep -q '/sources/glibc/2_1%2Bb/' "$work/asked" || fail 'a + was asked for as it is'
 test "$(tail -n 1 "$work/sent")" = garam/linux-system/list.json || fail 'the list did not go last'
 cmp -s "$work/first/linux-arm64/macos/system.img" "$work/public/garam/linux-system/$b-1.2.3/arm64/macos/system.img" ||
 	fail 'a file is not at the path the list names'
@@ -157,7 +174,21 @@ export STUB_TAKES=4
 unset STUB_TAKES
 test ! -e "$work/public/garam/linux-system/list.json" || fail 'the list went before its files'
 publish "$work/b" "$work/first" || fail 'a publication cut off was not finished'
-test "$(wc -l <"$work/sent")" = 11 || fail 'not the ten lacking files and the list'
+test "$(wc -l <"$work/sent")" = 15 || fail 'not the fourteen lacking files and the list'
+
+# A source is published once: the next system of the same packages sends none, and other bytes at its
+# path stop the publication.
+builds "$work/third" 3 1
+sign ours $c $a "$work/third" "$work/next" || fail 'a list was not signed'
+publish "$work/next" "$work/third" || fail 'a system of published sources was not published'
+test "$(wc -l <"$work/sent")" = 15 || fail 'the published sources were sent again'
+builds "$work/fourth" 4 1
+source_of "$work/fourth" bash 1 'other bytes'
+sign ours 20270122T000000Z $a "$work/fourth" "$work/fourth.signed" || fail 'a list was not signed'
+refused 'other bytes at a published source' publish "$work/fourth.signed" "$work/fourth"
+rm -r "$work/public"
+mkdir "$work/public"
+publish "$work/b" "$work/first" || fail 'the first list was not published again'
 
 # A published list outlives the subkeys it was signed with. `rotated` has one that expired in 2020.
 mkdir -m 700 "$work/rotated"
@@ -249,6 +280,26 @@ sed 's/garam-linux-system/garam/' "$work/good.list" >"$work/altered"
 ! node "$here/list.mjs" follows "$work/altered" 2>/dev/null || fail 'a list of another product was accepted'
 ! mk 1.2.3 1900000000 20991231T000000Z >/dev/null 2>&1 || fail 'a snapshot of a date to come was accepted'
 ! mk 0.9.0 >/dev/null 2>&1 || fail 'a release older than the oldest app it allows was accepted'
+# Every source of the builds is in the list, with the files its .dsc names.
+grep -q '"path": "sources/glibc/2_1+b/glibc.dsc"' "$work/good.list" || fail 'the list does not name a source that was built in'
+cp -r "$work/first/sources" "$work/sources.kept"
+# broken <what>: a list is not made of the builds as they are now, and is again once they are restored.
+broken() {
+	! mk 1.2.3 >/dev/null 2>&1 || fail "$1 was accepted"
+	rm -r "$work/first/sources"
+	cp -r "$work/sources.kept" "$work/first/sources"
+	mk 1.2.3 >/dev/null 2>&1 || fail 'the restored sources were refused'
+}
+rm -r "$work/first/sources/glibc"
+broken 'a source that is not there'
+echo more >>"$work/first/sources/bash/1/bash.tar.xz"
+broken 'a file that is not the one of its .dsc'
+rm "$work/first/sources/bash/1/bash.tar.xz"
+broken 'a .dsc whose file is not there'
+echo more >"$work/first/sources/bash/1/other"
+broken 'a file that no .dsc names'
+sed -i 's/^Version: 1$/Version: 2/' "$work/first/sources/bash/1/bash.dsc"
+broken 'a .dsc of another version'
 
 # The weekly run. weekly <ref>
 weekly() {

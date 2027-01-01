@@ -23,7 +23,10 @@ export function BotsContent({
   newBot,
   chat,
   skills,
+  showConnectors,
 }: {
+  // Set where the open bot's connector settings were asked for.
+  showConnectors?: () => void;
   skills?: BotSkillsSource;
   state: BotsState;
   retry: () => void;
@@ -81,6 +84,7 @@ export function BotsContent({
         paused={paused}
         chat={chat}
         skills={skills}
+        showConnectors={showConnectors}
       />
     </>
   );

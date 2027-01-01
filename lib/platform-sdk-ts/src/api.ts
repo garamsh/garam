@@ -323,7 +323,7 @@ export interface paths {
         put?: never;
         /**
          * Approve or deny a device sign-in as the signed-in user.
-         * @description What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space.
+         * @description What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space. A device sign-in is approved in a browser: only a browser session may call this, and a CLI's, a desktop's or a phone's session answers 403.
          */
         post: operations["decideDeviceCode"];
         delete?: never;
@@ -11972,8 +11972,12 @@ export interface components {
             name?: string;
             /** @description The organization or project a thing is in, or where a team's role applies. */
             place?: components["schemas"]["AccessLogName"];
-            /** @description Of a bot's connector, `allow` or `ask`. */
+            /** @description Of a bot's connector or email, `allow` or `ask`. */
             value?: string;
+            /** @description Who answers for a bot's email. */
+            responsible?: components["schemas"]["AccessLogName"];
+            /** @description Who reads a bot's email, besides who is responsible. */
+            readers?: components["schemas"]["AccessLogName"][];
         };
         /** @description The sign-in a person acted by. */
         AccessLogSignIn: {
@@ -16204,6 +16208,8 @@ export interface components {
             /** @description The organization's slug, for a node. */
             org?: string;
             orgName?: string;
+            /** @description The page's ID, for a node, which the share already reads. Nothing above the page is named. */
+            node?: string;
             /** @description The copy's owner, or who shared the node. */
             owner: string;
             ownerName: string;
@@ -18959,6 +18965,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };

@@ -26,6 +26,7 @@ import { type CommentCalls, commentCalls } from "./comments";
 import { type TaskCalls, taskCalls } from "./tasks";
 import { type SkillCalls, skillAdminCore } from "./skillAdmin";
 import { type LibraryCalls, skillLibraryCore } from "./skillLibrary";
+import { type SharedWithMeCalls, sharedWithMeCalls } from "./sharedWithMe";
 import type * as document from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import type { Sheet } from "../../bindings/github.com/garamsh/garam/lib/cowork";
 import { Kind } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
@@ -544,6 +545,7 @@ export const coworkCore: CoworkCore = {
   tasks: taskCalls,
   writings: writingCalls,
   comments: commentCalls,
+  sharedWithMe: sharedWithMeCalls,
 };
 
 export interface CoworkCore {
@@ -560,6 +562,8 @@ export interface CoworkCore {
   // The person's own skills and the public list; absent, the screens
   // draw neither.
   library?: LibraryCalls;
+  // What others shared with the account; absent, the screens list none.
+  sharedWithMe?: SharedWithMeCalls;
 }
 
 // The depth of a path: how many names it has.

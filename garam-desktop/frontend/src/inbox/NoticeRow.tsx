@@ -1,4 +1,6 @@
+import { useContext } from "react";
 import { InboxCardRow } from "@garam/design/inbox/card";
+import { LinkOpener } from "../lib/linkOpener";
 import type { RowAction } from "@garam/design/inbox/row";
 import { SkillsProvider } from "@garam/design/skills/env";
 import { SkillsWaitingRow } from "@garam/design/skills/waiting-row";
@@ -51,6 +53,7 @@ export function NoticeRow({
   skillsEnv: ReturnType<typeof useSkillsEnv>;
   botAt: (seat: SeatView) => string;
 }) {
+  const openLink = useContext(LinkOpener);
   const t = useT();
   const format = useFormat();
   if ("skills" in one)
@@ -75,6 +78,8 @@ export function NoticeRow({
         open={open}
         more={t("inbox.more.row")}
         card={one.card}
+        contentLabel={t("card.from")}
+        openLink={openLink}
         bot={shownAs.sender ?? names(one.card.bot)}
         avatar={shownAs.avatar}
         organization={shownAs.organization}

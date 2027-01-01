@@ -1038,7 +1038,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   only reads, at a service garam lists.
   - A call that waits is a card of kind `call` in the hub's database
     with the connector, its address, the tool and the arguments, 64 KiB
-    at most and 20 to a bot. It is asked only from a task of the owner's
+    at most and 20 to a bot; one nested past 32 levels, or past 256 KiB
+    written out, is refused. It is asked only from a task of the owner's
     chat that nobody asked to stop; elsewhere the call is refused. A
     tool's name is 128 characters at most, of letters, digits and
     `_ . / -`. The bot goes on once the last card of its turn is
@@ -1058,10 +1059,24 @@ The app around them is [desktop-app.md](./desktop-app.md).
     or 7 days passed. It begins no turn: the bot is told it was denied as
     not answered with the next answer or the owner's next message.
   - Arguments, answers and what a message told of them are deleted 30
-    days after the call ended.
+    days after the call ended; where the call stood stays. One that was
+    handed over and not heard from is never said to have been refused or
+    stopped, also where a later try was not sent.
   - What a connector answers marks the turn as outside words.
-  - No screen sets the value or draws the card, and no other device is
-    told of one.
+  - No screen sets the value, so no call waits for a press yet. A bot's
+    page lists the connectors it has, with the sign-in one needs or, for
+    a bot that runs without isolation, with that it uses it without
+    asking; one an organization blocks says that in place of the rest; the
+    owner's others are added from there. The arguments are
+    kept with each name once and sent as kept, and the card draws each
+    with a mark for every character that is invisible or turns text. The
+    card is one part of `lib/design/src/chat/card/`, which the chat and
+    the Inbox draw; it has the buttons of its state alone, none of which
+    changes the value. A card an organization keeps is not drawn yet, and
+    no other device is told of one. Under an organization bot's answer,
+    its card and the card's Inbox row stands "Content from" with each
+    service the platform names for it, as its logo where the app has one
+    and its name elsewhere; only an `https` address is a link.
 - **A bot asks its owner with one tool, `ask_in_chat`**
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
   `internal/ask/` keeps each question as a card in the hub's database.

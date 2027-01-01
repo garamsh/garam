@@ -370,6 +370,7 @@ func main() {
 				wails.Event.Emit(event, data)
 			})),
 			app.Bound(app.NewOrgCoworkService(signedIn)),
+			app.Bound(app.NewSharedWithService(signedIn)),
 			app.Bound(app.NewOrgCoworkLiveService(signedIn, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			})),

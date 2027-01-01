@@ -26,11 +26,15 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "usage.diskFull": "{bot} 작업 공간 중지됨: 디스크를 가득 채움",
   "usage.readFailed": "봇 멈춤을 읽지 못했습니다: {reason}",
 
+  "botConnectors.add": "추가",
+  "botConnectors.blocked": "조직에서 막아 이 봇은 쓸 수 없습니다.",
+  "botConnectors.github": "저장소와 이슈를 읽고 씁니다",
+  "botConnectors.notIsolated":
+    "격리하지 않은 봇이라 묻지 않고 씁니다. 물어보게 하려면 격리를 켜 주세요.",
+  "botConnectors.signInAgain": "다시 로그인해야 씁니다",
+  "botConnectors.takeBack": "회수",
   "botConnectors.title": "커넥터",
   "botConnectors.none": "아직 커넥터가 없습니다.",
-  "botConnectors.give": "부여",
-  "botConnectors.takeBack": "회수",
-  "botConnectors.giveNamed": "{name} 부여",
   "botConnectors.takeBackNamed": "{name} 회수",
   "botConnectors.giveFailed": "부여하지 못했습니다: {reason}",
   "botConnectors.takeBackFailed": "회수하지 못했습니다: {reason}",
@@ -441,6 +445,9 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "delete.noTrash": "이 PC에서는 휴지통을 쓸 수 없습니다. 영구히 삭제할까요?",
   "delete.permanent": "영구 삭제",
   "left.title": "지운 봇의 폴더",
+  "left.keptTitle": "작업 폴더가 두 개인 봇",
+  "left.keptNote":
+    "마지막에 쓰던 폴더에서 일합니다. 다른 폴더는 이 PC에 그대로 있습니다.",
   "left.toTrash": "휴지통으로 옮기기",
   "left.unread":
     "지운 봇의 폴더를 읽지 못했습니다. garam 봇 서비스를 확인해 주세요.",
@@ -453,6 +460,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "unisolate.onDetail": "자기 폴더와 허용한 것만 씁니다.",
   "unisolate.offDetail":
     "이 봇은 이 PC의 모든 파일과 로그인에 접근합니다. 다른 봇의 것도 포함됩니다.",
+  "unisolate.asYou":
+    "garam에서도 나로 행동할 수 있습니다. 확인을 누르고, 초대하고, 권한을 바꿀 수 있습니다.",
   "unisolate.mark": "격리 안 됨",
   "unisolate.others":
     "이 PC의 {names}은(는) 격리되지 않아 {name}의 파일을 볼 수 있습니다.",
@@ -506,6 +515,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
     "다른 기기에 다시 나옵니다. 격리를 끈 동안의 대화는 이 PC에만 둡니다.",
   "unisolate.onKeeps":
     "{name}이(가) 이 PC에서 이미 바꾼 것은 되돌리지 않습니다.",
+  "unisolate.onSignIns":
+    "봇이 복사해 둔 garam 로그인은 남을 수 있습니다. 설정 › 프로필의 기기에서 로그아웃하고 다시 로그인하세요.",
   "unisolate.onFailed": "격리를 켜지 못했습니다. {reason}",
   "unisolate.loginLeft":
     "격리를 켰습니다. {name}의 자기 로그인은 지우지 못했고, 다음에 격리를 켤 때 지웁니다.",

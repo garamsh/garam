@@ -50,11 +50,12 @@ export function LeftFolders({
           setUnread(false);
           // Each is measured apart, so that no name waits for a size; one
           // that cannot be measured shows none.
-          for (const { uid } of found ?? [])
-            core.leftFolderSize(uid).then(
-              (bytes) => setSizes((known) => ({ ...known, [uid]: bytes })),
-              () => undefined,
-            );
+          for (const { uid, kept } of found ?? [])
+            if (!kept)
+              core.leftFolderSize(uid).then(
+                (bytes) => setSizes((known) => ({ ...known, [uid]: bytes })),
+                () => undefined,
+              );
         },
         () => {
           setUnread(true);
@@ -84,61 +85,79 @@ export function LeftFolders({
       )
       .finally(() => setWorking(undefined));
   };
+  const deleted = left.filter((folder) => !folder.kept);
+  const kept = left.filter((folder) => folder.kept);
   if (left.length === 0 && !failure && !unread) return null;
   return (
-    <SettingsSection title={t("left.title")}>
-      {unread && <SettingsFailure>{t("left.unread")}</SettingsFailure>}
-      {left.length > 0 && (
-        <p className="text-xs text-muted-foreground">{t("delete.secrets")}</p>
-      )}
-      {failure && <SettingsFailure>{failure}</SettingsFailure>}
-      {left.length > 0 && (
-        <SettingsGroup>
-          {left.map((folder) => (
-            <SettingsRow
-              key={folder.uid}
-              title={folder.bot}
-              detail={folder.uid in sizes && sizeOf(sizes[folder.uid])}
+    <>
+      {(deleted.length > 0 || failure || unread) && (
+        <SettingsSection title={t("left.title")}>
+          {unread && <SettingsFailure>{t("left.unread")}</SettingsFailure>}
+          {deleted.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {t("delete.secrets")}
+            </p>
+          )}
+          {failure && <SettingsFailure>{failure}</SettingsFailure>}
+          {deleted.length > 0 && (
+            <SettingsGroup>
+              {deleted.map((folder) => (
+                <SettingsRow
+                  key={folder.uid}
+                  title={folder.bot}
+                  detail={folder.uid in sizes && sizeOf(sizes[folder.uid])}
+                >
+                  <SettingsButton
+                    disabled={working !== undefined}
+                    onClick={() => remove(folder, false)}
+                  >
+                    {t("left.toTrash")}
+                  </SettingsButton>
+                </SettingsRow>
+              ))}
+            </SettingsGroup>
+          )}
+          {asking && (
+            <AlertDialog
+              open
+              onOpenChange={(open) =>
+                !open && working === undefined && setAsking(undefined)
+              }
             >
-              <SettingsButton
-                disabled={working !== undefined}
-                onClick={() => remove(folder, false)}
-              >
-                {t("left.toTrash")}
-              </SettingsButton>
-            </SettingsRow>
-          ))}
-        </SettingsGroup>
+              <AlertDialogContent className="gap-3 p-6">
+                <AlertDialogTitle className="text-xl font-bold">
+                  {t("left.askPermanent", { name: asking.bot })}
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-danger">
+                  {t("left.noTrash")}
+                </AlertDialogDescription>
+                <div className="flex justify-end gap-2">
+                  <AlertDialogCancel disabled={working !== undefined}>
+                    {t("ask.cancel")}
+                  </AlertDialogCancel>
+                  <Button
+                    variant="destructive"
+                    disabled={working !== undefined}
+                    onClick={() => remove(asking, true)}
+                  >
+                    {t("delete.permanent")}
+                  </Button>
+                </div>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+        </SettingsSection>
       )}
-      {asking && (
-        <AlertDialog
-          open
-          onOpenChange={(open) =>
-            !open && working === undefined && setAsking(undefined)
-          }
-        >
-          <AlertDialogContent className="gap-3 p-6">
-            <AlertDialogTitle className="text-xl font-bold">
-              {t("left.askPermanent", { name: asking.bot })}
-            </AlertDialogTitle>
-            <AlertDialogDescription className="text-danger">
-              {t("left.noTrash")}
-            </AlertDialogDescription>
-            <div className="flex justify-end gap-2">
-              <AlertDialogCancel disabled={working !== undefined}>
-                {t("ask.cancel")}
-              </AlertDialogCancel>
-              <Button
-                variant="destructive"
-                disabled={working !== undefined}
-                onClick={() => remove(asking, true)}
-              >
-                {t("delete.permanent")}
-              </Button>
-            </div>
-          </AlertDialogContent>
-        </AlertDialog>
+      {kept.length > 0 && (
+        <SettingsSection title={t("left.keptTitle")}>
+          <p className="text-xs text-muted-foreground">{t("left.keptNote")}</p>
+          <SettingsGroup>
+            {kept.map((folder) => (
+              <SettingsRow key={folder.bot} title={folder.bot} />
+            ))}
+          </SettingsGroup>
+        </SettingsSection>
       )}
-    </SettingsSection>
+    </>
   );
 }

@@ -10,6 +10,7 @@ import { SettingsSwitch } from "@garam/design/settings/frame";
 import { useCallback, useState } from "react";
 
 import { IsolationOff } from "./IsolationOff";
+import { runsUnisolated } from "./isolation";
 import { useT } from "../i18n";
 import { type Core, ListingState, SwitchOutcome } from "../core/place";
 import { message } from "../lib/message";
@@ -50,14 +51,8 @@ export function BotIsolationSetting({
   const read = useCallback(async (): Promise<View> => {
     const listing = await core.daemonStatus();
     if (listing.state !== ListingState.ListingRead) return { known: false };
+    if (runsUnisolated(listing, bot)) return { known: true, off: true };
     const unisolated = listing.status.unisolated ?? [];
-    // Developer mode with no bot named is every bot of the PC.
-    if (
-      unisolated.includes(bot) ||
-      (listing.status.developerMode && unisolated.length === 0)
-    ) {
-      return { known: true, off: true };
-    }
     const names = nameOf(unisolated.length ? await core.participants() : []);
     const preview = await core.previewIsolationOff(bot);
     return { known: true, off: false, preview, others: unisolated.map(names) };
@@ -196,6 +191,7 @@ export function BotIsolationSetting({
                 <p>{t("unisolate.onStops")}</p>
                 <p>{t("unisolate.onDevices")}</p>
                 <p>{t("unisolate.onKeeps", { name: called })}</p>
+                <p>{t("unisolate.onSignIns")}</p>
               </div>
             </AlertDialogDescription>
             <div className="flex justify-end gap-2">

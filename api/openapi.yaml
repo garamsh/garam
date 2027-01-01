@@ -943,7 +943,10 @@ paths:
         gets a person to approve a code they did not start signs a CLI in
         as them. A code no live, undecided authorization holds answers
         404, whether it was never issued, has lapsed or is decided. The
-        code is read without case, separator or surrounding space.
+        code is read without case, separator or surrounding space. A
+        device sign-in is approved in a browser: only a browser session
+        may call this, and a CLI's, a desktop's or a phone's session
+        answers 403.
       requestBody:
         required: true
         content:
@@ -956,6 +959,8 @@ paths:
         '400':
           $ref: '#/components/responses/Error'
         '401':
+          $ref: '#/components/responses/Error'
+        '403':
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
@@ -27815,7 +27820,15 @@ components:
         value:
           type: string
           description: >-
-            Of a bot's connector, `allow` or `ask`.
+            Of a bot's connector or email, `allow` or `ask`.
+        responsible:
+          $ref: '#/components/schemas/AccessLogName'
+          description: Who answers for a bot's email.
+        readers:
+          type: array
+          description: Who reads a bot's email, besides who is responsible.
+          items:
+            $ref: '#/components/schemas/AccessLogName'
     AccessLogSignIn:
       type: object
       description: The sign-in a person acted by.
@@ -36487,6 +36500,11 @@ components:
           description: The organization's slug, for a node.
         orgName:
           type: string
+        node:
+          type: string
+          description: >-
+            The page's ID, for a node, which the share already reads.
+            Nothing above the page is named.
         owner:
           type: string
           description: The copy's owner, or who shared the node.

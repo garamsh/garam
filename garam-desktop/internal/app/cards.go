@@ -99,7 +99,7 @@ func (w cardWorld) Call(
 	if text == "" {
 		text = string(answer.Structured)
 	}
-	return cardask.Outcome{Done: !answer.Failed, Text: text}
+	return cardask.Outcome{Done: !answer.Failed, Failed: answer.Failed, Text: text}
 }
 
 // Skill implements cardask.World.
@@ -430,7 +430,7 @@ type lateWakes struct{ messages message.Service }
 // lateCards is the cards, which are made after the participants.
 type lateCards struct{ service *cardask.Service }
 
-// stopped ends the calls that the stopped turn left waiting.
+// untold is what bot has yet to be told of its calls.
 func (l *lateCards) untold(ctx context.Context, bot, body string) (message.Untold, error) {
 	if l.service == nil {
 		return message.Untold{}, nil
@@ -438,6 +438,7 @@ func (l *lateCards) untold(ctx context.Context, bot, body string) (message.Untol
 	return l.service.Untold(ctx, bot, body)
 }
 
+// stopped ends the calls that the stopped turn left waiting.
 func (l *lateCards) stopped(ctx context.Context, task string) error {
 	if l.service == nil {
 		return nil

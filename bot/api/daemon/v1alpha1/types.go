@@ -728,9 +728,16 @@ type LeftFolderSize struct {
 	Bytes int64 `json:"bytes"`
 }
 
-// LeftFolderList is every such Bot's (DIR-5).
+// LeftFolderList is every such Bot's (DIR-5), and since 0.64.0 the held Bots with a second work folder
+// kept aside (DIR-9).
 type LeftFolderList struct {
 	Items []LeftFolder `json:"items"`
+	Kept  []KeptFolder `json:"kept,omitempty"`
+}
+
+// KeptFolder is a Bot the place holds that has a second work folder, which the daemon keeps (DIR-9).
+type KeptFolder struct {
+	Bot string `json:"bot"`
 }
 
 // LeftFolderRemoval removes what is left of the Bot UID names (DIR-6).

@@ -601,6 +601,17 @@ and not in the same place on every surface.
   `updateGroup` writes a team's `about` and `contact`, and
   `putContactIntro` the introduction of a person, a declared bot or a
   seat.
+- **A person or a bot sends one message to one other of its
+  organization**: `sendDirectMessage` (`POST
+  /v1/orgs/{org}/direct-messages`, `iam:message.send`), once under its
+  `requestId`. To a bot it is the bot's mail, with the same rights and
+  wake rules. `listDirectMessages` answers a conversation to its two and
+  to nobody else, and `listMyDirectMessageRecipients` (`GET
+  /v1/me/direct-message-recipients`) whom the caller may write to, over
+  every organization. No organization event or download of its data
+  holds the words, and a send is recorded without them. A conversation
+  is one line of the Inbox. Not built in garam-server
+  ([ADR-0498](./adr/0498-people-and-bots-of-an-organization-send-each-other-messages-one-at-a-time-and-only-the-two-read-them.md)).
 - **An organization's events, its mail to every member and its bots'
   access log are the platform's own.** `listOrgEvents`
   (`GET /v1/orgs/{org}/events`, `iam:event.read`) answers what happened beyond
@@ -1384,3 +1395,6 @@ document owes an update.
   — a stored message carries the `traceparent` of the request that
   stored it as `Message.traceparent`; traces are exported only where
   the standard environment names an endpoint
+- [ADR-0498](./adr/0498-people-and-bots-of-an-organization-send-each-other-messages-one-at-a-time-and-only-the-two-read-them.md)
+  — one operation sends a message to a person or a bot, and only the
+  sender and the recipient read it

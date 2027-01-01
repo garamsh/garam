@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -9,9 +10,14 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { SharedPage } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
-import { SharedKind } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+import {
+  SharedKind,
+  ShareRole,
+} from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import { NodeType } from "../core/coworkCore";
+import type { CommentCalls } from "../core/comments";
 import type { SharedWithMeCalls } from "../core/sharedWithMe";
+import { taskCalls } from "../core/tasks";
 import { coworkNode, fakeCowork } from "../testing/stubCowork";
 import { Cowork } from "./Cowork";
 
@@ -32,6 +38,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   localStorage.clear();
 });
 
@@ -44,6 +51,8 @@ const nodeShare = (node: string, name: string, org = "acme"): SharedPage => ({
   name,
   ownerName: "Ann",
   changedAt,
+  version: 1,
+  role: ShareRole.RoleView,
 });
 const copy: SharedPage = {
   share: "s-copy",
@@ -51,11 +60,14 @@ const copy: SharedPage = {
   name: "Trip notes",
   ownerName: "Ben",
   changedAt,
+  version: 1,
+  role: ShareRole.RoleEdit,
 };
 
 const calls = (pages: SharedPage[]): SharedWithMeCalls => ({
   list: async () => pages,
   page: vi.fn(async () => ({ ...copy, body: "Pack the tent." })),
+  change: vi.fn(async () => copy),
   exportPage: vi.fn(async () => ({
     name: "Trip notes.md",
     mediaType: "text/markdown",
@@ -63,7 +75,11 @@ const calls = (pages: SharedPage[]): SharedWithMeCalls => ({
   })),
 });
 
-const show = (space: string, shared: SharedWithMeCalls) => {
+const show = (
+  space: string,
+  shared: SharedWithMeCalls,
+  comments?: CommentCalls,
+) => {
   const cowork = fakeCowork([
     coworkNode("Handbook"),
     coworkNode("Plan"),
@@ -72,7 +88,12 @@ const show = (space: string, shared: SharedWithMeCalls) => {
     // Its folder is not one the person reads.
     coworkNode("Sealed/Budget", NodeType.NodePage, { body: "Forty." }),
   ]);
-  const core = { coworkSpace: () => cowork, sharedWithMe: shared };
+  const core = {
+    coworkSpace: () => cowork,
+    sharedWithMe: shared,
+    comments,
+    tasks: taskCalls,
+  };
   render(
     <Cowork
       openLink={vi.fn()}
@@ -165,4 +186,194 @@ test("a list that cannot be read is said under its name", async () => {
   expect(within(await group()).getByRole("alert").textContent).toContain(
     "could not be read",
   );
+});
+
+const openCopy = async (shared: SharedWithMeCalls, comments?: CommentCalls) => {
+  show("", shared, comments);
+  fireEvent.click(
+    within(await group()).getByRole("button", { name: "Trip notes" }),
+  );
+  await screen.findByRole("heading", { name: "Trip notes" });
+};
+
+// A copy whose page read says what `now` holds.
+const changing = (now: { version: number; role: ShareRole }) => ({
+  ...calls([copy]),
+  page: async () => ({ ...copy, ...now, body: "Pack the tent." }),
+});
+
+const write = async (text: string) => {
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.change(await screen.findByRole("textbox", { name: "Page text" }), {
+    target: { value: text },
+  });
+};
+const field = () =>
+  screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Page text" });
+const save = () =>
+  screen.getByRole<HTMLButtonElement>("button", {
+    name: "Save",
+  });
+const refusal = (status: number, text: string) =>
+  Object.assign(new Error(text), { cause: { status } });
+
+test("a copy shared to comment on offers no edit", async () => {
+  await openCopy(changing({ version: 1, role: ShareRole.RoleComment }));
+
+  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
+});
+
+test("an edit is written over the version it was made from", async () => {
+  const shared = calls([copy]);
+  await openCopy(shared);
+  await write("Pack two tents.");
+
+  fireEvent.click(save());
+
+  await waitFor(() =>
+    expect(screen.queryByRole("textbox", { name: "Page text" })).toBeNull(),
+  );
+  expect(shared.change).toHaveBeenCalledWith("s-copy", "Pack two tents.", 1);
+});
+
+test("what was typed stays where the copy changed meanwhile", async () => {
+  const now = { version: 1, role: ShareRole.RoleEdit };
+  await openCopy({
+    ...changing(now),
+    page: async () => ({ ...copy, ...now, body: "Pack the tent." }),
+    change: async () => {
+      now.version = 2;
+      throw refusal(409, "it changed");
+    },
+  });
+  await write("Pack two tents.");
+
+  fireEvent.click(save());
+
+  expect(await screen.findByText(/changed since you began/)).toBeTruthy();
+  expect(field().value).toBe("Pack two tents.");
+  expect(save().disabled).toBe(true);
+});
+
+test("what was typed stays where the right to edit was lost meanwhile", async () => {
+  const now = { version: 1, role: ShareRole.RoleEdit };
+  await openCopy({
+    ...changing(now),
+    page: async () => ({ ...copy, ...now, body: "Pack the tent." }),
+    change: async () => {
+      now.role = ShareRole.RoleComment;
+      throw refusal(403, "you may not");
+    },
+  });
+  await write("Pack two tents.");
+
+  fireEvent.click(save());
+
+  expect(await screen.findByText(/can no longer edit/)).toBeTruthy();
+  expect(field().value).toBe("Pack two tents.");
+  expect(save().disabled).toBe(true);
+});
+
+test("a copy's comments are asked of its share", async () => {
+  const list = vi.fn(async () => ({
+    threads: [],
+    comments: [],
+    version: 1,
+    revision: 1,
+  }));
+  const comments = {
+    list,
+    add: vi.fn(),
+    change: vi.fn(),
+    remove: vi.fn(),
+    setAside: vi.fn(),
+  } as unknown as CommentCalls;
+
+  await openCopy(calls([copy]), comments);
+
+  await waitFor(() =>
+    expect(list).toHaveBeenCalledWith({ share: "s-copy" }, expect.anything()),
+  );
+});
+
+test("what was typed is given up only at the person's word", async () => {
+  await openCopy(calls([copy]));
+  await write("Pack two tents.");
+
+  fireEvent.keyDown(field(), { key: "Escape" });
+  expect(field().value).toBe("Pack two tents.");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+
+  for (const name of ["Close", "Cancel"]) {
+    fireEvent.click(screen.getByRole("button", { name }));
+    const asked = await screen.findByRole("alertdialog", {
+      name: "Discard what you wrote?",
+    });
+    fireEvent.click(
+      within(asked).getByRole("button", { name: "Keep writing" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(field().value).toBe("Pack two tents.");
+  }
+
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("textbox", { name: "Page text" })).toBeNull(),
+  );
+});
+
+test("an editor with nothing typed closes without asking", async () => {
+  await openCopy(calls([copy]));
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+
+  fireEvent.keyDown(await screen.findByRole("textbox", { name: "Page text" }), {
+    key: "Escape",
+  });
+
+  await waitFor(() =>
+    expect(screen.queryByRole("textbox", { name: "Page text" })).toBeNull(),
+  );
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+// A copy whose later reads fail as `now` says.
+const failing = (now: { failure?: Error }) => ({
+  ...calls([copy]),
+  page: async () => {
+    if (now.failure) throw now.failure;
+    return { ...copy, body: "Pack the tent." };
+  },
+});
+const readAgain = () => act(() => vi.advanceTimersByTimeAsync(15_000));
+
+test("a share that ended takes the page back, and keeps what was typed", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const now: { failure?: Error } = {};
+  await openCopy(failing(now));
+  await write("Pack two tents.");
+
+  now.failure = refusal(404, "no such share");
+  await readAgain();
+
+  expect(field().value).toBe("Pack two tents.");
+  expect(save().disabled).toBe(true);
+  expect(
+    screen.getAllByText("This page is no longer shared with you."),
+  ).toHaveLength(2);
+  expect(screen.queryByText("Pack the tent.")).toBeNull();
+});
+
+test("a read that did not get through leaves the page, and says so", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const now: { failure?: Error } = {};
+  await openCopy(failing(now));
+
+  now.failure = refusal(0, "the platform is out of reach");
+  await readAgain();
+
+  expect(screen.getByRole("alert").textContent).toContain("out of reach");
+  expect(screen.getByText("Pack the tent.")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
 });

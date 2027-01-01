@@ -45,6 +45,25 @@ func (c *Client) SharedPage(ctx context.Context, share string) (document.SharedP
 	return out, decoded(resp.HTTPResponse, resp.Body, resp.JSON200, &out)
 }
 
+// ChangeSharedPage writes the body of a page shared with the account to
+// edit, over version: a personal page's copy that changed since refuses
+// it.
+func (c *Client) ChangeSharedPage(ctx context.Context, share, body string, version int) (document.SharedPage, error) {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return document.SharedPage{}, err
+	}
+	resp, err := api.ChangeCoworkSharedPageWithResponse(ctx, share,
+		platformsdk.CoworkSharedChange{Body: body, Version: version})
+	if err != nil {
+		return document.SharedPage{}, errorx.Wrap(err, "change the shared page", errorx.KindUnavailable)
+	}
+	var out document.SharedPage
+	return out, decoded(resp.HTTPResponse, resp.Body, resp.JSON200, &out)
+}
+
 // ExportSharedPage reads a page shared with the account as a file.
 func (c *Client) ExportSharedPage(ctx context.Context, share string, format document.ExportFormat) (document.ExportFile, error) {
 	ctx, cancel := c.bounded(ctx)

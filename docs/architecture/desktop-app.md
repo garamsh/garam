@@ -1436,9 +1436,14 @@ keyring, and calls the connectors' servers itself.
   organization's pages shared with the account, which open as its pages
   do and leave the tree, save one with pages under it, which stays in
   the tree instead; the personal Cowork lists the copies of others'
-  personal pages, which are read and exported. The list is read as the
-  Cowork opens and as the window regains focus; signed out it is empty,
-  and a list that cannot be read is said under its name.
+  personal pages, which are read, exported, commented and, where the
+  share lets them, edited; what is typed is given up only at the
+  person's word, through a refusal or the end of the share. An open copy
+  is read again every 15 seconds: one no longer shared is taken back,
+  and a read that does not get through says so over the text it had. The
+  list is read as the Cowork opens and as the window regains focus;
+  signed out it is empty, and a list that cannot be read is said under
+  its name.
 - **A page's comments are conversations held to its words**
   (`CoworkCommentService`,
   [ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).

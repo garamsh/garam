@@ -271,6 +271,10 @@ type SharedPage struct {
 	Name      string    `json:"name"`
 	Body      string    `json:"body,omitempty"`
 	ChangedAt time.Time `json:"changedAt"`
+	// Version is what an edit is written over.
+	Version       int            `json:"version"`
+	Role          ShareRole      `json:"role"`
+	CommentsState *CommentsState `json:"commentsState,omitempty"`
 }
 
 // SharedKind is whether a page shared with this account is an

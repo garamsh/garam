@@ -1716,6 +1716,16 @@ developer-mode on|off` under a polkit action of its own, which asks
   with it. The way out is the person's choice to sign in again, which is
   taken of such a disk alone and puts it aside for a new one. A disk put
   aside is removed by the person alone.
+- **A filling disk stops the bots before it stops their Linux**
+  (ADR-0477). The program that holds the Linux watches the room of the
+  Mac's disk and tells the daemon in it. Below 10 GiB the daemon starts
+  no command. Below 5 GiB it holds every bot stopped, and the Linux and
+  its daemon stay up, so the bots are still listed. Below 2 GiB the
+  Linux is ended in order. What was stopped starts by itself once more
+  than 10 GiB is free, and a bot its person stopped stays stopped. A mark
+  beside the disks keeps which of the two is stopped, across a restart of
+  the app or the Mac. A new start of the daemon may assign its bots for
+  the moment before the room is told to it.
 - **Removing all of that Linux removes the bots first.** A mark is kept
   before anything is removed, and until the removal ended the app sets
   nothing up and the holder starts nothing. The person's bots are deleted

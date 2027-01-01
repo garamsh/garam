@@ -64,6 +64,11 @@ An implementation conforms to spec version X when it passes every statement for 
 - **SNAP-2.** A new Sandbox with `sandbox.garam.sh/from-snapshot: <name>` starts with the snapshot's memory and files.
 - **SNAP-3.** `from-snapshot` naming no ready snapshot, or changed after create, is refused at admission.
 - **SNAP-4.** Changing a `SandboxSnapshot`'s spec is refused; deleting it removes it once the stored snapshot is gone.
+- **SNAP-5.** A Sandbox create or update giving `sandbox.garam.sh/engine-inside` a value other than `"true"` is refused at admission.
+- **SNAP-6.** Once a Sandbox has `sandbox.garam.sh/engine-inside: "true"`, given at create or by a later update, an update that removes it or changes it is refused, and an update of something else that keeps it is accepted.
+- **SNAP-7.** A `SandboxSnapshot` of a running Sandbox that has the mark and no other reason to fail reaches `Ready` `False` with `EngineInside`.
+- **SNAP-8.** A `SandboxSnapshot` that was `Ready` `True` before its Sandbox got the mark stays so, and a new Sandbox can be made from it.
+- **SNAP-9.** With `plugins` also announced, and a plugin the implementation documents as an engine: once it is `Applied`, the Sandbox has the mark, and keeps it after the entry is set to `enabled: false`.
 
 ## template-restore (TMPL)
 

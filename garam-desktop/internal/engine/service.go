@@ -32,7 +32,7 @@ func (s *service) List(ctx context.Context) []Engine {
 		if missing, named := s.finder.Missing(e.ID); named {
 			e.Installed = len(missing) == 0
 			if !e.Installed {
-				e.Missing, e.Elsewhere = missing, s.finder.Elsewhere(missing)
+				e.Missing, e.Elsewhere, e.Advice = missing, s.finder.Elsewhere(missing), s.finder.Advice(missing)
 			}
 		} else {
 			e.Installed = s.finder.Find(e.Command)

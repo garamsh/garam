@@ -361,12 +361,12 @@ func TestGive_ListsEachBotGivenTheSecretWithNoVariable(t *testing.T) {
 	listed, err := open(t, path, h.keyring, nil).secrets.List(t.Context())
 	require.NoError(t, err)
 	require.Len(t, listed, 1)
-	assert.Equal(t, []secret.Use{{Bot: "ann"}, {Bot: "bob"}}, listed[0].Uses)
+	assert.Equal(t, []secret.Use{{Bot: "ann", ForWorkers: &onForWorkers}, {Bot: "bob", ForWorkers: &onForWorkers}}, listed[0].Uses)
 
 	require.NoError(t, h.secrets.TakeBack(t.Context(), added.ID, "ann"))
 	listed, err = h.secrets.List(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []secret.Use{{Bot: "bob"}}, listed[0].Uses)
+	assert.Equal(t, []secret.Use{{Bot: "bob", ForWorkers: &onForWorkers}}, listed[0].Uses)
 }
 
 func TestTakeAllBack_LeavesNoSecretGivenToTheBotAndTheOthersAsTheyWere(t *testing.T) {
@@ -384,7 +384,7 @@ func TestTakeAllBack_LeavesNoSecretGivenToTheBotAndTheOthersAsTheyWere(t *testin
 	listed, err := h.secrets.List(t.Context())
 	require.NoError(t, err)
 	require.Len(t, listed, 2)
-	assert.Equal(t, []secret.Use{{Bot: "bob"}}, listed[0].Uses)
+	assert.Equal(t, []secret.Use{{Bot: "bob", ForWorkers: &onForWorkers}}, listed[0].Uses)
 	assert.Empty(t, listed[1].Uses)
 }
 

@@ -1,5 +1,5 @@
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { cn } from "../lib/class-names";
 import {
@@ -32,6 +32,7 @@ export function WorkCard({
   open,
   chosen,
   all = false,
+  after,
 }: {
   work: Work;
   // In the order they started.
@@ -49,6 +50,8 @@ export function WorkCard({
   chosen?: string;
   // Lists every step held, as the panel of one work does.
   all?: boolean;
+  // A line under the steps, such as the one of the workers it started.
+  after?: ReactNode;
 }) {
   const [folded, setFolded] = useState(false);
   const now = useNow(work.state === "running" || work.state === "waiting");
@@ -132,6 +135,7 @@ export function WorkCard({
             />
           </li>
         ))}
+        {after && <li className="empty:hidden">{after}</li>}
       </ul>
     </section>
   );

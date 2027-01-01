@@ -95,6 +95,9 @@ A system that replaces another meets the work and the logins the other left
 | What the PC tells | `/run/garam-pc/pc-addresses` and `/run/garam-pc/pc-memory` |
 | The disk of the logins on macOS | LUKS2, aes-xts-plain64 with a key of 512 bits, one key slot, opened by 64 random bytes. A header of another form is not opened. What is in it says `garam-data: making` in its own last 4096 bytes, by the write that takes this from the disk |
 | The key of the logins on macOS | virtio-vsock port 478, once in a start and to the initial RAM disk: `garam-logins 1` in a line and the 64 bytes, answered in a line: `opened`; `unreadable` where the key is not that of the disk or the disk has no LUKS header, so that the logins are lost to this PC; `failed` for anything else, which says nothing of the disk, so that the holder leaves the disk where it is. An answer that a holder does not know is read as `failed` |
+| The words of garam's programs on macOS | `garam.programs=<rootHash>` and `garam.programsoffset=<hashOffset>` on the command line, both required |
+| Where garam's programs are on macOS | `/usr/lib/garam/programs` |
+| The files of the image that the system names | `garam-bot`, `garam-linux-bridge`, and the adapters beside `garam-bot` |
 | The bridge on macOS | virtio-vsock port 477, held by the system manager ([ADR-0477](../../docs/architecture/adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)) |
 
 ## The signed list
@@ -131,7 +134,9 @@ not removed while a system that holds its package can be had.
 `oldest` is written in the file of that name here, and a change raises it where an older system is not to
 run. A change that raises the form of a disk of garam's Linux raises `oldest` to its system: an older
 one leaves the disk as it is and brings no daemon up. `oldestApp` is in `oldest-app`, and a change raises it where the units of a system need a newer
-daemon than an older app brings. A list is published only where its `number` is above the published one's,
+daemon than an older app brings. A system from here does not start without the two words of garam's
+programs: the change that has the holder pass them raises `oldest-app` to its release, and no list of a
+system is published before. A list is published only where its `number` is above the published one's,
 its `snapshot`, `oldest` and `release` are not before, and its `snapshot` is not after it was made. A
 development build or a candidate publishes only until a release has.
 

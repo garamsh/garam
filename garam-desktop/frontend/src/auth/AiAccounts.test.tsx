@@ -923,6 +923,40 @@ test("a message says in one line that memory stopped its command or it", () => {
   expect(screen.queryByText(/for memory/)).toBeNull();
 });
 
+test("a message its organization's bot did not begin says why in one line", () => {
+  for (const [reason, line] of Object.entries({
+    organizationRefused:
+      "Not started: the organization doesn’t allow this bot to work now",
+    organizationStopped: "Not started: the organization stopped this work",
+  })) {
+    const draw = (task: string) =>
+      render(
+        <Transcript
+          entries={
+            [
+              {
+                id: "1",
+                sender: "me",
+                recipient: "jin",
+                body: "hi",
+                task,
+                reason,
+              },
+            ] as never
+          }
+          left="jin"
+          names={(id) => id}
+        />,
+      );
+    draw("failed");
+    expect(screen.getByText(line)).toBeDefined();
+    cleanup();
+    draw("done");
+    expect(screen.queryByText(line)).toBeNull();
+    cleanup();
+  }
+});
+
 test("a message its bot forgot the older chat with says so in one line", () => {
   const draw = (forgot?: boolean) =>
     render(
@@ -960,6 +994,10 @@ test("a message that waits for a model key or its engine says so in one line", (
     noModelKey: "Waiting: this bot has no key yet",
     engineUnanswered: "The AI is not answering. Checking again",
     usageLimit: "Usage limit reached. Waiting for it to end",
+    organizationUnreached:
+      "Waiting: this bot works for an organization, and garam.sh can’t be reached",
+    organizationSignedOut:
+      "Waiting: this bot works for an organization. Sign in to garam.sh",
   })) {
     const draw = (task: string) =>
       render(

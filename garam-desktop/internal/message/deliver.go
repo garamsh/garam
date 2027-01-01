@@ -523,6 +523,9 @@ func whyFailed(reason string) string {
 		return "[The task did not finish: it was stopped as memory ran short. " +
 			"Ask again, with less at once.]"
 	}
+	if reason == ReasonOrganizationRefused || reason == ReasonOrganizationStopped {
+		return "[The task was not started: the organization the bot works for does not let it do this now.]"
+	}
 	return "[The task failed: " + reason + ".]"
 }
 

@@ -88,6 +88,8 @@ type Provider struct {
 	mu sync.Mutex
 	// held says why a workspace's body is not made, where the policy was not found.
 	held map[v1alpha1.Name]string
+	// busy are the workspaces a call changes now, each until its channel is closed.
+	busy map[v1alpha1.Name]chan struct{}
 }
 
 var (
@@ -146,6 +148,7 @@ func newProvider(cfg Config, kube kubernetes.Interface, dyn dynamic.Interface, a
 	return &Provider{
 		cfg: cfg, kube: kube, dynamic: dyn, adapter: adapter,
 		pollEvery: 250 * time.Millisecond, held: map[v1alpha1.Name]string{},
+		busy: map[v1alpha1.Name]chan struct{}{},
 	}, nil
 }
 

@@ -74,6 +74,11 @@ spec:
     - message: a body's Pod runs as the ServiceAccount of its own name (policy $(HASH))
       expression: >-
         !variables.makesPod || object.spec.?serviceAccountName.orValue('') == 'body.' + variables.name
+    # LimitRanger writes the second one itself, where the namespace has a LimitRange.
+    - message: a body's Pod has the annotation of its form alone
+      expression: >-
+        !variables.makesPod || object.metadata.?annotations.orValue({}).all(name, name in [
+          'bot.garam.sh/body-form', 'kubernetes.io/limit-ranger'])
     - message: a body's Pod sets a field it has no use for
       expression: >-
         !variables.makesPod || object.spec.all(field, field in [

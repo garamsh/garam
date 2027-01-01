@@ -25,6 +25,11 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 	if len(spec.SecretBindings) > 0 {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: secret bindings: the model is the brain's to call", v1alpha1.ErrUnsupported)
 	}
+	done, err := p.take(ctx, name)
+	if err != nil {
+		return v1alpha1.Workspace{}, false, err
+	}
+	defer done()
 	ws, created, err := p.cfg.Computers.Create(ctx, name, spec)
 	if err != nil {
 		return v1alpha1.Workspace{}, false, err
@@ -74,6 +79,11 @@ func (p *Provider) List(ctx context.Context) ([]v1alpha1.Workspace, error) {
 
 // Start starts the computer and, once it runs, the body (LIFE-3).
 func (p *Provider) Start(ctx context.Context, name v1alpha1.Name) (v1alpha1.Workspace, error) {
+	done, err := p.take(ctx, name)
+	if err != nil {
+		return v1alpha1.Workspace{}, err
+	}
+	defer done()
 	ws, err := p.cfg.Computers.Start(ctx, name)
 	if err != nil {
 		return v1alpha1.Workspace{}, err
@@ -84,6 +94,11 @@ func (p *Provider) Start(ctx context.Context, name v1alpha1.Name) (v1alpha1.Work
 
 // Stop ends the body, keeping its volume, and stops the computer (LIFE-3).
 func (p *Provider) Stop(ctx context.Context, name v1alpha1.Name, grace time.Duration) (v1alpha1.Workspace, error) {
+	done, err := p.take(ctx, name)
+	if err != nil {
+		return v1alpha1.Workspace{}, err
+	}
+	defer done()
 	if _, err := p.cfg.Computers.Get(ctx, name); err != nil {
 		return v1alpha1.Workspace{}, err
 	}
@@ -97,7 +112,12 @@ func (p *Provider) Stop(ctx context.Context, name v1alpha1.Name, grace time.Dura
 // Delete deletes the body and then the workspace, so that a body never outlives the name it is found by
 // (LIFE-4).
 func (p *Provider) Delete(ctx context.Context, name v1alpha1.Name) error {
-	if err := p.DeleteBody(ctx, name); err != nil {
+	done, err := p.take(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer done()
+	if err := p.deleteBody(ctx, name); err != nil {
 		return err
 	}
 
@@ -107,6 +127,43 @@ func (p *Provider) Delete(ctx context.Context, name v1alpha1.Name) error {
 // DeleteBody deletes the body of name with its volume, its policies and its identity, and leaves the
 // workspace, for a bot that another engine runs (bot ADR 0153 decision 17). It is idempotent.
 func (p *Provider) DeleteBody(ctx context.Context, name v1alpha1.Name) error {
+	done, err := p.take(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer done()
+
+	return p.deleteBody(ctx, name)
+}
+
+// take waits until no other call makes or ends what name has, so that no body is left by one that a deletion
+// overtook. done lets the next one go on.
+func (p *Provider) take(ctx context.Context, name v1alpha1.Name) (done func(), err error) {
+	for {
+		p.mu.Lock()
+		other, busy := p.busy[name]
+		if !busy {
+			mine := make(chan struct{})
+			p.busy[name] = mine
+			p.mu.Unlock()
+
+			return func() {
+				p.mu.Lock()
+				defer p.mu.Unlock()
+				delete(p.busy, name)
+				close(mine)
+			}, nil
+		}
+		p.mu.Unlock()
+		select {
+		case <-other:
+		case <-ctx.Done():
+			return nil, fmt.Errorf("another call changes %s: %w", name, ctx.Err())
+		}
+	}
+}
+
+func (p *Provider) deleteBody(ctx context.Context, name v1alpha1.Name) error {
 	if _, err := v1alpha1.ParseName(string(name)); err != nil {
 		return err
 	}
@@ -344,15 +401,16 @@ func ended(pod *corev1.Pod) bool {
 }
 
 // statusOf is the status of a workspace whose computer runs, from its body's Pod, nil where it has none. A
-// workspace without a body is stopped, since acquiring it again makes one.
+// workspace without a body is stopped, since acquiring it again makes one. One whose wanted body is not made
+// says why, as Create did, also while a body of an earlier form runs.
 func (p *Provider) statusOf(name v1alpha1.Name, pod *corev1.Pod) v1alpha1.Status {
+	p.mu.Lock()
+	reason := p.held[name]
+	p.mu.Unlock()
 	switch {
+	case reason != "":
+		return noPolicyStatus(reason)
 	case pod == nil || ended(pod):
-		p.mu.Lock()
-		defer p.mu.Unlock()
-		if reason := p.held[name]; reason != "" {
-			return noPolicyStatus(reason)
-		}
 		return v1alpha1.Status{Phase: v1alpha1.PhaseStopped}
 	case pod.DeletionTimestamp != nil:
 		return v1alpha1.Status{Phase: v1alpha1.PhaseStopping}

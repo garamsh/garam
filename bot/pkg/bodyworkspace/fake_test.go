@@ -61,6 +61,8 @@ type cluster struct {
 	mu sync.Mutex
 	// body is what Bodies answers.
 	body bodyworkspace.Body
+	// asked, where set, is told that Bodies is asked, which then waits for a word on it.
+	asked chan struct{}
 	// probe is the answer to a dry run of a Pod.
 	probe error
 	// made counts the Pods made, and so their UIDs.
@@ -112,6 +114,10 @@ func refusal(name, hash string) error {
 
 // Body answers the one body of the test.
 func (c *cluster) Body(context.Context, v1alpha1.Name) (bodyworkspace.Body, error) {
+	if c.asked != nil {
+		c.asked <- struct{}{}
+		<-c.asked
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 

@@ -230,6 +230,8 @@ func TestThePolicyTakesABodysPodAndRefusesEachOther(t *testing.T) {
 			"a container of a body has another security context"},
 		"another ServiceAccount": {func(b *corev1.Pod) { b.Spec.ServiceAccountName = defaultAccount },
 			fmt.Sprintf("a body's Pod runs as the ServiceAccount of its own name (policy %s)", p.hash)},
+		"another annotation": {func(b *corev1.Pod) { b.Annotations["example/more"] = "a word" },
+			"a body's Pod has the annotation of its form alone"},
 		"a node it names itself": {func(b *corev1.Pod) { b.Spec.NodeName = "node-1" }, anotherField},
 		"another name":           {func(b *corev1.Pod) { b.Name = other }, anotherName},
 	} {
@@ -615,6 +617,24 @@ func TestPodSecurityAnswersBeforeThePolicy(t *testing.T) {
 	err := errOf(p.connector.CoreV1().Pods(p.bodies).Create(t.Context(), pod, dryRun))
 	require.ErrorContains(t, err, "violates PodSecurity")
 	require.NotContains(t, err.Error(), "ValidatingAdmissionPolicy")
+}
+
+// TestABodyIsMadeWhereTheNamespaceHasALimitRange has the API server write an annotation of its own.
+func TestABodyIsMadeWhereTheNamespaceHasALimitRange(t *testing.T) {
+	t.Parallel()
+	p := newPlace(t)
+	_, err := p.admin.CoreV1().LimitRanges(p.bodies).Create(t.Context(), &corev1.LimitRange{
+		Name: "defaults", Spec: corev1.LimitRangeSpec{Limits: []corev1.LimitRangeItem{{
+			Type: corev1.LimitTypeContainer, Default: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("2")}}}}},
+		metav1.CreateOptions{})
+	require.NoError(t, err)
+	const written = "kubernetes.io/limit-ranger"
+	require.Eventually(t, func() bool {
+		pod, err := p.admin.CoreV1().Pods(p.bodies).Create(t.Context(), smallPod(other), dryRun)
+		return err == nil && pod.Annotations[written] != ""
+	}, takesHold, 50*time.Millisecond)
+
+	assert.Contains(t, p.body(t).Annotations, written)
 }
 
 // fillQuota leaves the bodies' namespace no Pod. No controller counts here, so the count is written too.

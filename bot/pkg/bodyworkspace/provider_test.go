@@ -199,12 +199,68 @@ func TestABodyThatRunsIsNotEndedWhereThePolicyIsNotFound(t *testing.T) {
 	c := newCluster(t)
 	_, _, err := c.Create(t.Context(), workspace, hostSpec)
 	require.NoError(t, err)
-	first := c.pod(t, workspace)
+	first, found, tools := c.pod(t, workspace), c.probe, c.body.Tools
 
 	c.probe, c.body.Tools = nil, nil
-	_, _, err = c.Create(t.Context(), workspace, hostSpec)
+	created, _, err := c.Create(t.Context(), workspace, hostSpec)
 	require.NoError(t, err)
 	assert.Equal(t, first.UID, c.pod(t, workspace).UID)
+	assert.Equal(t, v1alpha1.PhaseUnknown, created.Status.Phase)
+	started, err := c.Start(t.Context(), workspace)
+	require.NoError(t, err)
+	read, err := c.Get(t.Context(), workspace)
+	require.NoError(t, err)
+	all, err := c.List(t.Context())
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	for name, status := range map[string]v1alpha1.Status{"Start": started.Status, "Get": read.Status, "List": all[0].Status} {
+		assert.Equal(t, created.Status, status, "%s answers as Create did", name)
+	}
+
+	// The control: the form that runs is wanted again.
+	c.probe, c.body.Tools = found, tools
+	_, _, err = c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	read, err = c.Get(t.Context(), workspace)
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.PhaseRunning, read.Status.Phase)
+	assert.Equal(t, first.UID, c.pod(t, workspace).UID)
+}
+
+// A deletion that comes while a body is made leaves none, also where the making goes on after it came.
+func TestNoBodyIsLeftByADeletionThatMeetsItsMaking(t *testing.T) {
+	for name, end := range map[string]func(*cluster) error{
+		"DeleteBody": func(c *cluster) error { return c.DeleteBody(context.Background(), workspace) },
+		"Delete":     func(c *cluster) error { return c.Delete(context.Background(), workspace) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := newCluster(t)
+			c.asked = make(chan struct{})
+			made, ended := make(chan error, 1), make(chan error, 1)
+			go func() {
+				_, _, err := c.Create(context.Background(), workspace, hostSpec)
+				made <- err
+			}()
+			<-c.asked
+
+			go func() { ended <- end(c) }()
+			select {
+			case err := <-ended:
+				require.NoError(t, err)
+				ended <- nil
+			case <-time.After(50 * time.Millisecond):
+			}
+			another, cancel := context.WithCancel(t.Context())
+			cancel()
+			assert.ErrorIs(t, c.DeleteBody(another, workspace), context.Canceled, "who waits gives up with its call")
+			c.asked <- struct{}{}
+
+			require.NoError(t, <-made)
+			require.NoError(t, <-ended)
+			assert.Nil(t, c.pod(t, workspace))
+			assert.Empty(t, c.policies(t))
+		})
+	}
 }
 
 func TestNoBodyIsMadeWhileTheEngineBeforeKeepsItsTokens(t *testing.T) {

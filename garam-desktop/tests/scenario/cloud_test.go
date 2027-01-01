@@ -34,7 +34,9 @@ func TestCloud_TheBotsOnClaudeCodeRunOnItWhereTheOwnerChoosesIt(t *testing.T) {
 		"ANTHROPIC_FOUNDRY_API_KEY": "made-up", "ANTHROPIC_DEFAULT_OPUS_MODEL": "our-opus"}}`)
 	require.NoError(t, os.WriteFile(settings, written, 0o600))
 	keys := cloudkey.New(func() (string, error) { return home, nil }, time.Now)
-	s := beginWith(t, func(parts *app.HubParts) { parts.Cloud = app.CloudOf(func() (string, error) { return home, nil }, keys) })
+	s := beginWith(t, func(parts *app.HubParts) {
+		parts.Cloud = app.CloudOf(func() (string, error) { return home, nil }, keys)
+	})
 	daemon := &olderDaemon{}
 	clouds := app.NewCloudService(s.hub.Secrets, s.hub.Participants, keys, daemon)
 	make := func(name, harness string, hosts ...string) string {
@@ -109,7 +111,9 @@ func TestCloud_TheSignInCommandRunsOnTheOwnersPressAlone(t *testing.T) {
 	require.NoError(t, os.WriteFile(settings, []byte(`{"awsAuthRefresh": "touch `+signed+`", "env": {"CLAUDE_CODE_USE_BEDROCK": "1",
 		"AWS_REGION": "eu-west-1", "AWS_BEARER_TOKEN_BEDROCK": "made-up", "ANTHROPIC_MODEL": "eu.anthropic.claude-sonnet-5-6"}}`), 0o600))
 	keys := cloudkey.New(func() (string, error) { return home, nil }, time.Now)
-	s := beginWith(t, func(parts *app.HubParts) { parts.Cloud = app.CloudOf(func() (string, error) { return home, nil }, keys) })
+	s := beginWith(t, func(parts *app.HubParts) {
+		parts.Cloud = app.CloudOf(func() (string, error) { return home, nil }, keys)
+	})
 	daemon := &olderDaemon{clouds: place.ErrDaemonOlder}
 	clouds := app.NewCloudService(s.hub.Secrets, s.hub.Participants, keys, daemon)
 	bedrock := app.CloudAccount{ID: "bedrock", Where: "eu-west-1", Refresh: true}

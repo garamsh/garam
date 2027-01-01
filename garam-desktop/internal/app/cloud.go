@@ -219,6 +219,7 @@ func CloudOf(home func() (string, error), keys CloudKeys) func() (*secret.CloudS
 		return c, nil
 	}
 }
+
 // lateCloud is the secrets, which are made after the participants.
 type lateCloud struct{ secrets secret.Service }
 

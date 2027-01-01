@@ -2014,8 +2014,13 @@ hub decides is how a bot reaches them:
   refused so by garam.
 - **Built: the Tasks screen.** The menu's Tasks row mounts
   `lib/design/task-pages` over that service (`frontend/src/tasks`): an
-  organization's tasks with the moves, comments, a page to link and a
-  bot of the person's to give one to. The person's own tasks are listed
+  organization's tasks with the moves, their history, comments, a page
+  to link or take off, and a bot of the person's to give one to. Where
+  one has it, the task draws what it asks and its state with
+  `lib/design`'s errand screen (`cowork/errand`), and the assignee takes
+  the task back from it. The title, the text and one's own comments are
+  written again, and one's open question is withdrawn. A list that
+  leaves tasks out says so, and counts none. The person's own tasks are listed
   among them in every organization, each marked and filterable as
   theirs, and a new task is either: the organization's unless the list
   is filtered to their own, and what is chosen stays once the task is
@@ -2039,15 +2044,18 @@ hub decides is how a bot reaches them:
   (`inbox.your_turn`). Of its own it makes the rows of the personal
   tasks (`inbox.Tasks`): one for each move and comment of another's, read
   off the records. It makes a row too for each thing on this PC that
-  waits for the owner, as a card, a held send, a request or a seat, and
-  for a comment on a page of this PC's.
+  waits for the owner, as a card, a held send, a request or a seat, for
+  a comment on a page of this PC's, and for each writing of a page by an
+  earlier version that could not be copied to its task.
 - **The Inbox's screen** (`lib/design` `arrivals`) lists what waits for
   the reader, then what else came, then what is done. Every task the
   reader is the assignee of that is not done, but one another person
   reviews, is in the first, by its rows or, where it has none, by the
   task itself, so beginning one, setting it to wait on something outside
   or putting its row away does not take it from the list; one put off
-  stays off until its time. The menu's number still counts rows alone.
+  stays off until its time. A question or a request that ended and
+  is not read is with what else came, and is done once read. Rows of one
+  link are one line, whatever place in it each leads to. The menu's number still counts rows alone.
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves
   too

@@ -63,6 +63,7 @@ jobs:
       bot: ${{ steps.read.outputs.bot }}
       operator: ${{ steps.read.outputs.operator }}
       connector: ${{ steps.read.outputs.connector }}
+      adapter: ${{ steps.read.outputs.adapter }}
       full: ${{ steps.affected.outputs.full }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,7 +85,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           files="$(git diff --name-only HEAD^1 HEAD --)"
-          bot=false operator=false connector=false
+          bot=false operator=false connector=false adapter=false
           while IFS= read -r f; do
             case $f in
             .github/workflows/bot-ci.yml) bot=true operator=true connector=true ;;
@@ -97,18 +98,24 @@ jobs:
             bot/build/workspacefile.Dockerfile | bot/pkg/*) bot=true connector=true ;;
             bot/*) bot=true ;;
             esac
+            # What the body adapter's tests build or start.
+            case $f in
+            .github/workflows/bot-ci.yml | bot/go.mod | bot/go.sum | bot/api/agent/* | \
+              bot/internal/agentserver/* | bot/internal/bodyadapter/* | bot/cmd/body-adapter/*) adapter=true ;;
+            esac
           done <<EOF
           $files
           EOF
           # What landed on `dev`, and what a promotion or a run by hand
           # reads, is checked whole.
           if [ "$EVENT" != pull_request ] || [ "$BASE_REF" = main ]; then
-            bot=true operator=true connector=true
+            bot=true operator=true connector=true adapter=true
           fi
           if [ "$FULL" != true ]; then connector=false; fi
           echo "bot=$bot" >>"$GITHUB_OUTPUT"
           echo "operator=$operator" >>"$GITHUB_OUTPUT"
           echo "connector=$connector" >>"$GITHUB_OUTPUT"
+          echo "adapter=$adapter" >>"$GITHUB_OUTPUT"
 
   ci:
     needs: changes
@@ -172,6 +179,24 @@ jobs:
           sudo loginctl enable-linger "$USER"
           sudo systemctl start "user@$(id -u).service"
           echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >>"$GITHUB_ENV"
+      # The body adapter's tests run against Adam's fake core, the
+      # program of the release bot/go.mod requires: a test holds the two
+      # versions equal, so what moves the module moves this too. With
+      # GARAM_BOT_REQUIRE_ADAM they fail rather than skip without it.
+      - name: Fetch Adam's fake core
+        if: needs.changes.outputs.adapter == 'true'
+        env:
+          ADAM_VERSION: v0.1.0-dev.3
+          ADAM_SHA256: 248ae80608568c6ba19b7206b7e0d765afd0f0cba74896c95b72a1d2d59ba766
+        run: |
+          name="adam-conformance-$ADAM_VERSION-linux-amd64"
+          archive="$RUNNER_TEMP/$name.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 --output "$archive" \
+            "https://dl.garam.sh/adam/$ADAM_VERSION/$name.tar.gz"
+          echo "$ADAM_SHA256  $archive" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          echo "ADAM_CONFORMANCE=$RUNNER_TEMP/$name/adam-conformance" >>"$GITHUB_ENV"
+          echo "GARAM_BOT_REQUIRE_ADAM=1" >>"$GITHUB_ENV"
       # The runner is not root, so the user-namespace cases in `make ci`
       # take the unprivileged NoNetwork path (ADR 0010), and on a contributor's
       # host that refuses the clone they skip. Here a refusal would leave the

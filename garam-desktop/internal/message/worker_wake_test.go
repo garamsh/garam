@@ -534,3 +534,20 @@ func TestDeliver_AWakeByAWorkerOfLateWorkWaitsForTheOwnersWords(t *testing.T) {
 	h.deliver(t)
 	assert.True(t, h.gave(m.ID))
 }
+
+// TestDeliver_TheOwnersTurnDoesNotWaitForWhatItIsToldOfWorkers holds that
+// a daemon that does not say how the bot is isolated holds up no turn.
+func TestDeliver_TheOwnersTurnDoesNotWaitForWhatItIsToldOfWorkers(t *testing.T) {
+	h, start := working(t)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+	w := started(start, theOwner, "docs")
+	w.Stopped = true
+	h.ended(t, w)
+	h.idle(t)
+	h.isolationIs = func(string) (string, error) { return "", message.ErrIsolationUnstated }
+
+	assert.NotContains(t, h.turn(t, "mira", "hello", "hi").Content, "worker")
+
+	h.isolationIs = nil
+	assert.Contains(t, h.turn(t, "mira", "and now?", "ok").Content, `A person stopped your worker "docs"`)
+}

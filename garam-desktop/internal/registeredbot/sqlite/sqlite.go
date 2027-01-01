@@ -214,6 +214,33 @@ func (r *Repository) Forget(ctx context.Context, org, seat string) error {
 	return nil
 }
 
+// Drop implements registeredbot.Repository.
+func (r *Repository) Drop(ctx context.Context, id string) (err error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return errorx.Wrap(err, "drop the registration")
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, query := range []string{
+		"DELETE FROM registered_bot_mail WHERE registration = ?",
+		"DELETE FROM registered_bot_moved_memory WHERE registration = ?",
+		"DELETE FROM registered_bots WHERE id = ?",
+	} {
+		if _, err := tx.ExecContext(ctx, query, id); err != nil {
+			return errorx.Wrap(err, "drop the registration")
+		}
+	}
+	return errorx.Wrap(tx.Commit(), "drop the registration")
+}
+
+// DropChoices implements registeredbot.Repository.
+func (r *Repository) DropChoices(ctx context.Context) error {
+	if _, err := r.db.ExecContext(ctx, "DELETE FROM seat_choices"); err != nil {
+		return errorx.Wrap(err, "drop the choices for the seats")
+	}
+	return nil
+}
+
 type scanner interface{ Scan(dest ...any) error }
 
 func scan(s scanner) (registeredbot.Registration, error) {

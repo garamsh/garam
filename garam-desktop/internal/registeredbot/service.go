@@ -24,6 +24,11 @@ type Service interface {
 	// Request offers o to org. The registration waits as requested until
 	// an administrator accepts the SOUL they read.
 	Request(ctx context.Context, org string, o Offer) (Registration, error)
+	// TakeDown takes every registered bot off this PC, before all that
+	// its bots have is removed. The organization is told nothing, so what
+	// it records stays. The bot is deleted only where the daemon is
+	// reached.
+	TakeDown(ctx context.Context, reached bool) error
 	// List answers this PC's registrations, oldest first.
 	List(ctx context.Context) ([]Registration, error)
 	// Sync reads where each open registration stands. An accepted one

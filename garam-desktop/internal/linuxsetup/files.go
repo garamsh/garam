@@ -104,14 +104,19 @@ func (f Files) removeAll(ctx context.Context) (err error) {
 	return f.Key.Remove()
 }
 
-// RemoveAll ends the holder and removes all that garam's Linux has on
-// this PC, the key of the logins and the login item among it.
+// RemoveAll removes the bots, ends the holder and removes all that
+// garam's Linux has on this PC, the key of the logins and the login item
+// among it. Where a bot is left, nothing of the Linux is removed.
 func (s *Setup) RemoveAll(ctx context.Context) error {
 	release, err := s.alone()
 	if err != nil {
 		return err
 	}
 	defer release()
+	// While the Linux runs: a bot is deleted by its daemon where it can.
+	if err := s.Bots.RemoveAll(ctx); err != nil {
+		return err
+	}
 	// One that starts at sign-in would begin again between the two.
 	if err := s.Login.Item.Unregister(); err != nil {
 		return err

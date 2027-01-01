@@ -870,8 +870,21 @@ func (c *Client) errandRemoval(ctx context.Context) (*FolderRemoval, error) {
 	return &FolderRemoval{Conversations: true, Permanent: true}, nil
 }
 
+// DeleteWithChat is DeleteNow that runs chat right before the Bot goes,
+// as a deletion its owner asks for does.
+func (c *Client) DeleteWithChat(ctx context.Context, name string,
+	chat func(context.Context) error) error {
+	return c.deleted(ctx, name, nil, chat)
+}
+
 func (c *Client) deleteNow(ctx context.Context, name string, removal *FolderRemoval) error {
-	switch outcome, err := c.deleteWhenStopped(ctx, name, StopNow, removal, nil); {
+	return c.deleted(ctx, name, removal, nil)
+}
+
+// deleted stops the Bot name at once and deletes it.
+func (c *Client) deleted(ctx context.Context, name string, removal *FolderRemoval,
+	chat func(context.Context) error) error {
+	switch outcome, err := c.deleteWhenStopped(ctx, name, StopNow, removal, chat); {
 	case errors.Is(err, ErrNotFound):
 		return nil
 	case err != nil:

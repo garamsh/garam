@@ -33,7 +33,7 @@ type pc struct {
 	// started and never there.
 	there, answers, silent bool
 	why                    holder.Why
-	stops                  error
+	stops, left            error
 	registered, blocked    bool
 	key                    bool
 	calls                  []string
@@ -96,6 +96,14 @@ func (p *pc) Answers(context.Context) bool { p.mu.Lock(); defer p.mu.Unlock(); r
 
 func (p *pc) Why() holder.Why { p.mu.Lock(); defer p.mu.Unlock(); return p.why }
 
+// RemoveAll implements Bots.
+func (p *pc) RemoveAll(context.Context) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.did("remove the bots")
+	return p.left
+}
+
 func (p *pc) Register() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -135,7 +143,7 @@ func setupOf(t *testing.T) (*Setup, *pc) {
 	t.Cleanup(func() { assert.NoError(t, os.RemoveAll(dir)) })
 	p := &pc{key: true}
 	s := &Setup{
-		Systems: p, Holding: p,
+		Systems: p, Holding: p, Bots: p,
 		Login:  &Login{Item: p, Off: filepath.Join(dir, "login.off")},
 		Files:  Files{Folder: bridge.Folder(filepath.Join(dir, "b")), Disks: dir, Systems: filepath.Join(dir, "systems"), Key: p},
 		OldMac: func() bool { return false },
@@ -267,7 +275,7 @@ func TestRemoveAll_RemovesWhatItSaidItWould(t *testing.T) {
 	}
 	assert.False(t, p.key)
 	assert.False(t, p.registered)
-	assert.Equal(t, []string{"unregister", "stop", "forget the key"}, p.done())
+	assert.Equal(t, []string{"remove the bots", "unregister", "stop", "forget the key"}, p.done())
 	holds, err = s.Files.Holds()
 	require.NoError(t, err)
 	assert.Equal(t, Holds{}, holds)
@@ -275,6 +283,7 @@ func TestRemoveAll_RemovesWhatItSaidItWould(t *testing.T) {
 
 func TestRemoveAll_RemovesNothingOfALinuxThatRuns(t *testing.T) {
 	for name, of := range map[string]func(s *Setup, p *pc){
+		"a bot that is left":    func(_ *Setup, p *pc) { p.left = errors.New("mira is left") },
 		"one that does not end": func(_ *Setup, p *pc) { p.stops = errors.New("it goes on") },
 		"another holder": func(s *Setup, _ *pc) {
 			release, err := s.Files.Folder.Alone(context.Background())
@@ -291,6 +300,9 @@ func TestRemoveAll_RemovesNothingOfALinuxThatRuns(t *testing.T) {
 				assert.FileExists(t, path)
 			}
 			assert.True(t, p.key)
+			if p.left != nil {
+				assert.Equal(t, []string{"remove the bots"}, p.done(), "the Linux is as it was")
+			}
 		})
 	}
 }

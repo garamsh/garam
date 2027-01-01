@@ -18,7 +18,8 @@ type kept struct {
 	registeredbot.Repository
 	all map[string]registeredbot.Registration
 	// moved holds the pages of memory kept as written.
-	moved map[string]int
+	moved          map[string]int
+	choicesDropped bool
 }
 
 func (k *kept) MovedMemory(context.Context, string) (map[string]int, error) {

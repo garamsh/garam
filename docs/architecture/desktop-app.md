@@ -1708,6 +1708,13 @@ developer-mode on|off` under a polkit action of its own, which asks
   as it is. A disk that is gone takes the fingerprint with it. The way
   out is the person's choice to sign in again, which puts the disk aside
   for a new one. A disk put aside is removed by the person alone.
+- **Removing all of that Linux removes the bots first.** The person's
+  bots are deleted as the page deletes one. An organization's are taken
+  off this PC and the organization is told nothing, so its record stays.
+  Chats stay, archived. Where a bot is left, neither the Linux nor its
+  disks are touched. A Linux that does not start, or whose disk of the
+  logins does not open, is removed all the same: what garam and the hub
+  keep of its bots is removed, and the bots go with their disk.
 - **Decided, not built:** macOS has a signed and notarized app in a disk
   image, which updates itself, and Windows an MSIX package in the
   Microsoft Store, which updates it. Neither carries the Linux bots work

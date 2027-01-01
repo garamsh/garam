@@ -69,6 +69,13 @@ type Systems interface {
 	System() (update.LinuxSystem, error)
 }
 
+// Bots are the bots of this PC, as removing it all takes them.
+type Bots interface {
+	// RemoveAll deletes the person's bots and takes an organization's off
+	// this PC. It fails while any is left, and may be asked again.
+	RemoveAll(ctx context.Context) error
+}
+
 // Holding is the program that holds garam's Linux.
 type Holding interface {
 	// Start has one run, and does nothing where one does. Why says nothing
@@ -88,6 +95,7 @@ type Holding interface {
 type Setup struct {
 	Systems Systems
 	Holding Holding
+	Bots    Bots
 	Login   *Login
 	Files   Files
 	// OldMac says whether this macOS is below the oldest that is served.

@@ -1,0 +1,85 @@
+package registeredbot_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+)
+
+func (k *kept) Drop(_ context.Context, id string) error {
+	delete(k.all, id)
+	return nil
+}
+
+func (k *kept) DropChoices(context.Context) error {
+	k.choicesDropped = true
+	return nil
+}
+
+// removing is a hub whose removal of a bot fails as told.
+type removing struct {
+	hub
+	fails map[string]error
+}
+
+func (r *removing) Remove(ctx context.Context, bot string) error {
+	if err := r.fails[bot]; err != nil {
+		return err
+	}
+	return r.hub.Remove(ctx, bot)
+}
+
+func takenDown(h registeredbot.Hub) (*kept, registeredbot.Service) {
+	repository := &kept{all: map[string]registeredbot.Registration{
+		"r1": {ID: "r1", Organization: "acme", Name: "Ada", State: registeredbot.StateActive, Bot: "b1", Seat: "s1"},
+		"r2": {ID: "r2", Organization: "acme", Name: "Waiting", State: registeredbot.StateRequested},
+		"r3": {ID: "r3", Organization: "acme", Name: "Deleted", State: registeredbot.StateActive, Bot: "b3", Seat: "s3", Gone: true},
+	}}
+	// The platform is nil: the organization is told nothing.
+	return repository, registeredbot.NewService(repository, nil, h, noOrganizations{}, time.Now, registeredbot.PC{})
+}
+
+func TestTakeDown_TakesEveryBotOffThisPCAndTellsTheOrganizationNothing(t *testing.T) {
+	h := &hub{}
+	repository, service := takenDown(h)
+
+	require.NoError(t, service.TakeDown(t.Context(), true))
+
+	assert.Equal(t, []string{"b1"}, h.removed)
+	assert.Equal(t, []string{"acme/b1"}, h.untagged)
+	assert.Empty(t, h.ended)
+	assert.NotContains(t, repository.all, "r1")
+	assert.Contains(t, repository.all, "r2", "one with no bot is no bot of this PC")
+	assert.Contains(t, repository.all, "r3", "its seat is still to be given up")
+	assert.True(t, repository.choicesDropped)
+	require.NoError(t, service.TakeDown(t.Context(), true), "asked again")
+}
+
+func TestTakeDown_AsksNoDaemonThatIsNotReached(t *testing.T) {
+	h := &hub{}
+	repository, service := takenDown(h)
+
+	require.NoError(t, service.TakeDown(t.Context(), false))
+
+	assert.Empty(t, h.removed)
+	assert.NotContains(t, repository.all, "r1")
+}
+
+func TestTakeDown_KeepsTheRecordOfABotThatIsLeft(t *testing.T) {
+	h := &removing{fails: map[string]error{"b1": errors.New("it goes on")}}
+	repository, service := takenDown(h)
+
+	require.ErrorContains(t, service.TakeDown(t.Context(), true), "Ada")
+
+	assert.Contains(t, repository.all, "r1")
+	h.fails["b1"] = participant.ErrUnknown
+	require.NoError(t, service.TakeDown(t.Context(), true), "one the hub does not know is gone")
+	assert.NotContains(t, repository.all, "r1")
+}

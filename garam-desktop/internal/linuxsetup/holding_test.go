@@ -80,7 +80,7 @@ func TestProgram_EndsTheProcessThatHolds(t *testing.T) {
 func TestProgram_SaysThatAHolderDidNotEnd(t *testing.T) {
 	p := programIn(t)
 	p.endsWithin = 300 * time.Millisecond
-	deaf := make(chan os.Signal, 1)
+	deaf := make(chan os.Signal, 10)
 	signal.Notify(deaf, syscall.SIGTERM)
 	defer signal.Stop(deaf)
 	release, err := p.Folder.Alone(t.Context())

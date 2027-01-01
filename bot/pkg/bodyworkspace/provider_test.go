@@ -378,6 +378,45 @@ func TestDeleteBodyLeavesTheWorkspace(t *testing.T) {
 	assert.Equal(t, v1alpha1.PhaseRunning, ws.Status.Phase)
 }
 
+func TestBoxesOfReadsWhatEachContainerMayHaveFromThePod(t *testing.T) {
+	c := newCluster(t)
+	c.body.Computer.URL, c.body.Tools[1].URL = "https://node.example", "https://tools.example:8443/a$b/docs"
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	pod := c.pod(t, workspace)
+	c.body.Tools = nil // what is declared later is another Pod's
+
+	boxes, err := bodyworkspace.BoxesOf(pod)
+	require.NoError(t, err)
+	node := bodyworkspace.Box{Connection: "node-api", Host: "node.example"}
+	assert.Equal(t, map[string]bodyworkspace.Box{
+		"adapter": node, "computer": node,
+		"tools-0": {Connection: "tool", Tool: "hub", Host: "tools.example:8443"},
+		"tools-1": {Connection: "tool", Tool: "docs", Host: "tools.example:8443"},
+	}, boxes, "core, launcher and brain have none")
+
+	for name, change := range map[string]func(*corev1.Pod){
+		"another label":          func(p *corev1.Pod) { p.Labels["bot.garam.sh/workspace"] = "workspace-2" },
+		"another ServiceAccount": func(p *corev1.Pod) { p.Spec.ServiceAccountName = "default" },
+		"no spec":                func(p *corev1.Pod) { p.Spec.Containers = p.Spec.Containers[:2] },
+	} {
+		changed := pod.DeepCopy()
+		change(changed)
+		_, err := bodyworkspace.BoxesOf(changed)
+		require.ErrorIs(t, err, bodyworkspace.ErrNoBody, name)
+	}
+}
+
+func TestAToolServerIsAtAnAddressThatEndsWithItsName(t *testing.T) {
+	c := newCluster(t)
+	c.body.Tools[0].Name = "another"
+
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+
+	require.ErrorContains(t, err, `is not the tool server "another"'s`)
+	assert.Nil(t, c.pod(t, workspace))
+}
+
 func TestABodyWithoutAKeyForItsRouteIsUnsupported(t *testing.T) {
 	c := newCluster(t)
 	c.body.Route = "other"

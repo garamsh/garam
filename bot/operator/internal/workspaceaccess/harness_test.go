@@ -41,6 +41,8 @@ const (
 	token       = access.TokenDir + "agent/token"
 	// podProvider is the provider the place runs.
 	podProvider = "pod"
+	// oneRun is a run the Bot opens a way for.
+	oneRun = "run-1"
 	// mainPath is the Bot's one attachment's workspace.
 	mainPath = access.WorkspacesPath + "main"
 	// nameClaim and uidClaim name an object in a credential's kubernetes.io claim.
@@ -403,6 +405,8 @@ type options struct {
 	egress *egressHost
 	// controllers serves the place's controller-mode tools.
 	controllers workspaceaccess.ControllerIssuer
+	// boxes keeps the place's tokens out of its workspaces.
+	boxes workspaceaccess.Boxes
 	// noToolIssuer gives the place no tool issuer.
 	noToolIssuer bool
 	// placeAudiences are the audiences of the place's other services.
@@ -460,7 +464,7 @@ func newHarness(t *testing.T, o options) *harness {
 	if o.egress != nil {
 		place.EgressHost = o.egress
 	}
-	place.Controllers = o.controllers
+	place.Controllers, place.Boxes = o.controllers, o.boxes
 	if o.noToolIssuer {
 		place.Tools = nil
 	}

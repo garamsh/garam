@@ -88,10 +88,12 @@ type Service struct {
 	Hosts    []string
 }
 
-// The header a service takes its token by, which is bound to a key.
+// The header the tokens the broker makes go in: a service's, which is bound to a key, by serviceScheme, and a
+// body's by bearerScheme.
 const (
-	serviceHeader = "Authorization"
-	serviceScheme = "DPoP"
+	authorizationHeader = "Authorization"
+	serviceScheme       = "DPoP"
+	bearerScheme        = "Bearer"
 )
 
 // Config is what a Broker is made from.
@@ -118,6 +120,8 @@ type Config struct {
 	// OwnAudience answers whether a service of the cluster's own accepts audience, for which no service's
 	// token is asked (interface 1 SVC-2).
 	OwnAudience func(ctx context.Context, audience string) (bool, error)
+	// Bodies answers the containers of the bots' bodies. Nil, no container is given a token.
+	Bodies Bodies
 	// ReviewEvery is how often the caller of a DiscardTokens stream is reviewed again, reviewEvery when 0.
 	ReviewEvery time.Duration
 	Log         *slog.Logger
@@ -239,6 +243,15 @@ const (
 	runTokenReuseUntold = 10 * time.Second
 )
 
+// runTokenLife is the life answered of a token of a run that lives life and is then held at.
+func (b *Broker) runTokenLife(life time.Duration, at place) time.Duration {
+	if b.discards.reaches(at) {
+		return min(life, runTokenReuse)
+	}
+
+	return min(life, runTokenReuseUntold)
+}
+
 // delegate answers a service's token by the delegation exchange: the principal is the bot's GRN, and the
 // token is bound to the key the gateway sent, which a service needs (garam-server ADR-0362). at is where the
 // token is then held.
@@ -269,12 +282,8 @@ func (b *Broker) delegate(ctx context.Context, log *slog.Logger, ask connection.
 		return nil, refused
 	}
 	life := delegated.ExpiresIn
-	switch {
-	case run == "":
-	case b.discards.reaches(at):
-		life = min(life, runTokenReuse)
-	default:
-		life = min(life, runTokenReuseUntold)
+	if run != "" {
+		life = b.runTokenLife(life, at)
 	}
 	expires := b.cfg.Now().Add(life)
 	if run != "" {
@@ -287,7 +296,7 @@ func (b *Broker) delegate(ctx context.Context, log *slog.Logger, ask connection.
 	}
 	return &tokenv1.IssueTokenResponse{
 		AccessToken: delegated.AccessToken, ExpiresAt: timestamppb.New(expires), Hosts: service.Hosts,
-		Header:           &tokenv1.Header{Name: serviceHeader, Scheme: serviceScheme},
+		Header:           &tokenv1.Header{Name: authorizationHeader, Scheme: serviceScheme},
 		UserAgentComment: comment, TokenType: delegated.TokenType,
 	}, nil
 }

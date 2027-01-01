@@ -113,7 +113,10 @@ func ask(t *testing.T, b *bridge.Bridge, name, said string) string {
 	require.NoError(t, c.SetDeadline(time.Now().Add(20*time.Second)))
 	_, err = io.WriteString(c, said+"\n")
 	require.NoError(t, err)
-	answer, err := io.ReadAll(c)
+	// The answer is as long as what was said, and its end is not waited
+	// for: on Windows a Unix socket now and then keeps it from its reader.
+	answer := make([]byte, len(said))
+	_, err = io.ReadFull(c, answer)
 	require.NoError(t, err)
 	return string(answer)
 }
@@ -153,7 +156,8 @@ func TestBridge_JoinsNoOtherName(t *testing.T) {
 }
 
 func TestJoin_RefusesAnotherVersion(t *testing.T) {
-	pc, linux := sockets(t)
+	// Not a socket, whose end Windows does not always tell.
+	pc, linux := net.Pipe()
 	go func() { _, _ = io.WriteString(linux, "garam-bridge 2\n") }()
 	_, err := bridge.Join(t.Context(), pc, bridge.PC, nil, quiet)
 	require.ErrorIs(t, err, bridge.ErrVersion)
@@ -186,6 +190,27 @@ func TestJoin_WaitsForNoSilentSide(t *testing.T) {
 	defer cancel()
 	_, err := bridge.Join(ctx, pc, bridge.PC, nil, quiet)
 	require.ErrorIs(t, err, context.DeadlineExceeded)
+}
+
+// What a target relays to may end first, which who dials is told. The
+// other side is a pipe, as Windows does not always tell a socket's end.
+func TestBridge_TellsTheEndOfWhatItRelaysTo(t *testing.T) {
+	pc, linux := pipes(t)
+	fromPC, _ := join(t, pc, linux, nil, map[string]bridge.Target{bridge.Daemon: func(ctx context.Context, from net.Conn) error {
+		to, there := net.Pipe()
+		go func() {
+			_, _ = io.WriteString(there, "said")
+			_ = there.Close()
+		}()
+		return bridge.Relay(ctx, from, to)
+	}})
+	c, err := fromPC.Dial(t.Context(), bridge.Daemon)
+	require.NoError(t, err)
+	defer func() { _ = c.Close() }()
+	require.NoError(t, c.SetDeadline(time.Now().Add(20*time.Second)))
+	said, err := io.ReadAll(c)
+	require.NoError(t, err)
+	assert.Equal(t, "said", string(said))
 }
 
 // take is what c gives, for which no test waits without end.

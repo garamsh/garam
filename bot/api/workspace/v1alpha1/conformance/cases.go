@@ -3,6 +3,7 @@ package conformance
 import (
 	"bytes"
 	"cmp"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -503,7 +504,13 @@ func isolated(t *testing.T, e *env) {
 
 func dial(t *testing.T, e *env) {
 	name := e.running(t, e.spec())
-	conn, err := e.Provider.Dial(t.Context(), name, EchoPort)
+	// A workspace can be running before its entrypoint listens, so this dial alone is made again.
+	var conn net.Conn
+	var err error
+	e.poll(t, func() bool {
+		conn, err = e.Provider.Dial(t.Context(), name, EchoPort)
+		return err == nil || errors.Is(err, v1alpha1.ErrInvalid)
+	})
 	wantNoErr(t, "Dial the echo port", err)
 	defer conn.Close()
 	want := []byte("echo\n")

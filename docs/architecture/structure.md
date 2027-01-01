@@ -260,11 +260,14 @@ reach the site, and then a package `main.go` calls
   kernel and the initial RAM disk that it made as it checked them.
   `internal/thispc` reads the addresses and the memory.
   `cmd/garam-linux-holder` is the program that holds it, which nothing
-  starts yet; a second one ends at once. It holds a system to the packages
-  key that is built into it, since a file beside a program is not checked
-  against its signature as it is read. Its disks and systems are under the
-  app's data folder in `linux`, the bridge's folder is the short
-  `~/Library/Application Support/garam/bridge`, and its log
+  starts yet; a second one ends at once. In the app on a Mac it is an app of
+  its own under `Contents/Library/LoginItems`, and signing for others gives
+  each of the two the provisioning profile of its bundle ID, by which both
+  are in the access group of the key (`packaging/macos`). It holds a system
+  to the packages key that is built into it, since a file beside a program
+  is not checked against its signature as it is read. Its disks and systems
+  are under the app's data folder in `linux`, the bridge's folder is the
+  short `~/Library/Application Support/garam/bridge`, and its log
   `~/Library/Logs/garam/linux-holder.log`. A start that fails is tried once
   more, unless the machine could not be stopped. While there is a system to
   go back to, a new one that does not start is left for it; once a daemon

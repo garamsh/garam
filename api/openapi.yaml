@@ -23353,7 +23353,8 @@ paths:
         as the bot asked, whatever became of the page or file since. It
         is answered as a download, never to be drawn or run. A person
         who may not read the bot's email is 404, whether or not the
-        thing exists, an owner and an administrator among them.
+        thing exists, an owner and an administrator among them. Once the
+        send's `contentDeletedAt` is there it is 404.
       security:
         - sessionCookie: []
         - sessionBearer: []
@@ -27463,6 +27464,14 @@ components:
         again:
           type: string
           description: Of an `ended` one that was sent again, the ID of the new send.
+        contentDeletedAt:
+          type: string
+          format: date-time
+          description: >-
+            When what the send said was deleted for its age, which is only
+            of one that did not go. Where it is there, `to`, `replyTo`,
+            `subject`, `text` and `attachments` are absent. Where it is
+            absent, nothing was deleted.
     EmailSendPage:
       type: object
       required: [sends]

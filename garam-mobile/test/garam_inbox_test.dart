@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/api/garam_api.dart';
 import 'package:garam_mobile/inbox/garam_inbox.dart';
 import 'package:garam_mobile/inbox/inbox_port.dart';
+import 'package:garam_mobile/inbox/inbox_sections.dart';
 
 import 'fake_api.dart';
 
@@ -75,8 +76,50 @@ void main() {
     );
     // A title is drawn only where it was read.
     expect(list.rows.last.title, '');
-    expect((list.rows.last.turn, list.rows.last.settled), (true, true));
+    final last = list.rows.last;
+    expect((last.turn, last.settled, last.ended), (false, false, true));
     expect(list.yours, 2);
+  });
+
+  test('what ended unseen is news until read, and done is read', () async {
+    final api = FakeApi()
+      ..answer('GET /v1/me/inbox', {
+        'rows': [
+          for (final (id, read, done) in [
+            ('unseen', false, false),
+            ('seen', true, false),
+            ('put', true, true),
+          ])
+            {
+              'id': id,
+              'at': '2027-01-01T01:00:00Z',
+              'link': 'grn:seum/iam/task/$id',
+              'of': {'type': 'question', 'id': id},
+              'kind': 'question',
+              'turn': 'yours',
+              'read': read,
+              'done': done,
+              'outcome': <String, Object>{},
+            },
+        ],
+        'yours': 0,
+      })
+      ..answer('POST /v1/me/inbox', {});
+    final inbox = GaramInbox(api.call);
+    final list = await _first(inbox);
+    expect(
+      [for (final row in list.rows) (row.id, row.turn, row.settled)],
+      [('unseen', false, false), ('seen', false, true), ('put', false, true)],
+    );
+    final sections = sectionsOf(list.rows, const [], DateTime(2027));
+    expect([for (final line in sections.news) line.head.id], ['unseen']);
+    await inbox.finish(['unseen']);
+    final (_, _, body) = api.asked.last;
+    expect(body, {
+      'ids': ['unseen'],
+      'done': true,
+      'read': true,
+    });
   });
 
   test('a page is read when it is asked for, and no sooner', () async {
@@ -95,22 +138,24 @@ void main() {
     final watching = inbox.watch().listen(lists.add);
     addTearDown(watching.cancel);
     await pumpEventQueue();
-    expect(api.asked, hasLength(1));
-    expect(api.asked.single.$2.queryParameters, {'pageSize': '20'});
+    // The organizations' mail is read beside the pages.
+    List<Uri> pages() => [...api.asksOf('GET /v1/me/inbox')];
+    expect(pages(), hasLength(1));
+    expect(pages().single.queryParameters, {'pageSize': '20'});
     expect((lists.last.rows.length, lists.last.more), (1, true));
 
     await inbox.more();
     await pumpEventQueue();
-    expect(api.asked, hasLength(3));
+    expect(pages(), hasLength(3));
     expect((lists.last.rows.length, lists.last.pages), (2, 2));
 
     await inbox.more();
     await pumpEventQueue();
     expect((lists.last.rows.length, lists.last.more), (3, false));
-    final read = api.asked.length;
+    final read = pages().length;
     await inbox.more();
     await pumpEventQueue();
-    expect(api.asked, hasLength(read), reason: 'nothing is left');
+    expect(pages(), hasLength(read), reason: 'nothing is left');
   });
 
   test('a server without the route is not an empty Inbox', () async {
@@ -198,6 +243,7 @@ void main() {
     expect(marks[3], {
       'ids': ['100'],
       'done': true,
+      'read': true,
     });
     expect(marks[4]['read'], false);
   });
@@ -222,7 +268,10 @@ void main() {
         ]),
       );
     final list = await GaramInbox(api.call).watch(org: 'seum').first;
-    expect(api.asked.single.$2.queryParameters['org'], 'seum');
+    expect(
+      api.asksOf('GET /v1/me/inbox').single.queryParameters['org'],
+      'seum',
+    );
     expect([for (final row in list.rows) row.id], ['a']);
   });
 

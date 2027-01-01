@@ -147,7 +147,20 @@ void main() {
       seatOf(InboxLine('k', [row]), [FakeSeats.application]),
       FakeSeats.application,
     );
-    expect(turnCount(0, both, const [], demoNow), 2);
+    expect(turnCount(0, both, const []), 2);
+  });
+
+  test('an ended row of a seat does not stand for what waits on it', () {
+    final row = InboxRow(
+      id: 'r',
+      link: _request.seat,
+      at: demoNow,
+      what: InboxWhat.permission,
+      ended: true,
+    );
+    final both = withSeats(InboxList(rows: [row]), [_request])!;
+    expect(both.rows.map((row) => row.id), ['r', 'seat:${_request.seat}']);
+    expect(both.yours, 1);
   });
 
   test('a seat counts only in its organization', () {

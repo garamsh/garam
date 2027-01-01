@@ -442,6 +442,10 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  *
  * `id_token_rejected`, `invalid_dpop_proof` and `use_dpop_nonce` answer
  * garam's own app's sign-in, which no web screen calls.
+ *
+ * `undo_changed` and `undo_none` refuse undoing a line of the access log,
+ * which no screen offers yet; the screen that offers it writes their
+ * sentences.
  */
 export const UNMAPPED_REASONS: readonly string[] = [
   "bot.no_asker",
@@ -481,6 +485,8 @@ export const UNMAPPED_REASONS: readonly string[] = [
   "task.note",
   "task.origin",
   "task.owner_question",
+  "undo_changed",
+  "undo_none",
   "use_dpop_nonce",
   "wait.time",
   "wait.too_many",

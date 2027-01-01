@@ -25,18 +25,13 @@ import 'inbox_line_row.dart';
 import 'line_sheet.dart';
 
 /// How many wait for the person, or null where that is not known.
-int? homeCount(
-  Home? home,
-  InboxList? inbox,
-  List<TaskSummary>? tasks,
-  DateTime now,
-) {
+int? homeCount(Home? home, InboxList? inbox, List<TaskSummary>? tasks) {
   final onPcs = switch (home) {
     null => null,
     HostHome(:final waiting) => waiting,
     _ => 0,
   };
-  return onPcs == null ? null : turnCount(onPcs, inbox, tasks ?? const [], now);
+  return onPcs == null ? null : turnCount(onPcs, inbox, tasks ?? const []);
 }
 
 /// What waits for the owner: what their PCs hold, the tasks that are
@@ -129,8 +124,8 @@ class HomeScreen extends StatelessWidget {
     final words = Words.of(context);
     final home = this.home;
     final waiting = org == null
-        ? homeCount(home, inbox, tasks, now()) ?? 0
-        : turnCount(0, inbox, tasks ?? const [], now());
+        ? homeCount(home, inbox, tasks) ?? 0
+        : turnCount(0, inbox, tasks ?? const []);
     final sections = sectionsOf(
       inbox?.rows ?? const [],
       tasks ?? const [],
@@ -218,11 +213,14 @@ class HomeScreen extends StatelessWidget {
       sections.tasks.isEmpty &&
       !_unread;
 
+  bool get _mailUnread => inbox?.mailUnread ?? false;
+
   bool _nothing(Sections sections) =>
       sections.yours.isEmpty &&
       sections.tasks.isEmpty &&
       sections.news.isEmpty &&
       _gaps.none &&
+      !_mailUnread &&
       !(inbox?.more ?? false) &&
       !_unread;
 
@@ -274,7 +272,7 @@ class HomeScreen extends StatelessWidget {
     final gaps = _gaps;
     final more = inbox?.more ?? false;
     return [
-      if (sections.news.isNotEmpty || !gaps.none)
+      if (sections.news.isNotEmpty || !gaps.none || _mailUnread)
         () => _Section(
           words.news,
           count: more || sections.news.isEmpty ? null : sections.news.length,
@@ -287,6 +285,7 @@ class HomeScreen extends StatelessWidget {
       if (gaps.moving.isNotEmpty)
         () => _Aside(words.tasksMovingOrgs(gaps.moving.join(', '))),
       if (gaps.allMoving) () => _Aside(words.tasksMovingAll),
+      if (_mailUnread) () => _Aside(words.orgMailUnread),
       for (final line in sections.news) () => _line(context, line),
       if (more) () => _More(key: ValueKey(inbox!.pages), onMore: onMoreNews),
     ];

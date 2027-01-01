@@ -20,6 +20,10 @@ import (
 // cloneTimeout bounds a copy from one home to another.
 const cloneTimeout = 30 * time.Minute
 
+// unsavedTimeout bounds the check of a folder, past which it is not
+// proved.
+const unsavedTimeout = 10 * time.Minute
+
 // Where a step of a copy sees the file that passes between the two, and
 // that file's name.
 const (
@@ -118,6 +122,8 @@ type cloneRecord struct {
 	Source v1alpha1.Name `json:"source"`
 	Folder string        `json:"folder"`
 	Base   string        `json:"base"`
+	// Brought are the commits brought back since.
+	Brought []string `json:"brought,omitempty"`
 }
 
 func (p *Provider) recordPath(worker v1alpha1.Name, clone string) string {
@@ -191,6 +197,13 @@ func (p *Provider) BringBack(ctx context.Context, from v1alpha1.Provider, source
 	brought := Brought{Base: made.Base}
 	if b.Branch != "" {
 		brought.Commit, err = p.bringBranch(ctx, src, sides, made.Folder, b)
+		if err == nil {
+			made.Brought = append(made.Brought, brought.Commit)
+			var record string
+			if record, err = p.writeRecord(worker, b.Clone, made); err == nil {
+				err = os.Rename(record, p.recordPath(worker, b.Clone))
+			}
+		}
 	} else {
 		err = p.bringFiles(ctx, src, sides, b)
 	}
@@ -199,6 +212,81 @@ func (p *Provider) BringBack(ctx context.Context, from v1alpha1.Provider, source
 	}
 
 	return brought, nil
+}
+
+// Unsaved answers what in the home of the workspace worker is nowhere else
+// (ADR 0158): its clones' commits and files, and whatever else it wrote.
+// The answer is Proved only where all of it was checked and is elsewhere.
+// It is looked at in a sandbox with no network that shows the home
+// read-only, and the workspace is stopped while it is.
+func (p *Provider) Unsaved(ctx context.Context, worker v1alpha1.Name) (guest.UnsavedAnswer, error) {
+	var answer guest.UnsavedAnswer
+	if _, err := v1alpha1.ParseName(string(worker)); err != nil {
+		return answer, err
+	}
+	l := p.copies.of(worker)
+	l.Lock()
+	defer l.Unlock()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(l.removed, cancel)()
+	if err := p.stopped(worker); err != nil {
+		return answer, err
+	}
+	kept, err := p.keptCommits(worker)
+	if err != nil {
+		return answer, err
+	}
+	ctx, done := context.WithTimeout(ctx, unsavedTimeout)
+	defer done()
+	err = p.folderCommand(ctx, "unsaved",
+		[]string{"--ro-bind", p.layout(worker, false).data, v1alpha1.DataPath},
+		guest.UnsavedRequest{Home: v1alpha1.DataPath, Kept: kept}, &answer)
+	if err != nil {
+		p.log.Warn("a workspace's folder could not be checked", "workspace", worker, "error", err)
+		return guest.UnsavedAnswer{Unreadable: true}, nil
+	}
+	// One started meanwhile may have written behind the check.
+	if err := p.stopped(worker); err != nil {
+		return guest.UnsavedAnswer{}, err
+	}
+
+	return answer, nil
+}
+
+// stopped is nil where the workspace is one and nothing of it runs or is
+// to.
+func (p *Provider) stopped(name v1alpha1.Name) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	rec, err := p.cfg.load(name)
+	if err != nil {
+		return err
+	}
+	if proc := p.live[name]; rec.Running || proc != nil && proc.alive() {
+		return ErrRunning
+	}
+
+	return nil
+}
+
+// keptCommits are the commits of the worker's clones that are elsewhere.
+func (p *Provider) keptCommits(worker v1alpha1.Name) ([]string, error) {
+	files, err := filepath.Glob(p.recordPath(worker, "*"))
+	if err != nil {
+		return nil, err
+	}
+	var kept []string
+	for _, file := range files {
+		var r cloneRecord
+		raw, err := os.ReadFile(file)
+		if err := cmp.Or(err, json.Unmarshal(raw, &r)); err != nil {
+			return nil, err
+		}
+		kept = append(append(kept, r.Base), r.Brought...)
+	}
+
+	return kept, nil
 }
 
 // bringSides are the folders each step of a bringing back is shown.

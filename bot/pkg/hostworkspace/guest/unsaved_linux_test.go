@@ -1,0 +1,259 @@
+package guest
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func botGit(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	all := append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "protocol.file.allow=always"}, args...)
+	cmd := exec.Command("git", all...) //nolint:gosec // the test's own
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "git %q: %s", args, out)
+
+	return strings.TrimSpace(string(out))
+}
+
+func put(t *testing.T, path, content string) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+	require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
+}
+
+// cleanHome is a worker's home with a clone that holds nothing of its own:
+// its commits are the base, its ignored files are ignored by a committed
+// rule.
+func cleanHome(t *testing.T) (home, copied, base string) {
+	t.Helper()
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	copied = filepath.Join(home, "copy")
+	require.NoError(t, os.MkdirAll(copied, 0o700))
+	botGit(t, copied, "init", "--quiet", "-b", "main")
+	put(t, filepath.Join(copied, ".gitignore"), "node_modules/\n")
+	put(t, filepath.Join(copied, "file"), "one\n")
+	botGit(t, copied, "add", ".")
+	botGit(t, copied, "commit", "--quiet", "-m", "one")
+	put(t, filepath.Join(copied, "node_modules", "a", "b.js"), "x")
+	put(t, filepath.Join(home, ".home", "cache"), "x")
+
+	return home, copied, botGit(t, copied, "rev-parse", "HEAD")
+}
+
+func ask(t *testing.T, home string, kept ...string) UnsavedAnswer {
+	t.Helper()
+	answer, err := unsaved(UnsavedRequest{Home: home, Kept: kept})
+	require.NoError(t, err)
+
+	return answer
+}
+
+func TestUnsaved_WhatIsElsewhereIsProved(t *testing.T) {
+	home, copied, base := cleanHome(t)
+	// The adapter's repository, as it begins one, and a task's worktree.
+	repo := filepath.Join(home, "repo")
+	require.NoError(t, os.MkdirAll(repo, 0o700))
+	botGit(t, repo, "init", "--quiet", "-b", "main")
+	botGit(t, repo, "-c", "user.email=bot@garam.invalid", "commit", "--quiet", "--allow-empty", "-m", "start")
+	botGit(t, repo, "worktree", "add", "--quiet", "-b", "task", filepath.Join(home, "tasks", "1"))
+
+	got := ask(t, home, base)
+
+	assert.True(t, got.Proved, "%+v", got)
+	assert.Len(t, got.Repositories, 3)
+	assert.Positive(t, got.Bytes)
+
+	put(t, filepath.Join(copied, "file"), "two\n")
+	botGit(t, copied, "commit", "--quiet", "-am", "two")
+	pushed := botGit(t, copied, "rev-parse", "HEAD")
+	assert.False(t, ask(t, home, base).Proved)
+	assert.True(t, ask(t, home, base, pushed).Proved, "brought back")
+	botGit(t, copied, "update-ref", "refs/remotes/origin/main", pushed)
+	assert.True(t, ask(t, home, base).Proved, "pushed")
+}
+
+func TestUnsaved_WhatIsOnlyHere(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		make func(t *testing.T, home, copied string)
+	}{
+		{"an untracked file where status hides them", func(t *testing.T, _, copied string) {
+			botGit(t, copied, "config", "status.showUntrackedFiles", "no")
+			put(t, filepath.Join(copied, "new"), "x")
+		}},
+		{"a change under skip-worktree", func(t *testing.T, _, copied string) {
+			botGit(t, copied, "update-index", "--skip-worktree", "file")
+			put(t, filepath.Join(copied, "file"), "two\n")
+		}},
+		{"a change under assume-unchanged", func(t *testing.T, _, copied string) {
+			botGit(t, copied, "update-index", "--assume-unchanged", "file")
+			put(t, filepath.Join(copied, "file"), "two\n")
+		}},
+		{"a file of a linked worktree", func(t *testing.T, home, copied string) {
+			tree := filepath.Join(home, "tree")
+			botGit(t, copied, "worktree", "add", "--quiet", "-b", "side", tree)
+			put(t, filepath.Join(tree, "new"), "x")
+		}},
+		{"a worktree outside the folder", func(t *testing.T, _, copied string) {
+			botGit(t, copied, "worktree", "add", "--quiet", "-b", "side", filepath.Join(t.TempDir(), "tree"))
+		}},
+		{"a file only staged", func(t *testing.T, _, copied string) {
+			put(t, filepath.Join(copied, "file"), "two\n")
+			botGit(t, copied, "add", "file")
+			put(t, filepath.Join(copied, "file"), "one\n")
+		}},
+		{"a file hidden by info/exclude", func(t *testing.T, _, copied string) {
+			put(t, filepath.Join(copied, ".git", "info", "exclude"), "secret\n")
+			put(t, filepath.Join(copied, "secret"), "x")
+		}},
+		{"a file hidden by a .gitignore that is not committed", func(t *testing.T, _, copied string) {
+			put(t, filepath.Join(copied, "sub", ".gitignore"), "*\n")
+			put(t, filepath.Join(copied, "sub", "secret"), "x")
+		}},
+		{"a setting that is not known", func(t *testing.T, _, copied string) {
+			botGit(t, copied, "config", "core.worktree", copied)
+		}},
+		{"a stash", func(t *testing.T, _, copied string) {
+			put(t, filepath.Join(copied, "file"), "two\n")
+			botGit(t, copied, "stash", "--quiet")
+		}},
+		{"a commit of a detached HEAD", func(t *testing.T, _, copied string) {
+			botGit(t, copied, "checkout", "--quiet", "--detach")
+			botGit(t, copied, "commit", "--quiet", "--allow-empty", "-m", "loose")
+		}},
+		{"a tag of a file", func(t *testing.T, _, copied string) {
+			put(t, filepath.Join(copied, "kept"), "x")
+			blob := botGit(t, copied, "hash-object", "-w", "kept")
+			botGit(t, copied, "tag", "only-here", blob)
+			require.NoError(t, os.Remove(filepath.Join(copied, "kept")))
+		}},
+		{"a repository of the worker's own", func(t *testing.T, home, _ string) {
+			own := filepath.Join(home, ".home", "own")
+			require.NoError(t, os.MkdirAll(own, 0o700))
+			botGit(t, own, "init", "--quiet")
+			botGit(t, own, "commit", "--quiet", "--allow-empty", "-m", "mine")
+		}},
+		{"a file outside every repository", func(t *testing.T, home, _ string) {
+			put(t, filepath.Join(home, "notes"), "x")
+		}},
+		{"a lock left", func(t *testing.T, _, copied string) {
+			put(t, filepath.Join(copied, ".git", "index.lock"), "")
+		}},
+		{"a merge that did not end", func(t *testing.T, _, copied string) {
+			put(t, filepath.Join(copied, ".git", "MERGE_HEAD"), botGit(t, copied, "rev-parse", "HEAD")+"\n")
+		}},
+		{"a broken repository", func(t *testing.T, _, copied string) {
+			require.NoError(t, os.Remove(filepath.Join(copied, ".git", "HEAD")))
+		}},
+		{"a removed .git", func(t *testing.T, _, copied string) {
+			require.NoError(t, os.RemoveAll(filepath.Join(copied, ".git")))
+		}},
+		{"a folder that cannot be read", func(t *testing.T, home, _ string) {
+			dir := filepath.Join(home, "shut")
+			require.NoError(t, os.Mkdir(dir, 0o000))
+			t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // the test's own
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home, copied, base := cleanHome(t)
+			require.True(t, ask(t, home, base).Proved, "control")
+
+			tc.make(t, home, copied)
+
+			got := ask(t, home, base)
+			assert.False(t, got.Proved, "%+v", got)
+		})
+	}
+}
+
+func TestUnsaved_ACommitOnlyInASubmodule(t *testing.T) {
+	home, copied, _ := cleanHome(t)
+	lib := filepath.Join(t.TempDir(), "lib")
+	require.NoError(t, os.MkdirAll(lib, 0o700))
+	botGit(t, lib, "init", "--quiet", "-b", "main")
+	botGit(t, lib, "commit", "--quiet", "--allow-empty", "-m", "lib")
+	botGit(t, copied, "submodule", "--quiet", "add", lib, "lib")
+	botGit(t, copied, "commit", "--quiet", "-m", "with lib")
+	outer := botGit(t, copied, "rev-parse", "HEAD")
+	require.True(t, ask(t, home, outer).Proved, "control: %+v", ask(t, home, outer))
+
+	sub := filepath.Join(copied, "lib")
+	botGit(t, sub, "commit", "--quiet", "--allow-empty", "-m", "only here")
+	botGit(t, copied, "commit", "--quiet", "-am", "point at it")
+	outer = botGit(t, copied, "rev-parse", "HEAD")
+
+	assert.False(t, ask(t, home, outer).Proved)
+	// With no checkout the commit is in the module's folder still.
+	botGit(t, copied, "submodule", "--quiet", "deinit", "--force", "lib")
+	assert.False(t, ask(t, home, outer).Proved)
+}
+
+// Whatever git command fails, the answer is not that all is saved.
+func TestUnsaved_AFailedGitCommandIsNeverProved(t *testing.T) {
+	home, copied, base := cleanHome(t)
+	botGit(t, copied, "worktree", "add", "--quiet", "-b", "side", filepath.Join(home, "tree"))
+	real, err := exec.LookPath("git")
+	require.NoError(t, err)
+	bin := t.TempDir()
+	count := filepath.Join(bin, "count")
+	script := "#!/bin/sh\nn=$(($(cat " + count + ") + 1))\necho $n >" + count +
+		"\n[ $n = \"$FAIL_AT\" ] && exit 128\nexec " + real + " \"$@\"\n"
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o700)) //nolint:gosec // a program
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	run := func(failAt int) UnsavedAnswer {
+		put(t, count, "0\n")
+		t.Setenv("FAIL_AT", strconv.Itoa(failAt))
+		return ask(t, home, base)
+	}
+	require.True(t, run(0).Proved, "control")
+	raw, err := os.ReadFile(count)
+	require.NoError(t, err)
+	calls, err := strconv.Atoi(strings.TrimSpace(string(raw)))
+	require.NoError(t, err)
+	require.Greater(t, calls, 10)
+
+	for i := 1; i <= calls; i++ {
+		assert.False(t, run(i).Proved, "with call %d of %d failed", i, calls)
+	}
+}
+
+// Each of these is caught by a second check too, so the first is asked for
+// by what it alone says.
+func TestUnsaved_SaysWhy(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		make   func(t *testing.T, copied string)
+		reason string
+	}{
+		{"a stash", func(t *testing.T, copied string) {
+			put(t, filepath.Join(copied, "file"), "two\n")
+			botGit(t, copied, "stash", "--quiet")
+		}, UnsavedStash},
+		{"an exclusion with nothing to hide yet", func(t *testing.T, copied string) {
+			put(t, filepath.Join(copied, ".git", "info", "exclude"), "secret\n")
+		}, UnsavedShape},
+		{"an attribute", func(t *testing.T, copied string) {
+			put(t, filepath.Join(copied, ".git", "info", "attributes"), "* -text\n")
+		}, UnsavedShape},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			home, copied, base := cleanHome(t)
+
+			tc.make(t, copied)
+
+			got := ask(t, home, base)
+			assert.False(t, got.Proved)
+			require.Len(t, got.Repositories, 1)
+			assert.Contains(t, got.Repositories[0].Reasons, tc.reason)
+		})
+	}
+}

@@ -154,6 +154,7 @@ var (
 	ErrCheckedOut   = errors.New("the branch is checked out")
 	ErrRewritten    = errors.New("the branch's history was rewritten")
 	ErrNoFile       = errors.New("no such file, or a link leads to it")
+	ErrRunning      = errors.New("the workspace is not stopped")
 )
 
 const (

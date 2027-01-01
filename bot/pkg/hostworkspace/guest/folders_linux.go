@@ -37,6 +37,8 @@ func folders(name string, in io.Reader, out io.Writer) error {
 		return reply(name, in, out, pack)
 	case "place":
 		return reply(name, in, out, place)
+	case "unsaved":
+		return reply(name, in, out, unsaved)
 	default:
 		return fmt.Errorf("unknown folder command %q", name)
 	}

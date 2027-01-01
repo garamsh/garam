@@ -3,6 +3,7 @@ package bottasks_test
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -539,7 +540,8 @@ func TestService_SaysNoTokenOfAnyCall(t *testing.T) {
 			server := httptest.NewServer(&post{refuse: refuse})
 			t.Cleanup(server.Close)
 			s, err := bottasks.NewService(bottasks.Config{
-				Bots: both(), Delegation: &delegation{}, Garam: server.URL, HTTP: server.Client(),
+				Stands: func(context.Context, string, string) bool { return true },
+				Bots:   both(), Delegation: &delegation{}, Garam: server.URL, HTTP: server.Client(),
 				Log: slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug})),
 			})
 			require.NoError(t, err)
@@ -564,7 +566,8 @@ func TestService_LogsWhichBotCalledWhichToolAndHowItEnded(t *testing.T) {
 	server := httptest.NewServer(&post{})
 	t.Cleanup(server.Close)
 	s, err := bottasks.NewService(bottasks.Config{
-		Bots: both(), Delegation: &delegation{}, Garam: server.URL, HTTP: server.Client(),
+		Stands: func(context.Context, string, string) bool { return true },
+		Bots:   both(), Delegation: &delegation{}, Garam: server.URL, HTTP: server.Client(),
 		Log: slog.New(slog.NewTextHandler(&log, nil)),
 	})
 	require.NoError(t, err)

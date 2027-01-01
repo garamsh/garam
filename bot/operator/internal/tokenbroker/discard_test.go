@@ -59,6 +59,7 @@ func inRun(t *testing.T, options ...func(*tokenbroker.Config)) (*harness, *clock
 	h := newHarness(t, append([]func(*tokenbroker.Config){withService(d), func(c *tokenbroker.Config) {
 		c.Now = at.now
 		c.Run = func(string) (string, bool) { return runName, true }
+		c.Stands = func(_ context.Context, uid, run string) bool { return uid == botUID && run == runName }
 	}}, options...)...)
 	h.reviews.tokens[secondToken] = tokenbroker.Caller{User: gatewayUser, Pod: secondPod}
 	return h, at
@@ -132,14 +133,14 @@ func (h *harness) settles(t *testing.T) {
 func TestDiscardTokens_HasTheGatewayDropAnEndedRunsTokenBeforeTheNextRun(t *testing.T) {
 	h, at := inRun(t)
 	stream, _ := h.follow(t, gatewayToken)
-	require.Equal(t, time.Minute, h.serviceToken(t, gatewayToken, at), "a run may end and no word be sent of it")
+	require.Equal(t, 10*time.Second, h.serviceToken(t, gatewayToken, at), "a run may end and no word be sent of it")
 	require.Zero(t, h.waits(t), "control: no run ended")
 
 	h.broker.Discard(botUID)
 
 	said := word(t, stream)
 	assert.Equal(t, workspaceID, said.GetWorkspace().GetId())
-	assert.Equal(t, 40*time.Second, h.waits(t), "the next run waits for the answer")
+	assert.Equal(t, 10*time.Second, h.waits(t), "the next run waits for the answer")
 	answer(t, stream, said)
 	h.settles(t)
 }
@@ -172,7 +173,7 @@ func TestDiscardTokens_AGatewayWithNoStreamKeepsARunsTokenForTenSecondsAndNoRunW
 	assert.Zero(t, h.waits(t))
 }
 
-func TestDiscardTokens_OneGatewayOfTwoThatDoesNotAnswerHoldsTheNextRunUntilItHasDroppedItsTokensItself(t *testing.T) {
+func TestDiscardTokens_OneGatewayOfTwoThatDoesNotAnswerHoldsTheNextRunUntilItsTokenEnds(t *testing.T) {
 	h, at := inRun(t)
 	answers, _ := h.follow(t, gatewayToken)
 	silent, _ := h.follow(t, secondToken)
@@ -183,27 +184,27 @@ func TestDiscardTokens_OneGatewayOfTwoThatDoesNotAnswerHoldsTheNextRunUntilItHas
 	answer(t, answers, word(t, answers))
 	word(t, silent)
 
-	assert.Equal(t, 40*time.Second, h.waits(t))
-	at.pass(39 * time.Second)
+	assert.Equal(t, 10*time.Second, h.waits(t), "no longer than the token lives")
+	at.pass(9 * time.Second)
 	assert.Equal(t, time.Second, h.waits(t))
 	at.pass(time.Second)
 	assert.Zero(t, h.waits(t))
 }
 
-func TestDiscardTokens_AGatewayWhoseStreamBrokeBeforeTheRunsEndIsWaitedForFromThen(t *testing.T) {
+func TestDiscardTokens_AGatewayWhoseStreamBrokeIsWaitedForUntilItsTokenEnds(t *testing.T) {
 	h, at := inRun(t)
 	stream, breaks := h.follow(t, gatewayToken)
 	h.serviceToken(t, gatewayToken, at)
 	breaks()
 	_, err := stream.Recv()
 	require.Error(t, err)
-	// The broker finds it broken a little later, and gives a token for ten seconds from then on.
-	require.Eventually(t, func() bool { return h.serviceToken(t, gatewayToken, at) == 10*time.Second }, 10*time.Second, time.Millisecond)
-	at.pass(15 * time.Second)
+	at.pass(4 * time.Second)
 
 	h.broker.Discard(botUID)
 
-	assert.Equal(t, 25*time.Second, h.waits(t))
+	assert.Equal(t, 6*time.Second, h.waits(t))
+	at.pass(6 * time.Second)
+	assert.Zero(t, h.waits(t))
 }
 
 func TestDiscardTokens_AWordNotAnsweredIsToldAgainOnTheStreamTheGatewayOpensNext(t *testing.T) {
@@ -219,7 +220,9 @@ func TestDiscardTokens_AWordNotAnsweredIsToldAgainOnTheStreamTheGatewayOpensNext
 	assert.Equal(t, codes.Aborted, status.Code(err), "the one before is ended: %v", err)
 	answer(t, second, word(t, second))
 	h.settles(t)
-	assert.Equal(t, time.Minute, h.serviceToken(t, gatewayToken, at), "the end of the one before ends the other")
+	h.serviceToken(t, gatewayToken, at)
+	h.broker.Discard(botUID)
+	word(t, second)
 }
 
 func TestDiscardTokens_ATokenAskedForAsTheRunEndsIsDroppedToo(t *testing.T) {

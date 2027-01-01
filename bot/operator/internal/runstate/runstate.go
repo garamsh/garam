@@ -149,12 +149,12 @@ func (r *Runs) settle(ctx context.Context, bot Bot, q *question) {
 		}
 	}
 	r.mu.Unlock()
-	close(q.done)
 	if ended {
 		r.cfg.Dropped(bot.UID)
 		r.cfg.Log.Warn("a run that does not stand is ended", "namespace", bot.Namespace, "bot", bot.Name, "run", q.run,
 			"error", err)
 	}
+	close(q.done)
 }
 
 // word is garam's word on run of the bot grn, and when it was asked for. Its error is garam saying nothing of it in

@@ -208,10 +208,10 @@ How garam-server stores, wakes and judges these is garam-server's
     limited, and what comes by the hour. garam stops one organization
     whose email comes back or is reported. How it is received, kept and
     sent is garam-server's `agent-email.md`.
-- **Decided, not built: a bot of an organization uses the
-  organization's connections as tools**
-  ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)),
-  on a PC and on a cluster alike. The organization's list says which bots
+- **A bot of an organization uses the organization's connections as
+  tools, on a PC and on a cluster alike**
+  ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).
+  The organization's list says which bots
   may have one, and the bot's settings whether it does and whether it
   asks first. An ask goes to the bot's owner, or to the member named
   under "Asks go to". garam-server makes each call and keeps the token.

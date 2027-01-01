@@ -382,7 +382,7 @@ func main() {
 			})),
 			app.Bound(accountService),
 			app.Bound(app.NewParticipantService(hub.Participants, personalBots, hub.Registered)),
-			app.Bound(app.NewEngineService(engine.NewService(lookpath.Finder{}, opencode.Models{}))),
+			app.Bound(app.NewEngineService(engine.NewService(lookpath.Finder{}, opencode.Models{Program: lookpath.Opencode}))),
 			app.Bound(chats),
 			app.Bound(app.NewSettingsService(hub.Permissions)),
 			app.Bound(app.NewWakingService(hub.Messages, hub.WakeBarrier)),

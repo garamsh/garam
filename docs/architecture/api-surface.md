@@ -112,13 +112,14 @@ the responsible person's session alone; its picked pages have operations
 of their own that no bot's token takes; and what a run of the kind
 `email` may call is a closed list on the bot's token.
 
-Decided, not built: the contract has the operations of a bot's
-connectors, those of an organization's connections as a bot's tools, of
-the value of each, of who a bot's asks go to, and of a call that waits
-and its press, and garam-server serves none of them yet
+The contract has the operations of an organization's connections as a
+bot's tools, of the value of each, of who a bot's asks go to, and of a
+call that waits and its press, and garam-server serves them
 ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).
 A call takes a bot's token alone, and no bot's token takes an operation
-that sets a value or presses an ask.
+that sets a value or presses an ask. The desktop lists and calls them
+as a bot of its own (desktop-hub.md), and a cluster's bot as itself
+(bots.md).
 
 The contract has the operations of garam's own Slack app
 ([ADR-0485](./adr/0485-garams-own-slack-app-lets-a-linked-member-call-a-bot-from-a-channel-as-given-work-everybody-elses-words-stay-outside-words-and-what-was-read-goes-within-three-days.md)).

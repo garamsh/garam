@@ -73,6 +73,8 @@ func TestAppConnections_AnswersEachConnectionWithItsAllowListAndItsProvidersHost
 					"connectedAt": time.Now(), "allowList": map[string]any{"allBots": false, "bots": []string{"grn:acme/iam/bot/keeper"}}},
 				{"name": "old", "provider": "gone", "scopes": []string{}, "status": "connected", "connectedBy": "grn:user/u1",
 					"connectedAt": time.Now(), "allowList": map[string]any{"allBots": true, "bots": []string{}}},
+				{"name": "slack", "provider": "google", "scopes": []string{}, "status": "connected", "connectedBy": "grn:user/u1",
+					"connectedAt": time.Now(), "allowList": map[string]any{"allBots": true, "bots": []string{}}, "tools": true},
 			}})
 		default:
 			return false
@@ -87,5 +89,5 @@ func TestAppConnections_AnswersEachConnectionWithItsAllowListAndItsProvidersHost
 	assert.Equal(t, []account.AppConnection{
 		{Name: "mail", Bots: []string{"grn:acme/iam/bot/keeper"}, Hosts: []string{"gmail.googleapis.com", "www.googleapis.com"}},
 		{Name: "old", AllBots: true, Bots: []string{}},
-	}, conns)
+	}, conns, "garam calls slack itself and gives no token of it")
 }

@@ -6,6 +6,7 @@ import {
   type Core,
   type Engine,
   SignInKind,
+  Advice,
   SwitchOutcome,
 } from "../core/place";
 
@@ -58,6 +59,7 @@ const engine = (
   installed,
   missing: [],
   elsewhere: false,
+  advice: Advice.AdviceNone,
   signIn: signIn
     ? { kind: SignInKind.SignInCommand, command: signIn }
     : { kind: SignInKind.SignInPlace, command: "" },

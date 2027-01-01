@@ -27,7 +27,7 @@ const (
 	// modelPath is the one path the model answers at: its basePath, /api, before the API's own.
 	modelPath = "/api/v1/messages"
 	// conversation is the one conversation every turn is of, as garam names the one of a person and a bot.
-	conversation = "conversation-1"
+	conversation = "conversation-of-the-tester"
 	// command is what a turn writes before a command the model is to have run.
 	command = "run-command: "
 	// The Messages API's names the model repeats.

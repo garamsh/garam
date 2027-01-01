@@ -58,9 +58,6 @@ type Options struct {
 	// which the caller's context ends. It follows no redirect that leaves
 	// https.
 	Client *http.Client
-	// InUse answers whether a Bot is running the folder of an engine, so
-	// that it is left where it is; nil is none.
-	InUse func(engine, folder string) bool
 }
 
 // Manager keeps the engines of one folder.
@@ -69,6 +66,12 @@ type Manager struct {
 	// locks holds a channel of one slot for each engine's name: its holder
 	// alone puts a folder of that engine in place or removes one.
 	locks sync.Map
+	// handing is held while a program's path is handed out and while
+	// folders are removed, so that neither comes between the other's look
+	// and its act.
+	handing sync.Mutex
+	// handed are the folders a path was handed out of.
+	handed map[string]bool
 }
 
 // New returns a Manager.
@@ -79,7 +82,7 @@ func New(opts Options) *Manager {
 	}
 	client.CheckRedirect = pinfetch.HTTPSOnly
 	opts.Client = &client
-	return &Manager{opts: opts}
+	return &Manager{opts: opts, handed: map[string]bool{}}
 }
 
 // lock waits for the engine's lock until ctx ends, and answers what
@@ -202,7 +205,7 @@ func folderOf(folder, version string) bool {
 
 // Install fetches the listed version of the engine, once: one already
 // there is left as it is. Only a person's asking leads here, or an engine
-// they asked for before (Update). It writes into a folder of its own and
+// they asked for before (Outdated). It writes into a folder of its own and
 // renames it in place after every file matched, so a download that fails
 // or is cancelled leaves nothing to run. told is given the bytes fetched
 // so far out of the engine's Download. It waits for another that holds the
@@ -299,49 +302,59 @@ func seal(staging string, e Engine) error {
 	return os.WriteFile(filepath.Join(staging, record), data, 0o600)
 }
 
-// Update fetches the listed version of each engine that has another on
-// the disk: a person asked for the engine once, and a later release of
-// garam brings its later version. An engine never asked for is not
-// fetched, and one whose new version cannot be had keeps the old.
-func (m *Manager) Update(ctx context.Context) error {
-	var errs []error
+// Program answers the file of the program of that name among the engines
+// there are, empty where there is none, and marks its folder as handed out:
+// Prune leaves it for as long as this Manager lives, since whoever got the
+// path may run it at any time from now on.
+func (m *Manager) Program(program string) string {
+	m.handing.Lock()
+	defer m.handing.Unlock()
 	for _, e := range m.Engines() {
-		found, ok := m.Installed(e.Name)
-		if !ok || filepath.Base(found.Dir) == e.folder(m.opts.Arch) {
+		if _, ok := e.Programs[program]; !ok {
 			continue
 		}
-		if err := m.Install(ctx, e.Name, nil); err != nil {
-			errs = append(errs, err)
+		if found, ok := m.Installed(e.Name); ok {
+			m.handed[found.Dir] = true
+			return found.Programs[program]
 		}
 	}
-	return errors.Join(errs...)
+	return ""
 }
 
-// Prune removes the folders of each engine that no longer run: every one
-// but that of Installed and those a Bot is running. It waits for a download
-// of the engine until ctx ends.
-func (m *Manager) Prune(ctx context.Context) error {
-	var errs []error
+// Outdated are the engines that have on the disk other files than those
+// listed: a person asked for each once, and a later release of garam brings
+// its later version. An engine never asked for is not among them.
+func (m *Manager) Outdated() []string {
+	var names []string
 	for _, e := range m.Engines() {
-		if err := m.prune(ctx, e.Name); err != nil {
-			errs = append(errs, err)
+		if found, ok := m.Installed(e.Name); ok && filepath.Base(found.Dir) != e.folder(m.opts.Arch) {
+			names = append(names, e.Name)
 		}
 	}
-	return errors.Join(errs...)
+	return names
 }
 
-func (m *Manager) prune(ctx context.Context, name string) error {
+// Prune removes the folders of the engine that no longer run: every one but
+// that of Installed and those a path was handed out of. It waits for a
+// download of the engine until ctx ends.
+//
+// A sandbox that an earlier daemon started keeps a program whose folder is
+// removed here, since it was bound the file itself.
+func (m *Manager) Prune(ctx context.Context, name string) error {
 	unlock, err := m.lock(ctx, name)
 	if err != nil {
 		return err
 	}
 	defer unlock()
+	m.handing.Lock()
+	defer m.handing.Unlock()
 	// Read under the lock: a download that ends meanwhile changes it.
 	found, ok := m.Installed(name)
 	if !ok {
 		return nil
 	}
-	return pinfetch.Prune(filepath.Join(m.opts.Dir, name), folderPattern.MatchString, func(folder string) bool {
-		return folder == filepath.Base(found.Dir) || m.opts.InUse != nil && m.opts.InUse(name, folder)
+	dir := filepath.Join(m.opts.Dir, name)
+	return pinfetch.Prune(dir, folderPattern.MatchString, func(folder string) bool {
+		return folder == filepath.Base(found.Dir) || m.handed[filepath.Join(dir, folder)]
 	})
 }

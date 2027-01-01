@@ -136,8 +136,8 @@ func (m *maker) plain(version, body string) engines.List {
 	return of(version, m.piece("/"+version, []byte(body), engines.Piece{Unpack: engines.UnpackFile, To: "bin/tool"}))
 }
 
-func manager(dir string, list engines.List, inUse func(string, string) bool) *engines.Manager {
-	return engines.New(engines.Options{Dir: dir, List: list, Arch: "arm64", Client: trusting(), InUse: inUse})
+func manager(dir string, list engines.List) *engines.Manager {
+	return engines.New(engines.Options{Dir: dir, List: list, Arch: "arm64", Client: trusting()})
 }
 
 // trusting is a client that trusts the certificate of every maker here.
@@ -199,7 +199,7 @@ func TestInstallPutsEveryPieceInPlace(t *testing.T) {
 	)
 	dir := t.TempDir()
 	var told []int64
-	sut := manager(dir, list, nil)
+	sut := manager(dir, list)
 	if err := sut.Install(t.Context(), "claude-code", func(n int64) { told = append(told, n) }); err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +304,7 @@ func TestInstallRefuses(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			m := newMaker(t)
 			dir := t.TempDir()
-			sut := manager(dir, of("1.0", tc.pieces(m, t)...), nil)
+			sut := manager(dir, of("1.0", tc.pieces(m, t)...))
 			err := sut.Install(t.Context(), "claude-code", nil)
 			if err == nil || engines.Reason(err) != tc.want {
 				t.Fatalf("Install = %v, want the reason %s", err, tc.want)
@@ -330,7 +330,7 @@ func TestReasonOfAFullDisk(t *testing.T) {
 func TestInstallStopsWhenCancelled(t *testing.T) {
 	m := newMaker(t)
 	dir := t.TempDir()
-	sut := manager(dir, m.plain("1.0", "the tool"), nil)
+	sut := manager(dir, m.plain("1.0", "the tool"))
 	m.stall = true
 	ctx, cancel := context.WithCancel(t.Context())
 	err := sut.Install(ctx, "claude-code", func(int64) { cancel() })
@@ -356,50 +356,56 @@ func TestLookupKnowsTheArchitecture(t *testing.T) {
 
 // A later release of garam brings the later version of an engine a person
 // asked for, and of no other; one that cannot be had leaves the old.
-func TestUpdate(t *testing.T) {
+func TestOutdated(t *testing.T) {
 	m := newMaker(t)
 	dir := t.TempDir()
-	if err := manager(dir, m.plain("1.0", "old"), nil).Update(t.Context()); err != nil || len(m.asked) != 0 {
-		t.Fatalf("Update of nothing = %v after %v", err, m.asked)
+	if got := manager(dir, m.plain("1.0", "old")).Outdated(); len(got) != 0 {
+		t.Fatalf("Outdated of nothing = %v", got)
 	}
-	if err := manager(dir, m.plain("1.0", "old"), nil).Install(t.Context(), "claude-code", nil); err != nil {
-		t.Fatal(err)
+	install(t, manager(dir, m.plain("1.0", "old")))
+	if got := manager(dir, m.plain("1.0", "old")).Outdated(); len(got) != 0 {
+		t.Fatalf("Outdated of the listed version = %v", got)
 	}
 	later := m.plain("2.0", "new")
 	delete(m.files, "/2.0")
-	sut := manager(dir, later, nil)
-	if err := sut.Update(t.Context()); !errors.Is(err, pinfetch.ErrFetch) {
-		t.Fatalf("Update = %v", err)
+	sut := manager(dir, later)
+	if got := sut.Outdated(); !slices.Equal(got, []string{"claude-code"}) {
+		t.Fatalf("Outdated = %v", got)
+	}
+	if err := sut.Install(t.Context(), "claude-code", nil); !errors.Is(err, pinfetch.ErrFetch) {
+		t.Fatalf("Install = %v", err)
 	}
 	if held, ok := sut.Installed("claude-code"); !ok || held.Version != "1.0" {
 		t.Fatalf("Installed after a failed update = %+v, %t", held, ok)
 	}
 	m.files["/2.0"] = []byte("new")
-	if err := sut.Update(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if held, ok := sut.Installed("claude-code"); !ok || held.Version != "2.0" {
-		t.Fatalf("Installed after an update = %+v, %t", held, ok)
+	if held := install(t, sut); held.Version != "2.0" {
+		t.Fatalf("Installed after an update = %+v", held)
 	}
 }
 
-func TestPruneKeepsWhatRuns(t *testing.T) {
+// A folder a program's path was handed out of is left, and no other but the
+// one that runs.
+func TestPruneKeepsWhatWasHandedOut(t *testing.T) {
 	m := newMaker(t)
 	dir := t.TempDir()
-	for _, version := range []string{"1.0", "2.0", "3.0"} {
-		if err := manager(dir, m.plain(version, version), nil).Install(t.Context(), "claude-code", nil); err != nil {
-			t.Fatal(err)
-		}
-	}
-	sut := manager(dir, m.plain("3.0", "3.0"), func(engine, folder string) bool {
-		return engine == "claude-code" && strings.HasPrefix(folder, "1.0-")
-	})
-	if err := sut.Prune(t.Context()); err != nil {
+	install(t, manager(dir, m.plain("1.0", "1.0")))
+	sut := manager(dir, m.plain("3.0", "3.0"))
+	handed := sut.Program("claude")
+	install(t, manager(dir, m.plain("2.0", "2.0")))
+	install(t, sut)
+	if err := sut.Prune(t.Context(), "claude-code"); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"claude-code/1.0/bin/tool 700 1.0", "claude-code/3.0/bin/tool 700 3.0"}
 	if got := files(t, dir); !slices.Equal(got, want) {
 		t.Fatalf("left %q", got)
+	}
+	if body, err := os.ReadFile(handed); err != nil || string(body) != "1.0" {
+		t.Fatalf("what was handed out holds %q, %v", body, err)
+	}
+	if got := sut.Program("opencode"); got != "" {
+		t.Fatalf("Program of an engine that is not there = %q", got)
 	}
 }
 
@@ -477,7 +483,7 @@ func TestAnArchiveIsBoundedAsItIsRead(t *testing.T) {
 	m := newMaker(t)
 	p := m.piece("/a", tarball(t, member{name: "d/one", body: "four"}, member{name: "d/two", body: "four"}),
 		engines.Piece{Unpack: engines.UnpackTarGz, From: "d/", To: "bin/", UnpackedSize: 4})
-	err := manager(t.TempDir(), of("1.0", p), nil).Install(t.Context(), "claude-code", nil)
+	err := manager(t.TempDir(), of("1.0", p)).Install(t.Context(), "claude-code", nil)
 	if !errors.Is(err, pinfetch.ErrUnverified) || !strings.Contains(err.Error(), "more than 4 bytes") {
 		t.Fatalf("Install = %v", err)
 	}
@@ -499,7 +505,7 @@ func install(t *testing.T, sut *engines.Manager) engines.Installed {
 // fetched again.
 func TestAProgramCutShortIsFetchedAgain(t *testing.T) {
 	m := newMaker(t)
-	sut := manager(t.TempDir(), m.plain("1.0", "the tool"), nil)
+	sut := manager(t.TempDir(), m.plain("1.0", "the tool"))
 	program := install(t, sut).Programs["claude"]
 	if err := os.Truncate(program, 3); err != nil {
 		t.Fatal(err)
@@ -518,15 +524,15 @@ func TestAProgramCutShortIsFetchedAgain(t *testing.T) {
 func TestOtherFilesOfTheSameVersion(t *testing.T) {
 	m := newMaker(t)
 	dir := t.TempDir()
-	first := install(t, manager(dir, m.plain("1.0", "first"), nil))
+	first := install(t, manager(dir, m.plain("1.0", "first")))
 	list := of("1.0", m.piece("/again", []byte("second"), engines.Piece{Unpack: engines.UnpackFile, To: "bin/tool"}))
-	sut := manager(dir, list, nil)
-	if err := sut.Update(t.Context()); err != nil {
-		t.Fatal(err)
+	sut := manager(dir, list)
+	if got := sut.Outdated(); !slices.Equal(got, []string{"claude-code"}) {
+		t.Fatalf("Outdated = %v", got)
 	}
-	second, ok := sut.Installed("claude-code")
-	if !ok || second.Version != "1.0" || second.Dir == first.Dir {
-		t.Fatalf("Installed = %+v, %t", second, ok)
+	second := install(t, sut)
+	if second.Version != "1.0" || second.Dir == first.Dir {
+		t.Fatalf("Installed = %+v", second)
 	}
 	for file, want := range map[string]string{first.Programs["claude"]: "first", second.Programs["claude"]: "second"} {
 		if body, err := os.ReadFile(file); err != nil || string(body) != want {
@@ -539,7 +545,7 @@ func TestOtherFilesOfTheSameVersion(t *testing.T) {
 func TestInstallSweepsWhatAKilledRunLeft(t *testing.T) {
 	m := newMaker(t)
 	dir := t.TempDir()
-	sut := manager(dir, m.plain("1.0", "tool"), nil)
+	sut := manager(dir, m.plain("1.0", "tool"))
 	install(t, sut)
 	engine := filepath.Join(dir, "claude-code")
 	for _, left := range []string{".unpack-1/a", ".download-1", ".old-1/old/a", "kept/a"} {
@@ -577,11 +583,11 @@ func stalled(t *testing.T, m *maker, sut *engines.Manager) {
 // One waiting for an engine another is fetching gives up when asked to.
 func TestWaitingForAnEngineCanBeCancelled(t *testing.T) {
 	m := newMaker(t)
-	sut := manager(t.TempDir(), m.plain("1.0", "the tool"), nil)
+	sut := manager(t.TempDir(), m.plain("1.0", "the tool"))
 	stalled(t, m, sut)
 	for name, wait := range map[string]func(context.Context) error{
 		"an install": func(ctx context.Context) error { return sut.Install(ctx, "claude-code", nil) },
-		"a prune":    sut.Prune,
+		"a prune":    func(ctx context.Context) error { return sut.Prune(ctx, "claude-code") },
 	} {
 		ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 		answer := make(chan error, 1)
@@ -605,7 +611,7 @@ func TestEachEngineHasItsOwnLock(t *testing.T) {
 	other := list.Engines[0]
 	other.Name = "opencode"
 	list.Engines = append(list.Engines, other)
-	sut := manager(t.TempDir(), list, nil)
+	sut := manager(t.TempDir(), list)
 	stalled(t, m, sut)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -637,7 +643,7 @@ func (c cancelledWhen) Err() error {
 func TestCancelledBeforeItIsPutInPlace(t *testing.T) {
 	m := newMaker(t)
 	dir := t.TempDir()
-	sut := manager(dir, m.plain("1.0", "the tool"), nil)
+	sut := manager(dir, m.plain("1.0", "the tool"))
 	ctx := cancelledWhen{context.Background(), func() bool {
 		sealed, _ := filepath.Glob(filepath.Join(dir, "claude-code", ".unpack-*", ".engine.json"))
 		return len(sealed) > 0
@@ -669,7 +675,7 @@ func TestInstallFollowsNoRedirectOffTLS(t *testing.T) {
 	moved := httptest.NewTLSServer(http.RedirectHandler(plain.URL, http.StatusFound))
 	defer moved.Close()
 	list.Engines[0].Platforms["arm64"][0].URL = moved.URL
-	err := manager(t.TempDir(), list, nil).Install(t.Context(), "claude-code", nil)
+	err := manager(t.TempDir(), list).Install(t.Context(), "claude-code", nil)
 	if !errors.Is(err, pinfetch.ErrFetch) {
 		t.Fatalf("Install = %v", err)
 	}
@@ -680,8 +686,8 @@ func TestInstallFollowsNoRedirectOffTLS(t *testing.T) {
 func TestPruneDuringADownloadKeepsWhatArrives(t *testing.T) {
 	m := newMaker(t)
 	dir := t.TempDir()
-	install(t, manager(dir, m.plain("1.0", "old"), nil))
-	sut := manager(dir, m.plain("2.0", "new"), nil)
+	install(t, manager(dir, m.plain("1.0", "old")))
+	sut := manager(dir, m.plain("2.0", "new"))
 	m.hold = make(chan struct{})
 	started, fetched, pruned := make(chan struct{}), make(chan error, 1), make(chan error, 1)
 	var once sync.Once
@@ -689,7 +695,7 @@ func TestPruneDuringADownloadKeepsWhatArrives(t *testing.T) {
 		fetched <- sut.Install(t.Context(), "claude-code", func(int64) { once.Do(func() { close(started) }) })
 	}()
 	<-started
-	go func() { pruned <- sut.Prune(t.Context()) }()
+	go func() { pruned <- sut.Prune(t.Context(), "claude-code") }()
 	// Nothing tells that the prune has reached the lock: it is given the
 	// time to.
 	time.Sleep(100 * time.Millisecond)
@@ -709,20 +715,17 @@ func TestPruneDuringADownloadKeepsWhatArrives(t *testing.T) {
 func TestARecordOfAnotherShapeStillRuns(t *testing.T) {
 	m := newMaker(t)
 	dir := t.TempDir()
-	first := install(t, manager(dir, m.plain("1.0", "old"), nil))
+	first := install(t, manager(dir, m.plain("1.0", "old")))
 	record := `{"name":"claude-code","version":"1.0","programs":{"claude":"bin/tool"},"more":true,` +
 		`"platforms":{"arm64":[{"address":"https://example.test/tool"}]}}`
 	if err := os.WriteFile(filepath.Join(first.Dir, ".engine.json"), []byte(record), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	sut := manager(dir, m.plain("2.0", "new"), nil)
+	sut := manager(dir, m.plain("2.0", "new"))
 	if held, ok := sut.Installed("claude-code"); !ok || held.Version != "1.0" || held.Dir != first.Dir {
 		t.Fatalf("Installed = %+v, %t", held, ok)
 	}
-	if err := sut.Update(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if held, ok := sut.Installed("claude-code"); !ok || held.Version != "2.0" {
-		t.Fatalf("Installed after an update = %+v, %t", held, ok)
+	if held := install(t, sut); held.Version != "2.0" {
+		t.Fatalf("Installed after an update = %+v", held)
 	}
 }

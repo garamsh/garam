@@ -27,6 +27,20 @@ export function Cancel(): $CancellablePromise<void> {
 }
 
 /**
+ * Disk is the largest size of the disk the bots work on.
+ */
+export function Disk(): $CancellablePromise<linuxsetup$0.Disk> {
+    return $Call.ByID(2471277630);
+}
+
+/**
+ * Grow makes that disk larger.
+ */
+export function Grow(size: number): $CancellablePromise<void> {
+    return $Call.ByID(4098322780, size);
+}
+
+/**
  * Holds is what RemoveAll would remove.
  */
 export function Holds(): $CancellablePromise<linuxsetup$0.Holds> {

@@ -32,6 +32,14 @@ export interface OldLogins {
   bytes: number;
 }
 
+// The largest size of the disk the bots work on, in bytes. size is 0
+// where there is none.
+export interface Disk {
+  size: number;
+  choices: number[] | null;
+  growing: boolean;
+}
+
 // The page's hold on that space.
 export interface LinuxPort {
   status: () => Promise<Status>;
@@ -43,6 +51,8 @@ export interface LinuxPort {
   openLoginSettings: () => Promise<void>;
   holds: () => Promise<Holds>;
   removeAll: () => Promise<void>;
+  disk: () => Promise<Disk>;
+  grow: (size: number) => Promise<void>;
   signInAnew: () => Promise<void>;
   oldLogins: () => Promise<OldLogins[]>;
   removeOldLogins: (name: string) => Promise<void>;
@@ -57,6 +67,8 @@ export const linux: LinuxPort = {
   openLoginSettings: async () => await LinuxService.OpenLoginSettings(),
   holds: async () => await LinuxService.Holds(),
   removeAll: async () => await LinuxService.RemoveAll(),
+  disk: async () => await LinuxService.Disk(),
+  grow: async (size) => await LinuxService.Grow(size),
   signInAnew: async () => await LinuxService.SignInAnew(),
   oldLogins: async () =>
     ((await LinuxService.OldLogins()) ?? []).map((old) => ({

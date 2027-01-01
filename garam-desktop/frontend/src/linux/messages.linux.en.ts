@@ -35,6 +35,17 @@ export const linuxEn = {
   "linux.row": "Separate space your bots work in",
   "linux.rowGet": "You download {size}, once.",
   "linux.rowReady": "Ready, {size}",
+  "linux.max": "Disk size bots can use",
+  "linux.maxAbout":
+    "Bots take up only what they use. You can make this larger, but not smaller again.",
+  "linux.maxNone":
+    "Bots take up only what they use. This PC has too little free room to make this larger.",
+  "linux.maxAsk": "Make the disk size {size}?",
+  "linux.maxWarn":
+    "Once it’s larger, you can’t go back to {now}. Bots pause while it’s made larger.",
+  "linux.maxGrow": "Make larger",
+  "linux.growing": "Making it larger…",
+  "linux.growFailed": "The size couldn’t be made larger. Try again.",
   "linux.keep": "Start bots when you log in to this PC",
   "linux.keepAbout": "When this is off, bots don’t work until you open garam.",
   "linux.keepBlocked":

@@ -35,6 +35,17 @@ export const linuxKo: Record<keyof typeof linuxEn, string> = {
   "linux.row": "봇이 일하는 분리된 공간",
   "linux.rowGet": "처음 한 번만 {size}를 받습니다.",
   "linux.rowReady": "준비됨, {size}",
+  "linux.max": "봇이 쓸 수 있는 디스크 크기",
+  "linux.maxAbout":
+    "이 크기까지 봇이 쓰는 만큼만 자리를 차지합니다. 늘릴 수만 있고 줄일 수는 없습니다.",
+  "linux.maxNone":
+    "이 크기까지 봇이 쓰는 만큼만 자리를 차지합니다. 지금은 이 PC에 빈 자리가 모자라 더 늘릴 수 없습니다.",
+  "linux.maxAsk": "디스크 크기를 {size}로 늘릴까요?",
+  "linux.maxWarn":
+    "한번 늘리면 {now}로 다시 줄일 수 없습니다. 늘리는 동안 봇이 잠시 멈춥니다.",
+  "linux.maxGrow": "늘리기",
+  "linux.growing": "늘리는 중…",
+  "linux.growFailed": "크기를 늘리지 못했습니다. 다시 시도해 주세요.",
   "linux.keep": "이 PC에 로그인하면 봇도 일하기",
   "linux.keepAbout": "끄면 garam을 열 때까지 봇이 일하지 않습니다.",
   "linux.keepBlocked":

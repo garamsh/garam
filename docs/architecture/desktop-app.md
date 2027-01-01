@@ -1731,6 +1731,13 @@ developer-mode on|off` under a polkit action of its own, which asks
   mark beside the disks keeps which of the two is stopped, across a
   restart of the app or the Mac. A new start of the daemon may assign
   its bots for the moment before the room is told to it.
+- **The disk of the work is made larger and never smaller**
+  (ADR-0477). The person picks one of the sizes offered, each larger
+  than the disk and no larger than the room free on the Mac. The app
+  ends the Linux, lengthens the file in one step and starts the Linux,
+  which grows its file system as it mounts the disk. An app or a Mac
+  that goes off between leaves a disk that is whole at either size. A
+  disk the Linux has yet to make is not lengthened.
 - **Removing all of that Linux removes the bots first.** A mark is kept
   before anything is removed, and until the removal ended the app sets
   nothing up and the holder starts nothing. The person's bots are deleted

@@ -1,0 +1,87 @@
+// The words the workers' screens draw (ADR-0505). Each app answers every
+// one of them from its own messages files. `{bot}` is the lead bot and
+// `{ga}` the Korean particle after it.
+import { particles } from "../../cowork/errand/josa";
+import type { Worker, WorkerWhy } from "./model";
+
+export type WorkerWord =
+  | "worker.list"
+  | "worker.ended"
+  | "worker.more"
+  | "worker.stop"
+  | "worker.stopNamed"
+  | "worker.stopAll"
+  | "worker.stopAll.title"
+  | "worker.stopAll.line"
+  | "worker.cancel"
+  | "worker.split"
+  | "worker.split.count"
+  | "worker.files"
+  | `worker.state.${"working" | "waiting" | "asking" | "done" | "failed" | "stopped" | "dismissed"}`
+  | `worker.waits.${"room" | "usage_limit" | "usage_limit_until" | "sign_in" | "stop_switch" | "lead_stopped"}`
+  | `worker.failed.${"memory" | "too_long" | "engine" | "key_limit" | "unknown" | "said"}`
+  | `worker.stopped.${"person" | "lead"}`
+  | `worker.dismissed.${"lead" | "idle"}`;
+
+export type WorkerSay = (
+  word: WorkerWord,
+  values?: Record<string, string | number>,
+) => string;
+
+export const named = (bot: string) => ({ bot, ga: particles(bot).ga });
+
+const WAITS: Partial<Record<WorkerWhy, WorkerWord>> = {
+  room: "worker.waits.room",
+  usage_limit: "worker.waits.usage_limit",
+  sign_in: "worker.waits.sign_in",
+  stop_switch: "worker.waits.stop_switch",
+  lead_stopped: "worker.waits.lead_stopped",
+};
+
+const FAILED: Partial<Record<WorkerWhy, WorkerWord>> = {
+  memory: "worker.failed.memory",
+  too_long: "worker.failed.too_long",
+  engine: "worker.failed.engine",
+  key_limit: "worker.failed.key_limit",
+};
+
+/**
+ * The short line under a worker that says why it stands so; none for one
+ * at work or done.
+ */
+export function whyLine(
+  worker: Worker,
+  bot: string,
+  say: WorkerSay,
+  time: (at: string) => string,
+): string | undefined {
+  const values = named(bot);
+  const { state, why } = worker;
+  if (state === "asking") return say("worker.state.asking", values);
+  if (state === "waiting") {
+    if (why === "usage_limit" && worker.until)
+      return say("worker.waits.usage_limit_until", {
+        time: time(worker.until),
+      });
+    const word = why && WAITS[why];
+    return word ? say(word, values) : say("worker.state.waiting");
+  }
+  if (state === "failed") {
+    const word = why && FAILED[why];
+    const reason = word ? say(word) : worker.said;
+    return reason
+      ? say("worker.failed.said", { reason })
+      : say("worker.failed.unknown");
+  }
+  if (state === "stopped")
+    return say(
+      why === "lead" ? "worker.stopped.lead" : "worker.stopped.person",
+      values,
+    );
+  if (state === "dismissed")
+    return say(
+      why === "idle" ? "worker.dismissed.idle" : "worker.dismissed.lead",
+      values,
+    );
+  return undefined;
+}

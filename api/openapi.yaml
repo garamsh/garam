@@ -38902,6 +38902,11 @@ components:
         mentioned:
           type: boolean
           description: Whether the comment mentions the reader, with `type` `comment`.
+        thread:
+          type: string
+          description: >-
+            With `type` `comment`, the conversation the comment is in, by
+            its first comment's ID, as `CoworkComment.thread` names it.
         company:
           type: string
           enum: [export_asked, export_downloaded, export_failed, staff_allowed, staff_changed, staff_ended, email_domain_asked, email_domain_stopped, email_domain_ended, email_domain_mx_gone, email_stopped, email_reported, email_unowned]
@@ -38924,8 +38929,8 @@ components:
             value draws the link alone. Such a row has the kind `event`.
         connectionNotice:
           type: string
-          enum: [account_changed, connector_left, nobody_answers, slack_linked]
-          x-enum-varnames: [InboxConnectionAccountChanged, InboxConnectionConnectorLeft, InboxConnectionNobodyAnswers, InboxConnectionSlackLinked]
+          enum: [account_changed, connector_left, nobody_answers, slack_linked, answerer_changed]
+          x-enum-varnames: [InboxConnectionAccountChanged, InboxConnectionConnectorLeft, InboxConnectionNobodyAnswers, InboxConnectionSlackLinked, InboxConnectionAnswererChanged]
           description: >-
             With `type` `connection_notice`, what is told of a
             connection: it was made again with another account or more
@@ -38934,9 +38939,11 @@ components:
             a bot whose call would be asked, once, to who may configure
             it (ADR-0483 decision 7); `slack_linked`, a Slack account was
             linked to the reader, whose name in Slack is `line`
-            (garam-server ADR-0478 decision 5). It is no closed list: a screen
-            that does not know a value draws the link alone. Such a row
-            has the kind `event`.
+            (garam-server ADR-0478 decision 5); `answerer_changed`, somebody
+            else now answers a bot's asks, to who answered them while
+            one was open. It is no closed list: a screen that does not
+            know a value draws the link alone. Such a row has the kind
+            `event`.
     InboxAsk:
       type: object
       required: [text, buttons]

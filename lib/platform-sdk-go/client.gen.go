@@ -3175,16 +3175,19 @@ func (e InboxSubjectCompany) Valid() bool {
 
 // Defines values for InboxSubjectConnectionNotice.
 const (
-	InboxConnectionAccountChanged InboxSubjectConnectionNotice = "account_changed"
-	InboxConnectionConnectorLeft  InboxSubjectConnectionNotice = "connector_left"
-	InboxConnectionNobodyAnswers  InboxSubjectConnectionNotice = "nobody_answers"
-	InboxConnectionSlackLinked    InboxSubjectConnectionNotice = "slack_linked"
+	InboxConnectionAccountChanged  InboxSubjectConnectionNotice = "account_changed"
+	InboxConnectionAnswererChanged InboxSubjectConnectionNotice = "answerer_changed"
+	InboxConnectionConnectorLeft   InboxSubjectConnectionNotice = "connector_left"
+	InboxConnectionNobodyAnswers   InboxSubjectConnectionNotice = "nobody_answers"
+	InboxConnectionSlackLinked     InboxSubjectConnectionNotice = "slack_linked"
 )
 
 // Valid indicates whether the value is a known member of the InboxSubjectConnectionNotice enum.
 func (e InboxSubjectConnectionNotice) Valid() bool {
 	switch e {
 	case InboxConnectionAccountChanged:
+		return true
+	case InboxConnectionAnswererChanged:
 		return true
 	case InboxConnectionConnectorLeft:
 		return true
@@ -11811,7 +11814,7 @@ type InboxSubject struct {
 	// Company What was done, with `type` `company`; the row's `from` is who did it, absent where garam did. `export_failed` is told to who asked for the download alone. It is no closed list: a screen that does not know a value says that something was done with the organization's data or access.
 	Company *InboxSubjectCompany `json:"company,omitempty"`
 
-	// ConnectionNotice With `type` `connection_notice`, what is told of a connection: it was made again with another account or more scopes, to who may configure each bot that has it; who connected it left, to the administrators; nobody answers for a bot whose call would be asked, once, to who may configure it (ADR-0483 decision 7); `slack_linked`, a Slack account was linked to the reader, whose name in Slack is `line` (garam-server ADR-0478 decision 5). It is no closed list: a screen that does not know a value draws the link alone. Such a row has the kind `event`.
+	// ConnectionNotice With `type` `connection_notice`, what is told of a connection: it was made again with another account or more scopes, to who may configure each bot that has it; who connected it left, to the administrators; nobody answers for a bot whose call would be asked, once, to who may configure it (ADR-0483 decision 7); `slack_linked`, a Slack account was linked to the reader, whose name in Slack is `line` (garam-server ADR-0478 decision 5); `answerer_changed`, somebody else now answers a bot's asks, to who answered them while one was open. It is no closed list: a screen that does not know a value draws the link alone. Such a row has the kind `event`.
 	ConnectionNotice *InboxSubjectConnectionNotice `json:"connectionNotice,omitempty"`
 
 	// EmailNotice With `type` `email_notice`, what the responsible person, or the one before, is told of a bot's email: who is responsible changed, a reader was added, or an email came that could not be read. It is no closed list: a screen that does not know a value draws the link alone. Such a row has the kind `event`.
@@ -11827,6 +11830,9 @@ type InboxSubject struct {
 	// Move Which move, with `type` `move`.
 	Move *InboxSubjectMove `json:"move,omitempty"`
 
+	// Thread With `type` `comment`, the conversation the comment is in, by its first comment's ID, as `CoworkComment.thread` names it.
+	Thread *string `json:"thread,omitempty"`
+
 	// Type It is no closed list: a screen that does not know a value draws the link alone and no button.
 	Type InboxSubjectType `json:"type"`
 }
@@ -11834,7 +11840,7 @@ type InboxSubject struct {
 // InboxSubjectCompany What was done, with `type` `company`; the row's `from` is who did it, absent where garam did. `export_failed` is told to who asked for the download alone. It is no closed list: a screen that does not know a value says that something was done with the organization's data or access.
 type InboxSubjectCompany string
 
-// InboxSubjectConnectionNotice With `type` `connection_notice`, what is told of a connection: it was made again with another account or more scopes, to who may configure each bot that has it; who connected it left, to the administrators; nobody answers for a bot whose call would be asked, once, to who may configure it (ADR-0483 decision 7); `slack_linked`, a Slack account was linked to the reader, whose name in Slack is `line` (garam-server ADR-0478 decision 5). It is no closed list: a screen that does not know a value draws the link alone. Such a row has the kind `event`.
+// InboxSubjectConnectionNotice With `type` `connection_notice`, what is told of a connection: it was made again with another account or more scopes, to who may configure each bot that has it; who connected it left, to the administrators; nobody answers for a bot whose call would be asked, once, to who may configure it (ADR-0483 decision 7); `slack_linked`, a Slack account was linked to the reader, whose name in Slack is `line` (garam-server ADR-0478 decision 5); `answerer_changed`, somebody else now answers a bot's asks, to who answered them while one was open. It is no closed list: a screen that does not know a value draws the link alone. Such a row has the kind `event`.
 type InboxSubjectConnectionNotice string
 
 // InboxSubjectEmailNotice With `type` `email_notice`, what the responsible person, or the one before, is told of a bot's email: who is responsible changed, a reader was added, or an email came that could not be read. It is no closed list: a screen that does not know a value draws the link alone. Such a row has the kind `event`.

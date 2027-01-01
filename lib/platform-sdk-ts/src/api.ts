@@ -17375,6 +17375,8 @@ export interface components {
             event?: components["schemas"]["InboxEventKind"];
             /** @description Whether the comment mentions the reader, with `type` `comment`. */
             mentioned?: boolean;
+            /** @description With `type` `comment`, the conversation the comment is in, by its first comment's ID, as `CoworkComment.thread` names it. */
+            thread?: string;
             /**
              * @description What was done, with `type` `company`; the row's `from` is who did it, absent where garam did. `export_failed` is told to who asked for the download alone. It is no closed list: a screen that does not know a value says that something was done with the organization's data or access.
              * @enum {string}
@@ -17386,10 +17388,10 @@ export interface components {
              */
             emailNotice?: "responsible_changed" | "reader_added" | "unreadable";
             /**
-             * @description With `type` `connection_notice`, what is told of a connection: it was made again with another account or more scopes, to who may configure each bot that has it; who connected it left, to the administrators; nobody answers for a bot whose call would be asked, once, to who may configure it (ADR-0483 decision 7); `slack_linked`, a Slack account was linked to the reader, whose name in Slack is `line` (garam-server ADR-0478 decision 5). It is no closed list: a screen that does not know a value draws the link alone. Such a row has the kind `event`.
+             * @description With `type` `connection_notice`, what is told of a connection: it was made again with another account or more scopes, to who may configure each bot that has it; who connected it left, to the administrators; nobody answers for a bot whose call would be asked, once, to who may configure it (ADR-0483 decision 7); `slack_linked`, a Slack account was linked to the reader, whose name in Slack is `line` (garam-server ADR-0478 decision 5); `answerer_changed`, somebody else now answers a bot's asks, to who answered them while one was open. It is no closed list: a screen that does not know a value draws the link alone. Such a row has the kind `event`.
              * @enum {string}
              */
-            connectionNotice?: "account_changed" | "connector_left" | "nobody_answers" | "slack_linked";
+            connectionNotice?: "account_changed" | "connector_left" | "nobody_answers" | "slack_linked" | "answerer_changed";
         };
         /** @description The question of a row, while it is open. Its words are material to read. */
         InboxAsk: {

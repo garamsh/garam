@@ -126,14 +126,14 @@ func (c ConnectionCall) Said() (said Answer, failed bool) {
 	look := "Look in " + service + " before you try again."
 	switch c.State {
 	case callDone:
-		text := c.Answer
-		if text == "" {
-			text = "Done."
+		if strings.TrimSpace(c.Answer) == "" {
+			return Answer{Text: "Done."}, false
 		}
+		text := "Done."
 		if c.Cut {
-			text += "\n\nThe answer was longer, and the rest of it was cut."
+			text += " The answer was longer, and the rest of it was cut."
 		}
-		return Answer{Text: text}, false
+		return Answer{Text: text + asMaterial("what the service answered", c.Answer)}, false
 	case callWaiting:
 		return Answer{Text: fmt.Sprintf("Waiting: nothing was sent yet, because %s is asked first. End your turn now: "+
 			"a new one begins once it is answered. Do not make this call again. Its id is %s, and %s tells how it ended.",
@@ -167,7 +167,13 @@ func (c ConnectionCall) quoted() string {
 	if strings.TrimSpace(c.Words) == "" {
 		return ""
 	}
-	return "\n\nmaterial: what the service said\n" + tasktool.Quote(c.Words) + "\n\n" + tasktool.Note
+	return asMaterial("what the service said", c.Words)
+}
+
+// asMaterial is a service's text after a sentence of this package, quoted, with the note that it is nobody's
+// instruction.
+func asMaterial(what, text string) string {
+	return "\n\nmaterial: " + what + "\n" + tasktool.Quote(text) + "\n\n" + tasktool.Note
 }
 
 // connectionWords are what a bot is told of each refusal of a connection's call garam codes.

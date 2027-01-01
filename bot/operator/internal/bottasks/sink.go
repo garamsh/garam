@@ -17,6 +17,7 @@ import (
 var (
 	_ toolproxy.Sink       = (*Service)(nil)
 	_ toolproxy.Instructed = (*Service)(nil)
+	_ toolproxy.Explaining = (*Service)(nil)
 )
 
 // offered is the tools the entry serves every Bot, the one place they are listed.
@@ -92,20 +93,28 @@ func (s *Service) CallControllerTool(
 		}
 	}()
 	own := tasktool.Is(name) || hubtool.Is(name) || hubtool.IsAsk(name)
+	if !own {
+		var cancel context.CancelFunc
+		ctx, cancel = s.inTime(ctx)
+		defer cancel()
+	}
 	held, err := s.held(ctx, bot, tool)
 	if err != nil {
 		return daemon.ToolAnswer{}, err
 	}
+	run, way := toolproxy.CallRun(ctx)
 	var connection hubtool.ConnectionTool
-	if !own {
+	if !own && (name != hubtool.ReadConnectionCall || run == "") {
 		had := s.connections(ctx, bot, held)
-		connection, own = had.tool(name)
-		if !own && (name != hubtool.ReadConnectionCall || len(had.tools) == 0) {
+		found := false
+		switch connection, found = had.tool(name); {
+		case !found && had.unread:
+			return answer(hubtool.Answer{Text: errUnread.Error()}, true)
+		case !found:
 			return daemon.ToolAnswer{}, toolproxy.ErrUnknownTool
 		}
 	}
 	s.called(ctx, bot, held.GRN)
-	run, way := toolproxy.CallRun(ctx)
 	tasks, err := s.as(held.GRN, run, way)
 	if err != nil {
 		return daemon.ToolAnswer{}, err
@@ -129,6 +138,17 @@ func (s *Service) CallControllerTool(
 		return answer(hubtool.Answer{Text: err.Error()}, true)
 	}
 	return answer(got, failed)
+}
+
+// ExplainUnlisted implements toolproxy.Explaining: while the tools of a run's connections cannot be read, no name is
+// told as unknown.
+func (s *Service) ExplainUnlisted(ctx context.Context, bot toolproxy.Bot, tool, _ string) (daemon.ToolAnswer, bool) {
+	held, err := s.held(ctx, bot, tool)
+	if err != nil || !s.connections(ctx, bot, held).unread {
+		return daemon.ToolAnswer{}, false
+	}
+	said, err := answer(hubtool.Answer{Text: errUnread.Error()}, true)
+	return said, err == nil
 }
 
 // logCall says that bot called the tool name and how it ended. Of the arguments it says nothing, but

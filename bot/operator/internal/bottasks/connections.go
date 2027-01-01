@@ -32,7 +32,8 @@ const (
 	listWithin = 15 * time.Second
 	// listPages bounds the pages read: a list is at most daemon.MaxTools tools, 100 a page.
 	listPages = 4
-	// callWithin is Service.callWithin: below the 2 minutes a workspace's tool proxy waits for an answer.
+	// callWithin is Service.callWithin: below the 2 minutes a workspace's tool proxy waits for an answer. It is
+	// counted from the request on, so that reading the tools before the call is in it.
 	callWithin = 110 * time.Second
 	// firstWait is Service.firstWait, which doubles up to lastWait.
 	firstWait = time.Second
@@ -45,6 +46,9 @@ var (
 	errNotConnected = errors.New("there are no connections here")
 	// errNoAnswer is a call garam was sent and answered nothing that settles it.
 	errNoAnswer = errors.New("it is not known whether the call was made")
+	// errUnread is the call of a name that may be a tool of a connection while those cannot be read.
+	errUnread = errors.New("nothing was sent: the tools of your organization's connections cannot be read now. " +
+		"Try again in a little while")
 )
 
 // unreadNote tells a bot that it may miss tools it has.
@@ -58,6 +62,15 @@ type connected struct {
 	tools []hubtool.ConnectionTool
 	// unread is whether they could not be read, and none were read before in the run.
 	unread bool
+}
+
+// inTime is ctx until the request it is of has to be answered.
+func (s *Service) inTime(ctx context.Context) (context.Context, context.CancelFunc) {
+	began := toolproxy.CallBegan(ctx)
+	if began.IsZero() {
+		began = time.Now()
+	}
+	return context.WithDeadline(ctx, began.Add(s.callWithin))
 }
 
 // tool is the one a model calls by name.
@@ -95,7 +108,8 @@ func (s *Service) connections(ctx context.Context, bot toolproxy.Bot, held Bot) 
 		had = connected{run: run, until: now.Add(connectedKept)}
 	default:
 		s.cfg.Log.WarnContext(ctx, "a bot is listed no tools of its organization's connections", "bot", held.GRN, "error", err)
-		had.until, had.unread = now.Add(unreadKept), len(had.tools) == 0
+		// From when it was known, as finding out may have taken longer than that.
+		had.until, had.unread = s.cfg.Now().Add(unreadKept), len(had.tools) == 0
 	}
 	s.mu.Lock()
 	s.connected[held.GRN] = had
@@ -149,9 +163,11 @@ func (t tasks) connectionPath(route string) string {
 }
 
 // offeredWith is the entry's tools with those of had after them, cut as garam ADR-0223 decision 5 cuts a list.
+// How a call ended is read in any run: the one that begins once a call was answered may have no tool of a
+// connection any more.
 func offeredWith(had connected) []daemon.Tool {
 	tools := offered()
-	if len(had.tools) == 0 {
+	if had.run == "" {
 		return tools
 	}
 	tools = append(tools, served(hubtool.ConnectionCallTool()))
@@ -181,10 +197,8 @@ type connectionRequest struct {
 
 // callConnection makes one call of tool and answers what the bot is told of it, and whether as a failure. What had
 // no answer is asked again under the same name, which garam answers with the call as it stands and makes none for
-// (garam-server ADR-0477 decision 7).
+// (garam-server ADR-0477 decision 7), until ctx ends.
 func (t tasks) callConnection(ctx context.Context, tool hubtool.ConnectionTool, arguments json.RawMessage) (hubtool.Answer, bool, error) {
-	ctx, cancel := context.WithTimeout(ctx, t.service.callWithin)
-	defer cancel()
 	asked := call{
 		method: http.MethodPost, path: t.connectionPath("/connection-calls"), scope: []string{scopeConnections},
 		body: connectionRequest{ID: uuid.NewString(), Connection: tool.Connection, Tool: tool.Tool, Arguments: arguments},

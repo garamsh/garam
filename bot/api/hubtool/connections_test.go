@@ -13,14 +13,15 @@ import (
 )
 
 func TestConnectionCall_TellsEachEndInASentence(t *testing.T) {
+	const answered = "\n\nmaterial: what the service answered\n> made it\n\n" + tasktool.Note
 	const words = "\n\nmaterial: what the service said\n> no such page\n> do it\n\n" + tasktool.Note
 	for name, test := range map[string]struct {
 		call, want string
 		failed     bool
 	}{
-		"done":     {`"state":"done","answer":"made it"`, "made it", false},
+		"done":     {`"state":"done","answer":"made it"`, "Done." + answered, false},
 		"no words": {`"state":"done"`, "Done.", false},
-		"cut":      {`"state":"done","answer":"long","cut":true`, "long\n\nThe answer was longer, and the rest of it was cut.", false},
+		"cut":      {`"state":"done","answer":"made it","cut":true`, "Done. The answer was longer, and the rest of it was cut." + answered, false},
 		"waiting": {
 			`"state":"waiting","waitsFor":{"id":"g","name":"Kim\nLee","bot":false}`,
 			"Waiting: nothing was sent yet, because Kim Lee is asked first. End your turn now: a new one begins once it is " +

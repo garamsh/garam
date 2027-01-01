@@ -17,6 +17,7 @@ import (
 
 	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/hubtool"
+	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/bot/operator/internal/bottasks"
 	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
@@ -29,6 +30,7 @@ const (
 	writeTool   = "notes__write"
 	callDoneIs  = `{"id":"c-1","service":"Notion","state":"done","answer":"found <it>"}`
 	callHandIs  = `{"id":"c-1","service":"Notion","state":"handing"}`
+	foundIt     = "Done.\n\nmaterial: what the service answered\n> found <it>\n\n" + tasktool.Note
 	notKnownYet = "Not known: nobody can tell whether it was done."
 )
 
@@ -40,9 +42,13 @@ type connections struct {
 	status int
 	// answers are what each call is answered, the last one again and again, and empty cuts the connection.
 	answers []reply
-	took    []string
-	bodies  []map[string]json.RawMessage
-	read    reply
+	// slow is how long a list takes.
+	slow time.Duration
+	// asked is called as garam is asked for a list.
+	asked  func()
+	took   []string
+	bodies []map[string]json.RawMessage
+	read   reply
 }
 
 type reply struct {
@@ -54,12 +60,20 @@ func (c *connections) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	route := r.Method + " " + r.URL.Path
+	if route == listRoute && c.asked != nil {
+		c.asked()
+	}
 	c.took = append(c.took, route)
 	switch {
 	case route == listRoute && c.status != 0:
 		w.WriteHeader(c.status)
 		_, _ = io.WriteString(w, `{"kind":"k","reason":"r","detail":"d"}`)
 	case route == listRoute:
+		select {
+		case <-time.After(c.slow):
+		case <-r.Context().Done():
+			return
+		}
 		page := 0
 		_, _ = fmt.Sscan(r.URL.Query().Get("pageToken"), &page)
 		next := ""
@@ -206,7 +220,7 @@ func TestService_ServesItsOwnToolsWhereTheRunHasNoConnections(t *testing.T) {
 			tools := toolsOf(t, session)
 			assert.Contains(t, tools, hubtool.SendMail)
 			assert.NotContains(t, tools, searchTool)
-			assert.NotContains(t, tools, hubtool.ReadConnectionCall)
+			assert.Contains(t, tools, hubtool.ReadConnectionCall, "a call made before is read all the same")
 			assert.NotContains(t, session.InitializeResult().Instructions, "cannot be read now")
 		})
 	}
@@ -233,6 +247,17 @@ func TestService_TellsABotThatItsConnectionsCannotBeRead(t *testing.T) {
 	session = opened(t, s, aWay, "run-1")
 	assert.Contains(t, toolsOf(t, session), searchTool, "those read before in the run stand")
 	assert.NotContains(t, session.InitializeResult().Instructions, "cannot be read now")
+}
+
+// A garam that is long in not answering is not waited for again at once, which a call would have no time for.
+func TestService_WaitsOnceForToolsThatCannotBeRead(t *testing.T) {
+	garam, at := notes(), &clock{now: time.Now()}
+	garam.status, garam.asked = http.StatusServiceUnavailable, func() { at.now = at.now.Add(15 * time.Second) }
+	s := inRun(t, garam, &delegation{}, at)
+
+	_, _ = calledBy(t, s, aWay, "run-1", writeTool, map[string]any{})
+
+	assert.Equal(t, 1, garam.lists())
 }
 
 func TestService_CutsTheListAndLeavesOutAToolNoHarnessTakes(t *testing.T) {
@@ -265,7 +290,7 @@ func TestService_CallsAConnectionsToolAsTheRun(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.False(t, got.IsError)
-	assert.Equal(t, "found <it>", got.Content[0].(*mcp.TextContent).Text) //nolint:forcetypeassert // it fails the test
+	assert.Equal(t, foundIt, got.Content[0].(*mcp.TextContent).Text) //nolint:forcetypeassert // it fails the test
 	require.Len(t, garam.calls(), 1)
 	sent := garam.calls()[0]
 	assert.JSONEq(t, `"notes"`, string(sent["connection"]))
@@ -285,7 +310,7 @@ func TestService_AsksAgainOfACallWithNoAnswerAndMakesNone(t *testing.T) {
 	said, failed := calledBy(t, s, aWay, "run-1", writeTool, map[string]any{})
 
 	assert.False(t, failed, said)
-	assert.Equal(t, "found <it>", said)
+	assert.Equal(t, foundIt, said)
 	require.Len(t, garam.calls(), 4)
 	ids := map[string]bool{}
 	for _, body := range garam.calls() {
@@ -386,7 +411,7 @@ func TestService_ReadsACallThatWasAnswered(t *testing.T) {
 	said, failed := calledBy(t, s, aWay, "run-1", hubtool.ReadConnectionCall, map[string]any{"id": "c-1"})
 
 	assert.False(t, failed, said)
-	assert.Equal(t, "found <it>", said)
+	assert.Equal(t, foundIt, said)
 	assert.Equal(t, callRoute[len("POST "):]+"/c-1", strings.TrimPrefix(garam.took[len(garam.took)-1], "GET "))
 	garam.read = reply{404, `{"kind":"not_found","reason":"connection.call_not_found"}`}
 	said, failed = calledBy(t, s, aWay, "run-1", hubtool.ReadConnectionCall, map[string]any{"id": "c-2"})
@@ -397,6 +422,73 @@ func TestService_ReadsACallThatWasAnswered(t *testing.T) {
 	assert.True(t, failed)
 	assert.Len(t, garam.took, asked)
 	assert.Empty(t, garam.calls())
+}
+
+// The turn that begins once a call was answered may have no tool of a connection any more, or not read them.
+func TestService_ReadsACallInARunOfNoConnection(t *testing.T) {
+	for name, garam := range map[string]*connections{
+		"none is given any more":   {pages: []string{""}},
+		"its tools cannot be read": {status: http.StatusServiceUnavailable},
+	} {
+		t.Run(name, func(t *testing.T) {
+			garam.read = reply{200, callDoneIs}
+			s := inRun(t, garam, &delegation{}, &clock{now: time.Now()})
+
+			assert.Contains(t, toolsOf(t, opened(t, s, aWay, "run-1")), hubtool.ReadConnectionCall)
+			said, failed := calledBy(t, s, aWay, "run-1", hubtool.ReadConnectionCall, map[string]any{"id": "c-1"})
+
+			assert.False(t, failed, said)
+			assert.Equal(t, foundIt, said)
+		})
+	}
+}
+
+// A connector that started again knows none of the tools it listed to the run.
+func TestService_SaysThatToolsCannotBeReadWhereItKnewThemBefore(t *testing.T) {
+	garam := notes(reply{200, callDoneIs})
+	garam.status = http.StatusServiceUnavailable
+	s := inRun(t, garam, &delegation{}, &clock{now: time.Now()})
+
+	said, failed := calledBy(t, s, aWay, "run-1", writeTool, map[string]any{})
+
+	assert.True(t, failed)
+	assert.Contains(t, said, "nothing was sent: the tools of your organization's connections cannot be read now")
+	assert.Empty(t, garam.calls())
+	garam.status = 0
+	_, err := opened(t, s, aWay, "run-2").CallTool(t.Context(), &mcp.CallToolParams{Name: "notes__gone"})
+	assert.ErrorContains(t, err, "unknown tool", "one that is not there is told so")
+}
+
+// A call ends before the workspace's tool proxy gives it up, which a bot would take for one to make again: the
+// time it takes to read the tools is part of its own.
+func TestService_EndsACallInTimeWithTheReadingOfTheToolsInIt(t *testing.T) {
+	garam := notes(reply{})
+	garam.pages = garam.pages[1:]
+	at := &clock{now: time.Now()}
+	s := inRun(t, garam, &delegation{}, at)
+	s.WaitFor(time.Millisecond, 700*time.Millisecond)
+	session := opened(t, s, aWay, "run-1")
+	// They are read again in the request of the call.
+	at.now = at.now.Add(time.Hour)
+	garam.mu.Lock()
+	garam.slow = 400 * time.Millisecond
+	garam.mu.Unlock()
+
+	from := time.Now()
+	got, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: writeTool, Arguments: map[string]any{}})
+
+	require.NoError(t, err)
+	took := time.Since(from)
+	assert.Greater(t, took, 600*time.Millisecond)
+	assert.Less(t, took, time.Second)
+	assert.True(t, got.IsError)
+	assert.Contains(t, got.Content[0].(*mcp.TextContent).Text, notKnownYet) //nolint:forcetypeassert // it fails the test
+	ids := map[string]bool{}
+	for _, body := range garam.calls() {
+		ids[string(body["requestId"])] = true
+	}
+	assert.Greater(t, len(garam.calls()), 1)
+	assert.Len(t, ids, 1, "asked again, a call is the same one")
 }
 
 func TestService_TakesNoConnectionsToolOfNoRun(t *testing.T) {

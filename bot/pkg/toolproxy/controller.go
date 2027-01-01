@@ -54,6 +54,12 @@ type Instructed interface {
 	ControllerInstructions(ctx context.Context, bot Bot, tool string) (string, error)
 }
 
+// Explaining is a Sink whose list may lack for a while a tool that it listed before, which a harness still calls.
+type Explaining interface {
+	// ExplainUnlisted answers a call of name, which bot's list lacks now, and false where the tool is unknown.
+	ExplainUnlisted(ctx context.Context, bot Bot, tool, name string) (daemon.ToolAnswer, bool)
+}
+
 // Awaiting is a Sink that may learn of a bot's task later than the bot's first request.
 type Awaiting interface {
 	// AwaitTask returns once the sink knows of the task bot has in hand, or that it has none. It answers
@@ -197,10 +203,11 @@ func (g *Controller) RunOf(uid string) (run string, ok bool) { return g.ways.run
 // wayKey is the context key of the callWay of a call.
 type wayKey struct{}
 
-// callWay is how a call came: whether by a way, and the run that way is of.
+// callWay is how a call came: whether by a way, the run that way is of, and when.
 type callWay struct {
-	run  string
-	open bool
+	run   string
+	open  bool
+	began time.Time
 }
 
 // CallRun is the run the way of a request a Sink is asked for is of, as IssueOf was told it, empty for one of
@@ -208,6 +215,13 @@ type callWay struct {
 func CallRun(ctx context.Context) (run string, way bool) {
 	by, _ := ctx.Value(wayKey{}).(callWay)
 	return by.run, by.open
+}
+
+// CallBegan is when the request a Sink is asked for came, which a place's proxy waits for a bounded time from, and
+// the zero time of no request.
+func CallBegan(ctx context.Context) time.Time {
+	by, _ := ctx.Value(wayKey{}).(callWay)
+	return by.began
 }
 
 // Surface serves the tool surface at interface 8's tool paths.
@@ -275,7 +289,8 @@ func (g *Controller) serve(w http.ResponseWriter, r *http.Request, name string) 
 		writeError(w, http.StatusForbidden, toolproxy.CodeForbidden, "the token is for another tool")
 		return
 	}
-	r = r.WithContext(context.WithValue(r.Context(), wayKey{}, callWay{run: run, open: way != ""}))
+	by := callWay{run: run, open: way != "", began: time.Now()}
+	r = r.WithContext(context.WithValue(r.Context(), wayKey{}, by))
 	list, err := g.cfg.Sink.ControllerTools(r.Context(), bot, name)
 	switch {
 	case errors.Is(err, ErrUnknown):
@@ -307,7 +322,7 @@ func (g *Controller) serve(w http.ResponseWriter, r *http.Request, name string) 
 		}
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, toolproxy.MaxRequestBody)
-	server := g.server(bot, name, way, run, list, g.instructions(r.Context(), bot, name))
+	server := g.server(bot, name, way, by, list, g.instructions(r.Context(), bot, name))
 	mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}).ServeHTTP(w, r)
 }
@@ -336,11 +351,16 @@ func (g *Controller) instructions(ctx context.Context, bot Bot, tool string) str
 // errWayEnded answers a call whose way ended before it was made, as while its body was still coming.
 var errWayEnded = errors.New("the token's way has ended")
 
-// server is the MCP server of one request: list's tools, each call handed to the sink as bot's, of run,
+// server is the MCP server of one request: list's tools, each call handed to the sink as bot's, as by came,
 // while way, where the token is of one, is open.
-func (g *Controller) server(bot Bot, tool, way, run string, list []daemon.Tool, instructions string) *mcp.Server {
+func (g *Controller) server(bot Bot, tool, way string, by callWay, list []daemon.Tool, instructions string) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "garam-tools", Version: "1"},
 		&mcp.ServerOptions{Instructions: instructions})
+	if sink, ok := g.cfg.Sink.(Explaining); ok {
+		server.AddReceivingMiddleware(explaining(list, func(ctx context.Context, name string) (daemon.ToolAnswer, bool) {
+			return sink.ExplainUnlisted(context.WithValue(ctx, wayKey{}, by), bot, tool, name)
+		}))
+	}
 	for _, t := range list {
 		offered := &mcp.Tool{Name: t.Name, Title: t.Title, Description: t.Description, InputSchema: t.InputSchema}
 		if slices.Contains(g.cfg.AlwaysLoaded, t.Name) {
@@ -362,7 +382,7 @@ func (g *Controller) server(bot Bot, tool, way, run string, list []daemon.Tool, 
 					return nil, errWayEnded
 				}
 			}
-			ctx = context.WithValue(ctx, wayKey{}, callWay{run: run, open: way != ""})
+			ctx = context.WithValue(ctx, wayKey{}, by)
 			answer, err := g.cfg.Sink.CallControllerTool(ctx, bot, tool, req.Params.Name, arguments)
 			switch {
 			case errors.Is(err, ErrUnknownTool):
@@ -379,6 +399,22 @@ func (g *Controller) server(bot Bot, tool, way, run string, list []daemon.Tool, 
 		}
 	}
 	return server
+}
+
+// explaining answers a call of a tool that list lacks with what explain says of it, and leaves one it says nothing
+// of to the library, which answers that it is unknown.
+func explaining(list []daemon.Tool, explain func(ctx context.Context, name string) (daemon.ToolAnswer, bool)) mcp.Middleware {
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			call, ok := req.(*mcp.CallToolRequest)
+			if ok && !slices.ContainsFunc(list, func(t daemon.Tool) bool { return t.Name == call.Params.Name }) {
+				if answer, known := explain(ctx, call.Params.Name); known {
+					return result(answer), nil
+				}
+			}
+			return next(ctx, method, req)
+		}
+	}
 }
 
 // addTool adds tool to server, or answers why the library takes it from nobody: it panics at a schema it does

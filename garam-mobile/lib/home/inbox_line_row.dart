@@ -8,6 +8,7 @@ import '../design/initial_avatar.dart';
 import '../design/measures.dart';
 import '../host/bot_look.dart';
 import '../host/host_port.dart';
+import '../inbox/company_said.dart';
 import '../inbox/inbox_port.dart';
 import '../inbox/inbox_sections.dart';
 import '../inbox/sender_name.dart';
@@ -41,6 +42,8 @@ class InboxLineRow extends StatelessWidget {
     final seat = head.seat;
     final title = seat != null
         ? seatSubject(seat, words)
+        : head.what == InboxWhat.company
+        ? head.company.said(words)
         : head.title.isNotEmpty
         ? head.title
         : head.link.contains('/iam/document/')

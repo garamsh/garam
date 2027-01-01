@@ -9,6 +9,8 @@ import '../cards/card_screen.dart';
 import '../cards/cards_port.dart';
 import '../cowork/page_body.dart';
 import '../inbox/mail_screen.dart';
+import '../deletion/deletion_port.dart';
+import '../inbox/company_screen.dart';
 import '../api/gaps.dart';
 import '../chat/chat_list_screen.dart';
 import '../chat/chat_screen.dart';
@@ -577,6 +579,19 @@ class _TabShellState extends State<TabShell> {
       );
     } else if (line.head.mail case final mail?) {
       open = () => _push(_mailScreen(line.head, mail));
+    } else if (line.head.what == InboxWhat.company) {
+      open = () => _push(
+        CompanyScreen(
+          line: line,
+          inbox: widget.inbox!,
+          onOpenData: (org) =>
+              widget.session.openOrganization(
+                org,
+                OrganizationPage.companyData,
+              ),
+          now: widget.now,
+        ),
+      );
     } else if (line.rows.any((row) => row.ended && !row.read)) {
       // No screen closes after this, so the list is read again here.
       return () => unawaited(read().then((_) => widget.inbox?.refresh()));

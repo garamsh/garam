@@ -1,6 +1,7 @@
 package update
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -44,5 +45,26 @@ func TestOnWindows_AFileBeingReadIsNotWrittenOrRemoved(t *testing.T) {
 	assert.Error(t, os.WriteFile(at, []byte("other"), 0o600))
 	assert.Error(t, os.Remove(at))
 	require.NoError(t, f.Close())
+	require.NoError(t, os.Remove(at))
+}
+
+func TestOnWindows_ASystemIsBroughtAndReadFromAFileThatIsHeld(t *testing.T) {
+	const snapshot = "20261201T000000Z"
+	w := newLinuxes(t)
+	w.s.windows = true
+	w.publish(w.windowsList(1, snapshot, "the file system"), w.key)
+	_, err := w.s.Look(t.Context())
+	require.NoError(t, err)
+	require.NoError(t, w.s.Bring(t.Context()))
+
+	got, err := w.s.Rootfs()
+	require.NoError(t, err)
+	at := filepath.Join(w.s.folder, snapshot+"-"+w.release, "system.tar.zst")
+	assert.Error(t, os.WriteFile(at, []byte("other"), 0o600))
+	assert.Error(t, os.Remove(at))
+	content, err := io.ReadAll(got)
+	require.NoError(t, err)
+	assert.Equal(t, "the file system", string(content))
+	require.NoError(t, got.Close())
 	require.NoError(t, os.Remove(at))
 }

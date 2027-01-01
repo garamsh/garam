@@ -3,35 +3,13 @@
 package update
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"io"
 	"os"
-	"path"
-	"runtime"
 	"testing"
 
-	"github.com/klauspost/compress/zstd"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-// windowsList is a list of the system of snapshot for a Windows PC, whose
-// tar unpacks to content.
-func (w *linuxes) windowsList(number int64, snapshot, content string) map[string]any {
-	w.t.Helper()
-	z, err := zstd.NewWriter(nil)
-	require.NoError(w.t, err)
-	packed := z.EncodeAll([]byte(content), nil)
-	at := path.Join(snapshot+"-"+w.release, runtime.GOARCH, "windows", "system.tar.zst")
-	w.files["/"+at] = packed
-	sum := sha256.Sum256(packed)
-	l := w.list(number, snapshot)
-	l["architectures"] = map[string]any{runtime.GOARCH: map[string]any{"files": []map[string]any{
-		{"system": "windows", "name": "system.tar.zst", "path": at, "size": len(packed), "sha256": hex.EncodeToString(sum[:])},
-	}}}
-	return l
-}
 
 func TestRootfs_IsTheTarOfTheListThatWasBrought(t *testing.T) {
 	w := newLinuxes(t)
@@ -69,13 +47,40 @@ func TestRootfs_IsNoneThatIsTooOld(t *testing.T) {
 	_, err := w.s.Look(t.Context())
 	require.NoError(t, err)
 	require.NoError(t, w.s.Bring(t.Context()))
-	newer := w.windowsList(2, january, "the next")
-	newer["oldest"] = january
-	w.publish(newer, w.key)
+	raised := w.windowsList(2, december, "the file system")
+	raised["oldest"] = january
+	w.publish(raised, w.key)
 	_, err = w.s.Look(t.Context())
 	require.NoError(t, err)
 	_, err = w.s.Rootfs()
-	require.Error(t, err)
+	require.ErrorIs(t, err, ErrTooOld)
+}
+
+func TestRootfs_IsNoneForAnAppThatIsTooOld(t *testing.T) {
+	w := newLinuxes(t)
+	w.s.windows = true
+	w.publish(w.windowsList(1, december, "the file system"), w.key)
+	_, err := w.s.Look(t.Context())
+	require.NoError(t, err)
+	require.NoError(t, w.s.Bring(t.Context()))
+	w.s.app = "0.1.5"
+	_, err = w.s.Rootfs()
+	require.ErrorIs(t, err, ErrAppTooOld)
+}
+
+func TestRootfs_UnpacksToNoMoreThanItMay(t *testing.T) {
+	w := newLinuxes(t)
+	w.s.windows = true
+	w.s.unpacked = 10
+	w.publish(w.windowsList(1, december, "the file system"), w.key)
+	_, err := w.s.Look(t.Context())
+	require.NoError(t, err)
+	require.NoError(t, w.s.Bring(t.Context()))
+	got, err := w.s.Rootfs()
+	require.NoError(t, err)
+	_, err = io.ReadAll(got)
+	require.ErrorIs(t, err, ErrChanged)
+	require.NoError(t, got.Close())
 }
 
 func TestBring_TakesTheNextWindowsSystemAndKeepsOneBefore(t *testing.T) {

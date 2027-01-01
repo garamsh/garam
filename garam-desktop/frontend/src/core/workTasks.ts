@@ -30,6 +30,9 @@ export const workTaskCalls = {
   ownName: WorkTaskService.OwnName,
   // The personal tasks made from chat messages.
   fromChat: WorkTaskService.FromChat,
+  // A page's tasks, and those a body names.
+  ofPage: WorkTaskService.OfPage,
+  byIds: WorkTaskService.ByIDs,
 };
 
 export type WorkTaskCalls = typeof workTaskCalls;

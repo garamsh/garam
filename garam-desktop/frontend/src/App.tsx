@@ -1197,6 +1197,12 @@ function Screens({ core }: { core: Core }) {
                       openLink={core.openLink}
                       offerViews={offerViews}
                       offerCommands={offerCommands}
+                      openTask={(org, task) =>
+                        enter(screenOf("tasks", org || screenOrg?.id), {
+                          drill: true,
+                          task,
+                        })
+                      }
                       account={person?.id}
                       accountFailure={
                         personFailure && t("shell.readPersonFailed")

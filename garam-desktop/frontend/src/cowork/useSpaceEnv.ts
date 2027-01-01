@@ -11,7 +11,7 @@ import type { Word } from "../messages.en";
 import type { Port } from "./coworkPort";
 import { drawnPerson } from "./drawnPerson";
 import { useCommentEnv } from "./useCommentEnv";
-import { useTaskEnv } from "./useTaskEnv";
+import { usePageTasks } from "./usePageTasks";
 
 // The person's own space is theirs: the core names its owner.
 export const OWNER = "owner";
@@ -30,8 +30,10 @@ export function useSpaceEnv({
   pages,
   go,
   openLink,
+  spaceName,
+  openTask,
 }: {
-  core: Parameters<typeof useTaskEnv>[0] & Parameters<typeof useCommentEnv>[0];
+  core: CoworkCore;
   // The organization's id, empty for the person's own space.
   space: string;
   owner: string;
@@ -45,6 +47,8 @@ export function useSpaceEnv({
   pages: Record<string, Page>;
   go: (page: string, comment?: string) => void;
   openLink: (url: string) => void;
+  spaceName: string;
+  openTask?: (org: string, task: string) => void;
 }) {
   const t = useT();
   const { spoken } = useLanguage();
@@ -60,11 +64,14 @@ export function useSpaceEnv({
         name: r.org ? `${r.name} (${r.org})` : r.name,
         bot: r.bot,
       });
-  // One port for the space's life: the shared screens read it again as
-  // it changes.
-  const open = useRef<(page: string) => void>(() => {});
-  open.current = go;
-  const tasks = useTaskEnv(core, space, open, port);
+  const { tasks, window: taskWindow } = usePageTasks({
+    core,
+    space,
+    spaceName,
+    pages: port,
+    titleOf: (id) => pages[id]?.title,
+    open: openTask,
+  });
   const openComment = useRef<(page: string, comment: string) => void>(() => {});
   openComment.current = go;
   // What the open page's list of comments left out.
@@ -97,7 +104,7 @@ export function useSpaceEnv({
     viewer,
     // What is typed and not sent is kept by these two.
     signedIn: { person: owner || OWNER, org: space },
-    tasks,
+    pageTasks: tasks,
     comments,
     files: files,
     people: [...named.values()],
@@ -111,5 +118,5 @@ export function useSpaceEnv({
     // organization's page takes all four roles.
     ...(space === "" && { shareRoles: ["comment", "edit"] }),
   };
-  return { env, unread };
+  return { env, unread, taskWindow };
 }

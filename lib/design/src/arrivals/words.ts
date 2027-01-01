@@ -13,6 +13,7 @@ export type Word =
   | "arrivals.thread.earlier"
   | "arrivals.new"
   | "arrivals.new.to"
+  | "arrivals.new.toNamed"
   | "arrivals.new.text"
   | "arrivals.new.noOne"
   | "arrivals.new.find"

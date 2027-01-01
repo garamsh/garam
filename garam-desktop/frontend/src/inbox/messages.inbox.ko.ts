@@ -51,6 +51,10 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "error.message.recipient_unavailable": "지금은 이 상대에게 보낼 수 없습니다.",
   "error.message.limit":
     "한 시간에 보낼 수 있는 수를 넘었습니다. 잠시 뒤 다시 보내 주세요.",
+  "error.message.forbidden": "이 조직에서는 허용되지 않습니다.",
+  "error.message.invalid": "조직이 이 메시지를 받지 않았습니다.",
+  "error.message.request_reused":
+    "보내지 못했습니다. 글을 고쳐 다시 보내 주세요.",
   "error.message.unsure":
     "보내졌는지 확인하지 못했습니다. 다시 보내도 한 통만 갑니다.",
   "held.wants": "{sender} → {recipient} 메시지 승인 대기",

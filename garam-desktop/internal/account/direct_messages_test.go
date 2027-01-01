@@ -1,10 +1,12 @@
 package account_test
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -176,4 +178,63 @@ func TestOrgSendMessage_TellsARefusalFromNoAnswer(t *testing.T) {
 			assert.NotContains(t, err.Error(), words)
 		})
 	}
+}
+
+// A refusal the server words its own way is told under a code the page
+// has words for.
+func TestOrgSendMessage_CodesARefusalThePageCanWord(t *testing.T) {
+	for status, code := range map[int]string{
+		http.StatusForbidden:  "message.forbidden",
+		http.StatusBadRequest: "message.invalid",
+	} {
+		c, _ := messagesClient(t, func(w http.ResponseWriter, _ *http.Request, _ string) {
+			problem(w, status, "", "refused")
+		})
+
+		err := c.OrgSendMessage(t.Context(), directmessage.Draft{Org: "acme", RequestID: "r", Body: "b"})
+
+		got, _, _ := errorx.CodeOf(err)
+		assert.Equal(t, code, got)
+	}
+}
+
+func TestOrgConversation_KnowsTheOthersMessagesByTheServersNameForThem(t *testing.T) {
+	c, _ := messagesClient(t, func(w http.ResponseWriter, _ *http.Request, _ string) {
+		answerJSON(w, http.StatusOK, map[string]any{
+			"with":    map[string]any{"id": "grn:root/iam/user/u-2", "kind": "person", "deleted": false},
+			"canSend": true,
+			"messages": []any{map[string]any{"id": "m", "from": "grn:root/iam/user/u-2", "body": "b",
+				"createdAt": "2026-12-30T01:00:00Z", "outside": false}},
+		})
+	})
+
+	got, err := c.OrgConversation(t.Context(), "acme", "asked-another-way", "")
+
+	require.NoError(t, err)
+	require.Len(t, got.Messages, 1)
+	assert.False(t, got.Messages[0].Mine)
+}
+
+// A server that never answers holds no call for ever.
+func TestDirectMessages_GiveUpOnAServerThatDoesNotAnswer(t *testing.T) {
+	gone := make(chan struct{})
+	t.Cleanup(func() { close(gone) })
+	c, _ := messagesClient(t, func(_ http.ResponseWriter, r *http.Request, _ string) {
+		select {
+		case <-r.Context().Done():
+		case <-gone:
+		}
+	})
+	account.SetCallLimit(c, 200*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+
+	_, err := c.OrgRecipients(ctx, "")
+	require.Error(t, err)
+	_, err = c.OrgConversation(ctx, "acme", "grn:root/iam/user/u-2", "")
+	require.Error(t, err)
+	err = c.OrgSendMessage(ctx, directmessage.Draft{Org: "acme", RequestID: "r", Body: "b"})
+	code, _, _ := errorx.CodeOf(err)
+	assert.Equal(t, "message.unsure", code)
+	assert.NoError(t, ctx.Err(), "the calls ended by their own limit")
 }

@@ -9,11 +9,17 @@ export function AnswerArea({
   row,
   port,
   answered,
+  about,
+  written,
 }: {
   row: InboxRow;
   port: Answering;
   // Told once garam has the answer, to read the lists again.
   answered: () => void;
+  // The exchange the line goes on, where it is one's, so that a newer
+  // row of it takes nothing of what is written.
+  about?: string;
+  written?: readonly { id: string; text: string }[];
 }) {
   const { t, why, when } = useEnv();
   if (row.outcome)
@@ -39,7 +45,8 @@ export function AnswerArea({
   const box = row.reply !== "none" && (row.reply !== "answer" || !!row.ask);
   return (
     <Answers
-      about={row.id}
+      about={about ?? row.id}
+      written={written}
       buttons={row.ask?.buttons.map((button, place) => ({
         ...button,
         press: () => port.answer(row, { button: place }),
@@ -53,10 +60,10 @@ export function AnswerArea({
         box
           ? {
               label: placeholderOf(t, row),
-              send: (words) =>
+              send: (words, requestId) =>
                 row.reply === "answer"
                   ? port.answer(row, { words })
-                  : port.reply(row, words),
+                  : port.reply(row, words, requestId),
               // A message is written at length.
               long:
                 row.reply === "mail"

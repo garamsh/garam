@@ -43,6 +43,10 @@ export const inboxEn = {
   "error.message.recipient_unavailable": "This one cannot be written to now.",
   "error.message.limit":
     "You’ve reached the hourly limit. Try again in a while.",
+  "error.message.forbidden": "This organization does not let you do that.",
+  "error.message.invalid": "The organization did not accept this message.",
+  "error.message.request_reused":
+    "This could not be sent. Change the words and send it again.",
   "error.message.unsure":
     "Couldn’t confirm it was sent. If you send it again, only one will arrive.",
   "ask.title": "{name} asks you",

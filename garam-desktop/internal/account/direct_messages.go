@@ -19,6 +19,12 @@ const unreachedMessages = "reach the organization's messages"
 // kept.
 const codeUnsure = "message.unsure"
 
+// A 403 and a 400, whose reasons are the server's to add to.
+const (
+	codeForbidden = "message.forbidden"
+	codeInvalid   = "message.invalid"
+)
+
 // noMessages says the server has no route for them, or has them off.
 func noMessages(status int) bool {
 	return status == http.StatusNotFound || status == http.StatusNotImplemented
@@ -29,6 +35,8 @@ func noMessages(status int) bool {
 // server without messages, it answers that none are offered.
 func (c *Client) OrgRecipients(ctx context.Context, q string) (directmessage.Recipients, error) {
 	none := directmessage.Recipients{Recipients: []directmessage.Recipient{}, Orgs: []worktask.OrgRead{}}
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if errorx.KindOf(err) == errorx.KindUnauthenticated {
 		return none, nil
@@ -50,7 +58,7 @@ func (c *Client) OrgRecipients(ctx context.Context, q string) (directmessage.Rec
 		}
 		page := resp.JSON200
 		if page == nil {
-			return none, refusedTask(resp.HTTPResponse, resp.Body)
+			return none, refusedMessage(resp.HTTPResponse, resp.Body)
 		}
 		for _, r := range page.Recipients {
 			one := directmessage.Recipient{
@@ -85,6 +93,8 @@ func (c *Client) OrgConversation(
 	ctx context.Context, org, with, older string,
 ) (directmessage.Conversation, error) {
 	var none directmessage.Conversation
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return none, err
@@ -96,7 +106,7 @@ func (c *Client) OrgConversation(
 	}
 	page := resp.JSON200
 	if page == nil {
-		return none, refusedTask(resp.HTTPResponse, resp.Body)
+		return none, refusedMessage(resp.HTTPResponse, resp.Body)
 	}
 	out := directmessage.Conversation{
 		Name: value(page.With.Name), Bot: page.With.Kind == platformsdk.DirectMessageWithBot,
@@ -109,7 +119,7 @@ func (c *Client) OrgConversation(
 	}
 	for _, m := range page.Messages {
 		out.Messages = append(out.Messages, directmessage.Message{
-			ID: m.Id, Mine: m.From != with, Body: m.Body, At: m.CreatedAt,
+			ID: m.Id, Mine: m.From != with && m.From != page.With.Id, Body: m.Body, At: m.CreatedAt,
 			Outside: m.Outside,
 		})
 	}
@@ -119,6 +129,8 @@ func (c *Client) OrgConversation(
 // OrgSendMessage sends d. One sent again under the same request ID is
 // kept once, so a send with no answer may be made again.
 func (c *Client) OrgSendMessage(ctx context.Context, d directmessage.Draft) error {
+	ctx, cancel := c.bounded(ctx)
+	defer cancel()
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return err
@@ -134,7 +146,20 @@ func (c *Client) OrgSendMessage(ctx context.Context, d directmessage.Draft) erro
 	case code >= http.StatusInternalServerError && code != http.StatusNotImplemented:
 		return sendUnsure(refusal(resp.HTTPResponse, resp.Body))
 	}
-	return refusedTask(resp.HTTPResponse, resp.Body)
+	return refusedMessage(resp.HTTPResponse, resp.Body)
+}
+
+// refusedMessage is a refusal under a code the page has words for, where
+// the server's own reason has none.
+func refusedMessage(resp *http.Response, body []byte) error {
+	err := refusedTask(resp, body)
+	switch resp.StatusCode {
+	case http.StatusForbidden:
+		return errorx.WrapWithCode(err, codeForbidden, "the organization does not allow it", nil)
+	case http.StatusBadRequest:
+		return errorx.WrapWithCode(err, codeInvalid, "the organization did not take the message", nil)
+	}
+	return err
 }
 
 func sendUnsure(err error) error {

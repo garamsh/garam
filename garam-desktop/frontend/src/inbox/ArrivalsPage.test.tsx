@@ -176,6 +176,41 @@ describe("ArrivalsPage", () => {
     expect(screen.queryByRole("button", { name: "Company data" })).toBeNull();
   });
 
+  it("asks again where whether anyone can be written to was not answered", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const recipients = vi
+      .fn(async () => ({
+        offered: true,
+        recipients: [],
+        orgs: [],
+        truncated: false,
+      }))
+      .mockRejectedValueOnce(new Error("unreachable"));
+    render(
+      <PlatformContext.Provider
+        value={{ os: "darwin", botsHere: false, noBots: "" }}
+      >
+        <ArrivalsPage
+          core={core}
+          cowork={{} as CoworkCore}
+          openTask={() => {}}
+          openPage={() => {}}
+          openChat={() => {}}
+          openLink={() => {}}
+          calls={
+            { ...calls, direct: { recipients } } as unknown as ArrivalsCalls
+          }
+        />
+      </PlatformContext.Provider>,
+    );
+    await screen.findByText("Check the invoice");
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(
+      screen.queryAllByRole("button", { name: "New message" }),
+    ).toHaveLength(1);
+    vi.useRealTimers();
+  });
+
   it.each([
     ["offers no new message", false, 0],
     ["offers a new message", true, 1],

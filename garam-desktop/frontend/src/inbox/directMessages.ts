@@ -65,11 +65,6 @@ const LONGEST = 32 * 1024;
 // The most pages of one conversation read at once.
 const PAGES = 10;
 
-// The IDs of replies that were sent and not known to have arrived, by
-// conversation and words, so that one sent again arrives once. Kept
-// beyond the screen, as the words written are.
-const unanswered = new Map<string, string>();
-
 export function directMessages(
   calls: MessagingCalls,
   word: (key: string) => string,
@@ -91,11 +86,11 @@ export function directMessages(
       // Only their order rests on the mail.
       calls.exchanged(OWNER).catch(() => []),
     ]);
-    const theirs = new Set(
-      registered
-        .filter((one) => one.state === RegistrationState.StateActive)
-        .map((one) => one.bot),
-    );
+    const theirs = new Map<string, string[]>();
+    for (const one of registered) {
+      if (one.state !== RegistrationState.StateActive) continue;
+      theirs.set(one.bot, [...(theirs.get(one.bot) ?? []), one.organization]);
+    }
     const last = new Map<string, string>();
     for (const mail of mails) {
       const other = mail.sender === OWNER ? mail.recipient : mail.sender;
@@ -111,7 +106,7 @@ export function directMessages(
       .map((one) => ({
         id: one.id,
         name: one.name,
-        organizations: theirs.has(one.id),
+        organizations: theirs.get(one.id),
         lastAt: last.get(one.id),
       }));
   };
@@ -125,32 +120,59 @@ export function directMessages(
     (Date.parse(b.lastAt ?? "") || 0) - (Date.parse(a.lastAt ?? "") || 0) ||
     a.name.localeCompare(b.name);
 
+  // This PC's bots as recipients, said to be the person's own where
+  // `space` is given.
+  const mineOf = (
+    own: Awaited<ReturnType<typeof ownBots>>,
+    space?: Recipient["space"],
+  ): (Recipient & { lastAt?: string })[] =>
+    own.map(({ id, name, lastAt }) => ({
+      id,
+      name,
+      bot: true,
+      space,
+      lastAt,
+    }));
+
   const compose: Composing = {
-    recipients: async (query): Promise<Reached> => {
+    recipients: async (query, early): Promise<Reached> => {
       let failed: unknown;
-      const [own, there] = await Promise.all([
-        ownBots(query),
-        call(calls.direct.recipients(query)).catch((error: unknown) => {
+      let answered = false;
+      const bots = ownBots(query);
+      const server = call(calls.direct.recipients(query))
+        .catch((error: unknown) => {
           failed = error;
           return undefined;
-        }),
-      ]);
+        })
+        .finally(() => {
+          answered = true;
+        });
+      // This PC's bots wait for no server to be written to.
+      void bots.then(
+        (own) => {
+          if (!answered && own.length)
+            early?.({ list: mineOf(own).sort(order), partial: true });
+        },
+        () => {},
+      );
+      const [own, there] = await Promise.all([bots, server]);
       // Against a server with no messages this PC's bots are all
       // written to as they always were, with no organization said.
       const offered = there?.offered ?? false;
       const space = offered
         ? { id: "", name: word("inbox.row.own_bots"), own: true }
         : undefined;
-      const mine: (Recipient & { lastAt?: string })[] = own
-        // One of an organization is listed by the server as theirs.
-        .filter((one) => !offered || !one.organizations)
-        .map(({ id, name, lastAt }) => ({
-          id,
-          name,
-          bot: true,
-          space,
-          lastAt,
-        }));
+      const read = new Set(
+        (there?.orgs ?? [])
+          .filter((one) => one.state === "read")
+          .map((one) => one.org),
+      );
+      // One of an organization that was read is listed by the server as
+      // theirs.
+      const mine = mineOf(
+        own.filter((one) => !one.organizations?.some((org) => read.has(org))),
+        space,
+      );
       const others = (there?.recipients ?? []).map((one) => ({
         id: one.id,
         name: one.name || word("inbox.unknownSender"),
@@ -177,13 +199,11 @@ export function directMessages(
     },
   };
 
-  const reply = async ({ key, org, address }: With, body: string) => {
-    const said = `${key}\n${body}`;
-    const requestId = unanswered.get(said) ?? crypto.randomUUID();
-    unanswered.set(said, requestId);
-    await send({ org, to: address, requestId, body });
-    unanswered.delete(said);
-  };
+  const reply = (
+    { org, address }: With,
+    body: string,
+    requestId: string = crypto.randomUUID(),
+  ) => send({ org, to: address, requestId, body });
 
   // What was read of each conversation, so that reading it again asks
   // only for what came since.
@@ -238,6 +258,7 @@ export function directMessages(
       .map((one) => ({
         id: one.id,
         from: one.mine ? { id: OWNER, name, bot: false } : other,
+        mine: one.mine,
         at: one.at,
         text: one.body,
         // A person writes plain text, and a bot Markdown.

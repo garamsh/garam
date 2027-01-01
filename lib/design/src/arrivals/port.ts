@@ -43,7 +43,9 @@ export interface Reached {
 export interface Composing {
   // Those whose name holds `query`, and no one a message does not
   // reach.
-  recipients(query: string): Promise<Reached>;
+  // `early` is told those known before the rest have answered, never
+  // after the answer.
+  recipients(query: string, early?: (read: Reached) => void): Promise<Reached>;
   // A send made again under its `requestId` arrives once.
   send(to: Recipient, body: string, requestId: string): Promise<void>;
 }
@@ -52,6 +54,8 @@ export interface Composing {
 export interface Message {
   id: string;
   from: Sender;
+  // Says the reader wrote it.
+  mine?: boolean;
   at: string;
   // Markdown, or with `plain` text shown as it was written.
   text: string;
@@ -77,7 +81,8 @@ export interface InboxPort {
   answer(row: InboxRow, answer: Answer): Promise<void>;
   // One line that is not an answer to a question: a comment on the task,
   // a reply on the page or a mail back.
-  reply(row: InboxRow, line: string): Promise<void>;
+  // One sent again under the same `requestId` arrives once.
+  reply(row: InboxRow, line: string, requestId?: string): Promise<void>;
   finish(row: InboxRow): Promise<void>;
   // The reader's own marks, as `markMyInbox` takes them.
   mark(ids: readonly string[], marks: Marks): Promise<void>;

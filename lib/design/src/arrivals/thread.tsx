@@ -20,12 +20,15 @@ export function Thread({
   earlier,
   subscribe,
   read,
+  shows,
 }: {
   row: InboxRow;
   load: NonNullable<InboxPort["thread"]>;
   earlier?: InboxPort["earlier"];
   subscribe: InboxPort["subscribe"];
   read: number;
+  // Told the messages each time they are read.
+  shows?: (messages: readonly Message[]) => void;
 }) {
   const { t, why } = useEnv();
   const [messages, setMessages] = useState<readonly Message[]>();
@@ -36,12 +39,17 @@ export function Thread({
   useEffect(() => {
     at.current = row;
   });
+  const tell = useRef(shows);
+  useEffect(() => {
+    tell.current = shows;
+  });
   const end = useRef<HTMLDivElement>(null);
   const again = useCallback(
     () =>
       load(at.current).then(
         (next) => {
           setMessages(next);
+          tell.current?.(next);
           setFailed(undefined);
         },
         (error: unknown) => setFailed(why(error)),

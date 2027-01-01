@@ -10,6 +10,7 @@ export const arrivalsEn = {
   "arrivals.thread.earlier": "Earlier messages",
   "arrivals.new": "New message",
   "arrivals.new.to": "To",
+  "arrivals.new.toNamed": "To {name}",
   "arrivals.new.text": "Message",
   "arrivals.new.noOne": "There is no one to write to",
   "arrivals.new.find": "Find",

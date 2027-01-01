@@ -1,5 +1,5 @@
 import { CheckIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useHeld } from "../hooks/use-held";
 import { cn } from "../lib/class-names";
@@ -48,6 +48,26 @@ export function Ended({
   );
 }
 
+// What is held of a line: its words, and once it was sent and not known
+// to have arrived, the ID it went under and what of the reader's the
+// exchange held then.
+interface Line {
+  words: string;
+  requestId?: string;
+  known?: readonly string[];
+}
+
+const EMPTY: Line = { words: "" };
+
+// Where sending it stands: the button that was pressed, or -1 for a
+// line, and why it was not taken.
+interface Sending {
+  which?: number;
+  failed?: string;
+}
+
+const IDLE: Sending = {};
+
 // Buttons, a finish and one line, answered once: while an answer is on
 // its way, and after it has gone, nothing else can be pressed.
 export function Answers({
@@ -59,6 +79,7 @@ export function Answers({
   sent: answered,
   low,
   about,
+  written,
 }: {
   buttons?: readonly (AskButton & { press: () => Promise<void> })[];
   finish?: { label: string; press: () => Promise<void> };
@@ -66,7 +87,7 @@ export function Answers({
   // `send`, which stays open for the next one once it has gone.
   line?: {
     label: string;
-    send: (words: string) => Promise<void>;
+    send: (words: string, requestId: string) => Promise<void>;
     long?: { send: string };
   };
   note?: string;
@@ -75,39 +96,65 @@ export function Answers({
   sent: () => void;
   // The lower row of a card: 36 pixels high, and no space over it.
   low?: boolean;
-  // The row the line is written to, under which it is held while the
-  // screen is left.
+  // The row or exchange the line is written to, under which it is held
+  // while the screen is left.
   about: string;
+  // What the reader has written in that exchange, where it is read.
+  written?: readonly { id: string; text: string }[];
 }) {
-  const [words, setWords, drop] = useHeld(
+  const [held, setHeld, drop] = useHeld<Line>(
     { org: "", screen: "arrivalsLine", id: about },
-    "",
+    EMPTY,
   );
-  // The button that was pressed, or -1 for a line.
-  const [sending, setSending] = useState<number>();
+  const [{ which: sending, failed }, setSending, rest] = useHeld<Sending>(
+    { org: "", screen: "arrivalsLineSend", id: about },
+    IDLE,
+  );
+  const { words } = held;
+  // Other words are another message.
+  const setWords = (next: string) => setHeld({ words: next });
   const [gone, setGone] = useState(false);
-  const [failed, setFailed] = useState<string>();
+  const box = useRef<HTMLTextAreaElement>(null);
   const send = async (which: number, call: () => Promise<void>) => {
-    setSending(which);
-    setFailed(undefined);
+    setSending({ which });
     try {
       await call();
       drop();
+      rest();
       if (which >= 0 || !line?.long) setGone(true);
       answered();
     } catch (error) {
-      setFailed(why(error));
+      setSending({ failed: why(error) });
       // Another may have answered first, which the next read says.
       answered();
-    } finally {
-      setSending(undefined);
     }
   };
   const busy = sending !== undefined || gone;
   const submit = () => {
     const said = words.trim();
-    if (line && said && !busy) void send(-1, () => line.send(said));
+    if (!line || !said || busy) return;
+    const requestId = held.requestId ?? crypto.randomUUID();
+    setHeld({
+      words,
+      requestId,
+      known: held.requestId ? held.known : written?.map((one) => one.id),
+    });
+    void send(-1, () => line.send(said, requestId));
   };
+  // One whose answer was lost and that then shows in the exchange has
+  // arrived.
+  const arrived =
+    sending === undefined &&
+    !!held.requestId &&
+    !!held.known &&
+    !!written?.some(
+      (one) => one.text === words.trim() && !held.known!.includes(one.id),
+    );
+  useEffect(() => {
+    if (!arrived) return;
+    drop();
+    rest();
+  }, [arrived, drop, rest]);
   if (!buttons && !finish && !line) return null;
   return (
     <>
@@ -147,12 +194,14 @@ export function Answers({
         {line?.long && (
           <div className="min-w-0 flex-1 rounded-row border border-foreground/16 focus-within:border-ring">
             <Textarea
+              ref={box}
               variant="bare"
               aria-label={line.label}
               placeholder={line.label}
               value={words}
               rows={1}
-              disabled={busy}
+              // Locked, it keeps the focus for the next one.
+              readOnly={busy}
               // Eight lines of 23 pixels, and then it scrolls.
               className="max-h-[202px] overflow-y-auto px-3 pt-2.5 pb-2 text-sm leading-[23px]"
               onChange={(event) => setWords(event.target.value)}
@@ -176,7 +225,10 @@ export function Answers({
                   className={cn(press, "h-8.5")}
                   disabled={busy}
                   aria-busy={sending === -1}
-                  onClick={submit}
+                  onClick={() => {
+                    box.current?.focus();
+                    submit();
+                  }}
                 >
                   {line.long.send}
                 </Button>

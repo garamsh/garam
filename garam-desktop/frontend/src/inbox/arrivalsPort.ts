@@ -50,7 +50,7 @@ export const myInboxCalls = {
 export type HeldWord = `inbox.row.${string}`;
 
 // How often the lists are read again.
-const EVERY = 5_000;
+export const EVERY = 5_000;
 
 // What is said of a thing done with an organization's data. garam may
 // name more of them than this build knows.
@@ -338,16 +338,20 @@ export function arrivalsPort(
         calls.tasks.answer(...taskOf(row), question, { button, words }),
       );
     },
-    reply: async (row, line) => {
+    reply: async (row, line, requestId) => {
       if (row.reply === "comment") {
         await call(
-          calls.tasks.comment(...taskOf(row), crypto.randomUUID(), line),
+          calls.tasks.comment(
+            ...taskOf(row),
+            requestId ?? crypto.randomUUID(),
+            line,
+          ),
         );
         return;
       }
       const conversation = conversationOf(row.link);
       if (conversation) {
-        await messaging.reply(conversation, line);
+        await messaging.reply(conversation, line, requestId);
       } else if (row.reply === "mail") {
         await call(calls.sendMail(row.from!.id, line, raw(row).of.id));
       } else {

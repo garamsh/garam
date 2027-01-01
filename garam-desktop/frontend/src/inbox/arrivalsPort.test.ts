@@ -411,7 +411,8 @@ describe("messages to people", () => {
     const of = arrivalsPort(
       {
         ...(calls as unknown as ArrivalsCalls),
-        registrations: async () => [{ bot: "seat", state: "active" }] as never,
+        registrations: async () =>
+          [{ bot: "seat", state: "active", organization: "acme" }] as never,
       },
       (key) => key,
     );
@@ -493,24 +494,53 @@ describe("messages to people", () => {
     expect(calls.direct.send).toHaveBeenCalledOnce();
   });
 
-  it("sends a reply again under the same ID until it arrives", async () => {
+  it("sends a reply under the ID it is given", async () => {
     const { port: p, calls } = port([conversation()]);
     const [first] = (await p.read({ done: false })).rows;
     calls.direct.send.mockRejectedValueOnce(new Error("lost"));
-    await expect(p.reply(first!, "on my way")).rejects.toThrow("lost");
+    await expect(p.reply(first!, "on my way", "r-1")).rejects.toThrow("lost");
     expect(calls.mark).not.toHaveBeenCalled();
-    await p.reply(first!, "on my way");
-    await p.reply(first!, "on my way");
-    const ids = (
-      calls.direct.send.mock.calls as unknown as [{ requestId: string }][]
-    ).map(([draft]) => draft.requestId);
-    expect(ids[1]).toBe(ids[0]);
-    expect(ids[2]).not.toBe(ids[1]);
-    expect(calls.direct.send).toHaveBeenLastCalledWith(
-      expect.objectContaining({ to: "grn:root/iam/user/u-2", org: "acme" }),
-    );
+    await p.reply(first!, "on my way", "r-1");
+    expect(calls.direct.send).toHaveBeenLastCalledWith({
+      to: "grn:root/iam/user/u-2",
+      org: "acme",
+      requestId: "r-1",
+      body: "on my way",
+    });
     expect(calls.sendMail).not.toHaveBeenCalled();
     expect(calls.mark).toHaveBeenCalledWith({ ids: ["d1"], done: true });
+  });
+
+  it("offers this PC's bots before a server that does not answer", async () => {
+    const { port: p, calls } = port([]);
+    calls.direct.recipients.mockReturnValue(new Promise(() => {}));
+    const early = vi.fn();
+    void p.compose!.recipients("", early);
+    await vi.waitFor(() => expect(early).toHaveBeenCalled());
+    expect(early.mock.calls[0]![0]).toMatchObject({
+      list: [{ id: "rex" }],
+      partial: true,
+    });
+  });
+
+  it("keeps a bot of this PC whose organization was not read", async () => {
+    const { calls } = port([]);
+    calls.direct.recipients.mockResolvedValue({
+      offered: true,
+      recipients: [],
+      orgs: [{ org: "cove", name: "Cove", state: "slow" }],
+      truncated: false,
+    });
+    const of = arrivalsPort(
+      {
+        ...(calls as unknown as ArrivalsCalls),
+        registrations: async () =>
+          [{ bot: "rex", state: "active", organization: "cove" }] as never,
+      },
+      (key) => key,
+    );
+    const { list } = await of.compose!.recipients("");
+    expect(list.map((one) => one.id)).toEqual(["rex"]);
   });
 
   it("reads older pages once, and then only what came since", async () => {

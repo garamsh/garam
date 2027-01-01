@@ -13,7 +13,7 @@ import { arrivalsWhen } from "../lib/arrivalsWhen";
 import { message } from "../lib/message";
 import { useBotsHere } from "../lib/platform";
 import type { Word as AppWord } from "../messages.en";
-import { type ArrivalsCalls, arrivalsPort } from "./arrivalsPort";
+import { type ArrivalsCalls, arrivalsPort, EVERY } from "./arrivalsPort";
 import type { SeatCore } from "./InboxSeat";
 import { CompanyData } from "./CompanyData";
 import { useArrivalsCalls } from "./useArrivalsCalls";
@@ -81,12 +81,19 @@ export function ArrivalsPage({
   useEffect(() => {
     if (botsHere) return;
     let gone = false;
-    direct.recipients("").then(
-      (read) => !gone && setOffered(read.offered),
-      () => {},
-    );
+    let again: ReturnType<typeof setTimeout> | undefined;
+    // Asked again until it is answered.
+    const ask = () =>
+      direct.recipients("").then(
+        (read) => !gone && setOffered(read.offered),
+        () => {
+          if (!gone) again = setTimeout(ask, EVERY);
+        },
+      );
+    void ask();
     return () => {
       gone = true;
+      clearTimeout(again);
     };
   }, [botsHere, direct]);
   const port = useMemo(() => {

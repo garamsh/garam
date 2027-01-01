@@ -11,6 +11,7 @@ export const arrivalsKo: Record<keyof typeof arrivalsEn, string> = {
   "arrivals.thread.earlier": "이전 메시지",
   "arrivals.new": "새 메시지",
   "arrivals.new.to": "받는 이",
+  "arrivals.new.toNamed": "받는 이 {name}",
   "arrivals.new.text": "메시지",
   "arrivals.new.noOne": "보낼 수 있는 상대가 없습니다",
   "arrivals.new.find": "찾기",

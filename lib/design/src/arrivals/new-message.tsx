@@ -52,18 +52,25 @@ export function NewMessage({
   const [all, setAll] = useState<Reached>();
   const [unread, setUnread] = useState<string>();
   const [written, write, drop] = useHeld<Written>(DRAFT, { body: "" });
+  // Counts the messages given up, so that the send of one says nothing
+  // on the next one's window.
+  const [nth, setNth] = useHeld(
+    { ...DRAFT, screen: "arrivalsNewMessageNth" },
+    0,
+  );
   const [{ busy, failure }, act] = useHeldAct({
     ...DRAFT,
     screen: "arrivalsNewMessageSend",
+    id: String(nth),
   });
 
   // Read each time the window opens, as whom it reaches changes.
   useEffect(() => {
     let gone = false;
-    compose.recipients("").then(
-      (read) => !gone && setAll(read),
-      (error: unknown) => !gone && setUnread(why(error)),
-    );
+    const show = (read: Reached) => !gone && setAll(read);
+    compose
+      .recipients("", show)
+      .then(show, (error: unknown) => !gone && setUnread(why(error)));
     return () => {
       gone = true;
     };
@@ -75,11 +82,13 @@ export function NewMessage({
     (one) => written.to && keyOf(one) === keyOf(written.to),
   );
   const to = read ?? (!all || all.partial ? written.to : undefined);
-  // The organization is said where it tells the entries apart.
+  // The organization is said where it tells the entries apart, and
+  // where not all were read it may.
   const spaced =
-    !!all &&
-    (new Set(all.list.map((one) => one.space?.id)).size > 1 ||
-      all.list.some((one) => one.space?.own));
+    !all ||
+    !!all.partial ||
+    new Set(all.list.map((one) => one.space?.id)).size > 1 ||
+    all.list.some((one) => one.space?.own);
   const ready = !!all && !!to && written.body.trim() !== "" && !busy;
   const send = () => {
     if (!ready) return;
@@ -93,6 +102,18 @@ export function NewMessage({
     act(
       () =>
         compose.send(to, body, requestId).then(() => {
+          // Only what still reads as it was sent goes: words written
+          // since, or another message, stay.
+          let same = false;
+          write((was) => {
+            same =
+              was.sent?.requestId === requestId &&
+              was.body === body &&
+              !!was.to &&
+              keyOf(was.to) === keyOf(to);
+            return was;
+          });
+          if (!same) return;
           drop();
           close();
         }),
@@ -113,6 +134,7 @@ export function NewMessage({
       cancel={{
         label: t("arrivals.new.cancel"),
         run: () => {
+          if (busy) setNth((was) => was + 1);
           drop();
           close();
         },
@@ -213,13 +235,16 @@ function Picker({
     if (!name) return;
     let gone = false;
     const timer = setTimeout(() => {
-      compose.recipients(name).then(
-        (read) =>
-          !gone &&
-          setFound({ query: name, list: read.list, failed: read.failed }),
-        (failed: unknown) =>
-          !gone && setFound({ query: name, list: [], failed }),
-      );
+      const show = (read: Reached) =>
+        !gone &&
+        setFound({ query: name, list: read.list, failed: read.failed });
+      compose
+        .recipients(name, show)
+        .then(
+          show,
+          (failed: unknown) =>
+            !gone && setFound({ query: name, list: [], failed }),
+        );
     }, REST);
     return () => {
       gone = true;
@@ -247,14 +272,29 @@ function Picker({
       }}
     >
       <PopoverTrigger
-        aria-label={t("arrivals.new.to")}
+        // The name replaces the chip's words, so it says who is chosen.
+        aria-label={
+          chosen
+            ? t("arrivals.new.toNamed", {
+                name: [
+                  chosen.name,
+                  (spaced || chosen.team) && chosen.space?.name,
+                  chosen.team,
+                ]
+                  .filter(Boolean)
+                  .join(", "),
+              })
+            : t("arrivals.new.to")
+        }
         className={`${chipClass(!!chosen)} flex items-center gap-2`}
       >
         {chosen ? (
           <>
             <Face sender={chosen} size={24} />
             {chosen.name}
-            {spaced && chosen.space && <Of one={chosen} space={chosen.space} />}
+            {(spaced || chosen.team) && chosen.space && (
+              <Of one={chosen} space={chosen.space} />
+            )}
           </>
         ) : (
           t("arrivals.new.to")
@@ -286,13 +326,17 @@ function Picker({
               {why(failed)}
             </p>
           )}
-          {/* Six rows of 38 pixels, and then it scrolls. */}
-          <CommandList className="max-h-59 p-1">
-            {none ? (
-              <p className="px-2 py-2 text-sm text-muted-foreground">
+          {/* There before it has words, so that they are announced. */}
+          <div role="status">
+            {none && (
+              <p className="px-3 py-2 text-sm text-muted-foreground">
                 {t("arrivals.new.noName")}
               </p>
-            ) : (
+            )}
+          </div>
+          {/* Six rows of 38 pixels, and then it scrolls. */}
+          <CommandList className="max-h-59 p-1">
+            {!none &&
               list?.map((one) => (
                 <CommandItem
                   key={keyOf(one)}
@@ -308,10 +352,11 @@ function Picker({
                 >
                   <Face sender={one} size={24} />
                   <span className="min-w-0 flex-1 truncate">{one.name}</span>
-                  {spaced && one.space && <Of one={one} space={one.space} />}
+                  {(spaced || one.team) && one.space && (
+                    <Of one={one} space={one.space} />
+                  )}
                 </CommandItem>
-              ))
-            )}
+              ))}
           </CommandList>
         </Command>
       </PopoverContent>

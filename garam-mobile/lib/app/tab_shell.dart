@@ -584,11 +584,10 @@ class _TabShellState extends State<TabShell> {
         CompanyScreen(
           line: line,
           inbox: widget.inbox!,
-          onOpenData: (org) =>
-              widget.session.openOrganization(
-                org,
-                OrganizationPage.companyData,
-              ),
+          onOpenData: (org) => widget.session.openOrganization(
+            org,
+            OrganizationPage.companyData,
+          ),
           now: widget.now,
         ),
       );

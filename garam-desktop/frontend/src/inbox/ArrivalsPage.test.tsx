@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CoworkCore } from "../core/coworkCore";
 import type { HubCore } from "../core/hub";
@@ -128,6 +128,8 @@ function page() {
   );
   return { openTask, user: userEvent.setup() };
 }
+
+afterEach(cleanup);
 
 describe("ArrivalsPage", () => {
   it("opens the task of a row in its organization", async () => {

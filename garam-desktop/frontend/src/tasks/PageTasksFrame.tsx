@@ -5,7 +5,6 @@ import { useMemo, useRef, useState } from "react";
 import { answeredInTime } from "../core/tasks";
 import { type WorkTaskCalls, workTaskCalls } from "../core/workTasks";
 import { useT } from "../i18n";
-import type { Word } from "../messages.en";
 import type { TaskFrameOf } from "../cowork/taskFrame";
 import { NewTaskHere } from "./NewTaskHere";
 import { ownPeople } from "./ownPeople";
@@ -83,9 +82,9 @@ export function PageTasksFrame({
           setShown(true);
         },
         words: {
-          make: t("cowork.task.make" as Word),
-          new: t("cowork.task.new" as Word),
-          shut: t("cowork.task.shut" as Word),
+          make: t("cowork.task.task.make"),
+          new: t("cowork.task.task.new"),
+          shut: t("cowork.task.task.shut"),
         },
       }
     : undefined;

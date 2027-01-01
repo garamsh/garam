@@ -68,6 +68,7 @@ function show(space: string, tasks: object | undefined = {}) {
               ask
             </button>
             <button onClick={() => given.open("t9")}>open</button>
+            <p>{Object.values(given.words).join(" | ")}</p>
           </>
         ) : (
           <p>no tasks</p>
@@ -114,6 +115,13 @@ test("opens a task's screen in the space of its page", () => {
   const { open } = show("acme");
   fireEvent.click(screen.getByRole("button", { name: "open" }));
   expect(open).toHaveBeenCalledWith("acme", "t9");
+});
+
+test("says the words a document asks for a task in", () => {
+  show("acme");
+  expect(
+    screen.getByText("Create task | New task | A task you may not open"),
+  ).toBeTruthy();
 });
 
 test("gives a screen no tasks where the core keeps none", () => {

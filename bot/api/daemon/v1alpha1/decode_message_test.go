@@ -17,6 +17,7 @@ func TestDecodeNewMessage_ReadsEveryMember(t *testing.T) {
 		Content: "hello", Suggest: true, Environment: map[string]string{"A": "b"},
 		Files:        []v1alpha1.MessageFile{{Name: "a.txt", Type: "text/plain", Data: []byte("a")}},
 		Conversation: "c1", Earlier: "before", SandboxOnly: true,
+		ScreenConfirmed: true,
 	}
 	for i, v := 0, reflect.ValueOf(sent); i < v.NumField(); i++ {
 		require.False(t, v.Field(i).IsZero(), "give %s a value here, and have DecodeNewMessage read it", v.Type().Field(i).Name)

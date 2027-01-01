@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:intl/intl.dart';
 
 import '../chat/chat_row.dart';
 import '../design/bot_avatar.dart';
@@ -9,6 +11,7 @@ import '../host/host_port.dart';
 import '../inbox/inbox_port.dart';
 import '../inbox/inbox_sections.dart';
 import '../l10n/app_localizations.dart';
+import '../seats/seat_rows.dart';
 import '../tasks/tasks_port.dart';
 import 'entry_row.dart';
 
@@ -20,8 +23,12 @@ class InboxLineRow extends StatelessWidget {
     super.key,
     required this.now,
     required this.onOpen,
+    this.onHold,
+    this.actions,
   });
 
+  final VoidCallback? onHold;
+  final Map<CustomSemanticsAction, VoidCallback>? actions;
   final InboxLine line;
   final DateTime Function() now;
   final VoidCallback? onOpen;
@@ -30,7 +37,10 @@ class InboxLineRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = Words.of(context);
     final head = line.head;
-    final title = head.title.isNotEmpty
+    final seat = head.seat;
+    final title = seat != null
+        ? seatSubject(seat, words)
+        : head.title.isNotEmpty
         ? head.title
         : head.link.contains('/iam/document/')
         ? words.newsPage
@@ -72,7 +82,21 @@ class InboxLineRow extends StatelessWidget {
       time: chatTime(line.at, now(), words),
       kind: _kind(words),
       onOpen: onOpen,
+      onHold: onHold,
+      actions: actions,
     );
+  }
+
+  /// When a line put off comes back.
+  String _laterWhen(DateTime at, Words words) {
+    final today = now();
+    final time = DateFormat.Hm(words.localeName).format(at);
+    bool on(int days) =>
+        DateTime(at.year, at.month, at.day) ==
+        DateTime(today.year, today.month, today.day + days);
+    if (on(0)) return time;
+    if (on(1)) return words.laterTomorrowAt(time);
+    return '${DateFormat.MMMd(words.localeName).format(at)} $time';
   }
 
   /// What came, or where a begun task of the person's only moved, where
@@ -84,7 +108,7 @@ class InboxLineRow extends StatelessWidget {
         .nonNulls
         .where((at) => at.isAfter(now()))
         .firstOrNull;
-    if (later != null) return words.whyLater(chatTime(later, now(), words));
+    if (later != null) return words.whyLater(_laterWhen(later, words));
     const moves = {InboxWhat.assign, InboxWhat.sentBack, InboxWhat.reopen};
     if (!head.asks && moves.contains(head.what)) {
       switch (line.task?.stage) {
@@ -117,6 +141,7 @@ class InboxLineRow extends StatelessWidget {
       InboxWhat.send => words.whySend,
       InboxWhat.connector => words.whyConnector,
       InboxWhat.company => words.whyCompany,
+      InboxWhat.seat => words.whySeat,
       InboxWhat.notice || InboxWhat.unknown => words.whyNotice,
     };
     return line.rows.length > 1 ? '$why ${line.rows.length}' : why;

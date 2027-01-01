@@ -13,6 +13,7 @@ import '../design/notice.dart';
 import '../design/segments.dart';
 import '../design/theme.dart';
 import '../l10n/app_localizations.dart';
+import 'org_filter.dart';
 import 'tasks_port.dart';
 
 /// When a task last changed: the time today, "Yesterday", else the date.
@@ -49,7 +50,10 @@ class TaskListScreen extends StatefulWidget {
 }
 
 class _TaskListScreenState extends State<TaskListScreen> {
-  late final Stream<TaskList> _lists = widget.tasks.watch();
+  late Stream<TaskList> _lists = widget.tasks.watch();
+
+  /// The organization looked at alone, null for all of them.
+  TaskOrg? _org;
   TaskList? _list;
   var _done = false;
   var _orgs = const <TaskOrg>[];
@@ -79,6 +83,8 @@ class _TaskListScreenState extends State<TaskListScreen> {
       body: SafeArea(
         bottom: false,
         child: StreamBuilder<TaskList>(
+          // Nothing of the organization left is shown for the next.
+          key: ValueKey(_org?.slug),
           stream: _lists,
           builder: (context, snapshot) {
             final list = _list = snapshot.data ?? _list;
@@ -87,8 +93,17 @@ class _TaskListScreenState extends State<TaskListScreen> {
               children: [
                 _Header(
                   words.tasksTitle,
-                  onNew: _orgs.isEmpty ? null : () => widget.onNew(_orgs),
+                  onNew: _orgs.isEmpty
+                      ? null
+                      // A new one starts in the organization looked at.
+                      : () => widget.onNew([
+                          ?_org,
+                          for (final org in _orgs)
+                            if (org.slug != _org?.slug) org,
+                        ]),
                 ),
+                if (_orgs.length > 1)
+                  OrgChip(_org, onPressed: () => unawaited(_chooseOrg())),
                 if (list != null) ...[
                   Segments(
                     bottom: TaskMeasures.segmentsBottom,
@@ -106,6 +121,9 @@ class _TaskListScreenState extends State<TaskListScreen> {
                     _Line(words.notHereNames(list.gaps.notYet.join(', '))),
                   if (list.gaps.slow.isNotEmpty)
                     _Line(words.slowSources(list.gaps.slow.join(', '))),
+                  if (list.gaps.moving.isNotEmpty)
+                    _Line(words.tasksMovingOrgs(list.gaps.moving.join(', '))),
+                  if (list.gaps.allMoving) _Line(words.tasksMovingAll),
                   Expanded(child: _rows(list)),
                 ] else if (snapshot.hasError) ...[
                   _Line(words.tasksUnreadList),
@@ -128,6 +146,28 @@ class _TaskListScreenState extends State<TaskListScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _chooseOrg() async {
+    final pick = await chooseOrgFilter(context, _orgs, _org, _openCount);
+    if (pick == null || !mounted || pick.org?.slug == _org?.slug) return;
+    setState(() {
+      _org = pick.org;
+      _list = null;
+      _done = false;
+      _lists = widget.tasks.watch(org: _org?.slug);
+    });
+  }
+
+  /// How many are open in [org], or anywhere where null.
+  Future<int?> _openCount(TaskOrg? org) async {
+    try {
+      final list = await widget.tasks.watch(org: org?.slug).first;
+      return list.openCount;
+    } on Exception catch (error) {
+      debugPrint('count unread: ${error.runtimeType}');
+      return null;
+    }
   }
 
   /// The finished ones are read once they are looked at.

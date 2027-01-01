@@ -60,7 +60,26 @@ class FakeTasks implements TasksPort {
   Object? refuses;
 
   @override
-  Stream<TaskList> watch() => Stream.value(list ?? demoTasks);
+  Stream<TaskList> watch({String? org}) {
+    final all = list ?? demoTasks;
+    if (org == null) return Stream.value(all);
+    final open = [
+      for (final task in all.open)
+        if (task.org == org) task,
+    ];
+    final done = [
+      for (final task in all.done)
+        if (task.org == org) task,
+    ];
+    return Stream.value(
+      TaskList(
+        open: open,
+        done: done,
+        openCount: open.length,
+        doneCount: done.length,
+      ),
+    );
+  }
 
   /// Which side was read further.
   final further = <bool>[];

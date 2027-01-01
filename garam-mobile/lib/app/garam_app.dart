@@ -12,6 +12,7 @@ import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
 import '../notices/notices_port.dart';
 import '../inbox/inbox_port.dart';
+import '../seats/seats_port.dart';
 import '../tasks/tasks_port.dart';
 import 'tab_shell.dart';
 import '../sign_ins/ways_port.dart';
@@ -27,6 +28,7 @@ class GaramApp extends StatelessWidget {
     this.notices,
     this.tasks,
     this.inbox,
+    this.seats,
     this.comments,
     this.startTab = AppTab.home,
     required this.cowork,
@@ -55,6 +57,7 @@ class GaramApp extends StatelessWidget {
 
   /// Null where this build has no Inbox.
   final InboxPort? inbox;
+  final SeatsPort? seats;
   final CommentsPort? comments;
   final AppTab startTab;
 
@@ -91,6 +94,7 @@ class GaramApp extends StatelessWidget {
         notices: notices,
         tasks: tasks,
         inbox: inbox,
+        seats: seats,
         comments: comments,
         startTab: startTab,
         cowork: cowork,

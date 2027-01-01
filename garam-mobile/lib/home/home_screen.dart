@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:intl/intl.dart';
 
 import '../api/gaps.dart';
@@ -14,11 +15,14 @@ import '../design/theme.dart';
 import '../host/host_port.dart';
 import '../inbox/inbox_port.dart';
 import '../inbox/inbox_sections.dart';
+import '../inbox/line_actions.dart';
 import '../l10n/app_localizations.dart';
+import '../tasks/org_filter.dart';
 import '../tasks/tasks_port.dart';
 import 'entry_card.dart';
 import 'entry_row.dart';
 import 'inbox_line_row.dart';
+import 'line_sheet.dart';
 
 /// How many wait for the person, or null where that is not known.
 int? homeCount(
@@ -58,7 +62,34 @@ class HomeScreen extends StatelessWidget {
     this.inboxUnread = false,
     this.onOpenLine,
     this.onMoreNews,
+    this.orgs = const [],
+    this.org,
+    this.onChooseOrg,
+    this.lineActions,
+    this.onLineAction,
+    this.onHoldLine,
+    this.problem,
+    this.seatsUnread,
   });
+
+  /// The organizations one of which can be looked at alone.
+  final List<TaskOrg> orgs;
+
+  /// The one looked at, null for all. [inbox] and [tasks] are then its
+  /// own, and what is on the PCs is left out.
+  final TaskOrg? org;
+  final VoidCallback? onChooseOrg;
+
+  /// What holding a line offers, none where it cannot be held.
+  final List<LineAction> Function(InboxLine line)? lineActions;
+  final void Function(InboxLine line, LineAction action)? onLineAction;
+  final void Function(InboxLine line, List<LineAction> actions)? onHoldLine;
+
+  /// What is said where the last thing asked of a line did not go.
+  final String? problem;
+
+  /// What is said where seats were not read.
+  final String? seatsUnread;
 
   /// Null until the port has answered.
   final Home? home;
@@ -97,7 +128,9 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = Words.of(context);
     final home = this.home;
-    final waiting = homeCount(home, inbox, tasks, now()) ?? 0;
+    final waiting = org == null
+        ? homeCount(home, inbox, tasks, now()) ?? 0
+        : turnCount(0, inbox, tasks ?? const [], now());
     final sections = sectionsOf(
       inbox?.rows ?? const [],
       tasks ?? const [],
@@ -128,8 +161,18 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
         ),
+        if (orgs.length > 1 && onChooseOrg != null)
+          OrgChip(org, onPressed: onChooseOrg!),
+        if (problem case final problem?)
+          Semantics(liveRegion: true, child: _Aside(problem)),
+        if (seatsUnread case final unread?) _Aside(unread),
         Expanded(
           child: switch (home) {
+            _ when org != null => _list(context, [
+              ..._turn(context, sections, const []),
+              if (_allDone(sections)) () => const _NothingWaits(),
+              ..._news(context, sections),
+            ]),
             null => const SizedBox.shrink(),
             // The tasks and the Inbox are garam's and need no PC.
             NoHomeHost() when _nothing(sections) => Notice(words.noHost),
@@ -162,8 +205,18 @@ class HomeScreen extends StatelessWidget {
       absent: taskGaps.absent || other.absent,
       notYet: {...taskGaps.notYet, ...other.notYet}.toList(),
       slow: {...taskGaps.slow, ...other.slow}.toList(),
+      moving: {...taskGaps.moving, ...other.moving}.toList(),
+      allMoving: taskGaps.allMoving || other.allMoving,
     );
   }
+
+  /// Whether all that could be read holds nothing that waits.
+  bool _allDone(Sections sections) =>
+      tasks != null &&
+      inbox != null &&
+      sections.yours.isEmpty &&
+      sections.tasks.isEmpty &&
+      !_unread;
 
   bool _nothing(Sections sections) =>
       sections.yours.isEmpty &&
@@ -209,13 +262,7 @@ class HomeScreen extends StatelessWidget {
           () => _Offline(pc),
           for (final entry in pc.entries) () => _entry(pc, entry),
         ],
-      if (home.waiting == 0 &&
-          tasks != null &&
-          inbox != null &&
-          sections.yours.isEmpty &&
-          sections.tasks.isEmpty &&
-          !_unread)
-        () => const _NothingWaits(),
+      if (home.waiting == 0 && _allDone(sections)) () => const _NothingWaits(),
       ..._news(context, sections),
     ];
   }
@@ -237,17 +284,32 @@ class HomeScreen extends StatelessWidget {
         () => _Aside(words.notHereNames(gaps.notYet.join(', '))),
       if (gaps.slow.isNotEmpty)
         () => _Aside(words.slowSources(gaps.slow.join(', '))),
-      for (final line in sections.news) () => _line(line),
+      if (gaps.moving.isNotEmpty)
+        () => _Aside(words.tasksMovingOrgs(gaps.moving.join(', '))),
+      if (gaps.allMoving) () => _Aside(words.tasksMovingAll),
+      for (final line in sections.news) () => _line(context, line),
       if (more) () => _More(key: ValueKey(inbox!.pages), onMore: onMoreNews),
     ];
   }
 
-  Widget _line(InboxLine line) => InboxLineRow(
-    line,
-    key: ValueKey(line.key),
-    now: now,
-    onOpen: onOpenLine?.call(line),
-  );
+  Widget _line(BuildContext context, InboxLine line) {
+    final actions = line.head.what == InboxWhat.unknown
+        ? const <LineAction>[]
+        : lineActions?.call(line) ?? const <LineAction>[];
+    final words = Words.of(context);
+    return InboxLineRow(
+      line,
+      key: ValueKey(line.key),
+      now: now,
+      onOpen: onOpenLine?.call(line),
+      onHold: actions.isEmpty ? null : () => onHoldLine?.call(line, actions),
+      actions: {
+        for (final action in actions)
+          CustomSemanticsAction(label: actionLabel(action, words)): () =>
+              onLineAction?.call(line, action),
+      },
+    );
+  }
 
   /// What waits on the PCs that are on, with each thing of garam's that
   /// waits before the first of them that is older.
@@ -257,7 +319,7 @@ class HomeScreen extends StatelessWidget {
     List<(PcView, Entry)> entries,
   ) {
     final mine = <(DateTime, Widget Function())>[
-      for (final line in sections.yours) (line.at, () => _line(line)),
+      for (final line in sections.yours) (line.at, () => _line(context, line)),
       for (final task in sections.tasks) (task.at, _task(context, task)),
     ]..sort((a, b) => b.$1.compareTo(a.$1));
     var next = 0;

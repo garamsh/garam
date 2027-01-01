@@ -151,7 +151,7 @@ class _CommentScreenState extends State<CommentScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Heading(
+            SenderHeading(
               from: widget.from,
               others: widget.others,
               orgName: widget.place.orgName,
@@ -240,19 +240,25 @@ class _CommentScreenState extends State<CommentScreen> {
   }
 }
 
-class _Heading extends StatelessWidget {
-  const _Heading({
+/// Who sent what a screen opens, and where from.
+class SenderHeading extends StatelessWidget {
+  const SenderHeading({
+    super.key,
     required this.from,
     required this.others,
     required this.orgName,
-    required this.openLabel,
-    required this.onOpen,
+    this.openLabel = '',
+    this.onOpen,
+    this.time,
   });
 
   final InboxSender? from;
   final int others;
   final String orgName, openLabel;
   final VoidCallback? onOpen;
+
+  /// When it came, beside the name.
+  final String? time;
 
   @override
   Widget build(BuildContext context) {
@@ -293,10 +299,21 @@ class _Heading extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (from != null)
-                    Text(
-                      others == 0
-                          ? from.name
-                          : words.andOthers(from.name, others),
+                    Text.rich(
+                      TextSpan(
+                        text: others == 0
+                            ? from.name
+                            : words.andOthers(from.name, others),
+                        children: [
+                          if (time case final time?)
+                            TextSpan(
+                              text: '  $time',
+                              style: ChatHeaderMeasures.second.style(
+                                palette.mutedForeground,
+                              ),
+                            ),
+                        ],
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textScaler: scaler,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../chat/chat_row.dart';
 import '../chat/space_mark.dart';
@@ -69,7 +70,14 @@ class HomeRow extends StatelessWidget {
     required this.time,
     this.kind,
     required this.onOpen,
+    this.onHold,
+    this.actions,
   });
+
+  final VoidCallback? onHold;
+
+  /// What holding it offers, for a screen reader to call.
+  final Map<CustomSemanticsAction, VoidCallback>? actions;
 
   /// Null where who is not known.
   final Widget? face;
@@ -98,6 +106,7 @@ class HomeRow extends StatelessWidget {
       container: true,
       button: onOpen != null,
       onTap: onOpen,
+      customSemanticsActions: actions,
       excludeSemantics: true,
       label: [
         title,
@@ -108,6 +117,7 @@ class HomeRow extends StatelessWidget {
       ].where((part) => part.isNotEmpty).join(', '),
       child: InkWell(
         onTap: onOpen,
+        onLongPress: onHold,
         child: ConstrainedBox(
           constraints: BoxConstraints(
             minHeight: Theme.of(context).platform == TargetPlatform.iOS

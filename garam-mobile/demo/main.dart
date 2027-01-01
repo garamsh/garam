@@ -9,6 +9,7 @@ import 'fake_comments.dart';
 import 'fake_cowork.dart';
 import 'fake_host.dart';
 import 'fake_inbox.dart';
+import 'fake_seats.dart';
 import 'fake_link.dart';
 import 'fake_lock.dart';
 import 'fake_session.dart';
@@ -26,6 +27,7 @@ void main() => runApp(
     link: _link ? FakeLink() : null,
     tasks: _link ? null : FakeTasks(),
     inbox: _link ? null : FakeInbox(),
+    seats: _link ? null : FakeSeats(),
     comments: _link ? null : FakeComments(),
     startTab: AppTab.values.byName(_tab),
     now: () => demoNow,

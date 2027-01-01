@@ -18,16 +18,22 @@ import '../devices/link_port.dart';
 import '../devices/add_pc_page.dart';
 import '../devices/link_start_screen.dart';
 import '../home/home_screen.dart';
+import '../home/line_sheet.dart';
 import '../home/send_screen.dart';
 import '../host/host_port.dart';
 import '../inbox/inbox_port.dart';
 import '../inbox/inbox_sections.dart';
+import '../inbox/line_actions.dart';
 import '../cowork/page_screen.dart';
 import '../l10n/app_localizations.dart';
+import '../seats/seat_rows.dart';
+import '../seats/seat_screen.dart';
+import '../seats/seats_port.dart';
 import '../notices/notices_port.dart';
 import '../notices/notify_ask_screen.dart';
 import '../settings/settings_screen.dart';
 import '../tasks/new_task_screen.dart';
+import '../tasks/org_filter.dart';
 import '../tasks/question_screen.dart';
 import '../tasks/task_list_screen.dart';
 import '../tasks/task_screen.dart';
@@ -56,6 +62,7 @@ class TabShell extends StatefulWidget {
     this.tasks,
     this.inbox,
     this.comments,
+    this.seats,
   });
 
   final HostPort host;
@@ -67,6 +74,7 @@ class TabShell extends StatefulWidget {
   final TasksPort? tasks;
   final InboxPort? inbox;
   final CommentsPort? comments;
+  final SeatsPort? seats;
   final AppTab startTab;
   final DateTime Function() now;
 
@@ -94,6 +102,21 @@ class _TabShellState extends State<TabShell> {
       ?.watch()
       .asBroadcastStream();
   InboxList? _inboxList;
+
+  /// The organizations one of which the home can look at alone.
+  var _orgs = const <TaskOrg>[];
+  TaskOrg? _org;
+  StreamSubscription<InboxList>? _orgReading;
+  InboxList? _orgInbox;
+  var _orgUnread = false;
+
+  /// What of the seats waits for the person, and whether their own
+  /// could not be read.
+  SeatWaits? _seats;
+  var _seatsUnread = false;
+
+  /// What is said where something asked of a line did not go.
+  String? _problem;
   StreamSubscription<Home>? _unlinked;
   AppLifecycleListener? _resumes;
 
@@ -121,6 +144,7 @@ class _TabShellState extends State<TabShell> {
       },
     );
     unawaited(_readChanges());
+    unawaited(_readOrgs());
     final link = widget.link;
     if (link == null) return;
     _unlinked = _homes.listen((home) {
@@ -221,6 +245,7 @@ class _TabShellState extends State<TabShell> {
     widget.notices?.removeListener(_ask);
     _resumes?.dispose();
     unawaited(_unlinked?.cancel());
+    unawaited(_orgReading?.cancel());
     for (final scroll in _scrolls.values) {
       scroll.dispose();
     }
@@ -231,11 +256,143 @@ class _TabShellState extends State<TabShell> {
   void _readAgain() {
     unawaited(widget.tasks?.refresh());
     unawaited(widget.inbox?.refresh());
+    unawaited(_readOrgs());
+  }
+
+  /// Organizations that cannot be read leave those already known.
+  Future<void> _readOrgs() async {
+    final tasks = widget.tasks;
+    if (tasks == null || widget.inbox == null) return;
+    final List<TaskOrg> orgs;
+    try {
+      orgs = await tasks.orgs();
+    } on Exception catch (error) {
+      debugPrint('organizations unread: ${error.runtimeType}');
+      // Their own seats need no list of organizations.
+      await _readSeats(_orgs);
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _orgs = orgs);
+    if (_org != null && !orgs.any((org) => org.slug == _org!.slug)) {
+      _look(null);
+    }
+    await _readSeats(orgs);
+  }
+
+  /// A read that fails keeps what was read before.
+  Future<void> _readSeats(List<TaskOrg> orgs) async {
+    final seats = widget.seats;
+    if (seats == null) return;
+    try {
+      final read = await seats.waiting({
+        for (final org in orgs) org.slug: org.name,
+      });
+      if (!mounted) return;
+      setState(() {
+        _seats = keepUnread(_seats, read);
+        _seatsUnread = false;
+      });
+    } on SeatsUnread {
+      if (mounted) setState(() => _seatsUnread = true);
+    }
+  }
+
+  List<SeatWait> get _waits => _seats?.list ?? const [];
+
+  /// Looks at [org] alone, or at all of them where null.
+  void _look(TaskOrg? org) {
+    unawaited(_orgReading?.cancel());
+    setState(() {
+      _org = org;
+      _orgInbox = null;
+      _orgUnread = false;
+      _problem = null;
+    });
+    _orgReading = org == null
+        ? null
+        : widget.inbox
+              ?.watch(org: org.slug)
+              .listen(
+                (list) => setState(() {
+                  _orgInbox = list;
+                  _orgUnread = false;
+                }),
+                onError: (Object _) => setState(() => _orgUnread = true),
+              );
+  }
+
+  /// How many wait in [org], or anywhere where null.
+  Future<int?> _turns(TaskOrg? org, Home? home) async {
+    final mine = [
+      for (final task in _taskList?.open ?? const <TaskSummary>[])
+        if (task.inTurn) task,
+    ];
+    if (org == null) {
+      return homeCount(home, withSeats(_inboxList, _waits), mine, widget.now());
+    }
+    try {
+      final inbox = await widget.inbox?.watch(org: org.slug).first;
+      return turnCount(0, withSeats(inbox, _waits, org: org.slug), [
+        for (final task in mine)
+          if (task.org == org.slug) task,
+      ], widget.now());
+    } on Exception catch (error) {
+      debugPrint('count unread: ${error.runtimeType}');
+      return null;
+    }
+  }
+
+  Future<void> _chooseOrg(Home? home) async {
+    final pick = await chooseOrgFilter(
+      context,
+      _orgs,
+      _org,
+      (org) => _turns(org, home),
+    );
+    if (pick != null && mounted) _look(pick.org);
+  }
+
+  Future<void> _hold(InboxLine line, List<LineAction> actions) async {
+    final action = await chooseLineAction(
+      context,
+      line,
+      actions,
+      now: widget.now,
+    );
+    if (action != null && mounted) await _act(line, action);
+  }
+
+  Future<void> _act(InboxLine line, LineAction action) async {
+    final inbox = widget.inbox;
+    if (inbox == null) return;
+    final words = Words.of(context);
+    final ids = [for (final row in line.rows) row.id];
+    setState(() => _problem = null);
+    try {
+      await switch (action) {
+        LineAction.tomorrow => inbox.putOff(ids, tomorrowMorning(widget.now())),
+        LineAction.nextWeek => inbox.putOff(ids, nextMonday(widget.now())),
+        LineAction.now => inbox.putOff(ids, null),
+        LineAction.done => inbox.finish(ids),
+        LineAction.unread => inbox.markUnread(ids),
+      };
+    } on InboxUnchanged catch (unchanged) {
+      if (!mounted) return;
+      setState(
+        () => _problem = unchanged.moving
+            ? words.tasksMovingRetry
+            : words.openFailed,
+      );
+    }
   }
 
   /// Choosing the shown tab again goes back to its top.
   void _choose(AppTab tab) {
-    if (tab == AppTab.home) _readAgain();
+    if (tab == AppTab.home) {
+      _problem = null;
+      _readAgain();
+    }
     if (tab != _tab) {
       HapticFeedback.selectionClick();
       setState(() => _tab = tab);
@@ -325,7 +482,10 @@ class _TabShellState extends State<TabShell> {
   VoidCallback? _openLine(InboxLine line) {
     final VoidCallback open;
     final tasks = widget.tasks;
-    if (questionOf(line) case final task? when tasks != null) {
+    if (seatOf(line, _waits) case final wait? when widget.seats != null) {
+      open = () =>
+          _push(SeatScreen(port: widget.seats!, wait: wait, now: widget.now));
+    } else if (questionOf(line) case final task? when tasks != null) {
       open = () => _push(_questionScreen(tasks, task));
     } else if (commentOf(line) case final place? when widget.comments != null) {
       open = () => _push(_commentScreen(line, place, widget.comments!));
@@ -435,7 +595,10 @@ class _TabShellState extends State<TabShell> {
     final mine = widget.tasks == null
         ? const <TaskSummary>[]
         : _taskList?.open.where((task) => task.inTurn).toList();
-    final news = widget.inbox == null ? const InboxList() : _inboxList;
+    final news = withSeats(
+      widget.inbox == null ? const InboxList() : _inboxList,
+      _waits,
+    );
     return StreamBuilder<ChatList>(
       stream: _chats,
       initialData: _latest,
@@ -475,9 +638,16 @@ class _TabShellState extends State<TabShell> {
                         onOpenSend: _openSend,
                         onLink: _relink,
                         onOpenSettings: _openSettings,
-                        tasks: mine,
+                        tasks: switch (_org) {
+                          null => mine,
+                          final org => [
+                            ...?mine?.where((task) => task.org == org.slug),
+                          ],
+                        },
                         tasksUnread: tasksUnread,
-                        taskGaps: _taskList?.gaps ?? const Gaps(),
+                        taskGaps: _org == null
+                            ? _taskList?.gaps ?? const Gaps()
+                            : const Gaps(),
                         onOpenTasks: switch (widget.tasks) {
                           final tasks? => () => _openTasks(tasks),
                           null => null,
@@ -486,8 +656,31 @@ class _TabShellState extends State<TabShell> {
                           final tasks? => (task) => _openMine(tasks, task),
                           null => null,
                         },
-                        inbox: news,
-                        inboxUnread: inboxUnread,
+                        inbox: switch (_org) {
+                          null => news,
+                          final org => withSeats(
+                            _orgInbox,
+                            _waits,
+                            org: org.slug,
+                          ),
+                        },
+                        seatsUnread: switch (_seats?.unread.values) {
+                          _ when _seatsUnread => words.seatUnread,
+                          final names? when names.isNotEmpty =>
+                            words.seatsUnreadOrgs(names.join(', ')),
+                          _ => null,
+                        },
+                        inboxUnread: _org == null ? inboxUnread : _orgUnread,
+                        orgs: _orgs,
+                        org: _org,
+                        onChooseOrg: () => unawaited(_chooseOrg(home)),
+                        lineActions: (line) =>
+                            actionsOf(line, mine ?? const [], widget.now()),
+                        onLineAction: (line, action) =>
+                            unawaited(_act(line, action)),
+                        onHoldLine: (line, actions) =>
+                            unawaited(_hold(line, actions)),
+                        problem: _problem,
                         onOpenLine: _openLine,
                         onMoreNews: () => unawaited(widget.inbox?.more()),
                       ),

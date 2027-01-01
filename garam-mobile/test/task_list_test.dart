@@ -4,6 +4,7 @@ import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/design/bot_avatar.dart';
 import 'package:garam_mobile/design/initial_avatar.dart';
+import 'package:garam_mobile/tasks/org_filter.dart';
 import 'package:garam_mobile/tasks/task_list_screen.dart';
 import 'package:garam_mobile/tasks/tasks_port.dart';
 
@@ -151,5 +152,25 @@ void main() {
     expect(find.byTooltip('새 태스크'), findsNothing);
     await show(FakeTasks());
     expect(find.byTooltip('새 태스크'), findsOneWidget);
+  });
+
+  testWidgets('one organization of two is looked at alone', (tester) async {
+    usePhone(tester);
+    final tasks = FakeTasks()
+      ..organizations = const [
+        TaskOrg(slug: 'dami', name: '다미'),
+        TaskOrg(slug: demoMarker, name: '세움'),
+      ];
+    await _home(tester, tasks: tasks);
+    await tester.tap(find.byTooltip('태스크'));
+    await tester.pumpAndSettle();
+    expect(find.text('결제 재시도 간격 정하기'), findsOneWidget);
+    await tester.tap(
+      find.descendant(of: find.byType(OrgChip), matching: find.byType(InkWell)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(InkWell, '다미').last);
+    await tester.pumpAndSettle();
+    expect(find.text('결제 재시도 간격 정하기'), findsNothing);
   });
 }

@@ -17,19 +17,22 @@ class GaramTasks implements TasksPort {
 
   final ApiCall _call;
 
-  late final _feeds = Feeds<TaskList>(() {
+  late final _feeds = Feeds<TaskList>(() => _reader(null));
+
+  Future<TaskList> Function(int, int) _reader(String? org) {
     String? me;
     return (pages, donePages) async {
       me ??= await _me();
-      return _list(me!, pages, donePages);
+      return _list(me!, org, pages, donePages);
     };
-  });
+  }
 
   /// What is watched of one task, each read again once it changes.
   final _watched = <TaskKey, Set<Future<void> Function()>>{};
 
   @override
-  Stream<TaskList> watch() => _feeds.watch();
+  Stream<TaskList> watch({String? org}) =>
+      org == null ? _feeds.watch() : _feeds.watch(_reader(org));
 
   @override
   Future<void> more({bool done = false}) =>
@@ -43,13 +46,18 @@ class GaramTasks implements TasksPort {
     return text(body['grn']) ?? (throw const ApiRefused(0));
   }
 
-  Future<TaskList> _list(String me, int pages, int donePages) async {
+  Future<TaskList> _list(
+    String me,
+    String? org,
+    int pages,
+    int donePages,
+  ) async {
     try {
       final [first, done] = await Future.wait([
-        _pages(me, pages, done: false),
+        _pages(me, org, pages, done: false),
         donePages == 0
             ? Future<_Tasks?>.value()
-            : _pages(me, donePages, done: true),
+            : _pages(me, org, donePages, done: true),
       ]);
       final open = first!;
       final counts = switch (open.counts) {
@@ -80,6 +88,15 @@ class GaramTasks implements TasksPort {
         gaps: open.gaps,
       );
     } on ApiRefused catch (refused) {
+      if (refused.reason == tasksMoving) {
+        return const TaskList(
+          open: [],
+          done: [],
+          openCount: 0,
+          doneCount: 0,
+          gaps: Gaps(allMoving: true),
+        );
+      }
       if (refused.status != 404) rethrow;
       return const TaskList(
         open: [],
@@ -91,7 +108,12 @@ class GaramTasks implements TasksPort {
     }
   }
 
-  Future<_Tasks> _pages(String me, int pages, {required bool done}) async {
+  Future<_Tasks> _pages(
+    String me,
+    String? org,
+    int pages, {
+    required bool done,
+  }) async {
     final tasks = <TaskSummary>[];
     Object? counts;
     var gaps = const Gaps();
@@ -103,16 +125,19 @@ class GaramTasks implements TasksPort {
         'GET',
         apiPath(
           ['me', 'tasks'],
-          {if (done) 'done': 'true', 'pageToken': ?token},
+          {'org': ?org, if (done) 'done': 'true', 'pageToken': ?token},
         ),
       );
       if (read == 0) {
         counts = body['counts'];
-        gaps = gapsOf(body['orgs']);
+        gaps = await readGaps(_call, body['orgs']);
       }
       for (final task in objects(body['tasks'])) {
         final summary = _summary(task, me);
-        if (summary != null) tasks.add(summary);
+        // A garam that does not read `org` answers for every one.
+        if (summary != null && (org == null || summary.org == org)) {
+          tasks.add(summary);
+        }
       }
       token = text(body['nextPageToken']);
       read++;
@@ -178,13 +203,13 @@ class GaramTasks implements TasksPort {
         if (mine == asked && !controller.isClosed) controller.add(found);
       } on Exception catch (error) {
         if (mine == asked && !controller.isClosed) {
-          controller.addError(
-            error is ApiRefused &&
-                    error.reason != 'service.off' &&
-                    (error.status == 403 || error.status == 404)
-                ? const TaskGone()
-                : const TaskRefused(),
-          );
+          controller.addError(switch (error) {
+            ApiRefused(reason: tasksMoving) => const TaskRefused(moving: true),
+            ApiRefused(reason: final reason, status: 403 || 404)
+                when reason != 'service.off' =>
+              const TaskGone(),
+            _ => const TaskRefused(),
+          });
           debugPrint('$what unread: ${error.runtimeType}');
         }
       }
@@ -569,6 +594,7 @@ class GaramTasks implements TasksPort {
       throw TaskRefused(
         notHere: refused.status == 404 && !linked,
         changed: refused.status == 409,
+        moving: refused.reason == tasksMoving,
       );
     }
   }

@@ -4,6 +4,8 @@ class Gaps {
     this.absent = false,
     this.notYet = const [],
     this.slow = const [],
+    this.moving = const [],
+    this.allMoving = false,
   });
 
   /// The server does not have the list at all.
@@ -15,5 +17,13 @@ class Gaps {
   /// The names of the organizations that did not answer in time.
   final List<String> slow;
 
-  bool get none => !absent && notYet.isEmpty && slow.isEmpty;
+  /// The names of the organizations whose tasks are being moved.
+  final List<String> moving;
+
+  /// Whether nothing could be read because what there was to read is
+  /// being moved.
+  final bool allMoving;
+
+  bool get none =>
+      !absent && !allMoving && notYet.isEmpty && slow.isEmpty && moving.isEmpty;
 }

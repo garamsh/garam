@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 
 import '../host/bot_look.dart';
 import 'gaps.dart';
+import 'new_id.dart';
 
 /// One call of the API, as `Account.callApi` answers it.
 typedef ApiCall = Future<(int, Map<String, Object?>)> Function(
@@ -91,6 +92,47 @@ Gaps gapsOf(Object? orgs) {
   return Gaps(notYet: names('unavailable'), slow: names('slow'));
 }
 
+/// The reason garam refuses with while an organization's tasks are
+/// being moved.
+const tasksMoving = 'cowork.tasks_moving';
+
+/// [gapsOf], with the organizations being moved told from those that
+/// have no tasks yet. A list says `unavailable` of both, so each one's
+/// own path is asked, for a task no one has.
+Future<Gaps> readGaps(ApiCall call, Object? orgs) async {
+  Future<bool> moving(String org) async {
+    try {
+      await ask(call, 'GET', apiPath(['orgs', org, 'tasks'], {'id': newId()}));
+    } on ApiRefused catch (refused) {
+      return refused.reason == tasksMoving;
+    } on ApiUnanswered {
+      return false;
+    }
+    return false;
+  }
+
+  final found = gapsOf(orgs);
+  final unread = [
+    for (final org in objects(orgs))
+      if (org['state'] == 'unavailable') (text(org['org']), text(org['name'])),
+  ];
+  final busy = await Future.wait([
+    for (final (org, _) in unread)
+      org == null ? Future.value(false) : moving(org),
+  ]);
+  return Gaps(
+    notYet: [
+      for (final (i, (_, name)) in unread.indexed)
+        if (!busy[i]) ?name,
+    ],
+    slow: found.slow,
+    moving: [
+      for (final (i, (_, name)) in unread.indexed)
+        if (busy[i]) ?name,
+    ],
+  );
+}
+
 /// A bot's look as garam answers it, a part that is not known left out.
 BotLook? lookOf(Object? value) {
   if (value is! Map) return null;
@@ -113,9 +155,10 @@ class Feeds<T> {
 
   final _live = <_Feed<T>>{};
 
-  Stream<T> watch() {
+  /// A list read by [reader] where it is not the usual one.
+  Stream<T> watch([Future<T> Function(int pages, int others)? reader]) {
     final controller = StreamController<T>.broadcast();
-    final feed = _Feed<T>(controller, _reader());
+    final feed = _Feed<T>(controller, reader ?? _reader());
     controller
       ..onListen = () {
         _live.add(feed);

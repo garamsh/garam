@@ -74,6 +74,29 @@ void main() {
     );
   });
 
+  test('one organization is asked for, and no row of another kept', () async {
+    final api = _api()
+      ..answer('GET /v1/me/tasks', {
+        'tasks': [
+          _task('a'),
+          {..._task('b'), 'org': 'dami'},
+        ],
+        'counts': {'doing': 2},
+      });
+    final list = await GaramTasks(api.call).watch(org: 'seum').first;
+    expect(list.open.map((task) => task.id), ['a']);
+    expect(api.asksOf('GET /v1/me/tasks').single.queryParameters, {
+      'org': 'seum',
+    });
+  });
+
+  test('where all there was is being moved, that is said', () async {
+    final api = _api()
+      ..answer('GET /v1/me/tasks', {'reason': 'cowork.tasks_moving'}, 503);
+    final list = await GaramTasks(api.call).watch().first;
+    expect(list.gaps.allMoving, isTrue);
+  });
+
   test('done tasks and later pages are read when asked for', () async {
     final api = _api()
       ..on['GET /v1/me/tasks'] = (path, _) => (

@@ -39,7 +39,7 @@ TaskList _list(List<TaskSummary> open) =>
 
 class _Unread extends FakeTasks {
   @override
-  Stream<TaskList> watch() => Stream.error(StateError('down'));
+  Stream<TaskList> watch({String? org}) => Stream.error(StateError('down'));
 }
 
 Future<void> _open(

@@ -745,3 +745,41 @@ type LeftFolderRemoval struct {
 	UID       string `json:"uid"`
 	Permanent bool   `json:"permanent,omitempty"`
 }
+
+// Engine is an engine the place fetches from its maker (ENGINE-1).
+type Engine struct {
+	// Harness names the engine as a Bot's spec.agent.harness does.
+	Harness string `json:"harness"`
+	// Version is the one this release of the place fetches.
+	Version string `json:"version"`
+	// Installed is the version that is fetched and runs, absent where none is.
+	Installed string `json:"installed,omitempty"`
+	// DownloadBytes is what fetching Version transfers.
+	DownloadBytes int64 `json:"downloadBytes"`
+	// Maker, License and Terms say whose the engine is and under what: a name, a license and the
+	// address of its terms.
+	Maker   string `json:"maker"`
+	License string `json:"license"`
+	Terms   string `json:"terms"`
+	// Sources are the hosts its files are fetched from.
+	Sources []string `json:"sources"`
+	// Download is the fetch that runs, absent where none does.
+	Download *EngineDownload `json:"download,omitempty"`
+	// Failure is why the last fetch failed, one of the EngineFailure constants, absent where it did
+	// not. A reader takes a value it does not know as EngineFailureFailed.
+	Failure string `json:"failure,omitempty"`
+}
+
+// EngineDownload is a fetch of an engine that runs.
+type EngineDownload struct {
+	// Bytes are those transferred so far, out of the engine's DownloadBytes.
+	Bytes int64 `json:"bytes"`
+}
+
+// Why the fetch of an engine failed.
+const (
+	EngineFailureNetwork    = "network"
+	EngineFailureNoSpace    = "noSpace"
+	EngineFailureUnverified = "unverified"
+	EngineFailureFailed     = "failed"
+)

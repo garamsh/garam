@@ -1234,8 +1234,11 @@ for the PC, and draws no choice while one kind is all there is.
   fetch when the person asks**
   ([ADR-0502](./adr/0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md)).
   The list of them and the code that fetches by it are in garam-bot
-  (`bot/internal/engines/`); the daemon does not do it yet. A Linux PC
-  keeps the engines the person installs.
+  (`bot/internal/engines/`). A daemon given `--engines-dir` serves the
+  engines, fetches one when the place's owner asks and runs its bots on
+  what is there; the unit in garam's Linux does not name the folder yet,
+  and the app has no screen for it. A Linux PC keeps the engines the
+  person installs.
 
 ## Where a bot lives
 

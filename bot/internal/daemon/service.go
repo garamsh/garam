@@ -281,6 +281,8 @@ type Service interface {
 	// SetNoRoom holds every Bot stopped while held is set, as the disk that the place writes to is almost
 	// full, and leaves the stops that their owner set as they are (garam ADR-0477 decision 35).
 	SetNoRoom(held bool)
+	// EngineFetched has the harness's engine asked again about its sign-ins, as it has just been fetched.
+	EngineFetched(harness string)
 	// SetHost records the host child's state and, while one runs, its instance (PLACE-1).
 	SetHost(state, instance, message string)
 	// HostTerminated records a host child that ended on its own, as failed. reason is its termination

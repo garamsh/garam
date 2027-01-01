@@ -98,6 +98,9 @@ func (m *Manager) lock(ctx context.Context, name string) (func(), error) {
 	}
 }
 
+// Arch is the GOARCH whose files are fetched.
+func (m *Manager) Arch() string { return m.opts.Arch }
+
 // Engines are the engines that can be fetched for this PC.
 func (m *Manager) Engines() []Engine {
 	return slices.DeleteFunc(slices.Clone(m.opts.List.Engines), func(e Engine) bool {

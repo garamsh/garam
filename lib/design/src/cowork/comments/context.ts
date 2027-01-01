@@ -3,7 +3,8 @@ import { createContext, useContext } from "react";
 // A task that is begun from a comment: what it is called, and the
 // comment, by its place in garam.
 export interface FromComment {
-  title: string;
+  // The comment's words, a line for each of its lines.
+  text: string;
   origin: string;
   // The line the words are in; absent for one about the page.
   block?: string;

@@ -1,6 +1,7 @@
 import { Face } from "../arrivals/face";
 import { StageGlyph } from "../inbox/stage-glyph";
 import { useEnv } from "../task-pages/env";
+import type { useNamedTasks } from "./named";
 import type { TaskSummary } from "../task-pages/model";
 
 const LINE =
@@ -47,6 +48,29 @@ export function UnreadableTaskLine() {
   return (
     <p className={`${LINE} text-muted-foreground`}>
       <span className="truncate">{t("taskPages.unreadableTask")}</span>
+    </p>
+  );
+}
+
+/**
+ * The line of the task a body names by ID, as far as it was read.
+ */
+export function NamedTaskLine({
+  id,
+  read,
+  openTask,
+}: {
+  id: string;
+  read: ReturnType<typeof useNamedTasks>;
+  openTask: (task: string) => void;
+}) {
+  const { why } = useEnv();
+  const task = read.tasks?.get(id);
+  if (task) return <PageTaskLine task={task} openTask={openTask} />;
+  if (read.tasks) return <UnreadableTaskLine />;
+  return (
+    <p className={`${LINE} text-muted-foreground`}>
+      <span className="truncate">{read.failure ? why(read.failure) : ""}</span>
     </p>
   );
 }

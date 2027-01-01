@@ -179,6 +179,9 @@ export const botsEn = {
   "state.keyLimit": "Today’s limit is used up. Goes on: {time}",
   "state.usageLimit": "Usage limit reached. Goes on: {time}",
   "state.usageLimitUnknown": "Usage limit reached",
+  "botWait.signIn": "Sign in to this bot’s AI to get it started.",
+  "botWait.otherPC": "It starts when {pc} is turned on.",
+  "botWait.signInButton": "Sign in",
   "state.signInNeeded": "Sign in again under AI accounts in Settings",
   "state.noWord": "No word from it since {time}",
   "state.noWordDuring": "No word from it since {time}, during {task}",
@@ -302,7 +305,7 @@ export const botsEn = {
   "checkTasks.sent": "Asked. The answer comes in the chat.",
   "checkTasks.instruction":
     "Look at your tasks in the Cowork now: the tasks assigned to you that are not done. Do what each one waits on you for, and tell me what you found.",
-  "botProfile.register": "Register with {organization}",
+  "botProfile.apply": "Apply for a seat in {organization}",
   "place.cluster": "Organization cluster",
   "place.personalPc": "This PC",
   "place.named": "{place} ({name})",

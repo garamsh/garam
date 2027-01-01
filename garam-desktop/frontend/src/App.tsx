@@ -126,6 +126,7 @@ import { ofOrganization, type Target, useWayBack } from "./menu/useWayBack";
 import { HelpProvider } from "./lib/help";
 import { LinkOpener } from "./lib/linkOpener";
 import { ConnectorsOpener } from "./lib/connectorsOpener";
+import { AccountsOpener, accountsRow } from "./lib/accountsOpener";
 import { StopSwitchOpener } from "./lib/stopSwitchOpener";
 import { Toast, type Undoable } from "./components/Toast";
 import { MessageToasts } from "./chat/MessageToasts";
@@ -596,6 +597,10 @@ function Screens({ core }: { core: Core }) {
       : undefined;
   const openAccounts = () =>
     enter(screenOf("settings"), { drill: true, section: "ai" });
+  const openAccountsAt = (harness?: string) => {
+    openAccounts();
+    if (harness) setSought(accountsRow(harness));
+  };
   const openStopSwitch = () => {
     enter(screenOf("settings"), { drill: true, section: "automations" });
     setSought("stop-switch");
@@ -1297,6 +1302,12 @@ function Screens({ core }: { core: Core }) {
                       openPage={openCowork}
                       opened={openedTask}
                       seen={() => setOpenedTask(undefined)}
+                      leftOut={state.read?.bots.some(
+                        (bot) =>
+                          !!bot.harness &&
+                          bot.harness !== "claude-code" &&
+                          bot.harness !== "codex",
+                      )}
                     />
                   ) : shown === "teams" && screenOrg ? (
                     <Teams
@@ -1450,9 +1461,11 @@ function Screens({ core }: { core: Core }) {
   return (
     <ConnectorsOpener.Provider value={openConnectors}>
       <StopSwitchOpener.Provider value={openStopSwitch}>
-        <DaemonAnsweredContext.Provider value={state.read?.at}>
-          {screens}
-        </DaemonAnsweredContext.Provider>
+        <AccountsOpener.Provider value={openAccountsAt}>
+          <DaemonAnsweredContext.Provider value={state.read?.at}>
+            {screens}
+          </DaemonAnsweredContext.Provider>
+        </AccountsOpener.Provider>
       </StopSwitchOpener.Provider>
     </ConnectorsOpener.Provider>
   );

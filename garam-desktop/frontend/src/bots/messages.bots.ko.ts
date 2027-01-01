@@ -178,6 +178,9 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "state.keyLimit": "오늘 한도를 다 썼습니다. {time}에 풀립니다",
   "state.usageLimit": "사용 한도를 다 썼습니다. {time}에 풀립니다",
   "state.usageLimitUnknown": "사용 한도를 다 썼습니다",
+  "botWait.signIn": "이 봇의 AI에 로그인해야 시작합니다",
+  "botWait.otherPC": "{pc} PC가 켜져야 시작합니다.",
+  "botWait.signInButton": "로그인",
   "state.signInNeeded": "설정의 AI 계정에서 다시 로그인해야 합니다",
   "state.noWord": "{time} 이후 응답이 없습니다",
   "state.noWordDuring": "{time} 이후 응답이 없습니다. 진행 중이던 작업: {task}",
@@ -303,7 +306,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "checkTasks.sent": "요청했습니다. 답은 채팅으로 옵니다.",
   "checkTasks.instruction":
     "지금 Cowork에서 당신의 태스크를 확인하세요. 당신이 담당자이고 끝나지 않은 태스크입니다. 각 태스크가 당신에게 기다리는 일을 하고, 확인한 내용을 알려 주세요.",
-  "botProfile.register": "{organization}에 등록",
+  "botProfile.apply": "{organization}에 자리 신청",
   "place.cluster": "조직 클러스터",
   "place.personalPc": "이 PC",
   "place.named": "{place} ({name})",

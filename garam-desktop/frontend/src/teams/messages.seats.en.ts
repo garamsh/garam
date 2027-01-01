@@ -102,6 +102,9 @@ export const seatsEn = {
   "seat.teams.ok": "OK",
   "seat.withdraw": "Withdraw application",
   "seat.withdraw.title": "Withdraw the application for {name}?",
+  "error.registeredbot.instructions":
+    "Add instructions for this bot first. They’re in its settings under Instructions.",
+  "error.registeredbot.name": "Give the bot a name first.",
   "error.registeredbot.seat_changed": "The seat changed. Open it again",
   "error.registeredbot.seat_engine": "A seat’s bot runs on Claude or Codex",
   "error.registeredbot.developer_mode":

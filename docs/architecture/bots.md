@@ -500,6 +500,23 @@ How garam-server stores, wakes and judges these is garam-server's
   One piece of given work runs an hour at most, and one cut off is
   started again by a person alone.
 
+## Workers and several chats of a bot
+
+**Decided, not built, for a bot on a PC**
+([ADR-0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md)).
+Nothing is decided for a cluster's bot.
+
+- Each chat and each worker of a registered bot has runs of its own at
+  garam, several at once, by the operations there are.
+- It starts workers in its owner's own turns, and in given work that its
+  owner alone asked for. Work that others asked for has to wait for a
+  run that names the one it was split from, which `beginBotRun` does not
+  take.
+- A worker acts as the registered bot, manages nothing of the
+  organization, and has of its connectors those its lead picked.
+- The hub's side is in [desktop-hub.md](./desktop-hub.md) §Several chats
+  and workers.
+
 ## Rationale
 
 - Why placing a bot is the bot domain's act, decided on the instance,

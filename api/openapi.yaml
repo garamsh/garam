@@ -38917,15 +38917,17 @@ components:
               x-enum-varnames: [BotWorkGiveEveryone, BotWorkGiveChosen]
             people:
               type: array
-              maxItems: 100
-              description: The GRNs of members. With `chosen`, at least one here or in `teams`.
+              maxItems: 40
+              description: >-
+                The GRNs of members. With `chosen`, at least one here or in
+                `teams`, and at most 40 of the two together.
               items:
                 type: string
                 maxLength: 512
             teams:
               type: array
-              maxItems: 100
-              description: The GRNs of teams.
+              maxItems: 40
+              description: The GRNs of teams. Counted with `people` towards 40.
               items:
                 type: string
                 maxLength: 512

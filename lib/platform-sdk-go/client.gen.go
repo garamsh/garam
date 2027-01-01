@@ -7348,11 +7348,11 @@ type BotWork struct {
 // BotWorkChange One of `startsItself` and `giving`.
 type BotWorkChange struct {
 	Giving *struct {
-		// People The GRNs of members. With `chosen`, at least one here or in `teams`.
+		// People The GRNs of members. With `chosen`, at least one here or in `teams`, and at most 40 of the two together.
 		People   *[]string `json:"people,omitempty"`
 		Revision string    `json:"revision"`
 
-		// Teams The GRNs of teams.
+		// Teams The GRNs of teams. Counted with `people` towards 40.
 		Teams *[]string              `json:"teams,omitempty"`
 		Who   BotWorkChangeGivingWho `json:"who"`
 	} `json:"giving,omitempty"`

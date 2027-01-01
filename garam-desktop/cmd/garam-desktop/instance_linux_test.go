@@ -35,7 +35,7 @@ func TestHandOver_ALaterLaunchHandsItsCommandLineToTheFirst(t *testing.T) {
 	handed, err = handOver(onBus(t), second, []string{"garam-desktop", "garam://inbox/seat/acme/r1"}, time.Second)
 	require.NoError(t, err)
 	assert.True(t, handed)
-	assert.Equal(t, &app.SeatLink{Organization: "acme", Request: "r1"},
+	assert.Equal(t, &app.Link{Screen: app.LinkSeat, Organization: "acme", Request: "r1"},
 		app.NewLinkService(first).Take(t.Context()))
 	assert.Nil(t, app.NewLinkService(second).Take(t.Context()))
 }

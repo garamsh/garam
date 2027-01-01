@@ -5,7 +5,7 @@ import { Button } from "../ui/button";
 import { useEnv } from "./env";
 import type { InboxRow } from "./model";
 import type { Answering, InboxPort } from "./port";
-import { senderOf, titleOf } from "./words-of";
+import { senderOf, titleOf, whyOf } from "./words-of";
 import { AnswerArea } from "./answer";
 import { SpaceBadge } from "./badge";
 import { Documents } from "./documents";
@@ -107,7 +107,8 @@ export function InboxPane({
                   key={row.id}
                   from={row.from}
                   time={when(row.at)}
-                  text={row.line ?? ""}
+                  // News with no words of its own says what came.
+                  text={row.line || whyOf(t, row, 1)}
                 />
               ))}
               {answer?.(head, answered) ?? (

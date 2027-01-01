@@ -286,6 +286,22 @@ describe("InboxScreen", () => {
     expect(await line(/Two minutes/)).toBeInTheDocument();
   });
 
+  it("says what came where a piece of news of a thing has no words", async () => {
+    show([
+      row({ id: "a", link: "task", what: "assign", line: "" }),
+      row({
+        id: "c",
+        link: "task#comment=1",
+        what: "comment",
+        line: "Six of us.",
+        at: "2026-12-28T15:00:00Z",
+      }),
+    ]);
+    await userEvent.click(await line(/Six of us|arrivals\.news\.count/));
+    expect(pane().getByText("arrivals.why.assign")).toBeInTheDocument();
+    expect(pane().getByText("Six of us.")).toBeInTheDocument();
+  });
+
   it("says once how many linked pages cannot be seen", async () => {
     show([question], {
       documents: vi.fn(async (): Promise<LinkPreview[]> => [

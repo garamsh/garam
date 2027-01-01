@@ -29,14 +29,17 @@ administrator.
    `wsl.exe`, which keeps them as a file.
 3. **Root holds the file to the list again at each start,** by the
    SHA-256 the app gives it from the list it checked. Where they differ
-   nothing is mounted and the app puts the image in again. It is mounted
-   read-only, without setuid files and devices. The account that bots run
+   nothing is mounted and the app puts the image in again. What is mounted
+   is what was hashed: root hashes one read-only device over the file and
+   mounts that device. It is mounted read-only, without setuid files and
+   devices. The account that bots run
    as writes neither the file nor what is mounted.
 4. **The units and the update are a Mac's** (ADR-0501 decisions 4 and
    5): the Linux starts again with the new image when no bot works, the
    image before is kept and is started where the new daemon does not
-   answer, and no runner is carried over. An image of an older release is
-   refused as a Mac refuses it.
+   answer, and no runner is carried over. The app attaches the image of
+   its own release, or the one it recorded as the image before where the
+   new daemon does not answer, and no other of an older release.
 
 ## Consequences
 
@@ -48,6 +51,9 @@ administrator.
   someone who can be root in the distribution, who can as well change
   the system that runs the check.
 
+Not decided: how an engine comes to the Linux of a Windows PC. ADR-0502
+decides it for macOS alone, and the daemon on Linux fetches none.
+
 ## Signs the decision was wrong
 
 - Reading the whole image at each start is a delay people notice.
@@ -57,5 +63,10 @@ administrator.
 - **A folder for each version on the work's disk,** as ADR-0477 has it:
   an update of its own kind on Windows, and the bridge added to the
   release's archive.
+- **The image opened through its dm-verity root hash,** which the list
+  has: it would refuse a block that is changed after the check of the
+  start, which only root in the distribution can do, who can as well
+  mount the image without it. It also asks of Microsoft's kernel a part
+  that garam does not choose.
 - **The programs in the system's file system,** which a release of the
   app would then have to wait for, as ADR-0501 rejects.

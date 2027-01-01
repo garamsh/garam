@@ -47,10 +47,17 @@ type ExchangeRefusal struct {
 	Status int
 	// Code is the OAuth error, empty where the endpoint named none.
 	Code string
+	// Reason is garam's own word for the refusal, as bot.run_over or
+	// bot.no_run, empty where the endpoint named none.
+	Reason string
 }
 
 func (e *ExchangeRefusal) Error() string {
-	return fmt.Sprintf("the token endpoint refused the exchange (%d %s)", e.Status, e.Code)
+	said := e.Code
+	if e.Reason != "" {
+		said += ", " + e.Reason
+	}
+	return fmt.Sprintf("the token endpoint refused the exchange (%d %s)", e.Status, said)
 }
 
 // ExchangeForBot exchanges the session's access token for a token of
@@ -58,16 +65,28 @@ func (e *ExchangeRefusal) Error() string {
 // proofJWK, a public P-256 key as a JSON Web Key (RFC 7517). The
 // actor token is an assertion the session's device key signs with that
 // key as its jwk header, and carries proofJWK as cnf.jwk
-// (garam-server ADR-0372). A session bound to no key is signed out.
-func (s *Session) ExchangeForBot(ctx context.Context, bot string, proofJWK json.RawMessage, audience string, scope []string) (BotToken, error) {
-	return s.exchangeForBot(ctx, bot, "", proofJWK, audience, scope)
+// (garam-server ADR-0372). run is the bot's run that the token acts in,
+// which the assertion claims as bot_run (garam-server ADR-0475): the
+// token opens nothing once the run is over. Empty names none. A session
+// bound to no key is signed out.
+func (s *Session) ExchangeForBot(
+	ctx context.Context, bot, run string, proofJWK json.RawMessage, audience string, scope []string,
+) (BotToken, error) {
+	return s.exchangeForBot(ctx, actor{bot: bot, run: run}, proofJWK, audience, scope)
 }
 
-// exchangeForBot is ExchangeForBot for one errand of the bot where
-// errand names it (garam-server ADR-0395): the token then opens that
-// errand's task alone.
+// actor is who a delegated token acts as: a bot, and the run of it, or
+// the errand, the token is for. An errand is a personal bot's and has
+// no run.
+type actor struct {
+	bot, run, errand string
+}
+
+// exchangeForBot is ExchangeForBot for one errand of the bot where as
+// names one (garam-server ADR-0395): the token then opens that errand's
+// task alone.
 func (s *Session) exchangeForBot(
-	ctx context.Context, bot, errand string, proofJWK json.RawMessage, audience string, scope []string,
+	ctx context.Context, as actor, proofJWK json.RawMessage, audience string, scope []string,
 ) (BotToken, error) {
 	var public jose.JSONWebKey
 	if err := public.UnmarshalJSON(proofJWK); err != nil || !public.IsPublic() {
@@ -106,7 +125,7 @@ func (s *Session) exchangeForBot(
 	// The assertion lives a minute, so each send signs its own: one that
 	// waited, as across the PC's sleep, is not sent again.
 	resp, err := s.postMade(ctx, issuer.TokenEndpoint, func() (url.Values, error) {
-		assertion, err := s.botAssertion(key, bot, bound, issuer.TokenEndpoint)
+		assertion, err := s.botAssertion(key, as, bound, issuer.TokenEndpoint)
 		if err != nil {
 			return nil, err
 		}
@@ -120,8 +139,8 @@ func (s *Session) exchangeForBot(
 			"audience":             {audience},
 			"scope":                {strings.Join(scope, " ")},
 		}
-		if errand != "" {
-			form.Set("errand", errand)
+		if as.errand != "" {
+			form.Set("errand", as.errand)
 		}
 		return form, nil
 	}, key)
@@ -134,10 +153,11 @@ func (s *Session) exchangeForBot(
 		TokenType   string `json:"token_type"`
 		ExpiresIn   int64  `json:"expires_in"`
 		Error       string `json:"error"`
+		Reason      string `json:"reason"`
 	}
 	decoded := json.NewDecoder(io.LimitReader(resp.Body, maxAnswer)).Decode(&answer)
 	if resp.StatusCode != http.StatusOK {
-		return BotToken{}, &ExchangeRefusal{Status: resp.StatusCode, Code: answer.Error}
+		return BotToken{}, &ExchangeRefusal{Status: resp.StatusCode, Code: answer.Error, Reason: answer.Reason}
 	}
 	if decoded != nil || answer.AccessToken == "" || answer.ExpiresIn <= 0 {
 		return BotToken{}, errorx.New(errorx.KindUnavailable, "the token endpoint answered no token or no lifetime")
@@ -147,9 +167,10 @@ func (s *Session) exchangeForBot(
 }
 
 // botAssertion is the bot assertion key signs: ES256, with key as the
-// jwk header, claiming sub bot, aud the token endpoint, a jti no other
-// assertion shares, and cnf.jwk the key the token is to be bound to.
-func (s *Session) botAssertion(key *ecdsa.PrivateKey, bot string, proofJWK json.RawMessage, audience string) (string, error) {
+// jwk header, claiming sub the bot, aud the token endpoint, a jti no
+// other assertion shares, cnf.jwk the key the token is to be bound to,
+// and bot_run where the token acts in a run.
+func (s *Session) botAssertion(key *ecdsa.PrivateKey, as actor, proofJWK json.RawMessage, audience string) (string, error) {
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: key},
 		(&jose.SignerOptions{}).WithType(botAssertionType).WithHeader("jwk", jose.JSONWebKey{Key: &key.PublicKey}))
 	if err != nil {
@@ -160,10 +181,14 @@ func (s *Session) botAssertion(key *ecdsa.PrivateKey, bot string, proofJWK json.
 		return "", err
 	}
 	issued := s.Now().Truncate(time.Second)
+	claims := map[string]any{"cnf": map[string]any{"jwk": proofJWK}}
+	if as.run != "" {
+		claims["bot_run"] = as.run
+	}
 	signed, err := jwt.Signed(signer).Claims(jwt.Claims{
-		Subject: bot, Audience: jwt.Audience{audience}, ID: id,
+		Subject: as.bot, Audience: jwt.Audience{audience}, ID: id,
 		IssuedAt: jwt.NewNumericDate(issued), Expiry: jwt.NewNumericDate(issued.Add(assertionLifetime)),
-	}).Claims(map[string]any{"cnf": map[string]any{"jwk": proofJWK}}).Serialize()
+	}).Claims(claims).Serialize()
 	if err != nil {
 		return "", errorx.Wrap(err, "bot assertion")
 	}

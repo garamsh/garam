@@ -139,7 +139,7 @@ func TestExchangeForBot_SignsItsAssertionAnewForARequestThatWaitedOutASleep(t *t
 	s.Now, issuer.Now = pc.now, pc.now
 	pc.naps = 1
 
-	_, err := s.ExchangeForBot(t.Context(), "grn:acme/iam/bot/ann", proofKey(t), "codehub", []string{"read"})
+	_, err := s.ExchangeForBot(t.Context(), "grn:acme/iam/bot/ann", "", proofKey(t), "codehub", []string{"read"})
 
 	require.NoError(t, err)
 	require.Len(t, issuer.Exchanges, 1)

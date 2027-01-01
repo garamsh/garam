@@ -1,6 +1,8 @@
 package acpadapter
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -25,12 +27,34 @@ func TestCodexFetched(t *testing.T) {
 	assert.Contains(t, s.agentEnv(nil, nil), "CODEX_PATH=/e/codex")
 	env := s.agentEnv(nil, []string{"CODEX_PATH=/h/codex-fenced"})
 	assert.Less(t, slices.Index(env, "CODEX_PATH=/e/codex"), slices.Index(env, "CODEX_PATH=/h/codex-fenced"))
+	// A task's own does not name another Codex: the last of a name is the one a process is given.
+	env = s.agentEnv(map[string]string{"CODEX_PATH": "/w/codex"}, nil)
+	assert.Less(t, slices.Index(env, "CODEX_PATH=/w/codex"), slices.Index(env, "CODEX_PATH=/e/codex"))
 	program, err := codexProgram()
 	require.NoError(t, err)
 	assert.Equal(t, "/e/codex", program)
 
 	assert.Equal(t, opencode.Command, opencode.command())
 	assert.Empty(t, opencode.fetchedEnv())
+}
+
+// TestCodexFetched_NamesItsCodexWhenAskedItsVersion holds that the agent asked for its version is named
+// the fetched Codex too, without which it does not start.
+func TestCodexFetched_NamesItsCodexWhenAskedItsVersion(t *testing.T) {
+	// In the place of Node: it answers initialize with the Codex it was named as its version.
+	runner := filepath.Join(t.TempDir(), "node")
+	require.NoError(t, os.WriteFile(runner, []byte(`#!/bin/sh
+read -r line
+id=$(printf '%s' "$line" | sed 's/.*"id":\([0-9]*\).*/\1/')
+printf '{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":1,"agentInfo":{"name":"a","version":"%s"}}}\n' "$id" "$CODEX_PATH"
+cat >/dev/null
+`), 0o700)) //nolint:gosec // the test runs it
+	t.Setenv(engineprograms.CodexVariable, "/e/codex")
+	t.Setenv(engineprograms.CodexACPRunnerVariable, runner)
+	t.Setenv(engineprograms.CodexACPScriptVariable, "/e/codex-acp.mjs")
+	t.Setenv("CODEX_PATH", "")
+
+	assert.Equal(t, "/e/codex", Version(t.Context(), codex))
 }
 
 func TestCodexAsInstalled(t *testing.T) {

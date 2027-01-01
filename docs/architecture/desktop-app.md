@@ -1236,8 +1236,8 @@ for the PC, and draws no choice while one kind is all there is.
   The list of them and the code that fetches by it are in garam-bot
   (`bot/internal/engines/`). A daemon given `--engines-dir` serves the
   engines, fetches one when the place's owner asks and runs its bots on
-  what is there; Codex is one engine of three files, with codex-acp and
-  the Node that runs it. The unit in garam's Linux does not name the
+  what is there; Codex is one engine of four files, with the program it runs
+  tools in, codex-acp and the Node that runs it. The unit in garam's Linux does not name the
   folder yet, and the app has no screen for it. A Linux PC keeps the engines the
   person installs.
 

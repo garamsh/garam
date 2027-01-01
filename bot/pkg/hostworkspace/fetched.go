@@ -48,6 +48,15 @@ func (p *Provider) fetchedMount(s *sandboxSpec, harness string) (map[string]stri
 		env[engineprograms.CodexACPRunnerVariable] = bind(runner, folder+filepath.Base(runner))
 		env[engineprograms.CodexACPScriptVariable] = bind(file, folder+filepath.Base(file))
 	}
+	// A program another starts by its place is bound there and named to no one.
+	for _, program := range engineprograms.Beside(harness) {
+		file, _ := p.cfg.Fetched(program)
+		if file == "" {
+			return nil, fmt.Errorf("%w: %s", ErrNoProgram, program)
+		}
+		s.programs[program] = file
+		bind(file, enginesPath+"/"+program)
+	}
 	if len(programs) == 0 {
 		return nil, nil
 	}

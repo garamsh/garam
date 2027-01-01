@@ -4,8 +4,12 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/sha512"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -34,6 +38,7 @@ type fixture struct {
 	files  map[string][]byte
 	makers makers
 	signer *openpgp.Entity
+	npm    *ecdsa.PrivateKey
 	url    string
 }
 
@@ -57,7 +62,15 @@ func newFixture(t *testing.T) *fixture {
 	if err := armored.Close(); err != nil {
 		t.Fatal(err)
 	}
-	f := &fixture{files: map[string][]byte{}, signer: signer}
+	npm, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	npmPublic, err := x509.MarshalPKIXPublicKey(&npm.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fixture{files: map[string][]byte{}, signer: signer, npm: npm}
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, ok := f.files[r.URL.Path]
 		if !ok {
@@ -71,7 +84,7 @@ func newFixture(t *testing.T) *fixture {
 	f.makers = makers{
 		client: server.Client(), claude: server.URL + "/claude", key: key.Bytes(),
 		fingerprint: fmt.Sprintf("%X", signer.PrimaryKey.Fingerprint), github: server.URL + "/api",
-		npm: server.URL + "/npm", node: server.URL + "/node", nodeKeys: key.Bytes(),
+		npm: server.URL + "/npm", npmKeyID: "a key", npmKey: base64.StdEncoding.EncodeToString(npmPublic), node: server.URL + "/node", nodeKeys: key.Bytes(),
 		nodeFingerprints: []string{fmt.Sprintf("%X", signer.PrimaryKey.Fingerprint)},
 	}
 	f.publish(t)
@@ -127,6 +140,8 @@ func (f *fixture) publishCodex(t *testing.T) {
 	for _, platform := range codexPlatforms {
 		name := "codex-" + platform.codex
 		assets = append(assets, f.asset(name+".tar.gz", targz(t, name, "codex")))
+		host := codeModeHost + "-" + platform.codex
+		assets = append(assets, f.asset(host+".tar.gz", targz(t, host, "host")))
 		folder := "node-v2.0.0-" + platform.node
 		node := targz(t, folder+"/bin/node", "node")
 		f.files["/node/v2.0.0/"+folder+".tar.gz"] = node
@@ -138,9 +153,16 @@ func (f *fixture) publishCodex(t *testing.T) {
 	script := targz(t, "package/dist/index.js", "script")
 	f.files["/npm/codex-acp-1.0.0.tgz"] = script
 	sum := sha512.Sum512(script)
+	integrity := "sha512-" + base64.StdEncoding.EncodeToString(sum[:])
+	signed := sha256.Sum256([]byte("@agentclientprotocol/codex-acp@1.0.0:" + integrity))
+	signature, err := ecdsa.SignASN1(rand.Reader, f.npm, signed[:])
+	if err != nil {
+		t.Fatal(err)
+	}
 	f.files[registry] = []byte(fmt.Sprintf(
-		`{"version":"1.0.0","dependencies":{"@openai/codex":"^0.1.0"},"dist":{"tarball":"%s/npm/codex-acp-1.0.0.tgz","integrity":"sha512-%s"}}`,
-		f.url, base64.StdEncoding.EncodeToString(sum[:])))
+		`{"version":"1.0.0","dependencies":{"@openai/codex":"^0.1.0"},"dist":{"tarball":"%s/npm/codex-acp-1.0.0.tgz","integrity":%q,`+
+			`"signatures":[{"keyid":"a key","sig":%q}]}}`,
+		f.url, integrity, base64.StdEncoding.EncodeToString(signature)))
 }
 
 const registry = "/npm/@agentclientprotocol/codex-acp/1.0.0"
@@ -233,8 +255,28 @@ func TestRefuses(t *testing.T) {
 		"a Node that is not the one signed": func(t *testing.T, f *fixture) {
 			f.files["/node/v2.0.0/node-v2.0.0-linux-x64.tar.gz"] = targz(t, "node-v2.0.0-linux-x64/bin/node", "evil")
 		},
+		"a package the registry did not sign": func(t *testing.T, f *fixture) {
+			// The registry's answer and the file agree, and the signature is of another.
+			evil := targz(t, "package/dist/index.js", "evil")
+			f.files["/npm/codex-acp-1.0.0.tgz"] = evil
+			sum := sha512.Sum512(evil)
+			before := string(f.files[registry])
+			from := strings.Index(before, "sha512-")
+			to := from + strings.Index(before[from:], `"`)
+			f.files[registry] = []byte(before[:from] + "sha512-" + base64.StdEncoding.EncodeToString(sum[:]) + before[to:])
+		},
 		"a codex-acp that is not what the registry names": func(t *testing.T, f *fixture) {
 			f.files["/npm/codex-acp-1.0.0.tgz"] = targz(t, "package/dist/index.js", "evil")
+		},
+		"a release without the program Codex runs tools in": func(_ *testing.T, f *fixture) {
+			const path = "/api/repos/openai/codex/releases/tags/rust-v0.1.0"
+			f.files[path] = []byte(strings.ReplaceAll(string(f.files[path]), `"name":"`+codeModeHost, `"name":"other`))
+		},
+		"a registry that answers another version": func(_ *testing.T, f *fixture) {
+			f.files[registry] = []byte(strings.Replace(string(f.files[registry]), `"version":"1.0.0"`, `"version":"1.0.1"`, 1))
+		},
+		"a codex-acp made for a later Codex of the same minor": func(_ *testing.T, f *fixture) {
+			f.files[registry] = []byte(strings.Replace(string(f.files[registry]), "^0.1.0", "^0.1.1", 1))
 		},
 		"a codex-acp made for another Codex": func(_ *testing.T, f *fixture) {
 			f.files[registry] = []byte(strings.Replace(string(f.files[registry]), "^0.1.0", "^0.2.0", 1))

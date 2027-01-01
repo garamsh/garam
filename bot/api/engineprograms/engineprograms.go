@@ -37,6 +37,14 @@ var programs = map[string][]string{
 	"opencode":    {"opencode"},
 }
 
+// beside are the programs an engine starts from the folder its own is
+// in. A PC's installation holds them there, so only where the programs
+// are fetched one by one are they asked for.
+var beside = map[string][]string{"codex": {"codex-code-mode-host"}}
+
+// Beside answers the programs that have to be beside those of Of.
+func Beside(harness string) []string { return slices.Clone(beside[harness]) }
+
 // Of answers the programs a Bot of harness needs, the one its adapter
 // starts last, none where this package does not know them.
 func Of(harness string) []string { return slices.Clone(programs[harness]) }

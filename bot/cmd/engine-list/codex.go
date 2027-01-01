@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/sha256"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -54,8 +57,12 @@ func keepCodexParts(e engines.Engine, versions map[string]string) {
 	}
 }
 
-// codex makes Codex's engine: Codex itself, the codex-acp that speaks ACP
-// for it, and the Node that runs codex-acp. codex-acp's package is one
+// codeModeHost is the program Codex runs a model's tools in, which it
+// looks for beside itself.
+const codeModeHost = "codex-code-mode-host"
+
+// codex makes Codex's engine: Codex itself, the program it runs tools in,
+// the codex-acp that speaks ACP for it, and the Node that runs codex-acp. codex-acp's package is one
 // script with its dependencies in it; the one it does not hold, Codex, is
 // the first part, which the daemon's adapter names to it.
 func (m makers) codex(ctx context.Context, work, version, acp, node string) (engines.Engine, error) {
@@ -64,7 +71,7 @@ func (m makers) codex(ctx context.Context, work, version, acp, node string) (eng
 		Maker:     "OpenAI (Codex), Agent Client Protocol (codex-acp), OpenJS Foundation (Node.js)",
 		License:   "Apache-2.0 (Codex, codex-acp), MIT (Node.js)",
 		Terms:     "https://github.com/openai/codex/blob/rust-v" + version + "/LICENSE",
-		Programs:  map[string]string{"codex": "codex", "codex-acp": "codex-acp.mjs"},
+		Programs:  map[string]string{"codex": "codex", codeModeHost: codeModeHost, "codex-acp": "codex-acp.mjs"},
 		RunsWith:  map[string]string{"codex-acp": "node"},
 		Platforms: map[string][]engines.Piece{},
 	}
@@ -85,29 +92,41 @@ func (m makers) codex(ctx context.Context, work, version, acp, node string) (eng
 		return engines.Engine{}, fmt.Errorf("node: %w", err)
 	}
 	for arch, platform := range codexPlatforms {
-		name := "codex-" + platform.codex
-		var codex engines.Piece
-		for _, asset := range held.Assets {
-			if asset.Name == name+".tar.gz" {
-				codex = engines.Piece{
-					URL: asset.URL, Size: asset.Size, Digest: asset.Digest,
-					Unpack: engines.UnpackTarGz, From: name, To: "codex",
-				}
-			}
+		codex, err := m.releasePiece(ctx, work, held, "codex-"+platform.codex, "codex")
+		if err != nil {
+			return engines.Engine{}, err
 		}
-		if codex.URL == "" {
-			return engines.Engine{}, fmt.Errorf("the release has no %s.tar.gz", name)
-		}
-		if codex.UnpackedSize, err = m.memberSize(ctx, work, codex); err != nil {
-			return engines.Engine{}, fmt.Errorf("%s: %w", name, err)
+		host, err := m.releasePiece(ctx, work, held, codeModeHost+"-"+platform.codex, codeModeHost)
+		if err != nil {
+			return engines.Engine{}, err
 		}
 		runtime, err := m.nodePiece(ctx, work, node, platform.node, sums)
 		if err != nil {
 			return engines.Engine{}, fmt.Errorf("node: %w", err)
 		}
-		e.Platforms[arch] = []engines.Piece{codex, script, runtime}
+		e.Platforms[arch] = []engines.Piece{codex, host, script, runtime}
 	}
 	return e, nil
+}
+
+// releasePiece is the program name.tar.gz of a release holds, placed as to.
+func (m makers) releasePiece(ctx context.Context, work string, held release, name, to string) (engines.Piece, error) {
+	for _, asset := range held.Assets {
+		if asset.Name != name+".tar.gz" {
+			continue
+		}
+		piece := engines.Piece{
+			URL: asset.URL, Size: asset.Size, Digest: asset.Digest,
+			Unpack: engines.UnpackTarGz, From: name, To: to,
+		}
+		size, err := m.memberSize(ctx, work, piece)
+		if err != nil {
+			return engines.Piece{}, fmt.Errorf("%s: %w", name, err)
+		}
+		piece.UnpackedSize = size
+		return piece, nil
+	}
+	return engines.Piece{}, fmt.Errorf("the release has no %s.tar.gz", name)
 }
 
 // maxFetched bounds a file whose size its maker does not publish.
@@ -140,10 +159,11 @@ func (m makers) sized(ctx context.Context, work, address, digest string) (*os.Fi
 }
 
 // codexACP is the script of a version of codex-acp, from the package the
-// npm registry names with its SHA-512, which is the one a lockfile pins.
+// npm registry names with its SHA-512, which is the one a lockfile pins,
+// and signs.
 // The version of Codex it was made for has to be the one listed with it.
 func (m makers) codexACP(ctx context.Context, work, version, codex string) (engines.Piece, error) {
-	body, err := m.get(ctx, m.npm+"/@agentclientprotocol/codex-acp/"+version)
+	body, err := m.get(ctx, m.npm+"/"+codexACPPackage+"/"+version)
 	if err != nil {
 		return engines.Piece{}, err
 	}
@@ -151,8 +171,9 @@ func (m makers) codexACP(ctx context.Context, work, version, codex string) (engi
 		Version      string            `json:"version"`
 		Dependencies map[string]string `json:"dependencies"`
 		Dist         struct {
-			Tarball   string `json:"tarball"`
-			Integrity string `json:"integrity"`
+			Tarball    string         `json:"tarball"`
+			Integrity  string         `json:"integrity"`
+			Signatures []npmSignature `json:"signatures"`
 		} `json:"dist"`
 	}
 	if err := json.Unmarshal(body, &held); err != nil {
@@ -163,6 +184,11 @@ func (m makers) codexACP(ctx context.Context, work, version, codex string) (engi
 	}
 	if !sameMinor(held.Dependencies["@openai/codex"], codex) {
 		return engines.Piece{}, fmt.Errorf("it is made for Codex %q, not for %s", held.Dependencies["@openai/codex"], codex)
+	}
+	// The name and version are the ones asked for, not what the answer says.
+	signedText := codexACPPackage + "@" + version + ":" + held.Dist.Integrity
+	if err := m.npmSigned(signedText, held.Dist.Signatures); err != nil {
+		return engines.Piece{}, err
 	}
 	encoded, ok := strings.CutPrefix(held.Dist.Integrity, "sha512-")
 	sum, err := base64.StdEncoding.DecodeString(encoded)
@@ -181,6 +207,37 @@ func (m makers) codexACP(ctx context.Context, work, version, codex string) (engi
 	piece.Size = size
 	piece.UnpackedSize, err = member(file, piece.From)
 	return piece, err
+}
+
+const codexACPPackage = "@agentclientprotocol/codex-acp"
+
+type npmSignature struct {
+	KeyID string `json:"keyid"`
+	Sig   string `json:"sig"`
+}
+
+// npmSigned checks that the registry's key signed text.
+func (m makers) npmSigned(text string, signatures []npmSignature) error {
+	der, err := base64.StdEncoding.DecodeString(m.npmKey)
+	if err != nil {
+		return err
+	}
+	parsed, err := x509.ParsePKIXPublicKey(der)
+	if err != nil {
+		return err
+	}
+	key, ok := parsed.(*ecdsa.PublicKey)
+	if !ok {
+		return errors.New("the registry's key is not an ECDSA one")
+	}
+	sum := sha256.Sum256([]byte(text))
+	for _, s := range signatures {
+		if signature, err := base64.StdEncoding.DecodeString(s.Sig); err == nil &&
+			s.KeyID == m.npmKeyID && ecdsa.VerifyASN1(key, sum[:], signature) {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: the registry's key signed no such package", pinfetch.ErrUnverified)
 }
 
 // sameMinor reports whether version is one that constraint, a "^0.x.y" of

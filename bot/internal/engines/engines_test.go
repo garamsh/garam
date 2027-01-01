@@ -551,6 +551,14 @@ func TestEmbedded(t *testing.T) {
 					t.Errorf("%s is fetched from %s", e.Name, p.URL)
 				}
 			}
+			for name, path := range e.Programs {
+				if !slices.ContainsFunc(e.Platforms[arch], func(p engines.Piece) bool { return p.To == path }) {
+					t.Errorf("%s has no file for %s on %s", e.Name, name, arch)
+				}
+			}
+			if e.Name == "codex" && e.Programs["codex-code-mode-host"] == "" {
+				t.Error("codex is listed without the program it runs tools in")
+			}
 			if e.Disk(arch) <= e.Download(arch) {
 				t.Errorf("%s: the disk it takes is not more than what is fetched", e.Name)
 			}

@@ -47,6 +47,12 @@ const anthropicFingerprint = "31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE"
 // nodeKeys are the keys of the people who release Node.js, as
 // https://github.com/nodejs/release-keys holds those of the active ones.
 //
+// The one that signed the checksums of Node 26.15.1,
+// 890C08DB8579162FEE0DF9DB8BEAB4DFCF555EF4, expires on 2027-06-04, and
+// an expired key's signature is refused: from that day -check fails with
+// nothing changed. Before then, take the key's new expiry from that
+// repository, or list a Node another of them signed.
+//
 //go:embed node-release-keys.asc
 var nodeKeys []byte
 
@@ -62,6 +68,14 @@ var nodeFingerprints = []string{
 	"F97B429D4DB00B9643F6A4C645D265CD0412B8B5",
 }
 
+// npmKeyID and npmKey are the key the npm registry signs what it
+// publishes with, as https://registry.npmjs.org/-/npm/v1/keys names it:
+// the key is its base64 DER.
+const (
+	npmKeyID = "SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U"
+	npmKey   = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEY6Ya7W++7aUPzvMTrezH6Ycx3c+HOKYCcNGybJZSCJq/fd7Qa8uuAKtdIkUQtQiEKERhAmE5lMMJhP8OkDOa2g=="
+)
+
 // makers are where the makers publish and what some of it is signed with.
 type makers struct {
 	client *http.Client
@@ -76,6 +90,8 @@ type makers struct {
 	// npm is the npm registry, and node holds Node's releases, one folder
 	// a version.
 	npm              string
+	npmKeyID         string
+	npmKey           string
 	node             string
 	nodeKeys         []byte
 	nodeFingerprints []string
@@ -90,6 +106,8 @@ func published() makers {
 		github:      "https://api.github.com",
 		token:       os.Getenv("GITHUB_TOKEN"),
 		npm:         "https://registry.npmjs.org",
+		npmKeyID:    npmKeyID,
+		npmKey:      npmKey,
 		node:        "https://nodejs.org/dist",
 
 		nodeKeys:         nodeKeys,

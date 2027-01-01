@@ -16,6 +16,7 @@ reproducible` checks.
 make build          # on Ubuntu, with mmdebstrap, squashfs-tools, cryptsetup-bin, cpio and zstd
 make reproducible   # a second build, compared with the first
 make test           # boots the x86-64 system on KVM
+make test-engines   # holds the system to what the fetched engines need; needs Go, and fetches every engine
 make test-boot      # starts the system once without KVM, by emulating its processor
 ```
 

@@ -242,15 +242,16 @@ func asked(req request) []block {
 func shape(req request) []string {
 	var out []string
 	for i := len(req.Messages) - 1; i >= 0 && len(out) < 8; i-- {
-		line := req.Messages[i].Role
+		var line strings.Builder
+		line.WriteString(req.Messages[i].Role)
 		for _, b := range blocks(req.Messages[i].Content) {
-			line += " " + b.Type
+			line.WriteString(" " + b.Type)
 			for _, part := range strings.Split(b.Text, command)[1:] {
 				cmd, _, _ := strings.Cut(part, "\n")
-				line += fmt.Sprintf(" [%.40s]", cmd)
+				fmt.Fprintf(&line, " [%.40s]", cmd)
 			}
 		}
-		out = append(out, line)
+		out = append(out, line.String())
 	}
 
 	return out
@@ -270,9 +271,8 @@ func next(req request) (map[string]any, string) {
 
 			return map[string]any{keyType: text, text: "ran: " + strings.Join(out, "\n")}, "end_turn"
 		}
-		// A harness may put the conversation before in the same block, so the last command is the asked one.
-		if i := strings.LastIndex(b.Text, command); i >= 0 {
-			run, _, _ = strings.Cut(b.Text[i+len(command):], "\n")
+		if _, after, found := strings.Cut(b.Text, command); found {
+			run, _, _ = strings.Cut(after, "\n")
 		}
 	}
 	for _, tool := range req.Tools {
@@ -311,8 +311,10 @@ func (f *fakes) message(w http.ResponseWriter, r *http.Request) {
 	}
 	content, stop := next(req)
 	usage := map[string]any{"input_tokens": 1, "output_tokens": 1}
+	// Each message has its own id: Claude Code joins messages of one id, which puts an answer into the one
+	// before it and leaves a tool's old result as what is asked about.
 	message := map[string]any{
-		"id": "msg_fake", keyType: "message", "role": "assistant", "model": req.Model,
+		"id": fmt.Sprintf("msg_%d", time.Now().UnixNano()), keyType: "message", "role": "assistant", "model": req.Model,
 		"content": []any{content}, "stop_reason": stop, "usage": usage,
 	}
 	if !req.Stream {

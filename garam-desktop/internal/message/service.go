@@ -314,7 +314,9 @@ type service struct {
 	keySpent func(ctx context.Context, bot string) (bool, error)
 	// keptHere is WithKeptHere's; nil keeps nobody.
 	keptHere func(ctx context.Context, bot string) (bool, error)
-	now      func() time.Time
+	// runs is WithRuns's; nil tells garam of no turn.
+	runs Runs
+	now  func() time.Time
 }
 
 // Option sets what a service is given beyond NewService's arguments.

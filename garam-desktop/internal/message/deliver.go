@@ -308,6 +308,10 @@ func (s *service) give(ctx context.Context, task Task) error {
 	case !errors.Is(err, ErrIsolationUnstated):
 		return err
 	}
+	// Last of all: garam counts the turn as at work from here on.
+	if begins, err := s.begins(ctx, task); err != nil || !begins {
+		return err
+	}
 	err = s.bots.Give(ctx, task.Bot, id, given)
 	switch {
 	// A given identifier is one an earlier run gave and did not

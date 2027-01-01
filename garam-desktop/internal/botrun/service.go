@@ -1,0 +1,426 @@
+package botrun
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+const (
+	// renewEvery is how often a run is renewed. garam takes one for cut
+	// off that it heard nothing of for two minutes, and asks for a
+	// renewal a minute.
+	renewEvery = 40 * time.Second
+	// askAgain is how long garam is not asked of a bot's runs after it
+	// could not be.
+	askAgain = 15 * time.Second
+	// askWithin is the longest one question to garam takes: a turn waits
+	// for the answer, and every other bot's turn behind it.
+	askWithin = 10 * time.Second
+)
+
+type service struct {
+	repository    Repository
+	platform      Platform
+	registrations Registrations
+	turns         Turns
+	now           func() time.Time
+
+	// asking holds a bot's runs while garam is asked of them: a bot's id
+	// to its *sync.Mutex. Nothing of Turns is called under it, since a
+	// turn being given waits for it with its bot's delivery held.
+	asking sync.Map
+	// failed holds why garam could not be asked of a bot's runs, until it
+	// could: a bot's id to its failure.
+	failed sync.Map
+}
+
+type failure struct {
+	at  time.Time
+	err error
+}
+
+var _ Service = (*service)(nil)
+
+// NewService returns the Service over its parts, which tells the time by
+// now.
+func NewService(repository Repository, platform Platform, registrations Registrations, turns Turns, now func() time.Time) Service {
+	return &service{repository: repository, platform: platform, registrations: registrations, turns: turns, now: now}
+}
+
+func (s *service) hold(bot string) (release func()) {
+	held, _ := s.asking.LoadOrStore(bot, &sync.Mutex{})
+	mu := held.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
+
+// waits says err is garam not to be asked now, so that the same may be
+// asked again later.
+func waits(err error) bool {
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return true
+	}
+	return slices.ContainsFunc([]errorx.Kind{
+		errorx.KindUnavailable, errorx.KindUnauthenticated, errorx.KindResourceExhausted, errorx.KindAborted,
+	}, func(k errorx.Kind) bool { return errorx.IsKind(err, k) })
+}
+
+// resting answers why garam could not be asked of bot's runs a moment
+// ago, and nil where it may be asked now.
+func (s *service) resting(bot string) error {
+	f, ok := s.failed.Load(bot)
+	if !ok || s.now().Sub(f.(failure).at) >= askAgain {
+		return nil
+	}
+	return f.(failure).err
+}
+
+// asked keeps whether garam could be asked of bot's runs, and is err.
+func (s *service) asked(bot string, err error) error {
+	if err != nil && waits(err) {
+		s.failed.Store(bot, failure{at: s.now(), err: err})
+	} else {
+		s.failed.Delete(bot)
+	}
+	return err
+}
+
+// Begin implements message.Runs.
+func (s *service) Begin(ctx context.Context, bot, turn string, start message.RunStart) error {
+	acting, err := s.registrations.Acting(ctx, bot)
+	if errors.Is(err, registeredbot.ErrNotRegistered) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer s.hold(bot)()
+	r, kept, err := s.repository.Of(ctx, bot, turn)
+	if err != nil {
+		return err
+	}
+	if kept && r.ID != "" {
+		// An earlier pass began it and could not give the turn.
+		if r.Stopping {
+			return message.ErrRunStopped
+		}
+		return nil
+	}
+	if err := s.resting(bot); err != nil {
+		return began(err)
+	}
+	// What the bot answered in its last turn goes out under that one's
+	// run, so its run ends before another begins.
+	if err := s.endOthers(ctx, bot, turn); err != nil {
+		return began(err)
+	}
+	if !kept {
+		r = Run{
+			Turn: turn, Bot: bot, Organization: acting.Organization, Slug: acting.Slug, Request: uuid.NewString(),
+			ByPerson: start.ByPerson, Outside: start.Outside,
+		}
+		if err := s.repository.Keep(ctx, r); err != nil {
+			return err
+		}
+	}
+	r, err = s.begin(ctx, r)
+	if err == nil && r.Stopping {
+		// The run of a request that was sent before and not heard of. Where
+		// garam cut it off, nothing was done in it and another follows it.
+		// Where somebody stopped it, garam lets none follow.
+		r, err = s.follow(ctx, r, r.ID)
+	}
+	switch {
+	case errors.Is(err, ErrUnsupported):
+		return s.repository.Drop(ctx, turn)
+	case err != nil && !waits(err) && !errorx.IsKind(err, errorx.KindInternal):
+		return errors.Join(began(err), s.repository.Drop(ctx, turn))
+	case err != nil:
+		return began(err)
+	case r.Stopping:
+		return message.ErrRunStopped
+	}
+	return nil
+}
+
+// began is err as a turn that does not start is told of it.
+func began(err error) error {
+	switch {
+	case errors.Is(err, ErrOver):
+		return fmt.Errorf("%w: %w", message.ErrRunStopped, err)
+	case errorx.IsKind(err, errorx.KindUnauthenticated):
+		return fmt.Errorf("%w: %w", message.ErrRunSignedOut, err)
+	case waits(err):
+		return fmt.Errorf("%w: %w", message.ErrRunWaits, err)
+	case errorx.IsKind(err, errorx.KindInternal):
+		// Of this PC's own records.
+		return err
+	}
+	return fmt.Errorf("%w: %w", message.ErrRunRefused, err)
+}
+
+// begin asks garam for r, which is kept, and keeps what it answers. The
+// caller holds the bot.
+func (s *service) begin(ctx context.Context, r Run) (Run, error) {
+	ctx, cancel := context.WithTimeout(ctx, askWithin)
+	defer cancel()
+	held, err := s.platform.BeginRun(ctx, r)
+	if err = s.asked(r.Bot, err); err != nil {
+		return r, err
+	}
+	r.ID, r.Stopping, r.Renewed = held.ID, held.Stop, s.now()
+	if err := s.repository.Keep(context.WithoutCancel(ctx), r); err != nil {
+		return r, err
+	}
+	if held.Kind != KindOwner {
+		return r, errors.Join(errorx.New(errorx.KindUnknown, "garam began a run of a kind this PC does not know"),
+			s.platform.EndRun(ctx, r, EndedNotBegun))
+	}
+	return r, nil
+}
+
+// follow begins another run for the turn of r, which stands at garam no
+// more: one that goes on in place of the run after, or of none where
+// that is empty. The caller holds the bot.
+func (s *service) follow(ctx context.Context, r Run, after string) (Run, error) {
+	s.platform.ForgetRun(r)
+	next := r
+	next.Request, next.After, next.ID, next.Stopping, next.Renewed = uuid.NewString(), after, "", false, time.Time{}
+	if err := s.repository.Keep(ctx, next); err != nil {
+		return r, err
+	}
+	return s.begin(ctx, next)
+}
+
+// Outside implements message.Runs.
+func (s *service) Outside(ctx context.Context, bot, turn string) error {
+	stop, err := s.outside(ctx, bot, turn)
+	if stop {
+		return errors.Join(message.ErrRunStopped, err, s.stop(ctx, turn))
+	}
+	return err
+}
+
+func (s *service) outside(ctx context.Context, bot, turn string) (stop bool, err error) {
+	defer s.hold(bot)()
+	r, kept, err := s.repository.Of(ctx, bot, turn)
+	if err != nil || !kept || r.Outside {
+		return false, err
+	}
+	if r.ID == "" {
+		return false, message.ErrRunWaits
+	}
+	return s.renew(ctx, r, true)
+}
+
+// renew tells garam that r goes on, with outside words in it where
+// outside is set, and answers whether it is to stop. A run that garam
+// ended though it was not told to is followed by another. The caller
+// holds the bot.
+func (s *service) renew(ctx context.Context, r Run, outside bool) (stop bool, err error) {
+	askCtx, cancel := context.WithTimeout(ctx, askWithin)
+	defer cancel()
+	stop, err = s.platform.RenewRun(askCtx, r, outside)
+	err = s.asked(r.Bot, err)
+	r.Outside = r.Outside || outside
+	switch {
+	case err == nil:
+		r.Stopping, r.Renewed = r.Stopping || stop, s.now()
+		return r.Stopping, s.repository.Keep(ctx, r)
+	case errors.Is(err, ErrUnsupported):
+		return false, s.drop(ctx, r)
+	case waits(err):
+		return false, err
+	case r.Stopping:
+		return true, nil
+	case errors.Is(err, ErrOver), errors.Is(err, ErrUnknown):
+		after := r.ID
+		if errors.Is(err, ErrUnknown) {
+			// Another session had it, as where the person signed in anew.
+			after = ""
+		}
+		next, err := s.follow(ctx, r, after)
+		if err == nil {
+			return next.Stopping, nil
+		}
+		if waits(err) {
+			return false, err
+		}
+		return true, errors.Join(err, s.refused(ctx, next))
+	}
+	return true, errors.Join(err, s.refused(ctx, r))
+}
+
+// refused keeps that the turn of r may not go on.
+func (s *service) refused(ctx context.Context, r Run) error {
+	r.Stopping, r.Renewed = true, s.now()
+	return s.repository.Keep(ctx, r)
+}
+
+func (s *service) drop(ctx context.Context, r Run) error {
+	s.platform.ForgetRun(r)
+	return s.repository.Drop(ctx, r.Turn)
+}
+
+// stop stops the turn. One that ended meanwhile needs none.
+func (s *service) stop(ctx context.Context, turn string) error {
+	err := s.turns.StopWork(ctx, turn)
+	if errors.Is(err, message.ErrEnded) || errors.Is(err, message.ErrUnknown) {
+		return nil
+	}
+	return err
+}
+
+// In implements Service.
+func (s *service) In(ctx context.Context, bot, turn string) (context.Context, error) {
+	r, _, err := s.repository.Of(ctx, bot, turn)
+	return WithID(ctx, r.ID), err
+}
+
+// InHand implements Service.
+func (s *service) InHand(ctx context.Context, bot string) (context.Context, error) {
+	all, err := s.repository.Open(ctx)
+	if err != nil {
+		return ctx, err
+	}
+	// The last one: an earlier one of the bot's only waits for its end to
+	// be told.
+	for _, r := range slices.Backward(all) {
+		if r.Bot == bot && r.ID != "" {
+			return WithID(ctx, r.ID), nil
+		}
+	}
+	return ctx, nil
+}
+
+// Pass implements Service.
+func (s *service) Pass(ctx context.Context) error {
+	open, err := s.repository.Open(ctx)
+	if err != nil {
+		return err
+	}
+	var failed error
+	for _, r := range open {
+		stop, err := s.step(ctx, r.Bot, r.Turn)
+		if stop {
+			err = errors.Join(err, s.stop(ctx, r.Turn))
+		}
+		if err != nil && !waits(err) {
+			failed = errors.Join(failed, fmt.Errorf("the run of %s in %s: %w", r.Bot, r.Organization, err))
+		}
+	}
+	return failed
+}
+
+// step ends the run of bot's turn where the turn ended, and renews it
+// where that is due. It answers whether the turn is to stop.
+func (s *service) step(ctx context.Context, bot, turn string) (stop bool, err error) {
+	defer s.hold(bot)()
+	r, kept, err := s.repository.Of(ctx, bot, turn)
+	if err != nil || !kept {
+		return false, err
+	}
+	state, how, err := s.stands(ctx, turn)
+	if err != nil {
+		return false, err
+	}
+	switch {
+	case s.resting(bot) != nil:
+		return false, nil
+	case how != "":
+		return false, s.end(ctx, r, how)
+	case r.ID == "" && state == message.WorkWaiting:
+		// The next try to give the turn begins it.
+		return false, nil
+	case s.now().Sub(r.Renewed) < renewEvery:
+		return false, nil
+	case r.ID != "":
+		return s.renew(ctx, r, false)
+	case r.Stopping:
+		return true, s.refused(ctx, r)
+	}
+	next, err := s.begin(ctx, r)
+	if err != nil && !waits(err) {
+		return true, errors.Join(err, s.refused(ctx, next))
+	}
+	return next.Stopping, err
+}
+
+// stands answers how the turn stands and how its run ends, which is
+// empty while the turn has not ended.
+func (s *service) stands(ctx context.Context, turn string) (message.WorkState, Ending, error) {
+	works, err := s.turns.WorksOf(ctx, []string{turn})
+	if err != nil {
+		return "", "", errorx.Wrap(err, "read how the turn stands", errorx.KindInternal)
+	}
+	// Its chat was deleted with the turn in it.
+	if len(works) == 0 {
+		return "", EndedStopped, nil
+	}
+	w := works[0]
+	switch w.State {
+	case message.WorkDone:
+		return w.State, EndedDone, nil
+	case message.WorkStopped:
+		return w.State, EndedStopped, nil
+	case message.WorkFailed:
+		if w.StartedAt == nil {
+			return w.State, EndedNotBegun, nil
+		}
+		return w.State, EndedFailed, nil
+	}
+	return w.State, "", nil
+}
+
+// endOthers ends the runs of bot's turns but turn. The caller holds the
+// bot.
+func (s *service) endOthers(ctx context.Context, bot, turn string) error {
+	open, err := s.repository.Open(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range open {
+		if r.Bot != bot || r.Turn == turn {
+			continue
+		}
+		_, how, err := s.stands(ctx, r.Turn)
+		if err != nil {
+			return err
+		}
+		if how == "" {
+			continue
+		}
+		if err := s.end(ctx, r, how); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// end sends what the bot answered in r and tells garam how r ended. An
+// answer garam does not take under r goes with the bot's mail later. The
+// caller holds the bot.
+func (s *service) end(ctx context.Context, r Run, how Ending) error {
+	if r.ID == "" {
+		return s.drop(ctx, r)
+	}
+	ctx, cancel := context.WithTimeout(ctx, askWithin)
+	defer cancel()
+	if err := s.asked(r.Bot, s.registrations.Answer(WithID(ctx, r.ID), r.Bot)); err != nil && waits(err) {
+		return err
+	}
+	if err := s.asked(r.Bot, s.platform.EndRun(ctx, r, how)); err != nil && waits(err) {
+		return err
+	}
+	return s.drop(context.WithoutCancel(ctx), r)
+}

@@ -401,7 +401,7 @@ func main() {
 			parts.of(&daemonFollows{daemon}),
 			parts.of(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, appsHeld: appsHeld(linux), presence: reporter, errands: hub.Errands,
-				sweep: hub.SweepRequests}),
+				tellRuns: hub.TellRuns, sweep: hub.SweepRequests}),
 			parts.of(&repair{participants: hub.Participants}),
 			app.Bound(app.NewAutomationService(hub.Automations, automations)),
 			app.Bound(app.NewAutomationListService(hub)),

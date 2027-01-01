@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
+	"github.com/garamsh/garam/garam-desktop/internal/botrun"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/lib/errorx"
@@ -192,9 +193,10 @@ func (p RegisteredBots) SetLook(ctx context.Context, org, slug string, look part
 // org's slug for the actions scope names, which garam checks the route
 // against (garam-server ADR-0374 decision 8). The token is the
 // session's to ask for and keep (session.BotAPI), so the PC holds no
-// credential of the bot's own.
+// credential of the bot's own. It names the run that ctx names
+// (botrun.Of).
 func (p RegisteredBots) bot(ctx context.Context, org, slug string, scope ...string) (*platformsdk.ClientWithResponses, error) {
-	return p.Client.session.BotAPI(ctx, RegisteredBotGRN(org, slug), scope)
+	return p.Client.session.BotAPI(ctx, RegisteredBotGRN(org, slug), botrun.Of(ctx), scope)
 }
 
 // RegisteredBotGRN is the GRN garam holds the registered bot by.
@@ -261,6 +263,8 @@ func (p RegisteredBots) Reply(ctx context.Context, org, slug, mail, body string)
 	if resp.JSON201 == nil {
 		err := refusal(resp.HTTPResponse, resp.Body)
 		switch {
+		case namesNoOpenRun(err):
+			return err
 		case errorx.IsKind(err, errorx.KindPermissionDenied), errorx.IsKind(err, errorx.KindNotFound),
 			errorx.IsKind(err, errorx.KindFailedPrecondition):
 			return &registeredbot.ReplyRefused{Err: err}

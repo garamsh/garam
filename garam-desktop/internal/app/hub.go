@@ -76,6 +76,9 @@ type Hub struct {
 	Participants participant.Service
 	Permissions  permission.Service
 	Messages     message.Service
+	// TellRuns tells garam once how the runs of this PC's bots go on and
+	// which ended.
+	TellRuns func(ctx context.Context) error
 	// WakeBarrier says why a bot can neither wake nor be woken.
 	WakeBarrier WakeBarrier
 	// GitHubWaits ends bots' waits for GitHub while the app runs it.
@@ -350,8 +353,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		return "", nil
 	}
 	hereAlone := KeptHere(registrations.Standing, parts.Seats)
+	botRuns := &lateRuns{}
 	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
-		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone),
+		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone), message.WithRuns(botRuns),
 		// Only a bot of this PC that no organization registered and that
 		// runs isolated wakes and is woken (ADR-0450 decisions 6 and 8).
 		message.WithWaking(func(ctx context.Context, bot string) (bool, error) {
@@ -406,7 +410,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 				(*a).Purge()
 			}
 		},
-	}, platform2, orgHub, organizations, parts.Now, seatPC(pc))
+	}, platform2, orgHub, organizations, parts.Now, seatPC(pc), registeredbot.WithRuns(botRuns.InHand))
+	botRuns.make(db, platform2, registered, messages, parts.Now)
 	// A locked keyring can raise an unlock prompt or wait for one, so the
 	// cleanup runs beside the start and never holds it.
 	go func() {
@@ -493,10 +498,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if parts.Daemon != nil {
 		local = parts.Daemon
 	}
-	apps, broker := appsOf(platform2, registered, following, local, participants, parts.TokenServices, parts.PersonalRemovals)
+	apps, broker := appsOf(platform2, registered, following, local, participants, parts.TokenServices, parts.PersonalRemovals, botRuns.InHand)
 	ownKept := skill.NewService(skillsqlite.New(db), ownBots(participants, registeredBots{registered}.Registered), parts.Now)
 	offers := skillOffers{kept: ownKept, list: parts.PublicSkills, tongue: parts.Tongue}
 	toolOptions := []bottool.Option{
+		bottool.WithRuns(botRuns.In),
 		bottool.WithAutomations(automationTasks{messages: kept, automations: automations}),
 		bottool.WithApplications(applicationAsks{
 			messages: messages, organizations: organizations, registered: registeredBots{registered}, souls: soulsOf(parts.Daemon),
@@ -594,6 +600,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		participants, parts.Daemon, parts.Sleep, served...)
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
+		TellRuns:         botRuns.Pass,
 		taskRecords:      parts.TaskRecords,
 		tasksMoved:       parts.TasksMoved,
 		record:           kept,

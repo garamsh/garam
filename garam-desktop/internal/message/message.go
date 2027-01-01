@@ -479,6 +479,19 @@ const (
 	// ReasonOutOfMemory is a task that failed because it was stopped for
 	// memory.
 	ReasonOutOfMemory = "outOfMemory"
+	// ReasonOrganizationUnreached is a task of a bot of an organization
+	// that waits until garam is reached, which is told of its run before
+	// it begins. The hub names it, as it does the three that follow.
+	ReasonOrganizationUnreached = "organizationUnreached"
+	// ReasonOrganizationSignedOut is such a task that waits until the
+	// person signs in to garam.
+	ReasonOrganizationSignedOut = "organizationSignedOut"
+	// ReasonOrganizationRefused is such a task that was given to nobody,
+	// as garam did not let it begin.
+	ReasonOrganizationRefused = "organizationRefused"
+	// ReasonOrganizationStopped is such a task that was given to nobody,
+	// as it was stopped at garam before it began.
+	ReasonOrganizationStopped = "organizationStopped"
 )
 
 // EventKind says what happened in a conversation besides a message.

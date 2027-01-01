@@ -55,6 +55,23 @@ func (s *service) carry(ctx context.Context, r Registration) error {
 	if err := s.receive(ctx, r, from); err != nil {
 		return err
 	}
+	ctx, err = s.inHand(ctx, r.Bot)
+	if err != nil {
+		return err
+	}
+	return s.reply(ctx, r, from)
+}
+
+// Answer implements Service.
+func (s *service) Answer(ctx context.Context, bot string) error {
+	r, ok, err := s.Active(ctx, bot)
+	if err != nil || !ok || r.Paused != "" {
+		return err
+	}
+	from, err := s.hub.Correspondent(ctx, r.Organization)
+	if err != nil {
+		return err
+	}
 	return s.reply(ctx, r, from)
 }
 
@@ -168,6 +185,8 @@ func (e *ReplyRefused) told(message string) string {
 // mail of the bot that answers none of the organization's crosses
 // nowhere: the organization's mail is answered, not started.
 func (s *service) reply(ctx context.Context, r Registration, from string) error {
+	s.replying.Lock()
+	defer s.replying.Unlock()
 	sent, err := s.hub.Replies(ctx, from)
 	if err != nil {
 		return err

@@ -288,7 +288,7 @@ func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all 
 // Given implements message.Repository.
 func (r *Repository) Given(ctx context.Context, id string) error {
 	err := r.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, "UPDATE tasks SET state = 'given' WHERE message = ? AND state = 'pending'", id); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE tasks SET state = 'given', reason = '' WHERE message = ? AND state = 'pending'", id); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, "UPDATE wake_events SET given = 1 WHERE wake = ?", id)
@@ -318,7 +318,7 @@ func (r *Repository) Started(ctx context.Context, id string, at time.Time) error
 
 // Reason implements message.Repository.
 func (r *Repository) Reason(ctx context.Context, id, reason string) error {
-	if _, err := r.db.ExecContext(ctx, "UPDATE tasks SET reason = ? WHERE message = ? AND state = 'given'", reason, id); err != nil {
+	if _, err := r.db.ExecContext(ctx, "UPDATE tasks SET reason = ? WHERE message = ? AND state IN ('pending', 'given')", reason, id); err != nil {
 		return fmt.Errorf("record why the task waits: %w", err)
 	}
 	return nil

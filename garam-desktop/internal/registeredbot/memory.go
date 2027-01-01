@@ -167,6 +167,10 @@ type bringing struct {
 // left to try until the app starts again. garam lists so many pages
 // under one, so it reads again while pages still leave.
 func (s *service) bringMemory(ctx context.Context, r Registration) (bool, error) {
+	ctx, err := s.inHand(ctx, r.Bot)
+	if err != nil {
+		return false, err
+	}
 	recorded, err := s.repository.MovedMemory(ctx, r.ID)
 	if err != nil {
 		return false, err

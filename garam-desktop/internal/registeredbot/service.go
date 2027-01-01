@@ -83,6 +83,9 @@ type Service interface {
 	// Remote answers the id the organization knows message by, mail that
 	// was brought to bot. It is ErrUnknown of any other.
 	Remote(ctx context.Context, bot, message string) (string, error)
+	// Answer sends the organization what bot answered to its mail. It
+	// does nothing for a bot this PC does not carry for.
+	Answer(ctx context.Context, bot string) error
 	// Present is the heartbeat: it says to each organization that each
 	// active registered bot is online while this PC runs it, so the organization's People shows the bot's
 	// dot (ADR-0279). Nothing says offline when the PC closes: a report
@@ -151,19 +154,38 @@ type service struct {
 	// atGaram holds each bot some of whose memory garam still keeps, as
 	// the last walk of it found.
 	atGaram sync.Map
+	// replying is held while answers go to the organization, as each is
+	// kept as told only after it went.
+	replying sync.Mutex
+	// inHand is WithRuns's.
+	inHand func(ctx context.Context, bot string) (context.Context, error)
+}
+
+// Option sets what a service is given beyond NewService's arguments.
+type Option func(*service)
+
+// WithRuns has what is asked of garam as a bot named with the run the
+// bot is at, where it is at one: inHand answers ctx naming it.
+func WithRuns(inHand func(ctx context.Context, bot string) (context.Context, error)) Option {
+	return func(s *service) { s.inHand = inHand }
 }
 
 // NewService returns the Service over its parts, which tells the time
 // by now.
 func NewService(
 	repository Repository, platform Platform, hub Hub, organizations Organizations,
-	now func() time.Time, pc PC,
+	now func() time.Time, pc PC, opts ...Option,
 ) Service {
-	return &service{
+	s := &service{
 		repository: repository, platform: platform, hub: hub,
 		organizations: organizations, now: now, pc: pc,
 		turn: make(chan struct{}, 1), brought: map[string]bool{}, unwritten: map[string]int{},
+		inHand: func(ctx context.Context, _ string) (context.Context, error) { return ctx, nil },
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 func validOffer(o Offer) (Offer, error) {

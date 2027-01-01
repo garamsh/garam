@@ -86,6 +86,8 @@ type Sender struct {
 	Bot  bool   `json:"bot"`
 	// Standing is `in_org`, `out_of_org` or `unknown`.
 	Standing string `json:"standing"`
+	// Deleted says a person who deleted their account, who has no name.
+	Deleted bool `json:"deleted,omitempty"`
 }
 
 // What of this PC's waits for the owner, as Subject.Source names it.

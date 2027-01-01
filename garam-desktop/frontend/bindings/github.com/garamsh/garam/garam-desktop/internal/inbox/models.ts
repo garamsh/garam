@@ -149,6 +149,11 @@ export interface Sender {
      * Standing is `in_org`, `out_of_org` or `unknown`.
      */
     "standing": string;
+
+    /**
+     * Deleted says a person who deleted their account, who has no name.
+     */
+    "deleted"?: boolean;
 }
 
 /**

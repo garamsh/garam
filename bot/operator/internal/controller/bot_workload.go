@@ -13,6 +13,7 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/yaml"
 
+	"github.com/garamsh/garam/bot/operator/internal/enginechange"
 	"github.com/garamsh/garam/bot/operator/internal/workload"
 )
 
@@ -151,6 +152,11 @@ func (r *BotReconciler) applyStatefulSet(bot *botv1.Bot, set *appsv1.StatefulSet
 	template := &set.Spec.Template
 	template.Labels = labels
 	metav1.SetMetaDataAnnotation(&template.ObjectMeta, annotationBotDigest, digest)
+	if r.Bodies != nil {
+		metav1.SetMetaDataAnnotation(&template.ObjectMeta, enginechange.AnnotationEngine, bot.Spec.Agent.Harness)
+	} else {
+		delete(template.Annotations, enginechange.AnnotationEngine)
+	}
 	spec := &template.Spec
 	spec.ServiceAccountName = bot.Name
 	spec.AutomountServiceAccountToken = ptr.To(false)
@@ -161,7 +167,7 @@ func (r *BotReconciler) applyStatefulSet(bot *botv1.Bot, set *appsv1.StatefulSet
 			DefaultMode:          ptr.To[int32](botFileMode),
 		}}},
 	}
-	args := []string{"run", "--bot-file", path.Join(botFileDir, botFileName)}
+	args := []string{"run", "--bot-file", path.Join(botFileDir, r.botFileNameOf(bot.Spec.Agent.Harness))}
 	mounts := []corev1.VolumeMount{{Name: botFileVolume, MountPath: botFileDir, ReadOnly: true}}
 	if connector {
 		spec.Volumes = append(spec.Volumes, r.connectorVolumes(bot, controller != nil)...)

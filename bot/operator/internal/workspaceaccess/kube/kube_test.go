@@ -126,6 +126,14 @@ func TestPods_ReadsTheRunningContainerAndTheBotControllingTheStatefulSet(t *test
 	}
 }
 
+func TestPods_ReadsTheEngineTheManagerWroteOnThePod(t *testing.T) {
+	pod := botPod()
+	pod.Annotations = map[string]string{"bot.garam.sh/engine": "adam"}
+	read, _, err := kube.Pods{Kube: kubefake.NewClientset(pod, botSet())}.Pod(context.Background(), team, "mira-0")
+	require.NoError(t, err)
+	assert.Equal(t, "adam", read.Engine)
+}
+
 func TestPods_AnswersAPodThatDoesNotExistAsAbsent(t *testing.T) {
 	pods := kube.Pods{Kube: kubefake.NewClientset(botPod(), botSet())}
 

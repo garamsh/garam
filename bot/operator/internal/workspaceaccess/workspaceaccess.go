@@ -27,6 +27,8 @@ type Declared struct {
 	// left as it is (garam ADR 0442 decision 14).
 	NotFromGaram bool
 	Harness      string
+	// EngineWord is whether the word that its engine may change stands on it (bot ADR 0153 decision 14).
+	EngineWord bool
 	// Role is the Bot's role, in a few words (interface 1 DEF-1).
 	Role string
 	// Accounts are the place's accounts its harness may use, in order (interface 1 ACCT-1): at a
@@ -70,6 +72,8 @@ type Pod struct {
 	ServiceAccount string
 	// BotUID is the UID of the Bot whose StatefulSet controls the Pod, and empty where no Bot's does.
 	BotUID string
+	// Engine is the engine the Pod's process runs on, and empty where its manager wrote none (bot ADR 0153).
+	Engine string
 	// Container is the containerID of the Pod's runtime container while that container runs, and
 	// empty otherwise: a Pod whose runtime container does not run is no running instance (CRED-2).
 	Container string

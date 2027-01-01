@@ -122,7 +122,7 @@ type pluginBot struct {
 // left for the next pass (PLUG-1, PLUG-2).
 func (s *service) syncPlugins(ctx context.Context) {
 	bots := map[string]*pluginBot{}
-	for _, provider := range slices.Sorted(maps.Keys(s.cfg.Places)) {
+	for _, provider := range s.providers() {
 		place := s.cfg.Places[provider].forPass()
 		host := place.plugins()
 		if host == nil {

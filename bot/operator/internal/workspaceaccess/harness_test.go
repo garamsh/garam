@@ -28,6 +28,7 @@ import (
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
+	"github.com/garamsh/garam/bot/operator/internal/enginechange"
 	"github.com/garamsh/garam/bot/operator/internal/keypins"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
@@ -407,6 +408,8 @@ type options struct {
 	controllers workspaceaccess.ControllerIssuer
 	// boxes keeps the place's tokens out of its workspaces.
 	boxes workspaceaccess.Boxes
+	// engines, where set, turns bodies on: bodyPlace is beside the harness's own, over the same workspaces.
+	engines workspaceaccess.EngineChange
 	// noToolIssuer gives the place no tool issuer.
 	noToolIssuer bool
 	// placeAudiences are the audiences of the place's other services.
@@ -482,6 +485,15 @@ func newHarness(t *testing.T, o options) *harness {
 		other.Provider = o.beside
 		places[otherPlace] = other
 	}
+	var engines *workspaceaccess.Engines
+	pluginsEvery := time.Duration(0)
+	if o.engines != nil {
+		body := place
+		body.Boxes = &boxes{}
+		places[bodyPlace] = body
+		engines = &workspaceaccess.Engines{Change: o.engines, Bodies: bodyPlace, Computers: podProvider}
+		pluginsEvery = 20 * time.Millisecond
+	}
 	if o.madeAt != "" {
 		madeAt = o.madeAt
 	}
@@ -500,9 +512,9 @@ func newHarness(t *testing.T, o options) *harness {
 		Namespaces: []string{watched}, Origins: []string{h.server.URL},
 		Keys: h.api, Pods: h.api, Bots: h.namespaces, LiveBots: h.namespaces, Pins: o.pins,
 		Hosts: o.hosts, AvailabilityEvery: 20 * time.Millisecond,
-		Places: places, Provider: madeAt, DefaultResources: defaults,
+		Places: places, Provider: madeAt, DefaultResources: defaults, Engines: engines, PluginsEvery: pluginsEvery,
 		PlaceAudiences: o.placeAudiences, Principal: principal,
-		Images:   map[string]string{harnessName: image},
+		Images:   map[string]string{harnessName: image, enginechange.Body: image},
 		MaxDials: o.maxDials, BindingFresh: o.bindingFresh, Recheck: 20 * time.Millisecond, DialTimeout: o.dialTimeout,
 		Now: func() time.Time { return time.Now().Add(time.Duration(h.offset.Load())) },
 		Log: slog.New(slog.NewJSONHandler(h.log, &slog.HandlerOptions{Level: slog.LevelDebug})),

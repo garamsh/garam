@@ -4,14 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"net/http"
-	"slices"
 	"strings"
 
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/operator/internal/enginechange"
 )
 
 // target is the workspace a caller's attachment names, and where it is made.
@@ -35,11 +34,25 @@ func (s *service) targetOf(ctx context.Context, c caller) (target, error) {
 		return target{}, fmt.Errorf("%w: %s", errUnsupported, attachment.Unsupported)
 	}
 	name := workspaceName(s.cfg.Release, c.bot, c.declared.UID, c.attachment)
-	provider, err := s.providerOf(ctx, name)
+	provider, err := s.placeOf(ctx, c, name)
 	if err != nil {
 		return target{}, err
 	}
-	return target{name: name, provider: provider, place: s.cfg.Places[provider], asked: attachment.Resources}, nil
+	t := target{name: name, provider: provider, place: s.cfg.Places[provider], asked: attachment.Resources}
+	if s.cfg.Engines.keeps(provider) {
+		if err := s.cfg.Engines.Change.Called(ctx, engineCall(c, t)); err != nil {
+			return target{}, fmt.Errorf("take note of the Bot's process: %w", err)
+		}
+	}
+	return t, nil
+}
+
+// placeOf is the provider of the caller's workspace name: the bodies' for one that runs on a body.
+func (s *service) placeOf(ctx context.Context, c caller, name workspace.Name) (string, error) {
+	if s.cfg.Engines != nil && c.declared.Harness == enginechange.Body {
+		return s.cfg.Engines.Bodies, nil
+	}
+	return s.providerOf(ctx, name)
 }
 
 // providerOf is the provider the workspace name is at: the installation's, and where that holds none,
@@ -50,7 +63,7 @@ func (s *service) providerOf(ctx context.Context, name workspace.Name) (string, 
 		return s.cfg.Provider, nil
 	}
 	providers := []string{s.cfg.Provider}
-	for _, provider := range slices.Sorted(maps.Keys(s.cfg.Places)) {
+	for _, provider := range s.providers() {
 		if provider != s.cfg.Provider {
 			providers = append(providers, provider)
 		}
@@ -222,9 +235,15 @@ func (s *service) writeWorkspace(w http.ResponseWriter, r *http.Request, c calle
 	if err != nil {
 		return err // with ErrToolsNotKnown, 503 waiting_for_gateway with Retry-After, as TOK-1 answers it
 	}
+	if err := s.withWay(held); err != nil {
+		return err
+	}
 	trust := ""
 	if t.place.Tools != nil && len(held) > 0 {
 		if trust, err = toolTrust(r.Context(), t.place.Tools); err != nil {
+			if s.cfg.Engines != nil {
+				return waitFor(err.Error())
+			}
 			// A Bot that declares no tool is answered the place's own alone, which it goes without rather
 			// than without its workspace.
 			if len(c.declared.Tools) > 0 {

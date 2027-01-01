@@ -36,6 +36,9 @@ func (s *service) tokens(w http.ResponseWriter, r *http.Request, c caller) error
 	if err != nil {
 		return err
 	}
+	if err := s.withWay(tools); err != nil {
+		return err
+	}
 	if err := s.checkSubjects(ctx, c, tools, request.Subjects); err != nil {
 		return err
 	}

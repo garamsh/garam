@@ -75,6 +75,10 @@ type BotReconciler struct {
 	// off. Where it is set, every claimed Bot is reconciled again each toolRefresh.
 	Tools *Tools
 
+	// Bodies reads the API server and no cache, and is nil where bodies are off (bot ADR 0153). Where it is set,
+	// each Bot's Pod names its engine, and a change of engine to or from the body waits for the connector's word.
+	Bodies client.Reader
+
 	// unclaimed holds each Bot already logged as standing in a namespace not claimed for Release, so
 	// it is logged once while that lasts.
 	unclaimed sync.Map
@@ -141,13 +145,18 @@ func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (result
 		return ctrl.Result{}, nil
 	}
 	r.unclaimed.Delete(bot.UID)
+	// ran is what its process is to run, and its generation what the Bot's status is of (STA-1).
+	ran, err := r.asRun(ctx, bot)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
 	switch whose, err := r.whose(ctx, bot); {
 	case err != nil:
 		return ctrl.Result{}, err
 	case whose == notGarams:
 		return ctrl.Result{}, r.standDown(ctx, bot)
 	case whose == notKnown:
-		setBotCondition(bot, metav1.ConditionFalse, reasonWaitingForTrust, "The connector has published no cluster "+
+		setBotCondition(bot, ran.Generation, metav1.ConditionFalse, reasonWaitingForTrust, "The connector has published no cluster "+
 			"record in "+r.TrustNamespace+"/"+r.TrustConfigMap+" yet.")
 		return r.refresh(), r.writeBotStatus(ctx, bot)
 	}
@@ -173,7 +182,7 @@ func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (result
 			return ctrl.Result{}, fmt.Errorf("read the connector's trust bundle: %w", err)
 		}
 		if bundle = trust.Data[r.TrustKey]; bundle == "" {
-			setBotCondition(bot, metav1.ConditionFalse, reasonWaitingForTrust,
+			setBotCondition(bot, ran.Generation, metav1.ConditionFalse, reasonWaitingForTrust,
 				"The connector has published no trust bundle in "+r.TrustNamespace+"/"+r.TrustConfigMap+" yet.")
 			return r.refresh(), r.writeBotStatus(ctx, bot)
 		}
@@ -186,12 +195,12 @@ func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (result
 			return ctrl.Result{}, err
 		}
 		if controller == nil {
-			setBotCondition(bot, metav1.ConditionFalse, reasonWaitingForTrust, "The release has published no trust of the "+
-				"controller binding "+binding.Name+" in "+r.TrustNamespace+"/"+binding.Trust.ConfigMap+" yet.")
+			setBotCondition(bot, ran.Generation, metav1.ConditionFalse, reasonWaitingForTrust, "The release has published no trust of "+
+				"the controller binding "+binding.Name+" in "+r.TrustNamespace+"/"+binding.Trust.ConfigMap+" yet.")
 			return r.refresh(), r.writeBotStatus(ctx, bot)
 		}
 	}
-	set, err := r.reconcileObjects(ctx, bot, bundle, controller, subjects)
+	set, err := r.reconcileObjects(ctx, bot, ran, bundle, controller, subjects)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -206,7 +215,7 @@ func (r *BotReconciler) Reconcile(ctx context.Context, req ctrl.Request) (result
 	} else if !metav1.IsControlledBy(pod, set) {
 		pod = nil
 	}
-	setRunning(bot, pod, set.Spec.Template.Annotations[annotationBotDigest])
+	setRunning(bot, ran.Generation, pod, set.Spec.Template.Annotations[annotationBotDigest])
 	return r.refresh(), r.writeBotStatus(ctx, bot)
 }
 
@@ -264,16 +273,16 @@ func (r *BotReconciler) claimed(ctx context.Context, namespace string) (bool, st
 }
 
 // reconcileObjects creates or brings back each object the Bot runs on, every one controlled by the Bot,
-// and answers the StatefulSet as the API server now holds it. bundle is the connector's trust bundle,
+// and answers the StatefulSet as the API server now holds it. ran is the Bot as its process runs it. bundle is the connector's trust bundle,
 // and empty where the manager has no connector, so the Bot gets no trust copy. controller, where it is
 // given, gives the Bot interface 6's credential too and its controller binding, in the Bot file's
 // ConfigMap with the binding's trust in the trust copy, and subjects its federated tools' subjects.
-func (r *BotReconciler) reconcileObjects(ctx context.Context, bot *botv1.Bot, bundle string,
+func (r *BotReconciler) reconcileObjects(ctx context.Context, bot, ran *botv1.Bot, bundle string,
 	controller *botController, subjects []toolSubject,
 ) (
 	*appsv1.StatefulSet, error,
 ) {
-	file, err := botFile(bot)
+	file, err := botFile(ran)
 	if err != nil {
 		return nil, fmt.Errorf("render the Bot file: %w", err)
 	}
@@ -281,7 +290,7 @@ func (r *BotReconciler) reconcileObjects(ctx context.Context, bot *botv1.Bot, bu
 	if controller != nil {
 		binding = controller.file
 	}
-	digest, err := botDigest(bot, binding)
+	digest, err := botDigest(ran, binding)
 	if err != nil {
 		return nil, fmt.Errorf("digest the Bot's files: %w", err)
 	}
@@ -298,7 +307,16 @@ func (r *BotReconciler) reconcileObjects(ctx context.Context, bot *botv1.Bot, bu
 		{account, func() { applyServiceAccount(bot, account) }},
 		{botConfig, func() {
 			botConfig.Labels = botLabels(bot)
-			botConfig.Data = map[string]string{botFileName: string(file)}
+			held := botConfig.Data
+			botConfig.Data = map[string]string{r.botFileNameOf(ran.Spec.Agent.Harness): string(file)}
+			if r.Bodies != nil {
+				// The Pod before may run until the next one replaces it, on the other engine's file.
+				for _, name := range []string{botFileName, bodyBotFileName} {
+					if was, ok := held[name]; ok && botConfig.Data[name] == "" {
+						botConfig.Data[name] = was
+					}
+				}
+			}
 			if controller != nil {
 				botConfig.Data[bindingFileName] = string(controller.file)
 			}
@@ -313,7 +331,7 @@ func (r *BotReconciler) reconcileObjects(ctx context.Context, bot *botv1.Bot, bu
 			}
 		}})
 	}
-	objects = append(objects, owned{set, func() { r.applyStatefulSet(bot, set, bundle != "", controller, subjects, digest) }})
+	objects = append(objects, owned{set, func() { r.applyStatefulSet(ran, set, bundle != "", controller, subjects, digest) }})
 	for _, object := range objects {
 		operation, err := controllerutil.CreateOrUpdate(ctx, r.Client, object.object, func() error {
 			object.apply()

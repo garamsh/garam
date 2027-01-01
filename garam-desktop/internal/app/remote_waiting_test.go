@@ -152,7 +152,7 @@ func TestRemoteHub_ListsACardOnceAndWhereTheInboxDoes(t *testing.T) {
 
 	require.Len(t, all, 1)
 	assert.Equal(t, remote.Waiting{
-		Key: "card:send", Kind: string(card.KindSend), Bot: "mira", Also: []string{"noah"}, InChat: true,
+		Key: "card:send", Kind: string(card.KindSend), Bot: "mira", Also: []string{"noah"}, Chat: "mira",
 		Title: "July", Text: "the report",
 		Buttons: []format.Button{{Const: "allow_once", Title: "Allow"}},
 		Facts:   []format.Fact{{Name: card.FactName, Value: "noah"}}, Made: []remote.Made{{Bot: "mira"}},
@@ -203,7 +203,7 @@ func TestRemoteHub_TellsWhomWhatWaitsIsTo(t *testing.T) {
 	require.Len(t, all, 5)
 	for key, one := range all {
 		assert.Contains(t, one.Also, "noah", key)
-		assert.False(t, one.InChat, key)
+		assert.Empty(t, one.Chat, key)
 	}
 	assert.Equal(t, []format.Fact{{Name: card.FactName, Value: "noah"}}, all["message:M"].Facts)
 	assert.Empty(t, all["held-comment:C"].Facts, "one without a name here is not named in part")

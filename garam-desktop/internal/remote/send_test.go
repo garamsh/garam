@@ -26,7 +26,7 @@ func (h *hub) holds(bot, key string) {
 	h.say(bot, "turn of "+key, "do it", true)
 	h.set(func() {
 		h.cards = append(h.cards, remote.Waiting{
-			Key: key, Kind: "send", Bot: bot, InChat: true, Turn: "turn of " + key, Text: "Text of " + key,
+			Key: key, Kind: "send", Bot: bot, Chat: bot, Turn: "turn of " + key, Text: "Text of " + key,
 			Facts: []format.Fact{{Name: "name", Value: "Noah"}, {Name: "scope", Value: "all of them"}, {Name: "subject", Value: "About " + key}},
 			Also:  []string{"noah"},
 			Buttons: []format.Button{

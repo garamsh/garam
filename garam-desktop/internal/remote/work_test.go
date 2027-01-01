@@ -72,6 +72,9 @@ func (h *hub) LastChange(context.Context) (int64, error) {
 func (h *hub) work(w remote.Work) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if w.Chat == "" {
+		w.Chat = w.Bot
+	}
 	h.works = append(slices.DeleteFunc(h.works, func(o remote.Work) bool { return o.Message == w.Message }), w)
 	h.turns++
 	if w.InHand() {

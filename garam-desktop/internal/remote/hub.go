@@ -29,9 +29,11 @@ var (
 // Bot is a bot of this PC, as the devices are told of it.
 type Bot struct {
 	ID, Name, Look string
-	// State is offline or online, and Work the message that has it at work
-	// in the owner's chat, empty for none.
-	State, Work string
+	// State is offline or online.
+	State string
+	// Works are the messages that have it at work in the owner's chats,
+	// none while it does none of those.
+	Works []ChatMessage
 	// Space is the space the bot is shown under, nil where that is not
 	// known.
 	Space *format.Space
@@ -43,9 +45,22 @@ type Bot struct {
 	Since time.Time
 }
 
+// ChatRef is one of the owner's chats with a bot, by the hub's IDs.
+type ChatRef struct {
+	ID, Bot string
+}
+
+// ChatMessage is a message of one of the owner's chats.
+type ChatMessage struct {
+	Chat, Message string
+}
+
 // Shown is which bots may be told of now.
 type Shown struct {
 	Bots []Bot
+	// Chats are the chats of the bots of Bots, also those nothing was said
+	// in, a bot's first one before its others.
+	Chats []ChatRef
 	// All are the IDs of every bot of the PC, those among them that no
 	// device may know of.
 	All []string
@@ -74,9 +89,11 @@ type Message struct {
 	State string
 }
 
-// Conversation is the owner's chat with a bot.
+// Conversation is one of the owner's chats with a bot, one that something
+// was said in.
 type Conversation struct {
-	Bot      string
+	Chat, Bot string
+	// Name is the chat's own, empty for one that is called by its bot.
 	Name     string
 	Archived bool
 	// Unread are the messages the owner has not read.
@@ -104,11 +121,11 @@ type Waiting struct {
 	// Also are the others it is to, so that it is told of only where each
 	// of them may be.
 	Also []string
-	// InChat says that it was asked in the owner's chat with Bot, and
-	// Turn is the message there whose turn asked it, empty for none. It is
-	// told of only where that message is.
-	InChat bool
-	Turn   string
+	// Chat is the owner's chat with Bot that it was asked in, empty for
+	// none, and Turn the message there whose turn asked it, empty for
+	// none. It is told of only where that message is.
+	Chat string
+	Turn string
 	// Under is the message of that chat which this PC shows it under,
 	// empty while it shows it nowhere there.
 	Under       string
@@ -155,12 +172,13 @@ const (
 
 // Work is one work of a bot, done for a message of a chat.
 type Work struct {
-	// Message is the ID of that message.
-	Message, Bot, Name string
-	Done, Total        *int
-	State              string
-	StartedAt, EndedAt time.Time
-	Steps              int
+	// Message is the ID of that message, and Chat the owner's chat it is
+	// of, empty where it is of none.
+	Message, Chat, Bot, Name string
+	Done, Total              *int
+	State                    string
+	StartedAt, EndedAt       time.Time
+	Steps                    int
 }
 
 // InHand says whether the work has not ended.
@@ -186,11 +204,11 @@ var (
 	ErrStopHere = errorx.New(errorx.KindPermissionDenied, "the work is not stopped from a device")
 )
 
-// Words are the owner's, to be put into their chat with a bot.
+// Words are the owner's, to be put into one of their chats with a bot.
 type Words struct {
 	// Message is the ID that the hub's message takes. Written twice, they
 	// are there once.
-	Message, Bot, Text, RepliesTo string
+	Message, Chat, Bot, Text, RepliesTo string
 }
 
 // Hub is the owner's chats with the bots of this PC. Only a served
@@ -202,9 +220,9 @@ type Hub interface {
 	Shown(ctx context.Context) (Shown, error)
 	// Waiting is all that waits for the owner, the oldest first.
 	Waiting(ctx context.Context) ([]Waiting, error)
-	// Cards are those of the owner's chat with a bot, the ones that wait
-	// no more among them.
-	Cards(ctx context.Context, bot string) ([]Waiting, error)
+	// Cards are those of one of the owner's chats, the ones that wait no
+	// more among them.
+	Cards(ctx context.Context, chat string) ([]Waiting, error)
 	// Answer answers a card with what is kept of it here. The bot goes on
 	// as from this PC's own screen, by a turn that began away from it. It
 	// is ErrCardChanged where the card is not as the press names it.
@@ -212,13 +230,14 @@ type Hub interface {
 	Conversations(ctx context.Context) ([]Conversation, error)
 	// Changes are changes of a chat's messages after a number, lowest
 	// first. They reach through a number, after which there are more.
-	Changes(ctx context.Context, bot string, after int64, limit int) (changes []MessageChange, through int64, more bool, err error)
+	Changes(ctx context.Context, chat string, after int64, limit int) (changes []MessageChange, through int64, more bool, err error)
 	// Messages are those of ids that the chat has.
-	Messages(ctx context.Context, bot string, ids []string) ([]Message, error)
-	// Write puts the owner's own words into the chat. They wake the bot.
+	Messages(ctx context.Context, chat string, ids []string) ([]Message, error)
+	// Write puts the owner's own words into the chat they name, and into no
+	// other. They wake the bot.
 	Write(ctx context.Context, words Words) error
 	// MarkRead marks read what the bot said up to a place.
-	MarkRead(ctx context.Context, bot string, place int64) error
+	MarkRead(ctx context.Context, chat string, place int64) error
 	// Chains are those of messages that began a chain of which the hub
 	// still has a message.
 	Chains(ctx context.Context, messages []string) ([]string, error)
@@ -241,6 +260,7 @@ type Hub interface {
 type served struct {
 	hub   Hub
 	bots  []Bot
+	chats []ChatRef
 	names Names
 	at    int64
 	// hidden are the bots of the PC that no device may know of, and unsaid
@@ -249,8 +269,8 @@ type served struct {
 	unsaid []string
 }
 
-// Names are the random IDs the devices know the bots and their chats by,
-// and the spans of each bot, the first first.
+// Names are the random IDs the devices know the bots and the chats by,
+// each by the hub's ID, and the spans of each bot, the first first.
 type Names struct {
 	Bot, Chat map[string]string
 	Spans     map[string][]Span
@@ -288,17 +308,28 @@ func (s *service) serve(ctx context.Context, d device) (served, error) {
 			}
 		}
 	}
-	return served{hub: s.hub, bots: shown.Bots, names: names, at: now, hidden: hidden, unsaid: unsaid}, nil
+	return served{hub: s.hub, bots: shown.Bots, chats: shown.Chats, names: names, at: now, hidden: hidden, unsaid: unsaid}, nil
 }
 
-// bot is the bot that a device names by its ID or its chat's.
-func (v served) bot(bot, chat string) (string, error) {
-	for _, one := range v.bots {
-		if bot != "" && v.names.Bot[one.ID] == bot || chat != "" && v.names.Chat[one.ID] == chat {
-			return one.ID, nil
+// addressed is the chat that a device names by its ID, by its bot's, which
+// means the bot's first, or by both, which then have to belong together.
+func (v served) addressed(bot, chat string) (ChatRef, error) {
+	for _, one := range v.chats {
+		if (bot != "" || chat != "") && v.has(one.Bot) == nil &&
+			(bot == "" || v.names.Bot[one.Bot] == bot) && (chat == "" || v.names.Chat[one.ID] == chat) {
+			return one, nil
 		}
 	}
-	return "", ErrNoBot
+	return ChatRef{}, ErrNoBot
+}
+
+// chat is a chat that the devices may know of, by the hub's ID.
+func (v served) chat(id string) (ChatRef, error) {
+	at := slices.IndexFunc(v.chats, func(c ChatRef) bool { return c.ID == id })
+	if at < 0 || v.has(v.chats[at].Bot) != nil {
+		return ChatRef{}, ErrNoBot
+	}
+	return v.chats[at], nil
 }
 
 func (v served) has(bot string) error {
@@ -315,7 +346,8 @@ func (v served) conversations(ctx context.Context) ([]Conversation, error) {
 	}
 	var shown []Conversation
 	for _, one := range all {
-		if v.has(one.Bot) == nil {
+		// One made since the chats were named is told of at the next look.
+		if _, named := v.names.Chat[one.Chat]; named && v.has(one.Bot) == nil {
 			shown = append(shown, one)
 		}
 	}
@@ -324,11 +356,11 @@ func (v served) conversations(ctx context.Context) ([]Conversation, error) {
 
 // changes are the hub's, with one line for all that stays on this PC of
 // the same time. They end before what is newer than the look at the bots.
-func (v served) changes(ctx context.Context, bot string, after int64, limit int) ([]MessageChange, int64, bool, error) {
-	if err := v.has(bot); err != nil {
+func (v served) changes(ctx context.Context, of ChatRef, after int64, limit int) ([]MessageChange, int64, bool, error) {
+	if err := v.has(of.Bot); err != nil {
 		return nil, 0, false, err
 	}
-	all, through, more, err := v.hub.Changes(ctx, bot, after, limit)
+	all, through, more, err := v.hub.Changes(ctx, of.ID, after, limit)
 	if err != nil {
 		return nil, 0, false, err
 	}
@@ -340,7 +372,7 @@ func (v served) changes(ctx context.Context, bot string, after int64, limit int)
 			after = one.Number
 			continue
 		}
-		is, line := stands(v.names.Spans[bot], one.Place, one.At, v.at)
+		is, line := stands(v.names.Spans[of.Bot], one.Place, one.At, v.at)
 		switch {
 		case is == standsLater:
 			return told, after, false, nil
@@ -355,11 +387,11 @@ func (v served) changes(ctx context.Context, bot string, after int64, limit int)
 	return told, through, more, nil
 }
 
-func (v served) messages(ctx context.Context, bot string, ids []string) (map[string]Message, error) {
-	if err := v.has(bot); err != nil {
+func (v served) messages(ctx context.Context, of ChatRef, ids []string) (map[string]Message, error) {
+	if err := v.has(of.Bot); err != nil {
 		return nil, err
 	}
-	all, err := v.hub.Messages(ctx, bot, ids)
+	all, err := v.hub.Messages(ctx, of.ID, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -384,11 +416,11 @@ func (v served) answer(ctx context.Context, press Press) error {
 	return v.hub.Answer(ctx, press)
 }
 
-func (v served) markRead(ctx context.Context, bot string, place int64) error {
-	if err := v.has(bot); err != nil {
+func (v served) markRead(ctx context.Context, of ChatRef, place int64) error {
+	if err := v.has(of.Bot); err != nil {
 		return err
 	}
-	return v.hub.MarkRead(ctx, bot, place)
+	return v.hub.MarkRead(ctx, of.ID, place)
 }
 
 // daemonWait bounds what is asked of the bots' daemon for a device, since
@@ -463,8 +495,8 @@ func (v served) stopWork(ctx context.Context, bot, message string) error {
 
 // pressed says whether a card of some chat already took press.
 func (v served) pressed(ctx context.Context, press string) (bool, error) {
-	for _, bot := range v.bots {
-		all, err := v.hub.Cards(ctx, bot.ID)
+	for _, chat := range v.chats {
+		all, err := v.hub.Cards(ctx, chat.ID)
 		if err != nil {
 			return false, err
 		}

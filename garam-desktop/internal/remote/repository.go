@@ -140,27 +140,27 @@ type WordStore interface {
 	// SaidIn are the words from other devices that messages are.
 	SaidIn(ctx context.Context, messages []string) (map[string]Said, error)
 
-	// Name gives each bot of shown and its chat a random ID, once, and has
-	// its spans reach to now. The IDs and the spans of every other bot are
-	// dropped, are to be deleted on each device that was told of it, and
-	// its words that wait are undelivered. withdrawn says that there were
-	// any.
+	// Name gives each bot and each chat of shown a random ID, once, and has
+	// the bots' spans reach to now. The IDs of every other bot and chat,
+	// and the spans of every other bot, are dropped, are to be deleted on
+	// each device that was told of them, and their words that wait are
+	// undelivered. withdrawn says that there were any.
 	Name(ctx context.Context, shown Shown, now int64) (names Names, withdrawn bool, err error)
 
 	// Chat is how far a device was told of a chat, which is counted from
 	// then on.
-	Chat(ctx context.Context, folder string, to format.Hash, bot string) (Told, error)
+	Chat(ctx context.Context, folder string, to format.Hash, chat string) (Told, error)
 	// Number gives changes the device's own numbers and places. through
 	// is the hub's number they reach to.
-	Number(ctx context.Context, folder string, to format.Hash, bot string, changes []MessageChange, through int64) error
+	Number(ctx context.Context, folder string, to format.Hash, chat string, changes []MessageChange, through int64) error
 	// ToldOf are those of messages that a device was told of.
-	ToldOf(ctx context.Context, folder string, to format.Hash, bot string, messages []string) (map[string]bool, error)
+	ToldOf(ctx context.Context, folder string, to format.Hash, chat string, messages []string) (map[string]bool, error)
 	// Heard forgets the messages that are gone, up to a change the device
 	// has.
-	Heard(ctx context.Context, folder string, to format.Hash, bot string, change int64) error
+	Heard(ctx context.Context, folder string, to format.Hash, chat string, change int64) error
 	// Items are at most limit items of a chat: those changed after, the
 	// first first, or those before a place, the last first.
-	Items(ctx context.Context, folder string, to format.Hash, bot string, q ItemQuery) ([]ToldItem, error)
+	Items(ctx context.Context, folder string, to format.Hash, chat string, q ItemQuery) ([]ToldItem, error)
 
 	// Erase numbers all that a device is to delete, and answers it.
 	Erase(ctx context.Context, folder string, to format.Hash, number int64) (Erase, error)
@@ -220,8 +220,8 @@ type WordState struct {
 	Said SaidState
 	// TakenBack is one the device took back.
 	TakenBack bool
-	// Message and Bot are those of the owner's words in it.
-	Message, Bot string
+	// Message, Chat and Bot are those of the owner's words in it.
+	Message, Chat, Bot string
 }
 
 // SaidState is how far the words from another device are.

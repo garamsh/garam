@@ -113,11 +113,11 @@ func (h *RemoteHub) Waiting(ctx context.Context) ([]remote.Waiting, error) {
 }
 
 // Cards implements remote.Hub.
-func (h *RemoteHub) Cards(ctx context.Context, bot string) ([]remote.Waiting, error) {
+func (h *RemoteHub) Cards(ctx context.Context, chat string) ([]remote.Waiting, error) {
 	if h.waits == nil {
 		return nil, nil
 	}
-	all, err := h.waits.cardsOf(ctx, bot)
+	all, err := h.waits.cardsOf(ctx, chat)
 	if err != nil {
 		return nil, err
 	}
@@ -129,17 +129,17 @@ func (h *RemoteHub) Cards(ctx context.Context, bot string) ([]remote.Waiting, er
 func (h *RemoteHub) place(ctx context.Context, all []remote.Waiting) error {
 	asked := map[string][]string{}
 	for _, one := range all {
-		if one.InChat && one.Turn != "" {
-			asked[one.Bot] = append(asked[one.Bot], one.Turn)
+		if one.Chat != "" && one.Turn != "" {
+			asked[one.Chat] = append(asked[one.Chat], one.Turn)
 		}
 	}
-	for bot, turns := range asked {
-		under, err := h.under(ctx, bot, turns)
+	for chat, turns := range asked {
+		under, err := h.under(ctx, chat, turns)
 		if err != nil {
 			return err
 		}
 		for i := range all {
-			if all[i].InChat && all[i].Bot == bot {
+			if all[i].Chat == chat {
 				all[i].Under = under[all[i].Turn]
 			}
 		}
@@ -502,7 +502,7 @@ const cardKey = "card:"
 // offers is told by name, as whom a held send is to.
 func waitingCard(c cardask.Card, of tells) remote.Waiting {
 	one := remote.Waiting{
-		Key: cardKey + c.ID, Kind: string(c.Kind), Bot: c.Bot, InChat: true, Turn: c.Task,
+		Key: cardKey + c.ID, Kind: string(c.Kind), Bot: c.Bot, Chat: chatOf(c.Bot), Turn: c.Task,
 		Also: slices.Concat(of.also, c.Contacts), Made: of.at(c.Bot, c.AskedAt),
 		Text: c.Message, At: c.AskedAt, Digest: c.Revision, State: string(c.State), Press: c.Press,
 	}

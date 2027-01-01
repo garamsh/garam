@@ -21,6 +21,7 @@ import '../l10n/app_localizations.dart';
 import '../notices/notices_port.dart';
 import '../notices/notify_ask_screen.dart';
 import '../settings/settings_screen.dart';
+import '../tasks/new_task_screen.dart';
 import '../tasks/question_screen.dart';
 import '../tasks/task_list_screen.dart';
 import '../tasks/tasks_port.dart';
@@ -74,6 +75,10 @@ class _TabShellState extends State<TabShell> {
   ChatList? _latest;
   late final Stream<Home> _homes = widget.host.watchHome().asBroadcastStream();
   Home? _home;
+  late final Stream<TaskList>? _tasks = widget.tasks
+      ?.watch()
+      .asBroadcastStream();
+  TaskList? _taskList;
   StreamSubscription<Home>? _unlinked;
   AppLifecycleListener? _resumes;
 
@@ -246,10 +251,14 @@ class _TabShellState extends State<TabShell> {
     TaskListScreen(
       tasks: tasks,
       now: widget.now,
-      onOpen: (task) =>
-          _push(QuestionScreen(tasks: tasks, task: task.key, now: widget.now)),
+      onOpen: (task) => _openQuestion(tasks, task),
+      onNew: (orgs) =>
+          _push(NewTaskScreen(tasks: tasks, orgs: orgs, now: widget.now)),
     ),
   );
+
+  void _openQuestion(TasksPort tasks, TaskSummary task) =>
+      _push(QuestionScreen(tasks: tasks, task: task.key, now: widget.now));
 
   void _openSettings() => _push(
     SettingsScreen(
@@ -310,19 +319,36 @@ class _TabShellState extends State<TabShell> {
                   child: IndexedStack(
                     index: _tab.index,
                     children: [
-                      HomeScreen(
-                        home: home,
-                        host: widget.host,
-                        now: widget.now,
-                        scroll: _scrolls[AppTab.home]!,
-                        onOpenChat: _open,
-                        onOpenSend: _openSend,
-                        onLink: _relink,
-                        onOpenSettings: _openSettings,
-                        onOpenTasks: switch (widget.tasks) {
-                          final tasks? => () => _openTasks(tasks),
-                          null => null,
-                        },
+                      StreamBuilder<TaskList>(
+                        stream: _tasks,
+                        initialData: _taskList,
+                        builder: (context, snapshot) => HomeScreen(
+                          home: home,
+                          host: widget.host,
+                          now: widget.now,
+                          scroll: _scrolls[AppTab.home]!,
+                          onOpenChat: _open,
+                          onOpenSend: _openSend,
+                          onLink: _relink,
+                          onOpenSettings: _openSettings,
+                          tasks: widget.tasks == null
+                              ? const []
+                              : (_taskList = snapshot.data)?.open
+                                    .where((task) => task.inTurn)
+                                    .toList(),
+                          tasksUnread: snapshot.hasError,
+                          onOpenTasks: switch (widget.tasks) {
+                            final tasks? => () => _openTasks(tasks),
+                            null => null,
+                          },
+                          onOpenTask: switch (widget.tasks) {
+                            final tasks? => (task) => _openQuestion(
+                              tasks,
+                              task,
+                            ),
+                            null => null,
+                          },
+                        ),
                       ),
                       ChatListScreen(
                         chats: chats,

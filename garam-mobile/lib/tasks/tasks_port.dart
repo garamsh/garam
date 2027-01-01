@@ -29,6 +29,9 @@ class TaskSummary {
     required this.at,
     required this.stage,
     this.asks = false,
+    required this.requester,
+    required this.orgName,
+    this.inTurn = false,
   });
 
   final String org;
@@ -46,6 +49,14 @@ class TaskSummary {
   /// Whether a question of it has something to show: one is open, or one
   /// was answered.
   final bool asks;
+
+  /// Who asked for it.
+  final TaskPerson requester;
+  final String orgName;
+
+  /// Whether the person's turn lists it: they are its assignee, it is not
+  /// done, and it is not in review on another (ADR-0496).
+  final bool inTurn;
 }
 
 /// The open tasks and the finished ones, in the order to show. A count is
@@ -102,6 +113,7 @@ class TaskQuestion {
     this.yours = false,
     this.answered,
     this.withdrawn = false,
+    this.outside = true,
   });
 
   final String id;
@@ -125,6 +137,77 @@ class TaskQuestion {
 
   /// Whether it was taken back.
   final bool withdrawn;
+
+  /// Whether words from outside the organization are in it, or it cannot
+  /// be told. True where garam does not say.
+  final bool outside;
+}
+
+/// An organization a task can be made in.
+class TaskOrg {
+  const TaskOrg({required this.slug, required this.name});
+
+  final String slug;
+  final String name;
+}
+
+/// A member or a bot a task can be given to.
+class TaskAssignee {
+  const TaskAssignee(this.ref, this.person, {this.me = false});
+
+  /// What names them in a request.
+  final String ref;
+  final TaskPerson person;
+
+  /// Whether it is the person signed in.
+  final bool me;
+}
+
+/// A document a task can link.
+class TaskDocument {
+  const TaskDocument(this.link, this.title);
+
+  final String link;
+  final String title;
+}
+
+/// What a new task of one organization can be made of. The person
+/// signed in is among the assignees.
+class TaskChoices {
+  const TaskChoices({required this.assignees, this.documents = const []});
+
+  final List<TaskAssignee> assignees;
+  final List<TaskDocument> documents;
+}
+
+/// A task as it is sent. [id] is drawn by the maker: the same request
+/// sent again makes no second task (ADR-0475).
+class NewTask {
+  const NewTask({
+    required this.id,
+    required this.title,
+    required this.assignee,
+    this.text = '',
+    this.due,
+    this.links = const [],
+    this.buttons = const [],
+  });
+
+  final String id, title, assignee;
+
+  /// The task's body, or where there are [buttons] the question they
+  /// answer.
+  final String text;
+
+  /// A day, with no time in it.
+  final DateTime? due;
+  final List<String> links;
+  final List<TaskButton> buttons;
+}
+
+/// No answer came, so the task may have been made all the same.
+class TaskUnsure implements Exception {
+  const TaskUnsure();
 }
 
 /// Where the screens read tasks from.
@@ -136,6 +219,15 @@ abstract interface class TasksPort {
   /// the one answered last. Once one has its answer, the next open one
   /// follows.
   Stream<TaskQuestion> question(TaskKey task);
+
+  /// The organizations of the person. A task is made in one of them.
+  Future<List<TaskOrg>> orgs();
+
+  Future<TaskChoices> choices(String org);
+
+  /// Throws where the task was not made, and [TaskUnsure] where that
+  /// cannot be told.
+  Future<void> create(String org, NewTask task);
 
   /// Answers with the button at [button], counted from 0, or with [words]:
   /// exactly one of the two. It throws where the answer was not kept.

@@ -32,7 +32,7 @@ Future<void> _home(WidgetTester tester, {TasksPort? tasks}) async {
 
 Future<void> _open(WidgetTester tester, {TaskList? list}) async {
   await _home(tester, tasks: FakeTasks(list));
-  await tester.tap(find.text('하는 일'));
+  await tester.tap(find.byTooltip('태스크'));
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
 }
@@ -41,15 +41,10 @@ void main() {
   testWidgets('a build with no tasks has no way to them', (tester) async {
     usePhone(tester);
     await _home(tester);
-    await tester.tap(find.text('하는 일'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(TaskListScreen), findsNothing);
+    expect(find.byTooltip('태스크'), findsNothing);
   });
 
-  testWidgets('the working line opens the tasks, open ones first', (
-    tester,
-  ) async {
+  testWidgets('the header opens the tasks, open ones first', (tester) async {
     usePhone(tester);
     await _open(tester);
     expect(find.text('결제 재시도 간격 정하기'), findsOneWidget);
@@ -105,6 +100,8 @@ void main() {
               who: const TaskPerson('a'),
               at: demoNow,
               stage: TaskStage.doing,
+              requester: const TaskPerson('a'),
+              orgName: 'o',
             ),
         ],
       ),
@@ -119,10 +116,40 @@ void main() {
     usePhone(tester, size: const Size(375, 667), textScale: 3.1);
     await tester.pumpWidget(
       appOn(
-        TaskListScreen(tasks: FakeTasks(), now: () => demoNow, onOpen: (_) {}),
+        TaskListScreen(
+          tasks: FakeTasks(),
+          now: () => demoNow,
+          onOpen: (_) {},
+          onNew: (_) {},
+        ),
       ),
     );
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a task is made only where there is an organization', (
+    tester,
+  ) async {
+    Future<void> show(FakeTasks tasks) async {
+      usePhone(tester);
+      await tester.pumpWidget(
+        appOn(
+          TaskListScreen(
+            key: ValueKey(tasks),
+            tasks: tasks,
+            now: () => demoNow,
+            onOpen: (_) {},
+            onNew: (_) {},
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await show(FakeTasks()..organizations = const []);
+    expect(find.byTooltip('새 태스크'), findsNothing);
+    await show(FakeTasks());
+    expect(find.byTooltip('새 태스크'), findsOneWidget);
   });
 }

@@ -806,6 +806,8 @@ abstract final class QuestionMeasures {
   static const double top = 22;
   static const double bottom = 24;
   static const double answerTop = 18;
+  static const double outsideTop = 6;
+  static const outside = TextSpec(size: 14, height: 1.5);
   static const double boxMin = 50;
   static const double boxRadius = 12;
   static const double boxSide = 14;
@@ -921,4 +923,60 @@ abstract final class PageMeasures {
 
   /// The widest a column grows before its words wrap.
   static const double cellMost = 240;
+}
+
+/// The screen a new task is written on, and the sheets it chooses from.
+abstract final class NewTaskMeasures {
+  static const double bar = 60;
+  static const double closeStart = 2;
+  static const double closeSize = 44;
+  static const double closeIcon = 24;
+  static const double closeStroke = 1.8;
+  static const double side = 16;
+  static const double make = 40;
+  static const double makeSide = 19;
+  static const double titleTop = 12;
+  static const double textGap = 10;
+  static const double chip = 44;
+  static const double chipSide = 15;
+  static const double chipRadius = 12;
+  static const double chipGap = 8;
+  static const double chipInner = 7;
+  static const double chipIcon = 16;
+  static const double chipFace = 24;
+  static const double orgMark = 18;
+  static const double orgMarkRadius = 5;
+  static const double orgMarkTint = 0.13;
+  static const double rowsBottom = 12;
+  static const double sheetRadius = 20;
+  static const double sheetTop = 10;
+  static const double option = 56;
+  static const double optionSide = 20;
+  static const double optionGap = 14;
+  static const double optionFace = 36;
+  static const double optionIcon = 20;
+  static const double search = 46;
+  static const double searchTop = 6;
+  static const double searchBottom = 8;
+  static const double searchPad = 15;
+  static const double searchLine = 11;
+  static const double searchIcon = 16;
+  static const double searchGap = 10;
+  static const double calendarSide = 16;
+  static const double calendarTop = 6;
+  static const double month = 48;
+  static const double weekday = 32;
+  static const double day = 48;
+  static const double monthIcon = 22;
+  static const title = TextSpec(size: 22, weight: 650, height: 30 / 22);
+  static const text = TextSpec(size: 16, height: 26 / 16);
+  static const makeLabel = TextSpec(size: 15.5, weight: 600);
+  static const chosen = TextSpec(size: 15, weight: 500);
+  static const unset = TextSpec(size: 15);
+  static const orgInitial = TextSpec(size: 11, weight: 600);
+  static const name = TextSpec(size: 16);
+  static const monthName = TextSpec(size: 17, weight: 600, tabular: true);
+  static const weekdayName = TextSpec(size: 13);
+  static const date = TextSpec(size: 16, tabular: true);
+  static const chosenDate = TextSpec(size: 16, weight: 600, tabular: true);
 }

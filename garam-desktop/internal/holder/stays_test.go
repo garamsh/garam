@@ -1,3 +1,8 @@
+//go:build unix
+
+// Windows answers a path under a file as not there, and no holder runs
+// on it.
+
 package holder
 
 import (

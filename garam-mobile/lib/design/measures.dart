@@ -230,6 +230,9 @@ abstract final class HomeMeasures {
   static const double sectionGap = 9;
   static const section = TextSpec(size: 18, weight: 650, letterSpacing: -0.01);
   static const sectionCount = TextSpec(size: 15, tabular: true);
+
+  /// What a line is, under its time.
+  static const kind = TextSpec(size: 14);
   static const unknown = TextSpec(size: 15);
   static const double unknownTop = 2;
 

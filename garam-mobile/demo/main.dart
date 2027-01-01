@@ -7,6 +7,7 @@ import 'package:garam_mobile/host/unlinked_host.dart';
 
 import 'fake_cowork.dart';
 import 'fake_host.dart';
+import 'fake_inbox.dart';
 import 'fake_link.dart';
 import 'fake_lock.dart';
 import 'fake_session.dart';
@@ -23,6 +24,7 @@ void main() => runApp(
     session: FakeSession(),
     link: _link ? FakeLink() : null,
     tasks: _link ? null : FakeTasks(),
+    inbox: _link ? null : FakeInbox(),
     startTab: AppTab.values.byName(_tab),
     now: () => demoNow,
   ),

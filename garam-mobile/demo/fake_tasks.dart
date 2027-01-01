@@ -62,6 +62,15 @@ class FakeTasks implements TasksPort {
   @override
   Stream<TaskList> watch() => Stream.value(list ?? demoTasks);
 
+  /// Which side was read further.
+  final further = <bool>[];
+
+  @override
+  Future<void> more({bool done = false}) async => further.add(done);
+
+  @override
+  Future<void> refresh() async {}
+
   @override
   Stream<TaskQuestion> question(TaskKey task) async* {
     final error = unread;

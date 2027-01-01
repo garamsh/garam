@@ -1,6 +1,7 @@
 /// The tasks of the person signed in, as garam keeps them (ADR-0475).
 library;
 
+import '../api/gaps.dart';
 import '../host/bot_look.dart';
 import '../host/host_port.dart' show BotState, Space;
 
@@ -67,10 +68,17 @@ class TaskList {
     required this.done,
     required this.openCount,
     required this.doneCount,
+    this.moreOpen = false,
+    this.moreDone = false,
+    this.gaps = const Gaps(),
   });
 
   final List<TaskSummary> open, done;
   final int openCount, doneCount;
+
+  /// Whether there are tasks of either that were not read yet.
+  final bool moreOpen, moreDone;
+  final Gaps gaps;
 }
 
 /// How much a button stands out.
@@ -210,9 +218,23 @@ class TaskUnsure implements Exception {
   const TaskUnsure();
 }
 
+/// The task was not made, or the answer not kept, or nothing was read.
+class TaskRefused implements Exception {
+  const TaskRefused({this.notHere = false});
+
+  /// The organization does not have tasks yet.
+  final bool notHere;
+}
+
 /// Where the screens read tasks from.
 abstract interface class TasksPort {
   Stream<TaskList> watch();
+
+  /// Reads further into the open tasks, or the [done] ones.
+  Future<void> more({bool done = false});
+
+  /// Reads again what is watched.
+  Future<void> refresh();
 
   /// The question to show of a task whose [TaskSummary.asks] is set, as
   /// it stands: the first the person may answer, or where there is none
@@ -229,8 +251,9 @@ abstract interface class TasksPort {
   /// cannot be told.
   Future<void> create(String org, NewTask task);
 
-  /// Answers with the button at [button], counted from 0, or with [words]:
-  /// exactly one of the two. It throws where the answer was not kept.
+  /// Answers with the button at [button], counted from 0, or with
+  /// [words]: exactly one of the two. It throws where the answer was
+  /// not kept, and [TaskUnsure] where that cannot be told.
   Future<void> answer(
     TaskKey task,
     String questionId, {

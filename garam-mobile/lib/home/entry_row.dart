@@ -99,7 +99,13 @@ class HomeRow extends StatelessWidget {
       button: onOpen != null,
       onTap: onOpen,
       excludeSemantics: true,
-      label: [title, from, ?spaceName, ?kind, time].join(', '),
+      label: [
+        title,
+        from,
+        ?spaceName,
+        ?kind,
+        time,
+      ].where((part) => part.isNotEmpty).join(', '),
       child: InkWell(
         onTap: onOpen,
         child: ConstrainedBox(
@@ -137,37 +143,45 @@ class HomeRow extends StatelessWidget {
                       ),
                       Row(
                         children: [
-                          Flexible(
-                            flex: 2,
-                            child: Text(
-                              from,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: ChatRowMeasures.preview.style(muted),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  flex: 2,
+                                  child: Text(
+                                    from,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: ChatRowMeasures.preview.style(muted),
+                                  ),
+                                ),
+                                if (space != null) ...[
+                                  const SizedBox(
+                                    width: ChatRowMeasures.markGap,
+                                  ),
+                                  SpaceMark(space),
+                                  if (space is Organization) ...[
+                                    const SizedBox(
+                                      width: ChatRowMeasures.markGap,
+                                    ),
+                                    Flexible(
+                                      child: Text(
+                                        space.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: ChatRowMeasures.preview.style(
+                                          muted,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ],
                             ),
                           ),
-                          if (space != null) ...[
-                            const SizedBox(width: ChatRowMeasures.markGap),
-                            SpaceMark(space),
-                            if (space is Organization) ...[
-                              const SizedBox(width: ChatRowMeasures.markGap),
-                              Flexible(
-                                child: Text(
-                                  space.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: ChatRowMeasures.preview.style(muted),
-                                ),
-                              ),
-                            ],
-                          ],
                           if (kind case final kind?) ...[
-                            const Spacer(),
                             const SizedBox(width: ChatRowMeasures.timeGap),
-                            Text(
-                              kind,
-                              style: ChatRowMeasures.time.style(muted),
-                            ),
+                            Text(kind, style: HomeMeasures.kind.style(muted)),
                           ],
                         ],
                       ),

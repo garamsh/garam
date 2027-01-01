@@ -108,6 +108,39 @@ const homeAndroid = <Drawn>[
   ('row face', 16, 357.1, 48, 48),
 ];
 
+// The home with what garam holds (center-window/phone-home), heights
+// from the first row. The drawing's section has an arrow to a screen
+// the phone does not have, so its count is read for its height alone.
+const homeNewsIos = <Drawn>[
+  ('row', 0, 325.9, 500, 62),
+  ('row face', 16, 332.9, 48, 48),
+  ('row title', 78, 333, null, 24.8),
+  ('row time', 448.8, 335.6, 35.2, 19.5),
+  ('row kind', 459.8, 358.4, 24.2, 21),
+  ('second row', 0, 387.9, 500, 62),
+  ('second kind', 432.1, 420.4, 51.9, 21),
+  ('second mark', 110.1, 421.9, 18, 18),
+  ('task row', 0, 449.9, 500, 62),
+  ('task kind', 432.1, 482.4, 51.9, 21),
+  ('section title', 16, 524.4, null, 27),
+  ('section count', null, 526.7, 9.4, 22.5),
+  ('news row', 0, 559.9, 500, 62),
+  ('news title', 78, 567, null, 24.8),
+  ('news mark', 122.6, 593.9, 18, 18),
+  ('news kind', 459.8, 592.4, 24.2, 21),
+  ('second news', 0, 621.9, 500, 62),
+];
+
+const homeNewsTexts = <(String, double, int, int)>[
+  ('row title', 16.5, 600, 0xff17181b),
+  ('row time', 13, 400, 0xff5a5e65),
+  ('row kind', 14, 400, 0xff5a5e65),
+  ('section title', 18, 650, 0xff17181b),
+  ('section count', 15, 400, 0xff5a5e65),
+  ('news title', 16.5, 600, 0xff17181b),
+  ('news kind', 14, 400, 0xff5a5e65),
+];
+
 // The message a bot asks leave to send (b-send).
 const sendIos = <Drawn>[
   ('face', 20, 115, 52, 52),

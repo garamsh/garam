@@ -13,6 +13,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 calls() { seen | jq '.calls | length'; }
 uids() { kubectl -n "$1" get pods -o json | jq -r '.items[].metadata.uid'; }
 
+# waiting N writes a command that runs for twice N seconds. Claude Code refuses a sleep alone.
+waiting() { echo "run-command: for i in \$(seq $1); do sleep 2; done"; }
+
 # running TEXT says TEXT, which has a command run, and returns once the model was asked for it and the
 # command has had time to start. It sets turn to the turn's id, and fails where the turn has a reply
 # already, since what comes next would not be in the middle of a run.
@@ -66,7 +69,7 @@ claude_called() {
 }
 
 echo "change.sh: the mark to adam, in the middle of a run"
-running "run-command: sleep 120"
+running "$(waiting 60)"
 old=$(uids sandboxes)
 [ -n "$old" ] || { echo "change.sh: no computer runs" >&2; exit 1; }
 marked adam a_body_is_there
@@ -80,7 +83,7 @@ if [ "$COMPUTER_JOINS" != true ]; then
 fi
 
 echo "change.sh: the mark from adam, in the middle of a run"
-running "run-command: sleep 120"
+running "$(waiting 60)"
 old="$(uids garam-bodies) $(uids sandboxes)"
 before=$(calls)
 marked claude-code claude_called
@@ -91,7 +94,7 @@ moved adam a_body_is_there
 kubectl -n garam-bodies wait --for=condition=Ready pods --all --timeout=300s
 
 echo "change.sh: the engine and the model changed in the middle of a run, and the process started again"
-running "run-command: sleep 60"
+running "$(waiting 30)"
 first=$turn
 second=$(say "Say that you are here.")
 before=$(calls)

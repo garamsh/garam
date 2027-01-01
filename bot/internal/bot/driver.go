@@ -205,6 +205,11 @@ type Driver struct {
 	// steps are the current run's, and stopped says that the adapter was asked to end it.
 	steps   runSteps
 	stopped bool
+	// handed is set once the current message's task may have reached the adapter. workAsked is when the
+	// source was last asked whether work that nobody typed may go on, and workStopped whether it said no.
+	handed      bool
+	workAsked   time.Time
+	workStopped bool
 	// span is the current message's task's span, ended with it.
 	span trace.Span
 	// suggestion is what the current run's harness suggests the person says next. It is held here until
@@ -388,6 +393,12 @@ func (d *Driver) serve(ctx context.Context, progressed func()) error {
 	if err := d.open(ctx, d.spec(space, info)); err != nil {
 		d.setReason(ReasonAdapterUnavailable)
 		return err
+	}
+	if d.found {
+		if err := d.stopLeft(ctx); err != nil {
+			d.setReason(ReasonAdapterUnavailable)
+			return err
+		}
 	}
 	d.setReason("")
 	for {
@@ -701,6 +712,10 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		}
 	}
 	if d.fresh {
+		if d.cutOff() {
+			d.cfg.Logger.Warn("work was cut off with its workspace; not run again", "task", d.current.ID)
+			return d.leave(ctx)
+		}
 		if ended, err := d.cutShort(ctx); err != nil || ended {
 			return err
 		}
@@ -740,7 +755,7 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 	}
 	d.setState(agent.SessionWorking)
 	before := d.next
-	if stop && !d.stopped {
+	if (stop || d.workOver(ctx)) && !d.stopped {
 		held, err := d.stopTask(ctx)
 		if err != nil {
 			return err
@@ -753,7 +768,7 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 	if d.stopped {
 		stops = nil
 	}
-	if err := d.readUntilStopped(ctx, stops, agent.MaxWait); err != nil {
+	if err := d.readUntilStopped(ctx, stops, d.eventsWait()); err != nil {
 		return err
 	}
 	if d.next > before {
@@ -1183,11 +1198,21 @@ func (d *Driver) give(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if d.workOnTheWrongAdapter() {
+		d.cfg.Logger.Warn("the adapter gives a run no way any more; work is left to be handed out again", "task", d.current.ID)
+		return d.leave(ctx)
+	}
 	if stopped, err := d.beginRun(ctx); err != nil {
 		return err
 	} else if stopped {
 		return d.finish(ctx, agent.OutcomeStopped)
 	}
+	if may, err := d.mayBegin(ctx); err != nil {
+		return err
+	} else if !may {
+		return d.leave(ctx)
+	}
+	d.handed = true
 	_, err = d.client.call(ctx, http.MethodPost, "sessions/"+sessionID+"/tasks", body, nil)
 	var refused *adapterRefusal
 	if errors.As(err, &refused) && refused.Code == agent.CodeConflict && releaseAtLeast(d.release, 0, 18) {
@@ -1485,7 +1510,7 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	d.status.State = agent.SessionIdle
 	d.mu.Unlock()
 	if answerer, ok := d.cfg.Messages.(Answerer); ok {
-		m.renewed, m.stopped = d.anew[d.run], d.cfg.Stops.has(m.ID)
+		m.renewed, m.stopped = d.anew[d.run], d.workStopped || d.cfg.Stops.has(m.ID)
 		if err := answerer.Answer(ctx, m, Ended{
 			Outcome: outcome, Cause: d.causes[d.run],
 			Said: strings.Join(d.said[d.run], "\n\n"), Words: strings.Join(d.words[d.run], "\n\n"),
@@ -1496,7 +1521,13 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	if err := d.cfg.Messages.Done(ctx, m, outcome); err != nil {
 		d.cfg.Logger.Error("message not acknowledged", "task", m.ID, "error", err)
 	}
-	d.cfg.Drain.finished(m.ID)
+	d.letGo(outcome)
+	return nil
+}
+
+// letGo has no message current any more.
+func (d *Driver) letGo(outcome agent.Outcome) {
+	d.cfg.Drain.finished(d.current.ID)
 	if !d.reported {
 		d.endItems()
 		d.endSteps()
@@ -1512,7 +1543,7 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	d.current, d.span, d.given, d.refused, d.run, d.attempt, d.reported = nil, nil, false, 0, "", 0, false
 	d.called, d.cutAt, d.suggestion = false, time.Time{}, ""
 	d.steps, d.stopped = runSteps{}, false
-	return nil
+	d.handed, d.workAsked, d.workStopped = false, time.Time{}, false
 }
 
 // suggestionTaker is a source that posts the suggestion of its own message's task with the answer, and

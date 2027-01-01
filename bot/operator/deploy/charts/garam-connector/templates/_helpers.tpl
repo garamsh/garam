@@ -551,6 +551,9 @@ that holds anything else.
 {{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*:[1-9][0-9]{0,4}$" .host) -}}
 {{- fail (printf "the model route of %s: host %q is not <host>:<port>" .modelProvider .host) -}}
 {{- end -}}
+{{- if gt (atoi (regexFind "[0-9]+$" .host)) 65535 -}}
+{{- fail (printf "the model route of %s: the port of host %q is not from 1 to 65535" .modelProvider .host) -}}
+{{- end -}}
 {{- if hasKey $providers .modelProvider -}}
 {{- fail (printf "two model routes are of the ModelProvider %s" .modelProvider) -}}
 {{- end -}}

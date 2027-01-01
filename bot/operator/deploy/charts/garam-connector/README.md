@@ -77,11 +77,17 @@ The chart and every image are published to `registry.garam.sh` under the operato
   - **`helm uninstall` keeps the proxy's namespace, signing key, serving certificate and roots** (`garam-tool-proxy-signing-key`, `garam-tool-proxy-serving`, `garam-tool-proxy-trust`), **and the tool Secrets' namespace with the Secrets in it.** Delete both namespaces by hand to start clean.
   - **Each replica holds its own limits**, as the gateway's do. A PodDisruptionBudget lets a node's drain take one replica at a time, so a single replica never blocks it.
 - **Bots on Adam are off by default** (garam-bot ADR 0153). `images.adam` and `images.bodyAdapter`, each by digest, turn them on with `workspaces.agentSandbox.bodies`. The connector of this source does not make a body yet: the chart renders what one will run under.
-  - **`bodies.namespace`** is the bodies' own namespace, which the chart renders, enforcing Pod Security `restricted`, under a network policy that lets no traffic of any Pod in or out. The chart refuses the release namespace, a watched one, the workspaces', the Sandboxes', the tool proxy's or that of its credentials. `helm uninstall` keeps it.
+  - **`bodies.namespace`** is the bodies' own namespace, which the chart renders, enforcing Pod Security `restricted`, under a network policy that lets no traffic of any Pod in or out. The chart refuses the release namespace, a watched one, the workspaces', the Sandboxes', the tool proxy's or that of its credentials. `helm uninstall` keeps it and that network policy.
+  - **Move the bots on Adam to another engine first** before you turn bodies off, change `bodies.namespace` or uninstall: the connector's rights over their Pods go with the change.
   - **`bodies.routes`** lists each model route: `modelProvider`, `secret`, the name of the Secret with the key in the bodies' namespace, and `host`, the API's `<host>:<port>`. The chart makes one `EgressPolicy` for each, which opens that host alone.
-  - **It needs** garam on, the tool proxy, the agent-sandbox place with `nodeAPI`, and `connector.tokenBroker.senders`. Where the node API asks a decision server, leave bodies off unless that server keeps the Role's limit to one Sandbox (ADR 0153 decision 6).
+  - **It needs** a node gateway that gives each container a socket of its own, by the CSI driver `gateway-socket.sandbox.garam.sh`, garam on, the tool proxy, the agent-sandbox place with `nodeAPI`, and `connector.tokenBroker.senders`. Where the node API asks a decision server, leave bodies off unless that server keeps the Role's limit to one Sandbox (ADR 0153 decision 6).
   - **Whoever installs needs the right to make a `ValidatingAdmissionPolicy` and its binding,** which are cluster-wide. The policy is what holds the connector to the Pods, claims, identities and Roles a body has.
-  - **Put a key in only after the connector says it found the policy.**
+  - **`images.adam`** is an image `garamsh/adam` releases, by digest. It has released none yet.
+  - **Put no key in with this version:** its connector makes no body and says nothing of the policy. A key goes in only after the connector says it found the policy, as the item `key` of the Secret the route names:
+
+    ```sh
+    kubectl -n <bodies.namespace> create secret generic <secret> --from-file=key=<key-file>
+    ```
   - **A key is changed by a Secret of another name:** make the new Secret, upgrade the chart with its name in the route, and delete the old Secret once every body from before has been replaced. A key that leaked is ended at the model's provider.
 - **Do not install with `--take-ownership`.** It adopts another release's claim of a watched namespace (`connector.md` §Declarations and ownership).
 

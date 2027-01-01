@@ -15,12 +15,15 @@ metadata:
     pod-security.kubernetes.io/enforce: restricted
 ---
 # No traffic of any Pod here in or out, whatever its labels. A body reaches what it reaches by the sockets of
-# the node's gateway alone, and the connector by exec.
+# the node's gateway alone, and the connector by exec. It is kept as long as the namespace is: a body the
+# connector made outlives the release's other objects.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: {{ .Release.Name }}-bodies-closed
   namespace: {{ $bodies.namespace }}
+  annotations:
+    helm.sh/resource-policy: keep
   labels:
     {{- include "garam-connector.labels" . | nindent 4 }}
 spec:

@@ -72,8 +72,9 @@ jobs:
       # fails at `docker tag` before anything is pushed.
       OPERATOR_IMAGES: manager connector tool-proxy
       # The bot's images the connector chart names (images.runtime, images.workspaceHelper,
-      # images.agents.claude-code, images.bodyAdapter), by the name that follows garam/bot/ and garam-bot-: `make
-      # build-images` in bot/ writes each as garam-bot-<name>:<revision>, and the release pushes it to
+      # images.agents.claude-code, images.bodyAdapter), by the name that follows garam/bot/ and
+      # garam-bot-: `make build-images` in bot/ writes each as garam-bot-<name>:<revision>, and the
+      # release pushes it to
       # garam/bot/<name> under the operator's version, so one version names every image an
       # installation pulls (ADR 0118).
       BOT_IMAGES: runtime workspacefile claude-code body-adapter

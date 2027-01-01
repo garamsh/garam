@@ -131,6 +131,7 @@ func TestChart_ClosesTheBodiesNamespaceAndOpensEachModelRouteToItsHostAlone(t *t
 	assert.Equal(t, []networkingv1.PolicyType{"Ingress", "Egress"}, closed.Spec.PolicyTypes)
 	assert.Empty(t, closed.Spec.Ingress)
 	assert.Empty(t, closed.Spec.Egress)
+	assert.Equal(t, "keep", closed.Annotations["helm.sh/resource-policy"], "it lasts as long as the namespace")
 
 	var hosts []any
 	for _, object := range objects {
@@ -214,6 +215,9 @@ func TestChart_RefusesBodiesItCannotRun(t *testing.T) {
 		"a host without a port": {
 			route(`{"modelProvider":"one","secret":"key-one","host":"one.example"}`),
 			"is not <host>:<port>", nil},
+		"a port past the last": {
+			route(`{"modelProvider":"one","secret":"key-one","host":"one.example:65536"}`),
+			"is not from 1 to 65535", nil},
 		"a Secret's name": {
 			route(`{"modelProvider":"one","secret":"Key","host":"one.example:443"}`),
 			"is not a DNS label", nil},

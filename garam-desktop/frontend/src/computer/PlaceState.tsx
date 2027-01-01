@@ -125,8 +125,8 @@ export function ServiceDown({
           <p role="alert" className="text-sm text-danger">
             {t("place.startFromTerminal", { reason })}
           </p>
-          <HelpLink place={HELP.contact} />
           <Command core={core} text={START} />
+          <HelpLink place={HELP.contact} />
         </div>
       )}
     </Screen>

@@ -47,7 +47,7 @@ export function HelpLink({ place }: { place: HelpPlace }) {
   return (
     <button
       type="button"
-      className="text-xs text-muted-foreground underline underline-offset-2"
+      className="self-start text-xs text-muted-foreground underline underline-offset-2"
       onClick={() => open(place)}
     >
       {t("help.get")}

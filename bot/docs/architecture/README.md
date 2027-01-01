@@ -175,6 +175,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0155` — A cluster uses a company's connection or secret only in a run garam says stands, and ends one that does not
 - `0156` — A message the owner gave at the PC says so, and its task may use the screen
 - `0157` — A workspace is given the one program opencode's installer puts in the home folder
+- `0158` — A cluster's connector holds a run an automation began to the tools its maker allows, amending ADR 0155
 
 ### Modules
 

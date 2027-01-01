@@ -146,13 +146,12 @@ func TestService_TellsABotWhoseCallIsRefusedForItsRunThatItsRightStands(t *testi
 func TestService_AsksAnewForEachMessageCallOfNoRunAndTellsWhatGaramSaysOfIt(t *testing.T) {
 	d := &delegation{}
 	s := serve(t, refusing(machinetoken.ReasonNoRun), both(), d, &clock{now: time.Now()})
-	mail := map[string]any{"to": otherGRN, "text": "hi"}
 	calls := []struct {
 		name      string
 		arguments map[string]any
 	}{
-		{hubtool.SendMail, mail},
-		{hubtool.SendMail, mail},
+		{hubtool.SendMail, aMail},
+		{hubtool.SendMail, aMail},
 		{hubtool.SendChat, map[string]any{"to": kim, "text": "hi"}},
 		{hubtool.ListInbox, map[string]any{}},
 	}
@@ -211,6 +210,9 @@ func TestService_UsesAConnectionInARunThatStandsAlone(t *testing.T) {
 	assert.Empty(t, asked)
 }
 
+// aMail is the arguments of a mail that keeper may send.
+var aMail = map[string]any{"to": otherGRN, "text": "hi"}
+
 // automated is keeper's tools in runs that garam says allow of.
 func automated(t *testing.T, handler http.Handler, allow func(run string) (*hubtool.Allow, error)) *bottasks.Service {
 	t.Helper()
@@ -261,7 +263,7 @@ func TestService_HoldsAnAutomationsRunToWhatItAllows(t *testing.T) {
 			assert.ElementsMatch(t, test.listed, names(t, s, "run-1"))
 			garam.took = nil
 			for tool, arguments := range map[string]map[string]any{
-				"list_tasks": {}, hubtool.ListInbox: {}, hubtool.SendMail: {"to": otherGRN, "text": "hi"}, hubtool.AskInChat: {},
+				"list_tasks": {}, hubtool.ListInbox: {}, hubtool.SendMail: aMail, hubtool.AskInChat: {},
 				searchTool: {"q": "a"}, hubtool.ReadConnectionCall: {"id": aCall}, "no_such_tool": {},
 			} {
 				if slices.Contains(test.listed, tool) {
@@ -326,7 +328,7 @@ func TestService_DoesNothingWhereNothingSaysWhatTheRunAllows(t *testing.T) {
 	assert.Contains(t, names(t, s, "run-1"), hubtool.SendMail, "what the engine reads as it begins")
 	garam.took = nil
 	for tool, arguments := range map[string]map[string]any{
-		hubtool.SendMail: {"to": otherGRN, "text": "hi"}, searchTool: {"q": "a"},
+		hubtool.SendMail: aMail, searchTool: {"q": "a"},
 	} {
 		told, failed := calledBy(t, s, aWay, "run-1", tool, arguments)
 		assert.True(t, failed)
@@ -335,7 +337,7 @@ func TestService_DoesNothingWhereNothingSaysWhatTheRunAllows(t *testing.T) {
 	assert.Empty(t, garam.took, "garam is asked to do none of it")
 
 	said = runstate.ErrOver
-	told, failed := calledBy(t, s, aWay, "run-1", hubtool.SendMail, map[string]any{"to": otherGRN, "text": "hi"})
+	told, failed := calledBy(t, s, aWay, "run-1", hubtool.SendMail, aMail)
 	assert.True(t, failed)
 	assert.Contains(t, told, runEnded)
 }

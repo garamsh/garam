@@ -335,7 +335,7 @@ func (r *Runs) askHeld(ctx context.Context) {
 		switch {
 		case !now.Before(held.until) || r.over[uid] == held.run:
 			delete(r.held, uid)
-		case r.asking[uid] == nil && (stood.run != held.run || stood.unsaid || !now.Add(lookEvery).Before(stood.until)):
+		case r.asking[uid] == nil && (stood.run != held.run || !now.Add(lookEvery).Before(stood.until)):
 			r.question(ctx, held.bot, held.run).ends = true
 		}
 	}

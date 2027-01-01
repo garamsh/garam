@@ -356,6 +356,24 @@ func TestRuns_EndNoRunForWhatItMayUse(t *testing.T) {
 	})
 }
 
+// A token that is held is a use of the run, so garam saying nothing ends it with no use here.
+func TestRuns_EndARunWhoseTokenIsHeldWhereGaramSaysNothing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := &world{says: map[string]bool{runOne: true}, open: map[string]bool{runOne: true}, fails: -1}
+		runs := w.runs(t)
+		_, err := runs.Allow(t.Context(), mira, runOne)
+		require.ErrorIs(t, err, runstate.ErrUnsaid)
+		runs.Held(mira, runOne, time.Now().Add(time.Minute))
+		time.Sleep(14 * time.Second)
+		synctest.Wait()
+		w.mu.Lock()
+		assert.False(t, w.open[runOne])
+		w.fails = 0
+		w.mu.Unlock()
+		time.Sleep(time.Minute)
+	})
+}
+
 func TestRuns_AskAgainForAUseWhereGaramSaidNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := &world{says: map[string]bool{runOne: true}, open: map[string]bool{runOne: true}, fails: -1}

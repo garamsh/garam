@@ -1,6 +1,6 @@
 # ADR 0155: A cluster uses a company's connection or secret only in a run garam says stands, and ends one that does not
 
-> Status: accepted
+> Status: accepted; what is asked about a run that uses nothing of a company's amended by ADR 0158
 > Date: 2027-01-02
 
 Decided for garamsh/garam#4143. It is the connector's part of garam-server ADR-0475 decision 11.

@@ -123,6 +123,7 @@ import { useBotList } from "./bots/useBotList";
 import { BotsContent, Loading } from "./bots/BotsContent";
 import { useSearchFinds } from "./menu/useSearchFinds";
 import { ofOrganization, type Target, useWayBack } from "./menu/useWayBack";
+import { HelpProvider } from "./lib/help";
 import { LinkOpener } from "./lib/linkOpener";
 import { ConnectorsOpener } from "./lib/connectorsOpener";
 import { StopSwitchOpener } from "./lib/stopSwitchOpener";
@@ -151,11 +152,13 @@ type View = MenuKey | "home" | "store" | "settings" | "new" | "first";
 export function App({ core }: { core: Core }) {
   return (
     <LinkOpener.Provider value={core.openLink}>
-      <KeptNotices>
-        <Toasts>
-          <WithFars core={core} />
-        </Toasts>
-      </KeptNotices>
+      <HelpProvider core={core}>
+        <KeptNotices>
+          <Toasts>
+            <WithFars core={core} />
+          </Toasts>
+        </KeptNotices>
+      </HelpProvider>
     </LinkOpener.Provider>
   );
 }

@@ -528,3 +528,27 @@ test("says which package to update, around its name, in Korean", async () => {
   );
   expect(screen.getByRole("button", { name: "다시 확인" })).toBeDefined();
 });
+
+test.each<DaemonStart>([{ outcome: StartOutcome.Refused, detail: "" }, FOUND])(
+  "offers help beside a service that did not turn on: %o",
+  async (answer) => {
+    const openLink = vi.fn();
+    await show(
+      coreOf(DOWN, {
+        startService: async () => answer,
+        moveSystemState: async () => ({
+          outcome: StartOutcome.Refused,
+          detail: "",
+        }),
+        web: async () => "https://garam.sh",
+        openLink,
+      }),
+    );
+
+    await press("Turn it back on");
+    if (answer === FOUND) await press("Move them");
+    await press("Get help");
+
+    expect(openLink).toHaveBeenCalledWith("https://garam.sh/help#contact");
+  },
+);

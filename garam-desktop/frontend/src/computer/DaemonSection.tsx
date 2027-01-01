@@ -9,6 +9,7 @@ import { useCallback, useContext, useState } from "react";
 
 import { useDaemonRead } from "../lib/useDaemonRead";
 import { useT } from "../i18n";
+import { HELP, HelpLink } from "../lib/help";
 import { message } from "../lib/message";
 import { type Names, useNames } from "../lib/names";
 import { type Core, type DaemonStatus, ListingState } from "../core/place";
@@ -153,7 +154,8 @@ export function DaemonSection({
       </SettingsGroup>
       {startFailure && (
         <SettingsFailure>
-          {t("advanced.daemonStartFailed", { reason: startFailure })}
+          {t("advanced.daemonStartFailed", { reason: startFailure })}{" "}
+          <HelpLink place={HELP.contact} />
         </SettingsFailure>
       )}
     </SettingsSection>

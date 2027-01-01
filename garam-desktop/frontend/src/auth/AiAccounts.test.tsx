@@ -19,6 +19,7 @@ import {
 } from "../core/place";
 import { ENGINES, type ShownAccount } from "./accounts";
 import { LanguageProvider } from "../i18n";
+import { HelpOpener } from "../lib/help";
 import { AccountsProvider, SignInNeeded } from "./SignIns";
 import { stubCore } from "../testing/stubCore";
 import { catalog } from "../testing/stubSettings";
@@ -1581,4 +1582,82 @@ test("says Claude Code is lacked before anyone asked the daemon, until it is ins
 
   expect(screen.getByRole("button", { name: "Sign in" })).toBeDefined();
   expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+});
+
+// The list with a spy where the help page is opened from.
+async function helped(one: Core) {
+  const open = vi.fn();
+  render(
+    <HelpOpener.Provider value={open}>
+      <AccountsProvider core={one}>
+        <AiAccounts core={one} />
+      </AccountsProvider>
+    </HelpOpener.Provider>,
+  );
+  await act(async () => {});
+  return open;
+}
+
+test("offers help beside a sign-in that failed", async () => {
+  const open = await helped(
+    core([account({ state: "missing" })], {
+      startAccountLogin: async () => session("failed"),
+      cancelAccountLogin: async () => session("cancelled"),
+    }),
+  );
+  await click("Sign in");
+
+  await click("Get help");
+
+  expect(open).toHaveBeenCalledWith("ai-sign-in");
+});
+
+test("offers help with a code beside a code that did not work", async () => {
+  const open = await helped(
+    core([account()], {
+      startAccountLogin: async () => pasting,
+      answerAccountLogin: async () => session("failed"),
+    }),
+  );
+  await click("Add an account");
+  fireEvent.paste(screen.getByLabelText("Paste the code"), {
+    clipboardData: { getData: () => "abc" },
+  });
+  await act(async () => {});
+
+  await click("Get help");
+
+  expect(open).toHaveBeenCalledWith("ai-sign-in-code");
+});
+
+test("says an old Claude Code needs an update, as chat does", async () => {
+  await helped(
+    core([account({ state: "missing" })], {
+      login: async () => ({
+        state: LoginState.LoginRead,
+        login: { harness: "claude-code", state: "unsupported" },
+        detail: "",
+      }),
+    }),
+  );
+
+  expect(screen.getByText("Claude Code needs an update")).toBeDefined();
+});
+
+test("says so too of a sign-in an old Claude Code refused", async () => {
+  await helped(
+    core([account({ state: "missing" })], {
+      startAccountLogin: async () =>
+        session("failed", { reason: "unsupported" }),
+      cancelAccountLogin: async () => session("cancelled"),
+    }),
+  );
+
+  await click("Sign in");
+
+  expect(screen.getByText("Claude Code needs an update")).toBeDefined();
+  expect(screen.getByRole("alert").textContent).toBe(
+    "This sign-in cannot be used now",
+  );
+  expect(screen.queryByRole("button", { name: "Get help" })).toBeNull();
 });

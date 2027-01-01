@@ -693,7 +693,13 @@ test("Access names the bot as people do", async () => {
   const core = {
     ...fake(busy),
     participants: async () => [
-      { id: "reviewer", kind: "bot", name: "reviewer Rita", role: "", look: "" },
+      {
+        id: "reviewer",
+        kind: "bot",
+        name: "reviewer Rita",
+        role: "",
+        look: "",
+      },
     ],
   };
   await openBot(core as never);

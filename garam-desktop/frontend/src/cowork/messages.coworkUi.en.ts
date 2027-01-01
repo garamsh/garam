@@ -121,6 +121,7 @@ export const coworkWordsEn: Record<Word, string> = {
   noDate: "No date",
   clearDate: "Clear date",
   timeOf: "{name} time",
+  endEarly: "Ends before it starts",
   "share.title": "Share “{page}”",
   "share.about": "Who may reach this page",
   "share.add": "Add people, bots or teams",

@@ -121,6 +121,7 @@ export const coworkWordsKo: Record<Word, string> = {
   noDate: "날짜 없음",
   clearDate: "날짜 지우기",
   timeOf: "{name} 시각",
+  endEarly: "시작보다 먼저 끝납니다",
   "share.title": "“{page}” 공유",
   "share.about": "이 페이지를 볼 수 있는 대상",
   "share.add": "사람, 봇, 팀 더하기",

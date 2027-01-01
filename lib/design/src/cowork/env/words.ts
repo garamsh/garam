@@ -75,6 +75,7 @@ export type Word =
   | "noDate"
   | "clearDate"
   | "timeOf"
+  | "endEarly"
   | "share.title"
   | "share.about"
   | "share.add"

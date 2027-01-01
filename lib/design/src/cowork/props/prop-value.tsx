@@ -100,6 +100,7 @@ export function PropValue({
   if (def.kind === "date")
     return (
       <DateValue
+        day={def.day}
         value={isSpan(value) ? value : null}
         set={set}
         label={def.name}
@@ -334,15 +335,34 @@ function SelectOptions({
   );
 }
 
+// A day or a time as a number, read on one clock so that the length
+// between two is the one they show.
+const instant = (at: string) =>
+  Date.parse(`${at.length > 10 ? at.slice(0, 16) : `${at}T00:00`}Z`);
+
+// end moved by as far as a start moved, in the form it was written.
+const movedBy = (end: string, from: string, to: string) =>
+  new Date(instant(end) + instant(to) - instant(from))
+    .toISOString()
+    .slice(0, end.length > 10 ? 16 : 10);
+
+interface Entered {
+  start?: string;
+  end?: string;
+}
+
 // A date's span: a start, an end only where one is added, and a time
 // only where one is wanted.
 function DateValue({
+  day,
   value,
   set,
   label,
   shown,
   cell,
 }: {
+  // The property holds days only.
+  day?: boolean;
   value: Span | null;
   set: (v: Value) => void;
   label: string;
@@ -354,29 +374,56 @@ function DateValue({
   const timed = (value?.start.length ?? 10) > 10;
   const span = value ?? { start: "" };
   const write = (next: Span) => set(next.start ? next : null);
-  // What is half written stays here: a whole day and time, or none, is
-  // what is kept.
-  const [half, setHalf] = useState<{ start?: string; end?: string }>({});
+  // What is not kept stays here: a time half written, and an end before
+  // its start.
+  const [half, setHalf] = useState<Entered>({});
+  const complete = (next: string) => !timed || next === "" || isWhole(next);
+  const early = (end: string) => end !== "" && end < span.start.slice(0, 16);
+  // Writes whole or emptied fields. The end keeps its length from a
+  // start that moves. Answers the end it refused.
+  const apply = ({ start, end }: Entered) => {
+    const next = { ...span };
+    if (start !== undefined) {
+      next.start = start;
+      if (next.end && span.start && start)
+        next.end = movedBy(next.end, span.start, start);
+    }
+    const refused = end && end < next.start.slice(0, 16) ? end : undefined;
+    if (end !== undefined && !refused) next.end = end || undefined;
+    if (start !== undefined || (end !== undefined && !refused)) write(next);
+    return refused;
+  };
   const keep = (which: "start" | "end", next: string) => {
-    const done = !timed || next === "" || isWhole(next);
-    setHalf((now) => ({ ...now, [which]: done ? undefined : next }));
-    if (!done) return;
-    write({ ...span, [which]: which === "end" ? next || undefined : next });
+    const now = { ...half, [which]: next };
+    if (!complete(next)) {
+      setHalf(now);
+      return;
+    }
+    // An end that waited for its start is read again with it.
+    const waiting =
+      which === "start" && half.end && complete(half.end)
+        ? half.end
+        : undefined;
+    const entered = { end: waiting, [which]: next };
+    const refused = apply(entered);
+    setHalf({
+      ...now,
+      [which]: undefined,
+      ...(entered.end !== undefined && { end: refused }),
+    });
   };
   // Closing leaves a field as leaving it does, with what was not typed
   // of the time as zero.
   const fill = () => {
-    const filled = { ...span };
-    let changed = false;
+    const entered: Entered = {};
     for (const which of ["start", "end"] as const) {
-      const { day, time } = partsOf(half[which] ?? "");
-      const next = `${day}T${filledTime(time)}`;
-      if (!isWhole(next)) continue;
-      filled[which] = next;
-      changed = true;
+      const typed = half[which];
+      if (!typed) continue;
+      const parts = partsOf(typed);
+      const whole = timed ? `${parts.day}T${filledTime(parts.time)}` : typed;
+      if (complete(whole)) entered[which] = whole;
     }
-    if (changed) write(filled);
-    setHalf({});
+    setHalf({ end: apply(entered) });
   };
   const field = (which: "start" | "end", name: string) => {
     const words = {
@@ -428,7 +475,16 @@ function DateValue({
       >
         {field("start", label)}
         {span.end !== undefined ? (
-          field("end", t("dateEnd"))
+          <>
+            {field("end", t("dateEnd"))}
+            {half.end !== undefined &&
+              complete(half.end) &&
+              early(half.end) && (
+                <p role="alert" className="text-xs text-danger">
+                  {t("endEarly")}
+                </p>
+              )}
+          </>
         ) : (
           <button
             type="button"
@@ -439,27 +495,29 @@ function DateValue({
             + {t("dateEnd")}
           </button>
         )}
-        <button
-          type="button"
-          disabled={!span.start}
-          onClick={() => {
-            setHalf({});
-            write(
-              timed
-                ? {
-                    start: span.start.slice(0, 10),
-                    end: span.end?.slice(0, 10),
-                  }
-                : {
-                    start: `${span.start}T09:00`,
-                    end: span.end ? `${span.end}T10:00` : undefined,
-                  },
-            );
-          }}
-          className="h-7 rounded px-1.5 text-left text-sm text-muted-foreground hover:bg-muted disabled:opacity-50 touch:h-11"
-        >
-          {timed ? t("dateNoTime") : `+ ${t("dateTime")}`}
-        </button>
+        {!day && (
+          <button
+            type="button"
+            disabled={!span.start}
+            onClick={() => {
+              setHalf({});
+              write(
+                timed
+                  ? {
+                      start: span.start.slice(0, 10),
+                      end: span.end?.slice(0, 10),
+                    }
+                  : {
+                      start: `${span.start}T09:00`,
+                      end: span.end ? `${span.end}T10:00` : undefined,
+                    },
+              );
+            }}
+            className="h-7 rounded px-1.5 text-left text-sm text-muted-foreground hover:bg-muted disabled:opacity-50 touch:h-11"
+          >
+            {timed ? t("dateNoTime") : `+ ${t("dateTime")}`}
+          </button>
+        )}
         {value && (
           <button
             type="button"

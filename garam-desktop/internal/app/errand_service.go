@@ -85,6 +85,7 @@ func (s *ErrandService) ErrandBots(ctx context.Context) ([]document.ErrandBot, e
 	}
 	for i, b := range bots {
 		if b.PCID != s.pc {
+			bots[i].Elsewhere = b.PCID != ""
 			continue
 		}
 		reason, err := s.errands.Unable(ctx, b.Name)

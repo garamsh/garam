@@ -36,8 +36,10 @@ type Lists struct {
 	// bot calls them.
 	connectors map[string][]Tool
 	// limited is the bots served the messaging and board tools alone.
-	limited  map[string]bool
-	unlisted error
+	limited map[string]bool
+	// restricted answers the list of one of them as it is when asked.
+	restricted func(bot string) []Tool
+	unlisted   error
 }
 
 // Given answers the connectors each bot was given when l was made.
@@ -50,7 +52,7 @@ func (l Lists) Given() Given {
 // could not be listed adds none.
 func (l Lists) For(bot string) []Tool {
 	if l.limited[bot] {
-		return restrictedTools()
+		return l.restricted(bot)
 	}
 	list := slices.Clone(tools)
 	for _, id := range l.given[bot] {
@@ -105,7 +107,7 @@ func (s *service) Lists(ctx context.Context) (Lists, error) {
 		return Lists{}, err
 	}
 	limited, err := s.limited(ctx)
-	l := Lists{given: givenOf(all), connectors: map[string][]Tool{}, limited: limited}
+	l := Lists{given: givenOf(all), connectors: map[string][]Tool{}, limited: limited, restricted: s.restrictedList}
 	if err != nil {
 		l.unlisted = err
 	}
@@ -130,6 +132,7 @@ func (s *service) Lists(ctx context.Context) (Lists, error) {
 			l.connectors[c.ID] = named(c, offered)
 		})
 	}
+	listing.Go(func() { s.resumeConnections(ctx, limited) })
 	listing.Wait()
 	l.unlisted = errors.Join(append(failures, l.unlisted)...)
 	return l, nil

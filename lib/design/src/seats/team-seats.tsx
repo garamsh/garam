@@ -34,6 +34,8 @@ export function useTeamSeats(
   list: ReactNode;
   more: ReactNode;
   dialog: ReactNode;
+  // Reads the seats again, after a step taken elsewhere.
+  reread: () => void;
 } {
   const [seats, setSeats] = useState<Seat[]>();
   // Unknown until answered, so neither side's action flashes by.
@@ -199,5 +201,6 @@ export function useTeamSeats(
     list,
     more,
     dialog,
+    reread: () => void read(),
   };
 }

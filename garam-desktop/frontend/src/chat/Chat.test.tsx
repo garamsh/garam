@@ -18,6 +18,8 @@ import {
   State,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
+import type { Listing } from "../core/place";
+import { HelpOpener } from "../lib/help";
 import { Chat } from "./Chat";
 import { AccountsProvider } from "../auth/SignIns";
 import { useUnreadChats } from "../inbox/waiting";
@@ -39,6 +41,7 @@ import {
   Fault,
   ListingState,
   LoginState,
+  Advice,
   SignInKind,
 } from "../core/place";
 import { stubCore } from "../testing/stubCore";
@@ -421,6 +424,7 @@ test("sends the draft as a chat, with no other way, and names the AI it runs on"
             keylessKnown: false,
             missing: [],
             elsewhere: false,
+            advice: Advice.AdviceNone,
           },
         ],
       })}
@@ -2947,4 +2951,88 @@ test("says a server not reached in one line with one retry, and only the retry w
 
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
+});
+
+// A chat whose latest page keeps its length as a message arrives, as a
+// cluster's does.
+test.each([
+  ["follows a new reply from the end", 0, true],
+  ["leaves one who reads above, and says a new reply came", 500, false],
+])("%s", async (_, below, follows) => {
+  const scrolled = recordScrolls();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let said = [entry({ id: "1", body: "Plan the launch" })];
+  openPlaced({ conversation: async () => said });
+  const view = (await screen.findByText("Plan the launch")).closest(
+    ".overflow-y-auto",
+  )!;
+  Object.defineProperty(view, "scrollHeight", { value: below });
+  fireEvent.scroll(view);
+  const before = scrolled.length;
+
+  said = [{ ...replied("2", "1"), body: "Done" }];
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+
+  expect(screen.getByText("Done")).toBeDefined();
+  expect(scrolled.length > before).toBe(follows);
+  const mark = screen.queryByRole("button", { name: "New reply" });
+  expect(!!mark).toBe(!follows);
+
+  if (mark) {
+    fireEvent.click(mark);
+    expect(scrolled.length > before).toBe(true);
+    expect(screen.queryByRole("button", { name: "New reply" })).toBeNull();
+  }
+});
+
+test("says a bot kept refused its session did not start, with a retry and help", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const restart = vi.fn(async () => {});
+  const open = vi.fn();
+  render(
+    <HelpOpener.Provider value={open}>
+      <Chat
+        finding={false}
+        setFinding={() => {}}
+        profile={() => null}
+        newBot={() => {}}
+        signInToClaude={() => {}}
+        core={hubOf({
+          restart,
+          listBots: async () =>
+            ({
+              state: ListingState.ListingRead,
+              bots: [
+                {
+                  ...placeBot("ada", false),
+                  available: {
+                    status: "False",
+                    reason: "AdapterUnavailable",
+                    message: "",
+                    since: "2026-12-20T09:00:00Z",
+                  },
+                },
+              ],
+              detail: "",
+            }) as Listing,
+        })}
+        opened={{ participant: "ada", message: "" }}
+      />
+    </HelpOpener.Provider>,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  // A slow start passes through the same state.
+  expect(screen.queryByText("The Ada bot couldn’t start.")).toBeNull();
+
+  await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+  expect(screen.getByText("The Ada bot couldn’t start.")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Get help" }));
+  expect(open).toHaveBeenCalledWith("bot-stuck");
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  });
+  expect(restart).toHaveBeenCalledWith("ada");
+  expect(screen.queryByText("The Ada bot couldn’t start.")).toBeNull();
 });

@@ -17320,9 +17320,9 @@ export interface components {
             giving?: {
                 /** @enum {string} */
                 who: "everyone" | "chosen";
-                /** @description The GRNs of members. With `chosen`, at least one here or in `teams`. */
+                /** @description The GRNs of members. With `chosen`, at least one here or in `teams`, and at most 40 of the two together. */
                 people?: string[];
-                /** @description The GRNs of teams. */
+                /** @description The GRNs of teams. Counted with `people` towards 40. */
                 teams?: string[];
                 revision: string;
             };

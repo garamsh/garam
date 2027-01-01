@@ -1463,6 +1463,11 @@ refuse such a bot when they are built (decision 16).
     a finish who asked for it. A progress note wakes nobody, and a
     marked page does not. An approved held write wakes as the turn that
     wrote it would have.
+  - What the owner does on a personal task, from any screen, wakes the
+    bot it reaches as their own word
+    ([ADR-0504](./adr/0504-what-the-owner-does-on-a-personal-task-wakes-their-bot-outside-the-hours-limits-and-is-told-again-at-the-start-where-the-app-died.md)):
+    at depth 0, by no switch of what others wake, and in neither limit of
+    the hour. An answer a chat's card made is told by the card alone.
   - A meeting of the owner's wakes the bots it names when it starts, by
     the same line naming the meeting. A registered bot is not woken, and
     isolation is not asked, a meeting of the owner's being no outside
@@ -1515,8 +1520,9 @@ refuse such a bot when they are built (decision 16).
   - Depth 20 a chain, 60 wakes an hour a bot and 20 naming one sender
     with no word of the owner's between. What a limit holds stays, and
     the owner is told once by a notification, at most once an hour.
-  - What a task wrote and the event that wakes of it are two writes: a
-    forced end of the app between them loses that wake, and the task
+  - What a task wrote and the event that wakes of it are two writes. The
+    owner's act is told again at the app's start where it was not told. A
+    forced end between a bot's two writes loses that wake, and the task
     stays on its page.
   - A turn a wake started is not answered a read of outside content:
     the read fails, saying that something is hidden and to ask the
@@ -2479,13 +2485,44 @@ hub decides is how a bot reaches them:
   routes; a seat that answers the bot is in it connects it again.
   A registered bot is served the messaging, board and Cowork tools alone
   (`bottool.Restricted`, a required argument of `bottool.NewService`; its list holds those tools alone).
-- **Decided, not built: an organization's connection whose service has
-  an MCP server is called by garam-server, and its tools stand in the
-  `hub` list of a registered bot**
-  ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).
-  The hub passes a call on with its run. No stand-in is bound for such a
-  connection, and garam-server asks where the bot's value says so. What
-  follows is for a connection with no MCP server.
+- An organization's connection whose service has an MCP server is
+  called by garam-server, and its tools stand in the `hub` list of a
+  registered bot, beside the hub's own
+  ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)
+  decision 12; `internal/bottool/organization_connections.go`). A
+  personal bot is given none, and a registered bot none of the owner's
+  connectors. What follows this entry is for a connection with no MCP
+  server.
+  - garam-server says which tools a bot has in a run, so the hub asks as
+    a run begins and puts the bot's list before the bot is given the
+    turn. It waits at most 10 s, the other bots' turns 1 s with it, and
+    where garam-server does not say the bot goes on with the tools it
+    had. A turn of no run has none. A tool called by a name the app does
+    not hold is asked for once more.
+  - An app that begins while a turn goes on asks, for at most 5 s, what
+    that turn's run has before it first puts the bot's list, so the turn
+    keeps its tools. Where garam-server does not say, the list goes
+    without them, and it is asked again with the next lists.
+  - A call goes to garam-server under the bot's own credential
+    (`iam:bot.tool-call`), which names the run. garam-server decides,
+    asks where the bot's value says so, and makes the call with a token
+    that never comes to the PC. No stand-in is bound for such a
+    connection, and the gateway's table leaves it out.
+  - Each call has an identifier of its own. One whose answer was lost is
+    sent again under the same one, which garam-server makes once, until
+    it says how the call ended or 115 s passed. The bot is then told that
+    nobody can tell whether it was done. Where the tool may have changed
+    something, nothing tells the bot to make that call again, a handover
+    between two versions of the app included.
+  - How a call ended, and why garam refused one, is told in the words a
+    cluster's bot is told them in (`bot/api/hubtool`).
+  - What the service answered is outside words. The turn is marked
+    before the bot is given them, and where it cannot be marked in time
+    the bot is told only how the call ended.
+  - A call that waits for a person is answered as not made yet. What came
+    of it reaches the bot in no turn of its own yet.
+  - A garam-server from before these tools gives a bot none, and changes
+    nothing else.
 - A registered bot uses its organization's app connections through
   the PC's egress gateway, and never sees a token
   ([ADR-0346](./adr/0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)).

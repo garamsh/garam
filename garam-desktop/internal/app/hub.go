@@ -69,6 +69,8 @@ import (
 // Hub is the hub's services as the app wires them (ADR-0219): the one
 // graph cmd/garam-desktop runs and tests/scenario drives.
 type Hub struct {
+	// TaskWakes is nil on a PC that keeps no Cowork.
+	TaskWakes *bottool.TaskWakes
 	// taskRecords are the personal tasks once tasksMoved says so, nil
 	// where none are kept.
 	taskRecords  *personaltask.Store
@@ -505,12 +507,14 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	offers := skillOffers{kept: ownKept, list: parts.PublicSkills, tongue: parts.Tongue}
 	toolOptions := []bottool.Option{
 		bottool.WithRuns(botRuns.In),
+		bottool.WithRunInHand(botRuns.InHand),
 		bottool.WithAutomations(automationTasks{messages: kept, automations: automations}),
 		bottool.WithApplications(applicationAsks{
 			messages: messages, organizations: organizations, registered: registeredBots{registered}, souls: soulsOf(parts.Daemon),
 		}),
 		bottool.WithChannels(registrations.channel),
 		bottool.WithContacts(contactsOf(platform2, registered)),
+		bottool.WithOrganizationConnections(connectionsOf(platform2, registered)),
 		bottool.WithSkills(skillsOf(platform2, registered)),
 		bottool.WithOwnSkills(ownSkills{skills: ownKept, orgs: parts.OrgSkills}),
 		bottool.WithSkillFinder(offers),
@@ -581,6 +585,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		},
 	}, parts.Now)
 	asking.service = cards
+	var taskWakes *bottool.TaskWakes
+	if parts.TaskRecords != nil {
+		taskWakes = bottool.NewTaskWakes(parts.TaskRecords, messages, cards.Answered)
+	}
 	toolOptions = append(toolOptions, bottool.WithCards(cards))
 	usage := llmUsageOf(gateway, ledger, secrets, addresses)
 	var errands *errand.Service
@@ -601,8 +609,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	automations.Watch(awaited)
 	tools := bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: hubTools},
 		participants, parts.Daemon, parts.Sleep, served...)
+	botRuns.ready = tools.Ready
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
+		TaskWakes:        taskWakes,
 		TellRuns:         botRuns.Pass,
 		Apart:            botRuns.Apart,
 		taskRecords:      parts.TaskRecords,

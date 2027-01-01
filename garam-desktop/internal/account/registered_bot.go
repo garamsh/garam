@@ -33,22 +33,6 @@ func (p RegisteredBots) Identity(ctx context.Context) (string, error) {
 	return p.Client.Identity(ctx)
 }
 
-// Request implements registeredbot.Platform.
-func (p RegisteredBots) Request(ctx context.Context, org string, o registeredbot.Offer) (registeredbot.Remote, error) {
-	api, err := p.Client.session.SignedIn(ctx)
-	if err != nil {
-		return registeredbot.Remote{}, err
-	}
-	resp, err := api.RequestBotRegistrationWithResponse(ctx, org, offer(o))
-	if err != nil {
-		return registeredbot.Remote{}, errorx.Wrap(err, "offer the bot to the organization", errorx.KindUnavailable)
-	}
-	if resp.JSON201 == nil {
-		return registeredbot.Remote{}, refusal(resp.HTTPResponse, resp.Body)
-	}
-	return remote(*resp.JSON201)
-}
-
 // Registrations implements registeredbot.Platform.
 func (p RegisteredBots) Registrations(ctx context.Context, org string) ([]registeredbot.Remote, error) {
 	api, err := p.Client.session.SignedIn(ctx)
@@ -322,14 +306,6 @@ func (p RegisteredBots) Access(ctx context.Context, org, slug string, e botacces
 		return refusal(resp.HTTPResponse, resp.Body)
 	}
 	return nil
-}
-
-func offer(o registeredbot.Offer) platformsdk.BotOffer {
-	isolation := platformsdk.OnThisPc
-	if o.Isolation == string(platformsdk.Isolated) {
-		isolation = platformsdk.Isolated
-	}
-	return platformsdk.BotOffer{Name: o.Name, Soul: o.SOUL, Isolation: isolation}
 }
 
 func remote(b platformsdk.RegisteredBot) (registeredbot.Remote, error) {

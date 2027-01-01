@@ -291,6 +291,18 @@ func (signedOutSkills) Read(context.Context, string, string) (hubtool.SkillText,
 	return hubtool.SkillText{}, errSignedOut
 }
 
+// connectionsOf answers the connections of their organizations that
+// garam calls for the registered bots, nil on a PC with no account,
+// whose bots have none.
+func connectionsOf(platform registeredbot.Platform, acting account.Acting) bottool.OrganizationConnections {
+	if p, ok := platform.(interface {
+		Connections(account.Acting) bottool.OrganizationConnections
+	}); ok {
+		return p.Connections(acting)
+	}
+	return nil
+}
+
 // contactsOf answers whom the registered bots can write to in their
 // organization, else a refusal that asks to sign in.
 func contactsOf(platform registeredbot.Platform, acting account.Acting) bottool.Contacts {

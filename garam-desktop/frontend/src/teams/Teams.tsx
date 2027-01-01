@@ -30,8 +30,13 @@ import { NewTaskHere } from "../tasks/NewTaskHere";
 export type { TeamsPart };
 
 // Every seat of the organization's, for the list of its bots that the
-// Teams screen shows, and the menu that adds one.
-const SeatList = createContext<{ list?: ReactNode; more?: ReactNode }>({});
+// Teams screen shows, the menu that adds one, and the way to read them
+// again after a step taken in that list.
+const SeatList = createContext<{
+  list?: ReactNode;
+  more?: ReactNode;
+  reread?: () => void;
+}>({});
 export const useSeatList = () => useContext(SeatList);
 
 const TEAM_ACTS = [
@@ -232,7 +237,7 @@ export function Teams({
   const why = useCallback((error: unknown) => message(error, t), [t]);
   const seatsEnv = useSeatsEnv();
   const seatPort = useMemo(() => seatsPort(core, account), [core, account]);
-  const { seats, list, more, dialog } = useTeamSeats(
+  const { seats, list, more, dialog, reread } = useTeamSeats(
     seatsEnv,
     seatPort,
     screen.org,
@@ -255,7 +260,7 @@ export function Teams({
   const port = useMemo(() => teamsPort(core, t), [core, t]);
   return (
     <TeamsProvider env={env}>
-      <SeatList.Provider value={{ list, more }}>
+      <SeatList.Provider value={{ list, more, reread }}>
         <TeamsScreen port={port} {...screen} />
       </SeatList.Provider>
       {dialog}

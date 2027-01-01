@@ -195,9 +195,9 @@ func (w *Workspace) loosen(ctx context.Context, space access.Workspace) error {
 // openWay opens a way for the run in hand and writes its tokens. Its caller holds turn and has ended
 // the way before.
 func (w *Workspace) openWay(ctx context.Context, space access.Workspace) error {
-	w.way.name = rand.Text()
-	// A connector that started again before now held no way of this name to lose.
+	// A way asked for now is none that a break before it could have lost.
 	w.way.lost.Store(false)
+	w.way.name = rand.Text()
 
 	return w.renewWay(ctx, space)
 }

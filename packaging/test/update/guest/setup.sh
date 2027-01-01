@@ -11,20 +11,20 @@ ubuntu | debian)
 	export DEBIAN_FRONTEND=noninteractive
 	apt-get update -qq
 	apt-get install -y -qq --no-install-recommends \
-		systemd git ca-certificates libgtk-4-1 libwebkitgtk-6.0-4 libsoup-3.0-0 desktop-file-utils bubblewrap \
+		systemd git ca-certificates libgtk-4-1 libwebkitgtk-6.0-4 libsoup-3.0-0 desktop-file-utils sqlite3 bubblewrap \
 		pkexec polkitd dbus-user-session xvfb openbox xdotool at-spi2-core python3-gi gir1.2-atspi-2.0 gnome-keyring curl openssl iproute2 dpkg-dev gpg gpg-agent
 	systemctl disable --now unattended-upgrades.service apt-daily.timer apt-daily-upgrade.timer 2>/dev/null || true
 	usermod -aG sudo tester
 	;;
 fedora)
 	dnf install -y --setopt=install_weak_deps=False \
-		systemd git-core ca-certificates gtk4 webkitgtk6.0 libsoup3 desktop-file-utils bubblewrap \
+		systemd git-core ca-certificates gtk4 webkitgtk6.0 libsoup3 desktop-file-utils sqlite bubblewrap \
 		polkit xorg-x11-server-Xvfb openbox xdotool at-spi2-core python3-gobject /usr/lib64/girepository-1.0/DBus-1.0.typelib gnome-keyring curl openssl iproute createrepo_c
 	usermod -aG wheel tester
 	;;
 arch)
 	pacman -Syu --noconfirm --needed \
-		systemd git ca-certificates gtk4 webkitgtk-6.0 libsoup3 bubblewrap \
+		systemd git ca-certificates gtk4 webkitgtk-6.0 libsoup3 sqlite bubblewrap \
 		polkit xorg-server-xvfb openbox xdotool labwc cosmic-comp at-spi2-core python-gobject gnome-keyring curl openssl iproute2
 	usermod -aG wheel tester
 	;;

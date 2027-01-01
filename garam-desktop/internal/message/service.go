@@ -143,6 +143,13 @@ type Service interface {
 	// waiting on it wakes it.
 	Origin(ctx context.Context, bot, task string) (Origin, error)
 	Happened(ctx context.Context, from, to, page string, o Origin) error
+	// OwnerActed keeps that the owner's act, on the task of the page,
+	// reaches the bot to, which may wake it, once for each act. One
+	// told says the bot is told of it another way, and wakes nobody.
+	OwnerActed(ctx context.Context, to, page, act string, told bool) error
+	// ActsSince is when the owner's acts began to be told of. An older
+	// one wakes nobody.
+	ActsSince(ctx context.Context) (time.Time, error)
 	Seen(ctx context.Context, bot, page string, upTo int64) error
 	// Changes answers where the events stand, which Seen is given from
 	// before a task is read, so that a change that arrives during the

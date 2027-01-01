@@ -53,6 +53,8 @@ func (p *Provider) openCode(ctx context.Context, l layout, store openCodeStore, 
 	program := []string{openCodeHarness}
 	if e, ok := p.cfg.Engines[openCodeHarness]; ok && len(e.Command) > 0 {
 		program = e.Command
+	} else {
+		p.giveOpencode(&s)
 	}
 	run := func(ctx context.Context, argv []string, out io.Writer) (int, []byte, error) {
 		ctx, cancel := context.WithTimeout(ctx, forgetTimeout)

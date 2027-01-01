@@ -187,7 +187,7 @@ func main() {
 	chats := app.WithCards(app.WithSecretGrants(app.WithHeldTasks(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn), hub.HeldTasks), hub.Secrets), hub.Cards)
 	// The page's offers, and the ones the owner sends from the Inbox at a
 	// bot's ask, go through one service (ADR-0335).
-	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access, app.DefaultIsolation(local, hub.Participants), app.IsolationOf(local))
+	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access)
 	hub.Applications.Through(registeredBots)
 	pc, err := store.PC(context.Background(), db)
 	if err != nil {
@@ -269,7 +269,14 @@ func main() {
 		app.WithWaiting(app.OwnerWaiting{Asked: chats, Sites: hub.Addresses, People: hub.Participants,
 			Seats: registeredBots}),
 		app.WithAnnouncements(signedIn), app.WithPageNotices(hub.Tasks))
-	moving.Then(myInbox.Settle)
+	moving.Then(func(ctx context.Context, made []string) error {
+		// What the owner did on a task as the app died wakes its bot now.
+		var woke error
+		if hub.TaskWakes != nil {
+			woke = hub.TaskWakes.Sweep(ctx)
+		}
+		return errors.Join(myInbox.Settle(ctx, made), woke)
+	})
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
 		disk.OpenMenus(disk.MenusPath(cowork.Location())), hub.Messages),
 		func(ctx context.Context) error {
@@ -375,7 +382,7 @@ func main() {
 			})),
 			app.Bound(accountService),
 			app.Bound(app.NewParticipantService(hub.Participants, personalBots, hub.Registered)),
-			app.Bound(app.NewEngineService(engine.NewService(lookpath.Finder{}, opencode.Models{}))),
+			app.Bound(app.NewEngineService(engine.NewService(lookpath.Finder{}, opencode.Models{Program: lookpath.Opencode}))),
 			app.Bound(chats),
 			app.Bound(app.NewSettingsService(hub.Permissions)),
 			app.Bound(app.NewWakingService(hub.Messages, hub.WakeBarrier)),

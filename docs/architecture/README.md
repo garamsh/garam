@@ -3593,3 +3593,9 @@ ADRs:
   no switch of what others wake, at depth 0 and outside the hour's
   limits; what was told is kept, and the start tells what the app died
   before telling; amends 0450; accepted, built
+- [0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md)
+  — each chat of a bot and each worker it starts has a hidden Bot of its
+  own at the daemon, so processes, rights and secrets are the work's and
+  end with it; chats share the bot's memory and home, a worker has a
+  clone and the secrets picked for it; supersedes 0265 (decision 1) and
+  0219 and 0446 in part; amends 0302 and 0450; accepted, not built

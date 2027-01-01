@@ -177,6 +177,10 @@ ADR 0047. `--bots-dir` is built (garam-bot#1355), as are `--hosting-url`, interf
 - **Network.** It reaches its connector, at a cluster a Service in the release namespace, and for a bot garam declared garam's machine listener, through the proxy `HTTPS_PROXY` names where one stands between. Its clients of the connector use no proxy.
 - **Image.** It is `garam-bot-runtime:<revision>` from `make build-images`, published to `garam/bot/runtime` and referenced by digest (`deployment.md` §Images and tags).
 
+### Files of a worker
+
+**Not built** ([ADR 0158](./adr/0158-a-bot-may-work-for-another-bot-of-its-place-in-a-workspace-of-its-own-and-a-chats-shares-that-bots-home.md)). A repository goes to a `Worker` and its branch comes back as a git bundle, which holds no configuration and no hook. Each step runs in a sandbox with no network that sees one Bot's home. The daemon answers what in a worker's folder is nowhere else, and counts what it cannot read as such.
+
 ## Rationale
 
 - ADR 0032: the file form it reads.

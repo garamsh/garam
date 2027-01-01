@@ -394,6 +394,15 @@ A key made in code from a template that names it in no document or script is out
   - issuing naru's Cloudflare DNS token at the registration step (comment 19858505);
   - registering garam's official app with GitHub, and later with each other service (B1), decided when goal ⑤ starts (comment 19858505).
 
+### Bots that work for another
+
+**Not built** ([ADR 0158](./adr/0158-a-bot-may-work-for-another-bot-of-its-place-in-a-workspace-of-its-own-and-a-chats-shares-that-bots-home.md)).
+
+- A Bot of a PC may name the Bot it works for, as a `Chat` or a `Worker`. It is a Bot in every other way, so a place still gives each one task at a time.
+- It stops, is held and is deleted with the Bot it works for, and none works for it.
+- A `Chat`'s workspace is given the data volume and the `HOME` of that Bot, with its own sandbox, sockets, engine's folder and adapter's folders. A `Worker`'s shares nothing and always has a sandbox.
+- The host sandbox alone serves `Chat`. A cluster serves neither.
+
 ## Rationale
 
 - ADR 0031: the bot is the unit, an agent is its harness, and garam is optional.

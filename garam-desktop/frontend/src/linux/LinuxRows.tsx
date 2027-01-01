@@ -81,7 +81,7 @@ function SpaceRow({
         <SettingsButton onClick={() => press(port.signInAnew(), asked)}>
           {t("linux.shutSign")}
         </SettingsButton>
-      ) : failed ? (
+      ) : status.reason === "notEnded" ? null : failed ? (
         <SettingsButton onClick={setUp}>{t("linux.again")}</SettingsButton>
       ) : status.state === "notReady" ? (
         <SettingsButton variant="default" onClick={setUp}>

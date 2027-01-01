@@ -22,6 +22,7 @@ const WHY: Record<string, Word> = {
   space: "linux.room",
   unverified: "linux.unverified",
   appTooOld: "linux.appTooOld",
+  notEnded: "linux.notEnded",
 };
 
 // What the person is to do about a set-up that failed.

@@ -108,6 +108,19 @@ describe("the screen before the first bot", () => {
     expect(port.setUp).toHaveBeenCalledOnce();
   });
 
+  it("says that the space did not stop, with nothing to press", async () => {
+    const { port } = space(status({ state: "failed", reason: "notEnded" }));
+    render(<SetupBots port={port} />);
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      linuxEn["linux.notEnded"],
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+    cleanup();
+    inSettings(<LinuxRows port={port} />);
+    await screen.findByText(linuxEn["linux.notEnded"]);
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
   it("says how much more room is wanted", async () => {
     const { port } = space(
       status({ state: "failed", reason: "space", more: 1 }),

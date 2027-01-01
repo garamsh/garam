@@ -21,6 +21,8 @@ export const linuxKo: Record<keyof typeof linuxEn, string> = {
   "linux.notStarted":
     "봇이 일할 분리된 공간이 켜지지 않았습니다. 다시 시도해 주세요.",
   "linux.appTooOld": "garam을 업데이트한 뒤 다시 시도해 주세요.",
+  "linux.notEnded":
+    "봇이 쓰던 분리된 공간을 끄지 못했습니다. 거둔 권한이 아직 쓰일 수 있습니다. 다시 끄는 중입니다.",
   "linux.row": "봇이 일하는 분리된 공간",
   "linux.rowGet": "처음 한 번만 {size}를 받습니다.",
   "linux.rowReady": "준비됨, {size}",

@@ -32,6 +32,16 @@ export function SetupBots({ port }: { port: LinuxPort }) {
         {t("linux.wiping")}
       </p>
     );
+  // It is tried again by itself, and the person has nothing to press.
+  if (status.reason === "notEnded")
+    return (
+      <p
+        role="alert"
+        className="mx-auto max-w-md p-10 text-center text-sm text-balance break-keep text-danger"
+      >
+        {why(status)}
+      </p>
+    );
   const failed = status.state === "failed";
   const idle = status.state === "notReady";
   const setUp = () => press(port.setUp(), refresh);

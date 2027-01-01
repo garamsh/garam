@@ -20,6 +20,8 @@ export const linuxEn = {
   "linux.notStarted":
     "The separate space your bots work in didn’t start. Try again.",
   "linux.appTooOld": "Update garam, then try again.",
+  "linux.notEnded":
+    "The bots' separated space did not stop. Access you took back may still be used. Trying again.",
   "linux.row": "Separate space your bots work in",
   "linux.rowGet": "You download {size}, once.",
   "linux.rowReady": "Ready, {size}",

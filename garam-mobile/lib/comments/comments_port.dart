@@ -69,8 +69,8 @@ enum NoComment {
   older,
 }
 
-class Conversation {
-  const Conversation({
+class CommentTalk {
+  const CommentTalk({
     this.title = '',
     this.said = const [],
     this.mayReply = false,
@@ -111,13 +111,13 @@ class ReplyRefused implements Exception {
 
 abstract interface class CommentsPort {
   /// Throws `CoworkRefused` where the place cannot be read.
-  Future<Conversation> read(CommentPlace place);
+  Future<CommentTalk> read(CommentPlace place);
 
   /// Sends once. A task takes [id], and answers the same comment to the
   /// same ID again; a page takes none.
   Future<void> reply(
     CommentPlace place,
-    Conversation talk,
+    CommentTalk talk,
     String body, {
     required String id,
   });

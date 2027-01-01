@@ -17,7 +17,7 @@ class GaramComments implements CommentsPort {
   final ApiCall _call;
 
   @override
-  Future<Conversation> read(CommentPlace place) async {
+  Future<CommentTalk> read(CommentPlace place) async {
     try {
       return place.task ? await _task(place) : await _page(place);
     } on ApiUnanswered {
@@ -34,7 +34,7 @@ class GaramComments implements CommentsPort {
   @override
   Future<void> reply(
     CommentPlace place,
-    Conversation talk,
+    CommentTalk talk,
     String body, {
     required String id,
   }) async {
@@ -68,7 +68,7 @@ class GaramComments implements CommentsPort {
     'comments',
   ], query);
 
-  Future<Conversation> _page(CommentPlace place) async {
+  Future<CommentTalk> _page(CommentPlace place) async {
     final page = await ask(
       _call,
       'GET',
@@ -91,7 +91,7 @@ class GaramComments implements CommentsPort {
           .where((each) => each['id'] == place.comment)
           .firstOrNull;
       if (linked == null) {
-        return Conversation(
+        return CommentTalk(
           title: title,
           none: latest.length < pageLatest ? NoComment.gone : NoComment.older,
         );
@@ -110,10 +110,10 @@ class GaramComments implements CommentsPort {
         if (each['deleted'] != true) ?_said(each, each),
     ];
     if (!said.any((each) => each.id == place.comment)) {
-      return Conversation(title: title, none: NoComment.gone);
+      return CommentTalk(title: title, none: NoComment.gone);
     }
     final resolved = all.any((each) => each['resolved'] != null);
-    return Conversation(
+    return CommentTalk(
       title: title,
       said: said,
       mayReply: mayReply && !resolved,
@@ -123,7 +123,7 @@ class GaramComments implements CommentsPort {
   }
 
   /// Whoever reads a task is in it and may comment.
-  Future<Conversation> _task(CommentPlace place) async {
+  Future<CommentTalk> _task(CommentPlace place) async {
     final said = <Said>[];
     String? token;
     var pages = 0;
@@ -141,11 +141,11 @@ class GaramComments implements CommentsPort {
       token = text(body['nextPageToken']);
     } while (token != null && ++pages < taskCommentPages);
     if (!said.any((each) => each.id == place.comment)) {
-      return Conversation(
+      return CommentTalk(
         none: token == null ? NoComment.gone : NoComment.older,
       );
     }
-    return Conversation(said: said, mayReply: true);
+    return CommentTalk(said: said, mayReply: true);
   }
 
   static Said? _said(

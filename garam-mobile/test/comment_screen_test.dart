@@ -27,23 +27,23 @@ import 'scripted_host.dart';
 class _Comments implements CommentsPort {
   _Comments([this.talk]);
 
-  Conversation? talk;
+  CommentTalk? talk;
   CoworkWhy? why;
   Exception? failure;
   final sent = <(String body, String id)>[];
   final reads = <CommentPlace>[];
 
   @override
-  Future<Conversation> read(CommentPlace place) async {
+  Future<CommentTalk> read(CommentPlace place) async {
     reads.add(place);
     if (why case final why?) throw CoworkRefused(why);
-    return talk ?? demoConversation;
+    return talk ?? demoTalk;
   }
 
   @override
   Future<void> reply(
     CommentPlace place,
-    Conversation talk,
+    CommentTalk talk,
     String body, {
     required String id,
   }) async {
@@ -159,7 +159,7 @@ void main() {
   testWidgets('without the right to comment there is no box', (tester) async {
     await _open(
       tester,
-      _Comments(Conversation(title: '행사', said: demoConversation.said)),
+      _Comments(CommentTalk(title: '행사', said: demoTalk.said)),
     );
     expect(find.byType(TextField), findsNothing);
   });
@@ -174,7 +174,7 @@ void main() {
   testWidgets('a deleted comment keeps the way to its page', (tester) async {
     await _open(
       tester,
-      _Comments(const Conversation(title: '행사', none: NoComment.gone)),
+      _Comments(const CommentTalk(title: '행사', none: NoComment.gone)),
     );
     expect(find.text('이 댓글을 더 볼 수 없습니다.'), findsOneWidget);
     expect(find.text('문서 열기'), findsOneWidget);
@@ -222,7 +222,7 @@ void main() {
     await _open(
       tester,
       _Comments(
-        Conversation(
+        CommentTalk(
           title: '행사',
           said: [
             Said(

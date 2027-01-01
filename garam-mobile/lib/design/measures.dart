@@ -997,7 +997,10 @@ abstract final class CommentMeasures {
   static const double boxTop = 18;
   static const double boxMin = 50;
   static const double boxRadius = 12;
-  static const double boxSide = 14;
+
+  /// With the 4 that an outlined field adds, the words start 14 inside
+  /// the border.
+  static const double boxSide = 11;
   static const double boxPadding = 13;
   static const double problemTop = 10;
   static const double openHeight = 44;

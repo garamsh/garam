@@ -6,16 +6,15 @@ import 'fake_host.dart';
 class FakeComments implements CommentsPort {
   FakeComments([this.talk]);
 
-  final Conversation? talk;
+  final CommentTalk? talk;
 
   @override
-  Future<Conversation> read(CommentPlace place) async =>
-      talk ?? demoConversation;
+  Future<CommentTalk> read(CommentPlace place) async => talk ?? demoTalk;
 
   @override
   Future<void> reply(
     CommentPlace place,
-    Conversation talk,
+    CommentTalk talk,
     String body, {
     required String id,
   }) async {}
@@ -28,7 +27,7 @@ Said _said(String id, String name, int minute, String body) => Said(
   body: body,
 );
 
-final demoConversation = Conversation(
+final demoTalk = CommentTalk(
   title: '1월 매장 행사 안내',
   mayReply: true,
   said: [

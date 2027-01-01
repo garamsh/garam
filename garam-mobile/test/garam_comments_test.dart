@@ -41,7 +41,7 @@ FakeApi _api({String role = 'comment', List<Map<String, Object?>>? all}) {
     ..on['GET $_comments'] = (path, _) => (200, {'comments': said});
 }
 
-Future<CoworkWhy> _refusal(Future<Conversation> read) async {
+Future<CoworkWhy> _refusal(Future<CommentTalk> read) async {
   try {
     await read;
   } on CoworkRefused catch (refused) {
@@ -164,7 +164,7 @@ void main() {
       ..answer('POST $_comments', {}, 201)
       ..answer('POST $_taskComments', {}, 201);
     final comments = GaramComments(api.call);
-    const talk = Conversation(thread: 'c1');
+    const talk = CommentTalk(thread: 'c1');
     await comments.reply(_page, talk, '네', id: 'i');
     await comments.reply(_task, talk, '네', id: 'i');
     expect(
@@ -189,13 +189,13 @@ void main() {
 
     final logs = keptLogs();
     await expectLater(
-      GaramComments(lost).reply(_page, const Conversation(), '비밀', id: 'i'),
+      GaramComments(lost).reply(_page, const CommentTalk(), '비밀', id: 'i'),
       throwsA(isA<ReplyUnsure>()),
     );
     expect(sent, 1);
     final api = FakeApi()..answer('POST $_comments', {}, 409);
     await expectLater(
-      GaramComments(api.call).reply(_page, const Conversation(), '비밀', id: 'i'),
+      GaramComments(api.call).reply(_page, const CommentTalk(), '비밀', id: 'i'),
       throwsA(isA<ReplyRefused>()),
     );
     expect(logs.join(), isNot(contains('비밀')));

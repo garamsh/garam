@@ -67,7 +67,7 @@ class CommentScreen extends StatefulWidget {
 
 class _CommentScreenState extends State<CommentScreen> {
   final _words = TextEditingController();
-  Conversation? _talk;
+  CommentTalk? _talk;
   CoworkWhy? _why;
   var _shut = false;
   var _asked = 0;
@@ -209,7 +209,7 @@ class _CommentScreenState extends State<CommentScreen> {
     );
   }
 
-  Widget _list(Conversation talk, Words words) {
+  Widget _list(CommentTalk talk, Words words) {
     final palette = paletteOf(context);
     final title = talk.title.isEmpty ? widget.title : talk.title;
     final note = CommentMeasures.note.style(palette.mutedForeground);
@@ -472,24 +472,38 @@ class _Comment extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // As tall as the face beside it, the name at its top.
                 ConstrainedBox(
                   constraints: const BoxConstraints(
-                    minHeight: CommentMeasures.nameLine,
+                    minHeight: CommentMeasures.face,
                   ),
-                  child: Row(
-                    spacing: CommentMeasures.timeGap,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: Text(
-                          said.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: CommentMeasures.name.style(palette.foreground),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: CommentMeasures.nameLine,
                         ),
-                      ),
-                      Text(
-                        taskTime(said.at, now(), words),
-                        style: CommentMeasures.time.style(muted),
+                        child: Row(
+                          spacing: CommentMeasures.timeGap,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                said.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: CommentMeasures.name.style(
+                                  palette.foreground,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              taskTime(said.at, now(), words),
+                              style: CommentMeasures.time.style(muted),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),

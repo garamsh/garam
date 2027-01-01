@@ -5,11 +5,12 @@ import {
   render,
   screen,
 } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, test, vi, it } from "vitest";
 
 import type { Core } from "../core/place";
 import { stubCore } from "../testing/stubCore";
 import { WorkspaceKind } from "./workspaceKind";
+import { type Platform, PlatformContext } from "../lib/platform";
 import { WorkspaceDefault } from "./WorkspaceDefault";
 
 // Stands for the second kind of workspace a microVM brings back (#3007).
@@ -143,4 +144,22 @@ test("shows no choice, only where bots work, while one kind is all there is", as
   expect(
     screen.getByText("Bots work in an OS sandbox on this PC."),
   ).toBeTruthy();
+});
+
+it("says of bots that work in a space apart that they do, not the sandbox", async () => {
+  const apart: Platform = {
+    os: "darwin",
+    botsHere: true,
+    noBots: "",
+    botsApart: true,
+  };
+  await act(async () => {
+    render(
+      <PlatformContext.Provider value={apart}>
+        <WorkspaceDefault core={stubCore({ workspaceKinds: async () => [] })} />
+      </PlatformContext.Provider>,
+    );
+  });
+  screen.getByText(/in a separate space/);
+  expect(screen.queryByText(/sandbox/)).toBeNull();
 });

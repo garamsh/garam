@@ -13,6 +13,13 @@ type NoBots string
 const (
 	// NoBotsNotYet is a system the app does not run bots on yet.
 	NoBotsNotYet NoBots = "notYet"
+	// NoBotsNotSetUp is a Mac whose bots wait for garam's Linux to be set
+	// up (ADR-0477).
+	NoBotsNotSetUp NoBots = "notSetUp"
+	// The Macs that hold no Linux of garam's.
+	NoBotsChip      NoBots = "chip"
+	NoBotsMemory    NoBots = "memory"
+	NoBotsOldSystem NoBots = "oldSystem"
 )
 
 // Platform is what the page is told of the system it runs on, so that it
@@ -24,6 +31,11 @@ type Platform struct {
 	BotsHere bool `json:"botsHere"`
 	// NoBots is why it runs none, and empty where it does.
 	NoBots NoBots `json:"noBots"`
+	// BotsApart says that the bots run in a space apart from this
+	// computer's own files and services, garam's Linux (ADR-0477).
+	BotsApart bool `json:"botsApart"`
+	// Version is the system's, said where it is why no bot runs.
+	Version string `json:"version"`
 }
 
 // PlatformOf is the Platform of the system goos names: Linux alone runs
@@ -57,6 +69,16 @@ func (s *PlatformService) Platform(context.Context) Platform {
 	return s.platform
 }
 
+// SetNoBots says why this PC runs no bot, of which version is told where
+// it is the system's.
+//
+//wails:ignore
+func (s *PlatformService) SetNoBots(why NoBots, version string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.platform.NoBots, s.platform.Version = why, version
+}
+
 // SetBotsHere says that this PC came to run bots, or runs none any more,
 // as a Mac does with garam's Linux (ADR-0477).
 //
@@ -64,9 +86,9 @@ func (s *PlatformService) Platform(context.Context) Platform {
 func (s *PlatformService) SetBotsHere(here bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.platform.BotsHere, s.platform.NoBots = here, ""
+	s.platform.BotsHere, s.platform.BotsApart, s.platform.NoBots = here, here, ""
 	if !here {
-		s.platform.NoBots = NoBotsNotYet
+		s.platform.NoBots = NoBotsNotSetUp
 	}
 }
 

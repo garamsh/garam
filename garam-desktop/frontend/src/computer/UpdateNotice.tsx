@@ -5,6 +5,7 @@ import { PackageReason } from "../core/hub";
 import type { PreparedUpdate, Update } from "../core/hub";
 import { useFormat, useT } from "../i18n";
 import { message } from "../lib/message";
+import { usePlatform } from "../lib/platform";
 import type { Word } from "../messages.en";
 import type { Core } from "../core/place";
 import { useUpdates } from "./updates";
@@ -94,17 +95,20 @@ export const useChanging = () => {
 export function UpdateNotice({ core }: { core: Pick<Core, "openLink"> }) {
   const { app, daemon, prepared } = useUpdates();
   const { changing, missed } = useVersionChange();
+  const { botsApart } = usePlatform();
   const goes = changing.at !== "none" || changing.failed;
   // A later one is offered in place of the one that did not start.
   const ready = prepared?.state === "done" && prepared.update.version;
   const later = !!ready && ready !== app.back?.from;
   return (
     <>
-      <WentBackNotice
-        of={daemon}
-        title="update.daemonWentBack"
-        again="update.daemonAgain"
-      />
+      {!botsApart && (
+        <WentBackNotice
+          of={daemon}
+          title="update.daemonWentBack"
+          again="update.daemonAgain"
+        />
+      )}
       {goes ? (
         <ChangeNotice />
       ) : (

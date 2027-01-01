@@ -32,6 +32,9 @@ func (e *BotsLeft) Error() string {
 
 func (e *BotsLeft) Unwrap() error { return e.err }
 
+// Left are the names of the bots that are still here.
+func (e *BotsLeft) Left() []string { return e.Bots }
+
 // EveryBot is the bots of this PC, as removing all that garam's Linux has
 // takes them. It is bound to no page.
 type EveryBot struct {

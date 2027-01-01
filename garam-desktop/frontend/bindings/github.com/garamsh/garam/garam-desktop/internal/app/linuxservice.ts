@@ -15,6 +15,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 // @ts-ignore: Unused imports
 import * as linuxsetup$0 from "../linuxsetup/models.js";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * Cancel ends a set-up that is under way. What was brought is kept.
  */
@@ -37,11 +41,33 @@ export function Login(): $CancellablePromise<linuxsetup$0.LoginState> {
 }
 
 /**
+ * OldLogins are those that are still here.
+ */
+export function OldLogins(): $CancellablePromise<$models.OldLogins[] | null> {
+    return $Call.ByID(2227244314);
+}
+
+/**
+ * OpenLoginSettings opens where the person allows a login item that the
+ * system holds back.
+ */
+export function OpenLoginSettings(): $CancellablePromise<void> {
+    return $Call.ByID(934974701);
+}
+
+/**
  * RemoveAll removes the bots of this PC and all that garam's Linux has on
  * it. A page that is left does not end it part way.
  */
 export function RemoveAll(): $CancellablePromise<void> {
     return $Call.ByID(1342810758);
+}
+
+/**
+ * RemoveOldLogins removes the one of name.
+ */
+export function RemoveOldLogins(name: string): $CancellablePromise<void> {
+    return $Call.ByID(755342334, name);
 }
 
 /**

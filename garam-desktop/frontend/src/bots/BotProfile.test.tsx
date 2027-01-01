@@ -12,6 +12,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "../App";
+import { PlatformContext } from "../lib/platform";
 import { BotProfile } from "./BotProfile";
 import { toMenu, toTeamsList } from "../testing/shellTesting";
 import { LanguageProvider } from "../i18n";
@@ -985,6 +986,27 @@ test("opens the bot's folders from the delete dialog", async () => {
 
   expect(core.openBotFolders).toHaveBeenCalledWith("reviewer");
   expect(core.deleteBot).not.toHaveBeenCalled();
+});
+
+test("offers no folders to open where bots work apart", async () => {
+  const core = fake(busy);
+  render(
+    <PlatformContext
+      value={{ os: "darwin", botsHere: true, noBots: "", botsApart: true }}
+    >
+      <App core={core} />
+    </PlatformContext>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "My bots" }));
+  fireEvent.click(
+    within(await screen.findByRole("table")).getByRole("button", {
+      name: /^reviewer/,
+    }),
+  );
+  await choose("Delete…");
+
+  await screen.findByRole("button", { name: "Delete" });
+  expect(screen.queryByRole("button", { name: "Open folder" })).toBeNull();
 });
 
 test("Delete on a bot's row asks in that bot's profile", async () => {

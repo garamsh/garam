@@ -32,6 +32,11 @@ static char *garamItemSet(const char *id, int on) {
 		return strdup(error.localizedDescription.UTF8String ?: "it was refused");
 	}
 }
+static void garamOpenLoginItems(void) {
+	@autoreleasepool {
+		[SMAppService openSystemSettingsLoginItems];
+	}
+}
 */
 import "C"
 
@@ -107,6 +112,12 @@ func (i loginItem) Registered() bool {
 
 // Blocked implements Item.
 func (i loginItem) Blocked() bool { return i.status() == itemRequiresApproval }
+
+// OpenLoginSettings opens the system's settings at the login items.
+func OpenLoginSettings() error {
+	C.garamOpenLoginItems()
+	return nil
+}
 
 // OpenHolder has macOS run the holder's program that lies in this app.
 func OpenHolder(ctx context.Context) error {

@@ -4,6 +4,8 @@ import { createContext, type ReactNode, useEffect, useState } from "react";
 import { Disclosure } from "../components/Disclosure";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
+import { usePlatform } from "../lib/platform";
+import { SetupBots } from "../linux/SetupBots";
 import type { Word } from "../messages.en";
 import {
   AdmitOutcome,
@@ -54,6 +56,7 @@ export function ServiceDown({
   const [start, setStart] = useState<DaemonStart>();
   const [failure, setFailure] = useState<string>();
   const [found, setFound] = useState(false);
+  const { botsApart } = usePlatform();
   const ask = (run: () => Promise<DaemonStart>) => () => {
     setStarting(true);
     setStart(undefined);
@@ -73,6 +76,9 @@ export function ServiceDown({
       .finally(() => setStarting(false));
   };
   const reason = failure ?? (start && whyNot(start, t));
+  // No service of this PC's is turned on where bots work apart: what
+  // that space does stands here, with its own way to start it.
+  if (botsApart && core.linux) return <SetupBots port={core.linux} />;
   if (found)
     return (
       <Screen title={t("place.downTitle")} body={t("place.systemStateBody")}>

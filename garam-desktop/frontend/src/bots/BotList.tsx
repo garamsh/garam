@@ -14,7 +14,8 @@ import { type BotRow, BotTable } from "./BotTable";
 import { Dot } from "./Dot";
 import { useFormat, useT } from "../i18n";
 import { useNames } from "../lib/names";
-import { useNoBotsLine } from "../lib/platform";
+import { HereBanner, SetupBots } from "../linux/SetupBots";
+import { useNoBotsLine, usePlatform } from "../lib/platform";
 import type { Bot, Core } from "../core/place";
 import { RegistrationState } from "../core/registeredBots";
 import { clock, stateOf, botStateWord } from "./state";
@@ -74,6 +75,7 @@ export function BotList({
   const say = useSay();
   const far = useContext(FarsContext);
   const noBots = useNoBotsLine();
+  const notSetUp = usePlatform().noBots === "notSetUp";
   const works = useWorks(core);
   // The bot a row asked to delete, until its profile has heard it.
   const [removing, setRemoving] = useState<string>();
@@ -89,6 +91,7 @@ export function BotList({
   );
   const notice = <PersonalBotNotice core={core} bots={bots} />;
   if (!bots.length && !far.bots.length) {
+    if (notSetUp && core.linux) return <SetupBots port={core.linux} />;
     return (
       <>
         {notice}
@@ -180,13 +183,14 @@ export function BotList({
       )}
     </BotProfile>
   );
+  const here = notSetUp && core.linux && <HereBanner port={core.linux} />;
   // A bot that is no longer listed is said so in a panel beside the
   // list.
   if (opened) return <PageScroll name={opened.name}>{profile}</PageScroll>;
   return (
     <>
       {notice}
-      {noBots && (
+      {noBots && !here && (
         <p className="px-4 pt-3 text-sm text-muted-foreground md:px-10">
           {noBots}
         </p>
@@ -195,6 +199,7 @@ export function BotList({
         far={far.bots}
         chat={chat}
         title={t("menu.mybots")}
+        above={here}
         rows={rows}
         chosen={selected}
         choose={open}

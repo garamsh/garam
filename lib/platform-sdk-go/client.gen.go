@@ -18932,7 +18932,7 @@ type ClientInterface interface {
 
 	// CompleteConnection Complete connecting an app, as the provider redirects back to it.
 	//
-	// The redirect URI garam registers with every provider. It spends the flow `state` names, which only the person who started it can, exchanges `code` with the PKCE verifier for the provider's tokens, seals them and keeps the connection, with the status `connected` (ADR-0342). The person must still hold `iam:org.update` on the organization. It redirects to the organization's connections in the console, with `connection` naming it and `result` set to `connected`, `denied` where the provider answered `error` (the person declined), or `failed` where the provider's token endpoint refused the code or could not be reached. A `state` no live flow of this person holds answers 400 and redirects nowhere. No token, code or verifier is logged or answered.
+	// The redirect URI garam registers with every provider. It spends the flow `state` names, which only the person who started it can, exchanges `code` with the PKCE verifier for the provider's tokens, seals them and keeps the connection, with the status `connected` (ADR-0342). The person must still hold `iam:connection.manage` on the organization. It redirects to the organization's connections in the console, with `connection` naming it and `result` set to `connected`, `denied` where the provider answered `error` (the person declined), or `failed` where the provider's token endpoint refused the code or could not be reached. A `state` no live flow of this person holds answers 400 and redirects nowhere. No token, code or verifier is logged or answered.
 	//
 	// Where garam does not take what Slack installed, `result` is `failed` and `reason` says why (ADR-0485 decision 1): `slack_workspace_taken`, another organization of garam has that workspace, and which one is not said; `slack_enterprise`, the app was installed over a whole Enterprise organization; `slack_other_workspace`, a connection was made again with another workspace than the one it has.
 	//
@@ -21267,7 +21267,7 @@ type ClientInterface interface {
 
 	// StartConnectionWithBody Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
 	//
-	// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+	// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:connection.manage` on the organization.
 	//
 	// An organization has one connection of garam's own Slack app: a second, by another name, is 409 `slack_connected` until the first is disconnected (ADR-0485 decision 1).
 	//
@@ -21278,7 +21278,7 @@ type ClientInterface interface {
 
 	// StartConnection Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
 	//
-	// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+	// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:connection.manage` on the organization.
 	//
 	// An organization has one connection of garam's own Slack app: a second, by another name, is 409 `slack_connected` until the first is disconnected (ADR-0485 decision 1).
 	//
@@ -21289,7 +21289,7 @@ type ClientInterface interface {
 
 	// DeleteConnection Disconnect an app and forget its tokens. Requires the `owner` or `admin` role.
 	//
-	// Deletes the connection, its sealed tokens and its allow list, and from then on no access token is issued for it. Where the provider names a revocation endpoint, garam asks it to revoke the refresh token first (RFC 7009); a provider that refuses or cannot be reached does not keep the connection. An access token a gateway already holds lapses on its own, within five minutes of its issue at most (ADR-0342). A name the organization does not hold answers 404. Authorized as `iam:org.update` on the organization.
+	// Deletes the connection, its sealed tokens and its allow list, and from then on no access token is issued for it. Where the provider names a revocation endpoint, garam asks it to revoke the refresh token first (RFC 7009); a provider that refuses or cannot be reached does not keep the connection. An access token a gateway already holds lapses on its own, within five minutes of its issue at most (ADR-0342). A name the organization does not hold answers 404. Authorized as `iam:connection.manage` on the organization.
 	//
 	// Its calls that wait are `canceled` (ADR-0483 decision 11).
 	//
@@ -21298,7 +21298,7 @@ type ClientInterface interface {
 
 	// PutConnectionAllowListWithBody Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
 	//
-	// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:org.update` on the organization.
+	// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:connection.manage` on the organization.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -21307,7 +21307,7 @@ type ClientInterface interface {
 
 	// PutConnectionAllowList Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
 	//
-	// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:org.update` on the organization.
+	// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:connection.manage` on the organization.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -22864,25 +22864,25 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/groups/{group} (the `UpdateGroup` operationId).
 	UpdateGroup(ctx context.Context, org Org, groupSlug GroupSlug, body UpdateGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PutGroupGrantWithBody Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+	// PutGroupGrantWithBody Give a team a role on the organization or one of its projects. Requires `iam:group.grant` on the organization.
 	//
-	// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+	// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:group.grant`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /v1/orgs/{org}/groups/{group}/grants (the `PutGroupGrant` operationId).
 	PutGroupGrantWithBody(ctx context.Context, org Org, groupSlug GroupSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PutGroupGrant Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+	// PutGroupGrant Give a team a role on the organization or one of its projects. Requires `iam:group.grant` on the organization.
 	//
-	// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+	// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:group.grant`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PUT /v1/orgs/{org}/groups/{group}/grants (the `PutGroupGrant` operationId).
 	PutGroupGrant(ctx context.Context, org Org, groupSlug GroupSlug, body PutGroupGrantJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteGroupGrant Take a team's role on a resource away. Requires `iam:policy.attach` on the organization.
+	// DeleteGroupGrant Take a team's role on a resource away. Requires `iam:group.grant` on the organization.
 	//
 	// Every member of the team loses the role the grant gave them; what they hold from elsewhere stays. A resource the team holds no grant on is 404, and so is a team that is not one of the organization's, including a team of another organization, and an organization the caller may not read. The answer waits until the policy service no longer holds the grant; at the bound it is 503 `change_not_applied` with the grant removed, and repeating the delete is safe: it answers 404, the grant being gone.
 	//
@@ -22928,18 +22928,18 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/groups/{group}/members (the `ListGroupMembers` operationId).
 	ListGroupMembers(ctx context.Context, org Org, groupSlug GroupSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AddGroupMemberWithBody Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
+	// AddGroupMemberWithBody Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:group.grant` on the organization where the group holds grants.
 	//
-	// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
+	// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:group.grant` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/groups/{group}/members (the `AddGroupMember` operationId).
 	AddGroupMemberWithBody(ctx context.Context, org Org, groupSlug GroupSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AddGroupMember Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
+	// AddGroupMember Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:group.grant` on the organization where the group holds grants.
 	//
-	// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
+	// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:group.grant` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -23332,7 +23332,7 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/installations/{installation}/instances/{instance}/report (the `GetInstanceReport` operationId).
 	GetInstanceReport(ctx context.Context, org Org, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListInvitations List the invitations that can still be accepted. Requires `iam:org.invite`.
+	// ListInvitations List the invitations that can still be accepted. Requires `iam:org.invitation-manage`.
 	//
 	// Answers each invitation neither spent nor expired, newest first, by its `id`. A token is a bearer secret and no answer here carries one, so a link is shown only when it is created (ADR-0136).
 	//
@@ -23357,7 +23357,7 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/invitations (the `CreateInvitation` operationId).
 	CreateInvitation(ctx context.Context, org Org, body CreateInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RevokeInvitation Revoke an invitation no one has used. Requires `iam:org.invite`.
+	// RevokeInvitation Revoke an invitation no one has used. Requires `iam:org.invitation-manage`.
 	//
 	// Deletes the invitation, so its token is answered 404 from then on, as a token that never existed is, by `getInvitation`, `acceptInvitation` and registering. An invitation already used is refused with 409 `invitation_accepted`, and a revocation and a use of one invitation never both take effect. Revoking leaves a member who joined by an earlier invitation where they are.
 	//
@@ -23428,14 +23428,14 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/members (the `ListOrgMembers` operationId).
 	ListOrgMembers(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RemoveOrgMember Remove a member from the organization. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+	// RemoveOrgMember Remove a member from the organization. Requires `iam:org.member-remove`, and `iam:org.delete` where the member is an owner.
 	//
 	// Deletes the membership and the member's group and project memberships in this organization in one transaction, so the member loses access on the next authorization check. Their sessions and their memberships in other organizations stand. A policy attached to the member stays. Removing the last owner is refused with 409 `last_owner`; a member leaves with `leaveOrg`. Removing a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/members/{member} (the `RemoveOrgMember` operationId).
 	RemoveOrgMember(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpdateOrgMemberWithBody Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+	// UpdateOrgMemberWithBody Change a member's role. Requires `iam:org.member-role`, and `iam:org.delete` where the change touches an owner.
 	//
 	// An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role. Giving a role above member, to oneself included, and changing whoever holds one also require `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 	//
@@ -23444,7 +23444,7 @@ type ClientInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
 	UpdateOrgMemberWithBody(ctx context.Context, org Org, memberGrn MemberGrn, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UpdateOrgMember Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+	// UpdateOrgMember Change a member's role. Requires `iam:org.member-role`, and `iam:org.delete` where the change touches an owner.
 	//
 	// An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role. Giving a role above member, to oneself included, and changing whoever holds one also require `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 	//
@@ -23460,14 +23460,14 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/members/{member}/access (the `GetMemberAccess` operationId).
 	GetMemberAccess(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ResumeOrgMember Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+	// ResumeOrgMember Resume a suspended member. Requires `iam:org.member-suspend`, and `iam:org.delete` where the member is an owner.
 	//
 	// Gives the member back the role they hold, so they have access on the next authorization check. Resuming a member who is not suspended changes nothing. A member who is not in the organization is 404. The answer waits until the policy service holds the change. Resuming a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/members/{member}/suspension (the `ResumeOrgMember` operationId).
 	ResumeOrgMember(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SuspendOrgMember Suspend a member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+	// SuspendOrgMember Suspend a member. Requires `iam:org.member-suspend`, and `iam:org.delete` where the member is an owner.
 	//
 	// A suspended member stays in the organization with their role, teams and projects, and holds no access in it until resumed: the policy service drops their role, so they lose access on the next authorization check. Their sessions and their memberships in other organizations stand. Suspending a member who is suspended already changes nothing. The caller cannot suspend themselves: 409 `suspend_self`. An organization keeps an owner who is not suspended, so suspending the last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the change. Suspending a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 	//
@@ -23761,7 +23761,7 @@ type ClientInterface interface {
 
 	// PutPluginReferencesWithBody Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
 	//
-	// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+	// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:plugin.manage` on the organization.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -23770,7 +23770,7 @@ type ClientInterface interface {
 
 	// PutPluginReferences Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
 	//
-	// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+	// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:plugin.manage` on the organization.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -23786,14 +23786,14 @@ type ClientInterface interface {
 
 	// DeletePluginRegistryCredential Remove the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
 	//
-	// Deletes the sealed credential; the host is read anonymously from the next read on. A host with no credential answers 404. Authorized as `iam:org.update` on the organization.
+	// Deletes the sealed credential; the host is read anonymously from the next read on. A host with no credential answers 404. Authorized as `iam:plugin.manage` on the organization.
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/plugin-registry-credentials/{registryHost} (the `DeletePluginRegistryCredential` operationId).
 	DeletePluginRegistryCredential(ctx context.Context, org Org, registryHost RegistryHost, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PutPluginRegistryCredentialWithBody Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
 	//
-	// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+	// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:plugin.manage` on the organization.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -23802,7 +23802,7 @@ type ClientInterface interface {
 
 	// PutPluginRegistryCredential Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
 	//
-	// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+	// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:plugin.manage` on the organization.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -25878,7 +25878,7 @@ type ClientInterface interface {
 
 	// DeleteTrustPolicy Stop keeping trusted signers for the organization's clusters. Requires the `owner` or `admin` role.
 	//
-	// Declarations answers leave `trustPolicy` out from now on, which changes nothing on a cluster: each keeps the policy it holds, now its operator's to change (DECL-17). An organization keeping none answers 204 as well. Authorized as `iam:org.update` on the organization.
+	// Declarations answers leave `trustPolicy` out from now on, which changes nothing on a cluster: each keeps the policy it holds, now its operator's to change (DECL-17). An organization keeping none answers 204 as well. Authorized as `iam:trust-policy.manage` on the organization.
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/trust-policy (the `DeleteTrustPolicy` operationId).
 	DeleteTrustPolicy(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -25892,7 +25892,7 @@ type ClientInterface interface {
 
 	// PutTrustPolicyWithBody Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
 	//
-	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:trust-policy.manage` on the organization.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -25901,7 +25901,7 @@ type ClientInterface interface {
 
 	// PutTrustPolicy Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
 	//
-	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:trust-policy.manage` on the organization.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -26868,7 +26868,7 @@ func (c *Client) ListProviders(ctx context.Context, reqEditors ...RequestEditorF
 
 // CompleteConnection Complete connecting an app, as the provider redirects back to it.
 //
-// The redirect URI garam registers with every provider. It spends the flow `state` names, which only the person who started it can, exchanges `code` with the PKCE verifier for the provider's tokens, seals them and keeps the connection, with the status `connected` (ADR-0342). The person must still hold `iam:org.update` on the organization. It redirects to the organization's connections in the console, with `connection` naming it and `result` set to `connected`, `denied` where the provider answered `error` (the person declined), or `failed` where the provider's token endpoint refused the code or could not be reached. A `state` no live flow of this person holds answers 400 and redirects nowhere. No token, code or verifier is logged or answered.
+// The redirect URI garam registers with every provider. It spends the flow `state` names, which only the person who started it can, exchanges `code` with the PKCE verifier for the provider's tokens, seals them and keeps the connection, with the status `connected` (ADR-0342). The person must still hold `iam:connection.manage` on the organization. It redirects to the organization's connections in the console, with `connection` naming it and `result` set to `connected`, `denied` where the provider answered `error` (the person declined), or `failed` where the provider's token endpoint refused the code or could not be reached. A `state` no live flow of this person holds answers 400 and redirects nowhere. No token, code or verifier is logged or answered.
 //
 // Where garam does not take what Slack installed, `result` is `failed` and `reason` says why (ADR-0485 decision 1): `slack_workspace_taken`, another organization of garam has that workspace, and which one is not said; `slack_enterprise`, the app was installed over a whole Enterprise organization; `slack_other_workspace`, a connection was made again with another workspace than the one it has.
 //
@@ -31782,7 +31782,7 @@ func (c *Client) ListConnections(ctx context.Context, org Org, reqEditors ...Req
 
 // StartConnectionWithBody Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
 //
-// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:connection.manage` on the organization.
 //
 // An organization has one connection of garam's own Slack app: a second, by another name, is 409 `slack_connected` until the first is disconnected (ADR-0485 decision 1).
 //
@@ -31803,7 +31803,7 @@ func (c *Client) StartConnectionWithBody(ctx context.Context, org Org, contentTy
 
 // StartConnection Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
 //
-// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:connection.manage` on the organization.
 //
 // An organization has one connection of garam's own Slack app: a second, by another name, is 409 `slack_connected` until the first is disconnected (ADR-0485 decision 1).
 //
@@ -31824,7 +31824,7 @@ func (c *Client) StartConnection(ctx context.Context, org Org, body StartConnect
 
 // DeleteConnection Disconnect an app and forget its tokens. Requires the `owner` or `admin` role.
 //
-// Deletes the connection, its sealed tokens and its allow list, and from then on no access token is issued for it. Where the provider names a revocation endpoint, garam asks it to revoke the refresh token first (RFC 7009); a provider that refuses or cannot be reached does not keep the connection. An access token a gateway already holds lapses on its own, within five minutes of its issue at most (ADR-0342). A name the organization does not hold answers 404. Authorized as `iam:org.update` on the organization.
+// Deletes the connection, its sealed tokens and its allow list, and from then on no access token is issued for it. Where the provider names a revocation endpoint, garam asks it to revoke the refresh token first (RFC 7009); a provider that refuses or cannot be reached does not keep the connection. An access token a gateway already holds lapses on its own, within five minutes of its issue at most (ADR-0342). A name the organization does not hold answers 404. Authorized as `iam:connection.manage` on the organization.
 //
 // Its calls that wait are `canceled` (ADR-0483 decision 11).
 //
@@ -31843,7 +31843,7 @@ func (c *Client) DeleteConnection(ctx context.Context, org Org, connectionName C
 
 // PutConnectionAllowListWithBody Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
 //
-// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:org.update` on the organization.
+// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:connection.manage` on the organization.
 //
 // Takes any type of body and a specified content type.
 //
@@ -31862,7 +31862,7 @@ func (c *Client) PutConnectionAllowListWithBody(ctx context.Context, org Org, co
 
 // PutConnectionAllowList Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
 //
-// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:org.update` on the organization.
+// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:connection.manage` on the organization.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -35168,9 +35168,9 @@ func (c *Client) UpdateGroup(ctx context.Context, org Org, groupSlug GroupSlug, 
 	return c.Client.Do(req)
 }
 
-// PutGroupGrantWithBody Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+// PutGroupGrantWithBody Give a team a role on the organization or one of its projects. Requires `iam:group.grant` on the organization.
 //
-// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:group.grant`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
 //
 // Takes any type of body and a specified content type.
 //
@@ -35187,9 +35187,9 @@ func (c *Client) PutGroupGrantWithBody(ctx context.Context, org Org, groupSlug G
 	return c.Client.Do(req)
 }
 
-// PutGroupGrant Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+// PutGroupGrant Give a team a role on the organization or one of its projects. Requires `iam:group.grant` on the organization.
 //
-// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:group.grant`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -35206,7 +35206,7 @@ func (c *Client) PutGroupGrant(ctx context.Context, org Org, groupSlug GroupSlug
 	return c.Client.Do(req)
 }
 
-// DeleteGroupGrant Take a team's role on a resource away. Requires `iam:policy.attach` on the organization.
+// DeleteGroupGrant Take a team's role on a resource away. Requires `iam:group.grant` on the organization.
 //
 // Every member of the team loses the role the grant gave them; what they hold from elsewhere stays. A resource the team holds no grant on is 404, and so is a team that is not one of the organization's, including a team of another organization, and an organization the caller may not read. The answer waits until the policy service no longer holds the grant; at the bound it is 503 `change_not_applied` with the grant removed, and repeating the delete is safe: it answers 404, the grant being gone.
 //
@@ -35292,9 +35292,9 @@ func (c *Client) ListGroupMembers(ctx context.Context, org Org, groupSlug GroupS
 	return c.Client.Do(req)
 }
 
-// AddGroupMemberWithBody Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
+// AddGroupMemberWithBody Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:group.grant` on the organization where the group holds grants.
 //
-// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
+// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:group.grant` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 //
 // Takes any type of body and a specified content type.
 //
@@ -35311,9 +35311,9 @@ func (c *Client) AddGroupMemberWithBody(ctx context.Context, org Org, groupSlug 
 	return c.Client.Do(req)
 }
 
-// AddGroupMember Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
+// AddGroupMember Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:group.grant` on the organization where the group holds grants.
 //
-// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
+// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:group.grant` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -36196,7 +36196,7 @@ func (c *Client) GetInstanceReport(ctx context.Context, org Org, installationSlu
 	return c.Client.Do(req)
 }
 
-// ListInvitations List the invitations that can still be accepted. Requires `iam:org.invite`.
+// ListInvitations List the invitations that can still be accepted. Requires `iam:org.invitation-manage`.
 //
 // Answers each invitation neither spent nor expired, newest first, by its `id`. A token is a bearer secret and no answer here carries one, so a link is shown only when it is created (ADR-0136).
 //
@@ -36251,7 +36251,7 @@ func (c *Client) CreateInvitation(ctx context.Context, org Org, body CreateInvit
 	return c.Client.Do(req)
 }
 
-// RevokeInvitation Revoke an invitation no one has used. Requires `iam:org.invite`.
+// RevokeInvitation Revoke an invitation no one has used. Requires `iam:org.invitation-manage`.
 //
 // Deletes the invitation, so its token is answered 404 from then on, as a token that never existed is, by `getInvitation`, `acceptInvitation` and registering. An invitation already used is refused with 409 `invitation_accepted`, and a revocation and a use of one invitation never both take effect. Revoking leaves a member who joined by an earlier invitation where they are.
 //
@@ -36412,7 +36412,7 @@ func (c *Client) ListOrgMembers(ctx context.Context, org Org, reqEditors ...Requ
 	return c.Client.Do(req)
 }
 
-// RemoveOrgMember Remove a member from the organization. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+// RemoveOrgMember Remove a member from the organization. Requires `iam:org.member-remove`, and `iam:org.delete` where the member is an owner.
 //
 // Deletes the membership and the member's group and project memberships in this organization in one transaction, so the member loses access on the next authorization check. Their sessions and their memberships in other organizations stand. A policy attached to the member stays. Removing the last owner is refused with 409 `last_owner`; a member leaves with `leaveOrg`. Removing a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 //
@@ -36429,7 +36429,7 @@ func (c *Client) RemoveOrgMember(ctx context.Context, org Org, memberGrn MemberG
 	return c.Client.Do(req)
 }
 
-// UpdateOrgMemberWithBody Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+// UpdateOrgMemberWithBody Change a member's role. Requires `iam:org.member-role`, and `iam:org.delete` where the change touches an owner.
 //
 // An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role. Giving a role above member, to oneself included, and changing whoever holds one also require `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 //
@@ -36448,7 +36448,7 @@ func (c *Client) UpdateOrgMemberWithBody(ctx context.Context, org Org, memberGrn
 	return c.Client.Do(req)
 }
 
-// UpdateOrgMember Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+// UpdateOrgMember Change a member's role. Requires `iam:org.member-role`, and `iam:org.delete` where the change touches an owner.
 //
 // An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role. Giving a role above member, to oneself included, and changing whoever holds one also require `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 //
@@ -36484,7 +36484,7 @@ func (c *Client) GetMemberAccess(ctx context.Context, org Org, memberGrn MemberG
 	return c.Client.Do(req)
 }
 
-// ResumeOrgMember Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+// ResumeOrgMember Resume a suspended member. Requires `iam:org.member-suspend`, and `iam:org.delete` where the member is an owner.
 //
 // Gives the member back the role they hold, so they have access on the next authorization check. Resuming a member who is not suspended changes nothing. A member who is not in the organization is 404. The answer waits until the policy service holds the change. Resuming a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 //
@@ -36501,7 +36501,7 @@ func (c *Client) ResumeOrgMember(ctx context.Context, org Org, memberGrn MemberG
 	return c.Client.Do(req)
 }
 
-// SuspendOrgMember Suspend a member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+// SuspendOrgMember Suspend a member. Requires `iam:org.member-suspend`, and `iam:org.delete` where the member is an owner.
 //
 // A suspended member stays in the organization with their role, teams and projects, and holds no access in it until resumed: the policy service drops their role, so they lose access on the next authorization check. Their sessions and their memberships in other organizations stand. Suspending a member who is suspended already changes nothing. The caller cannot suspend themselves: 409 `suspend_self`. An organization keeps an owner who is not suspended, so suspending the last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the change. Suspending a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 //
@@ -37085,7 +37085,7 @@ func (c *Client) ListPermissionHolders(ctx context.Context, org Org, params *Lis
 
 // PutPluginReferencesWithBody Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
 //
-// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:plugin.manage` on the organization.
 //
 // Takes any type of body and a specified content type.
 //
@@ -37104,7 +37104,7 @@ func (c *Client) PutPluginReferencesWithBody(ctx context.Context, org Org, conte
 
 // PutPluginReferences Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
 //
-// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:plugin.manage` on the organization.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -37140,7 +37140,7 @@ func (c *Client) ListPluginRegistryCredentials(ctx context.Context, org Org, req
 
 // DeletePluginRegistryCredential Remove the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
 //
-// Deletes the sealed credential; the host is read anonymously from the next read on. A host with no credential answers 404. Authorized as `iam:org.update` on the organization.
+// Deletes the sealed credential; the host is read anonymously from the next read on. A host with no credential answers 404. Authorized as `iam:plugin.manage` on the organization.
 //
 // Corresponds with DELETE /v1/orgs/{org}/plugin-registry-credentials/{registryHost} (the `DeletePluginRegistryCredential` operationId).
 func (c *Client) DeletePluginRegistryCredential(ctx context.Context, org Org, registryHost RegistryHost, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -37157,7 +37157,7 @@ func (c *Client) DeletePluginRegistryCredential(ctx context.Context, org Org, re
 
 // PutPluginRegistryCredentialWithBody Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
 //
-// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:plugin.manage` on the organization.
 //
 // Takes any type of body and a specified content type.
 //
@@ -37176,7 +37176,7 @@ func (c *Client) PutPluginRegistryCredentialWithBody(ctx context.Context, org Or
 
 // PutPluginRegistryCredential Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
 //
-// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:plugin.manage` on the organization.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -41489,7 +41489,7 @@ func (c *Client) TransferOrgOwnership(ctx context.Context, org Org, body Transfe
 
 // DeleteTrustPolicy Stop keeping trusted signers for the organization's clusters. Requires the `owner` or `admin` role.
 //
-// Declarations answers leave `trustPolicy` out from now on, which changes nothing on a cluster: each keeps the policy it holds, now its operator's to change (DECL-17). An organization keeping none answers 204 as well. Authorized as `iam:org.update` on the organization.
+// Declarations answers leave `trustPolicy` out from now on, which changes nothing on a cluster: each keeps the policy it holds, now its operator's to change (DECL-17). An organization keeping none answers 204 as well. Authorized as `iam:trust-policy.manage` on the organization.
 //
 // Corresponds with DELETE /v1/orgs/{org}/trust-policy (the `DeleteTrustPolicy` operationId).
 func (c *Client) DeleteTrustPolicy(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -41523,7 +41523,7 @@ func (c *Client) GetTrustPolicy(ctx context.Context, org Org, reqEditors ...Requ
 
 // PutTrustPolicyWithBody Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
 //
-// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:trust-policy.manage` on the organization.
 //
 // Takes any type of body and a specified content type.
 //
@@ -41542,7 +41542,7 @@ func (c *Client) PutTrustPolicyWithBody(ctx context.Context, org Org, contentTyp
 
 // PutTrustPolicy Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
 //
-// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:trust-policy.manage` on the organization.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -74220,7 +74220,7 @@ type ClientWithResponsesInterface interface {
 
 	// CompleteConnectionWithResponse Complete connecting an app, as the provider redirects back to it.
 	//
-	// The redirect URI garam registers with every provider. It spends the flow `state` names, which only the person who started it can, exchanges `code` with the PKCE verifier for the provider's tokens, seals them and keeps the connection, with the status `connected` (ADR-0342). The person must still hold `iam:org.update` on the organization. It redirects to the organization's connections in the console, with `connection` naming it and `result` set to `connected`, `denied` where the provider answered `error` (the person declined), or `failed` where the provider's token endpoint refused the code or could not be reached. A `state` no live flow of this person holds answers 400 and redirects nowhere. No token, code or verifier is logged or answered.
+	// The redirect URI garam registers with every provider. It spends the flow `state` names, which only the person who started it can, exchanges `code` with the PKCE verifier for the provider's tokens, seals them and keeps the connection, with the status `connected` (ADR-0342). The person must still hold `iam:connection.manage` on the organization. It redirects to the organization's connections in the console, with `connection` naming it and `result` set to `connected`, `denied` where the provider answered `error` (the person declined), or `failed` where the provider's token endpoint refused the code or could not be reached. A `state` no live flow of this person holds answers 400 and redirects nowhere. No token, code or verifier is logged or answered.
 	//
 	// Where garam does not take what Slack installed, `result` is `failed` and `reason` says why (ADR-0485 decision 1): `slack_workspace_taken`, another organization of garam has that workspace, and which one is not said; `slack_enterprise`, the app was installed over a whole Enterprise organization; `slack_other_workspace`, a connection was made again with another workspace than the one it has.
 	//
@@ -76821,7 +76821,7 @@ type ClientWithResponsesInterface interface {
 
 	// StartConnectionWithBodyWithResponse Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
 	//
-	// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+	// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:connection.manage` on the organization.
 	//
 	// An organization has one connection of garam's own Slack app: a second, by another name, is 409 `slack_connected` until the first is disconnected (ADR-0485 decision 1).
 	//
@@ -76832,7 +76832,7 @@ type ClientWithResponsesInterface interface {
 
 	// StartConnectionWithResponse Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
 	//
-	// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+	// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:connection.manage` on the organization.
 	//
 	// An organization has one connection of garam's own Slack app: a second, by another name, is 409 `slack_connected` until the first is disconnected (ADR-0485 decision 1).
 	//
@@ -76843,7 +76843,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteConnectionWithResponse Disconnect an app and forget its tokens. Requires the `owner` or `admin` role.
 	//
-	// Deletes the connection, its sealed tokens and its allow list, and from then on no access token is issued for it. Where the provider names a revocation endpoint, garam asks it to revoke the refresh token first (RFC 7009); a provider that refuses or cannot be reached does not keep the connection. An access token a gateway already holds lapses on its own, within five minutes of its issue at most (ADR-0342). A name the organization does not hold answers 404. Authorized as `iam:org.update` on the organization.
+	// Deletes the connection, its sealed tokens and its allow list, and from then on no access token is issued for it. Where the provider names a revocation endpoint, garam asks it to revoke the refresh token first (RFC 7009); a provider that refuses or cannot be reached does not keep the connection. An access token a gateway already holds lapses on its own, within five minutes of its issue at most (ADR-0342). A name the organization does not hold answers 404. Authorized as `iam:connection.manage` on the organization.
 	//
 	// Its calls that wait are `canceled` (ADR-0483 decision 11).
 	//
@@ -76854,7 +76854,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutConnectionAllowListWithBodyWithResponse Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
 	//
-	// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:org.update` on the organization.
+	// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:connection.manage` on the organization.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -76863,7 +76863,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutConnectionAllowListWithResponse Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
 	//
-	// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:org.update` on the organization.
+	// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:connection.manage` on the organization.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -78584,25 +78584,25 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/groups/{group} (the `UpdateGroup` operationId).
 	UpdateGroupWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, body UpdateGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateGroupResponse, error)
 
-	// PutGroupGrantWithBodyWithResponse Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+	// PutGroupGrantWithBodyWithResponse Give a team a role on the organization or one of its projects. Requires `iam:group.grant` on the organization.
 	//
-	// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+	// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:group.grant`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /v1/orgs/{org}/groups/{group}/grants (the `PutGroupGrant` operationId).
 	PutGroupGrantWithBodyWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutGroupGrantResponse, error)
 
-	// PutGroupGrantWithResponse Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+	// PutGroupGrantWithResponse Give a team a role on the organization or one of its projects. Requires `iam:group.grant` on the organization.
 	//
-	// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+	// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:group.grant`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /v1/orgs/{org}/groups/{group}/grants (the `PutGroupGrant` operationId).
 	PutGroupGrantWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, body PutGroupGrantJSONRequestBody, reqEditors ...RequestEditorFn) (*PutGroupGrantResponse, error)
 
-	// DeleteGroupGrantWithResponse Take a team's role on a resource away. Requires `iam:policy.attach` on the organization.
+	// DeleteGroupGrantWithResponse Take a team's role on a resource away. Requires `iam:group.grant` on the organization.
 	//
 	// Every member of the team loses the role the grant gave them; what they hold from elsewhere stays. A resource the team holds no grant on is 404, and so is a team that is not one of the organization's, including a team of another organization, and an organization the caller may not read. The answer waits until the policy service no longer holds the grant; at the bound it is 503 `change_not_applied` with the grant removed, and repeating the delete is safe: it answers 404, the grant being gone.
 	//
@@ -78652,18 +78652,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/groups/{group}/members (the `ListGroupMembers` operationId).
 	ListGroupMembersWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, reqEditors ...RequestEditorFn) (*ListGroupMembersResponse, error)
 
-	// AddGroupMemberWithBodyWithResponse Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
+	// AddGroupMemberWithBodyWithResponse Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:group.grant` on the organization where the group holds grants.
 	//
-	// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
+	// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:group.grant` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/groups/{group}/members (the `AddGroupMember` operationId).
 	AddGroupMemberWithBodyWithResponse(ctx context.Context, org Org, groupSlug GroupSlug, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddGroupMemberResponse, error)
 
-	// AddGroupMemberWithResponse Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
+	// AddGroupMemberWithResponse Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:group.grant` on the organization where the group holds grants.
 	//
-	// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
+	// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:group.grant` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -79100,7 +79100,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/installations/{installation}/instances/{instance}/report (the `GetInstanceReport` operationId).
 	GetInstanceReportWithResponse(ctx context.Context, org Org, installationSlug InstallationSlug, instanceSlug InstanceSlug, reqEditors ...RequestEditorFn) (*GetInstanceReportResponse, error)
 
-	// ListInvitationsWithResponse List the invitations that can still be accepted. Requires `iam:org.invite`.
+	// ListInvitationsWithResponse List the invitations that can still be accepted. Requires `iam:org.invitation-manage`.
 	//
 	// Answers each invitation neither spent nor expired, newest first, by its `id`. A token is a bearer secret and no answer here carries one, so a link is shown only when it is created (ADR-0136).
 	//
@@ -79127,7 +79127,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/orgs/{org}/invitations (the `CreateInvitation` operationId).
 	CreateInvitationWithResponse(ctx context.Context, org Org, body CreateInvitationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateInvitationResponse, error)
 
-	// RevokeInvitationWithResponse Revoke an invitation no one has used. Requires `iam:org.invite`.
+	// RevokeInvitationWithResponse Revoke an invitation no one has used. Requires `iam:org.invitation-manage`.
 	//
 	// Deletes the invitation, so its token is answered 404 from then on, as a token that never existed is, by `getInvitation`, `acceptInvitation` and registering. An invitation already used is refused with 409 `invitation_accepted`, and a revocation and a use of one invitation never both take effect. Revoking leaves a member who joined by an earlier invitation where they are.
 	//
@@ -79208,7 +79208,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/members (the `ListOrgMembers` operationId).
 	ListOrgMembersWithResponse(ctx context.Context, org Org, reqEditors ...RequestEditorFn) (*ListOrgMembersResponse, error)
 
-	// RemoveOrgMemberWithResponse Remove a member from the organization. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+	// RemoveOrgMemberWithResponse Remove a member from the organization. Requires `iam:org.member-remove`, and `iam:org.delete` where the member is an owner.
 	//
 	// Deletes the membership and the member's group and project memberships in this organization in one transaction, so the member loses access on the next authorization check. Their sessions and their memberships in other organizations stand. A policy attached to the member stays. Removing the last owner is refused with 409 `last_owner`; a member leaves with `leaveOrg`. Removing a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 	//
@@ -79217,7 +79217,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /v1/orgs/{org}/members/{member} (the `RemoveOrgMember` operationId).
 	RemoveOrgMemberWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*RemoveOrgMemberResponse, error)
 
-	// UpdateOrgMemberWithBodyWithResponse Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+	// UpdateOrgMemberWithBodyWithResponse Change a member's role. Requires `iam:org.member-role`, and `iam:org.delete` where the change touches an owner.
 	//
 	// An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role. Giving a role above member, to oneself included, and changing whoever holds one also require `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 	//
@@ -79226,7 +79226,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /v1/orgs/{org}/members/{member} (the `UpdateOrgMember` operationId).
 	UpdateOrgMemberWithBodyWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateOrgMemberResponse, error)
 
-	// UpdateOrgMemberWithResponse Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+	// UpdateOrgMemberWithResponse Change a member's role. Requires `iam:org.member-role`, and `iam:org.delete` where the change touches an owner.
 	//
 	// An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role. Giving a role above member, to oneself included, and changing whoever holds one also require `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 	//
@@ -79244,7 +79244,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/members/{member}/access (the `GetMemberAccess` operationId).
 	GetMemberAccessWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*GetMemberAccessResponse, error)
 
-	// ResumeOrgMemberWithResponse Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+	// ResumeOrgMemberWithResponse Resume a suspended member. Requires `iam:org.member-suspend`, and `iam:org.delete` where the member is an owner.
 	//
 	// Gives the member back the role they hold, so they have access on the next authorization check. Resuming a member who is not suspended changes nothing. A member who is not in the organization is 404. The answer waits until the policy service holds the change. Resuming a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 	//
@@ -79253,7 +79253,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /v1/orgs/{org}/members/{member}/suspension (the `ResumeOrgMember` operationId).
 	ResumeOrgMemberWithResponse(ctx context.Context, org Org, memberGrn MemberGrn, reqEditors ...RequestEditorFn) (*ResumeOrgMemberResponse, error)
 
-	// SuspendOrgMemberWithResponse Suspend a member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+	// SuspendOrgMemberWithResponse Suspend a member. Requires `iam:org.member-suspend`, and `iam:org.delete` where the member is an owner.
 	//
 	// A suspended member stays in the organization with their role, teams and projects, and holds no access in it until resumed: the policy service drops their role, so they lose access on the next authorization check. Their sessions and their memberships in other organizations stand. Suspending a member who is suspended already changes nothing. The caller cannot suspend themselves: 409 `suspend_self`. An organization keeps an owner who is not suspended, so suspending the last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the change. Suspending a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 	//
@@ -79569,7 +79569,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutPluginReferencesWithBodyWithResponse Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
 	//
-	// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+	// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:plugin.manage` on the organization.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -79578,7 +79578,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutPluginReferencesWithResponse Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
 	//
-	// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+	// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:plugin.manage` on the organization.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -79596,7 +79596,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeletePluginRegistryCredentialWithResponse Remove the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
 	//
-	// Deletes the sealed credential; the host is read anonymously from the next read on. A host with no credential answers 404. Authorized as `iam:org.update` on the organization.
+	// Deletes the sealed credential; the host is read anonymously from the next read on. A host with no credential answers 404. Authorized as `iam:plugin.manage` on the organization.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -79605,7 +79605,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutPluginRegistryCredentialWithBodyWithResponse Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
 	//
-	// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+	// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:plugin.manage` on the organization.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -79614,7 +79614,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutPluginRegistryCredentialWithResponse Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
 	//
-	// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+	// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:plugin.manage` on the organization.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -81848,7 +81848,7 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteTrustPolicyWithResponse Stop keeping trusted signers for the organization's clusters. Requires the `owner` or `admin` role.
 	//
-	// Declarations answers leave `trustPolicy` out from now on, which changes nothing on a cluster: each keeps the policy it holds, now its operator's to change (DECL-17). An organization keeping none answers 204 as well. Authorized as `iam:org.update` on the organization.
+	// Declarations answers leave `trustPolicy` out from now on, which changes nothing on a cluster: each keeps the policy it holds, now its operator's to change (DECL-17). An organization keeping none answers 204 as well. Authorized as `iam:trust-policy.manage` on the organization.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -81866,7 +81866,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutTrustPolicyWithBodyWithResponse Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
 	//
-	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:trust-policy.manage` on the organization.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -81875,7 +81875,7 @@ type ClientWithResponsesInterface interface {
 
 	// PutTrustPolicyWithResponse Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
 	//
-	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+	// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:trust-policy.manage` on the organization.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -127387,7 +127387,7 @@ func (c *ClientWithResponses) ListProvidersWithResponse(ctx context.Context, req
 
 // CompleteConnectionWithResponse Complete connecting an app, as the provider redirects back to it.
 //
-// The redirect URI garam registers with every provider. It spends the flow `state` names, which only the person who started it can, exchanges `code` with the PKCE verifier for the provider's tokens, seals them and keeps the connection, with the status `connected` (ADR-0342). The person must still hold `iam:org.update` on the organization. It redirects to the organization's connections in the console, with `connection` naming it and `result` set to `connected`, `denied` where the provider answered `error` (the person declined), or `failed` where the provider's token endpoint refused the code or could not be reached. A `state` no live flow of this person holds answers 400 and redirects nowhere. No token, code or verifier is logged or answered.
+// The redirect URI garam registers with every provider. It spends the flow `state` names, which only the person who started it can, exchanges `code` with the PKCE verifier for the provider's tokens, seals them and keeps the connection, with the status `connected` (ADR-0342). The person must still hold `iam:connection.manage` on the organization. It redirects to the organization's connections in the console, with `connection` naming it and `result` set to `connected`, `denied` where the provider answered `error` (the person declined), or `failed` where the provider's token endpoint refused the code or could not be reached. A `state` no live flow of this person holds answers 400 and redirects nowhere. No token, code or verifier is logged or answered.
 //
 // Where garam does not take what Slack installed, `result` is `failed` and `reason` says why (ADR-0485 decision 1): `slack_workspace_taken`, another organization of garam has that workspace, and which one is not said; `slack_enterprise`, the app was installed over a whole Enterprise organization; `slack_other_workspace`, a connection was made again with another workspace than the one it has.
 //
@@ -131536,7 +131536,7 @@ func (c *ClientWithResponses) ListConnectionsWithResponse(ctx context.Context, o
 
 // StartConnectionWithBodyWithResponse Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
 //
-// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:connection.manage` on the organization.
 //
 // An organization has one connection of garam's own Slack app: a second, by another name, is 409 `slack_connected` until the first is disconnected (ADR-0485 decision 1).
 //
@@ -131553,7 +131553,7 @@ func (c *ClientWithResponses) StartConnectionWithBodyWithResponse(ctx context.Co
 
 // StartConnectionWithResponse Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
 //
-// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+// Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:connection.manage` on the organization.
 //
 // An organization has one connection of garam's own Slack app: a second, by another name, is 409 `slack_connected` until the first is disconnected (ADR-0485 decision 1).
 //
@@ -131570,7 +131570,7 @@ func (c *ClientWithResponses) StartConnectionWithResponse(ctx context.Context, o
 
 // DeleteConnectionWithResponse Disconnect an app and forget its tokens. Requires the `owner` or `admin` role.
 //
-// Deletes the connection, its sealed tokens and its allow list, and from then on no access token is issued for it. Where the provider names a revocation endpoint, garam asks it to revoke the refresh token first (RFC 7009); a provider that refuses or cannot be reached does not keep the connection. An access token a gateway already holds lapses on its own, within five minutes of its issue at most (ADR-0342). A name the organization does not hold answers 404. Authorized as `iam:org.update` on the organization.
+// Deletes the connection, its sealed tokens and its allow list, and from then on no access token is issued for it. Where the provider names a revocation endpoint, garam asks it to revoke the refresh token first (RFC 7009); a provider that refuses or cannot be reached does not keep the connection. An access token a gateway already holds lapses on its own, within five minutes of its issue at most (ADR-0342). A name the organization does not hold answers 404. Authorized as `iam:connection.manage` on the organization.
 //
 // Its calls that wait are `canceled` (ADR-0483 decision 11).
 //
@@ -131587,7 +131587,7 @@ func (c *ClientWithResponses) DeleteConnectionWithResponse(ctx context.Context, 
 
 // PutConnectionAllowListWithBodyWithResponse Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
 //
-// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:org.update` on the organization.
+// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:connection.manage` on the organization.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -131602,7 +131602,7 @@ func (c *ClientWithResponses) PutConnectionAllowListWithBodyWithResponse(ctx con
 
 // PutConnectionAllowListWithResponse Set which of the organization's bots may use an app connection. Requires the `owner` or `admin` role.
 //
-// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:org.update` on the organization.
+// Replaces the connection's allow list: every bot of the organization where `allBots` is true, and otherwise the bots `bots` names by GRN, each a bot the organization holds. A bot the list does not name is refused an access token for the connection (ADR-0342). A bot taken off the list loses the connection at once, and its calls of it that wait are canceled (ADR-0483 decision 14). Answers the connection. Authorized as `iam:connection.manage` on the organization.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -134383,9 +134383,9 @@ func (c *ClientWithResponses) UpdateGroupWithResponse(ctx context.Context, org O
 	return ParseUpdateGroupResponse(rsp)
 }
 
-// PutGroupGrantWithBodyWithResponse Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+// PutGroupGrantWithBodyWithResponse Give a team a role on the organization or one of its projects. Requires `iam:group.grant` on the organization.
 //
-// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:group.grant`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -134398,9 +134398,9 @@ func (c *ClientWithResponses) PutGroupGrantWithBodyWithResponse(ctx context.Cont
 	return ParsePutGroupGrantResponse(rsp)
 }
 
-// PutGroupGrantWithResponse Give a team a role on the organization or one of its projects. Requires `iam:policy.attach` on the organization.
+// PutGroupGrantWithResponse Give a team a role on the organization or one of its projects. Requires `iam:group.grant` on the organization.
 //
-// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:policy.attach`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
+// Every member of the team, people and bots, holds the role on the resource while they are in the team (garam-server ADR-0363). A team holds one role on a resource, so a second put on the same resource replaces the role. The resource is the organization or a project of it; anything else is 400. `owner` is not given to a team and is 400. Who is in the team is changed on the team (`addGroupMember`, `removeGroupMember`, authorized on the team), and each member added holds the team's grants with it; for that reason adding a member to a team that holds a grant also requires `iam:group.grant`. A team that is not one of the organization's, including a team of another organization, is 404, as is an organization the caller may not read. The answer waits until the policy service holds the grant, as a membership change does; at the bound it is 503 `change_not_applied` with the grant stored, and repeating the same put is safe: it stores the same row and changes nothing more.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -134413,7 +134413,7 @@ func (c *ClientWithResponses) PutGroupGrantWithResponse(ctx context.Context, org
 	return ParsePutGroupGrantResponse(rsp)
 }
 
-// DeleteGroupGrantWithResponse Take a team's role on a resource away. Requires `iam:policy.attach` on the organization.
+// DeleteGroupGrantWithResponse Take a team's role on a resource away. Requires `iam:group.grant` on the organization.
 //
 // Every member of the team loses the role the grant gave them; what they hold from elsewhere stays. A resource the team holds no grant on is 404, and so is a team that is not one of the organization's, including a team of another organization, and an organization the caller may not read. The answer waits until the policy service no longer holds the grant; at the bound it is 503 `change_not_applied` with the grant removed, and repeating the delete is safe: it answers 404, the grant being gone.
 //
@@ -134487,9 +134487,9 @@ func (c *ClientWithResponses) ListGroupMembersWithResponse(ctx context.Context, 
 	return ParseListGroupMembersResponse(rsp)
 }
 
-// AddGroupMemberWithBodyWithResponse Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
+// AddGroupMemberWithBodyWithResponse Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:group.grant` on the organization where the group holds grants.
 //
-// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
+// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:group.grant` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -134502,9 +134502,9 @@ func (c *ClientWithResponses) AddGroupMemberWithBodyWithResponse(ctx context.Con
 	return ParseAddGroupMemberResponse(rsp)
 }
 
-// AddGroupMemberWithResponse Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:policy.attach` on the organization where the group holds grants.
+// AddGroupMemberWithResponse Add a member to a group. Requires `iam:group.member-add` on the group, and `iam:group.grant` on the organization where the group holds grants.
 //
-// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:policy.attach` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
+// A team's membership is authorized on the team itself (`iam:group.member-add`). A member added holds the team's own roles and every grant the team holds (`putGroupGrant`), so adding someone to a team that holds a grant also gives them that grant: it also requires `iam:group.grant` on the organization, the action that gives a grant, and is 403 without it (garam-server ADR-0363). The rule holds for the caller adding themself, and for a person and a bot alike. A member GRN whose organization segment names another organization is refused with 409 `failed_precondition`, and nothing is stored. A root-owned GRN, such as a user's, belongs to no organization and is admitted. Where one of the team's grants is `admin`, it also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -135235,7 +135235,7 @@ func (c *ClientWithResponses) GetInstanceReportWithResponse(ctx context.Context,
 	return ParseGetInstanceReportResponse(rsp)
 }
 
-// ListInvitationsWithResponse List the invitations that can still be accepted. Requires `iam:org.invite`.
+// ListInvitationsWithResponse List the invitations that can still be accepted. Requires `iam:org.invitation-manage`.
 //
 // Answers each invitation neither spent nor expired, newest first, by its `id`. A token is a bearer secret and no answer here carries one, so a link is shown only when it is created (ADR-0136).
 //
@@ -135280,7 +135280,7 @@ func (c *ClientWithResponses) CreateInvitationWithResponse(ctx context.Context, 
 	return ParseCreateInvitationResponse(rsp)
 }
 
-// RevokeInvitationWithResponse Revoke an invitation no one has used. Requires `iam:org.invite`.
+// RevokeInvitationWithResponse Revoke an invitation no one has used. Requires `iam:org.invitation-manage`.
 //
 // Deletes the invitation, so its token is answered 404 from then on, as a token that never existed is, by `getInvitation`, `acceptInvitation` and registering. An invitation already used is refused with 409 `invitation_accepted`, and a revocation and a use of one invitation never both take effect. Revoking leaves a member who joined by an earlier invitation where they are.
 //
@@ -135415,7 +135415,7 @@ func (c *ClientWithResponses) ListOrgMembersWithResponse(ctx context.Context, or
 	return ParseListOrgMembersResponse(rsp)
 }
 
-// RemoveOrgMemberWithResponse Remove a member from the organization. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+// RemoveOrgMemberWithResponse Remove a member from the organization. Requires `iam:org.member-remove`, and `iam:org.delete` where the member is an owner.
 //
 // Deletes the membership and the member's group and project memberships in this organization in one transaction, so the member loses access on the next authorization check. Their sessions and their memberships in other organizations stand. A policy attached to the member stays. Removing the last owner is refused with 409 `last_owner`; a member leaves with `leaveOrg`. Removing a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 //
@@ -135430,7 +135430,7 @@ func (c *ClientWithResponses) RemoveOrgMemberWithResponse(ctx context.Context, o
 	return ParseRemoveOrgMemberResponse(rsp)
 }
 
-// UpdateOrgMemberWithBodyWithResponse Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+// UpdateOrgMemberWithBodyWithResponse Change a member's role. Requires `iam:org.member-role`, and `iam:org.delete` where the change touches an owner.
 //
 // An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role. Giving a role above member, to oneself included, and changing whoever holds one also require `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 //
@@ -135445,7 +135445,7 @@ func (c *ClientWithResponses) UpdateOrgMemberWithBodyWithResponse(ctx context.Co
 	return ParseUpdateOrgMemberResponse(rsp)
 }
 
-// UpdateOrgMemberWithResponse Change a member's role. Requires `iam:org.invite`, and `iam:org.delete` where the change touches an owner.
+// UpdateOrgMemberWithResponse Change a member's role. Requires `iam:org.member-role`, and `iam:org.delete` where the change touches an owner.
 //
 // An owner or an administrator changes a member between `admin` and `member`. A change that makes someone an owner, or takes the role from one, is an owner's alone. An organization never ends with no owner: demoting its last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the new role. Giving a role above member, to oneself included, and changing whoever holds one also require `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 //
@@ -135475,7 +135475,7 @@ func (c *ClientWithResponses) GetMemberAccessWithResponse(ctx context.Context, o
 	return ParseGetMemberAccessResponse(rsp)
 }
 
-// ResumeOrgMemberWithResponse Resume a suspended member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+// ResumeOrgMemberWithResponse Resume a suspended member. Requires `iam:org.member-suspend`, and `iam:org.delete` where the member is an owner.
 //
 // Gives the member back the role they hold, so they have access on the next authorization check. Resuming a member who is not suspended changes nothing. A member who is not in the organization is 404. The answer waits until the policy service holds the change. Resuming a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 //
@@ -135490,7 +135490,7 @@ func (c *ClientWithResponses) ResumeOrgMemberWithResponse(ctx context.Context, o
 	return ParseResumeOrgMemberResponse(rsp)
 }
 
-// SuspendOrgMemberWithResponse Suspend a member. Requires `iam:org.invite`, and `iam:org.delete` where the member is an owner.
+// SuspendOrgMemberWithResponse Suspend a member. Requires `iam:org.member-suspend`, and `iam:org.delete` where the member is an owner.
 //
 // A suspended member stays in the organization with their role, teams and projects, and holds no access in it until resumed: the policy service drops their role, so they lose access on the next authorization check. Their sessions and their memberships in other organizations stand. Suspending a member who is suspended already changes nothing. The caller cannot suspend themselves: 409 `suspend_self`. An organization keeps an owner who is not suspended, so suspending the last one is refused with 409 `last_owner`. A member who is not in the organization is 404. The answer waits until the policy service holds the change. Suspending a member who holds a role above member also requires `iam:org.update`, asked of a role's own authority and not of a permit's (garam-server ADR-0436).
 //
@@ -135980,7 +135980,7 @@ func (c *ClientWithResponses) ListPermissionHoldersWithResponse(ctx context.Cont
 
 // PutPluginReferencesWithBodyWithResponse Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
 //
-// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:plugin.manage` on the organization.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -135995,7 +135995,7 @@ func (c *ClientWithResponses) PutPluginReferencesWithBodyWithResponse(ctx contex
 
 // PutPluginReferencesWithResponse Set the plugin repositories an organization adds to garam's list. Requires the `admin` role.
 //
-// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:org.update` on the organization.
+// Replaces the organization's repositories, each an OCI repository of built plugins (`<registry>/<repository>`, no tag or digest), at most 32. A repository is not read here: a reference that is not a repository answers 400, and one whose tags hold no plugin shows no versions in `listPluginVersions`. Authorized as `iam:plugin.manage` on the organization.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -136025,7 +136025,7 @@ func (c *ClientWithResponses) ListPluginRegistryCredentialsWithResponse(ctx cont
 
 // DeletePluginRegistryCredentialWithResponse Remove the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
 //
-// Deletes the sealed credential; the host is read anonymously from the next read on. A host with no credential answers 404. Authorized as `iam:org.update` on the organization.
+// Deletes the sealed credential; the host is read anonymously from the next read on. A host with no credential answers 404. Authorized as `iam:plugin.manage` on the organization.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -136040,7 +136040,7 @@ func (c *ClientWithResponses) DeletePluginRegistryCredentialWithResponse(ctx con
 
 // PutPluginRegistryCredentialWithBodyWithResponse Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
 //
-// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:plugin.manage` on the organization.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -136055,7 +136055,7 @@ func (c *ClientWithResponses) PutPluginRegistryCredentialWithBodyWithResponse(ct
 
 // PutPluginRegistryCredentialWithResponse Set or replace the credential the organization's plugins are read with from one registry. Requires the `owner` or `admin` role.
 //
-// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:org.update` on the organization.
+// garam seals the user name and password at once under a key the platform holds for registry credentials alone, keeps only the sealed value, and opens it only to read this organization's plugins from this host: it is sent to no other host and used for no other organization, and no answer carries it (garam-server ADR 0335). A registry that takes a token takes it as the password. The credential is used from the next read; a listing kept from before is answered until it is read again. Where the platform holds no key for registry credentials, 503. Authorized as `iam:plugin.manage` on the organization.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -139635,7 +139635,7 @@ func (c *ClientWithResponses) TransferOrgOwnershipWithResponse(ctx context.Conte
 
 // DeleteTrustPolicyWithResponse Stop keeping trusted signers for the organization's clusters. Requires the `owner` or `admin` role.
 //
-// Declarations answers leave `trustPolicy` out from now on, which changes nothing on a cluster: each keeps the policy it holds, now its operator's to change (DECL-17). An organization keeping none answers 204 as well. Authorized as `iam:org.update` on the organization.
+// Declarations answers leave `trustPolicy` out from now on, which changes nothing on a cluster: each keeps the policy it holds, now its operator's to change (DECL-17). An organization keeping none answers 204 as well. Authorized as `iam:trust-policy.manage` on the organization.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -139665,7 +139665,7 @@ func (c *ClientWithResponses) GetTrustPolicyWithResponse(ctx context.Context, or
 
 // PutTrustPolicyWithBodyWithResponse Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
 //
-// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:trust-policy.manage` on the organization.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -139680,7 +139680,7 @@ func (c *ClientWithResponses) PutTrustPolicyWithBodyWithResponse(ctx context.Con
 
 // PutTrustPolicyWithResponse Set or replace the organization's trusted signers. Requires the `owner` or `admin` role.
 //
-// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:org.update` on the organization.
+// Keeps the policy as the organization's trusted signers. Every declarations answer to each of its instances carries it from now on, a waiting one at once (DECL-17); a connector whose access is `write` makes its cluster's TrustPolicy named default hold it, and any other leaves its cluster's policy as it stands. garam holds no right on a cluster and writes nothing there. A key or certificate is kept as given and not parsed; a keyless identity without an issuer or without a subject, a regular expression that does not compile, or a trusted root that is not JSON answers 400. Authorized as `iam:trust-policy.manage` on the organization.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

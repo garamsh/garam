@@ -15,7 +15,7 @@ import (
 
 // BotConnections calls the tools of the organizations' connections as
 // each registered bot, in the run that ctx names (ADR-0483, garam-server
-// ADR-0483). The service's token stays at garam.
+// ADR-0477). The service's token stays at garam.
 type BotConnections struct {
 	Client *Client
 	Acting Acting

@@ -15,6 +15,10 @@ type Pick struct {
 	// answered only where the name still leads to it.
 	ID   int64
 	Apps []string
+	// Workflows is the paths of the workflows whose logs may be read.
+	// Nil, as the owner picks, takes those that only events of
+	// ADR-0506 decision 3 begin.
+	Workflows []string
 }
 
 // Part is what of a pull request or an issue is read.

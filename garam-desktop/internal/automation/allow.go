@@ -4,26 +4,27 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/garamsh/garam/bot/api/tasktool"
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 )
 
 // Outputs are the results an automation's task can be allowed, each
-// the hub's tools that make it.
-var Outputs = map[string][]string{
-	"chat": {bottool.SendChat, bottool.PostInRoom},
-	"mail": {bottool.SendMail},
+// the hub's tools that make it: those every place serves, and after
+// them those the desktop alone does.
+var Outputs = withOwn(hubtool.AllowOutputs, map[string][]string{
 	"document": {
 		bottool.CreateDocument, bottool.ChangeDocument, bottool.SuggestChange, bottool.DecideSuggestion,
-		bottool.WriteDraft, bottool.DecideDraft, bottool.UndoVersion, bottool.CreatePage, bottool.EditNode,
-		bottool.WriteMeetingNotes, bottool.ListComments, bottool.CommentOnPage, bottool.ResolveConversation,
+		bottool.WriteDraft, bottool.DecideDraft, bottool.UndoVersion,
 	},
-	// The reads are among them: a write to a task names what was read.
-	"todo": {
-		bottool.ScheduleMeeting, tasktool.ListTasks, tasktool.ReadTask, tasktool.GiveTask, tasktool.TakeTask,
-		tasktool.UpdateTask, tasktool.AskAboutTask, tasktool.AnswerTask, tasktool.ReturnTask, tasktool.FinishTask,
-		tasktool.CommentOnTask,
-	},
+})
+
+// withOwn is outputs with the tools own adds to each.
+func withOwn(outputs, own map[string][]string) map[string][]string {
+	all := make(map[string][]string, len(outputs))
+	for output, tools := range outputs {
+		all[output] = slices.Concat(tools, own[output])
+	}
+	return all
 }
 
 // Allow is what the task an automation's firing gives may call: the

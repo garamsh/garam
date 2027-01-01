@@ -123,6 +123,28 @@ func (p *Provider) clearTokens(ctx context.Context, name v1alpha1.Name) error {
 	return nil
 }
 
+// endProcesses ends in the computer what the engine before left running, as the adapter does after every
+// task (bot ADR 0153 decision 12). It is also how a computer whose helper cannot do that is found before its
+// body is given a first task: such a computer gets no body.
+func (p *Provider) endProcesses(ctx context.Context, name v1alpha1.Name) error {
+	res, err := p.cfg.Computers.Exec(ctx, name, v1alpha1.ExecRequest{
+		Command: []string{podguest.HelperPath, "end"},
+		Timeout: time.Minute,
+	})
+	if err != nil {
+		return fmt.Errorf("end the processes of the computer: %w", err)
+	}
+	// A helper that has no such command says how it is called.
+	if res.ExitCode != 0 && bytes.HasPrefix(res.Stderr, []byte("usage:")) {
+		return &UnmetError{Why: "the computer's file helper is older than a body needs: the computer has to be made anew"}
+	}
+	if res.ExitCode != 0 {
+		return fmt.Errorf("end the processes of the computer: exit %d: %s", res.ExitCode, bytes.TrimSpace(res.Stderr))
+	}
+
+	return nil
+}
+
 // adapterGuest reaches into the adapter's container by exec alone, which is all the connector may.
 type adapterGuest struct {
 	rest      *rest.Config

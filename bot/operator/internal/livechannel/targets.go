@@ -60,15 +60,15 @@ func (t SandboxTargets) Target(ctx context.Context, w v1alpha2.Workspace) (Targe
 			return Target{}, ErrUnknownWorkspace
 		}
 	}
-	endpoint, err := nodeEndpoint(sandbox.GetAnnotations()[AnnotationNodeEndpoint])
+	endpoint, err := NodeEndpoint(sandbox.GetAnnotations()[AnnotationNodeEndpoint])
 	if err != nil {
 		return Target{}, fmt.Errorf("%w: %w", ErrUnreachable, err)
 	}
 	return Target{Endpoint: endpoint, Namespace: t.Namespace, Name: name, UID: string(sandbox.GetUID())}, nil
 }
 
-// nodeEndpoint parses a node endpoint annotation: an https URL with a host and nothing else.
-func nodeEndpoint(raw string) (*url.URL, error) {
+// NodeEndpoint parses a node endpoint annotation: an https URL with a host and nothing else.
+func NodeEndpoint(raw string) (*url.URL, error) {
 	if raw == "" {
 		return nil, fmt.Errorf("the Sandbox names no node endpoint yet")
 	}

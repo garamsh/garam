@@ -261,6 +261,47 @@ func TestEngine_HasThePassSettleEachServedBot(t *testing.T) {
 	require.Eventually(t, func() bool { return settled() == enginechange.Body+" with a word" }, 5*time.Second, 5*time.Millisecond)
 }
 
+// bodyWords keeps the last word of each Bot's body.
+type bodyWords struct {
+	mu   sync.Mutex
+	last map[string]*workspace.Status
+}
+
+func (w *bodyWords) WriteBody(_ context.Context, _ workspaceaccess.Bot, uid string, status *workspace.Status) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.last == nil {
+		w.last = map[string]*workspace.Status{}
+	}
+	w.last[uid] = status
+
+	return nil
+}
+
+func TestEngine_HasThePassSayHowTheBodyOfABotOnOneIsAndTakeItBackAfter(t *testing.T) {
+	words := &bodyWords{}
+	h := newHarness(t, options{engines: &engineCalls{}, controllers: served(), bodies: words})
+	declared := h.bot()
+	declared.Harness, declared.Tools = enginechange.Body, nil
+	h.declare(declared)
+	p := h.instance(declared)
+	p.pod.Engine = enginechange.Body
+	h.api.setPod(p.podName, p.pod)
+	p.running()
+	said := func() (*workspace.Status, bool) {
+		words.mu.Lock()
+		defer words.mu.Unlock()
+		status, told := words.last[declared.UID]
+		return status, told
+	}
+	require.Eventually(t, func() bool { status, told := said(); return told && status != nil }, 5*time.Second, 5*time.Millisecond)
+
+	declared.Harness = harnessName
+	h.declare(declared)
+
+	require.Eventually(t, func() bool { status, told := said(); return told && status == nil }, 5*time.Second, 5*time.Millisecond)
+}
+
 func TestEngine_TakesNoNoteOfAWorkspaceAtAPlaceWithoutBodies(t *testing.T) {
 	beside := &provider{
 		Provider: workspacefake.New(workspace.Capabilities{Labels: true}), failWith: map[string]error{}, calls: map[string]int{},

@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -175,6 +176,9 @@ type computers struct {
 	dials int
 	// lingers is whether a stopped computer's Pod is still there.
 	lingers bool
+	// old has the computer's helper be one with no command to end processes, and ends counts the calls of it.
+	old  bool
+	ends int
 }
 
 func (c *computers) Ended(ctx context.Context, name v1alpha1.Name) (bool, error) {
@@ -183,6 +187,14 @@ func (c *computers) Ended(ctx context.Context, name v1alpha1.Name) (bool, error)
 }
 
 func (c *computers) Exec(ctx context.Context, name v1alpha1.Name, req v1alpha1.ExecRequest) (v1alpha1.ExecResult, error) {
+	if slices.Equal(req.Command, []string{podguest.HelperPath, "end"}) {
+		c.ends++
+		if c.old {
+			return v1alpha1.ExecResult{ExitCode: 1, Stderr: []byte("usage: workspacefile read <path>\n")}, nil
+		}
+
+		return v1alpha1.ExecResult{}, nil
+	}
 	if len(req.Command) != 5 || req.Command[0] != "sh" || !strings.Contains(req.Command[2], "-delete") {
 		return c.Provider.Exec(ctx, name, req)
 	}

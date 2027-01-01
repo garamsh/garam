@@ -114,7 +114,7 @@ func (b Bots) Bot(ctx context.Context, bot workspaceaccess.Bot) (workspaceaccess
 		return workspaceaccess.Declared{}, false, nil
 	}
 	declared := workspaceaccess.Declared{
-		UID: string(read.UID), Harness: read.Spec.Agent.Harness, Accounts: read.Spec.Agent.Accounts, PaidKeys: read.Spec.Agent.PaidKeys,
+		UID: string(read.UID), Harness: read.Spec.Agent.Harness, Model: read.Spec.Agent.Model, Accounts: read.Spec.Agent.Accounts, PaidKeys: read.Spec.Agent.PaidKeys,
 		Role:        read.Spec.Persona.Role,
 		Attachments: map[string]workspaceaccess.Attachment{},
 	}

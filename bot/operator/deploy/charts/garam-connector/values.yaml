@@ -29,7 +29,8 @@ images:
   agents: {}
   # adam holds Adam's programs (garamsh/adam), and bodyAdapter is garam/bot/body-adapter: the images of the
   # body that a bot whose harness is adam runs on. Both set, bots on Adam are on, and
-  # workspaces.agentSandbox.bodies says where; neither set, the chart renders nothing for them.
+  # workspaces.agentSandbox.bodies says where; neither set, the chart renders nothing for them. With them,
+  # agents.adam is the workspace image of the engine bots move from.
   adam: ""
   bodyAdapter: ""
 
@@ -297,7 +298,10 @@ workspaces:
       namespace: ""
       # routes are the model routes: for each {modelProvider, secret, host}, the ModelProvider's name, the
       # Secret you create in namespace whose item key is the model's API key, and the API's <host>:<port>.
-      # A changed key is a Secret of another name.
+      # A changed key is a Secret of another name. Each route also lists models, each {name, windowTokens,
+      # maxAnswerTokens, price}: the names its ModelProvider allows, with their sizes in tokens. price is
+      # {input, cacheWrite, cacheRead, output} in millionths of a US dollar per million tokens, and
+      # maxTaskMicroUSD caps what one task costs, in millionths of a US dollar, where every model has one.
       routes: []
     # toolProxyNodes is where the connection to the chart's tool proxy comes from: the egress gateway
     # connects from the Sandbox's node, so the proxy's NetworkPolicy admits the nodes on the proxy's port.

@@ -54,7 +54,9 @@ type chatFake struct {
 	// failures is the failure posted with each turn's answer, as it was written, where one was.
 	failures map[string]string
 	// cursors is the cursor each poll named.
-	cursors  []string
+	cursors []string
+	// asked are the parameters a poll named beside its cursor.
+	asked    []string
 	statuses []int
 	// forgets is the deleted conversations not yet acknowledged.
 	forgets []string
@@ -122,6 +124,11 @@ func (g *garam) chatPoll(w http.ResponseWriter, r *http.Request) {
 	g.mu.Lock()
 	g.chat.polls++
 	g.chat.cursors = append(g.chat.cursors, r.URL.Query().Get("cursor"))
+	for name := range r.URL.Query() {
+		if name != "cursor" {
+			g.chat.asked = append(g.chat.asked, name)
+		}
+	}
 	if len(g.chat.statuses) > 0 {
 		status := g.chat.statuses[0]
 		g.chat.statuses = g.chat.statuses[1:]
@@ -367,6 +374,15 @@ func TestChatSource_SaysWhatATaskFailedForAndNotTheEnginesWordsOfIt(t *testing.T
 			cause:  agent.CauseUsageLimit,
 			reply:  "I looked at the report.\n\nNow the next.", failure: `{"reason":"usageLimit","alone":false}`,
 		},
+		// Adam's brain names no cause for these, so its sentence is what the person reads (bot ADR 0153).
+		"a model API that takes no payment": {
+			events: []agent.Event{{Text: "the model's API did not take the request: status 402 billing_error", Notice: true}},
+			reply:  "the model's API did not take the request: status 402 billing_error",
+		},
+		"a model API that refuses the key": {
+			events: []agent.Event{{Text: "the model's API did not take the request: the key was refused (status 403)", Notice: true}},
+			reply:  "the model's API did not take the request: the key was refused (status 403)",
+		},
 		"a failure the engine does not explain": {
 			events: []agent.Event{{Text: notice, Notice: true}},
 			reply:  notice,
@@ -406,6 +422,22 @@ func TestChatSource_SaysWhatATaskFailedForAndNotTheEnginesWordsOfIt(t *testing.T
 			assert.NotContains(t, out.String(), notice, "the engine's words are logged")
 		})
 	}
+}
+
+// A poll names no turns it takes, so garam hands out those a person wrote and none of another origin, which the
+// body's adapter could not tell apart (bot ADR 0153).
+func TestChatSource_AsksForTurnsByItsCursorAlone(t *testing.T) {
+	g := startGaram(t)
+	chat := chatBot(t, g, &logs{})
+	g.chatPost(turn{id: "turn-1", sender: person, body: "ping"})
+
+	m, err := chat.Next(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, "turn-1", m.ID)
+
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	assert.Empty(t, g.chat.asked)
 }
 
 func TestChatSource_GivesATurnClaimedForAPollItsCallerStoppedWaitingOnAtTheNextAsk(t *testing.T) {

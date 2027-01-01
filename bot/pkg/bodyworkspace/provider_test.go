@@ -280,6 +280,23 @@ func TestNoBodyIsMadeWhileTheEngineBeforeKeepsItsTokens(t *testing.T) {
 	assert.Equal(t, []string{"/workspace/notes"}, slices.Collect(maps.Keys(c.computers.tokens)))
 }
 
+func TestNoBodyIsMadeBesideAComputerWhoseHelperCannotEndProcesses(t *testing.T) {
+	c := newCluster(t)
+	c.computers.old = true
+
+	ws, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.PhaseUnknown, ws.Status.Phase)
+	assert.Contains(t, ws.Status.Reason, "file helper is older")
+	assert.Nil(t, c.pod(t, workspace))
+
+	c.computers.old = false
+	_, _, err = c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	assert.NotNil(t, c.pod(t, workspace))
+	assert.Equal(t, 2, c.computers.ends, "what the engine before left running is ended before each body is made")
+}
+
 func TestAWorkspaceRunsWhileItsBodyDoes(t *testing.T) {
 	c := newCluster(t)
 	_, _, err := c.Create(t.Context(), workspace, hostSpec)

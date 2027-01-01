@@ -18,6 +18,12 @@ type Bodies interface {
 	Body(ctx context.Context, name v1alpha1.Name) (Body, error)
 }
 
+// UnmetError says that the workspace is given no body until something the place or its Bot declares changes. Why is
+// what the workspace's status says, and names nothing of the cluster.
+type UnmetError struct{ Why string }
+
+func (e *UnmetError) Error() string { return "no body is made: " + e.Why }
+
 // Body is what a body is made from beside the place's configuration. A change of it is a new Pod.
 type Body struct {
 	// Route is the name of the bot's model route in Config.Routes.

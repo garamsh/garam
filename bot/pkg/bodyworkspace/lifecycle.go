@@ -210,10 +210,18 @@ func (p *Provider) withBody(ctx context.Context, ws v1alpha1.Workspace) (v1alpha
 	}
 	err := p.putBody(ctx, ws.Name)
 	var noPolicy *noPolicyError
-	if errors.As(err, &noPolicy) {
+	var unmet *UnmetError
+	reason := ""
+	switch {
+	case errors.As(err, &noPolicy):
+		reason = noPolicy.status()
+	case errors.As(err, &unmet):
+		reason = unmet.Error()
+	}
+	if reason != "" {
 		p.cfg.Log.Error("a body is not made", "workspace", ws.Name, "error", err)
-		p.hold(ws.Name, noPolicy.status())
-		ws.Status = noPolicyStatus(noPolicy.status())
+		p.hold(ws.Name, reason)
+		ws.Status = heldStatus(reason)
 		return ws, nil
 	}
 	if err != nil {
@@ -265,12 +273,17 @@ func (p *Provider) putBody(ctx context.Context, name v1alpha1.Name) error {
 	if err := p.findPolicy(ctx, pod); err != nil {
 		return err
 	}
+	// An administrator reads this before putting a route's key in.
+	p.cfg.Log.Info("the bodies' admission policy was found", "workspace", name)
 	if held != nil {
 		if err := p.endPod(ctx, held); err != nil {
 			return err
 		}
 	}
 	if err := p.clearTokens(ctx, name); err != nil {
+		return err
+	}
+	if err := p.endProcesses(ctx, name); err != nil {
 		return err
 	}
 	if err := p.putIdentity(ctx, name); err != nil {
@@ -424,7 +437,7 @@ func (p *Provider) statusOf(name v1alpha1.Name, pod *corev1.Pod) v1alpha1.Status
 	p.mu.Unlock()
 	switch {
 	case reason != "":
-		return noPolicyStatus(reason)
+		return heldStatus(reason)
 	case pod == nil || ended(pod):
 		return v1alpha1.Status{Phase: v1alpha1.PhaseStopped}
 	case pod.DeletionTimestamp != nil:

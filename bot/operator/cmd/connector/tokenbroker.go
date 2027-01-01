@@ -25,6 +25,8 @@ import (
 
 // brokerEnv is what the token broker is built from beside its options.
 type brokerEnv struct {
+	// bodies are the bodies' place, whose containers the broker answers too, nil where bodies are off.
+	bodies       *bodies
 	kube         kubernetes.Interface
 	dynamic      dynamic.Interface
 	release      workspaceaccess.Release
@@ -104,7 +106,7 @@ func tokenBrokerCA(o options, garamOn bool) (botkube.GatewayTrust, error) {
 // tokenBroker serves the app connection token broker (garam root ADR-0344) to the egress gateways
 // senders names, for the agent-sandbox place's workspaces alone: the Pod place's leave by no gateway.
 func tokenBroker(o options, w workspaceOptions, env brokerEnv, senders []string) *tokenbroker.Broker {
-	return tokenbroker.New(tokenbroker.Config{
+	config := tokenbroker.Config{
 		Senders:     senders,
 		Audience:    o.tokenBrokerAudience,
 		Reviews:     tokenbroker.KubeReviewer{Kube: env.kube},
@@ -115,7 +117,11 @@ func tokenBroker(o options, w workspaceOptions, env brokerEnv, senders []string)
 		Run:         env.run,
 		OwnAudience: env.ownAudience,
 		Log:         env.log,
-	})
+	}
+	if env.bodies != nil {
+		config.Bodies = env.bodies.tokens
+	}
+	return tokenbroker.New(config)
 }
 
 // brokerBots answers the Bot at namespace/name this record applied, with the services the declaration garam

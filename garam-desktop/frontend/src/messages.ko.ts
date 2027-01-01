@@ -9,6 +9,7 @@ import type { Word } from "./messages.en";
 import { inboxKo } from "./inbox/messages.inbox.ko";
 import { tasksKo } from "./tasks/messages.tasks.ko";
 import { arrivalsKo } from "./inbox/messages.arrivals.ko";
+import { linuxKo } from "./linux/messages.linux.ko";
 import { settingsKo } from "./settings/messages.settings.ko";
 import { seatsKo } from "./teams/messages.seats.ko";
 import { orgKo } from "./orgs/messages.org.ko";
@@ -341,6 +342,7 @@ export const ko: Record<Word, string> = {
   "groups.chooseWho": "대상 선택",
   "groups.participants": "참여자",
   "groups.leadShort": "그룹은 리더를 통해 움직입니다.",
+  ...linuxKo,
   ...settingsKo,
   "error.app.unanswered": "제때 답이 없습니다",
   "error.task.assignee_changed":

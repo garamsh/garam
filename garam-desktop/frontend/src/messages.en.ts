@@ -144,6 +144,9 @@ export const en = {
   "transcript.woke": "Started on seeing {what} from {names}",
   "transcript.woke.stopped":
     "Not started, as what starts by itself is stopped: {what} from {names}",
+  "transcript.woke.unnamed": "Started on seeing {what}",
+  "transcript.woke.stopped.unnamed":
+    "Not started, as what starts by itself is stopped: {what}",
   "transcript.woke.wait": "Started as its wait ended",
   "transcript.woke.andWait": "{seen}, and as its wait ended",
   "transcript.woke.meeting": "Started as the meeting {title} began",
@@ -172,7 +175,7 @@ export const en = {
   "transcript.keyNotUsable": "Waiting: this bot can’t use its key now",
   "transcript.noKey": "Waiting: this bot has no key yet",
   "transcript.noModelOrKey":
-    "Waiting: this bot runs on a model key alone. Choose its model and give it that model’s key",
+    "Waiting: this bot runs on a model key alone. Give it a model key, or choose a free model",
   "transcript.engineUnanswered": "The AI is not answering. Checking again",
   "transcript.organizationUnreached":
     "Waiting: this bot works for an organization, and garam.sh can’t be reached",

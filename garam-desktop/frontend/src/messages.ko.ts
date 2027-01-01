@@ -143,14 +143,16 @@ export const ko: Record<Word, string> = {
     "봇이 이제 로그인으로 돌아 자동화를 멈췄습니다",
   "transcript.woke": "{names}의 {what}를 보고 시작했습니다",
   "transcript.woke.stopped": "멈춰 있어 시작하지 않습니다: {names}의 {what}",
+  "transcript.woke.unnamed": "{what}를 보고 시작했습니다",
+  "transcript.woke.stopped.unnamed": "멈춰 있어 시작하지 않습니다: {what}",
   "transcript.woke.wait": "기다림이 끝나 시작했습니다",
   "transcript.woke.andWait": "{seen} (기다림도 끝났습니다)",
   "transcript.woke.meeting": "{title} 회의가 시작해 시작했습니다",
   "transcript.woke.switched": "격리가 바뀌어 깨우지 않고 끝난 기다림: {waits}",
   "transcript.woke.message": "메시지 1개",
   "transcript.woke.messages": "메시지 {count}개",
-  "transcript.woke.task": "작업 변화 1개",
-  "transcript.woke.tasks": "작업 변화 {count}개",
+  "transcript.woke.task": "태스크 변화 1개",
+  "transcript.woke.tasks": "태스크 변화 {count}개",
   "transcript.woke.both": "{messages}와 {tasks}",
   "transcript.signInLost": "로그인이 끊겨 멈췄습니다",
   "transcript.balanceEmpty":
@@ -170,7 +172,7 @@ export const ko: Record<Word, string> = {
   "transcript.keyNotUsable": "지금 이 봇이 쓸 수 없는 키라서 기다리고 있습니다",
   "transcript.noKey": "이 봇에게 준 키가 없어 기다리고 있습니다",
   "transcript.noModelOrKey":
-    "모델 키로만 일하는 봇이라 기다리고 있습니다. 모델을 고르고 그 모델의 키를 주세요",
+    "모델 키로만 일하는 봇이라 기다리고 있습니다. 모델 키를 주거나 무료 모델을 고르세요",
   "transcript.engineUnanswered": "AI가 답하지 않아 다시 확인하고 있습니다",
   "transcript.organizationUnreached":
     "조직의 봇입니다. garam.sh에 연결되지 않아 기다리고 있습니다",

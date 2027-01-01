@@ -358,7 +358,12 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	}
 	hereAlone := KeptHere(registrations.Standing, parts.Seats)
 	botRuns := &lateRuns{}
+	var ownerName func(context.Context) string
+	if signed, ok := account.(AccountOrganizations); ok && signed.Client != nil {
+		ownerName = NewOwnName(participants, signed.Client, parts.Now).Nickname
+	}
 	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
+		message.WithOwnerName(ownerName),
 		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone), message.WithRuns(botRuns),
 		// Only a bot of this PC that no organization registered and that
 		// runs isolated wakes and is woken (ADR-0450 decisions 6 and 8).

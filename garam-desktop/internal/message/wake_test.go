@@ -769,3 +769,25 @@ func TestDeliver_AQuietLetterNotJudgedAtOnceWakesNobody(t *testing.T) {
 
 	assert.Empty(t, h.wakes(t, "noor"))
 }
+
+func TestDeliver_AWakeSaysTheOwnerByTheNameTheyAreSignedInUnder(t *testing.T) {
+	for name, c := range map[string]struct {
+		signedIn string
+		names    []string
+	}{
+		"signed in":     {signedIn: "Cupa", names: []string{"Cupa"}},
+		"not signed in": {names: []string{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, _ := working(t)
+			h.signedIn = c.signedIn
+			require.NoError(t, h.OwnerActed(t.Context(), "noor", "p1", "act1", false))
+
+			h.deliver(t)
+
+			wakes := h.wakes(t, "noor")
+			require.Len(t, wakes, 1)
+			assert.Equal(t, &message.Woke{Tasks: 1, Names: c.names}, wakes[0].Woke)
+		})
+	}
+}

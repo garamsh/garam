@@ -1064,5 +1064,29 @@
   "messageTooLong": "This message is too long. Send it in parts.",
   "messageFailed": "Couldn’t send. Try again.",
   "messageUnread": "Could not read the messages.",
-  "messageGone": "This message cannot be opened."
+  "messageGone": "This message cannot be opened.",
+  "stopBot": "Stop",
+  "stopAsk": "Stop {name}?",
+  "@stopAsk": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
+  "stopMeans": "The workers {name} started stop too.\nThe files they made stay.",
+  "@stopMeans": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "joiner": {
+        "type": "String"
+      }
+    }
+  },
+  "stopKeep": "Keep going"
 }

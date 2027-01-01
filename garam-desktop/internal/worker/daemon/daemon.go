@@ -12,10 +12,12 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/worker"
 )
 
-// How long End waits for the host to end a task, and how often it looks.
+// How long End waits for the host to end a task, how often it looks, and
+// how long it takes at most to stop the Bot.
 const (
-	stopWait = 15 * time.Second
-	stopPoll = 200 * time.Millisecond
+	stopWait    = 15 * time.Second
+	stopPoll    = 200 * time.Millisecond
+	suspendWait = time.Minute
 )
 
 // Daemon is worker.Daemon over the daemon's local API.
@@ -123,15 +125,22 @@ func (d *Daemon) Suspend(ctx context.Context, sideBot string) error {
 // started (STEPS-4): the engine is not told, works on until the Bot's
 // workspace ends, and a turn given before then waits behind it.
 func (d *Daemon) End(ctx context.Context, sideBot string, ids []string) error {
+	var errs []error
+	asked := make([]string, 0, len(ids))
 	for _, id := range ids {
 		if err := d.client.StopMessage(ctx, sideBot, id); err != nil && !errors.Is(err, place.ErrNotFound) {
-			return err
+			errs = append(errs, err)
+			continue
 		}
+		asked = append(asked, id)
 	}
-	if err := d.ended(ctx, sideBot, ids); err != nil {
-		return err
-	}
-	return d.Suspend(ctx, sideBot)
+	errs = append(errs, d.ended(ctx, sideBot, asked))
+	// The Bot is stopped whatever failed above, or its engine works on,
+	// also where ctx has ended.
+	stopping, cancel := context.WithTimeout(context.WithoutCancel(ctx), suspendWait)
+	defer cancel()
+	errs = append(errs, d.Suspend(stopping, sideBot))
+	return errors.Join(errs...)
 }
 
 // ended waits up to stopWait until none of the messages ids is left to

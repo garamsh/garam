@@ -124,7 +124,7 @@ func (p *Program) watchRoom(ctx context.Context) (context.Context, func()) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		for {
+		for unread := false; ; {
 			select {
 			case <-ctx.Done():
 				return
@@ -132,8 +132,13 @@ func (p *Program) watchRoom(ctx context.Context) (context.Context, func()) {
 			}
 			free, err := p.Room()
 			if err != nil {
+				if !unread {
+					p.Holder.Log.Warn("the free room of the PC's disk is not known", "error", err)
+				}
+				unread = true
 				continue
 			}
+			unread = false
 			off, err := p.look(free)
 			if err != nil {
 				p.Holder.Log.Warn("what was stopped for want of room is not started", "error", err)

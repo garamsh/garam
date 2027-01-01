@@ -416,15 +416,15 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 	return content, nil
 }
 
-// mayBegin says whether the task must wait to begin, as behindGiven has
-// it wait. One that started
-// by itself waits while the stop switch is on, as one whose stop the
-// daemon refused is not asked to stop any more. An automation's and given
-// work wait where its bot was given a model key its engine has not started on,
-// as it would run on the login the key was given in place of. One the
-// owner runs again is the owner's press, and does not, as one that
-// answers a card does not. A request from outside is not asked about
-// here: the Bot that does it is another, and Bots decides for it.
+// mayBegin says whether the task must wait to begin. behindGiven may
+// have it wait. One that started by itself waits while the stop switch
+// is on, as one whose stop the daemon refused is not asked to stop any
+// more. An automation's and given work wait where their bot was given a
+// model key its engine has not started on, as they would run on the
+// login the key was given in place of. One the owner runs again is the
+// owner's press, and does not, as one that answers a card does not. A
+// request from outside is not asked about here: the Bot that does it is
+// another, and Bots decides for it.
 func (s *service) mayBegin(ctx context.Context, task Task) (waits bool, err error) {
 	if err := s.maySelfStart(ctx, task.Message); err != nil {
 		if errors.Is(err, ErrStopped) {

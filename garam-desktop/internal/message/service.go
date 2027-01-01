@@ -133,6 +133,9 @@ type Service interface {
 	ReachInTask(ctx context.Context, bot, to string) (held bool, err error)
 	// Woken reports whether bot's task in hand is one a wake started.
 	Woken(ctx context.Context, bot, task string) (bool, error)
+	// GivenWork reports whether bot's task in hand is work that was given
+	// to it at its organization and began by itself.
+	GivenWork(ctx context.Context, bot, task string) (bool, error)
 	// WakesFromBots answers whether the owner's other bots wake bot,
 	// which they do until the owner turns it off with SetWakesFromBots.
 	WakesFromBots(ctx context.Context, bot string) (bool, error)
@@ -541,12 +544,18 @@ func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
 	if first.Group != "" {
 		to = first.Group
 	}
-	return Draft{
+	next := Draft{
 		Kind: KindChat, Sender: d.Sender, Recipient: to, Body: first.Body,
 		Automation: first.Automation, Own: first.Own, Here: first.Here, Again: d.Again,
 		ForOrganization: first.ForOrganization, Card: first.Card, CardNote: first.CardNote, Pressed: first.Pressed,
 		Marks: first.Marks, Wake: first.Wake,
-	}, nil
+	}
+	if first.given() != nil {
+		// The run of given work has ended. The owner begins this one by a
+		// press, which lifts no mark.
+		next.Own, next.Pressed, next.Wake = true, true, false
+	}
+	return next, nil
 }
 
 // Fits implements Service. The room kept is for the longest sender and

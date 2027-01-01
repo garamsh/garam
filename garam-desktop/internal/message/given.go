@@ -115,6 +115,15 @@ func (s *service) StartGiven(ctx context.Context, bot, turn string, work GivenWo
 	return s.repository.Add(ctx, m, bot)
 }
 
+// GivenWork implements Service.
+func (s *service) GivenWork(ctx context.Context, bot, task string) (bool, error) {
+	running, err := s.inHand(ctx, bot, task, "read")
+	if errors.Is(err, ErrNoTask) {
+		return false, nil
+	}
+	return err == nil && running.Message.given() != nil, err
+}
+
 // givenLine is all that a turn of given work is told. It counts what
 // waits and holds none of its words (ADR-0481 decision 5).
 func givenLine(w GivenWork) string {

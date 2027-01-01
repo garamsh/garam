@@ -29,32 +29,49 @@ const bedrockLife = 12 * time.Hour
 // mint makes a key of c with what the owner's sign-in to the cloud left in
 // home, and says until when it is good. The errors of the makers' libraries
 // may name an account, so none is answered.
-func mint(ctx context.Context, home string, c claudesettings.Cloud, now time.Time) (string, time.Time, error) {
+func (k *Keys) mint(ctx context.Context, home string, c claudesettings.Cloud, now time.Time) (string, time.Time, error) {
 	if c.Kind == claudesettings.Vertex {
-		return vertexKey(ctx, home, c.Credentials)
+		return vertexKey(ctx, k.googleFile(home, c.Credentials))
 	}
-	return bedrockKey(ctx, home, c, now)
+	return k.bedrockKey(ctx, home, c, now)
 }
 
 // bedrockKey is a short-term key of Bedrock for the credentials of c's
 // profile.
-func bedrockKey(ctx context.Context, home string, c claudesettings.Cloud, now time.Time) (string, time.Time, error) {
+func (k *Keys) bedrockKey(ctx context.Context, home string, c claudesettings.Cloud, now time.Time) (string, time.Time, error) {
 	// A profile named here comes before the credentials of the app's own
 	// environment.
+	configs := []string{filepath.Join(home, ".aws", "config")}
+	keys := []string{filepath.Join(home, ".aws", "credentials")}
 	cfg, err := config.LoadDefaultConfig(ctx,
 		config.WithRegion(c.Region),
 		config.WithSharedConfigProfile(c.Profile),
-		config.WithSharedConfigFiles([]string{filepath.Join(home, ".aws", "config")}),
-		config.WithSharedCredentialsFiles([]string{filepath.Join(home, ".aws", "credentials")}),
+		config.WithSharedConfigFiles(configs),
+		config.WithSharedCredentialsFiles(keys),
 		config.WithEC2IMDSClientEnableState(imds.ClientDisabled))
 	if err != nil {
 		return "", time.Time{}, ErrSignIn
 	}
-	credentials, err := cfg.Credentials.Retrieve(ctx)
+	provider := cfg.Credentials
+	shared, err := config.LoadSharedConfigProfile(ctx, c.Profile, func(o *config.LoadSharedConfigOptions) {
+		o.ConfigFiles, o.CredentialsFiles = configs, keys
+	})
+	if err != nil {
+		return "", time.Time{}, ErrSignIn
+	}
+	if own, uses := k.process(cfg, home, c, &shared); uses {
+		provider = own
+	}
+	credentials, err := provider.Retrieve(ctx)
 	if err != nil {
 		return "", time.Time{}, ErrSignIn
 	}
 	until := now.Add(bedrockLife)
+	// A session's credentials with no end written down, as pasted ones
+	// are, end within hours: one is taken.
+	if credentials.SessionToken != "" && !credentials.CanExpire {
+		until = now.Add(time.Hour)
+	}
 	if credentials.CanExpire && credentials.Expires.Before(until) {
 		until = credentials.Expires
 	}
@@ -82,24 +99,18 @@ func presigned(ctx context.Context, credentials aws.Credentials, region string, 
 // googleScope is what an access token has to be for to ask Vertex AI.
 const googleScope = "https://www.googleapis.com/auth/cloud-platform"
 
-// vertexKey is an access token for the Google credentials of the file
-// named, and of the one `gcloud auth application-default login` writes in
-// home where none is.
-func vertexKey(ctx context.Context, home, file string) (string, time.Time, error) {
-	if file == "" {
-		file = filepath.Join(home, ".config", "gcloud", "application_default_credentials.json")
-	}
+// vertexKey is an access token for the Google credentials of file.
+func vertexKey(ctx context.Context, file string) (string, time.Time, error) {
 	raw, err := os.ReadFile(file) //nolint:gosec // the owner's settings name it
 	if err != nil {
 		return "", time.Time{}, ErrSignIn
 	}
-	var kind struct {
-		Type google.CredentialsType `json:"type"`
-	}
-	if json.Unmarshal(raw, &kind) != nil {
+	// What is read again here is what is used.
+	var given googleCredentials
+	if json.Unmarshal(raw, &given) != nil || !takes(raw) {
 		return "", time.Time{}, ErrSignIn
 	}
-	credentials, err := google.CredentialsFromJSONWithType(ctx, raw, kind.Type, googleScope)
+	credentials, err := google.CredentialsFromJSONWithType(ctx, raw, given.Type, googleScope)
 	if err != nil {
 		return "", time.Time{}, ErrSignIn
 	}

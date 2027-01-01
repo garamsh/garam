@@ -3,9 +3,11 @@ package claudesettings
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 // Kind is a cloud that takes a key the app makes or the settings hold.
@@ -34,6 +36,12 @@ const (
 	NoRegion Reason = "region"
 	// NoProject is no project of Vertex AI, or one that is none.
 	NoProject Reason = "project"
+	// UnsupportedRegion is a region of a part of AWS whose addresses the
+	// app does not know yet.
+	UnsupportedRegion Reason = "region_unsupported"
+	// OtherCredentials is a file of Google credentials that is of a kind
+	// the app does not take, or has it ask an address that is not Google's.
+	OtherCredentials Reason = "credentials"
 	// NoModel is settings that name no model the gateway can be given.
 	NoModel Reason = "model"
 )
@@ -88,6 +96,10 @@ var (
 	cloudModel = regexp.MustCompile(`^[A-Za-z0-9][-A-Za-z0-9._:@]{0,127}$`)
 )
 
+// otherPartitions begin the regions whose hosts are not under
+// amazonaws.com.
+var otherPartitions = []string{"cn-", "us-iso", "eu-iso"}
+
 // awsSignIns are the settings that sign Claude Code in to AWS by another
 // way than a profile of the owner's files.
 var awsSignIns = []string{
@@ -104,7 +116,7 @@ func ReadCloud(home string) (*Cloud, error) {
 	if err != nil {
 		return nil, err
 	}
-	bedrock, vertex := on(set.named("CLAUDE_CODE_USE_BEDROCK")), on(set.named("CLAUDE_CODE_USE_VERTEX"))
+	bedrock, vertex := set.on("CLAUDE_CODE_USE_BEDROCK"), set.on("CLAUDE_CODE_USE_VERTEX")
 	var c Cloud
 	var why *Unusable
 	switch {
@@ -115,12 +127,12 @@ func ReadCloud(home string) (*Cloud, error) {
 	default:
 		return nil, nil
 	}
-	others := []string{"CLAUDE_CODE_USE_FOUNDRY"}
+	others := []string{"CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_ANTHROPIC_AWS"}
 	if bedrock {
 		others = append(others, "CLAUDE_CODE_USE_VERTEX")
 	}
 	for _, other := range others {
-		if on(set.named(other)) {
+		if set.on(other) {
 			why = &Unusable{Reason: SeveralClouds, Setting: other}
 		}
 	}
@@ -141,9 +153,16 @@ func (f file) bedrock() (Cloud, *Unusable) {
 	if !bedrockRegion.MatchString(c.Region) {
 		c.Region, why = "", &Unusable{Reason: NoRegion, Setting: "AWS_REGION"}
 	}
+	if slices.ContainsFunc(otherPartitions, func(p string) bool { return strings.HasPrefix(c.Region, p) }) {
+		why = &Unusable{Reason: UnsupportedRegion, Setting: "AWS_REGION"}
+	}
 	if address := f.address("CLAUDE_CODE_SKIP_BEDROCK_AUTH",
-		"ANTHROPIC_BEDROCK_BASE_URL", "AWS_ENDPOINT_URL_BEDROCK_RUNTIME", "AWS_ENDPOINT_URL"); address != nil {
+		"ANTHROPIC_BEDROCK_BASE_URL", "AWS_ENDPOINT_URL_BEDROCK_RUNTIME", "AWS_ENDPOINT_URL",
+		"AWS_ENDPOINT_URL_STS", "ANTHROPIC_SMALL_FAST_MODEL_AWS_REGION"); address != nil {
 		why = address
+	}
+	if f.on("CLAUDE_CODE_USE_MANTLE") {
+		why = &Unusable{Reason: OtherAddress, Setting: "CLAUDE_CODE_USE_MANTLE"}
 	}
 	if f.other("AWS_BEARER_TOKEN_BEDROCK") {
 		return c, &Unusable{Reason: OtherSignIn, Setting: "AWS_BEARER_TOKEN_BEDROCK"}
@@ -183,6 +202,12 @@ func (f file) vertex() (Cloud, *Unusable) {
 	if address := f.address("CLAUDE_CODE_SKIP_VERTEX_AUTH", "ANTHROPIC_VERTEX_BASE_URL"); address != nil {
 		why = address
 	}
+	// A model of a region of its own would be asked in CLOUD_ML_REGION.
+	for _, name := range slices.Sorted(maps.Keys(f.Env)) {
+		if strings.HasPrefix(name, "VERTEX_REGION_CLAUDE_") && present(f.Env[name]) {
+			why = &Unusable{Reason: OtherAddress, Setting: name}
+		}
+	}
 	// A relative path names a file of wherever Claude Code was started.
 	if f.other("GOOGLE_APPLICATION_CREDENTIALS") || c.Credentials != "" && !filepath.IsAbs(c.Credentials) {
 		return c, &Unusable{Reason: OtherSignIn, Setting: "GOOGLE_APPLICATION_CREDENTIALS"}
@@ -196,7 +221,7 @@ func (f file) vertex() (Cloud, *Unusable) {
 // address says which setting sends Claude Code elsewhere than the cloud:
 // skip, which leaves the sign-in to a gateway, or one of addresses.
 func (f file) address(skip string, addresses ...string) *Unusable {
-	if on(f.named(skip)) {
+	if f.on(skip) {
 		return &Unusable{Reason: OtherAddress, Setting: skip}
 	}
 	for _, name := range addresses {

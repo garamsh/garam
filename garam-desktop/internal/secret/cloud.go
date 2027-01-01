@@ -67,7 +67,7 @@ const foundryDomain = ".services.ai.azure.com"
 func (c CloudSettings) host() string {
 	switch c.Provider {
 	case ProviderBedrock:
-		return "bedrock-runtime." + c.Region + awsDomain(c.Region)
+		return "bedrock-runtime." + c.Region + ".amazonaws.com"
 	case ProviderVertex:
 		switch c.Region {
 		case "global":
@@ -78,15 +78,6 @@ func (c CloudSettings) host() string {
 		return c.Region + "-aiplatform.googleapis.com"
 	}
 	return strings.ToLower(c.Resource) + foundryDomain
-}
-
-// awsDomain is the domain AWS serves region in, which is another for the
-// regions of China.
-func awsDomain(region string) string {
-	if strings.HasPrefix(region, "cn-") {
-		return ".amazonaws.com.cn"
-	}
-	return ".amazonaws.com"
 }
 
 // account is the Secret.Account of the key of c.

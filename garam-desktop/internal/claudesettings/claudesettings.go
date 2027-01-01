@@ -3,8 +3,10 @@
 package claudesettings
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -54,7 +56,7 @@ const longContext = "[1m]"
 // package does not name is neither kept nor told of.
 func Read(home string) (*Foundry, error) {
 	set, err := settings(home)
-	if err != nil || !on(set.named("CLAUDE_CODE_USE_FOUNDRY")) {
+	if err != nil || !set.on("CLAUDE_CODE_USE_FOUNDRY") {
 		return nil, err
 	}
 	found := Foundry{Resource: set.named("ANTHROPIC_FOUNDRY_RESOURCE"), Key: set.named("ANTHROPIC_FOUNDRY_API_KEY"),
@@ -84,6 +86,46 @@ func (f file) models() []string {
 		}
 	}
 	return all
+}
+
+// on reports whether the settings switch name on, by a text or by the
+// bare 1 or true a person may write.
+func (f file) on(name string) bool {
+	raw := f.Env[name]
+	if isString(raw) {
+		return on(text(raw))
+	}
+	bare := string(bytes.TrimSpace(raw))
+	return bare == "1" || bare == "true"
+}
+
+// Env answers the environment the settings in home give, as "name=value":
+// every setting of env that is a text, a number or a truth. It may hold
+// credentials: it goes to the owner's own commands alone.
+func Env(home string) ([]string, error) {
+	set, err := settings(home)
+	if err != nil {
+		return nil, err
+	}
+	var all []string
+	for _, name := range slices.Sorted(maps.Keys(set.Env)) {
+		raw := bytes.TrimSpace(set.Env[name])
+		var value string
+		switch {
+		case name == "" || strings.Contains(name, "=") || len(raw) == 0:
+			continue
+		case isString(raw):
+			if json.Unmarshal(raw, &value) != nil {
+				continue
+			}
+		case raw[0] == '{' || raw[0] == '[' || string(raw) == "null":
+			continue
+		default:
+			value = string(raw)
+		}
+		all = append(all, name+"="+value)
+	}
+	return all, nil
 }
 
 // on reports whether value switches a setting of Claude Code on.

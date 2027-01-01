@@ -153,7 +153,7 @@ func TestCloud_AnotherProfileWaitsForTheOwnersPress(t *testing.T) {
 	home := t.TempDir()
 	require.NoError(t, os.Mkdir(filepath.Join(home, ".claude"), 0o700))
 	write := func(env string) {
-		content := `{"env": {"CLAUDE_CODE_USE_BEDROCK": "1", "AWS_REGION": "cn-north-1", "ANTHROPIC_MODEL": "our-sonnet", ` + env + `}}`
+		content := `{"env": {"CLAUDE_CODE_USE_BEDROCK": "1", "AWS_REGION": "eu-west-1", "ANTHROPIC_MODEL": "our-sonnet", ` + env + `}}`
 		require.NoError(t, os.WriteFile(filepath.Join(home, ".claude", "settings.json"), []byte(content), 0o600))
 	}
 	require.NoError(t, os.Mkdir(filepath.Join(home, ".aws"), 0o700))
@@ -177,25 +177,25 @@ func TestCloud_AnotherProfileWaitsForTheOwnersPress(t *testing.T) {
 		}
 		return all
 	}
-	one := app.CloudAccount{ID: "bedrock", Where: "one · cn-north-1", InUse: true, CanUse: true}
+	one := app.CloudAccount{ID: "bedrock", Where: "one · eu-west-1", InUse: true, CanUse: true}
 
 	found, err := clouds.Use(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, []app.CloudAccount{one}, found)
-	assert.Equal(t, []string{"one@bedrock-runtime.cn-north-1.amazonaws.com.cn"}, sites())
+	assert.Equal(t, []string{"one@bedrock-runtime.eu-west-1.amazonaws.com"}, sites())
 
 	write(`"AWS_PROFILE": "two"`)
 	found, err = clouds.List(t.Context())
 	require.NoError(t, err)
 	moved := one
-	moved.Gone, moved.Next = true, "two · cn-north-1"
+	moved.Gone, moved.Next = true, "two · eu-west-1"
 	assert.Equal(t, []app.CloudAccount{moved}, found)
-	assert.Equal(t, []string{"one@bedrock-runtime.cn-north-1.amazonaws.com.cn"}, sites())
+	assert.Equal(t, []string{"one@bedrock-runtime.eu-west-1.amazonaws.com"}, sites())
 
 	write(`"AWS_PROFILE": "two", "AWS_ACCESS_KEY_ID": "made-up"`)
 	found, err = clouds.List(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []app.CloudAccount{{ID: "bedrock", Where: "one · cn-north-1", InUse: true,
+	assert.Equal(t, []app.CloudAccount{{ID: "bedrock", Where: "one · eu-west-1", InUse: true,
 		Unusable: "sign_in", Setting: "AWS_ACCESS_KEY_ID"}}, found)
 	_, err = clouds.Use(t.Context())
 	require.Error(t, err)
@@ -203,9 +203,9 @@ func TestCloud_AnotherProfileWaitsForTheOwnersPress(t *testing.T) {
 	write(`"AWS_PROFILE": "two"`)
 	found, err = clouds.Use(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, "two · cn-north-1", found[0].Where)
+	assert.Equal(t, "two · eu-west-1", found[0].Where)
 	assert.Empty(t, found[0].Next)
-	assert.Equal(t, []string{"two@bedrock-runtime.cn-north-1.amazonaws.com.cn"}, sites())
+	assert.Equal(t, []string{"two@bedrock-runtime.eu-west-1.amazonaws.com"}, sites())
 
 	_, err = clouds.Leave(t.Context())
 	require.NoError(t, err)

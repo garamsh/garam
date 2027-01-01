@@ -69,6 +69,20 @@ export function countWrites<T extends object>(
 // The core's reads, and what goes on for as long as the page is open or
 // is the change itself. A read is asked again by the next window.
 export const NOT_WRITES: Uncounted<Calls> = {
+  // Each press is taken up again by the app where the page is gone.
+  linux: {
+    status: true,
+    setUp: true,
+    cancel: true,
+    login: true,
+    setLogin: true,
+    openLoginSettings: true,
+    holds: true,
+    removeAll: true,
+    signInAnew: true,
+    oldLogins: true,
+    removeOldLogins: true,
+  },
   platform: true,
   signedIn: true,
   keyringLocked: true,

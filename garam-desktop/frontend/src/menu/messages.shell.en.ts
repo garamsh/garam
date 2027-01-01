@@ -50,6 +50,13 @@ export const shellEn = {
   "shell.checkingBots": "Checking the bots on this PC",
   "shell.noBots.notYetMac": "Bots can’t run on this Mac yet.",
   "shell.noBots.notYetPc": "Bots can’t run on this PC yet.",
+  "shell.noBots.notSetUp": "Get this Mac ready for bots",
+  "shell.noBots.chip":
+    "Bots run only on a Mac with Apple silicon. Everything else in the app works.",
+  "shell.noBots.memory":
+    "This Mac has less than 8 GB of memory, so it can’t run bots. Everything else in the app works.",
+  "shell.noBots.oldSystem":
+    "Bots need macOS 14 or later. This is macOS {version}.",
   "shell.reading": "Reading",
 
   "toast.undo": "Undo",

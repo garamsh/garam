@@ -11,6 +11,8 @@ import {
 import { DaemonSection } from "./DaemonSection";
 import { useFormat, useT } from "../i18n";
 import { useBotsHere, usePlatform } from "../lib/platform";
+import { LinuxRows } from "../linux/LinuxRows";
+import { useHasLinux } from "../linux/useLinux";
 import { message } from "../lib/message";
 import { LeftFolders } from "./LeftFolders";
 import type { Core } from "../core/place";
@@ -38,6 +40,7 @@ export function Advanced({
     | "readBot"
     | "automationRows"
     | "listBots"
+    | "linux"
     | "leftFolders"
     | "leftFolderSize"
     | "removeLeftFolders"
@@ -45,6 +48,9 @@ export function Advanced({
 }) {
   const t = useT();
   const botsHere = useBotsHere();
+  const { botsApart } = usePlatform();
+  // A Mac whose bots are to be in a separate space, or are.
+  const hasLinux = useHasLinux();
   // garam.sh's releases are Linux packages: elsewhere there is nothing to
   // check or to say but the version that runs.
   const packaged = usePlatform().os === "linux";
@@ -76,7 +82,7 @@ export function Advanced({
             title="update.wentBack"
             again="update.turnedOn"
           />
-          {botsHere && (
+          {botsHere && !botsApart && (
             <WentBackRow
               of={daemon}
               title="update.daemonWentBack"
@@ -158,6 +164,13 @@ export function Advanced({
           )}
         </SettingsGroup>
       </SettingsSection>
+      {!botsHere && hasLinux && core.linux && (
+        <SettingsSection title={t("advanced.daemon")}>
+          <SettingsGroup>
+            <LinuxRows port={core.linux} />
+          </SettingsGroup>
+        </SettingsSection>
+      )}
       {botsHere && (
         <>
           <DaemonSection core={core} started={() => setStarts((n) => n + 1)} />

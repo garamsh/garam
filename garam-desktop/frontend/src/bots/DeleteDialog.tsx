@@ -43,7 +43,8 @@ export function DeleteDialog({
   bot: Bot;
   now: number;
   remove: (withChat: boolean, permanent: boolean) => Promise<Removed>;
-  openFolders: () => Promise<void>;
+  // Absent where the folders are not this computer's to open.
+  openFolders?: () => Promise<void>;
   close: () => void;
 }) {
   const t = useT();
@@ -97,19 +98,21 @@ export function DeleteDialog({
         <>
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm">{t("delete.body")}</p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="shrink-0"
-              disabled={working}
-              onClick={() =>
-                openFolders().catch((error: unknown) =>
-                  setFailure(message(error, t)),
-                )
-              }
-            >
-              {t("delete.openFolder")}
-            </Button>
+            {openFolders && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                disabled={working}
+                onClick={() =>
+                  openFolders().catch((error: unknown) =>
+                    setFailure(message(error, t)),
+                  )
+                }
+              >
+                {t("delete.openFolder")}
+              </Button>
+            )}
           </div>
           <p className="text-sm text-danger">{t("delete.secrets")}</p>
           <label className="flex items-center gap-2 text-sm">

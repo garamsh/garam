@@ -11,6 +11,7 @@ const ORDER = [
   "skills",
   "cowork",
   "tasks",
+  "linux",
   "computer",
   "auth",
   "teams",
@@ -33,6 +34,8 @@ const DOORS = {
     "Cowork|CoworkItem|CoworkPageScreen|PagePicker|canvasImages|coworkDrafts|coworkFiles|liveEditor|messages.canvas.en|messages.canvas.ko|messages.comments.en|messages.comments.ko|messages.cowork.en|messages.cowork.ko|messages.coworkUi.en|messages.coworkUi.ko|messages.tasks.en|messages.tasks.ko|coworkKept|coworkRefusal|taskFrame|useOwnLock|useTaskScreenEnv",
   tasks:
     "NewTaskHere|PageTasksFrame|TasksPage|messages.tasks.en|messages.tasks.ko|taskPort",
+  linux:
+    "LinuxRows|SetupBots|Wipe|useLinux|messages.linux.en|messages.linux.ko",
   computer:
     "Advanced|CloseGuard|EarlierMode|KeyringNotice|PlaceState|UnsavedDialog|UpdateNotice|VersionChange|updates",
   auth: "AccountMenu|AiAccounts|ClaudeLogin|EngineInstall|Profile|SignIn|SignIns|accounts|useSession",

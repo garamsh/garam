@@ -857,6 +857,19 @@ export enum NoBots {
      * NoBotsNotYet is a system the app does not run bots on yet.
      */
     NoBotsNotYet = "notYet",
+
+    /**
+     * NoBotsNotSetUp is a Mac whose bots wait for garam's Linux to be set
+     * up (ADR-0477).
+     */
+    NoBotsNotSetUp = "notSetUp",
+
+    /**
+     * The Macs that hold no Linux of garam's.
+     */
+    NoBotsChip = "chip",
+    NoBotsMemory = "memory",
+    NoBotsOldSystem = "oldSystem",
 };
 
 /**
@@ -873,6 +886,15 @@ export interface Offer {
      * default.
      */
     "workspaceKind": string;
+}
+
+/**
+ * OldLogins is a disk of the logins that was put aside for a new one.
+ */
+export interface OldLogins {
+    "name": string;
+    "at": string;
+    "bytes": number;
 }
 
 /**
@@ -1049,6 +1071,17 @@ export interface Platform {
      * NoBots is why it runs none, and empty where it does.
      */
     "noBots": NoBots;
+
+    /**
+     * BotsApart says that the bots run in a space apart from this
+     * computer's own files and services, garam's Linux (ADR-0477).
+     */
+    "botsApart": boolean;
+
+    /**
+     * Version is the system's, said where it is why no bot runs.
+     */
+    "version": string;
 }
 
 /**

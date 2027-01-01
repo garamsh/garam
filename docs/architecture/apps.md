@@ -152,7 +152,8 @@ is garam-server's `apps.md`.
   grants, delegates or changes membership, roles, invitations,
   policies, consent, a principal's credentials or the organization
   itself. ADR-0192 decision 6 lists today's members, among them the
-  group and project membership actions, `iam:org.invite`,
+  group and project membership actions, `iam:org.invite` and the
+  actions it is divided into (garam-server ADR-0473),
   `iam:operator.delegate`, every policy write and `iam:bot.host`; a
   registration requesting one is refused
   ([ADR-0193](./adr/0193-the-floor-is-held-in-an-apps-requested-set-and-not-in-the-schema-and-an-instances-last-contact-stays-the-app-systems.md)).

@@ -10,24 +10,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/agenthome"
 )
-
-func botGit(t *testing.T, dir string, args ...string) string {
-	t.Helper()
-	all := append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "protocol.file.allow=always"}, args...)
-	cmd := exec.Command("git", all...) //nolint:gosec // the test's own
-	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
-	out, err := cmd.CombinedOutput()
-	require.NoError(t, err, "git %q: %s", args, out)
-
-	return strings.TrimSpace(string(out))
-}
-
-func put(t *testing.T, path, content string) {
-	t.Helper()
-	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
-	require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
-}
 
 // cleanHome is a worker's home with a clone that holds nothing of its own:
 // its commits are the base, its ignored files are ignored by a committed
@@ -44,7 +30,7 @@ func cleanHome(t *testing.T) (home, copied, base string) {
 	botGit(t, copied, "add", ".")
 	botGit(t, copied, "commit", "--quiet", "-m", "one")
 	put(t, filepath.Join(copied, "node_modules", "a", "b.js"), "x")
-	put(t, filepath.Join(home, ".home", "cache"), "x")
+	put(t, filepath.Join(home, ".home", ".cache", "x"), "x")
 
 	return home, copied, botGit(t, copied, "rev-parse", "HEAD")
 }
@@ -78,6 +64,7 @@ func TestUnsaved_WhatIsElsewhereIsProved(t *testing.T) {
 	assert.False(t, ask(t, home, base).Proved)
 	assert.True(t, ask(t, home, base, pushed).Proved, "brought back")
 	botGit(t, copied, "update-ref", "refs/remotes/origin/main", pushed)
+	botGit(t, copied, "remote", "add", "origin", "https://example.com/it.git")
 	assert.True(t, ask(t, home, base).Proved, "pushed")
 }
 
@@ -154,6 +141,19 @@ func TestUnsaved_WhatIsOnlyHere(t *testing.T) {
 		{"a broken repository", func(t *testing.T, _, copied string) {
 			require.NoError(t, os.Remove(filepath.Join(copied, ".git", "HEAD")))
 		}},
+		{"a push to a folder of the machine", func(t *testing.T, _, copied string) {
+			remote := filepath.Join(t.TempDir(), "remote.git")
+			botGit(t, copied, "init", "--quiet", "--bare", remote)
+			botGit(t, copied, "commit", "--quiet", "--allow-empty", "-m", "two")
+			botGit(t, copied, "remote", "add", "origin", remote)
+			botGit(t, copied, "push", "--quiet", "origin", "main")
+		}},
+		{"a file in the HOME that no engine names", func(t *testing.T, home, _ string) {
+			put(t, filepath.Join(home, ".home", "report.md"), "x")
+		}},
+		{"a .git that is none inside a repository", func(t *testing.T, home, copied string) {
+			require.NoError(t, os.MkdirAll(filepath.Join(copied, "inner", ".git"), 0o700))
+		}},
 		{"a removed .git", func(t *testing.T, _, copied string) {
 			require.NoError(t, os.RemoveAll(filepath.Join(copied, ".git")))
 		}},
@@ -182,6 +182,7 @@ func TestUnsaved_ACommitOnlyInASubmodule(t *testing.T) {
 	botGit(t, lib, "init", "--quiet", "-b", "main")
 	botGit(t, lib, "commit", "--quiet", "--allow-empty", "-m", "lib")
 	botGit(t, copied, "submodule", "--quiet", "add", lib, "lib")
+	botGit(t, filepath.Join(copied, "lib"), "remote", "set-url", "origin", "https://example.com/lib.git")
 	botGit(t, copied, "commit", "--quiet", "-m", "with lib")
 	outer := botGit(t, copied, "rev-parse", "HEAD")
 	require.True(t, ask(t, home, outer).Proved, "control: %+v", ask(t, home, outer))
@@ -255,5 +256,86 @@ func TestUnsaved_SaysWhy(t *testing.T) {
 			require.Len(t, got.Repositories, 1)
 			assert.Contains(t, got.Repositories[0].Reasons, tc.reason)
 		})
+	}
+}
+
+// gitlink commits lib as a submodule that was not made: its folder is
+// empty.
+func gitlink(t *testing.T, repo string) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, "lib"), 0o700))
+	botGit(t, repo, "update-index", "--add", "--cacheinfo", "160000,"+botGit(t, repo, "rev-parse", "HEAD")+",lib")
+	botGit(t, repo, "commit", "--quiet", "-m", "lib")
+}
+
+func TestUnsaved_AnEmptyFolderOfASubmoduleIsNothing(t *testing.T) {
+	home, copied, _ := cleanHome(t)
+	gitlink(t, copied)
+
+	got := ask(t, home, botGit(t, copied, "rev-parse", "HEAD"))
+
+	assert.True(t, got.Proved, "%+v", got)
+}
+
+func TestUnsaved_AFileInAFolderOfASubmoduleThatWasNotMadeIsOnlyHere(t *testing.T) {
+	home, copied, _ := cleanHome(t)
+	gitlink(t, copied)
+	put(t, filepath.Join(copied, "lib", "stub.c"), "x")
+
+	got := ask(t, home, botGit(t, copied, "rev-parse", "HEAD"))
+
+	assert.False(t, got.Proved, "%+v", got)
+}
+
+func TestUnsaved_RunsNoProgramOfASubmodule(t *testing.T) {
+	home, copied, _ := cleanHome(t)
+	gitlink(t, copied)
+	head := botGit(t, copied, "rev-parse", "HEAD")
+	sub := filepath.Join(copied, "lib")
+	botGit(t, sub, "init", "--quiet", "-b", "main")
+	put(t, filepath.Join(sub, ".gitattributes"), "* filter=x\n")
+	put(t, filepath.Join(sub, "f"), "x")
+	botGit(t, sub, "add", ".")
+	botGit(t, sub, "commit", "--quiet", "-m", "sub")
+	mark := filepath.Join(t.TempDir(), "ran")
+	botGit(t, sub, "config", "filter.x.clean", "touch "+mark+"; cat")
+	put(t, filepath.Join(sub, "f"), "y")
+
+	got := ask(t, home, head)
+
+	assert.False(t, got.Proved)
+	assert.NoFileExists(t, mark)
+}
+
+// A home as the adapter leaves it after a task and a conversation.
+func TestUnsaved_WhatAnAdapterWritesIsNoWork(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	home := &v1alpha1.Home{Soul: "who", Instructions: "how"}
+	_, err = agenthome.Prepare(root, agenthome.ConfigFolder{}, home, "task-1")
+	require.NoError(t, err)
+	conversation := agenthome.NewConversation(root, "chat")
+	_, err = agenthome.PrepareConversation(root, agenthome.ConfigFolder{}, home, "task-2", conversation)
+	require.NoError(t, err)
+	require.NoError(t, conversation.Keep("session-1"))
+	require.NoError(t, agenthome.KeepRunSession(root, "task-2", "session-1"))
+	require.FileExists(t, filepath.Join(root, "SOUL.md"))
+
+	got := ask(t, root)
+
+	assert.True(t, got.Proved, "%+v", got)
+
+	put(t, filepath.Join(root, "conversations", "notes.json"), "{}")
+	assert.False(t, ask(t, root).Proved, "a file beside the records")
+}
+
+func TestElsewhere(t *testing.T) {
+	for address, want := range map[string]bool{
+		"https://example.com/a.git": true, "ssh://git@example.com/a.git": true, "git@example.com:a.git": true,
+		"": false, "/workspace/copy": false, "../copy": false, "file:///tmp/r.git": false, "http://example.com/a": false,
+		"git://example.com/a": false, "https://localhost/a": false, "ssh://127.0.0.1/a": false, "git@LOCALHOST.:a": false,
+		"https://[::1]/a": false, "ext::sh -c x": false,
+	} {
+		assert.Equal(t, want, elsewhere(address), address)
 	}
 }

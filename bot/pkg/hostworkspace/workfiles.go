@@ -20,7 +20,14 @@ type Clone struct {
 	Folder string // the repository, below the source's DataPath
 	Branch string // the one branch the clone holds
 	Name   string // the clone's folder, below the worker's DataPath
+	// Labels are the worker's, LabelBotName and LabelBotUID, for one
+	// that never ran: its folder is made for the clone to be in.
+	Labels map[string]string
 }
+
+// Generation names what a workspace's folder was when it was checked. It is
+// another once the workspace started, or a copy reached the folder.
+type Generation string
 
 // Cloned is what a clone was made of.
 type Cloned struct {
@@ -64,7 +71,10 @@ func (b Bring) valid() error {
 		// A .git that arrived would be a repository with settings and
 		// hooks of the worker's, which the source's git would follow.
 		git := slices.ContainsFunc(strings.Split(f, "/"), func(part string) bool { return strings.EqualFold(part, ".git") })
-		if !filepath.IsLocal(f) || filepath.Clean(f) != f || f == "." || git {
+		// Files that make a folder with a HEAD can make it a repository
+		// with no .git.
+		head := slices.ContainsFunc(strings.Split(f, "/"), func(part string) bool { return strings.EqualFold(part, "HEAD") })
+		if !filepath.IsLocal(f) || filepath.Clean(f) != f || f == "." || git || head {
 			return fmt.Errorf("%w: %q is no file of a clone to bring", v1alpha1.ErrInvalid, f)
 		}
 	}
@@ -102,14 +112,21 @@ func (c *copies) of(name v1alpha1.Name) *copyLock {
 }
 
 // begin holds the worker's folder alone and the source's beside other
-// copies from it. The context ends when either is to be removed.
-func (c *copies) begin(ctx context.Context, worker, source v1alpha1.Name) (context.Context, func(), error) {
+// copies from it. from is what holds the source's, another provider's
+// where the two differ. The context ends when either is to be removed.
+func (c *copies) begin(ctx context.Context, worker v1alpha1.Name, from *copies, source v1alpha1.Name) (context.Context, func(), error) {
 	if worker == source {
 		return nil, nil, fmt.Errorf("%w: a workspace copies to another", v1alpha1.ErrInvalid)
 	}
-	w, s := c.of(worker), c.of(source)
-	w.Lock()
-	s.RLock()
+	w, s := c.of(worker), from.of(source)
+	// In the order of the names, so that two copies each way wait for none.
+	if source < worker {
+		s.RLock()
+		w.Lock()
+	} else {
+		w.Lock()
+		s.RLock()
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	stopW, stopS := context.AfterFunc(w.removed, cancel), context.AfterFunc(s.removed, cancel)
 	done := func() {
@@ -155,6 +172,8 @@ var (
 	ErrRewritten    = errors.New("the branch's history was rewritten")
 	ErrNoFile       = errors.New("no such file, or a link leads to it")
 	ErrRunning      = errors.New("the workspace is not stopped")
+	ErrBadObject    = errors.New("the branch holds an object that git refuses")
+	ErrChanged      = errors.New("the workspace's folder may have changed since it was checked")
 )
 
 const (
@@ -163,6 +182,20 @@ const (
 	maxBundle = 4 << 30
 	minFree   = 5 << 30
 )
+
+// commitID is a commit's name. A step's answer is a Bot's to shape, and
+// this one becomes an argument of git over another Bot's repository.
+var commitID = regexp.MustCompile(`^(?:[0-9a-f]{40}|[0-9a-f]{64})$`)
+
+// checked is err, or why the answer of a bundling step is not one to act
+// on.
+func checked(base string, bytes int64, err error) error {
+	if err == nil && (!commitID.MatchString(base) || bytes < 0) {
+		return errors.New("the copy's first step answered no commit")
+	}
+
+	return err
+}
 
 // cloneName is a folder of its own in a home: one part, which hides
 // nothing and is none of the folders an adapter keeps there.

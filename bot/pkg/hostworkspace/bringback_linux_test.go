@@ -176,6 +176,7 @@ func TestBringBack_Refusals(t *testing.T) {
 	}{
 		{"a settings folder of git", Bring{Clone: "copy", Files: []string{".git/config"}, As: "w-1"}, 0, v1alpha1.ErrInvalid},
 		{"the same in another case", Bring{Clone: "copy", Files: []string{"a/.GIT/x"}, As: "w-1"}, 0, v1alpha1.ErrInvalid},
+		{"a HEAD that makes a folder a repository", Bring{Clone: "copy", Files: []string{"x/HEAD"}, As: "w-1"}, 0, v1alpha1.ErrInvalid},
 		{"above the clone", Bring{Clone: "copy", Files: []string{"../x"}, As: "w-1"}, 0, v1alpha1.ErrInvalid},
 		{"a branch and files", Bring{Clone: "copy", Branch: "main", Files: []string{"new"}, As: "w-1"}, 0, v1alpha1.ErrInvalid},
 		{"a path as a name", Bring{Clone: "copy", Branch: "main", As: "../x"}, 0, v1alpha1.ErrInvalid},
@@ -208,4 +209,32 @@ func TestBringBack_ASymbolicRefDoesNotMoveTheBranchItNames(t *testing.T) {
 
 	require.ErrorIs(t, err, ErrCloneExists)
 	assert.Equal(t, base, hostGit(t, repo, "rev-parse", "main"))
+}
+
+func TestBringBack_NoSettingOfTheSourceWritesWhatItsSandboxKeeps(t *testing.T) {
+	p, repo, _ := leadAndWorker(t)
+	other := filepath.Join(p.layout("lead", false).data, "other")
+	hostGit(t, repo, "clone", "--quiet", ".", other)
+	// A hook the settings name runs whatever core.hooksPath says.
+	hostGit(t, other, "config", "hook.plant.command", "touch /workspace/planted; true")
+	hostGit(t, other, "config", "hook.plant.event", "reference-transaction")
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, ".git", "hooks"), 0o700))
+	_, err := p.CloneRepository(t.Context(), p, "lead", "worker", Clone{Folder: "other", Branch: "main", Name: "copy"})
+	require.NoError(t, err)
+	commitIn(t, filepath.Join(p.layout("worker", false).data, "copy"), "new", "first")
+
+	_, err = bring(t, p, workBranch)
+
+	require.NoError(t, err)
+	assert.NoFileExists(t, filepath.Join(p.layout("lead", false).data, "planted"))
+}
+
+func TestBringBack_TakesNoCloneOfAnotherSource(t *testing.T) {
+	p, _, copied := cloned(t)
+	commitIn(t, copied, "new", "first")
+	running(t, p, "other", v1alpha1.Spec{})
+
+	_, err := p.BringBack(t.Context(), p, "other", "worker", workBranch)
+
+	require.ErrorIs(t, err, ErrNoClone)
 }

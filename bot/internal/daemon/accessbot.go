@@ -147,7 +147,7 @@ func (s *service) SetProvider(provider v1alpha1.Provider) {
 func (s *service) KeepsWorkspace(name, uid string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.stops[name] == stopDone {
+	if s.offLocked(name) {
 		return false
 	}
 	_, held := s.objects[v1alpha1.KindBot+"/"+name]

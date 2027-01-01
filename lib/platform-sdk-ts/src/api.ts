@@ -4836,10 +4836,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.
-         * @description Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. Taken only while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot whose place is not known to carry interface 1 release 0.18.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
+         * Ask that a bot someone stopped, or whose workspace its place stopped on its own, run again. Requires `iam:bot.place` on the bot's instance.
+         * @description Writes the time of the call as the bot's `spec.workspaceStart` (interface 1's START-1, garam-bot ADR 0093), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. The bot's place starts the workspace once it reads the word, and only where the word came after the stop, so a stop after it stays. The same word runs a bot again that `stopBotWorkspace` stopped (interface 1's PAUSE-1, garam-bot ADR 0154), which takes the messages that waited for it; the time written is then later than the stop's. Taken only for such a bot, and while the bot's availability reason is `EgressLimit`, its workspace stopped by its place for its egress, or `DiskFull`, a Machine stopped because it filled its disk, which its manager starts once and stops again, saying the start was refused, while the disk is still full; another reason is 409. A bot whose place is not known to carry interface 1 release 0.18.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written. A bot of another organization and one that does not exist are both 404. Authorized as `iam:bot.read` on the organization, then `iam:bot.place` on the instance the bot is placed on, which the owner and administrator roles hold.
          */
         post: operations["startBotWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop a bot and its workspace at its place, keeping its files, until someone starts it. Requires `iam:bot.place` on the bot's instance.
+         * @description Writes the time of the call as the bot's `spec.workspaceStop` (interface 1's PAUSE-1, garam-bot ADR 0154), the next generation of its declaration, which garam keeps on later writes of the bot that do not name it. Once its place reads the word the bot takes no new work, its task in hand goes on up to the limit its place has for one, and then its workspace stops with its files kept. The bot's availability reason is then `Paused`. No message, automation or restart of the place's connector runs it again: `startBotWorkspace` does, and the messages that came meanwhile wait for it. A bot that is stopped already stays so, and nothing is written. A bot whose place is not known to carry interface 1 release 0.20.0, its latest report naming an earlier one or none, answers 409 `cluster_update_needed` and nothing is written: the bot runs on. A bot of another organization and one that does not exist are both 404. Authorized as `startBotWorkspace`.
+         */
+        post: operations["stopBotWorkspace"];
         delete?: never;
         options?: never;
         head?: never;
@@ -27317,7 +27337,37 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The word is written; the place starts the workspace when it reads it. */
+            /** @description The word is written; the place runs the bot and starts its workspace when it reads it. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            422: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    stopBotWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description The bot's declaration identifier (the last GRN segment). */
+                bot: components["parameters"]["botDeclaration"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The word is written, or stood already; the place stops the bot when it reads it. */
             204: {
                 headers: {
                     [name: string]: unknown;

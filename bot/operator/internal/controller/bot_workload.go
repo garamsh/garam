@@ -107,13 +107,6 @@ func botFile(bot *botv1.Bot) ([]byte, error) {
 	})
 }
 
-const (
-	// botEndGrace is how long a Bot's Pod has to end, and botTaskWait how long of it the runtime lets the task
-	// in hand go on, which leaves it the time to write its last status (bot ADR 0154).
-	botEndGrace = 30 * time.Second
-	botTaskWait = 20 * time.Second
-)
-
 // botDigest is the digest of what the runtime reads of its Bot file and of binding, its controller
 // binding file, nil for none. It leaves out what the connector alone reads from the Bot object, the
 // workspaces' start and restart, the bot's stop and the plugins, and the generations, which grow with those.
@@ -179,11 +172,7 @@ func (r *BotReconciler) applyStatefulSet(bot *botv1.Bot, set *appsv1.StatefulSet
 			DefaultMode:          ptr.To[int32](botFileMode),
 		}}},
 	}
-	args := []string{
-		"run", "--bot-file", path.Join(botFileDir, r.botFileNameOf(bot.Spec.Agent.Harness)),
-		"--task-wait", botTaskWait.String(),
-	}
-	spec.TerminationGracePeriodSeconds = ptr.To(int64(botEndGrace.Seconds()))
+	args := []string{"run", "--bot-file", path.Join(botFileDir, r.botFileNameOf(bot.Spec.Agent.Harness))}
 	mounts := []corev1.VolumeMount{{Name: botFileVolume, MountPath: botFileDir, ReadOnly: true}}
 	if connector {
 		spec.Volumes = append(spec.Volumes, r.connectorVolumes(bot, controller != nil)...)

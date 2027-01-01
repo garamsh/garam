@@ -473,10 +473,10 @@ again. It links to no PC, and says so on Home and Chat.
 - **The number of the person's turn is garam's count** of the lines
   that are theirs (`yours`,
   [ADR-0499](./adr/0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)),
-  with what waits on the PCs and the seat lines the phone adds. A task is not added to it a second
-  time; only where garam's list was not read are the person's tasks
-  counted on the phone. The header and the Home button ask one
-  function (`lib/inbox/inbox_sections.dart`).
+  with what waits on the PCs and the seat lines the phone adds. A task
+  is not added to it a second time; only where garam's list was not
+  read are the person's tasks counted on the phone. The header and the
+  Home button ask one function (`lib/inbox/inbox_sections.dart`).
 - **A held line is put off or finished** (`lib/inbox/line_actions.dart`):
   until tomorrow or next week at nine by the phone's clock, moved to
   done, which marks it read, or marked unread. A line with an open question, or for an

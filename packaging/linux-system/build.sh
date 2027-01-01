@@ -138,6 +138,7 @@ macos() {
 	cp "$system/usr/share/systemd/tmp.mount" "$system/etc/systemd/system/tmp.mount"
 	systemctl --root="$system" enable tmp.mount systemd-networkd.service systemd-resolved.service \
 		garam-linux-bridge.socket garam-resolv.path garam-resolv.service garam-clock.service
+	systemctl --root="$system" --global enable garam-egress.service
 	ln -s ../run/garam-resolv.conf "$system/etc/resolv.conf"
 
 	# The modules the system is opened with: busybox does not read zstd, so the initial RAM disk has

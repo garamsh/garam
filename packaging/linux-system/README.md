@@ -59,6 +59,15 @@ the disk, or where the hash does not match, the machine turns off. The app holds
 the list and the image with `lib/versions`, which `linux-programs-check` runs for
 the release and for the boot tests.
 
+On macOS the account's manager runs `sluice` from that image
+(`garam-egress.service`), with the arguments and the settings of the unit a
+Linux PC runs it in (`garam-egress@.service`) and the PC's addresses, and starts
+it again however it ends. Its folder is `/run/garam-egress`: the daemon is told
+it, and the bridge carries the control socket, the token broker and the lists of
+it. The daemon shows no bot that folder, by path or by a folder the owner
+grants, and while `sluice` does not run, a destination it serves for a bot is
+not reached.
+
 On macOS names are asked of the network's own name servers, again after one
 second and five times in all (`garam-resolv.service`), and not through
 systemd-resolved, which asks a lost question again only after the daemon has
@@ -171,7 +180,8 @@ neither a system nor an image with another root hash or one changed byte may
 start. A work disk that is
 newer, does not say its form, names it or the logins by a link or cannot be
 read is left as it was, and so is a system short of a disk and an empty disk
-that does not say it is new. A disk whose making was cut off is made again, and one
+that does not say it is new. The egress gateway answers, is started again once
+killed, and while it is stopped a bot's proxy does not dial what it serves. A disk whose making was cut off is made again, and one
 that was used and still says it is being made is not. One that cannot be
 grown is used at its size. A disk of the logins in another form, or whose
 reading fails, is answered `failed` and is not written.

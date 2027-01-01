@@ -1718,8 +1718,9 @@ developer-mode on|off` under a polkit action of its own, which asks
   for arm64 into one read-only dm-verity image, and signs
   `linux-programs.json`, which names its size, SHA-256 and root hash;
   `packaging/linux-system/README.md` §garam's programs is authoritative
-  for both. Built: the image, its list, the Linux's opening of it and
-  the code that holds the one to the other (`lib/versions`). Not built:
+  for both. Built: the image, its list, the Linux's opening of it, the
+  service that runs `sluice` from it as a Linux PC runs one, and the
+  code that holds the image to its list (`lib/versions`). Not built:
   the app fetching it, the holder attaching it, and an update.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key

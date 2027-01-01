@@ -461,11 +461,34 @@ again. It links to no PC, and says so on Home and Chat.
   records). The turn is what waits on the PCs, the Inbox's rows that are
   the person's, and every task the port says is in their turn that no
   row stands for, newest first. The rows of one thing are one line, but
-  two open questions are two. A line opens its task's question, its
+  two open questions are two. The bot seats that wait on the person are
+  lines of it too (below). A line opens its task's question, its
   comment or its organization's page, and opening it marks it read; a
   row of a kind the build does not know draws its title alone and opens
   nothing. News is counted only where every page was read. The header
   leads to every task.
+- **A held line is put off or finished** (`lib/inbox/line_actions.dart`):
+  until tomorrow or next week at nine by the phone's clock, moved to
+  done, or marked unread. A line with an open question, or for an
+  unfinished task assigned to the person, is not moved to done, and a
+  line the PC or a seat holds has none of these.
+- **One organization is looked at alone** on Home and the task list, by
+  a person in more than one. What waits on a PC is of no organization
+  and shows under all of them.
+- **A bot seat is answered on the phone** (`SeatsPort`, `lib/seats/`).
+  garam writes no Inbox row for one, so the phone reads the person's
+  seats and each organization's, as the web does, and
+  `lib/seats/seat_rows.dart` alone makes lines of them; a server row
+  that links the seat's GRN stands in its place. An organization whose
+  seats cannot be read is named, and one that refuses them to this
+  person is not. An application is approved with the rights shown and
+  left on, and no approval is sent while they are unread; an older
+  app's application gets none and says so. A seat asked of the person
+  is only declined here. A refused answer reads the seat again and is
+  not sent again by itself.
+- **While an organization's tasks are being moved**
+  (`cowork.tasks_moving`) the task screens say so, and the other
+  organizations' tasks still list.
 - **A comment is read as its line is opened** (`CommentsPort`,
   `lib/comments/`), since a row holds no copy of the words: the page's
   conversation the comment is in, found among the page's latest comments

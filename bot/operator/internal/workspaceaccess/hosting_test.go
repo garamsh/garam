@@ -19,6 +19,7 @@ import (
 const (
 	available = "Available"
 	starting  = "Starting"
+	failed    = "Failed"
 	reporting = 5 * time.Second
 	every     = 5 * time.Millisecond
 )
@@ -222,9 +223,9 @@ func TestHosting_AProcessThatEndedIsNotAvailable(t *testing.T) {
 	held.becomes(t, mira, available)
 
 	ended := host
-	ended.Container, ended.Ended = "", workspaceaccess.Ended{Reason: "Failed", Message: "out of memory"}
+	ended.Container, ended.Ended = "", workspaceaccess.Ended{Reason: failed, Message: "out of memory"}
 	held.set(ended)
-	held.becomes(t, mira, "Failed")
+	held.becomes(t, mira, failed)
 
 	again := host
 	again.Container = "containerd://again"

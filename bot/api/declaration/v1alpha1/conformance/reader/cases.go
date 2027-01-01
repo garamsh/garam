@@ -407,11 +407,9 @@ func saysPaused(t *testing.T, r Readers) {
 					t.Fatalf("PAUSE-1: of a Bot %s, Available is %s with reason %q, paused is %v", step.name, c.Status, c.Reason, step.want)
 				}
 			case v1alpha1.ConditionRunning:
-				if c.Reason != v1alpha1.ReasonPaused && !(step.want && !step.running) {
-					continue
-				}
-				if c.Status != metav1.ConditionFalse || c.Reason != v1alpha1.ReasonPaused || !step.want {
-					t.Fatalf("PAUSE-1: of a Bot %s, Running is %s with reason %q, paused is %v", step.name, c.Status, c.Reason, step.want)
+				paused := c.Status == metav1.ConditionFalse && c.Reason == v1alpha1.ReasonPaused
+				if over := step.want && !step.running; paused != over {
+					t.Fatalf("PAUSE-1: of a Bot %s, Running is %s with reason %q, paused with no process left is %v", step.name, c.Status, c.Reason, over)
 				}
 			}
 		}

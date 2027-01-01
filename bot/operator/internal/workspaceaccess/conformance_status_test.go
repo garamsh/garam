@@ -77,7 +77,7 @@ func (c connectorStatus) Status(ctx context.Context, bot botv1.Bot, running bool
 		require.Equal(t, http.StatusNoContent, p.call(http.MethodPut, reportPath(mira), report).status)
 	}
 	var got botv1.Bot
-	settled := "Failed"
+	settled := failed
 	if running {
 		settled = available
 	}

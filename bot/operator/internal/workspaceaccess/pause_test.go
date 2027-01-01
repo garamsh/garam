@@ -133,7 +133,7 @@ func TestPause_ABotWithNoProcessSaysItIsStoppedAndNotThatItFailed(t *testing.T) 
 	held.becomes(t, mira, botv1.ReasonPaused)
 	held.stays(t, mira, botv1.ReasonPaused)
 
-	host.Exists, host.Container, host.Ended = true, "", workspaceaccess.Ended{Reason: "Failed", Message: "killed"}
+	host.Exists, host.Container, host.Ended = true, "", workspaceaccess.Ended{Reason: failed, Message: "killed"}
 	held.set(host)
 	held.stays(t, mira, botv1.ReasonPaused)
 }

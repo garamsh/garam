@@ -193,4 +193,12 @@ export interface Use {
      * today, so its requests get no key until the day is over.
      */
     "spent": boolean;
+
+    /**
+     * ForWorkers is the switch "Give to workers too" (ADR-0505 decision
+     * 15): whether the bot may pick the secret for a worker of its own.
+     * It is nil for a secret that has no such switch, as a model key,
+     * which a worker runs on by the bot's own link.
+     */
+    "forWorkers"?: boolean | null;
 }

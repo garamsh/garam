@@ -74,6 +74,14 @@ export function Secrets(): $CancellablePromise<secret$0.Secret[] | null> {
 }
 
 /**
+ * SetForWorkers sets the switch "Give to workers too" of a secret for a
+ * bot given it (ADR-0505 decision 15). It needs no keyring.
+ */
+export function SetForWorkers(id: string, bot: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2595364209, id, bot, on);
+}
+
+/**
  * SiteAddresses lists the names with an address inside a network.
  */
 export function SiteAddresses(): $CancellablePromise<$models.SiteAddress[] | null> {

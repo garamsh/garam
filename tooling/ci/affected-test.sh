@@ -68,11 +68,31 @@ has() {
 	grep -qxF -- "$1" "$out" || fail "expected the line '$1', got: $(cat "$out")"
 }
 
-# answer <ci> <package> <mobile> <desktop> <full>: the output file holds
-# these.
+# says <name=value>...: the output file holds each.
+says() {
+	for line in "$@"; do
+		grep -qxF -- "$line" "$scratch/github-output" \
+			|| fail "wanted $line, got: $(cat "$scratch/github-output") from: $(cat "$out")"
+	done
+}
+# answer <ci> <package> <mobile> <desktop> <bot> <operator> <connector>
+# <full> <whole>: the output file holds these and nothing else.
 answer() {
-	printf 'ci=%s\npackage=%s\nmobile=%s\ndesktop=%s\nfull=%s\n' "$@" | cmp -s - "$scratch/github-output" \
-		|| fail "wanted ci=$1 package=$2 mobile=$3 desktop=$4 full=$5, got: $(cat "$scratch/github-output")"
+	printf 'ci=%s\npackage=%s\nmobile=%s\ndesktop=%s\nbot=%s\noperator=%s\nconnector=%s\nfull=%s\nwhole=%s\n' "$@" \
+		| cmp -s - "$scratch/github-output" \
+		|| fail "wanted $*, got: $(cat "$scratch/github-output")"
+}
+# asked <NAME=value>...: the last change again, with these set.
+asked() {
+	rm -f "$scratch/github-output"
+	(cd "$repo" && env "$@" AFFECTED_OUTPUT="$scratch/github-output" tooling/ci/affected.sh HEAD~1) >"$out" 2>&1 \
+		|| fail "the script failed with $*: $(cat "$out")"
+}
+# queued <path...>: a change to these, as the merge queue reads it.
+queued() {
+	for p in "$@"; do mkdir -p "$repo/$(dirname "$p")"; done
+	change "$@"
+	asked AFFECTED_QUEUE='the merge queue'
 }
 
 every='["app","web","lib tooling"]'
@@ -85,7 +105,7 @@ has "affected: every module's fast gate — changed (app/main.go)"
 has '  job: lib tooling'
 has 'affected: no slow checks'
 has 'affected: package — changed (app/main.go)'
-answer "$every" true false false false
+answer "$every" true false false false false false false false
 
 # Documents, and bot/, which has its own workflows (ADR-0218), reach no
 # module.
@@ -94,34 +114,35 @@ for path in docs/README.md bot/bot.go; do
 	rm -f "$scratch/github-output"
 	change "$path"
 	has 'affected: no module — only documents or bot/ changed'
-	test "$path" = bot/bot.go || answer '[]' false false false false
+	test "$path" = bot/bot.go || answer '[]' false false false false false false false false
 done
 
-# bot/api is the one edge across, and a shipped shape.
+# bot/api is the one edge across.
 cases=$((cases + 1))
 rm -f "$scratch/github-output"
 change bot/api/api.go
-has 'affected: the slow checks run — sensitive path (bot/api/api.go)'
-answer "$every" true false true true
+answer "$every" true false true true true true false false
 
 # The promotion into the branch releases are cut from: every job,
 # whatever changed.
 cases=$((cases + 1))
 change docs/README.md
-rm -f "$scratch/github-output"
-(cd "$repo" && AFFECTED_OUTPUT="$scratch/github-output" AFFECTED_EVERY='a promotion into main' \
-	tooling/ci/affected.sh HEAD~1) >"$out" 2>&1 || fail "the script failed on AFFECTED_EVERY: $(cat "$out")"
+asked AFFECTED_EVERY='a promotion into main'
 has "affected: every module's fast gate — a promotion into main"
-answer "$every" true true true true
+answer "$every" true true true true true true true true
+
+# A commit whose checks have run: nothing, whatever else is asked.
+cases=$((cases + 1))
+change app/main.go
+asked AFFECTED_PASSED='these checks have run' AFFECTED_EVERY='a push to dev'
+has 'affected: nothing — these checks have run'
+answer '[]' false false false false false false false false
 
 # The label runs the slow checks of what the change reaches.
 cases=$((cases + 1))
-change app/main.go
-rm -f "$scratch/github-output"
-(cd "$repo" && AFFECTED_OUTPUT="$scratch/github-output" AFFECTED_FULL='the full-ci label' \
-	tooling/ci/affected.sh HEAD~1) >"$out" 2>&1 || fail "the script failed on AFFECTED_FULL: $(cat "$out")"
+asked AFFECTED_FULL='the full-ci label'
 has 'affected: the slow checks run — the full-ci label'
-answer "$every" true false false true
+answer "$every" true false false false false false true false
 
 # Only documents, tests and test data skip the package jobs
 # (ADR-0392).
@@ -165,56 +186,52 @@ cases=$((cases + 1))
 change app/main.go bot/bot.go docs/README.md garam-desktop/README.md
 has 'affected: no desktop'
 
-# The paths whose change runs the slow checks before the merge, one for each
-# pattern line of `sensitive` at least.
-for path in .github/workflows/x.yml app/build.mk api/openapi.yaml specs/x/schema.json \
-	app/packaging/a lib/versions/a.go app/internal/update/a.go app/internal/store/a.go \
-	app/internal/migrate/a.go app/internal/Login/a.go web/src/session.ts app/token.go \
-	app/internal/seal/a.go app/internal/permission/a.go web/src/Approve.tsx \
-	lib/remote/a.go garam-desktop/internal/remote/a.go garam-desktop/internal/app/remote_hub.go \
-	app/internal/sandbox/a.go app/internal/egress/a.go app/internal/capability/a.go \
-	app/internal/adapter/a.go bot/operator/internal/a.go; do
+# What garam-bot's operator and the connector's run are compiled from: all
+# of bot/ but its documents and its other modules' tests.
+mkdir -p "$repo/bot/operator/internal" "$repo/bot/api" "$repo/bot/internal/daemon" "$repo/bot/docs"
+for path in bot/internal/daemon/a.go bot/cmd/garam-bot/main.go bot/operator/internal/a_test.go bot/api/a_test.go; do
 	cases=$((cases + 1))
-	mkdir -p "$repo/$(dirname "$path")"
 	rm -f "$scratch/github-output"
 	change "$path"
-	has "affected: the slow checks run — sensitive path ($path)"
-	grep -qxF 'full=true' "$scratch/github-output" \
-		|| fail "$path: the output file does not say full=true: $(cat "$scratch/github-output")"
+	says bot=true operator=true connector=true full=false
 done
-
-# Screen code that guards nothing, and keys of a keyboard.
-for path in garam-desktop/frontend/src/auth/SignIn.tsx garam-desktop/frontend/src/store/Store.css \
-	garam-desktop/frontend/src/auth/messages.auth.ko.ts lib/design/src/settings/permissions.tsx \
-	app/keyboard.go app/internal/stored.go; do
+for path in bot/internal/daemon/a_test.go bot/docs/a.md bot/operator/README.md; do
 	cases=$((cases + 1))
-	mkdir -p "$repo/$(dirname "$path")"
 	rm -f "$scratch/github-output"
 	change "$path"
-	grep -qxF 'full=false' "$scratch/github-output" \
-		|| fail "$path: the output file does not say full=false: $(cat "$scratch/github-output")"
+	says bot=true operator=false connector=false
 done
 
-# Screen code that draws what came from elsewhere, and keys that are
-# secrets.
-for path in garam-desktop/frontend/src/components/Markdown.tsx garam-desktop/frontend/src/cowork/Cowork.tsx \
-	lib/design/src/cowork/files/renderers/html.tsx garam-desktop/frontend/src/runtimeKey.js \
-	app/secret_key_ref.go app/keycalls_linux.go; do
-	cases=$((cases + 1))
-	mkdir -p "$repo/$(dirname "$path")"
-	rm -f "$scratch/github-output"
-	change "$path"
-	grep -qxF 'full=true' "$scratch/github-output" \
-		|| fail "$path: the output file does not say full=true: $(cat "$scratch/github-output")"
-done
-
-# A document or a test on such a path runs no slow check.
+# The queue runs the slow checks a change reaches, and no other job.
 cases=$((cases + 1))
-mkdir -p "$repo/app/internal/token/testdata" "$repo/docs/login"
-rm -f "$scratch/github-output"
-change app/internal/token/README.md app/internal/token/a_test.go \
-	app/internal/token/testdata/a.json web/src/session.test.ts docs/login/flow.txt app/main.go
-has 'affected: no slow checks'
+queued lib/remote/a.go
+answer "$every" true true true false false false true false
+cases=$((cases + 1))
+queued docs/README.md
+answer '[]' false false false false false false true false
+
+# A file no list here can place, the pipeline, what the root's builds run
+# by and a lock: every job in the queue, and on a pull request the fast
+# checks.
+for path in .github/workflows/x.yml .github/actions/a/action.yml tooling/ci/x.sh tooling/make/go.mk go.work go.work.sum \
+	Makefile package.json pnpm-workspace.yaml pnpm-lock.yaml .gitignore lib/go.sum bot/go.sum bot/pnpm-lock.yaml \
+	garam-mobile/pubspec.lock an-unknown-file an/unknown/folder/a.go; do
+	cases=$((cases + 1))
+	mkdir -p "$repo/$(dirname "$path")"
+	rm -f "$scratch/github-output"
+	before=$(cat "$repo/$path" 2>/dev/null || true)
+	echo "# changed" >>"$repo/$path"
+	git add -A && git commit -qm change
+	asked NONE=
+	says full=false whole=false
+	asked AFFECTED_QUEUE='the merge queue'
+	answer "$every" true true true true true true true true
+	printf '%s\n' "$before" >"$repo/$path"
+	git add -A && git commit -qm restored
+done
+cases=$((cases + 1))
+queued app/main.go skills/catalog/entry.yaml .github/PULL_REQUEST_TEMPLATE.md
+says whole=false
 
 # A file moved out of a packaging folder is still a change to it.
 cases=$((cases + 1))
@@ -241,6 +258,75 @@ if (cd "$repo" && tooling/ci/affected.sh HEAD) >"$out" 2>&1; then
 else
 	has 'affected: app is a workspace module and tooling/ci/modules does not list it'
 fi
+
+# What a change to a login, a permission, a secret, sealing, isolation,
+# stored data, a shipped shape or an installer ran before it merged when
+# a list of such paths chose it (ADR-0460): the queue leaves none of it
+# out (ADR-0495). It is read over this repository's own table, in which
+# every path here has a place, so none is run whole for having none.
+cp tooling/ci/modules "$repo/tooling/ci/modules"
+printf 'go 1.27\n' >"$repo/go.work"
+printf 'packages: []\n' >"$repo/pnpm-workspace.yaml"
+for m in $(sed 's/#.*//' tooling/ci/modules); do
+	mkdir -p "$repo/$m"
+	printf 'ci:\n' >"$repo/$m/Makefile"
+done
+git add -A
+git commit -qm "this repository's modules"
+unset AFFECTED_JOBS
+while read -r path checks; do
+	cases=$((cases + 1))
+	queued "$path"
+	case $path in
+	.github/*) says full=true whole=true ;;
+	*) says full=true whole=false ;;
+	esac
+	for check in $checks; do says "$check=true"; done
+done <<'KEPT'
+api/openapi.yaml package
+specs/remote-devices/schema.json package mobile
+packaging/nfpm.yaml package mobile desktop
+garam-launch/main.go package
+lib/versions/a.go package desktop
+garam-desktop/internal/update/a.go package desktop
+garam-desktop/internal/store/a.go package desktop
+garam-desktop/internal/migrate/a.go package desktop
+garam-desktop/internal/login/a.go package desktop
+garam-desktop/internal/session/a.go package desktop
+garam-desktop/internal/tokenbroker/a.go package desktop
+garam-desktop/internal/secretservice/a.go package desktop
+garam-desktop/internal/seal/a.go package desktop
+garam-desktop/internal/permission/a.go package desktop
+garam-desktop/internal/approval/a.go package desktop
+garam-desktop/internal/egress/a.go package desktop
+garam-desktop/internal/remote/a.go package desktop
+garam-desktop/internal/app/remote_hub.go package desktop
+garam-desktop/frontend/src/components/Markdown.tsx package desktop
+garam-desktop/frontend/src/cowork/Cowork.tsx package desktop
+lib/design/src/cowork/files/renderers/html.tsx package desktop
+lib/session/a.go package desktop
+lib/remote/seal.go package mobile desktop
+garam-mobile/remote/lib/keys.dart mobile
+garam-mobile/lib/phone_keys.dart mobile
+garam-mobile/device/a.kt mobile
+garam-cli/internal/credential/a.go package
+bot/api/agent/a.proto package desktop bot operator connector
+bot/operator/config/crd/a.yaml package bot operator connector
+bot/operator/internal/a.go package bot operator connector
+bot/pkg/hostworkspace/sandbox.go package bot connector
+bot/pkg/trash/a.go package bot connector
+bot/internal/hostnet/a.go package bot
+bot/internal/harnessproxy/a.go package bot
+bot/internal/claudeadapter/a.go package bot
+bot/internal/loginrenewal/a.go package bot
+bot/internal/isolation/a.go package bot
+bot/build/runtime.Dockerfile package bot connector
+bot/packaging/install.sh package bot
+.github/workflows/bot-ci.yml package mobile desktop bot operator connector
+.github/workflows/operator-checks.yml package mobile desktop bot operator
+.github/workflows/operator-connector-e2e.yml package mobile desktop bot connector
+tooling/release-version.sh package mobile desktop
+KEPT
 
 [ "$failed" -eq 0 ] || {
 	echo "affected-test: $failed failures over $cases cases" >&2

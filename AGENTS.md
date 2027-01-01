@@ -46,18 +46,18 @@ the rules do not relax when it does.
   that number taken on `main` by the time they write stops and asks the
   PM rather than taking the next free one, which is the choice that
   collides. Reviews every pull request and is the only role that merges
-  one. Merges a pull request that has no conflict with its base once its
-  checks are green: the run of `dev` after the merge reads the two
-  together (`docs/convention/ci.md` §What runs before and after a
-  merge). A change that passes every check before it merges, on a
-  sensitive path or labelled `full-ci`, and a promotion, merge only a
-  branch that is zero commits behind the pull request's base, having
-  taken the run that followed bringing it up to date: nothing else reads
-  that change against what the base holds before it lands. One
-  exception, stated below. Decides the convention questions a pull
-  request raises. Proposes a change to a convention rather than making
-  it alone. Owns moving a pinned dependency that names no other mover.
-  Does not implement.
+  one. Merges a pull request into `dev` by putting it in the merge queue
+  once its checks are green: the queue runs every check the change
+  reaches on the commit that lands, over everything queued before it, so
+  no branch has to be brought up to date first (`docs/convention/ci.md`
+  §What runs before and after a merge). A promotion merges only a branch
+  that is zero commits behind the pull request's base, having taken the
+  run that followed bringing it up to date: nothing else reads that
+  change against what the base holds before it lands. One exception,
+  stated below. Decides the convention questions a pull request raises.
+  Proposes a change to a convention rather than making it alone. Owns
+  moving a pinned dependency that names no other mover. Does not
+  implement.
 - **Worker** — implements one issue on one branch and delivers it as a
   pull request, drafting the architecture documents its change
   introduces or alters. Applies the conventions and does not change
@@ -85,8 +85,7 @@ In either state the PM may merge on a local run that:
 
 - (i) executes on a detached worktree at the pull request's head;
 - (ii) confirms the branch is zero commits behind the pull request's
-  base where the change passes every check before it merges, and has no
-  conflict with it otherwise;
+  base;
 - (iii) invokes the same entry points `.github/workflows/ci.yml`
   invokes;
 - (iv) states in the review what it did not cover.
@@ -102,14 +101,17 @@ ends by itself, the first the moment a run is dispatched and the second
 the moment a `branches:` line names the base, and (iv) is owed again by
 every pull request merged under it rather than settled once.
 
-**A pull request passes the fast checks over what it reaches, and `dev`
-runs the whole set.** The slow checks, which run after the merge, are
-`packages`, `engines-privileged`, `desktop-macos`, `mobile-android`,
-`mobile-ios` and the operator's and the connector's kind suites; `tooling/ci/affected.sh`
-names the paths whose change runs those it reaches before the merge too,
-and the `full-ci` label does so by hand (`docs/convention/ci.md` §What
-runs before and after a merge). The PM watches the runs on `dev`; a
-failure there is fixed or reverted before new work on the part it broke.
+**A pull request passes the fast checks it reaches, the merge queue runs
+the slow ones it reaches before it lands, and `dev` runs the whole set
+every six hours.** The slow checks are `packages`, `engines-privileged`,
+`desktop-macos`, `mobile-android`, `mobile-ios` and the operator's and
+the connector's kind suites; `tooling/ci/affected.sh` names what reaches
+each, and the `full-ci` label runs them on the pull request too
+(`docs/convention/ci.md` §What runs before and after a merge). The PM
+watches the queue and the runs on `dev`. While a run on `dev` is red,
+nothing merges but its fix or the revert of what caused it, and a check
+the queue should have run for that change is added to
+`tooling/ci/affected.sh` with it.
 
 **A rule you could follow and do not is debt; a rule you cannot follow
 is a gap in the rule.** Which of the two a case is gets measured and not

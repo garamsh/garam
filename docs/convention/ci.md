@@ -85,27 +85,36 @@ commands behind them.
 This section states which checks a change passes before it lands, and
 which run after.
 
-- **Before the merge, run the fast checks over the parts the change
-  reaches**: lint, format, test and build. The slow ones wait for the
-  run after the merge, and the project records which those are. That run
-  before the merge is the change's record, and once it is green the
-  change merges. Lint and format are never deferred.
-- **After merges, run the whole set on the default branch, and keep
-  running it.** One run may cover several merged changes, but none is
-  put off to the end of a piece of work: a failure found that late has
-  every change since the last green run as a suspect.
-- **A failure there comes first.** Fix it, or revert what caused it,
-  before new work on the part it broke. The project names who watches
+- **On a change under review, run the fast checks over the parts it
+  reaches**: lint, format, test and build. The slow ones wait, and the
+  project records which those are. That run is the change's record, and
+  once it is green the change may go on to merge. Lint and format are
+  never deferred.
+- **Run the slow checks on what is about to land**, where the platform
+  has a merge queue: once for each change, on the commit that holds it
+  and everything queued before it, and merge that commit only when they
+  pass. They are the whole set, or every check the change reaches where
+  the project chooses by path.
+- **Run the whole set on the default branch, and keep running it**,
+  wherever a change can land without it. One run may cover several
+  merged changes, but none is put off to the end of a piece of work: a
+  failure found that late has every change since the last green run as a
+  suspect.
+- **A failure on the default branch stops other merges into it.** Fix it,
+  or revert what caused it, and merge nothing else until then. Where the
+  change that caused it had not run the check that failed, correct what
+  chose its checks in the same repair. The project names who watches
   these runs and who repairs a failure.
 - **Release, deploy and tag only a commit the whole set passed on.**
 - **Some changes pass every check they reach, the slow ones included,
   before they merge**: a change to a security boundary (authentication,
   authorization, cryptography, secrets, isolation), one that deletes or
   moves data, one that is hard to take back once shipped, and one
-  applied directly to a running environment.
-- **Paths or labels select automatically** what a change reaches and
-  whether it is one of those changes. A path nothing classifies gets the
-  whole set.
+  applied directly to a running environment. A merge queue holds every
+  change to this, so nothing selects them there.
+- **Paths or labels select automatically** what a change reaches and,
+  without a queue, whether it is one of those changes. A path nothing
+  classifies gets the whole set.
 
 ## Reuse
 
@@ -217,23 +226,29 @@ is the whole set over both toolchains. The rest:
   `test-packages` install the built packages in unprivileged
   containers (ADR-0217, `packaging/README.md`).
 
-`bot/` keeps its own `Makefile` and its own workflows (ADR-0218). Before
-a merge, CI runs `make -C <module> ci` for every module, unless the
+`bot/` keeps its own `Makefile` and its own workflows (ADR-0218). On a
+pull request CI runs `make -C <module> ci` for every module, unless the
 change holds documents or files of `bot/` alone, so the modules a change
 can affect are always among them. A Go test whose package did not change
 may then answer from the cache `dev` saved; where the slow checks run,
-and on `dev`, every test runs. The slow checks run after it, on `dev`: `make packages-check`,
-every check of the packages; the desktop app on macOS,
-`tooling/ci/desktop-os.sh` on a Mac; `garam-mobile`'s `shots`, `check-android`,
-`build-ios` and `shots-ios`; `bot/`'s `test-acp-engines` and
+every test runs. The slow checks are `make packages-check`, every check
+of the packages; the desktop app on macOS, `tooling/ci/desktop-os.sh` on
+a Mac; `garam-mobile`'s `shots`, `check-android`, `build-ios` and
+`shots-ios`; `bot/`'s `test-acp-engines` and
 `test-privileged-container`; and the operator's `test-e2e` and
-`test-connector-e2e`. A pull request on a path `tooling/ci/affected.sh`
-names as sensitive, or carrying the `full-ci` label, runs those it
-reaches before it merges.
+`test-connector-e2e`. Those a change reaches run in `dev`'s merge queue
+before it lands (ADR-0495), and on the pull request too with the
+`full-ci` label. For a change to the workflows, `tooling/ci/`, a root
+build file, a lock or a path `tooling/ci/affected.sh` does not know, the
+queue runs the whole set.
 
-The PM, the repository's lead, watches the runs on `dev`. A failure
-there is fixed, or what caused it reverted, before new work on the part
-it broke.
+`dev` runs the whole set every six hours where it moved, and by hand:
+`gh workflow run ci.yml --ref dev` and the same for `bot-ci.yml`. The PM,
+the repository's lead, watches those runs and the queue. While one of
+them is red nothing merges into `dev` but its fix or the revert of what
+caused it, and where the queue had not run the failed check for that
+change, `tooling/ci/affected.sh` is corrected in the same pull request.
+A change the queue drops is fixed on its branch and queued again.
 
 ### GitHub Actions specifics
 
@@ -245,10 +260,14 @@ it broke.
   for the candidate version.
 - **Toolchain setup**: use the official setup action for the project's
   language; take its version and inputs from its own docs.
-- **Checks**: run the targets, not the commands inside them: every
-  module's `ci` on the default branch and for a path nothing classifies;
-  on a pull request, `make -C <module> ci` over the parts it reaches,
-  the slow checks only where the change passes them before it merges.
+- **Checks**: run the targets, not the commands inside them: on a pull
+  request `make -C <module> ci` over the parts it reaches, in the merge
+  queue the slow checks it reaches as well, and everything on `dev`
+  every six hours, on a promotion and by hand.
+- **Merge queue**: each check workflow names `merge_group` among its
+  triggers, and its gate job reports by one name both on the pull request
+  and on the queue's commit, since the queue waits for a required check
+  by name.
 - **Artifacts**: use the artifact action.
 - **Drafts**: a draft pull request runs no job, the gate job included,
   so it shows no failure. A skipped required check counts as passed, so

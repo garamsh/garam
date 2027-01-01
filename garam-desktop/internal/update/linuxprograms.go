@@ -201,8 +201,8 @@ func (p *LinuxPrograms) Bring(ctx context.Context) error {
 	return p.tidy()
 }
 
-// room holds the disk to what is still to come of the image at at, and as
-// much again.
+// room holds the disk to what is still to come of the image at at, and
+// as much again.
 func (p *LinuxPrograms) room(at string, size int64) error {
 	if info, err := os.Stat(at); err == nil {
 		size -= min(info.Size(), size)
@@ -260,8 +260,8 @@ func (p *LinuxPrograms) failedBeside(version, system string) bool {
 	return err == nil && string(mark) == system
 }
 
-// Image is the image to start with the system that is named: that of the
-// app's own release, and while that one is not here, is not the one
+// Image is the image to start with the system that is named: that of
+// the app's own release, and while that one is not here, is not the one
 // signed or did not start with that system, the one whose daemon
 // answered last. It is ErrNoPrograms where there is neither.
 func (p *LinuxPrograms) Image(system string) (LinuxImage, error) {
@@ -321,8 +321,8 @@ func (p *LinuxPrograms) Failed(got LinuxImage, system string) error {
 	return written(put(filepath.Join(p.folder, got.Version, failedName), []byte(system)))
 }
 
-// Answered keeps that the daemon of got answered, and removes the images
-// of the releases before it.
+// Answered keeps that the daemon of got answered, and removes the
+// images of the releases before it.
 func (p *LinuxPrograms) Answered(got LinuxImage) error {
 	unlock, err := alone(p.folder)
 	if err != nil {
@@ -338,9 +338,9 @@ func (p *LinuxPrograms) Answered(got LinuxImage) error {
 	return p.tidy()
 }
 
-// tidy removes the images of all releases but the app's own, those after
-// it, which a newer app brought while this one's holder still runs, and
-// the one to go back to. One that runs is not removed.
+// tidy removes the images of all releases but the app's own, those
+// after it, which a newer app brought while this one's holder still
+// runs, and the one to go back to. One that runs is not removed.
 func (p *LinuxPrograms) tidy() error {
 	entries, err := os.ReadDir(p.folder)
 	if err != nil {
@@ -367,9 +367,9 @@ func (p *LinuxPrograms) tidy() error {
 	return written(err)
 }
 
-// Linux is garam's Linux as a Mac is set up with it: the system, and the
-// image of the app's release that it runs garam's programs from. Both
-// come in one set-up.
+// Linux is garam's Linux as a Mac is set up with it: the system, and
+// the image of the app's release that it runs garam's programs from.
+// Both come in one set-up.
 type Linux struct {
 	Systems  *LinuxSystems
 	Programs *LinuxPrograms
@@ -384,9 +384,9 @@ func (l Linux) Look(ctx context.Context) (LinuxList, error) {
 	return list, l.Programs.Look(ctx)
 }
 
-// Bring has both lie whole on the Mac. Each is brought whether or not the
-// other is: a list of systems that is past its date holds back no image of
-// a newer app.
+// Bring has both lie whole on the Mac. Each is brought whether or not
+// the other is: a list of systems that is past its date holds back no
+// image of a newer app.
 func (l Linux) Bring(ctx context.Context) error {
 	err := l.Systems.Bring(ctx)
 	if ctx.Err() != nil {

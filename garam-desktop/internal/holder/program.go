@@ -85,9 +85,9 @@ type Program struct {
 // with the app's programs, until ctx ends. Where the daemon does not
 // answer, or the Linux does not start, the programs or the system give
 // way to those before, while they are kept (ADR-0477 decision 10,
-// ADR-0501 decision 4). As the PC's disk fills it marks the bots to be stopped,
-// and then ends the Linux and waits for room. It is bridge.ErrRuns where
-// another holds the Linux.
+// ADR-0501 decision 4). As the PC's disk fills it marks the bots to be
+// stopped, and then ends the Linux and waits for room. It is
+// bridge.ErrRuns where another holds the Linux.
 func (p *Program) Run(ctx context.Context) (err error) {
 	release, err := p.Holder.Folder.Alone(ctx)
 	if err != nil {

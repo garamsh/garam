@@ -1,8 +1,8 @@
 package holder
 
-// The names by which the Linux finds the disk of garam's programs and the
-// two that are the person's (packaging/linux-system/README.md). The system
-// has none: it is the first disk.
+// The names by which the Linux finds the disk of garam's programs and
+// the two that are the person's (packaging/linux-system/README.md). The
+// system has none: it is the first disk.
 const (
 	programsDisk = "garam-programs"
 	workDisk     = "garam-work"

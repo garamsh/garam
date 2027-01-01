@@ -147,8 +147,8 @@ func TestLinuxPrograms_KeepsNothingThatGaramDidNotRelease(t *testing.T) {
 	}
 }
 
-// The file is a program of the person's to change, and is read again before
-// each start.
+// The file is a program of the person's to change, and is read again
+// before each start.
 func TestLinuxPrograms_StartsNoImageThatWasChanged(t *testing.T) {
 	r := newReleases(t)
 	p := r.has("0.1.6")
@@ -259,7 +259,8 @@ func TestLinuxPrograms_AsksForRoomBeforeItDownloads(t *testing.T) {
 	require.ErrorIs(t, p.Bring(t.Context()), ErrSpace)
 }
 
-// One set-up brings both, and a system starts only where there is an image.
+// One set-up brings both, and a system starts only where there is an
+// image.
 func TestLinux_BringsTheSystemAndTheProgramsTogether(t *testing.T) {
 	w := newLinuxes(t)
 	r := &releases{w.world, filepath.Join(t.TempDir(), "programs")}

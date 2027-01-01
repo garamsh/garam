@@ -117,8 +117,8 @@ func (s *systems) said() []string {
 	return append([]string{}, s.answered...)
 }
 
-// programs are the app's images of garam's programs and, where older says
-// so, those of the release before.
+// programs are the app's images of garam's programs and, where older
+// says so, those of the release before.
 type programs struct {
 	// app and last are what the command line of each gets.
 	app, last string
@@ -294,8 +294,8 @@ func TestProgram_GivesTheMachineTheImageAndItsWords(t *testing.T) {
 	require.Eventually(t, func() bool { a, _ := p.of.said(); return len(a) == 1 }, soon, time.Millisecond)
 }
 
-// Whether it is the programs or the system that does not start is found by
-// what does.
+// Whether it is the programs or the system that does not start is found
+// by what does.
 func TestProgram_GoesBackFromWhatDoesNotStart(t *testing.T) {
 	for name, c := range map[string]struct {
 		starts           string

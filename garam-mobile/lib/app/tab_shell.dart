@@ -486,8 +486,13 @@ class _TabShellState extends State<TabShell> {
     final link => () => _openLink(link),
   };
 
-  /// What opens a line of the Inbox, which marks its rows read.
+  /// What opens a line of the Inbox, which marks its rows read. One
+  /// that ended with nothing here to open is still read by pressing it.
   VoidCallback? _openLine(InboxLine line) {
+    Future<void> read() async => await widget.inbox?.markRead([
+      for (final row in line.rows)
+        if (!row.read) row.id,
+    ]);
     final VoidCallback open;
     final tasks = widget.tasks;
     if (seatOf(line, _waits) case final wait? when widget.seats != null) {
@@ -512,16 +517,14 @@ class _TabShellState extends State<TabShell> {
       open = () => _push(_cardScreen(line, card, widget.cards!));
     } else if (line.head.mail case final mail?) {
       open = () => _push(_mailScreen(line.head, mail));
+    } else if (line.rows.any((row) => row.ended && !row.read)) {
+      // No screen closes after this, so the list is read again here.
+      return () => unawaited(read().then((_) => widget.inbox?.refresh()));
     } else {
       return null;
     }
     return () {
-      unawaited(
-        widget.inbox?.markRead([
-          for (final row in line.rows)
-            if (!row.read) row.id,
-        ]),
-      );
+      unawaited(read());
       open();
     };
   }

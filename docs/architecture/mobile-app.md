@@ -467,7 +467,8 @@ again. It links to no PC, and says so on Home and Chat.
   comment or its organization's page, and opening it marks it read; a
   row of a kind the build does not know draws its title alone and opens
   nothing. A question or a request that ended before the person read
-  it stays in the news until it is read. News is counted only where
+  it stays in the news until it is read, which pressing it does even
+  where the phone has nothing to open. News is counted only where
   every page was read. The header leads to every task.
 - **The number of the person's turn is garam's count** of the lines
   that are theirs (`yours`), with what waits on the PCs and

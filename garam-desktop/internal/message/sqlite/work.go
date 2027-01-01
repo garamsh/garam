@@ -51,8 +51,20 @@ func (r *Repository) StopsOwed(ctx context.Context) ([]message.Task, error) {
 
 // Ended implements message.Repository.
 func (r *Repository) Ended(ctx context.Context, id string, at time.Time) error {
-	return r.set(ctx, "record the task's end", "UPDATE tasks SET ended_at = ? WHERE message = ? AND ended_at IS NULL",
-		at.UnixMilli(), id)
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "UPDATE tasks SET ended_at = ? WHERE message = ? AND ended_at IS NULL",
+			at.UnixMilli(), id); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx,
+			"UPDATE chats SET turned_at = max(turned_at, ?) WHERE id = (SELECT chat FROM messages WHERE id = ?)",
+			at.UnixMilli(), id)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("record the task's end: %w", err)
+	}
+	return nil
 }
 
 // set runs one statement that keeps something of a task.
@@ -209,8 +221,8 @@ func (r *Repository) Works(ctx context.Context, since time.Time) ([]message.Work
 }
 
 // ChatWorks implements message.Repository.
-func (r *Repository) ChatWorks(ctx context.Context, bot string) ([]message.Work, error) {
-	return r.works(ctx, "t.bot = ?", bot)
+func (r *Repository) ChatWorks(ctx context.Context, id string) ([]message.Work, error) {
+	return r.works(ctx, "m.chat = ?1 OR (m.chat IS NULL AND t.bot = ?1)", id)
 }
 
 // WorksOf implements message.Repository.

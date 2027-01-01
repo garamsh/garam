@@ -225,6 +225,10 @@ type Service interface {
 	// ChoiceRegister, with the SOUL in view (ADR-0335).
 	AskToRegister(ctx context.Context, bot string, o Offer) (Ask, error)
 
+	// Chats answers bot's chats, the first one first and then in the
+	// order they were made. Chat answers one, or ErrUnknownChat.
+	Chats(ctx context.Context, bot string) ([]Chat, error)
+	Chat(ctx context.Context, id string) (Chat, error)
 	// SetChat names or archives the owner's chat with a participant.
 	SetChat(ctx context.Context, with string, change ChatChange) error
 	// SetSuggestions has the bot asked, or not, for what the owner might

@@ -18,7 +18,8 @@ func (r *Repository) Changes(ctx context.Context, after int64, limit int) (messa
 
 // ChatChanges is Changes of the chat between a and b alone.
 func (r *Repository) ChatChanges(ctx context.Context, a, b string, after int64, limit int) (message.ChangePage, error) {
-	return r.changes(ctx, limit, "side_a = min(?1, ?2) AND side_b = max(?1, ?2) AND number > ?3", a, b, after)
+	return r.changes(ctx, limit, "number > ?3 AND (chat = CASE WHEN ?1 = 'owner' THEN ?2 WHEN ?2 = 'owner' THEN ?1 END OR "+
+		"(chat = '' AND side_a = min(?1, ?2) AND side_b = max(?1, ?2)))", a, b, after)
 }
 
 // changes answers the first limit changes where holds.
@@ -42,7 +43,7 @@ func (r *Repository) changes(ctx context.Context, limit int, where string, args 
 // connection.
 func (r *Repository) numbered(ctx context.Context, limit int, where string, args ...any) (all []message.Change, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT number, kind, item, gone, side_a, side_b FROM changes WHERE "+where+
+		"SELECT number, kind, item, gone, side_a, side_b, chat FROM changes WHERE "+where+
 			" ORDER BY number LIMIT "+strconv.Itoa(limit), args...)
 	if err != nil {
 		return nil, err
@@ -50,7 +51,7 @@ func (r *Repository) numbered(ctx context.Context, limit int, where string, args
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var c message.Change
-		if err := rows.Scan(&c.Number, &c.Kind, &c.ID, &c.Gone, &c.Sides[0], &c.Sides[1]); err != nil {
+		if err := rows.Scan(&c.Number, &c.Kind, &c.ID, &c.Gone, &c.Sides[0], &c.Sides[1], &c.In); err != nil {
 			return nil, err
 		}
 		all = append(all, c)
@@ -119,8 +120,8 @@ func (r *Repository) History(ctx context.Context, a, b string, before int64) (pa
 	}
 	// One more than a page tells whether there are older ones.
 	page.Entries, err = r.placed(ctx,
-		"m.seq IN (SELECT seq FROM messages WHERE "+inChat+" AND state = 'sent' AND (?3 = 0 OR seq < ?3) "+
-			"ORDER BY seq DESC LIMIT ?4)",
+		"m.seq IN (SELECT m.seq FROM messages m WHERE "+inChat+" AND m.state = 'sent' AND (?3 = 0 OR m.seq < ?3) "+
+			"ORDER BY m.seq DESC LIMIT ?4)",
 		a, b, before, message.HistoryPageSize+1)
 	if err != nil {
 		return message.HistoryPage{}, fmt.Errorf("read the chat's history: %w", err)
@@ -203,7 +204,7 @@ func list(ids []string) string {
 // UnreadIn answers which messages of its chat with sender the recipient
 // has not read.
 func (r *Repository) UnreadIn(ctx context.Context, recipient, sender string) ([]string, error) {
-	ids, err := r.ids(ctx, "SELECT id FROM messages WHERE recipient = ? AND sender = ? AND "+unreadChat, recipient, sender)
+	ids, err := r.ids(ctx, "SELECT m.id FROM messages m WHERE m.recipient = ?1 AND "+from+" AND "+unreadChat, recipient, sender)
 	if err != nil {
 		return nil, fmt.Errorf("read what is unread in the chat: %w", err)
 	}

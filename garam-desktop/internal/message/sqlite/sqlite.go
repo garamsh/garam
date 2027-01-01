@@ -2,6 +2,7 @@
 package sqlite
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -30,8 +31,8 @@ func New(db *sql.DB) *Repository {
 }
 
 const insert = "INSERT INTO messages " +
-	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result, automation, standing, own, for_organization, outside, outside_cut, card, card_note, by_itself, marks, wake, status_only, woke, pressed, here) " +
-	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result, automation, standing, own, for_organization, outside, outside_cut, card, card_note, by_itself, marks, wake, status_only, woke, pressed, here, chat) " +
+	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''))"
 
 // answered has insert make a kept message the reply that has its
 // identifier: what the bot chatted in the turn and then answered with.
@@ -65,7 +66,7 @@ const messageMarks = "m.marks | (m.outside <> '' OR m.standing <> '')"
 
 const columns = "m.id, m.kind, m.sender, m.recipient, m.group_id, m.body, COALESCE(m.replied_to, ''), " +
 	"m.sent_at, m.state, m.chain, m.depth, m.result, m.automation, m.standing, m.own, m.for_organization, " +
-	"m.outside, m.outside_cut, m.card, m.card_note, m.by_itself, m.wake, m.status_only, m.woke, m.pressed, m.here, " + messageMarks
+	"m.outside, m.outside_cut, m.card, m.card_note, m.by_itself, m.wake, m.status_only, m.woke, m.pressed, m.here, COALESCE(m.chat, ''), " + messageMarks
 
 // entryColumns are what an entry says of its message's task.
 const entryColumns = "COALESCE(t.state, ''), COALESCE(t.reason, ''), COALESCE(t.moved_to, ''), " +
@@ -75,7 +76,7 @@ const entryColumns = "COALESCE(t.state, ''), COALESCE(t.reason, ''), COALESCE(t.
 // Add implements message.Repository.
 func (r *Repository) Add(ctx context.Context, m message.Message, bot string) error {
 	err := r.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, insert, values(m)...); err != nil {
+		if err := insertMessage(ctx, tx, m, ""); err != nil {
 			return err
 		}
 		if err := addFiles(ctx, tx, m); err != nil {
@@ -119,7 +120,11 @@ func addTask(ctx context.Context, tx *sql.Tx, id, bot string) error {
 	if bot == "" {
 		return nil
 	}
-	_, err := tx.ExecContext(ctx, "INSERT INTO tasks (message, bot, state) VALUES (?, ?, ?)",
+	// The task runs in the lane of its message's chat, which for a first
+	// chat and for a message of none is the bot's own.
+	_, err := tx.ExecContext(ctx,
+		"INSERT INTO tasks (message, bot, state, lane) VALUES (?1, ?2, ?3, COALESCE("+
+			"(SELECT NULLIF(c.side_bot, '') FROM messages m JOIN chats c ON c.id = m.chat WHERE m.id = ?1 AND c.bot = ?2), ?2))",
 		id, bot, message.TaskPending)
 	return err
 }
@@ -129,9 +134,7 @@ func addTask(ctx context.Context, tx *sql.Tx, id, bot string) error {
 func (r *Repository) Conversation(ctx context.Context, a, b string) (all []message.Entry, err error) {
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT "+columns+", "+entryColumns+" FROM messages m LEFT JOIN tasks t ON t.message = m.id "+
-			"WHERE (m.kind = 'chat' OR m.result = 1) AND m.state = 'sent' AND "+
-			"((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) "+
-			"ORDER BY m.seq", a, b)
+			"WHERE "+inChat+" AND m.state = 'sent' ORDER BY m.seq", a, b)
 	if err != nil {
 		return nil, fmt.Errorf("read the conversation: %w", err)
 	}
@@ -170,7 +173,7 @@ func (r *Repository) Conversations(
 		"SELECT "+columns+" FROM messages m WHERE m.seq IN (SELECT MAX(seq) FROM messages "+
 			"WHERE (kind = 'chat' OR result = 1) AND woke = '' AND state = 'sent' "+
 			"AND (sender = ?1 OR recipient = ?1) "+
-			"GROUP BY CASE WHEN sender = ?1 THEN recipient ELSE sender END) ORDER BY m.seq DESC",
+			"GROUP BY COALESCE(chat, CASE WHEN sender = ?1 THEN recipient ELSE sender END)) ORDER BY m.seq DESC",
 		participant)
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the conversations")
@@ -185,9 +188,10 @@ func (r *Repository) Conversations(
 		if c.With == participant {
 			c.With = c.Last.Recipient
 		}
-		c.Unread = unread[c.With]
+		c.Chat = c.Last.Chat
+		c.Unread = unread[cmp.Or(c.Chat, c.With)]
 		if participant == domain.OwnerID {
-			c.Name, c.Archived = settings[c.With].Name, settings[c.With].Archived
+			c.Name, c.Archived = settings[c.Chat].Name, settings[c.Chat].Archived
 		}
 		all = append(all, c)
 	}
@@ -197,14 +201,15 @@ func (r *Repository) Conversations(
 // unreadChat is a chat's message that its recipient has not read.
 const unreadChat = "kind = 'chat' AND state = 'sent' AND read = 0"
 
-// unreadChats counts, by sender, the chats recipient has not read. It
+// unreadChats counts the messages recipient has not read, by chat and
+// else by sender. It
 // is read before the conversations: the database has one connection,
 // which their open rows hold.
 func (r *Repository) unreadChats(
 	ctx context.Context, recipient string,
 ) (unread map[string]int, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT sender, COUNT(*) FROM messages WHERE recipient = ? AND "+unreadChat+" GROUP BY sender",
+		"SELECT COALESCE(chat, sender), COUNT(*) FROM messages WHERE recipient = ? AND "+unreadChat+" GROUP BY 1",
 		recipient)
 	if err != nil {
 		return nil, fmt.Errorf("count the unread chats: %w", err)
@@ -222,11 +227,13 @@ func (r *Repository) unreadChats(
 	return unread, rows.Err()
 }
 
+// from holds for a message m that the chat or sender ?2 names.
+const from = "(m.chat = ?2 OR (m.chat IS NULL AND m.sender = ?2))"
+
 // ReadChat implements message.Repository.
 func (r *Repository) ReadChat(ctx context.Context, recipient, sender string) error {
 	_, err := r.db.ExecContext(ctx,
-		"UPDATE messages SET read = 1 WHERE kind = 'chat' AND state = 'sent' AND read = 0 "+
-			"AND recipient = ? AND sender = ?", recipient, sender)
+		"UPDATE messages AS m SET read = 1 WHERE "+unreadChat+" AND m.recipient = ?1 AND "+from, recipient, sender)
 	if err != nil {
 		return errorx.Wrap(err, "mark the chat read")
 	}
@@ -236,8 +243,8 @@ func (r *Repository) ReadChat(ctx context.Context, recipient, sender string) err
 // ReadChatThrough is ReadChat of the messages up to a place alone.
 func (r *Repository) ReadChatThrough(ctx context.Context, recipient, sender string, place int64) error {
 	_, err := r.db.ExecContext(ctx,
-		"UPDATE messages SET read = 1 WHERE kind = 'chat' AND state = 'sent' AND read = 0 "+
-			"AND recipient = ? AND sender = ? AND seq <= ?", recipient, sender, place)
+		"UPDATE messages AS m SET read = 1 WHERE "+unreadChat+" AND m.recipient = ?1 AND "+from+" AND m.seq <= ?3",
+		recipient, sender, place)
 	return errorx.Wrap(err, "mark the chat read")
 }
 
@@ -267,7 +274,7 @@ func (r *Repository) Untaken(ctx context.Context) ([]message.Task, error) {
 // tasks answers the tasks where holds, oldest first.
 func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all []message.Task, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+columns+", t.bot, t.state, t.started_at IS NOT NULL, t.reason, t.moved_to, t.restarted, t.began, t.stop, COALESCE(t.news_at, 0), t.marks, t.stopped_for_memory, t.isolation FROM tasks t JOIN messages m ON m.id = t.message "+
+		"SELECT "+columns+", t.bot, t.state, t.started_at IS NOT NULL, t.reason, t.moved_to, t.restarted, t.began, t.stop, COALESCE(t.news_at, 0), t.marks, t.stopped_for_memory, t.isolation, t.lane FROM tasks t JOIN messages m ON m.id = t.message "+
 			"WHERE "+where+" ORDER BY m.seq", args...)
 	if err != nil {
 		return nil, fmt.Errorf("list the tasks: %w", err)
@@ -277,7 +284,7 @@ func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all 
 		var t message.Task
 		var news int64
 		var under sql.NullString
-		if err := scan(rows, &t.Message, &t.Bot, &t.State, &t.Started, &t.Reason, &t.MovedTo, &t.Restarted, &t.Began, &t.StopAsked, &news, &t.Marks, &t.StoppedForMemory, &under); err != nil {
+		if err := scan(rows, &t.Message, &t.Bot, &t.State, &t.Started, &t.Reason, &t.MovedTo, &t.Restarted, &t.Began, &t.StopAsked, &news, &t.Marks, &t.StoppedForMemory, &under, &t.Lane); err != nil {
 			return nil, fmt.Errorf("list the tasks: %w", err)
 		}
 		t.Under, t.UnderKept = under.String, under.Valid
@@ -367,7 +374,15 @@ func (r *Repository) Finish(ctx context.Context, id string, state message.TaskSt
 		if err := closeSteps(ctx, tx, id); err != nil || reply == nil {
 			return err
 		}
-		if _, err = tx.ExecContext(ctx, insert+answered, values(*reply)...); err != nil {
+		// A result is of the chat its task's message is in.
+		if reply.Chat == "" && chatSide(*reply) != "" {
+			if err := tx.QueryRowContext(ctx,
+				"SELECT COALESCE((SELECT c.id FROM messages m JOIN chats c ON c.id = m.chat WHERE m.id = ? AND c.bot = ?), '')",
+				id, chatSide(*reply)).Scan(&reply.Chat); err != nil {
+				return err
+			}
+		}
+		if err := insertMessage(ctx, tx, *reply, answered); err != nil {
 			return err
 		}
 		if err := noteLetter(ctx, tx, reply.ID); err != nil {
@@ -422,7 +437,7 @@ func scan(row interface{ Scan(...any) error }, m *message.Message, more ...any) 
 	into := append([]any{
 		&m.ID, &m.Kind, &m.Sender, &m.Recipient, &m.Group, &m.Body, &m.RepliedTo, &sentAt,
 		&m.State, &m.Chain, &m.Depth, &m.Result, &m.Automation, &m.Standing, &m.Own, &m.ForOrganization,
-		&m.Outside, &m.OutsideCut, &m.Card, &m.CardNote, &m.ByItself, &m.Wake, &m.StatusOnly, &woke, &m.Pressed, &m.Here, &m.Marks,
+		&m.Outside, &m.OutsideCut, &m.Card, &m.CardNote, &m.ByItself, &m.Wake, &m.StatusOnly, &woke, &m.Pressed, &m.Here, &m.Chat, &m.Marks,
 	}, more...)
 	if err := row.Scan(into...); err != nil {
 		return err

@@ -24,7 +24,7 @@ func addFiles(ctx context.Context, tx *sql.Tx, m message.Message) error {
 func (r *Repository) attach(ctx context.Context, a, b string, entries []message.Entry) (err error) {
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT f.message, f.name, f.type, f.size FROM message_files f JOIN messages m ON m.id = f.message "+
-			"WHERE ((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1)) "+
+			"WHERE "+pairOf+" "+
 			"AND m.state = 'sent' ORDER BY f.message, f.position", a, b)
 	if err != nil {
 		return err

@@ -7,30 +7,79 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 )
 
+// pairOf holds for a message m between ?1 and ?2 that is in no chat, or
+// in the chat one of them names where the other is the owner.
+const pairOf = "(m.chat = CASE WHEN ?1 = 'owner' THEN ?2 WHEN ?2 = 'owner' THEN ?1 END OR " +
+	"(m.chat IS NULL AND ((m.sender = ?1 AND m.recipient = ?2) OR (m.sender = ?2 AND m.recipient = ?1))))"
+
 // inChat holds for the chat between ?1 and ?2: what Conversation shows,
 // and what was held or refused of it.
-const inChat = "(kind = 'chat' OR result = 1) AND ((sender = ?1 AND recipient = ?2) OR (sender = ?2 AND recipient = ?1))"
+const inChat = "(m.kind = 'chat' OR m.result = 1) AND " + pairOf
+
+const chatColumns = "id, bot, first, name, named_by, archived, side_bot, created_at, turned_at"
+
+// Chats implements message.Repository.
+func (r *Repository) Chats(ctx context.Context, bot string) ([]message.Chat, error) {
+	return r.chats(ctx, "bot = ? ORDER BY first DESC, created_at, id", bot)
+}
+
+// Chat implements message.Repository.
+func (r *Repository) Chat(ctx context.Context, id string) (message.Chat, error) {
+	all, err := r.chats(ctx, "id = ?", id)
+	if err != nil {
+		return message.Chat{}, err
+	}
+	if len(all) == 0 {
+		return message.Chat{}, message.ErrUnknownChat
+	}
+	return all[0], nil
+}
+
+func (r *Repository) chats(ctx context.Context, where string, args ...any) (all []message.Chat, err error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT "+chatColumns+" FROM chats WHERE "+where, args...)
+	if err != nil {
+		return nil, fmt.Errorf("read the chats: %w", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var c message.Chat
+		var created, turned int64
+		if err := rows.Scan(&c.ID, &c.Bot, &c.First, &c.Name, &c.NamedBy, &c.Archived, &c.SideBot, &created, &turned); err != nil {
+			return nil, fmt.Errorf("read the chats: %w", err)
+		}
+		c.CreatedAt = time.UnixMilli(created).UTC()
+		if turned != 0 {
+			c.TurnedAt = time.UnixMilli(turned).UTC()
+		}
+		all = append(all, c)
+	}
+	return all, rows.Err()
+}
 
 // SetChat implements message.Repository.
-func (r *Repository) SetChat(ctx context.Context, with string, change message.ChatChange) error {
+func (r *Repository) SetChat(ctx context.Context, id string, change message.ChatChange) error {
 	err := r.write(ctx, func(tx *sql.Tx) error {
 		if _, err := tx.ExecContext(ctx,
-			"INSERT INTO chat_settings (participant) VALUES (?) ON CONFLICT (participant) DO NOTHING", with); err != nil {
+			"INSERT INTO chats (id, bot, first, created_at) SELECT ?1, ?1, 1, ?2 "+
+				"WHERE NOT EXISTS (SELECT 1 FROM chats WHERE id = ?1)", id, time.Now().UnixMilli()); err != nil {
 			return err
 		}
 		if change.Name != nil {
+			// A name the owner takes away leaves the chat to be named again.
 			if _, err := tx.ExecContext(ctx,
-				"UPDATE chat_settings SET name = ? WHERE participant = ?", *change.Name, with); err != nil {
+				"UPDATE chats SET name = ?2, named_by = CASE WHEN ?2 = '' THEN '' ELSE 'owner' END WHERE id = ?1",
+				id, *change.Name); err != nil {
 				return err
 			}
 		}
 		if change.Archived != nil {
 			if _, err := tx.ExecContext(ctx,
-				"UPDATE chat_settings SET archived = ? WHERE participant = ?", *change.Archived, with); err != nil {
+				"UPDATE chats SET archived = ? WHERE id = ?", *change.Archived, id); err != nil {
 				return err
 			}
 		}
@@ -42,30 +91,24 @@ func (r *Repository) SetChat(ctx context.Context, with string, change message.Ch
 	return nil
 }
 
-// chatSettings answers what the owner keeps of each chat, by the other
-// side of it.
-func (r *Repository) chatSettings(ctx context.Context) (all map[string]message.Conversation, err error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT participant, name, archived FROM chat_settings")
+// chatSettings answers what the owner keeps of each chat, by its ID.
+func (r *Repository) chatSettings(ctx context.Context) (map[string]message.Chat, error) {
+	chats, err := r.chats(ctx, "1")
 	if err != nil {
-		return nil, fmt.Errorf("read the chats' settings: %w", err)
+		return nil, err
 	}
-	defer func() { err = errors.Join(err, rows.Close()) }()
-	all = map[string]message.Conversation{}
-	for rows.Next() {
-		var c message.Conversation
-		if err := rows.Scan(&c.With, &c.Name, &c.Archived); err != nil {
-			return nil, fmt.Errorf("read the chats' settings: %w", err)
-		}
-		all[c.With] = c
+	all := make(map[string]message.Chat, len(chats))
+	for _, c := range chats {
+		all[c.ID] = c
 	}
-	return all, rows.Err()
+	return all, nil
 }
 
 // ChatMessages implements message.Repository.
 func (r *Repository) ChatMessages(ctx context.Context, a, b string) (all []message.ChatMessage, err error) {
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT m.id, COALESCE(t.bot, '') FROM messages m LEFT JOIN tasks t ON t.message = m.id "+
-			"WHERE m.seq IN (SELECT seq FROM messages WHERE "+inChat+") ORDER BY m.seq", a, b)
+			"WHERE "+inChat+" ORDER BY m.seq", a, b)
 	if err != nil {
 		return nil, fmt.Errorf("list the chat's messages: %w", err)
 	}
@@ -146,14 +189,17 @@ func (r *Repository) truncateLog(ctx context.Context) {
 }
 
 // ForgetChat implements message.Repository.
-func (r *Repository) ForgetChat(ctx context.Context, with string) error {
-	if _, err := r.db.ExecContext(ctx,
-		"DELETE FROM chat_settings WHERE participant = ?1 AND NOT EXISTS "+
-			"(SELECT 1 FROM messages WHERE (kind = 'chat' OR result = 1) AND (sender = ?1 OR recipient = ?1))", with); err != nil {
-		return fmt.Errorf("drop the chat's settings: %w", err)
-	}
-	if _, err := r.db.ExecContext(ctx, "DELETE FROM chat_conversations WHERE bot = ?", with); err != nil {
-		return fmt.Errorf("drop the chat's conversation: %w", err)
+func (r *Repository) ForgetChat(ctx context.Context, id string) error {
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "UPDATE chats SET conversation = '' WHERE id = ?", id); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx,
+			"DELETE FROM chats WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM messages WHERE chat = ?1)", id)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("drop the chat: %w", err)
 	}
 	return nil
 }

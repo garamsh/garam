@@ -49,3 +49,25 @@ func (s *service) List(ctx context.Context) []Engine {
 	}
 	return all
 }
+
+type fetched struct {
+	installed func(ctx context.Context) map[string]bool
+}
+
+// NewFetchedService returns the Service of a place that fetches the
+// engines, where installed answers the ids of those it holds. Nothing
+// of this PC's own programs is looked for.
+func NewFetchedService(installed func(ctx context.Context) map[string]bool) Service {
+	return &fetched{installed: installed}
+}
+
+func (s *fetched) List(ctx context.Context) []Engine {
+	held := s.installed(ctx)
+	all := make([]Engine, 0, len(catalog))
+	for _, e := range catalog {
+		e = clone(e)
+		e.Fetched, e.Installed = true, held[e.ID]
+		all = append(all, e)
+	}
+	return all
+}

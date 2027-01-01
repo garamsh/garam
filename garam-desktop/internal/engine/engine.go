@@ -86,6 +86,9 @@ type Engine struct {
 	// finds through the place its official installer puts it in.
 	Advice Advice `json:"advice"`
 	SignIn SignIn `json:"signIn"`
+	// Fetched reports that garam fetches the engine from its maker when
+	// the person asks, and that they install none (ADR-0502).
+	Fetched bool `json:"fetched"`
 	// Hosts are the hosts the engine reaches its model at, which a bot
 	// on it may reach when it is given none. Empty is an engine whose
 	// hosts depend on the provider its owner signs in with.

@@ -185,14 +185,19 @@ func (h *RemoteHub) Changes(ctx context.Context, bot string, after int64, limit 
 	// A work that ended changes its message too: a device is given how it
 	// ended with the message, also where it was away. So does a card, for
 	// the message it is shown under.
-	under, err := h.cardsUnder(ctx, bot, page.Changes)
+	// A card is under no message while its turn is in hand, and the
+	// answer that it then goes under was read by then.
+	under, answered, err := h.cardsUnder(ctx, bot, page.Changes)
 	if err != nil {
 		return nil, 0, false, err
 	}
 	var ended []string
 	for _, one := range page.Changes {
-		if one.Kind == message.ChangeWork && one.Work != nil && one.Work.EndedAt != nil {
+		if endedWork(one) {
 			ended = append(ended, one.ID)
+			if at := answered[one.ID]; at != "" {
+				ended = append(ended, at)
+			}
 		}
 		if at := under[one.ID]; one.Kind == message.ChangeCard && at != "" {
 			ended = append(ended, at)
@@ -224,6 +229,11 @@ func (h *RemoteHub) Changes(ctx context.Context, bot string, after int64, limit 
 			change = remote.MessageChange{Number: one.Number, Message: entry.ID, Place: entry.Place, At: entry.SentAt}
 		default:
 			continue
+		}
+		// Before the turn's own, so that one that stands later is asked
+		// for again.
+		if entry, ok := placed[answered[one.ID]]; ok && one.Kind == message.ChangeWork {
+			changes = append(changes, remote.MessageChange{Number: one.Number, Message: entry.ID, Place: entry.Place, At: entry.SentAt})
 		}
 		changes = append(changes, change)
 	}

@@ -539,6 +539,7 @@ func (s *session) workingDir() string {
 // when it starts, so a task's is given by starting one (ENV-1), and a variable taken back leaves with
 // the agent that held it.
 func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(v1alpha1.Event)) (v1alpha1.Outcome, string) {
+	defer harnessproxy.BeginRun(s.tools)()
 	outcome, reason := s.run(ctx, task, emit)
 
 	// A reason is shown in the chat, and may hold what the agent printed.
@@ -608,6 +609,10 @@ func (s *session) run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 		if err != nil {
 			caused(ctx, err)
 			return v1alpha1.OutcomeFailed, err.Error()
+		}
+		// Before the prompt: what is not recorded here cannot be removed later.
+		if err := agenthome.KeepRunSession(s.cfg.DefaultDir, task.ID, a.id); err != nil {
+			s.cfg.Log.Error("a task's session was not recorded; forgetting the task leaves it", "task", task.ID, "error", err)
 		}
 	}
 

@@ -41,7 +41,7 @@ type Place struct {
 	Namespace string     `json:"namespace"`
 	Providers []Provider `json:"providers"`
 	Host      Host       `json:"host"`
-	// DeveloperMode is whether workspaces of the host sandbox run with no sandbox (PLACE-2). It is
+	// DeveloperMode is whether any workspace of the host sandbox runs with no sandbox (PLACE-2). It is
 	// written whatever it is, so a client that reads false from a daemon that serves an earlier
 	// release has to require 0.14.0 first. Since 0.14.0.
 	DeveloperMode bool `json:"developerMode"`
@@ -127,6 +127,9 @@ type Entry struct {
 	// Unisolatable is a Bot's alone (OBJ-12): whether its workspaces would run with no sandbox where the
 	// computer's person turned its isolation off. Since 0.60.0.
 	Unisolatable bool `json:"unisolatable,omitempty"`
+	// IsolationOff is a Bot's alone (OBJ-12): whether the choice to turn its isolation off is kept,
+	// whether or not it takes effect. Since 0.61.0.
+	IsolationOff bool `json:"isolationOff,omitempty"`
 	// IsolationChangedAt is a Bot's alone (OBJ-12): when Unisolated last changed, absent where it never
 	// was true. Since 0.59.0.
 	IsolationChangedAt *time.Time `json:"isolationChangedAt,omitempty"`
@@ -328,6 +331,31 @@ type LoginChange struct {
 	Since *time.Time `json:"since,omitempty"`
 	// Bots ran on the login between Since and At, each of which could have made the change.
 	Bots []string `json:"bots,omitempty"`
+}
+
+// BotChangeCreated and the two after it are what a BotChange says was done to a Bot object (CHG-1).
+const (
+	BotChangeCreated = "created"
+	BotChangeChanged = "changed"
+	BotChangeDeleted = "deleted"
+)
+
+// BotChange is a line of the record of changes of Bot objects made through this API (CHG-1). It is for
+// reference and proves nothing (CHG-3). It holds no value of any field. Since 0.63.0.
+type BotChange struct {
+	Bot    string    `json:"bot"`
+	Change string    `json:"change"`
+	At     time.Time `json:"at"`
+	// Count is how many changes the line stands for, and Since when the first was made, where more than one.
+	Count int        `json:"count"`
+	Since *time.Time `json:"since,omitempty"`
+	// Fields are the changed fields of a BotChangeChanged, by their names in the object's schema.
+	Fields []string `json:"fields,omitempty"`
+	// Owner is the object's owner, UID the account whose process asked, and ByBot the Bot whose run that
+	// process is part of, absent where the daemon cannot tell.
+	Owner string `json:"owner"`
+	UID   *int   `json:"uid,omitempty"`
+	ByBot string `json:"byBot,omitempty"`
 }
 
 // LeftRecords is a folder that an engine's records of runs before the login folders stayed in (ACCT-8).
@@ -548,6 +576,12 @@ type ForgetMessages struct {
 type MessageForgotten struct {
 	// KeptBy is that engine's harness.
 	KeptBy string `json:"keptBy"`
+	// Missing names the program this place needs to remove the record and has
+	// not, empty where that is not why it stays. Since 0.62.0.
+	Missing string `json:"missing,omitempty"`
+	// Retries is true where the place goes on trying to remove the record. Since
+	// 0.62.0.
+	Retries bool `json:"retries,omitempty"`
 }
 
 // Tool is one MCP tool a Bot's controller-mode entry offers (TOOLS-1).
@@ -694,9 +728,16 @@ type LeftFolderSize struct {
 	Bytes int64 `json:"bytes"`
 }
 
-// LeftFolderList is every such Bot's (DIR-5).
+// LeftFolderList is every such Bot's (DIR-5), and since 0.64.0 the held Bots with a second work folder
+// kept aside (DIR-9).
 type LeftFolderList struct {
 	Items []LeftFolder `json:"items"`
+	Kept  []KeptFolder `json:"kept,omitempty"`
+}
+
+// KeptFolder is a Bot the place holds that has a second work folder, which the daemon keeps (DIR-9).
+type KeptFolder struct {
+	Bot string `json:"bot"`
 }
 
 // LeftFolderRemoval removes what is left of the Bot UID names (DIR-6).

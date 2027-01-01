@@ -557,11 +557,15 @@ type trustingConnector struct {
 	// ways are the calls of a way it was sent, in order, and refuseWays how many to refuse first.
 	ways       []string
 	refuseWays int
+	// runs are the bodies the ways were opened with, in order.
+	runs []string
 	// life is the seconds a way's token lives, an hour where 0.
 	life int64
 	// hold, where set, has a session tokens call wait until it is closed, holding telling of each.
 	hold    chan struct{}
 	holding chan struct{}
+	// slept are the waits the Workspace run against it asked for.
+	slept sleeps
 }
 
 // waits holds c's session tokens calls until the answer is called.
@@ -618,7 +622,7 @@ func (c *trustingConnector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			Model: access.Token{Token: "model-key", ExpiresIn: 3600}, Tools: tools,
 		})
 	case strings.HasPrefix(path, access.WaysSuffix):
-		c.way(w, r.Method, strings.TrimPrefix(strings.TrimPrefix(path, access.WaysSuffix), "/"))
+		c.way(w, r, strings.TrimPrefix(strings.TrimPrefix(path, access.WaysSuffix), "/"))
 	case path == access.FilesSuffix:
 		var files access.Files
 		_ = json.NewDecoder(r.Body).Decode(&files)
@@ -630,7 +634,8 @@ func (c *trustingConnector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 // way answers a call of the way name. Its caller holds mu.
-func (c *trustingConnector) way(w http.ResponseWriter, method, name string) {
+func (c *trustingConnector) way(w http.ResponseWriter, r *http.Request, name string) {
+	method := r.Method
 	c.ways = append(c.ways, strings.TrimSpace(method+" "+name))
 	if c.refuseWays > 0 {
 		c.refuseWays--
@@ -642,6 +647,8 @@ func (c *trustingConnector) way(w http.ResponseWriter, method, name string) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	body, _ := io.ReadAll(r.Body)
+	c.runs = append(c.runs, string(body))
 	tools := map[string]access.Token{}
 	for _, t := range c.tools {
 		if t.Way {
@@ -671,7 +678,7 @@ func startTrusting(t *testing.T, c *trustingConnector) (*bot.Workspace, *reporte
 	require.NoError(t, err)
 	w, err := bot.NewWorkspace(bot.WorkspaceConfig{
 		URL: server.URL, TrustFile: trustFile, CredentialFile: credentialFile, Attachment: attachment, Key: key,
-		Sleep: (&sleeps{}).sleep,
+		Sleep: c.slept.sleep,
 	})
 	require.NoError(t, err)
 	r := &reported{}

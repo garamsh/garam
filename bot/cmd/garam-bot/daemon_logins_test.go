@@ -275,7 +275,6 @@ func TestLoginFolders_AreThePersonsOwnServicesAndOfASharedPlaceThatRanBotsOnALog
 	shared := func(cfg *daemonConfig) { cfg.socketGroup = 1000 }
 
 	assert.Equal(t, logins, of(func(*daemonConfig) {}))
-	assert.Equal(t, logins, of(func(cfg *daemonConfig) { cfg.sandbox.developerMode = true }))
 	assert.Equal(t, logins, of(func(cfg *daemonConfig) {
 		shared(cfg)
 		cfg.loginUIDs, cfg.userLoginDir = []int{4242}, "/srv/claude"

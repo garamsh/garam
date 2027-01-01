@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "입금 맞춰 보기"
+  en: "Match payments"
+summary:
+  ko: "입금 내역과 청구서를 견줍니다"
+  en: "Compares payments with open invoices"
+categories: [docs]
+author: garam
+repository: https://github.com/garamsh/garam
+path: skills/roles/books-match
+commit: 052e1a8968e2bfb1515ced6af45b1d9c569ff281
+license: MIT
+left: 0

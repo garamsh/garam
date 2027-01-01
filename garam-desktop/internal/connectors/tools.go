@@ -11,6 +11,11 @@ func (s *service) Tools(ctx context.Context, id string) ([]Tool, error) {
 	var tools []Tool
 	err := s.withToken(ctx, id, func(c Connector, token Token) (err error) {
 		tools, err = s.client.Tools(ctx, c.ServerURL, token)
+		if _, listed := s.provider(c.Provider); !listed {
+			for i := range tools {
+				tools[i].ReadOnly = false
+			}
+		}
 		return err
 	})
 	if err != nil {
@@ -23,14 +28,36 @@ func (s *service) Call(ctx context.Context, id string, call Call) (Answer, error
 	if len(call.Arguments) > 0 {
 		var object map[string]json.RawMessage
 		if err := json.Unmarshal(call.Arguments, &object); err != nil || object == nil {
-			return Answer{}, ErrArguments
+			return Answer{}, errors.Join(ErrNotSent, ErrArguments)
 		}
 	}
 	var answer Answer
+	// A refused token is renewed and the call made again only where no
+	// tool can have run: what may have is kept from withToken in ran.
+	var ran error
+	// handed is what the client answered last, nil before it was asked.
+	var handed error
+	asked := false
 	err := s.withToken(ctx, id, func(c Connector, token Token) (err error) {
+		if call.Shown != nil && *call.Shown != (Shown{ServerURL: c.ServerURL, Connected: c.Connected}) {
+			return ErrChangedSince
+		}
 		answer, err = s.client.Call(ctx, c.ServerURL, token, call)
+		asked, handed = true, err
+		if errors.Is(err, ErrSignInAgain) && !errors.Is(err, ErrNotSent) {
+			ran = err
+			return nil
+		}
 		return err
 	})
+	if ran != nil {
+		return answer, ran
+	}
+	// A failure before the client was asked, or in renewing the token it
+	// refused, handed nothing over.
+	if err != nil && (!asked || errors.Is(handed, ErrNotSent)) && !errors.Is(err, ErrNotSent) {
+		err = errors.Join(ErrNotSent, err)
+	}
 	return answer, err
 }
 

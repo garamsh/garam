@@ -27,6 +27,10 @@ type entries interface {
 	TurnOn(identities []string) error
 }
 
+// developerModeFile is the file that started an earlier release's daemon in developer mode (ADR 0078).
+// Only root writes it.
+const developerModeFile = "/etc/garam-bot/developer-mode"
+
 // newIsolationCommands returns "garam-bot isolation-off" and "isolation-on" (garam ADR-0451
 // decisions 3 and 4). They are two verbs because polkit tells actions apart by the first argument
 // alone, and only the first asks for a password. They write for the account pkexec or sudo ran them

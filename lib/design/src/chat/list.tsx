@@ -33,6 +33,8 @@ export interface ListedChat {
   id: string;
   // What the row calls it.
   name: string;
+  // What the app marks the name with.
+  mark?: ReactNode;
   // The face, 28 across, with how the other stands.
   face: ReactNode;
   // When a message was last said, as the app writes a time.
@@ -339,6 +341,7 @@ export function ChatList<C extends ListedChat>({
                             <span className="min-w-0 flex-1 truncate font-[550] text-foreground">
                               {chat.name}
                             </span>
+                            {chat.mark}
                             {chat.favorite && !archive && (
                               <>
                                 <StarIcon

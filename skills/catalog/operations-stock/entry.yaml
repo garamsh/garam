@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "재고 살피기"
+  en: "Check stock"
+summary:
+  ko: "곧 떨어질 물건을 알려 줍니다"
+  en: "Lists items that will run out soon"
+categories: [docs]
+author: garam
+repository: https://github.com/garamsh/garam
+path: skills/roles/operations-stock
+commit: 052e1a8968e2bfb1515ced6af45b1d9c569ff281
+license: MIT
+left: 0

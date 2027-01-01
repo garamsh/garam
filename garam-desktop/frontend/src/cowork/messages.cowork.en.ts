@@ -21,6 +21,8 @@ export const coworkEn = {
   "cowork.trash": "Trash",
   "cowork.home": "Recent",
   "cowork.files": "Files",
+  "cowork.sharedWithMe": "Shared with you",
+  "cowork.sharedUnread": "Pages shared with you could not be read: {reason}",
   "cowork.noFiles": "No files yet",
   "cowork.mySchedule": "My schedule",
   "cowork.myTodos": "My to-dos",

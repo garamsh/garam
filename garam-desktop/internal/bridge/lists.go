@@ -143,7 +143,11 @@ func (f *files) put(l list, since clocks) error {
 	if isTold(l.name) {
 		dir = f.told
 		if !l.remove {
-			stamped, err := since.stamp(l.name, l.content)
+			said, err := now()
+			if err != nil {
+				return err
+			}
+			stamped, err := said.stamp(l.name, l.content, since.up)
 			if err != nil {
 				return err
 			}

@@ -443,62 +443,25 @@ func TestNew_StartsAgainTheWorkspacesThatWereRunning(t *testing.T) {
 	waitPhase(t, second, "stopped", v1alpha1.PhaseStopped)
 }
 
-// TestNew_StartsNoUnsandboxedWorkspaceByItself holds that a restart in developer mode leaves a
-// workspace of before stopped until its caller, which knows whether the Bot requires a sandbox, asks.
+// TestNew_StartsNoUnsandboxedWorkspaceByItself holds that a restart leaves a workspace with no sandbox
+// stopped until its caller, which knows the spec its Bot then has, asks.
 func TestNew_StartsNoUnsandboxedWorkspaceByItself(t *testing.T) {
 	requireSandbox(t)
 	cfg := testConfig(t)
+	opening(&cfg)
 	first := newTestProvider(t, cfg)
-	running(t, first, "kept", v1alpha1.Spec{})
+	running(t, first, "kept", unisolatedSpec(openBot))
 	_ = first.Close()
 
-	cfg.Unsandboxed = true
 	second := newTestProvider(t, cfg)
 	ws, err := second.Get(t.Context(), "kept")
 	if err != nil || ws.Status.Phase != v1alpha1.PhaseStopped {
-		t.Fatalf("after the restart in developer mode: %+v, %v, want it stopped", ws.Status, err)
+		t.Fatalf("after the restart: %+v, %v, want it stopped", ws.Status, err)
 	}
 	if _, err := second.Start(t.Context(), "kept"); err != nil {
 		t.Fatal(err)
 	}
 	waitPhase(t, second, "kept", v1alpha1.PhaseRunning)
-}
-
-// TestUnsandboxed_RunsOnTheHostAsItIs holds developer mode: the workspace sees the host's files, its
-// own folder is still at DataPath, it reaches any destination through its proxy, and it takes no
-// egress rule, which it does not enforce.
-func TestUnsandboxed_RunsOnTheHostAsItIs(t *testing.T) {
-	requireSandbox(t)
-	addr := hostAddr(t)
-	echo := echoListener(t, addr)
-	cfg := testConfig(t)
-	cfg.Unsandboxed = true
-	p := newTestProvider(t, cfg)
-	caps, _ := p.Capabilities(t.Context())
-	if caps.Egress || caps.PublicNetwork {
-		t.Fatalf("developer mode reports %+v", caps)
-	}
-	_, _, err := p.Create(t.Context(), "rules", v1alpha1.Spec{Resources: resources, Egress: []v1alpha1.EgressRule{{Prefix: netip.MustParsePrefix("192.0.2.0/24"), Protocol: v1alpha1.ProtocolTCP}}})
-	if !errorsIs(err, v1alpha1.ErrUnsupported) {
-		t.Fatalf("Create with a rule in developer mode: %v, want ErrUnsupported", err)
-	}
-	running(t, p, "dev", v1alpha1.Spec{Ports: []uint16{7}})
-	running(t, p, "dev2", v1alpha1.Spec{Ports: []uint16{7}})
-	// /var is no system path a sandbox shows, and not one developer mode lays its own over.
-	if _, err := os.Stat("/var"); err == nil {
-		if code, out := run(t, p, "dev", "test", "-d", "/var"); code != 0 {
-			t.Errorf("developer mode hides the host's /var: %s", out)
-		}
-	}
-	if code, out := run(t, p, "dev", guestHelperPath, "egress-connect", echo.String()); code != 0 {
-		t.Errorf("developer mode does not reach %s: exit %d: %s", echo, code, out)
-	}
-	if err := p.WriteFile(t.Context(), "dev", v1alpha1.DataPath+"/f", []byte("x")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(cfg.dir("dev"), "data", "f")); err != nil {
-		t.Errorf("the workspace's file is not in its folder: %v", err)
-	}
 }
 
 // TestSandbox_SocketDirIsReachedReadOnly holds SOCK-1 for the host sandbox: the workspace connects to
@@ -850,28 +813,11 @@ func TestNew_RefusesAReadOnlyPathThatShowsOtherBotsFolders(t *testing.T) {
 		}
 		_ = p.Close()
 	}
-
-	// Developer mode shows the folder whether or not it is named, and writable where it is not.
-	cfg, log := base, &bytes.Buffer{}
-	cfg.ReadOnly, cfg.Unsandboxed = []string{codex}, true
-	cfg.Logger = slog.New(slog.NewTextHandler(log, nil))
-	p, err := New(cfg)
-	if err != nil {
-		t.Fatalf("developer mode: %v", err)
-	}
-	defer p.Close()
-	if !slices.Equal(p.cfg.ReadOnly, []string{codex}) {
-		t.Errorf("developer mode leaves %s writable: %v", codex, p.cfg.ReadOnly)
-	}
-	if strings.Contains(log.String(), "no workspace is shown") || !strings.Contains(log.String(), codex) {
-		t.Errorf("developer mode: logged %q", log)
-	}
 }
 
 // TestNew_RefusesAnEgressGatewayEveryWorkspaceSees holds that the egress gateway's folder cannot lie
 // in a folder every workspace sees, a system path or a login folder, by its path or by a link, where
-// each workspace would connect to every Bot's sockets and the token broker by their paths. Developer
-// mode, which isolates no Bot, is refused none.
+// each workspace would connect to every Bot's sockets and the token broker by their paths.
 func TestNew_RefusesAnEgressGatewayEveryWorkspaceSees(t *testing.T) {
 	requireSandbox(t)
 	base := testConfig(t)
@@ -903,12 +849,6 @@ func TestNew_RefusesAnEgressGatewayEveryWorkspaceSees(t *testing.T) {
 	p, err := New(cfg)
 	if err != nil {
 		t.Fatalf("an egress gateway apart from every bound folder: %v", err)
-	}
-	_ = p.Close()
-	cfg.EgressGateway = "/opt/garam/egress"
-	cfg.Unsandboxed = true
-	if p, err = New(cfg); err != nil {
-		t.Fatalf("developer mode's egress gateway in /opt: %v", err)
 	}
 	_ = p.Close()
 }

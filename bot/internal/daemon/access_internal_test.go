@@ -43,7 +43,9 @@ type onePlace struct {
 	Service
 	key *ecdsa.PrivateKey
 	// uid is the assigned Bot's, empty where the instance is assigned none.
-	uid     string
+	uid string
+	// uids is each assigned Bot's by its name, where the instance is assigned more than one.
+	uids    map[string]string
 	stopped bool
 	// kind is the place's kind, none where a test names none.
 	kind string
@@ -61,7 +63,13 @@ func (p *onePlace) Resolve(subject string) (AccessSession, error) {
 	if p.stopped {
 		return AccessSession{}, ErrNoHost
 	}
-	return AccessSession{Pin: subject, Place: p, Assigned: func(string) (string, bool) { return p.uid, p.uid != "" }}, nil
+	return AccessSession{Pin: subject, Place: p, Assigned: func(name string) (string, bool) {
+		if p.uids != nil {
+			uid, ok := p.uids[name]
+			return uid, ok
+		}
+		return p.uid, p.uid != ""
+	}}, nil
 }
 
 func (p *onePlace) AccessBot(name string) (AccessBot, bool, error) {
@@ -98,6 +106,12 @@ func (p *onePlace) EngineAccount(name string) (EngineAccount, error) {
 	}
 
 	return EngineAccount{}, nil
+}
+
+func (p *onePlace) RemoveWorkspace(name string) {
+	if p.Service != nil {
+		p.Service.RemoveWorkspace(name)
+	}
 }
 
 func (p *onePlace) WorkspaceAsked(name string) {
@@ -188,6 +202,12 @@ func acquire(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateK
 // send sends a call of the Bot's at path as the host instance, proven by key.
 func send(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateKey, method, path string) *httptest.ResponseRecorder {
 	t.Helper()
+	return sendFor(t, s, place, key, "ada", method, path)
+}
+
+// sendFor is send for the call of the Bot named bot.
+func sendFor(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateKey, bot, method, path string, body ...string) *httptest.ResponseRecorder {
+	t.Helper()
 	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: place.key}, (&jose.SignerOptions{}).WithHeader("kid", "k"))
 	require.NoError(t, err)
 	now := time.Now()
@@ -209,10 +229,10 @@ func send(t *testing.T, s *accessServer, place *onePlace, key *ecdsa.PrivateKey,
 	require.NoError(t, err)
 	proof, err := signed.CompactSerialize()
 	require.NoError(t, err)
-	request := httptest.NewRequest(method, testOrigin+path, nil)
+	request := httptest.NewRequest(method, testOrigin+path, strings.NewReader(strings.Join(body, "")))
 	request.Header.Set("Authorization", "Bearer "+credential)
 	request.Header.Set("DPoP", proof)
-	request.Header.Set(access.HeaderBot, "ada")
+	request.Header.Set(access.HeaderBot, bot)
 	response := httptest.NewRecorder()
 	s.ServeHTTP(response, request)
 	return response
@@ -308,8 +328,8 @@ func placeOwnedAccess(t *testing.T, egress bool) (s *accessServer, place *onePla
 func placeOwnedAccessWith(t *testing.T, egress bool, resolver func(string) ([]netip.Addr, error), now func() time.Time) (s *accessServer, place *onePlace, public, isolated workspace.Provider, svc Service) {
 	t.Helper()
 	s, place, _ = newTestAccess(t, &bytes.Buffer{})
-	public = workspacefake.New(workspace.Capabilities{Labels: true, PublicNetwork: true, Egress: true})
-	isolated = workspacefake.New(workspace.Capabilities{Labels: true})
+	public = &takingProvider{Provider: workspacefake.New(workspace.Capabilities{Labels: true, PublicNetwork: true, Egress: true}), moves: true}
+	isolated = &takingProvider{Provider: workspacefake.New(workspace.Capabilities{Labels: true}), moves: true}
 	s.providers["container"].Provider = routed{public: public, isolated: isolated}
 	s.providers["container"].Isolated = isolated
 	dir := t.TempDir()
@@ -379,7 +399,7 @@ func TestAccessServer_GivesTheNetworkOfAPlaceOnlyToABotThatDeclaresEgress(t *tes
 	}
 }
 
-func TestAccessServer_MakesAgainTheWorkspaceOfABotWhoseEgressDeclarationChanged(t *testing.T) {
+func TestAccessServer_MovesTheWorkspaceOfABotWhoseEgressDeclarationChanged(t *testing.T) {
 	s, place, public, isolated, svc := placeOwnedAccess(t, true)
 	key := newKey(t)
 	status, _ := acquire(t, s, place, key)
@@ -389,7 +409,7 @@ func TestAccessServer_MakesAgainTheWorkspaceOfABotWhoseEgressDeclarationChanged(
 	putAda(t, svc, false)
 	status, _ = acquire(t, s, place, key)
 	require.Equal(t, http.StatusOK, status)
-	assert.Zero(t, madeBy(t, public), "the workspace that had the network is gone")
+	assert.Zero(t, madeBy(t, public), "the workspace that had the network has moved")
 	assert.Equal(t, 1, madeBy(t, isolated))
 }
 

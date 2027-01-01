@@ -83,7 +83,8 @@ func (s *Service) CallControllerTool(
 		return daemon.ToolAnswer{}, err
 	}
 	s.called(ctx, bot, held.GRN)
-	tasks, err := s.as(held.GRN)
+	run, way := toolproxy.CallRun(ctx)
+	tasks, err := s.as(held.GRN, run, way)
 	if err != nil {
 		return daemon.ToolAnswer{}, err
 	}

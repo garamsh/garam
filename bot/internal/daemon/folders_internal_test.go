@@ -203,3 +203,28 @@ func TestFolders_WithSomethingMountedInOneNoneIsRemoved(t *testing.T) {
 		assert.Empty(t, keeper.removed)
 	}
 }
+
+// A Bot with a folder of both names one workspace has is named once; one folder of a name, the folders
+// of an earlier Bot and those of two workspaces are not two of one.
+func TestFolders_KeptNamesTheBotsWithASecondFolderOfAWorkspace(t *testing.T) {
+	_, keeper, folders := folderFixture()
+	kept, err := folders.Kept(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, kept)
+
+	keeper.folders = []hostworkspace.Folder{
+		{Name: "gb-main", Bot: "ada", UID: "now", Path: "/a"},
+		{Name: "gi-other", Bot: "ada", UID: "now", Path: "/b"},
+		{Name: "gb-gone", Bot: "gone", UID: "g", Path: "/c"},
+		{Name: "gi-gone", Bot: "gone", UID: "g", Path: "/d"},
+	}
+	kept, err = folders.Kept(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, kept)
+
+	keeper.folders = append(keeper.folders, hostworkspace.Folder{Name: "gi-main", Bot: "ada", UID: "now", Path: "/e"},
+		hostworkspace.Folder{Name: "gb-other", Bot: "ada", UID: "now", Path: "/f"})
+	kept, err = folders.Kept(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []v1alpha1.KeptFolder{{Bot: "ada"}}, kept)
+}

@@ -162,8 +162,13 @@ paths:
       - $ref: "#/components/parameters/Bot"
     put:
       operationId: openWay
-      summary: Open a run's way, or keep it open, with no body, and answer its tokens (WAY-1, release 0.20.0).
+      summary: Open a run's way, or keep it open, and answer its tokens (WAY-1, release 0.20.0).
       security: [{ credential: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WayRequest" }
       responses:
         "200":
           description: The way's token of each tool WS-1's answer marks way, and no model key.
@@ -310,6 +315,10 @@ components:
           type: object
           description: For each tool WS-1's answer names federated, the bot's own token issued for that tool's audience (TOK-1).
           additionalProperties: { type: string }
+    WayRequest:
+      type: object
+      properties:
+        run: { type: string, maxLength: 64, pattern: "^[A-Za-z0-9-]*$", description: "The name the bot's controller gave the run the way is of (WAY-1, release 0.21.0)." }
     SessionTokens:
       type: object
       required: [tools]

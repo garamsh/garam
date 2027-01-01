@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
@@ -65,6 +66,8 @@ type Folders interface {
 	Remove(ctx context.Context, name string, r v1alpha1.FolderRemoval) error
 	// Left lists the folders of the Bots the place no longer holds.
 	Left(ctx context.Context) ([]v1alpha1.LeftFolder, error)
+	// Kept lists the Bots the place holds that have a second work folder.
+	Kept(ctx context.Context) ([]v1alpha1.KeptFolder, error)
 	// RemoveLeft removes what is left of one of them.
 	RemoveLeft(ctx context.Context, r v1alpha1.LeftFolderRemoval) error
 }
@@ -240,6 +243,31 @@ func (b *botFolders) Left(ctx context.Context) ([]v1alpha1.LeftFolder, error) {
 			continue
 		}
 		answer = append(answer, v1alpha1.LeftFolder{Bot: f.Bot, UID: f.UID, Path: f.Path})
+	}
+	return answer, nil
+}
+
+// Kept is each Bot with a folder of both names one workspace has, by whether its network is on: it has
+// the one it worked in last under the name it runs by, and the other stays (takeOtherRoute).
+func (b *botFolders) Kept(ctx context.Context) ([]v1alpha1.KeptFolder, error) {
+	folders, err := b.matching(ctx, func(f keptFolder, left bool) bool { return !left && !f.browser })
+	if err != nil {
+		return nil, err
+	}
+	var bots []string
+	for _, f := range folders {
+		if !strings.HasPrefix(string(f.Name), namePrefix) {
+			continue
+		}
+		other := otherRoute(f.Name)
+		if slices.ContainsFunc(folders, func(g keptFolder) bool { return g.Name == other && g.Bot == f.Bot }) {
+			bots = append(bots, f.Bot)
+		}
+	}
+	slices.Sort(bots)
+	var answer []v1alpha1.KeptFolder
+	for _, bot := range slices.Compact(bots) {
+		answer = append(answer, v1alpha1.KeptFolder{Bot: bot})
 	}
 	return answer, nil
 }
@@ -425,6 +453,10 @@ func (h *handler) leftFolders(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		list.Items = items
+		if list.Kept, err = h.folders.Kept(r.Context()); err != nil {
+			h.fail(w, r, err)
+			return
+		}
 	}
 	answer(w, http.StatusOK, list)
 }

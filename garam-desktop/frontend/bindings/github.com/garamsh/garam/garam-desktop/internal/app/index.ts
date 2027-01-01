@@ -24,6 +24,7 @@ import * as DocumentAskService from "./documentaskservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
 import * as EngineService from "./engineservice.js";
+import * as IsolationSwitchService from "./isolationswitchservice.js";
 import * as LinkService from "./linkservice.js";
 import * as LoginService from "./loginservice.js";
 import * as MakerService from "./makerservice.js";
@@ -46,6 +47,7 @@ import * as SeatAdminService from "./seatadminservice.js";
 import * as SeatMemoryService from "./seatmemoryservice.js";
 import * as SecretService from "./secretservice.js";
 import * as SettingsService from "./settingsservice.js";
+import * as SharedWithService from "./sharedwithservice.js";
 import * as ShopService from "./shopservice.js";
 import * as SkillAdminService from "./skilladminservice.js";
 import * as SkillService from "./skillservice.js";
@@ -78,6 +80,7 @@ export {
     DocumentService,
     EngineAccountService,
     EngineService,
+    IsolationSwitchService,
     LinkService,
     LoginService,
     MakerService,
@@ -100,6 +103,7 @@ export {
     SeatMemoryService,
     SecretService,
     SettingsService,
+    SharedWithService,
     ShopService,
     SkillAdminService,
     SkillService,
@@ -114,16 +118,17 @@ export {
     AccountsState,
     AdmitOutcome,
     ConnectorState,
-    DeveloperOutcome,
     IsolationState,
     ListingState,
     LoginState,
     MemoryState,
     NoBots,
     PackageReason,
+    RecordState,
     RequestBarrier,
     SecretState,
-    StartOutcome
+    StartOutcome,
+    SwitchOutcome
 } from "./models.js";
 
 export type {
@@ -139,13 +144,13 @@ export type {
     CoworkFile,
     CoworkNotices,
     DaemonAdmit,
-    DaemonDeveloperMode,
     DaemonStart,
     DaemonStatus,
     DeleteAnswer,
     DeleteCheck,
     Handed,
     Import,
+    IsolationSwitch,
     LeftAnswer,
     Listing,
     LoginAnswer,

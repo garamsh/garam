@@ -276,3 +276,15 @@ function SignInWaiting({
     </section>
   );
 }
+
+// Signs a kept connector in again.
+export function Connect(props: Parameters<typeof useConnect>[0]) {
+  const { button, said } = useConnect(props);
+  if (!button && !said) return null;
+  return (
+    <div className="flex flex-col items-start gap-2">
+      {said}
+      {button}
+    </div>
+  );
+}

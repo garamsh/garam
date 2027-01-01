@@ -42,6 +42,12 @@ function show(
     answer: vi.fn(async () => {}),
     comment: vi.fn(async () => {}),
     link: vi.fn(async () => {}),
+    change: vi.fn(async () => {}),
+    withdraw: vi.fn(async () => {}),
+    editComment: vi.fn(async () => {}),
+    deleteComment: vi.fn(async () => {}),
+    unlink: vi.fn(async () => {}),
+    takeBack: vi.fn(async () => {}),
     people: vi.fn(async () => [
       person("Jin", true),
       { ...person("Sam"), you: true },
@@ -78,6 +84,16 @@ describe("TasksScreen", () => {
       screen.getByRole("tab", { name: /taskPages.done\s*1/ }),
     );
     expect(await button("Old")).toBeInTheDocument();
+  });
+
+  it("says the list is short of some, and counts none", async () => {
+    show([task()], {
+      list: vi.fn(async () => ({ tasks: [task()], unread: [], more: true })),
+    });
+    expect(await screen.findByText("taskPages.moreTasks")).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: "taskPages.open" }),
+    ).toBeInTheDocument();
   });
 
   it("says where a search leaves nothing", async () => {

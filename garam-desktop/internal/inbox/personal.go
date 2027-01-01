@@ -2,7 +2,9 @@ package inbox
 
 import (
 	"context"
+	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -46,14 +48,44 @@ func (t Tasks) Rows(ctx context.Context, since time.Time) (rows []Row, unopened 
 	if err != nil {
 		return nil, nil, err
 	}
+	diverged := t.diverged(ctx)
 	for _, kept := range all {
-		for _, r := range t.of(ctx, kept) {
+		of := t.of(ctx, kept)
+		if at, ok := diverged[kept.ID]; ok {
+			of = append(of, t.splitFrom(ctx, kept, at))
+		}
+		for _, r := range of {
 			if r.Turn == TurnYours || !r.At.Before(since) {
 				rows = append(rows, r)
 			}
 		}
 	}
 	return rows, unopened, nil
+}
+
+// diverged are the tasks whose page holds other words than they do, with
+// when each was last found written (ADR-0475 decision 20). That is the
+// owner's to hear, and no bot's. Where the list of the pages moved does
+// not open, the Inbox lists the rest.
+func (t Tasks) diverged(ctx context.Context) map[string]time.Time {
+	if t.reader() != me {
+		return nil
+	}
+	out, err := t.Store.Diverged(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "which pages changed since their tasks was not read", "error", err)
+	}
+	return out
+}
+
+// splitFrom is the row that says so of kept. Its ID holds the time, so
+// each writing is said once.
+func (t Tasks) splitFrom(ctx context.Context, kept personaltask.Task, at time.Time) Row {
+	out := t.row(ctx, kept, me, at)
+	out.ID = own + "diverged:" + kept.ID + ":" + strconv.FormatInt(at.UnixNano(), 10)
+	out.Of = Subject{Type: "event", Event: EventDiverged, ID: kept.ID}
+	out.From, out.Reply = nil, "none"
+	return out
 }
 
 // Settle answers the marks the rows of the tasks ids start with, as the

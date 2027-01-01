@@ -4,7 +4,7 @@ import { Button } from "@garam/design/ui/button";
 import { Textarea } from "@garam/design/ui/textarea";
 import { useCallback, useEffect, useState } from "react";
 
-import { useT } from "../i18n";
+import { useFormat, useT } from "../i18n";
 import { message } from "../lib/message";
 import type { Word } from "../messages.en";
 import type { StoreCore } from "./Store";
@@ -129,6 +129,7 @@ export function StoreOrder({
   back: () => void;
 }) {
   const t = useT();
+  const format = useFormat();
   const stateWord = useOrdererState();
   const [detail, setDetail] = useState<OrderDetail>();
   const [failure, setFailure] = useState<string>();
@@ -189,7 +190,8 @@ export function StoreOrder({
   const attached = files.filter((file) => file.role === "attachment");
   const results = files.filter((file) => file.role === "result");
   const readFile = (file: string) => core.myOrderFile(id, file);
-  const when = (at: string) => new Date(at).toLocaleString();
+  const when = (at: string) =>
+    format.dateTime(at, { dateStyle: "medium", timeStyle: "short" });
   return (
     <div className="flex flex-col gap-4">
       <div>

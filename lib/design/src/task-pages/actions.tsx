@@ -1,5 +1,5 @@
 import { EllipsisIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   AlertDialog,
@@ -31,19 +31,28 @@ export function TaskMenu({
   without = [],
   move,
   remove,
+  edit,
+  takeBack,
 }: {
   task: TaskSummary;
   // Moves that stand as buttons of their own.
   without?: readonly MoveKind[];
   move: (to: MoveKind) => void;
   remove: () => void;
+  // Rewrites its title and words, where the reader may.
+  edit?: () => void;
+  // Takes it back from the reader's bot, which ends what the bot does.
+  takeBack?: () => void;
 }) {
   const { t } = useEnv();
   const [asking, setAsking] = useState(false);
+  // The boxes open once the menu is gone: opened as the item is picked,
+  // which takes the item away, WebKit leaves the menu standing.
+  const rewrite = useRef(false);
   const moves = MOVES.filter(
     (kind) => task.moves.includes(kind) && !without.includes(kind),
   );
-  if (moves.length === 0 && !task.deletes) return null;
+  if (moves.length === 0 && !task.deletes && !edit && !takeBack) return null;
   return (
     <>
       <DropdownMenu>
@@ -58,7 +67,25 @@ export function TaskMenu({
             <EllipsisIcon aria-hidden />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent
+          align="end"
+          onCloseAutoFocus={(event) => {
+            if (!rewrite.current) return;
+            rewrite.current = false;
+            event.preventDefault();
+            edit?.();
+          }}
+        >
+          {edit && (
+            <DropdownMenuItem onSelect={() => (rewrite.current = true)}>
+              {t("taskPages.edit")}
+            </DropdownMenuItem>
+          )}
+          {takeBack && (
+            <DropdownMenuItem onSelect={takeBack}>
+              {t("taskPages.takeBack")}
+            </DropdownMenuItem>
+          )}
           {moves.map((kind) => (
             <DropdownMenuItem key={kind} onSelect={() => move(kind)}>
               {t(`taskPages.move.${kind}`)}

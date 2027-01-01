@@ -42,12 +42,15 @@ const (
 // Errand is one task a person gave to a bot of theirs. Bot is the bot's
 // GRN, and Run the number of its last run.
 type Errand struct {
-	ID    string
-	Org   string
-	Page  string
-	Bot   string
-	Run   int
-	State State
+	ID   string
+	Org  string
+	Page string
+	// OfTask is set where the errand is a task's and no page's: Page is
+	// then the task's ID, and garam asks the task's actions of its run.
+	OfTask bool
+	Bot    string
+	Run    int
+	State  State
 }
 
 // Taken is a run this PC took. Conversation names what the bot is to

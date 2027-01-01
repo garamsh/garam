@@ -111,7 +111,8 @@ export function TasksScreen({
   const tasks = read.data?.tasks;
   const none = tasks?.length === 0;
   // Part was not read: what is not here may yet exist.
-  const partial = !!read.failure || !!read.data?.unread.length;
+  const partial =
+    !!read.failure || !!read.data?.unread.length || !!read.data?.more;
   const listed = (
     // Kept while a task is open, so its tab, filters and page stay.
     <div
@@ -192,6 +193,11 @@ export function TasksScreen({
             move={move}
             remove={remove}
           />
+        )}
+        {read.data?.more && (
+          <p className="px-3 py-3 text-sm text-muted-foreground">
+            {t("taskPages.moreTasks")}
+          </p>
         )}
       </div>
     </div>

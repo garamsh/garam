@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -127,6 +128,13 @@ func (g *errandGaram) handle(w http.ResponseWriter, r *http.Request, path string
 // person's own routes are answered by own.
 func errandRun(t *testing.T) (errand.Cowork, *errandGaram, *botGaram, *account.Client) {
 	t.Helper()
+	return errandRunOf(t, false)
+}
+
+// errandRunOf is errandRun of a task's errand where ofTask, else of a
+// page's.
+func errandRunOf(t *testing.T, ofTask bool) (errand.Cowork, *errandGaram, *botGaram, *account.Client) {
+	t.Helper()
 	g := &errandGaram{bodies: map[string]string{}, refuse: map[string]string{}, press: "let"}
 	var taken string
 	c, bots := botClient(t, g.handle)
@@ -138,7 +146,7 @@ func errandRun(t *testing.T) (errand.Cowork, *errandGaram, *botGaram, *account.C
 			"errand": map[string]any{"id": errandID, "org": "acme", "page": "p", "bot": errandBot, "run": 2, "state": "working"}})
 	}
 	run, err := account.RegisteredBots{Client: c, PC: "pc1"}.Errands().Take(t.Context(),
-		errand.Errand{ID: errandID, Org: "acme", Page: "p", Bot: errandBot, Run: 1, State: errand.StateWaiting}, true)
+		errand.Errand{ID: errandID, Org: "acme", Page: "p", OfTask: ofTask, Bot: errandBot, Run: 1, State: errand.StateWaiting}, true)
 	require.NoError(t, err)
 	assert.Equal(t, 2, run.Run)
 	assert.Contains(t, taken, `"outside":false`)
@@ -220,6 +228,33 @@ func TestErrands_ARunNeverPresentsTheBotsOtherRights(t *testing.T) {
 	require.NoError(t, err)
 	assert.Less(t, g.calls[len(g.calls)-1].exchange, before)
 	assert.Len(t, bots.issuer.Exchanges, before+4)
+}
+
+func TestErrands_AsksForTheScopeItsKindOfErrandNeeds(t *testing.T) {
+	for name, c := range map[string]struct {
+		ofTask bool
+		write  string
+	}{
+		"a task's": {ofTask: true, write: "iam:task.write"},
+		"a page's": {ofTask: false, write: "iam:document.write"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run, g, bots, _ := errandRunOf(t, c.ofTask)
+
+			require.NoError(t, run.Keep(t.Context()))
+			require.NoError(t, run.Ask(t.Context(), errand.Question{Kind: errand.KindQuestion, Text: "which?"}))
+			require.NoError(t, run.HandBack(t.Context(), errand.HandBack{Left: "all", Why: "no shell"}))
+
+			require.Len(t, g.calls, 3, "no call is made again with another scope")
+			scopes := map[string][]string{}
+			for _, call := range g.calls {
+				scopes[call.route[strings.LastIndex(call.route, "/")+1:]] = bots.issuer.Exchanges[call.exchange].Scope
+			}
+			assert.Equal(t, map[string][]string{
+				"keep": {"iam:document.read"}, "ask": {c.write}, "hand-back": {c.write},
+			}, scopes)
+		})
+	}
 }
 
 func TestErrands_ReadsWhatGaramRefusesARun(t *testing.T) {
@@ -331,4 +366,25 @@ func TestErrands_ATakeThatDoesNotKnowSaysNothingOfOutsideWords(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, taken, `"pc":"pc1"`)
 	assert.NotContains(t, taken, "outside")
+}
+
+// garam names the task of a task's errand alone, and that is how this PC
+// tells the two kinds apart.
+func TestErrands_TellsATasksErrandFromAPages(t *testing.T) {
+	c, bots := botClient(t, func(http.ResponseWriter, *http.Request, string) {})
+	bots.person = func(w http.ResponseWriter, _ *http.Request, _ string) {
+		one := map[string]any{"org": "acme", "bot": errandBot, "run": 0, "state": "waiting"}
+		ofTask, ofPage := maps.Clone(one), maps.Clone(one)
+		ofTask["id"], ofTask["page"], ofTask["task"] = "t", "p", "p"
+		ofPage["id"], ofPage["page"] = "g", "q"
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"errands": []any{ofTask, ofPage}})
+	}
+
+	all, err := account.RegisteredBots{Client: c, PC: "pc1"}.Errands().List(t.Context())
+
+	require.NoError(t, err)
+	require.Len(t, all, 2)
+	assert.True(t, all[0].OfTask)
+	assert.False(t, all[1].OfTask)
 }

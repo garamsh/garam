@@ -10,6 +10,7 @@ import {
   ComposeText,
   ComposeTitle,
   ComposeWindow,
+  GIVES,
 } from "../components/compose-window";
 import { OrgBadge } from "../components/inbox";
 import {
@@ -19,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
+import { cn } from "../lib/class-names";
 import {
   AddButton,
   AssigneeSelect,
@@ -146,7 +148,7 @@ export function NewTask({
           <ButtonLines draft={draft} />
         </Attached>
       )}
-      <ChipRow>
+      <ChipRow oneLine>
         {port.beside !== undefined && (
           <Select
             value={written.personal ? "personal" : "org"}
@@ -161,13 +163,13 @@ export function NewTask({
           >
             <SelectTrigger
               aria-label={t("taskPages.kind")}
-              className={chipClass(true)}
+              className={cn(chipClass(true), GIVES)}
             >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="org">
-                <span className="flex [&>span]:min-w-0 [&>span]:text-foreground">
+                <span className="flex min-w-0 [&>span]:min-w-0 [&>span]:text-foreground">
                   <OrgBadge name={port.beside} />
                 </span>
               </SelectItem>

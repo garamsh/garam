@@ -20,6 +20,7 @@ import '../design/theme.dart';
 import '../host/bot_look.dart';
 import '../host/host_port.dart' show Organization;
 import '../inbox/inbox_port.dart' show InboxSender;
+import '../inbox/sender_name.dart';
 import '../l10n/app_localizations.dart';
 import 'comment_row.dart';
 import 'comments_port.dart';
@@ -320,7 +321,7 @@ class SenderHeading extends StatelessWidget {
                 size: ChatHeaderMeasures.face,
               )
             else
-              InitialAvatar(from.name, size: ChatHeaderMeasures.face),
+              InitialAvatar(from.called(words), size: ChatHeaderMeasures.face),
             const SizedBox(width: ChatHeaderMeasures.faceGap),
           ],
           Expanded(
@@ -333,8 +334,8 @@ class SenderHeading extends StatelessWidget {
                     Text.rich(
                       TextSpan(
                         text: others == 0
-                            ? from.name
-                            : words.andOthers(from.name, others),
+                            ? from.called(words)
+                            : words.andOthers(from.called(words), others),
                         children: [
                           if (time case final time?)
                             TextSpan(

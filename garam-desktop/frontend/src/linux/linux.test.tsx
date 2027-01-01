@@ -35,6 +35,7 @@ const status = (over: Partial<Status> = {}): Status => ({
   more: 0,
   stuck: false,
   left: null,
+  short: "",
   ...over,
 });
 
@@ -363,5 +364,71 @@ describe("the list of bots of a Mac that has the space to set up", () => {
     rerender(drawn("down"));
     await screen.findByRole("button", { name: "Set up" });
     expect(container.firstElementChild?.className).not.toContain("md:px-10");
+  });
+});
+
+describe("a Mac whose disk is filling", () => {
+  const apart: Platform = {
+    os: "darwin",
+    botsHere: true,
+    noBots: "",
+    botsApart: true,
+  };
+  const far = {
+    id: "far:desk:mira",
+    pc: { ID: "desk", Name: "Desk" },
+    bot: { ID: "mira", Name: "mira", Look: "" },
+  } as unknown as FarBot;
+  const drawn = (port: LinuxPort, bots: FarBot[]) =>
+    render(
+      <PlatformContext value={apart}>
+        <FarsContext value={{ pcs: [], bots, lost: [], offered: true }}>
+          <BotsContent
+            state={{
+              blocked: { state: "down", detail: "" } as never,
+              busy: false,
+            }}
+            core={{ ...stubCore(), linux: port }}
+            retry={() => {}}
+            setOpen={() => {}}
+            paused={() => {}}
+            admitAsked={{ current: false }}
+            newBot={() => {}}
+            chat={() => {}}
+          />
+        </FarsContext>
+      </PlatformContext>,
+    );
+
+  it("says that new work does not start, and how much to free", async () => {
+    const { port } = space(
+      status({ state: "ready", short: "low", more: 3_100_000_000 }),
+    );
+    inSettings(<LinuxRows port={port} />);
+    expect(
+      await screen.findByText(/new work.*Free up 4\sGB more/),
+    ).toBeDefined();
+  });
+
+  it("says that the bots are off while the space is up", async () => {
+    const { port } = space(status({ state: "ready", short: "held", more: 1 }));
+    inSettings(<LinuxRows port={port} />);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain(linuxEn["linux.full"]);
+  });
+
+  it("lists another PC's bots under the line while the space is off", async () => {
+    const { port } = space(status({ state: "full", more: 1 }));
+    drawn(port, [far]);
+    expect(await screen.findByText(linuxEn["linux.full"])).toBeDefined();
+    expect(screen.getByText("mira")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "New bot" })).toBeNull();
+  });
+
+  it("stands the line alone where no other PC has a bot", async () => {
+    const { port } = space(status({ state: "full", more: 1 }));
+    drawn(port, []);
+    expect(await screen.findByText(linuxEn["linux.full"])).toBeDefined();
+    expect(screen.queryByRole("table")).toBeNull();
   });
 });

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/pcdisk"
 	"github.com/garamsh/garam/bot/internal/pcmemory"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -194,7 +195,59 @@ func limitsOf(ctx context.Context, within time.Duration, unit, cgroups string, s
 // serveRoom serves the wait for room of the Bots at path until ctx ends
 // (garam ADR-0469 decision 8).
 func (l *pcLimits) serveRoom(ctx context.Context, path string) error {
-	return hostworkspace.NewRoom(l.current, hostworkspace.RoomReadings{Used: l.used(ctx), Available: l.available}, l.log).Serve(ctx, path)
+	read := hostworkspace.RoomReadings{Used: l.used(ctx), Available: l.available, Refuses: diskRefuses(pcdisk.FromEnvironment())}
+
+	return hostworkspace.NewRoom(l.current, read, l.log).Serve(ctx, path)
+}
+
+// diskKept is the room the PC around a Linux of garam's own keeps free, below which no command starts (garam
+// ADR-0477 decision 35).
+const diskKept = 10 << 30
+
+// diskRefuses is why the disk of the PC around lets no command start. nil is a PC that runs its bots itself. A
+// disk that is not told refuses none: the PC stops the bots by itself before a write can fail.
+func diskRefuses(around pcdisk.Told) func() string {
+	if !around.Set() {
+		return nil
+	}
+
+	return func() string {
+		disk, err := around.Read()
+		if err != nil || disk.Free >= diskKept {
+			return ""
+		}
+
+		return "this computer's disk is low on room, and no command starts until the person frees some"
+	}
+}
+
+// diskLook is how often it is read whether the PC has the bots stopped.
+const diskLook = time.Second
+
+// followDisk holds every bot stopped while the PC around says that its disk is full, from its first read,
+// which is made before followDisk returns, until ctx ends. A disk that is not told changes nothing.
+func followDisk(ctx context.Context, around pcdisk.Told, look time.Duration, hold func(bool)) {
+	if !around.Set() {
+		return
+	}
+	read := func() {
+		if disk, err := around.Read(); err == nil {
+			hold(disk.Full)
+		}
+	}
+	read()
+	go func() {
+		ticker := time.NewTicker(look)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				read()
+			}
+		}
+	}()
 }
 
 // used reads what all Bots use: their slice's memory but for the files it

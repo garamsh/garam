@@ -143,7 +143,10 @@ func (f *fakes) poll(w http.ResponseWriter, r *http.Request) {
 			answer(w, map[string]any{
 				"cursor": fmt.Sprintf("%s-%d", t.ID, t.outs),
 				// A run's name is letters, digits and '-', as the connector takes it.
-				"turn": map[string]any{"id": t.ID, "sender": "tester", "contextId": conversation, "body": t.Body, "run": fmt.Sprintf("%s-%d", t.ID, t.outs)},
+				"turn": map[string]any{
+					"id": t.ID, "sender": "tester", "contextId": conversation, "body": t.Body,
+					"run": fmt.Sprintf("%s-%d", t.ID, t.outs),
+				},
 			})
 
 			return

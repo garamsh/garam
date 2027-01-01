@@ -38,15 +38,22 @@ var errNone = errorx.New(errorx.KindUnavailable, "opencode names no model that n
 // own is a line that names a model of opencode's makers.
 var own = regexp.MustCompile(`^opencode/[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
-// Models is the engine.KeylessModels of the opencode on PATH.
-type Models struct{}
+// Models is the engine.KeylessModels of the opencode a bot runs.
+type Models struct {
+	// Program answers that opencode's file, empty where there is none.
+	Program func() string
+}
 
 var _ engine.KeylessModels = Models{}
 
 // List implements engine.KeylessModels. opencode runs in an empty home
 // of its own, so it finds neither the person's login nor their settings,
 // as a bot's does not, and lists the models that need none.
-func (Models) List(ctx context.Context) (ids []string, err error) {
+func (m Models) List(ctx context.Context) (ids []string, err error) {
+	program := m.Program()
+	if program == "" {
+		return nil, errNone
+	}
 	home, err := os.MkdirTemp("", "garam-opencode-")
 	if err != nil {
 		return nil, errorx.Wrap(err, "make opencode a home")
@@ -54,7 +61,7 @@ func (Models) List(ctx context.Context) (ids []string, err error) {
 	defer func() { err = errors.Join(err, os.RemoveAll(home)) }()
 	var refused error
 	for _, question := range questions {
-		out, err := ask(ctx, home, question)
+		out, err := ask(ctx, program, home, question)
 		if err != nil {
 			refused = errors.Join(refused, errorx.Wrap(err, "opencode "+strings.Join(question, " ")))
 			continue
@@ -71,8 +78,8 @@ func (Models) List(ctx context.Context) (ids []string, err error) {
 	return nil, errors.Join(errNone, refused)
 }
 
-func ask(ctx context.Context, home string, question []string) (string, error) {
-	cmd := exec.CommandContext(ctx, "opencode", question...) //nolint:gosec // the questions are this package's
+func ask(ctx context.Context, program, home string, question []string) (string, error) {
+	cmd := exec.CommandContext(ctx, program, question...) //nolint:gosec // the caller names the program, and the questions are this package's
 	cmd.Dir = home
 	cmd.Env = []string{"HOME=" + home}
 	for _, name := range passed {

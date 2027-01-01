@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../cowork/page_blocks.dart';
-import '../design/back_arrow.dart';
 import '../design/measures.dart';
 import '../design/theme.dart';
 import '../l10n/app_localizations.dart';
-import '../tasks/task_list_screen.dart';
 import 'inbox_port.dart';
+import 'org_heading.dart';
 
 /// A mail an organization sent to every member: read, with no reply. Its
 /// words are its sender's, and a link in them opens only when pressed.
@@ -35,7 +34,12 @@ class MailScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _heading(context),
+            OrgHeading(
+              orgName: orgName,
+              at: at,
+              now: now,
+              second: Words.of(context).mailEveryone,
+            ),
             Expanded(
               child: ListView(
                 padding: EdgeInsets.fromLTRB(
@@ -69,85 +73,6 @@ class MailScreen extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _heading(BuildContext context) {
-    final words = Words.of(context);
-    final palette = paletteOf(context);
-    final muted = palette.mutedForeground;
-    final scaler = MediaQuery.textScalerOf(context)
-        .clamp(maxScaleFactor: ChatHeaderMeasures.maxTextScale);
-    return Container(
-      constraints: const BoxConstraints(
-        minHeight: ChatHeaderMeasures.minHeight,
-      ),
-      padding: const EdgeInsets.only(
-        left: ChatHeaderMeasures.start,
-        right: ChatHeaderMeasures.end,
-      ),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: palette.border)),
-      ),
-      child: Row(
-        children: [
-          const BackArrow(),
-          ExcludeSemantics(
-            child: Container(
-              width: OrgMailMeasures.mark,
-              height: OrgMailMeasures.mark,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: palette.brand,
-                borderRadius: BorderRadius.circular(OrgMailMeasures.markRadius),
-              ),
-              child: Text(
-                orgName.characters.take(1).toString(),
-                textScaler: TextScaler.noScaling,
-                style: OrgMailMeasures.markLetter.style(
-                  palette.brandForeground,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: ChatHeaderMeasures.faceGap),
-          Expanded(
-            child: MergeSemantics(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text.rich(
-                    TextSpan(
-                      text: orgName,
-                      children: [
-                        const WidgetSpan(
-                          child: SizedBox(width: QuestionMeasures.timeGap),
-                        ),
-                        TextSpan(
-                          text: taskTime(at, now(), words),
-                          style: QuestionMeasures.time.style(muted),
-                        ),
-                      ],
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textScaler: scaler,
-                    style: ChatHeaderMeasures.name.style(palette.foreground),
-                  ),
-                  Text(
-                    words.mailEveryone,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textScaler: scaler,
-                    style: ChatHeaderMeasures.second.style(muted),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

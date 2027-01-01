@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import type { CoworkNode, CoworkSpace } from "../core/coworkCore";
 import { useFormat, useLanguage, useT } from "../i18n";
 import { message } from "../lib/message";
+import { Markdown } from "../components/Markdown";
 import { PagePicker } from "../cowork/PagePicker";
 
 // A page of an organization, as a task links one.
@@ -62,6 +63,7 @@ export function useTaskPagesEnv(
         day(new Date(due.length === 10 ? `${due}T00:00:00` : due)),
       language: spoken,
       why: (error: unknown) => message(error, t),
+      words: (text: string) => <Markdown text={text} mentions />,
       openLink: (link: string) => {
         const page = PAGE.exec(link);
         if (page) openPage?.(page[1]!, page[2]!);

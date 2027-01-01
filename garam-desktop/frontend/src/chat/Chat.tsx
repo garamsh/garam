@@ -65,6 +65,7 @@ import { ChatProblems } from "./ChatProblems";
 export type ChatCore = HubCore &
   Pick<
     Core,
+    | "restart"
     | "listBots"
     | "readBot"
     | "engines"
@@ -463,6 +464,13 @@ export function Chat({
                   listing.data?.bots?.find((each) => each.name === open.id)
                     ?.available,
                 )
+          }
+          restart={
+            !placed &&
+            listing.data?.bots?.find((each) => each.name === open.id)?.available
+              ?.reason === "AdapterUnavailable"
+              ? () => core.restart(open.id)
+              : undefined
           }
           draft={draft}
           setDraft={setDraft}

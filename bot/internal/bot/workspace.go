@@ -154,7 +154,7 @@ func NewWorkspace(cfg WorkspaceConfig) (*Workspace, error) {
 		trust: placeTrust{file: cfg.TrustFile}, reacquire: make(chan struct{}, 1),
 		rewrite: make(chan struct{}, 1),
 		status:  WorkspaceStatus{Attachment: cfg.Attachment},
-		way:     way{turn: make(chan struct{}, 1), changed: make(chan struct{}, 1)},
+		way:     way{turn: make(chan struct{}, 1), changed: make(chan struct{}, 1), refused: make(chan struct{})},
 	}
 	return w, nil
 }

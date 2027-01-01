@@ -323,3 +323,22 @@ func TestController_IssuesByTheOneOpenWayAndKeepsItOpenNoLonger(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, g.statusOf(t, token), "it ends with its way")
 	refused("the way ended")
 }
+
+func TestController_EndsTheWaysOfARunAndNoOther(t *testing.T) {
+	g := newControllerRig(t)
+	of := func(way, run string) string {
+		token, _, err := g.mode.IssueOf(t.Context(), g.sink.bot, "hub", way, run)
+		require.NoError(t, err)
+		return token
+	}
+	one, again, two := of("one", "run-1"), of("again", "run-1"), of("two", "run-2")
+
+	assert.False(t, g.mode.EndRun("uid-other", "run-1"), "another bot has no such run")
+	assert.False(t, g.mode.EndRun(g.sink.bot.UID, "run-3"))
+	assert.True(t, g.mode.EndRun(g.sink.bot.UID, "run-1"))
+	assert.False(t, g.mode.EndRun(g.sink.bot.UID, "run-1"), "it has ended")
+
+	assert.Equal(t, http.StatusUnauthorized, g.statusOf(t, one))
+	assert.Equal(t, http.StatusUnauthorized, g.statusOf(t, again))
+	assert.Equal(t, http.StatusOK, g.statusOf(t, two))
+}

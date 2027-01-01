@@ -70,7 +70,16 @@ class DeletionRefused implements Exception {
 }
 
 /// The page of an organization where it is dealt with, on the web.
-enum OrganizationPage { members, settings }
+enum OrganizationPage {
+  members(['members']),
+  settings(['settings']),
+  companyData(['settings', 'data']);
+
+  const OrganizationPage(this.path);
+
+  /// Where it is, below the organization's own address.
+  final List<String> path;
+}
 
 /// Deleting the account of the person signed in (ADR-0461 of
 /// garam-server).

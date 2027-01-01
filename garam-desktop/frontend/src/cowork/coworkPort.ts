@@ -231,7 +231,7 @@ export function coworkPort(
         .sort(startsFirst(query));
     },
     findPeople: async (query) =>
-      (await call(cowork.people()))
+      (await call(cowork.taskPeople()))
         .filter((one) => has(one.name, query))
         .map((one) => ({ id: one.id, name: one.name }))
         .sort(startsFirst(query)),

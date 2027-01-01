@@ -251,6 +251,12 @@ void main() {
           {'grn': 'b', 'name': '로아', 'state': 'active'},
           {'grn': 'c', 'name': '꺼짐', 'state': 'revoked'},
         ],
+      })
+      ..answer('GET /v1/orgs/seum/chat/bots', {
+        'bots': [
+          {'grn': 'd', 'name': '노바'},
+          {'grn': 'b', 'name': '로아'},
+        ],
       });
     Map<String, Object?> org(String slug, String name) => {
       'grn': 'grn:root/iam/organization/$slug',
@@ -277,8 +283,14 @@ void main() {
     final choices = await tasks.choices('seum');
     expect(
       [for (final who in choices.assignees) (who.ref, who.me)],
-      [(_me, true), ('b', false)],
+      [(_me, true), ('b', false), ('d', false)],
     );
     expect(choices.documents, isEmpty);
+
+    api.on.remove('GET /v1/orgs/seum/chat/bots');
+    expect(
+      [for (final who in (await tasks.choices('seum')).assignees) who.ref],
+      [_me, 'b'],
+    );
   });
 }

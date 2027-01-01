@@ -303,6 +303,12 @@ abstract final class OrgMailMeasures {
   static const body = TextSpec(size: 16, height: 1.65);
 }
 
+abstract final class CompanyMeasures {
+  static const double between = 18;
+  static const said = TextSpec(size: 16, weight: 600, height: 1.5);
+  static const who = TextSpec(size: 14, height: 1.5);
+}
+
 abstract final class SendMeasures {
   static const double side = 20;
   static const double top = 4;

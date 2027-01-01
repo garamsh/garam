@@ -514,7 +514,7 @@ func TestCall_PassesOnAFailedAnswerAndNoStructureButAnObject(t *testing.T) {
 	answer := s.Call(t.Context(), call("github__search", `{}`))
 	assert.Equal(t, bottool.Answer{
 		Text:   "the repository is archived\nIt is not known whether it was done: look before you try again.",
-		Failed: true,
+		Failed: true, Unknown: true,
 	}, answer)
 
 	servers.answer = connectors.Answer{Text: "[1,2]", Structured: json.RawMessage(`[1,2]`)}

@@ -81,6 +81,9 @@ export const en = {
   "aiAccounts.signInFailed": "Could not sign in",
   "aiAccounts.signInUnsupported": "This sign-in cannot be used now",
   "aiAccounts.needed": "{engine} needs a sign-in",
+  "help.menu": "Help",
+  "help.get": "Get help",
+  "help.keywords": "help contact",
   "aiAccounts.old": "Claude Code needs an update",
   "aiAccounts.oldHow":
     "Run claude update in a terminal, and the bot goes on with its answer.",
@@ -141,6 +144,9 @@ export const en = {
   "transcript.woke": "Started on seeing {what} from {names}",
   "transcript.woke.stopped":
     "Not started, as what starts by itself is stopped: {what} from {names}",
+  "transcript.woke.unnamed": "Started on seeing {what}",
+  "transcript.woke.stopped.unnamed":
+    "Not started, as what starts by itself is stopped: {what}",
   "transcript.woke.wait": "Started as its wait ended",
   "transcript.woke.andWait": "{seen}, and as its wait ended",
   "transcript.woke.meeting": "Started as the meeting {title} began",
@@ -169,8 +175,16 @@ export const en = {
   "transcript.keyNotUsable": "Waiting: this bot can’t use its key now",
   "transcript.noKey": "Waiting: this bot has no key yet",
   "transcript.noModelOrKey":
-    "Waiting: this bot runs on a model key alone. Choose its model and give it that model’s key",
+    "Waiting: this bot runs on a model key alone. Give it a model key, or choose a free model",
   "transcript.engineUnanswered": "The AI is not answering. Checking again",
+  "transcript.organizationUnreached":
+    "Waiting: this bot works for an organization, and garam.sh can’t be reached",
+  "transcript.organizationSignedOut":
+    "Waiting: this bot works for an organization. Sign in to garam.sh",
+  "transcript.organizationRefused":
+    "Not started: the organization doesn’t allow this bot to work now",
+  "transcript.organizationStopped":
+    "Not started: the organization stopped this work",
   "transcript.restarted": "Started again",
   "transcript.stoppedForMemory": "A command was stopped for memory",
   "transcript.outOfMemory": "Stopped for memory",

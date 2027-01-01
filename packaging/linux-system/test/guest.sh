@@ -125,6 +125,50 @@ for unit in garam-bot-daemon.service garam-bot-runner@test.service; do
 		fail "$unit may take $limit to stop, and its manager $manager: $(systemctl show -p DropInPaths --value user@1000.service)"
 done
 say 'the bridge and the units are as the system says'
+
+# The gateway is the account's manager's, from the image, and its control socket, at the folder the
+# bridge and the daemon name, answers. It starts again however it ends.
+gateway=/run/garam-egress
+patience=90
+test ! -e $test_disk/boot-only || patience=600
+egress() { as_garam systemctl --user show -p "$1" --value garam-egress.service; }
+answers() {
+	tries=0
+	until curl -s -f -o /dev/null --max-time 2 --unix-socket $gateway/sock/control http://sluice/v1/health; do
+		tries=$((tries + 1))
+		if [ "$tries" -ge "$patience" ]; then
+			journalctl -b --no-pager -n 40 _SYSTEMD_USER_UNIT=garam-egress.service
+			fail "the egress gateway $1"
+		fi
+		sleep 1
+	done
+}
+answers 'does not answer'
+for folder in $gateway $gateway/sock; do
+	test "$(stat -c '%U %a' "$folder")" = 'garam 700' || fail "$folder is open to others"
+done
+pid=$(egress MainPID)
+test "$(readlink "/proc/$pid/exe")" = $programs/sluice || fail 'the gateway is not that of the image'
+# The manager holds the loaded unit to what no later line has loosened.
+test "$(egress NoNewPrivileges)" = yes || fail 'the gateway may gain privileges'
+families=$(egress RestrictAddressFamilies | tr ' ' '\n' | sort | tr '\n' ' ')
+test "$families" = 'AF_INET AF_INET6 AF_NETLINK AF_UNIX ' || fail "the gateway's address families: $families"
+calls=" $(egress SystemCallFilter) "
+case $calls in *' read '*) ;; *) fail "the gateway's system calls are not a list of those allowed: $calls" ;; esac
+for call in mount io_uring_setup io_uring_enter io_uring_register; do
+	case $calls in *" $call "*) fail "the gateway may call $call" ;; esac
+done
+tr '\0' '\n' <"/proc/$daemon/cmdline" | grep -qx -- "--egress-gateway-dir=$gateway" ||
+	fail 'the daemon does not name the folder of the gateway'
+kill -9 "$pid"
+tries=0
+until test "$(egress MainPID)" != "$pid" && test "$(egress MainPID)" != 0; do
+	tries=$((tries + 1))
+	test "$tries" -lt "$patience" || fail 'the egress gateway is not started again'
+	sleep 1
+done
+answers 'does not answer once started again'
+say 'the egress gateway runs, and is started again'
 # What follows is timed, and tries the daemon's sandbox, which is not of the architecture: the system
 # booted on KVM holds it to that.
 if [ -e $test_disk/boot-only ]; then
@@ -222,5 +266,33 @@ if [ "$code" != 0 ] || [ "$passed" = 0 ]; then
 	cat $report
 	fail 'the tests of the host sandbox'
 fi
+# With the gateway killed and stopped, what it served for a Bot is reached no other way. The test
+# gives the running gateway a table first, and leaves the unit stopped.
+stopped=/tmp/garam-stopped-gateway
+as_garam env GARAM_BOT_STOPPED_GATEWAY=$gateway "$test_disk/hostworkspace.test" \
+	-test.run='^TestEgressProxy_GoesNoOtherWayWhileTheSystemsGatewayIsStopped$' -test.v >$stopped 2>&1
+code=$?
+if [ "$code" != 0 ] || ! grep -q '^--- PASS:' $stopped; then
+	cat $stopped
+	fail 'a bot goes out past a stopped egress gateway'
+fi
+as_garam systemctl --user start garam-egress.service || fail 'the egress gateway is not started'
+say 'with the egress gateway killed and stopped, what it served is not reached'
+
+# With no app for two minutes the bridge has the gateway start again, which holds nothing then. None
+# is there in this test, so the bridge ends it two minutes after it started.
+pid=$(egress MainPID)
+systemctl start garam-linux-bridge.service || fail 'the bridge does not start'
+tries=0
+until test "$(egress MainPID)" != "$pid" && test "$(egress MainPID)" != 0; do
+	tries=$((tries + 1))
+	test "$tries" -lt 180 || {
+		journalctl -b --no-pager -n 20 -u garam-linux-bridge.service
+		fail 'the bridge does not end the gateway that no app holds'
+	}
+	sleep 1
+done
+answers 'does not answer once the bridge ended it'
+say 'with no app, the bridge has the gateway start again'
 sh $test_disk/refusals.sh || fail 'what garam-data refuses'
 say PASS

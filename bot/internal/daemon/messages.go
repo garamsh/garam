@@ -75,6 +75,9 @@ func (s *service) GiveMessage(name, id string, given v1alpha1.NewMessage) (v1alp
 	if err == nil && given.SandboxOnly {
 		err = records.ForSandboxAlone(id)
 	}
+	if err == nil && given.ScreenConfirmed {
+		err = records.ConfirmsScreen(id)
+	}
 	if err == nil && given.Conversation != "" {
 		err = records.TurnOf(id, given.Conversation, given.Earlier)
 	}
@@ -559,6 +562,9 @@ func (s *service) sweepMessagesLocked() error {
 	}
 	for _, dir := range bots {
 		name := dir.Name()
+		if s.withheld[name] {
+			continue
+		}
 		records, err := s.recordsLocked(name)
 		if err != nil {
 			s.dropMessagesLocked(name)

@@ -72,13 +72,13 @@ type typedNames interface {
 // services are the connections the broker exchanges for itself
 // (ADR-0372) and are bound to every bot of the PC, the personal ones
 // too.
-func appsOf(platform registeredbot.Platform, registered registeredbot.Service, gateway followingGateway, bots localBots, names typedNames, services map[string]tokenbroker.Service, removed *PersonalRemovals) (*tokenbroker.Binder, *tokenbroker.Broker) {
+func appsOf(platform registeredbot.Platform, registered registeredbot.Service, gateway followingGateway, bots localBots, names typedNames, services map[string]tokenbroker.Service, removed *PersonalRemovals, inHand func(ctx context.Context, bot string) (context.Context, error)) (*tokenbroker.Binder, *tokenbroker.Broker) {
 	p, ok := platform.(appPlatform)
 	if !ok || gateway == nil {
 		return nil, nil
 	}
 	garam := brokerPlatform{account: p}
-	options := []tokenbroker.BinderOption{tokenbroker.WithServices(services)}
+	options := []tokenbroker.BinderOption{tokenbroker.WithServices(services), tokenbroker.WithRuns(inHand)}
 	config := tokenbroker.Config{Garam: garam, Services: services, Log: slog.Default().With("component", "token-broker")}
 	if identity, ok := platform.(botIdentity); ok && len(services) > 0 {
 		config.Delegation = delegation{account: identity}

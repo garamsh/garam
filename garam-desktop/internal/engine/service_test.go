@@ -31,6 +31,14 @@ func (f found) Missing(harness string) ([]string, bool) {
 	return missing, len(engineprograms.Of(harness)) > 0
 }
 
+// Advice says to install what is Elsewhere.
+func (f found) Advice(names []string) engine.Advice {
+	if f.Elsewhere(names) {
+		return engine.AdviceInstall
+	}
+	return engine.AdviceNone
+}
+
 // Elsewhere holds the programs named with a ~ in the person's folders.
 func (f found) Elsewhere(names []string) bool {
 	return slices.ContainsFunc(names, func(name string) bool { return f["~"+name] })

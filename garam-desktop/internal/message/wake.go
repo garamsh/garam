@@ -67,7 +67,7 @@ func (s *service) held(ctx context.Context, bot string) (*Entry, error) {
 	if err != nil {
 		return nil, err
 	}
-	var names, senders []string
+	var senders []string
 	var last time.Time
 	count := 0
 	for _, e := range letters {
@@ -82,22 +82,21 @@ func (s *service) held(ctx context.Context, bot string) (*Entry, error) {
 		if m.SentAt.After(last) {
 			last = m.SentAt
 		}
-		if slices.Contains(senders, e.Sender) {
-			continue
+		if !slices.Contains(senders, e.Sender) {
+			senders = append(senders, e.Sender)
 		}
-		p, err := s.participants.Resolve(ctx, e.Sender)
-		if err != nil {
-			return nil, err
-		}
-		senders, names = append(senders, e.Sender), append(names, OneLine(p.Name))
 	}
 	if count == 0 {
 		return nil, nil
 	}
+	names, err := s.namesOf(ctx, senders)
+	if err != nil {
+		return nil, err
+	}
 	return &Entry{Message: Message{
 		ID: heldLine + bot, Kind: KindChat, Sender: participant.OwnerID, Recipient: bot,
 		SentAt: last, State: StateSent, Wake: true,
-		Woke: &Woke{Messages: count, Names: names, Stopped: true},
+		Woke: &Woke{Messages: count, Names: s.shownNames(ctx, senders, names), Stopped: true},
 	}}, nil
 }
 
@@ -285,6 +284,22 @@ func (s *service) Happened(ctx context.Context, from, to, page string, o Origin)
 	return s.repository.AddTaskEvent(ctx, WakeEvent{Bot: to, Sender: from, Ref: page, Task: true, Origin: o})
 }
 
+// OwnerActed implements Service. What the owner did begins a chain of
+// its own.
+func (s *service) OwnerActed(ctx context.Context, to, page, act string, told bool) error {
+	return s.repository.AddOwnerEvent(ctx, WakeEvent{
+		Bot: to, Sender: participant.OwnerID, Ref: page, Task: true, Origin: Origin{Chain: act},
+	}, act, told)
+}
+
+// ActsSince implements Service.
+func (s *service) ActsSince(ctx context.Context) (time.Time, error) {
+	return s.repository.ActsSince(ctx)
+}
+
+// ownerActed says that e is what the owner did on a task.
+func (e WakeEvent) ownerActed() bool { return e.Task && e.Sender == participant.OwnerID }
+
 // Seen implements Service.
 func (s *service) Seen(ctx context.Context, bot, page string, upTo int64) error {
 	return s.repository.SeenTask(ctx, bot, page, upTo)
@@ -397,7 +412,8 @@ func (s *service) wakeBot(
 				return err
 			}
 		}
-		if made >= WakesPerHour || pair >= PairWakesPerHour {
+		// Neither limit holds what the owner did (ADR-0504).
+		if !e.ownerActed() && (made >= WakesPerHour || pair >= PairWakesPerHour) {
 			limited = true
 			continue
 		}
@@ -521,7 +537,7 @@ func (s *service) mayWake(ctx context.Context, e WakeEvent, stands isolationAnsw
 	}
 	// A wait is the bot's own, and every other event one of a sender's.
 	ids, waking := []string{e.Bot}, s.wakesItself
-	if e.Due.IsZero() {
+	if e.Due.IsZero() && !e.ownerActed() {
 		waking = s.waking
 		if e.Sender == e.Bot {
 			return m, false, nil
@@ -595,7 +611,7 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 	var senders []string
 	var ids []int64
 	var ended []string
-	tasks := 0
+	tasks, owners := 0, 0
 	for _, a := range named {
 		marks |= a.message.Marks
 		ids = append(ids, a.event.ID)
@@ -605,6 +621,9 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 		case a.event.Task:
 			tasks++
 		}
+		if a.event.ownerActed() {
+			owners++
+		}
 		if a.event.Due.IsZero() && !slices.Contains(senders, a.event.Sender) {
 			senders = append(senders, a.event.Sender)
 		}
@@ -612,26 +631,60 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 			deepest = a.message
 		}
 	}
-	names := make([]string, len(senders))
-	for i, id := range senders {
-		p, err := s.participants.Resolve(ctx, id)
-		if err != nil {
-			return err
-		}
-		names[i] = OneLine(p.Name)
+	names, err := s.namesOf(ctx, senders)
+	if err != nil {
+		return err
 	}
 	messages := len(named) - tasks - len(ended)
 	m := s.message(KindChat, participant.OwnerID, bot, wakeLine(messages, tasks, names, ended), "")
 	m.Chain, m.Depth = deepest.Chain, deepest.Depth
 	// What the owner pressed has a turn to itself, and is their start.
 	m.ByItself, m.Wake, m.Marks = !named[0].event.Pressed, true, marks
-	m.Woke = &Woke{Messages: messages, Tasks: tasks, Waits: len(ended), Names: names}
+	m.Woke = &Woke{Messages: messages, Tasks: tasks, Waits: len(ended), Names: s.shownNames(ctx, senders, names)}
 	// The hour's limit counts the senders a wake names, and a wake of
-	// waits alone names the bot.
-	if len(senders) == 0 {
-		senders = []string{bot}
+	// waits alone names the bot. The owner is not counted, so a wake of
+	// what they did alone is none of the hour's.
+	counted := slices.DeleteFunc(slices.Clone(senders), func(id string) bool { return id == participant.OwnerID })
+	if len(counted) == 0 && owners < len(named) {
+		counted = []string{bot}
 	}
+	senders = counted
 	return s.repository.AddWake(ctx, m, ids, senders)
+}
+
+// namesOf are the names of senders as a wake's line tells them to a
+// bot.
+func (s *service) namesOf(ctx context.Context, senders []string) ([]string, error) {
+	names := make([]string, len(senders))
+	for i, id := range senders {
+		p, err := s.participants.Resolve(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		names[i] = OneLine(p.Name)
+	}
+	return names, nil
+}
+
+// shownNames are names, those of senders, as the app says them to the
+// owner: the owner under the name they are signed in by, never this
+// PC's account. Where they have none the line names nobody, since naming
+// the others alone would give them what the owner did.
+func (s *service) shownNames(ctx context.Context, senders, names []string) []string {
+	i := slices.Index(senders, participant.OwnerID)
+	if i < 0 {
+		return names
+	}
+	own := ""
+	if s.ownerName != nil {
+		own = OneLine(s.ownerName(ctx))
+	}
+	if own == "" {
+		return []string{}
+	}
+	shown := slices.Clone(names)
+	shown[i] = own
+	return shown
 }
 
 // wakeLine is all a wake says: how many messages and task changes came

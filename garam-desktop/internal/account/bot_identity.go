@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/garamsh/garam/garam-desktop/internal/botrun"
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 	"github.com/garamsh/garam/lib/session"
@@ -23,11 +24,13 @@ type BotToken struct {
 	ExpiresIn   time.Duration
 }
 
-// ExchangeRefusal is garam's refusal of an exchange: its HTTP status
-// and OAuth error alone, never what garam said.
+// ExchangeRefusal is garam's refusal of an exchange: its HTTP status,
+// OAuth error and reason alone, never what garam said.
 type ExchangeRefusal struct {
 	Status int
 	Code   string
+	// Reason is garam's own word for which refusal it was, empty for none.
+	Reason string
 }
 
 func (r *ExchangeRefusal) Error() string { return "garam refused the bot's token exchange" }
@@ -36,11 +39,12 @@ func (r *ExchangeRefusal) Error() string { return "garam refused the bot's token
 // bot, a GRN, bound to proofJWK: the session's key signs the bot's
 // assertion, which carries that key (garam-server ADR-0372). A session
 // signed out, or bound to no key, is unauthenticated. A refusal garam
-// answered is an *ExchangeRefusal.
+// answered is an *ExchangeRefusal. The token names the run that ctx
+// names (botrun.Of).
 func (p RegisteredBots) ExchangeForBot(ctx context.Context, bot string, proofJWK json.RawMessage, audience string, scope []string) (BotToken, error) {
-	token, err := p.Client.session.ExchangeForBot(ctx, bot, proofJWK, audience, scope)
+	token, err := p.Client.session.ExchangeForBot(ctx, bot, botrun.Of(ctx), proofJWK, audience, scope)
 	if refused, ok := errors.AsType[*session.ExchangeRefusal](err); ok {
-		return BotToken{}, &ExchangeRefusal{Status: refused.Status, Code: refused.Code}
+		return BotToken{}, &ExchangeRefusal{Status: refused.Status, Code: refused.Code, Reason: refused.Reason}
 	}
 	if err != nil {
 		return BotToken{}, err

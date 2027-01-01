@@ -3,11 +3,13 @@ package lookpath_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/engine"
 	"github.com/garamsh/garam/garam-desktop/internal/engine/lookpath"
 )
 
@@ -55,4 +57,26 @@ func TestFinder_FindsTheClaudeItsInstallerLinks(t *testing.T) {
 
 	assert.True(t, named)
 	assert.Empty(t, missing)
+}
+
+// opencode's installer's place is advised where a bot would take the
+// program from it, and what is there and refused is to be installed again.
+func TestFinder_AdvisesOnOpencodesInstallersPlace(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("a bot's sandbox runs on Linux alone")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	elsewhere := t.TempDir()
+	t.Setenv("PATH", elsewhere)
+	f, names := lookpath.Finder{}, []string{"opencode"}
+	assert.Equal(t, engine.AdviceNone, f.Advice(names), "no opencode at all")
+	require.NoError(t, os.WriteFile(filepath.Join(elsewhere, "opencode"), []byte("#!/bin/sh\n"), 0o700))
+	assert.Equal(t, engine.AdviceInstall, f.Advice(names))
+
+	own := filepath.Join(home, ".opencode", "bin", "opencode")
+	require.NoError(t, os.MkdirAll(filepath.Dir(own), 0o700))
+	require.NoError(t, os.WriteFile(own, []byte("#!/bin/sh\n"), 0o700))
+	assert.Equal(t, engine.AdviceReinstall, f.Advice(names), "a script at the place")
+	assert.Equal(t, engine.AdviceNone, f.Advice([]string{"codex"}))
 }

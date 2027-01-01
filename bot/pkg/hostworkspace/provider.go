@@ -80,6 +80,10 @@ type Config struct {
 	// workspace is given the file read-only and does not start without it, and ClaudeCommand is not
 	// read (garam ADR-0502).
 	Fetched func(program string) string
+	// OpencodeCommand is where the person's own opencode is on the host, such as
+	// ~/.opencode/bin/opencode, which an opencode workspace is given where the system's paths hold none it
+	// sees (bot ADR 0157). Empty gives none.
+	OpencodeCommand string
 	// PublicNetwork lets a workspace whose spec has no egress rule reach public addresses through the
 	// proxy, and nothing private, link-local or of the host (NET-1). Off, such a workspace sends
 	// nothing out.
@@ -280,6 +284,9 @@ func New(cfg Config) (*Provider, error) {
 		shown = append(shown, p)
 	}
 	cfg.ReadOnly = shown
+	if cfg.OpencodeCommand != "" && (!filepath.IsAbs(cfg.OpencodeCommand) || filepath.Clean(cfg.OpencodeCommand) != cfg.OpencodeCommand) {
+		return nil, fmt.Errorf("hostworkspace: the opencode command %q is not a clean absolute path", cfg.OpencodeCommand)
+	}
 	if cfg.ClaudeCommand != "" && (!filepath.IsAbs(cfg.ClaudeCommand) || filepath.Clean(cfg.ClaudeCommand) != cfg.ClaudeCommand) {
 		return nil, fmt.Errorf("hostworkspace: the claude command %q is not a clean absolute path", cfg.ClaudeCommand)
 	}
@@ -511,15 +518,16 @@ func (c Config) settings() string {
 	}
 
 	return digest(struct {
-		ReadOnly      []string
-		Env           map[string]string
-		ClaudeCommand string
-		PublicNetwork bool
-		EgressGateway string
-		LoginDir      string
-		Logins        string
-		Engines       map[string]string
-		PersonHome    string
-		Fetched       bool
-	}{c.ReadOnly, c.Env, c.ClaudeCommand, c.PublicNetwork, c.EgressGateway, c.LoginDir, c.Logins, logins, c.PersonHome, c.Fetched != nil})
+		ReadOnly        []string
+		Env             map[string]string
+		ClaudeCommand   string
+		OpencodeCommand string
+		PublicNetwork   bool
+		EgressGateway   string
+		LoginDir        string
+		Logins          string
+		Engines         map[string]string
+		PersonHome      string
+		Fetched         bool
+	}{c.ReadOnly, c.Env, c.ClaudeCommand, c.OpencodeCommand, c.PublicNetwork, c.EgressGateway, c.LoginDir, c.Logins, logins, c.PersonHome, c.Fetched != nil})
 }

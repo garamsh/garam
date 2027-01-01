@@ -1242,7 +1242,13 @@ paths:
         `invalid_grant` with the `reason` `bot.run_over`, and no token without
         the claim is given in its place. An assertion without it is answered a
         token without it, until the session began a run; from then on one of a
-        bot of an organization is `invalid_grant` with `bot.no_run`. For an
+        bot of an organization is `invalid_grant` with `bot.no_run`. One for
+        garam's own `audience` with the `scope` `iam:message.send` alone is
+        still answered, for what the hub asks while the bot is at no work:
+        it opens `reportRegisteredBotPresence`, `listRegisteredBotMail`,
+        `takeRegisteredBotMail`, `recordRegisteredBotAccess` and, for an
+        answer carried after its run ended, `replyRegisteredBotMail`, and
+        every other route refuses it with 403 `bot.no_run`. For an
         `audience` whose service is not registered as sending the run, a run
         of the kind `given`, `automation` or `wait` is `invalid_target`. An
         assertion with `bot_run` and a request with `errand` is
@@ -34388,6 +34394,15 @@ components:
           description: >-
             The identifier of the card this message answers, where it was
             made by `answerChatCard`.
+        automation:
+          type: string
+          format: uuid
+          description: >-
+            Of a message that garam wrote for an automation as it came due,
+            the automation: `sender` made it, `body` is its instruction, and
+            nobody typed it then. A screen shows one line that an automation
+            began it, with the instruction behind it (ADR-0474 decision 7).
+            Absent on any other message. The automation may be gone since.
         failure:
           $ref: '#/components/schemas/ChatFailure'
     ChatFailure:
@@ -38911,15 +38926,17 @@ components:
               x-enum-varnames: [BotWorkGiveEveryone, BotWorkGiveChosen]
             people:
               type: array
-              maxItems: 100
-              description: The GRNs of members. With `chosen`, at least one here or in `teams`.
+              maxItems: 40
+              description: >-
+                The GRNs of members. With `chosen`, at least one here or in
+                `teams`, and at most 40 of the two together.
               items:
                 type: string
                 maxLength: 512
             teams:
               type: array
-              maxItems: 100
-              description: The GRNs of teams.
+              maxItems: 40
+              description: The GRNs of teams. Counted with `people` towards 40.
               items:
                 type: string
                 maxLength: 512

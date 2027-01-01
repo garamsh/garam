@@ -2,7 +2,6 @@ package daemon
 
 import (
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -34,7 +33,7 @@ type AccessBot struct {
 	// as the declaration stands now, narrowed as the desktop narrowed it.
 	ScreenTargets []declaration.ScreenTarget
 	// Forbidden names the connectors whose tool calls an organization's decision forbids the Bot, as
-	// its declaration's ForbidAnnotation lists them.
+	// its declaration's ForbidAnnotation lists them, and that of the Bot it works for.
 	Forbidden []string
 	// Task is the identifier of the task the Bot has in hand, and empty where it has none.
 	Task string
@@ -55,6 +54,8 @@ type AccessBot struct {
 	SandboxRequired bool
 	// Confined is the Bot's spec.agent.confined (interface 1's CONF-1).
 	Confined bool
+	// Worker is set where the Bot works for another as a worker (interface 1's WORK-1).
+	Worker bool
 	// WorkspaceStart is when someone answerable for the Bot last asked that a workspace its place
 	// stopped on its own run again, and zero where nobody did (interface 1 START-1).
 	WorkspaceStart time.Time
@@ -62,6 +63,9 @@ type AccessBot struct {
 	Unisolated bool
 	// IsolationRefused is set for a Bot that does not work until its owner turns its isolation on.
 	IsolationRefused bool
+	// ScreenConfirmed is set where the task in hand is of a message that confirms the screen's use
+	// (MSG-19).
+	ScreenConfirmed bool
 }
 
 func (b AccessBot) attachment(name string) (declaration.WorkspaceAttachment, bool) {
@@ -105,13 +109,10 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 		Egress:      len(bot.Spec.Permissions.Egress) > 0, AuthKind: s.authKindLocked(bot),
 		Subscription: bot.Spec.Agent.Auth == declaration.AuthSubscription, APIKey: bot.Spec.Agent.Auth == declaration.AuthAPIKey,
 		SandboxRequired: sandboxRequired(bot), Confined: bot.Spec.Agent.Confined, Unisolated: unisolated, IsolationRefused: s.refusedLocked(bot),
+		Worker:      bot.Spec.WorksFor != nil && bot.Spec.WorksFor.As == declaration.WorksAsWorker,
 		EgressHosts: slices.Compact(slices.Sorted(slices.Values(egressHosts(bot.Spec.Permissions.Egress)))),
 	}
-	for _, c := range strings.Split(bot.Annotations[ForbidAnnotation], ",") {
-		if c = strings.TrimSpace(c); c != "" {
-			answer.Forbidden = append(answer.Forbidden, c)
-		}
-	}
+	answer.Forbidden = s.forbiddenLocked(bot)
 	if a := s.activity[name]; a.busy() {
 		answer.Task, answer.Message = a.currentID, a.message()
 	}
@@ -124,6 +125,7 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 			answer.ScreenTargets = append(answer.ScreenTargets, t)
 		}
 	}
+	answer.ScreenConfirmed = len(answer.ScreenTargets) > 0 && s.screenConfirmedLocked(name, answer.Message)
 	for _, svc := range bot.Spec.Permissions.Services {
 		answer.Services = append(answer.Services, svc.Name)
 	}
@@ -155,4 +157,18 @@ func (s *service) KeepsWorkspace(name, uid string) bool {
 	_, held := s.objects[v1alpha1.KindBot+"/"+name]
 
 	return s.unread || held && s.botUIDs[name] == uid
+}
+
+// screenConfirmedLocked reports whether message is one of the Bot that confirms the screen's use and
+// is not done. A task with no message, and a record that cannot be read, confirm nothing. s.mu is held.
+func (s *service) screenConfirmedLocked(name, message string) bool {
+	if message == "" {
+		return false
+	}
+	records, err := s.recordsLocked(name)
+	if err != nil {
+		return false
+	}
+	record, err := records.Get(message)
+	return err == nil && record.ScreenConfirmed && record.Outcome == ""
 }

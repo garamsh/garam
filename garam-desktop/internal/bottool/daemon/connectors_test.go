@@ -359,6 +359,7 @@ func TestServer_PutsNoMoreToolsThanTheDaemonTakesAndSaysSo(t *testing.T) {
 	}
 
 	assert.ErrorContains(t, failure, "mira's tool list leaves out")
+	assert.ErrorContains(t, failure, `"github__t255"`, "and names them")
 	listed := h.listed(t, "mira")
 	assert.Len(t, listed, v1alpha1.MaxTools)
 	assert.Equal(t, bottool.SendChat, listed[0], "the hub's own tools are kept")

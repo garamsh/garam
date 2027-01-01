@@ -285,10 +285,7 @@ func (s *MessageService) opened(ctx context.Context, bot string, target botacces
 // named by its GRN, is chatted with on the platform, where the
 // organization decides whether the owner may (ADR-0303).
 func (s *MessageService) SendMessage(ctx context.Context, bot, body, repliedTo string) (message.Message, error) {
-	if org, ok := clusterBot(bot); ok {
-		return s.sendCluster(ctx, org, bot, body, repliedTo)
-	}
-	return s.send(ctx, message.Draft{Kind: message.KindChat, Recipient: bot, Body: body, RepliedTo: repliedTo})
+	return s.chat(ctx, message.Draft{Recipient: bot, Body: body, RepliedTo: repliedTo, Here: true})
 }
 
 // CheckTasks has the bot look at its tasks now, by instruction, the
@@ -334,15 +331,42 @@ func (s *MessageService) SendAgain(ctx context.Context, bot, id string) (message
 func (s *MessageService) SendMessageWithFiles(
 	ctx context.Context, bot, body, repliedTo string, files []message.Upload,
 ) (message.Message, error) {
-	if org, ok := clusterBot(bot); ok {
-		if len(files) > 0 {
+	return s.chat(ctx, message.Draft{Recipient: bot, Body: body, RepliedTo: repliedTo, Files: files, Here: true})
+}
+
+// chat keeps draft as the owner's chat to its recipient, a bot of this
+// PC or of a cluster, named as SendMessage names it.
+func (s *MessageService) chat(ctx context.Context, draft message.Draft) (message.Message, error) {
+	if org, ok := clusterBot(draft.Recipient); ok {
+		if len(draft.Files) > 0 {
 			return message.Message{}, ErrClusterBotFiles
 		}
-		return s.sendCluster(ctx, org, bot, body, repliedTo)
+		return s.sendCluster(ctx, org, draft.Recipient, draft.Body, draft.RepliedTo)
 	}
-	return s.send(ctx, message.Draft{
-		Kind: message.KindChat, Recipient: bot, Body: body, RepliedTo: repliedTo, Files: files,
-	})
+	draft.Kind = message.KindChat
+	return s.send(ctx, draft)
+}
+
+// PassedOn is s for the app's other screens that send the owner's chat
+// with words from somewhere else, a document's or a bot's memory: what
+// they send is the owner's and is not taken as given in the chat
+// (message.Draft.Here). It is a function so the page's bindings do not
+// carry it.
+func PassedOn(s *MessageService) PassedOnChats { return PassedOnChats{s} }
+
+// PassedOnChats is what PassedOn answers.
+type PassedOnChats struct{ service *MessageService }
+
+// SendMessage is MessageService's, of words passed on.
+func (p PassedOnChats) SendMessage(ctx context.Context, bot, body, repliedTo string) (message.Message, error) {
+	return p.service.chat(ctx, message.Draft{Recipient: bot, Body: body, RepliedTo: repliedTo})
+}
+
+// SendMessageWithFiles is MessageService's, of words passed on.
+func (p PassedOnChats) SendMessageWithFiles(
+	ctx context.Context, bot, body, repliedTo string, files []message.Upload,
+) (message.Message, error) {
+	return p.service.chat(ctx, message.Draft{Recipient: bot, Body: body, RepliedTo: repliedTo, Files: files})
 }
 
 // MessageFile answers the file at index of a message of the owner's

@@ -34,6 +34,8 @@ import (
 
 // hub is the app over the reference daemon, with the bot mira.
 type hub struct {
+	// signedIn is the nickname the owner is signed in under.
+	signedIn string
 	// stopped are the works told of as stopped.
 	stopped []string
 	// later is how far the clock has been moved on.
@@ -124,6 +126,8 @@ type hub struct {
 	begins bool
 	// giving is called as a task is about to be given.
 	giving func()
+	// runs is garam as the hub asks it of runs, and nil where none does.
+	runs message.Runs
 }
 
 func (h *hub) RunsUnattended(context.Context, string) (bool, error) { return h.onKey, nil }
@@ -225,6 +229,8 @@ func (h *hub) start(t *testing.T) {
 			return slices.ContainsFunc(askers, func(a message.Asker) bool { return a.Bot == asker }), err
 		}))
 	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, message.WithRegistrar(&h.applications),
+		message.WithRuns(h.runs),
+		message.WithOwnerName(func(context.Context) string { return h.signedIn }),
 		message.WithKeptHere(func(_ context.Context, bot string) (bool, error) { return h.keptHere == bot, h.keptUnknown }),
 		message.WithEngines(h),
 		message.WithIsolation(func(_ context.Context, bot string) (string, error) {

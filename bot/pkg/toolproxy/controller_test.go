@@ -358,3 +358,57 @@ func TestController_AnswersInitializeWithTheSinksInstructions(t *testing.T) {
 		})
 	}
 }
+
+// runSink is a memorySink that keeps the run of each list it is asked for.
+type runSink struct {
+	*memorySink
+	runs []string
+}
+
+func (s *runSink) ControllerTools(ctx context.Context, bot toolproxy.Bot, tool string) ([]daemon.Tool, error) {
+	run, _ := toolproxy.CallRun(ctx)
+	s.runs = append(s.runs, run)
+	return s.memorySink.ControllerTools(ctx, bot, tool)
+}
+
+func TestController_TellsTheSinkTheRunItListsTheToolsFor(t *testing.T) {
+	g := newControllerRig(t)
+	sink := &runSink{memorySink: g.sink}
+	mode, err := toolproxy.NewController(toolproxy.ControllerConfig{Sink: sink, SigningKey: newKey(t)})
+	require.NoError(t, err)
+	server := httptest.NewServer(mode.Surface())
+	t.Cleanup(server.Close)
+	g.server = server
+	token, _, err := mode.IssueOf(t.Context(), sink.bot, "hub", "way", "run-1")
+	require.NoError(t, err)
+	open, _, err := mode.Issue(t.Context(), sink.bot, "hub")
+	require.NoError(t, err)
+	sink.runs = nil
+
+	g.post(t, "hub", token)
+	g.post(t, "hub", open)
+
+	assert.Equal(t, []string{"run-1", ""}, sink.runs)
+}
+
+// A connected service writes its tools' schemas, and the MCP library panics at some of them.
+func TestController_ServesTheOthersWhereTheLibraryTakesNotOneToolsSchema(t *testing.T) {
+	g := newControllerRig(t)
+	g.sink.list = append([]daemon.Tool{
+		{Name: "odd", InputSchema: json.RawMessage(`{"type":"object","x-mcp-header":"X"}`)},
+		{Name: "listless", InputSchema: json.RawMessage(`{"type":"array"}`)},
+	}, g.sink.list...)
+	token, _, err := g.mode.Issue(t.Context(), g.sink.bot, "hub")
+	require.NoError(t, err)
+
+	session, err := g.connect(t, "hub", token)
+
+	require.NoError(t, err)
+	listed, err := session.ListTools(t.Context(), nil)
+	require.NoError(t, err)
+	names := make([]string, 0, len(listed.Tools))
+	for _, tool := range listed.Tools {
+		names = append(names, tool.Name)
+	}
+	assert.Equal(t, []string{"echo", "gone"}, names)
+}

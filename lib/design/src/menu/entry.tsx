@@ -1,6 +1,6 @@
 "use client";
 
-import type { LucideIcon } from "lucide-react";
+import { ArrowUpRightIcon, type LucideIcon } from "lucide-react";
 import type { KeyboardEvent, ReactNode } from "react";
 
 import { cn } from "../lib/class-names";
@@ -57,6 +57,7 @@ export function MenuEntry({
   label,
   current,
   page,
+  outward,
   onPick,
   ...to
 }: MenuPlace & {
@@ -65,6 +66,8 @@ export function MenuEntry({
   current?: boolean;
   // A page kept at hand, as tall as a row of the tree under it.
   page?: boolean;
+  // The row leads out of the app.
+  outward?: boolean;
   // Told of a press, before the row leads where it does.
   onPick?: () => void;
 }) {
@@ -90,6 +93,12 @@ export function MenuEntry({
           )}
         />
         <span className="truncate">{label}</span>
+        {outward && (
+          <ArrowUpRightIcon
+            aria-hidden
+            className="ml-auto size-3.5 shrink-0 text-muted-foreground"
+          />
+        )}
       </Place>
     </li>
   );

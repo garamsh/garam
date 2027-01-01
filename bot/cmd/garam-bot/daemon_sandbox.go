@@ -78,7 +78,8 @@ type sandboxConfig struct {
 	daemonUnitFile string
 	// claudeCommand is the person's own claude command, which a claude-code workspace runs where the
 	// system's paths hold none (ADR 0099 decision 1); empty, a workspace runs the system's alone.
-	claudeCommand string
+	claudeCommand   string
+	opencodeCommand string
 	// enginesDir is the folder the engines are fetched to and looked for in, empty where the PC's own
 	// are used (garam ADR-0502), and engines what fetches into it.
 	enginesDir string
@@ -334,6 +335,7 @@ func personsOwn(cfg daemonConfig, uid int) daemonConfig {
 		}
 	}
 	cfg.sandbox.claudeCommand = filepath.Join(home, engineprograms.ClaudeInstalled)
+	cfg.sandbox.opencodeCommand = filepath.Join(home, engineprograms.OpencodeInstalled)
 	cfg.sandbox.personHome = home
 	cfg.sandbox.personSession = personsSession(showEnvironment, os.LookupEnv)
 
@@ -374,40 +376,41 @@ func hostSandboxConfig(cfg daemonConfig, place string, network bool) hostworkspa
 	}
 
 	return hostworkspace.Config{
-		Fetched:        fetched,
-		Place:          place,
-		StateDir:       filepath.Join(cfg.options.StateDir, hostProvider),
-		RuntimeDir:     sb.runtimeDir,
-		Bwrap:          sb.bwrap,
-		HelperArgs:     []string{guestCommand},
-		RunnerArgs:     []string{runnerCommand},
-		StartRunner:    runnerStarter(sb.runnerUnit),
-		StaysOn:        func() bool { return staysOn(sb.daemonUnitFile) },
-		RunnersDir:     sb.runnersDir,
-		RunnerVersion:  version,
-		Before:         cfg.launched.runs,
-		Entrypoint:     []string{sb.entrypoint},
-		Engines:        hostEngines(cfg),
-		ReadOnly:       sb.readOnly,
-		Hidden:         hidden,
-		PublicNetwork:  network,
-		EgressGateway:  egressGatewayOf(cfg),
-		LoginDir:       cfg.userLoginDir,
-		ClaudeAccounts: cfg.claudeAccountsDir,
-		PersonHome:     sb.personHome,
-		PersonSession:  sb.personSession,
-		Logins:         cfg.loginsDir,
-		AccountOwner:   owner,
-		LoginStops:     loginStops,
-		ClaudeCommand:  sb.claudeCommand,
-		Unisolates:     unisolatesOf(cfg),
-		Limits:         ceilings,
-		Room:           sb.room,
-		Chosen:         sb.chosen,
-		LimitUnit:      limitUnit,
-		LimitsRequired: sb.limitsRequired,
-		Logger:         cfg.options.Logger,
-		Progress:       cfg.progress,
+		Fetched:         fetched,
+		Place:           place,
+		StateDir:        filepath.Join(cfg.options.StateDir, hostProvider),
+		RuntimeDir:      sb.runtimeDir,
+		Bwrap:           sb.bwrap,
+		HelperArgs:      []string{guestCommand},
+		RunnerArgs:      []string{runnerCommand},
+		StartRunner:     runnerStarter(sb.runnerUnit),
+		StaysOn:         func() bool { return staysOn(sb.daemonUnitFile) },
+		RunnersDir:      sb.runnersDir,
+		RunnerVersion:   version,
+		Before:          cfg.launched.runs,
+		Entrypoint:      []string{sb.entrypoint},
+		Engines:         hostEngines(cfg),
+		ReadOnly:        sb.readOnly,
+		Hidden:          hidden,
+		PublicNetwork:   network,
+		EgressGateway:   egressGatewayOf(cfg),
+		LoginDir:        cfg.userLoginDir,
+		ClaudeAccounts:  cfg.claudeAccountsDir,
+		PersonHome:      sb.personHome,
+		PersonSession:   sb.personSession,
+		Logins:          cfg.loginsDir,
+		AccountOwner:    owner,
+		LoginStops:      loginStops,
+		ClaudeCommand:   sb.claudeCommand,
+		OpencodeCommand: sb.opencodeCommand,
+		Unisolates:      unisolatesOf(cfg),
+		Limits:          ceilings,
+		Room:            sb.room,
+		Chosen:          sb.chosen,
+		LimitUnit:       limitUnit,
+		LimitsRequired:  sb.limitsRequired,
+		Logger:          cfg.options.Logger,
+		Progress:        cfg.progress,
 	}
 }
 

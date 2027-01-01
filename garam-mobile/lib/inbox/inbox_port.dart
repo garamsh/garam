@@ -37,6 +37,10 @@ enum InboxWhat {
   unknown,
 }
 
+/// What was done with an organization's data. garam may name more than
+/// this build knows, which are [other].
+enum CompanyChange { exportAsked, exportDownloaded, exportFailed, other }
+
 class InboxSender {
   const InboxSender(
     this.id,
@@ -83,6 +87,7 @@ class InboxRow {
     this.seat,
     this.mail,
     this.card,
+    this.company = CompanyChange.other,
   });
 
   final String id;
@@ -128,6 +133,9 @@ class InboxRow {
 
   /// The bot's chat card a row asks with.
   final String? card;
+
+  /// Of a row of [InboxWhat.company].
+  final CompanyChange company;
 
   /// Of a line the phone made for a seat.
   final SeatWait? seat;
@@ -195,4 +203,8 @@ abstract interface class InboxPort {
   Future<void> finish(List<String> ids);
 
   Future<void> markUnread(List<String> ids);
+
+  /// Whether the person owns the organization [org], a slug. No where it
+  /// cannot be read.
+  Future<bool> owns(String org);
 }

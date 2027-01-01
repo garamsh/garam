@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -12,7 +13,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 
 import { LanguageProvider } from "../i18n";
 import { NewBotCard } from "./NewBotCard";
-import { type Core, ListingState, LoginState } from "../core/place";
+import { Advice, type Core, ListingState, LoginState } from "../core/place";
 import { PlaceStateContext } from "../computer/PlaceState";
 import { chooseRole } from "../testing/chooseRole";
 import { stubCore } from "../testing/stubCore";
@@ -175,8 +176,8 @@ test("asks for the model of an opencode bot, which runs on a model key alone, be
   fireEvent.click(screen.getByRole("combobox", { name: "Model" }));
   expect(
     screen.getAllByRole("option").map((option) => option.textContent),
-  ).toEqual(["Claude Opus 5.5", "Claude Sonnet 5.5", "big-pickle", "one-free"]);
-  fireEvent.click(screen.getByRole("option", { name: /Opus 5.5/ }));
+  ).toEqual(["big-pickle", "one-free"]);
+  fireEvent.click(screen.getByRole("option", { name: /big-pickle/ }));
   fireEvent.click(create);
 
   await waitFor(() => expect(createBot).toHaveBeenCalledOnce());
@@ -184,7 +185,7 @@ test("asks for the model of an opencode bot, which runs on a model key alone, be
   await act(async () => {});
   expect(createBot.mock.calls[0]![0]).toMatchObject({
     harness: "opencode",
-    model: "anthropic/claude-opus-5-5",
+    model: "opencode/big-pickle",
   });
 });
 
@@ -193,6 +194,8 @@ test("makes an opencode bot on a free model, whose tasks run on none that needs 
   codexCard(
     stubCore({
       createBot,
+      secrets: async () => [workKey],
+      giveSecret: async () => {},
       engines: async () =>
         catalog
           .filter((each) => each.id === "opencode")
@@ -200,16 +203,20 @@ test("makes an opencode bot on a free model, whose tasks run on none that needs 
     }),
   );
   await screen.findByText(/opencode runs on a model key/);
+  fireEvent.change(await screen.findByRole("combobox", { name: "Model key" }), {
+    target: { value: "work" },
+  });
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Loa" } });
   fireEvent.change(screen.getByLabelText("Instructions"), {
     target: { value: "Plans my week" },
   });
   const choose = (field: string, model: RegExp) => {
     fireEvent.click(screen.getByRole("combobox", { name: field }));
-    const offered = screen
+    const list = within(screen.getByRole("listbox"));
+    const offered = list
       .getAllByRole("option")
       .map((option) => option.textContent);
-    fireEvent.click(screen.getByRole("option", { name: model }));
+    fireEvent.click(list.getByRole("option", { name: model }));
     return offered;
   };
   fireEvent.click(screen.getByRole("button", { name: /More/ }));
@@ -385,6 +392,57 @@ test("names the one engine a bot is made on, and says Claude Code is lacked", as
   expect(screen.queryByText(/npm install/)).toBeNull();
 });
 
+const opencodeInstall = "curl -fsSL https://opencode.ai/install | bash";
+
+test("says where opencode has to be where no bot can use the one on this PC", async () => {
+  codexCard(
+    stubCore({
+      engines: async () =>
+        holding("codex").map((each) =>
+          each.id === "opencode"
+            ? {
+                ...each,
+                missing: ["opencode"],
+                elsewhere: true,
+                advice: Advice.AdviceInstall,
+              }
+            : each,
+        ),
+    }),
+  );
+
+  expect(
+    await screen.findByText(
+      /opencode isn’t where garam’s bots can use it on this PC\. .*~\/\.opencode\/bin/i,
+    ),
+  ).toBeDefined();
+  expect(screen.getByText(opencodeInstall)).toBeDefined();
+});
+
+test("says to install opencode again where what is at its place is refused", async () => {
+  codexCard(
+    stubCore({
+      engines: async () =>
+        holding("codex").map((each) =>
+          each.id === "opencode"
+            ? {
+                ...each,
+                missing: ["opencode"],
+                advice: Advice.AdviceReinstall,
+              }
+            : each,
+        ),
+    }),
+  );
+
+  expect(
+    await screen.findByText(
+      /can’t use the ~\/\.opencode\/bin\/opencode on this PC\. .*Delete it/,
+    ),
+  ).toBeDefined();
+  expect(screen.getByText(opencodeInstall)).toBeDefined();
+});
+
 test("makes no bot on a PC with no engine, until one is installed", async () => {
   let held: string[] = [];
   codexCard(stubCore({ engines: async () => holding(...held) }));
@@ -400,6 +458,7 @@ test("makes no bot on a PC with no engine, until one is installed", async () => 
 
   expect(await screen.findByText(claudeInstall)).toBeDefined();
   expect(screen.getByText(/sudo npm install -g/)).toBeDefined();
+  expect(screen.getByText(opencodeInstall)).toBeDefined();
   expect(screen.getByText("Install an AI to create a bot.")).toBeDefined();
   expect(screen.queryByText(/^AI:/)).toBeNull();
   expect(create.disabled).toBe(true);

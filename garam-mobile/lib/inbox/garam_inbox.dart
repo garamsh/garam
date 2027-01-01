@@ -81,6 +81,29 @@ class GaramInbox implements InboxPort {
   @override
   Future<void> markUnread(List<String> ids) => _mark(ids, {'read': false});
 
+  @override
+  Future<bool> owns(String org) async {
+    try {
+      String? token;
+      do {
+        final body = await ask(
+          _call,
+          'GET',
+          apiPath(['orgs'], {'pageToken': ?token}),
+        );
+        for (final one in objects(body['organizations'])) {
+          if (text(one['grn'])?.split('/').last == org) {
+            return one['role'] == 'owner';
+          }
+        }
+        token = text(body['nextPageToken']);
+      } while (token != null);
+    } on Exception catch (error) {
+      debugPrint('role unread: ${error.runtimeType}');
+    }
+    return false;
+  }
+
   /// The rows of mail, which garam is never sent, and the rest.
   static (List<String>, List<String>) _split(List<String> ids) => (
     [
@@ -331,6 +354,12 @@ class GaramInbox implements InboxPort {
         _ => null,
       },
       later: time(row['later']),
+      company: switch (row['of']) {
+        {'company': 'export_asked'} => CompanyChange.exportAsked,
+        {'company': 'export_downloaded'} => CompanyChange.exportDownloaded,
+        {'company': 'export_failed'} => CompanyChange.exportFailed,
+        _ => CompanyChange.other,
+      },
     );
   }
 

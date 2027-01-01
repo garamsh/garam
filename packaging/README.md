@@ -85,7 +85,8 @@ each module prints. What no code knows is in `release.json`:
   that form.
 - **`systemPart`** is the number of the part only the package can
   change. It goes up with a unit, an AppArmor profile, a polkit action,
-  the launcher, the signing key or a library the package depends on.
+  the launcher, the signing key, or a library or program the package
+  depends on.
 - **`urgent`** is `null`, or `{"version": "0.1.9", "why": "…"}` where
   that version closes a hole: one line, which the app shows beside its
   button. It is told of that version alone, so the entry may stay.
@@ -220,7 +221,10 @@ It carries the daemon's files as `garam-bot-daemon` does: the
 `claude-code` adapter, which every Bot of the class `standard` starts
 in the host sandbox (ADR-0220), and both WorkspaceClasses, `standard`
 and `container`. It recommends bubblewrap, which that sandbox needs,
-and depends on git, with which every bot's home is made.
+and depends on git, with which every bot's home is made, and on the
+`sqlite3` program (`sqlite3` in the `.deb`, `sqlite` in the others),
+without which the daemon cannot remove a deleted chat from opencode's
+database.
 
 It also recommends Noto's CJK fonts (`fonts-noto-cjk`,
 `google-noto-sans-cjk-fonts`, and `noto-fonts-cjk` as an Arch

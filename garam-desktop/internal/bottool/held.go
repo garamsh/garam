@@ -166,6 +166,8 @@ type HeldTasks struct {
 	over map[string]bool
 	// happened is OnDone's.
 	happened func(ctx context.Context, from, to, page string, o message.Origin) error
+	// apart is WithApart's, nil for none.
+	apart Apart
 	// notice is told of each new one kept, nil for none.
 	notice func(ctx context.Context, bot, id string, comment bool)
 }
@@ -433,7 +435,7 @@ func (h *HeldTasks) Approve(ctx context.Context, id string, forGood bool) error 
 	if err := h.stand(ctx, id, TaskRunning); err != nil {
 		return err
 	}
-	err = h.do(ctx, k)
+	err = h.approved(ctx, k)
 	if err != nil && !k.Organization && h.coworks.PersonalTasks != nil {
 		// A write can fail after it gave the task.
 		if did, didErr := h.coworks.PersonalTasks.Did(ctx, k.Page, k.ID); didErr == nil && did {
@@ -536,6 +538,16 @@ func (h *HeldTasks) Refuse(ctx context.Context, id string) error {
 	return h.drop(ctx, id)
 }
 
+// approved is do of what the owner approved. The approval is of no turn
+// of the bot's, so what goes to an organization goes in a run of its
+// own, which is as outside as the turn that wrote it was.
+func (h *HeldTasks) approved(ctx context.Context, k keptTask) error {
+	if !k.Organization || h.apart == nil {
+		return h.do(ctx, k)
+	}
+	return h.apart(ctx, k.Bot, k.Origin.Marks.Outside(), func(ctx context.Context) error { return h.do(ctx, k) })
+}
+
 // do is k as its bot does it, which asked for it: the owner approved it
 // and did not ask.
 func (h *HeldTasks) do(ctx context.Context, k keptTask) error {
@@ -632,6 +644,12 @@ func (h *HeldTasks) taskComment(ctx context.Context, k keptTask, all Tasks) erro
 func (h *HeldTasks) OnDone(f func(ctx context.Context, from, to, page string, o message.Origin) error) {
 	h.happened = f
 }
+
+// Apart is botrun.Service's Apart.
+type Apart func(ctx context.Context, bot string, outside bool, f func(ctx context.Context) error) error
+
+// WithApart has apart run what an approval has a registered bot do.
+func (h *HeldTasks) WithApart(apart Apart) { h.apart = apart }
 
 // reasons are the owner's errors of what is held, a task's or a
 // comment's.

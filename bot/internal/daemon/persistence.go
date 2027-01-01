@@ -43,6 +43,8 @@ type kept struct {
 	// ConfinedBots names those of BotUIDs that are confined, in name order. A place kept before it was
 	// written had none.
 	ConfinedBots []string `json:"confinedBots,omitempty"`
+	// WorksFor is, by the name of each Bot that works for another, that other's identity.
+	WorksFor map[string]string `json:"worksFor,omitempty"`
 	// Isolation is what was last said of the isolation of those of BotUIDs that ran without it.
 	Isolation map[string]saidIsolation `json:"isolation,omitempty"`
 	// DeveloperMode was written by an earlier release's daemon in developer mode, which is how this one
@@ -141,6 +143,14 @@ func (s *service) saveLocked() error {
 		}
 	}
 	slices.Sort(k.ConfinedBots)
+	for name, uid := range s.worksFor {
+		if _, ok := s.objects[v1alpha1.KindBot+"/"+name]; ok || s.withheld[name] || s.unread {
+			if k.WorksFor == nil {
+				k.WorksFor = map[string]string{}
+			}
+			k.WorksFor[name] = uid
+		}
+	}
 	k.Tools = s.keptToolsLocked()
 	data, err := json.Marshal(k)
 	if err != nil {
@@ -252,6 +262,9 @@ func (s *service) restoreObjectsLocked(objects []keptObject) bool {
 		o.origin = v1alpha1.OriginAPI
 		o.value.SetGeneration(k.Generation)
 		s.objects[o.key()] = o
+		if o.kind == v1alpha1.KindBot {
+			delete(s.withheld, o.name)
+		}
 		s.writeStatus(o)
 	}
 	return dropped
@@ -264,7 +277,7 @@ func (s *service) restoreStoppedLocked(names []string, stopping map[string]strin
 	dropped := false
 	for _, name := range names {
 		o, ok := s.objects[v1alpha1.KindBot+"/"+name]
-		if !ok && !s.unread {
+		if !ok && !s.unread && !s.withheld[name] {
 			dropped = true
 			continue
 		}

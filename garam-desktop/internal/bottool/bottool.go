@@ -53,6 +53,9 @@ type Answer struct {
 	// Structured is the answer as an object, where it is one.
 	Structured json.RawMessage
 	Failed     bool
+	// Unknown is a failed answer of what was done, or may have been.
+	// Nothing tells the bot to make such a call again.
+	Unknown bool
 }
 
 // Service is the hub's tools.
@@ -63,6 +66,11 @@ type Service interface {
 	// Given answers the connectors each bot is given now, which Lists
 	// follows: where it changed, the lists are out of date.
 	Given(ctx context.Context) (Given, error)
+	// Ready asks garam which tools of its organization's connections bot
+	// has in the run that ctx names, and answers bot's list with them,
+	// false of a bot that no organization has registered. Where garam did
+	// not say, the error is why and the list holds the ones it had.
+	Ready(ctx context.Context, bot string) (Lists, bool, error)
 	// Call answers c. What it cannot do is a failed answer, never an
 	// error: the call ends, and not the task.
 	Call(ctx context.Context, c Call) Answer
@@ -144,6 +152,10 @@ type service struct {
 	secrets      Secrets
 	// restricted says whether a bot is served the messaging tools alone.
 	restricted Restricted
+	// inRun is WithRuns's; nil names no run.
+	inRun func(ctx context.Context, bot, task string) (context.Context, error)
+	// inHand answers ctx naming the run a bot is in; nil names none.
+	inHand func(ctx context.Context, bot string) (context.Context, error)
 	// automations holds the task of an automation's firing to what it
 	// allows; nil holds none.
 	automations Automations
@@ -153,6 +165,10 @@ type service struct {
 	// apps answers the app connections bound to a registered bot; nil
 	// answers none.
 	apps AppConnections
+	// connections is the organizations' connections that garam calls; nil
+	// has none.
+	connections     OrganizationConnections
+	connectionTools connectionTools
 	// channels answers whom a registered bot's mail goes to; nil answers
 	// nobody.
 	channels Channels
@@ -207,6 +223,20 @@ func WithKeptHere(kept func(ctx context.Context, bot string) (bool, error)) Opti
 // have it act on (ADR-0451 decision 12).
 func WithUnisolated(unisolated func(ctx context.Context, bot string) (bool, error)) Option {
 	return func(s *service) { s.unisolated = unisolated }
+}
+
+// WithRuns has each call name the run of the task it comes from to
+// garam: in answers ctx naming it, and ctx itself of a task that is
+// none.
+func WithRuns(in func(ctx context.Context, bot, task string) (context.Context, error)) Option {
+	return func(s *service) { s.inRun = in }
+}
+
+// WithRunInHand has the lists made as the app begins hold what each bot
+// has in the run it is in: inHand answers ctx naming it, and ctx itself
+// of a bot that is in none.
+func WithRunInHand(inHand func(ctx context.Context, bot string) (context.Context, error)) Option {
+	return func(s *service) { s.inHand = inHand }
 }
 
 // WithAutomations holds each task an automation's firing gives to the

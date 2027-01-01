@@ -1,7 +1,8 @@
+import { Mentions } from "@garam/design/arrivals/said";
 import type { Reference } from "@garam/design/lib/references";
 import { Check, Copy } from "lucide-react";
 import { Lexer, type Token, type Tokens } from "marked";
-import { type ReactNode, useContext, useState } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 
 import { useT } from "../i18n";
 import { LinkOpener } from "../lib/linkOpener";
@@ -14,21 +15,32 @@ type Chip = (reference: Reference) => ReactNode;
 // becomes markup, so there is nothing to sanitize afterwards. Where chip
 // is given, a link to `node:` or `person:` is drawn by it. A page is a
 // document of its own, whose headings stand apart from its text by
-// size; a message's stay the size of its text.
+// size; a message's stay the size of its text. Where mentions is given,
+// a mention stands out in the words outside code.
 export function Markdown({
   text,
   chip,
   page,
+  mentions,
 }: {
   text: string;
   chip?: Chip;
   page?: boolean;
+  mentions?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-2 break-words">
-      {blocks(Lexer.lex(text, { gfm: true, breaks: true }), chip, page)}
-    </div>
+    <Mentioning.Provider value={!!mentions}>
+      <div className="flex flex-col gap-2 break-words">
+        {blocks(Lexer.lex(text, { gfm: true, breaks: true }), chip, page)}
+      </div>
+    </Mentioning.Provider>
   );
+}
+
+const Mentioning = createContext(false);
+
+function Words({ text }: { text: string }) {
+  return useContext(Mentioning) ? <Mentions text={text} /> : text;
 }
 
 // A body's words on one line, without the marks Markdown sets.
@@ -135,7 +147,9 @@ function inline(tokens: Token[] | undefined, chip?: Chip): ReactNode[] {
         return text.tokens ? (
           <span key={index}>{inline(text.tokens, chip)}</span>
         ) : (
-          <span key={index}>{text.text}</span>
+          <span key={index}>
+            <Words text={text.text} />
+          </span>
         );
       }
       default:

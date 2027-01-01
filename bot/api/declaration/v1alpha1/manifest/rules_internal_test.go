@@ -59,3 +59,18 @@ func TestCheckChange_KeepsWhetherABotIsConfined_CONF1(t *testing.T) {
 	assert.NoError(t, CheckChange(bot(true, "one"), bot(true, "two")))
 	assert.NoError(t, CheckChange(&v1alpha1.Workspace{}, &v1alpha1.Workspace{}))
 }
+
+func TestCheckChange_KeepsWhichBotABotWorksFor_WORK1(t *testing.T) {
+	bot := func(worksFor *v1alpha1.WorksFor) *v1alpha1.Bot {
+		return &v1alpha1.Bot{Spec: v1alpha1.BotSpec{WorksFor: worksFor}}
+	}
+	worker := v1alpha1.WorksFor{Bot: "ada", As: v1alpha1.WorksAsWorker}
+	same, otherBot, otherAs := worker, worker, worker
+	otherBot.Bot, otherAs.As = "bob", v1alpha1.WorksAsChat
+
+	assert.NoError(t, CheckChange(bot(&worker), bot(&same)))
+	assert.Error(t, CheckChange(bot(&worker), bot(&otherBot)))
+	assert.Error(t, CheckChange(bot(&worker), bot(&otherAs)))
+	assert.Error(t, CheckChange(bot(&worker), bot(nil)))
+	assert.Error(t, CheckChange(bot(nil), bot(&worker)))
+}

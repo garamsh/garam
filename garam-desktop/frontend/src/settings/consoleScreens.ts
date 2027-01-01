@@ -68,11 +68,21 @@ export function useMakesProducts(
   return read !== undefined && read.org === org && read.makes;
 }
 
+// The console's sections the app leads to, those from elsewhere than its
+// settings too.
+const PLACES = {
+  ...SECTIONS,
+  products: "products",
+  companyData: "settings/data",
+} as const;
+
+export type ConsolePlace = keyof typeof PLACES;
+
 // Where the console draws the screen, or the organization's first
 // without one, below the web's address.
-export const consolePath = (org: string, screen?: ConsoleScreen | "products") =>
+export const consolePath = (org: string, screen?: ConsolePlace) =>
   `/console/orgs/${encodeURIComponent(org)}${
-    screen ? `/${screen === "products" ? screen : SECTIONS[screen]}` : ""
+    screen ? `/${PLACES[screen]}` : ""
   }`;
 
 // The console's page a member links their own Slack account on, below the

@@ -67,7 +67,7 @@ const calls = (over: Partial<WorkTaskCalls> = {}) =>
   }) as unknown as WorkTaskCalls;
 
 const core = {
-  coworkSpace: () => ({ people: async () => [], tree: async () => [] }),
+  coworkSpace: () => ({ taskPeople: async () => [], tree: async () => [] }),
 } as unknown as CoworkCore;
 
 test("lists the organization's tasks alone", async () => {

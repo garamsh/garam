@@ -128,6 +128,20 @@ func TestFetched_LooksForEnginesNowhereElse(t *testing.T) {
 	assert.Equal(t, files["claude"], file)
 }
 
+// TestFetched_GivesNoOpencodeOfThePersons holds that the opencode in the person's home, which a workspace
+// is given where the system holds none (bot ADR 0157), is not one a place that fetches engines gives.
+func TestFetched_GivesNoOpencodeOfThePersons(t *testing.T) {
+	p, _, own := anOpencodePlace(t)
+	fetched := fetchedProgram(t, "opencode", "fetched")
+	p.cfg.Fetched = func(string) string { return fetched }
+
+	sb := p.sandbox("w", opencodeSpec, p.layout("w", false), p.release())
+
+	require.NoError(t, sb.err)
+	assert.Subset(t, sb.binds, []string{"--ro-bind", fetched, "/.garam/engines/opencode"})
+	assert.NotContains(t, sb.binds, own)
+}
+
 // TestFetched_TellsWhatItsRunsWereGiven holds that the place says which fetched files its runs that go
 // on were given, and none once they ended.
 func TestFetched_TellsWhatItsRunsWereGiven(t *testing.T) {

@@ -14,8 +14,6 @@ import (
 type Platform interface {
 	// Identity answers the signed-in person's GRN.
 	Identity(ctx context.Context) (string, error)
-	// Request offers a bot to org, which waits for an administrator.
-	Request(ctx context.Context, org string, o Offer) (Remote, error)
 	// Registrations lists org's registrations the signed-in person may
 	// read, in every state.
 	Registrations(ctx context.Context, org string) ([]Remote, error)

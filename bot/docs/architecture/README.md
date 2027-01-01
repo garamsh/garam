@@ -172,6 +172,10 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0152` — The daemon keeps a record of changes of Bot objects for reference, not as evidence
 - `0153` — A bot whose harness is `adam` runs on Adam's body behind interface 2, and changes engine between two runs
 - `0154` — A Bot someone stops is stopped by a time in its declaration, until a later one starts it
+- `0155` — A cluster uses a company's connection or secret only in a run garam says stands, and ends one that does not
+- `0156` — A message the owner gave at the PC says so, and its task may use the screen
+- `0157` — A workspace is given the one program opencode's installer puts in the home folder
+- `0158` — A Bot may work for another Bot of its place, in a workspace of its own, and a chat's shares that Bot's home
 
 ### Modules
 

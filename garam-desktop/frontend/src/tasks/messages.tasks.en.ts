@@ -1,5 +1,7 @@
 // The words of the task screens, the shared ones and the app's own.
 export const tasksEn = {
+  "assign.leftOut":
+    "Only bots that work with Claude Code or Codex can take on an organization’s work.",
   "taskPages.title": "Tasks",
   "taskPages.new": "New task",
   "taskPages.open": "Open",
@@ -46,6 +48,7 @@ export const tasksEn = {
   "taskPages.delete.about":
     "Its comments and questions go with it, and it cannot be undone.",
   "taskPages.give": "Give to my bot",
+  "taskPages.assign.change": "Change assignee",
   "taskPages.give.none": "No bot can take it",
   "taskPages.crumbs": "Breadcrumbs",
   "taskPages.unreadable": "The text could not be read",

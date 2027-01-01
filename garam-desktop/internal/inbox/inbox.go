@@ -70,7 +70,7 @@ func taskOf(id string) (string, bool) {
 	rest, ok := strings.CutPrefix(id, own)
 	kind, rest, _ := strings.Cut(rest, ":")
 	kept, _, _ := strings.Cut(rest, ":")
-	return kept, ok && (kind == "task" || kind == "comment")
+	return kept, ok && (kind == "task" || kind == "comment" || kind == "diverged")
 }
 
 // What a row waits for.
@@ -108,6 +108,10 @@ const (
 // EventOffer marks a row of a bot's ask to apply for a seat, whose
 // title is the seat's name.
 const EventOffer = "offer"
+
+// EventDiverged marks the row of a personal task whose page an earlier
+// version wrote after the task was made of it.
+const EventDiverged = "diverged"
 
 // Subject is the move, comment, question or other thing a row is of.
 type Subject struct {

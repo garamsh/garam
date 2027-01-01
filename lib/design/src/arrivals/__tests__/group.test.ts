@@ -120,6 +120,18 @@ describe("sectionsOf", () => {
     expect(sections.news).toEqual([]);
   });
 
+  it("keeps a question that ended unseen among the news", () => {
+    const outcome = { at: "2026-12-28T14:00:00Z", takenBack: true };
+    const rows = [
+      row({ id: "a", link: "a", outcome, read: false, turn: true }),
+      row({ id: "b", link: "b", outcome }),
+    ];
+    const sections = sectionsOf({ ...read, mine: [], rows });
+    expect(sections.yours).toEqual([]);
+    expect(keys(sections.news)).toEqual(["a"]);
+    expect(doneOf({ rows, mine: [] }).map((one) => one.id)).toEqual(["b"]);
+  });
+
   it("leaves out a task put off by a row that names a place in it", () => {
     const later = "2999-01-01T00:00:00Z";
     const sections = sectionsOf({

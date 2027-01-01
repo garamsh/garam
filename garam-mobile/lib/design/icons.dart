@@ -44,6 +44,7 @@ enum LineIcon {
   sunrise,
   undo,
   list,
+  write,
 }
 
 class Line extends StatelessWidget {
@@ -412,6 +413,37 @@ class _LinePainter extends CustomPainter {
           ..lineTo(20, 12)
           ..moveTo(4, 17)
           ..lineTo(20, 17);
+      case LineIcon.write:
+        path
+          ..moveTo(12, 4)
+          ..lineTo(6.5, 4)
+          ..arcToPoint(
+            const Offset(4, 6.5),
+            radius: const Radius.circular(2.5),
+            clockwise: false,
+          )
+          ..lineTo(4, 17.5)
+          ..arcToPoint(
+            const Offset(6.5, 20),
+            radius: const Radius.circular(2.5),
+            clockwise: false,
+          )
+          ..lineTo(17.5, 20)
+          ..arcToPoint(
+            const Offset(20, 17.5),
+            radius: const Radius.circular(2.5),
+            clockwise: false,
+          )
+          ..lineTo(20, 12)
+          ..moveTo(17.6, 3.6)
+          ..arcToPoint(
+            const Offset(20.4, 6.4),
+            radius: const Radius.circular(1.95),
+          )
+          ..lineTo(12.5, 14.3)
+          ..lineTo(9, 15)
+          ..lineTo(9.7, 11.5)
+          ..close();
       case LineIcon.pencil:
         path
           ..moveTo(4, 20)

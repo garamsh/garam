@@ -65,6 +65,7 @@ export const arrivalsKo: Record<keyof typeof arrivalsEn, string> = {
   "arrivals.why.send": "보내기 요청",
   "arrivals.why.seat": "좌석 요청",
   "arrivals.why.connector": "커넥터 요청",
+  "arrivals.why.diverged": "예전 버전의 앱에서 문서를 고침",
   "arrivals.why.answered": "답함",
   "arrivals.why.replied": "답장함",
   "arrivals.why.doing": "진행 중",

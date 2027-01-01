@@ -33,6 +33,16 @@ export interface TaskPort {
   remove(task: TaskSummary): Promise<void>;
   answer(task: TaskDetail, question: string, answer: Answer): Promise<void>;
   comment(task: TaskDetail, body: string): Promise<void>;
+  // Rewrites the title or the words, over `task` as it was read: a
+  // field left out stays.
+  change(
+    task: TaskDetail,
+    words: { title?: string; text?: string },
+  ): Promise<void>;
+  withdraw(task: TaskDetail, question: string): Promise<void>;
+  editComment(task: TaskDetail, comment: string, body: string): Promise<void>;
+  deleteComment(task: TaskDetail, comment: string): Promise<void>;
+  unlink(task: TaskDetail, link: string): Promise<void>;
   link(task: TaskDetail, link: string): Promise<void>;
   // The organization's name, where the reader's own tasks are listed
   // beside its tasks and a new one may be either.
@@ -44,6 +54,7 @@ export interface TaskPort {
   // The reader's own bots, and handing one a task.
   myBots(): Promise<readonly Sender[]>;
   give(task: TaskDetail, bot: string): Promise<readonly Unshared[]>;
+  takeBack(task: TaskDetail): Promise<void>;
   // Lets the task's assignee edit one page it links, and no other. The
   // pages `move`, `create` and `give` answer are those the giver may
   // share: one they may not is left out, and none is not asked about.

@@ -204,6 +204,50 @@ func TestWorkTaskService_RefusesADueDateOfAPersonalTaskTheOwnerDoesNotWrite(t *t
 	require.ErrorIs(t, err, task.ErrParty)
 }
 
+func TestWorkTaskService_ChangesAPersonalTasksWordsAndComments(t *testing.T) {
+	s := app.NewWorkTaskService(ownRecords(t), orgWork{}, movedTo{is: true})
+	made, err := s.Create(t.Context(), "", worktask.Draft{ID: "t1", Title: "pick", Links: []string{"page/a"}})
+	require.NoError(t, err)
+	title, text, empty := "choose", "one of two", ""
+
+	changed, err := s.Change(t.Context(), "", "t1", &title, &text, made.Version)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"choose", "one of two"}, []string{changed.Title, changed.Text})
+	_, err = s.Change(t.Context(), "", "t1", &title, nil, made.Version)
+	require.Error(t, err, "words written since the version read")
+	_, err = s.Change(t.Context(), "", "t1", &empty, nil, changed.Version)
+	require.ErrorIs(t, err, task.ErrTitle)
+
+	unlinked, err := s.Unlink(t.Context(), "", "t1", "page/a", changed.Version)
+	require.NoError(t, err)
+	assert.Empty(t, unlinked.Links)
+
+	require.NoError(t, s.Comment(t.Context(), "", "t1", "c1", "seen"))
+	require.NoError(t, s.EditComment(t.Context(), "", "t1", "c1", "read"))
+	detail, err := s.Task(t.Context(), "", "t1")
+	require.NoError(t, err)
+	require.Len(t, detail.Comments, 1)
+	assert.Equal(t, "read", detail.Comments[0].Body)
+	require.NoError(t, s.DeleteComment(t.Context(), "", "t1", "c1"))
+	detail, err = s.Task(t.Context(), "", "t1")
+	require.NoError(t, err)
+	assert.Empty(t, detail.Comments)
+}
+
+func TestWorkTaskService_RefusesTheWordsOfAPersonalTaskTheOwnerDoesNotWrite(t *testing.T) {
+	records := ownRecords(t)
+	_, err := records.Store.Create(t.Context(), personaltask.Task{
+		ID: "t1", Title: "pick", Status: task.StatusPlanned, Assignee: "bot-a", RequestedBy: "bot-b",
+	})
+	require.NoError(t, err)
+	s := app.NewWorkTaskService(records, orgWork{}, movedTo{is: true})
+	title := "mine now"
+
+	_, err = s.Change(t.Context(), "", "t1", &title, nil, 1)
+
+	require.ErrorIs(t, err, task.ErrParty)
+}
+
 func TestWorkTaskService_AnswersThePersonalTasksOfAPageAndThoseNamed(t *testing.T) {
 	s := app.NewWorkTaskService(ownRecords(t), orgWork{}, movedTo{is: true})
 	linked, err := s.Create(t.Context(), "", worktask.Draft{

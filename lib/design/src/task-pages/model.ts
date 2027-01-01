@@ -37,6 +37,9 @@ export interface Question {
   // Whether somebody outside the organization may have had words in it.
   outside?: boolean;
   outcome?: Outcome;
+  // Present where the reader may take it back: who could answer it, and
+  // whether the task is then the reader's to go on with.
+  withdrawal?: { answerer: Sender; resumes: boolean };
 }
 
 export interface Comment {
@@ -44,6 +47,28 @@ export interface Comment {
   by: Sender;
   at: string;
   body: string;
+  // Whether the reader wrote it, and whether they may delete it.
+  mine?: boolean;
+  deletable?: boolean;
+}
+
+// One thing that happened to a task.
+export interface Happened {
+  id: string;
+  move:
+    | MoveKind
+    | "progress"
+    | "wait"
+    | "ask"
+    | "answer"
+    | "withdraw"
+    | "unassign"
+    | "change";
+  // Absent where garam made it itself.
+  by?: Sender;
+  to?: Sender;
+  at: string;
+  note?: string;
 }
 
 export interface TaskDetail extends TaskSummary {
@@ -61,12 +86,25 @@ export interface TaskDetail extends TaskSummary {
   redates: boolean;
   // Whether the reader may link a page.
   writes: boolean;
+  // Whether the reader may rewrite its title and words, and take a link
+  // off it. `version` is what either is made over.
+  edits?: boolean;
+  unlinks?: boolean;
+  version?: number;
+  history?: readonly Happened[];
+  // Whether there are earlier moves, or later comments, not here.
+  moreHistory?: boolean;
+  moreComments?: boolean;
+  // Whether a bot of the reader's has it, which they may take back.
+  takesBack?: boolean;
   // Whether the reader may give it to a bot of their own.
   givable: boolean;
 }
 
 export interface TaskRead {
   tasks: readonly TaskSummary[];
+  // There are tasks the list leaves out.
+  more?: boolean;
   // The organizations or places that could not be read, by name.
   unread: readonly {
     id: string;

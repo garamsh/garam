@@ -66,13 +66,16 @@ export interface Sections {
  * came. The reader's own task waits until it ends, by its rows where it
  * has them and by itself where it has none.
  */
-export function sectionsOf(read: Pick<InboxRead, "rows" | "mine">): Sections {
-  const groups = groupsOf(read.rows.filter((row) => !settled(row)));
+export function sectionsOf(
+  read: Pick<InboxRead, "rows" | "mine">,
+  holding?: Holding,
+): Sections {
+  const groups = groupsOf(read.rows.filter((row) => !settled(row, holding)));
   const own = ownOf(read);
   // A row put off is not waiting until its time.
   const waits = (group: Group) =>
     own.has(thingOf(headOf(group).link)) ||
-    group.rows.some((row) => row.turn && !putOff(row));
+    group.rows.some((row) => row.turn && !row.outcome && !putOff(row));
   const yours: Turn[] = groups.filter(waits).map((group) => ({
     key: group.key,
     at: group.rows[group.rows.length - 1].at,
@@ -125,10 +128,14 @@ export function yoursCount(
  * The rows listed as done. A row the reader put away by hand is left
  * out while its task is still theirs, which the reader's turn lists.
  */
-export function doneOf(read: Pick<InboxRead, "rows" | "mine">): InboxRow[] {
+export function doneOf(
+  read: Pick<InboxRead, "rows" | "mine">,
+  holding?: Holding,
+): InboxRow[] {
   const own = ownOf(read);
   return read.rows.filter(
-    (row) => settled(row) && (!!row.outcome || !own.has(thingOf(row.link))),
+    (row) =>
+      settled(row, holding) && (!!row.outcome || !own.has(thingOf(row.link))),
   );
 }
 
@@ -136,5 +143,16 @@ export function doneOf(read: Pick<InboxRead, "rows" | "mine">): InboxRow[] {
 export const putOff = (row: InboxRow) =>
   !!row.later && Date.parse(row.later) > Date.now();
 
-/** A row put away, or one whose question ended without the reader. */
-export const settled = (row: InboxRow) => row.done || !!row.outcome;
+/** Rows that stay where they were, though read since. */
+export type Holding = ReadonlySet<string>;
+
+/** A question that ended and that the reader has not seen yet. */
+export const unseen = (row: InboxRow) =>
+  !row.done && !!row.outcome && !row.read;
+
+/**
+ * A row put away, or one whose question ended and was seen. One that
+ * ended unseen is news until it is read.
+ */
+export const settled = (row: InboxRow, holding?: Holding) =>
+  row.done || (!!row.outcome && row.read && !holding?.has(row.id));

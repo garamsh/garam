@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useContext } from "react";
 
+import type { TaskDetail } from "./model";
 import type { Word } from "./words";
 
 // What the task screens ask of the app that mounts them besides its
@@ -20,6 +21,9 @@ export interface TaskPagesEnv {
   // The button that opens the app's menu, where the app has no bar of its
   // own over a narrow screen.
   menu?: ReactNode;
+  // What stands of a bot doing the task for its assignee, and what it
+  // asks, where the app draws that. `changed` reads the task again.
+  errand?: (task: TaskDetail, changed: () => void) => ReactNode;
 }
 
 const EnvContext = createContext<TaskPagesEnv | null>(null);

@@ -58,6 +58,9 @@ type RoomReadings struct {
 	// Used is what all Bots together use now, and Available what the PC
 	// can still give out. One that cannot be read admits every command.
 	Used, Available func() (uint64, error)
+	// Refuses is why no command starts at all, and empty where one may. nil
+	// refuses none.
+	Refuses func() string
 }
 
 // Room is the daemon's decision of when a command of the engine's shell
@@ -183,6 +186,12 @@ func (r *Room) admit(ctx context.Context, a *asking, wait func(string)) (string,
 	defer timeout.Stop()
 	said := false
 	for {
+		// Waiting makes no room of this kind.
+		if r.read.Refuses != nil {
+			if why := r.read.Refuses(); why != "" {
+				return why + "; it was not run", false
+			}
+		}
 		why, ok := r.try(a)
 		if ok {
 			return "", true

@@ -434,7 +434,7 @@ func (c *ChatSource) Answer(ctx context.Context, m Message, end Ended) error {
 	}
 	turn, ok := m.Content.(Chat)
 	// Given work is of no conversation, where a person would wait for an answer.
-	if text == "" && !(turn.byItself() && turn.Sender == "") {
+	if text == "" && (turn.Sender != "" || !turn.byItself()) {
 		text = "The task ended " + string(taskOutcome(end.Outcome)) + " without an answer."
 	}
 	if ok && m.renewed && turn.Continued && (failure == nil || !failure.Alone) {

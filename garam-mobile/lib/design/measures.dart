@@ -1192,7 +1192,8 @@ abstract final class MessageMeasures {
   static const double said = 22;
   static const double saidFace = 32;
   static const double saidGap = 12;
-  static const double bodyTop = 2;
+  static const double bodyTop = 10;
+  static const double problemTop = 6;
   static const double box = 50;
   static const double boxSide = 14;
   static const double boxRadius = 12;

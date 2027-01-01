@@ -79,6 +79,7 @@ import 'package:garam_mobile/home/entry_card.dart';
 import 'package:garam_mobile/home/send_screen.dart';
 import 'package:garam_mobile/home/entry_row.dart';
 import 'package:garam_mobile/inbox/inbox_port.dart';
+import 'package:garam_mobile/messages/messages_port.dart';
 import 'package:garam_mobile/design/screen_header.dart';
 import 'package:garam_mobile/design/type.dart';
 import 'package:garam_mobile/host/host_port.dart';
@@ -95,6 +96,7 @@ import '../demo/fake_inbox.dart';
 import '../demo/fake_devices.dart';
 import '../demo/fake_link.dart';
 import '../demo/fake_lock.dart';
+import '../demo/fake_messages.dart';
 import '../demo/fake_notices.dart';
 import '../demo/fake_session.dart';
 import '../demo/fake_tasks.dart';
@@ -147,6 +149,7 @@ Future<void> _show(
   InboxPort? inbox,
   CommentsPort? comments,
   SeatsPort? seats,
+  MessagesPort? messages,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = (size ?? phone.size) * 2;
@@ -170,6 +173,7 @@ Future<void> _show(
         inbox: inbox,
         comments: comments,
         seats: seats,
+        messages: messages,
         startTab: tab,
         themeMode: theme,
         locale: const Locale('ko'),
@@ -480,6 +484,114 @@ Map<String, Finder> _orgSheetParts() {
     'second': row('한빛 디자인'),
   };
 }
+
+/// The home of the drawing with its message line, then each screen a
+/// message is written and read on, saved as it stands.
+Future<void> _showMessages(
+  WidgetTester tester,
+  Phone phone,
+  ThemeMode theme,
+  double textScale,
+  Future<void> Function(String name) save,
+) async {
+  Future<void> settle() async {
+    await _turned(tester);
+    await _turned(tester);
+    await _loadImages(tester);
+  }
+
+  Future<void> tap(Finder finder) async {
+    await tester.tap(finder);
+    await settle();
+  }
+
+  /// The keyboard of the drawing.
+  Future<void> keyboard(bool up) async {
+    tester.view.viewInsets = FakeViewPadding(bottom: up ? 318 * 2 : 0);
+    tester.view.padding = FakeViewPadding(
+      top: phone.top * 2,
+      bottom: up ? 0 : phone.bottom * 2,
+    );
+    await settle();
+  }
+
+  await _show(
+    tester,
+    phone,
+    tab: AppTab.home,
+    theme: theme,
+    textScale: textScale,
+    host: const UnlinkedHost(),
+    tasks: FakeTasks(),
+    inbox: FakeInbox(_messageInbox),
+    messages: FakeMessages(),
+  );
+  await save('message-home');
+  await tap(find.byTooltip('새 메시지'));
+  await keyboard(true);
+  await save('message-write-empty');
+  await keyboard(false);
+  await tap(find.text('받는 이'));
+  await save('message-recipients');
+  await tap(find.widgetWithText(TextField, '찾기'));
+  await keyboard(true);
+  await tester.enterText(find.widgetWithText(TextField, '찾기'), '지');
+  await settle();
+  await save('message-search');
+  await tester.enterText(find.widgetWithText(TextField, '찾기'), '없는');
+  await settle();
+  await save('message-no-name');
+  await tester.enterText(find.widgetWithText(TextField, '찾기'), '박');
+  await settle();
+  await keyboard(false);
+  await tap(find.text('박서연'));
+  await tester.enterText(
+    find.widgetWithText(TextField, '메시지'),
+    '1월 10일 행사에 쓸 진열대는 수요일에 도착합니다.\n'
+    '도착하면 매장 뒤쪽에 두고 수량만 확인해 주세요.',
+  );
+  await settle();
+  await save('message-written');
+  await tap(find.byTooltip('닫기'));
+  final line = find.text('금요일 매장 점검은 제가 갑니다');
+  await tester.scrollUntilVisible(
+    line,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.ensureVisible(line);
+  await settle();
+  await save('message-line');
+  await tap(line);
+  await save('message-read');
+  await tap(find.text('박서연에게 답장'));
+  await tester.enterText(
+    find.byType(TextField),
+    '연남점은 새 진열대가 잘 들어갔는지 봐 주세요. 사진도 몇 장 부탁합니다.',
+  );
+  await keyboard(true);
+  await save('message-reply');
+  await keyboard(false);
+  tester.view.resetViewInsets();
+}
+
+final _messageInbox = InboxList(
+  yours: demoInbox.yours,
+  rows: [
+    ...demoInbox.rows.where((row) => row.turn),
+    demoInbox.rows.firstWhere((row) => row.what == InboxWhat.mention),
+    InboxRow(
+      id: 'message',
+      link: 'grn:$demoMarker/iam/direct-message/user/park#message=m2',
+      at: DateTime(demoNow.year, demoNow.month, demoNow.day, 14, 5),
+      what: InboxWhat.mail,
+      title: '금요일 매장 점검은 제가 갑니다',
+      from: const InboxSender('$demoMarker park', '박서연'),
+      org: demoMarker,
+      orgName: '세움',
+    ),
+  ],
+);
 
 /// The new task of the drawing, with everything set.
 Future<void> _showNewTask(
@@ -3724,6 +3836,22 @@ void main() {
         }
       }
       debugDefaultTargetPlatformOverride = null;
+    });
+  }
+
+  for (final phone in [_iphone, _android]) {
+    testWidgets('messages: ${phone.name}', (tester) async {
+      debugDefaultTargetPlatformOverride = phone.platform;
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          await _showMessages(tester, phone, theme, scale, (name) async {
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$name-${theme.name}$size');
+          });
+        }
+      }
+      debugDefaultTargetPlatformOverride = null;
+      tester.view.reset();
     });
   }
 

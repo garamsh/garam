@@ -234,25 +234,42 @@ class _TalkScreenState extends State<TalkScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _heading(talk, messages.firstOrNull),
+              // A box of many large lines takes no more than is left
+              // under the head, and scrolls in it.
               Expanded(
-                child: talk != null
-                    ? RefreshIndicator.adaptive(
-                        onRefresh: _read,
-                        child: SelectionArea(
-                          child: _list(talk, messages, docked: docked),
+                child: LayoutBuilder(
+                  builder: (context, left) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: talk != null
+                            ? RefreshIndicator.adaptive(
+                                onRefresh: _read,
+                                child: SelectionArea(
+                                  child: _list(talk, messages, docked: docked),
+                                ),
+                              )
+                            : switch (_unread) {
+                                null => const Center(
+                                  child: CircularProgressIndicator.adaptive(),
+                                ),
+                                MessagesUnread(gone: true) => Center(
+                                  child: Notice(words.messageGone),
+                                ),
+                                _ => _retry(_read),
+                              },
+                      ),
+                      if (docked)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight: left.maxHeight,
+                          ),
+                          child: _dock(talk),
                         ),
-                      )
-                    : switch (_unread) {
-                        null => const Center(
-                          child: CircularProgressIndicator.adaptive(),
-                        ),
-                        MessagesUnread(gone: true) => Center(
-                          child: Notice(words.messageGone),
-                        ),
-                        _ => _retry(_read),
-                      },
+                    ],
+                  ),
+                ),
               ),
-              if (docked) _dock(talk),
             ],
           ),
         ),
@@ -495,7 +512,7 @@ class _TalkScreenState extends State<TalkScreen> {
     final problem = widget.draft.problem;
     if (problem == null) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(top: MessageMeasures.bodyTop * 3),
+      padding: const EdgeInsets.only(top: MessageMeasures.problemTop),
       child: Semantics(
         liveRegion: true,
         child: Text(
@@ -527,62 +544,66 @@ class _TalkScreenState extends State<TalkScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                padding: const EdgeInsets.all(MessageMeasures.dockPad),
-                decoration: BoxDecoration(
-                  border: Border.all(color: palette.input),
-                  borderRadius: BorderRadius.circular(
-                    MessageMeasures.dockRadius,
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.all(MessageMeasures.dockPad),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: palette.input),
+                    borderRadius: BorderRadius.circular(
+                      MessageMeasures.dockRadius,
+                    ),
                   ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: draft.words,
-                        focusNode: _focus,
-                        readOnly: draft.sending,
-                        minLines: 1,
-                        maxLines: MessageMeasures.dockLines,
-                        keyboardType: TextInputType.multiline,
-                        style: MessageMeasures.body.style(palette.foreground),
-                        decoration: InputDecoration(
-                          hintText: words.messageReplyTo(
-                            _name(talk.other, words),
-                          ),
-                          hintStyle: MessageMeasures.body.style(
-                            palette.mutedForeground,
-                          ),
-                          border: InputBorder.none,
-                          isCollapsed: true,
-                          contentPadding: MessageMeasures.dockText,
-                        ),
-                      ),
-                    ),
-                    IconButton.filled(
-                      tooltip: words.messageSend,
-                      onPressed: draft.ready ? () => unawaited(_send()) : null,
-                      style: IconButton.styleFrom(
-                        backgroundColor: palette.primary,
-                        disabledBackgroundColor: palette.muted,
-                        fixedSize: const Size.square(MessageMeasures.send),
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            MessageMeasures.sendRadius,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: draft.words,
+                          focusNode: _focus,
+                          readOnly: draft.sending,
+                          minLines: 1,
+                          maxLines: MessageMeasures.dockLines,
+                          keyboardType: TextInputType.multiline,
+                          style: MessageMeasures.body.style(palette.foreground),
+                          decoration: InputDecoration(
+                            hintText: words.messageReplyTo(
+                              _name(talk.other, words),
+                            ),
+                            hintStyle: MessageMeasures.body.style(
+                              palette.mutedForeground,
+                            ),
+                            border: InputBorder.none,
+                            isCollapsed: true,
+                            contentPadding: MessageMeasures.dockText,
                           ),
                         ),
                       ),
-                      icon: Line(
-                        LineIcon.arrowUp,
-                        size: MessageMeasures.sendIcon,
-                        color: draft.ready
-                            ? palette.primaryForeground
-                            : palette.mutedForeground,
+                      IconButton.filled(
+                        tooltip: words.messageSend,
+                        onPressed: draft.ready
+                            ? () => unawaited(_send())
+                            : null,
+                        style: IconButton.styleFrom(
+                          backgroundColor: palette.primary,
+                          disabledBackgroundColor: palette.muted,
+                          fixedSize: const Size.square(MessageMeasures.send),
+                          padding: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              MessageMeasures.sendRadius,
+                            ),
+                          ),
+                        ),
+                        icon: Line(
+                          LineIcon.arrowUp,
+                          size: MessageMeasures.sendIcon,
+                          color: draft.ready
+                              ? palette.primaryForeground
+                              : palette.mutedForeground,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               _problem(),

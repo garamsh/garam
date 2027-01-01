@@ -3,6 +3,7 @@ package bottool
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -340,12 +341,13 @@ func (s *service) callWorkers(ctx context.Context, c Call) (any, error) {
 		return nil, err
 	}
 	d, err := s.workers.Workers.Read(ctx, a.ID)
+	// Another bot's or chat's worker is none, whatever may be done with
+	// it, and is answered as one there is not.
+	if errors.Is(err, worker.ErrUnknown) || err == nil && (d.Bot != c.Bot || d.Chat != t.Chat) {
+		return nil, worker.ErrUnknown
+	}
 	if err != nil {
 		return nil, err
-	}
-	// Another bot's or chat's worker is none, whatever may be done with it.
-	if d.Bot != c.Bot || d.Chat != t.Chat {
-		return nil, worker.ErrUnknown
 	}
 	switch c.Name {
 	case ReadWorker:

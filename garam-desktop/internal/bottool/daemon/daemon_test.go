@@ -79,6 +79,8 @@ type hub struct {
 	errands daemon.Errands
 	// opts are the server's further options.
 	opts []daemon.Option
+	// served is what else the tools are made with.
+	served []bottool.Option
 	// tools is the server, once run.
 	tools *daemon.Server
 }
@@ -143,9 +145,11 @@ func (h *hub) run(t *testing.T, republish time.Duration) {
 	if h.errands != nil {
 		opts = append(opts, daemon.WithErrands(h.errands))
 	}
+	served := append([]bottool.Option{bottool.WithCards(cardask.NewService(
+		asksqlite.New(h.db), h.messages, h.permissions, connectorWorld{}, time.Now))}, h.served...)
 	tools := daemon.New(
 		bottool.NewService(h.messages, h.participants, h.documents, noBoard{}, bottool.Coworks{}, h.connectors, h.secrets, never,
-			bottool.WithCards(cardask.NewService(asksqlite.New(h.db), h.messages, h.permissions, connectorWorld{}, time.Now))),
+			served...),
 		h.participants,
 		place.New(nil), place.ClockSleep, opts...)
 	if republish > 0 {

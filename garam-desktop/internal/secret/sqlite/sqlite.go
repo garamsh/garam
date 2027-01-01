@@ -37,6 +37,40 @@ func cloudOf(p secret.Provider) secret.Provider {
 	return p
 }
 
+// KeptFromWorkers implements secret.Repository.
+func (r *Repository) KeptFromWorkers(ctx context.Context, id string) (_ []string, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT bot FROM bot_worker_items WHERE kind = 'secret' AND item = ? ORDER BY bot", id)
+	if err != nil {
+		return nil, errorx.Wrap(err, "read who keeps the secret "+id+" from workers")
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	var bots []string
+	for rows.Next() {
+		var bot string
+		if err := rows.Scan(&bot); err != nil {
+			return nil, errorx.Wrap(err, "read who keeps the secret "+id+" from workers")
+		}
+		bots = append(bots, bot)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, errorx.Wrap(err, "read who keeps the secret "+id+" from workers")
+	}
+	return bots, nil
+}
+
+// SetForWorkers implements secret.Repository.
+func (r *Repository) SetForWorkers(ctx context.Context, id, bot string, on bool) error {
+	query := "INSERT INTO bot_worker_items (bot, kind, item) VALUES (?, 'secret', ?) ON CONFLICT DO NOTHING"
+	if on {
+		query = "DELETE FROM bot_worker_items WHERE bot = ? AND kind = 'secret' AND item = ?"
+	}
+	if _, err := r.db.ExecContext(ctx, query, bot, id); err != nil {
+		return errorx.Wrap(err, "keep whether workers may be given the secret "+id)
+	}
+	return nil
+}
+
 // Add implements secret.Repository.
 func (r *Repository) Add(ctx context.Context, s secret.Secret) error {
 	return r.inTx(ctx, "keep the secret "+s.ID, func(tx *sql.Tx) error {

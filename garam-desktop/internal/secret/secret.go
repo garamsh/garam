@@ -144,6 +144,11 @@ type Use struct {
 	// Spent says that the bot used up the tokens it may use of the key
 	// today, so its requests get no key until the day is over.
 	Spent bool `json:"spent"`
+	// ForWorkers is the switch "Give to workers too" (ADR-0505 decision
+	// 15): whether the bot may pick the secret for a worker of its own.
+	// It is nil for a secret that has no such switch, as a model key,
+	// which a worker runs on by the bot's own link.
+	ForWorkers *bool `json:"forWorkers,omitempty"`
 }
 
 // NewSecret is what the owner gives to add a secret. Value goes only to
@@ -243,6 +248,9 @@ var (
 		"a model key allows 1 to 64 models, each named by at most 128 visible ASCII characters with no quote or backslash", nil)
 	// ErrLimits is a limit below zero.
 	ErrLimits = errorx.NewWithCode(errorx.KindInvalidArgument, "secret.limits", "a limit is zero for none, or above", nil)
+	// ErrNoSwitch is the switch "Give to workers too" set for a secret
+	// that has none: only an HTTP secret is picked for a worker.
+	ErrNoSwitch = errorx.New(errorx.KindFailedPrecondition, "only an http secret has a switch for workers")
 	// ErrNotFound is a secret the hub does not hold.
 	ErrNotFound = errorx.NewWithCode(errorx.KindNotFound, "secret.not_found", "no such secret", nil)
 	// ErrTaken is an identifier another secret holds.

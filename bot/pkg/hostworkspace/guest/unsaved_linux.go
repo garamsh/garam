@@ -2,8 +2,11 @@ package guest
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"io/fs"
+	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,10 +18,28 @@ import (
 // maxFiles bounds the files outside repositories that are named.
 const maxFiles = 100
 
-// adapterFolders are the folders of a home that an adapter and an engine
-// keep for themselves: their files are no work, though a repository there
-// is looked at.
-var adapterFolders = []string{".home", ".claude-adapter", ".claude"}
+// engineNames are what engines and their tools keep directly in a HOME,
+// and adapterNames what adapters keep directly in a data folder. Their
+// files are no work, though a repository among them is looked at.
+var (
+	engineNames  = []string{".cache", ".claude", ".claude.json", ".codex", ".config", ".local", ".npm", ".pki"}
+	adapterNames = []string{".claude", ".claude-adapter", "SOUL.md", "INSTRUCTIONS.md"}
+	// The records of conversations and of tasks' sessions.
+	adapterRecords = regexp.MustCompile(`^(conversations/[0-9a-f]{32}|sessions/[^/]+)\.json$`)
+)
+
+// notWork reports whether the file rel of the data folder is one an engine
+// or an adapter keeps.
+func notWork(rel string) bool {
+	first, rest, _ := strings.Cut(rel, "/")
+	if first == ".home" {
+		name, _, _ := strings.Cut(rest, "/")
+
+		return slices.Contains(engineNames, name)
+	}
+
+	return slices.Contains(adapterNames, first) || adapterRecords.MatchString(rel)
+}
 
 func unsaved(req UnsavedRequest) (UnsavedAnswer, error) {
 	home, err := filepath.EvalSymlinks(req.Home)
@@ -92,8 +113,7 @@ func (s *scan) walk() {
 		if info, err := d.Info(); err == nil {
 			s.answer.Bytes += info.Size()
 		}
-		first, _, _ := strings.Cut(s.rel(path), string(filepath.Separator))
-		if d.Name() == ".git" || slices.Contains(adapterFolders, first) ||
+		if d.Name() == ".git" || notWork(s.rel(path)) ||
 			slices.ContainsFunc(roots, func(root string) bool { return strings.HasPrefix(path, root) }) {
 			return nil
 		}
@@ -134,7 +154,8 @@ func (s *scan) inside(path string) bool {
 // repo is one repository being checked.
 type repo struct {
 	target
-	index  string // a GIT_INDEX_FILE, where not the repository's own
+	index  string   // a GIT_INDEX_FILE, where not the repository's own
+	origin []string // the addresses of its remote origin
 	result UnsavedRepository
 }
 
@@ -145,8 +166,7 @@ func (r *repo) git(stdin []byte, args ...string) (string, error) {
 		"-C", r.dir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
 		"-c", "core.excludesFile=/dev/null", "-c", "core.attributesFile=/dev/null",
 	}
-	env := append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null",
-		"GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "GIT_NO_REPLACE_OBJECTS=1")
+	env := append(gitEnv(), "GIT_OPTIONAL_LOCKS=0", "GIT_NO_REPLACE_OBJECTS=1")
 	if r.bare {
 		base = append(base, "--git-dir=.")
 	}
@@ -200,7 +220,14 @@ func (s *scan) look(r *repo) error {
 		return nil
 	}
 	gitDir, common := dirs[0], dirs[1]
-	module := strings.Contains(s.rel(common), ".git"+string(filepath.Separator)+"modules"+string(filepath.Separator))
+	// A folder whose .git is none sends git to a repository around it.
+	if !r.bare {
+		top, err := r.git(nil, "rev-parse", "--show-toplevel")
+		if err != nil || strings.TrimSuffix(top, "\n") != r.dir {
+			return cmp.Or(err, errors.New("another repository's folder"))
+		}
+	}
+	module := moduleDir(s.rel(common))
 	if err := r.shape(common, module); err != nil {
 		return err
 	}
@@ -228,6 +255,14 @@ func (s *scan) look(r *repo) error {
 	return r.files()
 }
 
+// moduleDir reports whether dir is a submodule's git folder, of the
+// repository or of one of its linked worktrees.
+func moduleDir(dir string) bool {
+	_, inGit, ok := strings.Cut(dir, ".git/")
+
+	return ok && (strings.HasPrefix(inGit, "modules/") || strings.HasPrefix(inGit, "worktrees/") && strings.Contains(inGit, "/modules/"))
+}
+
 // knownKeys are the settings a repository may hold and be checked: those a
 // clone and a commit make, none of which hides a file or runs a program.
 var knownKeys = regexp.MustCompile(`^(core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode)` +
@@ -242,6 +277,9 @@ func (r *repo) shape(common string, module bool) error {
 	}
 	for entry := range strings.SplitSeq(out, "\x00") {
 		key, value, _ := strings.Cut(entry, "\n")
+		if key == "remote.origin.url" {
+			r.origin = append(r.origin, value)
+		}
 		switch {
 		case entry == "", module && key == "core.worktree":
 		case !knownKeys.MatchString(key),
@@ -297,22 +335,28 @@ func (r *repo) busy(gitDir string) error {
 // modules adds the git folders of the submodules, which hold commits with
 // or without a checkout.
 func (s *scan) modules(common string) error {
-	err := filepath.WalkDir(filepath.Join(common, "modules"), func(path string, d fs.DirEntry, err error) error {
-		if err != nil || !d.IsDir() {
+	dirs, err := filepath.Glob(filepath.Join(common, "worktrees", "*", "modules"))
+	if err != nil {
+		return err
+	}
+	for _, dir := range append(dirs, filepath.Join(common, "modules")) {
+		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || !d.IsDir() {
+				return err
+			}
+			if _, err := os.Lstat(filepath.Join(path, "HEAD")); err == nil {
+				s.add(target{dir: path, bare: true})
+				return fs.SkipDir
+			}
+
+			return nil
+		})
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
-		if _, err := os.Lstat(filepath.Join(path, "HEAD")); err == nil {
-			s.add(target{dir: path, bare: true})
-			return fs.SkipDir
-		}
-
-		return nil
-	})
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
 	}
 
-	return err
+	return nil
 }
 
 // worktrees adds the repository's other worktrees.
@@ -327,7 +371,7 @@ func (s *scan) worktrees(r *repo) error {
 			continue
 		}
 		// A submodule's list names its git folder as its first.
-		if strings.Contains(s.rel(dir), ".git"+string(filepath.Separator)+"modules"+string(filepath.Separator)) {
+		if moduleDir(s.rel(dir)) {
 			continue
 		}
 		if _, err := os.Lstat(filepath.Join(dir, ".git")); err != nil || !s.inside(dir) {
@@ -379,7 +423,10 @@ func (r *repo) commits(kept []string, module bool) error {
 	if !module {
 		args = append(args, kept...)
 	}
-	left, err := r.git(nil, append(args, "--remotes=origin")...)
+	if len(r.origin) > 0 && !slices.ContainsFunc(r.origin, func(a string) bool { return !elsewhere(a) }) {
+		args = append(args, "--remotes=origin")
+	}
+	left, err := r.git(nil, args...)
 	if err != nil {
 		return err
 	}
@@ -388,6 +435,31 @@ func (r *repo) commits(kept []string, module bool) error {
 	}
 
 	return nil
+}
+
+// scpAddress is an address that names a host and no scheme.
+var scpAddress = regexp.MustCompile(`^(?:[^/@:]+@)?([A-Za-z0-9][A-Za-z0-9.-]+):[^:]`)
+
+// elsewhere reports whether address names a repository on another machine,
+// by https or ssh. A path, or a server of this machine, ends with it.
+func elsewhere(address string) bool {
+	if strings.Contains(address, "::") {
+		return false
+	}
+	host := ""
+	if u, err := url.Parse(address); strings.Contains(address, "://") {
+		if err != nil || u.Scheme != "https" && u.Scheme != "ssh" {
+			return false
+		}
+		host = u.Hostname()
+	} else if m := scpAddress.FindStringSubmatch(address); m != nil {
+		host = m[1]
+	}
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	ip := net.ParseIP(host)
+
+	return host != "" && host != "localhost" && !strings.HasSuffix(host, ".localhost") &&
+		(ip == nil || !ip.IsLoopback() && !ip.IsUnspecified())
 }
 
 // emptyTree is git's name of a tree with no file.
@@ -430,7 +502,11 @@ func (r *repo) files() error {
 			return err
 		}
 	}
-	changed, err := r.git(nil, "status", "--porcelain=v2", "-z", "--untracked-files=all", "--ignore-submodules=none")
+	if err := r.gitlinks(); err != nil {
+		return err
+	}
+	// A submodule's own files are its repository's check.
+	changed, err := r.git(nil, "status", "--porcelain=v2", "-z", "--untracked-files=all", "--ignore-submodules=dirty")
 	if err != nil {
 		return err
 	}
@@ -439,6 +515,45 @@ func (r *repo) files() error {
 	}
 
 	return r.ignored()
+}
+
+// gitlinks checks that no folder of a submodule holds files without a .git
+// of its own: git says nothing of what is in one.
+func (r *repo) gitlinks() error {
+	staged, err := r.git(nil, "ls-files", "-z", "--stage")
+	if err != nil {
+		return err
+	}
+	for entry := range strings.SplitSeq(staged, "\x00") {
+		head, name, _ := strings.Cut(entry, "\t")
+		if !strings.HasPrefix(head, "160000 ") {
+			continue
+		}
+		dir := filepath.Join(r.dir, name)
+		if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
+			continue
+		}
+		info, err := os.Lstat(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() {
+			r.reason(UnsavedChanges)
+			continue
+		}
+		in, err := os.ReadDir(dir)
+		if err != nil {
+			return err
+		}
+		if len(in) > 0 {
+			r.reason(UnsavedChanges)
+		}
+	}
+
+	return nil
 }
 
 // ignored checks that what is left out is left out by a committed

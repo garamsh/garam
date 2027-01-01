@@ -36,6 +36,14 @@ func leadAndWorker(t *testing.T) (p *Provider, repo, home string) {
 	requireSandbox(t)
 	p = newTestProvider(t, testConfig(t))
 	p.minFree = 1
+	p, repo = leadAndWorkerOf(t, p)
+
+	return p, repo, p.layout("worker", false).data
+}
+
+// leadAndWorkerOf makes them in p.
+func leadAndWorkerOf(t *testing.T, p *Provider) (_ *Provider, repo string) {
+	t.Helper()
 	running(t, p, "lead", v1alpha1.Spec{})
 	running(t, p, "worker", v1alpha1.Spec{})
 	repo = filepath.Join(p.layout("lead", false).data, "repo")
@@ -45,7 +53,7 @@ func leadAndWorker(t *testing.T) (p *Provider, repo, home string) {
 	hostGit(t, repo, "add", "file")
 	hostGit(t, repo, "commit", "--quiet", "-m", "one")
 
-	return p, repo, p.layout("worker", false).data
+	return p, repo
 }
 
 func cloneMain(t *testing.T, p *Provider) (Cloned, error) {
@@ -243,7 +251,7 @@ func TestCloneRepository_RefusesASourceWithoutItsWholeHistory(t *testing.T) {
 	hostGit(t, data, "clone", "--quiet", "--filter=blob:none", "--no-checkout", "file://"+repo, "partial")
 	for _, folder := range []string{"shallow", "partial"} {
 		t.Run(folder, func(t *testing.T) {
-			_, err := p.CloneRepository(t.Context(), p, "lead", "worker", Clone{folder, "main", "copy"})
+			_, err := p.CloneRepository(t.Context(), p, "lead", "worker", Clone{Folder: folder, Branch: "main", Name: "copy"})
 
 			require.ErrorIs(t, err, ErrIncomplete)
 			assert.Empty(t, leftIn(t, home))
@@ -263,15 +271,15 @@ func TestCloneRepository_Refusals(t *testing.T) {
 		clone Clone
 		want  error
 	}{
-		{"no folder", Clone{"nowhere", "main", "copy"}, ErrNoRepository},
-		{"a folder inside a repository", Clone{"repo/sub", "main", "copy"}, ErrNoRepository},
-		{"a link", Clone{"link", "main", "copy"}, ErrNoRepository},
-		{"above the home", Clone{"../data/repo", "main", "copy"}, ErrNoRepository},
-		{"no branch", Clone{"repo", "gone", "copy"}, ErrNoBranch},
-		{"an option as a branch", Clone{"repo", "--all", "copy"}, ErrNoBranch},
-		{"no commit", Clone{"empty", "main", "copy"}, ErrNoBranch},
-		{"a path as a name", Clone{"repo", "main", "../copy"}, v1alpha1.ErrInvalid},
-		{"the adapter's repository", Clone{"repo", "main", "repo"}, v1alpha1.ErrInvalid},
+		{"no folder", Clone{Folder: "nowhere", Branch: "main", Name: "copy"}, ErrNoRepository},
+		{"a folder inside a repository", Clone{Folder: "repo/sub", Branch: "main", Name: "copy"}, ErrNoRepository},
+		{"a link", Clone{Folder: "link", Branch: "main", Name: "copy"}, ErrNoRepository},
+		{"above the home", Clone{Folder: "../data/repo", Branch: "main", Name: "copy"}, ErrNoRepository},
+		{"no branch", Clone{Folder: "repo", Branch: "gone", Name: "copy"}, ErrNoBranch},
+		{"an option as a branch", Clone{Folder: "repo", Branch: "--all", Name: "copy"}, ErrNoBranch},
+		{"no commit", Clone{Folder: "empty", Branch: "main", Name: "copy"}, ErrNoBranch},
+		{"a path as a name", Clone{Folder: "repo", Branch: "main", Name: "../copy"}, v1alpha1.ErrInvalid},
+		{"the adapter's repository", Clone{Folder: "repo", Branch: "main", Name: "repo"}, v1alpha1.ErrInvalid},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := p.CloneRepository(t.Context(), p, "lead", "worker", tc.clone)
@@ -317,4 +325,38 @@ func TestCloneRepository_RefusesPastItsLimitsAndLeavesNothing(t *testing.T) {
 	p.maxBundle, p.minFree = 0, 1
 	_, err := cloneMain(t, p)
 	require.NoError(t, err, "control: within the limits it is made")
+}
+
+func TestSweepCopies_RemovesWhatAnEndedCopyLeft(t *testing.T) {
+	p, _, home := leadAndWorker(t)
+	left := filepath.Join(home, ".clone-"+strings.Repeat("a", 26))
+	pass := filepath.Join(p.passDir("worker"), "clone-1")
+	kept := filepath.Join(home, ".clone-mine")
+	for _, dir := range []string{left, left + "-check", pass, kept} {
+		require.NoError(t, os.MkdirAll(dir, 0o700))
+	}
+
+	p.sweepCopies()
+
+	assert.NoDirExists(t, left)
+	assert.NoDirExists(t, left+"-check")
+	assert.NoDirExists(t, pass)
+	assert.DirExists(t, kept)
+}
+
+func TestCopies_WaitForARemovalByTheSourcesOwnProvider(t *testing.T) {
+	p, _, _ := leadAndWorker(t)
+	// A place has a provider with a network and one without.
+	other := newTestProvider(t, p.cfg)
+	removed := other.copies.remove("lead")
+	done := make(chan error, 1)
+
+	go func() {
+		_, err := p.CloneRepository(t.Context(), other, "lead", "worker", Clone{Folder: "repo", Branch: "main", Name: "copy"})
+		done <- err
+	}()
+
+	assert.Never(t, func() bool { return len(done) > 0 }, 300*time.Millisecond, 10*time.Millisecond)
+	removed()
+	require.ErrorIs(t, <-done, v1alpha1.ErrNotFound)
 }

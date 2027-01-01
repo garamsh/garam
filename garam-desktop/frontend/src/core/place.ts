@@ -6,6 +6,7 @@ import {
   DaemonService,
   EngineService,
   EngineAccountService,
+  IsolationSwitchService,
   LoginService,
   MemoryService,
   ParticipantService,
@@ -33,12 +34,13 @@ import type { AccountSwitching, Clouds } from "../auth/accounts";
 import { countWrites, NOT_WRITES } from "./countWrites";
 
 export {
+  SwitchOutcome,
   AdmitOutcome,
-  DeveloperOutcome,
   ListingState,
   AccountsState,
   LoginState,
   MemoryState,
+  RecordState,
   StartOutcome,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 export {
@@ -63,7 +65,6 @@ export type ScreenInput = daemon.ScreenInput;
 // A screen target a bot operates, the owner holds or a watch looks at.
 export type ScreenActivity = app.ScreenActivity;
 export type DaemonAdmit = app.DaemonAdmit;
-export type DaemonDeveloperMode = app.DaemonDeveloperMode;
 export type StopAnswer = app.StopAnswer;
 // A Bot of the place read whole, which a change is written from.
 export type BotSettings = place.Described;
@@ -158,10 +159,25 @@ const calls = {
   startLeavingSystemState: async () =>
     await DaemonService.StartLeavingSystemState(),
   admit: async () => await DaemonService.Admit(),
-  // Asks, with the person's password, for the daemon to run in developer
-  // mode or no longer, and restarts it.
-  setDeveloperMode: async (on: boolean) =>
-    await DaemonService.SetDeveloperMode(on),
+  // What holds turning bot's isolation off, with nothing done.
+  previewIsolationOff: async (bot: string) =>
+    await IsolationSwitchService.Preview(bot),
+  // Turns it off behind the system's password window; stop is the
+  // owner's word that a task in hand may be stopped.
+  turnIsolationOff: async (bot: string, stop: boolean) =>
+    await IsolationSwitchService.Off([bot], stop),
+  turnIsolationOn: async (bot: string) =>
+    await IsolationSwitchService.On([bot]),
+  // Turns the isolation of several bots off behind one password.
+  turnIsolationOffAll: async (bots: string[], stop: boolean) =>
+    await IsolationSwitchService.Off(bots, stop),
+  // Whether an earlier release's developer mode is still set on this PC.
+  earlierMode: async () => await IsolationSwitchService.EarlierMode(),
+  // Ends that mode with every bot left isolated, which asks nothing.
+  endEarlierMode: async (off: string[]) => await IsolationSwitchService.On(off),
+  // Removes the own sign-in of a bot whose switch off was given up.
+  dropOwnLogin: async (bot: string) =>
+    await IsolationSwitchService.DropOwnLogin(bot),
   // Sets the limit of all bots' memory together, in bytes; 0 is the
   // PC's own number again.
   setBotsMemory: async (limit: number) =>
@@ -356,6 +372,9 @@ const calls = {
   // cluster sandbox), over the harness's one session.
   cancelBotLogin: async (bot: string) => await LoginService.CancelBot(bot),
   startBotLogin: async (bot: string) => await LoginService.StartBot(bot),
+  // Signs in the login that is bot's alone, which it runs on without
+  // isolation; the code goes through answerAccountLogin.
+  startOwnLogin: async (bot: string) => await LoginService.StartOwn(bot),
   // The sign-ins of an engine's accounts: a further account ("new") or
   // an account signed in again (its id), over the harness's one session.
   accountLogin: async (harness: string) =>
@@ -405,7 +424,7 @@ const calls = {
   openLeftRecords: async (harness: string) =>
     await EngineAccountService.OpenLeftRecords(harness),
   // Opens a link in the system's browser, never in the app's window.
-  openLink: (url: string) => void Browser.OpenURL(url),
+  openLink: (url: string): void | Promise<unknown> => Browser.OpenURL(url),
   // What this computer runs.
   platform: async () => await PlatformService.Platform(),
 };

@@ -18,6 +18,7 @@ func TestOpenAPI_MatchesTheGoTypes(t *testing.T) {
 	c.Struct("Files", v1alpha1.Files{})
 	c.Struct("File", v1alpha1.File{})
 	c.Struct("TokensRequest", v1alpha1.TokensRequest{})
+	c.Struct("WayRequest", v1alpha1.WayRequest{})
 	c.Struct("SessionTokens", v1alpha1.SessionTokens{})
 	c.Struct("Token", v1alpha1.Token{})
 	c.Struct("ErrorBody", v1alpha1.ErrorBody{})
@@ -35,6 +36,9 @@ func TestOpenAPI_MatchesTheGoTypes(t *testing.T) {
 		"PUT "+one+v1alpha1.FilesSuffix,
 		"GET "+one+v1alpha1.DialSuffix,
 		"POST "+one+v1alpha1.TokensSuffix,
+		"DELETE "+one+v1alpha1.WaysSuffix,
+		"PUT "+one+v1alpha1.WaysSuffix+"/{way}",
+		"DELETE "+one+v1alpha1.WaysSuffix+"/{way}",
 	)
 	c.Done()
 }

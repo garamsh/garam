@@ -116,6 +116,7 @@ export const inboxEn = {
   "heldTask.unknown":
     "It isn’t known whether this was made. Look in Cowork, then delete it.",
   "heldTask.due": "Due {due}",
+  "heldTask.link": "Linked page: {title}",
   "heldTask.question": "Question: {text}",
   "heldTask.approve": "Approve",
   "heldTask.alwaysRecipient": "Always allow to {to}",
@@ -131,6 +132,7 @@ export const inboxEn = {
   "heldComment.new": "{bot} wants to mention {to} in a comment",
   "heldComment.reply": "{bot} wants to mention {to} in a reply",
   "heldComment.onPage": "On the whole page",
+  "heldComment.onTask": "On a task",
   "heldComment.to": "Replying in the conversation {name} began: “{body}”",
   "heldComment.toDeleted":
     "Replying in a conversation whose first comment was deleted",
@@ -139,6 +141,8 @@ export const inboxEn = {
     "The conversation it replies in isn’t shown, so it can’t be approved yet.",
   "heldComment.unknown":
     "It isn’t known whether this was made, or its page can’t be read now. Look in Cowork before you delete it.",
+  "heldComment.unknownTask":
+    "It isn’t known whether this was made, or its task can’t be read now. Look at the task before you delete it.",
   "heldComment.leftNote":
     "Someone it mentions is no longer in the organization.",
   "heldComment.unnamedNote":
@@ -168,7 +172,8 @@ export const inboxEn = {
   "assign.unable.engine": "Its engine can’t do this yet",
   "assign.unable.signIn": "Sign in under AI accounts in Settings",
   "assign.unable.unanswered": "The account’s plan could not be confirmed",
-  "assign.unable.developer": "Can’t do this in developer mode",
+  "assign.unable.developer":
+    "Can’t do this while this bot runs without isolation",
   "assign.unable.older": "Update garam-bot on this PC",
   "assign.unable.other": "Can’t do this right now",
   "assign.scope":

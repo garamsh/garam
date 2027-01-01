@@ -3,24 +3,25 @@
 How an owner talks with the bots of their PC from another PC's app and
 from the phone app.
 
-**Almost nothing here is built, and nothing is in a released app.** What
-a PC does as one of the devices is in `garam-desktop/internal/remote/`
+**The phone app is not released.** What a PC does as one of the devices
+is in `garam-desktop/internal/remote/`
 ([desktop-hub.md](./desktop-hub.md)), over the format in `lib/remote/`:
 its keys, the list it follows, and as the host the chats it gives and
-the words it takes. Only a build made to try it starts it, which no
-release is, and no screen turns it on. The rest is the direction
+the words it takes. A released Linux app holds it and shows it only to
+an account that garam offers it to
+([ADR-0488](./adr/0488-a-release-holds-remote-use-garams-answer-says-who-uses-it-and-no-answer-is-a-no.md));
+it cannot be turned on on a Mac or on Windows. The rest is the direction
 these two give:
 [ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
-and, for the browser and for bots without isolation,
+and, for bots without isolation,
 [ADR-0457](./adr/0457-an-approved-browser-talks-with-the-bots-of-the-owners-pc-and-a-bot-without-isolation-is-used-and-known-only-at-its-pc.md).
 Today the bots of a PC are talked to in the app on that PC. How the
 phone app itself is built is [mobile-app.md](./mobile-app.md).
 
 **No browser talks with a PC's bots**
 ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)).
-ADR-0457 approved one as a device; no web chat is made now. The
-browser's part of the format, in the spec, is still in the tree until
-it is taken out.
+ADR-0457 approved one as a device; no web chat is made now, and the
+format names no browser.
 
 ## Current decisions
 
@@ -37,9 +38,8 @@ it is taken out.
   use on a phone. A PC's keyring does not ask by itself, so an approval
   made on a PC proves less.
 - **A receiving key is vouched for by its device's signature** and
-  changes weekly. A phone's is X25519, for suite 1; a browser's is
-  P-256, for suite 2, which every engine keeps where no script can
-  export it; a host has one of each
+  changes weekly. A phone's is X25519, for suite 1; a host has a
+  P-256 key besides, for suite 2, which was the browser's
   ([ADR-0468](./adr/0468-a-browsers-receiving-key-is-p-256-since-webkit-does-not-keep-an-x25519-key-that-cannot-be-exported.md)).
 - **What passes is sealed from device to device** with HPKE and signed
   by the sender. garam carries it and sees who, when and how much, and
@@ -52,7 +52,9 @@ it is taken out.
   are the owner's chat and start their turn once the PC has read all
   that waited.
 - **A message a bot wants to send is approved for the moment alone,**
-  against a value the host gave for it.
+  against a value the host gave for it. Another PC's app approves none:
+  its chat says on which PC to allow it, and shows neither what would be
+  sent nor to whom.
 - **A viewer keeps a sealed copy of the latest messages** to open at
   once. The host's record is the one that counts.
 - **The phone's Home is a view.** What waits for the owner and what the
@@ -72,7 +74,8 @@ it is taken out.
 - **A bot without isolation is known at its PC alone.** The host tells
   no device of it, answers a request that names it as one for a bot that
   never was, and withdraws its chats from the devices as isolation is
-  turned off. What was said meanwhile stays on the PC. garam's record
+  turned off. Once it is on again, what was said meanwhile, and before
+  it was turned off, stays on the PC. garam's record
   of the bot is deleted. Isolation is turned off and on at that PC
   alone.
 - **What began on another device or by another PC's letter never reaches

@@ -103,16 +103,6 @@ class Relay {
     Signed.of,
   );
 
-  /// The leavings of the browsers that left.
-  Future<List<Signed>> leavings() async {
-    final of = await _pages('$_root/devices', 'devices', (value) {
-      if (value is! Map<String, Object?>) throw Refusal.form;
-      final leaving = value['leaving'];
-      return leaving == null ? null : Signed.of(leaving);
-    });
-    return of.nonNulls.toList();
-  }
-
   /// The IDs of the devices that are connected now.
   Future<Set<String>> connected() async {
     final of = await _pages('$_root/devices', 'devices', (value) {

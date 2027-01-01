@@ -1,0 +1,206 @@
+package bridge
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+)
+
+// lockName is the file in a Folder that is locked while the Linux may
+// run.
+const lockName = "linux.lock"
+
+// They are variables for the tests.
+var (
+	// stays is how often a holder looks that its lock is still in its place.
+	stays = time.Second
+	// lingers is how long the machine of a holder that was killed may take to
+	// be gone, which was a tenth of a second on a Mac.
+	lingers = 5 * time.Second
+)
+
+// ErrRuns is a Linux that runs already, whoever holds it.
+var ErrRuns = errors.New("garam's Linux runs already")
+
+// Runs says in f, until release is called or this process ends, that the
+// Linux of the disk work may run. The process that holds the Linux calls it
+// before the Linux starts, and release once it saw it stop. A lock that is
+// removed is made anew within a second, for its file says nothing of the
+// Linux once it is out of its place.
+//
+// The machine has its disk locked too, in a process of the system's that
+// outlives a holder that is killed for a moment. So the disk says what this
+// lock cannot: Runs is ErrRuns where a machine goes on having it. It is
+// ErrRuns too where another holder goes on having the lock, and waits for
+// neither longer than a moment.
+func (f Folder) Runs(ctx context.Context, work string) (release func() error, err error) {
+	if err := Ours(string(f), 0o077); err != nil {
+		return nil, fmt.Errorf("the folder of the lock: %w", err)
+	}
+	if !filepath.IsAbs(work) {
+		return nil, fmt.Errorf("lock that garam's Linux runs: %q is no path of its disk", work)
+	}
+	waiting, waited := context.WithTimeoutCause(ctx, lingers, ErrRuns)
+	defer waited()
+	file, err := f.lock(waiting)
+	if err != nil {
+		return nil, fmt.Errorf("lock that garam's Linux runs: %w", err)
+	}
+	if err := errors.Join(names(file, work), machineGone(ctx, work)); err != nil {
+		return nil, fmt.Errorf("lock that garam's Linux runs: %w", errors.Join(err, file.Close()))
+	}
+	keeping, stop := context.WithCancel(context.WithoutCancel(ctx))
+	kept := make(chan *os.File)
+	go func() { kept <- f.keep(keeping, file, work) }()
+	return sync.OnceValue(func() error {
+		stop()
+		return (<-kept).Close()
+	}), nil
+}
+
+// lock waits until file is this holder's alone.
+func (f Folder) lock(ctx context.Context) (*os.File, error) {
+	file, err := f.open(os.O_CREATE | os.O_RDWR)
+	if err != nil {
+		return nil, err
+	}
+	for {
+		// An app that looks has it for a moment.
+		locked, err := tryLock(file, alone)
+		if locked {
+			return file, nil
+		}
+		if err == nil {
+			select {
+			case <-time.After(10 * time.Millisecond):
+				continue
+			case <-ctx.Done():
+				err = context.Cause(ctx)
+			}
+		}
+		_ = file.Close()
+		return nil, err
+	}
+}
+
+// open opens the lock, which a holder writes over: a link in its place, or
+// anything that is no file, is refused.
+func (f Folder) open(how int) (*os.File, error) {
+	file, err := os.OpenFile(filepath.Join(string(f), lockName), how|itself, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	info, err := file.Stat()
+	if err == nil && !info.Mode().IsRegular() {
+		err = fmt.Errorf("%s is no file", lockName)
+	}
+	if err != nil {
+		return nil, errors.Join(err, file.Close())
+	}
+	return file, nil
+}
+
+// keep has file, or one that takes its place, locked in f until ctx ends,
+// and answers the last.
+func (f Folder) keep(ctx context.Context, file *os.File, work string) *os.File {
+	for {
+		select {
+		case <-ctx.Done():
+			return file
+		case <-time.After(stays):
+		}
+		if f.has(file) {
+			continue
+		}
+		another, err := f.lock(ctx)
+		if err != nil {
+			continue
+		}
+		// Until it names the disk, it says nothing to an app that looks.
+		if names(another, work) != nil {
+			_ = another.Close()
+			continue
+		}
+		_ = file.Close()
+		file = another
+	}
+}
+
+// has says whether file is the lock of f still.
+func (f Folder) has(file *os.File) bool {
+	mine, err := file.Stat()
+	if err != nil {
+		return false
+	}
+	there, err := os.Stat(filepath.Join(string(f), lockName))
+	return err == nil && os.SameFile(mine, there)
+}
+
+// names has a lock say the disk of the Linux it is for.
+func names(file *os.File, work string) error {
+	if err := file.Truncate(0); err != nil {
+		return err
+	}
+	_, err := file.WriteAt([]byte(work), 0)
+	return err
+}
+
+// machineGone waits for the machine of a holder that was killed.
+func machineGone(ctx context.Context, work string) error {
+	ctx, cancel := context.WithTimeoutCause(ctx, lingers, ErrRuns)
+	defer cancel()
+	for {
+		free, err := freeAt(work)
+		if free || err != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+}
+
+// freeAt says whether nobody has the file at path locked.
+func freeAt(path string) (bool, error) {
+	file, err := os.Open(path) //nolint:gosec // the disk that the holder's lock names
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = file.Close() }()
+	return tryLock(file, together)
+}
+
+// Off says that the Linux is known not to run, and with it nothing that
+// any app gave it is left there. It is false where that is not known, as
+// in a folder with no lock, which may have been emptied while the Linux
+// ran.
+//
+// It is of that moment: a Linux may start right after, with nothing of the
+// one before in its memory. Whoever changes a disk of the Linux's has Runs
+// for as long as that takes.
+func (f Folder) Off() bool {
+	if Ours(string(f), 0o077) != nil {
+		return false
+	}
+	lock, err := f.open(os.O_RDONLY)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = lock.Close() }()
+	if free, err := tryLock(lock, together); err != nil || !free {
+		return false
+	}
+	work, err := io.ReadAll(lock)
+	if err != nil {
+		return false
+	}
+	free, err := freeAt(string(work))
+	return err == nil && free
+}

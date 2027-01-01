@@ -118,6 +118,7 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "heldTask.unknown":
     "만들어졌는지 알 수 없습니다. Cowork에서 확인한 뒤 지우세요.",
   "heldTask.due": "기한 {due}",
+  "heldTask.link": "연결한 페이지: {title}",
   "heldTask.question": "질문: {text}",
   "heldTask.approve": "승인",
   "heldTask.alwaysRecipient": "{to}에게는 항상 허용",
@@ -133,6 +134,7 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "heldComment.new": "{bot}이(가) 댓글에서 {to}을(를) 멘션하려고 합니다",
   "heldComment.reply": "{bot}이(가) 답글에서 {to}을(를) 멘션하려고 합니다",
   "heldComment.onPage": "페이지 전체에 다는 댓글",
+  "heldComment.onTask": "태스크에 다는 댓글",
   "heldComment.to": "{name}이(가) 시작한 대화에 답글: “{body}”",
   "heldComment.toDeleted": "첫 댓글이 지워진 대화에 답글",
   "heldComment.readFailed": "대화를 읽지 못했습니다: {reason}",
@@ -140,6 +142,8 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
     "답글이 달릴 대화가 보이지 않아 아직 승인할 수 없습니다.",
   "heldComment.unknown":
     "댓글이 달렸는지 알 수 없거나 지금 페이지를 읽을 수 없습니다. 지우기 전에 Cowork에서 확인하세요.",
+  "heldComment.unknownTask":
+    "댓글이 달렸는지 알 수 없거나 지금 태스크를 읽을 수 없습니다. 지우기 전에 태스크를 확인하세요.",
   "heldComment.leftNote": "멘션하는 사람 중 이제 조직에 없는 사람이 있습니다.",
   "heldComment.unnamedNote":
     "누구를 멘션하는지 읽지 못해 아직 승인할 수 없습니다. 다시 읽는 중입니다.",
@@ -167,7 +171,7 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "assign.unable.engine": "이 봇의 엔진으로는 아직 할 수 없습니다",
   "assign.unable.signIn": "설정의 AI 계정에서 로그인해야 합니다",
   "assign.unable.unanswered": "계정의 요금제를 확인하지 못했습니다",
-  "assign.unable.developer": "개발자 모드에서는 할 수 없습니다",
+  "assign.unable.developer": "이 봇은 격리를 끄고 실행 중이라 할 수 없습니다",
   "assign.unable.older": "이 PC의 garam-bot을 업데이트해야 합니다",
   "assign.unable.other": "지금은 할 수 없습니다",
   "assign.scope": "문서를 읽고 씁니다. 이 봇의 기억은 쓰지 않습니다.",

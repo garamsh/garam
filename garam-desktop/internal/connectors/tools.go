@@ -11,6 +11,11 @@ func (s *service) Tools(ctx context.Context, id string) ([]Tool, error) {
 	var tools []Tool
 	err := s.withToken(ctx, id, func(c Connector, token Token) (err error) {
 		tools, err = s.client.Tools(ctx, c.ServerURL, token)
+		if _, listed := s.provider(c.Provider); !listed {
+			for i := range tools {
+				tools[i].ReadOnly = false
+			}
+		}
 		return err
 	})
 	if err != nil {
@@ -23,14 +28,36 @@ func (s *service) Call(ctx context.Context, id string, call Call) (Answer, error
 	if len(call.Arguments) > 0 {
 		var object map[string]json.RawMessage
 		if err := json.Unmarshal(call.Arguments, &object); err != nil || object == nil {
-			return Answer{}, ErrArguments
+			return Answer{}, errors.Join(ErrNotSent, ErrArguments)
 		}
 	}
 	var answer Answer
+	// A refused token is renewed and the call made again only where no
+	// tool can have run: what may have is kept from withToken in ran.
+	var ran error
+	// handed is what the client answered last, nil before it was asked.
+	var handed error
+	asked := false
 	err := s.withToken(ctx, id, func(c Connector, token Token) (err error) {
+		if call.Shown != nil && *call.Shown != (Shown{ServerURL: c.ServerURL, Connected: c.Connected}) {
+			return ErrChangedSince
+		}
 		answer, err = s.client.Call(ctx, c.ServerURL, token, call)
+		asked, handed = true, err
+		if errors.Is(err, ErrSignInAgain) && !errors.Is(err, ErrNotSent) {
+			ran = err
+			return nil
+		}
 		return err
 	})
+	if ran != nil {
+		return answer, ran
+	}
+	// A failure before the client was asked, or in renewing the token it
+	// refused, handed nothing over.
+	if err != nil && (!asked || errors.Is(handed, ErrNotSent)) && !errors.Is(err, ErrNotSent) {
+		err = errors.Join(ErrNotSent, err)
+	}
 	return answer, err
 }
 
@@ -84,6 +111,15 @@ const refreshWait = 10 * time.Second
 func (s *service) refresh(ctx context.Context, c Connector, refused Token) (Token, error) {
 	s.refreshing.Lock()
 	defer s.refreshing.Unlock()
+	// Read again under the lock: the connector may have gone, or been
+	// signed in to another account, since refused was read.
+	kept, err := s.repository.Get(ctx, c.ID)
+	if err != nil {
+		return "", err
+	}
+	if kept.Connected != c.Connected {
+		return "", ErrChangedSince
+	}
 	now, err := s.keyring.Get(ctx, c.KeyringRef)
 	if err != nil {
 		return "", err
@@ -99,16 +135,35 @@ func (s *service) refresh(ctx context.Context, c Connector, refused Token) (Toke
 	if err != nil {
 		return "", err
 	}
+	// A sign-in by a code registered a client of its own, which the
+	// refresh token was issued to.
+	if p.DeviceURL == "" {
+		client, err := s.keyring.Get(ctx, clientRef(c))
+		if err != nil {
+			return "", err
+		}
+		p.ClientID = string(client)
+	}
 	// A provider may end the old refresh token as it gives a new one, so
 	// from here the app's closing cuts off neither the answer nor the
 	// keeping of it.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), refreshWait)
+	asking, cancel := context.WithTimeout(context.WithoutCancel(ctx), refreshWait)
 	defer cancel()
-	tokens, err := s.authorizer.Refresh(ctx, p, refresh)
+	tokens, err := s.authorizer.Refresh(asking, p, refresh)
 	if err != nil {
 		return "", err
 	}
-	if err := s.keep(ctx, c, tokens); err != nil {
+	// RFC 6749 §6 lets an answer name no new refresh token, and the old
+	// one then holds.
+	if p.DeviceURL == "" && tokens.Refresh == "" {
+		tokens.Refresh = refresh
+	}
+	// The registered client is the one already kept.
+	tokens.Client = ""
+	// Its own time, so that a slow answer leaves some to keep it in.
+	keeping, stop := context.WithTimeout(context.WithoutCancel(ctx), refreshWait)
+	defer stop()
+	if err := s.keep(keeping, c, tokens); err != nil {
 		return "", err
 	}
 	return tokens.Access, nil

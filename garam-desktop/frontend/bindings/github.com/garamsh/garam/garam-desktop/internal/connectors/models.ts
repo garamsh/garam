@@ -22,6 +22,18 @@ export interface Connector {
      */
     "provider": string;
     "bots": string[] | null;
+
+    /**
+     * Asking are the bots of Bots that ask before a call that is no
+     * certain read: "always ask" (ADR-0483).
+     */
+    "asking"?: string[] | null;
+
+    /**
+     * Blocked are the bots of Bots whose calls of it are refused though
+     * they were given it: an organization's doing.
+     */
+    "blocked"?: string[] | null;
 }
 
 /**
@@ -35,8 +47,9 @@ export interface NewConnector {
 }
 
 /**
- * SignIn is a sign-in the owner finishes at the provider: the code to
- * enter and where.
+ * SignIn is a sign-in the owner finishes at the provider: where, and the
+ * code to enter there, empty where the sign-in is by a code the provider
+ * sends back to this PC.
  */
 export interface SignIn {
     "id": string;
@@ -56,11 +69,6 @@ export interface SignInProgress {
      * Connector is set where State is done.
      */
     "connector"?: Connector | null;
-
-    /**
-     * Detail says why a sign-in failed. It holds no token.
-     */
-    "detail": string;
 }
 
 /**
@@ -101,7 +109,13 @@ export enum SignInState {
     SignInCancelled = "cancelled",
 
     /**
-     * SignInFailed is a sign-in that failed otherwise; Detail says why.
+     * SignInRejected is a sign-in the service answered with an error.
+     */
+    SignInRejected = "rejected",
+
+    /**
+     * SignInFailed is a sign-in that failed otherwise, as where the
+     * service was not reached.
      */
     SignInFailed = "failed",
 };
@@ -117,4 +131,11 @@ export interface Tool {
      * Schema is the JSON Schema of the call's arguments, an object.
      */
     "schema": json$0.RawMessage;
+
+    /**
+     * ReadOnly is a tool its server says only reads. It is kept for
+     * the services of garam's own list alone: a server added by its
+     * address is not believed.
+     */
+    "readOnly"?: boolean;
 }

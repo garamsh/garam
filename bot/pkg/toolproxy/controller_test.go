@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,8 +25,10 @@ import (
 // memorySink is a Sink holding one bot's controller-mode entries hub and mail, which records each call
 // and answers the text it was given.
 type memorySink struct {
-	bot  toolproxy.Bot
-	list []daemon.Tool
+	// listed counts the reads of the tools.
+	listed atomic.Int32
+	bot    toolproxy.Bot
+	list   []daemon.Tool
 
 	mu    sync.Mutex
 	calls []sinkCall
@@ -35,17 +38,20 @@ type memorySink struct {
 type sinkCall struct {
 	bot        toolproxy.Bot
 	tool, name string
+	run        string
+	way        bool
 	arguments  json.RawMessage
 }
 
 func (s *memorySink) ControllerTools(_ context.Context, bot toolproxy.Bot, tool string) ([]daemon.Tool, error) {
+	s.listed.Add(1)
 	if bot != s.bot || tool != "hub" && tool != "mail" {
 		return nil, toolproxy.ErrUnknown
 	}
 	return s.list, nil
 }
 
-func (s *memorySink) CallControllerTool(_ context.Context, bot toolproxy.Bot, tool, name string, arguments json.RawMessage) (daemon.ToolAnswer, error) {
+func (s *memorySink) CallControllerTool(ctx context.Context, bot toolproxy.Bot, tool, name string, arguments json.RawMessage) (daemon.ToolAnswer, error) {
 	if _, err := s.ControllerTools(context.Background(), bot, tool); err != nil {
 		return daemon.ToolAnswer{}, err
 	}
@@ -53,7 +59,8 @@ func (s *memorySink) CallControllerTool(_ context.Context, bot toolproxy.Bot, to
 		return daemon.ToolAnswer{}, toolproxy.ErrUnknownTool
 	}
 	s.mu.Lock()
-	s.calls = append(s.calls, sinkCall{bot: bot, tool: tool, name: name, arguments: arguments})
+	run, way := toolproxy.CallRun(ctx)
+	s.calls = append(s.calls, sinkCall{bot: bot, tool: tool, name: name, run: run, way: way, arguments: arguments})
 	s.mu.Unlock()
 	var args struct {
 		Text string `json:"text"`

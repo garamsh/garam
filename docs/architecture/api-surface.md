@@ -88,6 +88,47 @@ cluster bot to ask by and for the person asked to read and answer by,
 and garam-server serves none of them yet
 ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
 
+**Decided, not built:** the download of a company's data and the access
+of garam's staff. `api/openapi.yaml` describes an owner's routes to
+prepare, list, download, cancel and delete a download, and to allow,
+change, list and end what garam's staff read, and garam-server serves
+none of them yet
+([ADR-0484](./adr/0484-an-owner-downloads-what-the-company-made-together-after-signing-in-again-and-garams-staff-read-only-what-a-company-allowed-for-a-few-days.md)).
+Preparing, downloading, allowing and changing take a browser's session
+alone, and none of them takes a bot's token. The Inbox row of kind
+`company` that tells owners and administrators is in the file too. The
+routes garam's staff read by are garam-server's and stand in no file
+here.
+
+Decided, not built: the contract has the operations of a bot's email,
+those of an organization's email domains, of a bot's settings, addresses,
+threads and sends, and of what waits for a press, and garam-server serves
+none of them yet
+([ADR-0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)).
+No bot's token takes an operation that changes a domain or a setting, or
+that answers a send, and a send takes a bot's credential alone. An
+automation on new email is one of a bot's automations, made and changed by
+the responsible person's session alone; its picked pages have operations
+of their own that no bot's token takes; and what a run of the kind
+`email` may call is a closed list on the bot's token.
+
+Decided, not built: the contract has the operations of a bot's
+connectors, those of an organization's connections as a bot's tools, of
+the value of each, of who a bot's asks go to, and of a call that waits
+and its press, and garam-server serves none of them yet
+([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).
+A call takes a bot's token alone, and no bot's token takes an operation
+that sets a value or presses an ask.
+
+Decided, not built: the contract has the operations of garam's own Slack
+app, those of a member's own link and of the channels a bot is called
+in, and garam-server serves none of them yet
+([ADR-0485](./adr/0485-garams-own-slack-app-lets-a-linked-member-call-a-bot-from-a-channel-as-given-work-everybody-elses-words-stay-outside-words-and-what-was-read-goes-within-three-days.md)).
+None takes a bot's token, and a link is started and completed by one
+browser's session alone. A run and an Inbox row have the kind `slack`,
+whose words are answered to who called and to the bot in that run. What
+Slack itself sends garam is garam-server's and stands in no file here.
+
 The first two are separate processes
 ([ADR-0017](./adr/0017-machine-process.md)), and neither may call the
 other. A watch spans them both — opened on the browser-facing listener,
@@ -536,6 +577,13 @@ and not in the same place on every surface.
   `iam:bot.register`. Where one of the databases it reads does not
   answer it is refused with 503. The CLI derives `garam access-log list`
   from it.
+- **A secret a bot's operation made waits for a person.**
+  `listKeptSecrets` (`GET /v1/orgs/{org}/kept-secrets`) says what waits
+  for the caller, and `takeKeptSecret` (`POST
+  /v1/orgs/{org}/kept-secrets/{keptSecret}/take`) answers one of them
+  once (garam-server's ADR-0473, decision 8). Both take a person's
+  session alone. The CLI derives `garam kept-secrets list` and
+  `garam kept-secrets take` from them.
 - **A team takes mail at its address**: `sendTeamMail` (`POST
   /v1/orgs/{org}/groups/{group}/mail`). The contact the team names
   receives it, else the nearest team's above, else the owners and

@@ -6,7 +6,7 @@ import type { Person } from "../core/account";
 import type { Core } from "../core/place";
 import { useT } from "../i18n";
 import { InSettings } from "../settings/InSettings";
-import { useRemoteBuilt } from "../lib/useRemoteBuilt";
+import { useRemoteOffered } from "../lib/useRemoteOffered";
 import { message } from "../lib/message";
 import { useRead } from "../lib/useRead";
 import { SignedInDevices } from "./SignedInDevices";
@@ -40,7 +40,7 @@ export function Profile({
 }) {
   const t = useT();
   const account = signedIn ? person?.id : undefined;
-  const remote = useRemoteBuilt(core);
+  const remote = useRemoteOffered(core.remote);
   const ways = useRead(
     useCallback(
       async () => (account ? await core.signInWays() : undefined),
@@ -128,7 +128,7 @@ export function Profile({
               signOut={signOut}
               revoke={core.revokeSession}
               changed={readSessions}
-              remote={remote}
+              remote={!!remote}
             />
           ) : undefined
         }

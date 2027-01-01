@@ -116,6 +116,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "signIn.addressCopied": "주소를 복사했습니다",
   "signIn.cancel": "취소",
   "signIn.title": "garam에 로그인",
+  "signIn.ended": "로그인이 끝났습니다. 다시 로그인해 주세요.",
   "signIn.why":
     "로그인하면 속한 조직이 보이고 봇을 조직에 등록할 수 있습니다. 봇은 이 PC에서 실행되며, PC가 켜져 있는 동안 CPU와 메모리를 사용합니다.",
   "signIn.whyNoBots": "로그인하면 속한 조직이 보입니다.",
@@ -235,7 +236,7 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.automation.webhook_bot":
     "조직에 있는 봇은 쓸 수 없습니다. 다른 봇을 고르세요.",
   "error.automation.webhook_developer_mode":
-    "개발자 모드가 켜져 있는 동안에는 외부 요청을 받지 않습니다.",
+    "격리를 끈 봇은 외부 요청을 받지 않습니다.",
   "error.automation.webhook_unisolated":
     "격리를 끈 봇은 쓸 수 없습니다. 다른 봇을 고르세요.",
   "error.automation.not_webhook": "외부 요청으로 시작하는 자동화가 아닙니다.",
@@ -299,6 +300,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
     "태스크의 페이지가 없어졌거나 휴지통에 있어 보내지 않았습니다.",
   "error.held_task.unsure":
     "보내졌는지 알 수 없습니다. Cowork에서 확인한 뒤 지우고, 보내지지 않았으면 봇에게 다시 맡기세요.",
+  "error.held_task.over_limit":
+    "본문이나 링크가 이제 태스크에 담을 수 있는 것보다 많아 보내지 않았습니다. 아직 여기에 남아 있습니다.",
   "error.held_task.refused": "Cowork가 받지 않는 내용이라 보내지 않았습니다.",
   "error.cowork.answered": "이 질문에는 이미 답이 있습니다.",
   "error.cowork.question_withdrawn": "거둬들인 질문입니다.",

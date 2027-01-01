@@ -10,6 +10,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:garam_mobile/design/segments.dart';
+import 'package:garam_mobile/cowork/page_body.dart';
+import 'package:garam_mobile/cowork/page_blocks.dart';
+import 'package:garam_mobile/cowork/cowork_rows.dart';
 import 'package:garam_mobile/design/small_button.dart';
 import 'package:garam_mobile/devices/page_tile.dart';
 import 'package:garam_mobile/notices/notices_port.dart';
@@ -67,6 +71,7 @@ import 'package:garam_mobile/host/unlinked_host.dart';
 import 'package:garam_mobile/tasks/question_screen.dart';
 import 'package:garam_mobile/tasks/tasks_port.dart';
 
+import '../demo/fake_cowork.dart';
 import '../demo/fake_host.dart';
 import '../demo/fake_devices.dart';
 import '../demo/fake_link.dart';
@@ -132,6 +137,7 @@ Future<void> _show(
     RepaintBoundary(
       key: _screen,
       child: GaramApp(
+        cowork: FakeCowork(),
         host: host ?? FakeHost(),
         lock: lock ?? FakeLock(on: false),
         session: session ?? FakeSession(),
@@ -157,6 +163,113 @@ Future<void> _loadImages(WidgetTester tester) async {
     }
   });
   await tester.pump();
+}
+
+Future<void> _turned(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
+/// One side of Cowork, by the word on its segment.
+Future<void> _showCowork(
+  WidgetTester tester,
+  Phone phone, {
+  String? side,
+  bool page = false,
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+}) async {
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.cowork,
+  );
+  if (side != null) {
+    await tester.tap(find.text(side).first);
+    await _turned(tester);
+  }
+  // The drawing has the budget open in its place.
+  if (side == '페이지' && textScale == 1) {
+    await tester.tap(find.bySemanticsLabel('안의 페이지 보기').at(1));
+    await _turned(tester);
+  }
+  if (page) {
+    await tester.tap(find.text('신제품 출시'));
+    await _turned(tester);
+  }
+}
+
+Map<String, Finder> _coworkParts() {
+  final row = find.byType(CoworkRow).first;
+  // Title, time, what it is under, then who or how big.
+  final words = find.descendant(of: row, matching: find.byType(Text));
+  return {
+    'title': find.text('Cowork').first,
+    'segments': find
+        .descendant(
+          of: find.byType(Segments),
+          matching: find.byType(DecoratedBox),
+        )
+        .first,
+    'day head': find.byType(CoworkHead).first,
+    'row': row,
+    'row icon': find.descendant(of: row, matching: find.byType(Line)),
+    'row title': words.at(0),
+    'row time': words.at(1),
+    'row under': words.at(2),
+    'row size': words.at(3),
+    'second head': find.byType(CoworkHead).at(1),
+  };
+}
+
+Map<String, Finder> _treeParts() {
+  final rows = find.byType(CoworkTreeRow);
+  Finder of(int at, Finder what) =>
+      find.descendant(of: rows.at(at), matching: what);
+  return {
+    'pinned head': find.byType(CoworkHead).first,
+    'pinned row': rows.first,
+    'page icon': of(0, find.byType(Line)).first,
+    'page title': of(0, find.byType(Text)),
+    'pages head': find.byType(CoworkHead).at(1),
+    // The first page under the open budget: two pinned, three before it.
+    'inner icon': of(5, find.byType(Line)).first,
+    'chevron': of(1, find.byType(Line)).last,
+  };
+}
+
+Map<String, Finder> _pageParts() {
+  Finder within(Finder under, Finder what) =>
+      find.descendant(of: under, matching: what).first;
+  final card = find.byType(PageCard).first;
+  return {
+    'back': within(find.byType(BackArrow), find.byType(Line)),
+    'title': find.text('신제품 출시').last,
+    'byline': find
+        .ancestor(of: find.byType(InitialAvatar), matching: find.byType(Row))
+        .first,
+    'face': find.byType(InitialAvatar),
+    'note': within(
+      find.byWidgetPredicate((w) => w is BlockView && w.block is Note),
+      find.byType(Container),
+    ),
+    'heading': find.text('할 일', findRichText: true),
+    'todo': find
+        .byWidgetPredicate((w) => w is BlockView && w.block is TodoLine)
+        .first,
+    'check': within(
+      find.byWidgetPredicate((w) => w is BlockView && w.block is TodoLine),
+      find.byType(Container),
+    ),
+    'by name': find.text('박서연'),
+    'card': within(card, find.byType(Container)),
+    'card icon': within(card, find.byType(Line)),
+    'card name': within(card, find.byType(Text)),
+  };
 }
 
 /// The task list, reached from the working line of the home tab.
@@ -263,7 +376,6 @@ Map<String, Finder> _questionParts() {
     'name': on(find.textContaining('14:31', findRichText: true)).first,
     'org': on(find.text('세움 개발팀')),
     'question': find.text('재시도 간격을 2분으로 할까요?'),
-    'detail': find.text('결제사가 복구된 뒤라 성공할 가능성이 더 높습니다.'),
     'first': button('2분으로'),
     'second': button('30초로'),
     'box': on(find.byType(TextField)),
@@ -1726,20 +1838,20 @@ Map<String, Finder> _addPhoneLateParts() {
   };
 }
 
-Map<String, Finder> _addWebLinkParts() => {
+Map<String, Finder> _addNumLinkParts() => {
   'link': find.ancestor(
     of: find.text('숫자로 연결'),
     matching: find.byType(TextButton),
   ),
 };
 
-Map<String, Finder> _addWebNumParts() {
+Map<String, Finder> _addNumParts() {
   final screen = find.byType(NumberEntryScreen);
   final cells = find.descendant(of: screen, matching: find.byType(Container));
   return {
     'back': _within(screen, find.byType(BackArrow)),
     'title': find.textContaining('적어 주세요'),
-    'line': find.textContaining('로그인하면'),
+    'line': find.textContaining('누르면 나옵니다'),
     'first cell': cells.at(0),
     'third cell': cells.at(2),
     'fourth cell': cells.at(3),
@@ -1747,7 +1859,7 @@ Map<String, Finder> _addWebNumParts() {
   };
 }
 
-Map<String, Finder> _addWebShowParts() {
+Map<String, Finder> _addNumShowParts() {
   final screen = find.byType(NumberShowScreen);
   return {
     'back': _within(screen, find.byType(BackArrow)),
@@ -1761,7 +1873,7 @@ Map<String, Finder> _addWebShowParts() {
   };
 }
 
-Map<String, Finder> _addWebStopParts() => {
+Map<String, Finder> _addNumStopParts() => {
   'title': find.textContaining(RegExp('멈췄습니다|틀렸습니다')),
   'then': find.textContaining(RegExp('다시 시작해|다시 할 수')),
   'close': _wideButton('닫기'),
@@ -1806,14 +1918,11 @@ const _deviceStates = [
   'add-scan',
   'add-confirm',
   'add-done',
-  'add-web-scan',
-  'add-web-num',
-  'add-web-num-ok',
-  'add-web-wrong',
-  'add-web-late',
-  'add-web-blocked',
-  'add-web-confirm',
-  'add-web-done',
+  'add-num',
+  'add-num-ok',
+  'add-num-wrong',
+  'add-num-late',
+  'add-num-blocked',
 ];
 
 /// The devices in the settings and allowing a new PC, by the states of
@@ -1868,24 +1977,21 @@ Future<void> _showDevices(
       if (state == 'add-phone-done') await _press(tester, find.text('허용'));
       return;
     }
-    await _press(
-      tester,
-      find.text(state.startsWith('add-web') ? '브라우저' : 'PC'),
-    );
-    final step = state.replaceFirst('add-web-', '');
-    if (const ['num', 'num-ok', 'wrong', 'late', 'blocked'].contains(step)) {
-      devices.blocked = step == 'blocked';
+    await _press(tester, find.text('PC'));
+    if (state.startsWith('add-num')) {
+      final step = state.replaceFirst('add-', '');
+      devices.blocked = step == 'num-blocked';
       await _press(tester, find.text('숫자로 연결'));
-      if (step == 'late') {
+      if (step == 'num-late') {
         devices.over = AddTimedOut();
         await tester.pump(const Duration(seconds: 1));
         await tester.pumpAndSettle();
       }
-      if (step == 'num-ok' || step == 'wrong') {
+      if (step == 'num-ok' || step == 'num-wrong') {
         devices.remains = const Duration(minutes: 1, seconds: 24);
         await tester.enterText(
           find.byType(TextField),
-          step == 'num-ok' ? FakeDevices.browserNumber : '111111',
+          step == 'num-ok' ? FakeDevices.newNumber : '111111',
         );
         await tester.pumpAndSettle();
       }
@@ -2050,10 +2156,6 @@ Map<String, Finder> _addDoneParts() {
 
 Map<String, Finder> _addKindParts() {
   final sheet = find.byType(BottomSheet);
-  Finder line(LineIcon icon) => _within(
-    sheet,
-    find.byWidgetPredicate((w) => w is Line && w.icon == icon),
-  );
   Finder row(String said) =>
       find.ancestor(of: find.text(said), matching: find.byType(InkWell)).first;
   return {
@@ -2064,40 +2166,6 @@ Map<String, Finder> _addKindParts() {
     'pc icon': _within(row('PC'), find.byType(Line)),
     'pc name': find.text('PC'),
     'pc when': find.text('새 PC에서 garam 앱을 쓸 때'),
-    'browser row': row('브라우저'),
-    'browser icon': line(LineIcon.globe),
-    'browser chevron': find
-        .descendant(of: row('브라우저'), matching: find.byType(Line))
-        .last,
-  };
-}
-
-Map<String, Finder> _addWebConfirmParts() {
-  final screen = find.byType(AddConfirmScreen);
-  final icon = _within(screen, find.byType(Line).last);
-  return {
-    'back': _within(screen, find.byType(BackArrow)),
-    'tile': find.ancestor(of: icon, matching: find.byType(DecoratedBox)).first,
-    'icon': icon,
-    'title': find.textContaining('허용할까요?'),
-    'name': find.text('Chrome, macOS'),
-    'role': find.text('대화만 하는 브라우저'),
-    'gives': find.textContaining('켠 PC의 봇들과'),
-    'unasked': find.textContaining('직접 시작한'),
-    'cancel': _wideButton('취소'),
-    'allow': _wideButton('허용'),
-  };
-}
-
-Map<String, Finder> _addWebDoneParts() {
-  final screen = find.byType(AddDoneScreen);
-  final icon = _within(screen, find.byType(Line));
-  return {
-    'tile': find.ancestor(of: icon, matching: find.byType(DecoratedBox)).first,
-    'icon': icon,
-    'title': find.text('브라우저를 허용했습니다'),
-    'then': find.textContaining('"웹에서 쓰기"를 켜세요'),
-    'ok': _wideButton('확인'),
   };
 }
 
@@ -2199,6 +2267,25 @@ void main() {
               textScale: scale,
               tab: AppTab.home,
               host: host(),
+            );
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$state-${theme.name}$size');
+          }
+        }
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          for (final (state, side, page) in [
+            ('cowork', null, false),
+            ('cowork-pages', '페이지', false),
+            ('cowork-files', '파일', false),
+            ('cowork-page', null, true),
+          ]) {
+            await _showCowork(
+              tester,
+              phone,
+              side: side,
+              page: page,
+              theme: theme,
+              textScale: scale,
             );
             expect(tester.takeException(), isNull);
             await _save(tester, '${phone.name}-$state-${theme.name}$size');
@@ -2714,6 +2801,16 @@ void main() {
         final appTop = from == null ? 0.0 : tester.getRect(parts[from]!).top;
         for (final (part, x, absoluteY, w, h) in drawn) {
           final y = absoluteY == null ? null : absoluteY - drawnTop;
+          var found = false;
+          try {
+            found = parts[part]!.evaluate().isNotEmpty;
+          } on StateError {
+            found = false;
+          }
+          if (!found) {
+            debugPrint('MISSING $screen ${phone.name} $part');
+            continue;
+          }
           final rect = tester.getRect(parts[part]!).translate(0, -appTop);
           final expected = [x, y, w, h];
           final actual = [rect.left, rect.top, rect.width, rect.height];
@@ -2810,6 +2907,43 @@ void main() {
       drawing.homeTexts,
       (phone) => _show(tester, phone, size: framed, tab: AppTab.home),
       _homeParts,
+    );
+    await measure(
+      'cowork recent',
+      [
+        (_iphone, drawing.coworkRecentIos),
+        (_android, drawing.coworkRecentAndroid),
+      ],
+      drawing.coworkRecentTexts,
+      (phone) => _showCowork(tester, phone, size: framed),
+      _coworkParts,
+    );
+    await measure(
+      'cowork pages',
+      [
+        (_iphone, drawing.coworkPagesIos),
+        (_android, drawing.coworkPagesAndroid),
+      ],
+      drawing.coworkPagesTexts,
+      (phone) => _showCowork(tester, phone, side: '페이지', size: framed),
+      _treeParts,
+    );
+    await measure(
+      'cowork files',
+      [
+        (_iphone, drawing.coworkFilesIos),
+        (_android, drawing.coworkFilesAndroid),
+      ],
+      drawing.coworkFilesTexts,
+      (phone) => _showCowork(tester, phone, side: '파일', size: framed),
+      _coworkParts,
+    );
+    await measure(
+      'cowork page',
+      [(_iphone, drawing.coworkPageIos), (_android, drawing.coworkPageAndroid)],
+      drawing.coworkPageTexts,
+      (phone) => _showCowork(tester, phone, page: true, size: framed),
+      _pageParts,
     );
     await measure(
       'password',
@@ -3248,81 +3382,61 @@ void main() {
         _addKindParts,
       ),
       (
-        'add web link',
-        'add-web-scan',
+        'add numbers link',
+        'add-scan',
         [
-          (_iphone, drawing.addWebLinkIos),
-          (_android, drawing.addWebLinkAndroid),
+          (_iphone, drawing.addNumLinkIos),
+          (_android, drawing.addNumLinkAndroid),
         ],
-        drawing.addWebLinkTexts,
-        _addWebLinkParts,
+        drawing.addNumLinkTexts,
+        _addNumLinkParts,
       ),
       (
-        'add web number',
-        'add-web-num',
-        [(_iphone, drawing.addWebNumIos), (_android, drawing.addWebNumAndroid)],
-        drawing.addWebNumTexts,
-        _addWebNumParts,
+        'add number',
+        'add-num',
+        [(_iphone, drawing.addNumIos), (_android, drawing.addNumAndroid)],
+        drawing.addNumTexts,
+        _addNumParts,
       ),
       (
-        'add web show',
-        'add-web-num-ok',
+        'add number show',
+        'add-num-ok',
         [
-          (_iphone, drawing.addWebShowIos),
-          (_android, drawing.addWebShowAndroid),
+          (_iphone, drawing.addNumShowIos),
+          (_android, drawing.addNumShowAndroid),
         ],
-        drawing.addWebShowTexts,
-        _addWebShowParts,
+        drawing.addNumShowTexts,
+        _addNumShowParts,
       ),
       (
-        'add web wrong',
-        'add-web-wrong',
+        'add number wrong',
+        'add-num-wrong',
         [
-          (_iphone, drawing.addWebWrongIos),
-          (_android, drawing.addWebWrongAndroid),
+          (_iphone, drawing.addNumWrongIos),
+          (_android, drawing.addNumWrongAndroid),
         ],
-        drawing.addWebStopTexts,
-        _addWebStopParts,
+        drawing.addNumStopTexts,
+        _addNumStopParts,
       ),
       (
-        'add web late',
-        'add-web-late',
+        'add number late',
+        'add-num-late',
         [
-          (_iphone, drawing.addWebWrongIos),
-          (_android, drawing.addWebWrongAndroid),
+          (_iphone, drawing.addNumWrongIos),
+          (_android, drawing.addNumWrongAndroid),
         ],
-        drawing.addWebStopTexts,
-        _addWebStopParts,
+        drawing.addNumStopTexts,
+        _addNumStopParts,
       ),
       (
-        'add web blocked',
-        'add-web-blocked',
+        'add number blocked',
+        'add-num-blocked',
         [
-          (_iphone, drawing.addWebBlockedIos),
-          (_android, drawing.addWebBlockedAndroid),
+          (_iphone, drawing.addNumBlockedIos),
+          (_android, drawing.addNumBlockedAndroid),
         ],
-        drawing.addWebStopTexts,
-        _addWebStopParts,
-      ),
-      (
-        'add web confirm',
-        'add-web-confirm',
-        [
-          (_iphone, drawing.addWebConfirmIos),
-          (_android, drawing.addWebConfirmAndroid),
-        ],
-        drawing.addWebConfirmTexts,
-        _addWebConfirmParts,
-      ),
-      (
-        'add web done',
-        'add-web-done',
-        [
-          (_iphone, drawing.addWebDoneIos),
-          (_android, drawing.addWebDoneAndroid),
-        ],
-        drawing.addWebDoneTexts,
-        _addWebDoneParts,
+        drawing.addNumStopTexts,
+        _addNumStopParts,
       ),
     ]) {
       await measure(

@@ -16,6 +16,9 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/stopped"
+	stoppedsqlite "github.com/garamsh/garam/garam-desktop/internal/stopped/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
 
 // serveFolders serves the reference daemon with the folders' answers
@@ -189,4 +192,38 @@ func TestBotFolders_SomethingMountedIsSaidBeforeAnythingStops(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, app.DeleteCheck{Mounted: true}, checked)
+}
+
+func TestBotStops_ABotItsOwnerStartsOrStopsIsNoLongerKept(t *testing.T) {
+	for name, act := range map[string]func(*testing.T, *app.PlaceService){
+		"stopped": func(t *testing.T, s *app.PlaceService) {
+			_, err := s.Stop(t.Context(), "mira", place.StopNow)
+			require.NoError(t, err)
+		},
+		"started": func(t *testing.T, s *app.PlaceService) {
+			_, err := s.Start(t.Context(), "mira")
+			require.NoError(t, err)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			serveFolderDaemon(t, false, "")
+			db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = db.Close() })
+			stops := stoppedsqlite.New(db)
+			service := app.NewPlaceService(place.New(nil), nil, nil, nil, app.WithStops(stops))
+			require.NoError(t, service.CreateBot(t.Context(), "mira", place.Settings{
+				Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
+				Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
+			}))
+			require.NoError(t, stops.Keep(t.Context(), []stopped.Bot{{Name: "mira"}, {Name: "ben", Seat: "s2"}}))
+			require.NoError(t, stops.Keep(t.Context(), []stopped.Bot{{Name: "ben", Seat: "s3"}}))
+
+			act(t, service)
+
+			left, err := stops.List(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, []stopped.Bot{{Name: "ben", Seat: "s3"}}, left)
+		})
+	}
 }

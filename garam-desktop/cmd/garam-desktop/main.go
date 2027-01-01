@@ -31,6 +31,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/administration"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/automation/filestore"
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors/keyring"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/documentask"
@@ -48,9 +49,11 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/secretservice"
 	"github.com/garamsh/garam/garam-desktop/internal/skill/catalog"
 	skillgithub "github.com/garamsh/garam/garam-desktop/internal/skill/github"
+	stoppedsqlite "github.com/garamsh/garam/garam-desktop/internal/stopped/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/update"
 	"github.com/garamsh/garam/garam-desktop/internal/webkitgtk"
+	"github.com/garamsh/garam/garam-desktop/internal/worktask"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/versions"
 )
@@ -91,6 +94,8 @@ func main() {
 			return
 		}
 	}
+	requireWebView()
+	nameToastActivator("garam")
 	parts := newBackground(follow.begins())
 	// The work beside the parts ends with them.
 	working, endWork := context.WithCancel(context.Background())
@@ -204,7 +209,7 @@ func main() {
 		}
 	}
 	var accountService *app.AccountService
-	devices := newRemoteUse(remoteGiven{
+	devices := newRemoteUse(runtime.GOOS, remoteGiven{
 		db: db, hub: hub, daemon: local, signedIn: signedIn, speech: speech, send: botNotes.sendAlways,
 		farChanged: func() { wails.Event.Emit(app.RemoteFarChanged) },
 		open:       func(url string) error { return wails.Browser.OpenURL(url) },
@@ -223,6 +228,7 @@ func main() {
 		go personalBots.Retry(ctx)
 	}, Known: unsent.KeepFor, Left: devices.left,
 		Unfinished: app.OpenUnfinishedSignOut(filepath.Join(filepath.Dir(cowork.Location()), "sign-out-unfinished")),
+		Another:    func() { wails.Event.Emit(app.RemoteAccountChanged) },
 		SignedOut: func() {
 			devices.changed()
 			files.EndOrganizations()
@@ -243,12 +249,14 @@ func main() {
 		app.WithKeyringAsk(app.NewAccountServiceWith(signedIn, gate, speech, hub.Decisions, hooks), ask), keyringLocked),
 		hub.Organizations)
 	app.FinishSignOut(working, accountService)
+	moving := app.NewTaskMoving(working, parts.ready, cowork, place.ClockSleep)
 	pages := app.WithKeyringAsk(app.WithUnlocked(app.NewCoworkPageService(cowork, signedIn, coworkNodes,
 		disk.OpenMenus(disk.MenusPath(cowork.Location())), hub.Messages),
 		func(ctx context.Context) error {
 			// A locked Cowork took none of the hub's documents at start.
-			return app.MoveDocuments(ctx, hub.Documents, cowork)
+			return errors.Join(app.MoveDocuments(ctx, hub.Documents, cowork), moving.Move(ctx))
 		}), ask)
+	pages = app.WithRestored(pages, moving.Move)
 	closing := app.NewClosingService(func(quiet bool) { wails.Event.Emit(app.AppClosing, quiet) }, func() { wails.Quit() },
 		app.WithRun(follow))
 	handed := follow.handed()
@@ -283,7 +291,10 @@ func main() {
 		},
 	}, closing, handed)
 	daemon := app.NewDaemonUpdate(run, runner, local, place.ClockSleep, func() { wails.Event.Emit(app.DaemonChanged) })
-	daemonService := app.NewDaemonService(runner, app.UserDaemonFolders(), hub.Registered)
+	stops := stoppedsqlite.New(db)
+	switcher := app.NewIsolationSwitchService(runner, local, hub.Registered,
+		hub.Participants, hub.Messages, hub.Automations.Purge, stops)
+	daemonService := app.NewDaemonService(runner, app.UserDaemonFolders())
 	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -299,8 +310,9 @@ func main() {
 		Services: []application.Service{
 			app.Bound(app.NewPlaceService(local, personalBots, func(folder string) error {
 				return wails.Env.OpenFileManager(folder, false)
-			}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets))),
+			}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets), app.WithStops(stops))),
 			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
+			app.Bound(switcher),
 			app.Bound(app.NewMaterialService(hub.Material)),
 			app.Bound(app.NewLoginService(local)),
 			app.Bound(app.NewEngineAccountService(local, func(folder string) error {
@@ -335,7 +347,7 @@ func main() {
 			app.Bound(app.NewUpdateService(app.Version, updates, nil,
 				app.FromRepository(executable, os.DirFS("/"), updates.Releases),
 				app.InApp(run, update.New(updates.Releases, versions.KeysPath), filepath.Dir(executable)), app.WithDaemon(daemon),
-				app.CutsWork(gateway.CutsWork))),
+				app.CutsWork(gateway.CutsWork), app.OnSystem(runtime.GOOS))),
 			parts.of(&daemonFollows{daemon}),
 			parts.of(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, presence: reporter, errands: hub.Errands,
@@ -351,7 +363,11 @@ func main() {
 					return wails.Dialog.SaveFile().SetFilename(name).PromptForSingleSelection()
 				})),
 			app.Bound(pages),
-			app.Bound(app.NewCoworkTaskService(hub.Tasks, signedIn, app.WithErrands(hub.Errands, pc))),
+			app.Bound(app.NewCoworkTaskService(hub.Tasks, signedIn, app.WithErrands(hub.Errands, pc),
+				app.WithMoved(moving.Moved))),
+			app.Bound(app.NewWorkTaskService(worktask.Personal{
+				Store: cowork.TaskRecords(), People: hub.Participants, Pages: bottool.PersonalCowork{Nodes: cowork},
+			}, signedIn, moving)),
 			app.Bound(app.NewCoworkUnsentService(unsent)),
 			app.Bound(shares),
 			app.Bound(comments),
@@ -360,6 +376,7 @@ func main() {
 				wails.Event.Emit(event, data)
 			})),
 			app.Bound(app.NewOrgCoworkService(signedIn)),
+			app.Bound(app.NewSharedWithService(signedIn)),
 			app.Bound(app.NewOrgCoworkLiveService(signedIn, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			})),
@@ -423,6 +440,9 @@ func main() {
 	// A daemon the install enabled and nothing has started yet is started.
 	if platform.BotsHere {
 		go app.StartUnrunDaemon(working, daemonService)
+		// What a switch of isolation left stopped in an earlier run is started.
+		go app.ResumeStopped(working, switcher)
+		go app.WatchKept(working, switcher)
 	}
 	options.KeyBindings = pageKeys(runtime.GOOS)
 	handKey := fileserve.Shut(&options, files.Origin())
@@ -446,6 +466,12 @@ func main() {
 		case <-parts.ready:
 		case <-working.Done():
 			return
+		}
+		// A keyring still locked leaves it to the unlock above.
+		if cowork.Locked() == nil {
+			if err := moving.Move(working); err != nil {
+				slog.Error("the personal tasks were not all moved", "error", err)
+			}
 		}
 		app.WhenUnlocked(working, keyringLocked, place.ClockSleep, keyringWatch,
 			app.CoworkWaiter(pages), app.GatewayWaiter(hub.Secrets))
@@ -586,7 +612,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		Foundry: app.FoundryOf(os.UserHomeDir),
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
 		Registered: garam, Errands: garam.Errands(), Notify: notify.opened, NotifyEnded: notify.ended,
-		Isolation: app.IsolationOf(local), Egress: local, Seats: local, Cowork: cowork, Tasks: cowork, HeldTasks: cowork, Comments: cowork, Automations: automations,
+		Isolation: app.IsolationOf(local), Egress: local, Seats: local, Cowork: cowork, Tasks: cowork, TaskRecords: cowork.TaskRecords(), TasksMoved: cowork.TasksMoved, HeldTasks: cowork, Comments: cowork, Automations: automations,
 		EgressDir: egressDir, TokenServices: services,
 		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),
 		PublicSkills:     skills.PublicSkills, Tongue: skills.Tongue, OrgSkills: skills.OrgSkills,

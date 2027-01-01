@@ -1,23 +1,46 @@
 package bottool
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
+	"strings"
+
+	"github.com/google/uuid"
 
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
-	"github.com/garamsh/garam/lib/cowork"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/task"
 )
 
-// PersonalTasks is the tasks of the owner's personal Cowork as a bot of
-// theirs works them.
+// PersonalTasks is the owner's personal tasks as a bot of theirs works
+// them: records of their own beside the pages (ADR-0475 decision 19). A
+// bot reads and writes the tasks it is in, and writes no page.
 type PersonalTasks struct {
-	Service *document.TaskService
-	// Cowork reads the pages the tasks are.
+	Store *personaltask.Store
+	// People names whom a task names, and refuses one that is nobody.
+	People document.Participants
+	// Cowork reads the pages a task links.
 	Cowork PersonalCowork
+	// Moved says the tasks have been made of the pages that were tasks.
+	// Nil means they have.
+	Moved func() bool
+}
+
+// errMoving is told in place of "there is none": the task asked for may
+// not be a record yet.
+var errMoving = errorx.New(errorx.KindUnavailable,
+	"the tasks are being moved to their new place: try again in a little while")
+
+func (p PersonalTasks) moving() error {
+	if p.Moved != nil && !p.Moved() {
+		return errMoving
+	}
+	return nil
 }
 
 var _ OwnersTasks = PersonalTasks{}
@@ -27,91 +50,143 @@ func (p PersonalTasks) As(bot, chat string) tasktool.Tasks {
 	return personalTasks{PersonalTasks: p, bot: bot, chat: chat}
 }
 
+// inside are those In says are in t.
+func inside(t personaltask.Task) []string {
+	out := append(t.Rules().Parties(), t.Readers...)
+	for _, q := range t.Questions {
+		if q.To != "" {
+			out = append(out, q.To)
+		}
+	}
+	return out
+}
+
+// read is the task id where who reads it. One who does not is told
+// there is none.
+func (p PersonalTasks) read(ctx context.Context, who, id string) (personaltask.Task, error) {
+	if err := p.moving(); err != nil {
+		return personaltask.Task{}, err
+	}
+	t, err := p.Store.Get(ctx, id)
+	if err != nil {
+		return personaltask.Task{}, err
+	}
+	if !t.In(who) {
+		return personaltask.Task{}, personaltask.ErrUnknown
+	}
+	return t, nil
+}
+
 // Questions implements Tasks.
 func (p PersonalTasks) Questions(ctx context.Context, bot, id string) ([]tasktool.Question, error) {
-	all, err := p.Service.Questions(ctx, bot, id)
+	t, err := p.read(ctx, bot, id)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]tasktool.Question, 0, len(all))
-	for _, q := range all {
-		out = append(out, personalQuestion(q))
+	return p.questions(ctx, bot, t), nil
+}
+
+// Reply keeps the owner's answer to a question, a button by its label
+// or words, over whatever the task's last move is.
+func (p PersonalTasks) Reply(ctx context.Context, id, question, pick, words string) error {
+	t, err := p.read(ctx, participant.OwnerID, id)
+	if err != nil {
+		return err
 	}
-	return out, nil
+	r := personaltask.Response{Words: words}
+	if words == "" {
+		for _, q := range t.Questions {
+			if q.ID != question {
+				continue
+			}
+			for i, b := range q.Question.Buttons {
+				if b.Label == pick {
+					r.Button = &i
+				}
+			}
+		}
+		if r.Button == nil {
+			return personaltask.ErrUnknownQuestion
+		}
+	}
+	_, err = p.Store.Answer(ctx, id, participant.OwnerID, question, r)
+	return err
+}
+
+// seenTask is what an approval holds the task to.
+func seenTask(t personaltask.Task) document.TaskSeen {
+	return document.TaskSeen{Version: t.Version, Title: t.Title, Body: t.Text}
 }
 
 // Found implements Tasks.
 func (p PersonalTasks) Found(ctx context.Context, bot, id string) (Found, error) {
-	if _, err := p.Cowork.Node(ctx, bot, id); err != nil {
-		return Found{}, err
-	}
-	seen, err := p.Service.Seen(ctx, id)
+	t, err := p.read(ctx, bot, id)
 	if err != nil {
 		return Found{}, err
 	}
-	history, err := p.Service.History(ctx, id)
+	return Found{
+		Seen: seenTask(t), Over: t.LastMove().ID, Parties: t.Rules().Parties(),
+		In: inside(t),
+	}, nil
+}
+
+// Any implements OwnersTasks.
+func (p PersonalTasks) Any(ctx context.Context, id string) (tasktool.Detail, bool, error) {
+	t, err := p.Store.Get(ctx, id)
+	if errors.Is(err, personaltask.ErrUnknown) || errors.Is(err, personaltask.ErrID) {
+		return tasktool.Detail{}, false, nil
+	}
 	if err != nil {
-		return Found{}, err
+		return tasktool.Detail{}, false, err
 	}
-	out := Found{Seen: seen}
-	if len(history) > 0 {
-		out.Over = history[len(history)-1].ID
-	}
-	t, err := p.Service.Task(ctx, bot, id)
-	if errors.Is(err, cowork.ErrTask) {
-		return out, nil
-	}
-	if err != nil {
-		return Found{}, err
-	}
-	out.Parties = Parties(personalTask(t))
-	return out, nil
+	return p.detail(ctx, t.Assignee, t), true, nil
 }
 
 // Asked implements OwnersTasks.
 func (p PersonalTasks) Asked(ctx context.Context, bot, id string, ask tasktool.Ask) (tasktool.Task, bool, error) {
-	var tasks []document.Task
+	var tasks []personaltask.Task
 	if id != "" {
-		t, err := p.Service.Task(ctx, bot, id)
+		t, err := p.read(ctx, bot, id)
 		if err != nil {
 			return tasktool.Task{}, false, err
 		}
-		tasks = []document.Task{t}
+		tasks = []personaltask.Task{t}
 	} else {
-		open, err := p.Service.Tasks(ctx, bot)
+		all, _, err := p.named(ctx, bot)
 		if err != nil {
 			return tasktool.Task{}, false, err
 		}
-		tasks = open.Tasks
+		tasks = all
 	}
 	for _, t := range tasks {
-		if t.Questions == 0 {
-			continue
-		}
-		questions, err := p.Questions(ctx, participant.OwnerID, t.Page)
-		if err != nil {
-			return tasktool.Task{}, false, err
-		}
-		for _, q := range questions {
+		for _, q := range p.questions(ctx, participant.OwnerID, t) {
 			// Yours is the owner's here: it is open, and theirs to answer.
 			if q.Yours && q.By.ID == bot && q.Text == ask.Text && slices.Equal(q.Buttons, ask.Buttons) {
-				return personalTask(t), true, nil
+				return p.task(ctx, bot, t), true, nil
 			}
 		}
 	}
 	return tasktool.Task{}, false, nil
 }
 
-// Did implements OwnersTasks.
+// Did implements OwnersTasks: the move or the comment key on the task
+// id, or where id is empty the task key.
 func (p PersonalTasks) Did(ctx context.Context, id, key string) (bool, error) {
-	return p.Service.Did(ctx, id, key)
+	t, err := p.Store.Get(ctx, cmp.Or(id, key))
+	if errors.Is(err, personaltask.ErrUnknown) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return id == "" ||
+		slices.ContainsFunc(t.Moves, func(m personaltask.Move) bool { return m.ID == key }) ||
+		slices.ContainsFunc(t.Comments, func(c personaltask.Comment) bool { return c.ID == key }), nil
 }
 
 // GiveApproved implements Tasks.
 func (p PersonalTasks) GiveApproved(ctx context.Context, bot, key string, d tasktool.Draft) error {
-	draft := personalDraft(d)
-	draft.Key = key
-	_, err := moved(p.Service.Give(ctx, bot, draft))
+	_, err := p.give(ctx, bot, "", key, d)
 	return err
 }
 
@@ -119,10 +194,245 @@ func (p PersonalTasks) GiveApproved(ctx context.Context, bot, key string, d task
 func (p PersonalTasks) MoveApproved(
 	ctx context.Context, bot, key, id string, seen document.TaskSeen, d tasktool.MoveDraft,
 ) error {
-	draft := personalMoveDraft(d)
-	draft.Key, draft.Seen = key, &seen
-	_, err := moved(p.Service.Move(ctx, bot, id, draft))
+	t, err := p.read(ctx, bot, id)
+	if err != nil {
+		return err
+	}
+	if t.Title != seen.Title || t.Text != seen.Body {
+		return tasktool.ErrMoved
+	}
+	_, err = p.move(ctx, bot, key, id, t.Version, d)
 	return err
+}
+
+// CommentApproved implements OwnersTasks.
+func (p PersonalTasks) CommentApproved(ctx context.Context, bot, key, id, body string) error {
+	if _, err := p.read(ctx, bot, id); err != nil {
+		return err
+	}
+	_, err := p.Store.Comment(ctx, id, bot, key, body)
+	return err
+}
+
+// check refuses one a call names who is neither this PC's person nor
+// one of its bots, named by their ID.
+func (p PersonalTasks) check(ctx context.Context, who ...string) error {
+	for _, id := range who {
+		if id == "" {
+			continue
+		}
+		found, err := p.People.Resolve(ctx, id)
+		// A group's ID resolves to its lead, which is not who was named.
+		if err == nil && (found.ID != id || found.Kind != participant.KindBot && !document.IsPerson(id)) {
+			err = participant.ErrUnknown
+		}
+		if err != nil {
+			return errorx.Wrap(err, "name a participant of the task")
+		}
+	}
+	return nil
+}
+
+func (p PersonalTasks) give(ctx context.Context, bot, chat, key string, d tasktool.Draft) (personaltask.Task, error) {
+	if err := p.moving(); err != nil {
+		return personaltask.Task{}, err
+	}
+	if err := p.check(ctx, d.Assignee); err != nil {
+		return personaltask.Task{}, err
+	}
+	g := personaltask.Gift{
+		ID: cmp.Or(key, uuid.NewString()), By: bot, To: d.Assignee,
+		Title: d.Title, Text: d.Text, Due: d.Due, Links: pageLinks(d.Links), Ask: taskQuestion(d.Ask),
+	}
+	if chat != "" {
+		g.ForOwner = participant.OwnerID
+		g.Origin = task.Origin{Kind: task.OriginChat, ID: chat}.String()
+	}
+	return p.Store.Give(ctx, g)
+}
+
+func (p PersonalTasks) move(
+	ctx context.Context, bot, key, id string, read int, d tasktool.MoveDraft,
+) (personaltask.Task, error) {
+	if _, err := p.read(ctx, bot, id); err != nil {
+		return personaltask.Task{}, err
+	}
+	if err := p.check(ctx, d.To); err != nil {
+		return personaltask.Task{}, err
+	}
+	t, err := p.Store.Move(ctx, id, bot, personaltask.Step{
+		Move: task.Move(d.Move), Over: d.Over, Read: read, To: d.To, Note: d.Note, Ask: taskQuestion(d.Ask), Key: key,
+	})
+	return t, movedOn(err)
+}
+
+// movedOn is err, a write over a task that changed as tasktool has it.
+func movedOn(err error) error {
+	if errors.Is(err, personaltask.ErrMoved) || errors.Is(err, task.ErrChanged) {
+		return errorx.Wrap(tasktool.ErrMoved, "write the task", errorx.KindFailedPrecondition)
+	}
+	return err
+}
+
+// pageLinks are links as a task keeps them: a page's ID as the link of
+// that page.
+func pageLinks(links []string) []string {
+	if len(links) == 0 {
+		return nil
+	}
+	out := make([]string, len(links))
+	for i, l := range links {
+		if _, err := task.ParseOrigin(l); err != nil {
+			l = task.Origin{Kind: task.OriginPage, Page: l}.String()
+		}
+		out[i] = l
+	}
+	return out
+}
+
+func taskQuestion(a *tasktool.Ask) *task.Question {
+	if a == nil {
+		return nil
+	}
+	out := &task.Question{Text: a.Text}
+	for _, b := range a.Buttons {
+		out.Buttons = append(out.Buttons, task.Button{Label: b.Label, Kind: task.ButtonKind(b.Kind), Note: b.Note})
+	}
+	return out
+}
+
+// named are the tasks that name who as a party.
+func (p PersonalTasks) named(ctx context.Context, who string) ([]personaltask.Task, int, error) {
+	if err := p.moving(); err != nil {
+		return nil, 0, err
+	}
+	all, unopened, err := p.Store.List(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	return slices.DeleteFunc(all, func(t personaltask.Task) bool {
+		return !slices.Contains(t.Rules().Parties(), who)
+	}), len(unopened), nil
+}
+
+// person is the participant id, kept by its ID alone where the hub no
+// longer has one.
+func (p PersonalTasks) person(ctx context.Context, id string) tasktool.Person {
+	out := tasktool.Person{ID: id, Bot: id != "" && !document.IsPerson(id), Standing: tasktool.StandingUnknown}
+	if found, err := p.People.Resolve(ctx, id); err == nil {
+		out.Name = found.Name
+	}
+	switch {
+	case id == participant.OwnerID:
+		out.Standing = tasktool.StandingOwner
+	case out.Bot:
+		out.Standing = tasktool.StandingOwnersBot
+	}
+	return out
+}
+
+func (p PersonalTasks) optional(ctx context.Context, id string) *tasktool.Person {
+	if id == "" {
+		return nil
+	}
+	out := p.person(ctx, id)
+	return &out
+}
+
+func (p PersonalTasks) moveOf(ctx context.Context, m personaltask.Move) tasktool.Move {
+	return tasktool.Move{
+		ID: m.ID, Move: m.Move, By: p.person(ctx, m.By), At: m.At, Status: string(m.Status),
+		To: p.optional(ctx, m.To), Note: m.Note, Question: m.Question,
+	}
+}
+
+func (p PersonalTasks) questions(ctx context.Context, who string, t personaltask.Task) []tasktool.Question {
+	rules := t.Rules()
+	out := make([]tasktool.Question, 0, len(t.Questions))
+	for _, q := range t.Questions {
+		one := tasktool.Question{
+			ID: q.ID, Text: q.Question.Text, By: p.person(ctx, q.By), At: q.At,
+			Yours:     q.Answer == nil && q.WithdrawnAt == nil && rules.Answers(who, q.By),
+			Withdrawn: q.WithdrawnAt != nil,
+		}
+		for _, b := range q.Question.Buttons {
+			one.Buttons = append(one.Buttons, tasktool.Button{Label: b.Label, Kind: string(b.Kind), Note: b.Note})
+		}
+		if a := q.Answer; a != nil {
+			one.Answer = &tasktool.Answer{Button: a.Button, Words: a.Words, By: p.person(ctx, a.By), At: a.At}
+			if a.Button != nil && *a.Button < len(q.Question.Buttons) {
+				one.Answer.Label = q.Question.Buttons[*a.Button].Label
+			}
+		}
+		out = append(out, one)
+	}
+	return out
+}
+
+// task is t as who is given it.
+func (p PersonalTasks) task(ctx context.Context, who string, t personaltask.Task) tasktool.Task {
+	rules := t.Rules()
+	out := tasktool.Task{
+		ID: t.ID, Title: t.Title, Status: string(t.Status), Stage: string(rules.StageFor(who)),
+		Assignee: p.person(ctx, t.Assignee), RequestedBy: p.person(ctx, t.RequestedBy),
+		Accountable: p.optional(ctx, t.Accountable), Next: p.optional(ctx, t.Next),
+		Comments: len(t.Comments),
+	}
+	if t.Due != nil {
+		out.Due = t.Due.Start
+	}
+	if last := t.LastMove(); last.ID != "" {
+		out.Last = p.moveOf(ctx, last)
+	}
+	for _, m := range rules.MovesOf(who) {
+		out.Moves = append(out.Moves, string(m))
+	}
+	for _, q := range t.Questions {
+		if q.Answer == nil && q.WithdrawnAt == nil {
+			out.OpenQuestions++
+		}
+	}
+	return out
+}
+
+// detail is t with what a read of it answers, as who is given it.
+func (p PersonalTasks) detail(ctx context.Context, who string, t personaltask.Task) tasktool.Detail {
+	out := tasktool.Detail{
+		Task: p.task(ctx, who, t), Text: t.Text, Questions: p.questions(ctx, who, t),
+		// A task that keeps as many moves as it may has dropped earlier
+		// ones.
+		More: len(t.Moves) >= document.MaxTaskMoves,
+	}
+	for _, m := range t.Moves {
+		out.Moves = append(out.Moves, p.moveOf(ctx, m))
+	}
+	for _, c := range t.Comments {
+		out.Comments = append(out.Comments, tasktool.Comment{
+			ID: c.ID, By: p.person(ctx, c.By), Body: c.Body, At: c.At, Edited: c.EditedAt != nil,
+		})
+	}
+	for _, l := range t.Links {
+		out.Links = append(out.Links, p.preview(ctx, who, l))
+	}
+	return out
+}
+
+// preview is what the link leads to as bot may read it. A page alone
+// has a title to give.
+func (p PersonalTasks) preview(ctx context.Context, bot, link string) tasktool.Link {
+	out := tasktool.Link{ID: link, State: "hidden"}
+	o, err := task.ParseOrigin(link)
+	if err != nil || o.Kind != task.OriginPage {
+		return out
+	}
+	n, err := p.Cowork.Node(ctx, bot, o.Page)
+	switch {
+	case err == nil:
+		out.State, out.Kind, out.Title = "read", string(o.Kind), n.Name
+	case !errorx.IsKind(err, errorx.KindNotFound):
+		out.State = "unavailable"
+	}
+	return out
 }
 
 // personalTasks is PersonalTasks as one bot, in the owner's chat of the
@@ -130,7 +440,8 @@ func (p PersonalTasks) MoveApproved(
 type personalTasks struct {
 	PersonalTasks
 	bot, chat string
-	// key is the ID a new task's page takes, empty for one made for it.
+	// key is the ID a new task or comment takes, empty for one made for
+	// it.
 	key string
 }
 
@@ -144,172 +455,87 @@ func (p personalTasks) Keyed(id string) tasktool.Tasks {
 // the platform's list.
 const maxListed = 100
 
-func personalPerson(p document.TaskPerson) tasktool.Person {
-	out := tasktool.Person{ID: p.ID, Name: p.Name, Bot: p.Bot, Standing: tasktool.StandingUnknown}
-	switch {
-	case p.ID == participant.OwnerID:
-		out.Standing = tasktool.StandingOwner
-	case p.Bot:
-		out.Standing = tasktool.StandingOwnersBot
-	}
-	return out
-}
-
-func personalOptional(p *document.TaskPerson) *tasktool.Person {
-	if p == nil {
-		return nil
-	}
-	out := personalPerson(*p)
-	return &out
-}
-
-func personalMove(m document.TaskMove) tasktool.Move {
-	return tasktool.Move{
-		ID: m.ID, Move: m.Move, By: personalPerson(m.By), At: m.At, Status: string(m.Status),
-		To: personalOptional(m.To), Note: m.Note, Question: m.Question,
-	}
-}
-
-func personalQuestion(q document.TaskQuestion) tasktool.Question {
-	out := tasktool.Question{
-		ID: q.ID, Text: q.Text, By: personalPerson(q.By), At: q.At, Yours: q.Yours, Withdrawn: q.WithdrawnAt != nil,
-	}
-	for _, b := range q.Buttons {
-		out.Buttons = append(out.Buttons, tasktool.Button{Label: b.Label, Kind: string(b.Kind), Note: b.Note})
-	}
-	if a := q.Answer; a != nil {
-		out.Answer = &tasktool.Answer{Button: a.Button, Label: a.Label, Words: a.Words, By: personalPerson(a.By), At: a.At}
-	}
-	return out
-}
-
-func personalTask(t document.Task) tasktool.Task {
-	out := tasktool.Task{
-		ID: t.Page, Title: t.Title, Status: string(t.Status), Stage: string(t.Stage),
-		Assignee: personalPerson(t.Assignee), RequestedBy: personalPerson(t.RequestedBy),
-		Accountable: personalOptional(t.Accountable), Next: personalOptional(t.Next),
-		Last: personalMove(t.Last), OpenQuestions: t.Questions,
-	}
-	if t.Due != nil {
-		out.Due = t.Due.Start
-	}
-	for _, m := range t.Moves {
-		out.Moves = append(out.Moves, string(m))
-	}
-	return out
-}
-
-// personalAsk is a question as the personal Cowork takes it.
-func personalAsk(a *tasktool.Ask) *document.TaskQuestionDraft {
-	if a == nil {
-		return nil
-	}
-	out := &document.TaskQuestionDraft{Text: a.Text}
-	for _, b := range a.Buttons {
-		out.Buttons = append(out.Buttons, document.TaskButton{Label: b.Label, Kind: cowork.ButtonKind(b.Kind), Note: b.Note})
-	}
-	return out
-}
-
-func personalDraft(d tasktool.Draft) document.TaskDraft {
-	return document.TaskDraft{
-		Parent: d.Parent, Title: d.Title, Body: d.Body, Assignee: d.Assignee, Due: d.Due, Ask: personalAsk(d.Ask),
-	}
-}
-
-func personalMoveDraft(d tasktool.MoveDraft) document.TaskMoveDraft {
-	return document.TaskMoveDraft{Move: cowork.Move(d.Move), Over: d.Over, To: d.To, Note: d.Note, Ask: personalAsk(d.Ask)}
-}
-
-// moved answers t, or the refusal of a write that did not name the last
-// move as tasktool has it.
-func moved(t document.Task, err error) (tasktool.Task, error) {
-	if errors.Is(err, document.ErrTaskMoved) {
-		return tasktool.Task{}, errorx.Wrap(tasktool.ErrMoved, "write the task", errorx.KindFailedPrecondition)
-	}
-	if err != nil {
-		return tasktool.Task{}, err
-	}
-	return personalTask(t), nil
-}
-
 // Self implements tasktool.Tasks.
 func (p personalTasks) Self(ctx context.Context) (string, error) { return p.Cowork.Self(ctx, p.bot) }
 
-// List implements tasktool.Tasks.
+// List implements tasktool.Tasks: the open tasks in the order of their
+// stages, the latest move first within one, or the done ones, the latest
+// done first.
 func (p personalTasks) List(ctx context.Context, done bool) (tasktool.List, error) {
-	var tasks []document.Task
-	if done {
-		all, err := p.Service.DoneTasks(ctx, p.bot)
-		if err != nil {
-			return tasktool.List{}, err
-		}
-		tasks = all
-	} else {
-		open, err := p.Service.Tasks(ctx, p.bot)
-		if err != nil {
-			return tasktool.List{}, err
-		}
-		tasks = open.Tasks
+	all, unopened, err := p.named(ctx, p.bot)
+	if err != nil {
+		return tasktool.List{}, err
 	}
-	out := tasktool.List{More: len(tasks) > maxListed}
-	for _, t := range tasks[:min(len(tasks), maxListed)] {
-		out.Tasks = append(out.Tasks, personalTask(t))
+	all = slices.DeleteFunc(all, func(t personaltask.Task) bool { return (t.Status == task.StatusDone) != done })
+	stage := func(t personaltask.Task) int { return slices.Index(task.Stages, t.Rules().StageFor(p.bot)) }
+	slices.SortStableFunc(all, func(a, b personaltask.Task) int {
+		if done {
+			return b.LastMove().At.Compare(a.LastMove().At)
+		}
+		if order := stage(a) - stage(b); order != 0 {
+			return order
+		}
+		if order := b.LastMove().At.Compare(a.LastMove().At); order != 0 {
+			return order
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
+	out := tasktool.List{More: len(all) > maxListed, Unopened: unopened}
+	for _, t := range all[:min(len(all), maxListed)] {
+		out.Tasks = append(out.Tasks, p.task(ctx, p.bot, t))
 	}
 	return out, nil
 }
 
 // Read implements tasktool.Tasks.
-func (p personalTasks) Read(ctx context.Context, id string) (tasktool.Page, error) {
-	n, err := p.Cowork.Node(ctx, p.bot, id)
+func (p personalTasks) Read(ctx context.Context, id string) (tasktool.Detail, error) {
+	t, err := p.read(ctx, p.bot, id)
 	if err != nil {
-		return tasktool.Page{}, err
+		return tasktool.Detail{}, err
 	}
-	// The task is read before what happened to it, so a move made
-	// between the two leaves the bot an over that is refused.
-	t, err := p.Service.Task(ctx, p.bot, id)
-	if err != nil {
-		return tasktool.Page{}, err
-	}
-	history, err := p.Service.History(ctx, id)
-	if err != nil {
-		return tasktool.Page{}, err
-	}
-	out := tasktool.Page{
-		// A page that keeps as many moves as it may has dropped earlier
-		// ones.
-		Task: personalTask(t), Body: n.Body, More: len(history) >= document.MaxTaskMoves,
-		Editor: personalPerson(document.TaskPerson{ID: n.Editor, Bot: !document.IsPerson(n.Editor)}),
-	}
-	for _, m := range history {
-		out.Moves = append(out.Moves, personalMove(m))
-	}
-	out.Questions, err = p.Questions(ctx, p.bot, id)
-	return out, err
+	return p.detail(ctx, p.bot, t), nil
 }
 
 // Give implements tasktool.Tasks. A task given in the owner's chat was
 // asked for by the owner, and made from the message that asked.
 func (p personalTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, error) {
-	draft := personalDraft(d)
-	draft.Key = p.key
-	if p.chat != "" {
-		draft.ForOwner = participant.OwnerID
-		draft.Origin = cowork.Origin{Kind: cowork.OriginChat, ID: p.chat}.String()
+	t, err := p.give(ctx, p.bot, p.chat, p.key, d)
+	if err != nil {
+		return tasktool.Task{}, err
 	}
-	return moved(p.Service.Give(ctx, p.bot, draft))
+	return p.task(ctx, p.bot, t), nil
 }
 
 // Move implements tasktool.Tasks.
 func (p personalTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (tasktool.Task, error) {
-	return moved(p.Service.Move(ctx, p.bot, id, personalMoveDraft(d)))
+	t, err := p.move(ctx, p.bot, p.key, id, 0, d)
+	if err != nil {
+		return tasktool.Task{}, err
+	}
+	return p.task(ctx, p.bot, t), nil
 }
 
 // Answer implements tasktool.Tasks.
 func (p personalTasks) Answer(ctx context.Context, id, question string, d tasktool.AnswerDraft) (tasktool.Task, error) {
-	_, err := p.Service.Answer(ctx, p.bot, id, question, document.TaskAnswerDraft{Button: d.Button, Words: d.Words, Over: &d.Over})
-	if err != nil {
-		return moved(document.Task{}, err)
+	if _, err := p.read(ctx, p.bot, id); err != nil {
+		return tasktool.Task{}, err
 	}
-	return moved(p.Service.Task(ctx, p.bot, id))
+	t, err := p.Store.Answer(ctx, id, p.bot, question,
+		personaltask.Response{Button: d.Button, Words: d.Words, Over: &d.Over})
+	if err != nil {
+		return tasktool.Task{}, movedOn(err)
+	}
+	return p.task(ctx, p.bot, t), nil
+}
+
+// Comment implements tasktool.Tasks.
+func (p personalTasks) Comment(ctx context.Context, id, body string) (tasktool.Task, error) {
+	if _, err := p.read(ctx, p.bot, id); err != nil {
+		return tasktool.Task{}, err
+	}
+	t, err := p.Store.Comment(ctx, id, p.bot, cmp.Or(p.key, uuid.NewString()), body)
+	if err != nil {
+		return tasktool.Task{}, err
+	}
+	return p.task(ctx, p.bot, t), nil
 }

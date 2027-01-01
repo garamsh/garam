@@ -35,6 +35,8 @@ type messages struct {
 	turns, items map[string]message.Marks
 	// markFails is what keeping an item's mark answers.
 	markFails error
+	// turnFails is what keeping a turn's mark answers.
+	turnFails error
 	exchanged []message.Mail
 	inbox     []message.Mail
 	// pressed are the requests the turn's press started.
@@ -106,6 +108,9 @@ func (m *messages) RecordToolUse(_ context.Context, bot, task, tool string) erro
 func (m *messages) MarkTurn(_ context.Context, bot, task string, marks message.Marks) error {
 	m.kept.Lock()
 	defer m.kept.Unlock()
+	if m.turnFails != nil {
+		return m.turnFails
+	}
 	if m.turns == nil {
 		m.turns = map[string]message.Marks{}
 	}
@@ -239,13 +244,24 @@ type servers struct {
 	down       map[string]bool
 	answer     connectors.Answer
 	calls      []called
+	// asks names the connectors whose calls ask first, and fails fails
+	// every call.
+	asks  map[string]bool
+	fails error
+	// listing is run as a connector's tools are listed.
+	listing func()
 }
+
+func (s *servers) Asks(_ context.Context, id, _ string) (bool, error) { return s.asks[id], nil }
 
 func (s *servers) List(context.Context) ([]connectors.Connector, error) {
 	return slices.Clone(s.connectors), nil
 }
 
 func (s *servers) Tools(_ context.Context, id string) ([]connectors.Tool, error) {
+	if s.listing != nil {
+		s.listing()
+	}
 	if s.down[id] {
 		return nil, connectors.ErrUnreachable
 	}
@@ -254,7 +270,7 @@ func (s *servers) Tools(_ context.Context, id string) ([]connectors.Tool, error)
 
 func (s *servers) Call(_ context.Context, id string, c connectors.Call) (connectors.Answer, error) {
 	s.calls = append(s.calls, called{id: id, call: c})
-	return s.answer, nil
+	return s.answer, s.fails
 }
 
 var objectSchema = json.RawMessage(`{"type":"object"}`)
@@ -301,7 +317,7 @@ var coworkTools = []string{
 	bottool.Recall, bottool.ReadMemory, bottool.Remember, bottool.ReviseMemory, bottool.Forget,
 	bottool.ListComments, bottool.CommentOnPage, bottool.ResolveConversation, bottool.MarkNoticesRead,
 	tasktool.ListTasks, tasktool.ReadTask, tasktool.GiveTask, tasktool.TakeTask, tasktool.UpdateTask,
-	tasktool.AskAboutTask, tasktool.AnswerTask, tasktool.ReturnTask, tasktool.FinishTask,
+	tasktool.AskAboutTask, tasktool.AnswerTask, tasktool.ReturnTask, tasktool.FinishTask, tasktool.CommentOnTask,
 }
 
 // documents holds the one document d1 in the folder f1, which bots
@@ -496,7 +512,10 @@ func TestCall_PassesOnAFailedAnswerAndNoStructureButAnObject(t *testing.T) {
 	s := bottool.NewService(checks, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, servers, nil, never)
 
 	answer := s.Call(t.Context(), call("github__search", `{}`))
-	assert.Equal(t, bottool.Answer{Text: "the repository is archived", Failed: true}, answer)
+	assert.Equal(t, bottool.Answer{
+		Text:   "the repository is archived\nIt is not known whether it was done: look before you try again.",
+		Failed: true,
+	}, answer)
 
 	servers.answer = connectors.Answer{Text: "[1,2]", Structured: json.RawMessage(`[1,2]`)}
 	answer = s.Call(t.Context(), call("github__search", `{}`))

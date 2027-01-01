@@ -93,7 +93,7 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: gateway hosts (GATE-1): the host sandbox does not forward them", v1alpha1.ErrUnsupported)
 	}
 	if p.unsandboxed(spec) && len(spec.Egress) > 0 {
-		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: developer mode enforces no egress rule", v1alpha1.ErrUnsupported)
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: a run with no sandbox enforces no egress rule", v1alpha1.ErrUnsupported)
 	}
 	for _, d := range spec.SocketDirs {
 		if !filepath.IsAbs(d.Host) || filepath.Clean(d.Host) != d.Host || d.Host == "/" {

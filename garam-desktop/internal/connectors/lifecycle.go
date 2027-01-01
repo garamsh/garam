@@ -2,6 +2,7 @@ package connectors
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"net/url"
 	"strings"
@@ -39,6 +40,7 @@ func (s *service) add(ctx context.Context, name, rawURL, provider string, tokens
 	for n := 1; n <= suffixes; n++ {
 		k := Connector{
 			ID: participant.Suffixed(base, n), Name: name, ServerURL: server, Provider: provider, Bots: []string{},
+			Connected: rand.Text(),
 		}
 		if tokens.Access != "" {
 			k.KeyringRef = refPrefix + k.ID
@@ -73,27 +75,43 @@ func (s *service) settle(ctx context.Context, k Connector, tokens Tokens) error 
 	return s.keep(ctx, k, tokens)
 }
 
-// keep puts tokens in the keyring under k's reference, in place of what
-// it held. A connector of a provider whose tokens now do not expire
-// keeps no refresh token.
+// keep puts tokens in the keyring under k's references, in place of
+// what they held. The refresh token goes first: a provider may end the
+// old one as it gives the new, so a keeping that stops part way leaves
+// the one the next renewal can use. A connector of a provider whose
+// tokens now do not expire keeps no refresh token.
 func (s *service) keep(ctx context.Context, k Connector, tokens Tokens) error {
-	if err := s.keyring.Set(ctx, k.KeyringRef, string(tokens.Access)); err != nil {
-		return redact(err, tokens)
-	}
-	if k.Provider == "" {
+	set := func(ref, value string) error {
+		if err := s.keyring.Set(ctx, ref, value); err != nil {
+			return redact(err, tokens)
+		}
 		return nil
 	}
-	if tokens.Refresh == "" {
-		return s.keyring.Delete(ctx, refreshRef(k))
+	if k.Provider != "" && tokens.Client != "" {
+		if err := set(clientRef(k), tokens.Client); err != nil {
+			return err
+		}
 	}
-	if err := s.keyring.Set(ctx, refreshRef(k), string(tokens.Refresh)); err != nil {
-		return redact(err, tokens)
+	if k.Provider != "" && tokens.Refresh != "" {
+		if err := set(refreshRef(k), string(tokens.Refresh)); err != nil {
+			return err
+		}
+	}
+	if err := set(k.KeyringRef, string(tokens.Access)); err != nil {
+		return err
+	}
+	if k.Provider != "" && tokens.Refresh == "" {
+		return s.keyring.Delete(ctx, refreshRef(k))
 	}
 	return nil
 }
 
 // refreshRef is the keyring reference of a connector's refresh token.
 func refreshRef(k Connector) string { return k.KeyringRef + "/refresh" }
+
+// clientRef is the keyring reference of the client registered for a
+// connector's sign-in.
+func clientRef(k Connector) string { return k.KeyringRef + "/client" }
 
 // forget closes the open grant requests for the connector id, then
 // takes back every grant of it: a request granted before the first
@@ -115,6 +133,22 @@ func (s *service) List(ctx context.Context) ([]Connector, error) {
 		if kept[i].Bots, err = s.grants.Principals(ctx, permission.ActionToolCall, c.ID); err != nil {
 			return nil, err
 		}
+		asking, err := s.grants.Asking(ctx, permission.ActionToolCall, c.ID)
+		if err != nil {
+			return nil, err
+		}
+		if len(asking) > 0 {
+			kept[i].Asking = asking
+		}
+		for _, bot := range kept[i].Bots {
+			answer, err := s.grants.Check(ctx, bot, permission.ActionToolCall, c.ID, permission.About{})
+			if err != nil {
+				return nil, err
+			}
+			if answer == permission.AnswerDeny {
+				kept[i].Blocked = append(kept[i].Blocked, bot)
+			}
+		}
 	}
 	return kept, nil
 }
@@ -123,6 +157,9 @@ func (s *service) List(ctx context.Context) ([]Connector, error) {
 // grants, then the connector, so a removal that stops part way is
 // finished by removing again.
 func (s *service) Remove(ctx context.Context, id string) error {
+	// A renewal under way would put tokens back after they are deleted.
+	s.refreshing.Lock()
+	defer s.refreshing.Unlock()
 	c, err := s.repository.Get(ctx, id)
 	if err != nil {
 		return err
@@ -134,6 +171,9 @@ func (s *service) Remove(ctx context.Context, id string) error {
 	}
 	if c.KeyringRef != "" && c.Provider != "" {
 		if err := s.keyring.Delete(ctx, refreshRef(c)); err != nil {
+			return err
+		}
+		if err := s.keyring.Delete(ctx, clientRef(c)); err != nil {
 			return err
 		}
 	}

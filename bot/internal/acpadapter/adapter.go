@@ -56,6 +56,9 @@ type Config struct {
 	// Env is added to the agent's environment, after the bridge's own. It is for tests; a bridge
 	// that runs for real sets nothing here.
 	Env []string
+	// EndAll ends the bridge with every other process of its sandbox, nil where others would run on
+	// (agentserver.Config).
+	EndAll func()
 	// Log receives what the bridge reports of itself, never a token or a header. Nil discards.
 	Log *slog.Logger
 }
@@ -79,7 +82,7 @@ func New(cfg Config) *agentserver.Server {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
 
-	return agentserver.New(&harness{cfg: cfg}, agentserver.Config{Token: cfg.Token, Log: cfg.Log})
+	return agentserver.New(&harness{cfg: cfg}, agentserver.Config{Token: cfg.Token, EndAll: cfg.EndAll, Log: cfg.Log})
 }
 
 type harness struct {
@@ -87,7 +90,7 @@ type harness struct {
 }
 
 func (h *harness) Info() v1alpha1.Info {
-	return v1alpha1.Info{Harness: h.cfg.Profile.Harness, Version: h.cfg.Version, SpecRelease: v1alpha1.SpecRelease, Services: v1alpha1.ServiceNames}
+	return v1alpha1.Info{Harness: h.cfg.Profile.Harness, Version: h.cfg.Version, SpecRelease: v1alpha1.SpecRelease, Services: v1alpha1.ServiceNames, SeesLeft: runleft.Sees()}
 }
 
 // Check refuses a session whose way to the model the agent has not: the user's login with no home
@@ -157,6 +160,8 @@ type session struct {
 
 	mu    sync.Mutex
 	agent *agent
+	// ran is the agent of the last run, which Close does not forget.
+	ran *agent
 	// emit is the running task's, nil between tasks, when an update is not reported.
 	emit func(v1alpha1.Event)
 	// text is the run of message chunks not yet reported as one message event.
@@ -266,7 +271,15 @@ func (s *session) prepare() (err error) {
 		env = append(env, "XDG_DATA_HOME="+filepath.Join(lastOf(env, "HOME"), ".local", "share"))
 	}
 	s.pre = env
-	env = nil
+
+	return s.writeOwn()
+}
+
+// writeOwn writes the services' placeholders and the git identity in the session's folder and makes the
+// end of the agent's environment, which names them. An agent starts from them written anew, so no run
+// chooses what the next one's agent reads there.
+func (s *session) writeOwn() error {
+	var env []string
 	// ch talks to codehub itself, with the connection's placeholder the egress gateway replaces (SVC-1).
 	services, err := harnessproxy.ServiceEnv(s.dir, s.spec.Services)
 	if err != nil {
@@ -322,6 +335,9 @@ func (s *session) startAgent(ctx context.Context, taskEnv map[string]string, mod
 		}
 		gateway = append(gateway, added...)
 	}
+	if err := s.writeOwn(); err != nil {
+		return nil, err
+	}
 	full := s.agentEnv(taskEnv, gateway)
 	if s.spec.Model.UserLogin && s.cfg.Profile.Prepare != nil {
 		if err := s.cfg.Profile.Prepare(full); err != nil {
@@ -332,6 +348,8 @@ func (s *session) startAgent(ctx context.Context, taskEnv map[string]string, mod
 	if err != nil {
 		return nil, err
 	}
+	// Held from here on, so that what one that does not take its session leaves is ended too.
+	s.ran = a
 	a.env = maps.Clone(taskEnv)
 	if err := s.open(ctx, a, model); err != nil {
 		a.stop()
@@ -521,6 +539,7 @@ func (s *session) workingDir() string {
 // when it starts, so a task's is given by starting one (ENV-1), and a variable taken back leaves with
 // the agent that held it.
 func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(v1alpha1.Event)) (v1alpha1.Outcome, string) {
+	defer harnessproxy.BeginRun(s.tools)()
 	outcome, reason := s.run(ctx, task, emit)
 
 	// A reason is shown in the chat, and may hold what the agent printed.
@@ -563,6 +582,8 @@ func (s *session) run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 		s.mu.Unlock()
 	}
 
+	s.ran = a
+
 	if s.spec.Home != nil {
 		// Each task is a new conversation in its own worktree, from the SOUL, the instructions and
 		// the memory (HOME-2). The definition's config files are the claude harness's own, so the
@@ -589,10 +610,14 @@ func (s *session) run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 			caused(ctx, err)
 			return v1alpha1.OutcomeFailed, err.Error()
 		}
+		// Before the prompt: what is not recorded here cannot be removed later.
+		if err := agenthome.KeepRunSession(s.cfg.DefaultDir, task.ID, a.id); err != nil {
+			s.cfg.Log.Error("a task's session was not recorded; forgetting the task leaves it", "task", task.ID, "error", err)
+		}
 	}
 
 	// However the task ends, nothing it detached outlives it.
-	defer a.endLeft()
+	defer func() { _ = a.endLeft() }()
 
 	s.mu.Lock()
 	s.emit, s.steps, s.order = emit, map[string]*step{}, nil
@@ -813,7 +838,7 @@ func (a *agent) stop() { a.stopBy(time.Now().Add(loginrenewal.Limit)) }
 
 // stopBy is stop, which waits for a renewal until then at most.
 func (a *agent) stopBy(until time.Time) {
-	defer a.endLeft()
+	defer func() { _ = a.endLeft() }()
 	select {
 	case <-a.exited:
 	default:
@@ -829,15 +854,31 @@ func (a *agent) stopBy(until time.Time) {
 	<-a.exited
 }
 
-// endLeft ends what the agent's tasks left running: once the agent has ended, every process of it,
-// and while it runs, those it no longer holds, so that its tool servers and what it still waits for
-// go on.
-func (a *agent) endLeft() {
+// EndLeft implements agentserver.Ender. Under a home each task has an agent of its own, which ends
+// with it, and otherwise the agent stays for the next.
+func (s *session) EndLeft() error {
+	a := s.ran
+	if a == nil {
+		return nil
+	}
+	if s.spec.Home != nil {
+		a.stop()
+	}
+
+	return a.endLeft()
+}
+
+// endLeft ends what the agent's tasks left running and answers what of it is left, as runleft.End does: once
+// the agent has ended, every process of it, and while it runs, those it no longer holds, so that its
+// tool servers and what it still waits for go on.
+func (a *agent) endLeft() error {
 	keep := a.cmd.Process.Pid
 	if a.hasExited() {
 		keep = 0
 	}
-	runleft.End(a.mark, keep)
+	defer runleft.Reap(keep)
+
+	return runleft.End(a.mark, keep)
 }
 
 // reason is err with what the agent last wrote to its error output, where it exited.

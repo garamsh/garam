@@ -137,6 +137,62 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Retry" }
         "503": { $ref: "#/components/responses/Retry" }
+  /workspace-access/v1alpha1/workspaces/{attachment}/ways:
+    parameters:
+      - $ref: "#/components/parameters/Attachment"
+      - $ref: "#/components/parameters/Proof"
+      - $ref: "#/components/parameters/Bot"
+    delete:
+      operationId: endWays
+      summary: End every way of the bot (WAY-2, release 0.20.0).
+      security: [{ credential: [] }]
+      responses:
+        "204": { description: No way of the bot is open. }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Retry" }
+        "503": { $ref: "#/components/responses/Retry" }
+  /workspace-access/v1alpha1/workspaces/{attachment}/ways/{way}:
+    parameters:
+      - $ref: "#/components/parameters/Attachment"
+      - $ref: "#/components/parameters/Way"
+      - $ref: "#/components/parameters/Proof"
+      - $ref: "#/components/parameters/Bot"
+    put:
+      operationId: openWay
+      summary: Open a run's way, or keep it open, and answer its tokens (WAY-1, release 0.20.0).
+      security: [{ credential: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WayRequest" }
+      responses:
+        "200":
+          description: The way's token of each tool WS-1's answer marks way, and no model key.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SessionTokens" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Retry" }
+        "503": { $ref: "#/components/responses/Retry" }
+    delete:
+      operationId: endWay
+      summary: End the way, whose tokens are refused from then on (WAY-2, release 0.20.0).
+      security: [{ credential: [] }]
+      responses:
+        "204": { description: The way is not open. }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Retry" }
+        "503": { $ref: "#/components/responses/Retry" }
 components:
   securitySchemes:
     credential:
@@ -150,6 +206,12 @@ components:
       required: true
       description: The name of the attachment the bot declares (interface 1).
       schema: { type: string, minLength: 1 }
+    Way:
+      name: way
+      in: path
+      required: true
+      description: The name the client drew for the run's way (WAY-1).
+      schema: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9-]+$" }
     Proof:
       name: DPoP
       in: header
@@ -225,6 +287,7 @@ components:
         socket: { type: string, description: "The absolute path in the workspace of the Unix socket a controller-mode tool is served at, its MCP endpoint at its root (WS-1, release 0.7.0). Absent for a tool answered at a URL." }
         trust: { type: string, maxLength: 16384, description: "The PEM CERTIFICATE blocks the tool proxy's certificate chains to (TRUST-1)." }
         federated: { $ref: "#/components/schemas/Federated" }
+        way: { type: boolean, description: "Whether the tool is reached by a run's way, whose tokens WAY-1 answers (release 0.20.0)." }
     Federated:
       type: object
       required: [audience]
@@ -252,6 +315,10 @@ components:
           type: object
           description: For each tool WS-1's answer names federated, the bot's own token issued for that tool's audience (TOK-1).
           additionalProperties: { type: string }
+    WayRequest:
+      type: object
+      properties:
+        run: { type: string, maxLength: 64, pattern: "^[A-Za-z0-9-]*$", description: "The name the bot's controller gave the run the way is of (WAY-1, release 0.21.0)." }
     SessionTokens:
       type: object
       required: [tools]

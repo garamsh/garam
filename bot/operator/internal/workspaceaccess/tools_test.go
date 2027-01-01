@@ -298,6 +298,9 @@ type controllers struct {
 	reserved []string
 	issued   []string
 	unread   bool
+	// wayErr is what WayToken fails with, and ended the ways ended, "*" for every one of a Bot.
+	wayErr error
+	ended  []string
 }
 
 func (c *controllers) Reserved() []string { return c.reserved }
@@ -312,6 +315,18 @@ func (c *controllers) ControllerToken(_ context.Context, bot workspaceaccess.Bot
 	c.issued = append(c.issued, bot.Name+"/"+uid+"/"+tool)
 	return access.Token{Token: "controller-token-of-" + tool, ExpiresIn: 600}, nil
 }
+
+func (c *controllers) WayToken(_ context.Context, bot workspaceaccess.Bot, uid, tool, way, run string) (access.Token, error) {
+	if c.wayErr != nil {
+		return access.Token{}, c.wayErr
+	}
+	c.issued = append(c.issued, bot.Name+"/"+uid+"/"+tool+"/"+way+strings.TrimRight("/"+run, "/"))
+	return access.Token{Token: "token-of-" + tool + "-of-" + way, ExpiresIn: 600}, nil
+}
+
+func (c *controllers) EndWay(uid, way string) { c.ended = append(c.ended, uid+"/"+way) }
+
+func (c *controllers) EndWays(uid string) { c.ended = append(c.ended, uid+"/*") }
 
 func TestTokens_StandAShortWhileWhereAControllerModeToolCannotYetBeSaidServed(t *testing.T) {
 	entries := &controllers{unread: true}
@@ -356,7 +371,7 @@ func TestWorkspaceAndTokens_AnswerAControllerModeToolThePlaceServesAtTheRelayWit
 	tools := workspaceOf(t, p.call(http.MethodGet, mainPath, nil)).Tools
 	assert.Equal(t, []access.Tool{
 		{Name: githubTool, URL: toolsBaseURL + githubTool},
-		{Name: taskEntry, URL: taskEntryURL},
+		{Name: taskEntry, URL: taskEntryURL, Way: true},
 	}, tools, "the entry the place serves, and no other")
 
 	answer := p.tokensWith(nil)
@@ -387,7 +402,7 @@ func TestWorkspaceAndTokens_AnswerThePlacesEntryToABotThatDeclaresNoTool(t *test
 	tools := workspaceOf(t, p.call(http.MethodGet, mainPath, nil)).Tools
 
 	assert.Equal(t, []access.Tool{
-		{Name: taskEntry, URL: taskEntryURL},
+		{Name: taskEntry, URL: taskEntryURL, Way: true},
 	}, tools)
 	answer := p.tokensWith(nil)
 	require.Equal(t, http.StatusOK, answer.status, answer.raw)
@@ -414,7 +429,7 @@ func TestWorkspace_KeepsAReservedNameFromADeclaredServer(t *testing.T) {
 
 	assert.Equal(t, []access.Tool{
 		{Name: githubTool, URL: toolsBaseURL + githubTool},
-		{Name: taskEntry, URL: taskEntryURL},
+		{Name: taskEntry, URL: taskEntryURL, Way: true},
 	}, toolsNow(), "one entry of the name, the place's")
 
 	entries.served = nil

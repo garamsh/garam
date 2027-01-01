@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "견적서 쓰기"
+  en: "Draft a quote"
+summary:
+  ko: "가격표를 보고 견적서 초안을 만듭니다"
+  en: "Fills in a quote from the price list"
+categories: [docs]
+author: garam
+repository: https://github.com/garamsh/garam
+path: skills/roles/sales-quote
+commit: 052e1a8968e2bfb1515ced6af45b1d9c569ff281
+license: MIT
+left: 0

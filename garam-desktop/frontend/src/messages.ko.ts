@@ -18,7 +18,6 @@ import { commentWordsKo } from "./cowork/messages.comments.ko";
 // The app's words in Korean. Every word of the English is here, which
 // the type checks.
 export const ko: Record<Word, string> = {
-  "admin.roleFailed": "내 역할을 읽지 못했습니다: {reason}",
   "menu.chat": "채팅",
   "menu.products": "제품",
   "menu.mybots": "내 봇",
@@ -199,6 +198,7 @@ export const ko: Record<Word, string> = {
   "advanced.checkNow": "지금 확인",
   "advanced.daemon": "garam 봇 서비스",
   "advanced.daemonReading": "garam 봇 서비스를 읽는 중…",
+  "advanced.daemonUnisolated": "격리 안 된 봇: {names}",
   "advanced.daemonBehind":
     "아직 이전 버전으로 일하는 봇: {names}. 새 버전이 문제없이 돌면, 하던 일을 마친 뒤 바뀝니다.",
   "advanced.daemonVersion": "버전 {version}",
@@ -233,43 +233,29 @@ export const ko: Record<Word, string> = {
   "advanced.unlimitedRefused":
     "일부 상한을 걸지 못합니다. 시스템이 받아들이지 않았습니다.",
   "advanced.unlimitedOther": "이 PC에서는 상한을 걸지 못합니다: {reason}",
-  "advanced.developer": "개발자 모드",
-  "advanced.developerOn":
-    "개발자 모드가 켜져 있습니다. 봇의 작업이 샌드박스 없이 실행됩니다.",
-  "advanced.developerOff":
-    "개발자 모드가 꺼져 있습니다. 봇의 작업이 샌드박스 안에서 실행됩니다.",
-  "advanced.developerUnknown":
-    "이 서비스는 개발자 모드가 켜져 있는지 알려 주지 못하는 이전 릴리스입니다.",
-  "advanced.developerTurnOn": "개발자 모드 켜기…",
-  "advanced.developerTurnOff": "개발자 모드 끄기…",
-  "advanced.developerAskOn": "개발자 모드를 켜시겠습니까?",
-  "advanced.developerAskOff": "개발자 모드를 끄시겠습니까?",
-  "advanced.developerWarnOn":
-    "이 PC에서 모든 봇의 작업이 샌드박스 없이 실행됩니다. 각 봇의 하네스는 권한 확인 없이 실행되며 garam-bot 계정이 닿는 모든 파일과 네트워크 주소에 접근할 수 있습니다. 조직에 등록한 봇은 켜 둔 동안 실행되지 않습니다. garam을 개발할 때만 사용하십시오.",
-  "advanced.developerWarnOff":
-    "이 PC에서 모든 봇의 작업이 다시 샌드박스 안에서 실행됩니다.",
-  "advanced.developerRestart":
-    "서비스가 다시 시작되어 샌드박스에서 진행 중인 작업이 멈췄다가 다시 시작됩니다. 이 PC에서 비밀번호를 요청합니다.",
-  "advanced.developerConfirmOn": "켜기",
-  "advanced.developerConfirmOff": "끄기",
-  "advanced.developerCancel": "취소",
-  "advanced.developerWorking": "개발자 모드를 바꾸는 중…",
-  "advanced.developerFailed": "개발자 모드를 바꾸지 못했습니다: {reason}",
-  "advanced.developerStuck":
-    "데몬이 여전히 개발자 모드로 실행 중입니다. /etc/garam-bot/daemon.env 설정 파일이 해당 플래그를 지정하고 있습니다.",
-  "advanced.developerNotRead":
-    "다시 시작한 뒤 데몬이 답하지 않습니다. 잠시 후 다시 읽어 주십시오.",
-  "permissions.canUpdate": "조직 바꾸기",
-  "permissions.canInvite": "사람 초대하기",
-  "permissions.canGroup": "그룹 만들기",
-  "permissions.canRule": "권한 규칙 쓰기",
-  "permissions.canCluster": "클러스터 등록하기",
-  "permissions.canBot": "봇 만들기",
-  "permissions.canAudit": "감사 기록 보기",
-  "computers.failed": "컴퓨터를 읽지 못했습니다: {reason}",
-  "computers.noClusters":
-    "아직 클러스터가 없습니다. garam.sh 조직의 커넥터에서 ‘봇 클러스터’로 등록하세요.",
-  "computers.registered": "{date}에 등록",
+  "earlier.title": "개발자 모드가 없어졌습니다",
+  "earlier.ask": "어느 봇을 격리 없이 실행할까요?",
+  "earlier.alreadyOff":
+    "{names}은(는) 이미 격리 없이 실행 중입니다. 모두 격리해 두면 격리를 켭니다.",
+  "earlier.reaches":
+    "격리를 끈 봇은 이 PC의 모든 파일과 로그인에 접근합니다. 다른 봇의 것도 포함됩니다.",
+  "earlier.mayBeOff":
+    "격리를 끄지 못했고 되돌리지도 못했습니다. 격리가 꺼진 봇이 있을 수 있으니 봇 설정에서 확인하고 켜 주세요. {reason}",
+  "earlier.password": "고른 봇 전체에 암호를 한 번만 묻습니다.",
+  "earlier.act": "격리 끄기",
+  "earlier.keep": "모두 격리해 두기",
+  "earlier.later": "나중에",
+  "earlier.kept":
+    "이전 버전의 garam을 이 PC에 다시 설치하면 남아 있는 개발자 모드 설정을 읽어 모든 봇의 격리를 끕니다.",
+  "earlier.choose": "고르기…",
+  "earlier.working": "바꾸는 중…",
+  "earlier.refused": "암호를 입력하지 않아 아무것도 바뀌지 않았습니다.",
+  "earlier.noPkexec": "이 PC에 pkexec가 없어 아무것도 바꾸지 않았습니다.",
+  "earlier.needsSignIn":
+    "{name}에는 자기 로그인이 먼저 필요합니다. 봇 화면에서 설정하거나 여기서는 빼 주세요.",
+  "earlier.notAllowed": "{name}은(는) 격리 없이 실행할 수 없습니다.",
+  "earlier.busy": "{name}이(가) 일하고 있거나 기다리는 일이 있습니다.",
+  "earlier.failed": "바꾸지 못했습니다. {reason}",
 
   "profile.signIn": "로그인",
   "profile.disconnectedUnreached":
@@ -346,29 +332,6 @@ export const ko: Record<Word, string> = {
   "groups.chooseWho": "대상 선택",
   "groups.participants": "참여자",
   "groups.leadShort": "그룹은 리더를 통해 움직입니다.",
-  "members.owner": "소유자",
-  "members.admin": "관리자",
-  "members.member": "구성원",
-  "members.roleTitle": "{name}의 역할 바꾸기",
-  "members.roleAsk":
-    "{name}님을 {role}(으)로 바꿀까요? 조직에서 할 수 있는 일이 곧바로 달라집니다.",
-  "members.roleConfirm": "역할 바꾸기",
-  "members.noName": "이름이 없습니다",
-  "members.remove": "{name} 내보내기",
-  "members.removeAsk":
-    "{name}님을 조직에서 내보낼까요? 이 조직의 모든 팀과 프로젝트에서 한꺼번에 빠집니다. 다른 조직은 그대로입니다.",
-  "members.removeConfirm": "내보내기",
-  "members.transfer": "{name}님에게 소유권 넘기기",
-  "members.transferAsk":
-    "소유권을 {name}님에게 넘길까요? 그분이 소유자가 되고 나는 그분의 지금 역할을 맡습니다. 다른 소유자는 그대로입니다.",
-  "members.transferConfirm": "소유권 넘기기",
-  "members.team": "팀",
-  "members.addToTeam": "팀에 넣기…",
-  "members.addTitle": "{name}을(를) 팀에 넣기",
-  "members.add": "넣기",
-  "members.cancel": "취소",
-  "members.readFailed": "구성원을 읽지 못했습니다: {reason}",
-  "members.changeFailed": "구성원을 바꾸지 못했습니다: {reason}",
   ...settingsKo,
   "error.app.unanswered": "제때 답이 없습니다",
   "error.skill.changed": "본 뒤에 글이 바뀌었습니다. 다시 확인하세요.",

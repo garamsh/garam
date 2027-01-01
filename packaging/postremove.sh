@@ -9,6 +9,8 @@ case "${1:-}" in
 purge | 0)
 	rm -rf /etc/garam-bot/admit.d
 	rm -f /etc/garam-bot/.removed
+	# The file an earlier release kept its developer mode in (ADR-0451).
+	rm -f /etc/garam-bot/developer-mode
 	rmdir /etc/garam-bot/declarations /etc/garam-bot/bindings /etc/garam-bot 2>/dev/null || true
 	;;
 esac

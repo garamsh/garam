@@ -20,6 +20,7 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/mcpfake"
 	"github.com/garamsh/garam/bot/internal/acpadapter"
+	"github.com/garamsh/garam/bot/internal/enginetest"
 )
 
 // TestEngines_ASkillsTextRunsNothing holds what a bot's skills count on (garam ADR-0431): a skill's
@@ -31,6 +32,7 @@ func TestEngines_ASkillsTextRunsNothing(t *testing.T) {
 	if path == "" {
 		t.Skip("ACP_ENGINES_PATH names the folder of the engines' commands; `make test-acp-engines` installs them")
 	}
+	enginetest.Home(t)
 	t.Setenv("PATH", path+string(os.PathListSeparator)+os.Getenv("PATH"))
 	for harness, model := range engineModels {
 		t.Run(harness, func(t *testing.T) {

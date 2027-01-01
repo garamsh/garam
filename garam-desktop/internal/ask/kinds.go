@@ -24,6 +24,8 @@ type effect struct {
 	// one to.
 	Skills []SkillPin `json:"skills,omitempty"`
 	Bot    string     `json:"bot,omitempty"`
+	// Call is the call of a connector that waits for a press.
+	Call *call `json:"call,omitempty"`
 }
 
 // errGone is a card whose target is no longer there.
@@ -48,6 +50,7 @@ var kinds = map[card.Kind]kind{
 	card.KindSkill:     {facts: skillFacts, press: skillPress, current: skillCurrent},
 	card.KindConnector: {facts: connectorFacts, press: connectorPress},
 	card.KindSend:      {facts: sendFacts, press: sendPress},
+	card.KindCall:      {facts: callFacts, press: noPress},
 }
 
 func noPress(*Service, context.Context, Row, effect, card.Answer, *Writes) error { return nil }
@@ -182,6 +185,9 @@ func heldFacts(h Held) []card.Fact {
 	add(FactMove, h.Move)
 	add(FactDue, h.Due)
 	add(FactParent, h.Parent)
+	for _, one := range h.Links {
+		add(FactLink, one)
+	}
 	add(FactQuestion, h.Question)
 	for _, one := range h.Buttons {
 		add(FactButton, one)
@@ -230,6 +236,7 @@ const (
 	FactMove         = "move"
 	FactDue          = "due"
 	FactParent       = "parent"
+	FactLink         = "link"
 	FactQuestion     = "question"
 	FactButton       = "button"
 	FactThread       = "thread"

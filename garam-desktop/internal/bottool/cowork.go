@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
+	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 )
 
@@ -59,6 +60,13 @@ func (c Coworks) tasks(registered bool) Tasks {
 		return nil
 	}
 	return c.PersonalTasks
+}
+
+// PageQuestions is a Cowork whose pages' questions are read from the
+// Cowork itself and not from its tasks, as an organization's are.
+type PageQuestions interface {
+	// PageQuestions answers the questions of the page as bot.
+	PageQuestions(ctx context.Context, bot, page string) ([]tasktool.Question, error)
 }
 
 // The names of the tools for the pages of the Cowork and for what is

@@ -3,8 +3,10 @@ module github.com/garamsh/garam/garam-desktop
 go 1.27.4
 
 require (
+	github.com/Code-Hex/vz/v4 v4.0.0
 	github.com/ProtonMail/go-crypto v1.5.2
 	github.com/dop251/goja v0.0.0-20261027145915-d535508610d2
+	github.com/ebitengine/purego v0.11.3
 	github.com/garamsh/garam/bot/api v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/card v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/contacts v0.0.0-00010101000000-000000000000
@@ -17,18 +19,19 @@ require (
 	github.com/garamsh/garam/lib/skilltext v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/task v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/versions v0.0.0-00010101000000-000000000000
-	github.com/garamsh/sluice/egressapi v0.1.0-dev.14
-	github.com/garamsh/sluice/sealed v0.1.0-dev.14
-	github.com/garamsh/sluice/tokenapi v0.1.0-dev.14
+	github.com/garamsh/sluice/egressapi v0.1.0-dev.15
+	github.com/garamsh/sluice/sealed v0.1.0-dev.15
+	github.com/garamsh/sluice/tokenapi v0.1.0-dev.15
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/yamux v0.1.2
 	github.com/mdlayher/vsock v1.4.0
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/modelcontextprotocol/go-sdk v1.9.1
-	github.com/oapi-codegen/runtime v1.10.0
+	github.com/oapi-codegen/runtime v1.10.1
 	github.com/sergi/go-diff v1.4.5
 	github.com/stretchr/testify v1.12.1
+	github.com/tc-hib/winres v0.3.1
 	github.com/wailsapp/wails/v3 v3.1.0
 	github.com/yuin/goldmark v1.8.7
 	github.com/zalando/go-keyring v0.2.9
@@ -53,9 +56,8 @@ require (
 	github.com/danieljoos/wincred v1.2.3 // indirect
 	github.com/dlclark/regexp2/v2 v2.11.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
-	github.com/ebitengine/purego v0.11.1 // indirect
 	github.com/fxamacker/cbor/v2 v2.9.1 // indirect
-	github.com/garamsh/sluice v0.1.0-dev.14 // indirect
+	github.com/garamsh/sluice v0.1.0-dev.15 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.9 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
@@ -88,6 +90,7 @@ require (
 	github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect
+	github.com/nfnt/resize v0.0.0-20180221191011-83c6a9932646 // indirect
 	github.com/pandatix/go-abnf v0.5.5 // indirect
 	github.com/prometheus/client_golang v1.25.0 // indirect
 	github.com/prometheus/client_model v0.6.3 // indirect
@@ -110,6 +113,7 @@ require (
 	go.yaml.in/yaml/v2 v2.4.5 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/crypto v0.61.0 // indirect
+	golang.org/x/image v0.45.0 // indirect
 	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect

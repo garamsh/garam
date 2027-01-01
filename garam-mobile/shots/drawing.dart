@@ -1063,90 +1063,28 @@ final keptTexts = <(String, double, int, int)>[('line', 13.5, 400, _muted)];
 
 // What is added (b-add-kind).
 const addKindIos = <Drawn>[
-  ('grab', 231, 584, 38, 5),
-  ('title', null, 611, null, 31.1),
-  ('phone row', 0, 656, 500, 68),
-  ('pc row', 0, 724, 500, 68),
-  ('pc icon', 16, 746, 24, 24),
-  ('pc name', 54, 734.8, null, 24.8),
-  ('pc when', 54, 759.5, null, 21.8),
-  ('browser row', 0, 792, 500, 68),
-  ('browser icon', 16, 814, 24, 24),
-  ('browser chevron', 464, 816, 20, 20),
+  ('grab', 231, 652, 38, 5),
+  ('title', null, 679, null, 31.1),
+  ('phone row', 0, 724, 500, 68),
+  ('pc row', 0, 792, 500, 68),
+  ('pc icon', 16, 814, 24, 24),
+  ('pc name', 54, 802.8, null, 24.8),
+  ('pc when', 54, 827.5, null, 21.8),
 ];
 
 const addKindAndroid = <Drawn>[
-  ('grab', 231, 594, 38, 5),
-  ('title', null, 621, null, 31.1),
-  ('phone row', 0, 666, 500, 68),
-  ('pc row', 0, 734, 500, 68),
-  ('pc icon', 16, 756, 24, 24),
-  ('pc name', 54, 744.8, null, 24.8),
-  ('browser row', 0, 802, 500, 68),
-  ('browser icon', 16, 824, 24, 24),
+  ('grab', 231, 662, 38, 5),
+  ('title', null, 689, null, 31.1),
+  ('phone row', 0, 734, 500, 68),
+  ('pc row', 0, 802, 500, 68),
+  ('pc icon', 16, 824, 24, 24),
+  ('pc name', 54, 812.8, null, 24.8),
 ];
 
 final addKindTexts = <(String, double, int, int)>[
   ('title', 23, 650, _foreground),
   ('pc name', 16.5, 600, _foreground),
   ('pc when', 14.5, 400, _muted),
-];
-
-// Allowing a browser (b-add-web-confirm, b-add-web-done).
-const addWebConfirmIos = <Drawn>[
-  ('back', 4, 57, 44, 44),
-  ('tile', 206, 293, 88, 88),
-  ('icon', 230, 317, 40, 40),
-  ('title', null, 407, null, 62.1),
-  ('name', null, 475, null, 23.3),
-  ('role', null, 504.3, null, 23.3),
-  ('gives', null, 533.5, null, 23.3),
-  ('unasked', null, 562.8, null, 23.3),
-  ('cancel', 24, 798, 220, 54),
-  ('allow', 256, 798, 220, 54),
-];
-
-const addWebConfirmAndroid = <Drawn>[
-  ('back', 4, 50, 44, 44),
-  ('tile', 206, 294.5, 88, 88),
-  ('icon', 230, 318.5, 40, 40),
-  ('title', null, 408.5, null, 62.1),
-  ('name', null, 476.5, null, 23.3),
-  ('role', null, 505.8, null, 23.3),
-  ('gives', null, 535, null, 23.3),
-  ('unasked', null, 564.3, null, 23.3),
-  ('cancel', 24, 808, 220, 54),
-  ('allow', 256, 808, 220, 54),
-];
-
-const addWebDoneIos = <Drawn>[
-  ('tile', 206, 308.7, 88, 88),
-  ('icon', 228, 330.7, 44, 44),
-  ('title', null, 422.7, null, 31.1),
-  ('then', null, 459.8, null, 46.5),
-  ('ok', 24, 798, 452, 54),
-];
-
-const addWebDoneAndroid = <Drawn>[
-  ('tile', 206, 310.2, 88, 88),
-  ('icon', 228, 332.2, 44, 44),
-  ('title', null, 424.2, null, 31.1),
-  ('then', null, 461.3, null, 46.5),
-  ('ok', 24, 808, 452, 54),
-];
-
-final addWebConfirmTexts = <(String, double, int, int)>[
-  ('title', 23, 650, _foreground),
-  ('name', 15.5, 600, _foreground),
-  ('role', 15.5, 400, _muted),
-  ('gives', 15.5, 400, _muted),
-  ('allow', 16, 600, _primaryInk),
-];
-
-final addWebDoneTexts = <(String, double, int, int)>[
-  ('title', 23, 650, _foreground),
-  ('then', 15.5, 400, _muted),
-  ('ok', 16, 600, _primaryInk),
 ];
 
 // Allowing a new phone by the code this one shows (b-add-phone-qr,
@@ -1221,12 +1159,12 @@ const linkPhoneAndroid = <Drawn>[
   ('connect', 256, 808, 220, 54),
 ];
 
-// Allowing a browser by numbers (b-add-web-scan, -num, -num-ok, -wrong,
+// Allowing by numbers, with a PC's words (b-add-web-scan, -num, -num-ok, -wrong,
 // -late and -blocked).
 
-const addWebLinkIos = <Drawn>[('link', 199.5, 798, 101, 44)];
+const addNumLinkIos = <Drawn>[('link', 199.5, 798, 101, 44)];
 
-const addWebNumIos = <Drawn>[
+const addNumIos = <Drawn>[
   ('back', 4, 57, 44, 44),
   ('title', 24, 119, 452, 70.2),
   ('line', 24, 195.2, null, 24),
@@ -1236,7 +1174,7 @@ const addWebNumIos = <Drawn>[
   ('last cell', 374, 253.2, 50, 60),
 ];
 
-const addWebShowIos = <Drawn>[
+const addNumShowIos = <Drawn>[
   ('back', 4, 57, 44, 44),
   ('title', 24, 119, 452, 70.2),
   ('line', 24, 195.2, null, 48),
@@ -1247,22 +1185,22 @@ const addWebShowIos = <Drawn>[
   ('next', 256, 804, 224, 54),
 ];
 
-const addWebWrongIos = <Drawn>[
+const addNumWrongIos = <Drawn>[
   ('title', null, 382.2, null, 62.1),
   ('then', null, 450.3, null, 46.5),
   ('close', 24, 798, 220, 54),
   ('again', 256, 798, 220, 54),
 ];
 
-const addWebBlockedIos = <Drawn>[
+const addNumBlockedIos = <Drawn>[
   ('title', null, 409.4, null, 31),
   ('then', null, 446.4, null, 23.3),
   ('close', 24, 798, 452, 54),
 ];
 
-const addWebLinkAndroid = <Drawn>[('link', 199.5, 798, 101, 44)];
+const addNumLinkAndroid = <Drawn>[('link', 199.5, 798, 101, 44)];
 
-const addWebNumAndroid = <Drawn>[
+const addNumAndroid = <Drawn>[
   ('back', 4, 50, 44, 44),
   ('title', 24, 112, 452, 70.2),
   ('line', 24, 188.2, null, 24),
@@ -1272,7 +1210,7 @@ const addWebNumAndroid = <Drawn>[
   ('last cell', 374, 246.2, 50, 60),
 ];
 
-const addWebShowAndroid = <Drawn>[
+const addNumShowAndroid = <Drawn>[
   ('back', 4, 50, 44, 44),
   ('title', 24, 112, 452, 70.2),
   ('line', 24, 188.2, null, 48),
@@ -1283,27 +1221,27 @@ const addWebShowAndroid = <Drawn>[
   ('next', 256, 814, 224, 54),
 ];
 
-const addWebWrongAndroid = <Drawn>[
+const addNumWrongAndroid = <Drawn>[
   ('title', null, 383.7, null, 62.1),
   ('then', null, 451.8, null, 46.5),
   ('close', 24, 808, 220, 54),
   ('again', 256, 808, 220, 54),
 ];
 
-const addWebBlockedAndroid = <Drawn>[
+const addNumBlockedAndroid = <Drawn>[
   ('title', null, 410.9, null, 31),
   ('then', null, 447.9, null, 23.3),
   ('close', 24, 808, 452, 54),
 ];
 
-final addWebLinkTexts = <(String, double, int, int)>[];
+final addNumLinkTexts = <(String, double, int, int)>[];
 
-final addWebNumTexts = <(String, double, int, int)>[
+final addNumTexts = <(String, double, int, int)>[
   ('title', 27, 700, _foreground),
   ('line', 16, 400, _muted),
 ];
 
-final addWebShowTexts = <(String, double, int, int)>[
+final addNumShowTexts = <(String, double, int, int)>[
   ('title', 27, 700, _foreground),
   ('line', 16, 400, _muted),
   ('first', 54, 650, _foreground),
@@ -1311,7 +1249,7 @@ final addWebShowTexts = <(String, double, int, int)>[
   ('next', 16, 600, _primaryInk),
 ];
 
-final addWebStopTexts = <(String, double, int, int)>[
+final addNumStopTexts = <(String, double, int, int)>[
   ('title', 23, 650, _foreground),
   ('then', 15.5, 400, _muted),
   ('close', 16, 600, _foreground),
@@ -1443,7 +1381,9 @@ final taskTexts = <(String, double, int, int)>[
 
 // A task's question opened (phone-open-ask and phone-open-answered of the
 // inbox drawings), iPhone alone. The "open the task" button is not built,
-// there being no screen it could open.
+// there being no screen it could open. Neither is the question's second
+// line, which a TaskQuestion does not have, so what is under it stands
+// 30.8 higher than drawn.
 const questionIos = <Drawn>[
   ('header', 0, 47, 500, 64),
   ('back', 4, 56.5, 44, 44),
@@ -1451,27 +1391,25 @@ const questionIos = <Drawn>[
   ('name', 104, 57, null, 23),
   ('org', 129, 79.5, null, 21),
   ('question', 16, 133, null, 29.7),
-  ('detail', 16, 168.7, null, 24.8),
-  ('first', 16, 211.5, 229, 48),
-  ('second', 255, 211.5, 229, 48),
-  ('box', 16, 269.5, 468, 50),
-  ('first document', 16, 343.5, 468, 52),
-  ('second document', 16, 395.5, 468, 52),
-  ('document icon', 16, 360.5, 19, 19),
+  ('first', 16, 180.7, 229, 48),
+  ('second', 255, 180.7, 229, 48),
+  ('box', 16, 238.7, 468, 50),
+  ('first document', 16, 312.7, 468, 52),
+  ('second document', 16, 364.7, 468, 52),
+  ('document icon', 16, 329.7, 19, 19),
 ];
 
 const answeredIos = <Drawn>[
-  ('check', 16, 214.8, 19, 19),
-  ('said', 44, 211.5, null, 25.5),
-  ('by', 107.4, 213, null, 22.5),
-  ('first document', 16, 261, 468, 52),
+  ('check', 16, 184, 19, 19),
+  ('said', 44, 180.7, null, 25.5),
+  ('by', 107.4, 182.2, null, 22.5),
+  ('first document', 16, 230.2, 468, 52),
 ];
 
 final questionTexts = <(String, double, int, int)>[
   ('name', 17, 650, _foreground),
   ('org', 14, 400, _muted),
   ('question', 22, 680, _foreground),
-  ('detail', 16, 400, _foreground),
 ];
 
 final answeredTexts = <(String, double, int, int)>[
@@ -1729,4 +1667,105 @@ const differSettingsAndroid = <Drawn>[
 
 final differTexts = <(String, double, int, int)>[
   ('words', 15.5, 600, _foreground),
+];
+
+// b-cowork, b-cowork-pages, b-cowork-files and b-page.
+const coworkRecentIos = <Drawn>[
+  ('title', 16, 63.5, null, 27),
+  ('segments', 16, 109, 468, 44),
+  ('day head', 0, 153, 500, 43),
+  ('row', 0, 196, 500, 64),
+  ('row icon', 17, 212, 22, 22),
+  ('row title', 54, 204.1, null, 24.8),
+  ('row time', 450.3, 206.8, 33.7, 19.5),
+  ('row under', 54, 229.1, null, 21.8),
+  ('second head', 0, 388, 500, 43),
+];
+const coworkRecentAndroid = <Drawn>[
+  ('title', 16, 56.5, null, 27),
+  ('segments', 16, 102, 468, 44),
+  ('day head', 0, 146, 500, 43),
+  ('row', 0, 189, 500, 64),
+  ('row icon', 17, 205, 22, 22),
+  ('row title', 54, 197.1, null, 24.8),
+  ('row time', 450.3, 199.8, 33.7, 19.5),
+  ('row under', 54, 222.1, null, 21.8),
+  ('second head', 0, 381, 500, 43),
+];
+const coworkPagesIos = <Drawn>[
+  ('pinned head', 0, 153, 500, 43),
+  ('pinned row', 0, 196, 500, 48),
+  ('page icon', 16, 209.5, 21, 21),
+  ('page title', 50, 207.6, null, 24.8),
+  ('pages head', 0, 292, 500, 43),
+  ('inner icon', 50, 492.5, 21, 21),
+  ('chevron', 466, 259, 18, 18),
+];
+const coworkPagesAndroid = <Drawn>[
+  ('pinned head', 0, 146, 500, 43),
+  ('pinned row', 0, 189, 500, 48),
+  ('page icon', 16, 202.5, 21, 21),
+  ('page title', 50, 200.6, null, 24.8),
+  ('pages head', 0, 285, 500, 43),
+  ('inner icon', 50, 485.5, 21, 21),
+  ('chevron', 466, 252, 18, 18),
+];
+const coworkFilesIos = <Drawn>[
+  ('row', 0, 196, 500, 64),
+  ('row title', 54, 204.1, null, 24.8),
+  ('row size', 445.5, 230.3, 38.5, 19.5),
+];
+const coworkFilesAndroid = <Drawn>[
+  ('row', 0, 189, 500, 64),
+  ('row title', 54, 197.1, null, 24.8),
+  ('row size', 445.5, 223.3, 38.5, 19.5),
+];
+const coworkPageIos = <Drawn>[
+  ('back', 14, 67, 24, 24),
+  ('title', 20, 115, null, 37.5),
+  ('byline', 20, 162.5, null, 24),
+  ('face', 20, 162.5, 24, 24),
+  ('note', 20, 204.5, 460, 75.6),
+  ('heading', 20, 304.1, null, 31.5),
+  ('todo', 20, 341.6, 460, 40),
+  ('check', 20, 350.6, 22, 22),
+  ('card', 20, 563.1, 460, 50),
+  ('card icon', 35, 577.6, 21, 21),
+  ('card name', 67, 576.1, null, 24),
+];
+const coworkPageAndroid = <Drawn>[
+  ('back', 14, 60, 24, 24),
+  ('title', 20, 108, null, 37.5),
+  ('byline', 20, 155.5, null, 24),
+  ('face', 20, 155.5, 24, 24),
+  ('note', 20, 197.5, 460, 75.6),
+  ('heading', 20, 297.1, null, 31.5),
+  ('todo', 20, 334.6, 460, 40),
+  ('check', 20, 343.6, 22, 22),
+  ('card', 20, 556.1, 460, 50),
+  ('card icon', 35, 570.6, 21, 21),
+  ('card name', 67, 569.1, null, 24),
+];
+
+final coworkRecentTexts = <(String, double, int, int)>[
+  ('title', 27, 700, _foreground),
+  ('day head', 14, 400, _muted),
+  ('row title', 16.5, 550, _foreground),
+  ('row time', 13, 400, _muted),
+  ('row under', 14.5, 400, _muted),
+];
+
+final coworkPagesTexts = <(String, double, int, int)>[
+  ('page title', 16.5, 400, _foreground),
+];
+
+final coworkFilesTexts = <(String, double, int, int)>[
+  ('row size', 13, 400, _muted),
+];
+
+final coworkPageTexts = <(String, double, int, int)>[
+  ('title', 30, 700, _foreground),
+  ('by name', 14, 400, _muted),
+  ('heading', 21, 650, _foreground),
+  ('card name', 16, 400, _foreground),
 ];

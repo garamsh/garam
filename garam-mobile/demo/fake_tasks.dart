@@ -16,7 +16,7 @@ class FakeTasks implements TasksPort {
   final _changes = StreamController<TaskQuestion>.broadcast();
 
   /// Every answer given, as the port took it.
-  final answers = <(String, String, int?, String?)>[];
+  final answers = <(TaskKey, String, int?, String?)>[];
 
   /// Set to make the next answer fail.
   Object? refuses;
@@ -25,14 +25,14 @@ class FakeTasks implements TasksPort {
   Stream<TaskList> watch() => Stream.value(list ?? demoTasks);
 
   @override
-  Stream<TaskQuestion> question(String taskId) async* {
+  Stream<TaskQuestion> question(TaskKey task) async* {
     yield _question;
     yield* _changes.stream;
   }
 
   @override
   Future<void> answer(
-    String taskId,
+    TaskKey task,
     String questionId, {
     int? button,
     String? words,
@@ -42,7 +42,7 @@ class FakeTasks implements TasksPort {
       refuses = null;
       throw error;
     }
-    answers.add((taskId, questionId, button, words));
+    answers.add((task, questionId, button, words));
     replace(
       answeredDemoQuestion(words ?? _question.buttons[button!].label, by: '샘'),
     );
@@ -76,7 +76,6 @@ TaskQuestion _retryQuestion({bool yours = false, TaskAnswered? answered}) =>
       space: const Organization('세움 개발팀'),
       at: DateTime(demoNow.year, demoNow.month, demoNow.day, 14, 31),
       text: '재시도 간격을 2분으로 할까요?',
-      detail: '결제사가 복구된 뒤라 성공할 가능성이 더 높습니다.',
       buttons: const [
         TaskButton('2분으로', kind: ButtonKind.primary),
         TaskButton('30초로'),
@@ -104,6 +103,7 @@ TaskSummary _task(
   int daysAgo = 0,
   bool asks = false,
 }) => TaskSummary(
+  org: demoMarker,
   id: '$demoMarker $title',
   title: title,
   who: who,

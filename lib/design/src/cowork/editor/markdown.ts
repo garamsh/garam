@@ -3,6 +3,7 @@ import type { Block, BlockType } from "../port/model";
 import { block, plain } from "./blocks";
 import { inlineIn, inlineOut, type Run, runsIn } from "./inline";
 import { COLLECTION, markOf, MARKS } from "./columns";
+import { tableAt, tableOut } from "./table";
 
 // A page's body as the server keeps it: one Markdown text (garam-server
 // ADR 0356 decision 8, a Y.Text). The editor's lines are a view of that
@@ -24,11 +25,23 @@ const LINE: [RegExp, BlockType, ((m: RegExpMatchArray) => Partial<Block>)?][] =
     [/^>\s([^]*)$/, "quote"],
   ];
 
-type Said = Pick<Block, "type" | "text" | "checked" | "ref" | "file">;
+type Said = Pick<
+  Block,
+  "type" | "text" | "checked" | "ref" | "file" | "rows" | "align"
+>;
 
-// What one line of the body, or one with line breaks in it, says.
+// What one line of the body, one with line breaks in it, or the lines
+// of a table say.
 function readLine(markdown: string): Said {
   const line = markdown.replace(/\r/g, "");
+  if (line.startsWith("|")) {
+    const lines = line.split("\n");
+    const table = tableAt(lines, 0);
+    if (table?.length === lines.length) {
+      const { rows, align } = table;
+      return { type: "table", text: "", rows, align };
+    }
+  }
   if (/^---+$/.test(line.trim())) return { type: "divider", text: "" };
   const page = /^\[[^[\]\n]*\]\(node:([^()\s]+)\)$/.exec(line);
   if (page) return { type: "page", text: "", ref: page[1] };
@@ -67,11 +80,17 @@ export function fromMarkdown(markdown: string, by: string): Block[] {
   for (let i = 0; i < lines.length; i++) {
     let source = lines[i];
     let said = readLine(source);
-    if (BREAKS.includes(said.type)) {
+    const table = tableAt(lines, i);
+    if (table) {
+      source = lines.slice(i, i + table.length).join("\n");
+      i += table.length - 1;
+      said = readLine(source);
+    } else if (BREAKS.includes(said.type)) {
       while (
         breaksOff(lines[i]) &&
         i + 1 < lines.length &&
-        goesOn(lines[i + 1])
+        goesOn(lines[i + 1]) &&
+        !tableAt(lines, i + 1)
       )
         source += `\n${lines[++i]}`;
       if (source.includes("\n")) said = readLine(source);
@@ -90,7 +109,8 @@ const saysSame = (b: Block, said: Said) =>
   b.text === said.text &&
   !!b.checked === !!said.checked &&
   b.ref === said.ref &&
-  b.file?.name === said.file?.name;
+  b.file?.name === said.file?.name &&
+  JSON.stringify([b.rows, b.align]) === JSON.stringify([said.rows, said.align]);
 
 // A mark in the body is one line, and nothing in it ends it early.
 const inComment = (text: string) =>
@@ -150,12 +170,9 @@ function writeLine(
     case "canvas":
       return `<!-- canvas ${b.strokes?.length ?? 0} strokes -->`;
     case "table":
-      return (b.rows ?? [])
-        .flatMap((r, i) => [
-          `| ${r.join(" | ")} |`,
-          ...(i === 0 ? [`|${r.map(() => " --- |").join("")}`] : []),
-        ])
-        .join("\n");
+      return b.rows?.length
+        ? tableOut({ rows: b.rows, align: b.align }, b.source?.markdown)
+        : "";
     // Neither is made here, so one is only ever written as it was read.
     case "file":
     case "hidden":

@@ -298,6 +298,12 @@ export enum ConnectorState {
      * an MCP server.
      */
     ConnectorNoAnswer = "noAnswer",
+
+    /**
+     * ConnectorRejected is a service that answered a sign-in's start
+     * with an error.
+     */
+    ConnectorRejected = "rejected",
 };
 
 /**
@@ -322,18 +328,6 @@ export interface CoworkNotices {
  */
 export interface DaemonAdmit {
     "outcome": AdmitOutcome;
-
-    /**
-     * Detail is what the programs said, where Outcome is failed.
-     */
-    "detail": string;
-}
-
-/**
- * DaemonDeveloperMode is the answer of a change of developer mode.
- */
-export interface DaemonDeveloperMode {
-    "outcome": DeveloperOutcome;
 
     /**
      * Detail is what the programs said, where Outcome is failed.
@@ -442,37 +436,6 @@ export interface DeleteCheck {
 }
 
 /**
- * DeveloperOutcome says what asking for the daemon's developer mode
- * to change came to.
- */
-export enum DeveloperOutcome {
-    /**
-     * The Go zero value for the underlying type of the enum.
-     */
-    $zero = "",
-
-    /**
-     * The outcomes of a change of developer mode.
-     */
-    DeveloperChanged = "changed",
-
-    /**
-     * DeveloperNoPkexec is a PC without pkexec, so nothing was asked.
-     */
-    DeveloperNoPkexec = "noPkexec",
-
-    /**
-     * DeveloperRefused is a password not given or not accepted.
-     */
-    DeveloperRefused = "refused",
-
-    /**
-     * DeveloperFailed is a change that was allowed and did not work.
-     */
-    DeveloperFailed = "failed",
-};
-
-/**
  * Handed is what the page opens on.
  */
 export interface Handed {
@@ -532,6 +495,56 @@ export enum IsolationState {
      */
     IsolationUnknown = "unknown",
 };
+
+/**
+ * IsolationSwitch is the answer of a switch.
+ */
+export interface IsolationSwitch {
+    "outcome": SwitchOutcome;
+
+    /**
+     * Bot is the one the outcome is about, where it is about one.
+     */
+    "bot"?: string;
+
+    /**
+     * Detail is what failed, where Outcome is failed.
+     */
+    "detail"?: string;
+
+    /**
+     * LoginLeft are the bots isolated again whose own login could not be
+     * removed. Turning them on again removes it.
+     */
+    "loginLeft"?: string[] | null;
+
+    /**
+     * Stops are the names of the seats' bots that run now, which a
+     * switch off stops. Preview alone says them.
+     */
+    "stops"?: string[] | null;
+
+    /**
+     * APIKey says the bot runs on a key and so signs in with none of its
+     * own, and KeptOff that the choice to turn its isolation off is kept.
+     * Preview alone says them.
+     */
+    "apiKey"?: boolean;
+    "keptOff"?: boolean;
+
+    /**
+     * Changes are the latest recorded changes of the bot, for reference
+     * alone (CHG-3), ByBot naming a bot as the person knows it. Preview
+     * alone says them.
+     */
+    "changes"?: place$0.BotChange[] | null;
+
+    /**
+     * Record says whether the record of them was read, which an empty
+     * Changes alone does not. Preview alone says it.
+     */
+    "record"?: RecordState;
+}
 
 /**
  * LeftAnswer is what moving what is left of a bot came to.
@@ -1130,6 +1143,27 @@ export interface PublicSkills {
 }
 
 /**
+ * RecordState says whether a bot's recorded changes were read.
+ */
+export enum RecordState {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The states of the record.
+     */
+    RecordRead = "read",
+
+    /**
+     * RecordUnsupported is a daemon that keeps no record.
+     */
+    RecordUnsupported = "unsupported",
+    RecordFailed = "failed",
+};
+
+/**
  * ReferredSkill is an organization's skill turned on for bots of the
  * person's own, with its words as they were read just now.
  */
@@ -1331,6 +1365,12 @@ export interface RemoteFarItem {
     "Kept": boolean;
     "Quoted": string;
     "Card": RemoteFarCard | null;
+
+    /**
+     * SendWaits says that a send asked under it waits to be let go,
+     * which is allowed on that PC alone and has nothing else of it here.
+     */
+    "SendWaits": boolean;
 }
 
 /**
@@ -1420,6 +1460,39 @@ export interface RemoteStatus {
     "Problem": string;
     "ClockWrong": boolean;
 }
+
+/**
+ * RequestBarrier is why a request from outside cannot start an
+ * automation of a bot. The page words each one, so that a reason added
+ * here does not build until it has its words.
+ */
+export enum RequestBarrier {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The reasons this PC's core and its daemon give. The daemon may give
+     * one not listed, which the page says no more of.
+     */
+    BarrierSignedOut = "signedOut",
+    BarrierOrganization = "organization",
+    BarrierSubscription = "subscription",
+    BarrierUnisolated = "unisolated",
+    BarrierDeveloperMode = "developerMode",
+    BarrierChecking = "checking",
+    BarrierDaemonOlder = "daemonOlder",
+    BarrierPaused = "paused",
+    BarrierWorkspace = "workspace",
+    BarrierKeyGiven = "keyGiven",
+    BarrierKeyLimit = "keyLimit",
+    BarrierEngineUnanswered = "engineUnanswered",
+    BarrierEngineNotConfined = "engineNotConfined",
+    BarrierEngineManaged = "engineManaged",
+    BarrierPlanNotPersonal = "planNotPersonal",
+    BarrierSignInNeeded = "signInNeeded",
+};
 
 /**
  * ScreenActivity is a screen target the owner must be shown at all
@@ -1679,6 +1752,59 @@ export interface StopSwitchState {
      */
     "on": boolean;
 }
+
+/**
+ * SwitchOutcome says what turning bots' isolation off, or on, came to.
+ */
+export enum SwitchOutcome {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The outcomes of a switch.
+     */
+    Switched = "switched",
+
+    /**
+     * SwitchNotAllowed is a bot that may not run without isolation
+     * (ADR-0451 decision 7).
+     */
+    SwitchNotAllowed = "notAllowed",
+
+    /**
+     * SwitchNeedsSignIn is a bot with no login of its own and no key.
+     */
+    SwitchNeedsSignIn = "needsSignIn",
+
+    /**
+     * SwitchReady is a bot nothing but the password holds.
+     */
+    SwitchReady = "ready",
+
+    /**
+     * SwitchBusy is a bot with a task in hand that was not to be stopped.
+     */
+    SwitchBusy = "busy",
+
+    /**
+     * SwitchNoPkexec is a PC without pkexec, so nothing was asked.
+     */
+    SwitchNoPkexec = "noPkexec",
+
+    /**
+     * SwitchRefused is a password not given or not accepted.
+     */
+    SwitchRefused = "refused",
+    SwitchFailed = "failed",
+
+    /**
+     * SwitchMayBeOff is a switch off that failed and could not be taken
+     * back, so the bot may run without isolation.
+     */
+    SwitchMayBeOff = "mayBeOff",
+};
 
 /**
  * TaskInbox is the tasks that name the person, of every space, in the

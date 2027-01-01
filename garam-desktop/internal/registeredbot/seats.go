@@ -216,7 +216,7 @@ func (s *service) run(ctx context.Context, seat Seat, r Registration, ok bool) (
 	if !hasBot {
 		return s.make(ctx, seat, r, ok)
 	}
-	on, known := s.hub.DeveloperMode(ctx)
+	on, known := s.unsandboxed(ctx)
 	if on && known {
 		// One a Sync already stopped is not stopped twice.
 		if r.Paused != PausedDeveloperMode {
@@ -720,23 +720,77 @@ func (s *service) sandboxed(ctx context.Context) error {
 	if s.hub.OldDaemon(ctx) {
 		return ErrDaemonOld
 	}
-	if on, known := s.hub.DeveloperMode(ctx); !known || on {
+	if on, known := s.unsandboxed(ctx); !known || on {
 		return ErrDeveloperMode
 	}
 	return nil
 }
 
-// SandboxRegistered implements Service.
-func (s *service) SandboxRegistered(ctx context.Context) error {
+// unsandboxed is whether this PC runs bots with no sandbox or is about
+// to, and whether that can be told.
+func (s *service) unsandboxed(ctx context.Context) (on, known bool) {
+	if s.holds.Load() > 0 {
+		return true, true
+	}
+	return s.hub.DeveloperMode(ctx)
+}
+
+// HoldSeats implements Service.
+func (s *service) HoldSeats(ctx context.Context) (func(resume bool) error, error) {
 	done, err := s.alone(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer done()
 	all, err := s.repository.List(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	s.holds.Add(1)
+	release := func(resume bool) error {
+		defer s.holds.Add(-1)
+		if !resume {
+			return nil
+		}
+		ctx := context.WithoutCancel(ctx)
+		done, err := s.alone(ctx)
+		if err != nil {
+			return err
+		}
+		defer done()
+		return s.unpauseHeld(ctx, all)
+	}
+	err = s.requireSandboxes(ctx, all)
+	if err == nil {
+		err = s.keepSandboxed(ctx, all)
+	}
+	if err != nil {
+		s.holds.Add(-1)
+		return nil, errors.Join(err, s.unpauseHeld(context.WithoutCancel(ctx), all))
+	}
+	return release, nil
+}
+
+// unpauseHeld gives each seat's registration of before back what paused
+// it, where a hold is what changed that. The turn guards it.
+func (s *service) unpauseHeld(ctx context.Context, before []Registration) error {
+	var failed error
+	for _, was := range registeredBots(before) {
+		if was.Seat == "" || was.Paused == PausedDeveloperMode {
+			continue
+		}
+		r, ok, err := s.repository.ByBot(ctx, was.Bot)
+		if err == nil && ok && r.Paused == PausedDeveloperMode {
+			err = s.pause(ctx, &r, was.Paused)
+		}
+		failed = errors.Join(failed, err)
+	}
+	return failed
+}
+
+// requireSandboxes has each registered bot of all require a sandbox, and
+// stops at the first that cannot be had to. The turn guards it.
+func (s *service) requireSandboxes(ctx context.Context, all []Registration) error {
 	all = registeredBots(all)
 	if len(all) > 0 && s.hub.OldDaemon(ctx) {
 		return ErrDaemonOld
@@ -773,7 +827,7 @@ func (s *service) keepSandboxed(ctx context.Context, all []Registration) error {
 			failed = errors.Join(failed, errorx.Wrap(err, fmt.Sprintf("keep the registered bot %q in a sandbox", r.Name)))
 		}
 	}
-	if on, known := s.hub.DeveloperMode(ctx); !on || !known {
+	if on, known := s.unsandboxed(ctx); !on || !known {
 		return failed
 	}
 	for _, r := range all {

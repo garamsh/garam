@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -40,6 +41,10 @@ type authorizer struct {
 	mu        sync.Mutex
 	refreshed result
 	refreshes []connectors.Token
+	// hold runs as a refresh is asked, before it is answered.
+	hold func(ctx context.Context)
+	// clients is the client each refresh named.
+	clients []string
 }
 
 type result struct {
@@ -65,10 +70,16 @@ func (a *authorizer) Wait(ctx context.Context, _ connectors.Provider, _ connecto
 	}
 }
 
-func (a *authorizer) Refresh(_ context.Context, _ connectors.Provider, token connectors.Token) (connectors.Tokens, error) {
+func (a *authorizer) Refresh(ctx context.Context, p connectors.Provider, token connectors.Token) (connectors.Tokens, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if p.DeviceURL == "" {
+		a.clients = append(a.clients, p.ClientID)
+	}
 	a.refreshes = append(a.refreshes, token)
+	if a.hold != nil {
+		a.hold(ctx)
+	}
 	if a.closing != nil {
 		a.closing()
 	}
@@ -117,6 +128,9 @@ func TestSignIn_KeepsTheProvidersConnectorWithItsTokensInTheKeyring(t *testing.T
 		ID: "github", Name: "GitHub", ServerURL: "https://api.githubcopilot.com/mcp/",
 		KeyringRef: "connector/github", Provider: "github", Bots: []string{},
 	}
+	require.NotNil(t, progress.Connector)
+	assert.NotEmpty(t, progress.Connector.Connected)
+	want.Connected = progress.Connector.Connected
 	assert.Equal(t, connectors.SignInProgress{State: connectors.SignInDone, Connector: &want}, progress)
 	assert.Equal(t, map[string]string{"connector/github": access, "connector/github/refresh": refresh},
 		h.keyring.tokens)
@@ -276,7 +290,7 @@ func TestRemove_OfASignedInConnectorDeletesItsRefreshToken(t *testing.T) {
 	require.NoError(t, h.connectors.Remove(t.Context(), signedIn.Connector.ID))
 
 	assert.Empty(t, h.keyring.tokens)
-	assert.Equal(t, []string{"connector/github", "connector/github/refresh"}, h.keyring.deletes)
+	assert.Equal(t, []string{"connector/github", "connector/github/refresh", "connector/github/client"}, h.keyring.deletes)
 }
 
 func TestWithToken_KeepsARenewedTokenThoughTheAppClosesMeanwhile(t *testing.T) {
@@ -297,4 +311,266 @@ func TestWithToken_KeepsARenewedTokenThoughTheAppClosesMeanwhile(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, h.keyring.tokens, signedIn.Connector.KeyringRef)
 	assert.Equal(t, "gho_new", h.keyring.tokens[signedIn.Connector.KeyringRef])
+}
+
+func TestCall_AToolThatMayHaveRunIsNotCalledAgainWithARenewedToken(t *testing.T) {
+	h, _ := seeded(t)
+	signedIn := signIn(t, h, connectors.Tokens{Access: access, Refresh: refresh})
+	h.authorizer.refreshed = result{tokens: connectors.Tokens{Access: "gho_new", Refresh: "ghr_new"}}
+	h.client.refused[access], h.client.ran = true, true
+
+	_, err := h.connectors.Call(t.Context(), signedIn.Connector.ID, connectors.Call{Tool: "search"})
+
+	require.ErrorIs(t, err, connectors.ErrSignInAgain)
+	assert.Len(t, h.client.calls, 1)
+}
+
+func TestCall_SendsNothingToAConnectorSignedInToSinceItWasShown(t *testing.T) {
+	h, _ := seeded(t)
+	first := signIn(t, h, connectors.Tokens{Access: access, Refresh: refresh}).Connector
+	listed := func() connectors.Connector {
+		all, err := h.connectors.List(t.Context())
+		require.NoError(t, err)
+		require.Len(t, all, 1)
+		return all[0]
+	}
+	shown := &connectors.Shown{ServerURL: first.ServerURL, Connected: listed().Connected}
+	call := connectors.Call{Tool: "search", Shown: shown}
+
+	// A renewal of the token is the same account.
+	h.client.refused[access] = true
+	h.authorizer.refreshed = result{tokens: connectors.Tokens{Access: "gho_new", Refresh: "ghr_new"}}
+	_, err := h.connectors.Call(t.Context(), first.ID, call)
+	require.NoError(t, err)
+
+	signIn(t, h, connectors.Tokens{Access: "gho_other", Refresh: "ghr_other"})
+	calls := len(h.client.calls)
+	_, err = h.connectors.Call(t.Context(), first.ID, call)
+
+	require.ErrorIs(t, err, connectors.ErrNotSent)
+	require.ErrorIs(t, err, connectors.ErrChangedSince)
+	assert.Len(t, h.client.calls, calls)
+
+	_, err = h.connectors.Call(t.Context(), first.ID, connectors.Call{
+		Tool: "search", Shown: &connectors.Shown{ServerURL: "https://other.example/mcp", Connected: listed().Connected},
+	})
+	require.ErrorIs(t, err, connectors.ErrChangedSince)
+}
+
+// byCode is a provider signed in to by a code, which registers a client
+// for each sign-in.
+var byCode = connectors.Provider{Key: "notion", Name: "Notion", ServerURL: "https://notion.example/mcp"}
+
+func TestSignIn_ByACodeKeepsItsClientAndRefreshesWithIt(t *testing.T) {
+	h, _ := seeded(t)
+	started, err := h.connectors.StartSignIn(t.Context(), byCode.Key)
+	require.NoError(t, err)
+	h.authorizer.ends <- result{tokens: connectors.Tokens{Access: access, Refresh: refresh, Client: "registered"}}
+	signedIn := finished(t, h, started.ID)
+	require.Equal(t, connectors.SignInDone, signedIn.State)
+	assert.Equal(t, "registered", h.keyring.tokens["connector/notion/client"])
+	h.client.refused[access] = true
+	// An answer that names no new refresh token leaves the old one.
+	h.authorizer.refreshed = result{tokens: connectors.Tokens{Access: "new", Client: "registered"}}
+
+	_, err = h.connectors.Tools(t.Context(), signedIn.Connector.ID)
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"registered"}, h.authorizer.clients)
+	assert.Equal(t, map[string]string{
+		"connector/notion": "new", "connector/notion/refresh": string(refresh), "connector/notion/client": "registered",
+	}, h.keyring.tokens)
+
+	require.NoError(t, h.connectors.Remove(t.Context(), signedIn.Connector.ID))
+	assert.Empty(t, h.keyring.tokens)
+}
+
+// renewing is a connector of p signed in, whose server refuses its
+// token, and whose provider answers a renewal with new ones.
+func renewing(t *testing.T, p connectors.Provider) (hub, string) {
+	t.Helper()
+	h, _ := seeded(t)
+	signed := signInTo(t, h, p, connectors.Tokens{Access: access, Refresh: refresh, Client: clientOf(p)})
+	h.client.refused[access] = true
+	h.authorizer.refreshed = result{tokens: connectors.Tokens{Access: "new", Refresh: "new-refresh", Client: clientOf(p)}}
+	return h, signed
+}
+
+// clientOf is the client a sign-in to p registers, none for a device
+// flow.
+func clientOf(p connectors.Provider) string {
+	if p.DeviceURL == "" {
+		return "registered"
+	}
+	return ""
+}
+
+func signInTo(t *testing.T, h hub, p connectors.Provider, tokens connectors.Tokens) string {
+	t.Helper()
+	started, err := h.connectors.StartSignIn(t.Context(), p.Key)
+	require.NoError(t, err)
+	h.authorizer.ends <- result{tokens: tokens}
+	done := finished(t, h, started.ID)
+	require.Equal(t, connectors.SignInDone, done.State)
+	return done.Connector.ID
+}
+
+// meanwhile starts step while a renewal of the connector id is under
+// way, and lets the renewal end once step has, or has had time to.
+func meanwhile(t *testing.T, h hub, id string, step func() error) {
+	t.Helper()
+	asked, answer := make(chan struct{}), make(chan struct{})
+	h.authorizer.hold = func(context.Context) {
+		close(asked)
+		<-answer
+	}
+	renewed, stepped := make(chan struct{}), make(chan error, 1)
+	go func() {
+		defer close(renewed)
+		_, _ = h.connectors.Tools(t.Context(), id)
+	}()
+	<-asked
+	go func() { stepped <- step() }()
+	var err error
+	done := false
+	select {
+	case err = <-stepped:
+		done = true
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(answer)
+	<-renewed
+	if !done {
+		err = <-stepped
+	}
+	require.NoError(t, err)
+}
+
+var signedInBy = []connectors.Provider{provider, byCode}
+
+func TestRemove_WhileATokenIsRenewedLeavesNothingInTheKeyring(t *testing.T) {
+	for _, p := range signedInBy {
+		t.Run(p.Key, func(t *testing.T) {
+			h, id := renewing(t, p)
+
+			meanwhile(t, h, id, func() error { return h.connectors.Remove(t.Context(), id) })
+
+			assert.Empty(t, h.keyring.tokens)
+		})
+	}
+}
+
+func TestSignIn_WhileATokenIsRenewedKeepsTheNewAccountsTokens(t *testing.T) {
+	for _, p := range signedInBy {
+		t.Run(p.Key, func(t *testing.T) {
+			h, id := renewing(t, p)
+			started, err := h.connectors.StartSignIn(t.Context(), p.Key)
+			require.NoError(t, err)
+
+			meanwhile(t, h, id, func() error {
+				h.authorizer.ends <- result{tokens: connectors.Tokens{
+					Access: "other", Refresh: "other-refresh", Client: clientOf(p),
+				}}
+				for {
+					progress, err := h.connectors.SignInProgress(t.Context(), started.ID)
+					if err != nil || progress.State != connectors.SignInWaiting {
+						return err
+					}
+					time.Sleep(time.Millisecond)
+				}
+			})
+
+			assert.Equal(t, "other", h.keyring.tokens["connector/"+p.Key])
+			assert.Equal(t, "other-refresh", h.keyring.tokens["connector/"+p.Key+"/refresh"])
+		})
+	}
+}
+
+func TestTools_ACallAskedBeforeAnotherAccountSignedInIsNotMadeAgainWithIt(t *testing.T) {
+	for _, p := range signedInBy {
+		t.Run(p.Key, func(t *testing.T) {
+			h, id := renewing(t, p)
+			h.client.during = func() {
+				h.client.during = nil
+				signInTo(t, h, p, connectors.Tokens{Access: "other", Refresh: "other-refresh", Client: clientOf(p)})
+			}
+
+			_, err := h.connectors.Tools(t.Context(), id)
+
+			require.ErrorIs(t, err, connectors.ErrChangedSince)
+			assert.Equal(t, []connectors.Token{access}, h.client.tokens)
+			assert.Empty(t, h.authorizer.refreshes)
+		})
+	}
+}
+
+func TestTools_ARenewalKeptOnlyInPartIsContinuedWithItsNewRefreshToken(t *testing.T) {
+	for _, p := range signedInBy {
+		t.Run(p.Key, func(t *testing.T) {
+			h, id := renewing(t, p)
+			h.keyring.refuseOnce = "connector/" + p.Key
+			_, err := h.connectors.Tools(t.Context(), id)
+			require.Error(t, err)
+
+			_, err = h.connectors.Tools(t.Context(), id)
+
+			require.NoError(t, err)
+			assert.Equal(t, []connectors.Token{refresh, "new-refresh"}, h.authorizer.refreshes)
+			assert.Equal(t, "new", h.keyring.tokens["connector/"+p.Key])
+		})
+	}
+}
+
+func TestTools_ARenewalsKeepingHasItsOwnTimeAndLeavesTheClient(t *testing.T) {
+	h, id := renewing(t, byCode)
+	var asking time.Time
+	h.authorizer.hold = func(ctx context.Context) {
+		asking, _ = ctx.Deadline()
+		time.Sleep(20 * time.Millisecond)
+	}
+	h.keyring.tokens["connector/notion/client"] = "kept"
+
+	_, err := h.connectors.Tools(t.Context(), id)
+
+	require.NoError(t, err)
+	assert.True(t, h.keyring.deadline.After(asking), "the keeping shares the request's time")
+	assert.Equal(t, "kept", h.keyring.tokens["connector/notion/client"])
+}
+
+func TestSignIn_ToOneServiceLeavesHowAnothersEnded(t *testing.T) {
+	h, _ := seeded(t)
+	first := signIn(t, h, connectors.Tokens{Access: access})
+	require.Equal(t, connectors.SignInDone, first.State)
+	started, err := h.connectors.StartSignIn(t.Context(), provider.Key)
+	require.NoError(t, err)
+	h.authorizer.ends <- result{err: connectors.ErrSignInRefused}
+	finished(t, h, started.ID)
+
+	_, err = h.connectors.StartSignIn(t.Context(), byCode.Key)
+	require.NoError(t, err)
+
+	progress, err := h.connectors.SignInProgress(t.Context(), started.ID)
+	require.NoError(t, err)
+	assert.Equal(t, connectors.SignInRefused, progress.State)
+}
+
+func TestSignIn_AFailureIsSaidByItsKindAndItsCauseLoggedWithNoToken(t *testing.T) {
+	var logged bytes.Buffer
+	was := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(was) })
+	for err, state := range map[error]connectors.SignInState{
+		errors.Join(connectors.ErrSignInFailed, connectors.ErrSignInRejected): connectors.SignInRejected,
+		connectors.ErrSignInFailed: connectors.SignInFailed,
+	} {
+		h, _ := seeded(t)
+		logged.Reset()
+		started, startErr := h.connectors.StartSignIn(t.Context(), provider.Key)
+		require.NoError(t, startErr)
+		h.authorizer.ends <- result{err: err}
+
+		assert.Equal(t, state, finished(t, h, started.ID).State)
+		assert.Contains(t, logged.String(), "did not sign in")
+		assert.NotContains(t, logged.String(), string(access))
+	}
 }

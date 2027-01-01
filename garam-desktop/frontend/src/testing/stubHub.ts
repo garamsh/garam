@@ -1,4 +1,9 @@
-import { ConnectorState, type HubCore, SignInState } from "../core/hub";
+import {
+  ConnectorState,
+  type HubCore,
+  RequestBarrier,
+  SignInState,
+} from "../core/hub";
 
 // A hub that holds nobody, for the tests of what is no chat.
 export const stubHub: HubCore = {
@@ -28,7 +33,12 @@ export const stubHub: HubCore = {
   skillCardText: async () => "",
   conversations: async () => [],
   setChat: async () => {},
-  deleteChat: async () => ({ keptBy: "", botRemoved: false }),
+  deleteChat: async () => ({
+    keptBy: "",
+    missing: "",
+    retries: false,
+    botRemoved: false,
+  }),
   waiting: async () => [],
   conversationBetween: async () => [],
   send: async () => {},
@@ -90,7 +100,7 @@ export const stubHub: HubCore = {
   replaceAutomationSecret: async () => {
     throw new Error("no hub");
   },
-  automationUnusable: async () => "",
+  automationUnusable: async () => RequestBarrier.$zero,
   automationRows: async () => [],
   cancelBotWait: async () => {},
   automationTools: async () => [],

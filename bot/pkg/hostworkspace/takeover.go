@@ -24,7 +24,7 @@ func (p *Provider) resume() error {
 	if err != nil {
 		return fmt.Errorf("hostworkspace: %w", err)
 	}
-	started := p.cfg.Logins == "" && !p.cfg.Unsandboxed
+	started := p.cfg.Logins == ""
 	start := func(name v1alpha1.Name) {
 		begin := func() error { return p.recordStopped(name) }
 		// One made with no sandbox starts again only when it is asked for, on the spec its Bot then has.
@@ -71,7 +71,7 @@ func (p *Provider) resume() error {
 }
 
 // takeOver makes the run of the workspace's runner of before this provider's own, and answers it, nil where
-// there is none. A run that is not of the workspace's record, that cannot be asked, that is of developer
+// there is none. A run that is not of the workspace's record, that cannot be asked, that has a sandbox
 // mode where the place is not, or the other way round, or that was given a login its engine gives no
 // workspace ends, and any other of a newer protocol is asked to finish.
 func (p *Provider) takeOver(name v1alpha1.Name) *process {
@@ -179,7 +179,7 @@ func (p *Provider) takeOver(name v1alpha1.Name) *process {
 	return run
 }
 
-// endsAt is why a run ends as it is taken over: a login withheld from its engine, or developer mode.
+// endsAt is why a run ends as it is taken over: a login withheld from its engine, or a changed sandbox.
 func endsAt(withheld bool) string {
 	if withheld {
 		return "the workspace was given a login that its engine gives no workspace; it ends"

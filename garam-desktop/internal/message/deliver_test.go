@@ -34,6 +34,8 @@ import (
 
 // hub is the app over the reference daemon, with the bot mira.
 type hub struct {
+	// stopped are the works told of as stopped.
+	stopped []string
 	// later is how far the clock has been moved on.
 	later time.Duration
 	// applications are what the owner sent at a bot's ask.
@@ -83,6 +85,7 @@ type hub struct {
 	// unforgetting fails every forget, and keptBy is the engine that keeps a record.
 	unforgetting error
 	keptBy       string
+	missing      string
 	// forgetting runs while the daemon is asked to forget.
 	forgetting func()
 	// old makes the daemon one that takes no files.
@@ -119,6 +122,8 @@ type hub struct {
 	// begins has a task begin just before its stop reaches the daemon,
 	// which then has yet to end it.
 	begins bool
+	// giving is called as a task is about to be given.
+	giving func()
 }
 
 func (h *hub) RunsUnattended(context.Context, string) (bool, error) { return h.onKey, nil }
@@ -128,6 +133,9 @@ func (h *hub) GivenKey(context.Context, string) (bool, error) { return h.givenKe
 // Give gives through the daemon, and answers as one whose answer was
 // lost on the way back while lost lasts.
 func (h *hub) Give(ctx context.Context, bot, id string, given message.Given) error {
+	if h.giving != nil {
+		h.giving()
+	}
 	if h.boundless && given.SandboxOnly {
 		return message.ErrNoSandboxOnly
 	}
@@ -245,7 +253,10 @@ func (h *hub) start(t *testing.T) {
 			}
 			return h.isolated && !h.unwakeable[bot] && !h.unsandboxed[bot], nil
 		}),
-		message.WithKeySpent(func(_ context.Context, bot string) (bool, error) { return h.spent == bot, h.unknown }))
+		message.WithKeySpent(func(_ context.Context, bot string) (bool, error) { return h.spent == bot, h.unknown }), message.WithStopped(func(_ context.Context, id string) error {
+			h.stopped = append(h.stopped, id)
+			return nil
+		}))
 	all, err := participants.List(t.Context())
 	require.NoError(t, err)
 	if len(all) == 1 {
@@ -746,15 +757,15 @@ func TestDeliver_TellsATaskWhoSentItTheOwnerOrABot(t *testing.T) {
 
 // Forget forgets through the daemon, and fails or names a keeping engine
 // where a test says so.
-func (h *hub) Forget(ctx context.Context, bot string, ids []string) (string, error) {
+func (h *hub) Forget(ctx context.Context, bot string, ids []string) (message.Kept, error) {
 	if h.forgetting != nil {
 		h.forgetting()
 	}
 	if h.unforgetting != nil {
-		return "", h.unforgetting
+		return message.Kept{}, h.unforgetting
 	}
 	kept, err := daemon.New(place.New(nil)).Forget(ctx, bot, ids)
-	return cmp.Or(kept, h.keptBy), err
+	return cmp.Or(kept, message.Kept{By: h.keptBy, Missing: h.missing}), err
 }
 
 // quotedBy is what the task of a chat that replies to the message

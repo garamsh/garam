@@ -2,6 +2,7 @@ package bot_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -553,6 +554,34 @@ type trustingConnector struct {
 	mu     sync.Mutex
 	tools  []access.Tool
 	writes [][]access.File
+	// ways are the calls of a way it was sent, in order, and refuseWays how many to refuse first.
+	ways       []string
+	refuseWays int
+	// runs are the bodies the ways were opened with, in order.
+	runs []string
+	// life is the seconds a way's token lives, an hour where 0.
+	life int64
+	// hold, where set, has a session tokens call wait until it is closed, holding telling of each.
+	hold    chan struct{}
+	holding chan struct{}
+	// slept are the waits the Workspace run against it asked for.
+	slept sleeps
+}
+
+// waits holds c's session tokens calls until the answer is called.
+func (c *trustingConnector) waits() func() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	held := make(chan struct{})
+	c.hold, c.holding = held, make(chan struct{}, 16)
+	return func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.hold != nil {
+			c.hold = nil
+			close(held)
+		}
+	}
 }
 
 func (c *trustingConnector) setTools(tools []access.Tool) {
@@ -571,6 +600,12 @@ func (c *trustingConnector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	path := strings.TrimPrefix(r.URL.Path, access.WorkspacesPath+attachment)
 	c.mu.Lock()
+	if held, holding := c.hold, c.holding; held != nil && path == access.TokensSuffix {
+		c.mu.Unlock()
+		holding <- struct{}{}
+		<-held
+		c.mu.Lock()
+	}
 	defer c.mu.Unlock()
 	switch {
 	case path == "" && (r.Method == http.MethodPut || r.Method == http.MethodGet):
@@ -586,6 +621,8 @@ func (c *trustingConnector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(access.SessionTokens{
 			Model: access.Token{Token: "model-key", ExpiresIn: 3600}, Tools: tools,
 		})
+	case strings.HasPrefix(path, access.WaysSuffix):
+		c.way(w, r, strings.TrimPrefix(strings.TrimPrefix(path, access.WaysSuffix), "/"))
 	case path == access.FilesSuffix:
 		var files access.Files
 		_ = json.NewDecoder(r.Body).Decode(&files)
@@ -594,6 +631,37 @@ func (c *trustingConnector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+// way answers a call of the way name. Its caller holds mu.
+func (c *trustingConnector) way(w http.ResponseWriter, r *http.Request, name string) {
+	method := r.Method
+	c.ways = append(c.ways, strings.TrimSpace(method+" "+name))
+	if c.refuseWays > 0 {
+		c.refuseWays--
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_ = json.NewEncoder(w).Encode(access.ErrorBody{Error: access.CodeTemporarilyUnavailable})
+		return
+	}
+	if method == http.MethodDelete {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	body, _ := io.ReadAll(r.Body)
+	c.runs = append(c.runs, string(body))
+	tools := map[string]access.Token{}
+	for _, t := range c.tools {
+		if t.Way {
+			tools[t.Name] = access.Token{Token: "of " + name, ExpiresIn: cmp.Or(c.life, 3600)}
+		}
+	}
+	_ = json.NewEncoder(w).Encode(access.SessionTokens{Tools: tools})
+}
+
+func (c *trustingConnector) asked() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.ways)
 }
 
 // startTrusting runs a Workspace against c until the test ends.
@@ -610,7 +678,7 @@ func startTrusting(t *testing.T, c *trustingConnector) (*bot.Workspace, *reporte
 	require.NoError(t, err)
 	w, err := bot.NewWorkspace(bot.WorkspaceConfig{
 		URL: server.URL, TrustFile: trustFile, CredentialFile: credentialFile, Attachment: attachment, Key: key,
-		Sleep: (&sleeps{}).sleep,
+		Sleep: c.slept.sleep,
 	})
 	require.NoError(t, err)
 	r := &reported{}

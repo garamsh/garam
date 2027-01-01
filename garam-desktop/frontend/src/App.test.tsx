@@ -13,6 +13,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
+import { SHOW_BOT } from "./chat/cardsPort";
 import {
   Kind as MessageKind,
   State,
@@ -29,7 +30,6 @@ import { stubRegisteredBots } from "./testing/stubRegisteredBots";
 import { stubWorkspace } from "./bots/workspaceKind";
 import {
   AdmitOutcome,
-  DeveloperOutcome,
   type Bot,
   type Core,
   Fault,
@@ -135,10 +135,6 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
   }),
   admit: async () => ({ outcome: AdmitOutcome.Admitted, detail: "" }),
   setBotsMemory: async () => {},
-  setDeveloperMode: async () => ({
-    outcome: DeveloperOutcome.DeveloperChanged,
-    detail: "",
-  }),
   onOpenBot: () => () => {},
   onWalk: () => () => {},
   onAccessNotice: () => () => {},
@@ -157,7 +153,7 @@ const coreOf = (listBots: () => Promise<Bot[]>): Core => ({
     trashUnavailable: false,
     left: DeleteStep.$zero,
     mounted: false,
-    kept: { keptBy: "", botRemoved: false },
+    kept: { keptBy: "", missing: "", retries: false, botRemoved: false },
   }),
   openBotFolders: async () => {},
   leftFolders: async () => [],
@@ -263,6 +259,25 @@ test("opens a bot's profile on a click, and another on the next", async () => {
   );
   fireEvent.click(pick(/^reviewer/));
   expect(opened("reviewer")).toBeDefined();
+});
+
+test("a card's Open settings opens the bot's connector settings", async () => {
+  show([bot("helper")]);
+  await screen.findByText("helper");
+
+  act(() => {
+    dispatchEvent(new CustomEvent(SHOW_BOT, { detail: "helper" }));
+  });
+
+  // By its words: a role query over the whole app takes seconds.
+  await waitFor(() => {
+    const section = screen.getByText("Connectors").closest("button");
+    expect(section?.ariaExpanded).toBe("true");
+    // The tab that holds it is the one shown.
+    expect(section?.closest<HTMLElement>("[role=tabpanel]")?.hidden).toBe(
+      false,
+    );
+  });
 });
 
 test("says how to get a first bot where the place holds none", async () => {
@@ -624,32 +639,6 @@ test("leaving a settings screen with text nothing has sent asks first", async ()
   ).toBeDefined();
 });
 
-test("a role that could not be read says so and is read again", async () => {
-  const organizationRole = vi
-    .fn()
-    .mockRejectedValueOnce(new Error("refused"))
-    .mockResolvedValue("admin");
-  render(
-    <App
-      core={{
-        ...coreOf(async () => []),
-        ...organizationsOf([{ id: "o1", name: "Acme" }], "o1"),
-        organizationRole,
-      }}
-    />,
-  );
-  fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
-  fireEvent.click(await screen.findByRole("button", { name: "General" }));
-  expect(
-    await screen.findByText("Couldn’t read your role: refused"),
-  ).toBeDefined();
-  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-  await waitFor(() =>
-    expect(screen.queryByText("Couldn’t read your role: refused")).toBeNull(),
-  );
-  expect(screen.getByRole("button", { name: "General" })).toBeDefined();
-});
-
 // The menu of a person with this answer for their role in "a/b".
 function inOrganization(organizationRole: () => Promise<string>) {
   const openLink = vi.fn();
@@ -965,3 +954,29 @@ test("reads the engines again after the daemon's next answer", async () => {
 
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+test("a sign-in garam ended goes to the sign-in screen, saying so", async () => {
+  let ended = false;
+  render(
+    <App
+      core={{
+        ...coreOf(async () => []),
+        signedIn: async () => !ended,
+        signInEnded: async () => ended,
+      }}
+    />,
+  );
+  await screen.findByRole("button", { name: "Settings" });
+  expect(screen.queryByText("Your sign-in ended. Sign in again.")).toBeNull();
+
+  ended = true;
+
+  expect(
+    await screen.findByText(
+      "Your sign-in ended. Sign in again.",
+      {},
+      { timeout: 7_000 },
+    ),
+  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+}, 10_000);

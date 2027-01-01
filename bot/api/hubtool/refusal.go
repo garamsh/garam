@@ -27,12 +27,24 @@ var (
 	ErrUnknownComment = errors.New(words["cowork.unknown_comment"])
 	ErrThreadResolved = errors.New(words["cowork.thread_resolved"])
 	ErrRepeated       = errors.New(words[codeRepeated])
+	// ErrRunOver and ErrNoRun are garam's refusals of a call for the run it is of. ErrNoWay is a bot's words
+	// for ErrNoRun where nothing in its place ever names one, so that no later message mends it.
+	ErrRunOver = errors.New("nothing was done: the work this belongs to has ended. You are not refused the right to do it")
+	ErrNoRun   = errors.New("nothing was done: garam cannot tell which message this belongs to. You are not refused " +
+		"the right to do it, and it works again from the next message")
+	ErrNoWay = errors.New("nothing was done: garam cannot tell which message your work here belongs to, and trying " +
+		"again does not help. You are not refused the right to do it. Tell whoever runs this cluster that its garam " +
+		"tools need an update")
 )
 
 const (
 	// codeMoved is garam's refusal of a write over a move that is no longer the task's last.
-	codeMoved    = "cowork.task_moved"
-	codeRepeated = "cowork.place_repeated"
+	codeMoved     = "cowork.task_moved"
+	codeTaskMoved = "task.moved"
+	codeRepeated  = "cowork.place_repeated"
+	// codeRunOver and codeNoRun are garam's refusals of the run a call is of.
+	codeRunOver = "bot.run_over"
+	codeNoRun   = "bot.no_run"
 )
 
 // words are what a bot is told of each refusal garam codes.
@@ -66,6 +78,32 @@ var words = map[string]string{
 	"cowork.not_drawer":         "only a folder holds other nodes",
 	"cowork.path":               "a path is names joined by \"/\"",
 	"cowork.body":               "this type of node keeps no body",
+	// The refusals of a task's operations (garam root ADR-0475).
+	"task.no_assignee": "a task has an assignee",
+	"task.move":        "the task's status does not take that move",
+	"task.party":       "the move is another party's of the task",
+	"task.to":          "the move names who the task goes to, and that is not whoever makes it",
+	"task.note":        "the move says why in a note, and only an assign and an ask carry a question",
+	"task.title":       "a title is 1 to 100 characters on one line",
+	"task.text":        "a task's text is Markdown with no file in it",
+	"task.text_long":   "a task's text is at most 8000 characters: put the rest in a page and link it",
+	"task.due":         "a due date is a day as YYYY-MM-DD or a time in RFC 3339",
+	"task.links":       "a task holds at most 20 links, each once",
+	"task.changed":     "the task changed since it was read: read it again",
+	"task.question": "a question has 1 to 200 characters and at most 6 buttons, each a label of its own of " +
+		"1 to 40 characters, a kind, at most one of them primary, and a note of at most 100",
+	"task.owner_question":     "a task you give for your owner to someone else carries no question: give it without one",
+	"task.answer":             "an answer is one of the question's buttons or 1 to 2000 characters, and not both",
+	"task.answered":           "the question has its answer",
+	"task.question_withdrawn": "the question was taken back",
+	"task.origin":             "an origin names a message, a mail, a comment or a page",
+	"task.comment":            "a comment is 1 byte to 8 KiB of text",
+	"task.comments":           "the task has as many comments as it holds",
+	"task.mention":            "a comment mentions only somebody in the task",
+	"task.id":                 "that is no task's id",
+	"task.unknown":            "there is no such task",
+	"task.org":                "that one is not in the organization",
+	"task.no_person":          "nobody in the task would be a person, so give it to one or for one",
 }
 
 // mailWords are what a bot is told of each refusal of mail garam codes.
@@ -91,10 +129,7 @@ var cardWords = map[string]string{
 // no person as its owner meets them; a PC's bot is told garam's own words.
 var pageWords = map[string]string{
 	"cowork.no_manager": "nothing was done: a page only listed people may open needs a person who manages it, and " +
-		"you have none. A new task needs parent, the id of a page that you and whoever it goes to may open; " +
-		"give it again with one, or ask a person to do this",
-	"cowork.task_unshared": "nothing was done: whoever it goes to may not open that page, and you may not share it " +
-		"with them. Name as parent a page they may already open, or ask a person to share this one with them",
+		"you have none. Ask a person to do this",
 }
 
 // NotSent is ErrDenied of a message of kind to to.
@@ -125,7 +160,11 @@ func Codes() []string {
 // who refused it, as the organization's Cowork.
 func Refused(what string, status int, reason, detail string) error {
 	switch reason {
-	case codeMoved:
+	case codeRunOver:
+		return ErrRunOver
+	case codeNoRun:
+		return ErrNoRun
+	case codeMoved, codeTaskMoved:
 		return tasktool.ErrMoved
 	case codeRepeated:
 		return ErrRepeated

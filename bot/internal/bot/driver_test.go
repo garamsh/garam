@@ -46,6 +46,8 @@ type adapterPlace struct {
 	t      *testing.T
 	server *httptest.Server
 	dials  atomic.Int32
+	// redialled counts the dials the place was told were answered after a break or a dial that failed.
+	redialled atomic.Int32
 	// tokens is whether the adapter's token is written, and ready whether the session's are.
 	tokens, ready atomic.Bool
 	refuse        atomic.Bool
@@ -69,6 +71,12 @@ type adapterPlace struct {
 	// moved, where set, is what the place answers in place of space.
 	moved atomic.Pointer[access.Workspace]
 
+	// ending has the session read `ending`, and sawEnding counts the reads.
+	ending atomic.Bool
+	// blind has the adapter say that it cannot tell what is left of a run.
+	blind     atomic.Bool
+	sawEnding atomic.Int32
+
 	mu sync.Mutex
 	// adapter serves interface 2, and token is the one it takes; written and writing are what the place
 	// answers AdapterTokens, and next the token a Rewrite writes.
@@ -79,6 +87,10 @@ type adapterPlace struct {
 	afters                  []string
 	// given are the task requests the adapter was given, environment and all, in order.
 	given []agent.TaskRequest
+	// runs are the driver's begins and ends of runs, in order, an end once, and refuseRuns how many
+	// begins to refuse first.
+	runs       []string
+	refuseRuns int
 }
 
 // refusalMarker is the adapter's message in a refusal, which reaches no log line and no status.
@@ -115,7 +127,13 @@ func startAdapter(t *testing.T) *adapterPlace {
 		}
 		if release := p.release.Load(); release != nil && strings.HasSuffix(r.URL.Path, "/info") {
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(agent.Info{Harness: agentfake.Harness, SpecRelease: *release, Services: p.serves})
+			_ = json.NewEncoder(w).Encode(agent.Info{Harness: agentfake.Harness, SpecRelease: *release, Services: p.serves, SeesLeft: !p.blind.Load()})
+			return
+		}
+		if p.ending.Load() && r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/sessions/bot") {
+			p.sawEnding.Add(1)
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(agent.Session{ID: "bot", State: agent.SessionEnding})
 			return
 		}
 		if p.cutForget.Load() && strings.HasSuffix(r.URL.Path, "/forget") {
@@ -196,6 +214,8 @@ func (c *countedConn) Close() error {
 	return c.Conn.Close()
 }
 
+func (p *adapterPlace) Redialled() { p.redialled.Add(1) }
+
 func (p *adapterPlace) AdapterTokens() (string, string) {
 	if !p.tokens.Load() {
 		return "", ""
@@ -222,6 +242,32 @@ func (p *adapterPlace) Rewrite() {
 	if p.next != "" {
 		p.written, p.next = p.next, ""
 	}
+}
+
+// BeginRun and EndRun record what the driver asked.
+func (p *adapterPlace) BeginRun(_ context.Context, task, run string, ends bool) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.refuseRuns > 0 {
+		p.refuseRuns--
+		return errors.New("the place does not answer")
+	}
+	p.runs = append(p.runs, strings.TrimSpace(fmt.Sprintf("begin %s %t %s", task, ends, run)))
+	return nil
+}
+
+func (p *adapterPlace) EndRun(context.Context) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if n := len(p.runs); n > 0 && p.runs[n-1] != "end" {
+		p.runs = append(p.runs, "end")
+	}
+}
+
+func (p *adapterPlace) ran() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return slices.Clone(p.runs)
 }
 
 func (p *adapterPlace) rewritten() int {
@@ -510,6 +556,7 @@ func TestDriver_DialsAgainAfterABrokenConnectionFromOneSecondDoublingTo60ResetBy
 	working := func() bool { s, ok := p.session(); return ok && s.State == agent.SessionWorking }
 	require.Eventually(t, working, 5*time.Second, time.Millisecond)
 	assert.Empty(t, backoffs(waits), "control: no wait before a connection breaks")
+	assert.Zero(t, p.redialled.Load(), "control: the place is told of no break")
 
 	// Two breaks of the held events read: each is dialled again after a second, the dial between
 	// answered 101.
@@ -517,6 +564,7 @@ func TestDriver_DialsAgainAfterABrokenConnectionFromOneSecondDoublingTo60ResetBy
 	p.breakHeldRead()
 	p.awaitHeldRead()
 	require.Len(t, backoffs(waits), 2)
+	assert.Equal(t, int32(2), p.redialled.Load())
 
 	// A break whose dials then fail: the waits double while they fail, and a dial answered starts
 	// them again from a second.
@@ -527,6 +575,7 @@ func TestDriver_DialsAgainAfterABrokenConnectionFromOneSecondDoublingTo60ResetBy
 	p.refuse.Store(false)
 	require.Eventually(t, func() bool { return p.answered.Load() > answered }, 5*time.Second, time.Millisecond)
 	p.awaitHeldRead()
+	assert.Equal(t, int32(3), p.redialled.Load(), "a dial that failed is told of")
 	recovered := len(backoffs(waits))
 	p.breakHeldRead()
 	require.Eventually(t, func() bool { return len(backoffs(waits)) > recovered }, 5*time.Second, time.Millisecond)
@@ -646,8 +695,8 @@ func TestDriver_SeesATaskEndedWhileAnotherWasRefusedBusyAndWaitsOnTheRunningOne(
 		}
 	}
 	assert.Equal(t, []string{"002 stopped", "001 completed"}, done, "001 ran, after 002, and 002 ran once")
-	assert.NoFileExists(t, filepath.Join(inbox, "001"))
-	assert.NoFileExists(t, filepath.Join(inbox, "002"))
+	// The status counts a message before its file is taken away.
+	require.Eventually(t, func() bool { left, err := os.ReadDir(inbox); return err == nil && len(left) == 0 }, 5*time.Second, time.Millisecond)
 }
 
 func TestDriver_HasTheTokensWrittenAgainAndGivesTheTaskToAnAdapterRestartedWhileItRan(t *testing.T) {

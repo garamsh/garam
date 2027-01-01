@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"math"
 	"net"
 	"net/http"
@@ -114,6 +115,7 @@ type Workspace struct {
 	// ready is set once the session's tokens are written after the latest acquire.
 	ready  bool
 	status WorkspaceStatus
+	way    way
 }
 
 // WorkspaceStatus is what the status file says of the workspace: its phase and reason as the connector
@@ -152,6 +154,7 @@ func NewWorkspace(cfg WorkspaceConfig) (*Workspace, error) {
 		trust: placeTrust{file: cfg.TrustFile}, reacquire: make(chan struct{}, 1),
 		rewrite: make(chan struct{}, 1),
 		status:  WorkspaceStatus{Attachment: cfg.Attachment},
+		way:     way{turn: make(chan struct{}, 1), changed: make(chan struct{}, 1)},
 	}
 	return w, nil
 }
@@ -206,6 +209,9 @@ func (w *Workspace) Rewrite() {
 // wait after a refusal waiting_for_gateway ends as the Bot's login comes back, and the back-off begins
 // again (interface 9's ASSIGN-4).
 func (w *Workspace) Run(ctx context.Context, report func(error)) {
+	var keeping sync.WaitGroup
+	defer keeping.Wait()
+	keeping.Go(func() { w.keepWay(ctx, report) })
 	retry := backoff{}
 	acquired := false
 	for ctx.Err() == nil {
@@ -248,7 +254,7 @@ func (w *Workspace) Run(ctx context.Context, report func(error)) {
 		if !isRefusal || refused.Code != access.CodeWaitingForGateway {
 			wake = nil
 		}
-		woken, err := w.sleepUntil(ctx, retry.next(err), wake)
+		woken, err := sleepUntil(ctx, w.cfg.Sleep, retry.next(err), wake)
 		if err != nil {
 			return
 		}
@@ -256,37 +262,6 @@ func (w *Workspace) Run(ctx context.Context, report func(error)) {
 			retry.reset()
 		}
 	}
-}
-
-// sleepUntil waits d, or until wake closes, and answers whether that ended it, and ctx's error where ctx
-// ended first.
-func (w *Workspace) sleepUntil(ctx context.Context, d time.Duration, wake <-chan struct{}) (woken bool, err error) {
-	if wake == nil {
-		return false, w.cfg.Sleep(ctx, d)
-	}
-	waitCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	stop := make(chan struct{})
-	ended := make(chan bool, 1)
-	go func() {
-		select {
-		case <-wake:
-			cancel()
-			ended <- true
-		case <-stop:
-			// Both may have come.
-			select {
-			case <-wake:
-				ended <- true
-			default:
-				ended <- false
-			}
-		}
-	}()
-	_ = w.cfg.Sleep(waitCtx, d)
-	close(stop)
-
-	return <-ended, ctx.Err()
 }
 
 // pass acquires the workspace where it is not acquired, and writes a fresh adapter token after every
@@ -454,6 +429,8 @@ func knownPhase(phase workspace.Phase) workspace.Phase {
 // they are written again: 40 minutes, or two thirds of the shortest token's life where that is sooner.
 // The service tokens are written with them. A failed exchange writes no file for its service, is
 // reported, and brings the next write forward by a back-off; it holds no other token back.
+//
+// The token of a tool of a way is written for the run in hand alone, and is of its way (WAY-1).
 func (w *Workspace) writeTokens(ctx context.Context, report func(error)) (time.Duration, error) {
 	read, _, err := w.call(ctx, http.MethodGet, "", nil)
 	if err != nil {
@@ -485,6 +462,17 @@ func (w *Workspace) writeTokens(ctx context.Context, report func(error)) (time.D
 		w.status.WaitingForGateway = false
 		w.mu.Unlock()
 	}
+	// From here on, so that the end of a run waits for none of the calls above.
+	done, err := w.takeWay(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer done()
+	if tokens != nil && !w.way.loose {
+		for _, tool := range wayTools(space) {
+			delete(tokens.Tools, tool.Name)
+		}
+	}
 	adapter, files, stand, err := tokenFiles(tokens, space, model)
 	if err != nil {
 		return 0, err
@@ -502,6 +490,9 @@ func (w *Workspace) writeTokens(ctx context.Context, report func(error)) (time.D
 	}
 	w.mu.Unlock()
 	if err := w.write(ctx, adapter, files); err != nil {
+		return 0, err
+	}
+	if err := w.followWay(ctx, space); err != nil {
 		return 0, err
 	}
 	return stand, nil
@@ -613,20 +604,27 @@ func tokenFiles(tokens *access.SessionTokens, space access.Workspace, model bool
 		files = append(files, access.File{Path: ModelKeyPath, Content: []byte(tokens.Model.Token)})
 		shortest = tokens.Model.ExpiresIn
 	}
+	tools, toolsShortest, err := toolFiles(tokens.Tools, space)
+	if err != nil {
+		return "", nil, 0, err
+	}
+	return adapter, append(files, tools...), renewal(min(shortest, toolsShortest)), nil
+}
+
+// toolFiles are the files of tokens, each tool's token with its trust where space answers one, and the
+// shortest life of them in seconds, the longest there is where tokens holds none.
+func toolFiles(tokens map[string]access.Token, space access.Workspace) ([]access.File, int64, error) {
+	var files []access.File
+	shortest := int64(math.MaxInt32)
 	trusts := make(map[string]string, len(space.Tools))
 	for _, tool := range space.Tools {
 		trusts[tool.Name] = tool.Trust
 	}
-	tools := make([]string, 0, len(tokens.Tools))
-	for name := range tokens.Tools {
-		tools = append(tools, name)
-	}
-	slices.Sort(tools)
-	for _, name := range tools {
-		token := tokens.Tools[name]
+	for _, name := range slices.Sorted(maps.Keys(tokens)) {
+		token := tokens[name]
 		path := ToolTokenPath(name)
 		if strings.Contains(name, "/") || access.CheckTokenPath(path) != nil || token.Token == "" || token.ExpiresIn <= 0 {
-			return "", nil, 0, fmt.Errorf("the connector answered a token for a tool %q no token file is written for", name)
+			return nil, 0, fmt.Errorf("the connector answered a token for a tool %q no token file is written for", name)
 		}
 		files = append(files, access.File{Path: path, Content: []byte(token.Token)})
 		if trust := trusts[name]; trust != "" {
@@ -634,7 +632,7 @@ func tokenFiles(tokens *access.SessionTokens, space access.Workspace, model bool
 		}
 		shortest = min(shortest, token.ExpiresIn)
 	}
-	return adapter, files, renewal(shortest), nil
+	return files, shortest, nil
 }
 
 // renewal is how long tokens whose shortest lives seconds stand before they are written again: two
@@ -651,11 +649,7 @@ func (w *Workspace) write(ctx context.Context, adapter string, files []access.Fi
 	w.writing = adapter
 	w.mu.Unlock()
 	for _, batch := range writes(files) {
-		body, err := json.Marshal(access.Files{Files: batch})
-		if err != nil {
-			return err
-		}
-		if _, _, err := w.call(ctx, http.MethodPut, access.FilesSuffix, body); err != nil {
+		if err := w.put(ctx, batch); err != nil {
 			return err
 		}
 		w.mu.Lock()
@@ -668,6 +662,16 @@ func (w *Workspace) write(ctx context.Context, adapter string, files []access.Fi
 		w.status.TokensWrittenAt = w.cfg.Now()
 	}
 	return nil
+}
+
+// put makes one write of FILE-1.
+func (w *Workspace) put(ctx context.Context, files []access.File) error {
+	body, err := json.Marshal(access.Files{Files: files})
+	if err != nil {
+		return err
+	}
+	_, _, err = w.call(ctx, http.MethodPut, access.FilesSuffix, body)
+	return err
 }
 
 // writes splits files, in order, into the bodies of FILE-1's writes: each holds at most MaxFiles
@@ -779,6 +783,8 @@ func callName(method, suffix string) string {
 		return "files"
 	case suffix == access.TokensSuffix:
 		return "session tokens"
+	case strings.HasPrefix(suffix, access.WaysSuffix):
+		return "way"
 	case method == http.MethodPut:
 		return "acquire"
 	default:
@@ -913,5 +919,5 @@ func (w *Workspace) clients() (*http.Client, *tls.Config, error) {
 func (w *Workspace) Secrets() []string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return append([]string{w.adapter, w.writing}, w.issued...)
+	return slices.Concat([]string{w.adapter, w.writing}, w.issued, w.way.issued)
 }

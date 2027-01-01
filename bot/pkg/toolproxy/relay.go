@@ -231,7 +231,7 @@ func (p *Proxy) relayed(w http.ResponseWriter, r *http.Request, entry string) {
 	}
 	bearer := toolproxy.BearerToken(r.Header.Get(toolproxy.HeaderAuthorization))
 	// A token of this proxy's own is another tool's, and is not handed on.
-	if _, _, err := p.tokens.verify(bearer, p.cfg.Now()); err == nil {
+	if _, _, _, err := p.tokens.verify(bearer, p.cfg.Now()); err == nil {
 		writeError(w, http.StatusForbidden, toolproxy.CodeForbidden, "the token is for another tool")
 		return
 	}

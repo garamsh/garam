@@ -19,7 +19,7 @@ type Begin struct {
 	Name string
 	Role format.Role
 	// Anew begins a new list where the account has one already, for a
-	// person who lost every device of it (Section 5.8).
+	// person who lost every device of it (Section 5.6).
 	Anew bool
 }
 
@@ -33,6 +33,12 @@ type Service interface {
 	// AccountChanged ends the connection at once and has Run look again,
 	// after somebody signed out or in as another.
 	AccountChanged()
+	// Offered says whether who is signed in is shown remote use. It is
+	// where this PC has it on for them, so that they can turn it off
+	// whatever garam says. Else garam is asked, which answers yes for an
+	// account it opened it to; whatever else it answers, and no answer,
+	// is a no.
+	Offered(ctx context.Context) bool
 	Status(ctx context.Context) (Status, error)
 	// Elsewhere says that the account has a list of devices that this PC
 	// is not in, for a screen to lead to Join before the person is asked
@@ -248,7 +254,7 @@ func (s *service) kept(ctx context.Context) (device, error) {
 	for i, entry := range f.Entries {
 		signed[i] = entry.Signed
 	}
-	if d.list, err = format.ReadList(d.Account, signed, nil); err != nil {
+	if d.list, err = format.ReadList(d.Account, signed); err != nil {
 		return device{}, errorx.Wrap(err, "read the list of devices that is kept here")
 	}
 	documents, err := s.repository.Documents(ctx, d.Folder)
@@ -314,6 +320,23 @@ func (s *service) Status(ctx context.Context) (Status, error) {
 		return Status{}, err
 	}
 	return status, nil
+}
+
+// offeredWait is how long garam has to say that it offers remote use. A
+// screen waits for the answer before it opens.
+const offeredWait = 10 * time.Second
+
+// Offered implements Service.
+func (s *service) Offered(ctx context.Context) bool {
+	if use, err := s.repository.Use(ctx); err == nil && use.On {
+		if _, err := s.load(ctx); err == nil {
+			return true
+		}
+	}
+	ctx, cancel := context.WithTimeout(ctx, offeredWait)
+	defer cancel()
+	_, err := s.relay.Standing(ctx)
+	return err == nil
 }
 
 // Elsewhere implements Service.
@@ -576,7 +599,7 @@ func (s *service) adopt(ctx context.Context, at Standing) (bool, error) {
 			}
 			continue
 		}
-		list, err := format.ReadList(one.Account, []format.Signed{*one.Entry}, nil)
+		list, err := format.ReadList(one.Account, []format.Signed{*one.Entry})
 		if err != nil {
 			return false, err
 		}

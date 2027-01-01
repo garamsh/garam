@@ -7,6 +7,7 @@ import 'package:garam_mobile/host/host_port.dart' show Personal;
 import 'package:garam_mobile/tasks/question_screen.dart';
 import 'package:garam_mobile/tasks/tasks_port.dart';
 
+import '../demo/fake_cowork.dart';
 import '../demo/fake_host.dart';
 import '../demo/fake_lock.dart';
 import '../demo/fake_session.dart';
@@ -21,6 +22,7 @@ Future<void> _open(WidgetTester tester, FakeTasks tasks) async {
       host: FakeHost(),
       lock: FakeLock(on: false),
       session: FakeSession(),
+      cowork: FakeCowork(),
       tasks: tasks,
       startTab: AppTab.home,
       locale: const Locale('ko'),
@@ -195,7 +197,11 @@ void main() {
     usePhone(tester, size: const Size(375, 667), textScale: 3.1);
     await tester.pumpWidget(
       appOn(
-        QuestionScreen(tasks: FakeTasks(), taskId: 'a', now: () => demoNow),
+        QuestionScreen(
+          tasks: FakeTasks(),
+          task: (org: 'o', id: 'a'),
+          now: () => demoNow,
+        ),
       ),
     );
     await tester.pump();

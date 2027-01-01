@@ -1,38 +1,27 @@
 import { MenuProvider } from "@garam/design/menu/env";
-import { Rows } from "@garam/design/components/rows-loading";
-import {
-  SettingsButton,
-  SettingsFailure,
-  SettingsPage,
-  useShownRow,
-} from "@garam/design/settings/frame";
+import { SettingsPage, useShownRow } from "@garam/design/settings/frame";
 import { RemoteDevices } from "@garam/design/settings/remote-devices";
 import { SettingsEntries, SettingsFind } from "@garam/design/settings/menu";
 import { findRows } from "@garam/design/settings/rows";
 import {
-  ofOrganization,
   SECTION_WORDS,
   type SettingsKey,
 } from "@garam/design/settings/sections";
-import { SkillsProvider } from "@garam/design/skills/env";
-import { SkillsSettings } from "@garam/design/skills/screen";
 import { useHeld, useHeldScroll } from "@garam/design/hooks/use-held";
 import {
   type ReactNode,
   Fragment,
   useCallback,
-  useEffect,
   useMemo,
   useState,
 } from "react";
 
-import { useReturnable } from "../menu/places";
 import { ScreenBoundary } from "../components/ScreenBoundary";
 import { Advanced } from "../computer/Advanced";
 import type { Person } from "../core/account";
 import { Automations } from "../bots/Automations";
 import { AiAccounts } from "../auth/AiAccounts";
-import { Computers } from "../orgs/Computers";
+import { type ConsoleScreen, isConsoleScreen } from "./consoleScreens";
 import { Connectors } from "./Connectors";
 import { Groups } from "../orgs/Groups";
 import { HubSettings } from "./HubSettings";
@@ -43,20 +32,13 @@ import { useBotsHere } from "../lib/platform";
 import { InColumn } from "../menu/ListColumn";
 import { InSettings } from "./InSettings";
 import { Look } from "./Look";
-import { Members } from "../orgs/Members";
 import { Notifications } from "./Notifications";
 import { OProducts } from "../store/OProducts";
-import { OrgAccess } from "../orgs/OrgAccess";
-import { OrgGeneral } from "../orgs/OrgGeneral";
-import { InviteMember, OrgInvitations } from "../orgs/OrgInvitations";
-import { administers, type Joined, type Overview } from "../core/organization";
-import { Permissions } from "../orgs/Permissions";
-import { type Core, ListingState } from "../core/place";
+import { type Joined, type Overview } from "../core/organization";
+import { type Core } from "../core/place";
 import { Profile } from "../auth/Profile";
 import { Secrets } from "./Secrets";
-import { skillsPort, useSkills, useSkillsEnv } from "../skills/skillsPort";
-import { useRead } from "../lib/useRead";
-import { useRemoteBuilt } from "../lib/useRemoteBuilt";
+import { useRemoteOffered } from "../lib/useRemoteOffered";
 import { WorkspaceDefault } from "../bots/WorkspaceDefault";
 
 // A screen of Settings, or "join": joining or making an organization,
@@ -88,35 +70,11 @@ const ROWS_OF_BOTS = new Set<string>([
   "groups",
 ]);
 
-// The organization's screens for the person's role in it: none while the
-// role is being read, so the menu never loses one, and its products alone
-// for a member. A role that could not be read hides none, since the
-// organization refuses what the person may not do. Skills is offered to
-// whom the organization says may apply them (ADR-0429), whatever their
-// role.
-export function organizationScreens(
-  role: { role: string; failure?: string } | undefined,
-  mayApplySkills = false,
-): SettingsKey[] {
-  if (!role) return [];
-  const skills: SettingsKey[] = mayApplySkills ? ["skills"] : [];
-  if (!role.failure && !administers(role.role)) return ["products", ...skills];
-  return [
-    "general",
-    "products",
-    "members",
-    "permissions",
-    "access",
-    ...skills,
-    "org-connectors",
-  ];
-}
-
-// Every screen Settings offers with the organization chosen.
+// Every screen Settings offers with the organization chosen: the
+// person's own, and the organization's products. The rest of an
+// organization's screens are the console's.
 export function settingsScreens(
   org: Joined | undefined,
-  role: { role: string; failure?: string } | undefined,
-  mayApplySkills?: boolean,
   remote = false,
   botsHere = true,
 ) {
@@ -125,7 +83,7 @@ export function settingsScreens(
     ? [...MINE_SCREENS.slice(0, -1), "devices", "computer"]
     : MINE_SCREENS;
   const mine = botsHere ? all : all.filter((one) => !OF_BOTS.has(one));
-  return org ? [...mine, ...organizationScreens(role, mayApplySkills)] : mine;
+  return org ? [...mine, "products" as const] : mine;
 }
 
 // Settings: its menu in the column and the chosen screen beside it.
@@ -137,11 +95,10 @@ export function Settings({
   changed,
   account,
   org,
-  role,
-  retry,
+  console = [],
+  openConsole,
   finding,
   setFinding,
-  openPage,
   sought,
   reached,
   openChat,
@@ -169,46 +126,26 @@ export function Settings({
   };
   // Called once the core has changed the organizations.
   changed: () => void;
-  // The chosen organization, where there is one, and the person's role
-  // in it once read.
+  // The chosen organization, where there is one.
   org?: Joined;
-  role?: { role: string; failure?: string };
-  // Reads the role again.
-  retry: () => void;
+  // The organization's screens in the console that looking through the
+  // settings leads to, and how one is opened.
+  console?: readonly ConsoleScreen[];
+  openConsole?: (screen: ConsoleScreen) => void;
   finding: boolean;
   setFinding: (finding: boolean) => void;
-  // Opens a page in the organization's Cowork.
-  openPage: (org: string, page: string) => void;
   // A line another screen leads to, told of once it is on the screen.
   sought?: string;
   reached?: () => void;
 }) {
   const t = useT();
   const env = useMemo(() => ({ t }), [t]);
-  const skills = useSkills(core.skills, account.person?.id, org?.id);
-  const remote = useRemoteBuilt(core);
+  const remote = useRemoteOffered(core.remote);
   const botsHere = useBotsHere();
-  const screens = settingsScreens(
-    org,
-    role,
-    skills.data?.mayApply,
-    remote,
-    botsHere,
-  );
-  // A screen the organization chosen does not offer gives way. One of
-  // the organization's waits for the role rather than giving way, and
-  // Skills for what the organization says of them.
-  const waiting =
-    !!org &&
-    asked !== "join" &&
-    ofOrganization(asked) &&
-    (!role || (asked === "skills" && skills.reading));
+  const screens = settingsScreens(org, remote, botsHere);
+  // A screen the organization chosen does not offer gives way.
   const shown: SettingsSection =
-    asked === "join" || waiting || screens.includes(asked)
-      ? asked
-      : org
-        ? "products"
-        : "profile";
+    asked === "join" || screens.includes(asked) ? asked : "profile";
   const scrolled = useHeldScroll({ org: "", screen: "settings", id: shown });
   // The row looked for, until it is on the screen.
   const [row, setRow] = useState<string>();
@@ -217,14 +154,6 @@ export function Settings({
     reached?.();
   }, [reached]);
   const page = useShownRow(row ?? sought, found);
-  // Developer mode is a row only where the bot service answers.
-  const [developer, setDeveloper] = useState(false);
-  useEffect(() => {
-    if (!finding || !botsHere) return;
-    void core
-      .daemonStatus()
-      .then((s) => setDeveloper(s.state === ListingState.ListingRead));
-  }, [core, finding, botsHere]);
   // The menu's press on the screen already shown leads back from what
   // was opened on it: the screen is drawn anew, and the automation left
   // open, which is held past that, is closed.
@@ -246,6 +175,8 @@ export function Settings({
     switch (one) {
       // Only the web offers it.
       case "errands":
+      // Leaving is on the organization's people, under Teams.
+      case "leave-organization":
         return false;
       case "name":
       case "sign-out":
@@ -256,8 +187,6 @@ export function Settings({
         return !!account.person?.orgs?.length;
       case "delete-account":
         return signedIn;
-      case "developer":
-        return developer;
       default:
         return true;
     }
@@ -269,7 +198,6 @@ export function Settings({
           <SettingsEntries
             screens={screens}
             current={shown === "join" ? undefined : shown}
-            reading={!!org && !role}
             to={(key) => ({ onSelect: () => press(key) })}
           />
         </MenuProvider>
@@ -277,9 +205,10 @@ export function Settings({
       <SettingsFind
         open={finding}
         onOpenChange={setFinding}
-        screens={screens}
+        screens={[...screens, ...console]}
         rows={rows}
         pick={(screen, to) => {
+          if (isConsoleScreen(screen)) return openConsole?.(screen);
           show(screen);
           setRow(to);
         }}
@@ -302,47 +231,8 @@ export function Settings({
                   changed={changed}
                   signIn={account.signIn}
                 />
-              ) : org && ofOrganization(shown) ? (
-                <>
-                  {role?.failure && (
-                    <div className="flex flex-wrap items-center gap-3">
-                      <SettingsFailure>
-                        {t("admin.roleFailed", { reason: role.failure })}
-                      </SettingsFailure>
-                      <SettingsButton onClick={retry}>
-                        {t("prefs.retry")}
-                      </SettingsButton>
-                    </div>
-                  )}
-                  {shown === "skills" ? (
-                    screens.includes(shown) && account.person ? (
-                      <OrgSkills
-                        key={org.id}
-                        core={core}
-                        account={account.person.id}
-                        org={org.id}
-                        openPage={openPage}
-                      />
-                    ) : (
-                      <SettingsPage title={t(SECTION_WORDS.skills)}>
-                        <Rows label={t("shell.checking")} />
-                      </SettingsPage>
-                    )
-                  ) : role || shown === "products" ? (
-                    <OrganizationPage
-                      key={org.id}
-                      core={core}
-                      org={org}
-                      role={role?.role ?? ""}
-                      section={shown}
-                      changed={changed}
-                    />
-                  ) : (
-                    <SettingsPage title={t(SECTION_WORDS[shown])}>
-                      <Rows label={t("shell.checking")} />
-                    </SettingsPage>
-                  )}
-                </>
+              ) : org && shown === "products" ? (
+                <OProducts key={org.id} core={core} org={org.id} />
               ) : (
                 <Page
                   core={core}
@@ -450,100 +340,4 @@ function Devices({ core }: { core: Core }) {
       link={Mark}
     />
   );
-}
-
-function OrganizationPage({
-  core,
-  org,
-  role,
-  section,
-  changed,
-}: {
-  core: Core;
-  org: Joined;
-  role: string;
-  section: SettingsKey;
-  changed: () => void;
-}) {
-  switch (section) {
-    case "general":
-      return <OrgGeneral core={core} org={org} changed={changed} />;
-    case "products":
-      return <OProducts core={core} org={org.id} />;
-    case "members":
-      return <MembersPage core={core} org={org.id} role={role} />;
-    case "permissions":
-      return <Permissions key={org.id} core={core} org={org.id} />;
-    case "access":
-      return <AccessPage core={core} org={org.id} />;
-    case "org-connectors":
-      return <Computers core={core} org={org.id} />;
-    default:
-      return null;
-  }
-}
-
-function MembersPage({
-  core,
-  org,
-  role,
-}: {
-  core: Core;
-  org: string;
-  role: string;
-}) {
-  // Counts the invitations made here, so the list of them is read again.
-  const [invited, setInvited] = useState(0);
-  return (
-    <Members
-      core={core}
-      org={org}
-      role={role}
-      action={
-        <InviteMember
-          core={core}
-          org={org}
-          made={() => setInvited((n) => n + 1)}
-        />
-      }
-      invitations={<OrgInvitations key={invited} core={core} org={org} />}
-    />
-  );
-}
-
-function OrgSkills({
-  core,
-  account,
-  org,
-  openPage,
-}: {
-  core: Core;
-  account: string;
-  org: string;
-  openPage: (org: string, page: string) => void;
-}) {
-  const env = useSkillsEnv();
-  const port = useMemo(
-    () => core.skills && skillsPort(core.skills, account),
-    [core, account],
-  );
-  const [open, setOpen] = useState<string>();
-  useReturnable("settings.skill", open, setOpen);
-  if (!port) return null;
-  return (
-    <SkillsProvider env={env}>
-      <SkillsSettings
-        port={port}
-        org={org}
-        open={open}
-        show={setOpen}
-        openPage={(skill) => openPage(org, skill)}
-      />
-    </SkillsProvider>
-  );
-}
-
-function AccessPage({ core, org }: { core: Core; org: string }) {
-  const opened = useRead(useCallback(() => core.botAccess(org), [core, org]));
-  return <OrgAccess core={core} org={org} opened={opened} />;
 }

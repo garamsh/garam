@@ -128,7 +128,6 @@ export const settingsEn = {
   "connectors.about":
     "Give bots a service’s tools. Its token never reaches a bot.",
   "connectors.unreadable": "Couldn’t read the connectors: {reason}",
-  "connectors.none": "No connectors yet.",
   "connectors.noKeyring":
     "This computer has no keyring to keep a connector’s token in. Install and start a Secret Service keyring, such as GNOME Keyring, then try again.",
   "connectors.signInAgain":
@@ -166,12 +165,26 @@ export const settingsEn = {
   "connectors.add": "Add connector",
   "connectors.signInAgainTo": "Sign in to {service} again",
   "connectors.connect": "Connect {service}",
-  "connectors.startFailed": "Couldn’t start signing in to {service}: {reason}",
+  "connectors.connectShort": "Connect",
+  "connectors.isConnected": "Connected",
+  "connectors.approveInBrowser":
+    "Sign in to {service} in your browser and allow it.",
+  "connectors.waitingShort": "Waiting",
+  "connectors.notAllowed": "Not connected: {service} didn’t allow it.",
+  "connectors.lapsed": "Not connected: it wasn’t allowed within 10 minutes.",
+  "connectors.close": "Close",
+  "connectors.retry": "Try again",
+  "connectors.rejectedStart": "The service refused the request.",
+  "connectors.signInRejected": "{service} refused the request.",
+  "connectors.notOpened": "The browser didn’t open. Try opening it again.",
+  "connectors.removeAlso":
+    "You can also withdraw its access in {name}’s settings.",
+  "connectors.startFailed": "Couldn’t connect to {service}.",
   "connectors.starting": "Starting…",
   "connectors.refusedAt": "You refused the sign-in at {service}.",
   "connectors.expired": "The code expired before it was entered. Try again.",
   "connectors.connected": "Connected {name}.",
-  "connectors.signInFailed": "Couldn’t sign in to {service}: {reason}",
+  "connectors.signInFailed": "Couldn’t connect to {service}.",
   "connectors.cancelFailed": "Couldn’t cancel: {reason}",
   "connectors.signingIn": "Signing in to {service}",
   "connectors.enterCode":
@@ -318,7 +331,7 @@ export const settingsEn = {
     "{name} {why}, so an outside request cannot be chosen.",
   "automations.unableWhy.subscription": "runs on a subscription",
   "automations.unableWhy.organization": "is in an organization",
-  "automations.unableWhy.developerMode": "developer mode is on",
+  "automations.unableWhy.developerMode": "isolation is off",
   "automations.unableWhy.unisolated": "runs without isolation",
   "automations.unableSignedOut": "Sign in to garam to use outside requests.",
   "automations.unable.subscription":
@@ -326,10 +339,12 @@ export const settingsEn = {
   "automations.unable.organization":
     "Organization bots take no outside requests",
   "automations.unable.developerMode":
-    "No outside requests while developer mode is on",
+    "No outside requests while isolation is off",
   "automations.unable.unisolated":
     "A bot without isolation takes no outside requests",
   "automations.unable.signedOut": "Sign in to garam to use this",
+  "automations.unable.engine": "This bot's engine takes no outside requests.",
+  "automations.unable.checking": "Checking.",
   "automations.madeBy": "Made by",
   "automations.madeAt": "{name}, {time}",
   "automations.titleOf": "{name}, {what}",
@@ -510,7 +525,7 @@ export const settingsEn = {
   "prefs.device": "This device",
   "remote.use": "Use from other devices",
   "remote.useDetail":
-    "While this PC is on and garam is running, the devices you allow chat with its bots",
+    "While this PC is on and garam is running, the devices you allow chat with its bots. A Mac or Windows PC cannot turn it on",
   "remote.thisPC": "This PC",
   "remote.addedBy": "Allowed on {by}, {date}",
   "remote.added": "Allowed {date}",
@@ -555,10 +570,10 @@ export const settingsEn = {
   "remote.scanNewDetail":
     'In the settings of the garam app on your phone, tap "Add a device".',
   "remote.left": "{minutes}m {seconds}s left",
-  "remote.oldPC": "Connect to your PC",
+  "remote.oldPC": "Connect to your device",
   "remote.newPC": "Connect to the new PC",
-  "remote.typeOnOld": "Type this on your other PC",
-  "remote.shownOnOld": "The number on your other PC",
+  "remote.typeOnOld": "Type this on your other device",
+  "remote.shownOnOld": "The number on your other device",
   "remote.shownOnNew": "The number on the new PC",
   "remote.typeOnNew": "Type this on the new PC",
   "remote.waitOld": 'Choose "Add a PC" on the PC you use',
@@ -577,7 +592,7 @@ export const settingsEn = {
   "remote.tooLate": "Two minutes passed, so connecting stopped",
   "remote.tooMany": "The number was wrong five times",
   "remote.tooManyDetail": "You can try again in an hour.",
-  "remote.startNumbersAgain": "Start again with new numbers on both PCs.",
+  "remote.startNumbersAgain": "Start again with new numbers on both devices.",
   "remote.ended": "Connecting did not finish",
   "remote.goOn": "Go on",
   "remote.stopped": "Remote use is stopped",
@@ -641,7 +656,6 @@ export const settingsEn = {
   "prefs.copyFailed": "Couldn’t copy",
   "prefs.updates": "Updates",
   "prefs.daemon": "garam bot service",
-  "prefs.developer": "Developer mode",
   "prefs.notifyChats": "Chats",
   "prefs.notifyFaults": "Bot problems",
   "prefs.leaveOrganization": "Leave the organization",
@@ -665,11 +679,6 @@ export const settingsEn = {
   "prefs.copied": "Copied",
   "prefs.copy": "Copy",
   "prefs.deleteAccount": "Delete account",
-  "prefs.deleteOrg": "Delete organization",
-  "prefs.deleteOrgAction": "Delete {name} on garam.sh",
-  "prefs.deleteOrgLine": "Every member, bot and document goes with it",
-  "prefs.deleteOrgRow": "Delete {name}",
-  "prefs.deleteOrgShort": "Delete",
   "prefs.errands": "Give my bot organization tasks",
   "prefs.errandsHint":
     "Members can give their own bots the organization’s tasks",

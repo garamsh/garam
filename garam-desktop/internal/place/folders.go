@@ -70,6 +70,9 @@ type LeftFolder struct {
 	// Bot is the name the Bot had, and UID its identity.
 	Bot string `json:"bot"`
 	UID string `json:"uid"`
+	// Kept says the Bot is still here, and this is the second work folder
+	// the daemon keeps of it (DIR-9), with no UID and nothing to remove.
+	Kept bool `json:"kept,omitempty"`
 }
 
 // CheckRemoval reports, before anything of the Bot name is deleted,
@@ -118,7 +121,7 @@ func kept(err error) error {
 }
 
 // LeftFolders lists what is left of the Bots the place no longer holds
-// (DIR-5).
+// (DIR-5), then the Bots with a second work folder kept aside (DIR-9).
 func (c *Client) LeftFolders(ctx context.Context) ([]LeftFolder, error) {
 	var list v1alpha1.LeftFolderList
 	if err := c.folders(ctx, http.MethodGet, v1alpha1.Prefix+"/folders", nil, &list); err != nil {
@@ -127,6 +130,9 @@ func (c *Client) LeftFolders(ctx context.Context) ([]LeftFolder, error) {
 	left := make([]LeftFolder, 0, len(list.Items))
 	for _, f := range list.Items {
 		left = append(left, LeftFolder{Bot: f.Bot, UID: f.UID})
+	}
+	for _, f := range list.Kept {
+		left = append(left, LeftFolder{Bot: f.Bot, Kept: true})
 	}
 	return left, nil
 }

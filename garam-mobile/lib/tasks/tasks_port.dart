@@ -15,9 +15,14 @@ class TaskPerson {
   final BotLook? look;
 }
 
+/// Which task: every one is an organization's, by its slug, and an ID
+/// names one within it.
+typedef TaskKey = ({String org, String id});
+
 /// One row of the task list.
 class TaskSummary {
   const TaskSummary({
+    required this.org,
     required this.id,
     required this.title,
     required this.who,
@@ -26,15 +31,20 @@ class TaskSummary {
     this.asks = false,
   });
 
+  final String org;
   final String id;
+  TaskKey get key => (org: org, id: id);
   final String title;
+
+  /// Who it is assigned to.
   final TaskPerson who;
 
   /// When it last changed.
   final DateTime at;
   final TaskStage stage;
 
-  /// Whether a question of it has something to show.
+  /// Whether a question of it has something to show: one is open, or one
+  /// was answered.
   final bool asks;
 }
 
@@ -86,7 +96,6 @@ class TaskQuestion {
     required this.space,
     required this.at,
     required this.text,
-    this.detail,
     this.byState,
     this.buttons = const [],
     this.documents = const [],
@@ -103,7 +112,6 @@ class TaskQuestion {
   final Space space;
   final DateTime at;
   final String text;
-  final String? detail;
 
   /// In the order they were given.
   final List<TaskButton> buttons;
@@ -123,13 +131,16 @@ class TaskQuestion {
 abstract interface class TasksPort {
   Stream<TaskList> watch();
 
-  /// The question of a task whose [TaskSummary.asks] is set, as it stands.
-  Stream<TaskQuestion> question(String taskId);
+  /// The question to show of a task whose [TaskSummary.asks] is set, as
+  /// it stands: the first the person may answer, or where there is none
+  /// the one answered last. Once one has its answer, the next open one
+  /// follows.
+  Stream<TaskQuestion> question(TaskKey task);
 
   /// Answers with the button at [button], counted from 0, or with [words]:
   /// exactly one of the two. It throws where the answer was not kept.
   Future<void> answer(
-    String taskId,
+    TaskKey task,
     String questionId, {
     int? button,
     String? words,

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -60,6 +61,9 @@ func (s *Store) Get(_ context.Context, id string) (Task, error) {
 // those whose record does not open, damaged or written by a later
 // release.
 func (s *Store) List(ctx context.Context) (tasks []Task, unopened []string, err error) {
+	if err := s.records.Locked(); err != nil {
+		return nil, nil, err
+	}
 	names, err := s.records.Blobs(taskPrefix)
 	if err != nil {
 		return nil, nil, err
@@ -82,6 +86,10 @@ func (s *Store) List(ctx context.Context) (tasks []Task, unopened []string, err 
 	return tasks, unopened, nil
 }
 
+// Locked answers why the tasks cannot be opened now, nil where they
+// can.
+func (s *Store) Locked() error { return s.records.Locked() }
+
 // Create keeps t as a new task. Where one has its ID already, that one
 // is answered as it stands.
 func (s *Store) Create(ctx context.Context, t Task) (kept Task, err error) {
@@ -101,8 +109,8 @@ func (s *Store) Create(ctx context.Context, t Task) (kept Task, err error) {
 
 // Change runs change on the task id as it stands and keeps what it
 // leaves as its next version. read is the Version its caller read the
-// task's words at: where the title, text, due date or links were
-// written since, it is task.ErrChanged (ADR-0475 decision 3). A move
+// task's words at: where the title, text, due date, links or readers
+// were written since, it is task.ErrChanged (ADR-0475 decision 3). A move
 // reads none and passes 0. An error of change keeps nothing.
 func (s *Store) Change(ctx context.Context, id string, read int, change func(*Task) error) (kept Task, err error) {
 	release, err := s.records.Lock(ctx, lockName)
@@ -118,11 +126,20 @@ func (s *Store) Change(ctx context.Context, id string, read int, change func(*Ta
 		return Task{}, task.ErrChanged
 	}
 	version, written, source := t.Version, t.Written, t.Source
+	old, err := copyOf(t)
+	if err != nil {
+		return Task{}, err
+	}
 	before, err := wordsOf(t)
 	if err != nil {
 		return Task{}, err
 	}
-	if err := change(&t); err != nil {
+	if err := change(&t); errors.Is(err, errAsItStands) {
+		return t, nil
+	} else if err != nil {
+		return Task{}, err
+	}
+	if err := checkChanged(old, t); err != nil {
 		return Task{}, err
 	}
 	after, err := wordsOf(t)
@@ -136,9 +153,44 @@ func (s *Store) Change(ctx context.Context, id string, read int, change func(*Ta
 	return s.put(t)
 }
 
+// copyOf is t with nothing it shares with t.
+func copyOf(t Task) (Task, error) {
+	data, err := json.Marshal(t)
+	if err != nil {
+		return Task{}, errorx.Wrap(err, "copy a task")
+	}
+	var out Task
+	if err := json.Unmarshal(data, &out); err != nil {
+		return Task{}, errorx.Wrap(err, "copy a task")
+	}
+	return out, nil
+}
+
+// checkChanged holds to the limits what a change wrote and nothing else:
+// a task copied from a page may stand over one.
+func checkChanged(was, now Task) error {
+	var errs []error
+	if now.Title != was.Title {
+		errs = append(errs, task.CheckTitle(now.Title))
+	}
+	if now.Text != was.Text {
+		errs = append(errs, task.CheckText(now.Text))
+	}
+	if now.Due != nil && (was.Due == nil || *now.Due != *was.Due) {
+		errs = append(errs, task.CheckDue(now.Due.Start), task.CheckDue(now.Due.End))
+	}
+	if !slices.Equal(now.Links, was.Links) {
+		errs = append(errs, task.CheckLinks(now.Links))
+	}
+	if !slices.Equal(now.Readers, was.Readers) {
+		errs = append(errs, task.CheckReaders(now.Readers))
+	}
+	return errors.Join(errs...)
+}
+
 // wordsOf is what a writer names the version of.
 func wordsOf(t Task) ([]byte, error) {
-	data, err := json.Marshal([]any{t.Title, t.Text, t.Due, t.Links})
+	data, err := json.Marshal([]any{t.Title, t.Text, t.Due, t.Links, t.Readers})
 	if err != nil {
 		return nil, errorx.Wrap(err, "read a task's words")
 	}

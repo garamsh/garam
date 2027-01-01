@@ -115,6 +115,7 @@ export const shellEn = {
   "signIn.addressCopied": "Address copied",
   "signIn.cancel": "Cancel",
   "signIn.title": "Sign in to garam",
+  "signIn.ended": "Your sign-in ended. Sign in again.",
   "signIn.why":
     "Then your organizations show here and you can register your bots with them. Your bots run on this PC and use its CPU and memory while it is on.",
   "signIn.whyNoBots": "Then your organizations show here.",
@@ -233,7 +234,7 @@ export const shellEn = {
   "error.automation.webhook_bot":
     "A bot in an organization cannot be used. Choose another bot.",
   "error.automation.webhook_developer_mode":
-    "No outside request starts a bot while developer mode is on.",
+    "No outside request starts a bot while its isolation is off.",
   "error.automation.webhook_unisolated":
     "A bot without isolation cannot be used. Choose another bot.",
   "error.automation.not_webhook":
@@ -303,6 +304,8 @@ export const shellEn = {
     "The task’s page is gone or in the trash, so it wasn’t sent.",
   "error.held_task.unsure":
     "It isn’t known whether this was sent. Look in Cowork, then delete it, and have the bot write it again if it wasn’t.",
+  "error.held_task.over_limit":
+    "The text or the links are more than a task takes now, so it wasn’t sent. It is still here.",
   "error.held_task.refused": "Cowork doesn’t take this, so it wasn’t sent.",
   "error.cowork.answered": "This question already has an answer.",
   "error.cowork.question_withdrawn": "This question was taken back.",

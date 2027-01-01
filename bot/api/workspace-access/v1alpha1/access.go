@@ -45,6 +45,8 @@ const (
 	FilesSuffix    = "/files"
 	DialSuffix     = "/dial"
 	TokensSuffix   = "/session-tokens"
+	// WaysSuffix is the attachment's ways, and followed by "/" and a way's name one of them (WAY-1).
+	WaysSuffix = "/ways"
 )
 
 // HeaderAuthenticate carries the DPoP challenge of every 401 (PROOF-1).
@@ -93,6 +95,9 @@ type Tool struct {
 	// Federated, where set, names the audience of the bot's own token the session tokens call carries
 	// for this tool (TOK-1). Added in release 0.4.0.
 	Federated *Federated `json:"federated,omitempty"`
+	// Way is whether the tool is reached by a run's way: the client opens one for each run and writes
+	// its tokens alone, which end with it (WAY-1). Added in release 0.20.0.
+	Way bool `json:"way,omitempty"`
 }
 
 // Federated is a tool whose token the place obtains by an exchange of the bot's own token, issued
@@ -105,6 +110,30 @@ type Federated struct {
 // Workspace answer names Federated to the bot's token issued for its audience. Added in release 0.4.0.
 type TokensRequest struct {
 	Subjects map[string]string `json:"subjects,omitempty"`
+}
+
+// WayRequest is the body a way's opening may carry (WAY-1). Added in release 0.21.0.
+type WayRequest struct {
+	// Run is the name the bot's controller gave the run the way is of, absent where it gave none.
+	Run string `json:"run,omitempty"`
+}
+
+// MaxWay is the longest name of a way, and of a run.
+const MaxWay = 64
+
+// CheckWay refuses a name that names no way: 1 to MaxWay letters, digits and '-' (WAY-1).
+func CheckWay(name string) error { return checkName("way", name) }
+
+// CheckRun refuses a run's name that has not a way's form (WAY-1).
+func CheckRun(name string) error { return checkName("run", name) }
+
+func checkName(of, name string) error {
+	if name == "" || len(name) > MaxWay || strings.ContainsFunc(name, func(r rune) bool {
+		return r != '-' && (r < '0' || r > '9') && (r < 'A' || r > 'Z') && (r < 'a' || r > 'z')
+	}) {
+		return errors.New("a " + of + "'s name is 1 to 64 letters, digits and '-'")
+	}
+	return nil
 }
 
 // Files is the body of a write (FILE-1).

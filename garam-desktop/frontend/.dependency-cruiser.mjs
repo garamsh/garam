@@ -31,19 +31,19 @@ const DOORS = {
   cowork:
     "Cowork|CoworkItem|CoworkPageScreen|canvasImages|coworkDrafts|coworkFiles|liveEditor|messages.canvas.en|messages.canvas.ko|messages.comments.en|messages.comments.ko|messages.cowork.en|messages.cowork.ko|messages.coworkUi.en|messages.coworkUi.ko|messages.tasks.en|messages.tasks.ko|coworkKept|useOwnLock|useTaskScreenEnv",
   computer:
-    "Advanced|CloseGuard|KeyringNotice|PlaceState|UnsavedDialog|UpdateNotice|VersionChange|updates",
+    "Advanced|CloseGuard|EarlierMode|KeyringNotice|PlaceState|UnsavedDialog|UpdateNotice|VersionChange|updates",
   auth: "AccountMenu|AiAccounts|ClaudeLogin|EngineInstall|Profile|SignIn|SignIns|accounts|useSession",
   teams:
     "SeatBring|Teams|messages.seats.en|messages.seats.ko|seatsPort|useSeatAccounts",
   far: "FarConversation|FarFace|FarLost|Named|messages.far.en|messages.far.ko|useFars",
-  bots: "AskDialog|Automations|BotList|BotProfile|BotsContent|FirstBot|NewBotCard|OrgBots|ScreenIndicator|WorkspaceDefault|botAI|botKeys|botModels|messages.bots.en|messages.bots.ko|placedState|state|unable|useBotList|workspaceKind",
+  bots: "AskDialog|Automations|BotList|BotProfile|BotsContent|FirstBot|NewBotCard|NotIsolated|OrgBots|ScreenIndicator|madeParts|WorkspaceDefault|botAI|botKeys|botModels|messages.bots.en|messages.bots.ko|placedState|state|unable|useBotList|workspaceKind",
   orgs: "Computers|Groups|JoinOrg|Members|OrgAccess|OrgGeneral|OrgHome|OrgInvitations|OrgPeople|Permissions|messages.org.en|messages.org.ko|orgAlone|orgPresence|useOrganizations",
   chat: "Chat|KeptNotices|MessageToasts|Transcript|cardsPort|drafts|messages.chat.en|messages.chat.ko|works",
   inbox:
     "Inbox|OrgFilter|SiteAddress|applications|messages.inbox.en|messages.inbox.ko|waiting",
   store: "OProducts|Store|messages.store.en|messages.store.ko",
   settings:
-    "InSettings|Settings|messages.settings.en|messages.settings.ko|theme",
+    "InSettings|Settings|consoleScreens|messages.settings.en|messages.settings.ko|theme",
   testing: "",
 };
 // What opens the app, and the words every folder draws from.

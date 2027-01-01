@@ -39,7 +39,7 @@ func Answered(c Card, revision string, a Answer) (Card, error) {
 }
 
 // takes says whether c takes a: an accept has one button or words, and
-// a send takes no words.
+// a send and a call take no words.
 func takes(c Card, a Answer) bool {
 	switch a.Action {
 	case Decline, Cancel:
@@ -48,7 +48,7 @@ func takes(c Card, a Answer) bool {
 		if a.Pick != "" {
 			return a.Words == "" && slices.ContainsFunc(c.Choices, func(one Choice) bool { return one.Const == a.Pick })
 		}
-		return c.Kind != KindSend && written(a.Words, 1, MaxWordsRunes, true)
+		return c.Kind != KindSend && c.Kind != KindCall && written(a.Words, 1, MaxWordsRunes, true)
 	}
 	return false
 }

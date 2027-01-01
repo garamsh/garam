@@ -517,7 +517,11 @@ func groupOf(pid int) (string, error) {
 // peer is the process at the other end of a connection: its number, as the
 // kernel names it in this process's PID namespace, and a descriptor that
 // stays its own when the number does not.
-type peer struct{ pid, pidfd int }
+type peer struct {
+	pid, pidfd int
+	// byNumber is a descriptor opened by the peer's number, which may be another process's by then.
+	byNumber bool
+}
 
 // peerOf is the process at the other end of conn. The caller closes its
 // descriptor.
@@ -543,6 +547,7 @@ func peerOf(conn net.Conn) (peer, error) {
 		// A kernel before 6.5 has no descriptor of the peer itself.
 		if errors.Is(readErr, unix.ENOPROTOOPT) {
 			found.pidfd, readErr = unix.PidfdOpen(found.pid, 0)
+			found.byNumber = true
 		}
 	}); err != nil {
 		return peer{}, err

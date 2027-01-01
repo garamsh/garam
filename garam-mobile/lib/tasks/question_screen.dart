@@ -23,12 +23,12 @@ class QuestionScreen extends StatefulWidget {
   const QuestionScreen({
     super.key,
     required this.tasks,
-    required this.taskId,
+    required this.task,
     required this.now,
   });
 
   final TasksPort tasks;
-  final String taskId;
+  final TaskKey task;
   final DateTime Function() now;
 
   @override
@@ -37,7 +37,7 @@ class QuestionScreen extends StatefulWidget {
 
 class _QuestionScreenState extends State<QuestionScreen> {
   late final Stream<TaskQuestion> _questions = widget.tasks.question(
-    widget.taskId,
+    widget.task,
   );
 
   @override
@@ -78,13 +78,6 @@ class _QuestionScreenState extends State<QuestionScreen> {
             style: QuestionMeasures.text.style(palette.foreground),
           ),
         ),
-        if (question.detail case final detail?) ...[
-          const SizedBox(height: QuestionMeasures.detailTop),
-          Text(
-            detail,
-            style: QuestionMeasures.detail.style(palette.foreground),
-          ),
-        ],
         const SizedBox(height: QuestionMeasures.answerTop),
         if (question.answered case final answered?)
           _Answered(answered, now: widget.now)
@@ -102,7 +95,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
             question,
             key: ValueKey(question.id),
             tasks: widget.tasks,
-            taskId: widget.taskId,
+            task: widget.task,
           ),
         if (question.documents.isNotEmpty) ...[
           const SizedBox(height: QuestionMeasures.documentsTop),
@@ -213,12 +206,12 @@ class _Answer extends StatefulWidget {
     this.question, {
     super.key,
     required this.tasks,
-    required this.taskId,
+    required this.task,
   });
 
   final TaskQuestion question;
   final TasksPort tasks;
-  final String taskId;
+  final TaskKey task;
 
   @override
   State<_Answer> createState() => _AnswerState();
@@ -243,7 +236,7 @@ class _AnswerState extends State<_Answer> {
     });
     try {
       await widget.tasks.answer(
-        widget.taskId,
+        widget.task,
         widget.question.id,
         button: button,
         words: words,

@@ -355,3 +355,14 @@ test("approves nothing for one named before who has since left", async () => {
       .disabled,
   ).toBe(true);
 });
+
+test("shows every page it links before it is approved", async () => {
+  await show({
+    heldTasks: async () => [
+      held({ links: ["p1", "p2"], linkTitles: ["Budget", "p2"] }),
+    ],
+  });
+
+  expect(screen.getByText("Linked page: Budget")).toBeTruthy();
+  expect(screen.getByText("Linked page: p2")).toBeTruthy();
+});

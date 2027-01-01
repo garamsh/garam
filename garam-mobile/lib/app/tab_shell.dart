@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../auth/lock_port.dart';
 import '../chat/chat_list_screen.dart';
 import '../chat/chat_screen.dart';
+import '../cowork/cowork_port.dart';
 import '../cowork/cowork_screen.dart';
 import '../design/measures.dart';
 import '../devices/devices_port.dart';
@@ -40,7 +41,7 @@ class TabShell extends StatefulWidget {
     required this.session,
     required this.startTab,
     required this.now,
-    this.cowork = true,
+    required this.cowork,
     this.link,
     this.devices,
     this.notices,
@@ -58,7 +59,7 @@ class TabShell extends StatefulWidget {
   final DateTime Function() now;
 
   /// Whether the menu has Cowork.
-  final bool cowork;
+  final CoworkPort cowork;
 
   @override
   State<TabShell> createState() => _TabShellState();
@@ -227,9 +228,16 @@ class _TabShellState extends State<TabShell> {
       host: widget.host,
       chatId: chatId,
       now: widget.now,
+      onOpenSend: _openSend,
+      onHome: _toHome,
       onRelink: _relink,
     ),
   );
+
+  void _toHome() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() => _tab = AppTab.home);
+  }
 
   void _openSend(String cardId) =>
       _push(SendScreen(host: widget.host, cardId: cardId, now: widget.now));
@@ -239,7 +247,7 @@ class _TabShellState extends State<TabShell> {
       tasks: tasks,
       now: widget.now,
       onOpen: (task) =>
-          _push(QuestionScreen(tasks: tasks, taskId: task.id, now: widget.now)),
+          _push(QuestionScreen(tasks: tasks, task: task.key, now: widget.now)),
     ),
   );
 
@@ -324,7 +332,13 @@ class _TabShellState extends State<TabShell> {
                         differs: home is OtherListHome,
                         onRelink: _relink,
                       ),
-                      if (widget.cowork) CoworkScreen(chats: chats),
+                      CoworkScreen(
+                        port: widget.cowork,
+                        now: widget.now,
+                        scroll: _scrolls[AppTab.cowork]!,
+                        shown: _tab == AppTab.cowork,
+                        onOpenSettings: _openSettings,
+                      ),
                     ],
                   ),
                 ),
@@ -333,7 +347,7 @@ class _TabShellState extends State<TabShell> {
                 labels: {
                   AppTab.home: words.tabHome,
                   AppTab.chat: words.tabChat,
-                  if (widget.cowork) AppTab.cowork: words.tabCowork,
+                  AppTab.cowork: words.tabCowork,
                 },
                 selected: _tab,
                 onChoose: _choose,

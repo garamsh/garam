@@ -7,10 +7,9 @@ is for and what a viewer may do are in
 **Built in part, and released to nobody.** The app opens, shows its
 bottom menu of Home, Chat and Cowork, draws what waits for the owner,
 the list of chats and one chat, takes answers and words written there,
-and has the app lock. It makes an account, signs a person in with
-Google, Apple or a password, and out again. It links to no PC, and says
-so on each screen. A build with remote use has no Cowork in its menu
-until Cowork is read there.
+and has the app lock. It reads the organization's Cowork. It makes an
+account, signs a person in with Google, Apple or a password, and out
+again. It links to no PC, and says so on Home and Chat.
 
 ## Current decisions
 
@@ -135,6 +134,18 @@ until Cowork is read there.
   over or deleting an organization opens the web.
 - **A reply is drawn from its Markdown and fetches nothing.** A picture
   it names shows its description.
+- **Cowork is read from garam as the person signed in** (`lib/cowork/`),
+  through one port, `CoworkPort`, and no PC takes part. Every build has
+  it, and it only reads. The organization is the first by name of the
+  person's; the phone has no way to choose another. It is asked for when
+  its tab is shown.
+- **Nothing of Cowork is kept on the phone.** What was read is held by
+  the screens alone and dropped as the app locks, as the session ends and
+  as the account changes. No title or words go into a log or an error.
+- **A page's words are outside words.** They are read line by line as
+  the desktop's editor reads them, no HTML is drawn and no address is
+  fetched. A link is opened only when pressed, after its whole address is
+  shown, and only an `http` or `https` address or a page of garam.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the
   PC has them.
 - **A work is one line under the words that asked for it**: its state,
@@ -142,6 +153,11 @@ until Cowork is read there.
   (`steps.get`), again as they change while the work is in hand, and a
   step shows what it put out. A work that ended well without a step has
   no line, and with the PC off the line opens nothing.
+- **A send that waits under a message is one line there**
+  (`sendWaits`), which says nothing of the send. A press opens the
+  screen that allows it where one send of the chat can be told, and Home
+  otherwise. Where this phone cannot allow it, with the PC off or the
+  send answered on the PC alone, the line names the PC instead.
 - **A phone that no PC has approved is led to linking once**
   (`lib/devices/`): the camera reads the code a PC or another phone
   shows, the person confirms the device it names, and that one allows it
@@ -159,30 +175,28 @@ until Cowork is read there.
   nothing opens.
 - **Android libraries are pinned by version**, with no file of their
   hashes.
-- **Decided, not built: no browser is a device**
-  ([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)),
-  so what the two points below do for a browser goes.
-- **The settings list the account's devices and allow a new PC or a
-  browser**: each device but this phone can be taken away once the person
-  says so. The person first chooses a phone, a PC or a browser, which the
-  phone's offer and the approval at garam name, and a code of another
-  kind of device is refused. For a PC or a browser this phone reads the
-  new device's code; for a phone it shows one, with the time it has left,
-  and the new phone reads it. Either way it says what the device is and
-  what it will get, and signs only after the phone's own check; there is
-  no way back while that runs. While it asks, the phone keeps looking
-  at garam, and an approval that is over there closes the question; it
-  looks again before the check and before it gives the entry. A code
-  whose time is over, or that was read, is shown no longer. All of it goes through one port, `DevicesPort`, which
-  only a build with remote use has an implementation of (`PhoneDevices`).
-- **A browser can also be allowed by numbers**, where the camera cannot
-  read its code: the person types the number the browser shows, then types
-  into the browser the number this phone shows, and says so on the phone,
-  which nothing else tells it. The question and the phone's own check
-  follow as for a code. A wrong number ends the approval, and so does
-  leaving. The phone counts the wrong ones beside the kept list, where
-  signing out does not clear the count; the fifth within an hour ends
-  numbers for an hour. An approval the browser ends allows nothing.
+- **The settings list the account's devices and allow a new phone or PC**:
+  each device but this phone can be taken away once the person says so.
+  The person first chooses a phone or a PC, which the phone's offer and
+  the approval at garam name, and a code of another kind of device is
+  refused. For a PC this phone reads the new PC's code; for a phone it
+  shows one, with the time it has left, and the new phone reads it. Either
+  way it says what the device is and what it will get, and signs only
+  after the phone's own check; there is no way back while that runs. While
+  it asks, the phone keeps looking at garam, and an approval that is over
+  there closes the question; it looks again before the check and before it
+  gives the entry. A code whose time is over, or that was read, is shown
+  no longer. All of it goes through one port, `DevicesPort`, which only a
+  build with remote use has an implementation of (`PhoneDevices`).
+- **A PC can also be allowed by numbers**, where the camera cannot read
+  its code, may not be used or does not open: the person types the number
+  the new PC shows, then types into that PC the number this phone shows,
+  and says so on the phone, which nothing else tells it. The question and
+  the phone's own check follow as for a code. A wrong number ends the
+  approval, and so does leaving. The phone counts the wrong ones beside
+  the kept list, where signing out does not clear the count; the fifth
+  within an hour ends numbers for an hour. An approval the new PC ends
+  allows nothing.
 - **The device list is read off the kept list.** Names, kinds and when
   each was added come from its entries, and from garam only which are
   connected. The list says where it is behind garam's, and where the two
@@ -197,7 +211,7 @@ until Cowork is read there.
   garam answered or not. Where the list cannot be read the screen says so
   and can look again.
 - **The phone trusts the list it took itself** (`lib/devices/`,
-  `specs/remote-devices` §5): entries and browsers' leavings are kept in
+  `specs/remote-devices` §5): entries are kept in
   the Keychain or the Keystore's storage, and only ones that go on from
   them by the rules are added. Where garam's list parted from the kept one
   the phone claims nothing from then on. Another account's list or one
@@ -279,7 +293,7 @@ until Cowork is read there.
   `garam-mobile/remote/`, which draws, stores and connects nothing
   ([ADR-0461](./adr/0461-the-phone-app-signs-and-seals-with-boringssl-through-one-file-and-writes-only-the-order-that-hpke-gives.md)).
   BoringSSL does the computing and one file calls it. It has what a
-  viewer does by `specs/remote-devices/`: the list and the leavings, key
+  viewer does by `specs/remote-devices/`: the list, key
   documents, both approvals, envelopes, their numbers, and the words.
   What garam or a host alone does is in `lib/remote`. Its tests read the
   specification's vectors in their place, open what `lib/remote` sealed,
@@ -436,7 +450,8 @@ until Cowork is read there.
 - **A task with a question opens it** from its row: the buttons it came
   with, each by its kind and with its note, a box for other words, what it was answered with once it has an
   answer, and the titles of the linked documents. The port answers as
-  `answerTaskQuestion` takes it, one button's place or words. There is
+  `answerTaskQuestion` takes it, one button's place or words, and names
+  a task by its organization and ID. There is
   no screen for a whole task, so nothing leads to one and a document's
   title opens nothing.
 

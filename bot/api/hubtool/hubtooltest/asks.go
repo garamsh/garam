@@ -17,11 +17,6 @@ func AskExamples() []AskExample {
 				Choices: []hubtool.AskChoice{{Label: "Monday", Note: "early"}, {Label: "Friday"}}},
 		},
 		{
-			Arguments: `{"kind":"choose","question":"Go on?","choices":[{"label":"Yes"}],"task":{"id":"t1","over":"3"}}`,
-			Draft: hubtool.AskDraft{Kind: hubtool.AskChoose, Question: "Go on?",
-				Choices: []hubtool.AskChoice{{Label: "Yes"}}, Task: &hubtool.AskTask{ID: "t1", Over: "3"}},
-		},
-		{
 			Arguments: `{"kind":"contact","question":"Which Kim?","contacts":["` + kim + `","` + lee + `"]}`,
 			Draft:     hubtool.AskDraft{Kind: hubtool.AskContact, Question: "Which Kim?", Contacts: []string{kim, lee}},
 		},

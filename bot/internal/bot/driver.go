@@ -44,6 +44,8 @@ const (
 	// ReasonSourceUnavailable: the message source fails, asks to be polled later, or does not answer
 	// a message's environment.
 	ReasonSourceUnavailable = "messageSourceUnavailable"
+	// ReasonRunEnding: a process of the run before does not end, and no task is given before it has.
+	ReasonRunEnding = "runEnding"
 )
 
 // readyPoll is how often the driver looks again at a workspace that is not ready, so a session opens
@@ -259,7 +261,7 @@ func NewDriver(cfg DriverConfig) (*Driver, error) {
 	}
 	return &Driver{
 		cfg:    cfg,
-		client: newAdapterClient(&redialer{dial: cfg.Place.Dial, sleep: cfg.Sleep}, cfg.Place.AdapterTokens),
+		client: newAdapterClient(&redialer{dial: cfg.Place.Dial, sleep: cfg.Sleep, again: cfg.Place.Redialled}, cfg.Place.AdapterTokens),
 		ended:  map[string]agent.Outcome{},
 		causes: map[string]agent.Cause{},
 		said:   map[string][]string{},
@@ -566,10 +568,14 @@ func (d *Driver) catchUp(ctx context.Context) error {
 		}
 	}
 	if session.State == agent.SessionWorking && session.Task == d.run {
+		// The way of a process before this one ends with it, and the run goes on with one of its own.
+		if err := d.cfg.Place.BeginRun(ctx, d.run, d.current.run, d.endsRuns()); err != nil {
+			return err
+		}
 		d.given = true
 		d.noteGiven(false)
 	}
-	if _, ended := d.ended[d.run]; ended || session.State == agent.SessionWorking {
+	if _, ended := d.ended[d.run]; ended || session.Task != "" {
 		// Another spec's is looked at again once what it runs has ended.
 		d.found = d.outgrown
 		return nil
@@ -588,7 +594,7 @@ func (d *Driver) reopenUnused(ctx context.Context) error {
 	if _, err := d.client.call(ctx, http.MethodGet, "sessions/"+sessionID, nil, &session); err != nil {
 		return err
 	}
-	if _, next, err := d.client.events(ctx, sessionID, 0, 0); err != nil || next > 0 || session.State == agent.SessionWorking {
+	if _, next, err := d.client.events(ctx, sessionID, 0, 0); err != nil || next > 0 || session.Task != "" {
 		return err
 	}
 
@@ -608,7 +614,7 @@ func (d *Driver) followModel(ctx context.Context) (bool, error) {
 		return false, nil
 	}
 	var session agent.Session
-	if _, err := d.client.call(ctx, http.MethodGet, "sessions/"+sessionID, nil, &session); err != nil || session.State == agent.SessionWorking {
+	if _, err := d.client.call(ctx, http.MethodGet, "sessions/"+sessionID, nil, &session); err != nil || session.Task != "" {
 		return false, err
 	}
 	if _, err := d.client.call(ctx, http.MethodDelete, "sessions/"+sessionID, nil, nil); err != nil {
@@ -691,6 +697,7 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		d.fresh = false
 	}
 	if outcome, ok := d.ended[d.run]; ok {
+		d.cfg.Place.EndRun(ctx)
 		// The session ended the task before: given by an earlier process, or ended while another
 		// task was current.
 		if cut, err := d.cutByLogin(ctx, outcome); err != nil || cut {
@@ -743,6 +750,7 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		progressed()
 	}
 	if outcome, ok := d.ended[d.run]; ok && d.given {
+		d.cfg.Place.EndRun(ctx)
 		if cut, err := d.cutByLogin(ctx, outcome); err != nil || cut {
 			return err
 		}
@@ -1157,6 +1165,11 @@ func (d *Driver) give(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if stopped, err := d.beginRun(ctx); err != nil {
+		return err
+	} else if stopped {
+		return d.finish(ctx, agent.OutcomeStopped)
+	}
 	_, err = d.client.call(ctx, http.MethodPost, "sessions/"+sessionID+"/tasks", body, nil)
 	var refused *adapterRefusal
 	if errors.As(err, &refused) && refused.Code == agent.CodeConflict && releaseAtLeast(d.release, 0, 18) {
@@ -1193,6 +1206,55 @@ func (d *Driver) give(ctx context.Context) error {
 	d.cfg.Logger.Info("task given", "task", d.current.ID)
 	return nil
 }
+
+// endingPoll is how often the driver looks whether what a run left has ended, and endingTold after how
+// many looks the status says that it has not.
+const (
+	endingPoll = time.Second
+	endingTold = 10
+)
+
+// saysEnding is whether the adapter's session reads `ending` (interface 2's LEFT-1).
+func (d *Driver) saysEnding() bool { return releaseAtLeast(d.release, 0, 21) }
+
+// beginRun gives the current run its own way once nothing of a run before is left, for a process of
+// that one could read its tokens otherwise. It reports whether the message was stopped meanwhile, and
+// answers a session that runs another task as the adapter does. Where the adapter cannot tell what is
+// left, the run has no way of its own.
+func (d *Driver) beginRun(ctx context.Context) (stopped bool, err error) {
+	for looks := 0; d.saysEnding(); looks++ {
+		var session agent.Session
+		if _, err := d.client.call(ctx, http.MethodGet, "sessions/"+sessionID, nil, &session); err != nil {
+			return false, err
+		}
+		if session.Task != "" && session.Task != d.run {
+			return false, &adapterRefusal{Status: http.StatusConflict, Code: agent.CodeBusy}
+		}
+		if session.State != agent.SessionEnding {
+			break
+		}
+		if d.cfg.Stops.has(d.current.ID) {
+			if session.Task != "" {
+				// A process before this one gave it, and it waits at the adapter.
+				_, err = d.stopTask(ctx)
+			}
+			return true, err
+		}
+		if looks == endingTold {
+			d.cfg.Logger.Warn("a process of the run before does not end; the task waits", "task", d.current.ID)
+			d.setReason(ReasonRunEnding)
+			defer d.setReason("")
+		}
+		if err := d.cfg.Sleep(ctx, endingPoll); err != nil {
+			return false, err
+		}
+	}
+
+	return false, d.cfg.Place.BeginRun(ctx, d.run, d.current.run, d.endsRuns())
+}
+
+// endsRuns is whether the adapter tells when nothing of a run is left.
+func (d *Driver) endsRuns() bool { return d.saysEnding() && d.info.SeesLeft }
 
 // noteGiven keeps that the adapter has the current run, anew where its session held no task before. A record
 // that cannot be written stops no task.
@@ -1322,12 +1384,25 @@ func (d *Driver) unheld(message string) {
 	d.cfg.Tasks.TaskEnded(TaskCancelled, nil)
 }
 
+// tokenWaiter is a source that asks with a token, which it may hold none of for a time.
+type tokenWaiter interface {
+	// TokenObtained is a channel closed once a token is obtained after this call.
+	TokenObtained() <-chan struct{}
+}
+
 // take answers the source's next message, waiting while the drain is set. While the source fails it is polled again after a back-off
 // from 1 second doubling to 60, and while it asks to be polled later, after the time it asks, at most
-// 60 seconds (REN-1).
+// 60 seconds (REN-1). One that has no token is polled again as soon as one is obtained, since that wait has a
+// back-off of its own, which the two would add up.
 func (d *Driver) take(ctx context.Context) (Message, error) {
 	d.setState(agent.SessionIdle)
+	waiter, _ := d.cfg.Messages.(tokenWaiter)
 	for {
+		var obtained <-chan struct{}
+		if waiter != nil {
+			// Taken before the poll, so a token obtained while it fails is not missed.
+			obtained = waiter.TokenObtained()
+		}
 		m, held, err := d.begun()
 		if err == nil && !held {
 			m, err = d.cfg.Drain.next(ctx, d.cfg.Messages, d.unheld)
@@ -1341,6 +1416,13 @@ func (d *Driver) take(ctx context.Context) (Message, error) {
 			return Message{}, err
 		}
 		d.setReason(ReasonSourceUnavailable)
+		if waiter != nil && errors.Is(err, errNoControllerToken) {
+			d.cfg.Logger.Warn("the bot holds no token to poll its messages with; polling as one is obtained")
+			if _, err := sleepUntil(ctx, d.cfg.Sleep, lastWait, obtained); err != nil {
+				return Message{}, err
+			}
+			continue
+		}
 		wait := d.source.next(err)
 		var later *RetryLater
 		if errors.As(err, &later) && later.After > 0 {
@@ -1357,6 +1439,7 @@ func (d *Driver) take(ctx context.Context) (Message, error) {
 // finish records the current message's end and acknowledges it to the source.
 func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	m := *d.current
+	d.cfg.Place.EndRun(ctx)
 	// Before the record says the task is done, so a client that reads it done finds the suggestion.
 	d.handSuggestion(ctx, m, outcome)
 	if err := d.keep(m.ID, outcome); err != nil {

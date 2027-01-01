@@ -130,7 +130,7 @@ personal Cowork
 ([ADR-0300](./adr/0300-documents-become-cowork-pages-canvases-and-drawers-keeping-their-ids-and-history-and-the-documents-screens-go.md)).
 Every icon is Lucide's (ADR-0292 decision 5), the robot on My bots
 alone. Teams' people lists who is in the organization with the person's
-own membership, and Settings holds the members' management. What is
+own membership, and the console holds the members' management. What is
 hidden from a member is
 a courtesy of the page:
 the platform refuses a member the administrator's routes whatever the
@@ -529,44 +529,42 @@ cluster bot's profile holds its name, place and state, Chat and Check
 tasks now;
 Its people lists who is in it, people and bots together (the registered
 bots of this PC and the bots on its clusters, ADR-0365),
-with the person's own membership and leaving. In Settings, general
-holds the name, the identifier and leaving; members the people with the
-invitations to the organization; connectors its bot clusters; and the
-access log is read from the platform in one call for every registered
-bot ([ADR-0282](./adr/0282-an-organization-lists-what-happened-in-it-beyond-the-audit-an-administrator-mails-every-member-and-reads-every-registered-bots-access-log-in-one-call.md),
-[ADR-0273](./adr/0273-the-desktops-admin-reads-and-decides-an-organizations-bot-requests-access-log-and-invitations-and-its-bots-detail-embeds-the-registered-bots-screen.md)). The role is read through `OrganizationService.Role`,
-which asks `/v1/me` and the organization's members; one the organization does
-not list, or the core could not read, is a member's. The hub holds the groups
+with the person's own membership and leaving. The organization's general
+settings, members and invitations, permissions, access log, computers
+and skills are the console's
+([ADR-0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)):
+Settings' find, the command palette, the menu's **garam console** row
+and the team screen open the console's page for each in the browser. The
+row and the commands are shown to whom has something to do there: an
+administrator, whoever the organization says may apply skills, and
+whoever it does not deny making or working on its products. The role is
+read through `OrganizationService.Role`, which asks `/v1/me` and the
+organization's members; one the organization does not list, or the core
+could not read, is a member's, and it is read again on coming back to
+the window. The hub holds the groups
 on this PC, under no organization, so they stand under This computer
 ([ADR-0397](./adr/0397-the-desktop-keeps-this-pcs-groups-in-settings-and-its-manage-invites-and-confirms-in-dialogs.md)).
 The Inbox's Notifications hold the mail an administrator sent to every
-member, read through `OrgMailService`, as notices that only inform, with no reply
-and no mark ([ADR-0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)). Settings' members lists the organization's people with their roles
-(`OrganizationService.Members`) and changes a role, removes a member or
-hands the owner's ownership over, each through the platform's member
-calls ([ADR-0241](./adr/0241-an-organization-changes-its-members-by-role-change-removal-leave-and-ownership-transfer-and-always-keeps-an-owner.md)).
-Each person's teams are read through `TeamService`, which also adds
-one to a team;
-an admin is not offered an owner's row or the owner role, and the
-platform refuses what the role does not allow. Leaving an organization
-is `OrganizationService.LeaveMembership`
-(`POST /v1/orgs/{org}/leave`), after which the screen calls
-`OrganizationService.Leave`, which takes it off this PC and ends this
-PC's registrations with it through the ended path
+member, read through `OrgMailService`, as notices that only inform, with
+no reply and no mark
+([ADR-0308](./adr/0308-a-member-reads-the-mail-an-administrator-sent-to-every-member-in-the-desktop-inbox-as-a-notification-and-in-a-console-screen-under-people.md)).
+`OrganizationService.Members` reads the organization's people with their
+roles, and each person's teams are read through `TeamService`, which
+also adds one to a team. Leaving an organization is
+`OrganizationService.LeaveMembership` (`POST /v1/orgs/{org}/leave`),
+after which the screen calls `OrganizationService.Leave`, which takes it
+off this PC and ends this PC's registrations with it through the ended
+path
 ([ADR-0270](./adr/0270-an-organization-space-has-a-chat-with-its-registered-bots-and-a-table-of-the-documents-they-made-and-the-lists-show-the-organization-of-an-item-the-scope-of-a-folder-and-who-is-editing.md),
 [ADR-0434](./adr/0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md)).
 A refusal (the last owner must hand ownership over first) stops before
 `Leave`, and a `Leave` that fails is taken again by the next read of the
-list, never leaving again. Permissions and computers
-are read through `AdministrationService`:
-the organization's permission rules, what the person may do in it as
-`permission-checks` answers (a fixed list of organization-level actions),
-and its clusters (the platform's operators) and bots; those screens change
-nothing. The same service reads and decides the organization's bot
-requests and registrations, the access of its registered bots, its audit
-records and its invitations, each checked by the organization's own
-server. Usage has no screen: the core binds none of what it reads, and
-it is not listed.
+list, never leaving again. `AdministrationService` reads what the person
+may do in the organization as `permission-checks` answers, its clusters
+(the platform's operators) and bots, and the invitations nobody used,
+and it reads and decides the organization's bot requests and
+registrations, each checked by the organization's own server. Usage has
+no screen: the core binds none of what it reads, and it is not listed.
 
 `TeamService` reads and changes an organization's teams, the platform's
 groups: the teams with the team each is under
@@ -643,10 +641,35 @@ where none is, the first bot's screen also offers the way to Settings >
 Devices.
 
 Bots holds one table of the space's bots, and its "New bot" opens the
-card that makes one: a name, what the bot is for, an optional note, the
-Claude login and the bot's look; behind "More settings" are the sites it
-may reach and whether it keeps its files and memory. What it is for is
-the bot's role and, with the note, its SOUL. Creating it opens its chat.
+form that makes one. It asks for a role first: nine cards, eight roles
+and one the person writes. The roles' words are one file the console can
+share (`lib/design/src/roles/`), and so is the form. A role fills the
+name and the instructions alone. It suggests connectors, two skills of
+the public list and a first automation, none of them selected, and the
+bot gets only what the person selected: a connector is given to it, a
+skill of their own added from the list is switched on for it, and the
+automation is made allowed the results the role names for it and the
+tools of each selected connector its task works with, never mail. A line
+under the automation says so before it is selected, from the same lists.
+The tools are read from the list the automation form picks other tools
+from; where a connector's are not in it, the automation is not made, and
+it counts as a part the bot did not get. Choosing another role refills
+what the person did not edit. A suggested connector the owner does not
+keep is offered with Connect where the app can sign in to it, which is
+GitHub, and is not listed otherwise. Slack is not suggested: it is an
+organization's bot's. A suggested skill the person selects is added from
+the public list for the new bot alone; one they keep already is switched
+on for it under the same row, and one given to every bot is not
+suggested. None is suggested from a list that nothing can be added from.
+The form also holds the AI account and the model, and behind "More
+settings" what the bot is for, the engine, the model its tasks run on,
+the sites it may reach and whether it keeps its files and memory. What
+it is for, where the person writes none, is the role's line, or the
+first line of the instructions for a role they wrote; the instructions
+are its SOUL. A name another of their bots holds is refused on the form.
+Creating the bot opens its chat. Where the bot was made and something
+selected could not be given, its page opens instead and says which, with
+Try again, which gives that alone and makes no second bot.
 A row of the table has a checkbox, the name, the state the AI and where
 it runs; the chosen bots of this PC start or pause together from a
 toolbar over the table, which names a bot it could not change with the
@@ -687,6 +710,12 @@ organizations, which the core reads from the public API, and signs out.
 There is one sign-out, which leaves no login on the PC whether or not
 garam was reached
 ([ADR-0479](./adr/0479-a-desktop-has-one-sign-out-which-leaves-no-login-on-the-pc-whether-or-not-garam-was-reached.md)).
+
+garam can end a sign-in from elsewhere. Where it refuses both the
+access token and its refresh, `lib/session` marks the entry ended, and
+the app opens the sign-in screen, which says so. A garam that is not
+reached ends nothing, and the person stays signed in. Nothing kept on
+this PC is deleted for an ended sign-in.
 
 A bound call that panics rejects in the page rather than ending the
 app, and the page puts it in its own words; the core logs the panic.
@@ -1174,6 +1203,14 @@ for the PC, and draws no choice while one kind is all there is.
   turned off. The app starts without it and says that bots are not set
   up. The app without bots is built first
   ([ADR-0477](./adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)).
+  The app is to learn which system to have from one signed list at a
+  fixed address: it takes none numbered below the highest it took, and no
+  new system from a list past its date
+  ([ADR-0487](./adr/0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md);
+  `packaging/linux-system/README.md` holds the list's form). The source
+  of every package is published beside it and kept while a system that
+  holds it can be had
+  ([ADR-0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)).
 - **Not built:** "This desktop" is an environment a bot can be made
   with, beside the OS sandbox, which stays the default. It is no
   workspace kind: the engine stays in the host sandbox, and the bot
@@ -1394,6 +1431,19 @@ keyring, and calls the connectors' servers itself.
   `cowork-shares.json` beside the Cowork; the last share stopped
   deletes the copy
   ([ADR-0299](./adr/0299-a-cowork-page-is-shared-with-people-and-bots-an-organizations-page-is-published-at-a-public-link-a-shared-personal-page-keeps-a-copy-on-the-platform-and-any-page-exports.md)).
+- **What others shared stands apart** under "Shared with you" below the
+  pages, only when there is any: an organization's Cowork lists that
+  organization's pages shared with the account, which open as its pages
+  do and leave the tree, save one with pages under it, which stays in
+  the tree instead; the personal Cowork lists the copies of others'
+  personal pages, which are read, exported, commented and, where the
+  share lets them, edited; what is typed is given up only at the
+  person's word, through a refusal or the end of the share. An open copy
+  is read again every 15 seconds: one no longer shared is taken back,
+  and a read that does not get through says so over the text it had. The
+  list is read as the Cowork opens and as the window regains focus;
+  signed out it is empty, and a list that cannot be read is said under
+  its name.
 - **A page's comments are conversations held to its words**
   (`CoworkCommentService`,
   [ADR-0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md)).
@@ -1474,7 +1524,7 @@ documents and tests (ADR-0392), and uploads nothing: those test builds
 are not signed, while what a release tag publishes is
 ([ADR-0322](./adr/0322-release-packages-are-signed-with-the-garam-packages-key-a-release-without-the-secret-ships-nothing-and-key-rotation-issues-a-new-subkey-under-the-same-primary.md)).
 It carries the license `Proprietary`, since the repository holds no
-license, and the site's icon.
+license for its code, and the site's icon.
 
 **Distribution is garam.sh's.** The owner decided on 2026-12-12
 ([discussion 9, comment 20320894](https://github.com/garamsh/discussions/discussions/9#discussioncomment-20320894))
@@ -1634,6 +1684,20 @@ developer-mode on|off` under a polkit action of its own, which asks
   ([ADR-0395](./adr/0395-garam-updates-inside-the-app-with-each-bots-workspace-in-a-unit-of-its-own-that-a-new-daemon-takes-over-and-a-launcher-that-falls-back.md)).
 - The package's updates come from the repositories of ADR-0376.
   AppImage, Flatpak and Snap are not built.
+- **The Mac disk image is signed by hand.**
+  `.github/workflows/desktop-signing.yml` runs on `dev` alone. The job
+  that builds the app is given no secret; the job that holds the
+  Developer ID certificate, from the environment `desktop-signing`,
+  builds nothing, takes only the app whose SHA-256 the build job named,
+  refuses a bundle that holds any file but garam's own, and signs with
+  the hardened runtime and the entitlements of
+  `garam-desktop/packaging/macos/entitlements.plist`, which are none
+  until the app has code that needs one. A last job deletes the unsigned
+  artifacts, and the run keeps nothing unless `keep_locked` is chosen.
+  Then a person opens the locked image and sends it to Apple's notary
+  with `garam-desktop/packaging/notarize`, whose API key never reaches
+  GitHub, while the job waits, staples the ticket and requires that
+  Gatekeeper is on and reads the image and the app as notarized.
 - **Decided, not built:** macOS has a signed and notarized app in a disk
   image, which updates itself, and Windows an MSIX package in the
   Microsoft Store, which updates it. Neither carries the Linux bots work
@@ -1689,6 +1753,11 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)
+  — accepted: the sources of garam's Linux are published beside it
+- [ADR-0487](./adr/0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md)
+  — accepted, the app not built: the one signed list of garam's Linux,
+  numbered and expiring
 - [ADR-0477](./adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)
   — accepted, not built: the app and its bots on macOS and Windows
 - [ADR-0455](./adr/0455-the-desktop-app-keeps-unsaved-writing-on-a-cowork-page-in-its-core-sealed-with-the-coworks-other-files-and-closes-on-what-it-has-kept.md)

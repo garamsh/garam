@@ -228,6 +228,15 @@ type Service interface {
 	// DeleteChat deletes the owner's chat with a participant: the words,
 	// their files and the engine's records. The bot and its memory stay.
 	DeleteChat(ctx context.Context, with string) (Deletion, error)
+	// StopAsked says whether a person asked to stop the work of the turn
+	// id.
+	StopAsked(ctx context.Context, id string) (bool, error)
+	// Turns answers the identifiers of bot's tasks that have not ended,
+	// given or waiting.
+	Turns(ctx context.Context, bot string) ([]string, error)
+	// HoldTurns has no task of bots given until release is called. It
+	// is for one switch at a time.
+	HoldTurns(bots []string) (release func())
 	// Deliver moves every bot's task one step on and answers the replies
 	// it kept. A daemon that cannot be asked is no error: the tasks wait.
 	// Only one call may run at a time.
@@ -274,6 +283,8 @@ type service struct {
 	// done with it, so that a chat is not deleted while a task of it is
 	// being given: a bot's id to its *sync.Mutex.
 	delivering sync.Map
+	// switching holds the bots that are given no task (HoldTurns).
+	switching sync.Map
 	// refused holds why a stop kept for later was refused, a message's
 	// id to the error's code, until another stop is asked of it. The
 	// page is told of it while the work runs, so it is not stored.
@@ -294,6 +305,10 @@ type service struct {
 	// openCard says whether a card the bot asked is open; nil says none
 	// is.
 	openCard func(ctx context.Context, bot string) (bool, error)
+	// untold is WithUntold's; nil adds nothing.
+	untold func(ctx context.Context, bot, body string) (Untold, error)
+	// stopped is WithStopped's; nil tells nobody.
+	stopped func(ctx context.Context, id string) error
 	// keySpent says whether the bot used up a model key's tokens of the
 	// day; nil says that none did.
 	keySpent func(ctx context.Context, bot string) (bool, error)
@@ -401,6 +416,15 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 		return Message{}, errorx.Wrap(err, fmt.Sprintf("find the recipient %q", d.Recipient))
 	}
 
+	// Asked before the lock below: whoever answers may decide on messages.
+	var told Untold
+	if s.untold != nil && d.Kind == KindChat && d.Sender == participant.OwnerID && d.Outside == "" &&
+		d.Card == "" && d.Again == "" && recipient.Kind == participant.KindBot && recipient.ID == d.Recipient {
+		if told, err = s.untold(ctx, recipient.ID, d.Body); err != nil {
+			return Message{}, errorx.Wrap(err, "read what the bot is yet to be told")
+		}
+	}
+
 	s.deciding.Lock()
 	defer s.deciding.Unlock()
 
@@ -413,6 +437,9 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	m.Outside, m.OutsideCut = d.Outside, d.Outside != "" && d.OutsideCut
 	m.ByItself = d.Again == "" && (d.ByItself || d.Automation != "")
 	m.Marks, m.StatusOnly = d.Marks, d.StatusOnly
+	if told.Note != "" {
+		m.CardNote, m.Marks = told.Note, m.Marks|told.Marks
+	}
 	m.Wake, m.Woke = d.Wake, d.Woke
 	if m.Outside != "" {
 		m.Marks |= MarkOutside
@@ -464,7 +491,14 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	default:
 		return Message{}, errorx.Wrap(ErrDenied, fmt.Sprintf("send the %s to %q", d.Kind, recipient.ID))
 	}
-	return m, s.repository.Add(ctx, m, bot)
+	if err := s.repository.Add(ctx, m, bot); err != nil || told.Told == nil {
+		return m, err
+	}
+	// The message is kept: at worst the bot is told twice.
+	if err := told.Told(ctx, m.ID); err != nil {
+		slog.WarnContext(ctx, "what the bot was told is not recorded", "bot", m.Recipient, "error", err)
+	}
+	return m, nil
 }
 
 // again answers d as the draft that sends the message d.Again once

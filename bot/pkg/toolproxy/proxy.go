@@ -276,7 +276,7 @@ func (p *Proxy) issue(w http.ResponseWriter, r *http.Request) {
 		}
 		p.held.hold(bot.UID, tool.Name, got.token, now.Add(life), now)
 	}
-	token, err := p.tokens.issue(bot, tool.Name, now, life)
+	token, err := p.tokens.issue(bot, tool.Name, "", now, life)
 	if err != nil {
 		// jose's error names the failure, never the key.
 		p.cfg.Log.Error("a tool token could not be signed", "error", err)
@@ -304,7 +304,7 @@ func (p *Proxy) call(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := p.cfg.Now()
-	bot, named, err := p.tokens.verify(toolproxy.BearerToken(r.Header.Get(toolproxy.HeaderAuthorization)), now)
+	bot, named, _, err := p.tokens.verify(toolproxy.BearerToken(r.Header.Get(toolproxy.HeaderAuthorization)), now)
 	if err != nil {
 		w.Header().Set(toolproxy.HeaderAuthenticate, `Bearer error="invalid_token"`)
 		writeError(w, http.StatusUnauthorized, toolproxy.CodeInvalidToken, "the tool token is missing, invalid or expired")

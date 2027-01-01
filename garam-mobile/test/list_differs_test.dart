@@ -6,6 +6,7 @@ import 'package:garam_mobile/devices/devices_port.dart';
 import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
 
+import '../demo/fake_cowork.dart';
 import '../demo/fake_devices.dart';
 import '../demo/fake_host.dart';
 import '../demo/fake_link.dart';
@@ -43,6 +44,7 @@ void main() {
     usePhone(tester);
     await tester.pumpWidget(
       GaramApp(
+        cowork: FakeCowork(),
         host: host,
         lock: FakeLock(on: false),
         session: FakeSession(),

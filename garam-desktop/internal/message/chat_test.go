@@ -57,10 +57,11 @@ func TestDeleteChat_AForgetThatFailsKeepsTheWordsAndGivesNoMoreTasks(t *testing.
 	require.ErrorIs(t, err, message.ErrUnreachable)
 	assert.Equal(t, [][3]string{{"owner", "one", "given"}, {"owner", "two", "failed"}}, h.said(t))
 
-	h.unforgetting, h.keptBy = nil, "opencode"
+	h.unforgetting, h.keptBy, h.missing = nil, "opencode", "sqlite3"
 	deleted, err := h.DeleteChat(t.Context(), "mira")
 	require.NoError(t, err)
 	assert.Equal(t, "opencode", deleted.KeptBy)
+	assert.Equal(t, "sqlite3", deleted.Missing)
 	assert.Empty(t, h.said(t))
 }
 

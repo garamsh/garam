@@ -12,6 +12,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -58,7 +59,9 @@ func serve(t *testing.T, dir string, key *ecdh.PrivateKey) *control {
 		}
 		_ = json.NewEncoder(w).Encode(egressapi.Authority{Certificate: ca})
 	})
-	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, _ *http.Request) { _ = json.NewEncoder(w).Encode(egressapi.Health{}) })
+	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, _ *http.Request) {
+		_ = json.NewEncoder(w).Encode(egressapi.Health{Instance: "this"})
+	})
 	mux.HandleFunc("GET /v1/keys", func(w http.ResponseWriter, _ *http.Request) {
 		pub := key.PublicKey().Bytes()
 		_ = json.NewEncoder(w).Encode(egressapi.Keys{Keys: []egressapi.Key{{ID: sealed.KeyID(pub), PublicKey: pub}}})
@@ -105,6 +108,29 @@ func gatewayDir(t *testing.T) string {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	return dir
+}
+
+// modelSite is a site no name server resolves, so that a request the
+// gateway carries ends there.
+const modelSite = "model.invalid"
+
+func modelKey(bot string) secret.Copy {
+	return secret.Copy{Bot: bot, Value: "made-up", LLM: &secret.LLM{Provider: secret.ProviderAnthropic, AllowedModels: []string{"m"}},
+		Binding: secret.Binding{Secret: "claude", Gateway: secret.GatewayName("claude", bot), Model: secret.ProviderAnthropic,
+			Placeholder: secret.StandIn("claude", bot), Sites: []string{modelSite}}}
+}
+
+func httpSecret(id, bot string, sites ...string) secret.Copy {
+	return secret.Copy{Bot: bot, Value: "other", Binding: secret.Binding{Secret: id, Gateway: secret.GatewayName(id, bot),
+		Placeholder: secret.StandIn(id, bot), Sites: sites}}
+}
+
+func addresses(texts ...string) []netip.Addr {
+	all := make([]netip.Addr, 0, len(texts))
+	for _, a := range texts {
+		all = append(all, netip.MustParseAddr(a))
+	}
+	return all
 }
 
 // An app that is cut off as it gives a table leaves a gateway that may
@@ -321,6 +347,9 @@ func TestUsage_ReadsEveryGatewayABotMayUse(t *testing.T) {
 
 	require.Equal(t, []string{now, before, gone}, g.Sources())
 	for source, epoch := range map[string]string{now: "e1", before: "e0", gone: ""} {
+		if source == gone && !endedIsKnown {
+			continue
+		}
 		page, err := g.Usage(t.Context(), source, "", 0)
 		require.NoError(t, err)
 		assert.Equal(t, epoch, page.Epoch)
@@ -520,9 +549,11 @@ func TestHoldNoModelKeys_MarksThemListedWhereTheGatewayNeverRan(t *testing.T) {
 	listed, err := egresssocket.ModelsListed(dir)
 	require.NoError(t, err)
 	assert.True(t, listed)
-	info, err := os.Stat(egresssocket.Sockets(dir))
-	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
+	if runtime.GOOS != "windows" { // which has no such modes
+		info, err := os.Stat(egresssocket.Sockets(dir))
+		require.NoError(t, err)
+		assert.Equal(t, os.FileMode(0o700), info.Mode().Perm())
+	}
 
 	require.NoError(t, egresssocket.WriteModels(dir, "ann", []egresssocket.Model{{Provider: "anthropic", Secret: "g", Placeholder: "p"}}))
 	require.NoError(t, egress.New(dir, confirmed).HoldNoModelKeys(t.Context()))
@@ -566,7 +597,15 @@ func TestSetApps_PutsNoCopyBackThatWasTakenOut(t *testing.T) {
 	}
 }
 
+// endedIsKnown says whether a gateway of this PC that ended is told from
+// one that does not answer. Windows says it in codes of its own, and on
+// Windows the gateway runs in garam's Linux (ADR-0477).
+const endedIsKnown = runtime.GOOS != "windows"
+
 func TestReady_ASocketNobodyListensOnIsNoGateway(t *testing.T) {
+	if !endedIsKnown {
+		t.Skip("no gateway runs on this PC itself")
+	}
 	dir := gatewayDir(t)
 	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
 	l, err := net.ListenUnix("unix", &net.UnixAddr{Name: egresssocket.Control(dir), Net: "unix"})
@@ -581,6 +620,19 @@ func TestReady_ASocketNobodyListensOnIsNoGateway(t *testing.T) {
 	_, err = g.Set(t.Context(), nil, nil)
 	require.ErrorIs(t, err, egress.ErrUnreachable)
 	assert.NotContains(t, err.Error(), dir, "it goes to the log")
+}
+
+// A gateway serves no socket whose path is too long for one, so bots with
+// no key wait for none.
+func TestReady_WhereTheSocketsPathIsTooLongNoGatewayRuns(t *testing.T) {
+	dir := filepath.Join(gatewayDir(t), strings.Repeat("a", 110))
+	ready, err := egress.New(dir, confirmed).Ready(t.Context())
+	require.NoError(t, err)
+	assert.False(t, ready)
+	require.NoError(t, os.MkdirAll(egresssocket.Sockets(dir), 0o700))
+	ready, err = egress.New(dir, confirmed).Ready(t.Context())
+	require.NoError(t, err)
+	assert.False(t, ready)
 }
 
 // An errand's requests come to its bot's own socket, so the gateway
@@ -620,9 +672,11 @@ func TestSet_AnErrandsBotReachesTheModelByItsBotsSocketAlone(t *testing.T) {
 	l, err := net.Listen("unix", egresssocket.LLM(dir, "ann"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = l.Close() })
-	conn, err := net.Dial("unix", egresssocket.LLM(dir, "errand-1"))
-	require.NoError(t, err)
-	require.NoError(t, conn.Close())
+	if runtime.GOOS != "windows" { // which connects to no socket by a link
+		conn, err := net.Dial("unix", egresssocket.LLM(dir, "errand-1"))
+		require.NoError(t, err)
+		require.NoError(t, conn.Close())
+	}
 
 	setAll(t, g, copies)
 	_, err = os.Lstat(egresssocket.LLM(dir, "errand-1"))

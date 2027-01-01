@@ -164,15 +164,23 @@ func (u *Updater) statement(ctx context.Context, version, name, signature string
 	if signatures, err = u.small(ctx, version, signature); err != nil {
 		return nil, nil, err
 	}
-	switch err := versions.CheckNew(raw, signatures, keys, u.now()); {
-	case errors.Is(err, ErrKey):
+	if err := u.signedNow(raw, signatures, keys); err != nil {
 		return nil, nil, err
-	case errors.Is(err, versions.ErrClock):
-		return nil, nil, fmt.Errorf("%w: %w", ErrClock, err)
-	case err != nil:
-		return nil, nil, fmt.Errorf("%w: %w", ErrRefused, err)
 	}
 	return raw, signatures, nil
+}
+
+// signedNow holds what is new to the PC to keys as they are now.
+func (u *Updater) signedNow(raw, signatures []byte, keys openpgp.EntityList) error {
+	switch err := versions.CheckNew(raw, signatures, keys, u.now()); {
+	case errors.Is(err, ErrKey):
+		return err
+	case errors.Is(err, versions.ErrClock):
+		return fmt.Errorf("%w: %w", ErrClock, err)
+	case err != nil:
+		return fmt.Errorf("%w: %w", ErrRefused, err)
+	}
+	return nil
 }
 
 // takes says why the PC does not take a version, and nil where it does.
@@ -294,9 +302,15 @@ func written(err error) error {
 	return errorx.Wrap(err, "write the update")
 }
 
-// address is where a release has a file.
-func (u *Updater) address(version, name string) string {
-	return u.releases + "/" + url.PathEscape(version) + "/" + url.PathEscape(name)
+// address is where the folder of a release, below the releases, has a file.
+func (u *Updater) address(folder, name string) string {
+	at := u.releases
+	for _, part := range append(strings.Split(folder, "/"), name) {
+		if part != "" {
+			at += "/" + url.PathEscape(part)
+		}
+	}
+	return at
 }
 
 // listed finds a file of a manifest by its name.

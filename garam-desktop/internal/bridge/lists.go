@@ -42,6 +42,9 @@ var (
 	aWorkspace  = regexp.MustCompile(`^` + workspace + `$`)
 )
 
+// IsGatewayList says whether name is one of the lists that a Folder gives.
+func IsGatewayList(name string) bool { return gatewayList.MatchString(name) }
+
 // link ends the name of a list that is a workspace's id: that
 // workspace's LLM socket is the one of the list's own too.
 const link = ".llm"
@@ -140,7 +143,11 @@ func (f *files) put(l list, since clocks) error {
 	if isTold(l.name) {
 		dir = f.told
 		if !l.remove {
-			stamped, err := since.stamp(l.name, l.content)
+			said, err := now()
+			if err != nil {
+				return err
+			}
+			stamped, err := said.stamp(l.name, l.content, since.up)
 			if err != nil {
 				return err
 			}

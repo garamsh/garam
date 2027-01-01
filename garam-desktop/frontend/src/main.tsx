@@ -10,10 +10,12 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { restore, unpack } from "@garam/design/hooks/use-handed";
 import { TitleHints } from "@garam/design/ui/title-hints";
+import { macKeys } from "@garam/design/lib/keys";
 
 import { App } from "./App";
 import { CloseGuard } from "./computer/CloseGuard";
-import { LanguageProvider } from "./i18n";
+import { EarlierModeAnnounce } from "./computer/EarlierMode";
+import { LanguageProvider, nameComputer } from "./i18n";
 import { LINUX, PlatformContext } from "./lib/platform";
 import { core } from "./core/place";
 import { refuseDrop } from "./refuse-drop";
@@ -44,6 +46,8 @@ const platform = await core.platform().catch((error: unknown) => {
   console.error("what this computer runs is not known", error);
   return LINUX;
 });
+nameComputer(platform.os);
+macKeys(platform.os === "darwin");
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
@@ -53,6 +57,7 @@ createRoot(document.getElementById("root")!).render(
           <App core={core} />
         </VersionChange>
         <CloseGuard core={core} />
+        <EarlierModeAnnounce core={core} />
         <TitleHints />
       </LanguageProvider>
     </PlatformContext.Provider>

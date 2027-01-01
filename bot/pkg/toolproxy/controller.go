@@ -93,6 +93,7 @@ type Controller struct {
 	cfg    ControllerConfig
 	tokens *tokens
 	bots   *limits
+	ways   ways
 	// started is when the Controller was made, which Warming counts from.
 	started time.Time
 }
@@ -134,8 +135,52 @@ func (g *Controller) Issue(ctx context.Context, bot Bot, tool string) (string, t
 	if _, err := g.cfg.Sink.ControllerTools(ctx, bot, tool); err != nil {
 		return "", 0, err
 	}
-	token, err := g.tokens.issue(bot, tool, g.cfg.Now(), g.cfg.TokenLife)
+	token, err := g.tokens.issue(bot, tool, "", g.cfg.Now(), g.cfg.TokenLife)
 	return token, g.cfg.TokenLife, err
+}
+
+// IssueOf is Issue of a token of bot's way, which it opens for run where it is not open (interface 7's
+// WAY-1). The token is taken until EndWay or EndWays ends the way, and by no Controller made after this
+// one. The run is its controller's name of it, empty for none, and a way stays of the one it was opened
+// for: ErrOtherRun answers another.
+func (g *Controller) IssueOf(ctx context.Context, bot Bot, tool, way, run string) (string, time.Duration, error) {
+	if _, err := g.cfg.Sink.ControllerTools(ctx, bot, tool); err != nil {
+		return "", 0, err
+	}
+	now := g.cfg.Now()
+	opening, err := g.ways.extend(bot.UID, way, run, now, now.Add(g.cfg.TokenLife))
+	if err != nil {
+		return "", 0, err
+	}
+	token, err := g.tokens.issue(bot, tool, opening, now, g.cfg.TokenLife)
+	return token, g.cfg.TokenLife, err
+}
+
+// EndWay ends the way of the bot of uid, whose tokens are refused from then on. A call made before is
+// answered. It does nothing where the way is not open.
+func (g *Controller) EndWay(uid, way string) { g.ways.end(uid, way) }
+
+// EndWays ends every way of the bot of uid, as EndWay.
+func (g *Controller) EndWays(uid string) { g.ways.endAll(uid) }
+
+// RunOf is the run the bot of uid is at, by its open ways: none's name where they name none, and false
+// where they are of several, or some of one and some of none.
+func (g *Controller) RunOf(uid string) (run string, ok bool) { return g.ways.runOf(uid, g.cfg.Now()) }
+
+// wayKey is the context key of the callWay of a call.
+type wayKey struct{}
+
+// callWay is how a call came: whether by a way, and the run that way is of.
+type callWay struct {
+	run  string
+	open bool
+}
+
+// CallRun is the run the way of a Sink's call is of, as IssueOf was told it, empty for a call of none, and
+// whether the call came by a way at all.
+func CallRun(ctx context.Context) (run string, way bool) {
+	by, _ := ctx.Value(wayKey{}).(callWay)
+	return by.run, by.open
 }
 
 // Surface serves the tool surface at interface 8's tool paths.
@@ -183,7 +228,7 @@ func (g *Controller) recovering(serve http.HandlerFunc) http.Handler {
 func (g *Controller) serve(w http.ResponseWriter, r *http.Request, name string) {
 	now := g.cfg.Now()
 	bearer := toolproxy.BearerToken(r.Header.Get(toolproxy.HeaderAuthorization))
-	bot, named, err := g.tokens.verify(bearer, now)
+	bot, named, way, err := g.tokens.verify(bearer, now)
 	if err != nil {
 		if left := g.cfg.Warming - now.Sub(g.started); bearer != "" && left > 0 {
 			w.Header().Set(toolproxy.HeaderRetryAfter, strconv.Itoa(min(warmingRetry, int(left/time.Second)+1)))
@@ -191,8 +236,12 @@ func (g *Controller) serve(w http.ResponseWriter, r *http.Request, name string) 
 				"the tool is starting again and this token is from before: try again shortly")
 			return
 		}
-		w.Header().Set(toolproxy.HeaderAuthenticate, `Bearer error="invalid_token"`)
-		writeError(w, http.StatusUnauthorized, toolproxy.CodeInvalidToken, "the tool token is missing, invalid or expired")
+		refuseToken(w, "the tool token is missing, invalid or expired")
+		return
+	}
+	run, open := g.ways.has(bot.UID, way)
+	if way != "" && !open {
+		refuseToken(w, "the token's way has ended")
 		return
 	}
 	if named != name {
@@ -223,11 +272,22 @@ func (g *Controller) serve(w http.ResponseWriter, r *http.Request, name string) 
 		} else if err != nil {
 			return // the caller is gone
 		}
+		// The way may have ended while the call waited.
+		if _, open := g.ways.has(bot.UID, way); way != "" && !open {
+			refuseToken(w, "the token's way has ended")
+			return
+		}
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, toolproxy.MaxRequestBody)
-	server := g.server(bot, name, list, g.instructions(r.Context(), bot, name))
+	server := g.server(bot, name, way, run, list, g.instructions(r.Context(), bot, name))
 	mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}).ServeHTTP(w, r)
+}
+
+// refuseToken answers a request whose token is not taken (CALL-2).
+func refuseToken(w http.ResponseWriter, why string) {
+	w.Header().Set(toolproxy.HeaderAuthenticate, `Bearer error="invalid_token"`)
+	writeError(w, http.StatusUnauthorized, toolproxy.CodeInvalidToken, why)
 }
 
 // instructions is what an Instructed sink says of bot's entry tool, read for each request, so a change is
@@ -245,8 +305,12 @@ func (g *Controller) instructions(ctx context.Context, bot Bot, tool string) str
 	return said
 }
 
-// server is the MCP server of one request: list's tools, each call handed to the sink as bot's.
-func (g *Controller) server(bot Bot, tool string, list []daemon.Tool, instructions string) *mcp.Server {
+// errWayEnded answers a call whose way ended before it was made, as while its body was still coming.
+var errWayEnded = errors.New("the token's way has ended")
+
+// server is the MCP server of one request: list's tools, each call handed to the sink as bot's, of run,
+// while way, where the token is of one, is open.
+func (g *Controller) server(bot Bot, tool, way, run string, list []daemon.Tool, instructions string) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "garam-tools", Version: "1"},
 		&mcp.ServerOptions{Instructions: instructions})
 	for _, t := range list {
@@ -265,6 +329,12 @@ func (g *Controller) server(bot Bot, tool string, list []daemon.Tool, instructio
 			if len(arguments) == 0 {
 				arguments = json.RawMessage(`{}`)
 			}
+			if way != "" {
+				if _, open := g.ways.has(bot.UID, way); !open {
+					return nil, errWayEnded
+				}
+			}
+			ctx = context.WithValue(ctx, wayKey{}, callWay{run: run, open: way != ""})
 			answer, err := g.cfg.Sink.CallControllerTool(ctx, bot, tool, req.Params.Name, arguments)
 			switch {
 			case errors.Is(err, ErrUnknownTool):

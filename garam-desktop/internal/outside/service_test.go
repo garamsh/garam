@@ -87,9 +87,9 @@ func (b *bots) Take(_ context.Context, bot, id string) error {
 	return nil
 }
 
-func (b *bots) Forget(_ context.Context, _ string, ids []string) (string, error) {
+func (b *bots) Forget(_ context.Context, _ string, ids []string) (message.Kept, error) {
 	b.forgot = append(b.forgot, ids...)
-	return "", nil
+	return message.Kept{}, nil
 }
 
 func (b *bots) Steps(_ context.Context, bot, _ string, after int64) (message.StepChanges, error) {

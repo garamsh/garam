@@ -134,6 +134,49 @@ type Described struct {
 	confinedReason string
 }
 
+// SwitchFacts is what the switch of a bot's isolation asks about it.
+type SwitchFacts struct {
+	// Identity is the daemon's for the Bot (OBJ-12), empty where the
+	// daemon gives none and so takes no entry.
+	Identity string
+	// Harness is the Bot's engine, and APIKey whether it runs on a key.
+	Harness string
+	APIKey  bool
+	// Unisolatable is the daemon's word that the Bot may run without
+	// isolation (OBJ-12), false where the daemon does not say.
+	Unisolatable bool
+	// KeptOff is the daemon's word that the choice to turn the Bot's
+	// isolation off is kept, whether or not it takes effect (OBJ-12).
+	KeptOff bool
+	// Busy says the Bot has a task in hand, and Stopped that its owner
+	// or this app stopped it.
+	Busy, Stopped bool
+}
+
+// SwitchFacts reads them of the Bot name.
+func (c *Client) SwitchFacts(ctx context.Context, name string) (SwitchFacts, error) {
+	if err := c.Check(ctx); err != nil {
+		return SwitchFacts{}, err
+	}
+	path := objectPath(v1alpha1.KindBot, name)
+	a, err := send(ctx, http.MethodGet, path, nil)
+	if err != nil {
+		return SwitchFacts{}, err
+	}
+	if a.status != http.StatusOK {
+		return SwitchFacts{}, a.failure(http.MethodGet, path)
+	}
+	var entry v1alpha1.Entry
+	var bot v1alpha1.Bot
+	if err := errors.Join(json.Unmarshal(a.body, &entry), json.Unmarshal(entry.Object, &bot)); err != nil {
+		return SwitchFacts{}, fmt.Errorf("read the Bot: %w", err)
+	}
+	return SwitchFacts{
+		Identity: entry.Identity, Harness: bot.Spec.Agent.Harness, APIKey: entry.AuthKind == "apiKey",
+		Unisolatable: entry.Unisolatable, KeptOff: entry.IsolationOff, Busy: entry.Activity != nil && entry.Activity.Current != nil, Stopped: entry.Stopped,
+	}, nil
+}
+
 // ErrSwitchUnstated is Isolation's answer for a bot that runs without
 // isolation at a daemon that does not say since when.
 var ErrSwitchUnstated = errors.New("the daemon does not say when the isolation was switched")

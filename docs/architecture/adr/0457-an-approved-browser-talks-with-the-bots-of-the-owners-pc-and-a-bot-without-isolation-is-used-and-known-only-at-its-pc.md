@@ -769,3 +769,11 @@ Each of these is seen to fail with its rule taken out.
   Android's Keystore,
   <https://developer.android.com/privacy-and-security/keystore>, and
   [iOS's items that need a passcode](https://developer.apple.com/documentation/security/ksecattraccessiblewhenpasscodesetthisdeviceonly)
+
+## Errata
+
+- 2026-12-28 — Decision 21 says that what was said while a bot's
+  isolation was off stays on the PC, and the host keeps more there than
+  that: once isolation is back on, what was said before it was turned off
+  stays on the PC too (`TestSpans_WhatWasSaidWhileHiddenStaysHere`),
+  which stays so, since it gives the other devices less and never more.

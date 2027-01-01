@@ -142,8 +142,9 @@ type sandboxSpec struct {
 	// trust names the file of trusted roots in its egress proxy's folder to its tools, where it
 	// reaches the PC's egress gateway (trustBundleName).
 	trust bool
-	// unsandboxed is developer mode: no namespace but the user's, the mounts' and the network's, and
-	// folders are its files whole, the system paths not laid out beneath them.
+	// unsandboxed is a run whose Bot's isolation is off: no namespace but the user's, the mounts' and,
+	// for a helper of a version before, the network's, and folders are its files whole, the system paths
+	// not laid out beneath them.
 	unsandboxed bool
 	// hostNetwork has the sandbox share the PC's network, loopback among it: the run of a Bot whose
 	// isolation is off.
@@ -236,7 +237,11 @@ func (b bubblewrap) parts(s sandboxSpec) (outer, inner, stage []string) {
 	for _, k := range slices.Sorted(maps.Keys(env)) {
 		inner = append(inner, "--setenv", k, env[k])
 	}
-	if !s.unsandboxed {
+	// After the workspace's own, so that no spec says it of a run whose processes are the computer's.
+	if s.unsandboxed {
+		inner = append(inner, "--unsetenv", ownProcessesVariable)
+	} else {
+		inner = append(inner, "--setenv", ownProcessesVariable, "1")
 		inner = append(inner, systemMounts()...)
 		inner = append(inner, "--dev", "/dev", "--proc", "/proc")
 		inner = append(inner, hiddenKeys()...)
@@ -281,6 +286,10 @@ func (b bubblewrap) parts(s sandboxSpec) (outer, inner, stage []string) {
 
 	return outer, inner, stage
 }
+
+// ownProcessesVariable tells an adapter that the processes it sees are the sandbox's alone and end with
+// it. The adapters spell it for themselves.
+const ownProcessesVariable = "GARAM_BOT_OWN_PROCESSES"
 
 // agentSocket is where a workspace's adapter serves interface 2, under the workspace's own /run: a
 // socket its account alone opens, where the network's port would be open to whatever shares it.

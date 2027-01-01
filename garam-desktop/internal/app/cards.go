@@ -2,20 +2,22 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
+	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
-	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"github.com/garamsh/garam/lib/card"
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -28,7 +30,7 @@ type cardWorld struct {
 	contacts     bottool.Contacts
 	connectors   connectors.Service
 	held         *bottool.HeldTasks
-	tasks        *document.TaskService
+	tasks        bottool.PersonalTasks
 	skills       skillOffers
 	// organization answers the name of the organization bot is
 	// registered with.
@@ -63,6 +65,41 @@ func (w cardWorld) Connector(ctx context.Context, id string) (string, bool, erro
 		}
 	}
 	return "", false, nil
+}
+
+// Server implements cardask.World.
+func (w cardWorld) Server(ctx context.Context, id string) (cardask.Place, bool, error) {
+	all, err := w.connectors.List(ctx)
+	if err != nil {
+		return cardask.Place{}, false, err
+	}
+	for _, c := range all {
+		if c.ID == id {
+			return cardask.Place{Server: c.ServerURL, Connected: c.Connected}, true, nil
+		}
+	}
+	return cardask.Place{}, false, nil
+}
+
+// Call implements cardask.World.
+func (w cardWorld) Call(
+	ctx context.Context, id string, at cardask.Place, tool string, arguments json.RawMessage,
+) cardask.Outcome {
+	answer, err := w.connectors.Call(ctx, id, connectors.Call{
+		Tool: tool, Arguments: arguments,
+		Shown: &connectors.Shown{ServerURL: at.Server, Connected: at.Connected},
+	})
+	switch {
+	case errors.Is(err, connectors.ErrNotSent):
+		return cardask.Outcome{NotSent: true, Text: err.Error()}
+	case err != nil:
+		return cardask.Outcome{Text: err.Error()}
+	}
+	text := answer.Text
+	if text == "" {
+		text = string(answer.Structured)
+	}
+	return cardask.Outcome{Done: !answer.Failed, Failed: answer.Failed, Text: text}
 }
 
 // Skill implements cardask.World.
@@ -109,6 +146,7 @@ func (w cardWorld) heldTask(ctx context.Context, id string) (cardask.Held, bool,
 			out.Parent = title
 		}
 	}
+	out.Links = w.held.LinkTitles(ctx, t)
 	if q := t.Question; q != nil {
 		out.Question = q.Text
 		for _, b := range q.Buttons {
@@ -236,48 +274,31 @@ func ended(err error) error {
 }
 
 // Asking implements cardask.World.
-func (w cardWorld) Asking(ctx context.Context, page, question string) (bool, error) {
-	if w.tasks == nil {
+func (w cardWorld) Asking(ctx context.Context, id, question string) (bool, error) {
+	if w.tasks.Store == nil {
 		return false, nil
 	}
-	all, err := w.tasks.Questions(ctx, participant.OwnerID, page)
+	all, err := w.tasks.Questions(ctx, participant.OwnerID, id)
 	if errorx.IsKind(err, errorx.KindNotFound) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	return slices.ContainsFunc(all, func(q document.TaskQuestion) bool {
-		return q.ID == question && q.Answer == nil && q.WithdrawnAt == nil
+	return slices.ContainsFunc(all, func(q tasktool.Question) bool {
+		return q.ID == question && q.Answer == nil && !q.Withdrawn
 	}), nil
 }
 
 // Answer implements cardask.World.
-func (w cardWorld) Answer(ctx context.Context, page, question, pick, words string) error {
-	if w.tasks == nil {
+func (w cardWorld) Answer(ctx context.Context, id, question, pick, words string) error {
+	if w.tasks.Store == nil {
 		return card.ErrChanged
 	}
-	d := document.TaskAnswerDraft{Words: words}
-	if words == "" {
-		all, err := w.tasks.Questions(ctx, participant.OwnerID, page)
-		if err != nil {
-			return err
-		}
-		for _, q := range all {
-			if q.ID != question {
-				continue
-			}
-			for i, b := range q.Buttons {
-				if b.Label == pick {
-					d.Button = &i
-				}
-			}
-		}
-		if d.Button == nil {
-			return card.ErrChanged
-		}
+	err := w.tasks.Reply(ctx, id, question, pick, words)
+	if errors.Is(err, personaltask.ErrUnknownQuestion) {
+		return card.ErrChanged
 	}
-	_, err := w.tasks.Answer(ctx, participant.OwnerID, page, question, d)
 	return err
 }
 
@@ -408,6 +429,22 @@ type lateWakes struct{ messages message.Service }
 
 // lateCards is the cards, which are made after the participants.
 type lateCards struct{ service *cardask.Service }
+
+// untold is what bot has yet to be told of its calls.
+func (l *lateCards) untold(ctx context.Context, bot, body string) (message.Untold, error) {
+	if l.service == nil {
+		return message.Untold{}, nil
+	}
+	return l.service.Untold(ctx, bot, body)
+}
+
+// stopped ends the calls that the stopped turn left waiting.
+func (l *lateCards) stopped(ctx context.Context, task string) error {
+	if l.service == nil {
+		return nil
+	}
+	return l.service.Stopped(ctx, task)
+}
 
 // Retire implements participant.Service.
 func (p cardedParticipants) Retire(ctx context.Context, id string) error {

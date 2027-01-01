@@ -1,6 +1,7 @@
 package hostworkspace
 
 import (
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -187,10 +188,14 @@ func TestReadyWork_IsABotsAloneAndTrustsNoRunWithoutASandbox(t *testing.T) {
 
 	m = newMadeReady(t)
 	m.ready()
-	m.p.cfg.Unsandboxed = true
-	require.NoError(t, m.p.readyWork("work", m.spec, m.l))
+	sandboxed := m.spec
+	m.p.cfg.Unisolates = func(string) bool { return true }
+	open := sandboxed
+	open.Labels = map[string]string{LabelUnisolated: "true"}
+	maps.Copy(open.Labels, sandboxed.Labels)
+	require.NoError(t, m.p.readyWork("work", open, m.l))
 	m.git("config", "core.fsmonitor", "touch "+m.ran)
-	m.p.cfg.Unsandboxed = false
+	m.spec = sandboxed
 
 	m.ready()
 

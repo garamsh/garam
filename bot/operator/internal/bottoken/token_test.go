@@ -67,6 +67,7 @@ func TestServe_NamesTheBotByTheGRNGaramDrewForIt(t *testing.T) {
 	require.Equal(t, http.StatusOK, answered.status, answered.body)
 	exchanges := s.mint.read()
 	require.NotEmpty(t, exchanges)
+	assert.Empty(t, exchanges[len(exchanges)-1].run, "the process's own token is of no run")
 	assert.Equal(t, "grn:acme/iam/bot/drawn-7", exchanges[len(exchanges)-1].bot,
 		"the principal is the bot's GRN, not the declaration's id")
 }

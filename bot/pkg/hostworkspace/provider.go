@@ -190,9 +190,15 @@ type Provider struct {
 	// login's place, by harness and account. A lock of starts is taken before one of accounts, and
 	// both before mu.
 	starts, accounts locks
+	// copies is held, by a workspace's name, while a repository is copied
+	// into its folder and while that folder is removed.
+	copies locks
 	// renewalWait is the constant of its name, but for a test's.
 	renewalWait time.Duration
 	renewals    renewals
+	// maxBundle and minFree are the constants of their names, but for a
+	// test's.
+	maxBundle, minFree int64
 }
 
 // locks are locks by a key, each made when it is first asked for.

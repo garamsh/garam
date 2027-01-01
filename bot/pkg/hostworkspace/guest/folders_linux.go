@@ -27,6 +27,10 @@ func folders(name string, in io.Reader, out io.Writer) error {
 		return reply(name, in, out, records)
 	case "copy-records":
 		return reply(name, in, out, copyRecords)
+	case "bundle":
+		return reply(name, in, out, bundle)
+	case "clone":
+		return reply(name, in, out, clone)
 	default:
 		return fmt.Errorf("unknown folder command %q", name)
 	}

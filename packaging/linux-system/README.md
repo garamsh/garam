@@ -123,7 +123,11 @@ The first released app fixes these.
   refused, and the system it has is kept. A member it does not know is passed over.
 - **Which list.** A `number` below the highest taken is refused, and so is one more than a day ahead of the
   PC's clock. The highest number is kept with the fingerprint of the packages key's primary key: an app
-  that holds another primary key starts from none, and a new subkey changes nothing.
+  that holds another primary key starts from none, and a new subkey changes nothing. It is written before
+  the list is kept. Where it cannot be read the kept list's number counts, and where neither can, no list
+  is taken.
+- **Which files.** The kernel and the initial RAM disk start from copies that were made as their hashes were
+  checked and that have no path. The app keeps the system it has and the one before, and removes older ones.
 - **Which system.** An app older than `oldestApp` takes no system from the list.
 - **Sizes.** The app sets a largest size for `list.json`, for each file and for each unpacked file, and
   stops reading a file at its listed size.

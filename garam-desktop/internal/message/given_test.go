@@ -186,6 +186,35 @@ func TestDeliver_TheOwnersWordsGoBeforeGivenWorkThatIsNotLate(t *testing.T) {
 	}
 }
 
+// TestDeliver_WhatBeganByItselfWaitsForWorkAboutToStart holds that given
+// work is not kept from a bot that always has something of its own, nor
+// late work from one whose owner writes on.
+func TestDeliver_WhatBeganByItselfWaitsForWorkAboutToStart(t *testing.T) {
+	for name, c := range map[string]struct{ byItself, late, waits bool }{
+		"what began by itself":       {byItself: true, waits: true},
+		"the owner's words":          {},
+		"the owner's words, if late": {late: true, waits: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t)
+			h.workWaits, h.workLate = true, c.late
+			m, err := h.Send(t.Context(), message.Draft{
+				Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "go", Own: true, ByItself: c.byItself,
+			})
+			require.NoError(t, err)
+
+			h.deliver(t)
+			_, began := h.given(m.ID)
+			assert.Equal(t, !c.waits, began)
+
+			h.workWaits = false
+			h.deliver(t)
+			_, began = h.given(m.ID)
+			assert.True(t, began, "nothing waits any more")
+		})
+	}
+}
+
 // TestDeliver_GivenWorkIsStoppedAfterAnHour holds the longest one turn of
 // it goes on, which the owner's turn has not.
 func TestDeliver_GivenWorkIsStoppedAfterAnHour(t *testing.T) {

@@ -89,3 +89,19 @@ func TestFollowing_OfAChatGivenHereDoesNotConfirmTheScreen(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, next.Here)
 }
+
+// A task the bot begins at what its owner did is not one they wrote in
+// the chat, so it does not confirm the screen.
+func TestDeliver_AWakeByTheOwnersActDoesNotConfirmTheScreen(t *testing.T) {
+	h := newHub(t)
+	require.NoError(t, h.OwnerActed(t.Context(), "mira", "p1", "act1", false))
+
+	h.deliver(t)
+	h.deliver(t)
+
+	wakes := h.wakes(t, "mira")
+	require.Len(t, wakes, 1)
+	got, given := h.given(wakes[0].ID)
+	require.True(t, given)
+	assert.False(t, got.ScreenConfirmed)
+}

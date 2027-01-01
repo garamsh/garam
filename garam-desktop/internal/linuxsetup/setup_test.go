@@ -35,9 +35,13 @@ type pc struct {
 	// started and never there.
 	there, answers, silent bool
 	// ending is a holder that was told to end and is there still.
-	ending              bool
-	why                 holder.Why
-	stops, left         error
+	ending      bool
+	why         holder.Why
+	stops, left error
+	// starts is what a start ends with, and gone a holder that is off
+	// though its end failed.
+	starts              error
+	gone                bool
 	registered, blocked bool
 	key                 bool
 	// unreached is a daemon of the bots that does not answer, and
@@ -85,6 +89,9 @@ func (p *pc) Start(context.Context) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.did("start")
+	if p.starts != nil {
+		return p.starts
+	}
 	p.there, p.why = !p.silent, holder.WhyNone
 	return nil
 }
@@ -93,7 +100,7 @@ func (p *pc) Stop(context.Context) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.did("stop")
-	if p.stops == nil {
+	if p.stops == nil || p.gone {
 		p.there = false
 	}
 	return p.stops

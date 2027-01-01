@@ -32,6 +32,7 @@ var writersInto = map[string]string{
 	"internal/document/page/lock.go OpenFile":                                 "opens a lock, which stays empty",
 	"internal/bridge/off.go OpenFile":                                         "opens a lock in the bridge's folder, which the launcher does not copy",
 	"internal/holder/log.go OpenFile":                                         "goes on with the holder's log, which the launcher does not copy",
+	"internal/holder/disk.go OpenFile":                                        "lengthens a disk of garam's Linux, on a Mac, which has no launcher",
 	"internal/holder/program.go WriteFile":                                    "makes a mark, which stays empty",
 	"internal/document/disk/adopt.go WriteFile":                               "makes a mark, which stays empty",
 	"internal/app/personal_bot.go WriteFile":                                  "writes a file beside the one it then replaces",

@@ -1,11 +1,14 @@
 package holder
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/garamsh/garam/garam-desktop/internal/bridge"
 )
 
 // LoginsSize is the size of the disk of the logins, which holds some files
@@ -47,6 +50,47 @@ func MakeWork(path string, size int64) error { return makeDisk(path, size, nil) 
 // none. A backup leaves it out: a login put back from one is refused by its
 // provider and stops every bot of the account.
 func MakeLogins(path string) error { return makeDisk(path, LoginsSize, noBackup) }
+
+// GrowWork makes the disk of the work at work size bytes, which is to
+// be larger than it is, and keeps what it holds. The Linux grows its
+// file system as it next starts. It is bridge.ErrRuns while a holder is
+// there.
+func GrowWork(ctx context.Context, folder bridge.Folder, work string, size int64) (err error) {
+	release, err := folder.Alone(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, release()) }()
+	p := &Program{Holder: &Holder{Folder: folder, Work: work}}
+	return p.changes(ctx, func() error { return growDisk(work, size) })
+}
+
+// growDisk lengthens the disk at path to size bytes, in one step, so
+// that one whose growing was cut off is whole at either size.
+func growDisk(path string, size int64) (err error) {
+	// The Linux knows a disk it is still to make by its last block,
+	// which would no longer be the last.
+	making, err := unformatted(path)
+	if err != nil {
+		return fmt.Errorf("grow a disk of garam's Linux: %w", err)
+	}
+	if making {
+		return errors.New("grow a disk of garam's Linux: the Linux has not made its file system yet")
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY, 0) //nolint:gosec // a disk of garam's Linux
+	if err != nil {
+		return fmt.Errorf("grow a disk of garam's Linux: %w", err)
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	info, err := f.Stat()
+	if err != nil {
+		return fmt.Errorf("grow a disk of garam's Linux: %w", err)
+	}
+	if size <= info.Size() || size%block != 0 {
+		return fmt.Errorf("grow a disk of garam's Linux: %d bytes are not more whole blocks than %d", size, info.Size())
+	}
+	return errors.Join(f.Truncate(size), f.Sync())
+}
 
 // makeDisk has a disk at path that is whole once it is there, and leaves one
 // that is there as it is, whatever it holds.

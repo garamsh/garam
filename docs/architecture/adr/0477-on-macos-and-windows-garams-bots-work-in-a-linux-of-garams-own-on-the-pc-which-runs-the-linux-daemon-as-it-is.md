@@ -1,7 +1,10 @@
 # ADR 0477: On macOS and Windows garam's bots work in a Linux of garam's own on the PC, which runs the Linux daemon as it is
 
-> Status: accepted, not built; the part of decision 5 that has the
-> engines fetched by the daemon as on Linux superseded, on macOS, by
+> Status: accepted, not built; decisions 5, 6 and 9 superseded in part,
+> on macOS, by
+> [ADR-0501](./0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md);
+> the part of decision 5 that has the engines fetched by the daemon as on
+> Linux superseded, on macOS, by
 > [ADR-0502](./0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md)
 > Date: 2026-12-28
 

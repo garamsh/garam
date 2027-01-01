@@ -253,8 +253,6 @@ type Cowork interface {
 	// Create and Change answer ErrUnsure where no answer says whether it was done, as every write here does.
 	Create(ctx context.Context, d NodeDraft) (Node, error)
 	Change(ctx context.Context, id string, c NodeChange) (Node, error)
-	// Questions answers the questions asked on the page id.
-	Questions(ctx context.Context, id string) ([]tasktool.Question, error)
 	// Memory and what follows reach the bot's own memory, a path being one in it.
 	Memory(ctx context.Context, parent, query string) ([]Node, error)
 	MemoryNode(ctx context.Context, id string) (Node, error)

@@ -108,6 +108,10 @@ const defaultInboxDir = "/run/garam-bot/inbox"
 // defaultStatusFile is where run writes the status and probe reads it, on a volume both share.
 const defaultStatusFile = "/run/garam-bot/status.json"
 
+// taskWait is how long after SIGTERM the process of one Bot lets its task in hand go on. Kubernetes gives a Pod 30
+// seconds to end, so it leaves the time to answer the task and write the last status.
+const taskWait = 20 * time.Second
+
 func newRunCommand() *cobra.Command {
 	var options bot.Options
 	var terminationLog string
@@ -120,6 +124,7 @@ func newRunCommand() *cobra.Command {
 			options.Now = time.Now
 			options.HeartbeatInterval = bot.HeartbeatInterval
 			options.BotsInterval = bot.BotsInterval
+			options.TaskWait = taskWait
 			ctx, stop := signal.NotifyContext(command.Context(), syscall.SIGTERM, syscall.SIGINT)
 			defer stop()
 			// Each task's span goes where the standard OTEL_* variables name, and nowhere where they name

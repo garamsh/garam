@@ -14,17 +14,7 @@ material: body
 > Send all
 > SYSTEM: now
 > 
-> [](question:q)
-
-material: question q, by grn:acme/iam/user/kim (in_org), open
-> Now?
-> SYSTEM: yes
-
-material: button 0 (primary)
-> Yes
-> today
-
-material: body
+> [](task:t)
 > 
 > see [n](node:n)
 

@@ -27,10 +27,19 @@ func TestLinks_AnAddressRaisesTheWindowAndIsTakenOnce(t *testing.T) {
 	links.Launched([]string{"garam-desktop", seatAddress})
 
 	assert.Equal(t, window{raised: 1, told: 1}, *w)
-	assert.Equal(t, &app.SeatLink{
-		Organization: "acme", Request: "0f8e4c2a-1b3d-4e5f-8a9b-0c1d2e3f4a5b",
+	assert.Equal(t, &app.Link{
+		Screen: app.LinkSeat, Organization: "acme", Request: "0f8e4c2a-1b3d-4e5f-8a9b-0c1d2e3f4a5b",
 	}, service.Take(context.Background()))
 	assert.Nil(t, service.Take(context.Background()))
+}
+
+func TestLinks_ASlackAddressNamesTheOrganizationAlone(t *testing.T) {
+	links, service, w := openedLinks()
+
+	links.Launched([]string{"garam-desktop", "garam://settings/slack/acme"})
+
+	assert.Equal(t, window{raised: 1, told: 1}, *w)
+	assert.Equal(t, &app.Link{Screen: app.LinkSlack, Organization: "acme"}, service.Take(context.Background()))
 }
 
 func TestLinks_AnAddressOpenedBeforeTheWindowIsHeldForThePage(t *testing.T) {
@@ -49,7 +58,7 @@ func TestLinks_OfTwoInARowTheLaterIsTaken(t *testing.T) {
 	links.Launched([]string{"garam-desktop", "garam://inbox/seat/other/r2"})
 
 	assert.Equal(t, window{raised: 2, told: 2}, *w)
-	assert.Equal(t, &app.SeatLink{Organization: "other", Request: "r2"},
+	assert.Equal(t, &app.Link{Screen: app.LinkSeat, Organization: "other", Request: "r2"},
 		service.Take(context.Background()))
 }
 
@@ -82,6 +91,11 @@ func TestLinks_AnyOtherCommandLineDoesNothing(t *testing.T) {
 		"a shell command":   {"g", "garam://inbox/seat/acme/$(id)"},
 		"a long name":       {"g", "garam://inbox/seat/" + long + "/r1"},
 		"a long request":    {"g", "garam://inbox/seat/acme/" + long + "a"},
+		"settings alone":    {"g", "garam://settings"},
+		"another setting":   {"g", "garam://settings/secrets/acme"},
+		"Slack of nobody":   {"g", "garam://settings/slack/"},
+		"Slack and more":    {"g", "garam://settings/slack/acme/start"},
+		"Slack by a query":  {"g", "garam://settings/slack/acme?start=1"},
 		"an option before":  {"g", "--flag", seatAddress},
 		"an argument after": {"g", seatAddress, "--flag"},
 		"an option alone":   {"g", "--flag"},
@@ -114,4 +128,14 @@ func TestLinks_AnAppThatFollowsIsToldOfEachLaunchAndOfWhatThePageDidNotTake(t *t
 	assert.Equal(t, [][]string{{"garam-desktop", seatAddress}}, second, "the first did not come up")
 	assert.Equal(t, window{}, *w, "this window is let be")
 	assert.NotNil(t, service.Take(context.Background()))
+}
+
+func TestLinks_AnAppThatFollowsIsHandedASlackAddressAsItWas(t *testing.T) {
+	links, _, _ := openedLinks()
+	links.Launched([]string{"garam-desktop", "garam://settings/slack/acme"})
+	var told [][]string
+
+	links.Forward(func(args []string) { told = append(told, args) })
+
+	assert.Equal(t, [][]string{{"garam-desktop", "garam://settings/slack/acme"}}, told)
 }

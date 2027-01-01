@@ -9,6 +9,7 @@ import {
   MaterialService,
   MessageService,
   OrgKeyService,
+  SlackLinkService,
   ParticipantService,
   SecretService,
   SettingsService,
@@ -465,11 +466,16 @@ export const hubCore = {
   // registers its keys on its own cluster, and garam knows only their
   // names (ADR-0324).
   orgKeys: async () => (await OrgKeyService.List()) ?? [],
+  // The person's own Slack account in org's workspace, and the end of
+  // its link. A link begins in the browser alone (ADR-0485).
+  slackLink: async (org: string) => await SlackLinkService.Read(org),
+  endSlackLink: async (org: string) => await SlackLinkService.End(org),
   // The groups, ordered by id.
   groups: async () => (await ParticipantService.Groups()) ?? [],
   createGroup: async (group: NewGroup) =>
     await ParticipantService.CreateGroup(group),
   // Asks garam.sh whether a release newer than this app exists.
+  runningVersion: async () => await UpdateService.Running(),
   checkUpdate: async () => await UpdateService.CheckUpdate(),
   // Downloads and checks that release, for as long as it takes.
   prepareUpdate: async () => await UpdateService.PrepareUpdate(),

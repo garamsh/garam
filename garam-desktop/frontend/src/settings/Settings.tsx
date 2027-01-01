@@ -23,6 +23,7 @@ import { Automations } from "../bots/Automations";
 import { AiAccounts } from "../auth/AiAccounts";
 import { type ConsoleScreen, isConsoleScreen } from "./consoleScreens";
 import { Connectors } from "./Connectors";
+import { SlackLinks } from "./SlackLinks";
 import { Groups } from "../orgs/Groups";
 import { HubSettings } from "./HubSettings";
 import { JoinOrg } from "../orgs/JoinOrg";
@@ -290,7 +291,11 @@ function Page({
     case "connectors":
       return (
         <SettingsPage title={t(SECTION_WORDS.connectors)}>
-          <Connectors core={core} />
+          <Connectors core={core}>
+            {account.signedIn !== false && account.person && (
+              <SlackLinks core={core} person={account.person} />
+            )}
+          </Connectors>
           <Secrets core={core} />
         </SettingsPage>
       );

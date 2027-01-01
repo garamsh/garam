@@ -12,7 +12,7 @@ import (
 )
 
 // A place that fetches engines takes no Bot's isolation off, and a Bot turned off before does not work and
-// says why (garam ADR-0502).
+// says why (garam ADR-0503).
 func TestIsolationRefused_ABotTurnedOffBeforeDoesNotWorkAndSaysWhy(t *testing.T) {
 	s, place, provider, kept := turnedOff(t)
 	kept.opts.IsolationRefused = true

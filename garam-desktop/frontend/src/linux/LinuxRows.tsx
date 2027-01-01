@@ -9,6 +9,7 @@ import type { LinuxPort, Status } from "../core/linux";
 import { useFormat, useT } from "../i18n";
 import { usePolled } from "../lib/usePolled";
 import { Bar } from "./Bar";
+import { SizeRow } from "./SizeRow";
 import { press, useStatus } from "./useLinux";
 import { roomOf, sizeOf, useWhy } from "./words";
 
@@ -20,6 +21,7 @@ export function LinuxRows({ port }: { port: LinuxPort }) {
   return (
     <>
       <SpaceRow port={port} status={status} asked={refresh} />
+      {status.state !== "notReady" && <SizeRow port={port} />}
       {(status.state === "ready" || status.state === "full") && (
         <KeepRow port={port} />
       )}

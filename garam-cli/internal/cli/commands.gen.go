@@ -2213,10 +2213,18 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "startBotWorkspace", Method: "POST", Path: "/v1/orgs/{org}/bots/{bot}/start",
-		Words: []string{"bots"}, Verb: "start", Short: "Ask that a bot's workspace its place stopped on its own run again. Requires `iam:bot.place` on the bot's instance.",
+		Words: []string{"bots"}, Verb: "start", Short: "Ask that a bot someone stopped, or whose workspace its place stopped on its own, run again. Requires `iam:bot.place` on the bot's instance.",
 		Args: []string{"bot"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewStartBotWorkspaceRequest(server, path[0], path[1])
+		},
+	},
+	{
+		ID: "stopBotWorkspace", Method: "POST", Path: "/v1/orgs/{org}/bots/{bot}/stop",
+		Words: []string{"bots"}, Verb: "stop", Short: "Stop a bot and its workspace at its place, keeping its files, until someone starts it. Requires `iam:bot.place` on the bot's instance.",
+		Args: []string{"bot"}, FromOrg: true,
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewStopBotWorkspaceRequest(server, path[0], path[1])
 		},
 	},
 	{

@@ -487,6 +487,11 @@ the app's download alike (`lib/versions`):
 
 ## What is downloaded and what is checked
 
+A release also publishes the image of garam's programs for the Linux
+of a Mac and its signed list, which this page's updates do not read;
+[desktop-app.md](./desktop-app.md) §Packaging owns them
+([ADR-0501](./adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)).
+
 A release tag publishes, beside the packages and under the same
 immutable `garam/<version>/` path, one archive of the version's files
 and `update.json` with a detached signature by the packages key,

@@ -28,6 +28,12 @@ on:
       - packaging/apparmor/garam-bot-daemon-bwrap.conf
       - packaging/packages-key.asc
       - bot/packaging/**
+      - garam-desktop/cmd/garam-linux-bridge/**
+      - garam-desktop/cmd/linux-programs-check/**
+      - garam-desktop/internal/bridge/**
+      - garam-desktop/go.mod
+      - garam-desktop/go.sum
+      - lib/versions/**
       - bot/internal/engines/engines.json
       - bot/internal/engines/system_test.go
   push:
@@ -39,6 +45,12 @@ on:
       - packaging/apparmor/garam-bot-daemon-bwrap.conf
       - packaging/packages-key.asc
       - bot/packaging/**
+      - garam-desktop/cmd/garam-linux-bridge/**
+      - garam-desktop/cmd/linux-programs-check/**
+      - garam-desktop/internal/bridge/**
+      - garam-desktop/go.mod
+      - garam-desktop/go.sum
+      - lib/versions/**
       - bot/internal/engines/engines.json
       - bot/internal/engines/system_test.go
   schedule:

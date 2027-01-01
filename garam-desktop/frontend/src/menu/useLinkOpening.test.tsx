@@ -5,6 +5,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import { LinkScreen } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { useLinkOpening } from "./useLinkOpening";
@@ -15,7 +16,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const link = { organization: "acme", request: "r1" };
+const link = {
+  screen: LinkScreen.LinkSeat,
+  organization: "acme",
+  request: "r1",
+};
 const pass = () => act(() => vi.advanceTimersByTimeAsync(1000));
 
 function Screen(props: {

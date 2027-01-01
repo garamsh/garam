@@ -136,6 +136,9 @@ func (s *service) acquire(w http.ResponseWriter, r *http.Request, c caller) erro
 	if err != nil {
 		return err
 	}
+	if c.declared.Paused {
+		return s.answerPaused(w, r, c, t)
+	}
 	image, ok := s.cfg.Images[c.declared.Harness]
 	if !ok {
 		return fmt.Errorf("%w: the connector has no image for the harness %q", errUnsupported, c.declared.Harness)

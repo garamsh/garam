@@ -14,7 +14,9 @@
 #     imported into a keyring in a private folder and never printed.
 #     Where <dir> holds the packages too, it writes and signs
 #     packages.json, which lists them for root's helper. No package can
-#     hold its own hash, so that is a file of its own.
+#     hold its own hash, so that is a file of its own. Where <dir> holds
+#     the linux-programs.json of the programs of garam's Linux
+#     (ADR-0501), it signs that too.
 #   update-bundle.sh check <dir> [<version>]
 #     reads <dir> as an app does, with the public key alone: each
 #     signature, the archive's hash and every file in it, and that it is
@@ -91,6 +93,7 @@ sign_bundle() {
 	cp "$dir/update.json" "$made/"
 	node "$here/update-manifest.mjs" packages "$dir/update.json" "$dir" >"$made/packages.json" || die 'nothing signed'
 	test -s "$made/packages.json" || rm "$made/packages.json"
+	test ! -e "$dir/linux-programs.json" || cp "$dir/linux-programs.json" "$made/"
 	for file in "$made"/*.json; do
 		gpg --batch --quiet --yes --detach-sign "$@" --output "$file.sig" "$file" || die 'nothing signed'
 	done
@@ -118,6 +121,22 @@ signed() {
 		die "$2 is signed by a subkey that expired or was revoked"
 }
 
+# programs_of <dir> <folder of what was signed> holds an image of the programs
+# of garam's Linux to its signed list: neither is published without the other.
+# What the list says beside the file is held by the app's own code
+# (garam-desktop/cmd/linux-programs-check), which the release runs.
+programs_of() {
+	set -- "$1" "$2" "$1"/*-programs.img
+	if test ! -e "$3" && test ! -e "$2/linux-programs.json"; then
+		return
+	fi
+	test $# = 3 && test -e "$3" || die "it holds no one image of the programs"
+	signed "$2" linux-programs.json
+	cmp -s "$2/linux-programs.json" "$1/linux-programs.json" || die 'linux-programs.json is another'
+	grep -qF "\"name\":\"${3##*/}\",\"size\":$(wc -c <"$3" | tr -d ' '),\"sha256\":\"$(sha256sum "$3" | cut -d ' ' -f 1)\"" \
+		"$2/linux-programs.json" || die "linux-programs.json does not list ${3##*/}"
+}
+
 # check_bundle <dir> <folder of what was signed> [<version>]
 check_bundle() {
 	test -r "$public" || die "the public key file $public is not readable"
@@ -131,6 +150,7 @@ check_bundle() {
 		node "$here/update-manifest.mjs" check-packages "$2/packages.json" "$1/update.json" "$1" ||
 			die 'packages.json does not list these packages'
 	fi
+	programs_of "$1" "$2"
 	# Nothing is read of the archive before its hash holds.
 	archive=$(node "$here/update-manifest.mjs" archive "$1/update.json" "$1") || die 'the archive is not the one update.json names'
 	# gzip fails on data after its end, and tar reads none after its own.

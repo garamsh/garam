@@ -231,6 +231,15 @@ func NewUpdateService(current string, sources UpdateSources, client *http.Client
 	return s
 }
 
+// Running is the version of this app, empty for a development build. It
+// asks nothing of anyone.
+func (s *UpdateService) Running() string {
+	if _, ok := parseVersion(s.current); !ok {
+		return ""
+	}
+	return s.current
+}
+
 // CheckUpdate reads garam.sh's release list and answers whether a newer
 // release of the garam package exists. A development build, whose
 // version is not a release's, is told nothing.

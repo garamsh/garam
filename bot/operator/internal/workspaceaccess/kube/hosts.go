@@ -83,6 +83,7 @@ func (h Hosts) Hosts(ctx context.Context, namespace string) ([]workspaceaccess.H
 func hostOf(bot *botv1.Bot, pod *corev1.Pod) workspaceaccess.Host {
 	host := workspaceaccess.Host{
 		Bot: workspaceaccess.Bot{Namespace: bot.Namespace, Name: bot.Name}, UID: string(bot.UID), Generation: bot.Generation,
+		Paused: bot.Spec.Paused(),
 	}
 	if held := apimeta.FindStatusCondition(bot.Status.Conditions, botv1.ConditionAvailable); held != nil {
 		host.Held = held.Reason

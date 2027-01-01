@@ -11,6 +11,7 @@ it.each([
   [AvailabilityStatus.StatusFalse, "WaitingForWorkspace", "starting"],
   [AvailabilityStatus.StatusFalse, "DiskFull", "stopped"],
   [AvailabilityStatus.StatusFalse, "NotFromGaram", "stopped"],
+  [AvailabilityStatus.StatusFalse, "Paused", "stopped"],
   [AvailabilityStatus.StatusFalse, "BotInvalid", "setupFailed"],
   [AvailabilityStatus.StatusFalse, "EgressLimit", "notResponding"],
   [AvailabilityStatus.StatusUnknown, "PlaceUnreachable", "placeOffline"],

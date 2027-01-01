@@ -413,8 +413,7 @@ func main() {
 					return wails.Dialog.SaveFile().SetFilename(name).PromptForSingleSelection()
 				})),
 			app.Bound(pages),
-			app.Bound(app.NewCoworkTaskService(hub.Tasks, signedIn, app.WithErrands(hub.Errands, pc),
-				app.WithMoved(moving.Moved))),
+			app.Bound(app.NewErrandService(signedIn, app.WithErrands(hub.Errands, pc))),
 			app.Bound(app.NewWorkTaskService(worktask.Personal{
 				Store: cowork.TaskRecords(), People: ownName, Pages: bottool.PersonalCowork{Nodes: cowork},
 			}, signedIn, moving, app.WithWorkErrands(hub.Errands), app.WithOwnName(ownName))),
@@ -441,6 +440,7 @@ func main() {
 			app.Bound(app.NewSkillAdminService(account.SkillAdmin{Client: signedIn})),
 			app.Bound(app.NewOrgMailService(signedIn)),
 			app.Bound(app.NewOrgKeyService(signedIn)),
+			app.Bound(app.NewSlackLinkService(signedIn)),
 			app.Bound(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			app.Bound(app.NewShopService(signedIn)),
 			app.Bound(app.NewMakerService(signedIn)),

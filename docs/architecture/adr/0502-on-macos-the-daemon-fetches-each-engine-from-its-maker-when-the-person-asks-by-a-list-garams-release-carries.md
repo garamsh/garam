@@ -62,11 +62,6 @@ does not match the list garam-bot was built with.
    keys sign. No package manager and no install script runs, and Node is
    in Codex's folder alone, on no bot's `PATH`.
 
-8. **No bot's isolation is off where engines are fetched.** A bot with
-   no sandbox could rewrite the engines the others run, so such a daemon
-   refuses the choice, and a bot turned off before does not run and says
-   why.
-
 A Linux PC is unchanged: the daemon is given no folder of engines and
 fetches nothing.
 

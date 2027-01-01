@@ -48,6 +48,7 @@ const core = (
   prepare: () => Promise<PreparedUpdate> = async () => ready(),
 ) => ({
   ...stubCore(),
+  runningVersion: async () => "0.1.7",
   checkUpdate: vi.fn(answer),
   prepareUpdate: vi.fn(prepare),
   installUpdate: vi.fn(async (_version: string) => {}),
@@ -85,9 +86,7 @@ afterEach(cleanup);
 it("tells a newer version is out, opens garam.sh and says how to verify", async () => {
   const c = core(async () => update());
   render(withCheck(c, <Advanced core={c} />));
-  expect(
-    await screen.findByText("garam 0.1.1 is available. You have 0.1.0."),
-  ).toBeDefined();
+  expect(await screen.findByText("garam 0.1.1 is available.")).toBeDefined();
   expect(
     screen.getByText(/key fingerprint shown on the download page/),
   ).toBeDefined();
@@ -100,17 +99,16 @@ it("tells a newer version is out, opens garam.sh and says how to verify", async 
 it("says the app is current, and checks again on request", async () => {
   const c = core(async () => update({ available: false, latest: "0.1.0" }));
   render(withCheck(c, <Advanced core={c} />));
-  expect(
-    await screen.findByText("garam 0.1.0 is the newest version."),
-  ).toBeDefined();
+  expect(await screen.findByText("This is the newest version.")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Check now" }));
   await waitFor(() => expect(c.checkUpdate).toHaveBeenCalledTimes(2));
 });
 
 it("says a development build asks nothing", async () => {
-  const c = core(async () =>
-    update({ current: "", available: false, latest: "" }),
-  );
+  const c = {
+    ...core(async () => update({ current: "", available: false, latest: "" })),
+    runningVersion: async () => "",
+  };
   render(withCheck(c, <Advanced core={c} />));
   expect(await screen.findByText(/development build/)).toBeDefined();
 });
@@ -142,6 +140,21 @@ it("asks nothing once the check is turned off, and keeps it off", async () => {
   expect(calls).toBe(1);
 });
 
+it("shows the version that runs with the check turned off, and asks nothing for it", async () => {
+  localStorage.setItem("garam-desktop:check-updates", "false");
+  const c = core(async () => update());
+  render(withCheck(c, <Advanced core={c} />));
+  expect(await screen.findByText("Version 0.1.7")).toBeDefined();
+  expect(c.checkUpdate).not.toHaveBeenCalled();
+});
+
+it("keeps the version beside what a check found", async () => {
+  const c = core(async () => update());
+  render(withCheck(c, <Advanced core={c} />));
+  await screen.findByText("garam 0.1.1 is available.");
+  expect(screen.getByText("Version 0.1.7")).toBeDefined();
+});
+
 it("shows a notice for a new version and lets the person put it off", async () => {
   const c = core(async () => update());
   render(withCheck(c, <UpdateNotice core={c} />));
@@ -156,9 +169,7 @@ it("sends one request for the bar and Advanced together, and turning it off reac
   const c = core(async () => update());
   render(withCheck(c, <UpdateNotice core={c} />, <Advanced core={c} />));
   expect(await screen.findByText("New version 0.1.1")).toBeDefined();
-  expect(
-    screen.getByText("garam 0.1.1 is available. You have 0.1.0."),
-  ).toBeDefined();
+  expect(screen.getByText("garam 0.1.1 is available.")).toBeDefined();
   expect(c.checkUpdate).toHaveBeenCalledTimes(1);
   fireEvent.click(
     screen.getByRole("switch", { name: "Check garam.sh for a new version" }),
@@ -370,7 +381,7 @@ const failedHere =
 
 it("says that a version did not start, and tries it again at a press", async () => {
   // The person lets the app look for no update, which this is not.
-  localStorage.setItem("check-updates", "false");
+  localStorage.setItem("garam-desktop:check-updates", "false");
   const c = core(async () => update());
   c.wentBackFrom.mockResolvedValue("0.1.1");
   c.tryUpdateAgain.mockRejectedValueOnce(new Error("the disk is full"));
@@ -552,7 +563,7 @@ it.each(["darwin", "windows"])(
         {withCheck(c, <Advanced core={c} />)}
       </PlatformContext.Provider>,
     );
-    expect(await screen.findByText("Version 0.1.0")).toBeTruthy();
+    expect(await screen.findByText("Version 0.1.7")).toBeTruthy();
     expect(screen.queryByRole("switch", { name: /garam\.sh/ })).toBeNull();
     expect(screen.queryByText(/newest version/)).toBeNull();
   },
@@ -568,7 +579,7 @@ it("says nothing of the bots' service where bots work apart", async () => {
       {withCheck(c, <UpdateNotice core={c} />, <Advanced core={c} />)}
     </PlatformContext>,
   );
-  await screen.findAllByText("Version 0.1.0");
+  await screen.findAllByText("Version 0.1.7");
   await waitFor(() => expect(c.daemonWentBackFrom).toHaveBeenCalled());
   // The answer is on the screen's state by now.
   await act(async () => {});

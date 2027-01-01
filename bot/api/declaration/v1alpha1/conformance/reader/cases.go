@@ -29,6 +29,7 @@ func Cases() []Case {
 
 		{Requirement: "STA-1", Name: "Running is True while the bot's process runs, False otherwise, for the generation run", run: setsRunning, group: groupStatus},
 		{Requirement: "STA-2", Name: "an Available condition a writer sets is True with reason Available while the process runs, and False with a named reason otherwise, for the generation run", run: setsAvailableAsNamed, group: groupStatus},
+		{Requirement: "PAUSE-1", Name: "a Bot whose stop is not before its start is paused, and one started later is not", run: saysPaused, group: groupStatus},
 	}
 }
 
@@ -326,7 +327,7 @@ func setsRunning(t *testing.T, r Readers) {
 var availableFalseReasons = []string{
 	"Starting", "WaitingForWorkspace", "WaitingForGateway", "HarnessMismatch", "AdapterUnavailable",
 	"MessageSourceUnavailable", "NoWorkspace", "NoMessageSource", "Stopped", "BotInvalid", "Failed",
-	"Unresponsive", "NotReady", "EgressLimit", "Queued", "DiskFull", "NotFromGaram",
+	"Unresponsive", "NotReady", "EgressLimit", "Queued", "DiskFull", "NotFromGaram", v1alpha1.ReasonPaused,
 }
 
 // setsAvailableAsNamed holds a writer that sets Available to STA-2 (the condition is optional, so a
@@ -368,6 +369,49 @@ func setsAvailableAsNamed(t *testing.T, r Readers) {
 			t.Fatalf("STA-2: Available is False with reason Stopped while the process runs")
 		case c.Status != metav1.ConditionTrue && c.Status != metav1.ConditionFalse:
 			t.Fatalf("STA-2: Available is %s, True or False only", c.Status)
+		}
+	}
+}
+
+// saysPaused holds a writer to the reason of a Bot someone had stop: Paused in both conditions while the Bot's stop
+// is not before its start, and in neither otherwise. A Bot written again with both words kept stays as it was.
+func saysPaused(t *testing.T, r Readers) {
+	at := func(second int) *metav1.Time {
+		return &metav1.Time{Time: epoch.Add(time.Duration(second) * time.Second)}
+	}
+	for i, step := range []struct {
+		name          string
+		stop, start   *metav1.Time
+		role          string
+		running, want bool
+	}{
+		{name: "with no word"},
+		{name: "stopped", stop: at(10), want: true},
+		{name: "stopped while its process still ends", stop: at(10), running: true, want: true},
+		{name: "stopped and then declared again by a writer that keeps the word", stop: at(10), role: "Editor", want: true},
+		{name: "started in the second it was stopped", stop: at(10), start: at(10), want: true},
+		{name: "started later", stop: at(10), start: at(11)},
+		{name: "running after the later start", stop: at(10), start: at(11), running: true},
+		{name: "stopped again", stop: at(12), start: at(11), want: true},
+	} {
+		bot := botOf("mira", 0, specOf(nil))
+		bot.Generation, bot.Spec.WorkspaceStop, bot.Spec.WorkspaceStart = int64(i+1), step.stop, step.start
+		if step.role != "" {
+			bot.Spec.Persona.Role = step.role
+		}
+		status := r.Status.Status(context.Background(), bot, step.running)
+		for _, c := range status.Conditions {
+			switch c.Type {
+			case v1alpha1.ConditionAvailable:
+				if paused := c.Status == metav1.ConditionFalse && c.Reason == v1alpha1.ReasonPaused; paused != step.want {
+					t.Fatalf("PAUSE-1: of a Bot %s, Available is %s with reason %q, paused is %v", step.name, c.Status, c.Reason, step.want)
+				}
+			case v1alpha1.ConditionRunning:
+				paused := c.Status == metav1.ConditionFalse && c.Reason == v1alpha1.ReasonPaused
+				if over := step.want && !step.running; paused != over {
+					t.Fatalf("PAUSE-1: of a Bot %s, Running is %s with reason %q, paused with no process left is %v", step.name, c.Status, c.Reason, over)
+				}
+			}
 		}
 	}
 }

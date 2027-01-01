@@ -168,7 +168,9 @@ type Setup struct {
 	// changing says that the disks or the key are being changed, and
 	// nothing is set up meanwhile.
 	changing bool
-	reason   Reason
+	// growing says that the disk of the work is being made larger.
+	growing bool
+	reason  Reason
 	// more is what Status says of a set-up without room.
 	more int64
 	// removal says that RemoveAll runs, and removed how the last one that
@@ -446,7 +448,7 @@ func (s *Setup) Cancel() {
 func (s *Setup) Status(ctx context.Context) Status {
 	s.mu.Lock()
 	working, bringing, reason, more, notEnded := s.working != nil, s.bringing, s.reason, s.more, s.notEnded
-	removal, removed := s.removal, s.removed
+	removal, removed, growing := s.removal, s.removed, s.growing
 	s.mu.Unlock()
 	switch {
 	// One that could not even keep that it began, as on a full disk, is
@@ -461,6 +463,9 @@ func (s *Setup) Status(ctx context.Context) Status {
 			}
 		}
 		return status
+	case growing:
+		// The Linux is off for a moment.
+		return Status{State: Starting}
 	case notEnded:
 		return Status{State: Failed, Reason: NotEnded}
 	case bringing:

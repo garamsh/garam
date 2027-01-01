@@ -23,7 +23,7 @@ function slow() {
     onDaemonChanged: () => () => {},
     prepareChange: call,
     coworkSpace: () => space,
-    tasks: { inbox: call, create: call },
+    tasks: { cards: call, startBot: call },
   };
   return {
     core: countWrites(
@@ -42,7 +42,7 @@ test("a write is in hand until it is answered, wherever the screen sends it", as
   for (const write of [
     core.createBot,
     core.coworkSpace().postRoomMessage,
-    core.tasks.create,
+    core.tasks.startBot,
   ]) {
     void write();
     expect(handsFull()).toBe(true);
@@ -65,7 +65,7 @@ test("a read, the change itself and what listens are not in hand", () => {
   void core.participants();
   void core.coworkSpace().people();
   void core.coworkSpace().pages.get();
-  void core.tasks.inbox();
+  void core.tasks.cards();
   void core.prepareChange();
   expect(core.onDaemonChanged()).toBeTypeOf("function");
   expect(handsFull()).toBe(false);

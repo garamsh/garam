@@ -75,8 +75,6 @@ const comments = (list: CommentCalls["list"]): CommentCalls => ({
 
 const tasks: TaskCalls = {
   ...taskCalls,
-  pageTasks: async () => [],
-  drafts: async () => [],
   reply: async () => "",
   keepReply: async () => {},
   dropReply: async () => {},

@@ -2780,6 +2780,21 @@ func (e ErrandClosedWhy) Valid() bool {
 	}
 }
 
+// Defines values for ErrandKeepOutside.
+const (
+	ErrandKeepOutsideTrue ErrandKeepOutside = true
+)
+
+// Valid indicates whether the value is a known member of the ErrandKeepOutside enum.
+func (e ErrandKeepOutside) Valid() bool {
+	switch e {
+	case ErrandKeepOutsideTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ErrandRunEndWhy.
 const (
 	ErrandRunCutOff ErrandRunEndWhy = "cut_off"
@@ -11050,6 +11065,15 @@ type ErrandHandBack struct {
 	Why  string `json:"why"`
 }
 
+// ErrandKeep defines model for ErrandKeep.
+type ErrandKeep struct {
+	// Outside Outside words are in the run from now on. `true` alone is taken: the mark is never lowered.
+	Outside *ErrandKeepOutside `json:"outside,omitempty"`
+}
+
+// ErrandKeepOutside Outside words are in the run from now on. `true` alone is taken: the mark is never lowered.
+type ErrandKeepOutside bool
+
 // ErrandRestart defines model for ErrandRestart.
 type ErrandRestart struct {
 	// Run The number of the run that stopped, as `CoworkErrand.run` has it.
@@ -11085,6 +11109,9 @@ type ErrandRunEndWhy string
 type ErrandTake struct {
 	// Key The RFC 7638 thumbprint of the key the run's tokens are bound to, new for each run and kept in memory alone.
 	Key string `json:"key"`
+
+	// Outside `false` where the PC holds that no outside words are in what the run begins with, the conversation it goes on with among it. `true`, and leaving it out, are that there are.
+	Outside *bool `json:"outside,omitempty"`
 
 	// Pc An ID a PC drew once at random and keeps (ADR-0398 decision 15). It names no person and no machine, and is told to the bots' owner alone.
 	Pc PCID `json:"pc"`
@@ -17808,6 +17835,9 @@ type EndMyErrandRunJSONRequestBody = ErrandRunEnd
 // HandBackToMyOwnerJSONRequestBody defines body for HandBackToMyOwner for application/json ContentType.
 type HandBackToMyOwnerJSONRequestBody = ErrandHandBack
 
+// KeepMyErrandRunJSONRequestBody defines body for KeepMyErrandRun for application/json ContentType.
+type KeepMyErrandRunJSONRequestBody = ErrandKeep
+
 // AnswerErrandQuestionJSONRequestBody defines body for AnswerErrandQuestion for application/json ContentType.
 type AnswerErrandQuestionJSONRequestBody = ErrandAnswerDraft
 
@@ -19525,13 +19555,31 @@ type ClientInterface interface {
 	// Corresponds with POST /v1/me/errands/{errand}/hand-back (the `HandBackToMyOwner` operationId).
 	HandBackToMyOwner(ctx context.Context, errand ErrandId, body HandBackToMyOwnerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// KeepMyErrandRunWithBody Say that a run of an errand goes on.
+	//
+	// Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+	//
+	// A body of `outside: true` says too that outside words are in the run from now on. The PC sends it before it hands such words to the engine, not before the next write, and hands them over once it is answered 204. Where it is refused or not answered, it hands them over to no engine or ends the run. The mark is never lowered, and the same word may be sent again. A garam of before reads no body and marks all a run writes.
+	//
+	// A garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/keep (the `KeepMyErrandRun` operationId).
+	KeepMyErrandRunWithBody(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// KeepMyErrandRun Say that a run of an errand goes on.
 	//
 	// Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+	//
+	// A body of `outside: true` says too that outside words are in the run from now on. The PC sends it before it hands such words to the engine, not before the next write, and hands them over once it is answered 204. Where it is refused or not answered, it hands them over to no engine or ends the run. The mark is never lowered, and the same word may be sent again. A garam of before reads no body and marks all a run writes.
+	//
 	// A garam of before answers 404.
 	//
+	// Takes a body of the `application/json` content type.
+	//
 	// Corresponds with POST /v1/me/errands/{errand}/keep (the `KeepMyErrandRun` operationId).
-	KeepMyErrandRun(ctx context.Context, errand ErrandId, reqEditors ...RequestEditorFn) (*http.Response, error)
+	KeepMyErrandRun(ctx context.Context, errand ErrandId, body KeepMyErrandRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AnswerErrandQuestionWithBody Answer what the caller's bot asked, or let it go on.
 	//
@@ -19582,6 +19630,9 @@ type ClientInterface interface {
 	// TakeMyErrandWithBody Begin a run of an errand on the caller's PC.
 	//
 	// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+	//
+	// A run says whether outside words (ADR-0481) are in it. What it writes bears their mark unless the take says `outside: false`, no `keepMyErrandRun` raised it, and garam knows of none: the task or the page, what the errand's conversation read, and the runs the conversation went on from. What garam knows wins over what the PC says. A garam of before takes no `outside`, and marks all a run writes.
+	//
 	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type.
@@ -19592,6 +19643,9 @@ type ClientInterface interface {
 	// TakeMyErrand Begin a run of an errand on the caller's PC.
 	//
 	// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+	//
+	// A run says whether outside words (ADR-0481) are in it. What it writes bears their mark unless the take says `outside: false`, no `keepMyErrandRun` raised it, and garam knows of none: the task or the page, what the errand's conversation read, and the runs the conversation went on from. What garam knows wins over what the PC says. A garam of before takes no `outside`, and marks all a run writes.
+	//
 	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type.
@@ -28072,14 +28126,42 @@ func (c *Client) HandBackToMyOwner(ctx context.Context, errand ErrandId, body Ha
 	return c.Client.Do(req)
 }
 
+// KeepMyErrandRunWithBody Say that a run of an errand goes on.
+//
+// Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+//
+// A body of `outside: true` says too that outside words are in the run from now on. The PC sends it before it hands such words to the engine, not before the next write, and hands them over once it is answered 204. Where it is refused or not answered, it hands them over to no engine or ends the run. The mark is never lowered, and the same word may be sent again. A garam of before reads no body and marks all a run writes.
+//
+// A garam of before answers 404.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/me/errands/{errand}/keep (the `KeepMyErrandRun` operationId).
+func (c *Client) KeepMyErrandRunWithBody(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewKeepMyErrandRunRequestWithBody(c.Server, errand, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // KeepMyErrandRun Say that a run of an errand goes on.
 //
 // Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+//
+// A body of `outside: true` says too that outside words are in the run from now on. The PC sends it before it hands such words to the engine, not before the next write, and hands them over once it is answered 204. Where it is refused or not answered, it hands them over to no engine or ends the run. The mark is never lowered, and the same word may be sent again. A garam of before reads no body and marks all a run writes.
+//
 // A garam of before answers 404.
 //
+// Takes a body of the `application/json` content type.
+//
 // Corresponds with POST /v1/me/errands/{errand}/keep (the `KeepMyErrandRun` operationId).
-func (c *Client) KeepMyErrandRun(ctx context.Context, errand ErrandId, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewKeepMyErrandRunRequest(c.Server, errand)
+func (c *Client) KeepMyErrandRun(ctx context.Context, errand ErrandId, body KeepMyErrandRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewKeepMyErrandRunRequest(c.Server, errand, body)
 	if err != nil {
 		return nil, err
 	}
@@ -28179,6 +28261,9 @@ func (c *Client) RestartMyErrand(ctx context.Context, errand ErrandId, body Rest
 // TakeMyErrandWithBody Begin a run of an errand on the caller's PC.
 //
 // The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+//
+// A run says whether outside words (ADR-0481) are in it. What it writes bears their mark unless the take says `outside: false`, no `keepMyErrandRun` raised it, and garam knows of none: the task or the page, what the errand's conversation read, and the runs the conversation went on from. What garam knows wins over what the PC says. A garam of before takes no `outside`, and marks all a run writes.
+//
 // A garam of before answers 404.
 //
 // Takes any type of body and a specified content type.
@@ -28199,6 +28284,9 @@ func (c *Client) TakeMyErrandWithBody(ctx context.Context, errand ErrandId, cont
 // TakeMyErrand Begin a run of an errand on the caller's PC.
 //
 // The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+//
+// A run says whether outside words (ADR-0481) are in it. What it writes bears their mark unless the take says `outside: false`, no `keepMyErrandRun` raised it, and garam knows of none: the task or the page, what the errand's conversation read, and the runs the conversation went on from. What garam knows wins over what the PC says. A garam of before takes no `outside`, and marks all a run writes.
+//
 // A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type.
@@ -45574,8 +45662,19 @@ func NewHandBackToMyOwnerRequestWithBody(server string, errand ErrandId, content
 	return req, nil
 }
 
-// NewKeepMyErrandRunRequest constructs an http.Request for the KeepMyErrandRun method
-func NewKeepMyErrandRunRequest(server string, errand ErrandId) (*http.Request, error) {
+// NewKeepMyErrandRunRequest calls the generic KeepMyErrandRun builder with application/json body
+func NewKeepMyErrandRunRequest(server string, errand ErrandId, body KeepMyErrandRunJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewKeepMyErrandRunRequestWithBody(server, errand, "application/json", bodyReader)
+}
+
+// NewKeepMyErrandRunRequestWithBody constructs an http.Request for the KeepMyErrandRun method, with any body, and a specified content type
+func NewKeepMyErrandRunRequestWithBody(server string, errand ErrandId, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -45600,10 +45699,12 @@ func NewKeepMyErrandRunRequest(server string, errand ErrandId) (*http.Request, e
 		return nil, err
 	}
 
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -75177,15 +75278,31 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /v1/me/errands/{errand}/hand-back (the `HandBackToMyOwner` operationId).
 	HandBackToMyOwnerWithResponse(ctx context.Context, errand ErrandId, body HandBackToMyOwnerJSONRequestBody, reqEditors ...RequestEditorFn) (*HandBackToMyOwnerResponse, error)
 
+	// KeepMyErrandRunWithBodyWithResponse Say that a run of an errand goes on.
+	//
+	// Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+	//
+	// A body of `outside: true` says too that outside words are in the run from now on. The PC sends it before it hands such words to the engine, not before the next write, and hands them over once it is answered 204. Where it is refused or not answered, it hands them over to no engine or ends the run. The mark is never lowered, and the same word may be sent again. A garam of before reads no body and marks all a run writes.
+	//
+	// A garam of before answers 404.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/me/errands/{errand}/keep (the `KeepMyErrandRun` operationId).
+	KeepMyErrandRunWithBodyWithResponse(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*KeepMyErrandRunResponse, error)
+
 	// KeepMyErrandRunWithResponse Say that a run of an errand goes on.
 	//
 	// Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+	//
+	// A body of `outside: true` says too that outside words are in the run from now on. The PC sends it before it hands such words to the engine, not before the next write, and hands them over once it is answered 204. Where it is refused or not answered, it hands them over to no engine or ends the run. The mark is never lowered, and the same word may be sent again. A garam of before reads no body and marks all a run writes.
+	//
 	// A garam of before answers 404.
 	//
-	// Returns a wrapper object for the known response body format(s).
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/me/errands/{errand}/keep (the `KeepMyErrandRun` operationId).
-	KeepMyErrandRunWithResponse(ctx context.Context, errand ErrandId, reqEditors ...RequestEditorFn) (*KeepMyErrandRunResponse, error)
+	KeepMyErrandRunWithResponse(ctx context.Context, errand ErrandId, body KeepMyErrandRunJSONRequestBody, reqEditors ...RequestEditorFn) (*KeepMyErrandRunResponse, error)
 
 	// AnswerErrandQuestionWithBodyWithResponse Answer what the caller's bot asked, or let it go on.
 	//
@@ -75236,6 +75353,9 @@ type ClientWithResponsesInterface interface {
 	// TakeMyErrandWithBodyWithResponse Begin a run of an errand on the caller's PC.
 	//
 	// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+	//
+	// A run says whether outside words (ADR-0481) are in it. What it writes bears their mark unless the take says `outside: false`, no `keepMyErrandRun` raised it, and garam knows of none: the task or the page, what the errand's conversation read, and the runs the conversation went on from. What garam knows wins over what the PC says. A garam of before takes no `outside`, and marks all a run writes.
+	//
 	// A garam of before answers 404.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -75246,6 +75366,9 @@ type ClientWithResponsesInterface interface {
 	// TakeMyErrandWithResponse Begin a run of an errand on the caller's PC.
 	//
 	// The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+	//
+	// A run says whether outside words (ADR-0481) are in it. What it writes bears their mark unless the take says `outside: false`, no `keepMyErrandRun` raised it, and garam knows of none: the task or the page, what the errand's conversation read, and the runs the conversation went on from. What garam knows wins over what the PC says. A garam of before takes no `outside`, and marks all a run writes.
+	//
 	// A garam of before answers 404.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -87068,6 +87191,8 @@ func (r HandBackToMyOwnerResponse) ContentType() string {
 type KeepMyErrandRunResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
 	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
@@ -87078,6 +87203,11 @@ type KeepMyErrandRunResponse struct {
 	ApplicationproblemJSON409 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r KeepMyErrandRunResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
 }
 
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
@@ -128974,16 +129104,38 @@ func (c *ClientWithResponses) HandBackToMyOwnerWithResponse(ctx context.Context,
 	return ParseHandBackToMyOwnerResponse(rsp)
 }
 
+// KeepMyErrandRunWithBodyWithResponse Say that a run of an errand goes on.
+//
+// Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+//
+// A body of `outside: true` says too that outside words are in the run from now on. The PC sends it before it hands such words to the engine, not before the next write, and hands them over once it is answered 204. Where it is refused or not answered, it hands them over to no engine or ends the run. The mark is never lowered, and the same word may be sent again. A garam of before reads no body and marks all a run writes.
+//
+// A garam of before answers 404.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/me/errands/{errand}/keep (the `KeepMyErrandRun` operationId).
+func (c *ClientWithResponses) KeepMyErrandRunWithBodyWithResponse(ctx context.Context, errand ErrandId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*KeepMyErrandRunResponse, error) {
+	rsp, err := c.KeepMyErrandRunWithBody(ctx, errand, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseKeepMyErrandRunResponse(rsp)
+}
+
 // KeepMyErrandRunWithResponse Say that a run of an errand goes on.
 //
 // Sent every 30 seconds while the run goes on, with the errand's token and a proof of the key that took it. Every request under the errand counts as one, and nothing else does. A run not heard for 10 minutes is `stopped`, and no later word makes it `working` again (garam-server ADR-0395 decision 17): 409 `cowork.errand_over` where the errand ended, and 409 `cowork.errand_state` where this run is not the one at work.
+//
+// A body of `outside: true` says too that outside words are in the run from now on. The PC sends it before it hands such words to the engine, not before the next write, and hands them over once it is answered 204. Where it is refused or not answered, it hands them over to no engine or ends the run. The mark is never lowered, and the same word may be sent again. A garam of before reads no body and marks all a run writes.
+//
 // A garam of before answers 404.
 //
-// Returns a wrapper object for the known response body format(s).
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/me/errands/{errand}/keep (the `KeepMyErrandRun` operationId).
-func (c *ClientWithResponses) KeepMyErrandRunWithResponse(ctx context.Context, errand ErrandId, reqEditors ...RequestEditorFn) (*KeepMyErrandRunResponse, error) {
-	rsp, err := c.KeepMyErrandRun(ctx, errand, reqEditors...)
+func (c *ClientWithResponses) KeepMyErrandRunWithResponse(ctx context.Context, errand ErrandId, body KeepMyErrandRunJSONRequestBody, reqEditors ...RequestEditorFn) (*KeepMyErrandRunResponse, error) {
+	rsp, err := c.KeepMyErrandRun(ctx, errand, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -129063,6 +129215,9 @@ func (c *ClientWithResponses) RestartMyErrandWithResponse(ctx context.Context, e
 // TakeMyErrandWithBodyWithResponse Begin a run of an errand on the caller's PC.
 //
 // The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+//
+// A run says whether outside words (ADR-0481) are in it. What it writes bears their mark unless the take says `outside: false`, no `keepMyErrandRun` raised it, and garam knows of none: the task or the page, what the errand's conversation read, and the runs the conversation went on from. What garam knows wins over what the PC says. A garam of before takes no `outside`, and marks all a run writes.
+//
 // A garam of before answers 404.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -129079,6 +129234,9 @@ func (c *ClientWithResponses) TakeMyErrandWithBodyWithResponse(ctx context.Conte
 // TakeMyErrandWithResponse Begin a run of an errand on the caller's PC.
 //
 // The session's device takes a `waiting` errand of a bot whose record names `pc`, and the errand is `working` (garam-server ADR-0395 decision 17). The run has a number of its own, and only a token bound to `key` reads or writes in it. The same request sent again while that run is the last and `working` answers it again. An errand that is not `waiting`, one that waited 7 days among them, is 409 `cowork.errand_state`, and one of another PC's bot 409 `bot.other_pc`. An organization that turned errands off refuses it 403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
+//
+// A run says whether outside words (ADR-0481) are in it. What it writes bears their mark unless the take says `outside: false`, no `keepMyErrandRun` raised it, and garam knows of none: the task or the page, what the errand's conversation read, and the runs the conversation went on from. What garam knows wins over what the PC says. A garam of before takes no `outside`, and marks all a run writes.
+//
 // A garam of before answers 404.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
@@ -144498,6 +144656,13 @@ func ParseKeepMyErrandRunResponse(rsp *http.Response) (*KeepMyErrandRunResponse,
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error

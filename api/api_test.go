@@ -197,23 +197,25 @@ func namesTheMark(text string, all map[string]string, seen map[string]bool) bool
 	return false
 }
 
-// garam alone sets the mark of outside words (ADR-0481 decision 17).
-// Two requests may raise it, both a desktop's for its owner's bot, and no
-// other names it: neither in its body, inline or by a schema of any
-// depth, nor as a parameter.
+// garam alone keeps the mark of outside words (ADR-0481 decision 17).
+// Four requests name it, each a desktop's for its owner's bot: three may
+// raise it, and takeMyErrand may say the PC holds none, which takes back
+// nothing garam knows of. No other names it: neither in its body, inline
+// or by a schema of any depth, nor as a parameter.
 func TestNoRequestLowersTheMarkOfOutsideWords(t *testing.T) {
 	all := components(t)
-	raising := map[string]bool{}
+	naming := map[string]bool{}
 	for id, op := range operations(t, api.OpenAPI) {
 		request, _, _ := strings.Cut(op.text, "\n      responses:\n")
 		// What the operation says of itself is prose.
 		_, request, _ = strings.Cut(request, "\n      summary:")
 		if namesTheMark(request, all, map[string]bool{}) {
-			raising[id] = true
+			naming[id] = true
 		}
 	}
-	if want := map[string]bool{"beginBotRun": true, "renewBotRun": true}; !maps.Equal(raising, want) {
-		t.Errorf("the operations whose request names outside words are %v, want %v", raising, want)
+	want := map[string]bool{"beginBotRun": true, "renewBotRun": true, "takeMyErrand": true, "keepMyErrandRun": true}
+	if !maps.Equal(naming, want) {
+		t.Errorf("the operations whose request names outside words are %v, want %v", naming, want)
 	}
 	if !marked.MatchString(all["schemas/Task"]) {
 		t.Error("control: a task does not say whether outside words are in it")

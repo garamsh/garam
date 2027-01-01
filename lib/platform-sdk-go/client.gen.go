@@ -25231,7 +25231,7 @@ type ClientInterface interface {
 
 	// EndBotRunWithBody Say that a run of the caller's registered bot ended. Takes a person's session alone.
 	//
-	// From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Every other end leaves them started, and only a person starts that work again. A run that ended before is left as it is and answered 204, and a run of another session is 404.
+	// From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run since a person last started them again they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Of a run told to stop, either sets it aside, for who asked to start again. Every other end leaves them started, and only a person starts that work again. A run that ended before is answered 204 and left as it is, but that `not_begun` or `not_chosen` of one ended as `cut_off`, with none in its place, has its rows wait again; how it ended stays. A run of another session is 404.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -25240,7 +25240,7 @@ type ClientInterface interface {
 
 	// EndBotRun Say that a run of the caller's registered bot ended. Takes a person's session alone.
 	//
-	// From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Every other end leaves them started, and only a person starts that work again. A run that ended before is left as it is and answered 204, and a run of another session is 404.
+	// From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run since a person last started them again they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Of a run told to stop, either sets it aside, for who asked to start again. Every other end leaves them started, and only a person starts that work again. A run that ended before is answered 204 and left as it is, but that `not_begun` or `not_chosen` of one ended as `cut_off`, with none in its place, has its rows wait again; how it ended stays. A run of another session is 404.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -39893,7 +39893,7 @@ func (c *Client) BeginBotRun(ctx context.Context, org Org, registeredBotSlug Reg
 
 // EndBotRunWithBody Say that a run of the caller's registered bot ended. Takes a person's session alone.
 //
-// From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Every other end leaves them started, and only a person starts that work again. A run that ended before is left as it is and answered 204, and a run of another session is 404.
+// From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run since a person last started them again they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Of a run told to stop, either sets it aside, for who asked to start again. Every other end leaves them started, and only a person starts that work again. A run that ended before is answered 204 and left as it is, but that `not_begun` or `not_chosen` of one ended as `cut_off`, with none in its place, has its rows wait again; how it ended stays. A run of another session is 404.
 //
 // Takes any type of body and a specified content type.
 //
@@ -39912,7 +39912,7 @@ func (c *Client) EndBotRunWithBody(ctx context.Context, org Org, registeredBotSl
 
 // EndBotRun Say that a run of the caller's registered bot ended. Takes a person's session alone.
 //
-// From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Every other end leaves them started, and only a person starts that work again. A run that ended before is left as it is and answered 204, and a run of another session is 404.
+// From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run since a person last started them again they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Of a run told to stop, either sets it aside, for who asked to start again. Every other end leaves them started, and only a person starts that work again. A run that ended before is answered 204 and left as it is, but that `not_begun` or `not_chosen` of one ended as `cut_off`, with none in its place, has its rows wait again; how it ended stays. A run of another session is 404.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -82008,7 +82008,7 @@ type ClientWithResponsesInterface interface {
 
 	// EndBotRunWithBodyWithResponse Say that a run of the caller's registered bot ended. Takes a person's session alone.
 	//
-	// From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Every other end leaves them started, and only a person starts that work again. A run that ended before is left as it is and answered 204, and a run of another session is 404.
+	// From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run since a person last started them again they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Of a run told to stop, either sets it aside, for who asked to start again. Every other end leaves them started, and only a person starts that work again. A run that ended before is answered 204 and left as it is, but that `not_begun` or `not_chosen` of one ended as `cut_off`, with none in its place, has its rows wait again; how it ended stays. A run of another session is 404.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -82017,7 +82017,7 @@ type ClientWithResponsesInterface interface {
 
 	// EndBotRunWithResponse Say that a run of the caller's registered bot ended. Takes a person's session alone.
 	//
-	// From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Every other end leaves them started, and only a person starts that work again. A run that ended before is left as it is and answered 204, and a run of another session is 404.
+	// From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run since a person last started them again they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Of a run told to stop, either sets it aside, for who asked to start again. Every other end leaves them started, and only a person starts that work again. A run that ended before is answered 204 and left as it is, but that `not_begun` or `not_chosen` of one ended as `cut_off`, with none in its place, has its rows wait again; how it ended stays. A run of another session is 404.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -139921,7 +139921,7 @@ func (c *ClientWithResponses) BeginBotRunWithResponse(ctx context.Context, org O
 
 // EndBotRunWithBodyWithResponse Say that a run of the caller's registered bot ended. Takes a person's session alone.
 //
-// From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Every other end leaves them started, and only a person starts that work again. A run that ended before is left as it is and answered 204, and a run of another session is 404.
+// From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run since a person last started them again they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Of a run told to stop, either sets it aside, for who asked to start again. Every other end leaves them started, and only a person starts that work again. A run that ended before is answered 204 and left as it is, but that `not_begun` or `not_chosen` of one ended as `cut_off`, with none in its place, has its rows wait again; how it ended stays. A run of another session is 404.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -139936,7 +139936,7 @@ func (c *ClientWithResponses) EndBotRunWithBodyWithResponse(ctx context.Context,
 
 // EndBotRunWithResponse Say that a run of the caller's registered bot ended. Takes a person's session alone.
 //
-// From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Every other end leaves them started, and only a person starts that work again. A run that ended before is left as it is and answered 204, and a run of another session is 404.
+// From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run since a person last started them again they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Of a run told to stop, either sets it aside, for who asked to start again. Every other end leaves them started, and only a person starts that work again. A run that ended before is answered 204 and left as it is, but that `not_begun` or `not_chosen` of one ended as `cut_off`, with none in its place, has its rows wait again; how it ended stays. A run of another session is 404.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

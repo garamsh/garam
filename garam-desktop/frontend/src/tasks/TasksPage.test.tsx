@@ -440,3 +440,24 @@ test("opens the task another screen opened it on", async () => {
   await waitFor(() => expect(made.task).toHaveBeenCalledWith("acme", "a"));
   expect(seen).toHaveBeenCalled();
 });
+
+test("reads the tasks again by itself while the screen is open", () => {
+  vi.useFakeTimers();
+  const port = taskPort(
+    "acme",
+    "Acme",
+    calls(),
+    async () => [],
+    async () => [],
+    "Personal",
+  );
+  const changed = vi.fn();
+
+  const stop = port.subscribe!(changed);
+  vi.advanceTimersByTime(15_000);
+  stop();
+  vi.advanceTimersByTime(15_000);
+
+  expect(changed).toHaveBeenCalledTimes(1);
+  vi.useRealTimers();
+});

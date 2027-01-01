@@ -63,6 +63,12 @@ func (c *Client) OrgWorkList(ctx context.Context, only string, done bool) (workt
 		if err != nil {
 			return worktask.List{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
 		}
+		if resp.StatusCode() == http.StatusServiceUnavailable && len(out.Orgs) == 0 {
+			if reads := movingOrgs(ctx, api, only); reads != nil {
+				out.Orgs = reads
+				return out, nil
+			}
+		}
 		page, err := taskAnswer[worktask.List](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
 		if err != nil {
 			return worktask.List{}, err
@@ -117,6 +123,27 @@ func markMoving(ctx context.Context, api *platformsdk.ClientWithResponses, reads
 		reads[i].State = orgMoving
 		reads[i].RetryAfter, _ = strconv.Atoi(resp.HTTPResponse.Header.Get("Retry-After"))
 	}
+}
+
+// movingOrgs reads again a 503 of a list of every organization. A list
+// that read none answers that and names none, so each of the person's
+// is asked for itself; the answer is nil where none is being moved.
+func movingOrgs(ctx context.Context, api *platformsdk.ClientWithResponses, only string) []worktask.OrgRead {
+	orgs, err := listOrgs(ctx, api)
+	if err != nil {
+		return nil
+	}
+	var reads []worktask.OrgRead
+	for _, o := range orgs {
+		if only == "" || only == o.ID {
+			reads = append(reads, worktask.OrgRead{Org: o.ID, Name: o.Name, State: orgUnavailable})
+		}
+	}
+	markMoving(ctx, api, reads)
+	if !slices.ContainsFunc(reads, func(r worktask.OrgRead) bool { return r.State == orgMoving }) {
+		return nil
+	}
+	return reads
 }
 
 // OrgWorkTask reads an organization's task with what happened to it.

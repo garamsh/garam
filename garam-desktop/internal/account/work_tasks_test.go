@@ -37,6 +37,9 @@ type workAPI struct {
 	// closed adds to the list of tasks, and to the Inbox, cove and dune
 	// that neither could read: cove's tasks are being moved.
 	closed bool
+	// none answers the lists of every organization as ones that read
+	// none, cove being moved.
+	none bool
 }
 
 func workTask(id string) map[string]any {
@@ -67,7 +70,7 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	first := r.URL.Query().Get("pageToken") == ""
 	switch {
-	case path == "/v1/me/inbox" && r.Method == http.MethodGet:
+	case path == "/v1/me/inbox" && r.Method == http.MethodGet && !a.none:
 		row := func(id string) map[string]any {
 			return map[string]any{"id": id, "org": "acme", "at": placedAt, "kind": "task", "link": "grn:acme/iam/task/" + id,
 				"of": map[string]any{"type": "move", "id": "m", "move": "assign"}, "turn": "yours", "reply": "comment",
@@ -84,6 +87,13 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			out["orgs"] = closedOrgs()
 		}
 		answer(http.StatusOK, out)
+	case a.none && (path == "/v1/me/tasks" || path == "/v1/me/inbox"):
+		w.WriteHeader(http.StatusServiceUnavailable)
+	case path == "/v1/orgs":
+		answer(http.StatusOK, map[string]any{"organizations": []any{
+			map[string]any{"grn": "grn:root/iam/org/cove", "name": "Cove"},
+			map[string]any{"grn": "grn:root/iam/org/dune", "name": "Dune"},
+		}})
 	case path == "/v1/me/inbox" || path == "/v1/me/inbox/marks":
 		w.WriteHeader(http.StatusNoContent)
 	case path == "/v1/me/tasks":
@@ -420,4 +430,23 @@ func TestOrgWorkCreate_AnswersWhatTheAssigneeCannotRead(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []worktask.Unshared{{Link: "page:acme/d", MayShare: true, Title: "Draft"}},
 		got.Unshared)
+}
+
+func TestOrgLists_NameAnOrganizationBeingMovedWhereNoneWasRead(t *testing.T) {
+	c := (&workAPI{none: true}).client(t)
+	want := []worktask.OrgRead{
+		{Org: "cove", Name: "Cove", State: "moving", RetryAfter: 30},
+		{Org: "dune", Name: "Dune", State: "unavailable"},
+	}
+
+	list, err := c.OrgWorkList(t.Context(), "", false)
+	require.NoError(t, err)
+	assert.Equal(t, want, list.Orgs)
+
+	rows, err := c.OrgInboxRows(t.Context(), false)
+	require.NoError(t, err)
+	assert.Equal(t, want, rows.Orgs)
+
+	_, err = c.OrgWorkList(t.Context(), "dune", false)
+	require.Error(t, err)
 }

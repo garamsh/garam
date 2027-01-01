@@ -31,6 +31,12 @@ func (c *Client) OrgInboxRows(ctx context.Context, done bool) (inbox.List, error
 		if err != nil {
 			return inbox.List{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
 		}
+		if resp.StatusCode() == http.StatusServiceUnavailable && len(out.Orgs) == 0 {
+			if reads := movingOrgs(ctx, api, ""); reads != nil {
+				out.Orgs = reads
+				return out, nil
+			}
+		}
 		page, err := taskAnswer[inbox.List](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
 		if err != nil {
 			return inbox.List{}, err

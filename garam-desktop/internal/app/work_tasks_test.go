@@ -16,8 +16,10 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
 	"github.com/garamsh/garam/garam-desktop/internal/document/page/pagetest"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"github.com/garamsh/garam/garam-desktop/internal/worktask"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/task"
 )
 
 // orgWork answers the organizations' open tasks with what it holds, or
@@ -208,4 +210,17 @@ func TestWorkTaskService_WakesTheErrandsForAGivenTaskAlone(t *testing.T) {
 			t.Errorf("%s: woken %d times, want %d", name, errands.times, want)
 		}
 	}
+}
+
+func TestWorkTaskService_RefusesADueDateOfAPersonalTaskTheOwnerDoesNotWrite(t *testing.T) {
+	records := ownRecords(t)
+	_, err := records.Store.Create(t.Context(), personaltask.Task{
+		ID: "t1", Title: "pick", Status: task.StatusPlanned, Assignee: "bot-a", RequestedBy: "bot-b",
+	})
+	require.NoError(t, err)
+	s := app.NewWorkTaskService(records, orgWork{}, movedTo{is: true})
+
+	_, err = s.SetDue(t.Context(), "", "t1", "2027-01-08", 1)
+
+	require.ErrorIs(t, err, task.ErrParty)
 }

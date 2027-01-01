@@ -7,9 +7,6 @@ name: bot k3s
 # resolved to beside it. What else a run pulls is in bot/operator/test/k3s/versions.env.
 on:
   workflow_dispatch:
-  # While the test is being written. Removed before it merges.
-  push:
-    branches: [sauce-git/test/adam-body-k3s]
 
 permissions:
   contents: read

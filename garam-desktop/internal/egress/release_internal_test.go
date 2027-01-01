@@ -8,9 +8,10 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// A gateway of another release is given no word of where a secret is put
-// in, and no secret of a header at all: one of a release that does not
-// know the header would put it in wherever the request held its stand-in.
+// A gateway of another release is given no word of where a secret is
+// put in, and no secret of a header at all: one of a release that does
+// not know the header would put it in wherever the request held its
+// stand-in.
 func TestForOtherRelease_GivesNoSecretOfAHeader(t *testing.T) {
 	anywhere := egressapi.Secret{Anywhere: true}
 	table := egressapi.Table{Secrets: []egressapi.Secret{anywhere}}

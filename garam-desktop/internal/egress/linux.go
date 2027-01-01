@@ -60,11 +60,11 @@ var release = sync.OnceValue(func() string {
 	return built.Deps[at].Version
 })
 
-// mayGive answers table as the gateway is to be given it, or why a table of
-// grants and addresses is not to be given. Between an update of the app and
-// that of garam's Linux the gateway there is of another release, and the
-// control API holds within one: it goes on with what it has, and what it
-// has is taken back all the same.
+// mayGive answers table as the gateway is to be given it, or why a
+// table of grants and addresses is not to be given. Between an update
+// of the app and that of garam's Linux the gateway there is of another
+// release, and the control API holds within one: it goes on with what
+// it has, and what it has is taken back all the same.
 func (g *Gateway) mayGive(ctx context.Context, table egressapi.Table, grants, addresses []string) (egressapi.Table, error) {
 	if g.linux == "" {
 		return table, nil
@@ -84,11 +84,12 @@ func (g *Gateway) mayGive(ctx context.Context, table egressapi.Table, grants, ad
 	return table, ErrOtherRelease
 }
 
-// forOtherRelease is table as a gateway of another release takes it, and
-// false where it is not to be given it. One before sluice ADR 0036 refuses
-// a table that says where a secret is put in. A secret put in anywhere is
-// the same to every release without the word, which no seal binds. One of
-// a header is for a gateway that holds it to that header, and no other.
+// forOtherRelease is table as a gateway of another release takes it,
+// and false where it is not to be given it. One before sluice ADR 0036
+// refuses a table that says where a secret is put in. A secret put in
+// anywhere is the same to every release without the word, which no seal
+// binds. One of a header is for a gateway that holds it to that header,
+// and no other.
 func forOtherRelease(table egressapi.Table) (egressapi.Table, bool) {
 	table.Secrets = slices.Clone(table.Secrets)
 	for i := range table.Secrets {

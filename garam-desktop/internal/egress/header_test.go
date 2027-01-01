@@ -35,13 +35,14 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/secret"
 )
 
-// echoSite resolves to an address of the range a VPN answers with, which
-// the gateway reaches for any name, and which is this test's own.
+// echoSite resolves to an address of the range a VPN answers with,
+// which the gateway reaches for any name, and which is this test's own.
 const echoSite, echoAddress = "vpn.echo.example", "198.18.0.5"
 
-// The gateway puts in both what this release seals and what one before it
-// sealed, which says nothing of where it is put in: a gateway in garam's
-// Linux may be of a later release than an app that was rolled back.
+// The gateway puts in both what this release seals and what one before
+// it sealed, which says nothing of where it is put in: a gateway in
+// garam's Linux may be of a later release than an app that was rolled
+// back.
 func TestSluice_PutsInWhatThisReleaseAndTheOneBeforeItSeal(t *testing.T) {
 	program := os.Getenv(envNetwork)
 	if program == "" {
@@ -113,7 +114,8 @@ func echo(t *testing.T) {
 }
 
 // sent is the Authorization echoSite is sent where bot asks it with
-// placeholder, through the bot's proxy socket, trusting the gateway's CA.
+// placeholder, through the bot's proxy socket, trusting the gateway's
+// CA.
 func sent(t *testing.T, dir, bot, placeholder string) string {
 	t.Helper()
 	ca, err := egressapi.NewClient(egresssocket.Control(dir)).Authority(t.Context(), egresssocket.ID(bot))

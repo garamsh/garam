@@ -759,10 +759,10 @@ func appFits(w *egressapi.Workspace, a App) bool {
 // sealedSecret is c as the gateway's secret: an HTTP secret put in as
 // it is, or a model key with its LLM settings, its value sealed to key
 // under every field of it that a seal binds. An HTTP secret is put in
-// wherever a request of the bot's holds its stand-in in a header, as the
-// owner names its sites and no header (sluice ADR 0036). The owner's
-// limit of a day is the app's to hold (ADR-0444), so the gateway is given
-// none. The seal binds no address.
+// wherever a request of the bot's holds its stand-in in a header, as
+// the owner names its sites and no header (sluice ADR 0036). The
+// owner's limit of a day is the app's to hold (ADR-0444), so the
+// gateway is given none. The seal binds no address.
 func sealedSecret(key egressapi.Key, c secret.Copy, addresses func(host string) []string) (egressapi.Secret, error) {
 	s := egressapi.Secret{SecretRef: egressapi.SecretRef{Caller: Caller, Name: c.Binding.Gateway}, Hosts: slices.Clone(c.Binding.Sites)}
 	if c.LLM != nil {
@@ -778,7 +778,8 @@ func sealedSecret(key egressapi.Key, c secret.Copy, addresses func(host string) 
 	} else {
 		s.Anywhere = true
 	}
-	// Before the seal, which refuses one too and in the gateway's words.
+	// Before the seal, which refuses one too and in the gateway's
+	// words.
 	for _, site := range c.Binding.Sites {
 		if _, err := egressapi.ParseDestination(site); err != nil {
 			return egressapi.Secret{}, ErrSite

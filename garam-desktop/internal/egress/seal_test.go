@@ -13,9 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// A new secret is sealed with egressapi's Secret.Seal, which refuses one
-// that does not say where it is put in (sluice ADR 0036). No program of
-// the repository seals one past it.
+// A new secret is sealed with egressapi's Secret.Seal, which refuses
+// one that does not say where it is put in (sluice ADR 0036). No
+// program of the repository seals one past it.
 func TestNoSecretIsSealedPastTheCheckOfWhereItIsPutIn(t *testing.T) {
 	const root, sealedPackage = "../../..", `"github.com/garamsh/sluice/sealed"`
 	var past []string

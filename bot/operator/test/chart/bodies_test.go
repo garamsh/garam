@@ -182,6 +182,9 @@ func TestChart_RefusesBodiesItCannotRun(t *testing.T) {
 	const proxyOff = "--set=toolProxy.enabled=false"
 	const proxyURL = "--set=workspaces.agentSandbox.toolProxyURL=http://tool-proxy.example"
 	const podProxyURL = "--set=workspaces.pod.toolProxyURL=http://tool-proxy.example"
+	_, err := template(t, bodiesValues...)
+	require.NoError(t, err, "the values each case changes one thing of are accepted")
+
 	for name, test := range map[string]struct {
 		set  string
 		want string

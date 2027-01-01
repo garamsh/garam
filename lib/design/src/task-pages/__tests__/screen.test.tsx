@@ -42,6 +42,11 @@ function show(
     answer: vi.fn(async () => {}),
     comment: vi.fn(async () => {}),
     link: vi.fn(async () => {}),
+    change: vi.fn(async () => {}),
+    withdraw: vi.fn(async () => {}),
+    editComment: vi.fn(async () => {}),
+    deleteComment: vi.fn(async () => {}),
+    unlink: vi.fn(async () => {}),
     people: vi.fn(async () => [
       person("Jin", true),
       { ...person("Sam"), you: true },

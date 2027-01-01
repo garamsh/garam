@@ -4,7 +4,7 @@ import { type ReactNode, useCallback, useState } from "react";
 import { Answers, Ended } from "../arrivals/answers";
 import { Documents } from "../arrivals/documents";
 import { Face } from "../arrivals/face";
-import { Mentions, Said } from "../arrivals/said";
+import { Mentions } from "../arrivals/said";
 import { EmptyPane } from "../components/empty-pane";
 import { Rows } from "../components/rows-loading";
 import { useRead } from "../skills/env";
@@ -16,9 +16,13 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { TaskMenu } from "./actions";
+import { CommentRow } from "./comment";
 import { CommentBox } from "./comment-box";
+import { Confirm } from "./confirm";
 import { DueField } from "./due-field";
+import { begin, EditWords, isRewritten, rewritten, type Writing } from "./edit";
 import { useEnv } from "./env";
+import { History } from "./history";
 import type { MoveKind, Question, Sender, TaskDetail } from "./model";
 import type { TaskPort } from "./port";
 import { StageMark } from "./stage";
@@ -53,11 +57,18 @@ export function TaskPage({
   changed: () => void;
 }) {
   const env = useEnv();
-  const { t, why, when } = env;
+  const { t, why } = env;
   const load = useCallback(() => port.get(id), [port, id]);
   const read = useRead(load, stamp);
   const task = read.data;
   const title = task ? task.title || t("taskPages.untitled") : "";
+  const [writing, setWriting] = useState<Writing>();
+  // What is asked before what was written is dropped.
+  const [leaving, setLeaving] = useState<() => void>();
+  const leave = (after: () => void) => {
+    if (writing && isRewritten(writing)) setLeaving(() => after);
+    else after();
+  };
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex h-13 shrink-0 items-center gap-2 pr-6 pl-10 text-sm">
@@ -67,7 +78,7 @@ export function TaskPage({
         >
           <button
             type="button"
-            onClick={back}
+            onClick={() => leave(back)}
             className="rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             {t("taskPages.title")}
@@ -107,10 +118,27 @@ export function TaskPage({
               without={["finish", "reopen"]}
               move={(to) => move(task, to)}
               remove={() => remove(task)}
+              edit={
+                task.edits && !writing
+                  ? () => setWriting(begin(task))
+                  : undefined
+              }
             />
           </>
         )}
       </header>
+      <Confirm
+        open={!!leaving}
+        close={() => setLeaving(undefined)}
+        title={t("taskPages.discard.ask")}
+        about={t("taskPages.discard.about")}
+        no={t("taskPages.discard.keep")}
+        yes={t("taskPages.discard.yes")}
+        run={() => {
+          setWriting(undefined);
+          leaving?.();
+        }}
+      />
       <div className="min-h-0 flex-1 overflow-y-auto px-8 pb-10">
         <div className="mx-auto flex w-full max-w-200 flex-col pt-7">
           {!task && !read.failure && (
@@ -125,9 +153,22 @@ export function TaskPage({
           )}
           {task && (
             <>
-              <h1 className="mb-4 text-2xl leading-10 font-title wrap-anywhere">
-                {title}
-              </h1>
+              {writing ? (
+                <EditWords
+                  writing={writing}
+                  write={setWriting}
+                  save={(now) => port.change(now.over, rewritten(now))}
+                  saved={() => {
+                    setWriting(undefined);
+                    changed();
+                  }}
+                  cancel={() => leave(() => setWriting(undefined))}
+                />
+              ) : (
+                <h1 className="mb-4 text-2xl leading-10 font-title wrap-anywhere">
+                  {title}
+                </h1>
+              )}
               <dl className="grid grid-cols-[96px_minmax(0,1fr)] border-b pb-4 text-sm">
                 <Property name={t("taskPages.column.stage")}>
                   <StageMark stage={task.stage} />
@@ -165,6 +206,7 @@ export function TaskPage({
                   {t("taskPages.unreadable")}
                 </p>
               ) : (
+                !writing &&
                 task.text && (
                   <p className="mt-4 text-read leading-7 whitespace-pre-wrap wrap-anywhere">
                     <Mentions text={task.text} />
@@ -176,6 +218,8 @@ export function TaskPage({
                   key={question.id}
                   question={question}
                   answer={(answer) => port.answer(task, question.id, answer)}
+                  withdraw={() => act(() => port.withdraw(task, question.id))}
+                  busy={busy}
                   changed={changed}
                 />
               ))}
@@ -189,6 +233,14 @@ export function TaskPage({
                 load={() => port.documents(task)}
                 open={env.openLink}
                 why={why}
+                remove={
+                  task.unlinks
+                    ? {
+                        label: (name) => t("taskPages.unlink", { title: name }),
+                        run: (link) => act(() => port.unlink(task, link)),
+                      }
+                    : undefined
+                }
                 words={{
                   loading: t("taskPages.doc.loading"),
                   retry: t("taskPages.retry"),
@@ -221,18 +273,38 @@ export function TaskPage({
                   />
                 )}
               />
+              {!!task.history?.length && (
+                <>
+                  <Heading
+                    name={t("taskPages.history")}
+                    count={task.history.length}
+                  />
+                  {task.moreHistory && (
+                    <p className="pb-2 text-sm text-muted-foreground">
+                      {t("taskPages.moreHistory")}
+                    </p>
+                  )}
+                  <History history={task.history} />
+                </>
+              )}
               <Heading
                 name={t("taskPages.comments")}
                 count={task.comments.length}
               />
               {task.comments.map((comment) => (
-                <Said
+                <CommentRow
                   key={comment.id}
-                  from={comment.by}
-                  time={when(comment.at)}
-                  text={comment.body}
+                  comment={comment}
+                  edit={(body) => port.editComment(task, comment.id, body)}
+                  remove={() => port.deleteComment(task, comment.id)}
+                  changed={changed}
                 />
               ))}
+              {task.moreComments && (
+                <p className="pt-2 text-sm text-muted-foreground">
+                  {t("taskPages.moreComments")}
+                </p>
+              )}
               <CommentBox
                 send={(body) => port.comment(task, body)}
                 sent={changed}
@@ -378,13 +450,19 @@ function Pick({
 function Asked({
   question,
   answer,
+  withdraw,
+  busy,
   changed,
 }: {
   question: Question;
   answer: (answer: { button?: number; words?: string }) => Promise<void>;
+  withdraw: () => void;
+  busy: boolean;
   changed: () => void;
 }) {
   const { t, when, why } = useEnv();
+  const [asking, setAsking] = useState(false);
+  const { withdrawal } = question;
   return (
     <div className="mt-6 rounded-xl border px-4 pt-4 pb-5">
       <p className="mb-2 flex items-center gap-2 text-sm">
@@ -425,6 +503,33 @@ function Asked({
             sent={changed}
           />
         )
+      )}
+      {withdrawal && (
+        <>
+          <Button
+            variant="outline"
+            className="h-9 rounded-row px-3 text-sm"
+            disabled={busy}
+            onClick={() => setAsking(true)}
+          >
+            {t("taskPages.withdraw")}
+          </Button>
+          <Confirm
+            open={asking}
+            close={() => setAsking(false)}
+            title={t("taskPages.withdraw.ask")}
+            about={`${t("taskPages.withdraw.about", {
+              name: withdrawal.answerer,
+            })}\n${t(
+              withdrawal.resumes
+                ? "taskPages.withdraw.resumes"
+                : "taskPages.withdraw.stays",
+            )}`}
+            no={t("taskPages.cancel")}
+            yes={t("taskPages.withdraw.yes")}
+            run={withdraw}
+          />
+        </>
       )}
     </div>
   );

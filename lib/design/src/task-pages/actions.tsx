@@ -31,19 +31,22 @@ export function TaskMenu({
   without = [],
   move,
   remove,
+  edit,
 }: {
   task: TaskSummary;
   // Moves that stand as buttons of their own.
   without?: readonly MoveKind[];
   move: (to: MoveKind) => void;
   remove: () => void;
+  // Rewrites its title and words, where the reader may.
+  edit?: () => void;
 }) {
   const { t } = useEnv();
   const [asking, setAsking] = useState(false);
   const moves = MOVES.filter(
     (kind) => task.moves.includes(kind) && !without.includes(kind),
   );
-  if (moves.length === 0 && !task.deletes) return null;
+  if (moves.length === 0 && !task.deletes && !edit) return null;
   return (
     <>
       <DropdownMenu>
@@ -59,6 +62,11 @@ export function TaskMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {edit && (
+            <DropdownMenuItem onSelect={edit}>
+              {t("taskPages.edit")}
+            </DropdownMenuItem>
+          )}
           {moves.map((kind) => (
             <DropdownMenuItem key={kind} onSelect={() => move(kind)}>
               {t(`taskPages.move.${kind}`)}

@@ -1,5 +1,6 @@
 import type { Outcome } from "@garam/design/arrivals/model";
 import type {
+  Happened,
   Sender,
   TaskDetail,
   TaskRead,
@@ -108,6 +109,16 @@ export function taskPort(
       };
     return withdrawnAt ? { at: withdrawnAt, takenBack: true } : undefined;
   };
+  // Whether the person is the one named, on whichever side.
+  const isMe = (id?: string) => !!id && (id === here?.id || id === there?.id);
+  // What taking an open question of theirs back would do.
+  const withdrawal = (task: worktask.Task, question: worktask.Question) => {
+    if (question.answer || question.withdrawnAt || !isMe(question.by.id))
+      return undefined;
+    const resumes = isMe(task.assignee.id);
+    const answerer = resumes ? (task.next ?? task.requestedBy) : task.assignee;
+    return { answerer: sender(answerer).name, resumes };
+  };
   const detail = (from: worktask.Detail): TaskDetail => {
     const task = from.task;
     previews.set(task.id, from.previews ?? []);
@@ -128,6 +139,7 @@ export function taskPort(
         // A task of their own has no organization to be outside of.
         outside: !!task.org && question.outside !== false,
         outcome: outcome(question),
+        withdrawal: withdrawal(task, question),
       })),
       moreQuestions: from.moreQuestions,
       comments: (from.comments ?? []).map((comment) => ({
@@ -135,7 +147,22 @@ export function taskPort(
         by: sender(comment.by),
         at: comment.at,
         body: comment.body,
+        mine: isMe(comment.by.id),
+        deletable: isMe(comment.by.id) || isMe(task.requestedBy.id),
       })),
+      moreComments: from.moreComments,
+      history: (from.moves ?? []).map((one) => ({
+        id: one.id,
+        move: one.move as Happened["move"],
+        by: one.by ? sender(one.by) : undefined,
+        to: one.to ? sender(one.to) : undefined,
+        at: one.at,
+        note: one.note || undefined,
+      })),
+      moreHistory: from.moreMoves,
+      edits: task.writes && !task.unreadable,
+      unlinks: task.writes,
+      version: task.version,
       // A task of their own takes no organization's page, and their
       // bots are handed it by the assignee's menu.
       redates: task.writes,
@@ -188,6 +215,8 @@ export function taskPort(
       return reading;
     },
     get: async (id) => {
+      // The list reads who the person is, which says what is theirs.
+      await (listing ??= list()).catch(() => {});
       const space = await spaceOf(id);
       return detail(await call(calls.task(space, id)));
     },
@@ -222,6 +251,30 @@ export function taskPort(
     comment: async (task, body) => {
       const space = await spaceOf(task.id);
       await call(calls.comment(space, task.id, crypto.randomUUID(), body));
+    },
+    change: async (task, { title, text }) => {
+      const space = await spaceOf(task.id);
+      await call(
+        calls.change(
+          space,
+          task.id,
+          title ?? null,
+          text ?? null,
+          task.version ?? 0,
+        ),
+      );
+    },
+    withdraw: async (task, question) => {
+      await call(calls.withdraw(await spaceOf(task.id), task.id, question));
+    },
+    editComment: async (task, comment, body) =>
+      call(calls.editComment(await spaceOf(task.id), task.id, comment, body)),
+    deleteComment: async (task, comment) =>
+      call(calls.deleteComment(await spaceOf(task.id), task.id, comment)),
+    unlink: async (task, link) => {
+      await call(
+        calls.unlink(await spaceOf(task.id), task.id, link, task.version ?? 0),
+      );
     },
     link: async (task, link) => {
       await call(

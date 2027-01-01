@@ -283,10 +283,7 @@ test("shows the task in hand and the finished ones with outcomes", async () => {
   const done = within(screen.getByRole("region", { name: "Done" }))
     .getAllByRole("listitem")
     .map((item) => item.textContent);
-  expect(done).toEqual([
-    "Approved PR #40913:40",
-    "Ran the testsFailed11:12",
-  ]);
+  expect(done).toEqual(["Approved PR #40913:40", "Ran the testsFailed11:12"]);
   fireEvent.click(screen.getByRole("link", { name: "PR #409" }));
   expect(core.openLink).toHaveBeenCalledWith("https://example.test/409");
 });

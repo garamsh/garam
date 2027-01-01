@@ -1,6 +1,6 @@
 // The words the task screens draw. Each app keeps its own messages
 // files and must hold every one of these.
-import type { Stage } from "./model";
+import type { Happened, Stage } from "./model";
 
 export type Word =
   | "taskPages.title"
@@ -79,4 +79,26 @@ export type Word =
   | "taskPages.share.no"
   | "taskPages.ofPage"
   | "taskPages.openTask"
-  | "taskPages.ownSpace";
+  | "taskPages.ownSpace"
+  | "taskPages.edit"
+  | "taskPages.save"
+  | "taskPages.discard.ask"
+  | "taskPages.discard.about"
+  | "taskPages.discard.keep"
+  | "taskPages.discard.yes"
+  | "taskPages.comment.more"
+  | "taskPages.comment.edit"
+  | "taskPages.comment.editing"
+  | "taskPages.comment.delete.ask"
+  | "taskPages.comment.delete.about"
+  | "taskPages.withdraw"
+  | "taskPages.withdraw.ask"
+  | "taskPages.withdraw.about"
+  | "taskPages.withdraw.stays"
+  | "taskPages.withdraw.resumes"
+  | "taskPages.withdraw.yes"
+  | "taskPages.unlink"
+  | "taskPages.history"
+  | `taskPages.history.${Happened["move"]}`
+  | "taskPages.moreHistory"
+  | "taskPages.moreComments";

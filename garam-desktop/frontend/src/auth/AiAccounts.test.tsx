@@ -1196,8 +1196,7 @@ test("says the day a limit ends on another day than this", async () => {
   const day = (at: Date) => at.toLocaleDateString("en", { weekday: "long" });
   const date = (at: Date) =>
     at.toLocaleDateString("en", { month: "short", day: "numeric" });
-  const text = (words: string) =>
-    new RegExp(`${words},? \\d\\d:\\d\\d$`);
+  const text = (words: string) => new RegExp(`${words},? \\d\\d:\\d\\d$`);
   expect(screen.getByText(text(`^Back at ${day(later)}`))).toBeDefined();
   expect(screen.getByText(text(`^Back at ${date(days(7))}`))).toBeDefined();
   expect(screen.getByTitle(text(`^As of ${date(days(-8))}`))).toBeDefined();

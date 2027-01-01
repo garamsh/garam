@@ -126,6 +126,12 @@ export enum State {
     Failed = "failed",
 
     /**
+     * Full is a Linux that is off while the PC's disk is almost full. It
+     * starts by itself once there is room.
+     */
+    Full = "full",
+
+    /**
      * Removing is a removal of all of it that has not ended. Nothing is set
      * up until RemoveAll ended.
      */
@@ -154,9 +160,16 @@ export interface Status {
     "need": number;
 
     /**
-     * More is the room that is to be made where a set-up failed for Space.
+     * More is the room that is to be made where a set-up failed for Space,
+     * and to be out of Full or Low.
      */
     "more": number;
+
+    /**
+     * Low says that the PC's disk has less free than is kept for the bots,
+     * so that none starts a command.
+     */
+    "low": boolean;
 
     /**
      * Stuck says of Removing that it ended with something left, and Left

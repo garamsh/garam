@@ -29,8 +29,8 @@ const (
 	Starting    State = "starting"
 	Ready       State = "ready"
 	Failed      State = "failed"
-	// Full is a Linux that is off while the PC's disk is almost full. It
-	// starts by itself once there is room.
+	// Full is a Linux that is off while the PC's disk is almost full, with
+	// its bots. It starts by itself once there is room.
 	Full State = "full"
 	// Removing is a removal of all of it that has not ended. Nothing is set
 	// up until RemoveAll ended.
@@ -75,11 +75,14 @@ type Status struct {
 	Download int64 `json:"download"`
 	Need     int64 `json:"need"`
 	// More is the room that is to be made where a set-up failed for Space,
-	// and to be out of Full or Low.
+	// and to be out of Full, Held or Low.
 	More int64 `json:"more"`
 	// Low says that the PC's disk has less free than is kept for the bots,
 	// so that none starts a command.
 	Low bool `json:"low"`
+	// Held says that the bots are stopped for want of room while the Linux
+	// is up. They start by themselves once there is room.
+	Held bool `json:"held"`
 	// Stuck says of Removing that it ended with something left, and Left
 	// names the bots that are. It goes on when RemoveAll is asked again.
 	Stuck bool     `json:"stuck"`
@@ -466,10 +469,11 @@ func (s *Setup) Status(ctx context.Context) Status {
 		if free, err := s.Free(); err == nil {
 			more = max(holder.KeptFree-free, 0)
 		}
-		if s.Files.full() {
+		bots, linux := s.Files.full()
+		if linux {
 			return Status{State: Full, More: more}
 		}
-		status := Status{State: Starting, More: more, Low: more > 0}
+		status := Status{State: Starting, More: more, Low: more > 0 && !bots, Held: bots}
 		if s.Holding.Answers(ctx) {
 			status.State = Ready
 		}

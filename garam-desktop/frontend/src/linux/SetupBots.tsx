@@ -5,6 +5,7 @@ import { Button } from "@garam/design/ui/button";
 import type { LinuxPort } from "../core/linux";
 import { useT } from "../i18n";
 import { Bar } from "./Bar";
+import { SpaceNotice } from "./SpaceNotice";
 import { press, useStatus } from "./useLinux";
 import { roomOf, sizeOf, useStuck, useWhy } from "./words";
 
@@ -41,6 +42,15 @@ export function SetupBots({ port }: { port: LinuxPort }) {
       >
         {why(status)}
       </p>
+    );
+  // It starts by itself once there is room, and the person has nothing to
+  // press.
+  if (status.state === "full")
+    return (
+      <div className="flex flex-col gap-6 px-4 pt-8 md:px-10 md:pt-7.5">
+        <h1 className="screen-title">{t("menu.mybots")}</h1>
+        <SpaceNotice port={port} />
+      </div>
     );
   const failed = status.state === "failed";
   const idle = status.state === "notReady";

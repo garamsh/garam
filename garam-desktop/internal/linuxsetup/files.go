@@ -86,10 +86,9 @@ func (f Files) removing() bool {
 	return !errors.Is(err, fs.ErrNotExist)
 }
 
-// full says whether the holder ended the Linux for want of room.
-func (f Files) full() bool {
-	_, err := os.Lstat(folders.Linux{Disks: f.Disks}.Full())
-	return err == nil
+// full is what the holder stopped for want of room (holder.Stopped).
+func (f Files) full() (bots, linux bool) {
+	return holder.Stopped(folders.Linux{Disks: f.Disks}.Full())
 }
 
 // markRemoving keeps that a removal began.

@@ -82,7 +82,7 @@ func TestTell_TellsAtOnceAndOnAChange(t *testing.T) {
 			Memory: func(context.Context) (bridge.Memory, error) {
 				return bridge.Memory{Total: 8 << 30, Available: 3 << 30}, nil
 			},
-			Disk: func(context.Context) (bridge.Disk, error) { return bridge.Disk{Free: 7 << 30}, nil },
+			Disk: func(context.Context) (bridge.Disk, error) { return bridge.Disk{Free: 7 << 30, Full: true}, nil },
 		})
 	}()
 	at := filepath.Join(dir, bridge.PCAddresses)
@@ -109,6 +109,7 @@ func TestTell_TellsAtOnceAndOnAChange(t *testing.T) {
 		raw, err := os.ReadFile(filepath.Join(dir, bridge.PCDisk)) //nolint:gosec // a test's own
 		if assert.NoError(c, err) {
 			assert.Contains(c, string(raw), `"free":7516192768`)
+			assert.Contains(c, string(raw), `"full":true`)
 		}
 	}, 5*time.Second, 10*time.Millisecond)
 

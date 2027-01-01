@@ -212,13 +212,42 @@ func diskRefuses(around pcdisk.Told) func() string {
 	}
 
 	return func() string {
-		free, err := around.Free()
-		if err != nil || free >= diskKept {
+		disk, err := around.Read()
+		if err != nil || disk.Free >= diskKept {
 			return ""
 		}
 
 		return "this computer's disk is low on room, and no command starts until the person frees some"
 	}
+}
+
+// diskLook is how often it is read whether the PC has the bots stopped.
+const diskLook = time.Second
+
+// followDisk holds every bot stopped while the PC around says that its disk is full, from its first read,
+// which is made before followDisk returns, until ctx ends. A disk that is not told changes nothing.
+func followDisk(ctx context.Context, around pcdisk.Told, look time.Duration, hold func(bool)) {
+	if !around.Set() {
+		return
+	}
+	read := func() {
+		if disk, err := around.Read(); err == nil {
+			hold(disk.Full)
+		}
+	}
+	read()
+	go func() {
+		ticker := time.NewTicker(look)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				read()
+			}
+		}
+	}()
 }
 
 // used reads what all Bots use: their slice's memory but for the files it

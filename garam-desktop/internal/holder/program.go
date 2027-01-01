@@ -62,7 +62,8 @@ type Program struct {
 	// Room is the bytes that are free where the disks are. nil watches
 	// none, and FullMark is then not used.
 	Room func() (int64, error)
-	// FullMark is the file that says that the Linux is off for want of room.
+	// FullMark is the file that says what is stopped for want of room
+	// (Stopped).
 	FullMark string
 
 	// They are those above where they are not set.
@@ -72,8 +73,8 @@ type Program struct {
 // Run makes the disks where there are none and holds the newest system
 // until ctx ends. One that does not start, or whose daemon does not
 // answer, gives way to the one before, while that is kept (ADR-0477
-// decision 10). While the PC's disk is almost full it ends the Linux and
-// waits for room. It is bridge.ErrRuns where another holds the Linux.
+// decision 10). As the PC's disk fills it marks the bots to be stopped, and
+// then ends the Linux and waits for room. It is bridge.ErrRuns where another holds the Linux.
 func (p *Program) Run(ctx context.Context) (err error) {
 	release, err := p.Holder.Folder.Alone(ctx)
 	if err != nil {

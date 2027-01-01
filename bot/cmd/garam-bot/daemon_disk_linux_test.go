@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -25,4 +26,20 @@ func TestDiskRefuses_BelowTheRoomThatThePCKeepsAndNeverWhereItRunsItsBotsItself(
 
 	pctoldtest.Tell(t, file, `"free":10737418240`, 20*time.Second)
 	assert.Empty(t, refuses())
+}
+
+func TestFollowDisk_HoldsTheBotsWhileThePCSaysItsDiskIsFullFromTheFirstRead(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "pc-disk")
+	t.Setenv(pcdisk.Variable, file)
+	pctoldtest.Tell(t, file, `"free":4,"full":true`, 20*time.Second)
+	var held atomic.Bool
+
+	followDisk(t.Context(), pcdisk.FromEnvironment(), time.Millisecond, held.Store)
+	assert.True(t, held.Load(), "before it returns")
+
+	pctoldtest.Tell(t, file, `"free":10737418241`, 20*time.Second)
+	assert.Eventually(t, func() bool { return !held.Load() }, 5*time.Second, time.Millisecond)
+
+	pctoldtest.Tell(t, file, `"free":4,"full":true`, 20*time.Second)
+	assert.Eventually(t, held.Load, 5*time.Second, time.Millisecond)
 }

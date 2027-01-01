@@ -1,5 +1,6 @@
 import { Button } from "@garam/design/ui/button";
 import { Skeleton } from "@garam/design/ui/skeleton";
+import { type ReactNode, useContext } from "react";
 
 import { NotAdmitted, ServiceDown, Unsupported } from "../computer/PlaceState";
 import type { Core } from "../core/place";
@@ -10,6 +11,9 @@ import { BotList } from "./BotList";
 import type { BotSkillsSource } from "../skills/botSkills";
 import type { BotsState } from "./useBotList";
 import { usePlatform } from "../lib/platform";
+import { FarsContext } from "../far/useFars";
+import type { LinuxPort } from "../core/linux";
+import { useStatus } from "../linux/useLinux";
 
 // The bots screen: the list, or what stands there while the daemon
 // answers none.
@@ -41,6 +45,7 @@ export function BotsContent({
 }) {
   const t = useT();
   const { botsApart } = usePlatform();
+  const far = useContext(FarsContext);
   if (blocked) {
     const again = { retry, busy, detail: message(blocked.detail, t) };
     const screen =
@@ -59,7 +64,23 @@ export function BotsContent({
     // As far from the window's edge as the list of bots stands, but for
     // the preparing screen, which has its own.
     const prepares = botsApart && core.linux && blocked.state === "down";
-    return prepares ? screen : <div className="px-4 md:px-10">{screen}</div>;
+    if (!prepares) return <div className="px-4 md:px-10">{screen}</div>;
+    // While the space is off for want of room, the bots of other PCs are
+    // listed all the same.
+    if (!far.bots.length) return screen;
+    return (
+      <WhileFull port={core.linux!} otherwise={screen}>
+        <BotList
+          core={core}
+          bots={[]}
+          open={setOpen}
+          changed={retry}
+          paused={paused}
+          chat={chat}
+          showConnectors={showConnectors}
+        />
+      </WhileFull>
+    );
   }
   if (!read) {
     if (!failure) return <Loading />;
@@ -96,6 +117,21 @@ export function BotsContent({
       />
     </>
   );
+}
+
+// Shows children while the separate space is off for want of room, and
+// otherwise the rest of the time.
+function WhileFull({
+  port,
+  otherwise,
+  children,
+}: {
+  port: LinuxPort;
+  otherwise: ReactNode;
+  children: ReactNode;
+}) {
+  const { status } = useStatus(port);
+  return status?.state === "full" ? children : otherwise;
 }
 
 export function Loading() {

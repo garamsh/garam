@@ -15,6 +15,7 @@ import { Dot } from "./Dot";
 import { useFormat, useT } from "../i18n";
 import { useNames } from "../lib/names";
 import { HereBanner } from "../linux/HereBanner";
+import { SpaceNotice } from "../linux/SpaceNotice";
 import { SetupBots } from "../linux/SetupBots";
 import { useNoBotsLine, usePlatform } from "../lib/platform";
 import type { Bot, Core } from "../core/place";
@@ -57,7 +58,8 @@ export function BotList({
   // The bot whose profile is open.
   selected?: string;
   open: (name?: string) => void;
-  newBot: () => void;
+  // Absent while no bot of this PC can be made.
+  newBot?: () => void;
   // A bot was changed: the list is read again.
   changed: () => void;
   paused: (done: Undoable) => void;
@@ -76,7 +78,8 @@ export function BotList({
   const say = useSay();
   const far = useContext(FarsContext);
   const noBots = useNoBotsLine();
-  const notSetUp = usePlatform().noBots === "notSetUp";
+  const { noBots: whyNone, botsApart } = usePlatform();
+  const notSetUp = whyNone === "notSetUp";
   const works = useWorks(core);
   // The bot a row asked to delete, until its profile has heard it.
   const [removing, setRemoving] = useState<string>();
@@ -100,6 +103,7 @@ export function BotList({
             sit in the middle (ADR-0398). */}
         <div className="flex min-h-0 flex-1 flex-col gap-6 px-4 pb-7.5 md:px-10 md:pt-7.5">
           <ScreenHead title={t("menu.mybots")} count={noBots ? undefined : 0} />
+          {botsApart && core.linux && <SpaceNotice port={core.linux} />}
           <BotsEmpty
             line={noBots ?? t("botList.none")}
             action={
@@ -185,6 +189,8 @@ export function BotList({
     </BotProfile>
   );
   const here = notSetUp && core.linux && <HereBanner port={core.linux} />;
+  const above =
+    here || (botsApart && core.linux && <SpaceNotice port={core.linux} />);
   // A bot that is no longer listed is said so in a panel beside the
   // list.
   if (opened) return <PageScroll name={opened.name}>{profile}</PageScroll>;
@@ -200,7 +206,7 @@ export function BotList({
         far={far.bots}
         chat={chat}
         title={t("menu.mybots")}
-        above={here}
+        above={above}
         rows={rows}
         chosen={selected}
         choose={open}

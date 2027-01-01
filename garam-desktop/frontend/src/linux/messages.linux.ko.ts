@@ -7,6 +7,11 @@ export const linuxKo: Record<keyof typeof linuxEn, string> = {
   "linux.only": "봇은 이 PC의 파일과 분리된 공간에서 일합니다.",
   "linux.bodyRoom": "디스크에 빈 자리가 {need} 이상 있어야 합니다.",
   "linux.start": "준비하기",
+  "linux.low": "디스크에 빈 자리가 모자라 봇이 새 일을 시작하지 못합니다",
+  "linux.lowAbout":
+    "하던 일은 이어집니다. {more}를 더 비우면 새 일도 다시 시작합니다.",
+  "linux.full": "디스크가 거의 차서 봇을 껐습니다",
+  "linux.fullAbout": "{more}를 더 비우면 봇이 저절로 다시 켜집니다.",
   "linux.here": "이 PC에서도 봇을 쓸 준비를 해 주세요",
   "linux.hereAbout":
     "봇은 이 PC의 파일과 분리된 공간에서 일합니다. 처음 한 번만 {size}를 받습니다.",

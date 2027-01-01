@@ -37,6 +37,8 @@ type Memory struct {
 // Disk is the free room of the PC's disk that holds the Linux's, in bytes.
 type Disk struct {
 	Free uint64 `json:"free"`
+	// Full has the Linux's daemon hold every bot stopped.
+	Full bool `json:"full"`
 }
 
 type addresses struct {
@@ -100,6 +102,7 @@ func (c clocks) stamp(name string, said []byte, asked time.Duration) ([]byte, er
 	} else if name == PCDisk {
 		var d struct {
 			Free *uint64 `json:"free"`
+			Full bool    `json:"full"`
 		}
 		if err = strictly(content, &d); err == nil && d.Free == nil {
 			err = errors.New("it names no free room")
@@ -108,7 +111,7 @@ func (c clocks) stamp(name string, said []byte, asked time.Duration) ([]byte, er
 			stamped, _ = json.Marshal(struct {
 				until
 				Disk
-			}{to, Disk{Free: *d.Free}})
+			}{to, Disk{Free: *d.Free, Full: d.Full}})
 		}
 	} else {
 		var a addresses

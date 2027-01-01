@@ -278,6 +278,9 @@ type Service interface {
 	SetLoginless(p *WorkspaceProvider)
 	// SetProvider records a workspace provider the daemon links, and whether it answers (PLACE-1).
 	SetProvider(provider v1alpha1.Provider)
+	// SetNoRoom holds every Bot stopped while held is set, as the disk that the place writes to is almost
+	// full, and leaves the stops that their owner set as they are (garam ADR-0477 decision 35).
+	SetNoRoom(held bool)
 	// SetHost records the host child's state and, while one runs, its instance (PLACE-1).
 	SetHost(state, instance, message string)
 	// HostTerminated records a host child that ended on its own, as failed. reason is its termination
@@ -322,6 +325,9 @@ type service struct {
 	// termination reason it gave.
 	hostEnded  bool
 	hostReason string
+	// noRoom is set while every Bot is held stopped for want of room (SetNoRoom). It is in memory alone:
+	// what set it says it again after a restart.
+	noRoom     bool
 	workspaces map[string]v1alpha1.Workspace
 	botUIDs    map[string]string
 	// seenIsolation and seenOpen are what watchIsolationLocked saw when it last looked: what was said of

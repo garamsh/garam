@@ -2,7 +2,7 @@ import { LinuxService } from "../../bindings/github.com/garamsh/garam/garam-desk
 
 // How far the separate space bots work in on a Mac is (ADR-0477).
 export interface Status {
-  // "notReady", "downloading", "starting", "ready", "failed" or
+  // "notReady", "downloading", "starting", "ready", "failed", "full" or
   // "removing".
   state: string;
   got: number;
@@ -11,6 +11,10 @@ export interface Status {
   download: number;
   need: number;
   more: number;
+  // The disk has less free than is kept, so that no bot starts new work.
+  low: boolean;
+  // The bots are stopped for want of room while the space is up.
+  held: boolean;
   stuck: boolean;
   left: string[] | null;
 }

@@ -60,8 +60,12 @@ func OfTask(id string) bool { _, ok := taskOf(id); return ok }
 
 // taskOf is the ID of the task whose row id is.
 func taskOf(id string) (string, bool) {
+	// A bot's ID holds slashes, so its mark is cut where the row's ID
+	// starts.
 	if marked, ok := strings.CutPrefix(id, botMark); ok {
-		_, id, _ = strings.Cut(marked, "/")
+		if at := strings.Index(marked, "/"+own); at >= 0 {
+			id = marked[at+1:]
+		}
 	}
 	rest, ok := strings.CutPrefix(id, own)
 	kind, rest, _ := strings.Cut(rest, ":")
@@ -148,6 +152,9 @@ type Row struct {
 	From  *Sender `json:"from,omitempty"`
 	Title string  `json:"title,omitempty"`
 	Line  string  `json:"line,omitempty"`
+	// LineBy is who wrote Line in a personal task's row, which is not
+	// From where the line is a question's and the row its answer's.
+	LineBy string `json:"-"`
 	// Body is the whole text of an organization's mail, which this PC
 	// reads nowhere else.
 	Body    string   `json:"body,omitempty"`

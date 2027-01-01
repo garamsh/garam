@@ -38,7 +38,8 @@ func (t Tasks) reader() string {
 
 // Rows answers a row for each thing another did in a task that names
 // the reader, and for each comment that mentions them: those since the
-// time given and every one that is the reader's turn. None is marked.
+// time given and every one that is the reader's turn. A bot has none of
+// a task it is not in. None is marked.
 // unopened are the IDs of the tasks whose record does not open.
 func (t Tasks) Rows(ctx context.Context, since time.Time) (rows []Row, unopened []string, err error) {
 	all, unopened, err := t.Store.List(ctx)
@@ -123,6 +124,11 @@ func botsIn(kept personaltask.Task) []string {
 // of is the rows of one task.
 func (t Tasks) of(ctx context.Context, kept personaltask.Task) []Row {
 	reader := t.reader()
+	// A bot has the rows of a task only while it is in it, as read_task
+	// opens it (ADR-0475 decision 5).
+	if reader != me && !kept.In(reader) {
+		return nil
+	}
 	// What came to the owner stays after they answered it or handed the
 	// task on, when they may be in it no longer.
 	party := kept.In(reader) || slices.ContainsFunc(kept.Moves, func(m personaltask.Move) bool {
@@ -155,13 +161,13 @@ func (t Tasks) moved(ctx context.Context, kept personaltask.Task, m personaltask
 	out := t.row(ctx, kept, m.By, m.At)
 	out.ID = own + "task:" + kept.ID + ":" + m.ID
 	out.Of = Subject{Type: "move", ID: m.ID, Move: m.Move}
-	out.Line = FirstLine(m.Note)
+	out.Line, out.LineBy = FirstLine(m.Note), m.By
 	rules := kept.Rules()
 	i := slices.IndexFunc(kept.Questions, func(q personaltask.Question) bool { return q.ID == m.Question })
 	if i >= 0 {
 		q := kept.Questions[i]
 		if out.Line == "" {
-			out.Line = FirstLine(q.Question.Text)
+			out.Line, out.LineBy = FirstLine(q.Question.Text), q.By
 		}
 		switch {
 		case q.Answer != nil:
@@ -204,7 +210,7 @@ func (t Tasks) commented(ctx context.Context, kept personaltask.Task, c personal
 	out := t.row(ctx, kept, c.By, c.At)
 	out.ID = own + "comment:" + kept.ID + ":" + c.ID
 	out.Of = Subject{Type: "comment", ID: c.ID, Mentioned: mentioned}
-	out.Line, out.Edited = FirstLine(c.Body), c.EditedAt != nil
+	out.Line, out.LineBy, out.Edited = FirstLine(c.Body), c.By, c.EditedAt != nil
 	return out
 }
 

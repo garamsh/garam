@@ -5,6 +5,9 @@ ALTER TABLE messages ADD COLUMN beginner TEXT NOT NULL DEFAULT '';
 ALTER TABLE wake_events ADD COLUMN beginner_kind TEXT NOT NULL DEFAULT '';
 ALTER TABLE wake_events ADD COLUMN beginner TEXT NOT NULL DEFAULT '';
 
+-- The worker the owner's message is about, empty for none.
+ALTER TABLE messages ADD COLUMN about_worker TEXT NOT NULL DEFAULT '';
+
 -- The worker an event is of, whose turn ref is then, and empty for every
 -- other event. A quiet one wakes nobody and is told in the next turn.
 ALTER TABLE wake_events ADD COLUMN worker TEXT NOT NULL DEFAULT '';

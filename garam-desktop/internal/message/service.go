@@ -431,6 +431,9 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 			return Message{}, ErrBody
 		}
 	}
+	if err := s.mayBeAbout(ctx, d); err != nil {
+		return Message{}, err
+	}
 	uploads, err := checkFiles(d)
 	if err != nil {
 		return Message{}, err
@@ -476,7 +479,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	if told.Note != "" {
 		m.CardNote, m.Marks = told.Note, m.Marks|told.Marks
 	}
-	m.Wake, m.Woke, m.Beginner = d.Wake, d.Woke, d.Beginner
+	m.Wake, m.Woke, m.Beginner, m.AboutWorker = d.Wake, d.Woke, d.Beginner, d.AboutWorker
 	if m.Outside != "" {
 		m.Marks |= MarkOutside
 	}
@@ -561,7 +564,7 @@ func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
 		Kind: KindChat, Sender: d.Sender, Recipient: to, Body: first.Body,
 		Automation: first.Automation, Own: first.Own, Here: first.Here, Again: d.Again,
 		ForOrganization: first.ForOrganization, Card: first.Card, CardNote: first.CardNote, Pressed: first.Pressed,
-		Marks: first.Marks, Wake: first.Wake, Beginner: first.Beginner,
+		Marks: first.Marks, Wake: first.Wake, Beginner: first.Beginner, AboutWorker: first.AboutWorker,
 	}
 	if first.given() != nil {
 		// The run of given work has ended. The owner begins this one by a

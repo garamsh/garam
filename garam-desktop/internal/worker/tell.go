@@ -98,6 +98,12 @@ func stopOf(w Worker) string {
 	return w.ID + stopMark + strconv.FormatInt(w.Since.UnixNano(), 10)
 }
 
+// Lead implements message.Workers.
+func (t *Teller) Lead(ctx context.Context, id string) (bot, name string, err error) {
+	w, err := t.repository.Worker(ctx, id)
+	return w.Bot, w.Name, err
+}
+
 // Ended implements message.Workers.
 func (t *Teller) Ended(ctx context.Context, id, turn string) (message.EndedWorker, error) {
 	w, err := t.repository.Worker(ctx, id)

@@ -21,6 +21,52 @@ type Workers interface {
 	// Ended answers how the worker's turn ended, with the worker as it
 	// stands now. It is of KindNotFound where either is none.
 	Ended(ctx context.Context, worker, turn string) (EndedWorker, error)
+	// Lead answers the bot of the worker and the worker's name, and is
+	// of KindNotFound where there is none.
+	Lead(ctx context.Context, worker string) (bot, name string, err error)
+}
+
+// errNotItsWorker is a message about a worker that is none of its bot's.
+var errNotItsWorker = errorx.New(errorx.KindNotFound, "the bot has no such worker")
+
+// mayBeAbout refuses a draft about a worker of another bot, and one that
+// is not the owner's chat.
+func (s *service) mayBeAbout(ctx context.Context, d Draft) error {
+	if d.AboutWorker == "" {
+		return nil
+	}
+	if s.workers == nil || d.Kind != KindChat || d.Sender != participant.OwnerID || !d.Own || d.Automation != "" {
+		return errNotItsWorker
+	}
+	bot, _, err := s.workers.Lead(ctx, d.AboutWorker)
+	if errorx.IsKind(err, errorx.KindNotFound) || err == nil && bot != d.Recipient {
+		return errNotItsWorker
+	}
+	if err != nil {
+		return errorx.Wrap(err, "read whose worker the message is about")
+	}
+	line, err := s.aboutWorker(ctx, d.AboutWorker)
+	if err == nil && !s.Fits(line+d.Body) {
+		err = ErrBody
+	}
+	return err
+}
+
+// aboutWorker is garam's line before the owner's words about worker, and
+// empty for none.
+func (s *service) aboutWorker(ctx context.Context, worker string) (string, error) {
+	if worker == "" {
+		return "", nil
+	}
+	name := ""
+	if s.workers != nil {
+		_, known, err := s.workers.Lead(ctx, worker)
+		if err != nil && !errorx.IsKind(err, errorx.KindNotFound) {
+			return "", errorx.Wrap(err, "read the worker a message is about")
+		}
+		name = known
+	}
+	return fmt.Sprintf("[From garam: the owner says this about your worker %q (%s).]\n\n", OneLine(name), worker), nil
 }
 
 // EndedWorker is a worker, one turn of which ended.

@@ -395,7 +395,12 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 	if err != nil {
 		return "", err
 	}
-	said := m.Body
+	about, err := s.aboutWorker(ctx, m.AboutWorker)
+	if err != nil {
+		return "", err
+	}
+	own := about + m.Body
+	body, said := about+body, own
 	note := m.CardNote
 	// A message that answers no card may carry garam's line on earlier
 	// ones, and is still told of the card that is open.
@@ -409,7 +414,7 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 		}
 	}
 	if note != "" {
-		body, said = note+"\n\n"+body, note+"\n\n"+m.Body
+		body, said = note+"\n\n"+body, note+"\n\n"+own
 	}
 	sender := m.Sender
 	if m.Woke != nil {
@@ -422,7 +427,7 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 		content = input(sender, said, unread)
 	}
 	if !s.bots.Fits(content) {
-		content = input(sender, m.Body, unread)
+		content = input(sender, own, unread)
 	}
 	return content, nil
 }

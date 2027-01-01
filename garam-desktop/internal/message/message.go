@@ -175,6 +175,9 @@ type Message struct {
 	// Beginner is who began what a wake is for, and empty on every other
 	// message, which says it itself (TurnStands).
 	Beginner Beginner `json:"-"`
+	// AboutWorker is the worker of the bot that the owner's chat is about,
+	// empty for none (ADR-0505 decision 9).
+	AboutWorker string `json:"aboutWorker,omitempty"`
 	// StatusOnly says a bot's letter only tells where things stand, so it
 	// wakes nobody (ADR-0450 decision 4).
 	StatusOnly bool `json:"-"`
@@ -267,6 +270,9 @@ type Draft struct {
 	Recipient string
 	Body      string
 	RepliedTo string
+	// AboutWorker is Message.AboutWorker. Only the owner's own chat has
+	// one, and a worker of another bot is refused.
+	AboutWorker string
 	// Files are the files the message carries; only the owner's chat to
 	// a bot carries any.
 	Files []Upload

@@ -150,6 +150,17 @@ func (h *hub) Ended(_ context.Context, _, turn string) (message.EndedWorker, err
 	return w, nil
 }
 
+// Lead answers the one worker of each bot the tests name.
+func (h *hub) Lead(_ context.Context, worker string) (bot, name string, err error) {
+	switch worker {
+	case "w-mira":
+		return "mira", "docs", nil
+	case "w-noor":
+		return "noor", "code", nil
+	}
+	return "", "", errorx.New(errorx.KindNotFound, "no such worker")
+}
+
 func (h *hub) GivenKey(context.Context, string) (bool, error) { return h.givenKey, nil }
 
 // Give gives through the daemon, and answers as one whose answer was

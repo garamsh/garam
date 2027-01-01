@@ -445,3 +445,40 @@ func TestDeliver_LongWordsOfAWorkerAreCutToWhatATaskTakes(t *testing.T) {
 	assert.Contains(t, given.Content, "> nine says 가")
 	assert.Equal(t, 9, strings.Count(given.Content, "Cut here."))
 }
+
+func TestSend_TheOwnersWordsAboutAWorkerNameItToItsLead(t *testing.T) {
+	h := newHub(t)
+	about := func(d message.Draft) (message.Message, error) {
+		d.Kind, d.Recipient, d.Body = message.KindChat, "mira", "make it blue"
+		if d.Sender == "" {
+			d.Sender = participant.OwnerID
+		}
+		return h.Send(t.Context(), d)
+	}
+	for name, d := range map[string]message.Draft{
+		"another bot's":          {Own: true, AboutWorker: "w-noor"},
+		"none":                   {Own: true, AboutWorker: "w-gone"},
+		"not the owner's words":  {AboutWorker: "w-mira"},
+		"an automation's firing": {Own: true, Automation: "a1", AboutWorker: "w-mira"},
+	} {
+		_, err := about(d)
+		require.Error(t, err, name)
+	}
+	assert.Empty(t, h.said(t))
+
+	m, err := about(message.Draft{Own: true, AboutWorker: "w-mira"})
+	require.NoError(t, err)
+	given := h.answer(t, m, "ok")
+	again, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Again: m.ID,
+	})
+	require.NoError(t, err)
+
+	assert.Equal(t, "From: owner (the owner)\n\n"+
+		"[From garam: the owner says this about your worker \"docs\" (w-mira).]\n\nmake it blue", given.Content)
+	assert.Equal(t, "w-mira", again.AboutWorker)
+	kept, err := h.Turn(t.Context(), m.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "w-mira", kept.AboutWorker)
+	assert.Equal(t, "make it blue", kept.Body, "the chat shows what the owner wrote")
+}

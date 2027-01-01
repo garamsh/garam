@@ -274,7 +274,7 @@ func (s *service) giveEgress(ctx context.Context, t target, bot Bot, declared De
 // is found by its labels alone, so one whose spec cannot be read is closed too. A Bot it cannot read, or a
 // workspace it cannot write, is left for the next pass.
 func (s *service) syncEgress(ctx context.Context) {
-	for _, provider := range slices.Sorted(maps.Keys(s.cfg.Places)) {
+	for _, provider := range s.providers() {
 		place := s.cfg.Places[provider].forPass()
 		if place.EgressHost == nil {
 			continue

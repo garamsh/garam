@@ -17,6 +17,8 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	k8stesting "k8s.io/client-go/testing"
 	"k8s.io/client-go/tools/remotecommand"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
@@ -477,4 +479,36 @@ func TestRelay(t *testing.T) {
 		require.ErrorIs(t, err, context.DeadlineExceeded)
 		<-ended
 	})
+}
+
+func TestHaltEndsBothPodsAndSaysWhetherTheyAreGone(t *testing.T) {
+	c := newCluster(t)
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	// A Pod on a node that does not answer stays when it is deleted.
+	stays := true
+	c.kube.PrependReactor("delete", "pods", func(k8stesting.Action) (bool, runtime.Object, error) { return stays, nil, nil })
+	c.computers.lingers = true
+	halt := func() bool {
+		gone, err := c.Halt(t.Context(), workspace)
+		require.NoError(t, err)
+		return gone
+	}
+
+	assert.False(t, halt())
+	stays = false
+	assert.False(t, halt(), "the computer's is still there")
+	assert.Nil(t, c.pod(t, workspace))
+	c.computers.lingers, stays = false, true
+	assert.True(t, halt())
+
+	claims, err := c.kube.CoreV1().PersistentVolumeClaims(bodies).List(t.Context(), metav1.ListOptions{})
+	require.NoError(t, err)
+	assert.Len(t, claims.Items, 1, "the body keeps its volume")
+	stays = false
+	ws, err := c.Start(t.Context(), workspace)
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.PhaseRunning, ws.Status.Phase, "an engine that goes on after all comes back")
+	stays, c.computers.lingers = true, false
+	assert.False(t, halt(), "the body's is still there")
 }

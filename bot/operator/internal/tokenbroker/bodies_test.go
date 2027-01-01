@@ -3,9 +3,11 @@ package tokenbroker_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/garamsh/sluice/tokenapi/tokenv1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
@@ -24,9 +26,12 @@ type bodies struct {
 	err, issueErr error
 	// issuing is called as a token is made.
 	issuing func()
+	// asked are the boxes a token was asked for.
+	asked []tokenbroker.Box
 }
 
 func (b *bodies) Grant(_ context.Context, box tokenbroker.Box, connection string) (tokenbroker.Grant, error) {
+	b.asked = append(b.asked, box)
 	if b.err != nil {
 		return tokenbroker.Grant{}, b.err
 	}
@@ -45,11 +50,18 @@ func withBodies(b tokenbroker.Bodies) func(*tokenbroker.Config) {
 	return func(c *tokenbroker.Config) { c.Bodies = b }
 }
 
+// boxRequest is the gateway's request for the token connection of container, of mira's body.
+func boxRequest(container, connection string) *tokenv1.IssueTokenRequest {
+	return &tokenv1.IssueTokenRequest{Connection: connection, Workspace: &tokenv1.Workspace{
+		Id:        "c-" + container,
+		Container: &tokenv1.Container{PodUid: "body-uid", Name: container, Namespace: "bodies", Pod: "workspace-1"},
+	}}
+}
+
 // boxToken asks for the token of container as gatewayPod, and answers how long it is given for.
 func (h *harness) boxToken(t *testing.T, container, connection string, at *clock) time.Duration {
 	t.Helper()
-	got, err := h.broker.IssueToBox(t.Context(), tokenbroker.Box{PodUID: "body-uid", Container: container},
-		connection, gatewayPod, "c-"+container)
+	got, err := h.issue(t, gatewayToken, boxRequest(container, connection))
 	require.NoError(t, err)
 	assert.Equal(t, accessToken+"-"+container, got.GetAccessToken())
 	assert.Equal(t, []string{host}, got.GetHosts())
@@ -57,7 +69,89 @@ func (h *harness) boxToken(t *testing.T, container, connection string, at *clock
 	return got.GetExpiresAt().AsTime().Sub(at.now()).Round(time.Second)
 }
 
-func TestIssueToBox_KeepsARunsTokenAMinuteAtMostAndTheComputersItsLife(t *testing.T) {
+func TestIssueToken_AsksForTheContainerTheGatewayNames(t *testing.T) {
+	b := &bodies{}
+	h, at := inRun(t, withBodies(b))
+
+	h.boxToken(t, "tools-0", toolConnection, at)
+
+	assert.Equal(t, []tokenbroker.Box{{
+		PodUID: "body-uid", Container: "tools-0", Namespace: "bodies", Pod: "workspace-1", Node: gatewayNode,
+	}}, b.asked)
+	assert.Empty(t, h.garam.asked(), "garam is asked for no container's token")
+}
+
+func TestIssueToken_RefusesAContainerThatIsNotNamedWholeAndAlone(t *testing.T) {
+	for name, change := range map[string]func(*tokenv1.IssueTokenRequest){
+		"a Sandbox beside it": func(r *tokenv1.IssueTokenRequest) { r.Workspace.Sandbox = request().GetWorkspace().GetSandbox() },
+		"a Sandbox beside an empty one": func(r *tokenv1.IssueTokenRequest) {
+			r.Workspace.Sandbox, r.Workspace.Container = request().GetWorkspace().GetSandbox(), &tokenv1.Container{}
+		},
+		"an empty Sandbox beside it": func(r *tokenv1.IssueTokenRequest) { r.Workspace.Sandbox = &tokenv1.Sandbox{} },
+		"no Pod's uid":               func(r *tokenv1.IssueTokenRequest) { r.Workspace.Container.PodUid = "" },
+		"no name":                    func(r *tokenv1.IssueTokenRequest) { r.Workspace.Container.Name = "" },
+		"no namespace":               func(r *tokenv1.IssueTokenRequest) { r.Workspace.Container.Namespace = "" },
+		"no Pod":                     func(r *tokenv1.IssueTokenRequest) { r.Workspace.Container.Pod = "" },
+		"a principal":                func(r *tokenv1.IssueTokenRequest) { r.Principal = principal },
+		"no workspace's id":          func(r *tokenv1.IssueTokenRequest) { r.Workspace.Id = "" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := &bodies{}
+			h := newHarness(t, withBodies(b))
+			req := boxRequest("tools-0", toolConnection)
+			change(req)
+
+			_, err := h.issue(t, gatewayToken, req)
+
+			assert.Equal(t, codes.InvalidArgument, status.Code(err), err)
+			assert.Empty(t, b.asked)
+			assert.Empty(t, h.garam.asked())
+		})
+	}
+}
+
+func TestIssueToken_LogsWhoseContainerIsRefusedAndNoOtherText(t *testing.T) {
+	h := newHarness(t, withBodies(&bodies{err: tokenbroker.ErrNotGranted}))
+	malformed := boxRequest("tools-0", toolConnection)
+	malformed.Principal = principal
+	_, err := h.issue(t, gatewayToken, malformed)
+	require.Error(t, err)
+	assert.Contains(t, h.logged(), `"namespace":"bodies","pod":"workspace-1"`)
+
+	for _, change := range []func(*tokenv1.IssueTokenRequest){func(*tokenv1.IssueTokenRequest) {}, func(r *tokenv1.IssueTokenRequest) { r.Principal = principal }} {
+		strange := boxRequest("Some Text", toolConnection)
+		strange.Workspace.Container.Namespace, strange.Workspace.Container.Pod = "Some Text", strings.Repeat("a", 254)
+		change(strange)
+		_, err = h.issue(t, gatewayToken, strange)
+		require.Error(t, err)
+	}
+	assert.NotContains(t, h.logged(), "Some Text")
+	assert.NotContains(t, h.logged(), strings.Repeat("a", 254))
+}
+
+func TestIssueToken_GivesAContainersTokenToNoOneButTheGateway(t *testing.T) {
+	b := &bodies{}
+	h := newHarness(t, withBodies(b))
+	for _, token := range []string{"", otherToken} {
+		_, err := h.issue(t, token, boxRequest("tools-0", toolConnection))
+
+		assert.Equal(t, codes.Unauthenticated, status.Code(err), err)
+	}
+	assert.Empty(t, b.asked)
+}
+
+func TestIssueToken_AsksNoBodiesForASandbox(t *testing.T) {
+	b := &bodies{}
+	h := newHarness(t, withBodies(b))
+
+	got, err := h.issue(t, gatewayToken, request())
+
+	require.NoError(t, err)
+	assert.Equal(t, accessToken, got.GetAccessToken())
+	assert.Empty(t, b.asked)
+}
+
+func TestIssueToken_KeepsARunsTokenAMinuteAtMostAndTheComputersItsLife(t *testing.T) {
 	h, at := inRun(t, withBodies(&bodies{}))
 	assert.Equal(t, 10*time.Second, h.boxToken(t, "tools-0", toolConnection, at), "a gateway that cannot be told")
 	h.follow(t, gatewayToken)
@@ -67,7 +161,7 @@ func TestIssueToBox_KeepsARunsTokenAMinuteAtMostAndTheComputersItsLife(t *testin
 	assert.NotContains(t, h.logged(), accessToken)
 }
 
-func TestIssueToBox_TheNextWayWaitsForEachContainerThatTookARunsToken(t *testing.T) {
+func TestIssueToken_TheNextWayWaitsForEachContainerThatTookARunsToken(t *testing.T) {
 	h, at := inRun(t, withBodies(&bodies{}))
 	stream, _ := h.follow(t, gatewayToken)
 	h.boxToken(t, "tools-0", toolConnection, at)
@@ -85,7 +179,7 @@ func TestIssueToBox_TheNextWayWaitsForEachContainerThatTookARunsToken(t *testing
 	h.settles(t)
 }
 
-func TestIssueToBox_ARunThatEndsWhileItsTokenIsMadeHasItDropped(t *testing.T) {
+func TestIssueToken_ARunThatEndsWhileItsTokenIsMadeHasItDropped(t *testing.T) {
 	b := &bodies{}
 	h, at := inRun(t, withBodies(b))
 	stream, _ := h.follow(t, gatewayToken)
@@ -96,7 +190,7 @@ func TestIssueToBox_ARunThatEndsWhileItsTokenIsMadeHasItDropped(t *testing.T) {
 	assert.Equal(t, "c-tools-0", word(t, stream).GetWorkspace().GetId())
 }
 
-func TestIssueToBox_AnswersEachRefusalByItsCode(t *testing.T) {
+func TestIssueToken_AnswersEachRefusalByItsCode(t *testing.T) {
 	for name, test := range map[string]struct {
 		bodies tokenbroker.Bodies
 		code   codes.Code
@@ -111,7 +205,7 @@ func TestIssueToBox_AnswersEachRefusalByItsCode(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t, withBodies(test.bodies))
 
-			_, err := h.broker.IssueToBox(t.Context(), tokenbroker.Box{Container: "tools-0"}, toolConnection, gatewayPod, "c-1")
+			_, err := h.issue(t, gatewayToken, boxRequest("tools-0", toolConnection))
 
 			assert.Equal(t, test.code, status.Code(err))
 			assert.NotContains(t, err.Error(), "secret words")

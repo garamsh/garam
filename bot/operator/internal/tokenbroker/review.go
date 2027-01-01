@@ -15,8 +15,12 @@ type KubeReviewer struct {
 	Kube kubernetes.Interface
 }
 
-// podUIDExtra is where the API server's review names the uid of the Pod a token is bound to.
-const podUIDExtra = "authentication.kubernetes.io/pod-uid"
+// The API server's review names here the uid of the Pod a token is bound to, and the node that Pod runs on, which
+// the token carries.
+const (
+	podUIDExtra   = "authentication.kubernetes.io/pod-uid"
+	nodeNameExtra = "authentication.kubernetes.io/node-name"
+)
 
 // Review answers the caller the token authenticates for audience, and false where the API server does not
 // authenticate it for that audience.
@@ -34,6 +38,9 @@ func (k KubeReviewer) Review(ctx context.Context, token, audience string) (Calle
 	caller := Caller{User: s.User.Username}
 	if pod := s.User.Extra[podUIDExtra]; len(pod) == 1 {
 		caller.Pod = pod[0]
+	}
+	if node := s.User.Extra[nodeNameExtra]; len(node) == 1 {
+		caller.Node = node[0]
 	}
 	return caller, true, nil
 }

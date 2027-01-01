@@ -51,6 +51,9 @@ func (s *service) files(w http.ResponseWriter, r *http.Request, c caller) error 
 	if ws.Status.Phase != workspace.PhaseRunning {
 		return fmt.Errorf("%w: it is %s", errNotRunning, ws.Status.Phase)
 	}
+	if err := s.loosened(ctx, c, t, body.Files); err != nil {
+		return err
+	}
 	for _, f := range body.Files {
 		err := t.place.Provider.WriteFile(ctx, t.name, f.Path, f.Content)
 		switch {

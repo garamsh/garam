@@ -8,6 +8,7 @@ garam's operator, which an organization installs on its own Kubernetes cluster t
 - Upgrading
 - Removing
 - What it does
+- A bot on Adam's body
 - Status
 - Images
 - Requirements for contributing
@@ -229,6 +230,33 @@ The repository builds four binaries:
 `docs/architecture/connector.md` is the record of the manager and the connector. The manager holds no `garam` identity and calls no `garam` route; the connector is the only program that talks to `garam`.
 
 It is not the agent. The in-house agent it was built for, of the `sherlock` type, was removed by root ADR 0040, and its `Agent` kind by [ADR 0102](docs/architecture/adr/0102-remove-the-agent-kind-the-control-service-and-the-managers-garam-identity.md).
+
+## A bot on Adam's body
+
+No release turns this on yet ([garam-bot's ADR 0153](../docs/architecture/adr/0153-a-bot-whose-harness-is-adam-runs-on-adams-body-behind-interface-2-and-changes-engine-between-two-runs.md)). Where it is on, a bot's engine changes to or from `adam` between two runs, and the Bot's `Running` condition says that the change waits. These are for the cluster's administrator.
+
+- **A broken engine is changed at once** by a mark with the generation of the Bot's declaration:
+
+  ```sh
+  kubectl -n "$NAMESPACE" annotate bot "$BOT" --overwrite \
+    bot.garam.sh/change-engine-now="$(kubectl -n "$NAMESPACE" get bot "$BOT" -o jsonpath='{.metadata.generation}')"
+  ```
+
+  - **A turn that was not finished may be done twice**, and so may what it had sent outside: a mail, or a write at a connector or another service. Look at what the bot was doing first.
+  - It is for the change the Bot declares now, once. After another change of the declaration it does nothing, so write it again. To take it back before the engine has ended, declare the engine before again.
+  - The change waits until the Pods of the engine before are gone, and `Running` says so. On a node that does not answer they stay until the node is back or the cluster lets go of them. Delete one by force only when the node is off for certain: otherwise both engines may run.
+  - It does nothing in the three cases below.
+- **A change that waits for long** may be one that no end of a run brings about:
+  - **The engine and the first workspace were changed together**, also where the bot had no workspace before. Put the workspace back first, and change it after the engine has changed. Do not delete the StatefulSet here: the workspace before still has its Pods, and nothing would see that they ended before the new engine starts.
+  - **The bot's workspace is at a place that does not run `adam`.** The bot's calls are refused `unsupported`. Declare the engine before again.
+  - **The bot's workspace was never made**, so the bot has neither a Sandbox nor a workspace at another place. Delete the bot's StatefulSet, and the manager makes it anew with the engine declared. Delete it in this case alone.
+- **Every call of a bot fails because the annotation `bot.garam.sh/runs` cannot be read.** Take it off the bot's Sandbox, in the namespace of the Sandboxes. The connector begins a new record, by which one earlier turn may be left:
+
+  ```sh
+  kubectl -n "$SANDBOXES" get sandboxes -l bot.garam.sh/bot-namespace="$NAMESPACE",bot.garam.sh/bot-name="$BOT"
+  kubectl -n "$SANDBOXES" annotate sandbox "$SANDBOX" bot.garam.sh/runs-
+  ```
+- **The condition `bot.garam.sh/EngineReady` may stay on a Bot after this was turned off.** Nothing reads it then. It is taken off once this is on again and the bot's process calls.
 
 ## Status
 

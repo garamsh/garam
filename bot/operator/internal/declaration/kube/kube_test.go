@@ -2,6 +2,7 @@ package kube_test
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
 	"github.com/garamsh/garam/bot/operator/internal/declaration/kube"
+	"github.com/garamsh/garam/bot/operator/internal/enginechange"
 )
 
 const (
@@ -460,4 +462,29 @@ func TestDefinitionReleases_ReadsEachDeclaredKindsDefinitionByNameUnderTheCharts
 		want[kind] = botv1.SpecRelease
 	}
 	assert.Equal(t, want, releases, "interface 1 VER-1: each definition carries its release")
+}
+
+func TestApply_LeavesTheAdministratorsMarkToChangeAnEngineAsItIs(t *testing.T) {
+	ns := namespace(t)
+	objects := started(t, cfg, ns)
+	require.NoError(t, objects.Create(context.Background(), bot(t, ns, "mira", "example.org")))
+	live := func() *botv1.Bot {
+		got := &botv1.Bot{}
+		require.NoError(t, k8sClient.Get(context.Background(), client.ObjectKey{Namespace: ns, Name: "mira"}, got))
+		return got
+	}
+	require.NoError(t, objects.Apply(context.Background(), bot(t, ns, "mira", "example.com"), heldAs(t, objects, ns, "mira", present)))
+	assert.NotContains(t, live().Annotations, enginechange.AnnotationNow, "the connector makes none")
+
+	marked := live()
+	generation := marked.Generation
+	marked.Annotations[enginechange.AnnotationNow] = strconv.FormatInt(generation, 10)
+	require.NoError(t, k8sClient.Update(context.Background(), marked, client.FieldOwner("kubectl-annotate")))
+	assert.Equal(t, generation, live().Generation, "the mark is no change of the declaration")
+
+	require.NoError(t, objects.Apply(context.Background(), bot(t, ns, "mira", "example.org"),
+		heldAs(t, objects, ns, "mira", atVersion(marked.ResourceVersion))))
+
+	assert.Equal(t, strconv.FormatInt(generation, 10), live().Annotations[enginechange.AnnotationNow])
+	assert.Greater(t, live().Generation, generation, "and it is for no later declaration")
 }

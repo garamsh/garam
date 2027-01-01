@@ -173,6 +173,13 @@ type computers struct {
 	keep   bool
 	// dials counts the connections made to a computer.
 	dials int
+	// lingers is whether a stopped computer's Pod is still there.
+	lingers bool
+}
+
+func (c *computers) Ended(ctx context.Context, name v1alpha1.Name) (bool, error) {
+	ws, err := c.Get(ctx, name)
+	return err == nil && ws.Status.Phase == v1alpha1.PhaseStopped && !c.lingers, err
 }
 
 func (c *computers) Exec(ctx context.Context, name v1alpha1.Name, req v1alpha1.ExecRequest) (v1alpha1.ExecResult, error) {

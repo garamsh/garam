@@ -121,6 +121,8 @@ export function taskPort(
         by: sender(question.by),
         at: question.at,
         yours: question.yours,
+        // A task of their own has no organization to be outside of.
+        outside: !!task.org && question.outside !== false,
         outcome: outcome(question),
       })),
       moreQuestions: from.moreQuestions,

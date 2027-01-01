@@ -756,3 +756,40 @@ func mergedWith(a, b map[string]string) map[string]string {
 
 	return all
 }
+
+func TestEnded_IsSaidOnceAgentSandboxAndTheAPIServerBothKnowThePodGone(t *testing.T) {
+	pod := &corev1.Pod{Namespace: testNamespace, Name: "ws"}
+	suspended := func(status string, generation int64) []any {
+		return []any{condition(conditionSuspended, status, "PodTerminated", generation)}
+	}
+	ended := func(t *testing.T, conditions []any, pods ...runtime.Object) bool {
+		t.Helper()
+		p, f := newTestProvider(t)
+		p.kube = fake.NewClientset(pods...)
+		_, _, err := p.Create(t.Context(), "ws", testSpec())
+		require.NoError(t, err)
+		_, err = p.Stop(t.Context(), "ws", 0)
+		require.NoError(t, err)
+		if conditions != nil {
+			sandbox := f.sandbox(t, "ws")
+			require.NoError(t, unstructured.SetNestedSlice(sandbox.Object, conditions, "status", "conditions"))
+			require.NoError(t, f.dynamic.Tracker().Update(sandboxes, sandbox, testNamespace))
+		}
+		got, err := p.Ended(t.Context(), "ws")
+		require.NoError(t, err)
+
+		return got
+	}
+	assert.True(t, ended(t, nil))
+	assert.False(t, ended(t, nil, pod), "its Pod is there, as one on a node that does not answer is")
+	assert.False(t, ended(t, suspended("False", 2)))
+	assert.False(t, ended(t, suspended("True", 1)), "said of the Sandbox as it was before")
+
+	p, _ := newTestProvider(t)
+	p.kube = fake.NewClientset()
+	_, _, err := p.Create(t.Context(), "ws", testSpec())
+	require.NoError(t, err)
+	got, err := p.Ended(t.Context(), "ws")
+	require.NoError(t, err)
+	assert.False(t, got, "it runs, with its Pod not made yet")
+}

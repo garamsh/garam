@@ -42,6 +42,8 @@ const (
 	gatewayUser  = "system:serviceaccount:egress-gateway:sluice"
 	// gatewayPod is the gateway's Pod, by its uid.
 	gatewayPod = "gateway-pod-uid"
+	// gatewayNode is the node that Pod is on.
+	gatewayNode = "node-1"
 	// otherToken is another ServiceAccount's.
 	otherToken = "other-token"
 	// recordToken is the record's own token garam is asked under.
@@ -184,7 +186,7 @@ func newHarness(t *testing.T, options ...func(*tokenbroker.Config)) *harness {
 	garamClient.Transport = bearer{base: garamClient.Transport}
 
 	h := &harness{garam: g, log: &bytes.Buffer{}, logMu: &sync.Mutex{},
-		reviews: &reviewer{tokens: map[string]tokenbroker.Caller{gatewayToken: {User: gatewayUser, Pod: gatewayPod},
+		reviews: &reviewer{tokens: map[string]tokenbroker.Caller{gatewayToken: {User: gatewayUser, Pod: gatewayPod, Node: gatewayNode},
 			otherToken: {User: "system:serviceaccount:team-a:default", Pod: "other-pod-uid"}}}}
 	config := tokenbroker.Config{
 		Senders: []string{"egress-gateway/sluice"},

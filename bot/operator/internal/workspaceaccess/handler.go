@@ -26,6 +26,9 @@ type caller struct {
 	instance instance
 	// attachment is the request's attachment, which the Bot declares.
 	attachment string
+	// engine is the engine the caller's Pod names, and wanted the harness its Bot declares where bodies are on.
+	// declared then has the harness the caller runs on.
+	engine, wanted string
 }
 
 // call is one of interface 7's calls on an authenticated caller.
@@ -58,7 +61,7 @@ func (s *service) serve(name string, run call) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, err := s.authenticate(r)
 		if err == nil {
-			err = run(w, r, c)
+			err = s.run(w, r, c, run)
 		}
 		log := s.cfg.Log.With("call", name, "namespace", c.bot.Namespace, "bot", c.bot.Name,
 			"attachment", r.PathValue("attachment"))
@@ -68,6 +71,14 @@ func (s *service) serve(name string, run call) http.Handler {
 		}
 		log.Info("workspace call refused", "outcome", s.refuse(w, err), "error", err)
 	})
+}
+
+// run serves the call of c, which the end of the Bot's engine waits for where bodies are on.
+func (s *service) run(w http.ResponseWriter, r *http.Request, c caller, run call) error {
+	if s.cfg.Engines != nil {
+		defer s.calls.begin(c.declared.UID)()
+	}
+	return run(w, r, c)
 }
 
 // headerBot is interface 7's Garam-Bot header, which the pinned api module does not name yet.
@@ -97,7 +108,7 @@ func (s *service) authenticate(r *http.Request) (caller, error) {
 	if _, ok := c.declared.Attachments[c.attachment]; !ok {
 		return c, fmt.Errorf("%w: the bot declares no attachment %q", errNotFound, c.attachment)
 	}
-	return c, nil
+	return s.onEngine(c)
 }
 
 // admit resolves the request's caller at d: the credential, the instance's limit right after it, the
@@ -136,6 +147,7 @@ func (s *service) admit(r *http.Request, d door) (caller, error) {
 	c.instance = instance{
 		namespace: held.bot.Namespace, name: held.object.Name, pod: pod.UID, container: pod.Container,
 	}
+	c.engine = pod.Engine
 	holder := pinnedPod{bot: held.bot, name: held.object.Name, uid: pod.UID}
 	pinned, err := d.pins.take(ctx, holder, pod.run(), thumbprint)
 	if err != nil {

@@ -299,3 +299,53 @@ func describedRights(rules []rbacv1.PolicyRule) []string {
 	}
 	return described
 }
+
+// TestChart_LetsTheConnectorAloneWriteBots checks that no program of the chart but the connector may write a Bot, and
+// so the mark that has its engine changed at once (bot ADR 0153 decision 20). The connector takes none from a
+// declaration, and the manager gives a Bot's own ServiceAccount no right at all, which internal/controller checks.
+func TestChart_LetsTheConnectorAloneWriteBots(t *testing.T) {
+	for name, args := range valueSets {
+		t.Run(name, func(t *testing.T) {
+			objects := render(t, args...)
+			writes := map[string]bool{}
+			note := func(kind, namespace, role string, rules []rbacv1.PolicyRule) {
+				for _, r := range rights(rules) {
+					if r.resource == liveBotGet.resource && !slices.Contains(readVerbs, r.verb) || r.resource == "*" {
+						writes[kind+" "+namespace+"/"+role] = true
+					}
+				}
+			}
+			for _, role := range typed[rbacv1.Role](t, objects, kindRole) {
+				note(kindRole, role.Namespace, role.Name, role.Rules)
+			}
+			for _, role := range typed[rbacv1.ClusterRole](t, objects, "Cluster"+kindRole) {
+				note("Cluster"+kindRole, "", role.Name, role.Rules)
+			}
+			connector := rbacv1.Subject{
+				Kind: rbacv1.ServiceAccountKind, Namespace: releaseNamespace, Name: releaseName + "-connector",
+			}
+			bound := 0
+			check := func(ref rbacv1.RoleRef, namespace string, subjects []rbacv1.Subject) {
+				if ref.Kind != kindRole {
+					namespace = ""
+				}
+				if !writes[ref.Kind+" "+namespace+"/"+ref.Name] {
+					return
+				}
+				bound++
+				if len(subjects) != 1 || subjects[0] != connector {
+					t.Errorf("%s %s/%s, which writes Bots, is bound to %+v", ref.Kind, namespace, ref.Name, subjects)
+				}
+			}
+			for _, binding := range typed[rbacv1.RoleBinding](t, objects, "RoleBinding") {
+				check(binding.RoleRef, binding.Namespace, binding.Subjects)
+			}
+			for _, binding := range typed[rbacv1.ClusterRoleBinding](t, objects, "ClusterRoleBinding") {
+				check(binding.RoleRef, "", binding.Subjects)
+			}
+			if len(writes) > 0 && bound == 0 {
+				t.Errorf("no binding was looked at for %v", writes)
+			}
+		})
+	}
+}

@@ -169,6 +169,11 @@ jobs:
           path: ${{ runner.temp }}/locked/garam.dmg.cms
           retention-days: 1
           if-no-files-found: error
+      # A signature its profile does not bear out shows only when the app
+      # starts. It is last, is given no secret, and starts the stapled
+      # image where there is one.
+      - name: start the signed app
+        run: garam-desktop/packaging/macos/launch.sh "$RUNNER_TEMP/garam.dmg"
 
   # The one job that may delete, and it does nothing else.
   clean:

@@ -32,11 +32,17 @@ func (s *service) openWay(w http.ResponseWriter, r *http.Request, c caller) erro
 	if err != nil {
 		return err
 	}
+	if err := s.withWay(tools); err != nil {
+		return err
+	}
 	if err := s.botLimits.take(c.declared.UID); err != nil {
 		return err
 	}
 	if _, err := t.place.Provider.Get(ctx, t.name); err != nil {
 		return providerError(err)
+	}
+	if err := s.mayOpen(ctx, c, t, way, request.Run); err != nil {
+		return err
 	}
 	answer := access.SessionTokens{Tools: map[string]access.Token{}}
 	err = controllerTokens(tools, answer.Tools, func(tool string) (access.Token, error) {
@@ -79,22 +85,28 @@ func (s *service) endWay(w http.ResponseWriter, r *http.Request, c caller) error
 	if err := access.CheckWay(way); err != nil {
 		return fmt.Errorf("%w: %w", errInvalid, err)
 	}
-	return s.end(r.Context(), w, c, func(issuer ControllerIssuer) { issuer.EndWay(c.declared.UID, way) })
+	return s.end(r.Context(), w, c, way, func(issuer ControllerIssuer) { issuer.EndWay(c.declared.UID, way) })
 }
 
 // endWays ends every way of the Bot (WAY-2).
 func (s *service) endWays(w http.ResponseWriter, r *http.Request, c caller) error {
-	return s.end(r.Context(), w, c, func(issuer ControllerIssuer) { issuer.EndWays(c.declared.UID) })
+	return s.end(r.Context(), w, c, "", func(issuer ControllerIssuer) { issuer.EndWays(c.declared.UID) })
 }
 
-// end takes nothing from the Bot's limit, so that no limit keeps a way open.
-func (s *service) end(ctx context.Context, w http.ResponseWriter, c caller, end func(ControllerIssuer)) error {
+// end ends way, and every way where it is empty. It takes nothing from the Bot's limit, so that no limit keeps a
+// way open.
+func (s *service) end(ctx context.Context, w http.ResponseWriter, c caller, way string, end func(ControllerIssuer)) error {
 	t, err := s.targetOf(ctx, c)
 	if err != nil {
 		return err
 	}
 	if t.place.Controllers != nil {
 		end(t.place.Controllers)
+	}
+	if s.cfg.Engines.keeps(t.provider) {
+		if err := s.cfg.Engines.Change.Ended(ctx, engineCall(c, t), way); err != nil {
+			return fmt.Errorf("take note of the way's end: %w", err)
+		}
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil

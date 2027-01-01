@@ -1594,8 +1594,9 @@ update
 ([ADR-0376](./adr/0376-each-release-tag-publishes-signed-apt-dnf-and-pacman-repositories-under-garam-on-the-release-storage-built-from-what-they-list-and-checked-before-they-are-signed.md)).
 `tooling/repo-publish.sh` is authoritative for what each holds.
 
-- The package depends on GTK 4, WebKitGTK 6.0 and libsoup 3, among what
-  `packaging/nfpm.yaml` lists.
+- The package depends on GTK 4, WebKitGTK 6.0, libsoup 3 and the
+  `sqlite3` program, without which the daemon cannot remove a deleted
+  chat from opencode's database, among what `packaging/nfpm.yaml` lists.
 - It recommends Noto's CJK fonts, an optdepend on Arch, as its other
   recommendations are. The app ships pdf.js's CMaps and no CJK font, so a
   PDF that embeds none of its Chinese, Japanese or Korean letters is

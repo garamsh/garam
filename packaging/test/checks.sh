@@ -40,6 +40,8 @@ check_installed() {
 	do
 		[ -e "$file" ] || fail "$file is not installed"
 	done
+	# The daemon removes a deleted chat from opencode's database with it.
+	command -v sqlite3 >/dev/null || fail "the package brought no sqlite3"
 	# The program the password is asked for is root's alone to change.
 	mode /usr/lib/garam/garam-confirm '755 root:root'
 	mode /usr/share/polkit-1/actions/sh.garam.remote.policy '644 root:root'

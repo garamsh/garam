@@ -62,6 +62,8 @@
       }
     }
   },
+  "answerDifferently": "Answer differently",
+  "questionWithdrawn": "Withdrawn",
   "tasksNone": "No tasks",
   "stageDelivered": "Delivered",
   "stageDoing": "In progress",

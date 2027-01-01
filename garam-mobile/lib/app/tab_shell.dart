@@ -21,6 +21,7 @@ import '../l10n/app_localizations.dart';
 import '../notices/notices_port.dart';
 import '../notices/notify_ask_screen.dart';
 import '../settings/settings_screen.dart';
+import '../tasks/question_screen.dart';
 import '../tasks/task_list_screen.dart';
 import '../tasks/tasks_port.dart';
 import 'bottom_menu.dart';
@@ -241,8 +242,14 @@ class _TabShellState extends State<TabShell> {
   void _openSend(String cardId) =>
       _push(SendScreen(host: widget.host, cardId: cardId, now: widget.now));
 
-  void _openTasks(TasksPort tasks) =>
-      _push(TaskListScreen(tasks: tasks, now: widget.now));
+  void _openTasks(TasksPort tasks) => _push(
+    TaskListScreen(
+      tasks: tasks,
+      now: widget.now,
+      onOpen: (task) =>
+          _push(QuestionScreen(tasks: tasks, task: task.key, now: widget.now)),
+    ),
+  );
 
   void _openSettings() => _push(
     SettingsScreen(

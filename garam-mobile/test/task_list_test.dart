@@ -99,6 +99,7 @@ void main() {
         open: [
           for (var i = 0; i < 1000; i++)
             TaskSummary(
+              org: 'o',
               id: '$i',
               title: 'task $i',
               who: const TaskPerson('a'),
@@ -117,7 +118,9 @@ void main() {
   testWidgets('the largest text fits', (tester) async {
     usePhone(tester, size: const Size(375, 667), textScale: 3.1);
     await tester.pumpWidget(
-      appOn(TaskListScreen(tasks: FakeTasks(), now: () => demoNow)),
+      appOn(
+        TaskListScreen(tasks: FakeTasks(), now: () => demoNow, onOpen: (_) {}),
+      ),
     );
     await tester.pump();
     expect(tester.takeException(), isNull);

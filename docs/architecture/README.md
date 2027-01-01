@@ -316,7 +316,8 @@ workflows that build and test them (ADR-0334).
   429 or 403, the build waits and runs again, and no other failure does
   (`tooling/ci/retry-refused.sh`). No pnpm store is cached: restoring it took as long as
   installing without it. `tooling/ci/cache-key.sh` names their folders
-  and keys. The split between the two runs is
+  and keys, and the run on `dev` leaves only the newest of each, the one
+  a restore takes (`tooling/ci/cache-prune.sh`). The split between the two runs is
   [ADR-0460](./adr/0460-a-pull-request-runs-the-fast-checks-and-the-run-on-dev-takes-the-whole-set.md).
 - **A superseded pull request run is cancelled; a `dev` run and a
   release run are not.** `ci.yml` and `bot-ci.yml` each declare a

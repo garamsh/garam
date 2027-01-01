@@ -181,6 +181,18 @@ func (p Personal) Comment(ctx context.Context, id, comment, body string) error {
 	return nil
 }
 
+// Delete removes the task id for good.
+func (p Personal) Delete(ctx context.Context, id string) error {
+	t, err := p.Store.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !t.Rules().Deletes(me) {
+		return task.ErrParty
+	}
+	return p.Store.Delete(ctx, id)
+}
+
 // check refuses one who is neither the owner nor a bot of this PC,
 // named by their ID.
 func (p Personal) check(ctx context.Context, id string) error {
@@ -246,7 +258,7 @@ func (p Personal) task(ctx context.Context, t personaltask.Task) Task {
 	rules := t.Rules()
 	out := Task{
 		ID: t.ID, Title: t.Title, Text: t.Text, Status: string(t.Status), Stage: string(rules.StageFor(me)),
-		Assignee: p.person(ctx, t.Assignee), RequestedBy: p.person(ctx, t.RequestedBy),
+		Assignee: p.person(ctx, t.Assignee), RequestedBy: p.person(ctx, t.RequestedBy), Mine: t.Assignee == me,
 		Accountable: p.optional(ctx, t.Accountable), Next: p.optional(ctx, t.Next),
 		Links: append([]string{}, t.Links...), Comments: len(t.Comments), Moves: []string{},
 		Writes: rules.Writes(me), Deletes: rules.Deletes(me), Version: t.Version,

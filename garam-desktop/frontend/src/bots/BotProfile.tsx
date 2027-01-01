@@ -22,6 +22,7 @@ import { BotSettings } from "./BotSettings";
 import { Automations } from "./Automations";
 import { BotMenu } from "./BotTable";
 import { BotWords } from "./BotWords";
+import { BotInbox } from "./BotInbox";
 import { BotWork } from "./BotWork";
 import { CheckTasks } from "./CheckTasks";
 import { DeleteDialog } from "./DeleteDialog";
@@ -478,6 +479,7 @@ export function BotProfile({
           mark={unisolated.has(name) && <NotIsolated />}
           about={page.about}
           back={page.back}
+          inbox={<BotInbox core={core} bot={name} name={called} />}
           actions={
             chat && (
               <SettingsButton

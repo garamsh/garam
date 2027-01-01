@@ -3,13 +3,15 @@ import { useRef, useState } from "react";
 import { InboxHeading } from "../components/inbox";
 import { EmptyPane } from "../components/empty-pane";
 import { Rows } from "../components/rows-loading";
+import { ScreenHead } from "../components/screen-head";
 import { OrgFilter, OrgUnread } from "../inbox/org-filter";
 import { InboxChoose } from "../inbox/reading";
 import { useEnv } from "./env";
 import type { InboxRow } from "./model";
 import type { Answering, InboxPort, Marks } from "./port";
-import { type Group, groupsOf, sectionsOf, settled } from "./group";
+import { doneOf, type Group, groupsOf, sectionsOf, settled } from "./group";
 import { InboxLines } from "./list";
+import { NewMessage } from "./new-message";
 import { InboxPane } from "./pane";
 import { type Lists, useInbox } from "./use-inbox";
 
@@ -22,6 +24,7 @@ export function InboxScreen({ port }: { port: InboxPort }) {
   const [org, setOrg] = useState<string>();
   const { lists, failed, reload, more } = useInbox(port, org);
   const [showDone, setShowDone] = useState(false);
+  const [writing, setWriting] = useState(false);
   // The line last opened, as it stood then: it stays open where a read
   // no longer lists it.
   const [held, setHeld] = useState<Group>();
@@ -100,6 +103,36 @@ export function InboxScreen({ port }: { port: InboxPort }) {
       ?.focus();
   };
 
+  const write = port.compose && (
+    <NewMessage compose={port.compose} open={writing} setOpen={setWriting} />
+  );
+  // With nothing to list the screen is one line and what writes a
+  // message, and no second pane (ADR-0430).
+  const bare =
+    !!shown &&
+    !org &&
+    !current &&
+    !failed &&
+    !unmarked &&
+    lists.open.unread.length === 0 &&
+    lists.open.mine.length === 0 &&
+    !lists.open.more &&
+    !lists.done.more &&
+    shown.open.length === 0 &&
+    shown.done.length === 0;
+  if (bare)
+    return (
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-10 pt-7 max-md:px-4 max-md:pt-0">
+        <ScreenHead title={t("arrivals.title")} lead={menu} />
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 pb-16">
+          <p role="note" className="text-lg font-semibold">
+            {t("arrivals.empty")}
+          </p>
+          {write}
+        </div>
+      </div>
+    );
+
   return (
     <div
       className="@container flex min-h-0 min-w-0 flex-1"
@@ -112,7 +145,10 @@ export function InboxScreen({ port }: { port: InboxPort }) {
         className="flex w-80 shrink-0 flex-col border-r @4xl:w-105"
       >
         <div className="px-2">
-          <InboxHeading title={t("arrivals.title")} lead={menu} />
+          <InboxHeading title={t("arrivals.title")} lead={menu}>
+            {/* Not before the read: the button may move then. */}
+            {(lists || failed) && write}
+          </InboxHeading>
           {lists && (
             <div className="px-3 pb-1 empty:hidden">
               <OrgFilter
@@ -175,7 +211,7 @@ export function InboxScreen({ port }: { port: InboxPort }) {
               current={current?.key}
               select={select}
               mark={mark}
-              openWorking={(task) =>
+              openTask={(task) =>
                 open({
                   id: task.link,
                   space: task.space,
@@ -204,7 +240,11 @@ export function InboxScreen({ port }: { port: InboxPort }) {
           )}
         </div>
       </section>
-      <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {/* The app's frame holds the page's main landmark. */}
+      <section
+        aria-label={t("arrivals.opened")}
+        className="flex min-h-0 min-w-0 flex-1 flex-col"
+      >
         {current ? (
           <InboxPane
             key={current.key}
@@ -216,7 +256,7 @@ export function InboxScreen({ port }: { port: InboxPort }) {
         ) : (
           <InboxChoose line={t("arrivals.choose")} />
         )}
-      </main>
+      </section>
     </div>
   );
 }
@@ -239,6 +279,6 @@ function readOf(lists: Lists, marked: readonly Marked[]) {
   return {
     openRows,
     open: groupsOf(openRows.filter((row) => !settled(row))),
-    done: groupsOf(rows.filter(settled)),
+    done: groupsOf(doneOf({ rows, mine: lists.open.mine })),
   };
 }

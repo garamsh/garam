@@ -23,7 +23,7 @@ import {
   type SignInProgress,
   SignInState,
 } from "../core/hub";
-import { Inbox } from "../inbox/Inbox";
+import { WaitingAnswer } from "../inbox/WaitingAnswer";
 import { stubHub } from "../testing/stubHub";
 import { stubOrganization } from "../testing/stubOrganization";
 import { stubRegisteredBots } from "../testing/stubRegisteredBots";
@@ -298,14 +298,15 @@ test("says a removal the keyring stopped in words the owner acts on", async () =
 
 test("a grant in the inbox names the connector and shows on the connectors screen", async () => {
   const { core } = hubWith([files]);
-  render(<Inbox core={core} />);
-  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
-  fireEvent.click(
-    await screen.findByRole("button", {
-      name: /Bo asks to use the connector Files/,
-    }),
+  const view = render(
+    <WaitingAnswer
+      core={core}
+      held={{ source: "grant", id: "r1" }}
+      answered={() => {}}
+    />,
   );
-  const request = screen.getByRole("region", { name: "Opened" });
+  await screen.findByRole("button", { name: "Grant" });
+  const request = view.container;
   const grant = within(request).getByRole<HTMLButtonElement>("button", {
     name: "Grant",
   });

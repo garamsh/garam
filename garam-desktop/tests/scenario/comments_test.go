@@ -75,7 +75,7 @@ func TestComments_OnThePersonalCoworkTellABotAndStartNoTask(t *testing.T) {
 		task := s.wake(t, bot)
 		inbox := s.call(t, bot, bottool.ListInbox, map[string]any{})
 		require.False(t, inbox.IsError, text(t, inbox))
-		assert.Contains(t, text(t, inbox), `"kind":"`+kind+`"`)
+		assert.Contains(t, text(t, inbox), `"what":"`+kind+`"`)
 		s.end(t, bot, task.id, "")
 	}
 }
@@ -93,7 +93,7 @@ type orgComments struct {
 	acting account.Acting
 }
 
-func (c orgComments) Notices(ctx context.Context, bot string, _ bool) ([]document.TaskNotice, bool, error) {
+func (c orgComments) Notices(ctx context.Context, bot string, _ bool) ([]bottool.Notice, bool, error) {
 	a, err := c.acting.Acting(ctx, bot)
 	if err != nil {
 		return nil, false, err
@@ -101,9 +101,9 @@ func (c orgComments) Notices(ctx context.Context, bot string, _ bool) ([]documen
 	c.org.mu.Lock()
 	defer c.org.mu.Unlock()
 	c.org.bearers = append(c.org.bearers, "notices:"+a.Organization+":"+a.Slug)
-	return []document.TaskNotice{{
-		ID: "n1", Org: a.Organization, Page: "p", Comment: "c1", Thread: "c1", Title: "Plan", Kind: document.NoticeMentioned,
-		By: document.TaskPerson{ID: "grn:acme/iam/user/bea", Name: "Bea"}, At: time.Now(),
+	return []bottool.Notice{{
+		ID: "n1", Kind: "event", What: document.NoticeMentioned, Page: "p", Comment: "c1", Thread: "c1", Title: "Plan",
+		By: document.CommentPerson{ID: "grn:acme/iam/user/bea", Name: "Bea"}, At: time.Now(),
 	}}, false, nil
 }
 

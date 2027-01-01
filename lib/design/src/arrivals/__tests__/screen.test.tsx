@@ -68,9 +68,104 @@ function show(
 }
 
 const line = (name: RegExp) => screen.findByRole("button", { name });
-const pane = () => within(screen.getByRole("main"));
+const pane = () =>
+  within(screen.getByRole("region", { name: "arrivals.opened" }));
 
 describe("InboxScreen", () => {
+  it("opens a message as the exchange it is one of", async () => {
+    const mail = row({
+      id: "m",
+      link: "mail",
+      kind: "mail",
+      what: "mail",
+      title: "The date is set",
+      from: sender("Yuna"),
+      reply: "mail",
+    });
+    const said = [
+      { id: "1", from: sender("Sam"), at: mail.at, text: "Which day?" },
+      {
+        id: "2",
+        from: sender("Yuna"),
+        at: mail.at,
+        text: "The sixth",
+        mark: "Unknown",
+        folded: true,
+      },
+    ];
+    const thread = vi.fn(async () => said);
+    const port = show([mail], { thread });
+    const user = userEvent.setup();
+    await user.click(await line(/The date is set/));
+    expect(await pane().findByText("Which day?")).toBeTruthy();
+    expect(pane().queryByRole("heading")).toBeNull();
+    // What a stranger wrote waits to be asked for.
+    expect(pane().getByText("The sixth").closest("details")?.open).toBe(false);
+    expect(pane().getByText("Unknown")).toBeTruthy();
+
+    const reads = thread.mock.calls.length;
+    await user.type(pane().getByRole("textbox"), "Good{Enter}");
+    expect(port.reply).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(thread.mock.calls.length).toBeGreaterThan(reads),
+    );
+  });
+
+  it("writes a new message to one it reaches, once", async () => {
+    const send = vi.fn(async () => {});
+    show([], {
+      compose: {
+        recipients: async () => [sender("Kai", true), sender("Yuna")],
+        send,
+      },
+    });
+    const user = userEvent.setup();
+    await user.click(await line(/^arrivals\.new$/));
+    const window = within(await screen.findByRole("dialog"));
+    const submit = window.getByRole("button", {
+      name: "arrivals.new.send",
+    });
+    await user.type(
+      window.getByRole("textbox", { name: "arrivals.new.text" }),
+      "Sort the questions",
+    );
+    expect(submit).toHaveProperty("disabled", true);
+
+    await user.click(window.getByRole("combobox", { name: "arrivals.new.to" }));
+    await user.click(await screen.findByRole("option", { name: /Yuna/ }));
+    expect(window.queryByText(/botReadsLater/)).toBeNull();
+    await user.click(window.getByRole("combobox", { name: "arrivals.new.to" }));
+    await user.click(await screen.findByRole("option", { name: /Kai/ }));
+    expect(window.getByText("arrivals.new.botReadsLater Kai")).toBeTruthy();
+
+    await user.click(submit);
+    expect(send).toHaveBeenCalledExactlyOnceWith("Kai", "Sort the questions");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("keeps what was written where the send fails", async () => {
+    show([], {
+      compose: {
+        recipients: async () => [sender("Kai", true)],
+        send: async () => {
+          throw new Error("not sent");
+        },
+      },
+    });
+    const user = userEvent.setup();
+    await user.click(await line(/^arrivals\.new$/));
+    const window = within(await screen.findByRole("dialog"));
+    await user.click(window.getByRole("combobox", { name: "arrivals.new.to" }));
+    await user.click(await screen.findByRole("option", { name: /Kai/ }));
+    const text = window.getByRole("textbox", { name: "arrivals.new.text" });
+    await user.type(text, "Later{Enter}");
+    expect(await window.findByRole("alert")).toHaveProperty(
+      "textContent",
+      "not sent",
+    );
+    expect(text).toHaveProperty("value", "Later");
+  });
+
   it("opens a line and sends one of its answers once", async () => {
     let finish = () => {};
     const port = show([question], {
@@ -85,6 +180,16 @@ describe("InboxScreen", () => {
     expect(pane().getByRole("button", { name: "Thirty" })).toBeDisabled();
     await act(async () => finish());
     expect(pane().getByRole("button", { name: "Thirty" })).toBeDisabled();
+  });
+
+  it("draws what the app draws of a row in the answer's place", async () => {
+    env.answer = (row) =>
+      row.id === "q" ? <p>to Kim: the whole send</p> : undefined;
+    show([question]);
+    await userEvent.click(await line(/Two minutes/));
+    expect(pane().getByText("to Kim: the whole send")).toBeVisible();
+    expect(pane().queryByRole("button", { name: "Two" })).toBeNull();
+    delete env.answer;
   });
 
   it("sends a line of one's own words as an answer on Enter", async () => {
@@ -402,5 +507,90 @@ describe("InboxScreen", () => {
     ]);
     await choose(/News/, "arrivals.menu.done");
     expect(port.mark).toHaveBeenCalledWith(["b", "a"], { done: true });
+  });
+
+  const own = {
+    link: "task",
+    at: "2026-12-28T13:05:00Z",
+    from: sender("Hana"),
+    title: "Check the totals",
+    begun: "doing" as const,
+  };
+  const listing = (over: Partial<InboxRead>): Partial<InboxPort> => ({
+    read: vi.fn(async (query) => (query.done ? read() : read(over))),
+  });
+
+  it("lists the reader's own task in their turn and opens it", async () => {
+    show([], listing({ mine: [own] }));
+    const turn = await screen.findByRole("list", { name: "arrivals.yours" });
+    const task = within(turn).getByRole("button", { name: /Check the totals/ });
+    expect(task).toHaveTextContent("arrivals.why.doing");
+    await userEvent.click(task);
+    expect(env.open).toHaveBeenCalledWith(
+      expect.objectContaining({ link: "task", opens: "task" }),
+    );
+  });
+
+  it("says a task not yet begun is a new one", async () => {
+    show([], listing({ mine: [{ ...own, begun: undefined }] }));
+    expect(await line(/Check the totals/)).toHaveTextContent(
+      "arrivals.why.assign",
+    );
+  });
+
+  it("says a task waiting on something outside is waiting", async () => {
+    show([], listing({ mine: [{ ...own, begun: "waiting" }] }));
+    expect(await line(/Check the totals/)).toHaveTextContent(
+      "arrivals.why.wait",
+    );
+  });
+
+  it("says of a begun task's move that it is in progress", async () => {
+    const assigned = row({ link: "task", what: "assign", title: own.title });
+    show([], listing({ rows: [assigned], mine: [own] }));
+    expect(await line(/Check the totals/)).toHaveTextContent(
+      "arrivals.why.doing",
+    );
+  });
+
+  it("keeps the word of a comment on a begun task", async () => {
+    const comment = row({ link: "task", what: "comment", title: own.title });
+    show([], listing({ rows: [comment], mine: [own] }));
+    expect(await line(/Check the totals/)).toHaveTextContent(
+      "arrivals.why.comment",
+    );
+  });
+
+  it("keeps the message being written where the first thing comes", async () => {
+    let rows: InboxRow[] = [];
+    let changed = () => {};
+    show([], {
+      read: vi.fn(async (query) => (query.done ? read() : read({ rows }))),
+      subscribe: (call) => {
+        changed = call;
+        return () => {};
+      },
+      compose: { recipients: async () => [], send: async () => {} },
+    });
+    await screen.findByRole("note");
+    await userEvent.click(screen.getByRole("button", { name: "arrivals.new" }));
+    rows = [row({ title: "Came" })];
+    act(() => changed());
+    await screen.findByText("Came");
+    expect(
+      screen.getByRole("textbox", { name: "arrivals.new.text" }),
+    ).toBeVisible();
+  });
+
+  it("is one line and a new message where there is nothing", async () => {
+    show([], {
+      ...listing({}),
+      compose: { recipients: async () => [], send: async () => {} },
+    });
+    expect(await screen.findByRole("note")).toHaveTextContent("arrivals.empty");
+    expect(screen.getByRole("button", { name: "arrivals.new" })).toBeVisible();
+    expect(
+      screen.queryByRole("region", { name: "arrivals.opened" }),
+    ).toBeNull();
   });
 });

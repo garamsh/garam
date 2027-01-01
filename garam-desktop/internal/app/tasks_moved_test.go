@@ -99,3 +99,19 @@ func TestTaskMoving_LeavesALockedCoworkToItsOpening(t *testing.T) {
 	case <-time.After(50 * time.Millisecond):
 	}
 }
+
+func TestTaskMoving_SettlesWhatWasMovedBeforeItSaysSo(t *testing.T) {
+	m, ready := &mover{}, make(chan struct{})
+	close(ready)
+	moving := app.NewTaskMoving(t.Context(), ready, m, nil)
+	said := []bool{}
+	moving.Then(func(context.Context, []string) error {
+		said = append(said, moving.Moved())
+		return nil
+	})
+
+	require.NoError(t, moving.Move(t.Context()))
+
+	assert.Equal(t, []bool{false}, said)
+	assert.True(t, moving.Moved())
+}

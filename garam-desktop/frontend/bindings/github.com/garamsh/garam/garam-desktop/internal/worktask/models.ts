@@ -82,6 +82,14 @@ export interface Draft {
 }
 
 /**
+ * Errand is a task a bot of the person's does for them.
+ */
+export interface Errand {
+    "id": string;
+    "state": string;
+}
+
+/**
  * LinkPreview is what a link of a task leads to. State is `read`,
  * `hidden`, `off` or `unavailable`, as garam's previews have it.
  */
@@ -125,6 +133,12 @@ export interface List {
      * Locked says the keychain keeps the personal tasks shut.
      */
     "locked": boolean;
+
+    /**
+     * PCUnread says the personal tasks could not be read for another
+     * reason.
+     */
+    "pcUnread": boolean;
 }
 
 /**
@@ -204,6 +218,11 @@ export interface Task {
     "status": string;
     "stage": string;
     "assignee": Person;
+
+    /**
+     * Mine says the person is the assignee.
+     */
+    "mine"?: boolean;
     "accountable"?: Person | null;
     "next"?: Person | null;
     "requestedBy": Person;
@@ -226,23 +245,27 @@ export interface Task {
     "moves": string[] | null;
     "writes": boolean;
     "deletes": boolean;
+
+    /**
+     * MayErrand is `yes` where the person may have a bot of theirs do
+     * the task, and Errand is there where one does.
+     */
+    "mayErrand"?: string;
+    "errand"?: Errand | null;
+    "unshared"?: Unshared[] | null;
     "version": number;
     "last": Move;
     "createdAt": string;
     "doneAt"?: string | null;
-
-    /**
-     * Unshared are the linked pages the assignee cannot read. Only the
-     * answer to the request that gave the task carries it.
-     */
-    "unshared"?: Unshared[] | null;
 }
 
 /**
- * Unshared is a linked page the assignee cannot read, and whether the
- * person may share it with them.
+ * Unshared is a linked page the assignee cannot read, told only in the
+ * answer to a request that gave the task or linked to it. MayShare
+ * says the person may share it, and Title is what they read it as.
  */
 export interface Unshared {
     "link": string;
     "mayShare": boolean;
+    "title": string;
 }

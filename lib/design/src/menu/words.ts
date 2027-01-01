@@ -3,6 +3,7 @@
 export type Word =
   | "menu.chat"
   | "menu.cowork"
+  | "menu.tasks"
   | "menu.documents"
   | "menu.inbox"
   | "menu.mybots"

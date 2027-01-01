@@ -25,6 +25,7 @@ type Place struct {
 	Cowork   Cowork
 	Comments Comments
 	Asks     Asks
+	Notices  Notices
 	Finder   SkillFinder
 }
 
@@ -273,6 +274,10 @@ type Answer struct {
 // told of a call that was not done.
 func Call(ctx context.Context, p Place, name string, arguments json.RawMessage) (Answer, error) {
 	switch {
+	case name == MarkNoticesRead && p.Notices != nil:
+		return markRead(ctx, p.Notices, arguments)
+	case name == MarkNoticesRead:
+		return Answer{}, errNoNotices
 	case IsMessage(name) && p.Messages != nil:
 		return callMessages(ctx, p, name, arguments)
 	case IsContact(name) && p.Contacts != nil:

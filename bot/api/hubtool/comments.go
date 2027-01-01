@@ -94,18 +94,6 @@ type CommentDraft struct {
 // Block is one line of a page's body, which a bot names to say which of the same words it means.
 type Block struct{ ID, Text string }
 
-// Notice is what a change to a page or a comment on it tells the bot.
-type Notice struct {
-	ID, Kind, Title       string
-	Page, Comment, Thread string
-	// Share names a page someone shared with the bot, which its tools do not open.
-	Share    string
-	Unshared *bool
-	By       tasktool.Person
-	At       time.Time
-	Read     bool
-}
-
 // Comments is what is said about the pages of a Cowork as one bot reads and writes it.
 type Comments interface {
 	// Personal says the pages are the owner's own, whose conversations have a side, and not an organization's.
@@ -119,9 +107,6 @@ type Comments interface {
 	Add(ctx context.Context, on CommentedPage, d CommentDraft) (Comment, error)
 	// Resolve resolves the conversation id, or reopens it.
 	Resolve(ctx context.Context, on CommentedPage, id string, resolved bool) error
-	// Notices answers the latest first, and whether there are more.
-	Notices(ctx context.Context, unread bool) (notices []Notice, more bool, err error)
-	ReadNotices(ctx context.Context, ids []string) error
 }
 
 // commentCall is one call of a comment tool.
@@ -139,7 +124,7 @@ func (a commentCall) do(ctx context.Context, name string) (Answer, error) {
 	case ResolveConversation:
 		return a.resolve(ctx)
 	}
-	return a.markRead(ctx)
+	return Answer{}, fmt.Errorf("the hub serves no comment tool %q", name)
 }
 
 // in names the conversation thread of page, whose side a page of the owner's own needs said.
@@ -581,77 +566,4 @@ func (a commentCall) resolve(ctx context.Context) (Answer, error) {
 		state = "open"
 	}
 	return structured(map[string]string{"thread": args.Thread, "state": state})
-}
-
-type markReadArguments struct {
-	IDs []string `json:"ids"`
-}
-
-// maxMarked is how many notices one call marks read.
-const maxMarked = 100
-
-func (a commentCall) markRead(ctx context.Context) (Answer, error) {
-	var args markReadArguments
-	if err := tasktool.Decode(a.arguments, &args); err != nil {
-		return Answer{}, err
-	}
-	if len(args.IDs) == 0 || len(args.IDs) > maxMarked {
-		return Answer{}, fmt.Errorf("%w: name 1 to %d notices", tasktool.ErrArguments, maxMarked)
-	}
-	if err := a.comments.ReadNotices(ctx, args.IDs); err != nil {
-		return Answer{}, err
-	}
-	return structured(map[string][]string{"read": args.IDs})
-}
-
-// noticeFact is a notice as a bot reads it.
-type noticeFact struct {
-	ID   string `json:"id"`
-	Kind string `json:"kind"`
-	Page string `json:"page,omitempty"`
-	// Share names a page someone shared with the bot, which its tools do
-	// not open.
-	Share   string `json:"share,omitempty"`
-	Comment string `json:"comment,omitempty"`
-	Thread  string `json:"thread,omitempty"`
-	// Unshared is the conversation's, on the owner's own page.
-	Unshared *bool     `json:"unshared,omitempty"`
-	By       whoFact   `json:"by"`
-	At       time.Time `json:"at"`
-	Read     bool      `json:"read"`
-}
-
-// inboxNotices is what an inbox answers beside its mail.
-type inboxNotices struct {
-	Notices []noticeFact `json:"notices,omitempty"`
-	More    bool         `json:"moreNotices,omitempty"`
-	// Unread says why the notices are missing.
-	Unread   string         `json:"noticesUnread,omitempty"`
-	Material []saidMaterial `json:"material,omitempty"`
-	Note     string         `json:"note,omitempty"`
-}
-
-// noticesOf answers what changes to pages and their comments tell the bot. Its mail is answered without them
-// where they cannot be read, and where the place reaches no comments.
-func noticesOf(ctx context.Context, comments Comments, unread bool) inboxNotices {
-	if comments == nil {
-		return inboxNotices{}
-	}
-	all, more, err := comments.Notices(ctx, unread)
-	if err != nil {
-		return inboxNotices{Unread: "the notices of the Cowork could not be read now: " + err.Error()}
-	}
-	out, m := inboxNotices{More: more}, &said{personal: comments.Personal()}
-	for _, n := range all {
-		out.Notices = append(out.Notices, noticeFact{
-			ID: n.ID, Kind: n.Kind, Page: n.Page, Share: n.Share, Comment: n.Comment, Thread: n.Thread,
-			Unshared: n.Unshared, By: whoOf(n.By), At: n.At, Read: n.Read,
-		})
-		m.add("title", n.ID, m.anyone(), n.Title)
-		m.name(n.By)
-	}
-	if out.Material = m.all; len(m.all) > 0 {
-		out.Note = tasktool.Note
-	}
-	return out
 }

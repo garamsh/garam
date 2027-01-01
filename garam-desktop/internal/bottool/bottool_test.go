@@ -301,7 +301,7 @@ func names(tools []bottool.Tool) []string {
 
 // hubTools is the names of the hub's own tools.
 var hubTools = append([]string{
-	bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.ListContacts, bottool.FindContacts,
+	bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.MarkNoticesRead, bottool.ListContacts, bottool.FindContacts,
 	hubtool.ListSkills, hubtool.ReadSkill,
 	bottool.ListConnectors, hubtool.AskInChat, hubtool.FindSkills, bottool.ApplyForSeat, bottool.ListSecrets, bottool.SendWithSecret,
 	bottool.ListDocuments, bottool.ReadDocument, bottool.CreateDocument, bottool.ChangeDocument,
@@ -315,7 +315,7 @@ var coworkTools = []string{
 	bottool.FindInCowork, bottool.ReadNode, bottool.CreatePage, bottool.EditNode, bottool.ScheduleMeeting,
 	bottool.WriteMeetingNotes, bottool.PostInRoom,
 	bottool.Recall, bottool.ReadMemory, bottool.Remember, bottool.ReviseMemory, bottool.Forget,
-	bottool.ListComments, bottool.CommentOnPage, bottool.ResolveConversation, bottool.MarkNoticesRead,
+	bottool.ListComments, bottool.CommentOnPage, bottool.ResolveConversation,
 	tasktool.ListTasks, tasktool.ReadTask, tasktool.GiveTask, tasktool.TakeTask, tasktool.UpdateTask,
 	tasktool.AskAboutTask, tasktool.AnswerTask, tasktool.ReturnTask, tasktool.FinishTask, tasktool.CommentOnTask,
 }
@@ -763,7 +763,7 @@ func TestLists_ARestrictedBotIsAdvertisedTheMessagingBoardAndCoworkTools(t *test
 		return all
 	}
 	assert.ElementsMatch(t, append([]string{
-		bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.ListContacts, bottool.FindContacts,
+		bottool.SendChat, bottool.SendMail, bottool.ListInbox, bottool.ReadMail, bottool.MarkNoticesRead, bottool.ListContacts, bottool.FindContacts,
 		bottool.ListProducts, bottool.ReadProduct, bottool.ListItems, bottool.ReadItem,
 		bottool.CreateItem, bottool.ChangeItem, bottool.HandOnItem, bottool.FinishItem,
 		bottool.PlaceOrder, bottool.ListOrders, bottool.ReadOrder, bottool.ListAppConnections, hubtool.NameWork,

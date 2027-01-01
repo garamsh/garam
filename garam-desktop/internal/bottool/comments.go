@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 	"unicode/utf16"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
@@ -30,10 +31,34 @@ type Comments interface {
 	Add(ctx context.Context, bot string, on document.CommentedPage, d document.CommentDraft) (document.Comment, error)
 	// Resolve resolves the conversation id, or reopens it.
 	Resolve(ctx context.Context, bot string, on document.CommentedPage, id string, resolved bool) error
-	// Notices answers what changes to pages and comments on them tell
-	// bot, the latest first, and whether there are more.
-	Notices(ctx context.Context, bot string, unread bool) (notices []document.TaskNotice, more bool, err error)
+	// Notices answers the rows of bot's Inbox that are no mail, the
+	// latest first, and whether there are more. They are answered
+	// whether or not the bot's Cowork is on.
+	Notices(ctx context.Context, bot string, unread bool) (notices []Notice, more bool, err error)
 	ReadNotices(ctx context.Context, bot string, ids []string) error
+}
+
+// Notice is a row of a bot's Inbox that is no mail: one thing that
+// happened in a task, on a page or to the bot (ADR-0475 decision 9).
+type Notice struct {
+	ID string
+	// Kind is the row's, and What the move, comment or event it is of.
+	Kind, What string
+	// Link names what it is of, and Task, Page, Comment and Thread the
+	// same where the tools take them.
+	Link, Task, Page, Comment, Thread string
+	// Share names a page someone shared with the bot.
+	Share       string
+	Title, Line string
+	// LineBy is who wrote Line on this PC, who may not be By.
+	LineBy string
+	// Turn says the row waits for the bot.
+	Turn bool
+	By   document.CommentPerson
+	// Standing is By's as garam says it, empty on a row of this PC's.
+	Standing tasktool.Standing
+	At       time.Time
+	Read     bool
 }
 
 // OwnersComments is the comments of the owner's own Cowork, which keeps
@@ -219,7 +244,10 @@ func (a commentsAs) Resolve(ctx context.Context, on hubtool.CommentedPage, id st
 	return a.comments.Resolve(ctx, a.call.Bot, a.on(on), id, resolved)
 }
 
-// Notices implements hubtool.Comments.
+var _ hubtool.Notices = commentsAs{}
+
+// Notices implements hubtool.Notices. A row's words are held from the
+// bot as those of a list of its tasks are.
 func (a commentsAs) Notices(ctx context.Context, unread bool) ([]hubtool.Notice, bool, error) {
 	all, more, err := a.comments.Notices(ctx, a.call.Bot, unread)
 	if err != nil {
@@ -228,19 +256,19 @@ func (a commentsAs) Notices(ctx context.Context, unread bool) ([]hubtool.Notice,
 	out := make([]hubtool.Notice, 0, len(all))
 	for _, n := range all {
 		one := hubtool.Notice{
-			ID: n.ID, Kind: n.Kind, Title: n.Title, Page: n.Page, Comment: n.Comment, Thread: n.Thread, Share: n.Share,
-			By: a.person(document.CommentPerson{ID: n.By.ID, Name: n.By.Name, Bot: n.By.Bot}, !a.limited), At: n.At, Read: n.Read,
+			ID: n.ID, Kind: n.Kind, What: n.What, Link: n.Link, Task: n.Task, Page: n.Page,
+			Comment: n.Comment, Thread: n.Thread, Share: n.Share, Title: n.Title, Line: n.Line, Turn: n.Turn,
+			By: a.person(n.By, !a.limited), At: n.At, Read: n.Read,
 		}
-		if !a.limited && n.Page != "" {
-			instead, err := a.service.withheld(ctx, a.call, n.Page)
-			if err != nil {
+		if n.Standing != "" {
+			one.By.Standing = n.Standing
+		}
+		if !a.limited {
+			if err := a.held(ctx, &one, n.LineBy); err != nil {
 				return nil, false, err
 			}
-			if instead != "" {
-				one.Title, one.By.Name = instead, ""
-			}
 		}
-		if !a.limited && n.Comment != "" {
+		if !a.limited && n.Page != "" && n.Comment != "" {
 			// This PC tells its bots of the comments it holds alone.
 			here := true
 			one.Unshared = &here
@@ -253,7 +281,40 @@ func (a commentsAs) Notices(ctx context.Context, unread bool) ([]hubtool.Notice,
 	return out, more, nil
 }
 
-// ReadNotices implements hubtool.Comments.
+// held takes from a row of the owner's own space the words its bot is
+// not given: those of a marked item and, of a bot with no sandbox,
+// those another than may ask it wrote.
+func (a commentsAs) held(ctx context.Context, n *hubtool.Notice, by string) error {
+	item := n.Task
+	if item == "" {
+		item = n.Page
+	}
+	if item == "" {
+		return nil
+	}
+	instead, err := a.service.withheld(ctx, a.call, item)
+	if err != nil {
+		return err
+	}
+	if instead != "" {
+		n.Title, n.Line, n.By.Name = instead, "", ""
+		return nil
+	}
+	if n.Task == "" || n.Line == "" {
+		return nil
+	}
+	open, err := a.service.open(ctx, a.call)
+	if err != nil || !open {
+		return err
+	}
+	askers, err := a.service.askersOf(ctx, a.call, n.Task)
+	if err == nil && !mayAsk(a.call, askers, by) {
+		n.Line = waiting
+	}
+	return err
+}
+
+// ReadNotices implements hubtool.Notices.
 func (a commentsAs) ReadNotices(ctx context.Context, ids []string) error {
 	return a.comments.ReadNotices(ctx, a.call.Bot, ids)
 }

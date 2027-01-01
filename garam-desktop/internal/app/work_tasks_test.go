@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"path/filepath"
 	"testing"
@@ -126,6 +127,7 @@ func TestWorkTaskService_ListsBothSpacesAndActsOnAPersonalTask(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, list.Tasks, 2)
 	assert.Equal(t, []string{"t1", "w"}, []string{list.Tasks[0].ID, list.Tasks[1].ID})
+	assert.True(t, list.Tasks[0].Mine, "a task the person gave themselves")
 
 	done, err := s.Move(t.Context(), "", "t1", worktask.MoveDraft{Move: "finish", Over: made.Last.ID})
 	require.NoError(t, err)
@@ -135,6 +137,11 @@ func TestWorkTaskService_ListsBothSpacesAndActsOnAPersonalTask(t *testing.T) {
 	assert.Len(t, detail.Moves, 2)
 	require.Len(t, detail.Comments, 1)
 	assert.Equal(t, participant.OwnerID, detail.Comments[0].By.ID)
+
+	require.NoError(t, s.Delete(t.Context(), "", "t1"))
+	kept, _, err := own.Store.List(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, kept)
 }
 
 func TestWorkTaskService_AnswersThePersonalPartWhereTheOrganizationsAreNotRead(t *testing.T) {
@@ -147,4 +154,40 @@ func TestWorkTaskService_AnswersThePersonalPartWhereTheOrganizationsAreNotRead(t
 	require.NoError(t, err)
 	assert.True(t, got.OrgsUnread)
 	assert.Len(t, got.Tasks, 1)
+}
+
+type givingWork struct {
+	orgWork
+	refused error
+}
+
+func (g givingWork) OrgWorkGive(context.Context, string, string, string, string, string) (worktask.Task, error) {
+	return worktask.Task{}, g.refused
+}
+
+type touched struct {
+	app.Errands
+	times int
+}
+
+func (t *touched) Touch() { t.times++ }
+
+// A given task's errand waits for this PC, so it is woken at once; a
+// refused give left nothing for it to take.
+func TestWorkTaskService_WakesTheErrandsForAGivenTaskAlone(t *testing.T) {
+	for name, refused := range map[string]error{"given": nil, "refused": errors.New("no")} {
+		errands := &touched{}
+		s := app.NewWorkTaskService(
+			ownRecords(t), givingWork{refused: refused}, movedTo{is: true}, app.WithWorkErrands(errands))
+
+		_, _ = s.Give(t.Context(), "acme", "task", "errand", "bot", "over")
+
+		want := 1
+		if refused != nil {
+			want = 0
+		}
+		if errands.times != want {
+			t.Errorf("%s: woken %d times, want %d", name, errands.times, want)
+		}
+	}
 }

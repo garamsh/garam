@@ -10,8 +10,9 @@ import { forgetHeld } from "@garam/design/hooks/use-held";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Paused } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
-import { Inbox } from "./Inbox";
 import { InboxSeat } from "./InboxSeat";
+import { SeatLinkDialog } from "./SeatLinkDialog";
+import { WaitingAnswer } from "./WaitingAnswer";
 import type { Core } from "../core/place";
 import type { SeatView } from "../core/registeredBots";
 import { stubCore } from "../testing/stubCore";
@@ -65,8 +66,7 @@ const account = (id: string, kind: string) => ({
   state: "ready",
 });
 
-// The Inbox over a PC with a Codex subscription, opened at the seat's
-// request.
+// A seat's row of the Inbox opened, on a PC with a Codex subscription.
 async function open(one: SeatView, over: Partial<Core> = {}) {
   const core = stubCore({
     seats: async () => [one],
@@ -77,10 +77,20 @@ async function open(one: SeatView, over: Partial<Core> = {}) {
     })) as Core["listAccounts"],
     ...over,
   });
-  render(<Inbox core={core} seats={core} />);
-  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
-  fireEvent.click(await screen.findByRole("button", { name: /Support/ }));
+  answering(core);
+  await screen.findByRole("button", { name: "Accept" });
 }
+
+const answering = (core: Core, newAccount?: () => void) =>
+  render(
+    <WaitingAnswer
+      core={core}
+      seats={core}
+      newAccount={newAccount}
+      held={{ source: "seat", id: "o1/s1" }}
+      answered={() => {}}
+    />,
+  );
 
 test("accepts an organization's request with the account chosen", async () => {
   const acceptSeat = vi.fn(async () => {});
@@ -130,49 +140,6 @@ test("shows changed instructions before and after, and accepts them at once", as
   );
 });
 
-test("lists the other notifications where the seats could not be read", async () => {
-  const core = stubCore({
-    seats: async () => {
-      throw new Error("no seats");
-    },
-  });
-  render(<Inbox core={core} seats={core} />);
-  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
-  expect(await screen.findByText(/no seats/)).toBeDefined();
-  expect(screen.getByText("Nothing needs you.")).toBeDefined();
-});
-
-test("lists a request by what it asks, among what waits on the person", async () => {
-  const core = stubCore({
-    seats: async () => [seat({})],
-    conversations: async () => [
-      {
-        with: "painter",
-        unread: 0,
-        archived: false,
-        last: {
-          id: "m1",
-          sender: "painter",
-          body: "Done.",
-          sentAt: "2026-12-22T09:00:00Z",
-        },
-      },
-    ],
-    participants: async () => [
-      { id: "painter", name: "painter", kind: "bot", role: "", look: "" },
-    ],
-  } as unknown as Partial<Core>);
-  render(<Inbox core={core} seats={core} />);
-  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
-  const asked = await screen.findByRole("button", {
-    name: /o1 asks you to take the .Support. seat/,
-  });
-  const answer = await screen.findByRole("button", { name: /Done\./ });
-  expect(
-    asked.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
-});
-
 test("answers an application for a seat the person keeps", async () => {
   const refuseSeatApplication = vi.fn(async () => {});
   const applied = seat({
@@ -200,15 +167,14 @@ test("answers an application for a seat the person keeps", async () => {
     refuseSeatApplication,
   });
   render(
-    <Inbox
+    <WaitingAnswer
       core={core}
-      seats={core}
       keeper={core}
       organizations={new Map([["o1", "Acme"]])}
+      held={{ source: "application", id: "o1/s1" }}
+      answered={() => {}}
     />,
   );
-  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
-  fireEvent.click(await screen.findByRole("button", { name: /Support/ }));
   fireEvent.click(await screen.findByRole("button", { name: "Decline" }));
   await waitFor(() =>
     expect(refuseSeatApplication).toHaveBeenCalledWith("", "o1", "r7", 2),
@@ -219,33 +185,35 @@ const organizations = new Map([["o1", "Acme"]]);
 
 // A garam:// address names a request (ADR-0426), which is opened where
 // it is the person's and of an organization they are in.
-test("opens the request an address names, and only the Inbox for any other", async () => {
+test("opens the request an address names, and nothing for any other", async () => {
   const core = stubCore({ seats: async () => [seat({})] });
   const at = async (organization: string, request: string) => {
-    const onLinked = vi.fn();
+    const close = vi.fn();
     render(
-      <Inbox
+      <SeatLinkDialog
         core={core}
-        seats={core}
+        participants={async () => []}
+        link={{ organization, request }}
         organizations={organizations}
-        linked={{ organization, request }}
-        onLinked={onLinked}
+        addAccount={() => {}}
+        close={close}
       />,
     );
-    await waitFor(() => expect(onLinked).toHaveBeenCalledOnce());
+    return close;
   };
 
   await at("o1", "r1");
-  expect(await screen.findByText("Answer the mail.")).toBeDefined();
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("Answer the mail.")).toBeDefined();
 
   for (const [organization, request] of [
     ["o1", "r9"],
     ["o2", "r1"],
   ]) {
     cleanup();
-    forgetHeld();
-    await at(organization, request);
-    expect(screen.queryByText("Answer the mail.")).toBeNull();
+    const close = await at(organization!, request!);
+    await waitFor(() => expect(close).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog")).toBeNull();
   }
 });
 
@@ -298,10 +266,8 @@ test("leads to the AI accounts from a request on a PC with none", async () => {
       detail: "",
     })) as Core["listAccounts"],
   });
-  render(<Inbox core={core} seats={core} openAccounts={openAccounts} />);
-  fireEvent.click(await screen.findByRole("tab", { name: /Notifications/ }));
-  fireEvent.click(await screen.findByRole("button", { name: /Support/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Accept" }));
+  answering(core, openAccounts);
+  fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
 
   fireEvent.click(
     await screen.findByRole("button", { name: "Add an AI account" }),

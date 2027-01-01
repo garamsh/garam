@@ -14,6 +14,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
+	"github.com/garamsh/garam/garam-desktop/internal/inbox"
 	"github.com/garamsh/garam/garam-desktop/internal/worktask"
 	"github.com/garamsh/garam/lib/errorx"
 	"github.com/garamsh/garam/lib/session/issuertest"
@@ -29,6 +30,10 @@ type workAPI struct {
 	asked  []string
 	// endless answers a next page of the questions every time.
 	endless bool
+	// assignee, where given, is the assignee of task "a" in the list.
+	assignee string
+	// unshared answers a new task with a page its assignee cannot read.
+	unshared bool
 }
 
 func workTask(id string) map[string]any {
@@ -59,10 +64,30 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	first := r.URL.Query().Get("pageToken") == ""
 	switch {
+	case path == "/v1/me/inbox" && r.Method == http.MethodGet:
+		row := func(id string) map[string]any {
+			return map[string]any{"id": id, "org": "acme", "at": placedAt, "kind": "task", "link": "grn:acme/iam/task/" + id,
+				"of": map[string]any{"type": "move", "id": "m", "move": "assign"}, "turn": "yours", "reply": "comment",
+				"from": map[string]any{"id": "u-9", "name": "u-9", "bot": false, "standing": "in_org"}}
+		}
+		// The contract's `more` is the links with older rows.
+		out := map[string]any{"rows": []any{row("r2")}, "yours": 2, "unread": 1,
+			"more": []any{"grn:acme/iam/task/r2"}, "outsideOrgs": "slow"}
+		if first {
+			out["rows"], out["nextPageToken"] = []any{row("r1")}, "r1"
+			out["more"], out["outsideOrgs"] = []any{"grn:acme/iam/task/r1"}, "read"
+		}
+		answer(http.StatusOK, out)
+	case path == "/v1/me/inbox" || path == "/v1/me/inbox/marks":
+		w.WriteHeader(http.StatusNoContent)
 	case path == "/v1/me/tasks":
 		out := map[string]any{"tasks": []any{workTask("b")}}
 		if first {
-			out["tasks"], out["nextPageToken"] = []any{workTask("a")}, "a"
+			one := workTask("a")
+			if a.assignee != "" {
+				one["assignee"] = map[string]any{"id": a.assignee, "name": "Me", "bot": false}
+			}
+			out["tasks"], out["nextPageToken"] = []any{one}, "a"
 		}
 		// acme answers the first page and not the second.
 		state := map[bool]string{true: "read", false: "slow"}[first]
@@ -93,7 +118,9 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			map[string]any{"link": "page:acme/d", "state": "read", "kind": "page", "title": "Draft"}}})
 	case path == "/v1/orgs/acme/tasks" && r.Method == http.MethodPost:
 		out := workTask("n")
-		out["unshared"] = []any{map[string]any{"link": "page:acme/d", "mayShare": true}}
+		if a.unshared {
+			out["unshared"] = []any{map[string]any{"link": "page:acme/d", "mayShare": true}}
+		}
 		answer(http.StatusCreated, out)
 	case path == "/v1/orgs/acme/tasks/t/moves":
 		w.Header().Set("Content-Type", "application/problem+json")
@@ -127,6 +154,22 @@ func TestOrgWorkList_ReadsEveryPageAndKeepsTheOrganizationThatWasNotRead(t *test
 	assert.Equal(t, "Acme", got.Tasks[0].SpaceName)
 	assert.Equal(t, []worktask.OrgRead{{Org: "acme", Name: "Acme", State: "slow"}}, got.Orgs)
 	assert.False(t, got.More)
+}
+
+func TestOrgWorkList_MarksTheTasksThePersonIsTheAssigneeOf(t *testing.T) {
+	api := &workAPI{}
+	c := api.client(t)
+	me, err := c.Person()
+	require.NoError(t, err)
+	require.NotEmpty(t, me)
+	api.assignee = me
+
+	got, err := c.OrgWorkList(t.Context(), "", false)
+
+	require.NoError(t, err)
+	require.Len(t, got.Tasks, 2)
+	assert.True(t, got.Tasks[0].Mine)
+	assert.False(t, got.Tasks[1].Mine)
 }
 
 func TestOrgWorkTask_ReadsItWithWhatHappenedTheEarliestFirst(t *testing.T) {
@@ -186,6 +229,120 @@ func TestOrgWorkWrites_SendWhatTheyAreGiven(t *testing.T) {
 	assert.Equal(t, "task.moved", code)
 }
 
+func TestOrgInbox_ReadsEveryPageAndMarksRows(t *testing.T) {
+	api := &workAPI{}
+	c := api.client(t)
+
+	got, err := c.OrgInboxRows(t.Context(), false)
+	require.NoError(t, err)
+	api.asked = nil
+	read := true
+	require.NoError(t, c.OrgMarkInbox(t.Context(), inbox.Marks{IDs: []string{"r1"}, Read: &read}))
+
+	require.Len(t, got.Rows, 2)
+	assert.Equal(t, "assign", got.Rows[0].Of.Move)
+	assert.Equal(t, "in_org", got.Rows[0].From.Standing)
+	assert.Equal(t, 2, got.Yours)
+	assert.Equal(t, []string{"grn:acme/iam/task/r1", "grn:acme/iam/task/r2"}, got.More)
+	assert.Equal(t, "slow", got.OutsideOrgs)
+	assert.False(t, got.Truncated)
+	require.Len(t, api.asked, 1)
+	assert.Contains(t, api.asked[0], `{"ids":["r1"],"read":true}`)
+}
+
+// shareAPI is garam as far as sharing a task's page reaches it: task
+// "t", given to u-1, and page "d" with the shares it has.
+type shareAPI struct {
+	signIn shopAPI
+	shares []any
+	sent   []string
+}
+
+func (a *shareAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	path := strings.TrimPrefix(r.URL.Path, "/api")
+	if strings.HasPrefix(path, "/v1/auth/") || issuertest.Handles(path) {
+		a.signIn.ServeHTTP(w, r)
+		return
+	}
+	body, _ := io.ReadAll(r.Body)
+	w.Header().Set("Content-Type", "application/json")
+	switch {
+	case path == "/v1/orgs/acme/tasks/t":
+		task := workTask("t")
+		task["assignee"] = map[string]any{"id": "grn:user:u-1", "name": "u-1", "bot": false}
+		_ = json.NewEncoder(w).Encode(task)
+	case strings.HasSuffix(path, "/sharing"), strings.HasSuffix(path, "/shares"):
+		if r.Method != http.MethodGet {
+			a.sent = append(a.sent, string(body))
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"shares": a.shares, "recipients": []any{}, "shared": true, "bytes": 0, "limit": 1,
+		})
+	case strings.HasSuffix(path, "/links"):
+		task := workTask("t")
+		task["unshared"] = []any{
+			map[string]any{"link": "grn:acme/iam/document/d", "mayShare": true},
+			map[string]any{"link": "grn:acme/iam/document/e", "mayShare": false},
+		}
+		_ = json.NewEncoder(w).Encode(task)
+	case strings.HasSuffix(path, "/links/preview"):
+		_ = json.NewEncoder(w).Encode(map[string]any{"previews": []any{
+			map[string]any{"link": "grn:acme/iam/document/d", "state": "read", "title": "Refunds"},
+		}})
+	default:
+		w.WriteHeader(http.StatusNotFound)
+	}
+}
+
+func TestOrgWorkLink_NamesOnlyThePagesThePersonMayShare(t *testing.T) {
+	api := &shareAPI{}
+	srv := httptest.NewServer(api)
+	t.Cleanup(srv.Close)
+	client := account.New(newSession(t, srv.URL, srv.Client()))
+	signIn(t, client, srv)
+
+	got, err := client.OrgWorkLink(t.Context(), "acme", "t", "grn:acme/iam/document/d", 3)
+
+	require.NoError(t, err)
+	assert.Equal(t, []worktask.Unshared{{Link: "grn:acme/iam/document/d", MayShare: true, Title: "Refunds"}},
+		got.Unshared)
+}
+
+func TestOrgWorkShare_AddsTheAssigneeAndKeepsTheOthers(t *testing.T) {
+	share := func(to, role string) map[string]any {
+		return map[string]any{
+			"id": to, "recipient": to, "name": to, "bot": false, "role": role, "by": "u-9", "at": placedAt,
+		}
+	}
+	assignee := "grn:user:u-1"
+	api := &shareAPI{shares: []any{share("u-9", "manage"), share(assignee, "view")}}
+	srv := httptest.NewServer(api)
+	t.Cleanup(srv.Close)
+	client := account.New(newSession(t, srv.URL, srv.Client()))
+	signIn(t, client, srv)
+
+	require.NoError(t, client.OrgWorkShare(t.Context(), "acme", "t", "grn:acme/iam/document/d", assignee))
+	require.Len(t, api.sent, 1)
+	assert.JSONEq(t, `{"shares":[{"recipient":"u-9","role":"manage"},{"recipient":"`+assignee+
+		`","role":"edit"}]}`, api.sent[0])
+
+	api.shares = []any{share(assignee, "manage")}
+	require.NoError(t, client.OrgWorkShare(t.Context(), "acme", "t", "grn:acme/iam/document/d", assignee))
+	assert.Len(t, api.sent, 1, "one who may edit already is left as they are")
+
+	err := client.OrgWorkShare(t.Context(), "acme", "t", "grn:other/iam/document/d", assignee)
+	code, _, _ := errorx.CodeOf(err)
+	assert.Equal(t, "task.links", code)
+	assert.Len(t, api.sent, 1)
+
+	// The task went to another since the person saw its assignee.
+	api.shares = nil
+	err = client.OrgWorkShare(t.Context(), "acme", "t", "grn:acme/iam/document/d", "grn:user:u-2")
+	code, _, _ = errorx.CodeOf(err)
+	assert.Equal(t, "task.assignee_changed", code)
+	assert.Len(t, api.sent, 1, "nothing is shared with either")
+}
+
 func TestOrgWorkTask_SaysThereAreMoreQuestionsThanItRead(t *testing.T) {
 	c := (&workAPI{endless: true}).client(t)
 
@@ -196,10 +353,11 @@ func TestOrgWorkTask_SaysThereAreMoreQuestionsThanItRead(t *testing.T) {
 }
 
 func TestOrgWorkCreate_AnswersWhatTheAssigneeCannotRead(t *testing.T) {
-	c := (&workAPI{}).client(t)
+	c := (&workAPI{unshared: true}).client(t)
 
 	got, err := c.OrgWorkCreate(t.Context(), "acme", worktask.Draft{ID: newTask, Title: "Plans"})
 
 	require.NoError(t, err)
-	assert.Equal(t, []worktask.Unshared{{Link: "page:acme/d", MayShare: true}}, got.Unshared)
+	assert.Equal(t, []worktask.Unshared{{Link: "page:acme/d", MayShare: true, Title: "Draft"}},
+		got.Unshared)
 }

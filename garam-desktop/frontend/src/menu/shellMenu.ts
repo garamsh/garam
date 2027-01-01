@@ -19,14 +19,15 @@ export const UPPER: readonly MenuKey[] = [
 ];
 
 // The lower group: the chosen organization's.
-export const LOWER: readonly MenuKey[] = ["teams", "cowork"];
+export const LOWER: readonly MenuKey[] = ["teams", "tasks", "cowork"];
 
 // The menus whose screen keeps a list, which folds out under the
 // menu's row; the others open straight onto their screen.
 export const NESTS: ReadonlySet<MenuKey> = new Set(["chat", "documents"]);
 
-// The menu: the person's five, and under them the organization's two
-// where the person is in one.
+// The menu: the person's five, and under them the organization's three
+// where the person is in one. In none, the tasks are the person's own
+// and follow their five (ADR-0475).
 export function menuOf(inOrganization: boolean): MenuKey[] {
-  return inOrganization ? [...UPPER, ...LOWER] : [...UPPER];
+  return inOrganization ? [...UPPER, ...LOWER] : [...UPPER, "tasks"];
 }

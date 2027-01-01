@@ -434,6 +434,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
       comment for its page and for whoever began its conversation, and a
       task for its own. Each of them must be shown now, and have been
       shown as it wrote.
+    - Once the personal tasks have moved, a task is read off its record
+      and not its page: a held move of it, a held comment on it and the
+      owner's turn on it tell of every bot in the record, as each wrote
+      there.
     - Where that cannot be read, a send is held no more, or its page is
       an organization's, no device is told of it.
   - **A word waits for the bots' daemon** where that does not answer yet,
@@ -1090,7 +1094,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
     the Inbox draw; it has the buttons of its state alone, none of which
     changes the value. A card an organization keeps is not drawn yet, and
     no other device is told of one. Under an organization bot's answer,
-    its card and the card's Inbox row stands "Content from" with each
+    on its card, which the Inbox opens too, stands "Content from" with each
     service the platform names for it, as its logo where the app has one
     and its name elsewhere; only an `https` address is a link.
 - **A bot asks its owner with one tool, `ask_in_chat`**
@@ -1986,8 +1990,7 @@ hub decides is how a bot reaches them:
   ([ADR 0486](./adr/0486-who-is-accountable-for-a-task-is-changed-by-whoever-asked-for-it-or-is-accountable-and-not-by-its-assignee.md)). The
   bots' tools write the records, and the screens still read the pages'
   tasks.
-- **Built: the service over both spaces' tasks, which no screen calls
-  yet.** `app.WorkTaskService` answers an organization's tasks by garam's
+- **Built: the service over both spaces' tasks.** `app.WorkTaskService` answers an organization's tasks by garam's
   task operations as the signed-in person, and the personal ones from
   `personaltask.Store` in the same shape, `internal/worktask`'s. It lists
   both together, and where the organizations are not read it says so and
@@ -1998,6 +2001,39 @@ hub decides is how a bot reaches them:
   no personal task, and from then on `app.CoworkTaskService` refuses every
   write of one with 410 `app.update_needed`; an organization's are
   refused so by garam.
+- **Built: the Tasks screen.** The menu's Tasks row mounts
+  `lib/design/task-pages` over that service (`frontend/src/tasks`): an
+  organization's tasks with the moves, comments, a page to link and a
+  bot of the person's to give one to. The person's own tasks are listed
+  among them in every organization, each marked and filterable as
+  theirs, and a new task is either: the organization's unless the list
+  is filtered to their own, and what is chosen stays once the task is
+  made. In no organization the row follows
+  the person's five and lists their own alone. The list is joined on
+  this PC: a call about one of their own tasks names no organization,
+  and finding is done over the tasks already read. A task links a page
+  and shares nothing by itself; the person is asked for each page, and a
+  yes adds the assignee to that page's shares and leaves the others. A
+  task given to a bot of this PC wakes its errands. **Not built:**
+  linking a page to a task of the person's own; and the screens over the
+  pages are still here.
+- **The Inbox's core.**
+  `app.MyInboxService` answers garam's rows of the signed-in person and
+  this PC's in one list, newest first, and sets the three marks: garam's
+  through garam, and those of a row whose ID starts `pc:` in the hub
+  database's `inbox_marks`. A row with an open question is not put away
+  (`inbox.your_turn`). Of its own it makes the rows of the personal
+  tasks (`inbox.Tasks`): one for each move and comment of another's, read
+  off the records. It makes a row too for each thing on this PC that
+  waits for the owner, as a card, a held send, a request or a seat, and
+  for a comment on a page of this PC's.
+- **The Inbox's screen** (`lib/design` `arrivals`) lists what waits for
+  the reader, then what else came, then what is done. Every task the
+  reader is the assignee of that is not done, but one another person
+  reviews, is in the first, by its rows or, where it has none, by the
+  task itself, so beginning one, setting it to wait on something outside
+  or putting its row away does not take it from the list; one put off
+  stays off until its time. The menu's number still counts rows alone.
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves
   too
@@ -2078,12 +2114,12 @@ hub decides is how a bot reaches them:
     personal Cowork, which it could not see.
 - **Tasks in the Inbox are decided and not built**
   ([ADR 0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)).
-- **A bot takes part in a page's conversations through four tools**
+- **A bot takes part in a page's conversations through three tools**
   ([ADR 0379](./adr/0379-everything-said-about-a-cowork-page-is-a-comment-in-a-conversation-held-to-its-words-beside-the-body-and-no-comment-wakes-a-bot.md),
   [ADR 0382](./adr/0382-a-bot-of-a-pc-reads-what-is-said-on-a-shared-personal-pages-copy-and-writes-on-its-pc-alone.md)):
-  `list_comments`, `comment_on_page`, `resolve_conversation`, which
-  reopens one too, and `mark_notices_read`. `bottool.Comments` is what
-  they work over: `app.BotComments` for the personal Cowork and
+  `list_comments`, `comment_on_page` and `resolve_conversation`, which
+  reopens one too; `mark_notices_read` marks what `list_inbox` told.
+  `bottool.Comments` is what they work over: `app.BotComments` for the personal Cowork and
   `account.BotComments` for an organization's. garam-server does not
   serve the organization's side yet, and a list from a server that
   answers no conversations is refused as unsupported.
@@ -2126,16 +2162,27 @@ hub decides is how a bot reaches them:
     again is held to the rule of the same task. One cut short on a page
     whose comments do not open is answered as `unknown` until they do,
     and stops nothing else that waits. The Inbox lists them.
-- **`list_inbox` answers a bot's notices beside its mail**: who
-  mentioned it, who replied where it wrote, and what a task tells it,
-  from `document.TaskService` for the personal Cowork and from
-  `listBotCoworkNotices` for an organization's. They are read when the
-  bot looks and at no other time, so none starts a task. A page in the
-  trash or deleted, or one the organization no longer lets the bot read,
-  tells nothing and its conversations do not open.
-  One list of one shape, from `listBotInbox`, is decided in place of the
-  notices and not built
-  ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)).
+- **`list_inbox` answers the rows of a bot's Inbox beside its mail**
+  ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
+  decisions 9 and 13), under `notices`, each with its kind, what
+  happened, what it links and whether it waits for the bot, and
+  `mark_notices_read` marks them. They are answered whether the bot's
+  Cowork is on or off, read when the bot looks and at no other time, so
+  none starts a task. At most 50 are answered, those that wait for the
+  bot kept before the others. A registered bot's are `listBotInbox`'s,
+  without the rows of the mail that is listed as mail, so an email's row
+  stays, read over at most three pages and marked through
+  `markBotInbox`. It reads them with a delegated token for
+  `iam:task.read` and `iam:document.read`, the latter for the words of a
+  page's row, and with the former alone where it is given no such token.
+  Each says where its sender stands as the platform does. A personal
+  bot's are what its owner's pages tell it and, once the tasks have
+  moved, the rows of the personal tasks it is in now, in place of what
+  the pages that became them told (`inbox.Tasks` read as the bot); it
+  marks those in `inbox_marks` under its own key, and the move starts
+  read what does not wait for it. The words of a row of a personal task
+  or page are held from its bot as those of a list are, a line by who
+  wrote it: a row of an answer says the question answered.
 
 ## Organizations
 

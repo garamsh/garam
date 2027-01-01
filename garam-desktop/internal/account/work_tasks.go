@@ -31,6 +31,10 @@ func (c *Client) OrgWorkList(ctx context.Context, only string, done bool) (workt
 	if err != nil {
 		return worktask.List{}, err
 	}
+	me, err := c.session.Person()
+	if err != nil {
+		return worktask.List{}, err
+	}
 	size := platformsdk.PageSize(tasksListed)
 	params := &platformsdk.ListMyTasksParams{PageSize: &size}
 	if only != "" {
@@ -49,7 +53,10 @@ func (c *Client) OrgWorkList(ctx context.Context, only string, done bool) (workt
 		if err != nil {
 			return worktask.List{}, err
 		}
-		out.Tasks = append(out.Tasks, page.Tasks...)
+		for _, one := range page.Tasks {
+			one.Mine = me != "" && one.Assignee.ID == me
+			out.Tasks = append(out.Tasks, one)
+		}
 		out.Orgs = worseReads(out.Orgs, page.Orgs)
 		if resp.JSON200.NextPageToken == nil {
 			return out, nil
@@ -208,7 +215,8 @@ func (c *Client) OrgWorkCreate(ctx context.Context, org string, d worktask.Draft
 	if err != nil {
 		return worktask.Task{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
 	}
-	return taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON201, resp.JSON201 != nil)
+	t, err := taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON201, resp.JSON201 != nil)
+	return titled(ctx, api, org, t), err
 }
 
 // OrgWorkMove makes one move on an organization's task.
@@ -228,7 +236,8 @@ func (c *Client) OrgWorkMove(ctx context.Context, org, id string, d worktask.Mov
 	if err != nil {
 		return worktask.Task{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
 	}
-	return taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+	t, err := taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+	return titled(ctx, api, org, t), err
 }
 
 // OrgWorkAnswer answers a question of an organization's task.

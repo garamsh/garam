@@ -1425,6 +1425,9 @@ func (d *Driver) take(ctx context.Context) (Message, error) {
 			obtained = waiter.TokenObtained()
 		}
 		m, held, err := d.begun()
+		if held {
+			d.cfg.Drain.holds(true)
+		}
 		if err == nil && !held {
 			m, err = d.cfg.Drain.next(ctx, d.cfg.Messages, d.unheld)
 		}

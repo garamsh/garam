@@ -25,6 +25,8 @@ type Drain struct {
 	until        time.Time
 	// asks asks the source for that message. next alone uses it.
 	asks resumer
+	// inHand is whether the driver has a message that is not done with, or a call that may bring one.
+	inHand bool
 }
 
 // resumeWait is how long a source is asked for the message to resume: garam hands one out again only once
@@ -51,6 +53,61 @@ func (d *Drain) finished(message string) {
 	if d.resume == message && message != "" {
 		d.resume = ""
 		d.notify()
+	}
+	d.hold(false)
+}
+
+// hold says whether a message is in hand. d.mu is held.
+func (d *Drain) hold(inHand bool) {
+	if d.inHand == inHand {
+		return
+	}
+	d.inHand = inHand
+	if !inHand {
+		d.notify()
+	}
+}
+
+// holds is hold for a caller that does not hold d.mu.
+func (d *Drain) holds(inHand bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.hold(inHand)
+}
+
+// outlasting is a context that ends after ctx: once ctx has ended the flag is set, and the context ends when no
+// message is in hand any more, at the latest after most. Its CancelFunc ends it at once.
+func (d *Drain) outlasting(ctx context.Context, most time.Duration) (context.Context, context.CancelFunc) {
+	longer, end := context.WithCancel(context.WithoutCancel(ctx))
+	stop := context.AfterFunc(ctx, func() {
+		d.Set(true)
+		bounded, done := context.WithTimeout(longer, most)
+		defer done()
+		d.settle(bounded)
+		end()
+	})
+
+	return longer, func() {
+		stop()
+		end()
+	}
+}
+
+// settle waits until no message is in hand, or until ctx ends.
+func (d *Drain) settle(ctx context.Context) {
+	for {
+		changed := d.state().changed
+		d.mu.Lock()
+		inHand := d.inHand
+		d.mu.Unlock()
+		if !inHand {
+			return
+		}
+		select {
+		case <-changed:
+		case <-ctx.Done():
+			return
+		}
 	}
 }
 
@@ -105,6 +162,23 @@ type drainState struct {
 func (d *Drain) state() drainState {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+
+	return d.stateNow()
+}
+
+// call is state for a caller that asks the source for a message next, unless the state says to ask for none: what
+// it asks for may be in hand from then on.
+func (d *Drain) call() drainState {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	now := d.stateNow()
+	d.hold(!now.set || now.resume != "")
+
+	return now
+}
+
+// stateNow is state. d.mu is held.
+func (d *Drain) stateNow() drainState {
 	if d.changed == nil {
 		d.changed = make(chan struct{})
 	}
@@ -126,7 +200,7 @@ func (d *Drain) state() drainState {
 // not come in time is given up, and unheld is told.
 func (d *Drain) next(ctx context.Context, source MessageSource, unheld func(message string)) (Message, error) {
 	for {
-		now := d.state()
+		now := d.call()
 		if !now.set {
 			if kept := d.asks.take(); kept != nil {
 				if chat, ok := source.(*ChatSource); !ok || chat.fresh(ctx, *kept) {
@@ -163,6 +237,7 @@ func (d *Drain) next(ctx context.Context, source MessageSource, unheld func(mess
 		if err == nil {
 			return m, nil
 		}
+		d.holds(false)
 		if late {
 			d.finished(now.resume)
 			unheld(now.resume)

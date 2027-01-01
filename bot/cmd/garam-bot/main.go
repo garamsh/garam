@@ -167,6 +167,7 @@ func newRunCommand() *cobra.Command {
 	flags.StringVar(&options.MessagesDir, "messages-dir", "", "directory of the message records a daemon keeps, in which each task's outcome and result are recorded before its message leaves the inbox; a host of --bots-dir records each bot's in <dir>/<name>; unset records none")
 	flags.BoolVar(&options.LoginFolders, "login-folders", false, "the daemon that keeps --messages-dir runs its bots on login folders: keep there that a task called a tool, which is then not run again after the engine's login ended")
 	flags.StringVar(&options.ControllerBindingFile, "controller-binding-file", "", "file holding the controller binding of a Bot of a binding (runtime.md §The controller binding): its name, its message source's URL and origin, and the file of its trust; the Bot's chat is read from that source under its source; given with --credential-file, and excluding --inbox-dir")
+	flags.DurationVar(&options.TaskWait, "task-wait", 0, "how long the process of --bot-file goes on after SIGTERM while its bot has a task in hand, taking no other; 0 ends it at once")
 	flags.StringVar(&options.StatusFile, "status-file", defaultStatusFile, "file the status is written to")
 	flags.StringVar(&terminationLog, "termination-log", "/dev/termination-log", "file a failed start writes its reason to")
 

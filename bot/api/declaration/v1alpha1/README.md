@@ -187,6 +187,17 @@ A service is reached by the bot's workspace directly, with the service's own cli
 
 - **START-1.** `workspaceStart` is a time, RFC 3339, when the word was given. A reader that holds a Bot's workspace its place stopped on its own (interface 3's LIFE-6) MUST NOT start it on its own, and MUST start it once where `workspaceStart` is after the time the place stopped it, and never where it is absent or not after: the stop stays where it came after the word, and a word is not acted on twice since the start clears the stop. What writes the Bot sets it only on the word of someone answerable for the Bot, and a writer that does not name it on a later write of the Bot keeps the value it held, so a write by another hand does not drop a word not yet acted on. A reader that holds no such workspace ignores it.
 
+## A stop
+
+`spec.workspaceStop` carries the word of someone answerable for a Bot that it stop, and `spec.workspaceStart` the word that it run again (bot ADR 0154). Release 0.20.0.
+
+- **PAUSE-1.** `workspaceStop` is a time, RFC 3339, when the word was given. A Bot is **paused** where `workspaceStop` is not before `workspaceStart`, or where it names a stop and no start; `BotSpec.Paused` computes it. Neither word is removed for the other.
+  - What runs a paused Bot MUST have it take no new work, MUST let the task in hand go on for no longer than it lets the bot's process take to end, and MUST then stop the Bot's workspaces, keeping their data. It MUST NOT start the process or a workspace of a paused Bot, whatever asks for one: a message, a schedule, the restart of the reader, or a program of the Bot that acquires its workspace.
+  - A message given to a paused Bot stays with its source, and the Bot takes it once it runs again.
+  - Where the Bot is no longer paused, the reader runs it again. A workspace its place stopped on its own before the start is started by the same word (START-1).
+  - `Available` is `False` with reason `Paused` from the word on, whether or not a process is left, and `Running` is `False` with reason `Paused` once none is.
+  - A writer sets `workspaceStop` only on the word of someone answerable for the Bot, names it only for a place whose definitions carry 0.20.0, and a writer that does not name it on a later write of the Bot keeps the value it held, as START-1 has it for `workspaceStart`.
+
 ## Plugins
 
 `spec.plugins` are the extension layers a Bot's workspaces carry over their image, and `spec.workspaceRestart` the word to restart them so a plugin that needs it is applied (bot ADR 0098). A plugin is a devcontainer Feature (containers.dev) built into an mvmd plugin artifact (mvmd ADR 0122). Release 0.15.0.
@@ -220,7 +231,8 @@ Bot and Workspace have a status subresource, written by what runs them: `observe
     - `EgressLimit`: the place stopped the Bot's workspace on its own for its egress, as a Machine's host does past its egress limit, and it stays stopped until someone answerable for it starts it (interface 3's LIFE-6, interface 7's WS-1). Release 0.11.0;
     - `Queued`: the Bot waits until its cluster has room for its workspace, which is a queue the place holds it in, as the default cluster does past its cap of machines, the cluster's refusal of the workspace's create at its cap, which the runtime retries on its back-off (interface 7's `machine_limit`), or, from release 0.19.0, a workspace the cluster made and finds no node for (interface 3's `no-room`). Where the place keeps a queue, the condition's `message` carries the Bot's place as `position N of M`, N its place and M the Bots that wait; where it keeps none, the message names no place, no node and no count, and a reader shows the wait without one. Release 0.12.0;
     - `DiskFull`: the place stopped the Bot's workspace because its data volume has no room left, as the default cluster's manager does when a bot fills the disk its organization's plan gives it, and it stays stopped until someone answerable for it starts it. Release 0.12.0;
-    - `NotFromGaram`: the place runs garam's Bots alone and garam did not declare this one, so nothing runs it and nothing of it is deleted. Release 0.18.0.
+    - `NotFromGaram`: the place runs garam's Bots alone and garam did not declare this one, so nothing runs it and nothing of it is deleted. Release 0.18.0;
+    - `Paused`: someone answerable for the Bot had it stop, and it stays so until someone has it start (PAUSE-1). It is no fault. Release 0.20.0.
 
   Its `observedGeneration`, the condition's own, is the generation of the spec run. Its `message` is display text. A release may add a reason, and a reader that does not know one acts on the condition's `status` alone (VER-2).
 
@@ -258,6 +270,7 @@ The file form is one object in one file, as YAML or JSON, with the same schema a
   - The next alpha is `v1alpha2`, by the same drop and rewrite.
 - **Release 0.18.0 removes and tightens, once** (garam ADR 0442 decisions 1 and 2). The kinds WorkspaceClass and BotPool, a template's and a Workspace's `class` and a Bot's `pool` are gone, and a `services` entry's `scope` is required, with the version unchanged and nothing deprecated first. A declaration of the old form is refused under SCH-2, SCH-3 or SVC-1, so the readers and writers of a place change together. A definition of a removed kind, and its objects, stay on a cluster until its administrator deletes them, and nothing reads them.
 - **Release 0.19.0** (bot ADR 0143) widens when STA-2's `Queued` is written to a workspace the cluster finds no node for. The reason and the schema are as they were, so a reader of an earlier release shows it as it shows any `Queued`. The reader suite's `Readers.SetsAvailable` holds a writer that says it sets `Available` to setting it.
+- **Release 0.20.0** (bot ADR 0154) adds `workspaceStop` and STA-2's reason `Paused`. PAUSE-1 binds only a Bot that names a stop. A reader of an earlier release refuses a manifest that carries it as an unknown field (SCH-3), so a writer names it only for a place whose definitions carry 0.20.0, and says that an earlier place cannot stop the Bot rather than that the Bot stopped. The release also adds the writer suite, `conformance/writer/`, which holds a writer to keeping each word a write does not name.
 - **A deprecated element** is marked deprecated in this specification and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the conformance suite.
 - `garamsh/garam-bot-operator`'s `interfaces/cluster-connection` carries these kinds at this version. A new version of this interface reaches that protocol as its own rules state.

@@ -3,7 +3,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    bot.garam.sh/spec-release.v1alpha1: 0.19.0
+    bot.garam.sh/spec-release.v1alpha1: 0.20.0
     controller-gen.kubebuilder.io/version: v0.21.0
   name: bots.bot.garam.sh
 spec:
@@ -525,6 +525,13 @@ spec:
                   WorkspaceStart is when someone answerable for the bot last asked that a workspace its place
                   stopped on its own run again. The place starts such a workspace only where this is after the
                   stop, so a stop that came after the word stays (START-1). Added in release 0.13.0.
+                format: date-time
+                type: string
+              workspaceStop:
+                description: |-
+                  WorkspaceStop is when someone answerable for the bot last asked that it stop. Where it is not
+                  before WorkspaceStart the bot is paused: nothing runs it, and its workspaces are stopped with
+                  their data kept, until a later WorkspaceStart (PAUSE-1, bot ADR 0154). Added in release 0.20.0.
                 format: date-time
                 type: string
               workspaces:

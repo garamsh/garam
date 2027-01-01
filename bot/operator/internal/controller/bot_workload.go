@@ -107,14 +107,22 @@ func botFile(bot *botv1.Bot) ([]byte, error) {
 	})
 }
 
+const (
+	// botEndGrace is how long a Bot's Pod has to end, and botTaskWait how long of it the runtime lets the task
+	// in hand go on, which leaves it the time to write its last status (bot ADR 0154).
+	botEndGrace = 30 * time.Second
+	botTaskWait = 20 * time.Second
+)
+
 // botDigest is the digest of what the runtime reads of its Bot file and of binding, its controller
 // binding file, nil for none. It leaves out what the connector alone reads from the Bot object, the
-// workspaces' start and restart and their plugins, and the generations, which grow with those.
+// workspaces' start and restart, the bot's stop and the plugins, and the generations, which grow with those.
 func botDigest(bot *botv1.Bot, binding []byte) (string, error) {
 	read := bot.DeepCopy()
 	read.Generation = 0
 	delete(read.Annotations, botv1.AnnotationSourceGeneration)
-	read.Spec.WorkspaceStart, read.Spec.WorkspaceRestart, read.Spec.Plugins = nil, nil, nil
+	read.Spec.WorkspaceStart, read.Spec.WorkspaceStop = nil, nil
+	read.Spec.WorkspaceRestart, read.Spec.Plugins = nil, nil
 	file, err := botFile(read)
 	if err != nil {
 		return "", err
@@ -149,6 +157,10 @@ func (r *BotReconciler) applyStatefulSet(bot *botv1.Bot, set *appsv1.StatefulSet
 		set.Spec.Selector = &metav1.LabelSelector{MatchLabels: labels}
 	}
 	set.Spec.Replicas = ptr.To[int32](1)
+	if bot.Spec.Paused() {
+		// Its process ends, and nothing but a later start runs it again (interface 1 PAUSE-1).
+		set.Spec.Replicas = ptr.To[int32](0)
+	}
 	template := &set.Spec.Template
 	template.Labels = labels
 	metav1.SetMetaDataAnnotation(&template.ObjectMeta, annotationBotDigest, digest)
@@ -167,7 +179,11 @@ func (r *BotReconciler) applyStatefulSet(bot *botv1.Bot, set *appsv1.StatefulSet
 			DefaultMode:          ptr.To[int32](botFileMode),
 		}}},
 	}
-	args := []string{"run", "--bot-file", path.Join(botFileDir, r.botFileNameOf(bot.Spec.Agent.Harness))}
+	args := []string{
+		"run", "--bot-file", path.Join(botFileDir, r.botFileNameOf(bot.Spec.Agent.Harness)),
+		"--task-wait", botTaskWait.String(),
+	}
+	spec.TerminationGracePeriodSeconds = ptr.To(int64(botEndGrace.Seconds()))
 	mounts := []corev1.VolumeMount{{Name: botFileVolume, MountPath: botFileDir, ReadOnly: true}}
 	if connector {
 		spec.Volumes = append(spec.Volumes, r.connectorVolumes(bot, controller != nil)...)

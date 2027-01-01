@@ -2,7 +2,6 @@ package daemon
 
 import (
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -34,7 +33,7 @@ type AccessBot struct {
 	// as the declaration stands now, narrowed as the desktop narrowed it.
 	ScreenTargets []declaration.ScreenTarget
 	// Forbidden names the connectors whose tool calls an organization's decision forbids the Bot, as
-	// its declaration's ForbidAnnotation lists them.
+	// its declaration's ForbidAnnotation lists them, and that of the Bot it works for.
 	Forbidden []string
 	// Task is the identifier of the task the Bot has in hand, and empty where it has none.
 	Task string
@@ -55,6 +54,8 @@ type AccessBot struct {
 	SandboxRequired bool
 	// Confined is the Bot's spec.agent.confined (interface 1's CONF-1).
 	Confined bool
+	// Worker is set where the Bot works for another as a worker (interface 1's WORK-1).
+	Worker bool
 	// WorkspaceStart is when someone answerable for the Bot last asked that a workspace its place
 	// stopped on its own run again, and zero where nobody did (interface 1 START-1).
 	WorkspaceStart time.Time
@@ -106,13 +107,10 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 		Egress:      len(bot.Spec.Permissions.Egress) > 0, AuthKind: s.authKindLocked(bot),
 		Subscription: bot.Spec.Agent.Auth == declaration.AuthSubscription, APIKey: bot.Spec.Agent.Auth == declaration.AuthAPIKey,
 		SandboxRequired: sandboxRequired(bot), Confined: bot.Spec.Agent.Confined, Unisolated: unisolated,
+		Worker:      bot.Spec.WorksFor != nil && bot.Spec.WorksFor.As == declaration.WorksAsWorker,
 		EgressHosts: slices.Compact(slices.Sorted(slices.Values(egressHosts(bot.Spec.Permissions.Egress)))),
 	}
-	for _, c := range strings.Split(bot.Annotations[ForbidAnnotation], ",") {
-		if c = strings.TrimSpace(c); c != "" {
-			answer.Forbidden = append(answer.Forbidden, c)
-		}
-	}
+	answer.Forbidden = s.forbiddenLocked(bot)
 	if a := s.activity[name]; a.busy() {
 		answer.Task, answer.Message = a.currentID, a.message()
 	}

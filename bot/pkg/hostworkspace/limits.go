@@ -43,6 +43,22 @@ func amount(n uint64) string {
 type Bound struct {
 	Memory uint64
 	CPUs   int
+	// Weight is the share of the CPUs against the other Bots' where they
+	// all have work, as systemd's CPUWeight is, zero being its usual 100.
+	Weight int
+}
+
+// workerWeight is a worker's Weight: a person waits for the Bot it works for.
+const workerWeight = 50
+
+// boundOf is what the unit of a workspace of spec is held to.
+func boundOf(limits Limits, spec v1alpha1.Spec) Bound {
+	bound := limits.Bot
+	if spec.Labels[LabelWorker] != "" {
+		bound.Weight = workerWeight
+	}
+
+	return bound
 }
 
 // Limits are the ceilings of the Bots of one PC, each of them a ceiling

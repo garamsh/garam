@@ -338,7 +338,7 @@ func (p *Provider) runOn(name v1alpha1.Name, spec v1alpha1.Spec, want bool) (boo
 	if ready == nil {
 		// Once the runner of before has ended, which the limit of its
 		// successor's unit could otherwise end.
-		ready = p.limitUnit(name, limits.Bot, release)
+		ready = p.limitUnit(name, boundOf(limits, spec), release)
 	}
 	if ready == nil {
 		var unlock func()

@@ -2031,7 +2031,7 @@ var apiOperations = []apiOperation{
 		ID: "listConnectionProviders", Method: "GET", Path: "/v1/orgs/{org}/connection-providers",
 		Words: []string{"connection-providers"}, Verb: "list", Short: "List the apps the organization can connect, as this deployment offers them. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"id", "displayName", "tools", "slackApp", "attribution.name", "attribution.url", "attribution.mark", "personOnly"},
+		Columns: []string{"id", "displayName", "everyScope", "tools", "slackApp", "attribution.name", "attribution.url", "attribution.mark", "personOnly"},
 		Rows:    "providers",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListConnectionProvidersRequest(server, path[0])
@@ -2041,7 +2041,7 @@ var apiOperations = []apiOperation{
 		ID: "listConnections", Method: "GET", Path: "/v1/orgs/{org}/connections",
 		Words: []string{"connections"}, Verb: "list", Short: "List the organization's app connections. Requires the `member` role.",
 		Args: []string(nil), FromOrg: true,
-		Columns: []string{"name", "provider", "connectedBy", "connectedAt", "status", "allowList.allBots", "account", "tools", "slackApp", "attribution.name", "attribution.url", "attribution.mark"},
+		Columns: []string{"name", "provider", "connectedBy", "connectedAt", "status", "allowList.allBots", "account", "tools", "slackApp", "attribution.name", "attribution.url", "attribution.mark", "personOnly"},
 		Rows:    "connections",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListConnectionsRequest(server, path[0])
@@ -2064,7 +2064,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "listBotConnections", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/connections",
-		Words: []string{"bots", "connections"}, Verb: "list", Short: "List the connections a bot can have, and which it has. Requires `iam:bot.configure`.",
+		Words: []string{"bots", "connections"}, Verb: "list", Short: "List the connections a bot can have, and which it has. Requires `iam:bot.configure`, or the registered bot's ownership.",
 		Args: []string{"bot"}, FromOrg: true,
 		Columns: []string{"connection", "provider", "account", "given", "value", "noValue", "unusable", "attribution.name", "attribution.url", "attribution.mark", "personOnly"},
 		Rows:    "connections",
@@ -2074,9 +2074,9 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "getBotAnswerer", Method: "GET", Path: "/v1/orgs/{org}/bots/{bot}/answerer",
-		Words: []string{"bots", "answerer"}, Verb: "get", Short: "Read who a bot's asks go to. Requires `iam:bot.configure`.",
+		Words: []string{"bots", "answerer"}, Verb: "get", Short: "Read who a bot's asks go to. Requires `iam:bot.configure`, or the registered bot's ownership.",
 		Args: []string{"bot"}, FromOrg: true,
-		Columns: []string{"answerer.id", "answerer.name", "answerer.bot", "settable", "hasEmail"},
+		Columns: []string{"answerer.id", "answerer.name", "answerer.bot", "mayChange", "settable", "hasEmail"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetBotAnswererRequest(server, path[0], path[1])
 		},
@@ -2107,7 +2107,7 @@ var apiOperations = []apiOperation{
 			{Name: "bots", In: "body", Kind: "strings", Required: true, Help: "The GRNs of the bots allowed, by GRN; ignored where `allBots` is true."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"name", "provider", "connectedBy", "connectedAt", "status", "allowList.allBots", "account", "tools", "slackApp", "attribution.name", "attribution.url", "attribution.mark"},
+		Columns:  []string{"name", "provider", "connectedBy", "connectedAt", "status", "allowList.allBots", "account", "tools", "slackApp", "attribution.name", "attribution.url", "attribution.mark", "personOnly"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewPutConnectionAllowListRequestWithBody(server, path[0], path[1], contentType, body)
 		},

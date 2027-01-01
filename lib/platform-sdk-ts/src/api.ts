@@ -4421,8 +4421,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the connections a bot can have, and which it has. Requires `iam:bot.configure`.
-         * @description Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14).
+         * List the connections a bot can have, and which it has. Requires `iam:bot.configure`, or the registered bot's ownership.
+         * @description Takes a person's session and no bot's token. It is every connection whose list of bots has this one, given or not, by name (ADR-0483 decisions 1, 5 and 14). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which. Who holds neither `iam:org.update` nor `iam:bot.configure` is told no account.
          */
         get: operations["listBotConnections"];
         put?: never;
@@ -4465,8 +4465,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read who a bot's asks go to. Requires `iam:bot.configure`.
-         * @description Takes a person's session and no bot's token. It is the one person who answers for the bot's connectors and for its email (ADR-0483 decision 7).
+         * Read who a bot's asks go to. Requires `iam:bot.configure`, or the registered bot's ownership.
+         * @description Takes a person's session and no bot's token. It is the one person who answers for the bot's connectors and for its email (ADR-0483 decision 7). The owner of a registered bot reads it without `iam:bot.configure` and changes nothing by that: `mayChange` says which.
          */
         get: operations["getBotAnswerer"];
         /**
@@ -14011,6 +14011,8 @@ export interface components {
             displayName: string;
             /** @description The scopes a connection asks for where it names none. */
             scopes: string[];
+            /** @description Whether the service is asked for every permission it has, whatever the organization's bots go on to use; a screen says so before a connection is made. Absent means the scopes are what is asked. */
+            everyScope?: boolean;
             /** @description The hosts a gateway sends the connection's access token to; none where `tools` is true. */
             hosts: string[];
             /** @description Whether garam calls the service itself and gives a gateway no token; absent means it does not. */
@@ -14080,6 +14082,8 @@ export interface components {
             slackApp?: boolean;
             /** @description What the service asks to be shown wherever its content is; absent where it asks nothing. A screen that does not draw the line of `ContentSource` offers no connection or provider that has this. */
             attribution?: components["schemas"]["Attribution"];
+            /** @description Whether the deployment takes the service for work a person asked for alone, so that no automation uses it; absent means it does not. */
+            personOnly?: boolean;
             /** @description All the bots that were given the connection, of those the list allows, told to who holds `iam:org.update` or `iam:bot.configure`. Absent from a garam of before, where `allowList` alone says who may use it. */
             givenBots?: components["schemas"]["GivenBot"][];
         };
@@ -15111,7 +15115,7 @@ export interface components {
             /** @description The connection's name. */
             connection: string;
             provider: string;
-            /** @description The account at the service; absent where the service names none. */
+            /** @description The account at the service; absent where the service names none, and for who holds neither `iam:org.update` nor `iam:bot.configure`. */
             account?: string;
             /** @description Whether the bot has it. */
             given: boolean;
@@ -15129,6 +15133,8 @@ export interface components {
         BotConnectionList: {
             /** @description By name; at most 100. */
             connections: components["schemas"]["BotConnection"][];
+            /** @description Whether the caller may give, take and set these. Absent means they may. */
+            mayChange?: boolean;
         };
         BotConnectionSettings: {
             /**
@@ -15140,6 +15146,8 @@ export interface components {
         BotAnswerer: {
             /** @description Who the bot's asks go to; absent where nobody, and a call that would be asked is refused. */
             answerer?: components["schemas"]["TaskPerson"];
+            /** @description Whether the caller may name somebody else, where `settable` says anybody can be. Absent means they may. */
+            mayChange?: boolean;
             /** @description Whether somebody else can be named, which a cluster's bot alone allows. */
             settable: boolean;
             /** @description Whether garam keeps any email of the bot, also where its email is off; who is named reads it. Absent means a screen says that they may. */

@@ -148,8 +148,7 @@ export function ChipRow({
 
 // A chip of a chosen name in a row of one line: it gives way, and the
 // name is cut with an ellipsis.
-export const GIVES =
-  "min-w-0 shrink! *:data-[slot=select-value]:min-w-0";
+export const GIVES = "min-w-0 shrink! *:data-[slot=select-value]:min-w-0";
 
 // A chip that says what was chosen, or else what may be added.
 export const chipClass = (set: boolean) =>

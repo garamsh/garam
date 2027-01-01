@@ -71,7 +71,7 @@ func TestPutAside_ListsTheOldestFirstAndRemovesNothingElse(t *testing.T) {
 	logins := filepath.Join(dir, "logins.img")
 	holding(t, logins, "now")
 	later, earlier := "logins-20270102T030405.000.img", "logins-20270101T030405.000.img"
-	others := []string{"logins.img", "logins.img.key", "work.img", "logins-notes.img", "logins-20270101T030405.000.img.bak"}
+	others := []string{"logins.img", "logins.img.key", "work.img", "logins-notes.img", "logins-20270101T030405.000.img.bak", "20270101T030405.000.img"}
 	for _, name := range append([]string{later, earlier}, others[1:]...) {
 		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte("kept"), 0o600))
 	}

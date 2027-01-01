@@ -68,23 +68,21 @@ jobs:
     env:
       IMAGES: garam-bot-runtime=garam/bot/runtime garam-bot-workspace=garam/bot/workspace garam-bot-workspacefile=garam/bot/workspacefile garam-bot-claude-code=garam/bot/claude-code garam-bot-mcp-reference=garam/bot/mcp-reference
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       # A tag releases only a commit the whole set passed on: a run of
-      # each check workflow on it by a push to dev, or by hand (ci.md
-      # §What runs before and after a merge).
+      # each check workflow on it that took every job, in dev's merge
+      # queue, on dev or by hand (ci.md §What runs before and after a
+      # merge).
       - name: Check that the whole set passed on this commit
+        working-directory: ${{ github.workspace }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for workflow in ci.yml bot-ci.yml; do
-            passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$GITHUB_SHA&status=success&per_page=100" \
-              -q '[.workflow_runs[] | select(.event == "workflow_dispatch" or (.event == "push" and .head_branch == "dev"))] | length')"
-            if [ "$passed" -eq 0 ]; then
-              echo "::error::$workflow has no successful run of the whole set on $GITHUB_SHA: wait for dev's run, or run it by hand on this tag, then run this release again"
-              exit 1
-            fi
-          done
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          if ! node tooling/ci/passed.mjs whole "$GITHUB_SHA" ci.yml bot-ci.yml; then
+            echo "::error::the whole set has not passed on $GITHUB_SHA: run ci.yml and bot-ci.yml by hand on this tag, then run this release again"
+            exit 1
+          fi
 
       # deployment.md §Images and tags: a `bot/v`-prefixed git tag publishes the
       # image tagged without the `bot/v`. This step stands before the credential

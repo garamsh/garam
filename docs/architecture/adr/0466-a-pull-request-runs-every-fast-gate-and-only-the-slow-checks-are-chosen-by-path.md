@@ -1,6 +1,7 @@
 # ADR 0466: A pull request runs every fast gate, and only the slow checks are chosen by path
 
-> Status: accepted
+> Status: accepted; which changes run the slow checks, and where, superseded
+> by ADR-0495
 > Date: 2026-12-28
 
 ## Context

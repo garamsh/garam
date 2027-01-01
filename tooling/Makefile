@@ -63,6 +63,7 @@ lint: check-case-names check-names
 # tooling/skills-catalog-publish-test.sh (ADR-0431),
 # tooling/registry-config-test.sh (ADR-0232),
 # tooling/ci/affected-test.sh (#1661),
+# tooling/ci/passed-test.mjs and tooling/ci/enqueue-test.sh (ADR-0495),
 # tooling/ci/warm-test.sh, tooling/ci/gradle-test.sh and
 # tooling/ci/cache-prune-test.sh.
 test:
@@ -77,6 +78,8 @@ test:
 	@cd $(REPO_ROOT) && tooling/browser-pin-test.sh
 	@cd $(REPO_ROOT) && tooling/registry-config-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/affected-test.sh
+	@cd $(REPO_ROOT) && node --test tooling/ci/passed-test.mjs
+	@cd $(REPO_ROOT) && tooling/ci/enqueue-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/warm-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/gradle-test.sh
 	@cd $(REPO_ROOT) && tooling/ci/cache-prune-test.sh

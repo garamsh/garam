@@ -80,6 +80,25 @@ func runWithAnInbox(t *testing.T, p *adapterPlace, wait time.Duration) (inbox st
 	return o.InboxDir, stop
 }
 
+// ending ends the process and has its end come on the channel answered.
+func ending(stop func() error) <-chan error {
+	ended := make(chan error, 1)
+	go func() { ended <- stop() }()
+	return ended
+}
+
+// soon is the process's end, which is to come well before any longer wait of these tests.
+func soon(t *testing.T, ended <-chan error) error {
+	t.Helper()
+	select {
+	case err := <-ended:
+		return err
+	case <-time.After(10 * time.Second):
+		t.Fatal("the process goes on")
+		return nil
+	}
+}
+
 func give(t *testing.T, inbox, id, text string) {
 	t.Helper()
 	staged := filepath.Join(t.TempDir(), id)
@@ -108,18 +127,12 @@ func TestRun_EndsOnceItsTaskInHandHasEndedAndTakesNoOther(t *testing.T) {
 	give(t, inbox, "1", agentfake.HoldText)
 	require.Eventually(t, taskRunning(p, "1"), 10*time.Second, 5*time.Millisecond)
 
-	ended := make(chan error, 1)
-	go func() { ended <- stop() }()
+	ended := ending(stop)
 	give(t, inbox, "2", "waits for the next process")
 	assert.Never(t, func() bool { return len(ended) > 0 }, 300*time.Millisecond, 10*time.Millisecond, "the task in hand goes on")
 	stopTask(t, p, "1")
 
-	select {
-	case err := <-ended:
-		require.NoError(t, err)
-	case <-time.After(10 * time.Second):
-		t.Fatal("the process goes on though its task has ended")
-	}
+	require.NoError(t, soon(t, ended), "its task has ended")
 	assert.Equal(t, []string{"2"}, waiting(t, inbox), "the ended task's message is done with, and the other waits")
 	assert.False(t, taskRunning(p, "2")())
 }
@@ -131,7 +144,7 @@ func TestRun_LeavesATaskThatOutlastsItsWait(t *testing.T) {
 	give(t, inbox, "1", agentfake.HoldText)
 	require.Eventually(t, taskRunning(p, "1"), 10*time.Second, 5*time.Millisecond)
 
-	require.NoError(t, stop())
+	require.NoError(t, soon(t, ending(stop)), "its wait is over")
 	assert.Equal(t, []string{"1"}, waiting(t, inbox))
 	assert.True(t, taskRunning(p, "1")())
 }
@@ -143,12 +156,5 @@ func TestRun_EndsAtOnceWithNoTaskInHand(t *testing.T) {
 	give(t, inbox, "1", "hello")
 	require.Eventually(t, func() bool { return len(waiting(t, inbox)) == 0 }, 10*time.Second, 5*time.Millisecond, "the task ends")
 
-	ended := make(chan error, 1)
-	go func() { ended <- stop() }()
-	select {
-	case err := <-ended:
-		require.NoError(t, err)
-	case <-time.After(10 * time.Second):
-		t.Fatal("the process waits for a task it does not have")
-	}
+	require.NoError(t, soon(t, ending(stop)), "it waits for no task")
 }

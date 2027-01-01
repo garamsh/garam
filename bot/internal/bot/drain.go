@@ -54,7 +54,6 @@ func (d *Drain) finished(message string) {
 		d.resume = ""
 		d.notify()
 	}
-	d.hold(false)
 }
 
 // hold says whether a message is in hand. d.mu is held.

@@ -27811,7 +27811,15 @@ components:
         value:
           type: string
           description: >-
-            Of a bot's connector, `allow` or `ask`.
+            Of a bot's connector or email, `allow` or `ask`.
+        responsible:
+          $ref: '#/components/schemas/AccessLogName'
+          description: Who answers for a bot's email.
+        readers:
+          type: array
+          description: Who reads a bot's email, besides who is responsible.
+          items:
+            $ref: '#/components/schemas/AccessLogName'
     AccessLogSignIn:
       type: object
       description: The sign-in a person acted by.

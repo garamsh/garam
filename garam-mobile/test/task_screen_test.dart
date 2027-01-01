@@ -20,8 +20,6 @@ const _poster = '1월 행사 포스터 확인';
 const _inquiry = '고객 문의 정리';
 
 class _Comments extends FakeComments {
-  _Comments([super.talk]);
-
   final reads = <CommentPlace>[];
   final replies = <String>[];
   Object? unread, unsent;
@@ -145,8 +143,21 @@ void main() {
     expect(find.byTooltip('더 보기'), findsNothing);
     for (final row in ['진행 중', '진', '기한 없음']) {
       await _tap(tester, row);
+      expect(find.byType(BottomSheet), findsNothing, reason: row);
     }
-    expect(find.byType(BottomSheet), findsNothing);
+  });
+
+  testWidgets('a document is shown where none can be linked', (tester) async {
+    await _open(
+      tester,
+      'x',
+      tasks: FakeTasks()
+        ..shown = _bare(
+          documents: const [TaskLinked('grn:o/iam/document/d', '사양표')],
+        ),
+    );
+    expect(find.text('사양표'), findsOneWidget);
+    expect(find.text('문서 연결'), findsNothing);
   });
 
   testWidgets('what the person may do is offered', (tester) async {
@@ -371,7 +382,15 @@ void main() {
     expect(find.text(_retry), findsOneWidget);
   });
 
-  testWidgets('a task gone while open is said to be', (tester) async {
+  testWidgets('a task gone while open leaves no words of it', (tester) async {
+    final (tasks, _) = await _open(tester, _retry);
+    tasks.fail(const TaskGone());
+    await _turn(tester);
+    expect(find.text(_retry), findsNothing);
+    expect(find.text('이 태스크를 더 볼 수 없습니다.'), findsOneWidget);
+  });
+
+  testWidgets('a task gone before it opens is said to be', (tester) async {
     await _open(tester, 'x', tasks: FakeTasks()..unopened = const TaskGone());
     expect(find.text('이 태스크를 더 볼 수 없습니다.'), findsOneWidget);
   });

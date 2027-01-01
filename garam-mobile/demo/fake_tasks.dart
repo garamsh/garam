@@ -133,6 +133,9 @@ class FakeTasks implements TasksPort {
     }
   }
 
+  /// A later read of the open task fails.
+  void fail(Object error) => _opened.addError(error);
+
   /// As a change or another person leaves it.
   void show(OpenTask task) => _opened.add(shown = task);
 

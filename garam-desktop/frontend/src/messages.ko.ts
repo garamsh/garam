@@ -172,6 +172,14 @@ export const ko: Record<Word, string> = {
   "transcript.noModelOrKey":
     "모델 키로만 일하는 봇이라 기다리고 있습니다. 모델을 고르고 그 모델의 키를 주세요",
   "transcript.engineUnanswered": "AI가 답하지 않아 다시 확인하고 있습니다",
+  "transcript.organizationUnreached":
+    "조직의 봇입니다. garam.sh에 연결되지 않아 기다리고 있습니다",
+  "transcript.organizationSignedOut":
+    "조직의 봇입니다. garam.sh에 로그인하면 시작합니다",
+  "transcript.organizationRefused":
+    "시작하지 않음. 지금은 조직이 이 봇의 일을 허용하지 않습니다",
+  "transcript.organizationStopped":
+    "시작하지 않음. 조직에서 이 일을 멈췄습니다",
   "transcript.restarted": "다시 시작함",
   "transcript.stoppedForMemory": "메모리가 모자라 명령을 멈췄습니다",
   "transcript.outOfMemory": "메모리가 모자라 작업을 멈췄습니다",

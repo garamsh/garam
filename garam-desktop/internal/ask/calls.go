@@ -387,7 +387,7 @@ func (s *Service) answerCall(
 		if err != nil {
 			return err
 		}
-		if _, err := s.messages.Following(turn, said, r.ID, ""); err != nil {
+		if _, err := s.messages.Following(turn, said, r.ID, "", true); err != nil {
 			return err
 		}
 		// A call kept by an earlier form may give a name twice: what goes

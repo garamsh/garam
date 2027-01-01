@@ -49,7 +49,7 @@ export function TasksPage({
         org,
         name,
         calls,
-        () => cowork.people(),
+        () => cowork.taskPeople(),
         () => ownPeople(own, calls),
         ownName,
       ),

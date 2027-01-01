@@ -124,6 +124,8 @@ type hub struct {
 	begins bool
 	// giving is called as a task is about to be given.
 	giving func()
+	// runs is garam as the hub asks it of runs, and nil where none does.
+	runs message.Runs
 }
 
 func (h *hub) RunsUnattended(context.Context, string) (bool, error) { return h.onKey, nil }
@@ -225,6 +227,7 @@ func (h *hub) start(t *testing.T) {
 			return slices.ContainsFunc(askers, func(a message.Asker) bool { return a.Bot == asker }), err
 		}))
 	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, message.WithRegistrar(&h.applications),
+		message.WithRuns(h.runs),
 		message.WithKeptHere(func(_ context.Context, bot string) (bool, error) { return h.keptHere == bot, h.keptUnknown }),
 		message.WithEngines(h),
 		message.WithIsolation(func(_ context.Context, bot string) (string, error) {

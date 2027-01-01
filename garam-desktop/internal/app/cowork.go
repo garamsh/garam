@@ -23,6 +23,7 @@ type OrgCowork interface {
 	OrgCoworkMyTodos(ctx context.Context, org string) ([]document.Node, error)
 	OrgCoworkBacklinks(ctx context.Context, org, id string) ([]document.Node, error)
 	OrgCoworkPeople(ctx context.Context, org string) ([]document.Person, error)
+	OrgTaskPeople(ctx context.Context, org string) ([]document.Person, error)
 	OrgCoworkRooms
 	OrgCoworkSharing
 }
@@ -111,4 +112,9 @@ func (s *OrgCoworkService) Backlinks(ctx context.Context, org, id string) ([]doc
 // bots.
 func (s *OrgCoworkService) People(ctx context.Context, org string) ([]document.Person, error) {
 	return s.cowork.OrgCoworkPeople(ctx, org)
+}
+
+// TaskPeople answers who a task may be given to and a page may call.
+func (s *OrgCoworkService) TaskPeople(ctx context.Context, org string) ([]document.Person, error) {
+	return s.cowork.OrgTaskPeople(ctx, org)
 }

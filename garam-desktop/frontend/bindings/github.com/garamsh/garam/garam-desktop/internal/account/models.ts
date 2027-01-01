@@ -450,6 +450,12 @@ export interface OrgChat {
      */
     "lastId"?: string;
     "lastBody"?: string;
+
+    /**
+     * LastFailure is what the bot's task failed for, where LastBody is only
+     * an English sentence of it (ADR-0491).
+     */
+    "lastFailure"?: string;
     "lastSender"?: string;
     "lastAt": string;
     "unread": number;

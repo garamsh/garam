@@ -1410,7 +1410,9 @@ paths:
         The poll answers the oldest turn not yet acknowledged, with a
         `cursor`, or waits for one and answers 204 when none arrives
         within 30 seconds. The next poll names that `cursor`, which
-        acknowledges the turn, and it is not handed out again. A turn
+        acknowledges the turn, and it is not handed out again. Its
+        answer acknowledges it too (`replyBotChat`, garam-server
+        ADR-0486), and a cursor of an answered turn is not refused. A turn
         handed out and not acknowledged is handed out again by the next
         poll of the same key, before any later one, and one handed to
         another key is handed on once its 30-second lease lapses. Each
@@ -1881,9 +1883,15 @@ paths:
         that conversation (garam-server ADR-0360). A turn takes one
         answer: a second reply to it, a retry whose answer was lost
         among them, stores nothing and answers the reply already
-        stored, 200 where the first was 201. A reply is never a turn of
+        stored, 200 where the first was 201. The answer acknowledges the
+        turn, which is not handed out again, also to a bot that stops
+        before its next poll. A reply is never a turn of
         any bot, so an answer does not come back to the bot that wrote
         it.
+
+        Where the task failed for a reason of `failure`, the reply names it
+        and the person is shown it in their own language (ADR-0491). What
+        the engine itself said of it is not sent.
 
         A turn the bot was never handed, or one of another bot, is
         404. A body that is empty, longer than 32 KiB or holds a
@@ -3647,9 +3655,34 @@ components:
             was said in a conversation: garam stores it nowhere, logs it
             nowhere and shows it to that person alone. A reply that names one
             no turn asked for is taken and the suggestion dropped.
+        failure:
+          $ref: '#/components/schemas/BotChatFailure'
         claim_id:
           type: string
           description: The `claim_id` the turn was handed out with.
+    BotChatFailure:
+      type: object
+      description: >-
+        What a turn's task failed for, where the bot can tell by the kind of
+        its engine's error or its status, and never by its words. garam
+        keeps it with the message, and refuses no reply for a reason it does
+        not know. That of a `given` turn, which has no message, is not kept.
+        A garam of before does not read it.
+      required: [reason, alone]
+      properties:
+        reason:
+          type: string
+          pattern: "^[a-z][A-Za-z0-9]{0,31}$"
+          description: >-
+            What stopped it, an open enumeration: `balanceEmpty` where the
+            credit of the account the bot's model is paid from is spent,
+            `credentialRefused` where the model's provider refused the key,
+            and `usageLimit` where it takes no more requests for now.
+        alone:
+          type: boolean
+          description: >-
+            True where the bot had said nothing before it failed: `body` is
+            then an English sentence of the reason alone.
     BotChatReply:
       type: object
       description: The chat message a bot's answer to a turn is.

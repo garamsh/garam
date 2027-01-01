@@ -22,6 +22,7 @@ export type {
     Deletion,
     Entry,
     Event,
+    Failure,
     FileInfo,
     Mail,
     Message,

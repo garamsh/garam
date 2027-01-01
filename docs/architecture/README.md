@@ -3547,6 +3547,12 @@ ADRs:
   person or was finished, by which bot and when; its title, what was
   said, its people and its ID stay with who is in it, an owner and an
   administrator being no exception; qualifies 0475; accepted, not built
+- [0491](./adr/0491-an-organizations-bot-names-what-its-task-failed-for-with-its-answer-and-a-screen-says-it-in-the-readers-language.md)
+  — `replyBotChat` takes what a bot's task failed for, `balanceEmpty`,
+  `credentialRefused` or `usageLimit`, told by the kind or the status of
+  the engine's error and never by its words, which are not sent; the
+  message keeps it, and a screen says it in the reader's language;
+  accepted
 - [0495](./adr/0495-the-merge-queue-runs-every-slow-check-a-change-reaches-and-dev-runs-the-whole-set-every-six-hours.md)
   — a pull request runs its fast checks, the merge queue every slow check
   the change reaches, and all of them where no list of paths can place it;

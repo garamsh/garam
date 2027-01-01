@@ -272,3 +272,49 @@ func TestReadStream_SaysWhenTheHarnessHasAnsweredAndKeepsTheLastTurnsSuggestion(
 		assert.Equal(t, c.suggestion, end.Suggestion, name)
 	}
 }
+
+// The lines are what Claude Code 2.1.358 wrote of each answer of a model API.
+func TestReadStream_NamesWhatTheModelAPIRefusedATurnFor_EVT4(t *testing.T) {
+	const answered = `{"type":"assistant","message":{"model":"claude","content":[{"type":"text","text":"I looked."}]}}`
+	notice := func(kind, status, text string) string {
+		return `{"type":"assistant","error":"` + kind + `","api_error_status":` + status + `,"message":{"model":"<synthetic>","content":[{"type":"text","text":"` + text + `"}]}}`
+	}
+	result := func(status, text string) string {
+		return `{"type":"result","subtype":"success","is_error":true,"api_error_status":` + status + `,"result":"` + text + `"}`
+	}
+	for name, c := range map[string]struct {
+		lines []string
+		cause v1alpha1.Cause
+	}{
+		"a spent credit":                 {[]string{notice("billing_error", "400", "Credit balance is too low"), result("400", "Credit balance is too low")}, v1alpha1.CauseBalanceEmpty},
+		"a spent credit by its status":   {[]string{notice("unknown", "402", "API Error: 402 x"), result("402", "API Error: 402 x")}, v1alpha1.CauseBalanceEmpty},
+		"a refused key":                  {[]string{notice("authentication_failed", "401", "Invalid API key"), result("401", "Invalid API key")}, v1alpha1.CauseCredentialRefused},
+		"a limit":                        {[]string{notice("rate_limit", "429", "API Error: Request rejected (429)"), result("429", "API Error: Request rejected (429)")}, v1alpha1.CauseUsageLimit},
+		"a limit by its status":          {[]string{result("429", "API Error: Request rejected (429)")}, v1alpha1.CauseUsageLimit},
+		"a key that may not do this":     {[]string{notice("authentication_failed", "403", "API Error: 403 nope"), result("403", "API Error: 403 nope")}, ""},
+		"a request of a form not taken":  {[]string{notice("unknown", "400", "API Error: 400 bad"), result("400", "API Error: 400 bad")}, ""},
+		"the words of a spent credit":    {[]string{result("400", "Credit balance is too low")}, ""},
+		"a provider that is overloaded":  {[]string{notice("server_error", "529", "Overloaded"), result("529", "Overloaded")}, ""},
+		"a refusal the turn outlived":    {[]string{notice("rate_limit", "429", "x"), answered, `{"type":"result","subtype":"error_max_turns","is_error":true}`}, ""},
+		"a refusal of a subagent's turn": {[]string{`{"type":"assistant","error":"rate_limit","parent_tool_use_id":"toolu_1","message":{"model":"<synthetic>","content":[]}}`, `{"type":"result","subtype":"error_max_turns","is_error":true}`}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			end := readStream(strings.NewReader(strings.Join(c.lines, "\n")), slog.New(slog.DiscardHandler), false, func(v1alpha1.Event) {}, nil)
+
+			assert.Equal(t, v1alpha1.OutcomeFailed, end.Outcome)
+			assert.Equal(t, c.cause, end.Cause)
+		})
+	}
+}
+
+func TestReadStream_MarksTheHarnesssOwnWords_EVT5(t *testing.T) {
+	var got []v1alpha1.Event
+	readStream(strings.NewReader(`{"type":"assistant","message":{"model":"claude","content":[{"type":"text","text":"I looked."}]}}
+{"type":"assistant","message":{"model":"<synthetic>","content":[{"type":"text","text":"Credit balance is too low"}]}}`),
+		slog.New(slog.DiscardHandler), false, func(e v1alpha1.Event) { got = append(got, e) }, nil)
+
+	assert.Equal(t, []v1alpha1.Event{
+		{Type: v1alpha1.EventMessage, Text: "I looked."},
+		{Type: v1alpha1.EventMessage, Text: "Credit balance is too low", Notice: true},
+	}, got)
+}

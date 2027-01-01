@@ -371,8 +371,8 @@ class _TalkScreenState extends State<TalkScreen> {
     );
   }
 
-  /// Drawn from the foot up, so that the newest is in sight and an older
-  /// page does not move it; a short one still starts at the top.
+  /// Drawn from the foot up, so that the newest is in sight and an
+  /// older page does not move it; a short one still starts at the top.
   Widget _list(
     Talk talk,
     List<DirectMessage> messages, {

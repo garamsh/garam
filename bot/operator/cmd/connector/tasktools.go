@@ -38,6 +38,9 @@ const (
 	// unreadSettle is how long after a Bot was answered no task tools for want of the declarations its
 	// calls are still taken for unread: the workspace read and the tokens call of one renewal are two.
 	unreadSettle = 30 * time.Second
+	// dropWait is how long a way's opening waits for the gateways to drop the tokens of the run before. They
+	// answer at once, and one that does not is waited for by the workspace's asking again.
+	dropWait = 3 * time.Second
 )
 
 // errBotsNotRead is a Bot asked for before the declarations were read since this start.
@@ -88,12 +91,26 @@ func (h hubBots) Bot(ctx context.Context, bot toolproxy.Bot) (bottasks.Bot, bool
 	}, true, nil
 }
 
+// errRunTokenHeld is a way asked for while a gateway may still send a token of the run before.
+var errRunTokenHeld = errors.New("a gateway may still hold a token of the run before")
+
+// runTokens are the tokens the egress gateways hold of the Bots' runs, by the Bots' uid. tokenbroker.Broker is
+// one.
+type runTokens interface {
+	// Discard has the gateways drop those of the Bot's runs that ended.
+	Discard(uid string)
+	// Wait waits until none may send one, or until ctx ends, and answers how much longer one may.
+	Wait(ctx context.Context, uid string) time.Duration
+}
+
 // taskTools is the connector's controller-mode tools: what interface 7 answers of them, and the surface
 // the tool proxy relays to. Its fields are bound by connectGaram before anything is served, and while
 // they are not, as with garam off, it serves no Bot.
 type taskTools struct {
 	bots       bottasks.Bots
 	controller *toolproxy.Controller
+	// gateways hold the tokens of the runs the ways are of, nil where the connector issues them none.
+	gateways runTokens
 	// unread is when a Bot was last answered no task tools for want of the declarations, in Unix
 	// nanoseconds.
 	unread atomic.Int64
@@ -186,10 +203,18 @@ func (t *taskTools) ControllerToken(
 	})
 }
 
-// WayToken implements workspaceaccess.ControllerIssuer.
+// WayToken implements workspaceaccess.ControllerIssuer. It opens none while a gateway may send a token of a
+// run that ended, which would then be the next run's.
 func (t *taskTools) WayToken(
 	ctx context.Context, bot workspaceaccess.Bot, uid, tool, way, run string,
 ) (access.Token, error) {
+	if t.gateways != nil {
+		dropped, cancel := context.WithTimeout(ctx, dropWait)
+		defer cancel()
+		if still := t.gateways.Wait(dropped, uid); still > 0 {
+			return access.Token{}, workspaceaccess.RetryError{Err: errRunTokenHeld, Wait: still}
+		}
+	}
 	return t.issue(ctx, bot, uid, func(ctx context.Context, bot toolproxy.Bot) (string, time.Duration, error) {
 		return t.controller.IssueOf(ctx, bot, tool, way, run)
 	})
@@ -231,12 +256,22 @@ func (t *taskTools) EndWay(uid, way string) {
 	if t.controller != nil {
 		t.controller.EndWay(uid, way)
 	}
+	t.discard(uid)
 }
 
 // EndWays implements workspaceaccess.ControllerIssuer.
 func (t *taskTools) EndWays(uid string) {
 	if t.controller != nil {
 		t.controller.EndWays(uid)
+	}
+	t.discard(uid)
+}
+
+// discard has the gateways drop the tokens of the Bot's run, whose way has ended by then, so that none asked
+// for later is of it.
+func (t *taskTools) discard(uid string) {
+	if t.gateways != nil {
+		t.gateways.Discard(uid)
 	}
 }
 

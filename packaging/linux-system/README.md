@@ -16,6 +16,7 @@ reproducible` checks.
 make build          # on Ubuntu, with mmdebstrap, squashfs-tools, cryptsetup-bin, cpio and zstd
 make reproducible   # a second build, compared with the first
 make test           # boots the x86-64 system on KVM
+make test-boot      # starts the system once without KVM, by emulating its processor
 ```
 
 ## What is made
@@ -24,7 +25,7 @@ make test           # boots the x86-64 system on KVM
 | --- | --- |
 | `macos/system.img` | the system, a read-only squashfs with its dm-verity hashes after it |
 | `macos/vmlinuz` | the kernel, not compressed |
-| `macos/initrd.img` | opens the system through dm-verity, and turns the machine off where it cannot |
+| `macos/initrd.img` | opens the system through dm-verity and the disk of the logins with the PC's key, and turns the machine off where it cannot |
 | `macos/cmdline` | the kernel's command line, with the root hash and where the hashes begin |
 | `windows/system.tar.zst` | the file system WSL imports, once unpacked from zstd |
 
@@ -56,10 +57,11 @@ A system that replaces another meets the work and the logins the other left
 | The form of the work and of the logins | `1`, in `.garam-data` at the root of each; a greater number is not opened and nothing is written |
 | File system of each on macOS | ext4, labelled as its disk is named |
 | The disks on macOS, by their virtio identifier | `garam-work`, `garam-logins`; the system is the first disk, `/dev/vda` |
-| A disk that counts as blank | zeros in its first 16 MiB, and no superblock of ext4 at blocks 32768, 98304, 163840, 229376 and 294912 of 4 KiB |
-| A disk handed over blank | is given its file system by the system, as the PC cannot make ext4 |
-| The last MiB of a disk on macOS | is never part of its file system, so that only the system writes it: its last 4096 bytes say `garam-data: making` while the file system is made. A disk that says so and does not hold its form never held data and is made again; one that holds it is not |
+| A new disk on macOS | says `garam-data: making` in its last 4096 bytes, zeros after it, which the holder writes as it makes one. The system gives it its file system, as the PC cannot make ext4. No other disk is given one, however empty it looks |
+| The last MiB of a disk on macOS | is never part of its file system, so that only the system and the holder write it, and `garam-data: making` stands there until the file system is made. A disk that says so and does not hold its form never held data and is made again; one that holds it is not. A disk that the PC made larger has its file system grown to that MiB, or is used at its size where that fails. A disk that still says it is new is not made larger, as its mark would no longer be in its last block: the holder makes it anew at the new size |
 | What the PC tells | `/run/garam-pc/pc-addresses` and `/run/garam-pc/pc-memory` |
+| The disk of the logins on macOS | LUKS2, aes-xts-plain64 with a key of 512 bits, one key slot, opened by 64 random bytes. A header of another form is not opened. What is in it says `garam-data: making` in its own last 4096 bytes, by the write that takes this from the disk |
+| The key of the logins on macOS | virtio-vsock port 478, once in a start and to the initial RAM disk: `garam-logins 1` in a line and the 64 bytes, answered in a line: `opened`; `unreadable` where the key is not that of the disk or the disk has no LUKS header, so that the logins are lost to this PC; `failed` for anything else, which says nothing of the disk, so that the holder leaves the disk where it is. An answer that a holder does not know is read as `failed` |
 | The bridge on macOS | virtio-vsock port 477, held by the system manager ([ADR-0477](../../docs/architecture/adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)) |
 
 ## The signed list
@@ -81,9 +83,17 @@ It stands at `garam/linux-system/` on the release storage and is replaced in pla
 | `release` | the release whose units the system holds |
 | `oldestApp` | the oldest release of the app that can run this system |
 | `architectures` | for `amd64` and `arm64`, each file with its path, size and SHA-256, and each package by name, version and SHA-256 |
+| `sources` | each source of those packages by name and version, its files each with its path, size and SHA-256 |
 
 Among the files of each architecture are `source/licenses.tar.zst`, the copyright files of the packages,
-and `source/sources`, each package with its source's name and version and the snapshot to get it from.
+and `source/sources`, each package with its source's name and version.
+
+The source files stand at `garam/linux-system/sources/<name>/<version>/`, `:` of an epoch written `_`,
+once for each name and version whichever systems hold it
+([ADR-0493](../../docs/architecture/adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)).
+The publication fetches them (`sources.sh`), from the snapshot or, for a version it no longer lists, from
+Launchpad, and holds each file to the hashes of its `.dsc`; one that cannot be had stops it. A source is
+not removed while a system that holds its package can be had.
 
 `oldest` is written in the file of that name here, and a change raises it where an older system is not to
 run. `oldestApp` is in `oldest-app`, and a change raises it where the units of a system need a newer
@@ -113,12 +123,16 @@ The first released app fixes these.
   refused, and the system it has is kept. A member it does not know is passed over.
 - **Which list.** A `number` below the highest taken is refused, and so is one more than a day ahead of the
   PC's clock. The highest number is kept with the fingerprint of the packages key's primary key: an app
-  that holds another primary key starts from none, and a new subkey changes nothing.
+  that holds another primary key starts from none, and a new subkey changes nothing. It is written before
+  the list is kept. Where it cannot be read the kept list's number counts, and where neither can, no list
+  is taken.
+- **Which files.** The kernel and the initial RAM disk start from copies that were made as their hashes were
+  checked and that have no path. The app keeps the system it has and the one before, and removes older ones.
 - **Which system.** An app older than `oldestApp` takes no system from the list.
 - **Sizes.** The app sets a largest size for `list.json`, for each file and for each unpacked file, and
   stops reading a file at its listed size.
 - **Paths.** A path that is not exactly `<snapshot>-<release>/<arch>/<system>/<name>` is refused, and the
-  names of local files come from the app's own table.
+  names of local files come from the app's own table. An app takes nothing from `sources`.
 - **Growing the work's disk.** `resize2fs` is given a size that ends 1 MiB before the disk's end. Without
   one the file system would take in the last block.
 
@@ -129,7 +143,14 @@ the daemon and the host sandbox's tests of the commit over it from a disk of
 the test's own. The daemon must answer, the tests pass, and a system with
 another root hash or one changed byte must not start. A work disk that is
 newer, does not say its form, names it or the logins by a link or cannot be
-read is left as it was, and so is a system short of a disk and a disk that is
-empty only at its start. A disk whose making was cut off is made again, and one
-that was used and still says it is being made is not. The Windows system is built and compared, and no test
+read is left as it was, and so is a system short of a disk and an empty disk
+that does not say it is new. A disk whose making was cut off is made again, and one
+that was used and still says it is being made is not. One that cannot be
+grown is used at its size. A disk of the logins in another form, or whose
+reading fails, is answered `failed` and is not written.
+
+GitHub's arm64 runners give no KVM, so the arm64 system is started once by
+emulation, in the weekly run and before a publication, and only there: it is
+given the key of a new disk of logins, the daemon must answer and the system be
+as it says. The Windows system is built and compared, and no test
 here imports it.

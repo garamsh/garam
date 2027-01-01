@@ -393,6 +393,14 @@ func taskFrom(p Page) Task {
 		Record:    p.Record,
 		CreatedAt: p.CreatedAt, ChangedAt: p.ChangedAt,
 	}
+	// A page keeps no whom a question asked: an open one's is whom the
+	// task waits on.
+	t.Questions = slices.Clone(t.Questions)
+	for i, q := range t.Questions {
+		if q.Answer == nil && q.WithdrawnAt == nil {
+			t.Questions[i].To = p.Task.Next
+		}
+	}
 	if t.Status == "" {
 		t.Status = task.StatusPlanned
 	}

@@ -215,6 +215,7 @@ func clusterMessage(m account.ChatMessage, bot string) message.Message {
 	out := message.Message{
 		ID: m.ID, Kind: message.KindChat, Sender: sender, Recipient: recipient, Body: m.Body,
 		RepliedTo: m.RepliedTo, SentAt: m.SentAt, State: message.StateSent,
+		ContentFrom: m.ContentFrom,
 	}
 	if q := m.Quoted; q != nil {
 		writer := func(sender string) string {
@@ -613,7 +614,11 @@ func (s *MessageService) HeldTasks(ctx context.Context) ([]bottool.HeldTask, err
 	if err != nil {
 		return nil, err
 	}
-	return uncarded(ctx, s, cardask.RefHeldTask, held, func(t bottool.HeldTask) string { return t.ID })
+	out, err := uncarded(ctx, s, cardask.RefHeldTask, held, func(t bottool.HeldTask) string { return t.ID })
+	for i, t := range out {
+		out[i].LinkTitles = s.held.LinkTitles(ctx, t)
+	}
+	return out, err
 }
 
 // ApproveTask does the held task as its bot wrote it, once, and where

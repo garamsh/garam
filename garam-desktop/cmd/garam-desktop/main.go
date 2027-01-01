@@ -207,7 +207,7 @@ func main() {
 		}
 	}
 	var accountService *app.AccountService
-	devices := newRemoteUse(remoteGiven{
+	devices := newRemoteUse(runtime.GOOS, remoteGiven{
 		db: db, hub: hub, daemon: local, signedIn: signedIn, speech: speech, send: botNotes.sendAlways,
 		farChanged: func() { wails.Event.Emit(app.RemoteFarChanged) },
 		open:       func(url string) error { return wails.Browser.OpenURL(url) },
@@ -226,6 +226,7 @@ func main() {
 		go personalBots.Retry(ctx)
 	}, Known: unsent.KeepFor, Left: devices.left,
 		Unfinished: app.OpenUnfinishedSignOut(filepath.Join(filepath.Dir(cowork.Location()), "sign-out-unfinished")),
+		Another:    func() { wails.Event.Emit(app.RemoteAccountChanged) },
 		SignedOut: func() {
 			devices.changed()
 			files.EndOrganizations()
@@ -369,6 +370,7 @@ func main() {
 				wails.Event.Emit(event, data)
 			})),
 			app.Bound(app.NewOrgCoworkService(signedIn)),
+			app.Bound(app.NewSharedWithService(signedIn)),
 			app.Bound(app.NewOrgCoworkLiveService(signedIn, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			})),
@@ -604,7 +606,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		Foundry: app.FoundryOf(os.UserHomeDir),
 		Account: app.AccountOrganizations{Client: signedIn}, DecisionMaxAge: maxAge,
 		Registered: garam, Errands: garam.Errands(), Notify: notify.opened, NotifyEnded: notify.ended,
-		Isolation: app.IsolationOf(local), Egress: local, Seats: local, Cowork: cowork, Tasks: cowork, HeldTasks: cowork, Comments: cowork, Automations: automations,
+		Isolation: app.IsolationOf(local), Egress: local, Seats: local, Cowork: cowork, Tasks: cowork, TaskRecords: cowork.TaskRecords(), TasksMoved: cowork.TasksMoved, HeldTasks: cowork, Comments: cowork, Automations: automations,
 		EgressDir: egressDir, TokenServices: services,
 		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),
 		PublicSkills:     skills.PublicSkills, Tongue: skills.Tongue, OrgSkills: skills.OrgSkills,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
 )
@@ -54,7 +55,9 @@ type ChatMessage struct {
 	// Quoted is the message RepliedTo names, nil where the platform gives
 	// none.
 	Quoted *ChatQuote
-	SentAt time.Time
+	// ContentFrom names the services whose content the message holds.
+	ContentFrom []message.ContentSource
+	SentAt      time.Time
 	// Failure is what the task a bot's answer ends failed for, nil where it
 	// did not or the platform does not say.
 	Failure *ChatFailure
@@ -87,6 +90,7 @@ type ChatSaid struct {
 
 func chatMessage(m platformsdk.ChatMessage) ChatMessage {
 	out := ChatMessage{ID: m.Id, Sender: m.Sender, Recipient: m.Recipient, Body: m.Body, SentAt: m.SentAt}
+	out.ContentFrom = contentFrom(m.ContentFrom)
 	if m.RepliedTo != nil {
 		out.RepliedTo = *m.RepliedTo
 	}
@@ -98,6 +102,18 @@ func chatMessage(m platformsdk.ChatMessage) ChatMessage {
 	}
 	if f := m.Failure; f != nil {
 		out.Failure = &ChatFailure{Reason: f.Reason, Alone: f.Alone}
+	}
+	return out
+}
+
+func contentFrom(sources *[]platformsdk.ContentSource) []message.ContentSource {
+	if sources == nil {
+		return nil
+	}
+	out := make([]message.ContentSource, 0, len(*sources))
+	for _, s := range *sources {
+		a := s.Attribution
+		out = append(out, message.ContentSource{Name: a.Name, URL: a.Url, Mark: a.Mark})
 	}
 	return out
 }

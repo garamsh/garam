@@ -73,12 +73,13 @@ test("a bot's connectors are in Korean", async () => {
       core={
         {
           connectors: async () => [{ id: "c", name: "Mail", bots: [] }],
+          daemonStatus: async () => ({ state: "" }),
         } as never
       }
     />,
   );
 
-  expect(await screen.findByRole("button", { name: "Mail 부여" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "추가" })).toBeTruthy();
 });
 
 test("a bot's instructions are in Korean", async () => {

@@ -316,7 +316,8 @@ workflows that build and test them (ADR-0334).
   429 or 403, the build waits and runs again, and no other failure does
   (`tooling/ci/retry-refused.sh`). No pnpm store is cached: restoring it took as long as
   installing without it. `tooling/ci/cache-key.sh` names their folders
-  and keys. The split between the two runs is
+  and keys, and the run on `dev` leaves only the newest of each, the one
+  a restore takes (`tooling/ci/cache-prune.sh`). The split between the two runs is
   [ADR-0460](./adr/0460-a-pull-request-runs-the-fast-checks-and-the-run-on-dev-takes-the-whole-set.md).
 - **A superseded pull request run is cancelled; a `dev` run and a
   release run are not.** `ci.yml` and `bot-ci.yml` each declare a
@@ -3265,7 +3266,7 @@ ADRs:
   the phone app; the devices sign their own list, seal every word for
   each other and garam carries it unread; the phone's Home is a view of
   the PC's Inbox and states; supersedes 0417 in part (decision
-  10); superseded in part by 0457 and 0459; accepted, built in part
+  10); superseded in part by 0457, 0459 and 0488; accepted, built in part
 - [0449](./adr/0449-a-name-a-bots-secret-or-service-goes-to-is-reached-inside-a-network-only-at-the-addresses-the-owner-confirmed.md)
   — on a PC, a name a bot's HTTP secret or service goes to is reached at
   a public address or at one inside a network that the owner confirmed
@@ -3405,8 +3406,8 @@ ADRs:
   kind, whom and a link, and a preview is read by the reader's own
   right; the old task operations end with the move; the web keeps no
   screen for tasks or the Inbox; supersedes 0377, and 0379, 0380, 0383,
-  0398, 0432 and 0450 in part; amended by 0481 and 0482; accepted, not
-  built
+  0398, 0432 and 0450 in part; superseded in part by 0486; amended by
+  0481 and 0482, qualified by 0490; accepted, not built
 - [0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
   — of its screens for work the web keeps the console alone, with
   sign-in, one account screen and the pages for anyone; an
@@ -3501,6 +3502,10 @@ ADRs:
   allow or always ask and mention nobody; a private channel's name is for
   who is in it; what was read goes within 3 days with its conversation;
   amends 0450 and 0481; accepted, not built
+- [0486](./adr/0486-who-is-accountable-for-a-task-is-changed-by-whoever-asked-for-it-or-is-accountable-and-not-by-its-assignee.md)
+  — who may delete a task is decided by those who may delete it, so its
+  assignee does not change who is accountable; supersedes 0475 in part;
+  accepted, not built in garam-server
 - [0487](./adr/0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md)
   — the signed list of garam's Linux is one file,
   `garam/linux-system/list.json`, holding the list and its signature and
@@ -3508,7 +3513,29 @@ ADRs:
   app keeping to the higher number and taking no new system from an
   expired list; files, licences and sources are never overwritten; a
   person starts every publication; supersedes 0376 decision 6 in part;
-  accepted, the app not built
+  decision 6 superseded in part by 0493; accepted, the app not built
+- [0488](./adr/0488-a-release-holds-remote-use-garams-answer-says-who-uses-it-and-no-answer-is-a-no.md)
+  — a release holds remote use, on Linux alone; garam's answer says who
+  uses it, and no answer is a no; supersedes 0447 in part; accepted,
+  built
+- [0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)
+  — the source of every package of garam's Linux is published once by
+  name and version under `garam/linux-system/sources/`, held to the
+  hashes of its `.dsc`, taken from the snapshot or else Launchpad, named
+  in the signed list, and kept while a system that holds it can be had;
+  supersedes 0487 decision 6 in part; accepted
+- [0494](./adr/0494-the-texts-of-the-roles-skills-are-published-under-mit-and-the-rest-of-what-garam-wrote-carries-no-license.md)
+  — the 16 texts of the roles' skills are published in `skills/roles/`
+  under the MIT license, which applies to that folder alone; the rest of
+  what garam wrote, code and documents, carries no license, and what
+  others made keeps its own; permission given by a published version is
+  not taken back, so a changed text is a new version; accepted
+- [0490](./adr/0490-every-member-sees-how-much-the-organizations-bots-finished-and-that-one-waits-for-a-person-and-what-a-task-is-stays-with-who-is-in-it.md)
+  — every member sees each of the organization's bots with its state and
+  how many tasks it finished in 30 days, and that a task waits for a
+  person or was finished, by which bot and when; its title, what was
+  said, its people and its ID stay with who is in it, an owner and an
+  administrator being no exception; qualifies 0475; accepted, not built
 - [0491](./adr/0491-an-organizations-bot-names-what-its-task-failed-for-with-its-answer-and-a-screen-says-it-in-the-readers-language.md)
   — `replyBotChat` takes what a bot's task failed for, `balanceEmpty`,
   `credentialRefused` or `usageLimit`, told by the kind or the status of

@@ -82,8 +82,8 @@ type answer struct {
 	err    error
 }
 
-// send makes a call through a proxy of the tool, whose waits are short.
-func (s *tool) send(ctx context.Context, t *testing.T, limit time.Duration) <-chan answer {
+// proxy is a proxy of the tool, whose waits are short.
+func (s *tool) proxy(t *testing.T, limit time.Duration) (*Proxy, *holder) {
 	t.Helper()
 	p, err := StartSocket(s.socket, s.token, slog.New(slog.DiscardHandler))
 	require.NoError(t, err)
@@ -91,6 +91,12 @@ func (s *tool) send(ctx context.Context, t *testing.T, limit time.Duration) <-ch
 	h, ok := p.carrier.(*holder)
 	require.True(t, ok)
 	h.limit, h.poll = limit, 5*time.Millisecond
+
+	return p, h
+}
+
+// call makes a call through p.
+func call(ctx context.Context, p *Proxy) <-chan answer {
 	answers := make(chan answer, 1)
 	go func() {
 		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, p.URL()+"/", strings.NewReader("call"))
@@ -105,6 +111,14 @@ func (s *tool) send(ctx context.Context, t *testing.T, limit time.Duration) <-ch
 	}()
 
 	return answers
+}
+
+// send makes a call through a proxy of the tool, whose waits are short.
+func (s *tool) send(ctx context.Context, t *testing.T, limit time.Duration) <-chan answer {
+	t.Helper()
+	p, _ := s.proxy(t, limit)
+
+	return call(ctx, p)
 }
 
 func waits(t *testing.T, answers <-chan answer) {
@@ -298,4 +312,67 @@ func TestHolder_SendsNoBodyThatWasNotAskedFor(t *testing.T) {
 	time.Sleep(400 * time.Millisecond)
 	assert.Zero(t, sent.Load())
 	assert.Zero(t, unasked.Load())
+}
+
+// A call that waits when its run ends is not made, whatever token the next run has.
+func TestBeginRun_ACallRefusedInOneRunIsNotMadeAfterIt(t *testing.T) {
+	s := newTool(t)
+	s.serve(t, "new")
+	p, _ := s.proxy(t, time.Minute)
+	end := BeginRun(map[string]*Proxy{"t": p})
+	ctx, cancel := context.WithCancel(t.Context())
+	answers := call(ctx, p)
+	waits(t, answers)
+	// Its client is gone, as one whose run is stopped.
+	cancel()
+	answered(t, answers)
+
+	end()
+	s.write(t, "new")
+
+	time.Sleep(200 * time.Millisecond)
+	assert.Zero(t, s.made.Load())
+}
+
+func TestBeginRun_ACallThatWaitsIsAnsweredWhenItsRunEnds(t *testing.T) {
+	s := newTool(t)
+	s.serve(t, "new")
+	p, _ := s.proxy(t, time.Minute)
+	end := BeginRun(map[string]*Proxy{"t": p})
+	answers := call(t.Context(), p)
+	waits(t, answers)
+
+	end()
+	s.write(t, "new")
+
+	assert.Equal(t, http.StatusBadGateway, answered(t, answers).status)
+	time.Sleep(200 * time.Millisecond)
+	assert.Zero(t, s.made.Load())
+	// The control: in the next run a call is made.
+	BeginRun(map[string]*Proxy{"t": p})
+	assert.Equal(t, answer{status: http.StatusOK, body: "call"}, answered(t, call(t.Context(), p)))
+}
+
+func TestBeginRun_ACallThatFindsTheServerFullIsNotTriedAfterItsRun(t *testing.T) {
+	s := newTool(t)
+	asked := s.full(t, 1, "1")
+	p, _ := s.proxy(t, time.Minute)
+	end := BeginRun(map[string]*Proxy{"t": p})
+	answers := call(t.Context(), p)
+	waits(t, answers)
+
+	end()
+	s.write(t, "new")
+
+	assert.Equal(t, http.StatusBadGateway, answered(t, answers).status)
+	time.Sleep(1200 * time.Millisecond)
+	assert.EqualValues(t, 1, asked.Load())
+}
+
+func TestBeginRun_ACallBetweenRunsDoesNotWait(t *testing.T) {
+	s := newTool(t)
+	s.serve(t, "new")
+	p, _ := s.proxy(t, time.Minute)
+	BeginRun(map[string]*Proxy{"t": p})()
+	assert.Equal(t, http.StatusBadGateway, answered(t, call(t.Context(), p)).status)
 }

@@ -63,7 +63,9 @@ type Holder struct {
 	// Sleeps calls will before the PC sleeps, which waits for it, and woke
 	// once it woke, until stop is called. nil is a PC that never sleeps.
 	Sleeps func(will, woke func()) (stop func(), err error)
-	Log    *slog.Logger
+	// Key opens the disk of the logins.
+	Key *Key
+	Log *slog.Logger
 
 	// offLimit and pressAgain are those above where they are not set.
 	offLimit, pressAgain time.Duration
@@ -84,6 +86,13 @@ func (h *Holder) Run(ctx context.Context, m Machine) error {
 	}
 	defer stop()
 	if err := m.Start(ctx); err != nil {
+		if gone(m) {
+			err = errors.Join(err, off())
+		}
+		return fmt.Errorf("start garam's Linux: %w", err)
+	}
+	if err := h.Key.open(ctx, m); err != nil {
+		// No bot is there yet, so nothing is lost by ending it at once.
 		if gone(m) {
 			err = errors.Join(err, off())
 		}

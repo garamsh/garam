@@ -6,6 +6,7 @@ package harnessproxy
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"crypto/tls"
@@ -111,6 +112,23 @@ var errToolRefused = errors.New("the tool's server refused the token")
 
 // URL is where the harness reaches the proxy. It holds the proxy's word, so it is logged nowhere.
 func (p *Proxy) URL() string { return "http://" + p.listener.Addr().String() + "/" + p.word }
+
+// BeginRun tells the proxies that a run begins, and answers what tells them it has ended, which is called
+// once the harness's run returns: a request that waits for a tool's server waits no longer than its run.
+func BeginRun(proxies map[string]*Proxy) (end func()) {
+	var ends []context.CancelFunc
+	for _, p := range proxies {
+		if h, ok := p.carrier.(*holder); ok {
+			ends = append(ends, h.begin())
+		}
+	}
+
+	return func() {
+		for _, end := range ends {
+			end()
+		}
+	}
+}
 
 // Close stops the proxy.
 func (p *Proxy) Close() { _ = p.server.Close() }

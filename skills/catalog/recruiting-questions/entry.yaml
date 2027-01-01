@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "면접 질문 만들기"
+  en: "Prepare interview questions"
+summary:
+  ko: "지원서에서 더 물을 것을 뽑습니다"
+  en: "Finds what to ask about an application"
+categories: [docs]
+author: garam
+repository: https://github.com/garamsh/garam
+path: skills/roles/recruiting-questions
+commit: 052e1a8968e2bfb1515ced6af45b1d9c569ff281
+license: MIT
+left: 0

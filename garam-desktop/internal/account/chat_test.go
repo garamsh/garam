@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -114,4 +115,26 @@ func TestPostChat_PassesOnTheRefusalOfABotThePersonMayNotChatWith(t *testing.T) 
 	_, err := c.PostChat(t.Context(), "acme", "grn:acme/iam/bot/decl-payroll", "pay them", "")
 
 	assert.True(t, errorx.IsKind(err, errorx.KindPermissionDenied), "%v", err)
+}
+
+func TestChatMessages_NamesTheServicesWhoseContentAMessageHolds(t *testing.T) {
+	f := newFake()
+	kept := chatPlatform(f)
+	c := signedIn(t, f)
+	*kept = append(*kept, map[string]any{
+		"id": "m-2", "kind": "chat", "sender": helperBot, "recipient": "grn:user:u-1",
+		"toGroup": false, "body": "Two tasks are late.", "sentAt": time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC),
+		"contentFrom": []map[string]any{{
+			"connection":  "asana",
+			"attribution": map[string]any{"name": "Asana", "url": "https://asana.com", "mark": "asana"},
+		}},
+	})
+
+	got, _, _, err := c.ChatMessages(t.Context(), "acme", helperBot, "")
+
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t,
+		[]message.ContentSource{{Name: "Asana", URL: "https://asana.com", Mark: "asana"}},
+		got[0].ContentFrom)
 }

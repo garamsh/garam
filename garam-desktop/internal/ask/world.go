@@ -52,6 +52,9 @@ type Held struct {
 	// asks with which buttons.
 	Move, Due, Parent, Question string
 	Buttons                     []string
+	// Links are the pages a new task links, by their titles, or by the
+	// link where a title cannot be read.
+	Links []string
 	// Thread is what began the conversation a comment replies in, and
 	// Quote with Before and After the place of the page it is on.
 	Thread, Quote, Before, After string
@@ -87,6 +90,9 @@ func (e *Ended) Unwrap() error { return e.Err }
 // nor NotSent set it is not known whether it was done.
 type Outcome struct {
 	Done, NotSent bool
+	// Failed is set where the service answered that it failed, so that
+	// part of it may be done and Text is the service's words.
+	Failed bool
 	// Text is what the service answered, or why it was not sent or is not
 	// known, in words that are not garam's.
 	Text string

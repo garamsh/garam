@@ -50,6 +50,7 @@ import (
 	participantsqlite "github.com/garamsh/garam/garam-desktop/internal/participant/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	permissionsqlite "github.com/garamsh/garam/garam-desktop/internal/permission/sqlite"
+	"github.com/garamsh/garam/garam-desktop/internal/personaltask"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	registeredbotsqlite "github.com/garamsh/garam/garam-desktop/internal/registeredbot/sqlite"
@@ -212,6 +213,12 @@ type HubParts struct {
 	// Tasks are the pages of that Cowork as its tasks are kept, nil
 	// where Cowork is.
 	Tasks document.TaskPages
+	// TaskRecords are the personal tasks as the bots' tools keep them,
+	// nil where Tasks is.
+	TaskRecords *personaltask.Store
+	// TasksMoved says the records hold the personal tasks. Nil means they
+	// do.
+	TasksMoved func() bool
 	// HeldTasks keeps what a bot sends another in a task until the owner
 	// approves it, sealed. Nil keeps none, and refuses what would wait.
 	HeldTasks bottool.HeldStore
@@ -490,7 +497,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		// bot's is (ADR-0394 decision 9).
 		coworks.Organization = bottool.MemoryHere{Cowork: coworks.Organization, Here: personal}
 		if tasks != nil {
-			coworks.PersonalTasks = bottool.PersonalTasks{Service: tasks, Cowork: personal}
+			if parts.TaskRecords != nil {
+				coworks.PersonalTasks = bottool.PersonalTasks{Store: parts.TaskRecords, People: participants, Cowork: personal, Moved: parts.TasksMoved}
+			}
 		}
 		if tasks != nil && parts.Comments != nil {
 			botComments = NewBotComments(parts.Tasks, parts.Comments, tasks, participants)
@@ -505,9 +514,11 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		held.OnDone(messages.Happened)
 		toolOptions = append(toolOptions, bottool.WithHeldTasks(held))
 	}
+	// Its zero value answers no question, where no task is kept.
+	cardTasks, _ := coworks.PersonalTasks.(bottool.PersonalTasks)
 	cards := cardask.NewService(cardRepository, messages, permissions, cardWorld{
 		participants: participants, messages: kept, restricted: restricted, contacts: contactsOf(platform2, registered),
-		connectors: connected, held: held, tasks: tasks, skills: offers,
+		connectors: connected, held: held, tasks: cardTasks, skills: offers,
 		organization: func(ctx context.Context, bot string) (string, error) {
 			id, _, ok, err := registered.Standing(ctx, bot)
 			switch {

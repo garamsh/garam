@@ -8,10 +8,8 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
-import { BotConnectors } from "./BotConnectors";
 import { BotProfile } from "./BotProfile";
 import { BotInstructions } from "./BotInstructions";
-import { type Connector } from "../core/hub";
 import type { Bot, Core } from "../core/place";
 import { Fault } from "../core/place";
 import { botSettings } from "../testing/stubSettings";
@@ -87,39 +85,6 @@ test("shows the instructions of a file's bot without a way to save", async () =>
   expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
 });
 
-const connector = (id: string, bots: string[]): Connector => ({
-  id,
-  name: id,
-  serverUrl: "",
-  keyringRef: "",
-  provider: "",
-  bots,
-});
-
-test("gives a connector to the bot and takes one back", async () => {
-  const giveConnector = vi.fn(async () => {});
-  const takeBackConnector = vi.fn(async () => {});
-  const core = {
-    ...stubCore(),
-    connectors: async () => [
-      connector("files", []),
-      connector("mail", ["ada"]),
-    ],
-    giveConnector,
-    takeBackConnector,
-  };
-  render(<BotConnectors core={core} bot="ada" />);
-
-  fireEvent.click(await screen.findByRole("button", { name: "Give files" }));
-  await waitFor(() =>
-    expect(giveConnector).toHaveBeenCalledWith("files", "ada"),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Take back mail" }));
-  await waitFor(() =>
-    expect(takeBackConnector).toHaveBeenCalledWith("mail", "ada"),
-  );
-});
-
 test("says why the instructions could not be read", async () => {
   const core: Core = {
     ...stubCore(),
@@ -191,38 +156,6 @@ test("keeps an unsaved edit while another section is open", async () => {
         }) as HTMLTextAreaElement
       ).value,
     ).toBe("Unsaved words"),
-  );
-});
-
-test("says why the connectors could not be read or given", async () => {
-  const core = {
-    ...stubCore(),
-    connectors: async () => [connector("files", [])],
-    giveConnector: async () => {
-      throw new Error("no keyring");
-    },
-  };
-  render(<BotConnectors core={core} bot="ada" />);
-
-  fireEvent.click(await screen.findByRole("button", { name: "Give files" }));
-  expect((await screen.findByRole("alert")).textContent).toBe(
-    "Couldn’t give it: no keyring",
-  );
-
-  cleanup();
-  render(
-    <BotConnectors
-      core={{
-        ...stubCore(),
-        connectors: async () => {
-          throw new Error("down");
-        },
-      }}
-      bot="ada"
-    />,
-  );
-  expect((await screen.findByRole("alert")).textContent).toBe(
-    "Couldn’t read the connectors: down",
   );
 });
 

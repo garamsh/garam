@@ -35,7 +35,9 @@ var ErrRuns = errors.New("garam's Linux runs already")
 //
 // The machine has its disk locked too, in a process of the system's that
 // outlives a holder that is killed for a moment. So the disk says what this
-// lock cannot: Runs is ErrRuns where a machine goes on having it.
+// lock cannot: Runs is ErrRuns where a machine goes on having it. It is
+// ErrRuns too where another holder goes on having the lock, and waits for
+// neither longer than a moment.
 func (f Folder) Runs(ctx context.Context, work string) (release func() error, err error) {
 	if err := Ours(string(f), 0o077); err != nil {
 		return nil, fmt.Errorf("the folder of the lock: %w", err)
@@ -43,7 +45,9 @@ func (f Folder) Runs(ctx context.Context, work string) (release func() error, er
 	if !filepath.IsAbs(work) {
 		return nil, fmt.Errorf("lock that garam's Linux runs: %q is no path of its disk", work)
 	}
-	file, err := f.lock(ctx)
+	waiting, waited := context.WithTimeoutCause(ctx, lingers, ErrRuns)
+	defer waited()
+	file, err := f.lock(waiting)
 	if err != nil {
 		return nil, fmt.Errorf("lock that garam's Linux runs: %w", err)
 	}
@@ -76,7 +80,7 @@ func (f Folder) lock(ctx context.Context) (*os.File, error) {
 			case <-time.After(10 * time.Millisecond):
 				continue
 			case <-ctx.Done():
-				err = ctx.Err()
+				err = context.Cause(ctx)
 			}
 		}
 		_ = file.Close()

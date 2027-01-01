@@ -36,6 +36,11 @@ type Card struct {
 	// Gone is set on a card withdrawn because what it asked about no
 	// longer waits, and not because the bot asked again.
 	Gone bool `json:"gone"`
+	// EndedAt is when a card that was withdrawn ended, absent for any
+	// other.
+	EndedAt *time.Time `json:"endedAt,omitempty"`
+	// ContentFrom is filled for a platform's card alone.
+	ContentFrom []message.ContentSource `json:"contentFrom,omitempty"`
 	// Unread is set on an open card whose asked text could not be read
 	// just now, so what it points at is listed where it waits too.
 	Unread bool `json:"unread"`

@@ -243,18 +243,27 @@ The app around them is [desktop-app.md](./desktop-app.md).
   over the format in `lib/remote/`, with its rows in `sqlite/`, its
   Secret Service code in `keyring/` and garam reached by
   `internal/account/`. `NewRemoteDevices` in `internal/app/` puts it
-  together over the hub. Where remote use is off it asks garam nothing
-  and makes no key.
-  - **One build switch has the app start it,** the Go tag
-    `garam_remote`, which no release is built with:
-    `make package-build` fails where what it built holds anything of it,
-    after it found the same in a build with the tag.
-  - **Settings has a Devices screen,** only where the core answers for
-    it: `RemoteScreenService` in `internal/app/` is bound in a build
-    with the tag alone. It turns remote use on and off, adds a
-    device by a QR code or two numbers, removes one and begins a list
-    anew (`lib/design/src/settings/remote-devices.tsx`). It holds no
-    rule of its own: what may happen is the core's to say.
+  together over the hub. Where remote use is off it makes no key, and
+  asks garam only whether it offers it.
+  - **garam says who sees it**
+    ([ADR-0488](./adr/0488-a-release-holds-remote-use-garams-answer-says-who-uses-it-and-no-answer-is-a-no.md)).
+    Every Linux build holds it, and it is offered to an account for which
+    `GET /v1/me/remote` answers one: a refusal, and no answer within 10
+    seconds, is a no. A PC that has it on for who is signed in shows it
+    without asking, so that they can turn it off. The page asks once for
+    all its screens, as it opens, as who is signed in may be another and
+    every 5 minutes; a sign-in that the same person alone could have made
+    is not one. Until a yes it shows no Devices screen, nothing of
+    another PC and nothing that leads to one, and the first screen does
+    not wait for the answer. Under an account that is not offered it, the
+    app asks garam that question and opens no connection. On Windows and
+    macOS nothing of it is started and the page calls nothing of it,
+    since the app has no way there to ask for the person's password.
+  - **Settings has a Devices screen,** where it is offered. It turns
+    remote use on and off, adds a device by a QR code or two numbers,
+    removes one and begins a list anew
+    (`lib/design/src/settings/remote-devices.tsx`). It holds no rule of
+    its own: what may happen is the core's to say.
   - **A cancel takes back the step it was asked in,** until what the
     person confirmed is being signed: from then on the cancel is refused
     and the step is carried through. The screen's confirmation names the
@@ -960,9 +969,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   the Cowork's twelve (`find_in_cowork`, `read_node`, `create_page`,
   `edit_node`, `schedule_meeting`, `write_meeting_notes`,
   `post_in_room`, `recall`, `read_memory`, `remember`, `revise_memory`
-  and `forget`) and its nine of tasks (`list_tasks`, `read_task`,
+  and `forget`) and its ten of tasks (`list_tasks`, `read_task`,
   `give_task`, `take_task`, `update_task`, `ask_about_task`,
-  `answer_task`, `return_task` and `finish_task`; the list is
+  `answer_task`, `return_task`, `finish_task` and
+  `comment_on_task`; the list is
   [bots.md](./bots.md)'s). The sender is the Bot the call came
   from and the task the daemon names, never an argument, and each send
   goes through the same `Send` as the owner's, so a bot reads why one
@@ -1028,7 +1038,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   only reads, at a service garam lists.
   - A call that waits is a card of kind `call` in the hub's database
     with the connector, its address, the tool and the arguments, 64 KiB
-    at most and 20 to a bot. It is asked only from a task of the owner's
+    at most and 20 to a bot; one nested past 32 levels, or past 256 KiB
+    written out, is refused. It is asked only from a task of the owner's
     chat that nobody asked to stop; elsewhere the call is refused. A
     tool's name is 128 characters at most, of letters, digits and
     `_ . / -`. The bot goes on once the last card of its turn is
@@ -1048,10 +1059,24 @@ The app around them is [desktop-app.md](./desktop-app.md).
     or 7 days passed. It begins no turn: the bot is told it was denied as
     not answered with the next answer or the owner's next message.
   - Arguments, answers and what a message told of them are deleted 30
-    days after the call ended.
+    days after the call ended; where the call stood stays. One that was
+    handed over and not heard from is never said to have been refused or
+    stopped, also where a later try was not sent.
   - What a connector answers marks the turn as outside words.
-  - No screen sets the value or draws the card, and no other device is
-    told of one.
+  - No screen sets the value, so no call waits for a press yet. A bot's
+    page lists the connectors it has, with the sign-in one needs or, for
+    a bot that runs without isolation, with that it uses it without
+    asking; one an organization blocks says that in place of the rest; the
+    owner's others are added from there. The arguments are
+    kept with each name once and sent as kept, and the card draws each
+    with a mark for every character that is invisible or turns text. The
+    card is one part of `lib/design/src/chat/card/`, which the chat and
+    the Inbox draw; it has the buttons of its state alone, none of which
+    changes the value. A card an organization keeps is not drawn yet, and
+    no other device is told of one. Under an organization bot's answer,
+    its card and the card's Inbox row stands "Content from" with each
+    service the platform names for it, as its logo where the app has one
+    and its name elsewhere; only an `https` address is a link.
 - **A bot asks its owner with one tool, `ask_in_chat`**
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
   `internal/ask/` keeps each question as a card in the hub's database.
@@ -1061,9 +1086,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
     apart, and a unique index holds a bot to one.
   - `choose` carries the bot's labels, `contact` IDs among those the bot
     can write to, and `connector` points at the request for that
-    connector. A registered bot is offered `choose` and `contact`, on no
-    task. With a `task` the question is asked on the task page (ADR 0377
-    decision 4), and the card draws that question.
+    connector. A registered bot is offered `choose` and `contact`. No
+    card names a task (ADR 0475 decision 8).
   - `skill` offers one to three skills the asking bot is not given: the
     owner's own and those of garam's public list, which `find_skills`
     finds by the words of a piece of work and answers without their
@@ -1938,7 +1962,10 @@ hub decides is how a bot reaches them:
   the key opens other files. The package also makes a task, moves it, keeps
   its questions and answers, each participant's "later" and notices, by
   `lib/task`'s rules; whom a call names, its caller checks. A move or an
-  answer sent again under its key or to its question is kept once. The
+  answer sent again under its key or to its question is kept once. Who
+  is accountable for a task is changed by whoever asked for it or is
+  accountable, and not by its assignee
+  ([ADR 0486](./adr/0486-who-is-accountable-for-a-task-is-changed-by-whoever-asked-for-it-or-is-accountable-and-not-by-its-assignee.md)). The
   screens and the bots' tools still read and write the pages' tasks.
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves

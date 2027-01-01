@@ -100,6 +100,16 @@ type Said struct {
 	Body   string `json:"body"`
 }
 
+// ContentSource is a service whose content stands in what a bot said or
+// asks, and which asks to be named there (ADR-0483).
+type ContentSource struct {
+	Name string `json:"name"`
+	// URL is what the name leads to, and Mark the key of the service's
+	// logo.
+	URL  string `json:"url"`
+	Mark string `json:"mark"`
+}
+
 // Message is one thing a participant said to another.
 type Message struct {
 	// Card is the card this message answers, and CardNote garam's line on
@@ -123,7 +133,10 @@ type Message struct {
 	// gives it with the reply, so that one page of the chat needs no
 	// other. A message the hub keeps has none: its chat is read whole.
 	Quoted *Quoted `json:"quoted,omitempty"`
-	State  State   `json:"state"`
+	// ContentFrom is filled by a platform's chat alone, from its own
+	// record of the bot's calls.
+	ContentFrom []ContentSource `json:"contentFrom,omitempty"`
+	State       State           `json:"state"`
 	// Chain names the wake chain by the message that started it, and
 	// Depth is that of what sent this one: a wake it causes is one
 	// deeper.

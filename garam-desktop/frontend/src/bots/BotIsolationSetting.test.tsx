@@ -3,7 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { BotIsolationSetting } from "./BotIsolationSetting";
-import { ListingState, LoginState, SwitchOutcome } from "../core/place";
+import {
+  ListingState,
+  LoginState,
+  RecordState,
+  SwitchOutcome,
+} from "../core/place";
 import { stubCore } from "../testing/stubCore";
 
 afterEach(cleanup);
@@ -53,6 +58,72 @@ test("a bot registered with an organization has its switch locked", async () => 
   await vi.waitFor(() => expect(found.getAttribute("disabled")).not.toBeNull());
 });
 
+test("the screen that turns isolation off shows the bot's recorded changes as reference", async () => {
+  const line = { bot: "p1", at: "2027-01-01T03:00:00Z", owner: "cluster" };
+  setting(
+    stubCore({
+      daemonStatus: daemon([]),
+      previewIsolationOff: async () => ({
+        outcome: SwitchOutcome.SwitchReady,
+        record: RecordState.RecordRead,
+        changes: [
+          {
+            ...line,
+            change: "changed",
+            count: 3,
+            fields: ["spec.persona.instructions"],
+            byBot: "Ben",
+          },
+          { ...line, change: "created", count: 1 },
+          { ...line, change: "restored", count: 1 },
+        ],
+      }),
+    }),
+  );
+  const user = userEvent.setup();
+
+  await vi.waitFor(async () =>
+    expect((await toggle()).getAttribute("disabled")).toBeNull(),
+  );
+  await user.click(await toggle());
+
+  expect(
+    await screen.findByText(
+      /Changed spec\.persona\.instructions · by Ben's run · 3 times/,
+    ),
+  ).toBeTruthy();
+  expect(screen.getByText(/Made · not known who asked/)).toBeTruthy();
+  expect(screen.getByText(/Changed · not known who asked/)).toBeTruthy();
+  expect(screen.getByText(/For reference only/)).toBeTruthy();
+});
+
+test.each([
+  [RecordState.RecordUnsupported, "This version keeps no record of changes."],
+  [RecordState.RecordFailed, "The record of changes could not be read."],
+  [
+    RecordState.RecordRead,
+    "Nothing is recorded. Changes from before this version are not in it.",
+  ],
+])("the screen says of a record that is %s", async (record, said) => {
+  setting(
+    stubCore({
+      daemonStatus: daemon([]),
+      previewIsolationOff: async () => ({
+        outcome: SwitchOutcome.SwitchReady,
+        record,
+      }),
+    }),
+  );
+  const user = userEvent.setup();
+
+  await vi.waitFor(async () =>
+    expect((await toggle()).getAttribute("disabled")).toBeNull(),
+  );
+  await user.click(await toggle());
+
+  expect(await screen.findByText(said)).toBeTruthy();
+});
+
 test("isolation is turned off from its own screen, asking once", async () => {
   const turnIsolationOff = vi.fn(async () => ({
     outcome: SwitchOutcome.Switched,
@@ -66,6 +137,7 @@ test("isolation is turned off from its own screen, asking once", async () => {
   await user.click(await toggle());
   const button = await act();
   await vi.waitFor(() => expect(button.getAttribute("disabled")).toBeNull());
+  expect(screen.getByText(/It can also act as you in garam/)).toBeTruthy();
   await user.click(button);
 
   expect(turnIsolationOff).toHaveBeenCalledExactlyOnceWith("p1", false);
@@ -193,6 +265,7 @@ test("a switch on that failed says so though a sign-in was left", async () => {
   const user = userEvent.setup();
 
   await user.click(await toggle());
+  expect(screen.getByText(/A garam sign-in the bot copied/)).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "Turn on isolation" }));
 
   expect(await screen.findByText(/wasn't turned on/)).toBeTruthy();

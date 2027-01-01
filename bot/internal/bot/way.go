@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	mathrand "math/rand/v2"
 	"net/http"
 	"slices"
 	"sync/atomic"
@@ -18,14 +19,20 @@ import (
 // again beside the next work, and before the next run begins.
 const endWayLimit = 5 * time.Second
 
+// reopenSpread is within how long the Bots of a connector that started again ask it for their ways, each at a
+// moment of its own.
+const reopenSpread = 5 * time.Second
+
 // way is the way of the run in hand: the tokens of the tools the place marks so are of it alone, and
 // are taken no more once it has ended (interface 7's WAY-1, WAY-2).
 type way struct {
 	// turn holds one element while a token file of such a tool is written and while a way is opened or
-	// ended, so that no run is left with another's token. The rest but over is its holder's (takeWay).
+	// ended, so that no run is left with another's token. The rest but over and lost is its holder's (takeWay).
 	turn chan struct{}
 	// over is set where the run in hand has ended, and taken by the next holder of turn.
 	over atomic.Bool
+	// lost is set where the connector may hold the way no more, and taken by keepWay.
+	lost atomic.Bool
 	// task is the task of the run in hand, empty between runs, and run garam's name of the run, empty
 	// where garam gave none.
 	task, run string
@@ -101,6 +108,13 @@ func (w *Workspace) EndRun(ctx context.Context) {
 		// keepWay ends it, and reports why it cannot.
 		w.wakeWay()
 	}
+}
+
+// Redialled implements AdapterPlace: the open way's tokens are asked for again soon, which opens it anew at a
+// connector that started again and keeps it open at any other.
+func (w *Workspace) Redialled() {
+	w.way.lost.Store(true)
+	w.wakeWay()
 }
 
 // endOver ends the way where no run is in hand, and after a run that a process before this one may have
@@ -248,7 +262,7 @@ func (w *Workspace) keepWay(ctx context.Context, report func(error)) {
 			}
 			continue
 		}
-		if _, err := w.sleepUntil(ctx, wait, w.way.changed); err != nil {
+		if _, err := sleepUntil(ctx, w.cfg.Sleep, wait, w.way.changed); err != nil {
 			return
 		}
 	}
@@ -265,8 +279,12 @@ func (w *Workspace) wayTurn(ctx context.Context) (time.Duration, error) {
 	if w.way.task == "" {
 		return 0, w.endOver(ctx)
 	}
+	lost := w.way.lost.Swap(false)
 	if w.way.name == "" {
 		return 0, nil
+	}
+	if soon := w.cfg.Now().Add(mathrand.N(reopenSpread)); lost && soon.Before(w.way.due) {
+		w.way.due = soon
 	}
 	if !w.way.written || !w.cfg.Now().Before(w.way.due) {
 		space, _ := w.Session()

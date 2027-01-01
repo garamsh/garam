@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 )
@@ -40,6 +41,9 @@ const (
 	// ConnectorNoAnswer is a server that did not answer the listing as
 	// an MCP server.
 	ConnectorNoAnswer ConnectorState = "noAnswer"
+	// ConnectorRejected is a service that answered a sign-in's start
+	// with an error.
+	ConnectorRejected ConnectorState = "rejected"
 )
 
 // ConnectorAnswer is what a step on a connector came to, where the
@@ -106,6 +110,14 @@ func (s *ConnectorService) Remove(ctx context.Context, id string) (ConnectorAnsw
 func (s *ConnectorService) StartSignIn(ctx context.Context, provider string) (ConnectorAnswer, error) {
 	_ = s.askKeyring(ctx)
 	started, err := s.connectors.StartSignIn(ctx, provider)
+	if errors.Is(err, connectors.ErrSignInFailed) {
+		// The page says this in words of its own, so the cause is here
+		// alone. The authorizer's errors hold no token or code.
+		slog.WarnContext(ctx, "a connector's sign-in could not start", "provider", provider, "error", err)
+		if errors.Is(err, connectors.ErrSignInRejected) {
+			return ConnectorAnswer{State: ConnectorRejected}, nil
+		}
+	}
 	if err != nil {
 		return keyringAnswer(err)
 	}

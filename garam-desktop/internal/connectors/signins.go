@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"log/slog"
 )
 
 // signIn is one sign-in the hub waits for.
@@ -40,9 +41,10 @@ func (s *service) StartSignIn(ctx context.Context, key string) (SignIn, error) {
 	s.mu.Lock()
 	for id, other := range s.signIns {
 		switch {
+		case other.Provider != p.Key:
 		case other.progress.State != SignInWaiting:
 			delete(s.signIns, id)
-		case other.Provider == p.Key:
+		default:
 			other.progress = SignInProgress{State: SignInCancelled}
 			other.cancel()
 		}
@@ -74,8 +76,15 @@ func (s *service) wait(ctx context.Context, one *signIn, p Provider, d Device) {
 		progress = SignInProgress{State: SignInExpired}
 	case errors.Is(err, context.Canceled):
 		progress = SignInProgress{State: SignInCancelled}
+	case errors.Is(err, ErrSignInRejected):
+		progress = SignInProgress{State: SignInRejected}
 	default:
-		progress = SignInProgress{State: SignInFailed, Detail: redact(err, tokens).Error()}
+		progress = SignInProgress{State: SignInFailed}
+	}
+	// The page says this in words of its own, so the cause is here alone.
+	if progress.State == SignInRejected || progress.State == SignInFailed {
+		slog.WarnContext(ctx, "a connector's sign-in did not connect",
+			"provider", p.Key, "error", redact(err, tokens))
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -87,6 +96,10 @@ func (s *service) wait(ctx context.Context, one *signIn, p Provider, d Device) {
 // signedIn keeps p's connector with tokens: the one kept before, which
 // keeps its identifier and grants, or else a new one.
 func (s *service) signedIn(ctx context.Context, p Provider, tokens Tokens) (Connector, error) {
+	// A renewal under way would put the earlier account's tokens over
+	// these.
+	s.refreshing.Lock()
+	defer s.refreshing.Unlock()
 	kept, err := s.List(ctx)
 	if err != nil {
 		return Connector{}, err

@@ -265,6 +265,39 @@ test("offers a sign-in only for a service the app can sign in to", async () => {
   expect(screen.queryByText("HubSpot")).toBeNull();
 });
 
+test("offers the connector a sign-in just made as one to select, and says so", async () => {
+  const it = pc([]);
+  let done = false;
+  await card({
+    ...it.core,
+    openLink: () => {},
+    connectors: async () => (done ? [connector("GitHub")] : []),
+    startConnectorSignIn: async () => ({
+      state: "done",
+      signIn: {
+        id: "s",
+        provider: "github",
+        userCode: "",
+        verificationUri: "https://github.com/login/device",
+        expiresAt: "",
+      },
+      detail: "",
+    }),
+    connectorSignInProgress: async () => {
+      done = true;
+      return { state: "done", connector: connector("GitHub") };
+    },
+  } as never);
+  chooseRole(/^Engineering/);
+  await act(async () => {});
+
+  fireEvent.click(screen.getByRole("button", { name: "Connect GitHub" }));
+
+  expect(await screen.findByText("Connected GitHub.")).toBeDefined();
+  expect(screen.getByRole("checkbox", { name: "GitHub" })).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Connect GitHub" })).toBeNull();
+});
+
 // A personal bot has no Slack, so none is suggested even where the owner
 // keeps a connector of that name.
 test("suggests no Slack to a personal bot", async () => {

@@ -128,7 +128,6 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "connectors.about":
     "봇에게 서비스의 도구를 줍니다. 토큰은 봇에게 가지 않습니다.",
   "connectors.unreadable": "커넥터를 읽지 못했습니다: {reason}",
-  "connectors.none": "아직 커넥터가 없습니다.",
   "connectors.noKeyring":
     "이 PC에는 커넥터의 토큰을 보관할 키링이 없습니다. GNOME Keyring 같은 Secret Service 키링을 설치하고 실행한 뒤 다시 시도해 주세요.",
   "connectors.signInAgain":
@@ -165,13 +164,27 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "connectors.add": "커넥터 추가",
   "connectors.signInAgainTo": "{service}에 다시 로그인",
   "connectors.connect": "{service} 연결",
-  "connectors.startFailed": "{service} 로그인을 시작하지 못했습니다: {reason}",
+  "connectors.connectShort": "연결",
+  "connectors.isConnected": "연결됨",
+  "connectors.approveInBrowser":
+    "브라우저에서 {service}에 로그인하고 허용해 주세요.",
+  "connectors.waitingShort": "기다리는 중",
+  "connectors.notAllowed": "{service}에서 허용하지 않아 연결하지 못했습니다.",
+  "connectors.lapsed": "10분 안에 허용하지 않아 연결하지 못했습니다.",
+  "connectors.close": "닫기",
+  "connectors.retry": "다시 하기",
+  "connectors.rejectedStart": "서비스에서 요청을 거절했습니다.",
+  "connectors.signInRejected": "{service}에서 요청을 거절했습니다.",
+  "connectors.notOpened":
+    "브라우저를 열지 못했습니다. 다시 열기를 눌러 주세요.",
+  "connectors.removeAlso": "접근 권한은 {name}의 설정에서도 끊을 수 있습니다.",
+  "connectors.startFailed": "{service}에 연결하지 못했습니다.",
   "connectors.starting": "시작하는 중…",
   "connectors.refusedAt": "{service}에서 로그인을 거부했습니다.",
   "connectors.expired":
     "코드를 입력하기 전에 만료되었습니다. 다시 시도해 주세요.",
   "connectors.connected": "{name}을(를) 연결했습니다.",
-  "connectors.signInFailed": "{service}에 로그인하지 못했습니다: {reason}",
+  "connectors.signInFailed": "{service}에 연결하지 못했습니다.",
   "connectors.cancelFailed": "취소하지 못했습니다: {reason}",
   "connectors.signingIn": "{service}에 로그인하는 중",
   "connectors.enterCode":

@@ -139,7 +139,7 @@ test("lists each connector with its server, its tools and its bots", async () =>
 test("adds a server by hand under the advanced option and clears its token", async () => {
   const { core, added } = hubWith([]);
   render(<Connectors core={core} />);
-  expect(await screen.findByText("No connectors yet.")).toBeDefined();
+  expect(await screen.findByRole("article", { name: "Notion" })).toBeDefined();
   expect(screen.queryByRole("form", { name: "Add an MCP server" })).toBeNull();
 
   fireEvent.click(
@@ -271,7 +271,7 @@ test("removes a connector once the owner confirms", async () => {
   fireEvent.click(within(files_).getByRole("button", { name: "Remove" }));
   fireEvent.click(within(files_).getByRole("button", { name: "Remove Files" }));
 
-  expect(await screen.findByText("No connectors yet.")).toBeDefined();
+  expect(await screen.findByRole("article", { name: "Notion" })).toBeDefined();
   expect(removeConnector).toHaveBeenCalledWith("files");
 });
 
@@ -410,6 +410,36 @@ test("shows the GitHub connector once the sign-in is done", async () => {
   expect(screen.queryByRole("button", { name: "Connect GitHub" })).toBeNull();
 });
 
+test("says a service connected only once its connector is read, and offers it no second time", async () => {
+  let done = false;
+  let read = () => {};
+  const listed = new Promise<Connector[]>((resolve) => {
+    read = () => resolve([github]);
+  });
+  const connectors = vi.fn(async () => (done ? listed : []));
+  const { core } = signingIn([], async () => {
+    done = true;
+    return { state: SignInState.SignInDone, connector: github, detail: "" };
+  });
+  render(<Connectors core={{ ...core, connectors }} />);
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Connect GitHub" }),
+  );
+  // The sign-in is done and the list is still on its way.
+  await waitFor(() => expect(connectors).toHaveBeenCalledTimes(2));
+
+  expect(screen.queryByRole("button", { name: "Connect GitHub" })).toBeNull();
+  expect(screen.queryByText("Connected GitHub.")).toBeNull();
+
+  read();
+
+  expect(await screen.findByText("Connected GitHub.")).toBeDefined();
+  expect(
+    within(await card("GitHub")).getByRole("button", { name: "Remove" }),
+  ).toBeDefined();
+});
+
 test("says how a sign-in ended and offers it again", async () => {
   for (const [state, words] of [
     [SignInState.SignInRefused, "You refused the sign-in at GitHub."],
@@ -417,14 +447,11 @@ test("says how a sign-in ended and offers it again", async () => {
       SignInState.SignInExpired,
       "The code expired before it was entered. Try again.",
     ],
-    [
-      SignInState.SignInFailed,
-      "Couldn’t sign in to GitHub: device_flow_disabled",
-    ],
+    [SignInState.SignInFailed, "Couldn’t connect to GitHub."],
+    [SignInState.SignInRejected, "GitHub refused the request."],
   ] as const) {
     const { core } = signingIn([], async () => ({
       state,
-      detail: "device_flow_disabled",
     }));
     render(<Connectors core={core} />);
 
@@ -523,4 +550,161 @@ test("signs GitHub in again where its token was refused, keeping its bots", asyn
   expect(
     within(card_).getByRole("button", { name: "Take back from Ada" }),
   ).toBeDefined();
+});
+
+const notion: Connector = {
+  id: "notion",
+  name: "Notion",
+  serverUrl: "https://mcp.notion.com/mcp",
+  keyringRef: "connector/notion",
+  provider: "notion",
+  bots: [],
+};
+
+// A sign-in by a code, which has no code for the owner to enter.
+const byCode: SignIn = {
+  id: "s2",
+  provider: "notion",
+  userCode: "",
+  verificationUri: "https://mcp.notion.com/authorize?state=x",
+  expiresAt: "2026-12-11T10:15:00Z",
+};
+
+const connectNotion = async (
+  progress: () => Promise<SignInProgress>,
+  over: Partial<ConnectorsCore> = {},
+) => {
+  const signing = signingIn([], progress, {
+    startConnectorSignIn: vi.fn(async () => ({
+      state: ConnectorState.ConnectorDone,
+      signIn: byCode,
+      detail: "",
+    })),
+    ...over,
+  });
+  render(<Connectors core={signing.core} />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Connect Notion" }),
+  );
+  return { ...signing, dialog: await screen.findByRole("dialog") };
+};
+
+test("a sign-in with no code waits in a dialog that can be cancelled", async () => {
+  const cancelConnectorSignIn = vi.fn(async () => {});
+  const { dialog, openLink } = await connectNotion(
+    async () => ({ state: SignInState.SignInWaiting, detail: "" }),
+    { cancelConnectorSignIn },
+  );
+
+  expect(dialog.textContent).toContain("Connect Notion");
+  expect(dialog.textContent).toContain(
+    "Sign in to Notion in your browser and allow it.",
+  );
+  expect(within(dialog).getByRole("status").textContent).toBe("Waiting");
+  expect(openLink).toHaveBeenCalledWith(byCode.verificationUri);
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Open Notion again" }),
+  );
+  expect(openLink).toHaveBeenCalledTimes(2);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+  expect(cancelConnectorSignIn).toHaveBeenCalledWith("s2");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("a sign-in with no code says in its dialog why it did not connect", async () => {
+  for (const [state, words] of [
+    [SignInState.SignInRefused, "Not connected: Notion didn’t allow it."],
+    [
+      SignInState.SignInExpired,
+      "Not connected: it wasn’t allowed within 10 minutes.",
+    ],
+  ] as const) {
+    await connectNotion(async () => ({ state, detail: "" }));
+
+    const why = await screen.findByText(words);
+    expect(why.getAttribute("role")).toBe("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByText(words);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    cleanup();
+  }
+});
+
+test("a connected service says what it does and that it is connected", async () => {
+  render(<Connectors core={hubWith([notion]).core} />);
+  const connected = await card("Notion");
+
+  expect(connected.textContent).toContain("Reads and writes pages");
+  expect(await within(connected).findByText("Connected")).toBeDefined();
+  expect(connected.textContent).not.toContain(notion.serverUrl);
+  expect(screen.queryByRole("button", { name: "Connect Notion" })).toBeNull();
+});
+
+test("a service whose server refuses the sign-in is not said connected", async () => {
+  const { core } = hubWith([notion], {
+    connectorTools: async () => ({
+      state: ConnectorState.ConnectorSignInAgain,
+      detail: "",
+    }),
+  });
+  render(<Connectors core={core} />);
+  const refused = await card("Notion");
+
+  await within(refused).findByRole("button", {
+    name: "Sign in to Notion again",
+  });
+  expect(within(refused).queryByText("Connected")).toBeNull();
+});
+
+test("says so where the browser did not open", async () => {
+  await connectNotion(async () => ({ state: SignInState.SignInWaiting }), {
+    openLink: () => Promise.reject(new Error("no browser")),
+  });
+
+  expect(
+    (
+      await screen.findByText("The browser didn’t open. Try opening it again.")
+    ).getAttribute("role"),
+  ).toBe("alert");
+});
+
+test("a sign-in that could not start is said without the core's words", async () => {
+  const { core } = signingIn([], async () => ({ state: SignInState.$zero }), {
+    startConnectorSignIn: async () => {
+      throw new Error("Post https://mcp.notion.com/register: refused");
+    },
+  });
+  render(<Connectors core={core} />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Connect Notion" }),
+  );
+
+  const said = await screen.findByRole("alert");
+  expect(said.textContent).toBe("Couldn’t connect to Notion.");
+});
+
+test("a connected service is not said connected before its tools are read", async () => {
+  const { core } = hubWith([notion], {
+    connectorTools: () => new Promise(() => {}),
+  });
+  render(<Connectors core={core} />);
+  const waiting = await card("Notion");
+
+  expect(within(waiting).queryByText("Connected")).toBeNull();
+});
+
+test("removing a service says where else its access is withdrawn", async () => {
+  render(<Connectors core={hubWith([notion, files]).core} />);
+  const line = "You can also withdraw its access in Notion’s settings.";
+
+  fireEvent.click(
+    within(await card("Notion")).getByRole("button", { name: "Remove" }),
+  );
+  expect(screen.getByText(line)).toBeDefined();
+  fireEvent.click(
+    within(await card("Files")).getByRole("button", { name: "Remove" }),
+  );
+  expect(screen.queryByText(/access in Files/)).toBeNull();
 });

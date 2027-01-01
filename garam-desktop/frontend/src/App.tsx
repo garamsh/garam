@@ -1301,10 +1301,11 @@ function Screens({ core }: { core: Core }) {
                         signOut,
                         unreached,
                         rename,
-                        openAccount: async () =>
-                          core.openLink(
+                        openAccount: async () => {
+                          await core.openLink(
                             myAccount(await core.web(), person?.id),
-                          ),
+                          );
+                        },
                       }}
                     />
                   ) : shown === undefined && state.read ? (

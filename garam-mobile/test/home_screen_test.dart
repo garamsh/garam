@@ -190,7 +190,6 @@ void main() {
     expect(find.text('지금 기다리는 일이 없습니다'), findsNothing);
     // It is not said to be off.
     expect(find.textContaining('꺼져 있어'), findsNothing);
-    expect(find.text('하는 일'), findsNothing);
   });
 
   testWidgets('the count is of everything that waits, and hidden while a '
@@ -229,19 +228,6 @@ void main() {
     await pumpApp(tester, host: _with(const HostHome()));
 
     expect(find.text('답할 것이 없습니다.'), findsOneWidget);
-  });
-
-  testWidgets('a work counts its time while it is shown', (tester) async {
-    usePhone(tester);
-    var now = demoNow;
-    await tester.pumpWidget(appOnHost(_with(demoHome), now: () => now));
-    await _pump(tester);
-    expect(find.text('48초'), findsOneWidget);
-
-    now = now.add(const Duration(seconds: 5));
-    await tester.pump(const Duration(seconds: 1));
-
-    expect(find.text('53초'), findsOneWidget);
   });
 
   testWidgets('a message is read whole and then allowed', (tester) async {

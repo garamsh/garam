@@ -7,6 +7,12 @@ import '../host/host_port.dart';
 import 'measures.dart';
 import 'theme.dart';
 
+// The head is a square of the kit's canvas.
+const _kitCanvas = 1024.0;
+const _headSide = 720.0;
+const _headLeft = 152.0;
+const _headTop = 40.0;
+
 /// The character kit's layers for [look], from the back.
 List<String> botLayers(BotLook look) {
   const kit = 'assets/bot-characters';
@@ -26,9 +32,13 @@ class BotAvatar extends StatelessWidget {
     required this.look,
     required this.state,
     required this.size,
+    this.headOnly = false,
   });
 
   final BotLook look;
+
+  /// Draws the head alone, filling the face.
+  final bool headOnly;
 
   /// Null where the screen does not say how the bot is.
   final BotState? state;
@@ -42,13 +52,39 @@ class BotAvatar extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          for (final layer in botLayers(look))
-            Image.asset(layer, width: size, height: size, cacheWidth: pixels),
+          if (headOnly)
+            _head(pixels)
+          else
+            for (final layer in botLayers(look))
+              Image.asset(layer, width: size, height: size, cacheWidth: pixels),
           if (state case final state?)
             Positioned(
               right: -StateDotMeasures.outset,
               bottom: -StateDotMeasures.outset,
               child: _StateDot(state),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// The kit's canvas scaled so that the head's square fills the face.
+  Widget _head(int pixels) {
+    final canvas = size * _kitCanvas / _headSide;
+    final scale = size / _headSide;
+    return ClipRect(
+      child: Stack(
+        children: [
+          for (final layer in botLayers(look))
+            Positioned(
+              left: -_headLeft * scale,
+              top: -_headTop * scale,
+              width: canvas,
+              height: canvas,
+              child: Image.asset(
+                layer,
+                cacheWidth: (pixels * _kitCanvas / _headSide).round(),
+              ),
             ),
         ],
       ),

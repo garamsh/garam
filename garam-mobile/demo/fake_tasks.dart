@@ -18,6 +18,44 @@ class FakeTasks implements TasksPort {
   /// Every answer given, as the port took it.
   final answers = <(TaskKey, String, int?, String?)>[];
 
+  /// Set to make the next read of a question fail.
+  Object? unread;
+
+  /// Every task made, with the organization it went to.
+  final made = <(String, NewTask)>[];
+
+  /// Set to make the next one fail.
+  Object? unmade;
+
+  /// Set to make the next read of the choices fail.
+  Object? unchosen;
+
+  List<TaskOrg> organizations = const [TaskOrg(slug: demoMarker, name: '세움')];
+
+  @override
+  Future<List<TaskOrg>> orgs() async => organizations;
+
+  @override
+  Future<TaskChoices> choices(String org) async {
+    final error = unchosen;
+    if (error != null) {
+      unchosen = null;
+      throw error;
+    }
+    return demoTaskChoices;
+  }
+
+  @override
+  Future<void> create(String org, NewTask task) async {
+    final error = unmade;
+    if (error != null) {
+      unmade = null;
+      made.add((org, task));
+      throw error;
+    }
+    made.add((org, task));
+  }
+
   /// Set to make the next answer fail.
   Object? refuses;
 
@@ -26,6 +64,11 @@ class FakeTasks implements TasksPort {
 
   @override
   Stream<TaskQuestion> question(TaskKey task) async* {
+    final error = unread;
+    if (error != null) {
+      unread = null;
+      throw error;
+    }
     yield _question;
     yield* _changes.stream;
   }
@@ -76,6 +119,7 @@ TaskQuestion _retryQuestion({bool yours = false, TaskAnswered? answered}) =>
       space: const Organization('세움 개발팀'),
       at: DateTime(demoNow.year, demoNow.month, demoNow.day, 14, 31),
       text: '재시도 간격을 2분으로 할까요?',
+      outside: false,
       buttons: const [
         TaskButton('2분으로', kind: ButtonKind.primary),
         TaskButton('30초로'),
@@ -94,6 +138,24 @@ const _loa = TaskPerson(
   look: BotLook(BotColor.lime, head: BotHeadwear.cap),
 );
 
+const demoTaskChoices = TaskChoices(
+  assignees: [
+    TaskAssignee('$demoMarker me', TaskPerson('샘'), me: true),
+    TaskAssignee('$demoMarker loa', _loa),
+    TaskAssignee('$demoMarker jin', _jin),
+    TaskAssignee(
+      '$demoMarker kai',
+      TaskPerson('카이', look: BotLook(BotColor.teal, head: BotHeadwear.antenna)),
+    ),
+    TaskAssignee('$demoMarker jimin', TaskPerson('이지민')),
+    TaskAssignee('$demoMarker seoyeon', TaskPerson('박서연')),
+  ],
+  documents: [
+    TaskDocument('$demoMarker holidays', '휴무 일정'),
+    TaskDocument('$demoMarker failures', '결제 실패 기록'),
+  ],
+);
+
 TaskSummary _task(
   String title,
   TaskPerson who,
@@ -109,6 +171,8 @@ TaskSummary _task(
   who: who,
   stage: stage,
   asks: asks,
+  requester: const TaskPerson('샘'),
+  orgName: '세움',
   at: DateTime(
     demoNow.year,
     demoNow.month,

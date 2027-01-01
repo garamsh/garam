@@ -8,6 +8,7 @@ import '../design/choice_buttons.dart';
 import '../design/icons.dart';
 import '../design/initial_avatar.dart';
 import '../design/measures.dart';
+import '../design/notice.dart';
 import '../design/theme.dart';
 import '../host/host_port.dart' show Organization;
 import '../l10n/app_localizations.dart';
@@ -36,15 +37,23 @@ class QuestionScreen extends StatefulWidget {
 }
 
 class _QuestionScreenState extends State<QuestionScreen> {
-  late final Stream<TaskQuestion> _questions = widget.tasks.question(
-    widget.task,
-  );
+  late Stream<TaskQuestion> _questions = _read();
+  var _reads = 0;
+
+  Stream<TaskQuestion> _read() => widget.tasks.question(widget.task);
+
+  Future<void> _again() async => setState(() {
+    _reads++;
+    _questions = _read();
+  });
 
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
       bottom: false,
       child: StreamBuilder<TaskQuestion>(
+        // A new read starts with nothing of the failed one.
+        key: ValueKey(_reads),
         stream: _questions,
         builder: (context, snapshot) {
           final question = snapshot.data;
@@ -52,7 +61,10 @@ class _QuestionScreenState extends State<QuestionScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _Heading(question, now: widget.now),
-              if (question != null) Expanded(child: _body(context, question)),
+              if (question != null)
+                Expanded(child: _body(context, question))
+              else if (snapshot.hasError)
+                Expanded(child: _Unread(onRetry: _again)),
             ],
           );
         },
@@ -78,6 +90,13 @@ class _QuestionScreenState extends State<QuestionScreen> {
             style: QuestionMeasures.text.style(palette.foreground),
           ),
         ),
+        if (question.outside) ...[
+          const SizedBox(height: QuestionMeasures.outsideTop),
+          Text(
+            words.questionOutside,
+            style: QuestionMeasures.outside.style(palette.mutedForeground),
+          ),
+        ],
         const SizedBox(height: QuestionMeasures.answerTop),
         if (question.answered case final answered?)
           _Answered(answered, now: widget.now)
@@ -103,6 +122,35 @@ class _QuestionScreenState extends State<QuestionScreen> {
           Divider(height: 1, thickness: 1, color: palette.border),
         ],
       ],
+    );
+  }
+}
+
+/// That the question could not be read, and asking again.
+class _Unread extends StatelessWidget {
+  const _Unread({required this.onRetry});
+
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Words.of(context);
+    return Center(
+      child: SingleChildScrollView(
+        child: Column(
+          children: [
+            Semantics(liveRegion: true, child: Notice(words.questionUnread)),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: NoticeMeasures.padding,
+              ),
+              child: ChoiceButtons([
+                (label: words.retry, primary: false, onPressed: onRetry),
+              ]),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

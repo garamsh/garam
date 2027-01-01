@@ -44,7 +44,6 @@
   "sendAgain": "Send again",
   "picture": "Picture",
   "nothingWaits": "Nothing waits for you.",
-  "working": "Working",
   "tasksTitle": "Tasks",
   "tasksOpen": "Open {count}",
   "@tasksOpen": {
@@ -118,14 +117,6 @@
   "@asOf": {
     "placeholders": {
       "time": {
-        "type": "String"
-      }
-    }
-  },
-  "workUnknown": "Not known while {pc} is off",
-  "@workUnknown": {
-    "placeholders": {
-      "pc": {
         "type": "String"
       }
     }
@@ -861,5 +852,33 @@
   "coworkShowInside": "Show pages inside",
   "coworkHideInside": "Hide pages inside",
   "coworkChecked": "Done",
-  "coworkUnchecked": "Not done"
+  "coworkUnchecked": "Not done",
+  "questionOutside": "Includes words from outside the organization",
+  "questionUnread": "Couldn't read the question.",
+  "newTask": "New task",
+  "taskTitle": "Task title",
+  "taskText": "Details",
+  "taskMake": "Create",
+  "taskDue": "Due",
+  "taskDocument": "Document",
+  "taskAnswerButton": "Answer button",
+  "taskFind": "Find",
+  "taskAssignee": "Assignee",
+  "taskOrg": "Organization",
+  "taskButtonText": "Button text",
+  "taskAdd": "Add",
+  "taskNoDocuments": "No documents",
+  "taskNobody": "Nobody found",
+  "taskChoicesUnread": "Couldn't read assignees and documents.",
+  "taskTitleLong": "The title is too long.",
+  "taskTextLong": "The details are too long.",
+  "taskAskSelf": "A question goes to someone else.",
+  "taskQuestionEmpty": "Write the question.",
+  "taskQuestionLong": "The question is too long.",
+  "taskLabelLong": "The button text is too long.",
+  "taskLabelTwice": "A button already says that.",
+  "taskNotMade": "Couldn't create it.",
+  "taskUnsure": "No answer came, so the task may have been created. Check before creating again.",
+  "taskPrevMonth": "Previous month",
+  "taskNextMonth": "Next month"
 }

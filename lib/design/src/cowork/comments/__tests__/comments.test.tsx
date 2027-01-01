@@ -23,7 +23,7 @@ import {
   minji,
   refused,
 } from "../../../testing/cowork-comments";
-import { taskEnv } from "../../../testing/cowork-tasks";
+import { pageTasks } from "../../../testing/page-tasks";
 import { Blocks } from "../../blocks/blocks";
 import { offsetIn } from "../../editor/caret";
 import { fromMarkdown, toMarkdown } from "../../editor/markdown";
@@ -277,14 +277,14 @@ describe("beginning a conversation on some words", () => {
   });
 
   it("is the one thing offered to someone who may comment and not write", async () => {
-    await show({ role: "comment", env: { tasks: taskEnv() } });
+    await show({ role: "comment", env: { pageTasks: pageTasks() } });
     choose("every");
     expect(button(/comment\.make/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "task.make" })).toBeNull();
   });
 
   it("stands beside making a task for someone who writes, and takes its key", async () => {
-    await show({ env: { tasks: taskEnv() } });
+    await show({ env: { pageTasks: pageTasks() } });
     choose("every");
     expect(button("task.make")).toBeVisible();
     fireEvent.keyDown(lines()[0], {
@@ -708,27 +708,21 @@ describe("a conversation", () => {
   });
 
   it("becomes a task that names the comment, under its words", async () => {
-    const tasks = taskEnv();
-    const { id } = await show({ held: two(), env: { tasks } });
+    const tasks = pageTasks();
+    const { id } = await show({ held: two(), env: { pageTasks: tasks } });
     await open();
     await userEvent.click(button("comment.makeTask"));
-    expect(
-      await screen.findByRole("dialog", { name: "task.new" }),
-    ).toBeVisible();
-    expect(box("task.title")).toHaveValue("First words");
-    await userEvent.click(button("task.send"));
-    expect(tasks.port.createTask).toHaveBeenCalledWith(
-      expect.objectContaining({
-        origin: `comment/${id}/t`,
-        title: "First words",
-      }),
-    );
+    expect(tasks.make.mock.lastCall![0]).toEqual({
+      title: "First words",
+      text: "First words",
+      origin: `comment/${id}/t`,
+    });
   });
 
   it("offers no task on a page whose comments make none", async () => {
     await show({
       held: two(),
-      env: { tasks: taskEnv() },
+      env: { pageTasks: pageTasks() },
       makesTasks: false,
     });
     await open();
@@ -830,7 +824,11 @@ describe("a conversation", () => {
   });
 
   it("offers no task to someone who cannot write its line", async () => {
-    await show({ role: "comment", held: two(), env: { tasks: taskEnv() } });
+    await show({
+      role: "comment",
+      held: two(),
+      env: { pageTasks: pageTasks() },
+    });
     await open();
     expect(
       screen.queryByRole("button", { name: "comment.makeTask" }),

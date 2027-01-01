@@ -2,6 +2,7 @@ import type { Page } from "@garam/design/cowork/port/model";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { CoworkSpace, PageSharing } from "../core/coworkCore";
+import { PAGE_SHARED } from "../core/tasks";
 import { useRead } from "../lib/useRead";
 
 // What the platform and this PC say of the open page beside its body:
@@ -70,6 +71,16 @@ export function usePageSharing(
     else setWritten(read && { place, read });
   };
   useEffect(() => shared(sharing), [sharing]);
+  // Shared from a task's window, which is not this screen's own write.
+  const { refresh } = sharingRead;
+  useEffect(() => {
+    const again = () => {
+      setWritten(undefined);
+      refresh();
+    };
+    addEventListener(PAGE_SHARED, again);
+    return () => removeEventListener(PAGE_SHARED, again);
+  }, [refresh]);
 
   // Whether this PC shares the page, which its own record says: the
   // sharing read from the platform is not there signed out or offline.

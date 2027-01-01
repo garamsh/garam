@@ -9,7 +9,7 @@ export const linuxKo: Record<keyof typeof linuxEn, string> = {
   "linux.start": "준비하기",
   "linux.low": "디스크에 빈 자리가 모자라 봇이 새 일을 시작하지 못합니다",
   "linux.lowAbout":
-    "하던 일은 이어집니다. {more}를 더 비우면 새 일도 다시 시작합니다.",
+    "하던 일도 지금 실행 중인 명령까지만 합니다. {more}를 더 비우면 봇이 다시 일할 수 있습니다.",
   "linux.full": "디스크가 거의 차서 봇을 껐습니다",
   "linux.fullAbout": "{more}를 더 비우면 봇이 저절로 다시 켜집니다.",
   "linux.here": "이 PC에서도 봇을 쓸 준비를 해 주세요",

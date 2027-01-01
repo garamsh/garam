@@ -4,9 +4,8 @@
 /**
  * DaemonService starts the PC's daemon, the person's own service, which
  * its client cannot reach while it is down, moves an earlier system
- * service's state to it once the person agrees, admits this account to
- * a daemon run as a system service, sets whether it runs the host
- * sandbox's workspaces in developer mode. It gives the daemon no login:
+ * service's state to it once the person agrees, and admits this account
+ * to a daemon run as a system service. It gives the daemon no login:
  * a bot's engine runs on the PC's own login (garam-bot ADR 0099).
  * @module
  */
@@ -42,21 +41,6 @@ export function Admit(): $CancellablePromise<$models.DaemonAdmit> {
  */
 export function MoveSystemState(): $CancellablePromise<$models.DaemonStart> {
     return $Call.ByID(2153859274);
-}
-
-/**
- * SetDeveloperMode asks the system to start the daemon in developer
- * mode, or no longer, and to restart it, through pkexec, which asks the
- * person for their password. The daemon's own command writes the file
- * its start script reads and restarts the unit, under a polkit action
- * bound to it alone (garam-bot ADR 0078); a restart ends the processes
- * of the host sandbox's workspaces. A bot of a seat is never run with no
- * sandbox (ADR-0394): the daemon holds back one whose declaration requires
- * a sandbox, so each is made to require one first, and nothing is changed
- * where one cannot be.
- */
-export function SetDeveloperMode(on: boolean): $CancellablePromise<$models.DaemonDeveloperMode> {
-    return $Call.ByID(808488104, on);
 }
 
 /**

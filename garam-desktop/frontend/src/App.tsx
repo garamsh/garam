@@ -51,6 +51,7 @@ import { VIEW_KEYS, VIEWS } from "@garam/design/cowork/editor/keys";
 import { keys } from "@garam/design/lib/keys";
 import type { ViewType } from "@garam/design/cowork/port/model";
 import { Chat } from "./chat/Chat";
+import { SHOW_BOT } from "./chat/cardsPort";
 import type { OfferViews } from "./cowork/CoworkPageScreen";
 import { BotProfile, ClusterProfile } from "./bots/BotProfile";
 import { Skills } from "./skills/Skills";
@@ -96,7 +97,7 @@ import {
   settingsScreens,
   type SettingsSection,
 } from "./settings/Settings";
-import { useRemoteBuilt } from "./lib/useRemoteBuilt";
+import { useRemoteOffered } from "./lib/useRemoteOffered";
 import { ScreenIndicator } from "./bots/ScreenIndicator";
 import { Shell } from "./menu/Shell";
 import { MENU_WORDS, type MenuKey, menuOf, NESTS, YOU } from "./menu/shellMenu";
@@ -176,7 +177,7 @@ function Toasts({ children }: { children: ReactNode }) {
 
 function Screens({ core }: { core: Core }) {
   const t = useT();
-  const remote = useRemoteBuilt(core);
+  const remote = useRemoteOffered(core.remote);
   const botsHere = useBotsHere();
   const fars = useContext(FarsContext);
   const format = useFormat();
@@ -231,6 +232,7 @@ function Screens({ core }: { core: Core }) {
     accountFailure,
     setAccountFailure,
     unreached,
+    ended,
     person,
     personFailure,
     readPerson,
@@ -405,6 +407,21 @@ function Screens({ core }: { core: Core }) {
       }),
     [onOpenBot],
   );
+  // What a card's "Open settings" asks for: the bot's connector settings.
+  const [connectorsOf, setConnectorsOf] = useState<string>();
+  // One function for good: the page acts when it first appears.
+  const connectorsShown = useCallback(() => setConnectorsOf(undefined), []);
+  useEffect(() => {
+    const show = (event: Event) => {
+      moved();
+      setView("bots");
+      const { detail } = event as CustomEvent<string>;
+      setOpen(detail);
+      setConnectorsOf(detail);
+    };
+    addEventListener(SHOW_BOT, show);
+    return () => removeEventListener(SHOW_BOT, show);
+  }, [moved]);
   const { onOpenChat } = core;
   useEffect(
     () =>
@@ -528,10 +545,15 @@ function Screens({ core }: { core: Core }) {
   useEffect(() => {
     if (unreached) enter(screenOf("settings"));
   }, [unreached]);
-  // Where remote use is built in and no other PC is connected, a PC with
+  // A sign-in that garam ended asks for the next one at once.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as it happens
+  useEffect(() => {
+    if (ended) setSigningIn(true);
+  }, [ended]);
+  // Where remote use is offered and no other PC is connected, a PC with
   // no bot says how to use another's.
   const openDevices =
-    fars.built && fars.pcs?.length === 0
+    fars.offered && fars.pcs?.length === 0
       ? () => showSection("devices")
       : undefined;
   const openAccounts = () =>
@@ -1060,6 +1082,7 @@ function Screens({ core }: { core: Core }) {
                   {signingIn ? (
                     <SignIn
                       core={core}
+                      ended={ended}
                       done={() => {
                         signedInNow();
                         // Another account may have signed in with no sign-out,
@@ -1308,6 +1331,9 @@ function Screens({ core }: { core: Core }) {
                       admitAsked={admitAsked}
                       chat={chatWith}
                       skills={skillsFrom}
+                      showConnectors={
+                        connectorsOf === open ? connectorsShown : undefined
+                      }
                     />
                   )}
                   <Commands

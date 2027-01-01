@@ -220,6 +220,7 @@ func (s *session) Close() {
 
 // Run runs one `claude -p` on the task and returns how it ended.
 func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(v1alpha1.Event)) (v1alpha1.Outcome, string) {
+	defer harnessproxy.BeginRun(s.tools)()
 	if s.spec.Home != nil {
 		if task.Conversation != "" {
 			return s.runConversation(ctx, task, emit)

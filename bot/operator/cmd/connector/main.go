@@ -535,7 +535,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 	}
 	delegation := machinetoken.NewDelegation(machinetoken.DelegationConfig{
 		Endpoint: link.TokenURL(), Identity: link, Token: link.Token, Invalidate: link.Invalidate,
-		Workload: processWorkload, HTTP: env.link.Client,
+		Workload: processWorkload, HTTP: env.link.Client, Log: env.log,
 	})
 	tokens.Delegation, tokens.GaramAudience = delegation, o.garamAudience
 	if o.toolRelayAddress != "" {
@@ -575,9 +575,17 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 			kube: env.kube, dynamic: dynamicClient, release: env.release, declarations: declarations,
 			garamURL: o.garamURL, garam: link.Client(), log: env.log, record: string(link.Cluster()),
 			delegation:  delegation,
+			run:         env.tasks.RunOf,
 			ownAudience: ownAudiences(env.serviceAudiences, env.keys),
 		}, brokerSenders)
 		tokens.Beside = besideWith(tokens.Beside, tokenbroker.PathPrefix, broker)
+		env.tasks.gateways = broker
+		// The server's shutdown waits for every request, and a gateway's stream ends by itself never.
+		group.Go(func() error {
+			<-ctx.Done()
+			broker.Close()
+			return nil
+		})
 		env.log.Info("the app connection token broker is served", "senders", brokerSenders)
 	}
 	channel, err := liveChannel(o.workspaces, liveChannelEnv{

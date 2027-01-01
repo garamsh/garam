@@ -40,10 +40,18 @@ func (s *service) unisolatedLocked(bot *declaration.Bot) bool {
 	return held && s.opts.Unisolates(uid)
 }
 
+// keptOffLocked reports whether the choice to turn the Bot's isolation off is kept, whether or not it
+// takes effect. s.mu is held.
+func (s *service) keptOffLocked(bot *declaration.Bot) bool {
+	uid, held := s.botUIDs[bot.Name]
+
+	return held && s.opts.Unisolates != nil && s.opts.Unisolates(uid)
+}
+
 // unisolatableLocked reports whether the Bot would run with no sandbox of its own where its owner turned
 // its isolation off. s.mu is held.
 func (s *service) unisolatableLocked(bot *declaration.Bot) bool {
-	if s.opts.Unisolates == nil || s.opts.UnsandboxedProvider != "" {
+	if s.opts.Unisolates == nil {
 		return false
 	}
 	// One that requires a sandbox, a confined one among them, is isolated (decision 7). So is one whose
@@ -106,9 +114,9 @@ type saidIsolation struct {
 // saysUnisolatedLocked is what a Bot's entry says of its isolation, and when that last changed, zero
 // where it never did (OBJ-12). It says unisolated while the owner's choice has the Bot so or a run of
 // its may go on with no sandbox, so what a client holds back from such a Bot is held until that run has
-// ended. A daemon in developer mode says it of no Bot: the place says it of all. s.mu is held.
+// ended.  s.mu is held.
 func (s *service) saysUnisolatedLocked(bot *declaration.Bot) (bool, time.Time) {
-	now := s.opts.UnsandboxedProvider == "" && (s.unisolatedLocked(bot) || s.runsOpenLocked(bot.Name))
+	now := s.unisolatedLocked(bot) || s.runsOpenLocked(bot.Name)
 	// Until the runs can be asked about, none is taken to have ended.
 	if !s.runsKnownLocked() {
 		now = now || s.said[bot.Name].Unisolated
@@ -143,8 +151,8 @@ func (s *service) changeSaidLocked(name string, unisolated bool) {
 	s.saidUnkept = true
 }
 
-// developerModeChangedLocked counts a start of developer mode, and its end, as a change of every Bot's
-// isolation: what a client held for a Bot before may no longer be held back from it. s.mu is held.
+// developerModeChangedLocked counts the end of an earlier release's developer mode as a change of every
+// Bot's isolation: what a client held for a Bot before may no longer be held back from it. s.mu is held.
 func (s *service) developerModeChangedLocked() {
 	for name := range s.botUIDs {
 		s.changeSaidLocked(name, false)
@@ -223,10 +231,9 @@ func (s *service) runsOpenLocked(name string) bool {
 	return held && slices.ContainsFunc(s.openRuns, func(p OpenRuns) bool { return p.RunsOpen(uid) })
 }
 
-// anyRunOpenLocked reports whether a run of anyone's goes on with no sandbox, in a daemon that runs some
-// in one. s.mu is held.
+// anyRunOpenLocked reports whether a run of anyone's goes on with no sandbox, s.mu is held.
 func (s *service) anyRunOpenLocked() bool {
-	return s.opts.UnsandboxedProvider == "" && slices.ContainsFunc(s.openRuns, OpenRuns.AnyRunsOpen)
+	return slices.ContainsFunc(s.openRuns, OpenRuns.AnyRunsOpen)
 }
 
 // SetOpenRuns names the providers asked whether a run goes on with no sandbox.

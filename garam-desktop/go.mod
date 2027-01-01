@@ -3,8 +3,10 @@ module github.com/garamsh/garam/garam-desktop
 go 1.27.4
 
 require (
+	github.com/Code-Hex/vz/v4 v4.0.0
 	github.com/ProtonMail/go-crypto v1.5.2
 	github.com/dop251/goja v0.0.0-20261027145915-d535508610d2
+	github.com/ebitengine/purego v0.11.3
 	github.com/garamsh/garam/bot/api v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/card v0.0.0-00010101000000-000000000000
 	github.com/garamsh/garam/lib/contacts v0.0.0-00010101000000-000000000000
@@ -54,7 +56,6 @@ require (
 	github.com/danieljoos/wincred v1.2.3 // indirect
 	github.com/dlclark/regexp2/v2 v2.11.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
-	github.com/ebitengine/purego v0.11.1 // indirect
 	github.com/fxamacker/cbor/v2 v2.9.1 // indirect
 	github.com/garamsh/sluice v0.1.0-dev.15 // indirect
 	github.com/go-jose/go-jose/v4 v4.1.9 // indirect

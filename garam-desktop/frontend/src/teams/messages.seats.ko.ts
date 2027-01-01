@@ -10,7 +10,7 @@ export const seatsKo: Record<keyof typeof seatsEn, string> = {
   "seat.accept.bot": "봇",
   "seat.accept.codex":
     "Codex 구독은 로그인 정보가 봇의 컴퓨터에 남습니다. API 키를 권합니다",
-  "seat.accept.developer": "개발자 모드에서는 승낙할 수 없습니다",
+  "seat.accept.developer": "이 PC에 격리를 끈 봇이 있어 승낙할 수 없습니다",
   "seat.accept.login": "AI 로그인은 이 PC에만 저장됩니다",
   "seat.accept.model": "모델",
   "seat.accept.modelDefault": "기본 모델",
@@ -31,7 +31,7 @@ export const seatsKo: Record<keyof typeof seatsEn, string> = {
     "이 PC에 쓸 AI 계정이 없습니다. 계정을 먼저 추가해 주세요",
   "seat.bring.title": "이 PC로 옮길까요",
   "seat.bring.action": "옮기기",
-  "seat.bring.developer": "개발자 모드에서는 옮길 수 없습니다",
+  "seat.bring.developer": "이 PC에 격리를 끈 봇이 있어 옮길 수 없습니다",
   "seat.bring.line":
     "원래 PC의 봇은 그 PC가 연결되면 멈춥니다. 그 PC의 기억은 따라오지 않습니다.",
   "seat.away": "다른 PC",
@@ -103,7 +103,8 @@ export const seatsKo: Record<keyof typeof seatsEn, string> = {
   "seat.withdraw.title": "{name} 자리 신청을 거둘까요",
   "error.registeredbot.seat_changed": "그사이 바뀌었습니다. 다시 열어 주세요",
   "error.registeredbot.seat_engine": "자리의 봇은 Claude나 Codex에서 돕니다",
-  "error.registeredbot.developer_mode": "개발자 모드에서는 승낙할 수 없습니다",
+  "error.registeredbot.developer_mode":
+    "이 PC에 격리를 끈 봇이 있어 승낙할 수 없습니다",
   "error.registeredbot.personal": "이 봇은 자리에 이을 수 없습니다",
   "seat.accept.seen":
     "조직은 이 봇의 이름, 소유자, AI, 켜짐 여부와 조직에서 쓴 글을 봅니다",

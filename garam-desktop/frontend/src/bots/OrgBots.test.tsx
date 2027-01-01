@@ -707,7 +707,9 @@ test("moves no bot to a PC in developer mode, one it keeps included", async () =
   const window = await screen.findByRole("dialog");
 
   expect(
-    await within(window).findByText("You cannot move it in developer mode"),
+    await within(window).findByText(
+      "You cannot move it while a bot on this PC has isolation off",
+    ),
   ).toBeDefined();
   expect(
     within(window)

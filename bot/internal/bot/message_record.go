@@ -918,6 +918,20 @@ func (r *MessageRecords) held() ([]string, error) {
 	return ids, nil
 }
 
+// Began are the identifiers the message's task did begin under, none where no host began it. Unlike RunsOf,
+// it names no run that was never made.
+func (r MessageRecord) Began() []string {
+	if r.StartedAt == nil {
+		return nil
+	}
+	runs := []string{r.ID}
+	for attempt := range r.Attempt {
+		runs = append(runs, taskRun(r.ID, attempt+1))
+	}
+
+	return runs
+}
+
 // RunsOf are the identifiers the adapter may have been given a task of the message id under.
 func (r *MessageRecords) RunsOf(id string) []string {
 	// A record that cannot be read names its message all the same.

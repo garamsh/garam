@@ -24,6 +24,7 @@ import (
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1/mcpfake"
 	"github.com/garamsh/garam/bot/internal/acpadapter"
 	"github.com/garamsh/garam/bot/internal/agenthome"
+	"github.com/garamsh/garam/bot/internal/enginetest"
 )
 
 // engineModels is the model.name each engine is run with through the stand-in provider: opencode's
@@ -41,6 +42,7 @@ func TestEngines_PassTheConformanceSuite(t *testing.T) {
 	if path == "" {
 		t.Skip("ACP_ENGINES_PATH names the folder of the engines' commands; `make test-acp-engines` installs them")
 	}
+	enginetest.Home(t)
 	t.Setenv("PATH", path+string(os.PathListSeparator)+os.Getenv("PATH"))
 	for harness, model := range engineModels {
 		t.Run(harness, func(t *testing.T) {
@@ -111,6 +113,7 @@ func TestEngines_GoOnWithAConversation(t *testing.T) {
 	if path == "" {
 		t.Skip("ACP_ENGINES_PATH names the folder of the engines' commands; `make test-acp-engines` installs them")
 	}
+	enginetest.Home(t)
 	t.Setenv("PATH", path+string(os.PathListSeparator)+os.Getenv("PATH"))
 	for harness, model := range engineModels {
 		t.Run(harness, func(t *testing.T) {
@@ -273,16 +276,19 @@ func stream(w http.ResponseWriter, events [][2]string) {
 }
 
 // TestEngines_AnswerAChatWithTheUsersLogin runs a chat on each engine ACP_ENGINES_USER_LOGIN names,
-// comma-separated, with the login the user made with the engine itself (model.userLogin), as at a
-// PC: the engine's own folders under HOME hold it, and its answer comes from its real model. The
-// chat's session has a tool, an MCP server stub, which the engine must reach through the bridge's
-// tool proxy. It is the PC's run of garam#2477, for Antigravity above all, whose only way to its
-// model is the user's Google login.
+// comma-separated, with a login the user made with the engine itself (model.userLogin), as at a
+// PC: the engine's own folders under ACP_ENGINES_LOGIN_HOME, never the user's home, hold it, and its
+// answer comes from its real model. The chat's session has a tool, an MCP server stub, which the
+// engine must reach through the bridge's tool proxy. It is the PC's run of garam#2477, for
+// Antigravity above all, whose only way to its model is the user's Google login.
 func TestEngines_AnswerAChatWithTheUsersLogin(t *testing.T) {
 	names := os.Getenv("ACP_ENGINES_USER_LOGIN")
 	if names == "" {
 		t.Skip("ACP_ENGINES_USER_LOGIN names the engines to run with the user's own login, such as antigravity,codex")
 	}
+	home := os.Getenv("ACP_ENGINES_LOGIN_HOME")
+	require.NotEmpty(t, home, "ACP_ENGINES_LOGIN_HOME names a folder the engines were signed in to as their HOME")
+	enginetest.HomeAt(t, home)
 	if path := os.Getenv("ACP_ENGINES_PATH"); path != "" {
 		t.Setenv("PATH", path+string(os.PathListSeparator)+os.Getenv("PATH"))
 	}

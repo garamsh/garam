@@ -56,7 +56,7 @@ func folders(t *testing.T) app.DaemonFolders {
 func TestStartDaemon_StartsThePersonsOwnUnitWithNoPassword(t *testing.T) {
 	runner := &fakeRunner{}
 
-	got := app.NewDaemonService(runner, app.DaemonFolders{}, nil).Start(t.Context())
+	got := app.NewDaemonService(runner, app.DaemonFolders{}).Start(t.Context())
 
 	assert.Equal(t, app.DaemonStart{Outcome: app.Started}, got)
 	assert.Equal(t, [][]string{startUnit}, runner.all)
@@ -75,7 +75,7 @@ func TestStartDaemon_SaysWhyNothingStarted(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			runner := &fakeRunner{output: []byte(c.output), err: c.err}
 
-			assert.Equal(t, c.want, app.NewDaemonService(runner, app.DaemonFolders{}, nil).Start(t.Context()))
+			assert.Equal(t, c.want, app.NewDaemonService(runner, app.DaemonFolders{}).Start(t.Context()))
 		})
 	}
 }
@@ -84,7 +84,7 @@ func TestStartDaemon_MovesNothingAndStartsNothingWithoutTheirAnswer(t *testing.T
 	runner := &fakeRunner{}
 	f := folders(t)
 
-	got := app.NewDaemonService(runner, f, nil).Start(t.Context())
+	got := app.NewDaemonService(runner, f).Start(t.Context())
 
 	assert.Equal(t, app.DaemonStart{Outcome: app.SystemStateFound}, got)
 	assert.Empty(t, runner.all, "nothing is run, pkexec least of all")
@@ -98,13 +98,13 @@ func TestStartDaemon_StartsWhereThePersonsStateHoldsAnything(t *testing.T) {
 	require.NoError(t, os.MkdirAll(f.State, 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(f.State, "state.json"), []byte("{}"), 0o600))
 
-	assert.Equal(t, app.DaemonStart{Outcome: app.Started}, app.NewDaemonService(runner, f, nil).Start(t.Context()))
+	assert.Equal(t, app.DaemonStart{Outcome: app.Started}, app.NewDaemonService(runner, f).Start(t.Context()))
 	assert.Equal(t, [][]string{startUnit}, runner.all)
 
 	runner = &fakeRunner{}
 	f.SystemState = filepath.Join(t.TempDir(), "none")
 	require.NoError(t, os.Remove(filepath.Join(f.State, "state.json")))
-	assert.Equal(t, app.DaemonStart{Outcome: app.Started}, app.NewDaemonService(runner, f, nil).Start(t.Context()),
+	assert.Equal(t, app.DaemonStart{Outcome: app.Started}, app.NewDaemonService(runner, f).Start(t.Context()),
 		"with no system service's state there is nothing to ask")
 }
 
@@ -112,7 +112,7 @@ func TestMoveSystemState_StopsCopiesThroughPkexecAndStarts(t *testing.T) {
 	runner := &fakeRunner{}
 	f := folders(t)
 
-	got := app.NewDaemonService(runner, f, nil).MoveSystemState(t.Context())
+	got := app.NewDaemonService(runner, f).MoveSystemState(t.Context())
 
 	assert.Equal(t, app.DaemonStart{Outcome: app.Started}, got)
 	assert.Equal(t, [][]string{
@@ -137,7 +137,7 @@ func TestMoveSystemState_StartsNothingWhereTheMoveWasNotMade(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			runner := &fakeRunner{errs: map[string]error{"pkexec": c.err}}
 
-			assert.Equal(t, c.want, app.NewDaemonService(runner, folders(t), nil).MoveSystemState(t.Context()))
+			assert.Equal(t, c.want, app.NewDaemonService(runner, folders(t)).MoveSystemState(t.Context()))
 			assert.NotContains(t, runner.all, startUnit)
 		})
 	}
@@ -146,7 +146,7 @@ func TestMoveSystemState_StartsNothingWhereTheMoveWasNotMade(t *testing.T) {
 func TestStartLeavingSystemState_StartsAndIsNotAskedAgain(t *testing.T) {
 	runner := &fakeRunner{}
 	f := folders(t)
-	service := app.NewDaemonService(runner, f, nil)
+	service := app.NewDaemonService(runner, f)
 
 	assert.Equal(t, app.DaemonStart{Outcome: app.Started}, service.StartLeavingSystemState(t.Context()))
 	assert.Equal(t, [][]string{startUnit}, runner.all)
@@ -168,7 +168,7 @@ func TestUserDaemonFolders_AreTheUnitsStateFolder(t *testing.T) {
 func TestAdmit_AsksPkexecForThisAccount(t *testing.T) {
 	runner := &fakeRunner{}
 
-	got := app.NewDaemonService(runner, app.DaemonFolders{}, nil).Admit(t.Context())
+	got := app.NewDaemonService(runner, app.DaemonFolders{}).Admit(t.Context())
 
 	assert.Equal(t, app.DaemonAdmit{Outcome: app.Admitted}, got)
 	assert.Equal(t, []string{"pkexec", "garam-bot", "admit", strconv.Itoa(os.Getuid())}, runner.ran)
@@ -190,71 +190,7 @@ func TestAdmit_SaysWhyTheAccountWasNotAllowed(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			runner := &fakeRunner{output: []byte(c.output), err: c.err}
 
-			assert.Equal(t, c.want, app.NewDaemonService(runner, app.DaemonFolders{}, nil).Admit(t.Context()))
-		})
-	}
-}
-
-func TestSetDeveloperMode_AsksPkexecForTheDaemonsOwnCommand(t *testing.T) {
-	for on, state := range map[bool]string{true: "on", false: "off"} {
-		runner := &fakeRunner{}
-
-		got := app.NewDaemonService(runner, app.DaemonFolders{}, nil).SetDeveloperMode(t.Context(), on)
-
-		assert.Equal(t, app.DaemonDeveloperMode{Outcome: app.DeveloperChanged}, got)
-		assert.Equal(t, []string{"pkexec", "garam-bot", "developer-mode", state}, runner.ran)
-	}
-}
-
-func TestSetDeveloperMode_SaysWhyItWasNotChanged(t *testing.T) {
-	for name, c := range map[string]struct {
-		output []byte
-		err    error
-		want   app.DaemonDeveloperMode
-	}{
-		"no pkexec":      {err: &exec.Error{Name: "pkexec", Err: exec.ErrNotFound}, want: app.DaemonDeveloperMode{Outcome: app.DeveloperNoPkexec}},
-		"dismissed":      {err: exitCode(126), want: app.DaemonDeveloperMode{Outcome: app.DeveloperRefused}},
-		"not authorized": {err: exitCode(127), want: app.DaemonDeveloperMode{Outcome: app.DeveloperRefused}},
-		"failed": {output: []byte("restart garam-bot-daemon.service: exit status 5\n"), err: exitCode(1),
-			want: app.DaemonDeveloperMode{Outcome: app.DeveloperFailed, Detail: "restart garam-bot-daemon.service: exit status 5"}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			runner := &fakeRunner{output: c.output, err: c.err}
-			assert.Equal(t, c.want, app.NewDaemonService(runner, app.DaemonFolders{}, nil).SetDeveloperMode(t.Context(), true))
-		})
-	}
-}
-
-// sandboxes counts the times it was asked to keep the seats' bots in a
-// sandbox, which err refuses.
-type sandboxes struct {
-	err   error
-	asked int
-}
-
-func (s *sandboxes) SandboxRegistered(context.Context) error {
-	s.asked++
-	return s.err
-}
-
-func TestSetDeveloperMode_KeepsTheSeatsBotsSandboxedFirst(t *testing.T) {
-	for name, c := range map[string]struct {
-		on    bool
-		err   error
-		ran   bool
-		asked int
-	}{
-		"turned on":          {on: true, ran: true, asked: 1},
-		"turned off":         {ran: true},
-		"one cannot be kept": {on: true, err: errors.New("the daemon did not answer"), asked: 1},
-	} {
-		t.Run(name, func(t *testing.T) {
-			runner, seats := &fakeRunner{}, &sandboxes{err: c.err}
-
-			app.NewDaemonService(runner, app.DaemonFolders{}, seats).SetDeveloperMode(t.Context(), c.on)
-
-			assert.Equal(t, c.ran, runner.ran != nil)
-			assert.Equal(t, c.asked, seats.asked)
+			assert.Equal(t, c.want, app.NewDaemonService(runner, app.DaemonFolders{}).Admit(t.Context()))
 		})
 	}
 }
@@ -286,7 +222,7 @@ var showUnit = []string{
 func TestStartUnrunDaemon_StartsAnEnabledUnitNothingHasStarted(t *testing.T) {
 	runner := &fakeRunner{output: unitShown()}
 
-	app.StartUnrunDaemon(t.Context(), app.NewDaemonService(runner, app.DaemonFolders{}, nil))
+	app.StartUnrunDaemon(t.Context(), app.NewDaemonService(runner, app.DaemonFolders{}))
 
 	assert.Equal(t, [][]string{showUnit, startUnit}, runner.all)
 }
@@ -310,7 +246,7 @@ func TestStartUnrunDaemon_LeavesEveryOtherUnitAlone(t *testing.T) {
 	}
 	for name, runner := range cases {
 		t.Run(name, func(t *testing.T) {
-			app.StartUnrunDaemon(t.Context(), app.NewDaemonService(runner, app.DaemonFolders{}, nil))
+			app.StartUnrunDaemon(t.Context(), app.NewDaemonService(runner, app.DaemonFolders{}))
 
 			assert.Equal(t, [][]string{showUnit}, runner.all, "it is asked after and nothing is started")
 		})
@@ -320,7 +256,7 @@ func TestStartUnrunDaemon_LeavesEveryOtherUnitAlone(t *testing.T) {
 func TestStartUnrunDaemon_AsksBeforeMovingAnEarlierSystemServicesState(t *testing.T) {
 	runner := &fakeRunner{output: unitShown()}
 
-	app.StartUnrunDaemon(t.Context(), app.NewDaemonService(runner, folders(t), nil))
+	app.StartUnrunDaemon(t.Context(), app.NewDaemonService(runner, folders(t)))
 
 	assert.Equal(t, [][]string{showUnit}, runner.all)
 }

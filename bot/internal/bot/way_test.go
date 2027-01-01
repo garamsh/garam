@@ -36,12 +36,12 @@ func TestWorkspace_GivesEachRunAWayOfItsOwnThatEndsWithIt(t *testing.T) {
 	require.Contains(t, files, bot.ToolTokenPath(tool), "control: a tool of no way has its token before a run")
 	assert.NotContains(t, files, bot.ToolTokenPath(hub), "a tool of a way has one before a run")
 
-	require.NoError(t, w.BeginRun(t.Context(), "one", true))
+	require.NoError(t, w.BeginRun(t.Context(), "one", "", true))
 	first := writtenFiles(c)[bot.ToolTokenPath(hub)]
 	assert.Contains(t, w.Secrets(), first)
-	require.NoError(t, w.BeginRun(t.Context(), "one", true), "a run begun again keeps its way")
+	require.NoError(t, w.BeginRun(t.Context(), "one", "", true), "a run begun again keeps its way")
 	w.EndRun(t.Context())
-	require.NoError(t, w.BeginRun(t.Context(), "two", true))
+	require.NoError(t, w.BeginRun(t.Context(), "two", "", true))
 	second := writtenFiles(c)[bot.ToolTokenPath(hub)]
 
 	one, two := strings.TrimPrefix(first, "of "), strings.TrimPrefix(second, "of ")
@@ -54,7 +54,7 @@ func TestWorkspace_GivesEachRunAWayOfItsOwnThatEndsWithIt(t *testing.T) {
 func TestWorkspace_BeginsNoRunWhileTheWayBeforeIsNotEnded(t *testing.T) {
 	c := &trustingConnector{}
 	w := startWays(t, c)
-	require.NoError(t, w.BeginRun(t.Context(), "one", true))
+	require.NoError(t, w.BeginRun(t.Context(), "one", "", true))
 	one := strings.TrimPrefix(writtenFiles(c)[bot.ToolTokenPath(hub)], "of ")
 	c.mu.Lock()
 	c.ways, c.refuseWays = nil, 1<<20
@@ -63,8 +63,8 @@ func TestWorkspace_BeginsNoRunWhileTheWayBeforeIsNotEnded(t *testing.T) {
 	w.EndRun(t.Context())
 	// Its end is asked again with no run to ask for it.
 	require.Eventually(t, func() bool { return len(c.asked()) > 3 }, 10*time.Second, 5*time.Millisecond)
-	require.Error(t, w.BeginRun(t.Context(), "two", true))
-	require.Error(t, w.BeginRun(t.Context(), "two", true), "asked again, it begins on the way before")
+	require.Error(t, w.BeginRun(t.Context(), "two", "", true))
+	require.Error(t, w.BeginRun(t.Context(), "two", "", true), "asked again, it begins on the way before")
 	for _, call := range c.asked() {
 		assert.Equal(t, "DELETE "+one, call)
 	}
@@ -72,14 +72,14 @@ func TestWorkspace_BeginsNoRunWhileTheWayBeforeIsNotEnded(t *testing.T) {
 	c.mu.Lock()
 	c.refuseWays = 0
 	c.mu.Unlock()
-	require.NoError(t, w.BeginRun(t.Context(), "two", true))
+	require.NoError(t, w.BeginRun(t.Context(), "two", "", true))
 	assert.NotEqual(t, "of "+one, writtenFiles(c)[bot.ToolTokenPath(hub)])
 }
 
 func TestWorkspace_WritesARunsTokensAnewWhileItGoesOnAndNoLonger(t *testing.T) {
 	c := &trustingConnector{life: 1}
 	w := startWays(t, c)
-	require.NoError(t, w.BeginRun(t.Context(), "one", true))
+	require.NoError(t, w.BeginRun(t.Context(), "one", "", true))
 	one := strings.TrimPrefix(writtenFiles(c)[bot.ToolTokenPath(hub)], "of ")
 	require.Eventually(t, func() bool {
 		renewed := 0
@@ -97,6 +97,28 @@ func TestWorkspace_WritesARunsTokensAnewWhileItGoesOnAndNoLonger(t *testing.T) {
 	assert.Len(t, c.asked(), asked, "the tokens of an ended way are asked for")
 }
 
+func TestWorkspace_OpensItsWayAgainSoonOnceTheConnectorAnswersAfterABreak(t *testing.T) {
+	c := &trustingConnector{}
+	w := startWays(t, c)
+	w.Redialled()
+	require.NoError(t, w.BeginRun(t.Context(), "one", "run-1", true))
+	one := strings.TrimPrefix(writtenFiles(c)[bot.ToolTokenPath(hub)], "of ")
+	time.Sleep(50 * time.Millisecond)
+	require.Equal(t, []string{"DELETE", "PUT " + one}, c.asked(), "control: its tokens stand an hour")
+	before := len(c.slept.recorded())
+
+	w.Redialled()
+
+	again := func() bool { return slices.Equal(c.asked(), []string{"DELETE", "PUT " + one, "PUT " + one}) }
+	require.Eventually(t, again, 10*time.Second, time.Millisecond, "%v", c.asked())
+	c.mu.Lock()
+	assert.Equal(t, []string{`{"run":"run-1"}`, `{"run":"run-1"}`}, c.runs, "a connector that started again is told the run")
+	c.mu.Unlock()
+	soon := slices.DeleteFunc(c.slept.recorded()[before:], func(d time.Duration) bool { return d > time.Minute })
+	require.NotEmpty(t, soon, "every Bot of the connector asks at once")
+	assert.LessOrEqual(t, slices.Max(soon), 5*time.Second)
+}
+
 // noHub has the place serve hub no more.
 func noHub(c *trustingConnector) {
 	c.setTools([]access.Tool{{Name: tool, URL: "https://tools.example/" + tool}})
@@ -105,13 +127,13 @@ func noHub(c *trustingConnector) {
 func TestWorkspace_EndsTheWayBeforeWhereThePlaceServesItsToolNoMore(t *testing.T) {
 	c := &trustingConnector{}
 	w := startWays(t, c)
-	require.NoError(t, w.BeginRun(t.Context(), "one", true))
+	require.NoError(t, w.BeginRun(t.Context(), "one", "", true))
 	one := strings.TrimPrefix(writtenFiles(c)[bot.ToolTokenPath(hub)], "of ")
 	noHub(c)
 	w.Rewrite()
 	require.Eventually(t, func() bool { space, _ := w.Session(); return len(space.Tools) == 1 }, 10*time.Second, time.Millisecond)
 
-	require.NoError(t, w.BeginRun(t.Context(), "two", true))
+	require.NoError(t, w.BeginRun(t.Context(), "two", "", true))
 
 	assert.Equal(t, []string{"DELETE", "PUT " + one, "DELETE " + one}, c.asked())
 }
@@ -119,7 +141,7 @@ func TestWorkspace_EndsTheWayBeforeWhereThePlaceServesItsToolNoMore(t *testing.T
 func TestWorkspace_WaitsWhereThePlaceServesAWaysToolNoMoreInARun(t *testing.T) {
 	c := &trustingConnector{life: 1}
 	w := startWays(t, c)
-	require.NoError(t, w.BeginRun(t.Context(), "one", true))
+	require.NoError(t, w.BeginRun(t.Context(), "one", "", true))
 	one := strings.TrimPrefix(writtenFiles(c)[bot.ToolTokenPath(hub)], "of ")
 	noHub(c)
 	w.Rewrite()
@@ -140,7 +162,7 @@ func TestWorkspace_WaitsWhereThePlaceServesAWaysToolNoMoreInARun(t *testing.T) {
 func TestWorkspace_EndsARunWhileItsSessionsTokensAreWaitedFor(t *testing.T) {
 	c := &trustingConnector{}
 	w := startWays(t, c)
-	require.NoError(t, w.BeginRun(t.Context(), "one", true))
+	require.NoError(t, w.BeginRun(t.Context(), "one", "", true))
 	one := strings.TrimPrefix(writtenFiles(c)[bot.ToolTokenPath(hub)], "of ")
 	release := c.waits()
 	t.Cleanup(release)
@@ -172,11 +194,11 @@ func TestWorkspace_HasTokensOfNoWayForAnAdapterThatHoldsNoRunBack(t *testing.T) 
 	c := &trustingConnector{}
 	w := startWays(t, c)
 
-	require.NoError(t, w.BeginRun(t.Context(), "one", false))
+	require.NoError(t, w.BeginRun(t.Context(), "one", "", false))
 
 	assert.Equal(t, "tool-token", writtenFiles(c)[bot.ToolTokenPath(hub)])
 	assert.Empty(t, c.asked())
-	require.NoError(t, w.BeginRun(t.Context(), "two", true), "the adapter is a newer one now")
+	require.NoError(t, w.BeginRun(t.Context(), "two", "", true), "the adapter is a newer one now")
 	assert.Contains(t, writtenFiles(c)[bot.ToolTokenPath(hub)], "of ")
 }
 
@@ -271,4 +293,33 @@ func TestDriver_BeginsARunItFindsGoingOn(t *testing.T) {
 	h.adapter.end(agent.OutcomeCompleted)
 	h.eventually(h.done("m1"), "the task ends")
 	assert.Equal(t, "end", h.place.ran()[2])
+}
+
+func TestWorkspace_OpensAWayForTheRunGaramNamed(t *testing.T) {
+	c := &trustingConnector{}
+	w := startWays(t, c)
+
+	require.NoError(t, w.BeginRun(t.Context(), "one", "run-1", true))
+	first := writtenFiles(c)[bot.ToolTokenPath(hub)]
+	require.NoError(t, w.BeginRun(t.Context(), "one", "run-2", true))
+	assert.NotEqual(t, first, writtenFiles(c)[bot.ToolTokenPath(hub)], "a task handed out again as another run has another way")
+	w.EndRun(t.Context())
+	require.NoError(t, w.BeginRun(t.Context(), "two", "", true))
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	assert.Equal(t, []string{`{"run":"run-1"}`, `{"run":"run-2"}`, ""}, c.runs)
+}
+
+func TestDriver_BeginsATurnAsTheRunGaramMadeForIt(t *testing.T) {
+	g := startGaram(t)
+	out := &logs{}
+	p := startAdapter(t)
+	p.serveByWay()
+	driver := runDriverOn(t, p, driverBot(agentfake.Harness), chatBot(t, g, out), &sleeps{}, out)
+
+	g.chatPost(turn{id: "turn-1", sender: person, body: "ping", run: "run-1"}, turn{id: "turn-2", sender: person, body: "again"})
+	require.Eventually(t, func() bool { return driver.Status().Completed == 2 }, 10*time.Second, time.Millisecond)
+
+	assert.Equal(t, []string{"begin turn-1 true run-1", "end", "begin turn-2 true", "end"}, p.ran())
 }

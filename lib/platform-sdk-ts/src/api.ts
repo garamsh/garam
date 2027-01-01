@@ -323,7 +323,7 @@ export interface paths {
         put?: never;
         /**
          * Approve or deny a device sign-in as the signed-in user.
-         * @description What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space.
+         * @description What the console's `/device` page sends once the person reads the code their CLI printed (ADR-0120). Approving signs that CLI in as this user, so the page says what is being approved: anyone who gets a person to approve a code they did not start signs a CLI in as them. A code no live, undecided authorization holds answers 404, whether it was never issued, has lapsed or is decided. The code is read without case, separator or surrounding space. A device sign-in is approved in a browser: only a browser session may call this, and a CLI's, a desktop's or a phone's session answers 403.
          */
         post: operations["decideDeviceCode"];
         delete?: never;
@@ -2418,6 +2418,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/kept-secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the secrets that wait for the caller to take. Takes a person's session alone.
+         * @description A bot is answered no secret: what an operation it ran would have answered is kept for a person (garam-server ADR-0473 decision 8). The list holds what waits for the caller, as the owner of the bot, or for an organization's bot as who asked it. It holds no secret. A secret that was taken or has expired is not in it.
+         */
+        get: operations["listKeptSecrets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/kept-secrets/{keptSecret}/take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a kept secret, once. Takes a person's session alone.
+         * @description Answers what the operation that made the secret answers and deletes the kept copy. The caller is asked now whether they may still run that operation, and is refused with 403 where not; the secret then stays kept. One that was taken, has expired or waits for somebody else is 404. The key or token itself stands after the kept copy is gone and is issued anew to have another.
+         */
+        post: operations["takeKeptSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/exports": {
         parameters: {
             query?: never;
@@ -4287,6 +4327,8 @@ export interface paths {
         /**
          * Start connecting an app, or connecting it again, and answer where to sign in to it. Requires the `owner` or `admin` role.
          * @description Answers the provider's authorization URL, which the person opens in their browser to sign in to the app and grant the scopes. garam asks with the authorization code and PKCE (`S256`), and where the provider is registered by RFC 7591 rather than with a client the deployment holds, registers a client for this connection first. The flow is held for ten minutes by its `state`, for the person who started it, and ends at `completeConnection`. A name the organization already holds is connected again, with the same provider only, and keeps its allow list; until the flow completes the connection is used as it stands. A new connection allows no bot. Where the deployment holds no key for app connections, 503 (ADR-0342). Authorized as `iam:org.update` on the organization.
+         *
+         *     An organization has one connection of garam's own Slack app: a second, by another name, is 409 `slack_connected` until the first is disconnected (ADR-0485 decision 1).
          */
         post: operations["startConnection"];
         delete?: never;
@@ -4537,9 +4579,133 @@ export interface paths {
         /**
          * Complete connecting an app, as the provider redirects back to it.
          * @description The redirect URI garam registers with every provider. It spends the flow `state` names, which only the person who started it can, exchanges `code` with the PKCE verifier for the provider's tokens, seals them and keeps the connection, with the status `connected` (ADR-0342). The person must still hold `iam:org.update` on the organization. It redirects to the organization's connections in the console, with `connection` naming it and `result` set to `connected`, `denied` where the provider answered `error` (the person declined), or `failed` where the provider's token endpoint refused the code or could not be reached. A `state` no live flow of this person holds answers 400 and redirects nowhere. No token, code or verifier is logged or answered.
+         *
+         *     Where garam does not take what Slack installed, `result` is `failed` and `reason` says why (ADR-0485 decision 1): `slack_workspace_taken`, another organization of garam has that workspace, and which one is not said; `slack_enterprise`, the app was installed over a whole Enterprise organization; `slack_other_workspace`, a connection was made again with another workspace than the one it has.
          */
         get: operations["completeConnection"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/slack/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the caller's own Slack account in the organization's workspace. Requires the `member` role.
+         * @description Takes a person's session and no bot's token. It is the caller's own and nobody else's: no operation says which account another member linked, or that they did (ADR-0485 decision 3).
+         *
+         *     An app that opened the console's page reads this until `linked` is there or `lastTry` is a later one that `failed`.
+         */
+        get: operations["getMySlackLink"];
+        put?: never;
+        /**
+         * Start linking the caller's own Slack account, and answer where to sign in to Slack. Requires the `member` role in a browser.
+         * @description Takes a browser's session alone. A bearer is refused 403, whatever it names: no command line's, desktop's, phone's or other device's session, and no token of a bot. What decides is the kind of the session and not how it is sent: another kind's token in the cookie is refused 403 too. So no address that links anybody else who opens it can be handed on (ADR-0485 decision 3, garam-server ADR-0478 decision 5).
+         *
+         *     The address is Slack's sign-in, which is asked who the person is and for nothing else. The flow is held for ten minutes, for this session alone, and ends at `completeSlackLink`. Where the organization connected no workspace it is 409 `slack_not_connected`, and where the caller linked an account already, which they end first, 409 `slack_linked`.
+         */
+        post: operations["startSlackLink"];
+        /**
+         * End the caller's own link. Requires the `member` role.
+         * @description Takes a person's session and no bot's token. From then on what the account writes in Slack calls nothing as the caller. What they called for already goes on to its end (ADR-0485 decision 3). A link that is not there is answered the same.
+         */
+        delete: operations["endSlackLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/slack/link/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Complete linking a member's Slack account, as Slack redirects back to it.
+         * @description The address garam registers with Slack for this alone. It takes the session of the browser that started the flow and no other, spends the flow `state` names, once, and reads who signed in from the ID token Slack gives for `code`. The workspace has to be the one the organization connected. garam keeps the workspace, the account's ID there and the member, and no token (garam-server ADR-0478 decision 5).
+         *
+         *     It redirects to the console's own page and to nowhere a request names, with `result` set to `linked` or to why not: `slack_other_workspace`, `slack_denied`, `slack_account_taken`, `slack_link_expired` or `slack_no_answer`. A `state` that no flow of this session holds, one used before among them, links nobody, changes no flow and is `slack_link_expired`, and so is that of a person who is no active member any more. No token, code or account is logged or in the address.
+         */
+        get: operations["completeSlackLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/slack/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the Slack channels bots can be called in, and which bots. Requires `iam:bot.configure` on a bot, or `iam:org.update`.
+         * @description Takes a person's session and no bot's token. It is every channel garam's app was invited to in the workspace the organization connected, and each one a bot was given that it has left since: those with a name by name, and then those with none, at most 100 to a page (ADR-0485 decisions 7 and 13). With `bot` it is the channels that bot was given, for who holds `iam:bot.configure` on it.
+         *
+         *     The name of a private channel is told only to a reader whose linked Slack account is in it, an owner and an administrator among everybody else. Where no workspace is connected it is 409 `slack_not_connected`.
+         */
+        get: operations["listSlackChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/slack/channels/{channel}/bots/{bot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Let a bot be called in a Slack channel, and post there. Requires `iam:bot.configure` on the bot.
+         * @description Takes a person's session and no bot's token (ADR-0485 decision 7). garam asks Slack at that time what the channel is. One that is shared with another company is 409 `slack_channel_shared`. A private channel the caller's linked account is not in, one the app is not in and one Slack does not answer for are one and the same 404 `slack_channel_not_found`. A bot that was not given the connection of Slack (`setBotConnection`) is 409 `slack_not_given`. A bot that has the channel already is answered the same, and the change is recorded. Whether the caller is in the channel is asked first, so the 404 comes before either 409.
+         *
+         *     The bot that answered a call that names none goes on answering it: where the channel had one bot, giving it a second leaves the first as the pick, as if by `setSlackChannelUnnamed`.
+         */
+        put: operations["giveBotSlackChannel"];
+        post?: never;
+        /**
+         * Take a Slack channel from a bot. Requires `iam:bot.configure` on the bot.
+         * @description Takes a person's session and no bot's token, and asks for no Slack account: who is not in a private channel can take a bot out of it. The bot is not called there from then on and posts there no more. A channel the bot does not have is answered the same (ADR-0485 decision 7). Taking out the bot that was picked to answer a call that names none ends the pick.
+         */
+        delete: operations["takeBotSlackChannel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/slack/channels/{channel}/unnamed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pick which bot answers a call that names none. Requires `iam:bot.configure` on that bot and on the one that did.
+         * @description Takes a person's session and no bot's token. `bot` is one of those given the channel, any other being 409 `slack_not_given`; without it none answers and the caller is told which can be called. Where the channel has one bot it is that one, whatever was picked. A pick stays as another bot is given the channel and ends as the picked one is taken out; the one bot of a channel is the pick once there is a second. A bot the caller may not configure is not put out of its place, which is 403. The refusals of the channel are those of `giveBotSlackChannel` (ADR-0485 decisions 6 and 7).
+         */
+        put: operations["setSlackChannelUnnamed"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8740,9 +8906,14 @@ export interface paths {
         /**
          * Make a task and give it to someone. Requires `iam:task.write`.
          * @description Makes a task of the organization, a record of garam's and no page (ADR-0475 decision 3): its status is `planned`, `requestedBy` is the caller and `assignee` whoever they name, themselves where they name nobody. The caller draws `id`: the same request sent again by the one who made the task makes no second one, so a lost answer is asked for again. It answers the task there is where the caller is in it, and otherwise the task's first version, holding what the request said and nothing written since. Any other use of an `id` that a task has or had, or that a page of the organization has, is 409 `task.id`, in the same words whichever it is and whether or not the caller is in that task: another request by the same maker is refused too, at whatever version the task is.
+         *
          *     `ask` sends a question with it, which the assignee answers. The caller cannot ask themselves, which is 400 `task.to`. A task a bot gives `forOwner` to somebody else carries no question, which is 400 `task.owner_question`. A link or an `origin` the caller may not read is 404. An `assignee` or `accountable` outside the organization is 400 `task.org`. The answer's `unshared` names the linked pages the assignee cannot read; the task is given all the same. A bot that gives work to, asks or mentions somebody the task does not name, or names them `accountable`, needs `iam:message.send` beside it. A bot with `forOwner` set is not in the task it gives, so its `ask` is refused with 400 `task.question`: a bot that needs the answer makes the task in its own name. A bot its organization runs asks for the one person of its turns, and where nobody in the task would be a person it is 400 `task.no_person`. A bot past its hourly bound is 429.
+         *
          *     An organization whose tasks are not moved yet answers 404 to every operation on a task, and one being moved 503 `cowork.tasks_moving`.
+         *
          *     A link is checked with the service that keeps it: 403 `service.off` where the organization has it off, and 503 where it does not answer.
+         *
+         *     A run of the kind `email` gives a task to the person responsible for the bot's email or to a bot of the organization, and only where its automation lets it; else 403 `bot.run_restricted`. The task bears the mark.
          */
         post: operations["createTask"];
         delete?: never;
@@ -9047,6 +9218,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/registered-bots/{bot}/bot-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Let a registered bot go back to a desktop that names no runs. Takes the session of the bot's owner alone.
+         * @description From the first run a person began of their bot by `beginBotRun`, garam refuses the bot's own credential but at five routes, and an assertion of the session that began it where that names no run, with `bot.no_run` (`RegisteredBot.namesRunsSince`). This clears both, for an earlier desktop put back: the record of the bot, and that of each session of the owner. It turns the bot's given work, automations and waits off. The next `beginBotRun` sets both again.
+         *     It is asked by the bot's owner for their own bot, any other bot being 404, an administrator's request too. No bot can ask it: it takes no bot's token and no bot's credential. It is recorded, and a bot with no such record is answered 204.
+         */
+        delete: operations["forgetRegisteredBotRuns"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/registered-bots/{bot}/runs": {
         parameters: {
             query?: never;
@@ -9066,13 +9258,19 @@ export interface paths {
          *
          *     `after` is for a run that garam ended as `cut_off` because it was not renewed while the desktop still had it, and for no other: one that ended in another way is 409 `bot.run_state`, and so is one that was told to stop, one whose work `restartBotRun` started again, and one that another run went on in place of already. Every check of `rows` but `bot.started` is made again, and the hour of given work is counted from the first of these runs.
          *
-         *     `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`.
+         *     `id` is drawn by the desktop: the same request sent again answers the run it made, with `stop` true where that has ended, and another request with the same `id` is 409 `bot.run_state`. A run not renewed for two minutes is ended as `cut_off`, by garam or by the request that goes on in its place. A session has at most 100 open runs of one bot, and one more is 429. From a session's first run on, an assertion of that session that names none is refused with `bot.no_run`, and so is the bot's own credential but at the routes it names. `forgetRegisteredBotRuns` takes both back.
+         *
+         *     The hub that reads mail between two runs says `outside` of the run it puts a piece into, where the piece has it.
          *
          *     A garam of before answers 404.
          *
          *     Rows of `call` are all of one run that asked, else 400. The run that begins takes its kind and its askers, the mark of every run there was in the conversation, and the greatest depth of them. It is not refused for the mark and counts in no limit. It goes on in the conversation of the run that asked only where those askers may (garam-server ADR-0477 decision 10), which `follows` says.
          *
          *     `byPerson` with `rows` or `after` is 400. A run of `rows` is judged by who asked, as garam reads it, and a run of `after` or of rows of `call` keeps what the run before it had.
+         *
+         *     A row of the kind `slack` is one call from Slack and begins a run of its own, of the kind `slack`, whose one asker is the member who called: two of them in one run are 400, those of one thread too. Every check of given work is made of it (ADR-0485 decision 4). A place that has not said that it deletes the conversation of a call as garam deletes its words begins none, 403 `bot.run_restricted`.
+         *
+         *     Rows of email are of one thread and begin a run of the kind `email` (ADR-0482 decisions 20 and 21), for the person responsible for the bot's email, anybody else being 403 `automation.maker`. `pages` names those they picked in that automation; it goes with such rows alone, else 400.
          */
         post: operations["beginBotRun"];
         delete?: never;
@@ -9132,6 +9330,8 @@ export interface paths {
         /**
          * List what a bot is at and what it did by itself. Requires `iam:bot.chat` or `iam:bot.configure` on the bot.
          * @description The runs of the last 90 days, the latest first, at most 100 to a page. Who asked for a run is answered it whatever its state. Who holds `iam:bot.configure` on the bot is answered those of the kinds `given`, `automation` and `wait` likewise. A run of the kind `chat` or `owner` is answered to anybody else only while it is `running`, with no `askers`, no `on` and no `outside`, and so is any run to somebody who may only chat with the bot. `on` is there only where the caller may read what it names. No run has a word of anybody's.
+         *
+         *     A run of the kind `slack` is answered to who called whole. To who holds `iam:bot.configure` it is answered whatever its state, with no `askers`, no `on`, no `outside` and no `slack`: that it was a call from Slack, and when (ADR-0485 decision 13).
          */
         get: operations["listBotRuns"];
         put?: never;
@@ -9193,7 +9393,7 @@ export interface paths {
         put?: never;
         /**
          * Start work again that was cut off or set aside. Is who asked for it, and requires `iam:bot.chat` on the bot.
-         * @description Work that began is never started again by itself, since it may have done some of it. This makes its rows wait once more, and the bot starts on them by the rule that starts any other, with the same askers and the same mark. Only a run that is `cut_off` or `set_aside` is started again, any other being 409 `bot.run_state`, and only once: a second request answers 204 and starts nothing.
+         * @description Work that began is never started again by itself, since it may have done some of it. This makes its rows wait once more, and the bot starts on them by the rule that starts any other, with the same askers and the same mark. Only a run that is `cut_off` or `set_aside` is started again, any other being 409 `bot.run_state`, and only once: a second request answers 204 and starts nothing. A run of a call from Slack whose words were deleted (ADR-0485 decision 12) is not started again either: 409 `bot.run_state`.
          */
         post: operations["restartBotRun"];
         delete?: never;
@@ -9266,8 +9466,12 @@ export interface paths {
         /**
          * Make an automation of a cluster's bot. Requires `iam:bot.chat` on the bot.
          * @description Each time it is due it becomes one turn of the caller's chat with the bot, answered there. A time that comes while the turn before it still waits adds none. It asks for nobody but its maker, and is turned off where they leave, are suspended or may no longer chat with the bot.
+         *
          *     The caller draws `id`, and the same request sent again answers the automation there is. One person has at most 20 with one bot, one more being 409 `automation.too_many`. A schedule that is not one, or comes round in less than five minutes, is 400 `automation.schedule`. A bot on a member's PC is 404: its automations are kept there.
+         *
          *     The bot makes one itself only while it is at a turn a person wrote, with no outside words in it, and it is then that person's. Any other run is 403 `automation.maker`. It is off, `on` from a bot being 400, until that person presses the card that shows it (`askInBotChat`).
+         *
+         *     One on new email (ADR-0482 decision 20) has `email` and no `schedule`, both or neither being 400 `automation.trigger`. It is the responsible person's: a bot's token, at any turn, and a person who is not responsible for the bot's email are 403 `automation.maker`, and no card shows one. A bot whose email is off is 409 `automation.email_off`, an address that is not the bot's 404, and while another of the bot's on new email is on, one more that is on is 409 `automation.email_on`. Of `allow`, `outputs` without `todo` takes away the giving of tasks, and nothing in it adds to what a run of the kind `email` may call.
          */
         post: operations["createBotAutomation"];
         delete?: never;
@@ -9300,9 +9504,78 @@ export interface paths {
         /**
          * Change an automation of a cluster's bot. Is its maker, who holds `iam:bot.chat` on the bot.
          * @description A field left out stays. `version` is the automation's as the caller read it, one changed since being 409 `automation.changed`. A caller with `iam:bot.configure` who is not its maker may set `on` to false and nothing else, any other change being 403 `automation.maker`.
+         *
          *     The bot changes one by the rule of `createBotAutomation`. It cannot send `on`, and what it changed is off until its maker presses the card that shows it.
+         *
+         *     One on new email is changed by its maker's session alone, while they are responsible for the bot's email: a bot's token is 403 `automation.maker`. `schedule` on one, or `email` on one that has a schedule, is 400 `automation.trigger`, and turning one on while another is on is 409 `automation.email_on`.
          */
         patch: operations["updateBotAutomation"];
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/automations/{automation}/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the pages picked for an automation on new email. Is its maker.
+         * @description Takes a person's session and no bot's token (ADR-0482 decision 22). The titles of the pages the responsible person picked, and no word of them. Anybody else is 404, as is an automation that is not on new email.
+         */
+        get: operations["getBotAutomationPages"];
+        /**
+         * Pick the pages an automation on new email may answer from. Is its maker, who is responsible for the bot's email.
+         * @description Takes a person's session and no bot's token: no bot and no tool sets, adds to or answers the choice (ADR-0482 decision 22). The request is the whole of it, 20 pages at most, each by itself and not what is under it or linked. A page that is not of the organization, or that the caller may not read, is 404. With none, the automation answers nobody and only gives a task. Whoever writes to the address can be told what is in them, which a screen says first.
+         *
+         *     `version` is the automation's, one changed since being 409 `automation.changed`. A caller who is no longer responsible is 403 `automation.maker`.
+         */
+        put: operations["setBotAutomationPages"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/email-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the titles of the pages picked for this run. Is that bot.
+         * @description Takes a bot's token that names a run of the kind `email`, and no person's session; a token that names none is 403 `bot.no_run`, a run of another kind 403 `bot.run_restricted`, and another bot's path 404. The titles of those picked pages that the one who picked them and the bot may both read, at most 20.
+         */
+        get: operations["listBotEmailRunPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/bots/{bot}/email-pages/{page}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a page picked for this run. Is that bot.
+         * @description Admits the callers `listBotEmailRunPages` admits. Each read asks who picked the page and the bot (ADR-0482 decision 22). A page that was not picked, or that one of them may not read, is 404. It answers that page alone: not what is under it, what it links or a file in it.
+         */
+        get: operations["getBotEmailRunPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/orgs/{org}/bots/{bot}/waits": {
@@ -9589,6 +9862,8 @@ export interface paths {
          *     `responsible` is the one person who answers for the bot, for its connectors too (ADR-0483 decision 7). Left out, it does not change. Naming another moves what is open to them, and they read the earlier email. For a registered bot it is its owner until another is named; for a cluster's bot it is needed to turn email on. One that is no active member, and another than its owner for a registered bot, is 400 `email.responsible`. A reader who is no active member or team of the organization is 400 `email.reader`.
          *
          *     Email left behind by an ended registration is 409 `email.registration_ended`: `nameBotEmailResponsible` names who reads it. A personal bot that is not registered has no email, and is 404.
+         *
+         *     Another responsible person, and email turned off, turn off the bot's automation on new email.
          */
         put: operations["setBotEmail"];
         post?: never;
@@ -9613,6 +9888,8 @@ export interface paths {
         /**
          * Name who is responsible for a bot's email that nobody is. Requires `iam:email-domain.manage`.
          * @description Takes a person's session and no bot's token. It is for email left behind as a registration ended, a member left or an account was erased (ADR-0482 decision 24). Where somebody is responsible it is 409 `email.has_responsible`, and `setBotEmail` changes them. `{bot}` here also finds a bot that is gone.
+         *
+         *     It turns off the bot's automation on new email.
          */
         put: operations["nameBotEmailResponsible"];
         post?: never;
@@ -9756,6 +10033,8 @@ export interface paths {
          *     An attachment that is no page or file of this organization is 400 `email.attachment`, and garam fetches no address. One that the bot, its owner or who asked may not read is 404.
          *
          *     At most 10 addresses, and 10 MB with the attachments, or it is 400 `email.too_large`. Email that is off is 409 `email.off`; an address that is not this bot's is 404, and one unconfirmed or on a domain that is not `connected` or `doubted` 409 `email.domain_state`; an organization that is stopped 409 `email.sending_stopped`; an address that came back or reported one 409 `email.recipient_returned` or `email.recipient_reported`, and one that forwards to the bot 409 `email.recipient_self`. Past a limit of the bot, the organization or the deployment it is 429 `email.send_limit` with `Retry-After`, and nothing is queued.
+         *
+         *     A run of the kind `email` answers its own thread alone, and with no page picked for it sends nothing: 403 `bot.run_restricted`.
          */
         post: operations["sendBotEmail"];
         delete?: never;
@@ -9836,6 +10115,8 @@ export interface paths {
         /**
          * List a bot's Inbox. Requires `iam:task.read`.
          * @description One list of rows of one shape (ADR-0475 decision 9): a row is one thing that happened, and what happens next is a row of its own. The rows of one link stand together, the newest on top, the link of the newest row first, and the list is paged by link: `pageSize` counts links, at most 100. Rows are of one link where their `link` is the same without its locator. A link is answered with its latest 20 rows, and `more` names those that have more; with `link`, the rows of that link alone are listed, the latest first, and `pageSize` counts rows, at most 100. Rows that were put away are left out, and with `done` they are listed alone. A row put off stays listed with `later`, outside `yours` until then. A row holds no copy of the words: `title` and `line` are read as the list is, by the reader's own right. The bot reads it and its owner does, and it is not found for anyone else. Mail and a message to the bot have a row of the kind `mail`, whose `of` is the ID `listRegisteredBotMail` lists it by: that list is where the bot reads and takes it. The rows a bot has not started on, `started=false`, are what may start it, and there is no other list of that (ADR-0481 decision 3). A page's title, and any other words of it, are answered to a bot's token only where it also has `iam:document.read`, and are `hidden` without it.
+         *
+         *     A call from Slack is one row of the kind `slack` in the bot's list, whose `of` is `slack_call` with the call's ID. Its words are in `slack`, for a token that names the run of that call and for who called. The bot's owner who did not call reads that there was one, and when (ADR-0485 decision 13). It is left out for a place that has not said that it deletes the conversation of a call as garam deletes its words (ADR-0485 decision 12).
          *
          *     A row of an email or of a send is in a bot's list only where everybody who asked in its run may read that email, in a chat's run too. For a credential that names no run it is left out. As a send that waited ends, the bot has a row of the kind `event`, of `email_send`, whose link names the send, and `getBotEmailSend` says how it ended.
          *
@@ -11631,6 +11912,37 @@ export interface components {
         AccessLogKind: "members" | "teams" | "projects" | "rules" | "seats" | "bots" | "opened" | "skills" | "connectors" | "apps" | "clusters" | "products" | "organization" | "mail" | "documents" | "tasks" | "chat" | "staff";
         /** @enum {string} */
         AccessLogResult: "allowed" | "denied";
+        /**
+         * @description The operation whose answer is kept, by its `operationId`.
+         * @enum {string}
+         */
+        KeptSecretOperation: "issueOperatorKey" | "createInvitation" | "createInstance" | "reissueInstanceRegistrationToken";
+        /** @description One secret that waits, without the secret. */
+        KeptSecret: {
+            /** Format: uuid */
+            id: string;
+            operation: components["schemas"]["KeptSecretOperation"];
+            of: components["schemas"]["AccessLogName"];
+            bot: components["schemas"]["AccessLogName"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the kept copy is gone: 24 hours after it was made, or when what it opens ends if that is sooner.
+             */
+            expiresAt: string;
+        };
+        KeptSecretList: {
+            secrets: components["schemas"]["KeptSecret"][];
+        };
+        /** @description A kept secret, with what the operation that made it answers. Of `issueOperatorKey` it holds `operatorKey`; of `createInvitation`, `invitation`; of `createInstance`, `instance` and `registrationToken`; of `reissueInstanceRegistrationToken`, `registrationToken`. */
+        TakenKeptSecret: {
+            operation: components["schemas"]["KeptSecretOperation"];
+            operatorKey?: components["schemas"]["IssuedOperatorKey"];
+            invitation?: components["schemas"]["Invitation"];
+            instance?: components["schemas"]["Instance"];
+            registrationToken?: components["schemas"]["InstanceRegistrationToken"];
+        };
         /** @description A person, bot or thing a line names. `name` is the name it has now, or the one the line holds where it is gone. Absent where the caller may not read the thing or no name is known. The same holds of `before`, `after`, `place`, `member` and `undoes`. A thing that is gone is named only where the caller may read every thing of its kind in the organization; `q` finds by the same rule. */
         AccessLogName: {
             grn: string;
@@ -11660,8 +11972,12 @@ export interface components {
             name?: string;
             /** @description The organization or project a thing is in, or where a team's role applies. */
             place?: components["schemas"]["AccessLogName"];
-            /** @description Of a bot's connector, `allow` or `ask`. */
+            /** @description Of a bot's connector or email, `allow` or `ask`. */
             value?: string;
+            /** @description Who answers for a bot's email. */
+            responsible?: components["schemas"]["AccessLogName"];
+            /** @description Who reads a bot's email, besides who is responsible. */
+            readers?: components["schemas"]["AccessLogName"][];
         };
         /** @description The sign-in a person acted by. */
         AccessLogSignIn: {
@@ -12627,6 +12943,11 @@ export interface components {
              * @description When the bot's access record first refused an entry for being full, so the organization sees it is full and not quiet.
              */
             traceFullAt?: string;
+            /**
+             * Format: date-time
+             * @description Since when its owner's desktop begins its runs (`beginBotRun`). Absent where it never did, and it is then started by its owner alone (garam-server ADR-0475 decision 3).
+             */
+            namesRunsSince?: string;
             /** Format: date-time */
             endedAt?: string;
         };
@@ -13634,6 +13955,8 @@ export interface components {
             hosts: string[];
             /** @description Whether garam calls the service itself and gives a gateway no token; absent means it does not. */
             tools?: boolean;
+            /** @description Whether it is garam's own Slack app, which receives and sends messages and searches none (ADR-0485 decision 2). A screen then shows the channels (`listSlackChannels`). Absent means it is not. */
+            slackApp?: boolean;
             /** @description What the service asks to be shown wherever its content is; absent where it asks nothing. A screen that does not draw the line of `ContentSource` offers no connection or provider that has this. */
             attribution?: components["schemas"]["Attribution"];
             /** @description Whether the deployment takes the service for work a person asked for alone, so that no automation uses it; absent means it does not. */
@@ -13689,10 +14012,12 @@ export interface components {
              */
             status: "connected" | "reconnect_needed";
             allowList: components["schemas"]["ConnectionAllowList"];
-            /** @description The account at the service that the connection acts as; absent where the service names none, and for who holds neither `iam:org.update` nor `iam:bot.configure`. */
+            /** @description The account at the service that the connection acts as, of garam's own Slack app the workspace's name; absent where the service names none, and for who holds neither `iam:org.update` nor `iam:bot.configure`. */
             account?: string;
             /** @description Whether garam calls the service itself and gives a gateway no token; absent means it does not. */
             tools?: boolean;
+            /** @description Whether it is garam's own Slack app, which receives and sends messages and searches none (ADR-0485 decision 2). A screen then shows the channels (`listSlackChannels`). Absent means it is not. */
+            slackApp?: boolean;
             /** @description What the service asks to be shown wherever its content is; absent where it asks nothing. A screen that does not draw the line of `ContentSource` offers no connection or provider that has this. */
             attribution?: components["schemas"]["Attribution"];
             /** @description All the bots that were given the connection, of those the list allows, told to who holds `iam:org.update` or `iam:bot.configure`. Absent from a garam of before, where `allowList` alone says who may use it. */
@@ -13710,7 +14035,7 @@ export interface components {
             name: string;
             /** @description The id of a provider `listConnectionProviders` answers. */
             provider: string;
-            /** @description The scopes to ask for; absent or empty, the provider's. */
+            /** @description The scopes to ask for; absent or empty, the provider's. Of garam's own Slack app it is absent or empty, else 400: what that app asks for is fixed (ADR-0485 decision 1). */
             scopes?: string[];
         };
         ConnectionAuthorization: {
@@ -14148,7 +14473,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in, beginning a new list of remote devices in place of one, preparing or downloading a company's data, or allowing or changing what garam's staff read, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Changing an organization: `org.busy`, on the 409 that any operation changing who is in it or what they may do answers where others went on changing what the operation was decided by; nothing was done, and the same request may be sent again in a moment (garam-server ADR-0473 decision 7). Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin`, `task.org` and `task.owner_question`, on the question a bot asked for by its owner puts to somebody else's task, on 400s; `task.party` and `task.comment_author` on 403s; `task.changed`, `task.moved`, `task.id`, `task.answered` and `task.question_withdrawn` on 409s; and `task.comments` on the 429 past the comments a task holds. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Company data and staff (ADR-0484): `org_export_unconfigured`, on the 409 that says this garam keeps no files to make one of; `org_export_preparing`, on the 409 that says one is being prepared; `org_export_limit`, on the 429 past the 3 begun in 24 hours; `org_export_busy`, on the 409 that says the deployment has no room for another now; `org_export_state`, on the 409 of an operation a download's state does not allow; `staff_grant_over`, on the 409 that refuses changing a grant that has ended. Email (ADR-0482): `email_unconfigured`, on the 409 that says this garam has no email; `email.domain_name`, on the 400 for a name that cannot be connected; `email.domain_in_use`, on the 409 for one whose email goes elsewhere; `email.domain_limit`, on the 409 past the domains allowed; `email.domain_state`, on the 409 of a domain or address that cannot be used as it stands; `email.looked_recently`, on the 429 of a second look within a minute; `email.address_used`, on the 409 for an address given before; `email.address_reserved`, on the 400 for a reserved name; `email.responsible` and `email.reader`, on the 400 for who cannot be one; `email.has_responsible`, on the 409 of an operation for email nobody is responsible for; `email.send_reused` and `email.settings_changed`, on their 409s; `email.registration_ended`, on the 409 where a bot's registration ended; `email.attachment`, on the 400 where an attachment is no page or file of the organization; `email.off`, on the 409 where the bot's email is off; `email.too_large`, on the 400 for too many addresses or too much; `email.sending_stopped`, on the 409 of an organization garam stopped; `email.recipient_returned`, `email.recipient_reported` and `email.recipient_self`, on the 409 for an address that cannot be written to; `email.send_limit` and `email.confirmation_limit`, on the 429 past a limit of 24 hours; `email.send_state` and `email.send_changed`, on the 409 that refuses an answer to a send. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Runs of a bot (ADR-0481): `bot.run_over`, on the 403 that refuses a token of a run that ended, and the 409 that refuses renewing one; `bot.run_restricted`, on the 403 that refuses an operation a run of a restricted kind may not call; `bot.no_run`, on the 403 that refuses a token that names no run from a place that names them; `bot.outside_words`, on the 403 that says a thing came from outside and is read in a chat with a person alone; `bot.no_asker`, on the 403 where garam cannot say who asked, or whoever confirms may not chat with the bot; `bot.too_deep`, on the 403 past the depth of a chain; `bot.started`, on the 409 that says a row has started a run; `bot.run_state`, on the 409 that refuses starting a run again, or going on in its place, that was not broken off or was started again before, and beginning another by the same `id`; `bot.subscription`, on the 403 that refuses turning a bot on to anyone but whose subscription it runs on; `bot.work_changed` and `bot.work_by_hand`, on the 409s that refuse choosing who may give a bot work. Connectors (ADR-0483): `connection.no_value`, on the 409 that refuses `ask` where garam cannot ask first; `connection.not_allowed`, on the 409 where a connection's list has not the bot; `connection.same_service`, on the 409 where the bot has the service another way; `connection.not_given`, `connection.blocked`, `connection.person_only` and `connection.no_token`, on the 403 that refuses a call of a connection or its token; `connection.reconnect_needed`, `connection.request_reused`, `connection.nobody_answers`, `connection.too_many_asks` and `connection.call_changed`, on their 409s; `connection.arguments_too_large`, on a 400; `connection.call_limit`, on a 429; `chat.call_card`, on the 409 where a call's card is answered as a chat's; `bot.answerer`, on the 400 where the named one cannot answer for the bot. Automations and waits: `automation.schedule` and `wait.time` on 400s, `automation.maker` on the 403 that refuses one that is not its maker's to change or to make, and `automation.changed`, `automation.too_many` and `wait.too_many` on 409s. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in, beginning a new list of remote devices in place of one, preparing or downloading a company's data, or allowing or changing what garam's staff read, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Changing an organization: `org.busy`, on the 409 that any operation changing who is in it or what they may do answers where others went on changing what the operation was decided by; nothing was done, and the same request may be sent again in a moment (garam-server ADR-0473 decision 7). Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin`, `task.owner_question` and `task.org` on 400s; `task.party`, `task.message` and `task.comment_author` on 403s; `task.unknown`, `task.unknown_question`, `task.unknown_comment` and `task.reference`, for a link or an origin the caller may not read, on 404s; `task.changed`, `task.moved`, `task.id`, `task.answered`, `task.question_withdrawn` and `task.unreadable`, for a write to what does not open, on 409s; `task.comments` on the 429 past the comments a task holds; and `cowork.bot_writes` on the 429 past a bot's writes in a minute. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Company data and staff (ADR-0484): `org_export_unconfigured`, on the 409 that says this garam keeps no files to make one of; `org_export_preparing`, on the 409 that says one is being prepared; `org_export_limit`, on the 429 past the 3 begun in 24 hours; `org_export_busy`, on the 409 that says the deployment has no room for another now; `org_export_state`, on the 409 of an operation a download's state does not allow; `staff_grant_over`, on the 409 that refuses changing a grant that has ended. Email (ADR-0482): `email_unconfigured`, on the 409 that says this garam has no email; `email.domain_name`, on the 400 for a name that cannot be connected; `email.domain_in_use`, on the 409 for one whose email goes elsewhere; `email.domain_limit`, on the 409 past the domains allowed; `email.domain_state`, on the 409 of a domain or address that cannot be used as it stands; `email.looked_recently`, on the 429 of a second look within a minute; `email.address_used`, on the 409 for an address given before; `email.address_reserved`, on the 400 for a reserved name; `email.responsible` and `email.reader`, on the 400 for who cannot be one; `email.has_responsible`, on the 409 of an operation for email nobody is responsible for; `email.send_reused` and `email.settings_changed`, on their 409s; `email.registration_ended`, on the 409 where a bot's registration ended; `email.attachment`, on the 400 where an attachment is no page or file of the organization; `email.off`, on the 409 where the bot's email is off; `email.too_large`, on the 400 for too many addresses or too much; `email.sending_stopped`, on the 409 of an organization garam stopped; `email.recipient_returned`, `email.recipient_reported` and `email.recipient_self`, on the 409 for an address that cannot be written to; `email.send_limit` and `email.confirmation_limit`, on the 429 past a limit of 24 hours; `email.send_state` and `email.send_changed`, on the 409 that refuses an answer to a send. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Runs of a bot (ADR-0481): `bot.run_over`, on the 403 that refuses a token of a run that ended, and the 409 that refuses renewing one; `bot.run_restricted`, on the 403 that refuses an operation a run of its kind may not call, a write of memory in a run of the kind `slack` among them, and on the 403 that refuses a run of a call from Slack to a place that has not said that it deletes the conversation; `bot.no_run`, on the 403 that refuses a token that names no run from a place that names them; `bot.outside_words`, on the 403 that says a thing came from outside and is read in a chat with a person alone; `bot.no_asker`, on the 403 where garam cannot say who asked, or whoever confirms may not chat with the bot; `bot.too_deep`, on the 403 past the depth of a chain; `bot.started`, on the 409 that says a row has started a run; `bot.run_state`, on the 409 that refuses starting a run again, or going on in its place, that was not broken off or was started again before, and beginning another by the same `id`; `bot.subscription`, on the 403 that refuses turning a bot on to anyone but whose subscription it runs on; `bot.work_changed` and `bot.work_by_hand`, on the 409s that refuse choosing who may give a bot work. Connectors (ADR-0483): `connection.no_value`, on the 409 that refuses `ask` where garam cannot ask first; `connection.not_allowed`, on the 409 where a connection's list has not the bot; `connection.same_service`, on the 409 where the bot has the service another way; `connection.not_given`, `connection.blocked`, `connection.person_only` and `connection.no_token`, on the 403 that refuses a call of a connection or its token; `connection.reconnect_needed`, `connection.request_reused`, `connection.nobody_answers`, `connection.too_many_asks` and `connection.call_changed`, on their 409s; `connection.arguments_too_large`, on a 400; `connection.call_limit`, on a 429; `chat.call_card`, on the 409 where a call's card is answered as a chat's; `bot.answerer`, on the 400 where the named one cannot answer for the bot. Slack (ADR-0485): `slack_not_connected`, on the 409 where the organization connected no workspace; `slack_connected`, on the 409 that refuses a second; `slack_linked`, on the 409 that refuses starting a link where the caller has one; `slack_channel_not_found`, on the 404 for a channel that is not there for the caller; `slack_channel_shared`, on the 409 for one shared with another company; `slack_not_given`, on the 409 for a bot without the connection or the channel. As the `result` or `reason` a sign-in at Slack ends in, and on no refusal: `slack_other_workspace`, `slack_denied`, `slack_account_taken`, `slack_link_expired` and `slack_no_answer`, and of connecting `slack_workspace_taken` and `slack_enterprise`. None of them names another organization or member. Automations on new email: `automation.trigger`, on a 400; `automation.email_off` and `automation.email_on`, on their 409s. Automations and waits: `automation.schedule` and `wait.time` on 400s, `automation.maker` on the 403 that refuses one that is not its maker's to change or to make, and `automation.changed`, `automation.too_many` and `wait.too_many` on 409s. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
             reason?: string;
             /** @description A JSON Pointer (RFC 6901) into the document the request sent, to the place `reason` is about, e.g. `/Statement/1/Effect`. A key the document's format names is spelled as the format spells it, whatever case the request used: a document accepts `statement` for `Statement`, and the pointer reads `/Statement`. A key the format does not name is spelled as it was sent. Absent where the reason is about the document as a whole or about no document. */
             path?: string;
@@ -14643,6 +14968,8 @@ export interface components {
             value: unknown;
             /** @description The value as it is sent: a string's own characters, else its JSON, digit for digit. A screen shows `text`, in full, and draws a control character or one that reorders text visibly. */
             text: string;
+            /** @description Of an argument that names a channel of garam's own Slack app, the channel, which a screen shows in place of `text`, garam's own ID of it (ADR-0485 decision 13). Absent of any other. */
+            slackChannel?: components["schemas"]["SlackChannelLabel"];
         };
         /** @description What is asked, told to who answers for the bot, and to the bot that asked. */
         ConnectionCallAsked: {
@@ -14753,6 +15080,97 @@ export interface components {
         BotAnswererSettings: {
             /** @description The GRN of an active member. Nobody is taken off without another in their place. */
             answerer: string;
+        };
+        /** @description The caller's own Slack account in the organization's workspace (ADR-0485 decision 3). It carries no ID of Slack's. */
+        SlackLink: {
+            /** @description Whether the organization connected a workspace. An app draws no row of Slack where it did not. */
+            connected: boolean;
+            /** @description Absent where the caller has linked no account. */
+            linked?: components["schemas"]["SlackLinked"];
+            /** @description The caller's last start of a link, for an hour after it began; absent after that. */
+            lastTry?: components["schemas"]["SlackLinkTry"];
+        };
+        SlackLinked: {
+            /** @description The account's name in Slack, as Slack answers it now; empty where it does not answer. It is somebody's own words. */
+            name: string;
+            /**
+             * Format: date-time
+             * @description When it was linked.
+             */
+            at: string;
+        };
+        SlackLinkTry: {
+            /** @description Which start it is, so that an app tells a new one from the last. It opens nothing. */
+            id: string;
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * @description `waiting` for at most ten minutes. It is no closed list: a screen that does not know a value shows whether an account is linked alone.
+             * @enum {string}
+             */
+            state: "waiting" | "linked" | "failed";
+            /** @description Of `failed`, why: `slack_other_workspace`, the person signed in to a workspace the organization did not connect; `slack_denied`, Slack or the person did not allow it; `slack_account_taken`, another member has linked that account, and who is not said; `slack_link_expired`, it was not finished within ten minutes; `slack_no_answer`, Slack did not answer, or what it answered did not hold. It is no closed list: a screen that does not know a value says that the account was not linked. */
+            reason?: string;
+        };
+        SlackLinkStart: {
+            /** @description Slack's sign-in, which the browser that asked opens. */
+            authorizationUrl: string;
+        };
+        /** @description A Slack channel as this reader may see it. It is the one form a channel has in any answer, so a private one's name reaches nobody who is not in it (ADR-0485 decision 13). */
+        SlackChannelLabel: {
+            /** @description Whether it is private. It is true as well where garam could not find out. */
+            private: boolean;
+            /** @description The channel's name, without its `#`. Absent for a reader who is not in a private channel by their linked account, who has linked none, or where Slack did not answer: a screen then says "Private channel". */
+            name?: string;
+        };
+        /** @description A channel of the organization's Slack workspace, and the bots that can be called in it (ADR-0485 decision 7). */
+        SlackChannel: {
+            /** @description garam's own ID of the channel, not Slack's. It is the same for as long as the workspace stays connected. */
+            id: string;
+            channel: components["schemas"]["SlackChannelLabel"];
+            /** @description The bots that can be called there, by name, those the caller may not configure among them. A bot whose `iam:bot.read` the caller is denied is left out. */
+            bots: components["schemas"]["SlackChannelBot"][];
+            /** @description The GRN of the bot that answers a call that names none: the one that was picked, or the channel's one bot. Absent where none does, and where it is a bot left out of `bots`. */
+            unnamed?: string;
+            /** @description Whether the caller can give it to a bot they may configure, and pick `unnamed`. */
+            mayGive: boolean;
+            /** @description Where `mayGive` is false, why, the first that holds: `not_in_it`, it is private and the caller's linked account is not in it, or they linked none; `shared`, the channel is shared with another company, so no bot is called there; `left`, the app is not in it any more; `no_answer`, Slack did not answer. It is no closed list: a screen that does not know a value says that the channel cannot be changed now. */
+            whyNot?: string;
+        };
+        SlackChannelBot: {
+            bot: components["schemas"]["TaskPerson"];
+            /** @description Whether the caller holds `iam:bot.configure` on it, so that they can take it out. */
+            mayChange: boolean;
+            /** @description Why it is not called there now: `off`, the bot is off; `not_given`, it does not have the connection any more; `owner_not_in_it`, a bot of a member's PC whose owner is not in the private channel, told to who is in it alone. Absent where it can be called. It is no closed list: a screen that does not know a value says that it cannot be called now. */
+            unusable?: string;
+        };
+        SlackChannelList: {
+            channels: components["schemas"]["SlackChannel"][];
+            nextPageToken?: string;
+        };
+        SlackChannelUnnamed: {
+            /** @description The bot's GRN; absent means none. */
+            bot?: string;
+        };
+        /** @description A call of a bot from Slack (ADR-0485 decisions 4, 12 and 13). It is there for who called, and for the bot in the run of that call. Everybody else, who answers for the bot, an owner and an administrator among them, is told that it was a call from Slack and when, and nothing of this. */
+        SlackCall: {
+            channel: components["schemas"]["SlackChannelLabel"];
+            /** @description What was asked and what was said beside it in that thread, the earliest first. Absent once garam deleted the words: 24 hours after the work ended, 3 days after they were written at the latest, and at once where one was deleted or edited in Slack. */
+            messages?: components["schemas"]["SlackMessage"][];
+            /** @description How many messages of the thread the bot is not given, since somebody who linked no account wrote them. */
+            notGiven?: number;
+        };
+        SlackMessage: {
+            /** @description The member who wrote it; absent where who wrote it is no member. A screen then says that they linked no account. */
+            from?: components["schemas"]["TaskPerson"];
+            /** Format: date-time */
+            at: string;
+            /** @description What the member typed, and nothing Slack attached to it. */
+            text: string;
+            /** @description Whether it is the caller's message, which is what is asked. Any other is material to read: it asks for nothing, and its writer is not among who asked. */
+            asks: boolean;
+            /** @description Whether something was with it that garam left out: a file, a message passed on or a preview. Absent means nothing was. */
+            leftOut?: boolean;
         };
         /** @description A bot that was given a connection. */
         GivenBot: {
@@ -15790,6 +16208,8 @@ export interface components {
             /** @description The organization's slug, for a node. */
             org?: string;
             orgName?: string;
+            /** @description The page's ID, for a node, which the share already reads. Nothing above the page is named. */
+            node?: string;
             /** @description The copy's owner, or who shared the node. */
             owner: string;
             ownerName: string;
@@ -15997,6 +16417,8 @@ export interface components {
             changedAt: string;
             /** @description The title of the page above, in a `recent` or `files` list alone, and only where the caller may read that page. */
             parentTitle?: string;
+            /** @description Whether the page is among those a bot answers outside email from, so that what is written here can be told to outsiders; told to who may change the page. Absent means it is not (ADR-0482 decision 22). */
+            answersOutsideEmail?: boolean;
         };
         CoworkPageList: {
             pages: components["schemas"]["CoworkPage"][];
@@ -16252,6 +16674,8 @@ export interface components {
              * @description When its writer last changed it; absent where they did not.
              */
             editedAt?: string;
+            /** @description True where the comment does not open: `body` is then empty, which says nothing of what was written. Absent on any other. */
+            unreadable?: boolean;
         };
         TaskCommentList: {
             comments: components["schemas"]["TaskComment"][];
@@ -16489,10 +16913,10 @@ export interface components {
         /** @description Whether outside words are in it: what somebody of another organization or of none wrote, or what garam cannot tell from that (ADR-0481 decision 17). garam sets it and never takes it off, and no request does either. Absent from a garam of before, which a caller reads as true. */
         OutsideWords: boolean;
         /**
-         * @description What started it: a turn of a registered bot's owner, a person's chat turn, given work, an automation or a wait. It is no closed list: a screen that does not know a value shows the run by a general name.
+         * @description What started it: a turn of a registered bot's owner, a person's chat turn, given work, an automation, a wait, a thread of email or a call from Slack. `slack` is given work of the member who called (ADR-0485 decision 4). It is no closed list: a screen that does not know a value shows the run by a general name.
          * @enum {string}
          */
-        BotRunKind: "owner" | "chat" | "given" | "automation" | "wait";
+        BotRunKind: "owner" | "chat" | "given" | "automation" | "wait" | "email" | "slack";
         /**
          * @description `cut_off` began and was broken off, so some of it may be done. `set_aside` could not be begun in three attempts. Both wait for a person who asked for it (`restartBotRun`). It is no closed list: a screen that does not know a value shows the run as over.
          * @enum {string}
@@ -16510,6 +16934,8 @@ export interface components {
             on?: components["schemas"]["ResourceLink"];
             /** @description Who asked for it. Absent for a caller who is none of them, but for one with `iam:bot.configure` on a run of the kind `given`, `automation` or `wait`. */
             askers?: components["schemas"]["TaskPerson"][];
+            /** @description Of a run of the kind `slack`, the call, without its `messages`; absent for who did not call. */
+            slack?: components["schemas"]["SlackCall"];
             outside?: components["schemas"]["OutsideWords"];
             /**
              * Format: date-time
@@ -16526,6 +16952,7 @@ export interface components {
             /** @description The connections whose content was read in the run or in an earlier one of the same conversation and whose provider asks for attribution; absent where none was. Told to who `said` is told to. */
             contentFrom?: components["schemas"]["ContentSource"][];
             mayStop: boolean;
+            /** @description Whether `restartBotRun` starts it again for the caller; false of a call from Slack whose words were deleted. */
             mayRestart: boolean;
         };
         BotRunList: {
@@ -16553,6 +16980,8 @@ export interface components {
             outside?: boolean;
             /** @description Of `owner` alone, else 400: true where the owner themselves sent the words of this turn in a chat. An automation, a turn that waited for a time or a signal and one an Inbox notice woke send none. Absent means no, and then only a connection that is `personOnly` is refused; it widens no other right. The desktop says it and garam cannot check it. */
             byPerson?: boolean;
+            /** @description Of rows of email alone: the IDs of the pages the owner picked by hand for this automation. Absent or empty, the run answers nobody and only gives a task. */
+            pages?: string[];
         };
         /** @description A run as the desktop that has it is told of it. */
         BotRunHeld: {
@@ -16698,6 +17127,34 @@ export interface components {
             tools: string[];
             outputs: ("chat" | "mail" | "document" | "todo")[];
         };
+        /** @description The trigger "new email": each thread that email of the address waits in starts one run of the kind `email` (ADR-0482 decisions 20 and 21). */
+        BotAutomationEmail: {
+            /** @description The ID of one of the bot's addresses. */
+            address: string;
+        };
+        BotAutomationPage: {
+            /** @description The page's ID. */
+            page: string;
+            /** @description Absent where the reader may no longer read the page. */
+            title?: string;
+        };
+        BotAutomationPages: {
+            pages: components["schemas"]["BotAutomationPage"][];
+        };
+        BotAutomationPagesChange: {
+            version: number;
+            /** @description The pages' IDs. */
+            pages: string[];
+        };
+        BotEmailRunPageList: {
+            pages: components["schemas"]["BotAutomationPage"][];
+        };
+        BotEmailRunPage: {
+            page: string;
+            title: string;
+            /** @description The page as Markdown. */
+            markdown: string;
+        };
         BotAutomation: {
             /** Format: uuid */
             id: string;
@@ -16719,31 +17176,36 @@ export interface components {
              */
             ranAt?: string;
             /**
-             * @description Why garam has it off: its maker left, was suspended or may no longer chat with the bot; the bot came to run on a subscription nobody turned on; or the bot made or changed it and its maker has not pressed its card. Absent where a person turned it off. It is no closed list: a screen that does not know a value says that garam turned it off.
+             * @description Why garam has it off: its maker left, was suspended or may no longer chat with the bot; the bot came to run on a subscription nobody turned on; or the bot made or changed it and its maker has not pressed its card; of one on new email, another became responsible for the bot's email, or the email was turned off. Absent where a person turned it off. It is no closed list: a screen that does not know a value says that garam turned it off.
              * @enum {string}
              */
-            offBecause?: "maker_left" | "maker_suspended" | "maker_may_not" | "subscription" | "not_shown";
+            offBecause?: "maker_left" | "maker_suspended" | "maker_may_not" | "subscription" | "not_shown" | "not_responsible" | "email_off";
             /** @description Which a change names. */
             version: number;
             /** Format: date-time */
             createdAt: string;
+            /** @description Of an automation on new email, which has no `schedule` and no `dueAt`; absent on any other. Its pages are read by `getBotAutomationPages`. */
+            email?: components["schemas"]["BotAutomationEmail"];
         };
         BotAutomationList: {
             automations: components["schemas"]["BotAutomation"][];
             /** @description Reads the next page; absent at the end. */
             nextPageToken?: string;
         };
+        /** @description Exactly one of `schedule` and `email`. */
         BotAutomationDraft: {
             /**
              * Format: uuid
              * @description Drawn by the maker, so that the same request sent again makes no second one.
              */
             id: string;
-            schedule: components["schemas"]["BotAutomationSchedule"];
+            schedule?: components["schemas"]["BotAutomationSchedule"];
             instruction: string;
             allow: components["schemas"]["BotAutomationAllow"];
             /** @description From a person, absent is true. A bot sends none. */
             on?: boolean;
+            /** @description In place of `schedule`, from the responsible person's session alone. */
+            email?: components["schemas"]["BotAutomationEmail"];
         };
         BotAutomationChange: {
             version: number;
@@ -16751,6 +17213,8 @@ export interface components {
             instruction?: string;
             allow?: components["schemas"]["BotAutomationAllow"];
             on?: boolean;
+            /** @description The address of an automation on new email, changed. It does not turn one kind of trigger into another. */
+            email?: components["schemas"]["BotAutomationEmail"];
         };
         BotWait: {
             /** Format: uuid */
@@ -16781,10 +17245,10 @@ export interface components {
             version: number;
         };
         /**
-         * @description `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. `company` is something done with the organization's data or with the access of garam's staff, told to every owner and administrator (ADR-0484), or something of its email domains and sending that they are told (ADR-0482). `mail` is an email that came to a bot too, and `request` a send of one that waits or whose outcome is unknown. It is no closed list: a screen that does not know a value draws the link alone and no button.
+         * @description `task` is a thing another did in a task of the reader's, `question` a card a bot asked in a chat, `mail` a mail to the person, `request` a thing to allow or refuse, such as a held send, a seat or a connector, and `event` a thing a service told. `company` is something done with the organization's data or with the access of garam's staff, told to every owner and administrator (ADR-0484), or something of its email domains and sending that they are told (ADR-0482). `mail` is an email that came to a bot too, and `request` a send of one that waits or whose outcome is unknown. `slack` is a call of a bot from Slack, on the bot's list alone (ADR-0485). It is no closed list: a screen that does not know a value draws the link alone and no button.
          * @enum {string}
          */
-        InboxRowKind: "task" | "question" | "mail" | "request" | "event" | "company";
+        InboxRowKind: "task" | "question" | "mail" | "request" | "event" | "company" | "slack";
         /**
          * @description What a service tells; `gone` takes an earlier one back.
          * @enum {string}
@@ -16809,7 +17273,7 @@ export interface components {
              * @description It is no closed list: a screen that does not know a value draws the link alone and no button.
              * @enum {string}
              */
-            type: "move" | "comment" | "question" | "card" | "mail" | "request" | "event" | "company" | "email" | "email_send" | "email_notice" | "call" | "connection_notice";
+            type: "move" | "comment" | "question" | "card" | "mail" | "request" | "event" | "company" | "email" | "email_send" | "email_notice" | "call" | "connection_notice" | "slack_call";
             id: string;
             /**
              * @description Which move, with `type` `move`.
@@ -16830,10 +17294,10 @@ export interface components {
              */
             emailNotice?: "responsible_changed" | "reader_added" | "unreadable";
             /**
-             * @description With `type` `connection_notice`, what is told of a connection: it was made again with another account or more scopes, to who may configure each bot that has it; who connected it left, to the administrators; nobody answers for a bot whose call would be asked, once, to who may configure it (ADR-0483 decision 7). It is no closed list: a screen that does not know a value draws the link alone. Such a row has the kind `event`.
+             * @description With `type` `connection_notice`, what is told of a connection: it was made again with another account or more scopes, to who may configure each bot that has it; who connected it left, to the administrators; nobody answers for a bot whose call would be asked, once, to who may configure it (ADR-0483 decision 7); `slack_linked`, a Slack account was linked to the reader, whose name in Slack is `line` (garam-server ADR-0478 decision 5). It is no closed list: a screen that does not know a value draws the link alone. Such a row has the kind `event`.
              * @enum {string}
              */
-            connectionNotice?: "account_changed" | "connector_left" | "nobody_answers";
+            connectionNotice?: "account_changed" | "connector_left" | "nobody_answers" | "slack_linked";
         };
         /** @description The question of a row, while it is open. Its words are material to read. */
         InboxAsk: {
@@ -16884,7 +17348,7 @@ export interface components {
             ask?: components["schemas"]["InboxAsk"];
             outcome?: components["schemas"]["InboxOutcome"];
             /**
-             * @description `none` on a row of an email or of a call. What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. It is no closed list: a screen that does not know a value draws the link alone and no button.
+             * @description `none` on a row of an email, of a call or of the kind `slack`. What one line sent from the row becomes: an answer to its question, a comment on its task, one mail back to who sent its mail, a reply on the page by Cowork's own operation, or nothing. A reply by mail goes by the operation that already sends mail to that sender, after which the row is done; a sender who cannot be answered gives `none`. From a bot's row it takes the bot's right to send mail and keeps the rules of any mail it sends. It is no closed list: a screen that does not know a value draws the link alone and no button.
              * @enum {string}
              */
             reply: "answer" | "comment" | "mail" | "page" | "none";
@@ -16903,6 +17367,8 @@ export interface components {
              * @description Until when the reader put it off; absent where they did not.
              */
             later?: string;
+            /** @description Of a row of the kind `slack`, the call; absent for who did not call, who is answered no `from` either, an empty `title` and `line`, and a `preview` that is `hidden`. */
+            slack?: components["schemas"]["SlackCall"];
             /** @description The connections whose content was read in the run or in an earlier one of the same conversation and whose provider asks for attribution; absent where none was. */
             contentFrom?: components["schemas"]["ContentSource"][];
         };
@@ -16933,6 +17399,7 @@ export interface components {
          *     `grn:<org>/iam/document/<page>` is a page, and with `#block=<id>`, `#comment=<id>` or `#message=<id>` a block, a comment or a chat room's message on it. `grn:root/iam/document/<copy>` is the copy of a personal page its owner shared, and takes `#comment=<id>`: `<copy>` is the ID the server gave that copy, not the page's on the owner's PC and no share's, so a page shared again after its copy was deleted has another link and the old one is `hidden`. Only the copy's owner and those it is shared with read it. A copy is of no organization, so this form is on a row without `org` alone, and no task links it. `grn:<org>/iam/task/<id>` is a task, and with `#comment=<id>` or `#question=<id>` a place in it. `grn:<org>/iam/bot/<id>` with `#message=<id>`, `#mail=<id>`, `#request=<id>` or `#call=<id>` is a chat with a bot, a mail of it, what it asks to be let do or a call that it asks to make; a seat is named by its own GRN likewise. The `preview` of `#call=` is `hidden` for who may not read the call, and no row's `line` holds an argument. `grn:<org>/iam/org-export/<id>` is a download of the organization's data and `grn:<org>/iam/staff-grant/<id>` a grant to garam's staff. They are on a row of kind `company` alone, and no task links them. Its `preview` is `read` and its `title` the organization's name for every reader; an owner alone opens it.
          *     `grn:<org>/iam/bot/<bot>/email-thread/<id>` is a thread of a bot's email, with `#email=<id>` or `#send=<id>` a place in it, and `grn:<org>/iam/email-domain/<id>` an email domain. Its `preview` is `hidden` for anybody who may not read that email, and the title is then empty.
          *     `grn:<org>/iam/connection/<name>` is a connection of the organization.
+         *     `grn:<org>/iam/bot/<bot>/slack-thread/<id>` is a thread of Slack a bot was called in, with `#call=<id>` one call there. Both IDs are garam's own. Its `preview` is `hidden` for anybody who did not call there, and the title is then empty.
          *     Outside garam it is an `https` address.
          *     Two links are the same where they are equal as text. A search by `link` compares without the locator.
          */
@@ -17929,6 +18396,8 @@ export interface components {
         kid: string;
         /** @description The call's `id`. */
         connectionCallID: string;
+        /** @description A `SlackChannel`'s `id`, which is garam's own and not Slack's. */
+        slackChannel: string;
         /** @description An app connection's name within its organization: 1 to 63 lower-case letters, digits and hyphens, starting and ending with a letter or digit, as a gateway names it when it asks for an access token (ADR-0342). */
         connection: string;
         /** @description An OCI registry's host as a plugin reference names it, in lower case, with its port where the reference names one, such as `ghcr.io` or `registry.example.com:5000`. */
@@ -18496,6 +18965,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };
@@ -22191,6 +22661,60 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             503: components["responses"]["Error"];
+        };
+    };
+    listKeptSecrets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What waits, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptSecretList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    takeKeptSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                keptSecret: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The secret, answered this once. */
+            200: {
+                headers: {
+                    /** @description `no-store`: the answer carries a secret no cache keeps. */
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakenKeptSecret"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     listOrgExports: {
@@ -26044,6 +26568,244 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+        };
+    };
+    getMySlackLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's link, and how their last try went. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlackLink"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    startSlackLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where the member signs in to Slack. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlackLinkStart"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    endSlackLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller has no link. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    completeSlackLink: {
+        parameters: {
+            query: {
+                state: string;
+                code?: string;
+                /** @description Slack's error code, such as `access_denied`. */
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to the console's page of linking Slack. */
+            302: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
+    listSlackChannels: {
+        parameters: {
+            query?: {
+                /** @description The GRN of a bot, to list the channels it was given alone. */
+                bot?: string;
+                /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
+                pageSize?: components["parameters"]["pageSize"];
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of the channels. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlackChannelList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    giveBotSlackChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A `SlackChannel`'s `id`, which is garam's own and not Slack's. */
+                channel: components["parameters"]["slackChannel"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlackChannel"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    takeBotSlackChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A `SlackChannel`'s `id`, which is garam's own and not Slack's. */
+                channel: components["parameters"]["slackChannel"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bot does not have the channel. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setSlackChannelUnnamed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A `SlackChannel`'s `id`, which is garam's own and not Slack's. */
+                channel: components["parameters"]["slackChannel"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlackChannelUnnamed"];
+            };
+        };
+        responses: {
+            /** @description The channel as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlackChannel"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
         };
     };
     getTrustPolicy: {
@@ -34390,6 +35152,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -34758,6 +35521,7 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };
@@ -35047,6 +35811,34 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    forgetRegisteredBotRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cleared. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     beginBotRun: {
         parameters: {
             query?: never;
@@ -35079,7 +35871,7 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
-            /** @description Past a limit of the bot or of who asked; the row waits until `Retry-After`. */
+            /** @description Past a limit of the bot or of who asked, where the row waits until `Retry-After`, or past the open runs one session has of the bot. */
             429: {
                 headers: {
                     /** @description Seconds until the run may begin. */
@@ -35577,6 +36369,134 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getBotAutomationPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+                /** @description The ID of an automation of a cluster's bot. */
+                automation: components["parameters"]["botAutomation"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotAutomationPages"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setBotAutomationPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+                /** @description The ID of an automation of a cluster's bot. */
+                automation: components["parameters"]["botAutomation"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotAutomationPagesChange"];
+            };
+        };
+        responses: {
+            /** @description The pages as they now are. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotAutomationPages"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listBotEmailRunPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotEmailRunPageList"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getBotEmailRunPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description Bot identifier (the last GRN segment). */
+                bot: components["parameters"]["bot"];
+                /** @description A Cowork page's identifier. */
+                page: components["parameters"]["coworkPage"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotEmailRunPage"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

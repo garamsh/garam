@@ -125,6 +125,12 @@ final class WorkLine extends ChatEntry {
   final DateTime? endedAt;
 }
 
+/// A send asked under the words above it waits to be allowed. It says
+/// nothing of the send: not whom it is to or what it says.
+final class SendLine extends ChatEntry {
+  const SendLine(super.id);
+}
+
 enum WorkState {
   waiting,
   running,

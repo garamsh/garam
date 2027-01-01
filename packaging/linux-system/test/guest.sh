@@ -36,10 +36,13 @@ systemd-tmpfiles --create /usr/lib/tmpfiles.d/garam-linux.conf || fail 'no folde
 tell &
 
 systemctl --no-block start multi-user.target
+# An emulated machine takes many times as long as one on KVM.
+limit=90
+test ! -e $test_disk/boot-only || limit=600
 tries=0
 until curl -s -o /dev/null --max-time 2 --unix-socket /run/user/$uid/garam-bot/api.sock http://garam/; do
 	tries=$((tries + 1))
-	if [ "$tries" -ge 90 ]; then
+	if [ "$tries" -ge "$limit" ]; then
 		as_garam systemctl --user status --no-pager garam-bot-daemon.service
 		journalctl -b --no-pager -n 40 _SYSTEMD_USER_UNIT=garam-bot-daemon.service
 		fail 'the daemon does not answer'
@@ -57,6 +60,22 @@ for folder in /home/garam /home/garam/.local/state/garam-bot/logins; do
 done
 test "$(findmnt -n -o SOURCE /home/garam)" != "$(findmnt -n -o SOURCE /home/garam/.local/state/garam-bot/logins)" ||
 	fail 'the work and the logins are one disk'
+
+# The logins are encrypted on their disk, and nothing takes a key any more.
+logins=/home/garam/.local/state/garam-bot/logins
+test "$(findmnt -n -o SOURCE $logins)" = /dev/mapper/garam-logins || fail 'the logins are not on the opened disk'
+test "$(blkid -p -o value -s TYPE /dev/disk/by-id/virtio-garam-logins)" = crypto_LUKS || fail 'the disk of the logins is not encrypted'
+ss --vsock --listening --numeric | grep ':478 ' && fail 'port 478 is open'
+# The second start on the same disk is for this alone.
+case " $(cat /proc/cmdline) " in
+*' garam.test=again '*)
+	test "$(cat $logins/first)" = kept || fail 'the logins of the first start are gone'
+	say 'the logins of the first start are there'
+	say PASS
+	exit 0
+	;;
+esac
+echo kept >$logins/first
 
 # The bridge's port is the system manager's, and the account that runs the bots cannot open it.
 systemctl is-active --quiet garam-linux-bridge.socket || fail 'the bridge has no socket'
@@ -79,7 +98,49 @@ for unit in garam-bot-daemon.service garam-bot-runner@test.service; do
 		case " $told " in *" $variable "*) ;; *) fail "$unit lacks $variable" ;; esac
 	done
 done
+# The user manager lets a unit of its own end in the time that unit has, and is not ended before it.
+manager=$(systemctl show -p TimeoutStopUSec --value user@1000.service)
+for unit in garam-bot-daemon.service garam-bot-runner@test.service; do
+	limit=$(as_garam systemctl --user show -p TimeoutStopUSec --value "$unit")
+	test "$(systemd-analyze timespan "$manager" | sed -n 's/.*μs: //p')" -gt "$(systemd-analyze timespan "$limit" | sed -n 's/.*μs: //p')" ||
+		fail "$unit may take $limit to stop, and its manager $manager: $(systemctl show -p DropInPaths --value user@1000.service)"
+done
 say 'the bridge and the units are as the system says'
+# What follows is timed, and tries the daemon's sandbox, which is not of the architecture: the system
+# booted on KVM holds it to that.
+if [ -e $test_disk/boot-only ]; then
+	say PASS
+	exit 0
+fi
+
+# A clock that stood still, as while the PC slept, is set to the machine's own, which goes on.
+# What sets it may do nothing else, and goes on however often it failed.
+clock() { systemctl show -p MainPID --value garam-clock.service; }
+# within <tries> <condition> <what>: waits a tenth of a second for each try.
+within() {
+	tries=0
+	until eval "$2"; do
+		tries=$((tries + 1))
+		test "$tries" -lt "$1" || fail "$3"
+		sleep 0.1
+	done
+}
+for _ in 1 2 3 4 5 6; do
+	pid=$(clock)
+	test "$pid" != 0 && kill "$pid" || fail 'the clock is not kept'
+	within 50 'test "$(clock)" != 0 && test "$(clock)" != "$pid"' 'the clock is kept no more after its keeper failed'
+done
+within 50 'test "$(cat "/proc/$(clock)/comm")" = clock.sh' 'the keeper of the clock does not run'
+status=/proc/$(clock)/status
+test "$(awk '$1 ~ /^Cap(Inh|Prm|Eff|Bnd|Amb):/ { print $2 }' "$status" | sort -u)" = 0000000002000000 ||
+	fail 'the keeper of the clock may do more than set it'
+test "$(awk '$1 == "Uid:" { print $2 }' "$status")" -ge 61184 || fail 'the keeper of the clock has an account of the system'
+for ago in '1 hour ago' '1 hour'; do
+	date -s "$ago" >/dev/null
+	within 100 'apart=$(($(cat /sys/class/rtc/rtc0/since_epoch) - $(date +%s))) && test "$apart" -le 2 && test "$apart" -ge -2' \
+		"the clock is set to $ago and is not set back"
+done
+say 'the clock follows the PC'
 
 # Names are asked of the servers the network tells, by the file and not through resolved: a lost
 # question is asked again in a second, and a server that changed is followed.
@@ -127,19 +188,16 @@ say 'names are asked again in a second, and of the server in use'
 
 # Told in full, and counted: a run in which every test skipped would otherwise read as one that passed.
 report=/tmp/garam-tests
-# This one asks whether a run is over the moment its processes are gone, before the provider may have
-# seen its runner end, and loses that race in a virtual machine.
-early=TestIsolate_EndsARunWithNoSandboxWhateverItsRecordHolds
 # The tests start units of their own, which get the manager's PATH: theirs is to find the copy of
 # bubblewrap that AppArmor lets make a user namespace, as the daemon's flag does.
 as_garam systemctl --user set-environment PATH=/usr/lib/garam:/usr/bin:/bin || fail 'the manager takes no PATH'
 as_garam systemd-run --user --pipe --quiet -p Delegate=yes -p "WorkingDirectory=$test_disk/pkg/hostworkspace" \
 	env PATH=/usr/lib/garam:/usr/bin:/bin GARAM_BOT_REQUIRE_USERNS=1 GARAM_BOT_REQUIRE_CGROUPS=1 \
 	"HOSTWORKSPACE_TEST_IMAGE=$test_disk/image" \
-	"$test_disk/hostworkspace.test" -test.skip="Browser|TestEngines|$early" -test.timeout=15m -test.v >$report 2>&1
+	"$test_disk/hostworkspace.test" -test.skip='Browser|TestEngines' -test.timeout=15m -test.v >$report 2>&1
 code=$?
 passed=$(grep -c -E '^ *--- PASS:' $report)
-say "tests of the host sandbox: $passed passed, $(grep -c -E '^ *--- FAIL:' $report) failed, $(grep -c -E '^ *--- SKIP:' $report) skipped, without the browser's, the engines' and $early"
+say "tests of the host sandbox: $passed passed, $(grep -c -E '^ *--- FAIL:' $report) failed, $(grep -c -E '^ *--- SKIP:' $report) skipped, without the browser's and the engines'"
 grep -E '^ *--- SKIP:' $report
 if [ "$code" != 0 ] || [ "$passed" = 0 ]; then
 	cat $report

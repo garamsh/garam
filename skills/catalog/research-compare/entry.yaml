@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "경쟁 제품 견주기"
+  en: "Compare products"
+summary:
+  ko: "값과 기능을 표로 만듭니다"
+  en: "Lists prices and features in a table"
+categories: [research]
+author: garam
+repository: https://github.com/garamsh/garam
+path: skills/roles/research-compare
+commit: 052e1a8968e2bfb1515ced6af45b1d9c569ff281
+license: MIT
+left: 0

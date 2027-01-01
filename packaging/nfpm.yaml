@@ -210,7 +210,7 @@ scripts:
 # the app links. Recommends: bubblewrap, which runs every bot's
 # workspace in the host sandbox (ADR-0220), the engine a bot whose
 # class is `container` runs in, and pkexec, through which a desktop
-# sets developer mode and moves an earlier release's system service
+# turns a bot's isolation off and moves an earlier release's system service
 # (ADR 0100), as garam-bot-daemon recommends them, and the app installs
 # a package (ADR-0395); desktop-file-utils on
 # the .deb and .rpm, which records the garam:// addresses the desktop
@@ -285,7 +285,7 @@ overrides:
     recommends:
       - "bubblewrap: run a bot's workspace in the host sandbox"
       - "docker: run a bot's workspace in a container"
-      - "polkit: let a desktop set developer mode, move an earlier system service, or install a new garam, through pkexec"
+      - "polkit: let a desktop turn a bot's isolation off, move an earlier system service, or install a new garam, through pkexec"
       - "noto-fonts-cjk: draw Chinese, Japanese and Korean in a PDF that lacks their fonts"
       - "gst-plugins-good: play the video of a Cowork file"
       - "gst-libav: play the video of a Cowork file"

@@ -17,4 +17,11 @@ for deb in "$root"/var/cache/apt/archives/*.deb "$work"/kernel/*.deb; do
 	version=$(dpkg-deb -f "$deb" Version)
 	sum=$(sha256sum "$deb" | cut -d ' ' -f 1)
 	echo "$name $version $sum"
+	# "Source: name (version)" where either differs from the package's own, and what was linked into it.
+	source=$(dpkg-deb -f "$deb" Source)
+	of=$(echo "${source:-$name}" | cut -d ' ' -f 1)
+	at=$(echo "$source" | sed -n 's/.*(\(.*\)).*/\1/p')
+	built=$(dpkg-deb -f "$deb" Built-Using)
+	echo "$name $version $of ${at:-$version}${built:+ built-using: $built}" >>"$work/sources.unsorted"
 done | LC_ALL=C sort >"$work/lock"
+LC_ALL=C sort "$work/sources.unsorted" >"$work/sources"

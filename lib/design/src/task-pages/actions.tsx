@@ -1,5 +1,5 @@
 import { EllipsisIcon } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   AlertDialog,
@@ -46,6 +46,9 @@ export function TaskMenu({
 }) {
   const { t } = useEnv();
   const [asking, setAsking] = useState(false);
+  // The boxes open once the menu is gone: opened as the item is picked,
+  // which takes the item away, WebKit leaves the menu standing.
+  const rewrite = useRef(false);
   const moves = MOVES.filter(
     (kind) => task.moves.includes(kind) && !without.includes(kind),
   );
@@ -64,9 +67,17 @@ export function TaskMenu({
             <EllipsisIcon aria-hidden />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent
+          align="end"
+          onCloseAutoFocus={(event) => {
+            if (!rewrite.current) return;
+            rewrite.current = false;
+            event.preventDefault();
+            edit?.();
+          }}
+        >
           {edit && (
-            <DropdownMenuItem onSelect={edit}>
+            <DropdownMenuItem onSelect={() => (rewrite.current = true)}>
               {t("taskPages.edit")}
             </DropdownMenuItem>
           )}

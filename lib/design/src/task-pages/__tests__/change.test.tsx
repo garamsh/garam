@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -76,6 +76,9 @@ describe("rewriting a task", () => {
   const open = async () => {
     await press("taskPages.more");
     await pick("taskPages.edit");
+    // The menu is gone, and the keys are the box's.
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(box("taskPages.draft.title")).toHaveFocus();
   };
 
   it("sends what changed alone, over the task as it was read", async () => {

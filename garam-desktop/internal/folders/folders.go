@@ -66,6 +66,10 @@ func (l Linux) LoginOff() string { return filepath.Join(l.Disks, "login.off") }
 // It is there until the removal ended.
 func (l Linux) Removing() string { return filepath.Join(l.Disks, "removing") }
 
+// Full is the file that says that the Linux is off while the PC's disk is
+// almost full. The holder keeps it.
+func (l Linux) Full() string { return filepath.Join(l.Disks, "full") }
+
 // GaramsLinux is where garam's Linux lies.
 func GaramsLinux(env Env) (Linux, error) { return garamsLinux(runtime.GOOS, env) }
 

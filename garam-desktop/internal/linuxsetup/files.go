@@ -86,6 +86,12 @@ func (f Files) removing() bool {
 	return !errors.Is(err, fs.ErrNotExist)
 }
 
+// full says whether the holder ended the Linux for want of room.
+func (f Files) full() bool {
+	_, err := os.Lstat(folders.Linux{Disks: f.Disks}.Full())
+	return err == nil
+}
+
 // markRemoving keeps that a removal began.
 func (f Files) markRemoving() error {
 	if err := os.MkdirAll(f.Disks, 0o700); err != nil {
@@ -148,7 +154,7 @@ func (f Files) remove() error {
 	if err != nil {
 		return err
 	}
-	for _, path := range append(left, at.LoginOff()) {
+	for _, path := range append(left, at.LoginOff(), at.Full()) {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}

@@ -20,6 +20,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/bridge"
 	"github.com/garamsh/garam/garam-desktop/internal/folders"
 	"github.com/garamsh/garam/garam-desktop/internal/holder"
+	"github.com/garamsh/garam/garam-desktop/internal/linuxsetup"
 	"github.com/garamsh/garam/garam-desktop/internal/thispc"
 	"github.com/garamsh/garam/garam-desktop/internal/update"
 )
@@ -81,11 +82,15 @@ func run() (told bool, err error) {
 	if err != nil {
 		return false, err
 	}
+	free := func() (int64, error) { return linuxsetup.FreeAt(at.Disks) }
 	program := &holder.Program{
 		Holder: &holder.Holder{
 			Folder: bridge.Folder(at.Bridge),
 			Work:   filepath.Join(at.Disks, "work.img"),
-			Told:   bridge.Told{Addresses: thispc.Addresses, Memory: thispc.Memory},
+			Told: bridge.Told{Addresses: thispc.Addresses, Memory: thispc.Memory, Disk: func(context.Context) (bridge.Disk, error) {
+				n, err := free()
+				return bridge.Disk{Free: uint64(max(n, 0))}, err //nolint:gosec // not negative
+			}},
 			Sleeps: holder.Sleeps,
 			Log:    log,
 		},
@@ -99,9 +104,11 @@ func run() (told bool, err error) {
 			}
 			return m, nil
 		},
-		Spec:  holder.Spec{Memory: holder.MemoryOf(memory.Total), CPUs: runtime.NumCPU(), Console: console},
-		Said:  console.Last,
-		Began: func() error { return holder.Unsay(at.Why()) },
+		Spec:     holder.Spec{Memory: holder.MemoryOf(memory.Total), CPUs: runtime.NumCPU(), Console: console},
+		Said:     console.Last,
+		Began:    func() error { return holder.Unsay(at.Why()) },
+		Room:     free,
+		FullMark: at.Full(),
 	}
 	err = program.Run(ctx)
 	if err != nil {

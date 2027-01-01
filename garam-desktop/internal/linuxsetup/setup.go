@@ -29,6 +29,9 @@ const (
 	Starting    State = "starting"
 	Ready       State = "ready"
 	Failed      State = "failed"
+	// Full is a Linux that is off while the PC's disk is almost full. It
+	// starts by itself once there is room.
+	Full State = "full"
 	// Removing is a removal of all of it that has not ended. Nothing is set
 	// up until RemoveAll ended.
 	Removing State = "removing"
@@ -71,8 +74,12 @@ type Status struct {
 	// while the list of the system did not come.
 	Download int64 `json:"download"`
 	Need     int64 `json:"need"`
-	// More is the room that is to be made where a set-up failed for Space.
+	// More is the room that is to be made where a set-up failed for Space,
+	// and to be out of Full or Low.
 	More int64 `json:"more"`
+	// Low says that the PC's disk has less free than is kept for the bots,
+	// so that none starts a command.
+	Low bool `json:"low"`
 	// Stuck says of Removing that it ended with something left, and Left
 	// names the bots that are. It goes on when RemoveAll is asked again.
 	Stuck bool     `json:"stuck"`
@@ -315,10 +322,6 @@ func (s *Setup) SetLogin(on bool) error {
 	return s.Login.Item.Register()
 }
 
-// keptFree is the room the PC is to keep free while bots work (ADR-0477
-// decision 35).
-const keptFree = 10 << 30
-
 // needs is the bytes that are still to come of the system that was listed,
 // and the room to have free for them: twice them, as bringing it asks,
 // and what is kept free.
@@ -328,7 +331,7 @@ func (s *Setup) needs() (download, need int64, err error) {
 		return 0, 0, err
 	}
 	download = max(total-got, 0)
-	return download, 2*download + keptFree, nil
+	return download, 2*download + holder.KeptFree, nil
 }
 
 var errRoom = fmt.Errorf("%w for garam's Linux", update.ErrSpace)
@@ -457,10 +460,20 @@ func (s *Setup) Status(ctx context.Context) Status {
 		// The one before is waited for.
 		return Status{State: Starting}
 	case s.Holding.There():
-		if s.Holding.Answers(ctx) {
-			return Status{State: Ready}
+		// Free is read for what is to be made, and a room that cannot be
+		// read says nothing.
+		more := int64(0)
+		if free, err := s.Free(); err == nil {
+			more = max(holder.KeptFree-free, 0)
 		}
-		return Status{State: Starting}
+		if s.Files.full() {
+			return Status{State: Full, More: more}
+		}
+		status := Status{State: Starting, More: more, Low: more > 0}
+		if s.Holding.Answers(ctx) {
+			status.State = Ready
+		}
+		return status
 	case working:
 		return Status{State: Starting}
 	case reason != "":

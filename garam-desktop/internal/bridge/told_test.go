@@ -82,6 +82,7 @@ func TestTell_TellsAtOnceAndOnAChange(t *testing.T) {
 			Memory: func(context.Context) (bridge.Memory, error) {
 				return bridge.Memory{Total: 8 << 30, Available: 3 << 30}, nil
 			},
+			Disk: func(context.Context) (bridge.Disk, error) { return bridge.Disk{Free: 7 << 30}, nil },
 		})
 	}()
 	at := filepath.Join(dir, bridge.PCAddresses)
@@ -104,6 +105,12 @@ func TestTell_TellsAtOnceAndOnAChange(t *testing.T) {
 	memory, left := readTold(t, filepath.Join(dir, bridge.PCMemory))
 	assert.Equal(t, []uint64{8 << 30, 3 << 30}, []uint64{memory.Total, memory.Available})
 	assert.InDelta(t, 30, left.Seconds(), 6)
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		raw, err := os.ReadFile(filepath.Join(dir, bridge.PCDisk)) //nolint:gosec // a test's own
+		if assert.NoError(c, err) {
+			assert.Contains(c, string(raw), `"free":7516192768`)
+		}
+	}, 5*time.Second, 10*time.Millisecond)
 
 	mu.Lock()
 	has = []string{"198.51.100.9/24"}
@@ -208,6 +215,7 @@ func TestFiles_TakesNothingElseOfThePC(t *testing.T) {
 	for name, all := range map[string][]string{
 		bridge.PCAddresses: {``, `[]`, `{}`, `null`, `{"networks":null}`, `{"networks":[],"until":9e9}`, `{"networks":[]}{}`, `{"total":2,"available":1}`},
 		bridge.PCMemory:    {``, `{}`, `{"total":0,"available":0}`, `{"total":1,"available":2}`, `{"total":-1,"available":0}`, `{"total":2,"available":1,"wall":1}`},
+		bridge.PCDisk:      {``, `{}`, `{"free":-1}`, `{"free":null}`, `{"free":1,"until":9e9}`},
 	} {
 		for _, content := range all {
 			require.Error(t, b.Put(t.Context(), name, says(content, 0)), content)

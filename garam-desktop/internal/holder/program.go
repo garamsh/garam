@@ -59,15 +59,21 @@ type Program struct {
 	Said func() string
 	// Began is called once this is the one holder, where it is set.
 	Began func() error
+	// Room is the bytes that are free where the disks are. nil watches
+	// none, and FullMark is then not used.
+	Room func() (int64, error)
+	// FullMark is the file that says that the Linux is off for want of room.
+	FullMark string
 
 	// They are those above where they are not set.
-	answerWithin, startAgain time.Duration
+	answerWithin, startAgain, lookRoom time.Duration
 }
 
 // Run makes the disks where there are none and holds the newest system
 // until ctx ends. One that does not start, or whose daemon does not
 // answer, gives way to the one before, while that is kept (ADR-0477
-// decision 10). It is bridge.ErrRuns where another holds the Linux.
+// decision 10). While the PC's disk is almost full it ends the Linux and
+// waits for room. It is bridge.ErrRuns where another holds the Linux.
 func (p *Program) Run(ctx context.Context) (err error) {
 	release, err := p.Holder.Folder.Alone(ctx)
 	if err != nil {
@@ -103,6 +109,28 @@ func (p *Program) Run(ctx context.Context) (err error) {
 	if err := p.changes(ctx, func() error { return MakeLogins(p.Logins) }); err != nil {
 		return err
 	}
+	if p.Room == nil {
+		return p.held(ctx)
+	}
+	for {
+		if err := p.roomy(ctx); err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
+		watched, stop := p.watchRoom(ctx)
+		err := p.held(watched)
+		stop()
+		if ctx.Err() != nil || !errors.Is(context.Cause(watched), errFull) || errors.Is(err, ErrNotStopped) {
+			return err
+		}
+		p.Holder.Log.Warn("garam's Linux was ended, as the PC's disk is almost full", "error", err)
+	}
+}
+
+// held holds the newest system, or the one before it, until ctx ends.
+func (p *Program) held(ctx context.Context) error {
 	newest, err := p.Systems.System()
 	if err != nil {
 		return err

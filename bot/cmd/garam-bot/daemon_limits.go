@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/pcdisk"
 	"github.com/garamsh/garam/bot/internal/pcmemory"
 	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
@@ -194,7 +195,30 @@ func limitsOf(ctx context.Context, within time.Duration, unit, cgroups string, s
 // serveRoom serves the wait for room of the Bots at path until ctx ends
 // (garam ADR-0469 decision 8).
 func (l *pcLimits) serveRoom(ctx context.Context, path string) error {
-	return hostworkspace.NewRoom(l.current, hostworkspace.RoomReadings{Used: l.used(ctx), Available: l.available}, l.log).Serve(ctx, path)
+	read := hostworkspace.RoomReadings{Used: l.used(ctx), Available: l.available, Refuses: diskRefuses(pcdisk.FromEnvironment())}
+
+	return hostworkspace.NewRoom(l.current, read, l.log).Serve(ctx, path)
+}
+
+// diskKept is the room the PC around a Linux of garam's own keeps free, below which no command starts (garam
+// ADR-0477 decision 35).
+const diskKept = 10 << 30
+
+// diskRefuses is why the disk of the PC around lets no command start. nil is a PC that runs its bots itself. A
+// disk that is not told refuses none: the PC stops the bots by itself before a write can fail.
+func diskRefuses(around pcdisk.Told) func() string {
+	if !around.Set() {
+		return nil
+	}
+
+	return func() string {
+		free, err := around.Free()
+		if err != nil || free >= diskKept {
+			return ""
+		}
+
+		return "this computer's disk is low on room, and no command starts until the person frees some"
+	}
 }
 
 // used reads what all Bots use: their slice's memory but for the files it

@@ -409,7 +409,10 @@ func (s *service) beginApart(ctx context.Context, r Run) (Run, error) {
 	}
 	if err != nil {
 		// One that garam began all the same it cuts off.
-		return r, errors.Join(err, s.drop(context.WithoutCancel(ctx), r))
+		if kept := s.drop(context.WithoutCancel(ctx), r); kept != nil {
+			return r, errors.Join(err, kept)
+		}
+		return r, err
 	}
 	return r, nil
 }

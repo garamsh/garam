@@ -25,3 +25,7 @@ CREATE TABLE turn_letters (
   message TEXT PRIMARY KEY REFERENCES messages (id) ON DELETE CASCADE,
   task    TEXT NOT NULL
 ) STRICT;
+
+-- Whether the message holds garam's words of the owner's press of a card,
+-- which a person did not write.
+ALTER TABLE messages ADD COLUMN pressed INTEGER NOT NULL DEFAULT 0;

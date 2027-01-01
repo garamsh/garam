@@ -3,11 +3,16 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 
+	"github.com/garamsh/garam/garam-desktop/internal/botrun"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/material"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -130,4 +135,35 @@ func TestBotStatusMixed_ReadsNoOrdersOfABotThatIsNoOrganizations(t *testing.T) {
 // inNoRun is a bottool.Apart that names no run.
 func inNoRun(ctx context.Context, _ string, _ bool, f func(ctx context.Context) error) error {
 	return f(ctx)
+}
+
+// TestBotStatusMixed_ReadsTheOrdersInARunOfTheirOwn holds that the
+// bot's orders, which garam lists to the bot alone, are read in a run
+// begun for it: a screen asks outside the bot's turns.
+func TestBotStatusMixed_ReadsTheOrdersInARunOfTheirOwn(t *testing.T) {
+	var apart []string
+	orders := ordersInRun{}
+	s := NewBotStatusService(nil, nil, orders, fakeMaterial{},
+		func(ctx context.Context, bot string, outside bool, f func(ctx context.Context) error) error {
+			apart = append(apart, fmt.Sprint(bot, " ", outside))
+			return f(botrun.WithID(ctx, "run"))
+		})
+
+	got, err := s.Mixed(t.Context(), "ada")
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, got.Count)
+	assert.Equal(t, []string{"ada false"}, apart)
+	_, err = NewBotStatusService(nil, nil, orders, fakeMaterial{}, inNoRun).Mixed(t.Context(), "ada")
+	require.Error(t, err, "the control: garam refuses them outside a run")
+}
+
+// ordersInRun answers a bot's orders in a run alone.
+type ordersInRun struct{ bottool.Board }
+
+func (ordersInRun) Orders(ctx context.Context, _ string) ([]bottool.Order, error) {
+	if botrun.Of(ctx) == "" {
+		return nil, errors.New("the token names no run")
+	}
+	return []bottool.Order{{Maker: "a", State: "delivered"}}, nil
 }

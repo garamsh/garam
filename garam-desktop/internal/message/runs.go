@@ -21,9 +21,9 @@ type RunStart struct {
 type Runs interface {
 	// Begin has garam begin the run of bot's turn, and answers nil of one
 	// it began before. It is ErrRunAsked where garam has not answered yet
-	// and is not to be waited for, and the same is asked again later. It is ErrRunWaits or ErrRunSignedOut where garam
-	// cannot be asked now, and ErrRunRefused or ErrRunStopped where the
-	// turn is not to begin.
+	// and is not to be waited for, and the same is asked again later. It
+	// is ErrRunWaits or ErrRunSignedOut where garam cannot be asked now,
+	// and ErrRunRefused or ErrRunStopped where the turn is not to begin.
 	Begin(ctx context.Context, bot, turn string, start RunStart) error
 	// Outside tells garam that outside words are about to come into the
 	// turn. Where it fails they may not.
@@ -52,8 +52,7 @@ func (s *service) begins(ctx context.Context, task Task) (bool, error) {
 	}
 	m := task.Message
 	err := s.runs.Begin(ctx, task.Bot, m.ID, RunStart{
-		// What starts with a press of a card is garam's words.
-		ByPerson: m.turnOfChat() && m.Own && m.Card == "",
+		ByPerson: m.turnOfChat() && m.Own && !m.Pressed,
 		Outside:  task.Sends().Outside() || m.Outside != "",
 	})
 	switch {

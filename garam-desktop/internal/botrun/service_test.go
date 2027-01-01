@@ -3,6 +3,7 @@ package botrun_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -28,6 +29,8 @@ var (
 
 // garam keeps the runs it began by their request, as garam does.
 type garam struct {
+	// slow, where set, holds back the answer to begin until it is closed.
+	slow    chan struct{}
 	begun   []botrun.Run
 	renewed []string
 	outside []string
@@ -51,6 +54,9 @@ func newGaram() *garam {
 }
 
 func (g *garam) BeginRun(_ context.Context, r botrun.Run) (botrun.Held, error) {
+	if g.slow != nil {
+		<-g.slow
+	}
 	if g.down != nil {
 		return botrun.Held{}, g.down
 	}
@@ -223,7 +229,7 @@ func TestBegin_TellsGaramWhoseTurnItIsAndEndsItWithTheTurn(t *testing.T) {
 	require.NoError(t, p.Pass(t.Context()))
 
 	assert.Equal(t, map[string]botrun.Ending{"run-1": botrun.EndedDone}, p.garam.ended)
-	assert.Equal(t, []string{"mira run-1"}, p.registered.answered)
+	assert.Equal(t, []string{"mira "}, p.registered.answered, "each answer names its own turn's run")
 	assert.Equal(t, []string{"run-1"}, p.garam.forgotten)
 	assert.Empty(t, p.runs(t))
 }
@@ -451,4 +457,171 @@ func TestBegin_EndsTheBotsTurnBeforeFirst(t *testing.T) {
 
 	assert.Equal(t, map[string]botrun.Ending{"run-1": botrun.EndedDone}, p.garam.ended)
 	assert.Equal(t, "run-2", p.inHand(t, "mira"))
+}
+
+func TestBegin_ASlowGaramHoldsUpNoOtherBot(t *testing.T) {
+	p := newPC(t)
+	slow := make(chan struct{})
+	p.garam.slow = slow
+	began := time.Now()
+
+	require.ErrorIs(t, p.Begin(t.Context(), "mira", "m1", message.RunStart{}), message.ErrRunAsked)
+	require.NoError(t, p.Begin(t.Context(), "jin", "j1", message.RunStart{}))
+
+	assert.Less(t, time.Since(began), 5*time.Second)
+	close(slow)
+	require.Eventually(t, func() bool {
+		return p.Begin(t.Context(), "mira", "m1", message.RunStart{}) == nil
+	}, 10*time.Second, time.Millisecond)
+	assert.Len(t, p.garam.begun, 1)
+	assert.Equal(t, "run-1", p.of(t, "mira", "m1"))
+}
+
+func TestBegin_HearsTheRefusalThatCameAfterItStoppedWaiting(t *testing.T) {
+	p := newPC(t)
+	slow := make(chan struct{})
+	p.garam.slow, p.garam.refused = slow, errRefused
+	require.ErrorIs(t, p.Begin(t.Context(), "mira", "m1", message.RunStart{}), message.ErrRunAsked)
+	close(slow)
+
+	err := p.Begin(t.Context(), "mira", "m1", message.RunStart{})
+
+	require.ErrorIs(t, err, message.ErrRunRefused)
+	// The control: another turn's refusal is not this one's.
+	p.garam.slow = make(chan struct{})
+	require.ErrorIs(t, p.Begin(t.Context(), "mira", "m2", message.RunStart{}), message.ErrRunAsked)
+	close(p.garam.slow)
+	require.Eventually(t, func() bool { return len(p.runs(t)) == 0 }, 10*time.Second, time.Millisecond)
+	p.garam.refused = nil
+	require.NoError(t, p.Begin(t.Context(), "mira", "m3", message.RunStart{}))
+}
+
+func TestPass_ABeginningSentAgainThatWasCutOffGoesOnInAnother(t *testing.T) {
+	p := newPC(t)
+	require.NoError(t, p.Begin(t.Context(), "mira", "m1", message.RunStart{}))
+	p.turns.at("m1", message.WorkRunning)
+	// The run that follows is begun, its answer is lost, and it is cut off
+	// before it is asked for again.
+	p.garam.unheld["run-1"] = botrun.ErrOver
+	p.garam.lost = 1
+	p.clock = p.clock.Add(5 * time.Minute)
+	require.NoError(t, p.Pass(t.Context()))
+	require.Empty(t, p.of(t, "mira", "m1"))
+	p.garam.stops["run-2"] = true
+
+	p.clock = p.clock.Add(5 * time.Minute)
+	require.NoError(t, p.Pass(t.Context()))
+
+	assert.Empty(t, p.turns.stopped)
+	assert.Equal(t, "run-3", p.of(t, "mira", "m1"))
+	assert.Equal(t, "run-2", p.garam.begun[2].After)
+}
+
+func TestOutside_IsNotTakenInByATurnWithNoRun(t *testing.T) {
+	p := newPC(t)
+	require.NoError(t, p.Begin(t.Context(), "mira", "m1", message.RunStart{Outside: true}))
+	p.turns.at("m1", message.WorkRunning)
+	// The control: garam knows already that the run read outside words.
+	require.NoError(t, p.Outside(t.Context(), "mira", "m1"))
+	p.garam.unheld["run-1"] = botrun.ErrOver
+	p.garam.lost = 1
+	p.clock = p.clock.Add(5 * time.Minute)
+	require.NoError(t, p.Pass(t.Context()))
+	require.Empty(t, p.of(t, "mira", "m1"))
+
+	assert.Error(t, p.Outside(t.Context(), "mira", "m1"))
+}
+
+// apart runs f apart as the bot and answers the run it named.
+func (p *pc) apart(t *testing.T, bot string, outside bool, during func(), failed error) (string, error) {
+	t.Helper()
+	named := "not run"
+	err := p.Apart(t.Context(), bot, outside, func(ctx context.Context) error {
+		named = botrun.Of(ctx)
+		if during != nil {
+			during()
+		}
+		return failed
+	})
+	return named, err
+}
+
+func TestApart_IsARunOfItsOwnThatIsNoPersons(t *testing.T) {
+	p := newPC(t)
+	require.NoError(t, p.Begin(t.Context(), "mira", "m1", message.RunStart{ByPerson: true}))
+	p.turns.at("m1", message.WorkRunning)
+
+	named, err := p.apart(t, "mira", true, func() {
+		assert.Equal(t, "run-1", p.inHand(t, "mira"), "the turn's requests go on naming its own")
+		p.clock = p.clock.Add(time.Minute)
+		require.NoError(t, p.Pass(t.Context()))
+		assert.Contains(t, p.garam.renewed, "run-2")
+		assert.Empty(t, p.garam.ended)
+	}, nil)
+	require.NoError(t, err)
+	require.NoError(t, p.Pass(t.Context()))
+
+	assert.Equal(t, "run-2", named)
+	assert.Equal(t, []any{"", false, true},
+		[]any{p.garam.begun[1].After, p.garam.begun[1].ByPerson, p.garam.begun[1].Outside})
+	assert.Equal(t, map[string]botrun.Ending{"run-2": botrun.EndedDone}, p.garam.ended)
+	assert.Empty(t, p.registered.answered, "no turn of the bot's ended")
+	assert.Empty(t, p.turns.stopped)
+	assert.Len(t, p.runs(t), 1)
+}
+
+func TestApart_EndsAsItWent(t *testing.T) {
+	p := newPC(t)
+	failed := errors.New("the page is gone")
+
+	_, err := p.apart(t, "mira", false, nil, failed)
+	require.ErrorIs(t, err, failed)
+	require.NotErrorIs(t, err, botrun.ErrApart)
+	require.NoError(t, p.Pass(t.Context()))
+	_, err = p.apart(t, "noor", false, func() {
+		p.restart(t)
+		require.NoError(t, p.Pass(t.Context()))
+	}, nil)
+	require.NoError(t, err)
+
+	assert.Equal(t, map[string]botrun.Ending{"run-1": botrun.EndedFailed, "run-2": botrun.EndedStopped}, p.garam.ended)
+	assert.Empty(t, p.runs(t))
+}
+
+func TestApart_DoesNothingWhereGaramBeginsNone(t *testing.T) {
+	for name, c := range map[string]struct {
+		refused error
+		kind    errorx.Kind
+	}{
+		"its rule":   {errRefused, errorx.KindUnavailable},
+		"unreached":  {errUnreached, errorx.KindUnavailable},
+		"bot gone":   {botrun.ErrUnknown, errorx.KindUnavailable},
+		"signed out": {errSignedOut, errorx.KindUnauthenticated},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newPC(t)
+			p.garam.refused = c.refused
+
+			named, err := p.apart(t, "mira", false, nil, nil)
+
+			require.ErrorIs(t, err, botrun.ErrApart)
+			assert.Equal(t, c.kind, errorx.KindOf(err))
+			assert.Equal(t, "not run", named)
+			assert.Empty(t, p.runs(t))
+		})
+	}
+}
+
+func TestApart_NamesNoRunOfAPersonalBotNorAtAnOldGaram(t *testing.T) {
+	p := newPC(t)
+	named, err := p.apart(t, "jin", false, nil, nil)
+	require.NoError(t, err)
+	assert.Empty(t, named)
+
+	p.garam.refused = botrun.ErrUnsupported
+	named, err = p.apart(t, "mira", false, nil, nil)
+
+	require.NoError(t, err)
+	assert.Empty(t, named)
+	assert.Empty(t, p.runs(t))
 }

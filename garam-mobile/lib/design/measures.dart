@@ -1062,6 +1062,7 @@ abstract final class TaskScreenMeasures {
   static const double sheetGap = 14;
   static const double sheetIcon = 22;
   static const double sheetScrim = 0.32;
+  static const double headSide = 4;
   static const orgName = TextSpec(size: 15);
   static const rowLabel = TextSpec(size: 15.5);
   static const value = TextSpec(size: 15.5);
@@ -1071,4 +1072,17 @@ abstract final class TaskScreenMeasures {
   static const heading = TextSpec(size: 17, weight: 650);
   static const count = TextSpec(size: 15);
   static const sheetName = TextSpec(size: 17);
+}
+
+abstract final class OrgFilterMeasures {
+  static const double target = 44;
+  static const double chip = 34;
+  static const double start = 13;
+  static const double end = 10;
+  static const double gap = 7;
+  static const double bottom = 2;
+  static const double chevron = 16;
+  static const double mark = 26;
+  static const name = TextSpec(size: 14.5, weight: 550);
+  static const count = TextSpec(size: 15, tabular: true);
 }

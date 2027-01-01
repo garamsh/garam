@@ -76,7 +76,15 @@ class _QuestionScreenState extends State<QuestionScreen> {
               if (question != null)
                 Expanded(child: _body(context, question))
               else if (snapshot.hasError)
-                Expanded(child: _Unread(onRetry: _again)),
+                Expanded(
+                  child: _Unread(
+                    moving: switch (snapshot.error) {
+                      TaskRefused(:final moving) => moving,
+                      _ => false,
+                    },
+                    onRetry: _again,
+                  ),
+                ),
             ],
           );
         },
@@ -140,7 +148,10 @@ class _QuestionScreenState extends State<QuestionScreen> {
 
 /// That the question could not be read, and asking again.
 class _Unread extends StatelessWidget {
-  const _Unread({required this.onRetry});
+  const _Unread({required this.moving, required this.onRetry});
+
+  /// Whether the tasks are being moved, which passes.
+  final bool moving;
 
   final Future<void> Function() onRetry;
 
@@ -151,7 +162,12 @@ class _Unread extends StatelessWidget {
       child: SingleChildScrollView(
         child: Column(
           children: [
-            Semantics(liveRegion: true, child: Notice(words.questionUnread)),
+            Semantics(
+              liveRegion: true,
+              child: Notice(
+                moving ? words.tasksMovingAll : words.questionUnread,
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: NoticeMeasures.padding,
@@ -323,6 +339,15 @@ class _QuestionAnswerState extends State<QuestionAnswer>
     } on TaskUnsure {
       if (mounted) {
         setState(() => _problem = Words.of(context).answerUnsure);
+      }
+    } on TaskRefused catch (refused) {
+      if (mounted) {
+        final said = Words.of(context);
+        setState(
+          () => _problem = refused.moving
+              ? said.tasksMovingRetry
+              : said.answerFailed,
+        );
       }
     } catch (error, stack) {
       FlutterError.reportError(

@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -174,6 +174,45 @@ describe("a property's value", () => {
       start: "2026-12-24T09:00",
       end: undefined,
     });
+  });
+
+  it("takes a time on a 24-hour clock, and keeps it once it is whole", async () => {
+    const { set } = value(def({ kind: "date" }), {
+      start: "2026-12-24T09:00",
+    });
+    await userEvent.click(screen.getByRole("button", { name: /Dec/ }));
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "timeOf name=Field" }),
+      "1308",
+    );
+    expect(set.mock.calls).toEqual([[{ start: "2026-12-24T13:08" }]]);
+  });
+
+  it("keeps what was typed of a time when its menu closes", async () => {
+    const { set } = value(def({ kind: "date" }), {
+      start: "2026-12-24T09:00",
+    });
+    await userEvent.click(screen.getByRole("button", { name: /Dec/ }));
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "timeOf name=Field" }),
+      "14",
+    );
+    expect(set).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    expect(set.mock.calls).toEqual([[{ start: "2026-12-24T14:00" }]]);
+  });
+
+  it("picks a day from the month, the menu staying open", async () => {
+    const { set } = value(def({ kind: "date" }), { start: "2026-12-24" });
+    await userEvent.click(screen.getByRole("button", { name: /Dec/ }));
+    await userEvent.click(
+      within(screen.getByRole("group", { name: "Field" })).getByRole("button"),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: /December 26, 2026/ }),
+    );
+    expect(set.mock.calls).toEqual([[{ start: "2026-12-26" }]]);
+    expect(screen.getByRole("group", { name: "Field" })).toBeTruthy();
   });
 
   it("gives every press 44px with a finger", async () => {

@@ -10,7 +10,9 @@ package engines
 
 import (
 	"bytes"
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -95,6 +97,10 @@ func (e Engine) Disk(arch string) int64 {
 	total := e.Download(arch)
 	for _, p := range e.Platforms[arch] {
 		total += p.UnpackedSize
+		if p.Unpack == UnpackFile {
+			// The file and its copy are there together.
+			total += p.Size
+		}
 	}
 	return total
 }
@@ -102,10 +108,23 @@ func (e Engine) Disk(arch string) int64 {
 var (
 	namePattern    = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 	versionPattern = regexp.MustCompile(`^[0-9][0-9A-Za-z.+-]{0,63}$`)
+	folderPattern  = regexp.MustCompile(`^[0-9][0-9A-Za-z.+-]{0,63}-[0-9a-f]{12}$`)
 )
 
 // maxPiece bounds what a list may say one file is or unpacks to.
 const maxPiece = 2 << 30
+
+// folder is the name of the folder that holds the engine as listed for
+// arch: its version and a short digest of its files, so that files that
+// change under one version are put beside the ones a Bot may be running.
+func (e Engine) folder(arch string) string {
+	pieces, err := json.Marshal(e.Platforms[arch])
+	if err != nil {
+		panic(err) // strings and numbers
+	}
+	sum := sha256.Sum256(pieces)
+	return e.Version + "-" + hex.EncodeToString(sum[:6])
+}
 
 // Embedded is the list this program was built with.
 func Embedded() (List, error) { return Parse(embedded) }
@@ -165,8 +184,8 @@ func (e Engine) check() error {
 }
 
 func (p Piece) check() error {
-	if address, err := url.Parse(p.URL); err != nil || address.Host == "" || address.User != nil {
-		return errors.New("no address")
+	if address, err := url.Parse(p.URL); err != nil || address.Scheme != "https" || address.Host == "" || address.User != nil {
+		return errors.New("no https address")
 	}
 	if p.Size <= 0 || p.Size > maxPiece {
 		return errors.New("no size")

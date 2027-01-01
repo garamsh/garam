@@ -49,8 +49,11 @@ does not match the list garam-bot was built with.
      no checksum. The digest is the one GitHub computed of the release's
      file, and a release's `SHA256SUMS` is compared where it has one.
 5. **The engines are on the work's disk,** in a folder of the daemon's,
-   `<engine>/<version>/`, put in place whole. A bot's sandbox is shown
-   what the engine needs to run, read-only.
+   `<engine>/<version>-<short digest of its files>/`, so that files that
+   change under one version are put beside those a bot is running. A
+   folder is written to the disk and then renamed into place whole. The
+   version shown is the maker's alone. A bot's sandbox is shown what the
+   engine needs to run, read-only.
 6. **An engine does not update itself,** and no way of signing in to one
    is removed or blocked.
 7. **Codex follows** in the same list: codex-acp is a JavaScript program,

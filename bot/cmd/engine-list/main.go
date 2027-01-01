@@ -59,7 +59,7 @@ type makers struct {
 
 func published() makers {
 	return makers{
-		client:      &http.Client{},
+		client:      &http.Client{CheckRedirect: pinfetch.HTTPSOnly},
 		claude:      "https://downloads.claude.ai/claude-code-releases",
 		key:         anthropicKey,
 		fingerprint: anthropicFingerprint,

@@ -120,20 +120,24 @@ jobs:
           $files
           EOF
           echo "adapter=$adapter" >>"$GITHUB_OUTPUT"
-      # The list of the engines the daemon fetches and what writes it. A
-      # run that selects every module does not select this: it asks the
-      # makers, and only a change to these can differ from them.
+      # The list of the engines the daemon fetches and what writes, reads
+      # and unpacks it. A run that selects every module does not select
+      # this: it asks the makers, and only a change to these can differ
+      # from them. Neither does a run on a commit that has passed.
       - id: engines
+        env:
+          PASSED: ${{ steps.passed.outputs.passed }}
         run: |
           engines=false
           files="$(git diff --name-only HEAD^1 HEAD --)"
           while IFS= read -r f; do
             case $f in
-            bot/internal/engines/engines.json | bot/cmd/engine-list/*) engines=true ;;
+            bot/internal/engines/* | bot/pkg/pinfetch/* | bot/cmd/engine-list/*) engines=true ;;
             esac
           done <<EOF
           $files
           EOF
+          if [ -n "$PASSED" ]; then engines=false; fi
           echo "engines=$engines" >>"$GITHUB_OUTPUT"
 
   ci:

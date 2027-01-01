@@ -17,6 +17,19 @@ import (
 	"github.com/garamsh/garam/bot/pkg/pinfetch"
 )
 
+// interruptible reads until ctx ends, so that unpacking stops with it.
+type interruptible struct {
+	ctx  context.Context //nolint:containedctx // lives for one copy
+	from io.Reader
+}
+
+func (r interruptible) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.from.Read(p)
+}
+
 // fetch downloads p into a file of dir and unpacks it into staging. told
 // is given the bytes of p fetched so far.
 func fetch(ctx context.Context, client *http.Client, dir, staging string, p Piece, told func(int64)) error {
@@ -41,19 +54,24 @@ func fetch(ctx context.Context, client *http.Client, dir, staging string, p Piec
 	if _, err := download.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
+	return unpack(ctx, download, staging, p)
+}
+
+// unpack puts the file of p that source holds into staging.
+func unpack(ctx context.Context, source io.Reader, staging string, p Piece) error {
 	destination := filepath.Join(staging, filepath.FromSlash(p.To))
 	switch p.Unpack {
 	case UnpackFile:
-		return pinfetch.Write(destination, 0o600, download, p.Size)
+		return pinfetch.Write(destination, 0o600, interruptible{ctx, source}, p.Size)
 	case UnpackZstd:
-		return decompress(download, destination, p)
+		return decompress(ctx, source, destination, p)
 	case UnpackTarGz:
-		return extract(download, staging, p)
+		return extract(ctx, source, staging, p)
 	}
 	return fmt.Errorf("unknown unpack %q", p.Unpack)
 }
 
-func decompress(source io.Reader, destination string, p Piece) error {
+func decompress(ctx context.Context, source io.Reader, destination string, p Piece) error {
 	want, err := pinfetch.ParseDigest(p.UnpackedDigest)
 	if err != nil {
 		return err
@@ -64,7 +82,7 @@ func decompress(source io.Reader, destination string, p Piece) error {
 	}
 	defer reader.Close()
 	sum := want.New()
-	if err := pinfetch.Write(destination, 0o600, io.TeeReader(reader, sum), p.UnpackedSize); err != nil {
+	if err := pinfetch.Write(destination, 0o600, io.TeeReader(interruptible{ctx, reader}, sum), p.UnpackedSize); err != nil {
 		return err
 	}
 	return want.Check(sum)
@@ -73,12 +91,12 @@ func decompress(source io.Reader, destination string, p Piece) error {
 // extract takes p.From out of the archive. A name anywhere in it that
 // leaves its folder refuses the archive, and so does a link or a special
 // file among what is taken.
-func extract(source io.Reader, staging string, p Piece) error {
+func extract(ctx context.Context, source io.Reader, staging string, p Piece) error {
 	compressed, err := gzip.NewReader(source)
 	if err != nil {
 		return fmt.Errorf("%w: %w", pinfetch.ErrUnverified, err)
 	}
-	archive := tar.NewReader(compressed)
+	archive := tar.NewReader(interruptible{ctx, compressed})
 	var total int64
 	for {
 		header, err := archive.Next()

@@ -6,6 +6,7 @@ import (
 	"crypto/sha512"
 	"encoding/hex"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -155,5 +156,51 @@ func TestPlaceAndPrune(t *testing.T) {
 	}
 	if strings.Join(names, " ") != "2 3 other" {
 		t.Fatalf("left %v", names)
+	}
+}
+
+// A version whose removal breaks off is left under no version's name.
+func TestPruneLeavesNoHalfVersion(t *testing.T) {
+	dir := t.TempDir()
+	locked := filepath.Join(dir, "1", "locked")
+	if err := os.MkdirAll(filepath.Join(locked, "file"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(locked, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		held, _ := filepath.Glob(filepath.Join(dir, ".old-*", "old", "locked"))
+		for _, folder := range append(held, locked) {
+			_ = os.Chmod(folder, 0o700)
+		}
+	})
+	err := pinfetch.Prune(dir, func(name string) bool { return name == "1" }, func(string) bool { return false })
+	if err == nil {
+		t.Skip("this user removes what it may not write")
+	}
+	if _, err := os.Lstat(filepath.Join(dir, "1")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the version is still there: %v", err)
+	}
+}
+
+func TestARedirectStaysOnTLS(t *testing.T) {
+	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("x"))
+	}))
+	defer plain.Close()
+	secure := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, plain.URL, http.StatusFound)
+	}))
+	defer secure.Close()
+	client := secure.Client()
+	client.CheckRedirect = pinfetch.HTTPSOnly
+	digest, err := pinfetch.ParseDigest(sha("x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = pinfetch.Download(t.Context(), client, secure.URL, io.Discard, 1, digest, nil)
+	if !errors.Is(err, pinfetch.ErrFetch) {
+		t.Fatalf("Download = %v", err)
 	}
 }

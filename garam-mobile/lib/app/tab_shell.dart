@@ -337,14 +337,14 @@ class _TabShellState extends State<TabShell> {
         if (task.inTurn) task,
     ];
     if (org == null) {
-      return homeCount(home, withSeats(_inboxList, _waits), mine, widget.now());
+      return homeCount(home, withSeats(_inboxList, _waits), mine);
     }
     try {
       final inbox = await widget.inbox?.watch(org: org.slug).first;
       return turnCount(0, withSeats(inbox, _waits, org: org.slug), [
         for (final task in mine)
           if (task.org == org.slug) task,
-      ], widget.now());
+      ]);
     } on Exception catch (error) {
       debugPrint('count unread: ${error.runtimeType}');
       return null;
@@ -656,7 +656,7 @@ class _TabShellState extends State<TabShell> {
         ? const <TaskSummary>[]
         : _taskList?.open.where((task) => task.inTurn).toList();
     final news = withSeats(
-      widget.inbox == null ? const InboxList() : _inboxList,
+      widget.inbox == null ? const InboxList(counted: false) : _inboxList,
       _waits,
     );
     return StreamBuilder<ChatList>(
@@ -772,7 +772,7 @@ class _TabShellState extends State<TabShell> {
                 selected: _tab,
                 onChoose: _choose,
                 inset: _inset(context),
-                waiting: homeCount(home, news, mine, widget.now()) ?? 0,
+                waiting: homeCount(home, news, mine) ?? 0,
               ),
             ),
           ),

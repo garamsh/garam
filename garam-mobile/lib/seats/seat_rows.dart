@@ -23,7 +23,7 @@ SeatWaits keepUnread(SeatWaits? before, SeatWaits read) => SeatWaits([
 InboxList? withSeats(InboxList? inbox, List<SeatWait> waits, {String? org}) {
   final listed = {
     for (final row in inbox?.rows ?? const <InboxRow>[])
-      if (!row.settled) row.thing,
+      if (!row.settled && !row.ended) row.thing,
   };
   final made = [
     for (final wait in waits)
@@ -34,6 +34,7 @@ InboxList? withSeats(InboxList? inbox, List<SeatWait> waits, {String? org}) {
   return InboxList(
     rows: [...?inbox?.rows, ...made],
     yours: (inbox?.yours ?? 0) + made.length,
+    counted: inbox?.counted ?? false,
     gaps: inbox?.gaps ?? const InboxList().gaps,
     more: inbox?.more ?? false,
     pages: inbox?.pages ?? 1,

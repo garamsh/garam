@@ -66,6 +66,7 @@ class InboxRow {
     this.turn = false,
     this.read = false,
     this.settled = false,
+    this.ended = false,
     this.asks = false,
     this.question,
     this.commentThread,
@@ -93,8 +94,11 @@ class InboxRow {
   final bool turn;
   final bool read;
 
-  /// Put away, or ended.
+  /// Put away, or ended and since read.
   final bool settled;
+
+  /// Whether a question or a request of it ended. Unread, it is news.
+  final bool ended;
 
   /// Whether a question or a request of it is open.
   final bool asks;
@@ -127,6 +131,7 @@ class InboxList {
   const InboxList({
     this.rows = const [],
     this.yours = 0,
+    this.counted = true,
     this.gaps = const Gaps(),
     this.more = false,
     this.pages = 1,
@@ -137,6 +142,10 @@ class InboxList {
 
   /// How many things wait for the person, over the whole Inbox.
   final int yours;
+
+  /// Whether garam's own count is in [yours]: false where its list was
+  /// not read.
+  final bool counted;
   final Gaps gaps;
 
   /// Whether there are pages not read yet, and how many were read.

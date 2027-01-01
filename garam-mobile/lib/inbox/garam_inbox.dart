@@ -73,8 +73,10 @@ class GaramInbox implements InboxPort {
   Future<void> putOff(List<String> ids, DateTime? until) =>
       _mark(ids, {'later': until?.toUtc().toIso8601String() ?? ''});
 
+  /// What is put away is read too, so that nothing unread is hidden.
   @override
-  Future<void> finish(List<String> ids) => _mark(ids, {'done': true});
+  Future<void> finish(List<String> ids) =>
+      _mark(ids, {'done': true, 'read': true});
 
   @override
   Future<void> markUnread(List<String> ids) => _mark(ids, {'read': false});
@@ -214,10 +216,10 @@ class GaramInbox implements InboxPort {
         );
       } on ApiRefused catch (refused) {
         if (refused.reason == tasksMoving) {
-          return const InboxList(gaps: Gaps(allMoving: true));
+          return const InboxList(counted: false, gaps: Gaps(allMoving: true));
         }
         if (refused.status != 404) rethrow;
-        return const InboxList(gaps: Gaps(absent: true));
+        return const InboxList(counted: false, gaps: Gaps(absent: true));
       }
       // A garam that does not read `org` answers for every one.
       rows.addAll(
@@ -312,9 +314,11 @@ class GaramInbox implements InboxPort {
       },
       org: text(row['org']),
       orgName: text(row['orgName']) ?? text(row['org']),
-      turn: row['turn'] == 'yours',
+      turn: row['turn'] == 'yours' && !ended,
       read: row['read'] == true,
-      settled: row['done'] == true || ended,
+      // One that ended before it was seen stays until it is read.
+      settled: row['done'] == true || (ended && row['read'] == true),
+      ended: ended,
       asks: asked is Map && !ended,
       question: asked is Map && !ended ? text(asked['question']) : null,
       card: switch (row['of']) {

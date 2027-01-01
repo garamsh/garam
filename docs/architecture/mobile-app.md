@@ -466,11 +466,18 @@ again. It links to no PC, and says so on Home and Chat.
   lines of it too (below). A line opens its task's question, its
   comment or its organization's page, and opening it marks it read; a
   row of a kind the build does not know draws its title alone and opens
-  nothing. News is counted only where every page was read. The header
-  leads to every task.
+  nothing. A question or a request that ended before the person read
+  it stays in the news until it is read. News is counted only where
+  every page was read. The header leads to every task.
+- **The number of the person's turn is garam's count** of the lines
+  that are theirs (`yours`), with what waits on the PCs and
+  the seat lines the phone adds. A task is not added to it a second
+  time; only where garam's list was not read are the person's tasks
+  counted on the phone. The header and the Home button ask one
+  function (`lib/inbox/inbox_sections.dart`).
 - **A held line is put off or finished** (`lib/inbox/line_actions.dart`):
   until tomorrow or next week at nine by the phone's clock, moved to
-  done, or marked unread. A line with an open question, or for an
+  done, which marks it read, or marked unread. A line with an open question, or for an
   unfinished task assigned to the person, is not moved to done, and a
   line the PC or a seat holds has none of these.
 - **One organization is looked at alone** on Home and the task list, by

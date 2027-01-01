@@ -3,8 +3,10 @@
 package claudesettings
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -53,12 +55,22 @@ const longContext = "[1m]"
 // name none that is whole: a resource, a key and a model. A setting this
 // package does not name is neither kept nor told of.
 func Read(home string) (*Foundry, error) {
-	named, err := settings(home)
-	if err != nil || !on(named("CLAUDE_CODE_USE_FOUNDRY")) {
+	set, err := settings(home)
+	if err != nil || !set.on("CLAUDE_CODE_USE_FOUNDRY") {
 		return nil, err
 	}
-	found := Foundry{Resource: named("ANTHROPIC_FOUNDRY_RESOURCE"), Key: named("ANTHROPIC_FOUNDRY_API_KEY")}
-	model := func(name string) string { return strings.TrimSuffix(named(name), longContext) }
+	found := Foundry{Resource: set.named("ANTHROPIC_FOUNDRY_RESOURCE"), Key: set.named("ANTHROPIC_FOUNDRY_API_KEY"),
+		Models: set.models()}
+	if !resource.MatchString(found.Resource) || found.Key == "" || len(found.Models) == 0 {
+		return nil, nil
+	}
+	return &found, nil
+}
+
+// models are the models the settings name, each once, and the one Claude
+// Code starts with first.
+func (f file) models() []string {
+	model := func(name string) string { return strings.TrimSuffix(f.named(name), longContext) }
 	first := model("ANTHROPIC_MODEL")
 	if slices.Contains(families, first) {
 		first = model(familyModel(first))
@@ -67,30 +79,68 @@ func Read(home string) (*Foundry, error) {
 	for _, family := range families {
 		names = append(names, model(familyModel(family)))
 	}
+	var all []string
 	for _, m := range names {
-		if m != "" && !slices.Contains(found.Models, m) {
-			found.Models = append(found.Models, m)
+		if m != "" && !slices.Contains(all, m) {
+			all = append(all, m)
 		}
 	}
-	if !resource.MatchString(found.Resource) || found.Key == "" || len(found.Models) == 0 {
-		return nil, nil
-	}
-	return &found, nil
+	return all
 }
 
 // Coming answers the clouds that the settings in home have Claude Code run
 // on and that no bot can run on yet: "bedrock", "vertex".
 func Coming(home string) ([]string, error) {
-	named, err := settings(home)
+	set, err := settings(home)
 	if err != nil {
 		return nil, err
 	}
 	var all []string
-	if on(named("CLAUDE_CODE_USE_BEDROCK")) {
+	if set.on("CLAUDE_CODE_USE_BEDROCK") {
 		all = append(all, "bedrock")
 	}
-	if on(named("CLAUDE_CODE_USE_VERTEX")) {
+	if set.on("CLAUDE_CODE_USE_VERTEX") {
 		all = append(all, "vertex")
+	}
+	return all, nil
+}
+
+// on reports whether the settings switch name on, by a text or by the
+// bare 1 or true a person may write.
+func (f file) on(name string) bool {
+	raw := f.Env[name]
+	if isString(raw) {
+		return on(text(raw))
+	}
+	bare := string(bytes.TrimSpace(raw))
+	return bare == "1" || bare == "true"
+}
+
+// Env answers the environment the settings in home give, as "name=value":
+// every setting of env that is a text, a number or a truth. It may hold
+// credentials: it goes to the owner's own commands alone.
+func Env(home string) ([]string, error) {
+	set, err := settings(home)
+	if err != nil {
+		return nil, err
+	}
+	var all []string
+	for _, name := range slices.Sorted(maps.Keys(set.Env)) {
+		raw := bytes.TrimSpace(set.Env[name])
+		var value string
+		switch {
+		case name == "" || strings.Contains(name, "=") || len(raw) == 0:
+			continue
+		case isString(raw):
+			if json.Unmarshal(raw, &value) != nil {
+				continue
+			}
+		case raw[0] == '{' || raw[0] == '[' || string(raw) == "null":
+			continue
+		default:
+			value = string(raw)
+		}
+		all = append(all, name+"="+value)
 	}
 	return all, nil
 }
@@ -100,38 +150,50 @@ func on(value string) bool {
 	return slices.Contains([]string{"1", "true", "yes", "on"}, strings.ToLower(value))
 }
 
-// settings has what the settings in home set a name to, empty for a name
-// they do not set to a text and for each where there is no such file.
-func settings(home string) (func(name string) string, error) {
+// file is what this package reads of the settings.
+type file struct {
+	Env                 map[string]json.RawMessage `json:"env"`
+	AWSAuthRefresh      json.RawMessage            `json:"awsAuthRefresh"`
+	AWSCredentialExport json.RawMessage            `json:"awsCredentialExport"`
+	GCPAuthRefresh      json.RawMessage            `json:"gcpAuthRefresh"`
+}
+
+// named is what the settings set name to, empty for a name they do not
+// set to a text.
+func (f file) named(name string) string { return text(f.Env[name]) }
+
+// text is the string raw holds, empty for anything else.
+func text(raw json.RawMessage) string {
+	var value string
+	if json.Unmarshal(raw, &value) != nil {
+		return ""
+	}
+	return strings.TrimSpace(value)
+}
+
+// settings reads the settings in home, empty where there is no such file.
+func settings(home string) (file, error) {
 	path := filepath.Join(home, ".claude", "settings.json")
 	info, err := os.Stat(path)
 	if os.IsNotExist(err) {
-		return func(string) string { return "" }, nil
+		return file{}, nil
 	}
 	if err != nil || !info.Mode().IsRegular() {
-		return nil, ErrUnreadable
+		return file{}, ErrUnreadable
 	}
-	file, err := os.Open(path)
+	f, err := os.Open(path)
 	if err != nil {
-		return nil, ErrUnreadable
+		return file{}, ErrUnreadable
 	}
-	defer func() { _ = file.Close() }()
-	content, err := io.ReadAll(io.LimitReader(file, maxBytes+1))
+	defer func() { _ = f.Close() }()
+	content, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
 	if err != nil || len(content) > maxBytes {
-		return nil, ErrUnreadable
+		return file{}, ErrUnreadable
 	}
-	var settings struct {
-		Env map[string]json.RawMessage `json:"env"`
-	}
+	var read file
 	// What the decoder says may repeat a part of the file.
-	if json.Unmarshal(content, &settings) != nil {
-		return nil, ErrUnreadable
+	if json.Unmarshal(content, &read) != nil {
+		return file{}, ErrUnreadable
 	}
-	return func(name string) string {
-		var value string
-		if json.Unmarshal(settings.Env[name], &value) != nil {
-			return ""
-		}
-		return strings.TrimSpace(value)
-	}, nil
+	return read, nil
 }

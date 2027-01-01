@@ -55,6 +55,7 @@ import * as StopSwitchService from "./stopswitchservice.js";
 import * as TeamService from "./teamservice.js";
 import * as UpdateService from "./updateservice.js";
 import * as WakingService from "./wakingservice.js";
+import * as WorkTaskService from "./worktaskservice.js";
 export {
     AccountService,
     AdministrationService,
@@ -109,7 +110,8 @@ export {
     StopSwitchService,
     TeamService,
     UpdateService,
-    WakingService
+    WakingService,
+    WorkTaskService
 };
 
 export {

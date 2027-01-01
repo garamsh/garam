@@ -76,7 +76,11 @@ type home struct {
 }
 
 func (w *workFiles) homeOf(bot string) (home, error) {
-	providerName, name, err := HomeName(w.svc, bot, false)
+	info, err := w.svc.DeclaredBot(bot)
+	if err != nil {
+		return home{}, err
+	}
+	providerName, name, err := homeNameOf(w.svc, bot, info, false)
 	if err != nil {
 		return home{}, err
 	}
@@ -87,7 +91,7 @@ func (w *workFiles) homeOf(bot string) (home, error) {
 	held := p.Provider
 	// A Bot with no network of its own has its home at the provider that has none.
 	if p.Isolated != nil {
-		if _, name, err = HomeName(w.svc, bot, true); err != nil {
+		if _, name, err = homeNameOf(w.svc, bot, info, true); err != nil {
 			return home{}, err
 		}
 		held = routed{public: p.Provider, isolated: p.Isolated}.of(name)
@@ -96,9 +100,8 @@ func (w *workFiles) homeOf(bot string) (home, error) {
 	if !ok {
 		return home{}, fmt.Errorf("%w: the %q provider carries no files", ErrNoHome, providerName)
 	}
-	info, _, err := w.svc.AccessBot(bot)
 
-	return home{provider: carries, name: name, uid: info.UID}, err
+	return home{provider: carries, name: name, uid: info.UID}, nil
 }
 
 // pair is the homes of the worker and of the Bot it works for.

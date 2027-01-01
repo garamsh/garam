@@ -100,6 +100,8 @@ type Service interface {
 	// LeadOf is the Bot that the Bot name works for as a worker, and false where it works for none or the
 	// place holds that one no longer.
 	LeadOf(name string) (string, bool)
+	// DeclaredBot is the identity, attachments and egress of a held Bot, assigned now or not.
+	DeclaredBot(name string) (AccessBot, error)
 	// EndForgottenMessages ends the messages whose records are to be removed and answers what is to be
 	// removed of them (MSG-13).
 	EndForgottenMessages(name string, ids []string) (Forgotten, error)

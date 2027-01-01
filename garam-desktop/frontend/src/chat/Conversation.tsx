@@ -593,7 +593,7 @@ export function Conversation({
             )}
             {entries &&
               (tasks ? (
-                <ChatTasks chat={tasks} other={other.id}>
+                <ChatTasks chat={tasks}>
                   {(of) => transcript(entries, of)}
                 </ChatTasks>
               ) : (

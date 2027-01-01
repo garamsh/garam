@@ -49,6 +49,14 @@ export function Delete(space: string, id: string): $CancellablePromise<void> {
 }
 
 /**
+ * FromChat answers the personal tasks made from a message of a chat,
+ * which is how their cards are found again. It asks garam nothing.
+ */
+export function FromChat(): $CancellablePromise<worktask$0.Task[] | null> {
+    return $Call.ByID(3266209399);
+}
+
+/**
  * Give has a bot of the person's do a task assigned to them.
  */
 export function Give(org: string, id: string, errand: string, bot: string, over: string): $CancellablePromise<worktask$0.Task> {

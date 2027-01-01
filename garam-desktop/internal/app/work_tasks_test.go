@@ -158,6 +158,13 @@ func TestWorkTaskService_KeepsWhereAPersonalTaskWasMadeFrom(t *testing.T) {
 	require.Len(t, list.Tasks, 1)
 	assert.Equal(t, "chat/m7", list.Tasks[0].Origin)
 
+	_, err = s.Create(t.Context(), "", worktask.Draft{ID: "t2", Title: "not of a chat"})
+	require.NoError(t, err)
+	from, err := s.FromChat(t.Context())
+	require.NoError(t, err)
+	require.Len(t, from, 1)
+	assert.Equal(t, "t1", from[0].ID)
+
 	draft.Origin = "chat/m8"
 	_, err = s.Create(t.Context(), "", draft)
 	require.Error(t, err, "the same ID from another message is another task")

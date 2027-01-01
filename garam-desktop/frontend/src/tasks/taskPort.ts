@@ -16,6 +16,11 @@ import { call } from "../cowork/coworkRefusal";
 // How often the tasks are read again.
 const EVERY = 15_000;
 
+// The person comes first, so a new task is theirs until another is
+// picked.
+const youFirst = (all: readonly Person[]) =>
+  [...all].sort((a, b) => Number(!!b.you) - Number(!!a.you));
+
 // The shared task screens' port over one organization's tasks and the
 // person's own beside them (ADR-0475), or over their own alone where
 // `org` is empty. What is of their own goes to this PC's records alone:
@@ -55,13 +60,12 @@ export function taskPort(
   const everyone = async () => {
     const all = org ? await readPeople(people) : [];
     there = all.find((one) => one.you);
-    return all;
+    return youFirst(all);
   };
-  // The person's own come first, so a new task of theirs is theirs.
   const mine = async () => {
     const all = await readPeople(ownPeople);
     here = all.find((one) => one.you);
-    return [...all].sort((a, b) => Number(b.you) - Number(a.you));
+    return youFirst(all);
   };
 
   const sender = ({ id, name, bot }: worktask.Person): Sender => {

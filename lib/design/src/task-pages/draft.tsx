@@ -31,11 +31,14 @@ export interface Written {
   personal: boolean;
 }
 
-const blank = (links: Written["links"]): Written => ({
+// What a window opened from somewhere holds from the start.
+export type Start = Partial<Pick<Written, "title" | "text" | "assignee">>;
+
+const blank = (links: Written["links"], start?: Start): Written => ({
   id: crypto.randomUUID(),
-  title: "",
-  text: "",
-  assignee: "",
+  title: start?.title?.slice(0, TITLE) ?? "",
+  text: start?.text?.slice(0, TEXT) ?? "",
+  assignee: start?.assignee ?? "",
   links,
   buttons: [],
   personal: false,
@@ -56,17 +59,19 @@ export function useDraft({
   port,
   open,
   links = [],
+  start,
   made,
 }: {
   port: Pick<TaskPort, "people" | "create">;
   open: boolean;
   // What a task of this window links from the start.
   links?: Written["links"];
+  start?: Start;
   // Told the task's ID and the pages its assignee cannot read.
   made: (task: string, unshared: readonly Unshared[]) => void;
 }) {
   const { why } = useEnv();
-  const [written, setWritten] = useState(() => blank(links));
+  const [written, setWritten] = useState(() => blank(links, start));
   // Who was read, and for which side of the window.
   const [known, setKnown] = useState<{
     personal: Written["personal"];
@@ -96,7 +101,7 @@ export function useDraft({
   const ready = !!written.title.trim() && !sending;
 
   const clear = () => {
-    setWritten(blank(links));
+    setWritten(blank(links, start));
     setFailed(undefined);
   };
 

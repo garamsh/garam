@@ -1118,9 +1118,14 @@ function Screens({ core }: { core: Core }) {
                       openDevices={openDevices}
                       organizations={orgs}
                       cowork={core}
-                      account={person?.id}
                       openCowork={openCowork}
                       openLink={core.openLink}
+                      openTask={(org, task) =>
+                        enter(screenOf("tasks", org || screenOrg?.id), {
+                          drill: true,
+                          task,
+                        })
+                      }
                       profile={({ id, cluster }, close, quote) =>
                         cluster ? (
                           <ClusterProfile

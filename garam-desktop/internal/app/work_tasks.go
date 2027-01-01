@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"slices"
+	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document/page"
 	"github.com/garamsh/garam/garam-desktop/internal/worktask"
@@ -112,6 +113,27 @@ func (s *WorkTaskService) List(ctx context.Context, done bool) (worktask.List, e
 		out.Orgs, out.More = append(out.Orgs, orgs.Orgs...), orgs.More
 	}
 	worktask.Sort(out.Tasks, done)
+	return out, nil
+}
+
+// FromChat answers the personal tasks made from a message of a chat,
+// which is how their cards are found again. It asks garam nothing.
+func (s *WorkTaskService) FromChat(ctx context.Context) ([]worktask.Task, error) {
+	out := []worktask.Task{}
+	if !s.move.Moved() || page.IsLocked(s.own.Store.Locked()) {
+		return out, nil
+	}
+	for _, done := range []bool{false, true} {
+		own, _, err := s.own.List(ctx, done)
+		if err != nil {
+			return nil, refusedOwn(err)
+		}
+		for _, t := range own {
+			if strings.HasPrefix(t.Origin, "chat/") {
+				out = append(out, t)
+			}
+		}
+	}
 	return out, nil
 }
 

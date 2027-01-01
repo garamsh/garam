@@ -19,6 +19,8 @@ export const workTaskCalls = {
   give: WorkTaskService.Give,
   share: WorkTaskService.Share,
   errandBots: CoworkTaskService.ErrandBots,
+  // The personal tasks made from chat messages.
+  fromChat: WorkTaskService.FromChat,
 };
 
 export type WorkTaskCalls = typeof workTaskCalls;

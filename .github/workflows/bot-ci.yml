@@ -14,15 +14,19 @@ name: bot-ci
 # decides what it runs, the way ci.yml does.
 #
 # The slow jobs, engines-privileged, the connector's end-to-end run and
-# the operator's, run where ci.yml runs its slow jobs: on a push to
-# `dev`, on a run by hand, and on a pull request that
-# tooling/ci/affected.sh or the `full-ci` label puts there.
+# the operator's, run where ci.yml runs its slow jobs: in the merge queue
+# for a change that reaches them, on a pull request with the `full-ci`
+# label, and for everything in a run by hand and in dev's every six hours.
 on:
   pull_request:
     branches: [main, dev, "goal/**"]
     # A draft is not checked: every job is skipped, `bot-ok` too, and
     # its name stays unevaluated (ci.yml states why).
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, labeled]
+  merge_group:
+  # dev as it stands, where it moved since the last such run.
+  schedule:
+    - cron: "17 */6 * * *"
   push:
     branches: [dev]
   workflow_dispatch:
@@ -36,9 +40,9 @@ defaults:
 # A push that supersedes a head cancels the run reading the old one, and
 # bot-ci-closed.yml joins the group when the pull request closes.
 # On `dev` the run in progress finishes, and of those that wait behind it
-# the newest runs.
+# the newest runs. The event is in the group for the reason ci.yml has.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || format('{0}-{1}', github.event_name, github.ref) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Every job names its runner image rather than taking `ubuntu-latest`, because
@@ -50,9 +54,8 @@ concurrency:
 jobs:
   # What this change touches, read from the pull request's merge ref
   # whose first parent is the base (ci.yml's `changes` states why).
-  # `bot` is any file under bot/ or this workflow; `operator` is what
-  # the operator's own checks read: its tree, bot/api it requires, and
-  # the workflow that defines them.
+  # tooling/ci/affected.sh says what each of `bot`, `operator` and
+  # `connector` is reached by.
   changes:
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
@@ -60,45 +63,53 @@ jobs:
       run:
         working-directory: .
     outputs:
-      bot: ${{ steps.read.outputs.bot }}
-      operator: ${{ steps.read.outputs.operator }}
-      connector: ${{ steps.read.outputs.connector }}
-      adapter: ${{ steps.read.outputs.adapter }}
+      bot: ${{ steps.affected.outputs.bot }}
+      operator: ${{ steps.affected.outputs.operator }}
+      connector: ${{ steps.affected.outputs.connector }}
+      adapter: ${{ steps.adapter.outputs.adapter }}
       full: ${{ steps.affected.outputs.full }}
+      passed: ${{ steps.passed.outputs.passed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
-      # Whether the slow checks run, by the one rule ci.yml reads too.
+      # A push finds what the merge queue passed, and the run every six
+      # hours finds dev where the last one left it.
+      - id: passed
+        if: github.event_name == 'push' || github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASKED: ${{ github.event_name == 'push' && 'queue' || 'taken' }}
+        run: |
+          if node tooling/ci/passed.mjs "$ASKED" "$GITHUB_SHA" bot-ci.yml; then
+            echo 'passed=these checks have run on this commit' >>"$GITHUB_OUTPUT"
+          fi
       - id: affected
         env:
+          AFFECTED_PASSED: ${{ steps.passed.outputs.passed }}
           AFFECTED_EVERY: >-
-            ${{ github.event_name != 'pull_request' && 'a run on dev runs everything'
-            || github.base_ref == 'main' && 'a promotion into main runs everything'
+            ${{ github.event_name == 'push' && 'a push to dev no queue read'
+            || github.event_name == 'schedule' && 'dev as it stands'
+            || github.event_name == 'workflow_dispatch' && 'a run by hand'
+            || github.base_ref == 'main' && 'a promotion into main'
             || '' }}
+          AFFECTED_QUEUE: ${{ github.event_name == 'merge_group' && 'the merge queue' || '' }}
           AFFECTED_FULL: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') && 'the full-ci label' || '' }}
         run: AFFECTED_OUTPUT="$GITHUB_OUTPUT" tooling/ci/affected.sh HEAD^1
-      - id: read
+      # tooling/ci/passed.mjs reads this step's name and result: it is how
+      # a run that took the whole set is told from one that did not.
+      - name: every module is selected
+        if: steps.affected.outputs.whole == 'true'
+        run: echo 'every module is selected'
+      # What the body adapter's tests build or start. A run that selects
+      # every module selects them too.
+      - id: adapter
         env:
-          FULL: ${{ steps.affected.outputs.full }}
-          EVENT: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
+          WHOLE: ${{ steps.affected.outputs.whole }}
         run: |
+          adapter="$WHOLE"
           files="$(git diff --name-only HEAD^1 HEAD --)"
-          bot=false operator=false connector=false adapter=false
           while IFS= read -r f; do
-            case $f in
-            .github/workflows/bot-ci.yml) bot=true operator=true connector=true ;;
-            .github/actions/restore-cache/* | tooling/ci/cache-key.sh) bot=true operator=true ;;
-            .github/workflows/operator-checks.yml) bot=true operator=true ;;
-            .github/workflows/operator-connector-e2e.yml) bot=true connector=true ;;
-            *.md) case $f in bot/*) bot=true ;; esac ;;
-            bot/operator/* | bot/api/*) bot=true operator=true connector=true ;;
-            bot/build/claude-code.Dockerfile | bot/build/runtime.Dockerfile) bot=true connector=true ;;
-            bot/build/workspacefile.Dockerfile | bot/pkg/*) bot=true connector=true ;;
-            bot/*) bot=true ;;
-            esac
-            # What the body adapter's tests build or start.
             case $f in
             .github/workflows/bot-ci.yml | bot/go.mod | bot/go.sum | bot/api/agent/* | \
               bot/internal/agentserver/* | bot/internal/bodyadapter/* | bot/cmd/body-adapter/* | \
@@ -107,15 +118,6 @@ jobs:
           done <<EOF
           $files
           EOF
-          # What landed on `dev`, and what a promotion or a run by hand
-          # reads, is checked whole.
-          if [ "$EVENT" != pull_request ] || [ "$BASE_REF" = main ]; then
-            bot=true operator=true connector=true adapter=true
-          fi
-          if [ "$FULL" != true ]; then connector=false; fi
-          echo "bot=$bot" >>"$GITHUB_OUTPUT"
-          echo "operator=$operator" >>"$GITHUB_OUTPUT"
-          echo "connector=$connector" >>"$GITHUB_OUTPUT"
           echo "adapter=$adapter" >>"$GITHUB_OUTPUT"
 
   ci:
@@ -276,12 +278,13 @@ jobs:
 
   connector-e2e:
     needs: changes
-    if: needs.changes.outputs.connector == 'true'
+    if: needs.changes.outputs.connector == 'true' && needs.changes.outputs.full == 'true'
     uses: ./.github/workflows/operator-connector-e2e.yml
 
-  # The one check branch protection can require for bot/: it passes when
+  # The one check the merge queue requires for bot/: it passes when
   # every job above passed or was skipped because the change did not
-  # touch what it checks or leaves it for `dev`, and fails on a failure or a cancellation. A
+  # touch what it checks or leaves it for the merge queue, and fails on a
+  # failure or a cancellation. A
   # `changes` that failed fails it, since its dependents then skip with
   # no reason a skip is allowed for.
   #
@@ -290,11 +293,11 @@ jobs:
   # this one waits for that.
   bot-ok:
     name: ${{ github.event.pull_request.draft && 'draft, not checked (bot-ok)' || 'bot-ok' }}
-    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft && !needs.changes.outputs.passed }}
     needs: [changes, ci, docker, engines-privileged, operator-checks, connector-e2e]
     runs-on: ubuntu-24.04
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: ${{ needs.changes.outputs.bot != 'true' && 'ci,docker,' || '' }}${{ (needs.changes.outputs.bot != 'true' || needs.changes.outputs.full != 'true') && 'engines-privileged,' || '' }}${{ needs.changes.outputs.operator != 'true' && 'operator-checks,' || '' }}${{ needs.changes.outputs.connector != 'true' && 'connector-e2e' || '' }}
+          allowed-skips: ${{ needs.changes.outputs.bot != 'true' && 'ci,docker,' || '' }}${{ (needs.changes.outputs.bot != 'true' || needs.changes.outputs.full != 'true') && 'engines-privileged,' || '' }}${{ needs.changes.outputs.operator != 'true' && 'operator-checks,' || '' }}${{ (needs.changes.outputs.connector != 'true' || needs.changes.outputs.full != 'true') && 'connector-e2e' || '' }}
           jobs: ${{ toJSON(needs) }}

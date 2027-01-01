@@ -140,8 +140,8 @@ func TestAdapter_WritesNothingOutsideTheBotOwnFiles(t *testing.T) {
 	assert.Equal(t, managed, exists("/etc/claude-code"), "no managed-settings location appeared")
 }
 
-// Claude Code asks a cloud in the cloud's own form, at the session's loopback proxy, and has a placeholder in
-// the key's place (MODEL-1).
+// Claude Code asks a cloud in the cloud's own form, at the session's
+// loopback proxy, and has a placeholder in the key's place (MODEL-1).
 func TestAdapter_AsksACloudInItsOwnForm(t *testing.T) {
 	for _, c := range []struct {
 		cloud        v1alpha1.Cloud

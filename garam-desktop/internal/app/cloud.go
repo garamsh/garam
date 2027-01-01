@@ -19,22 +19,25 @@ import (
 type CloudAccount struct {
 	// ID is which cloud it is: a secret.Provider.
 	ID string `json:"id"`
-	// Where names which of the owner's it is, as secret.Cloud.Where does.
+	// Where names which of the owner's it is, as secret.Cloud.Where
+	// does.
 	Where string `json:"where"`
 	InUse bool   `json:"inUse"`
 	// Gone says that the settings name it no longer, while it is in use.
 	Gone bool `json:"gone"`
-	// Next names what of the owner's the settings name instead, which the
-	// bots move to by the owner's press alone.
+	// Next names what of the owner's the settings name instead, which
+	// the bots move to by the owner's press alone.
 	Next string `json:"next"`
-	// Unusable is why no bot can run on it (claudesettings.Reason), empty
-	// where one can, and Setting the name of the setting it is about.
+	// Unusable is why no bot can run on it (claudesettings.Reason),
+	// empty where one can, and Setting the name of the setting it is
+	// about.
 	Unusable string `json:"unusable"`
 	Setting  string `json:"setting"`
-	// SignIn says that no bot works on it until the owner signs in to it,
-	// while it is in use.
+	// SignIn says that no bot works on it until the owner signs in to
+	// it, while it is in use.
 	SignIn bool `json:"signIn"`
-	// Refresh says that the settings name a command that signs in to it.
+	// Refresh says that the settings name a command that signs in to
+	// it.
 	Refresh bool `json:"refresh"`
 	// CanUse says that the bots can be had run on it: the daemon that runs
 	// them knows how to.
@@ -64,14 +67,16 @@ type CloudService struct {
 // CloudDaemon is the daemon that runs the bots: whether it knows how to
 // run them on a cloud (place.Client).
 type CloudDaemon interface {
-	// RunsKeyModels answers nil where a bot runs a model its key is for.
+	// RunsKeyModels answers nil where a bot runs a model its key is
+	// for.
 	RunsKeyModels(ctx context.Context) error
-	// RunsCloudKeys answers nil where a bot's engine asks the cloud itself.
+	// RunsCloudKeys answers nil where a bot's engine asks the cloud
+	// itself.
 	RunsCloudKeys(ctx context.Context) error
 }
 
-// NewCloudService returns the service over secrets, participants, keys and
-// daemon.
+// NewCloudService returns the service over secrets, participants, keys
+// and daemon.
 func NewCloudService(secrets secret.Service, participants participant.Service, keys CloudKeys, daemon CloudDaemon) *CloudService {
 	return &CloudService{secrets: secrets, participants: participants, keys: keys, daemon: daemon}
 }
@@ -191,8 +196,8 @@ func onClaudeCode(p participant.Participant) bool {
 const claudeCode = "claude-code"
 
 // CloudOf reads the cloud of the settings in home, and of keys, as the
-// secrets take it. A Foundry that is whole is taken before another cloud
-// the settings switch on beside it.
+// secrets take it. A Foundry that is whole is taken before another
+// cloud the settings switch on beside it.
 func CloudOf(home func() (string, error), keys CloudKeys) func() (*secret.CloudSettings, error) {
 	return func() (*secret.CloudSettings, error) {
 		dir, err := home()

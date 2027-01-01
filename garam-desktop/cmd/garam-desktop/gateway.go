@@ -30,8 +30,8 @@ const gatewayRetry = time.Minute
 // nothing is due: its organization may have taken it back.
 const gatewayRecheck = 10 * time.Minute
 
-// cloudRenew is how often the key of the cloud the bots run on is looked
-// at, which is made anew ten minutes before it ends.
+// cloudRenew is how often the key of the cloud the bots run on is
+// looked at, which is made anew ten minutes before it ends.
 const cloudRenew = 4 * time.Minute
 
 // addressLook is how often the names whose addresses wait for the
@@ -82,8 +82,8 @@ type gatewayStart struct {
 	// try, which changes whose organizations' decisions can be asked for;
 	// nil never does.
 	account chan struct{}
-	// cloud keeps the key of the cloud the bots run on from ending until
-	// the app ends; nil keeps none.
+	// cloud keeps the key of the cloud the bots run on from ending
+	// until the app ends; nil keeps none.
 	cloud app.CloudKeys
 	// done closes when the start has ended.
 	done chan struct{}

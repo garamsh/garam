@@ -120,13 +120,15 @@ type Model struct {
 	// as a cloud's deployments do. The bot's engine runs its own model where that is one of them, and
 	// the first otherwise. Empty, it runs its own.
 	Runs []string `json:"runs,omitempty"`
-	// Cloud is set for a key of a cloud the Bot's engine asks in the cloud's own form. The gateway puts it
-	// in the Bot's requests to that host through its proxy socket, not its LLM socket.
+	// Cloud is set for a key of a cloud the Bot's engine asks in the
+	// cloud's own form. The gateway puts it in the Bot's requests to
+	// that host through its proxy socket, not its LLM socket.
 	Cloud *Cloud `json:"cloud,omitempty"`
 }
 
-// Cloud is how a Bot's engine asks a cloud itself: the form it speaks, "bedrock" or "vertex", where its
-// requests go, the region, and the project of "vertex".
+// Cloud is how a Bot's engine asks a cloud itself: the form it speaks,
+// "bedrock" or "vertex", where its requests go, the region, and the
+// project of "vertex".
 type Cloud struct {
 	API     string `json:"api"`
 	BaseURL string `json:"baseUrl"`

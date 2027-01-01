@@ -133,19 +133,21 @@ type LLM struct {
 	// Runs are the models the bot's engine is to run, the first where the
 	// bot's own is none of them, and nil where it runs the bot's own.
 	Runs []string
-	// Direct is set for a cloud whose engine asks it in the cloud's own form,
-	// which the gateway's LLM listener does not speak. The gateway puts such
-	// a key in the bot's requests to the cloud's host, as an HTTP secret, and
-	// holds them to no list of models and to no limit.
+	// Direct is set for a cloud whose engine asks it in the cloud's own
+	// form, which the gateway's LLM listener does not speak. The
+	// gateway puts such a key in the bot's requests to the cloud's
+	// host, as an HTTP secret, and holds them to no list of models and
+	// to no limit.
 	Direct *Direct
 }
 
 // Direct is how a bot's engine asks a cloud itself.
 type Direct struct {
-	// API is ProviderBedrock or ProviderVertex, whose form the engine speaks.
+	// API is ProviderBedrock or ProviderVertex, whose form the engine
+	// speaks.
 	API Provider
-	// BaseURL is where the engine's requests go, and PathPrefix the path
-	// below which alone the key is put in.
+	// BaseURL is where the engine's requests go, and PathPrefix the
+	// path below which alone the key is put in.
 	BaseURL    string
 	PathPrefix string
 	Region     string
@@ -264,8 +266,8 @@ type gathered struct {
 	// left are the secrets some bot given them has no copy of for a
 	// fault of the secret or its grant.
 	left LeftOut
-	// cloud are the settings a cloud's key was gathered by, nil where none
-	// was or they name that cloud no longer.
+	// cloud are the settings a cloud's key was gathered by, nil where
+	// none was or they name that cloud no longer.
 	cloud *CloudSettings
 	// denied says that a check did not allow a bot a secret given it, or
 	// has not answered yet, so that a later one may.
@@ -284,8 +286,8 @@ func (s *service) copies(ctx context.Context) (gathered, error) {
 		return gathered{}, err
 	}
 	all := gathered{left: LeftOut{}}
-	// own are the bots given a key of their own of the API a cloud's key
-	// speaks. They run on that or wait for it.
+	// own are the bots given a key of their own of the API a cloud's
+	// key speaks. They run on that or wait for it.
 	own := map[string]bool{}
 	for _, k := range kept {
 		if k.Kind != KindHTTP && k.Kind != KindModel {

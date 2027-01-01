@@ -14,8 +14,8 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// cloudID is the identifier of the model key of the cloud the bots run on,
-// of which there is one at most.
+// cloudID is the identifier of the model key of the cloud the bots run
+// on, of which there is one at most.
 const cloudID = "claude-code-cloud"
 
 // clouds are the names their keys are kept under.
@@ -25,10 +25,12 @@ var clouds = map[Provider]string{
 	ProviderVertex:  "Google Vertex AI",
 }
 
-// cloud reports whether p is one the owner's settings of Claude Code name.
+// cloud reports whether p is one the owner's settings of Claude Code
+// name.
 func (p Provider) cloud() bool { _, is := clouds[p]; return is }
 
-// ErrNoCloud is settings of Claude Code that name no cloud with a model.
+// ErrNoCloud is settings of Claude Code that name no cloud with a
+// model.
 var ErrNoCloud = errorx.NewWithCode(errorx.KindFailedPrecondition, "secret.no_cloud",
 	"Claude Code's settings name no cloud with a model, or name several", nil)
 
@@ -36,27 +38,29 @@ var ErrNoCloud = errorx.NewWithCode(errorx.KindFailedPrecondition, "secret.no_cl
 var ErrCloudKey = errorx.NewWithCode(errorx.KindFailedPrecondition, "secret.no_cloud_key",
 	"there is no key of the cloud; sign in to it with its own tool", nil)
 
-// CloudSettings are a cloud as the owner's settings of Claude Code name it.
+// CloudSettings are a cloud as the owner's settings of Claude Code name
+// it.
 type CloudSettings struct {
 	// Provider is ProviderFoundry, ProviderBedrock or ProviderVertex.
 	Provider Provider
 	// Resource is a Foundry resource's name, a DNS label.
 	Resource string
-	// Region is where Bedrock or Vertex AI is asked, and Project the one of
-	// Vertex AI.
+	// Region is where Bedrock or Vertex AI is asked, and Project the
+	// one of Vertex AI.
 	Region  string
 	Project string
-	// Profile is the AWS profile Bedrock's key is made of, empty where the
-	// settings hold the key.
+	// Profile is the AWS profile Bedrock's key is made of, empty where
+	// the settings hold the key.
 	Profile string
-	// Unusable is why no bot can run on the cloud (claudesettings.Reason),
-	// empty where one can, and Setting the name of the setting it is about.
+	// Unusable is why no bot can run on the cloud
+	// (claudesettings.Reason), empty where one can, and Setting the
+	// name of the setting it is about.
 	Unusable string
 	Setting  string
 	// Key is empty where the owner has to sign in to the cloud.
 	Key Value
-	// Models are those the bots may run, by the cloud's names, the one a
-	// bot runs that chose none of them first.
+	// Models are those the bots may run, by the cloud's names, the one
+	// a bot runs that chose none of them first.
 	Models []string
 }
 
@@ -107,8 +111,8 @@ func dotted(names ...string) string {
 	return strings.Join(slices.DeleteFunc(names, func(n string) bool { return n == "" }), " · ")
 }
 
-// direct is how the bot's engine asks the cloud, nil where it does as with
-// any Anthropic key.
+// direct is how the bot's engine asks the cloud, nil where it does as
+// with any Anthropic key.
 func (c CloudSettings) direct() *Direct {
 	switch c.Provider {
 	case ProviderBedrock:
@@ -122,30 +126,33 @@ func (c CloudSettings) direct() *Direct {
 
 // Cloud is the cloud the owner runs Claude Code on, without its key.
 type Cloud struct {
-	// Provider is empty where the settings name none and no bot runs on one.
+	// Provider is empty where the settings name none and no bot runs on
+	// one.
 	Provider Provider
-	// Where names which of the owner's it is: a Foundry resource, a region of
-	// Bedrock, a project and region of Vertex AI.
+	// Where names which of the owner's it is: a Foundry resource, a
+	// region of Bedrock, a project and region of Vertex AI.
 	Where string
 	// InUse says that the bots were given it.
 	InUse bool
-	// Gone says that the settings name the cloud in use no longer, so that
-	// no bot can work on it.
+	// Gone says that the settings name the cloud in use no longer, so
+	// that no bot can work on it.
 	Gone bool
-	// SignIn says that no bot can work on it until the owner signs in to it.
+	// SignIn says that no bot can work on it until the owner signs in
+	// to it.
 	SignIn bool
-	// Next names what of the owner's the settings name now where that is not
-	// what the bots run on. They move to it when the owner has them, and not
-	// before.
+	// Next names what of the owner's the settings name now where that
+	// is not what the bots run on. They move to it when the owner has
+	// them, and not before.
 	Next string
-	// Unusable and Setting are CloudSettings' of the settings as they are.
+	// Unusable and Setting are CloudSettings' of the settings as they
+	// are.
 	Unusable string
 	Setting  string
 }
 
 // WithCloud has the owner's cloud be what read answers, nil where their
-// settings name none. The key is read each time the gateway is brought in
-// step and kept nowhere else.
+// settings name none. The key is read each time the gateway is brought
+// in step and kept nowhere else.
 func WithCloud(read func() (*CloudSettings, error)) Option {
 	return func(s *service) { s.cloud = read }
 }
@@ -164,7 +171,8 @@ func (s *service) readCloud() *CloudSettings {
 }
 
 // live is k with the models the settings name now, and those settings,
-// nil where they name another cloud or none. Any other secret is as it was.
+// nil where they name another cloud or none. Any other secret is as it
+// was.
 func (s *service) live(k Secret) (Secret, *CloudSettings) {
 	if !k.Provider.cloud() {
 		return k, nil
@@ -199,9 +207,9 @@ func (s *service) valueOf(ctx context.Context, k Secret, cloud *CloudSettings) (
 	return cloud.Key, nil
 }
 
-// kept are the secrets in identifier order, but a cloud's key last: a bot
-// takes the first of its model keys, and one given a key of its own runs
-// on that alone.
+// kept are the secrets in identifier order, but a cloud's key last: a
+// bot takes the first of its model keys, and one given a key of its own
+// runs on that alone.
 func (s *service) kept(ctx context.Context) ([]Secret, error) {
 	kept, err := s.repository.List(ctx)
 	slices.SortStableFunc(kept, func(a, b Secret) int {
@@ -211,8 +219,8 @@ func (s *service) kept(ctx context.Context) ([]Secret, error) {
 	return kept, err
 }
 
-// cloudKey is the kept key of the cloud the bots run on, and false where
-// they run on none.
+// cloudKey is the kept key of the cloud the bots run on, and false
+// where they run on none.
 func (s *service) cloudKey(ctx context.Context) (Secret, bool, error) {
 	kept, err := s.repository.List(ctx)
 	if err != nil {
@@ -259,8 +267,8 @@ func (s *service) left(k Secret) Cloud {
 		c.Gone = true
 	case now.Unusable == "":
 		c.Gone = true
-		// A Foundry resource the settings change to is offered as before:
-		// after the one in use is left.
+		// A Foundry resource the settings change to is offered as
+		// before: after the one in use is left.
 		if now.Provider != ProviderFoundry {
 			c.Next = now.where()
 		}
@@ -272,8 +280,8 @@ func (s *service) left(k Secret) Cloud {
 	return c
 }
 
-// whereOf is CloudSettings.where of a key whose settings are gone, as far
-// as what is kept of it tells.
+// whereOf is CloudSettings.where of a key whose settings are gone, as
+// far as what is kept of it tells.
 func whereOf(k Secret) string {
 	host := strings.Join(k.Sites, "")
 	switch k.Provider {
@@ -317,9 +325,9 @@ func (s *service) UseCloud(ctx context.Context, bots []string) error {
 }
 
 // keepCloud keeps the model key of read, without its value, and answers
-// its identifier. It takes the place of the one kept as id, where that is
-// not empty: the bots given that are given this at the same moment, so
-// none is without a key meanwhile and starts on a login.
+// its identifier. It takes the place of the one kept as id, where that
+// is not empty: the bots given that are given this at the same moment,
+// so none is without a key meanwhile and starts on a login.
 func (s *service) keepCloud(ctx context.Context, read CloudSettings, id string) (string, error) {
 	kept, err := shape(KindModel, read.Provider, []string{read.host()}, read.Models, Limits{})
 	if err != nil {

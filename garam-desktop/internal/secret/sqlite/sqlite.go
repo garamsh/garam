@@ -24,10 +24,11 @@ func New(db *sql.DB) *Repository {
 	return &Repository{db: db}
 }
 
-// cloudOf is what is kept of a cloud's key beside the model API it speaks,
-// which is kept as its provider: the cloud, and after a slash its
-// secret.Secret.Account, where it has one. A version that knows no cloud so has the bots wait
-// for the key's value rather than run on the owner's login.
+// cloudOf is what is kept of a cloud's key beside the model API it
+// speaks, which is kept as its provider: the cloud, and after a slash
+// its secret.Secret.Account, where it has one. A version that knows no
+// cloud so has the bots wait for the key's value rather than run on the
+// owner's login.
 func cloudOf(s secret.Secret) string {
 	switch {
 	case s.Provider == s.Provider.API():

@@ -75,9 +75,9 @@ func TestSluice_PutsInWhatThisReleaseAndTheOneBeforeItSeal(t *testing.T) {
 	assert.Equal(t, "Bearer before", sent(t, dir, "ann", now.Binding.Placeholder))
 }
 
-// inOwnNetwork is the sluice program where the test runs in a network of
-// its own with echoSite's address. Outside one it runs the test in one
-// and answers false.
+// inOwnNetwork is the sluice program where the test runs in a network
+// of its own with echoSite's address. Outside one it runs the test in
+// one and answers false.
 func inOwnNetwork(t *testing.T) (string, bool) {
 	t.Helper()
 	if program := os.Getenv(envNetwork); program != "" {

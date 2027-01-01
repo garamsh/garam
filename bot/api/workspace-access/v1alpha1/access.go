@@ -77,8 +77,9 @@ type Model struct {
 	// names. The harness runs the model the bot declares where that is one of them, and the first
 	// otherwise. Absent, it runs the declared one (WS-1, release 0.18.0, bot ADR 0137).
 	Runs []string `json:"runs,omitempty"`
-	// Cloud is set where BaseURL is a cloud's own model API, which the harness asks in the cloud's form,
-	// through the workspace's proxy (WS-1, release 0.23.0, bot ADR 0137).
+	// Cloud is set where BaseURL is a cloud's own model API, which the
+	// harness asks in the cloud's form, through the workspace's proxy
+	// (WS-1, release 0.23.0, bot ADR 0137).
 	Cloud *Cloud `json:"cloud,omitempty"`
 }
 
@@ -86,7 +87,8 @@ type Model struct {
 type Cloud struct {
 	// API is the form of its model API, CloudBedrock or CloudVertex.
 	API string `json:"api"`
-	// Region is the cloud's region the harness asks, and Project the project of CloudVertex.
+	// Region is the cloud's region the harness asks, and Project the
+	// project of CloudVertex.
 	Region  string `json:"region"`
 	Project string `json:"project,omitempty"`
 }

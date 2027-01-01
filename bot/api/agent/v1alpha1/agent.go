@@ -110,8 +110,9 @@ type Model struct {
 	// egress gateway. A caller sets it only at a PC. False, the gateway is used (MODEL-1).
 	// Added in release 0.4.0.
 	UserLogin bool `json:"userLogin,omitempty"`
-	// Cloud is set where BaseURL is a cloud's own model API, which the harness asks in the cloud's form
-	// (MODEL-1). Added in release 0.23.0.
+	// Cloud is set where BaseURL is a cloud's own model API, which the
+	// harness asks in the cloud's form (MODEL-1). Added in release
+	// 0.23.0.
 	Cloud *Cloud `json:"cloud,omitempty"`
 }
 
@@ -119,7 +120,8 @@ type Model struct {
 type Cloud struct {
 	// API is the form of its model API, CloudBedrock or CloudVertex.
 	API string `json:"api"`
-	// Region is the cloud's region the harness asks, and Project the project of CloudVertex.
+	// Region is the cloud's region the harness asks, and Project the
+	// project of CloudVertex.
 	Region  string `json:"region"`
 	Project string `json:"project,omitempty"`
 }

@@ -357,8 +357,8 @@ func checkModel(m Model) error {
 // cloudWord is a cloud's region or project.
 var cloudWord = regexp.MustCompile(`^[a-z][-a-z0-9]{0,62}$`)
 
-// checkCloud holds a cloud to a form this version names, its region, and a project with CloudVertex alone
-// (MODEL-1).
+// checkCloud holds a cloud to a form this version names, its region,
+// and a project with CloudVertex alone (MODEL-1).
 func checkCloud(c Cloud) error {
 	switch {
 	case c.API != CloudBedrock && c.API != CloudVertex:

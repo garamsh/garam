@@ -385,7 +385,8 @@ func (d *Driver) serve(ctx context.Context, progressed func()) error {
 		d.setReason(ReasonAdapterUnavailable)
 		return errNotReady
 	}
-	// An adapter before 0.23.0 refuses the member (WIRE-1), and would ask the cloud in another form.
+	// An adapter before 0.23.0 refuses the member (WIRE-1), and would
+	// ask the cloud in another form.
 	if space.Model.Cloud != nil && !releaseAtLeast(info.SpecRelease, 0, 23) {
 		d.setReason(ReasonAdapterUnavailable)
 		return fmt.Errorf("the adapter of release %q asks no cloud's own model API, added in 0.23.0", info.SpecRelease)

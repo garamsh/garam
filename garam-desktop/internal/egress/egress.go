@@ -516,9 +516,10 @@ func (g *Gateway) stillConfirmed(ctx context.Context) func(line string) bool {
 	}
 }
 
-// withErrands is copies with one of each cloud's key for the errand bots of
-// a bot that runs on it. A key the LLM listener puts in is reached by the
-// bot's own socket instead, and a bot has the one or the other.
+// withErrands is copies with one of each cloud's key for the errand
+// bots of a bot that runs on it. A key the LLM listener puts in is
+// reached by the bot's own socket instead, and a bot has the one or the
+// other.
 func withErrands(copies []secret.Copy, errands map[string][]string) []secret.Copy {
 	all := slices.Clone(copies)
 	for _, c := range copies {
@@ -630,9 +631,10 @@ func tableOf(empty func(id string) egressapi.Workspace, key egressapi.Key, copie
 		w := workspace(c.Bot)
 		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: c.Binding.Placeholder, Secret: s.SecretRef, Paused: pauseOf(c)})
 		if c.LLM != nil {
-			// A model key is put in at the LLM listener alone, which refuses
-			// a host the workspace does not have, but for a cloud the engine
-			// asks itself, through the bot's proxy socket.
+			// A model key is put in at the LLM listener alone, which
+			// refuses a host the workspace does not have, but for a
+			// cloud the engine asks itself, through the bot's proxy
+			// socket.
 			w.Hosts = addHosts(w.Hosts, c.Binding.Sites)
 			files[c.Bot].models = append(files[c.Bot].models, modelOf(c))
 			if c.LLM.Direct != nil {
@@ -791,8 +793,8 @@ func appFits(w *egressapi.Workspace, a App) bool {
 // sealedSecret is c as the gateway's secret: an HTTP secret put in as
 // it is, a cloud's key, or a model key with its LLM settings, its value
 // sealed to key under every field of it that a seal binds. An HTTP
-// secret is put in wherever a request of the bot's holds its stand-in in
-// a header, as the owner names its sites and no header (sluice ADR
+// secret is put in wherever a request of the bot's holds its stand-in
+// in a header, as the owner names its sites and no header (sluice ADR
 // 0036). A cloud's key is put in below its path, and only as the bearer
 // of Authorization, which is how the engine sends it. The owner's limit
 // of a day is the app's to hold (ADR-0444), so the gateway is given
@@ -893,9 +895,9 @@ func (g *Gateway) linkLLM(ctx context.Context, bot, of string) error {
 	return os.Symlink(target, path)
 }
 
-// unlink removes the link of linkLLM at each bot of files that is to have
-// an LLM socket of its own, as an errand's bot does once its bot's key
-// is a cloud's: the gateway makes no socket where a link is.
+// unlink removes the link of linkLLM at each bot of files that is to
+// have an LLM socket of its own, as an errand's bot does once its bot's
+// key is a cloud's: the gateway makes no socket where a link is.
 func (g *Gateway) unlink(ctx context.Context, files map[string]*botFiles) error {
 	var failed []error
 	for bot, f := range files {

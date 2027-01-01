@@ -134,8 +134,8 @@ func TestUseCloud_LeavesABotWithAKeyOfItsOwnOnThat(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, own.ID, listed[0].ID)
 
-	// Where its own key cannot be used, it waits for that and takes no other,
-	// whichever cloud it is.
+	// Where its own key cannot be used, it waits for that and takes no
+	// other, whichever cloud it is.
 	h.keys.values = map[string]string{}
 	waits := []egresssocket.Model{{Provider: "anthropic", Missing: egresssocket.MissingValue}}
 	for _, settings := range []*secret.CloudSettings{h.settings, &bedrock, &vertex} {
@@ -152,8 +152,8 @@ func TestUseCloud_LeavesABotWithAKeyOfItsOwnOnThat(t *testing.T) {
 	assert.Equal(t, waits, h.p.models(t, "bob"))
 }
 
-// Another cloud takes the place of the one before in one step, so no bot
-// is without a key between them and starts on a login.
+// Another cloud takes the place of the one before in one step, so no
+// bot is without a key between them and starts on a login.
 func TestUseCloud_HasTheBotsGoFromOneCloudToAnotherAtOnce(t *testing.T) {
 	h := cloudOf(t)
 	require.NoError(t, h.UseCloud(t.Context(), []string{"ann"}))
@@ -181,8 +181,8 @@ func TestUseCloud_HasTheBotsGoFromOneCloudToAnotherAtOnce(t *testing.T) {
 	}
 }
 
-// The key is in the settings alone: neither the hub nor a file the daemon
-// reads for a bot has it.
+// The key is in the settings alone: neither the hub nor a file the
+// daemon reads for a bot has it.
 func TestUseCloud_KeepsTheKeyNowhere(t *testing.T) {
 	h := cloudOf(t)
 	require.NoError(t, h.UseCloud(t.Context(), []string{"ann", "bob"}))
@@ -227,8 +227,9 @@ func TestCloud_FollowsTheSettings(t *testing.T) {
 	assert.Equal(t, []string{"newer"}, h.p.table.Load().Secrets[0].LLM.AllowedModels)
 	assert.False(t, bytes.Equal([]byte(sealed), []byte(h.p.table.Load().Secrets[0].Sealed)))
 
-	// Neither another resource nor none is one the person chose, and the bot
-	// is told that its key is gone, so it runs on no login in its place.
+	// Neither another resource nor none is one the person chose, and
+	// the bot is told that its key is gone, so it runs on no login in
+	// its place.
 	other := &secret.CloudSettings{Provider: secret.ProviderFoundry, Resource: "elsewhere", Key: "k", Models: []string{"m"}}
 	for name, change := range map[string]func(){
 		"another": func() { h.settings, h.fails = other, nil },
@@ -253,8 +254,9 @@ var (
 	vertex  = secret.CloudSettings{Provider: secret.ProviderVertex, Region: "global", Project: "our-project", Key: "made-up-token", Models: []string{"claude-sonnet-5-6"}}
 )
 
-// The engine asks these itself, so the gateway puts the key in the bot's
-// own requests to the one host, below the path of its models alone.
+// The engine asks these itself, so the gateway puts the key in the
+// bot's own requests to the one host, below the path of its models
+// alone.
 func TestUseCloud_PutsTheKeyBelowTheModelsOfTheCloudAlone(t *testing.T) {
 	for name, c := range map[string]struct {
 		settings   secret.CloudSettings

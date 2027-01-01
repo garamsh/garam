@@ -22,8 +22,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// environmentsProxy is the proxy the environment of this package's tests names, which is read once a process.
-// A test says what it serves.
+// environmentsProxy is the proxy the environment of this package's
+// tests names, which is read once a process. A test says what it
+// serves.
 var environmentsProxy struct {
 	serve http.HandlerFunc
 }
@@ -67,8 +68,9 @@ func TestStart_ReachesTheEgressGatewaysLLMListenerThroughTheEnvironmentsProxy(t 
 	assert.Empty(t, got.Header.Get("X-Api-Key"))
 }
 
-// The gateway opens the connection to put the key in, with a certificate of the CA it made for the Bot, which
-// may be written after the workspace started.
+// The gateway opens the connection to put the key in, with a
+// certificate of the CA it made for the Bot, which may be written after
+// the workspace started.
 func TestStartCloud_GoesThroughTheEnvironmentsProxyAndTrustsItsRoots(t *testing.T) {
 	var got *http.Request
 	gateway := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

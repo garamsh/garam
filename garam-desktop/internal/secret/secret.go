@@ -66,17 +66,18 @@ type Provider string
 const (
 	ProviderAnthropic Provider = "anthropic"
 	ProviderOpenAI    Provider = "openai"
-	// ProviderFoundry, ProviderBedrock and ProviderVertex are the cloud the
-	// owner runs Claude Code on, whose key is no one's to add: it is in the
-	// owner's settings of Claude Code or made of their sign-in to the cloud,
-	// and UseCloud has the bots run on it (bot ADR 0137).
+	// ProviderFoundry, ProviderBedrock and ProviderVertex are the cloud
+	// the owner runs Claude Code on, whose key is no one's to add: it
+	// is in the owner's settings of Claude Code or made of their
+	// sign-in to the cloud, and UseCloud has the bots run on it (bot
+	// ADR 0137).
 	ProviderFoundry Provider = "foundry"
 	ProviderBedrock Provider = "bedrock"
 	ProviderVertex  Provider = "vertex"
 )
 
-// host is the site a provider's key goes to. A cloud's is the owner's own
-// (CloudSettings.host).
+// host is the site a provider's key goes to. A cloud's is the owner's
+// own (CloudSettings.host).
 func (p Provider) host() string {
 	if p == ProviderOpenAI {
 		return "api.openai.com"
@@ -84,9 +85,9 @@ func (p Provider) host() string {
 	return "api.anthropic.com"
 }
 
-// API is the provider whose model API p speaks, by which an engine takes
-// a key: a cloud's is Anthropic's, as it is an engine of theirs that runs
-// on it.
+// API is the provider whose model API p speaks, by which an engine
+// takes a key: a cloud's is Anthropic's, as it is an engine of theirs
+// that runs on it.
 func (p Provider) API() Provider {
 	if p.cloud() {
 		return ProviderAnthropic
@@ -119,9 +120,9 @@ type Secret struct {
 	Kind Kind `json:"kind"`
 	// Provider is the provider of a model key, and empty for any other.
 	Provider Provider `json:"provider,omitempty"`
-	// Account names what of the owner's a cloud's key is of where its site
-	// does not: the project of Vertex AI, the AWS profile a key of Bedrock
-	// is made of, and empty for any other.
+	// Account names what of the owner's a cloud's key is of where its
+	// site does not: the project of Vertex AI, the AWS profile a key of
+	// Bedrock is made of, and empty for any other.
 	Account string `json:"-"`
 	// AllowedModels are the models a model key may be used for, 1 to
 	// MaxModels of them, and none for a secret of another kind.

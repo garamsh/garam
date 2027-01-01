@@ -27,8 +27,8 @@ const AnnotationDeclaredEgress = "garam.sh/declared-egress"
 // (WS-4).
 const keyModelsSince = "0.49.0"
 
-// cloudKeysSince is the release that has a Bot's engine ask a cloud's own
-// model API (WS-5).
+// cloudKeysSince is the release that has a Bot's engine ask a cloud's
+// own model API (WS-5).
 const cloudKeysSince = "0.67.0"
 
 // RunsCloudKeys answers nil where the daemon has a Bot's engine ask the

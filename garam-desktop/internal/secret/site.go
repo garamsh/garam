@@ -114,8 +114,9 @@ func allows(sites []string, u *url.URL) bool {
 
 // shape answers what a secret of kind keeps, from what the owner gave:
 // the kind, the provider and the sites, and for a model key its allowed
-// models and limits. A model key goes to its provider's host alone, which
-// for a cloud's is raw, and a secret of another kind than http has no model or limit.
+// models and limits. A model key goes to its provider's host alone,
+// which for a cloud's is raw, and a secret of another kind than http
+// has no model or limit.
 func shape(kind Kind, provider Provider, raw []string, models []string, limits Limits) (Secret, error) {
 	if kind == "" {
 		kind = KindHTTP

@@ -550,9 +550,10 @@ func personEnv() []string {
 	return append(env, agenthome.PersonGit(os.Getenv(agenthome.GitNameVariable))...)
 }
 
-// modelEnv is what has Claude Code ask its model at url, the session's loopback proxy, with a placeholder in
-// the key's place: in the form of cloud's own API, and of Anthropic's where that is nil. The proxy sets the
-// Authorization header itself.
+// modelEnv is what has Claude Code ask its model at url, the session's
+// loopback proxy, with a placeholder in the key's place: in the form of
+// cloud's own API, and of Anthropic's where that is nil. The proxy sets
+// the Authorization header itself.
 func modelEnv(cloud *v1alpha1.Cloud, url string) []string {
 	switch {
 	case cloud == nil:

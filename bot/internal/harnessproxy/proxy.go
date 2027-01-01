@@ -51,7 +51,8 @@ type Proxy struct {
 	// exact makes every request go to the upstream URL itself, as an MCP server is one URL. Else
 	// the request's path is appended to the upstream's, as the egress gateway's listener's base URL is.
 	exact bool
-	// proxied sends through the proxy the environment names, as the workspace has no other way out.
+	// proxied sends through the proxy the environment names, as the
+	// workspace has no other way out.
 	proxied bool
 	// socket, where set, is the Unix socket the upstream is served at, its endpoint at its root, which
 	// every request is sent to whatever the upstream URL's host names (TOOL-3); carrier reaches it.
@@ -86,9 +87,11 @@ func Start(upstream, tokenFile, trustFile string, exact bool, log *slog.Logger) 
 	return listenProxy(p, upstream)
 }
 
-// StartCloud is a proxy of a cloud's own model API at upstream, which the workspace reaches through the proxy
-// its environment names. The egress gateway behind that proxy opens the connection to put the key in, so its
-// certificate is verified against the roots the workspace's tools trust.
+// StartCloud is a proxy of a cloud's own model API at upstream, which
+// the workspace reaches through the proxy its environment names. The
+// egress gateway behind that proxy opens the connection to put the key
+// in, so its certificate is verified against the roots the workspace's
+// tools trust.
 func StartCloud(upstream, tokenFile string, log *slog.Logger) (*Proxy, error) {
 	return listenProxy(&Proxy{tokenFile: tokenFile, trustFile: os.Getenv("SSL_CERT_FILE"), proxied: true, log: log}, upstream)
 }

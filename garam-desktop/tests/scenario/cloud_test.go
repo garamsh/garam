@@ -17,7 +17,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
 
-// olderDaemon answers what a daemon does that knows too little of a cloud.
+// olderDaemon answers what a daemon does that knows too little of a
+// cloud.
 type olderDaemon struct{ models, clouds error }
 
 func (d *olderDaemon) RunsKeyModels(context.Context) error { return d.models }
@@ -101,8 +102,8 @@ func TestCloud_TheBotsOnClaudeCodeRunOnItWhereTheOwnerChoosesIt(t *testing.T) {
 	assert.Empty(t, found, "settings that cannot be read have no row")
 }
 
-// The command that signs in to the cloud is the owner's: neither what the
-// page reads, nor a switch, nor the app's own renewal runs it.
+// The command that signs in to the cloud is the owner's: neither what
+// the page reads, nor a switch, nor the app's own renewal runs it.
 func TestCloud_TheSignInCommandRunsOnTheOwnersPressAlone(t *testing.T) {
 	home := t.TempDir()
 	signed := filepath.Join(home, "signed-in")
@@ -146,9 +147,9 @@ func TestCloud_TheSignInCommandRunsOnTheOwnersPressAlone(t *testing.T) {
 	assert.FileExists(t, signed)
 }
 
-// A profile the settings change to is another account: no bot moves to it,
-// and none works, until the owner says so. A sign-in the app does not take
-// is said and passed over for no other.
+// A profile the settings change to is another account: no bot moves to
+// it, and none works, until the owner says so. A sign-in the app does
+// not take is said and passed over for no other.
 func TestCloud_AnotherProfileWaitsForTheOwnersPress(t *testing.T) {
 	home := t.TempDir()
 	require.NoError(t, os.Mkdir(filepath.Join(home, ".claude"), 0o700))

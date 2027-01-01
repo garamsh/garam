@@ -63,16 +63,16 @@ type Service interface {
 	Bindings(ctx context.Context) (map[string][]Binding, error)
 
 	// Cloud answers the cloud the owner runs Claude Code on, as their
-	// settings of it name one now, and whether the bots run on it. Settings
-	// or a key that changed since the gateway was given the key bring it in
-	// step.
+	// settings of it name one now, and whether the bots run on it.
+	// Settings or a key that changed since the gateway was given the
+	// key bring it in step.
 	Cloud(ctx context.Context) (Cloud, error)
 	// UseCloud has bots run on that cloud, in place of one they ran on
-	// before. ErrNoCloud is settings that name none, and ErrCloudKey one
-	// there is no key of.
+	// before. ErrNoCloud is settings that name none, and ErrCloudKey
+	// one there is no key of.
 	UseCloud(ctx context.Context, bots []string) error
-	// GiveCloud has the bot run on the cloud the others do, and does nothing
-	// where they run on none.
+	// GiveCloud has the bot run on the cloud the others do, and does
+	// nothing where they run on none.
 	GiveCloud(ctx context.Context, bot string) error
 	// TakeCloud has the bot run on it no more.
 	TakeCloud(ctx context.Context, bot string) error
@@ -177,8 +177,9 @@ type service struct {
 	// usage is the model usage the LLM gateway reported, nil where the
 	// hub reads none.
 	usage *Ledger
-	// cloud reads the owner's settings, nil where the hub reads none, and
-	// cloudRead is what the last sync read of them. step guards the latter.
+	// cloud reads the owner's settings, nil where the hub reads none,
+	// and cloudRead is what the last sync read of them. step guards the
+	// latter.
 	cloud     func() (*CloudSettings, error)
 	cloudRead *CloudSettings
 	// spent are the uses whose bot used up its key's tokens of the day,

@@ -190,7 +190,8 @@ func (s *service) Remove(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	// A cloud's key was never in the keyring, which may be locked or absent.
+	// A cloud's key was never in the keyring, which may be locked or
+	// absent.
 	if !was.Provider.cloud() {
 		if err := s.keyring.Delete(ctx, ref(id)); err != nil {
 			return err

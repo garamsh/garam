@@ -242,9 +242,9 @@ func TestSluice_GivesAnErrandItsBotsModelKeyAndNothingElse(t *testing.T) {
 	assert.Equal(t, http.StatusBadGateway, status, said)
 }
 
-// The engine asks such a cloud itself, so the bot has the key at its proxy
-// socket, for the cloud's host alone, and so has its errand's, which has
-// nothing else of its.
+// The engine asks such a cloud itself, so the bot has the key at its
+// proxy socket, for the cloud's host alone, and so has its errand's,
+// which has nothing else of its.
 func TestSluice_CarriesACloudsKeyToTheCloudAloneForABotAndItsErrands(t *testing.T) {
 	dir := sluice(t)
 	key, mail := modelKey("ann"), httpSecret("mail", "ann", "mail.invalid")
@@ -283,7 +283,8 @@ func TestSluice_CarriesACloudsKeyToTheCloudAloneForABotAndItsErrands(t *testing.
 
 // An errand's bot has a link to its bot's socket while the bot's key is
 // one the LLM listener puts in, and a socket of its own while it is a
-// cloud's. The key changes from either to the other with the errand there.
+// cloud's. The key changes from either to the other with the errand
+// there.
 func TestSluice_AnErrandsBotFollowsItsBotsKeyToACloudAndBack(t *testing.T) {
 	dir := sluice(t)
 	g := egress.New(dir, confirmed)

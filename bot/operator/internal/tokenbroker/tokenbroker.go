@@ -222,7 +222,8 @@ func (b *Broker) IssueToken(ctx context.Context, req *tokenv1.IssueTokenRequest)
 		return nil, refused
 	}
 	expires := token.ExpiresAt
-	if run != "" {
+	if b.cfg.Run != nil {
+		// Of a run whose name is not known too: a gateway would use it for the next one, which garam is asked about.
 		expires = b.runTokenExpiry(ctx, bot.UID, run, expires, at)
 		held = expires
 	}
@@ -263,7 +264,8 @@ const (
 	runTokenReuseUntold = 10 * time.Second
 )
 
-// runTokenExpiry is until when a token of run of the Bot of uid that lives until expires is given, and then held at.
+// runTokenExpiry is until when a token of run of the Bot of uid that lives until expires is given, and then held at. Of
+// an unnamed run nothing is asked on.
 func (b *Broker) runTokenExpiry(ctx context.Context, uid, run string, expires time.Time, at place) time.Time {
 	reuse := runTokenReuseUntold
 	if b.discards.reaches(at) {
@@ -272,7 +274,9 @@ func (b *Broker) runTokenExpiry(ctx context.Context, uid, run string, expires ti
 	if soon := b.cfg.Now().Add(reuse); soon.Before(expires) {
 		expires = soon
 	}
-	b.cfg.Held(ctx, uid, run, expires)
+	if run != "" {
+		b.cfg.Held(ctx, uid, run, expires)
+	}
 
 	return expires
 }

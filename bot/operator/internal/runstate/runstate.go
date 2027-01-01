@@ -22,6 +22,8 @@ const (
 	// lookEvery is how often the runs left and those of a token held are looked at, and so how often a stop that
 	// failed is tried again.
 	lookEvery = 5 * time.Second
+	// stopWithin bounds stopping the workspaces of one Bot, which is tried again after.
+	stopWithin = 30 * time.Second
 	// stoppedKept is how long the processes of stopped workspaces may take to end.
 	stoppedKept = time.Minute
 )
@@ -45,8 +47,9 @@ type Config struct {
 	End func(uid, run string) bool
 	// Dropped is told of the Bot of uid once End ended a way of it.
 	Dropped func(uid string)
-	// Stop stops the workspaces of bot, and so every process in them.
-	Stop func(ctx context.Context, bot Bot) error
+	// Stop stops the workspaces of bot, and so every process in them. It asks still before each, and stops none
+	// once that is false: the Bot's process has ended the run, and may be at the next.
+	Stop func(ctx context.Context, bot Bot, still func() bool) error
 	Log  *slog.Logger
 }
 
@@ -61,7 +64,7 @@ type Runs struct {
 	stood  map[string]standing
 	over   map[string]string
 	asking map[string]*question
-	left   map[string]leftRun
+	left   map[string]*leftRun
 	held   map[string]heldRun
 }
 
@@ -82,6 +85,8 @@ type leftRun struct {
 	bot         Bot
 	run         string
 	due, forget time.Time
+	// stopping is whether its workspaces are being stopped now.
+	stopping bool
 }
 
 // heldRun is a run of which something given holds until until, as a token at a gateway.
@@ -102,7 +107,7 @@ func New(cfg Config) (*Runs, error) {
 
 	return &Runs{
 		cfg: cfg, stood: map[string]standing{}, over: map[string]string{}, asking: map[string]*question{},
-		left: map[string]leftRun{}, held: map[string]heldRun{},
+		left: map[string]*leftRun{}, held: map[string]heldRun{},
 	}, nil
 }
 
@@ -161,7 +166,7 @@ func (r *Runs) settle(ctx context.Context, bot Bot, q *question) {
 		}
 		// A run the Bot's process ended itself meanwhile has no way, and nothing is left of it.
 		if ended = r.cfg.End(bot.UID, q.run); ended {
-			r.left[bot.UID] = leftRun{bot: bot, run: q.run, due: time.Now().Add(processEnds)}
+			r.left[bot.UID] = &leftRun{bot: bot, run: q.run, due: time.Now().Add(processEnds)}
 		}
 	}
 	r.mu.Unlock()
@@ -212,8 +217,20 @@ func (r *Runs) Left(uid string) bool {
 	return left
 }
 
-// ProcessEnded is the Bot of uid's own process saying that its run has ended, or that it begins another: nothing of
-// one ended here is left.
+// Began is a way having been opened of run for the Bot of uid, by its own process, which then has nothing left of one
+// ended here before. It answers false where garam said meanwhile that run stands no more: the way is then to be ended.
+func (r *Runs) Began(uid, run string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if run != "" && r.over[uid] == run {
+		return false
+	}
+	delete(r.left, uid)
+
+	return true
+}
+
+// ProcessEnded is the Bot of uid's own process saying that its run has ended: nothing of it is left.
 func (r *Runs) ProcessEnded(uid string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -233,6 +250,8 @@ func (r *Runs) Held(bot Bot, run string, until time.Time) {
 // Run asks about each run something given is held of, and stops the processes of each that was ended here and that
 // the Bot's process did not end in time, until ctx ends.
 func (r *Runs) Run(ctx context.Context) error {
+	var stops sync.WaitGroup
+	defer stops.Wait()
 	tick := time.NewTicker(lookEvery)
 	defer tick.Stop()
 	for {
@@ -241,7 +260,10 @@ func (r *Runs) Run(ctx context.Context) error {
 			return nil
 		case <-tick.C:
 			r.askHeld(ctx)
-			r.stopLeft(ctx)
+			for _, run := range r.dueLeft() {
+				// Beside the others, whose asking waits for no Bot's stop.
+				stops.Go(func() { r.stopLeft(ctx, run) })
+			}
 		}
 	}
 }
@@ -262,31 +284,44 @@ func (r *Runs) askHeld(ctx context.Context) {
 	}
 }
 
-func (r *Runs) stopLeft(ctx context.Context) {
+// dueLeft are the runs whose processes are to be stopped now, each marked so until stopLeft has.
+func (r *Runs) dueLeft() []*leftRun {
 	now := time.Now()
-	var due []leftRun
+	var due []*leftRun
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	for uid, run := range r.left {
 		switch {
 		case !run.forget.IsZero() && !now.Before(run.forget):
 			delete(r.left, uid)
-		case run.forget.IsZero() && !now.Before(run.due):
+		case run.forget.IsZero() && !run.stopping && !now.Before(run.due):
+			run.stopping = true
 			due = append(due, run)
 		}
 	}
-	r.mu.Unlock()
-	for _, run := range due {
-		log := r.cfg.Log.With("namespace", run.bot.Namespace, "bot", run.bot.Name, "run", run.run)
-		if err := r.cfg.Stop(ctx, run.bot); err != nil {
-			log.Warn("the workspaces of a run that does not stand are not stopped yet", "error", err)
-			continue
-		}
-		log.Warn("the workspaces of a run that does not stand are stopped: its process did not end it")
+
+	return due
+}
+
+// stopLeft stops the workspaces of run while it is what is left at its Bot.
+func (r *Runs) stopLeft(ctx context.Context, run *leftRun) {
+	log := r.cfg.Log.With("namespace", run.bot.Namespace, "bot", run.bot.Name, "run", run.run)
+	ctx, cancel := context.WithTimeout(ctx, stopWithin)
+	defer cancel()
+	err := r.cfg.Stop(ctx, run.bot, func() bool {
 		r.mu.Lock()
-		if held, ok := r.left[run.bot.UID]; ok && held.run == run.run {
-			held.forget = time.Now().Add(stoppedKept)
-			r.left[run.bot.UID] = held
-		}
-		r.mu.Unlock()
+		defer r.mu.Unlock()
+		return r.left[run.bot.UID] == run
+	})
+	r.mu.Lock()
+	run.stopping = false
+	if err == nil {
+		run.forget = time.Now().Add(stoppedKept)
 	}
+	r.mu.Unlock()
+	if err != nil {
+		log.Warn("the workspaces of a run that does not stand are not stopped yet", "error", err)
+		return
+	}
+	log.Warn("the workspaces of a run that does not stand are stopped: its process did not end it")
 }

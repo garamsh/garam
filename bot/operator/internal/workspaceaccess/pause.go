@@ -103,11 +103,14 @@ func (s *service) unstopped(ctx context.Context, whose func(owner) bool) ([]held
 }
 
 // StopWorkspaces implements Service.
-func (s *service) StopWorkspaces(ctx context.Context, bot Bot, uid string) error {
+func (s *service) StopWorkspaces(ctx context.Context, bot Bot, uid string, still func() bool) error {
 	running, err := s.unstopped(ctx, func(o owner) bool { return o.bot == bot && o.uid == uid })
 	for _, held := range running {
 		if held.stopping {
 			continue
+		}
+		if !still() {
+			return nil
 		}
 		if _, stopErr := held.place.Provider.Stop(ctx, held.name, runGrace); stopErr != nil {
 			err = errors.Join(err, fmt.Errorf("stop the workspace of %s: %w", held.of.attachment, stopErr))

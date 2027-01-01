@@ -204,8 +204,9 @@ type Service interface {
 	// tool proxy, and none for a Bot that is not that one. Its error says that they cannot be told now.
 	Endpoints(ctx context.Context, bot Bot, uid, provider string) ([]access.Tool, error)
 	// StopWorkspaces stops the workspaces of the Bot of uid, and every process in them, and keeps their data. The
-	// Bot's process starts one again as it next acquires it.
-	StopWorkspaces(ctx context.Context, bot Bot, uid string) error
+	// Bot's process starts one again as it next acquires it. It asks still before each, and stops no more once that
+	// is false.
+	StopWorkspaces(ctx context.Context, bot Bot, uid string, still func() bool) error
 }
 
 type service struct {

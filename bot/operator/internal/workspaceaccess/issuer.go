@@ -2,6 +2,7 @@ package workspaceaccess
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -89,7 +90,7 @@ type ControllerIssuer interface {
 var ErrOtherRun = fmt.Errorf("%w: the way is open for another run", errInvalid)
 
 // ErrRunOver is a way asked for a run that its controller says stands no more.
-var ErrRunOver = fmt.Errorf("%w: the run has ended", errInvalid)
+var ErrRunOver = errors.New("the run the way is asked for has ended")
 
 // ErrToolsNotKnown is a Tools answer for a Bot whose tools the place holds no view of yet: TOK-1 waits
 // for it as for an issuer, answering waiting_for_gateway, and WS-1 answers no tool.

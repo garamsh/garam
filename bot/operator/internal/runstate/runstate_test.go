@@ -19,9 +19,12 @@ import (
 const (
 	runOne = "run-1"
 	runTwo = "run-2"
+	// named is the Bot of most tests, and another the one beside it.
+	named   = "mira"
+	another = "ada"
 )
 
-var mira = runstate.Bot{Namespace: "bots", Name: "mira", UID: "uid-1", GRN: "grn:acme/iam/bot/mira"}
+var mira = runstate.Bot{Namespace: "bots", Name: named, UID: "uid-1", GRN: "grn:acme/iam/bot/mira"}
 
 // world is garam, and a place with the ways and the workspaces of Bots.
 type world struct {
@@ -35,6 +38,10 @@ type world struct {
 	open             map[string]bool
 	dropped, stopped []string
 	stopFails        int
+	// hangs is the Bot whose stop never answers, and looks what each stop was told of whether to go on, by the Bot.
+	hangs    string
+	hangings int
+	looks    map[string]func() bool
 }
 
 func (w *world) Stands(ctx context.Context, bot, run string) (bool, error) {
@@ -58,13 +65,29 @@ func (w *world) runs(t *testing.T) *runstate.Runs {
 	t.Helper()
 	runs, err := runstate.New(runstate.Config{
 		Garam: w,
-		End: func(uid, run string) bool {
-			was := uid == mira.UID && w.open[run]
+		End: func(_, run string) bool {
+			was := w.open[run]
 			delete(w.open, run)
 			return was
 		},
 		Dropped: func(uid string) { w.dropped = append(w.dropped, uid) },
-		Stop: func(_ context.Context, bot runstate.Bot) error {
+		Stop: func(ctx context.Context, bot runstate.Bot, still func() bool) error {
+			w.mu.Lock()
+			if w.looks != nil {
+				w.looks[bot.Name] = still
+			}
+			hangs := w.hangs == bot.Name
+			if hangs {
+				w.hangings++
+			}
+			w.mu.Unlock()
+			if hangs {
+				<-ctx.Done()
+				return ctx.Err()
+			}
+			if !still() {
+				return nil
+			}
 			w.mu.Lock()
 			defer w.mu.Unlock()
 			if w.stopFails > 0 {
@@ -158,12 +181,81 @@ func TestRuns_StopTheWorkspacesOfARunItsProcessDoesNotEnd(t *testing.T) {
 		assert.Empty(t, stopped)
 		time.Sleep(5 * time.Second)
 		stopped, _ = w.stops()
-		assert.Equal(t, []string{"mira"}, stopped, "a stop that failed is tried again")
+		assert.Equal(t, []string{named}, stopped, "a stop that failed is tried again")
 		assert.True(t, runs.Left(mira.UID), "what is stopped may take a while to end")
 
 		time.Sleep(2 * time.Minute)
 		stopped, _ = w.stops()
 		assert.Len(t, stopped, 1)
+		assert.False(t, runs.Left(mira.UID))
+	})
+}
+
+// One Bot's workspaces that do not stop keep nobody waiting, and are tried again.
+func TestRuns_AskAndStopBesideAStopThatHangs(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ada := runstate.Bot{Namespace: "bots", Name: another, UID: "uid-2", GRN: "grn:acme/iam/bot/ada"}
+		w := &world{says: map[string]bool{}, open: map[string]bool{runOne: true, runTwo: true}, hangs: named}
+		runs := w.runs(t)
+		assert.False(t, runs.Stands(t.Context(), mira, runOne))
+		time.Sleep(time.Second)
+		assert.False(t, runs.Stands(t.Context(), ada, runTwo))
+		time.Sleep(40 * time.Second)
+		stopped, _ := w.stops()
+		assert.Equal(t, []string{another}, stopped)
+		w.mu.Lock()
+		assert.Equal(t, 1, w.hangings, "a stop that goes on is not made beside itself")
+		w.mu.Unlock()
+		w.mu.Lock()
+		w.says["run-3"] = true
+		asked := len(w.asked)
+		w.mu.Unlock()
+		runs.Held(ada, "run-3", time.Now().Add(time.Minute))
+		time.Sleep(5 * time.Second)
+		synctest.Wait()
+		w.mu.Lock()
+		assert.Len(t, w.asked, asked+1)
+		w.hangs = ""
+		w.mu.Unlock()
+		time.Sleep(25 * time.Second)
+		stopped, _ = w.stops()
+		assert.Equal(t, []string{another, named}, stopped)
+	})
+}
+
+// A stop is of the run that was ended alone: its Bot's process may have ended it meanwhile and be at the next.
+func TestRuns_StopNoWorkspaceOfTheRunAfter(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := &world{says: map[string]bool{runTwo: true}, open: map[string]bool{runOne: true}, hangs: named, looks: map[string]func() bool{}}
+		runs := w.runs(t)
+		assert.False(t, runs.Stands(t.Context(), mira, runOne))
+		time.Sleep(31 * time.Second)
+		synctest.Wait()
+		w.mu.Lock()
+		still := w.looks[named]
+		w.mu.Unlock()
+		require.True(t, still())
+		assert.True(t, runs.Began(mira.UID, runTwo))
+		assert.False(t, still())
+		// The next one that is ended is another.
+		w.open[runTwo] = true
+		w.says[runTwo] = false
+		assert.False(t, runs.Stands(t.Context(), mira, runTwo))
+		assert.False(t, still())
+	})
+}
+
+func TestRuns_BeginNoneThatGaramEndedMeanwhile(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := &world{open: map[string]bool{runOne: true}}
+		runs := w.runs(t)
+		assert.True(t, runs.Began(mira.UID, ""), "one garam gave no name")
+		assert.False(t, runs.Stands(t.Context(), mira, runOne))
+
+		assert.False(t, runs.Began(mira.UID, runOne))
+
+		assert.True(t, runs.Left(mira.UID), "its processes may go on")
+		assert.True(t, runs.Began(mira.UID, runTwo))
 		assert.False(t, runs.Left(mira.UID))
 	})
 }
@@ -284,9 +376,14 @@ func TestHTTPGaram_ReadsAnythingButStandsAsNo(t *testing.T) {
 	}{
 		"stands":          {status: 200, body: `{"stands":true}`, stands: true},
 		"ended":           {status: 200, body: `{"stands":false}`},
-		"no run of its":   {status: 404, body: `{"error":"not_found"}`},
-		"not its bot":     {status: 403},
-		"no run's name":   {status: 400},
+		"no run of its":   {status: 404, body: `{"kind":"not_found","message":"no such run"}`},
+		"not its bot":     {status: 403, body: `{"kind":"permission_denied","message":"not its bot"}`},
+		"no run's name":   {status: 400, body: `{"kind":"invalid_argument","message":"no run's name"}`},
+		"a proxy's 404":   {status: 404, body: `<html>not found</html>`, silent: true},
+		"a gateway's 403": {status: 403, silent: true},
+		"another's 404":   {status: 404, body: `{"error":"not_found"}`, silent: true},
+		"a kind alone":    {status: 400, body: `{"kind":"invalid_argument"}`, silent: true},
+		"words alone":     {status: 404, body: `{"message":"not found"}`, silent: true},
 		"another answer":  {status: 200, body: `{}`, silent: true},
 		"no answer of it": {status: 200, body: `<html>`, silent: true},
 		"no content":      {status: 204, silent: true},

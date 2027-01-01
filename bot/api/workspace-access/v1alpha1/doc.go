@@ -50,6 +50,8 @@ const (
 	CodeNotRunning Code = "not_running"
 	// CodeDeleting is a workspace whose earlier incarnation is still being deleted (WS-1).
 	CodeDeleting Code = "deleting"
+	// CodeRunOver is a way asked for a run that the bot's controller says stands no more (WAY-1).
+	CodeRunOver Code = "run_over"
 	// CodeUnsupported is an attachment the server cannot serve as declared (WS-1).
 	CodeUnsupported Code = "unsupported"
 	// CodeWaitingForGateway is a place with no issuer of session tokens (TOK-1).

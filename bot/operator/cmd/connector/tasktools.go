@@ -242,12 +242,12 @@ func (t *taskTools) ControllerToken(
 }
 
 // stopRuns has workspaces stop the ones of a Bot. Where the connector serves none, no Bot has a run here.
-func stopRuns(workspaces workspaceaccess.Service) func(ctx context.Context, bot runstate.Bot) error {
-	return func(ctx context.Context, bot runstate.Bot) error {
+func stopRuns(workspaces workspaceaccess.Service) func(ctx context.Context, bot runstate.Bot, still func() bool) error {
+	return func(ctx context.Context, bot runstate.Bot, still func() bool) error {
 		if workspaces == nil {
 			return nil
 		}
-		return workspaces.StopWorkspaces(ctx, workspaceaccess.Bot{Namespace: bot.Namespace, Name: bot.Name}, bot.UID)
+		return workspaces.StopWorkspaces(ctx, workspaceaccess.Bot{Namespace: bot.Namespace, Name: bot.Name}, bot.UID, still)
 	}
 }
 
@@ -268,11 +268,17 @@ func (t *taskTools) WayToken(
 	}
 	return t.issue(ctx, bot, uid, func(ctx context.Context, bot toolproxy.Bot) (string, time.Duration, error) {
 		token, life, err := t.controller.IssueOf(ctx, bot, tool, way, run)
-		if err == nil {
-			t.named.Store(uid, bot)
-			t.runs.ProcessEnded(uid)
+		if err != nil {
+			return "", 0, err
 		}
-		return token, life, err
+		t.named.Store(uid, bot)
+		if !t.runs.Began(uid, run) {
+			// garam said so while the way was opened, which then outlived the end of the run's ways.
+			t.controller.EndWay(uid, way)
+			t.discard(uid)
+			return "", 0, workspaceaccess.ErrRunOver
+		}
+		return token, life, nil
 	})
 }
 

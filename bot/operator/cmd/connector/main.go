@@ -473,7 +473,7 @@ type garamEnv struct {
 	bots  workspaceaccess.Bots
 	tasks *taskTools
 	// stopRuns stops every process a Bot's run has in its workspaces.
-	stopRuns func(ctx context.Context, bot runstate.Bot) error
+	stopRuns func(ctx context.Context, bot runstate.Bot, still func() bool) error
 	// bodies are the bodies' place, nil where bodies are off.
 	bodies *bodies
 }

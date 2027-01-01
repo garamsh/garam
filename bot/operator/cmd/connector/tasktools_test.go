@@ -81,7 +81,7 @@ func (g garamsWord) Stands(_ context.Context, bot, run string) (bool, error) {
 
 // runsBy is what the task tools ask of the runs, at garam's word.
 func runsBy(garam runstate.Garam) runstate.Config {
-	return runstate.Config{Garam: garam, Stop: func(context.Context, runstate.Bot) error { return nil }}
+	return runstate.Config{Garam: garam, Stop: func(context.Context, runstate.Bot, func() bool) error { return nil }}
 }
 
 // started is the task tools as a start of the connector binds them.
@@ -358,6 +358,7 @@ func TestTaskTools_EndARunThatDoesNotStand(t *testing.T) {
 	assert.False(t, ok, "its processes may go on, and ask for tokens as of no run")
 	_, err = way("three", "run-2")
 	require.ErrorIs(t, err, workspaceaccess.ErrRunOver)
+	assert.Len(t, gateways.told, 1, "no way was opened, to be ended")
 	_, ok = tasks.RunOf(brokerBotUID)
 	assert.False(t, ok, "a way refused ends nothing")
 
@@ -377,6 +378,42 @@ func TestTaskTools_EndARunThatDoesNotStand(t *testing.T) {
 		_, ok = tasks.RunOf(brokerBotUID)
 		assert.True(t, ok, name)
 	}
+}
+
+// askedBots are Bots that do meanwhile, once, as they are asked for one.
+type askedBots struct {
+	workspaceaccess.Bots
+	meanwhile func()
+}
+
+func (b *askedBots) Bot(ctx context.Context, bot workspaceaccess.Bot) (workspaceaccess.Declared, bool, error) {
+	if do := b.meanwhile; do != nil {
+		b.meanwhile = nil
+		do()
+	}
+	return b.Bots.Bot(ctx, bot)
+}
+
+// A way that was being opened as garam said that its run ended is ended with it.
+func TestTaskTools_LeaveNoWayOpenOfARunThatEndedMeanwhile(t *testing.T) {
+	declarations, declared := declaredMira()
+	over := garamsWord{"run-1": true}
+	bots := &askedBots{Bots: declared}
+	tasks := startedBy(t, declarations, bots, over)
+	gateways := &gatewaysHold{runOf: tasks.RunOf}
+	tasks.gateways = gateways
+	bots.meanwhile = func() {
+		bot := runstate.Bot{UID: brokerBotUID, GRN: "grn:acme/iam/bot/" + brokerDeclaration}
+		assert.False(t, tasks.runs.Stands(t.Context(), bot, "run-1"))
+		gateways.told = nil
+	}
+
+	token, err := tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, "one", "run-1")
+
+	require.ErrorIs(t, err, workspaceaccess.ErrRunOver)
+	assert.Empty(t, token.Token)
+	assert.False(t, tasks.AtWay(brokerBotUID))
+	assert.Equal(t, []string{brokerBotUID + " at "}, gateways.told)
 }
 
 func TestTaskTools_IssueByTheWayABotHasOpenAndOpenNone(t *testing.T) {

@@ -21,8 +21,8 @@ type HTTPGaram struct {
 
 var _ Garam = HTTPGaram{}
 
-// Stands implements Garam. A refusal says that the run does not stand, as garam knows none of the bot's by that name
-// there. Any other answer, as one of a garam too busy to say, says nothing.
+// Stands implements Garam. A refusal of garam's own says that the run does not stand, as garam knows none of the bot's
+// by that name there. Any other answer says nothing, as one of a garam too busy to say or of a proxy before it does.
 func (g HTTPGaram) Stands(ctx context.Context, bot, run string) (bool, error) {
 	at := strings.TrimSuffix(g.BaseURL, "/") + "/bots/" + url.PathEscape(bot) + "/runs/" + url.PathEscape(run)
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, at, nil)
@@ -37,6 +37,10 @@ func (g HTTPGaram) Stands(ctx context.Context, bot, run string) (bool, error) {
 	switch response.StatusCode {
 	case http.StatusOK:
 	case http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound:
+		var refusal struct{ Kind, Message string }
+		if err := json.NewDecoder(io.LimitReader(response.Body, maxAnswer)).Decode(&refusal); err != nil || refusal.Kind == "" || refusal.Message == "" {
+			return false, fmt.Errorf("something before garam answered %d", response.StatusCode)
+		}
 		return false, nil
 	default:
 		return false, fmt.Errorf("garam answered %d", response.StatusCode)

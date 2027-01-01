@@ -385,9 +385,21 @@ func TestIssueToken_GivesARunThatDoesNotStandNothing(t *testing.T) {
 	assert.NoError(t, err, "the computer is the place's own")
 }
 
-// The gateway is told to drop the token of a connection too as the run ends.
+// The gateway is told to drop the token of a connection too as the run ends, and keeps it as short, also where the
+// run is one garam gave no name.
 func TestIssueToken_AnAppConnectionsTokenOfARunIsDroppedAsTheRunEnds(t *testing.T) {
-	h, at := inRun(t)
+	for name, run := range map[string]string{"a run": runName, "one without a name": ""} {
+		t.Run(name, func(t *testing.T) { dropsAnAppConnectionsToken(t, run) })
+	}
+}
+
+func dropsAnAppConnectionsToken(t *testing.T, run string) {
+	t.Helper()
+	held := 0
+	h, at := inRun(t, func(c *tokenbroker.Config) {
+		c.Run = func(string) (string, bool) { return run, true }
+		c.Held = func(context.Context, string, string, time.Time) { held++ }
+	})
 	h.garam.set(func(w http.ResponseWriter) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(connection.ConnectionToken{
@@ -398,8 +410,10 @@ func TestIssueToken_AnAppConnectionsTokenOfARunIsDroppedAsTheRunEnds(t *testing.
 	stream, _ := h.follow(t, gatewayToken)
 	req := request()
 	req.Workspace.Id = workspaceID
-	_, err := h.issue(t, gatewayToken, req)
+	got, err := h.issue(t, gatewayToken, req)
 	require.NoError(t, err)
+	assert.Equal(t, time.Minute, got.GetExpiresAt().AsTime().Sub(at.now()).Round(time.Second))
+	assert.Equal(t, run != "", held == 1, "garam is asked on about a run it knows")
 
 	h.broker.Discard(botUID)
 

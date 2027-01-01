@@ -73,6 +73,7 @@ The normative specification of garam-bot's interface 7, workspace access, at ver
 | 404 | `not_found` | An attachment the bot does not declare, or the bot's workspace for it does not exist yet (BOT-1, WS-2) |
 | 409 | `not_running` | The workspace is not running (FILE-1, DIAL-1) |
 | 409 | `deleting` | The workspace's earlier incarnation is still being deleted; acquire again after `Retry-After` (WS-1) |
+| 409 | `run_over` | The bot's controller says that the run a way is asked for stands no more (WAY-1) |
 | 413 | `invalid` | The files' content is above 64 KiB (FILE-1) |
 | 422 | `unsupported` | The server cannot serve the attachment as declared: its form, its class or its harness (WS-1) |
 | 429 | `temporarily_unavailable` | A limit of the bot or of its instance is reached: try again after `Retry-After` (LIMIT-1 to LIMIT-3) |
@@ -248,7 +249,7 @@ A **way** is the reach of one of a bot's runs to the place's own tools, those WS
 - **WAY-1.** `PUT .../ways/{way}` opens the way of that name, or keeps it open, and answers `SessionTokens` with `tools` alone: a token of the way for each tool WS-1's answer marks `way`, each as TOK-1 says of a tool's token, a shorter `expiresIn` among it.
   - **The name** is 1 to `MaxWay`, 64, letters, digits and `-`, drawn by the client. Any other is 400 `invalid`.
   - **The run.** The call carries no body, or `WayRequest`, `{"run": <name>}`: the name the bot's controller gave the run, of a way's form (release 0.21.0). The server ties it to the way as it opens it, and takes it for each token of a controller's that a call of the way needs, from no call, argument or header beside it. A way stays of the run it was opened for, so one asked for as another's, or as none's, is 400 `invalid`.
-  - **A run that ended.** Where the bot's controller says that a run stands no more, the server MAY end its way as WAY-2 does, and answers one asked for it again 400 `invalid` (release 0.23.0, bot ADR 0155). The client ends the way all the same once its run has ended (WAY-3).
+  - **A run that ended.** Where the bot's controller says that a run stands no more, the server MAY end its way as WAY-2 does, and answers one asked for it again 409 `run_over` (release 0.23.0, bot ADR 0155). The client MUST ask for none for that run again, SHOULD end the run, and goes on with the workspace without one. It ends the way all the same once its run has ended (WAY-3).
   - **Several may be open,** as where a bot runs more than one task at a time. The server MAY bound them, at no fewer than 16 for each bot, and answers one more 503 `temporarily_unavailable` with `Retry-After`. A way whose last token has expired is ended.
   - **The refusals** are TOK-1's, in its order, but for those of a subject and of the model's key, and the name's comes with the body's. It takes from the bot's limit as TOK-1 does (LIMIT-1).
 - **WAY-2.** `DELETE .../ways/{way}` ends that way and no other, and `DELETE .../ways` ends every way of the calling bot. Both answer 204, for one that is not open too.
@@ -320,7 +321,7 @@ A **way** is the reach of one of a bot's runs to the place's own tools, those WS
 - **A run's way** is release 0.20.0 (bot ADR 0149): `way` on a tool of WS-1's answer, and WAY-1 and WAY-2's calls, which reach nothing in a workspace. A client of an earlier release ignores the member and writes TOK-1's token as before, and one of this release meets a server of an earlier one as a server that marks no tool.
 - **A way's run** is release 0.21.0 (bot ADR 0149): `WayRequest`, which a server of release 0.20.0 answers 400 `invalid` (T-2). A client sends it all the same and begins no run until it is taken, since a run named to no one could do nothing at the controller. A cluster's connector and its bots are of one chart.
 - **`paused`** is release 0.22.0 (bot ADR 0154): a value of WS-1's `reason` on a stopped workspace. A client of an earlier release reads it as a workspace its place stopped, and waits.
-- **A run that ended** is release 0.23.0 (bot ADR 0155): WAY-1's refusal of a way for a run the bot's controller says stands no more. A client of an earlier release takes it as any refusal of a way: the run has none, and the client ends it as its controller tells it.
+- **A run that ended** is release 0.23.0 (bot ADR 0155): `run_over`, WAY-1's refusal of a way for a run the bot's controller says stands no more. A client of an earlier release takes it as any refusal of a way, and may hold the message until it is told to stop it. A cluster's connector and its bots are of one chart.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the suite: the cluster connector and the daemon.

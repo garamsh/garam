@@ -75,6 +75,34 @@ func PutAside(logins string) ([]Aside, error) {
 	return found, nil
 }
 
+// Room is what the file at path takes on the PC, and 0 where there is
+// none.
+func Room(path string) (int64, error) {
+	info, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return room(info), nil
+}
+
+// RemoveDisks removes the disks of the work and of the logins, and what
+// is kept beside them. The caller has the Linux not run.
+func RemoveDisks(work, logins string) error {
+	p := &Program{Holder: &Holder{Work: work}, Logins: logins}
+	var all error
+	// A mark goes before its disk: one left beside a new disk says what is
+	// not so of it.
+	for _, path := range []string{p.daemonMark(), work, p.printMark(), logins} {
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			all = errors.Join(all, err)
+		}
+	}
+	return all
+}
+
 // RemoveAside removes the disk of name that was put aside from the one at
 // logins, and no other file.
 func RemoveAside(logins, name string) error {

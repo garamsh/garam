@@ -55,6 +55,9 @@ type Linux struct {
 	Log string
 }
 
+// Why is the file in which a holder leaves why it ended.
+func (l Linux) Why() string { return filepath.Join(l.Disks, "holder.why") }
+
 // GaramsLinux is where garam's Linux lies.
 func GaramsLinux(env Env) (Linux, error) { return garamsLinux(runtime.GOOS, env) }
 

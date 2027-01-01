@@ -64,6 +64,9 @@ func run() (err error) {
 			removed()
 		}
 	}()
+	if err := holder.Unsay(at.Why()); err != nil {
+		return err
+	}
 	console, err := holder.NewConsole()
 	if err != nil {
 		return err
@@ -94,9 +97,9 @@ func run() (err error) {
 		Spec: holder.Spec{Memory: holder.MemoryOf(memory.Total), CPUs: runtime.NumCPU(), Console: console},
 		Said: console.Last,
 	}
-	if err := program.Run(ctx); err != nil {
+	err = program.Run(ctx)
+	if err != nil {
 		log.Error("garam's Linux is not held", "error", err, "console", console.Last())
-		return err
 	}
-	return nil
+	return errors.Join(err, holder.Say(at.Why(), err))
 }

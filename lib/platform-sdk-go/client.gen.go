@@ -7720,7 +7720,9 @@ type ChatList struct {
 
 // ChatMessage defines model for ChatMessage.
 type ChatMessage struct {
-	Body string `json:"body"`
+	// Automation Of a message that garam wrote for an automation as it came due, the automation: `sender` made it, `body` is its instruction, and nobody typed it then. A screen shows one line that an automation began it, with the instruction behind it (ADR-0474 decision 7). Absent on any other message. The automation may be gone since.
+	Automation *openapi_types.UUID `json:"automation,omitempty"`
+	Body       string              `json:"body"`
 
 	// Card The identifier of the card this message answers, where it was made by `answerChatCard`.
 	Card *string `json:"card,omitempty"`

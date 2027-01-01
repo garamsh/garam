@@ -3554,6 +3554,8 @@ components:
           description: >-
             What started it (ADR-0481). Absent is `chat`. `automation` is the
             instruction of who made the automation, in their chat.
+        allow:
+          $ref: '#/components/schemas/BotChatTurnAllow'
         run:
           type: string
           format: uuid
@@ -3623,6 +3625,35 @@ components:
             Whether the person is to be shown what they might say next, so
             the bot's process asks its harness for a suggestion and posts it
             with the answer where one is given. Absent, false.
+    BotChatTurnAllow:
+      type: object
+      description: >-
+        Of an `automation` turn, which always has it: what its maker lets
+        the bot use in it (ADR-0320 decision 6). A call in that turn of a
+        tool that is neither named here nor makes an output named here is
+        answered as failed, before any other check, and one that is allowed
+        still goes through the checks each call has. Empty lists allow
+        nothing. The bot's answer to the turn is no output and needs none.
+        Absent from an `automation` turn, it is read as empty lists.
+      required: [tools, outputs]
+      properties:
+        tools:
+          type: array
+          maxItems: 100
+          description: The names of tools, as the bot's model reads them.
+          items:
+            type: string
+            maxLength: 128
+        outputs:
+          type: array
+          maxItems: 4
+          description: >-
+            What the bot may make, each of them every tool that makes it. It
+            is no closed list, and a value that is not known allows nothing.
+          items:
+            type: string
+            enum: [chat, mail, document, todo]
+            x-enum-varnames: [BotChatTurnAllowChat, BotChatTurnAllowMail, BotChatTurnAllowDocument, BotChatTurnAllowTodo]
     BotChatQuote:
       type: object
       description: >-

@@ -2489,8 +2489,9 @@ hub decides is how a bot reaches them:
   server.
   - garam-server says which tools a bot has in a run, so the hub asks as
     a run begins and puts the bot's list before the bot is given the
-    turn. It waits at most 10 s, and where garam-server does not say the
-    bot goes on with the tools it had. A turn of no run has none. A tool
+    turn. It waits at most 10 s, the other bots' turns 1 s with it, and
+    where garam-server does not say the bot goes on with the tools it
+    had. A turn of no run has none. A tool
     called by a name the app does not hold, as after a restart, is asked
     for once more.
   - A call goes to garam-server under the bot's own credential

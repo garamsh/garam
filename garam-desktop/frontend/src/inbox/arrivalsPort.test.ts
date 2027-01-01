@@ -391,8 +391,7 @@ describe("messages to people", () => {
     const of = arrivalsPort(
       {
         ...(calls as unknown as ArrivalsCalls),
-        registrations: async () =>
-          [{ bot: "seat", state: "active" }] as never,
+        registrations: async () => [{ bot: "seat", state: "active" }] as never,
       },
       (key) => key,
     );
@@ -400,8 +399,9 @@ describe("messages to people", () => {
     expect(read.list.map((one) => one.name)).toEqual(["Zed", "Rex", "Ann"]);
     expect(read.unread).toEqual(["Cove"]);
     expect(read.partial).toBe(true);
-    expect((await p.compose!.recipients("se")).list.map((one) => one.id))
-      .toContain("seat");
+    expect(
+      (await p.compose!.recipients("se")).list.map((one) => one.id),
+    ).toContain("seat");
   });
 
   it("offers this PC's bots where the people cannot be read", async () => {
@@ -438,9 +438,9 @@ describe("messages to people", () => {
     expect(calls.mark).not.toHaveBeenCalled();
     await p.reply(first!, "on my way");
     await p.reply(first!, "on my way");
-    const ids = (calls.direct.send.mock.calls as unknown as [
-      { requestId: string },
-    ][]).map(([draft]) => draft.requestId);
+    const ids = (
+      calls.direct.send.mock.calls as unknown as [{ requestId: string }][]
+    ).map(([draft]) => draft.requestId);
     expect(ids[1]).toBe(ids[0]);
     expect(ids[2]).not.toBe(ids[1]);
     expect(calls.direct.send).toHaveBeenLastCalledWith(
@@ -457,9 +457,7 @@ describe("messages to people", () => {
       .mockResolvedValueOnce(
         talk([sent("m2", false, "2027-01-01T09:00:02Z")], { older: "t" }),
       )
-      .mockResolvedValueOnce(
-        talk([sent("m1", true, "2027-01-01T09:00:01Z")]),
-      );
+      .mockResolvedValueOnce(talk([sent("m1", true, "2027-01-01T09:00:01Z")]));
     expect(await p.thread!(first!)).toMatchObject([
       { text: "m1", from: { id: "owner" }, plain: true },
       { text: "m2", from: { name: "Seo" }, plain: true },
@@ -483,7 +481,7 @@ describe("messages to people", () => {
   });
 
   it("names one who left and closes their conversation", async () => {
-    const { port: p } = port([
+    const { port: p, calls } = port([
       conversation({
         reply: "none",
         from: { id: "u-2", name: "", bot: false, deleted: true },
@@ -494,5 +492,12 @@ describe("messages to people", () => {
       closed: "person",
       from: { name: "inbox.row.left" },
     });
+    // Deleted since the row was made: the conversation says so.
+    calls.direct.conversation.mockResolvedValueOnce(
+      talk([sent("m2", false)], { deleted: true, canSend: false }),
+    );
+    expect(await p.thread!(first!)).toMatchObject([
+      { from: { name: "inbox.row.left" } },
+    ]);
   });
 });

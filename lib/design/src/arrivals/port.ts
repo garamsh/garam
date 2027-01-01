@@ -35,12 +35,14 @@ export interface Reached {
   partial?: boolean;
   // The names of the organizations whose people were not read.
   unread?: readonly string[];
-  // Why no organization's people were read; the rest of the list stands.
+  // Why no organization's people were read; the rest of the list
+  // stands.
   failed?: unknown;
 }
 
 export interface Composing {
-  // Those whose name holds `query`, and no one a message does not reach.
+  // Those whose name holds `query`, and no one a message does not
+  // reach.
   recipients(query: string): Promise<Reached>;
   // A send made again under its `requestId` arrives once.
   send(to: Recipient, body: string, requestId: string): Promise<void>;

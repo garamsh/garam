@@ -13,8 +13,7 @@ export const arrivalsEn = {
   "arrivals.new.noOne": "There is no one to write to",
   "arrivals.new.find": "Find",
   "arrivals.new.noName": "No such name",
-  "arrivals.new.unread":
-    "Couldn’t load whom you can write to in {name}.",
+  "arrivals.new.unread": "Couldn’t load whom you can write to in {name}.",
   "arrivals.new.botReadsLater":
     "{name} reads it the next time they work. For an answer now, talk in a chat.",
   "arrivals.new.cancel": "Cancel",

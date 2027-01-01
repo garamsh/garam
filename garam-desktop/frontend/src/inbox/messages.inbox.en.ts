@@ -34,8 +34,7 @@ export const inboxEn = {
   "inbox.unknownSender": "Unverified",
   "inbox.row.left": "Someone who left",
   "inbox.message.tooLong": "This message is too long. Send it in parts.",
-  "error.message.recipient_unavailable":
-    "This one cannot be written to now.",
+  "error.message.recipient_unavailable": "This one cannot be written to now.",
   "error.message.limit":
     "You’ve reached the hourly limit. Try again in a while.",
   "error.message.unsure":

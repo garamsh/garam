@@ -69,8 +69,8 @@ export function NewMessage({
     };
   }, [compose, why]);
 
-  // One who is no longer reached is chosen no longer. Where not all were
-  // read, the one chosen stands and the server decides.
+  // One who is no longer reached is chosen no longer. Where not all
+  // were read, the one chosen stands and the server decides.
   const read = all?.list.find(
     (one) => written.to && keyOf(one) === keyOf(written.to),
   );

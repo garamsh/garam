@@ -42,8 +42,7 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "inbox.unknownSender": "확인 안 됨",
   "inbox.row.left": "나간 사람",
   "inbox.message.tooLong": "글이 너무 깁니다. 나눠서 보내 주세요.",
-  "error.message.recipient_unavailable":
-    "지금은 이 상대에게 보낼 수 없습니다.",
+  "error.message.recipient_unavailable": "지금은 이 상대에게 보낼 수 없습니다.",
   "error.message.limit":
     "한 시간에 보낼 수 있는 수를 넘었습니다. 잠시 뒤 다시 보내 주세요.",
   "error.message.unsure":

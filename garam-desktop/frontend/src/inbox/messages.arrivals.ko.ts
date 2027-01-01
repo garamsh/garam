@@ -14,8 +14,7 @@ export const arrivalsKo: Record<keyof typeof arrivalsEn, string> = {
   "arrivals.new.noOne": "보낼 수 있는 상대가 없습니다",
   "arrivals.new.find": "찾기",
   "arrivals.new.noName": "찾는 이름이 없습니다",
-  "arrivals.new.unread":
-    "{name}의 받는 이 목록을 읽지 못했습니다.",
+  "arrivals.new.unread": "{name}의 받는 이 목록을 읽지 못했습니다.",
   "arrivals.new.botReadsLater":
     "{name}의 다음 작업 때 읽힙니다. 바로 답을 받으려면 채팅으로 이야기하세요.",
   "arrivals.new.cancel": "취소",

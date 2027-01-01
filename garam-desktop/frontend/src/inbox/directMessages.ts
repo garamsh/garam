@@ -50,15 +50,12 @@ export interface With {
 export function conversationOf(link: string): With | undefined {
   const at = CONVERSATION.exec(link);
   if (!at) return undefined;
-  const [key, org, kind, id] = at as unknown as [
-    string,
-    string,
-    string,
-    string,
-  ];
+  const [key, org = "", kind = "", id = ""] = at;
   // A person's address is in no organization.
   const address =
-    kind === "user" ? `grn:root/iam/user/${id}` : `grn:${org}/iam/${kind}/${id}`;
+    kind === "user"
+      ? `grn:root/iam/user/${id}`
+      : `grn:${org}/iam/${kind}/${id}`;
   return { key, org, address };
 }
 
@@ -185,26 +182,26 @@ export function directMessages(
   ): Promise<Message[]> => {
     const known = read.get(key);
     const messages = new Map(known);
-    let older = "";
-    let talk: directmessage.Conversation | undefined;
-    for (let page = 0; page < PAGES; page++) {
-      const next = await call(calls.direct.conversation(org, address, older));
-      talk ??= next;
+    let next = await call(calls.direct.conversation(org, address, ""));
+    const talk = next;
+    for (let page = 1; ; page++) {
       const found = next.messages ?? [];
       for (const one of found) messages.set(one.id, one);
-      older = next.older ?? "";
-      if (!older || found.some((one) => known?.has(one.id))) break;
+      const older = next.older ?? "";
+      if (!older || page >= PAGES) break;
+      if (found.some((one) => known?.has(one.id))) break;
+      next = await call(calls.direct.conversation(org, address, older));
     }
     read.set(key, messages);
     const name =
       (await calls.ownName?.().catch(() => "")) || word("arrivals.ownSpace");
     const other: Sender = {
       id: address,
-      name: talk!.deleted
+      name: talk.deleted
         ? word("inbox.row.left")
-        : talk!.name || from?.name || word("inbox.unknownSender"),
-      bot: talk!.bot,
-      look: talk!.look,
+        : talk.name || from?.name || word("inbox.unknownSender"),
+      bot: talk.bot,
+      look: talk.look,
     };
     return [...messages.values()]
       .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
@@ -214,7 +211,7 @@ export function directMessages(
         at: one.at,
         text: one.body,
         // A person writes plain text, and a bot Markdown.
-        plain: one.mine || !talk!.bot,
+        plain: one.mine || !talk.bot,
       }));
   };
 

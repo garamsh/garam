@@ -1826,6 +1826,13 @@ developer-mode on|off` under a polkit action of its own, which asks
   and an app that is opened meanwhile waits for it to be gone before it
   opens another, showing the Linux as starting. A setup that is cancelled
   or an app that quits while a holder is being opened has that holder end.
+- **On Windows that Linux is made and removed, and nothing runs it
+  yet** (`internal/wsl`, ADR-0477 part 6). It is imported from the
+  system's tar as a distribution of garam's own with a mark that only
+  root in it writes, and one without the mark of this build and this
+  PC's setup is not removed. **Not built:** bringing the system,
+  checking that the PC can run WSL 2, the programs in the distribution,
+  its holder, and the app's use of any of it.
 - **One value says where bots work.** The page hides what is of this
   PC's own daemon (its start, its update, the notice of one that went
   back, the isolation switch of an earlier version and the opening of a

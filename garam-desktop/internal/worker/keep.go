@@ -99,8 +99,10 @@ func (s *Service) settle(ctx context.Context, id string, asNew bool) error {
 	until := w.Since.Add(idleFor)
 	if u.saved() && (!u.loose() || !s.now().Before(until)) {
 		// A deletion that fails is checked anew from the start.
-		_ = s.remove(ctx, w)
-		return nil
+		if s.folders.RemoveChecked(ctx, w.SideBot, u.Checked) != nil {
+			return nil
+		}
+		return s.gone(ctx, w.ID)
 	}
 	s.due[id] = s.now().Add(recheck)
 	if u.saved() && until.Before(s.due[id]) {
@@ -128,13 +130,10 @@ func (s *Service) stopSide(ctx context.Context, w Worker) error {
 	return errorx.Wrap(s.daemon.End(ctx, w.SideBot, ids), "stop a worker's bot")
 }
 
-// remove deletes w's folder and keeps that it is gone.
-func (s *Service) remove(ctx context.Context, w Worker) error {
-	if err := s.folders.Remove(ctx, w.SideBot); err != nil {
-		return errorx.Wrap(err, "delete a worker's folder")
-	}
+// gone keeps that the worker's folder is no longer there.
+func (s *Service) gone(ctx context.Context, id string) error {
 	ctx, cancel := detached(ctx)
 	defer cancel()
-	delete(s.due, w.ID)
-	return s.repository.SetKept(ctx, w.ID, nil)
+	delete(s.due, id)
+	return s.repository.SetKept(ctx, id, nil)
 }

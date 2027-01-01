@@ -43,6 +43,7 @@ type pc struct {
 	// crash has Give fail as an app that ends there would leave it: the
 	// daemon holds the message and the caller hears nothing of it.
 	crash bool
+	disk  disk
 }
 
 func (p *pc) Memory(context.Context) (uint64, error)       { return p.memory, nil }

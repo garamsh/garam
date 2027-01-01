@@ -26,6 +26,8 @@ type Unsaved struct {
 	// Unreadable says that some of the folder was not looked at.
 	Unreadable bool
 	Bytes      int64
+	// Checked names this answer to RemoveChecked.
+	Checked string
 }
 
 // UnsavedClone is one repository of the folder, and why it is not
@@ -72,9 +74,12 @@ type Folders interface {
 	// Unsaved answers what of w's folder is nowhere else, ErrGone where
 	// the side Bot is. It is asked only once nothing of w runs.
 	Unsaved(ctx context.Context, w Worker) (Unsaved, error)
-	// Remove deletes the side Bot with its folder. One that is gone is
-	// no error.
+	// Remove deletes the side Bot with its folder, whatever is in it. One
+	// that is gone is no error.
 	Remove(ctx context.Context, sideBot string) error
+	// RemoveChecked deletes them only where nothing ran in the folder
+	// since the answer of Unsaved that checked names.
+	RemoveChecked(ctx context.Context, sideBot, checked string) error
 }
 
 // furnish declares w's side Bot and makes its clones, answering them
@@ -167,5 +172,8 @@ func (s *Service) DeleteFiles(ctx context.Context, id string) error {
 	if err := s.stopSide(ctx, w); err != nil {
 		return err
 	}
-	return s.remove(ctx, w)
+	if err := s.folders.Remove(ctx, w.SideBot); err != nil {
+		return errorx.Wrap(err, "delete a worker's folder")
+	}
+	return s.gone(ctx, w.ID)
 }

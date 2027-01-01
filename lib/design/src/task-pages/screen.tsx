@@ -110,6 +110,8 @@ export function TasksScreen({
 
   const tasks = read.data?.tasks;
   const none = tasks?.length === 0;
+  // Part was not read: what is not here may yet exist.
+  const partial = !!read.failure || !!read.data?.unread.length;
   const listed = (
     // Kept while a task is open, so its tab, filters and page stay.
     <div
@@ -167,7 +169,7 @@ export function TasksScreen({
             action={{ label: t("taskPages.retry"), run: read.reload }}
           />
         )}
-        {none && (
+        {none && !partial && (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 pb-16">
             <p className="text-lg font-semibold">{t("taskPages.empty")}</p>
             <Button
@@ -182,6 +184,7 @@ export function TasksScreen({
           <TaskTable
             tasks={tasks}
             beside={port.beside}
+            partial={partial}
             narrow={narrow}
             setNarrow={setNarrow}
             busy={busy}

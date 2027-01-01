@@ -242,7 +242,7 @@ func (r errandRun) Keep(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	resp, err := api.KeepMyErrandRunWithResponse(ctx, r.id)
+	resp, err := api.KeepMyErrandRunWithResponse(ctx, r.id, platformsdk.KeepMyErrandRunJSONRequestBody{})
 	if err != nil {
 		return errorx.Wrap(err, "keep the errand's run", errorx.KindUnavailable)
 	}

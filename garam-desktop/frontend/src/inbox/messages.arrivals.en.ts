@@ -10,7 +10,8 @@ export const arrivalsEn = {
   "arrivals.new": "New message",
   "arrivals.new.to": "To",
   "arrivals.new.text": "Message",
-  "arrivals.new.noOne": "No one can be reached now",
+  "arrivals.new.noOne":
+    "Messages go to your bots on this PC. You have none yet.",
   "arrivals.new.botReadsLater":
     "{name} reads it the next time they work. For an answer now, talk in a chat.",
   "arrivals.new.cancel": "Cancel",

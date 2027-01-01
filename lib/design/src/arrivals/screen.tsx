@@ -46,6 +46,7 @@ export function InboxScreen({ port }: { port: InboxPort }) {
   const list = useRef<HTMLDivElement>(null);
 
   const shown = lists && readOf(lists, marked);
+  const partial = !!failed || !!lists?.open.unread.length;
   const current =
     held &&
     ([...(shown?.open ?? []), ...(shown?.done ?? [])].find(
@@ -250,12 +251,16 @@ export function InboxScreen({ port }: { port: InboxPort }) {
                       done: false,
                     })
                   }
+                  partial={partial}
                   more={lists.open.more ? () => more("open") : undefined}
                   done={{
                     open: showDone,
                     toggle: () => setShowDone((was) => !was),
                     groups: shown.done,
-                    count: lists.done.more ? undefined : shown.done.length,
+                    count:
+                      lists.done.more || partial
+                        ? undefined
+                        : shown.done.length,
                     more: lists.done.more ? () => more("done") : undefined,
                   }}
                 />

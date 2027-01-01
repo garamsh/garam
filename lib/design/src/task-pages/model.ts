@@ -99,3 +99,6 @@ export interface Draft {
   // Whether it is made as one of the reader's own.
   personal?: boolean;
 }
+
+// One a task may be given to, and whether that is the reader.
+export type Assignable = Sender & { you?: boolean };

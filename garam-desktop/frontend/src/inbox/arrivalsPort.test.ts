@@ -166,6 +166,28 @@ describe("arrivalsPort", () => {
     ]);
   });
 
+  it("says what was done with an organization's data", async () => {
+    const { port: p } = port(
+      ["export_asked", "export_downloaded", "export_failed", "staff_read"].map(
+        (company) =>
+          row({
+            id: company,
+            kind: "company",
+            title: "Acme",
+            of: { type: "company", id: "e1", company },
+          }),
+      ),
+    );
+    const { rows } = await p.read({ done: false });
+    expect(rows.map((one) => one.title)).toEqual([
+      "inbox.row.export_asked",
+      "inbox.row.export_downloaded",
+      "inbox.row.export_failed",
+      "inbox.row.company",
+    ]);
+    expect(rows.every((one) => one.what === "company")).toBe(true);
+  });
+
   it("answers, comments on and finishes a row's task", async () => {
     const asked = row({
       ask: { question: "q1", text: "?", buttons: [] },

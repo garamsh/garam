@@ -20,7 +20,8 @@ func TestRemote_ReachesNoLogin(t *testing.T) {
 	read(t, "remote")
 	got := deps(t, internal+"/remote")
 	for _, f := range []string{
-		internal + "/secret", internal + "/secretservice", internal + "/claudesettings", internal + "/egress",
+		internal + "/secret", internal + "/secretservice", internal + "/claudesettings", internal + "/cloudkey",
+		internal + "/egress",
 		internal + "/tokenbroker", internal + "/connectors", place, account, bot, wails,
 		"github.com/garamsh/garam/lib/session", "os/exec",
 	} {

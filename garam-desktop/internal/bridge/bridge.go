@@ -27,7 +27,7 @@ import (
 const (
 	// Daemon is the daemon's API, the screens of its bots among it.
 	Daemon = "daemon"
-	// Egress is the control socket of the gateway's keeper.
+	// Egress is the control socket of the gateway, or of its keeper.
 	Egress = "egress"
 	// Lists takes the gateway's lists and what the PC tells of itself,
 	// each a whole file (Files).

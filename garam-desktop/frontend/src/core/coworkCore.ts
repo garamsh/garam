@@ -1,3 +1,4 @@
+import { type BotLook, parseBotLook } from "@garam/design/lib/bot-look";
 import type { FilePort } from "@garam/design/cowork/files/port";
 import type { Managers } from "@garam/design/cowork/port/model";
 
@@ -106,6 +107,9 @@ export interface CoworkSpace {
   // Who attends a schedule and is assigned a to-do: the space's people,
   // then its bots.
   people: () => Promise<Person[]>;
+  // Who a task is given to and a page calls: people, and in an
+  // organization the bots on a cluster the reader may chat with.
+  taskPeople: () => Promise<Person[]>;
   // The nodes pinned on top of the tree, the first pinned first.
   pins: () => Promise<string[]>;
   pin: (id: string) => Promise<void>;
@@ -352,6 +356,26 @@ const pinsOf = (space: string) => ({
   unpin: async (id: string) => await CoworkService.UnpinCoworkNode(space, id),
 });
 
+// On this PC the owner is the one person, and every bot is theirs. A
+// bot carries the look it was saved with, as the chat draws it.
+const participants = async () =>
+  ((await ParticipantService.Participants()) ?? []).map((p) => ({
+    id: p.id,
+    name: p.name,
+    bot: p.kind !== Kind.KindPerson,
+    you: p.kind === Kind.KindPerson,
+    look: p.look ? answered(parseBotLook(p.look, p.id)) : undefined,
+  }));
+
+// A saved look in the shape the people of an organization carry theirs,
+// where an empty slot is left out.
+const answered = ({ color, head, face, tool }: BotLook) => ({
+  color,
+  head: head ?? undefined,
+  face: face ?? undefined,
+  tool: tool ?? undefined,
+});
+
 const personal: CoworkSpace = {
   storage: "pc",
   pages: personalPages,
@@ -369,14 +393,8 @@ const personal: CoworkSpace = {
   backlinks: async (id) => (await CoworkService.CoworkBacklinks(id)) ?? [],
   mySchedule: async () => (await CoworkService.CoworkMySchedule()) ?? [],
   myTodos: async () => (await CoworkService.CoworkMyTodos()) ?? [],
-  // On this PC the owner is the one person, and every bot is theirs.
-  people: async () =>
-    ((await ParticipantService.Participants()) ?? []).map((p) => ({
-      id: p.id,
-      name: p.name,
-      bot: p.kind !== Kind.KindPerson,
-      you: p.kind === Kind.KindPerson,
-    })),
+  people: participants,
+  taskPeople: participants,
   ...pinsOf(""),
   room: async (id) => await CoworkRoomService.CoworkRoom(id),
   setRoomMembers: async (id, members) =>
@@ -482,6 +500,7 @@ const organization = (org: string): CoworkSpace => ({
   mySchedule: async () => (await OrgCoworkService.MySchedule(org)) ?? [],
   myTodos: async () => (await OrgCoworkService.MyTodos(org)) ?? [],
   people: async () => (await OrgCoworkService.People(org)) ?? [],
+  taskPeople: async () => (await OrgCoworkService.TaskPeople(org)) ?? [],
   ...pinsOf(org),
   room: async (id) => await OrgCoworkService.Room(org, id),
   setRoomMembers: async (id, members) =>

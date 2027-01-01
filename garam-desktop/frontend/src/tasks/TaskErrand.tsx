@@ -9,7 +9,7 @@ import {
   TaskErrand as SharedTaskErrand,
 } from "@garam/design/cowork/errand/task-errand";
 import type { ErrandT } from "@garam/design/cowork/errand/words";
-import { useCallback } from "react";
+import { useCallback, useContext } from "react";
 
 import type * as document from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
 import type * as worktask from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/worktask";
@@ -19,6 +19,7 @@ import type { CoworkCore } from "../core/coworkCore";
 import { answeredInTime, type TaskCalls, telling } from "../core/tasks";
 import { useTaskScreenEnv } from "../cowork/useTaskScreenEnv";
 import { useFormat, useT } from "../i18n";
+import { AccountsOpener } from "../lib/accountsOpener";
 import { sentWhen } from "../lib/sentWhen";
 
 // Those of them said of a run that is over, which may not stand now.
@@ -47,6 +48,7 @@ export function TaskErrand({
 }) {
   const t = useT();
   const format = useFormat();
+  const openAccounts = useContext(AccountsOpener);
   const env = useTaskScreenEnv({
     core,
     space: task.org,
@@ -57,19 +59,39 @@ export function TaskErrand({
   const bots = useCallback(
     () =>
       answeredInTime(calls.errandBots()).then((all) =>
-        all.map((one) => ({
-          id: one.grn,
-          name: one.name,
-          pc: one.pc,
-          status: one.status,
-          off: one.off,
-          unable: one.unable && t(UNABLE[one.unable] ?? "assign.unable.other"),
-          paused: one.unable === "paused",
-          checking: one.unable === "checking",
-          look: one.look,
-        })),
+        all.map((one) => {
+          const signedOut =
+            one.unable === "signInNeeded" || one.unable === "signInLost";
+          // Its PC is off, so nothing starts until that one is on.
+          const away = one.elsewhere && one.status === "offline" && one.pc;
+          return {
+            id: one.grn,
+            name: one.name,
+            pc: one.pc,
+            status: one.status,
+            off: one.off,
+            unable: signedOut
+              ? t("botWait.signIn")
+              : one.unable
+                ? t(UNABLE[one.unable] ?? "assign.unable.other")
+                : away
+                  ? t("botWait.otherPC", { pc: away })
+                  : undefined,
+            paused: one.unable === "paused",
+            checking: one.unable === "checking",
+            // Claude Code alone does such a task.
+            signIn:
+              signedOut && openAccounts
+                ? {
+                    label: t("botWait.signInButton"),
+                    open: () => openAccounts("claude-code"),
+                  }
+                : undefined,
+            look: one.look,
+          };
+        }),
       ),
-    [calls, t],
+    [calls, t, openAccounts],
   );
   const sent = (work: Promise<unknown>) => telling(answeredInTime(work));
   // No button of this part gives or takes back, so neither is called.

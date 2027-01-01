@@ -144,6 +144,28 @@ BotLook? lookOf(Object? value) {
   );
 }
 
+/// The bots on a cluster the signed-in person may chat with, less those
+/// [listed] already: whoever may chat with a bot may give it work
+/// (ADR-0481 decision 12). None where they cannot be read, which leaves
+/// the others listed.
+Future<List<Map<String, Object?>>> clusterBots(
+  ApiCall call,
+  String org,
+  Iterable<Object?> listed,
+) async {
+  try {
+    final body = await ask(call, 'GET', apiPath(['orgs', org, 'chat', 'bots']));
+    final seen = listed.toSet();
+    return [
+      for (final bot in objects(body['bots']))
+        if (seen.add(bot['grn'])) bot,
+    ];
+  } on Exception catch (error) {
+    debugPrint('cluster bots unread: ${error.runtimeType}');
+    return const [];
+  }
+}
+
 /// The lists someone is watching, each read again as a whole: as many
 /// pages as were asked for, and no more.
 class Feeds<T> {

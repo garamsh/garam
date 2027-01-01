@@ -33,6 +33,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
+	"github.com/garamsh/garam/garam-desktop/internal/botrun"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 )
 
@@ -53,6 +54,10 @@ const (
 	// maxLifetime is the longest a delegated token lives (garam-server
 	// ADR-0362).
 	maxLifetime = 10 * time.Minute
+	// runReuse is the longest the gateway keeps a token that names a run.
+	// It knows no runs, so within it a bot's next run may be lent one of
+	// the run before.
+	runReuse = 10 * time.Second
 	// maxScope is how many actions an exchange may name.
 	maxScope = 32
 	// dpop is the token type of a token bound to the proof key.
@@ -132,6 +137,9 @@ type Principal struct {
 	// garam is asked for, and false where this PC holds none. A personal
 	// bot has none.
 	Acting func(ctx context.Context) (registeredbot.Acting, bool, error)
+	// InRun is ctx naming the run the bot is at (botrun.Of), and ctx
+	// itself where it is at none. A personal bot has no runs, and nil.
+	InRun func(ctx context.Context) (context.Context, error)
 }
 
 // Workspaces answers the bot whose workspace the gateway knows by the
@@ -237,6 +245,13 @@ func (b *Broker) IssueToken(ctx context.Context, req *tokenv1.IssueTokenRequest)
 	log = log.With("bot", principal.Bot)
 	ask, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
+	if principal.InRun != nil {
+		ask, err = principal.InRun(ask)
+		if err != nil {
+			log.Warn("a token request is refused: the bot's runs could not be read", "error", err)
+			return nil, status.Error(codes.Unavailable, "the bot's runs could not be read")
+		}
+	}
 	if service, ok := b.cfg.Services[req.GetConnection()]; ok {
 		return b.delegate(ask, log, principal.Bot, req.GetProofJwk(), service)
 	}
@@ -264,7 +279,7 @@ func (b *Broker) IssueToken(ctx context.Context, req *tokenv1.IssueTokenRequest)
 	}
 	log.Info("a token is issued", "expiresAt", token.ExpiresAt)
 	return &tokenv1.IssueTokenResponse{
-		AccessToken: token.AccessToken, ExpiresAt: timestamppb.New(token.ExpiresAt), Hosts: token.Hosts,
+		AccessToken: token.AccessToken, ExpiresAt: timestamppb.New(b.reused(ask, token.ExpiresAt)), Hosts: token.Hosts,
 		Header: &tokenv1.Header{Name: token.Header.Name, Scheme: token.Header.Scheme}, UserAgentComment: token.UserAgentComment,
 		TokenType: token.TokenType,
 	}, nil
@@ -309,10 +324,22 @@ func (b *Broker) delegate(ctx context.Context, log *slog.Logger, bot, proofJWK s
 		log.Warn("no user-agent comment is sent: the bot's or its owner's GRN holds a character the comment does not allow")
 	}
 	return &tokenv1.IssueTokenResponse{
-		AccessToken: delegated.AccessToken, ExpiresAt: timestamppb.New(expires), Hosts: slices.Clone(service.Hosts),
+		AccessToken: delegated.AccessToken, ExpiresAt: timestamppb.New(b.reused(ctx, expires)), Hosts: slices.Clone(service.Hosts),
 		Header:           &tokenv1.Header{Name: service.Header.Name, Scheme: service.Header.Scheme},
 		UserAgentComment: comment, TokenType: dpop,
 	}, nil
+}
+
+// reused is when the gateway is to ask again for a token that expires
+// at expires.
+func (b *Broker) reused(ctx context.Context, expires time.Time) time.Time {
+	if botrun.Of(ctx) == "" {
+		return expires
+	}
+	if again := b.cfg.Now().Add(runReuse); again.Before(expires) {
+		return again
+	}
+	return expires
 }
 
 // checkDelegated refuses what garam answered unless it is a DPoP token

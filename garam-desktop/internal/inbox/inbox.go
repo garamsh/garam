@@ -121,6 +121,7 @@ type Subject struct {
 	ID        string `json:"id"`
 	Move      string `json:"move,omitempty"`
 	Event     string `json:"event,omitempty"`
+	Company   string `json:"company,omitempty"`
 	Mentioned bool   `json:"mentioned,omitempty"`
 	// Source says which of this PC's waiting things ID names, empty on
 	// any other row. The app draws what the thing says before it takes an

@@ -117,7 +117,9 @@ A screen of an
 organization stays that organization's: choosing another changes the
 lower group and leaves the screen shown as it was, and a screen of
 another organization than the chosen one marks no row and keeps its list beside
-itself. Opening something from the person's own group chooses nothing.
+itself. The tasks screen alone follows the choice and opens the chosen
+organization's list, with the task that was open closed. Opening
+something from the person's own group chooses nothing.
 The app opens on Chat
 ([ADR-0430](./adr/0430-the-desktop-opens-on-chat-and-an-empty-pane-is-one-line-and-an-outlined-button-without-an-icon.md)).
 The chosen organization's home (`OrgHome.tsx`,
@@ -174,8 +176,8 @@ account and the current one, and binds them through
 `OrganizationService`
 ([desktop-hub.md](./desktop-hub.md) §Organizations,
 [ADR-0434](./adr/0434-the-desktop-lists-every-organization-of-the-signed-in-account-and-a-person-neither-joins-nor-takes-one-off-on-a-pc.md));
-the list is read again after a sign-in and when the window gets the
-focus. The
+the list is read again after a sign-in, when the window gets the focus
+or is shown again, and when the list is opened. The
 column's switch reads and changes the current one through it, and
 nothing else does.
 
@@ -197,7 +199,11 @@ holds the bots of the owner's other PCs
 ([desktop-hub.md](./desktop-hub.md)): each is named by that PC where
 its row says whose chat it is, at the head of its chat and in the
 "runs on" column of Bots. Nothing of such a bot is changed or removed
-from here and its composer takes no files. What is said to one while
+from here and its composer takes no files. A conversation read at its
+end follows a new reply, and one read further up stays where it is and
+says a new reply came. A bot of this PC whose session keeps being
+refused for its adapter is said not to have started, with a retry and
+the help page. What is said to one while
 its PC is off is kept and sent once it is on, and can be taken back
 until then. Chat lists, under its row of the menu, those
 the owner has a conversation with, this PC's and every organization's
@@ -1128,9 +1134,16 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
   command and guide with a "Check again" button, and offer no sign-in;
   the app installs nothing. The screen of a PC's first bot shows the
   same, and so does the Claude card of Settings > AI accounts.
-- Codex and opencode count as installed where every command a bot of
-  theirs runs is on the system's paths, `codex` and `codex-acp` or
-  `opencode`: a bot's workspace finds nothing else in the home folder.
+- Codex counts as installed where every command a bot of its runs is on
+  the system's paths, `codex` and `codex-acp`: a bot's workspace finds
+  none of them in the home folder. opencode is the system's `opencode`,
+  else the program its official installer puts at
+  `~/.opencode/bin/opencode` (bot ADR 0157), and the app asks that file
+  which models need no key. A link of the system's that leads out of the
+  home counts, since the daemon may be shown where it goes. Where a PC
+  has it only somewhere a bot cannot use, the app on Linux says where to
+  install it, and to install it again where what is at the installer's
+  place is refused.
   Claude Code is the system's `claude`, else the one its official
   installer links at `~/.local/bin/claude`, whether or not that folder
   is on the app's `PATH`; a bot reads that one file and cannot change
@@ -1240,6 +1253,13 @@ for the PC, and draws no choice while one kind is all there is.
   ([ADR-0366](./adr/0366-a-bot-works-a-browser-a-phone-or-a-desktop-through-one-versioned-set-of-screen-tools-and-this-desktop-is-a-target-its-owner-turns-on-with-a-visible-stop.md);
   [screen-targets.md](./screen-targets.md) holds the confirmation, the
   indicator and the stop key).
+
+  **The engines there are their makers' files, which the daemon is to
+  fetch when the person asks**
+  ([ADR-0502](./adr/0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md)).
+  The list of them and the code that fetches by it are in garam-bot
+  (`bot/internal/engines/`); the daemon does not do it yet. A Linux PC
+  keeps the engines the person installs.
 
 ## Where a bot lives
 
@@ -1592,8 +1612,9 @@ update
 ([ADR-0376](./adr/0376-each-release-tag-publishes-signed-apt-dnf-and-pacman-repositories-under-garam-on-the-release-storage-built-from-what-they-list-and-checked-before-they-are-signed.md)).
 `tooling/repo-publish.sh` is authoritative for what each holds.
 
-- The package depends on GTK 4, WebKitGTK 6.0 and libsoup 3, among what
-  `packaging/nfpm.yaml` lists.
+- The package depends on GTK 4, WebKitGTK 6.0, libsoup 3 and the
+  `sqlite3` program, without which the daemon cannot remove a deleted
+  chat from opencode's database, among what `packaging/nfpm.yaml` lists.
 - It recommends Noto's CJK fonts, an optdepend on Arch, as its other
   recommendations are. The app ships pdf.js's CMaps and no CJK font, so a
   PDF that embeds none of its Chinese, Japanese or Korean letters is
@@ -1729,6 +1750,16 @@ developer-mode on|off` under a polkit action of its own, which asks
   with `garam-desktop/packaging/notarize`, whose API key never reaches
   GitHub, while the job waits, staples the ticket and requires that
   Gatekeeper is on and reads the image and the app as notarized.
+- **garam's programs run from a disk of their release's**
+  ([ADR-0501](./adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)).
+  The release builds the daemon, its adapters, `sluice` and the bridge
+  for arm64 into one read-only dm-verity image, and signs
+  `linux-programs.json`, which names its size, SHA-256 and root hash;
+  `packaging/linux-system/README.md` §garam's programs is authoritative
+  for both. Built: the image, its list, the Linux's opening of it, the
+  service that runs `sluice` from it as a Linux PC runs one, and the
+  code that holds the image to its list (`lib/versions`). Not built:
+  the app fetching it, the holder attaching it, and an update.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as
@@ -1871,6 +1902,10 @@ account's places and bots are is the platform's.
   services, which no test calls.
 
 ## Decisions this rests on
+
+- [ADR-0501](./adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)
+  — accepted, not built: on macOS garam's programs run from a verified
+  read-only disk of their release's
 
 - [ADR-0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)
   — accepted: the sources of garam's Linux are published beside it

@@ -1,5 +1,6 @@
 // Package bottasks serves a cluster's declared bots their garam tools: the task tools (tasktool), and those
-// for messages, the Cowork and what is said about it (hubtool). It takes each call the place's tool surface
+// for messages, the Cowork and what is said about it (hubtool), and in a run those of the connections of its
+// organization, which garam-server calls itself. It takes each call the place's tool surface
 // hands it and makes it at garam's routes as the bot, with the bot's delegated token bound to the
 // connector's own key (bot ADR 0191, garam root ADR-0383 and ADR-0389).
 package bottasks
@@ -67,6 +68,8 @@ type Config struct {
 	// each request's proof names.
 	Garam string
 	HTTP  *http.Client
+	// Stands is whether a run of the bot of uid stands, asked before each use of a connection of the organization's.
+	Stands func(ctx context.Context, uid, run string) bool
 	// Now is the clock and Random the source of the key and of each proof's jti. Nil is time.Now and
 	// crypto/rand.
 	Now    func() time.Time
@@ -80,10 +83,15 @@ type Config struct {
 type Service struct {
 	cfg Config
 	key *signingKey
+	// firstWait is how long a call of a connection with no answer yet waits before it is asked again, and
+	// callWithin how long one takes in all.
+	firstWait, callWithin time.Duration
 
 	mu    sync.Mutex
 	given map[string][]time.Time
 	shown map[string]writers
+	// connected is the tools of the organization's connections each bot had when it last asked.
+	connected map[string]connected
 	// swept is when what is kept of bots that are gone was last dropped.
 	swept time.Time
 }
@@ -128,6 +136,7 @@ func (s *Service) called(ctx context.Context, bot toolproxy.Bot, grn string) {
 		if s.shown[of].bot == kept {
 			delete(s.shown, of)
 			delete(s.given, of)
+			delete(s.connected, of)
 		}
 		s.mu.Unlock()
 	}
@@ -190,8 +199,9 @@ func (s *Service) took(bot, id string) {
 
 // NewService returns the Service under cfg, with a key made now.
 func NewService(cfg Config) (*Service, error) {
-	if cfg.Bots == nil || cfg.Delegation == nil || cfg.Garam == "" || cfg.HTTP == nil {
-		return nil, errors.New("the garam tools need the bots, the delegation, garam's identifier and an HTTP client")
+	if cfg.Bots == nil || cfg.Delegation == nil || cfg.Garam == "" || cfg.HTTP == nil || cfg.Stands == nil {
+		return nil, errors.New("the garam tools need the bots, the delegation, garam's identifier, an HTTP client and " +
+			"what says whether a run stands")
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
@@ -210,7 +220,10 @@ func NewService(cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{cfg: cfg, key: key, given: map[string][]time.Time{}, shown: map[string]writers{}}, nil
+	return &Service{
+		cfg: cfg, key: key, firstWait: firstWait, callWithin: callWithin,
+		given: map[string][]time.Time{}, shown: map[string]writers{}, connected: map[string]connected{},
+	}, nil
 }
 
 // errTooMany is a bot that reached its hour's limit.

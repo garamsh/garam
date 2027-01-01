@@ -516,6 +516,10 @@ again. It links to no PC, and says so on Home and Chat.
   cleared at sign-out. Its line's ID is the phone's alone and is never
   sent to the Inbox. Mail that cannot be read is said, and the rest
   lists.
+- **What was done with an organization's data is a line too**
+  (`lib/inbox/company_screen.dart`): who asked for the file, when it was
+  downloaded, and that it could not be made. An owner is led to the data
+  in the console; the phone downloads none of it.
 - **A comment is read as its line is opened** (`CommentsPort`,
   `lib/comments/`), since a row holds no copy of the words: the page's
   conversation the comment is in, found among the page's latest comments

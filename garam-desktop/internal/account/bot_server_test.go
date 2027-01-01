@@ -28,8 +28,10 @@ type seen struct {
 // DPoP scheme with a proof beside it, records the route and the token's
 // scope, and answers as handle does.
 type botGaram struct {
-	issuer *issuertest.Issuer
-	handle func(w http.ResponseWriter, r *http.Request, path string)
+	// noToken is the status its token endpoint answers instead of a token.
+	noToken int
+	issuer  *issuertest.Issuer
+	handle  func(w http.ResponseWriter, r *http.Request, path string)
 	// person answers what the signed-in person calls, nil for nothing.
 	person func(w http.ResponseWriter, r *http.Request, path string)
 
@@ -38,6 +40,10 @@ type botGaram struct {
 }
 
 func (g *botGaram) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if g.noToken != 0 && strings.HasSuffix(r.URL.Path, "/token") {
+		w.WriteHeader(g.noToken)
+		return
+	}
 	if issuertest.Handles(r.URL.Path) || r.URL.Path == "/api/v1/auth/logout" {
 		g.issuer.ServeHTTP(w, r)
 		return

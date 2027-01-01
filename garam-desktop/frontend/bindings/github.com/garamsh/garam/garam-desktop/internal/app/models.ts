@@ -916,22 +916,6 @@ export enum NoBots {
 };
 
 /**
- * Offer is what the owner gives to register a bot: its name and the
- * SOUL text, and nothing else of it.
- */
-export interface Offer {
-    "name": string;
-    "soul": string;
-
-    /**
-     * WorkspaceKind is where the registered bot works, which the person
-     * chooses among the kinds this PC can run. Empty follows the PC's
-     * default.
-     */
-    "workspaceKind": string;
-}
-
-/**
  * OldLogins is a disk of the logins that was put aside for a new one.
  */
 export interface OldLogins {
@@ -1068,6 +1052,11 @@ export interface PersonalBotSwitch {
      * On says garam answers for the bot; false is switched off.
      */
     "on": boolean;
+
+    /**
+     * SignedOut says nobody is signed in, so there is no switch to show.
+     */
+    "signedOut"?: boolean;
 }
 
 /**

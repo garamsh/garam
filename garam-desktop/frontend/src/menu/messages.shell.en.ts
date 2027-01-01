@@ -152,6 +152,8 @@ export const shellEn = {
   "conversation.profile": "Profile",
   "conversation.sendFailed": "Couldn’t send: {reason}",
   "conversation.readFailed": "Couldn’t read the conversation: {reason}",
+  "conversation.newBelow": "New reply",
+  "chat.startRefused": "The {name} bot couldn’t start.",
   "conversation.empty": "Nothing said yet.",
   "conversation.waiting": "Waiting for {name}…",
   "conversation.attach": "Attach files",

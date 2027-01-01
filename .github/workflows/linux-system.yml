@@ -28,6 +28,12 @@ on:
       - packaging/apparmor/garam-bot-daemon-bwrap.conf
       - packaging/packages-key.asc
       - bot/packaging/**
+      - garam-desktop/cmd/garam-linux-bridge/**
+      - garam-desktop/cmd/linux-programs-check/**
+      - garam-desktop/internal/bridge/**
+      - garam-desktop/go.mod
+      - garam-desktop/go.sum
+      - lib/versions/**
   push:
     branches: [dev]
     paths:
@@ -37,6 +43,12 @@ on:
       - packaging/apparmor/garam-bot-daemon-bwrap.conf
       - packaging/packages-key.asc
       - bot/packaging/**
+      - garam-desktop/cmd/garam-linux-bridge/**
+      - garam-desktop/cmd/linux-programs-check/**
+      - garam-desktop/internal/bridge/**
+      - garam-desktop/go.mod
+      - garam-desktop/go.sum
+      - lib/versions/**
   schedule:
     - cron: "23 3 * * 1"
   workflow_dispatch:
@@ -150,6 +162,8 @@ jobs:
         run: |
           sudo apt-get install -y --no-install-recommends qemu-system-x86
           sudo modprobe vhost_vsock
+          # udev answers the new device late, and would take back what is set before.
+          sudo udevadm settle
           sudo chmod 666 /dev/kvm /dev/vhost-vsock
       - if: matrix.arch == 'amd64' || env.EMULATED == 'true'
         run: make -C bot proto
@@ -159,6 +173,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends qemu-system-arm ipxe-qemu
           # By which the system is given the key of the logins.
           sudo modprobe vhost_vsock
+          # udev answers the new device late, and would take back what is set before.
+          sudo udevadm settle
           sudo chmod 666 /dev/vhost-vsock
           make -C packaging/linux-system test-boot
       - if: matrix.arch == 'amd64'

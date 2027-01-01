@@ -70,6 +70,11 @@ func TestErrandService_ABotOfThisPCSaysWhyItCanDoNoErrand(t *testing.T) {
 		said = append(said, b.Unable)
 	}
 	assert.Equal(t, []string{"planNotPersonal", "", "", ""}, said, "nothing is said of another PC's bot, nor of one that did not answer")
+	var elsewhere []bool
+	for _, b := range bots {
+		elsewhere = append(elsewhere, b.Elsewhere)
+	}
+	assert.Equal(t, []bool{false, false, false, true}, elsewhere)
 
 	p, err := s.ErrandPassage(t.Context(), "acme", "p", "grn:scout", "q1")
 	require.NoError(t, err)

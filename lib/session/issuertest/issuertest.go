@@ -70,6 +70,9 @@ type Issuer struct {
 	// RefusesScope, where set, says which scopes are refused, as garam
 	// refuses an action it does not know: as an invalid_request.
 	RefusesScope func(scope []string) bool
+	// Over, where set, says which runs of a bot are over, as garam
+	// refuses an exchange that names one.
+	Over func(run string) bool
 	// Exchanges are the bot assertions the token endpoint accepted, in
 	// order.
 	Exchanges []Exchange
@@ -237,7 +240,9 @@ func (i *Issuer) token(w http.ResponseWriter, r *http.Request, base string) {
 // Exchange is what an accepted exchange for a bot carried.
 type Exchange struct {
 	// Errand is the errand the token is for, empty for any other.
-	Errand        string
+	Errand string
+	// Run is the assertion's bot_run, empty where it names none.
+	Run           string
 	Bot, Audience string
 	Scope         []string
 	// Bound is the thumbprint of the assertion's cnf.jwk.
@@ -275,6 +280,7 @@ func (i *Issuer) exchange(w http.ResponseWriter, r *http.Request, base string, p
 	}
 	var claims struct {
 		jwt.Claims
+		Run string `json:"bot_run"`
 		CNF struct {
 			JWK jose.JSONWebKey `json:"jwk"`
 		} `json:"cnf"`
@@ -304,10 +310,14 @@ func (i *Issuer) exchange(w http.ResponseWriter, r *http.Request, base string, p
 		refuse()
 		return
 	}
+	if i.Over != nil && claims.Run != "" && i.Over(claims.Run) {
+		send(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant", "reason": "bot.run_over"})
+		return
+	}
 	i.spent["assertion:"+claims.ID] = true
 	jkt := base64.RawURLEncoding.EncodeToString(bound)
 	i.Exchanges = append(i.Exchanges, Exchange{Bot: claims.Subject, Audience: r.Form.Get("audience"),
-		Scope: scope, Bound: jkt, JWK: sent, Errand: r.Form.Get("errand")})
+		Scope: scope, Bound: jkt, JWK: sent, Errand: r.Form.Get("errand"), Run: claims.Run})
 	now := time.Now()
 	delegated := map[string]any{"iss": base, "sub": Subject, "act": map[string]any{"sub": claims.Subject},
 		"aud": r.Form.Get("audience"), "scope": r.Form.Get("scope"), "client_id": Client, "cnf": map[string]any{"jkt": jkt},

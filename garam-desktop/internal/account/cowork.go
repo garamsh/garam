@@ -3,6 +3,7 @@ package account
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 
 	"github.com/garamsh/garam/garam-desktop/internal/document"
@@ -260,6 +261,39 @@ func (c *Client) OrgCoworkMyTodos(ctx context.Context, org string) ([]document.N
 		return nil, errorx.Wrap(err, "list my to-dos", errorx.KindUnavailable)
 	}
 	return coworkNodes(resp.HTTPResponse, resp.Body, resp.JSON200)
+}
+
+// OrgTaskPeople reads who a task may be given to and a page may call:
+// OrgCoworkPeople, then the bots on a cluster that the signed-in person
+// may chat with, since whoever may chat with a bot may give it work
+// (ADR-0481 decision 12). Those bots not read leave the others listed.
+func (c *Client) OrgTaskPeople(ctx context.Context, org string) ([]document.Person, error) {
+	people, err := c.OrgCoworkPeople(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := api.ListChatBotsWithResponse(ctx, org)
+	if err == nil && resp.JSON200 == nil {
+		err = refusal(resp.HTTPResponse, resp.Body)
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "the bots on a cluster are not listed", "org", org, "error", err)
+		return people, nil
+	}
+	listed := make(map[string]bool, len(people))
+	for _, p := range people {
+		listed[p.ID] = true
+	}
+	for _, b := range resp.JSON200.Bots {
+		if !listed[b.Grn] {
+			people = append(people, document.Person{ID: b.Grn, Name: b.Name, Bot: true, Look: answeredLook(b.Look)})
+		}
+	}
+	return people, nil
 }
 
 // answeredLook is the look garam answered with a bot, nil for none.

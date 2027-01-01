@@ -3435,7 +3435,8 @@ ADRs:
   and sandbox as they are; it has no folder, screen or login of the PC;
   the app and the daemon speak over one bridge of named sockets; the
   app without bots ships first; answers 0220's macOS and Windows,
-  supersedes 0451 there; accepted, not built
+  supersedes 0451 there; superseded in part by 0501; accepted, not
+  built
 - [0478](./adr/0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md)
   — a registered bot of a PC, where its owner turned it on, is given its
   organization's people, roles and teams, a few rows at a time, only in
@@ -3579,3 +3580,22 @@ ADRs:
   — the Inbox's number, counted by the server, is how many lines the
   person's turn lists, their unfinished tasks among them; supersedes
   0475 and 0496 in part; accepted, not built
+- [0501](./adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)
+  — on macOS the daemon, its adapters, `sluice` and the bridge run from a
+  read-only dm-verity disk of the app's release, named by a signed list
+  of that release; supersedes 0477 in part; accepted, not built
+- [0502](./adr/0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md)
+  — on macOS the daemon fetches each engine from its maker when the
+  person asks, by a list built into garam-bot; supersedes 0477 in part;
+  accepted, not built
+- [0504](./adr/0504-what-the-owner-does-on-a-personal-task-wakes-their-bot-outside-the-hours-limits-and-is-told-again-at-the-start-where-the-app-died.md)
+  — what the owner does on a personal task wakes the bot it reaches, by
+  no switch of what others wake, at depth 0 and outside the hour's
+  limits; what was told is kept, and the start tells what the app died
+  before telling; amends 0450; accepted, built
+- [0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md)
+  — each chat of a bot and each worker it starts has a hidden Bot of its
+  own at the daemon, so processes, rights and secrets are the work's and
+  end with it; chats share the bot's memory and home, a worker has a
+  clone and the secrets picked for it; supersedes 0265 (decision 1) and
+  0219 and 0446 in part; amends 0302 and 0450; accepted, not built

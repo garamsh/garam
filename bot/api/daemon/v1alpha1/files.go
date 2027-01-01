@@ -94,12 +94,14 @@ func BodyLimit(method, path string) int64 {
 // refused without a byte of theirs decoded; the rest of MSG-10 is CheckFiles'.
 func DecodeNewMessage(data []byte) (NewMessage, error) {
 	var head struct {
-		Content      string            `json:"content"`
-		Suggest      bool              `json:"suggest"`
-		Environment  map[string]string `json:"environment"`
-		Files        []json.RawMessage `json:"files"`
-		Conversation string            `json:"conversation"`
-		Earlier      string            `json:"earlier"`
+		Content         string            `json:"content"`
+		Suggest         bool              `json:"suggest"`
+		Environment     map[string]string `json:"environment"`
+		Files           []json.RawMessage `json:"files"`
+		Conversation    string            `json:"conversation"`
+		Earlier         string            `json:"earlier"`
+		SandboxOnly     bool              `json:"sandboxOnly"`
+		ScreenConfirmed bool              `json:"screenConfirmed"`
 	}
 	if err := json.Unmarshal(data, &head); err != nil {
 		return NewMessage{}, fmt.Errorf("the body is not JSON: %v", err)
@@ -109,7 +111,8 @@ func DecodeNewMessage(data []byte) (NewMessage, error) {
 	}
 	given := NewMessage{
 		Content: head.Content, Suggest: head.Suggest, Environment: head.Environment,
-		Conversation: head.Conversation, Earlier: head.Earlier,
+		Conversation: head.Conversation, Earlier: head.Earlier, SandboxOnly: head.SandboxOnly,
+		ScreenConfirmed: head.ScreenConfirmed,
 	}
 	for i, raw := range head.Files {
 		var f MessageFile

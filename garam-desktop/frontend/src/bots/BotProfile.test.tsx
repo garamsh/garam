@@ -1124,3 +1124,27 @@ test("the page's menu opens the chat, for a screen too narrow for the button", a
 
   expect(screen.queryByRole("tab", { name: "Doing" })).toBeNull();
 });
+
+test.each([Fault.Unresponsive, Fault.FailedStart])(
+  "offers help beside a bot that is stuck: %s",
+  async (fault) => {
+    const openLink = vi.fn();
+    const core = fake({
+      ...busy,
+      fault,
+      available: { status: "False", reason: "NotAnswering", since: AT },
+    });
+    await openBot({ ...core, web: async () => "https://garam.sh", openLink });
+
+    await press("Get help");
+
+    expect(openLink).toHaveBeenCalledWith("https://garam.sh/help#bot-stuck");
+  },
+);
+
+test("offers no help beside a bot at its work", async () => {
+  await openBot(fake(busy));
+
+  expect(await screen.findByText("Reviewing PR #412")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Get help" })).toBeNull();
+});

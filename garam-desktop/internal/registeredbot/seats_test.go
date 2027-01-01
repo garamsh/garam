@@ -864,3 +864,14 @@ func TestHoldSeats_HoldsNothingWhereABotCannotBeKeptInASandbox(t *testing.T) {
 	assert.Empty(t, repository.all["r1"].Paused)
 	assert.NoError(t, service.MayStart(t.Context(), "b1"))
 }
+
+// An application for a new seat says which of its two texts is missing,
+// and nothing is sent.
+func TestApply_NamesWhatANewSeatLacks(t *testing.T) {
+	service := seats(keeping(), &server{}, &pc{})
+
+	err := service.Apply(t.Context(), "acme", registeredbot.Application{Instructions: "You review."})
+	assert.ErrorIs(t, err, registeredbot.ErrName)
+	err = service.Apply(t.Context(), "acme", registeredbot.Application{Name: "Reviewer", Instructions: "  "})
+	assert.ErrorIs(t, err, registeredbot.ErrInstructions)
+}

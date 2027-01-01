@@ -170,7 +170,6 @@ export type {
     MemoryView,
     MixedOrganizations,
     NewerSkill,
-    Offer,
     OldLogins,
     OrgKeys,
     OrgPreview,

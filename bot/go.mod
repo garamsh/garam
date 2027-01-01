@@ -12,6 +12,7 @@ require (
 	github.com/google/jsonschema-go v0.4.4
 	github.com/google/nftables v0.3.0
 	github.com/google/uuid v1.6.0
+	github.com/klauspost/compress v1.21.0
 	github.com/landlock-lsm/go-landlock v0.11.2
 	github.com/moby/moby/api v1.57.1
 	github.com/moby/moby/client v0.6.4

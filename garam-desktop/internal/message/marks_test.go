@@ -78,7 +78,7 @@ func TestFollowing_HoldsWhatTheAskingTurnWasHeldFor(t *testing.T) {
 	asked := h.send(t, "hello")
 	asked.Marks = message.MarkOutside
 
-	next, err := h.Following(asked, "yes", "c1", "")
+	next, err := h.Following(asked, "yes", "c1", "", true)
 
 	require.NoError(t, err)
 	assert.Equal(t, message.MarkOutside, next.Marks)

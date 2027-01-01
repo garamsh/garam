@@ -3,7 +3,8 @@
 
 /**
  * RegisteredBotService is what the page does with the bots this PC runs
- * for organizations: it offers one by its SOUL, reads the record of who opened one, and ends one (ADR-0258).
+ * for organizations: it takes the steps of their seats, reads the record
+ * of who opened one, and ends one (ADR-0258, ADR-0394).
  * @module
  */
 
@@ -17,10 +18,6 @@ import * as botaccess$0 from "../botaccess/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as registeredbot$0 from "../registeredbot/models.js";
-
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
-import * as $models from "./models.js";
 
 /**
  * AcceptSeat fills the seat of the organization's request, read at
@@ -128,14 +125,6 @@ export function Refresh(): $CancellablePromise<void> {
  */
 export function RemoveFromSeat(org: string, seat: string): $CancellablePromise<void> {
     return $Call.ByID(2683357441, org, seat);
-}
-
-/**
- * Request offers a bot to the organization by its SOUL. An
- * administrator reads it and accepts or refuses.
- */
-export function Request(org: string, o: $models.Offer): $CancellablePromise<registeredbot$0.Registration> {
-    return $Call.ByID(1708093225, org, o);
 }
 
 /**

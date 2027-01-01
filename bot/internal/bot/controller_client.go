@@ -128,13 +128,30 @@ func (c *ControllerClient) request(ctx context.Context, method, route, query str
 }
 
 // messageTaskID is the task identifier of the turn garam identifies by id: id itself where it is
-// one, and otherwise a digest of it, so every hand-out of one turn gives one task (TASK-1).
+// one, and otherwise a digest of it, so every hand-out of one turn gives one task (TASK-1). One that would
+// read as work nobody typed is a digest too.
 func messageTaskID(id string) string {
-	if taskID.MatchString(id) {
+	if taskID.MatchString(id) && !strings.HasPrefix(id, workTask) {
 		return id
 	}
+	return digestTaskID(id)
+}
+
+func digestTaskID(id string) string {
 	digest := sha256.Sum256([]byte(id))
 	return "m-" + hex.EncodeToString(digest[:16])
+}
+
+// workTask begins the task identifier of a turn that nobody typed, by which a process knows the run that
+// one before it left: garam hands such a turn out no more once it began.
+const workTask = "work-"
+
+// workTaskID is messageTaskID of a turn that nobody typed.
+func workTaskID(id string) string {
+	if of := workTask + id; taskID.MatchString(of) {
+		return of
+	}
+	return workTask + digestTaskID(id)
 }
 
 // httpClient answers the client trusting garam's root alone, built again when the root file changes.

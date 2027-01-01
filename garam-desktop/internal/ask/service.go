@@ -563,6 +563,28 @@ func (s *Service) answer(
 	return out, errors.Join(pressed, err)
 }
 
+// Answered says whether a card of bot's chat holds the answer to the
+// question of the task of the page, which the bot is told by the card.
+func (s *Service) Answered(ctx context.Context, bot, page, question string) (bool, error) {
+	all, err := s.repository.Of(ctx, bot)
+	if err != nil {
+		return false, err
+	}
+	for _, r := range all {
+		if r.RefKind != RefQuestion || r.Ref != page || r.State != card.StateAnswered {
+			continue
+		}
+		e, err := decoded(r.Effect)
+		if err != nil {
+			return false, err
+		}
+		if e.Question == question {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // outside says whether r's press is kept outside the hub's database.
 func outside(r Row) bool {
 	return r.RefKind == RefHeldTask || r.RefKind == RefHeldComment || r.RefKind == RefQuestion
@@ -619,7 +641,7 @@ func (s *Service) following(
 	if w.Answer.Words != "" {
 		body = w.Answer.Words
 	}
-	next, err := s.messages.Following(asked, body, r.ID, s.noted(tell, body))
+	next, err := s.messages.Following(asked, body, r.ID, s.noted(tell, body), w.Answer.Words == "")
 	if err != nil {
 		return nil, err
 	}

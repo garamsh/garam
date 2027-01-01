@@ -518,6 +518,9 @@ type NewMessage struct {
 	Earlier string `json:"earlier,omitempty"`
 	// SandboxOnly has the message's task run in no workspace without a sandbox (MSG-17). Since 0.53.0.
 	SandboxOnly bool `json:"sandboxOnly,omitempty"`
+	// ScreenConfirmed says that the Bot's owner gave the message themselves at this computer, which
+	// confirms the screen's use for its task (MSG-19). Since 0.66.0.
+	ScreenConfirmed bool `json:"screenConfirmed,omitempty"`
 }
 
 // MessageFile is one file a message carries (MSG-10). Data is base64 in JSON.

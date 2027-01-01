@@ -303,3 +303,12 @@ func TestPersonalBotService_KeepsTheBotsOfThisPCAndDeclaresThemAnewUnderAnotherA
 	assert.Equal(t, "grn:root/iam/bot/pat-2", bound[0].GRN, "the bot has a GRN of the new account, and not the old one")
 	assert.Empty(t, now.removed)
 }
+
+func TestPersonalBotService_HasNoSwitchToShowWithNobodySignedIn(t *testing.T) {
+	i := &identity{held: map[string]string{}, down: errorx.New(errorx.KindUnauthenticated, "signed out")}
+	s := personalService(i, place.Bot{Name: "pat"})
+
+	read, err := s.Switch(t.Context(), "pat")
+	require.NoError(t, err)
+	assert.Equal(t, PersonalBotSwitch{SignedOut: true}, read)
+}

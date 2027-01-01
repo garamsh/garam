@@ -412,8 +412,9 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * code goes here, with why, rather than being missed. `chat.no_turn`
  * and `chat.asked` refuse a bot's card, and no screen is told.
  * `bot.no_asker`, `bot.no_run`, `bot.outside_words`, `bot.started`,
- * `bot.too_deep`, `wait.time` and `wait.too_many` refuse a bot, or the
- * place that runs it, and no screen is told. So do
+ * `bot.too_deep`, `bot.limit`, `bot.asker_limit`, `wait.time` and
+ * `wait.too_many` refuse a bot, or the place that runs it, and no screen
+ * is told. So do
  * `connection.arguments_too_large`, `connection.call_limit`,
  * `connection.no_token`, `connection.nobody_answers`,
  * `connection.not_given`, `connection.person_only`,
@@ -450,6 +451,8 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
 export const UNMAPPED_REASONS: readonly string[] = [
   "bot.no_asker",
   "bot.no_run",
+  "bot.limit",
+  "bot.asker_limit",
   "bot.run_restricted",
   "bot.outside_words",
   "bot.started",

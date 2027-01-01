@@ -204,3 +204,14 @@ func TestVersionOrder(t *testing.T) {
 		}
 	}
 }
+
+func TestUpdateService_Running(t *testing.T) {
+	t.Parallel()
+	for version, want := range map[string]string{"0.1.0": "0.1.0", "dev": "", "": ""} {
+		// A list that is nowhere, which a request would fail on.
+		s := NewUpdateService(version, UpdateSources{}, nil, nil)
+		if got := s.Running(); got != want {
+			t.Errorf("Running() of %q = %q, want %q", version, got, want)
+		}
+	}
+}

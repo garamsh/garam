@@ -57,7 +57,12 @@ export function marksOf(
   return [
     ...(group.rows.some(open)
       ? []
-      : [action("arrivals.menu.done", CheckIcon, () => ({ done: true }))]),
+      : [
+          action("arrivals.menu.done", CheckIcon, () => ({
+            done: true,
+            read: true,
+          })),
+        ]),
     ...(group.rows.some(putOff)
       ? [action("arrivals.menu.now", SunriseIcon, () => ({ later: "" }))]
       : [

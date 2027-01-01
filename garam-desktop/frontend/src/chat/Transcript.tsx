@@ -17,7 +17,7 @@ import { LinkOpener } from "../lib/linkOpener";
 import type { Word } from "../messages.en";
 import type { Names } from "../lib/names";
 import { dayClock } from "../lib/dayClock";
-import { UNABLE } from "../bots/unable";
+import { UNABLE } from "../lib/unable";
 import type { Unanswered } from "./unanswered";
 import { wokeWords } from "../core/wokeWords";
 

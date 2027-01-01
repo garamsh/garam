@@ -6,6 +6,9 @@ const pick = (name: string, closed: string, open: string, both: string) => {
   return at % 28 ? closed : open;
 };
 
+// The particle of the one a sentence is about.
+export const topicParticle = (name: string) => pick(name, "은", "는", "은(는)");
+
 // What a sentence about `name` may put after it. A language without
 // particles leaves them out of its words.
 export const particles = (name: string) => ({

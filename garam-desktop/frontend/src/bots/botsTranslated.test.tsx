@@ -129,7 +129,7 @@ test("times are told as the words' language tells them", () => {
     <time>{useFormat().time(at, { hour: "2-digit", minute: "2-digit" })}</time>
   );
   korean(<Time />);
-  expect(screen.getByText("오후 09:05")).toBeTruthy();
+  expect(screen.getByText("21:05")).toBeTruthy();
   cleanup();
   localStorage.setItem("garam-desktop:language", "en");
   render(
@@ -139,5 +139,5 @@ test("times are told as the words' language tells them", () => {
       <Time />
     </LanguageProvider>,
   );
-  expect(screen.getByText("09:05 PM")).toBeTruthy();
+  expect(screen.getByText("21:05")).toBeTruthy();
 });

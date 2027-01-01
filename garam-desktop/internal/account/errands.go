@@ -80,6 +80,8 @@ func (e Errands) List(ctx context.Context) ([]errand.Errand, error) {
 	for _, one := range resp.JSON200.Errands {
 		out = append(out, errand.Errand{
 			ID: one.Id, Org: one.Org, Page: one.Page, Bot: one.Bot, Run: one.Run, State: errand.State(one.State),
+			// garam names the task of a task's errand alone.
+			OfTask: text(one.Task) != "",
 		})
 	}
 	return out, nil
@@ -240,7 +242,17 @@ func (r errandRun) ended(resp *http.Response, body []byte) error {
 	return taskRefusal(resp, body)
 }
 
-// Keep implements errand.Cowork.
+// toOwner is the action garam asks of a run's word to its owner: the
+// task's on a task's errand, the page's on a page's.
+func (r errandRun) toOwner() string {
+	if r.errand.OfTask {
+		return actionTaskWrite
+	}
+	return actionDocumentWrite
+}
+
+// Keep implements errand.Cowork. garam asks no action of it, of a task's
+// errand or of a page's.
 func (r errandRun) Keep(ctx context.Context) error {
 	api, err := r.as(ctx, actionDocumentRead)
 	if err != nil {
@@ -264,7 +276,7 @@ func (r errandRun) Ask(ctx context.Context, q errand.Question) error {
 	if ask := orgAsk(&tasktool.Ask{Buttons: q.Buttons}); len(q.Buttons) > 0 {
 		draft.Buttons = ask.Buttons
 	}
-	api, err := r.as(ctx, actionDocumentWrite)
+	api, err := r.as(ctx, r.toOwner())
 	if err != nil {
 		return err
 	}
@@ -277,7 +289,7 @@ func (r errandRun) Ask(ctx context.Context, q errand.Question) error {
 
 // HandBack implements errand.Cowork.
 func (r errandRun) HandBack(ctx context.Context, h errand.HandBack) error {
-	api, err := r.as(ctx, actionDocumentWrite)
+	api, err := r.as(ctx, r.toOwner())
 	if err != nil {
 		return err
 	}

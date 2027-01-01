@@ -70,22 +70,12 @@ test("takes a colon back and another time typed", async () => {
   expect(field().value).toBe("21:45");
 });
 
-test("writes the time on a 12-hour clock beside the field", () => {
+test("keeps to the 24-hour clock where the region's has 12 hours", () => {
   vi.spyOn(window.navigator, "language", "get").mockReturnValue("en-US");
-  render(<Held />);
-
-  fireEvent.change(field(), { target: { value: "1:30" } });
-
-  expect(screen.getByText("1:30 AM")).toBeTruthy();
-  expect(field().getAttribute("aria-describedby")).toBe(
-    screen.getByText("1:30 AM").id,
-  );
-});
-
-test("adds nothing beside the field on a 24-hour clock", () => {
-  vi.spyOn(window.navigator, "language", "get").mockReturnValue("en-GB");
   const { container } = render(<Held />);
 
+  fireEvent.change(field(), { target: { value: "13:30" } });
+
+  expect(field().value).toBe("13:30");
   expect(container.textContent).toBe("");
-  expect(field().getAttribute("aria-describedby")).toBeNull();
 });

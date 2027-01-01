@@ -11,6 +11,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/hubtool"
 	cardask "github.com/garamsh/garam/garam-desktop/internal/ask"
+	"github.com/garamsh/garam/garam-desktop/internal/botrun"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/lib/card"
@@ -24,14 +25,46 @@ func (lookedUp) Lookup(_ context.Context, _ string, ids []string) (map[string]hu
 	out := map[string]hubtool.Contact{}
 	for _, id := range ids {
 		if id != "gone" {
-			out[id] = hubtool.Contact{Name: "Name of " + id}
+			out[id] = hubtool.Contact{Name: id + " to the bot"}
 		}
 	}
 	return out, nil
 }
 
+// namesOf is the organization as the owner is shown it, which names whom
+// it is asked for, but for "gone".
+type namesOf struct{ bottool.OwnersView }
+
+func (namesOf) Names(_ context.Context, _ string, ids []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, id := range ids {
+		if id != "gone" {
+			out[id] = "Name of " + id
+		}
+	}
+	return out, nil
+}
+
+// TestCardWorld_ACardNamesContactsAsItsReaderFindsThem holds that the
+// bot's own contacts are asked for in its turn alone, where the run it is
+// at is named.
+func TestCardWorld_ACardNamesContactsAsItsReaderFindsThem(t *testing.T) {
+	w := cardWorld{
+		contacts: lookedUp{}, shown: namesOf{},
+		restricted: func(context.Context, string) (bool, error) { return true, nil },
+	}
+
+	shown, err := w.Contacts(t.Context(), "mira", []string{"a", "gone"})
+	require.NoError(t, err)
+	inTurn, err := w.Contacts(botrun.WithID(t.Context(), "r1"), "mira", []string{"a", "gone"})
+	require.NoError(t, err)
+
+	assert.Equal(t, map[string]string{"a": "Name of a"}, shown)
+	assert.Equal(t, map[string]string{"a": "a to the bot"}, inTurn)
+}
+
 func TestCardWorld_NamesAllWhomAHeldSendIsForOrNone(t *testing.T) {
-	w := cardWorld{contacts: lookedUp{}}
+	w := cardWorld{shown: namesOf{}}
 
 	assert.Equal(t, "Name of a, Name of b", w.names(t.Context(), "mira", true, []string{"a", "b"}))
 	assert.Empty(t, w.names(t.Context(), "mira", true, []string{"a", "gone"}))

@@ -52,8 +52,9 @@ func (p RegisteredBots) BeginRun(ctx context.Context, r botrun.Run) (botrun.Held
 		return botrun.Held{}, errorx.Wrap(err, "begin the bot's run", errorx.KindUnavailable)
 	}
 	if resp.JSON200 == nil {
-		return botrun.Held{}, runRefusal(resp.HTTPResponse, resp.Body)
+		return botrun.Held{}, p.runRefusal(resp.HTTPResponse, resp.Body)
 	}
+	p.Client.servesRuns.Store(true)
 	return botrun.Held{ID: resp.JSON200.Run.String(), Kind: string(resp.JSON200.Kind), Stop: resp.JSON200.Stop}, nil
 }
 
@@ -76,7 +77,7 @@ func (p RegisteredBots) RenewRun(ctx context.Context, r botrun.Run, outside bool
 		return false, errorx.Wrap(err, "renew the bot's run", errorx.KindUnavailable)
 	}
 	if resp.JSON200 == nil {
-		return false, runRefusal(resp.HTTPResponse, resp.Body)
+		return false, p.knownRunRefusal(resp.HTTPResponse, resp.Body)
 	}
 	return resp.JSON200.Stop, nil
 }
@@ -97,7 +98,7 @@ func (p RegisteredBots) EndRun(ctx context.Context, r botrun.Run, how botrun.End
 		return errorx.Wrap(err, "end the bot's run", errorx.KindUnavailable)
 	}
 	if resp.StatusCode() != http.StatusNoContent {
-		return runRefusal(resp.HTTPResponse, resp.Body)
+		return p.knownRunRefusal(resp.HTTPResponse, resp.Body)
 	}
 	return nil
 }
@@ -107,23 +108,35 @@ func (p RegisteredBots) ForgetRun(r botrun.Run) {
 	p.Client.session.ForgetBotRun(RegisteredBotGRN(r.Organization, r.Slug), r.ID)
 }
 
-// runRefusal is refusal in the words of botrun.Platform.
-func runRefusal(resp *http.Response, body []byte) error {
+// runRefusal is refusal in the words of botrun.Platform. A garam from
+// before runs knows none of their routes. One that answered for a run
+// knows them, so what has no answer of its own there is something before
+// garam, which may pass.
+func (p RegisteredBots) runRefusal(resp *http.Response, body []byte) error {
 	err := refusal(resp, body)
 	refused, _ := errors.AsType[refused](err)
+	code, _, _ := errorx.CodeOf(err)
 	switch {
 	case refused.code == codeRunOver, refused.code == codeRunState:
+		p.Client.servesRuns.Store(true)
 		return botrun.ErrOver
-	case resp.StatusCode >= http.StatusInternalServerError:
+	case resp.StatusCode >= http.StatusInternalServerError,
+		code == codeUnsupported && p.Client.servesRuns.Load():
 		return errorx.Wrap(err, "garam could not answer", errorx.KindUnavailable)
-	}
-	if code, _, ok := errorx.CodeOf(err); ok && code == codeUnsupported {
+	case code == codeUnsupported:
 		return botrun.ErrUnsupported
-	}
-	if resp.StatusCode == http.StatusNotFound {
+	case resp.StatusCode == http.StatusNotFound:
+		p.Client.servesRuns.Store(true)
 		return botrun.ErrUnknown
 	}
 	return err
+}
+
+// knownRunRefusal is runRefusal about a run that has an ID, which garam
+// gave it.
+func (p RegisteredBots) knownRunRefusal(resp *http.Response, body []byte) error {
+	p.Client.servesRuns.Store(true)
+	return p.runRefusal(resp, body)
 }
 
 // namesNoOpenRun says garam refused a token for the run it names, or for

@@ -20,9 +20,10 @@ type RunStart struct {
 // whose garam is from before.
 type Runs interface {
 	// Begin has garam begin the run of bot's turn, and answers nil of one
-	// it began before. It is ErrRunWaits or ErrRunSignedOut where garam
-	// cannot be asked now, and ErrRunRefused or ErrRunStopped where the
-	// turn is not to begin.
+	// it began before. It is ErrRunAsked where garam has not answered yet
+	// and is not to be waited for, and the same is asked again later. It
+	// is ErrRunWaits or ErrRunSignedOut where garam cannot be asked now,
+	// and ErrRunRefused or ErrRunStopped where the turn is not to begin.
 	Begin(ctx context.Context, bot, turn string, start RunStart) error
 	// Outside tells garam that outside words are about to come into the
 	// turn. Where it fails they may not.
@@ -36,6 +37,7 @@ func WithRuns(r Runs) Option {
 
 // The errors of Runs.
 var (
+	ErrRunAsked     = errorx.New(errorx.KindUnavailable, "garam was asked whether the bot may begin and has not answered yet")
 	ErrRunWaits     = errorx.New(errorx.KindUnavailable, "garam cannot be asked now whether the bot may begin")
 	ErrRunSignedOut = errorx.New(errorx.KindUnauthenticated, "the bot acts in an organization, and nobody is signed in to garam")
 	ErrRunRefused   = errorx.New(errorx.KindPermissionDenied, "garam did not let the bot begin")
@@ -50,12 +52,14 @@ func (s *service) begins(ctx context.Context, task Task) (bool, error) {
 	}
 	m := task.Message
 	err := s.runs.Begin(ctx, task.Bot, m.ID, RunStart{
-		ByPerson: m.turnOfChat() && m.Own,
+		ByPerson: m.turnOfChat() && m.Own && !m.Pressed,
 		Outside:  task.Sends().Outside() || m.Outside != "",
 	})
 	switch {
 	case err == nil:
 		return true, nil
+	case errors.Is(err, ErrRunAsked):
+		return false, nil
 	case errors.Is(err, ErrRunSignedOut):
 		return false, s.waitFor(ctx, task, ReasonOrganizationSignedOut)
 	case errors.Is(err, ErrRunWaits):

@@ -7,6 +7,7 @@ package botrun
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -28,7 +29,10 @@ const (
 // Run is one run of a bot, for one turn of it. Turn is the message the
 // bot is given, by which the hub knows a turn.
 type Run struct {
-	Turn         string
+	Turn string
+	// Apart says it is of no turn: what this PC has done as the bot
+	// outside one. Turn names that alone then.
+	Apart        bool
 	Bot          string
 	Organization string
 	Slug         string
@@ -76,6 +80,11 @@ var (
 	// bot it has none of.
 	ErrUnknown = errorx.New(errorx.KindNotFound, "garam has no such run")
 )
+
+// ErrApart is what [Service.Apart] was given and did not do, as garam
+// did not begin the run of it now. Its kind is unavailable, or
+// unauthenticated where nobody is signed in.
+var ErrApart = errors.New("garam did not let the bot begin, so nothing was done")
 
 // Platform is garam as the runs of this PC's bots are told to it, with
 // the session of the person.
@@ -129,6 +138,13 @@ type Service interface {
 	// InHand is In of the turn bot has in hand: a PC's bot is at one at a
 	// time. It is for what asks by the bot alone, as its gateway does.
 	InHand(ctx context.Context, bot string) (context.Context, error)
+	// Apart has f done as bot outside a turn of it, as what its owner
+	// approved is: in a run of its own, which f's ctx names and which
+	// ends with f. outside says the words of it stand for outside ones. f
+	// is done in none for a bot that acts in no organization and for a
+	// garam that knows no runs. It is not done where garam did not begin
+	// the run, which is an error of its own: [ErrApart].
+	Apart(ctx context.Context, bot string, outside bool, f func(ctx context.Context) error) error
 	// Pass renews the runs that are due and ends those whose turn ended.
 	// One that fails holds up no other.
 	Pass(ctx context.Context) error

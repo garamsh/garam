@@ -173,3 +173,56 @@ func TestMarkTurn_TellsGaramOfOutsideWordsBeforeTheyAreInTheTurn(t *testing.T) {
 	assert.Equal(t, message.MarkAway|message.MarkOutside, marked())
 	assert.Equal(t, []string{"mira " + m.ID, "mira " + m.ID}, r.outside, "a mark of another kind is not told")
 }
+
+func TestDeliver_ATurnGaramIsStillAskedOfHoldsUpNoOther(t *testing.T) {
+	r := &told{refusing: message.ErrRunAsked}
+	h := hubOfRuns(t, r)
+	m := h.send(t, "one")
+
+	h.deliver(t)
+
+	assert.False(t, h.gave(m.ID))
+	assert.Equal(t, [2]string{"pending", ""}, h.whyOf(t, m.ID), "it waits for nothing the owner can do")
+	r.refusing = nil
+	h.deliver(t)
+	assert.True(t, h.gave(m.ID))
+}
+
+func TestBegins_APersonWroteWhatTheyTypedOnACardAndNotItsPress(t *testing.T) {
+	r := &told{}
+	h := hubOfRuns(t, r)
+	asked := h.send(t, "one")
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", asked.ID, v1alpha1.OutcomeDone, "done"))
+	h.deliver(t)
+	byPerson := map[bool]bool{}
+	for _, pressed := range []bool{true, false} {
+		next, err := h.Following(asked, "Monday", "card", "note", pressed)
+		require.NoError(t, err)
+		require.NoError(t, h.kept.Add(t.Context(), next, "mira"))
+		h.deliver(t)
+		start, begun := r.begun[next.ID]
+		require.True(t, begun)
+		byPerson[pressed] = start.ByPerson
+		require.NoError(t, h.api.FinishMessage("mira", next.ID, v1alpha1.OutcomeDone, "done"))
+		h.deliver(t)
+	}
+
+	assert.Equal(t, map[bool]bool{true: false, false: true}, byPerson)
+}
+
+func TestInbox_SaysTheTurnALetterWasWrittenIn(t *testing.T) {
+	h := hubOfRuns(t, &told{})
+	m := h.send(t, "one")
+	h.deliver(t)
+	sent, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindMail, Sender: "mira", Recipient: participant.OwnerID, Body: "a letter", Task: m.ID,
+	})
+	require.NoError(t, err)
+
+	all, err := h.Inbox(t.Context(), participant.OwnerID)
+
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	assert.Equal(t, [2]string{sent.ID, m.ID}, [2]string{all[0].ID, all[0].Turn})
+}

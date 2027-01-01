@@ -3,6 +3,7 @@ package registeredbot_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -26,9 +27,33 @@ func (n *namedReplies) Reply(ctx context.Context, _, _, mail, _ string) error {
 	return nil
 }
 
-// oneAnswer is a service whose bot b1 is at the run "r1", or at one that
-// cannot be read, and has an answer to carry to platform.
-func oneAnswer(t *testing.T, platform registeredbot.Platform, unread error, change func(*registeredbot.Registration)) registeredbot.Service {
+// runs has each turn of turns stand under the run named, and answers
+// unread of every one where that is set.
+type runs struct {
+	turns  map[string]string
+	unread error
+	// apart are the bots whose work went in a run of its own, with how
+	// outside it was.
+	apart []string
+	// refused is why no run of its own begins.
+	refused error
+}
+
+func (r *runs) In(ctx context.Context, bot, turn string) (context.Context, error) {
+	return botrun.WithID(ctx, r.turns[bot+" "+turn]), r.unread
+}
+
+func (r *runs) Apart(ctx context.Context, bot string, outside bool, f func(ctx context.Context) error) error {
+	if r.refused != nil {
+		return r.refused
+	}
+	r.apart = append(r.apart, fmt.Sprint(bot, " ", outside))
+	return f(botrun.WithID(ctx, "apart"))
+}
+
+// threeAnswers is a service whose bot b1 has an answer of each of three
+// turns to carry to platform, and is at the last of them.
+func threeAnswers(t *testing.T, platform registeredbot.Platform, at *runs, change func(*registeredbot.Registration)) registeredbot.Service {
 	t.Helper()
 	registrations := active()
 	r, err := registrations.Get(t.Context(), "r1")
@@ -38,39 +63,45 @@ func oneAnswer(t *testing.T, platform registeredbot.Platform, unread error, chan
 		require.NoError(t, registrations.Save(t.Context(), r))
 	}
 	repository := &carried{
-		crossed: crossed{kept: registrations, in: map[string]string{"l1": "m1"}}, out: map[string]bool{},
+		crossed: crossed{kept: registrations, in: map[string]string{"l1": "m1", "l2": "m2", "l3": "m3"}}, out: map[string]bool{},
 	}
-	hub := &answered{replies: []message.Message{{ID: "a1", Sender: r.Bot, RepliedTo: "l1", Body: "yes"}}}
+	hub := &answered{replies: []message.Message{
+		{ID: "a1", Sender: r.Bot, RepliedTo: "l1", Body: "yes", Turn: "over"},
+		{ID: "a2", Sender: r.Bot, RepliedTo: "l2", Body: "yes", Turn: "ending"},
+		{ID: "a3", Sender: r.Bot, RepliedTo: "l3", Body: "yes", Turn: "at"},
+	}}
 	return registeredbot.NewService(repository, platform, hub, noOrganizations{}, time.Now, registeredbot.PC{},
-		registeredbot.WithRuns(func(ctx context.Context, bot string) (context.Context, error) {
-			if bot != r.Bot {
-				return ctx, errors.New("the run of another bot")
-			}
-			return botrun.WithID(ctx, "r1"), unread
-		}))
+		registeredbot.WithRuns(at))
 }
 
-func TestDeliver_AnswersUnderTheRunTheBotIsAt(t *testing.T) {
+func twoStand() *runs { return &runs{turns: map[string]string{"b1 ending": "r1", "b1 at": "r2"}} }
+
+func TestDeliver_EachAnswerNamesTheRunOfTheTurnThatWroteIt(t *testing.T) {
 	platform := &namedReplies{}
 
-	require.NoError(t, oneAnswer(t, platform, nil, nil).Deliver(t.Context()))
+	require.NoError(t, threeAnswers(t, platform, twoStand(), nil).Deliver(t.Context()))
 
-	assert.Equal(t, []string{"m1 in r1"}, platform.runs)
-
-	platform = &namedReplies{}
-	unread := errors.New("the disk is full")
-	require.ErrorIs(t, oneAnswer(t, platform, unread, nil).Deliver(t.Context()), unread)
-	assert.Empty(t, platform.runs, "an answer does not go out under no run")
+	assert.Equal(t, []string{"m1 in ", "m2 in r1", "m3 in r2"}, platform.runs)
 }
 
-func TestAnswer_CarriesTheBotsAnswersUnderTheRunItIsAskedWith(t *testing.T) {
+func TestDeliver_SendsNoAnswerWhoseRunCannotBeRead(t *testing.T) {
+	platform := &namedReplies{}
+	at := twoStand()
+	at.unread = errors.New("the disk is full")
+
+	require.ErrorIs(t, threeAnswers(t, platform, at, nil).Deliver(t.Context()), at.unread)
+
+	assert.Empty(t, platform.runs)
+}
+
+func TestAnswer_CarriesTheBotsAnswersOnceEachUnderItsOwnRun(t *testing.T) {
 	platform := &namedReplies{sending: sending{mail: []registeredbot.Mail{{ID: "m9", Person: "kim", Body: "Now?"}}}}
-	service := oneAnswer(t, platform, nil, nil)
+	service := threeAnswers(t, platform, twoStand(), nil)
 
-	require.NoError(t, service.Answer(botrun.WithID(t.Context(), "r0"), "b1"))
-	require.NoError(t, service.Answer(botrun.WithID(t.Context(), "r0"), "b1"))
+	require.NoError(t, service.Answer(t.Context(), "b1"))
+	require.NoError(t, service.Answer(t.Context(), "b1"))
 
-	assert.Equal(t, []string{"m1 in r0"}, platform.runs, "once, and not under the run the bot went on to")
+	assert.Equal(t, []string{"m1 in ", "m2 in r1", "m3 in r2"}, platform.runs)
 	assert.Empty(t, platform.taken, "no mail is brought by it")
 }
 
@@ -83,7 +114,7 @@ func TestAnswer_DoesNothingForABotThisPCDoesNotCarryFor(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			platform := &namedReplies{}
 
-			require.NoError(t, oneAnswer(t, platform, nil, change).Answer(t.Context(), "b1"))
+			require.NoError(t, threeAnswers(t, platform, twoStand(), change).Answer(t.Context(), "b1"))
 
 			assert.Empty(t, platform.runs)
 		})
@@ -102,21 +133,19 @@ func (n *namedMemory) MemoryPages(ctx context.Context, org, slug, under string) 
 	return n.remembering.MemoryPages(ctx, org, slug, under)
 }
 
-func TestSync_BringsTheMemoryOverUnderTheRunTheBotIsAt(t *testing.T) {
+func TestSync_BringsTheMemoryOverInARunOfItsOwn(t *testing.T) {
 	platform := &namedMemory{remembering: memory(), runs: map[string]bool{}}
 	repository := &kept{all: map[string]registeredbot.Registration{"r1": scout()}}
-	away := errorx.New(errorx.KindUnavailable, "the runs are not read")
-	unread := away
+	at := &runs{refused: errorx.New(errorx.KindUnavailable, "garam is not reached")}
 	service := registeredbot.NewService(repository, platform, newWrites(), noOrganizations{}, time.Now, registeredbot.PC{},
-		registeredbot.WithRuns(func(ctx context.Context, _ string) (context.Context, error) {
-			return botrun.WithID(ctx, "r1"), unread
-		}))
+		registeredbot.WithRuns(at))
 
 	_ = service.Sync(t.Context())
 	assert.Empty(t, platform.runs)
-	unread = nil
+	at.refused = nil
 	require.NoError(t, service.Sync(t.Context()))
 
-	assert.Equal(t, map[string]bool{"r1": true}, platform.runs)
+	assert.Equal(t, map[string]bool{"apart": true}, platform.runs)
+	assert.Equal(t, []string{"b1 false"}, at.apart, "what it reads is no turn's")
 	assert.Empty(t, platform.pages)
 }

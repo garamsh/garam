@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -98,7 +99,6 @@ func TestRuns_ReadARefusalForWhatAPCDoesAboutIt(t *testing.T) {
 		"the run is over":              {409, problem("bot.run_over"), is(botrun.ErrOver)},
 		"no run may follow":            {409, problem("bot.run_state"), is(botrun.ErrOver)},
 		"garam has no such bot or run": {404, problem(""), is(botrun.ErrUnknown)},
-		"garam is from before":         {404, "404 page not found", is(botrun.ErrUnsupported)},
 		"garam is down":                {502, "<html>", ofKind(errorx.KindUnavailable)},
 		"garam failed":                 {500, problem(""), ofKind(errorx.KindUnavailable)},
 		"too many are open":            {429, problem(""), ofKind(errorx.KindResourceExhausted)},
@@ -122,6 +122,92 @@ func TestRuns_ReadARefusalForWhatAPCDoesAboutIt(t *testing.T) {
 			for did, err := range map[string]error{"begin": began, "renew": renewed, "end": ended} {
 				assert.True(t, c.is(err), "%s: %v", did, err)
 			}
+		})
+	}
+}
+
+func TestRuns_AnUntypedNotFoundIsAnOldGaramOnlyUntilGaramAnsweredForARun(t *testing.T) {
+	away := false
+	p, _ := personOfRuns(t, func(w http.ResponseWriter, _ string) {
+		if away {
+			http.NotFound(w, nil)
+			return
+		}
+		_, _ = io.WriteString(w, `{"run":"`+aRun+`","kind":"owner","stop":false,"outside":false}`)
+	})
+	r := botrun.Run{Organization: "acme", Slug: "keeper", Request: aRequest}
+	begin := func() error {
+		_, err := p.BeginRun(t.Context(), r)
+		return err
+	}
+
+	away = true
+	require.ErrorIs(t, begin(), botrun.ErrUnsupported)
+	away = false
+	require.NoError(t, begin())
+	away = true
+	assert.True(t, ofKind(errorx.KindUnavailable)(begin()))
+}
+
+func TestRuns_AnUntypedNotFoundIsNoOldGaramsOnceOneRefusedARun(t *testing.T) {
+	for name, refuse := range map[string]func(http.ResponseWriter){
+		"none may follow": func(w http.ResponseWriter) { problem(w, http.StatusConflict, "bot.run_state", "none may follow it") },
+		"no such bot":     func(w http.ResponseWriter) { problem(w, http.StatusNotFound, "bot.not_found", "the bot keeper") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			away := false
+			p, _ := personOfRuns(t, func(w http.ResponseWriter, _ string) {
+				if away {
+					http.NotFound(w, nil)
+					return
+				}
+				refuse(w)
+			})
+			r := botrun.Run{Organization: "acme", Slug: "keeper", Request: aRequest}
+			_, err := p.BeginRun(t.Context(), r)
+			require.Error(t, err)
+			require.NotErrorIs(t, err, botrun.ErrUnsupported)
+			away = true
+
+			_, err = p.BeginRun(t.Context(), r)
+
+			assert.True(t, ofKind(errorx.KindUnavailable)(err))
+		})
+	}
+}
+
+func TestRuns_AnUntypedNotFoundOfARunGaramBeganIsWaitedFor(t *testing.T) {
+	r := botrun.Run{Organization: "acme", Slug: "keeper", Request: aRequest, ID: aRun}
+	for name, ask := range map[string]func(account.RegisteredBots) error{
+		"renew": func(p account.RegisteredBots) error {
+			_, err := p.RenewRun(t.Context(), r, false)
+			return err
+		},
+		"end": func(p account.RegisteredBots) error { return p.EndRun(t.Context(), r, botrun.EndedDone) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, _ := personOfRuns(t, func(w http.ResponseWriter, _ string) { http.NotFound(w, nil) })
+
+			assert.True(t, ofKind(errorx.KindUnavailable)(ask(p)))
+		})
+	}
+}
+
+func TestReply_WaitsForATokenEndpointThatFailedOrWasAskedTooMuch(t *testing.T) {
+	for status, kind := range map[int]errorx.Kind{
+		503: errorx.KindUnavailable, 429: errorx.KindResourceExhausted, 400: errorx.KindUnknown,
+	} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			client, garam := botClient(t, func(w http.ResponseWriter, _ *http.Request, path string) {
+				assert.Fail(t, "asked with no token", path)
+				w.WriteHeader(http.StatusInternalServerError)
+			})
+			garam.noToken = status
+
+			err := account.RegisteredBots{Client: client}.Reply(t.Context(), "acme", "keeper", "m1", "yes")
+
+			require.Error(t, err)
+			assert.Equal(t, kind, errorx.KindOf(err))
 		})
 	}
 }

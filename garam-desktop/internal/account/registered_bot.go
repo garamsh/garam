@@ -204,6 +204,8 @@ func RegisteredBotGRN(org, slug string) string { return grn.New(org, "bot", slug
 
 // Mail implements registeredbot.Platform.
 func (p RegisteredBots) Mail(ctx context.Context, org, slug string) ([]registeredbot.Mail, error) {
+	ctx, cancel := p.Client.bounded(ctx)
+	defer cancel()
 	api, err := p.bot(ctx, org, slug, actionMessageSend)
 	if err != nil {
 		return nil, err
@@ -236,6 +238,8 @@ func (p RegisteredBots) Mail(ctx context.Context, org, slug string) ([]registere
 
 // Take implements registeredbot.Platform.
 func (p RegisteredBots) Take(ctx context.Context, org, slug, mail string) error {
+	ctx, cancel := p.Client.bounded(ctx)
+	defer cancel()
 	api, err := p.bot(ctx, org, slug, actionMessageSend)
 	if err != nil {
 		return err
@@ -252,6 +256,8 @@ func (p RegisteredBots) Take(ctx context.Context, org, slug, mail string) error 
 
 // Reply implements registeredbot.Platform.
 func (p RegisteredBots) Reply(ctx context.Context, org, slug, mail, body string) error {
+	ctx, cancel := p.Client.bounded(ctx)
+	defer cancel()
 	api, err := p.bot(ctx, org, slug, actionMessageSend)
 	if err != nil {
 		return err
@@ -265,6 +271,8 @@ func (p RegisteredBots) Reply(ctx context.Context, org, slug, mail, body string)
 		switch {
 		case namesNoOpenRun(err):
 			return err
+		case resp.StatusCode() >= http.StatusInternalServerError:
+			return errorx.Wrap(err, "answer the bot's mail", errorx.KindUnavailable)
 		case errorx.IsKind(err, errorx.KindPermissionDenied), errorx.IsKind(err, errorx.KindNotFound),
 			errorx.IsKind(err, errorx.KindFailedPrecondition):
 			return &registeredbot.ReplyRefused{Err: err}
@@ -276,6 +284,8 @@ func (p RegisteredBots) Reply(ctx context.Context, org, slug, mail, body string)
 
 // Present implements registeredbot.Platform.
 func (p RegisteredBots) Present(ctx context.Context, org, slug, status string) error {
+	ctx, cancel := p.Client.bounded(ctx)
+	defer cancel()
 	api, err := p.bot(ctx, org, slug, actionMessageSend)
 	if err != nil {
 		return err
@@ -294,6 +304,8 @@ func (p RegisteredBots) Present(ctx context.Context, org, slug, status string) e
 
 // Access implements registeredbot.Platform.
 func (p RegisteredBots) Access(ctx context.Context, org, slug string, e botaccess.Entry) error {
+	ctx, cancel := p.Client.bounded(ctx)
+	defer cancel()
 	api, err := p.bot(ctx, org, slug, actionMessageSend)
 	if err != nil {
 		return err

@@ -52,14 +52,18 @@ type BotStatusService struct {
 	participants participant.Service
 	board        bottool.Board
 	material     material.Service
+	// apart reads the orders, which no turn of the bot asks for.
+	apart bottool.Apart
 }
 
 // NewBotStatusService returns the service over the place, the hub's
-// participants, the board its orders are read from and the organization of what it handled.
+// participants, the board its orders are read from, the organizations of
+// what it handled and what has the board read in a run of its own.
 func NewBotStatusService(
 	client *place.Client, participants participant.Service, board bottool.Board, handled material.Service,
+	apart bottool.Apart,
 ) *BotStatusService {
-	return &BotStatusService{client: client, participants: participants, board: board, material: handled}
+	return &BotStatusService{client: client, participants: participants, board: board, material: handled, apart: apart}
 }
 
 // Isolation answers the isolation of the bot's workspace: the kind it
@@ -117,7 +121,12 @@ func (s *BotStatusService) runnable(ctx context.Context, kind participant.Worksp
 // those whose products it ordered from and got a result back, and
 // those of the mail, chat messages and documents it handled.
 func (s *BotStatusService) Mixed(ctx context.Context, bot string) (MixedOrganizations, error) {
-	orders, err := s.board.Orders(ctx, bot)
+	var orders []bottool.Order
+	err := s.apart(ctx, bot, false, func(ctx context.Context) error {
+		var err error
+		orders, err = s.board.Orders(ctx, bot)
+		return err
+	})
 	if err != nil && !errors.Is(err, registeredbot.ErrNotRegistered) {
 		// A bot that is none of an organization's placed none there.
 		return MixedOrganizations{}, err

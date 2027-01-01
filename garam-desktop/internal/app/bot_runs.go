@@ -18,7 +18,10 @@ type lateRuns struct {
 	service botrun.Service
 }
 
-var _ message.Runs = (*lateRuns)(nil)
+var (
+	_ message.Runs       = (*lateRuns)(nil)
+	_ registeredbot.Runs = (*lateRuns)(nil)
+)
 
 // make has the runs told to platform, where it is told of any.
 func (l *lateRuns) make(db *sql.DB, platform registeredbot.Platform, registered registeredbot.Service, messages message.Service, now func() time.Time) {
@@ -49,6 +52,14 @@ func (l *lateRuns) In(ctx context.Context, bot, turn string) (context.Context, e
 		return ctx, nil
 	}
 	return l.service.In(ctx, bot, turn)
+}
+
+// Apart is botrun.Service's.
+func (l *lateRuns) Apart(ctx context.Context, bot string, outside bool, f func(ctx context.Context) error) error {
+	if l.service == nil {
+		return f(ctx)
+	}
+	return l.service.Apart(ctx, bot, outside, f)
 }
 
 // InHand is botrun.Service's.

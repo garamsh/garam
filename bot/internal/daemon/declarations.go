@@ -28,6 +28,7 @@ func (s *service) Rescan() {
 	defer s.mu.Unlock()
 	dropped := s.scanBindingsLocked()
 	dropped = s.scanDeclarationsLocked() || dropped
+	dropped = s.settleSidesLocked() || dropped
 	dropped = s.holdHomesLocked() || dropped
 	if dropped {
 		if err := s.saveLocked(); err != nil {
@@ -93,11 +94,15 @@ func (s *service) scanDeclarationsLocked() bool {
 		return false
 	}
 	s.scanned.declarations = files
-	desired, from := map[string]*object{}, map[string]string{}
+	desired, from, failed := map[string]*object{}, map[string]string{}, map[string]bool{}
 	for _, name := range slices.Sorted(maps.Keys(files)) {
 		o, err := s.admit(files[name])
+		if err == nil && worksForAnother(o) {
+			err = errWorksForInFile
+		}
 		if err != nil {
 			s.log.Warn("a declaration file fails admission and is left out", "file", name, "error", err)
+			failed[name] = true
 			continue
 		}
 		if earlier, ok := from[o.key()]; ok {
@@ -105,7 +110,7 @@ func (s *service) scanDeclarationsLocked() bool {
 				"file", name, "object", o.key(), "earlier", earlier)
 			continue
 		}
-		o.origin = v1alpha1.OriginFile
+		o.origin, o.file = v1alpha1.OriginFile, name
 		desired[o.key()], from[o.key()] = o, name
 	}
 	dropped := false
@@ -113,6 +118,9 @@ func (s *service) scanDeclarationsLocked() bool {
 	s.withheld = map[string]bool{}
 	for _, key := range slices.Sorted(maps.Keys(desired)) {
 		o, old := desired[key], s.objects[key]
+		if old != nil {
+			old.file = o.file
+		}
 		if old != nil && old.origin == v1alpha1.OriginFile && bytes.Equal(old.source, o.source) {
 			continue
 		}
@@ -122,10 +130,12 @@ func (s *service) scanDeclarationsLocked() bool {
 				continue
 			}
 		}
-		if old == nil && s.otherwiseConfinedLocked(o) {
-			s.log.Warn("a declaration file's object is left out", "file", from[key], "object", key, "error", errConfinedOtherwise)
-			s.withheld[o.name] = true
-			continue
+		if old == nil {
+			if err := s.madeOtherwiseLocked(o); err != nil {
+				s.log.Warn("a declaration file's object is left out", "file", from[key], "object", key, "error", err)
+				s.withheld[o.name] = true
+				continue
+			}
 		}
 		if old != nil && old.origin == v1alpha1.OriginAPI {
 			s.log.Warn("a declaration file's object takes the place of the API's", "file", from[key], "object", key)
@@ -133,11 +143,18 @@ func (s *service) scanDeclarationsLocked() bool {
 		}
 		s.put(o, old)
 		s.writeStatus(o)
+		s.followPauseLocked(old, o)
 	}
 	for _, key := range slices.Sorted(maps.Keys(s.objects)) {
 		if o := s.objects[key]; o.origin == v1alpha1.OriginFile && desired[key] == nil {
+			unread := o.kind == v1alpha1.KindBot && failed[o.file]
+			if unread {
+				// Its file is there and cannot be read as it, so the Bot only stops.
+				s.endWorkLocked(o.name)
+				s.withheld[o.name], dropped = true, true
+			}
 			delete(s.objects, key)
-			if o.kind == v1alpha1.KindBot {
+			if o.kind == v1alpha1.KindBot && !unread {
 				_, stopped := s.stops[o.name]
 				dropped = dropped || stopped
 				s.forgetLocked(o.name)
@@ -145,9 +162,14 @@ func (s *service) scanDeclarationsLocked() bool {
 			s.changed(v1alpha1.ChangeObject, key)
 		}
 	}
-	for name := range withheld {
-		if key := v1alpha1.KindBot + "/" + name; desired[key] == nil && s.objects[key] == nil {
-			s.forgetUIDLocked(name)
+	for name := range s.botUIDs {
+		switch {
+		case s.withheld[name] || s.objects[v1alpha1.KindBot+"/"+name] != nil:
+		case len(failed) > 0:
+			// No object tells which file declared it, as after a start, so one that failed may.
+			s.withheld[name] = true
+		case withheld[name]:
+			s.forgetLocked(name)
 			dropped = true
 		}
 	}

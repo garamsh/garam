@@ -259,8 +259,9 @@ func TestWorkspace_WaitsAfterEach401FromOneSecondDoublingTo60AndNotOnceAnswered(
 
 	second := time.Second
 	want := []time.Duration{second, 2 * second, 4 * second, 8 * second, 16 * second, 32 * second, time.Minute, time.Minute}
+	// The wait after the tokens begins once they are written.
+	require.Eventually(t, func() bool { return len(waits.recorded()) > len(want) }, 5*time.Second, 5*time.Millisecond)
 	got := waits.recorded()
-	require.GreaterOrEqual(t, len(got), len(want)+1)
 	assert.Equal(t, want, got[:len(want)], "AUTH-2: from 1 second, doubling to 60")
 	assert.Equal(t, 40*time.Minute, got[len(want)], "an answer that is not 401 ends the back-off: no request after it waits")
 	assert.Contains(t, r.all()[0], "401 invalid_credential")

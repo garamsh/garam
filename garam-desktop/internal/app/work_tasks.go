@@ -25,6 +25,8 @@ type OrgWorkTasks interface {
 	OrgWorkLink(ctx context.Context, org, id, link string, version int) (worktask.Task, error)
 	OrgWorkGive(ctx context.Context, org, id, errand, bot, over string) (worktask.Task, error)
 	OrgWorkShare(ctx context.Context, org, id, link, assignee string) error
+	OrgWorkLinking(ctx context.Context, org, page string) ([]worktask.Task, error)
+	OrgWorkByIDs(ctx context.Context, org string, ids []string) ([]worktask.Task, error)
 }
 
 // WorkTaskService is the tasks of both spaces by what replaces the

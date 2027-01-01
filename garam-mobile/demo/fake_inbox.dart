@@ -12,8 +12,42 @@ class FakeInbox implements InboxPort {
   /// Every row marked read.
   final marked = <String>[];
 
+  /// What was asked of which rows.
+  final asked = <(List<String>, String)>[];
+
+  /// Thrown by the next thing asked, where set.
+  InboxUnchanged? refuses;
+
   @override
-  Stream<InboxList> watch() => Stream.value(list ?? demoInbox);
+  Stream<InboxList> watch({String? org}) {
+    final all = list ?? demoInbox;
+    if (org == null) return Stream.value(all);
+    final rows = [
+      for (final row in all.rows)
+        if (row.org == org) row,
+    ];
+    return Stream.value(
+      InboxList(rows: rows, yours: rows.where((row) => row.turn).length),
+    );
+  }
+
+  @override
+  Future<void> putOff(List<String> ids, DateTime? until) async =>
+      _ask(ids, 'later ${until?.toIso8601String() ?? ''}');
+
+  @override
+  Future<void> finish(List<String> ids) async => _ask(ids, 'done');
+
+  @override
+  Future<void> markUnread(List<String> ids) async => _ask(ids, 'unread');
+
+  void _ask(List<String> ids, String what) {
+    if (refuses case final refused?) {
+      refuses = null;
+      throw refused;
+    }
+    asked.add((ids, what));
+  }
 
   @override
   Future<void> more() async {}

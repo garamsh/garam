@@ -1896,3 +1896,29 @@ final openTaskTexts = <(String, double, int, int)>[
   ('asker time', 13.5, 400, _muted),
   ('text', 16, 400, _foreground),
 ];
+
+// A held line of the Inbox (phone-rest 1-가), iPhone alone, laid out
+// 390x850. Heights are read from the face of the line at the head.
+const lineSheetIos = <Drawn>[
+  ('head face', 20, 514, 48, 48),
+  ('head title', 82, 514.1, null, 24.8),
+  ('head time', 334.8, 516.8, 35.2, 19.5),
+  ('tomorrow', 0, 586, 390, 56),
+  ('tomorrow icon', 20, 603, 22, 22),
+  ('tomorrow words', 56, 601.3, null, 25.5),
+  ('next week', 0, 642, 390, 56),
+  ('done', 0, 698, 390, 56),
+  ('unread', 0, 754, 390, 56),
+];
+
+// Picking an organization (phone-rest 2-나), iPhone alone, 390x850.
+const orgChipIos = <Drawn>[('chip', 16, 112, 101.6, 34)];
+const orgSheetIos = <Drawn>[
+  ('all', 0, 642, 390, 56),
+  ('all icon', 22, 659, 22, 22),
+  ('all words', 60, 657.3, null, 25.5),
+  ('all check', 348, 659, 22, 22),
+  ('first', 0, 698, 390, 56),
+  ('first mark', 20, 713, 26, 26),
+  ('second', 0, 754, 390, 56),
+];

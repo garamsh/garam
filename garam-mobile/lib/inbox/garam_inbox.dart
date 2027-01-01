@@ -1,6 +1,8 @@
 /// The Inbox read from garam's API.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../api/garam_api.dart';
@@ -22,7 +24,11 @@ class GaramInbox implements InboxPort {
   });
 
   @override
-  Stream<InboxList> watch() => _feeds.watch();
+  Stream<InboxList> watch({String? org}) {
+    if (org == null) return _feeds.watch();
+    final looks = <String, Future<Map<String, BotLook>>>{};
+    return _feeds.watch((pages, _) => _read(pages, looks, org));
+  }
 
   @override
   Future<void> more() => _feeds.more((list) => list.more);
@@ -43,10 +49,39 @@ class GaramInbox implements InboxPort {
     }
   }
 
+  @override
+  Future<void> putOff(List<String> ids, DateTime? until) =>
+      _mark(ids, {'later': until?.toUtc().toIso8601String() ?? ''});
+
+  @override
+  Future<void> finish(List<String> ids) => _mark(ids, {'done': true});
+
+  @override
+  Future<void> markUnread(List<String> ids) => _mark(ids, {'read': false});
+
+  /// garam takes 100 rows at a time.
+  Future<void> _mark(List<String> ids, Map<String, Object> mark) async {
+    try {
+      for (var at = 0; at < ids.length; at += 100) {
+        await ask(_call, 'POST', apiPath(['me', 'inbox']), {
+          'ids': ids.skip(at).take(100).toList(),
+          ...mark,
+        });
+      }
+    } on ApiRefused catch (refused) {
+      throw InboxUnchanged(moving: refused.reason == tasksMoving);
+    } on ApiUnanswered {
+      throw const InboxUnchanged();
+    } finally {
+      unawaited(_feeds.refresh());
+    }
+  }
+
   Future<InboxList> _read(
     int pages,
-    Map<String, Future<Map<String, BotLook>>> looks,
-  ) async {
+    Map<String, Future<Map<String, BotLook>>> looks, [
+    String? org,
+  ]) async {
     final rows = <Map<String, Object?>>[];
     var yours = 0;
     var gaps = const Gaps();
@@ -60,20 +95,26 @@ class GaramInbox implements InboxPort {
           'GET',
           apiPath(
             ['me', 'inbox'],
-            {'pageSize': '$inboxPageSize', 'pageToken': ?token},
+            {'org': ?org, 'pageSize': '$inboxPageSize', 'pageToken': ?token},
           ),
         );
       } on ApiRefused catch (refused) {
+        if (refused.reason == tasksMoving) {
+          return const InboxList(gaps: Gaps(allMoving: true));
+        }
         if (refused.status != 404) rethrow;
         return const InboxList(gaps: Gaps(absent: true));
       }
-      rows.addAll(objects(body['rows']));
+      // A garam that does not read `org` answers for every one.
+      rows.addAll(
+        objects(body['rows']).where((row) => org == null || row['org'] == org),
+      );
       if (read == 0) {
         yours = switch (body['yours']) {
           final int count => count,
           _ => 0,
         };
-        gaps = gapsOf(body['orgs']);
+        gaps = await readGaps(_call, body['orgs']);
       }
       token = text(body['nextPageToken']);
       read++;

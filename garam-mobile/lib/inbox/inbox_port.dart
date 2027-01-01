@@ -4,6 +4,7 @@ library;
 
 import '../api/gaps.dart';
 import '../host/bot_look.dart';
+import '../seats/seats_port.dart';
 
 /// What came, in the words a line ends with. A row of a kind or a
 /// subject this build does not know is [unknown]: its title is drawn
@@ -32,6 +33,7 @@ enum InboxWhat {
   connector,
   company,
   notice,
+  seat,
   unknown,
 }
 
@@ -61,6 +63,7 @@ class InboxRow {
     this.question,
     this.commentThread,
     this.later,
+    this.seat,
   });
 
   final String id;
@@ -97,6 +100,9 @@ class InboxRow {
   /// Until when the person put it off.
   final DateTime? later;
 
+  /// Of a line the phone made for a seat.
+  final SeatWait? seat;
+
   /// [link] without its place, which the rows of one thing share.
   String get thing => link.split('#').first;
 }
@@ -121,11 +127,20 @@ class InboxList {
   final int pages;
 }
 
+/// Rows were not put off or away, or nobody can tell whether they were.
+class InboxUnchanged implements Exception {
+  const InboxUnchanged({this.moving = false});
+
+  /// Whether the organization's tasks are being moved.
+  final bool moving;
+}
+
 /// Where the screens read the Inbox from.
 abstract interface class InboxPort {
   /// The first page, and what [more] and [refresh] read after it. A
-  /// read that fails is an error of the stream.
-  Stream<InboxList> watch();
+  /// read that fails is an error of the stream. With [org], an
+  /// organization's slug, only its rows and its numbers.
+  Stream<InboxList> watch({String? org});
 
   Future<void> more();
 
@@ -133,4 +148,13 @@ abstract interface class InboxPort {
 
   /// Marks these rows read. One that cannot be marked stays unread.
   Future<void> markRead(List<String> ids);
+
+  /// Puts these rows off until [until], or takes that back where null.
+  /// This and the next two throw [InboxUnchanged].
+  Future<void> putOff(List<String> ids, DateTime? until);
+
+  /// Puts these rows away.
+  Future<void> finish(List<String> ids);
+
+  Future<void> markUnread(List<String> ids);
 }

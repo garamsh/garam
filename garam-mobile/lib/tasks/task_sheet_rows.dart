@@ -39,57 +39,81 @@ final class ChangeFailed extends ChangeEnd {
 }
 
 /// A list of things to do, picked from the foot.
-Future<T?> chooseRow<T>(BuildContext context, List<SheetRow<T>> rows) =>
-    showSheet<T>(
-      context,
-      radius: NewTaskMeasures.sheetRadius,
-      scrim: TaskScreenMeasures.sheetScrim,
-      (context) => SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(
-            top: TaskScreenMeasures.sheetTop + TaskScreenMeasures.documentsTop,
-            bottom: TaskScreenMeasures.sheetBottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final row in rows)
-                MergeSemantics(
-                  child: Semantics(
-                    button: true,
-                    child: InkWell(
-                      onTap: () => Navigator.of(context).pop(row.value),
-                      child: Container(
-                        constraints: const BoxConstraints(
-                          minHeight: TaskScreenMeasures.sheetRow,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: TaskScreenMeasures.sheetSide,
-                        ),
-                        child: Row(
-                          spacing: TaskScreenMeasures.sheetGap,
-                          children: [
-                            row.leading,
-                            Expanded(
-                              child: Text(
-                                row.label,
-                                style: TaskScreenMeasures.sheetName.style(
-                                  paletteOf(context).foreground,
-                                ),
-                              ),
+Future<T?> chooseRow<T>(
+  BuildContext context,
+  List<SheetRow<T>> rows, {
+  Widget? head,
+}) => showSheet<T>(
+  context,
+  radius: NewTaskMeasures.sheetRadius,
+  scrim: TaskScreenMeasures.sheetScrim,
+  (context) => SafeArea(
+    top: false,
+    child: SingleChildScrollView(
+      padding: EdgeInsets.only(
+        top: head == null
+            ? TaskScreenMeasures.sheetTop + TaskScreenMeasures.documentsTop
+            : TaskScreenMeasures.sheetTop,
+        bottom: TaskScreenMeasures.sheetBottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // What is acted on, as its own row shows it.
+          if (head != null)
+            Container(
+              margin: const EdgeInsets.only(
+                bottom: TaskScreenMeasures.documentsTop,
+              ),
+              padding: const EdgeInsets.fromLTRB(
+                TaskScreenMeasures.headSide,
+                TaskScreenMeasures.headSide,
+                TaskScreenMeasures.headSide,
+                TaskScreenMeasures.documentsTop,
+              ),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: paletteOf(context).border),
+                ),
+              ),
+              child: head,
+            ),
+          for (final row in rows)
+            MergeSemantics(
+              child: Semantics(
+                button: true,
+                child: InkWell(
+                  onTap: () => Navigator.of(context).pop(row.value),
+                  child: Container(
+                    constraints: const BoxConstraints(
+                      minHeight: TaskScreenMeasures.sheetRow,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: TaskScreenMeasures.sheetSide,
+                    ),
+                    child: Row(
+                      spacing: TaskScreenMeasures.sheetGap,
+                      children: [
+                        row.leading,
+                        Expanded(
+                          child: Text(
+                            row.label,
+                            style: TaskScreenMeasures.sheetName.style(
+                              paletteOf(context).foreground,
                             ),
-                          ],
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),
-            ],
-          ),
-        ),
+              ),
+            ),
+        ],
       ),
-    );
+    ),
+  ),
+);
 
 /// Asks before a task is deleted.
 Future<bool> askDeleteTask(BuildContext context) async =>

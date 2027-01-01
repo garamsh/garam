@@ -195,7 +195,11 @@ class _TaskScreenState extends State<TaskScreen> {
     } on TaskUnsure {
       problem = words.openUnsure;
     } on TaskRefused catch (refused) {
-      problem = refused.changed ? words.openChanged : words.openFailed;
+      problem = refused.moving
+          ? words.tasksMovingRetry
+          : refused.changed
+          ? words.openChanged
+          : words.openFailed;
     } catch (error, stack) {
       FlutterError.reportError(
         FlutterErrorDetails(exception: error, stack: stack, library: 'garam'),
@@ -376,7 +380,10 @@ class _TaskScreenState extends State<TaskScreen> {
                   ? const Center(child: CircularProgressIndicator.adaptive())
                   : failed is TaskGone
                   ? Center(child: Notice(words.commentTaskGone))
-                  : _Unread(onRetry: _read),
+                  : _Unread(
+                      moving: failed is TaskRefused && failed.moving,
+                      onRetry: _read,
+                    ),
             ),
           ],
         ),
@@ -868,7 +875,10 @@ class _Section extends StatelessWidget {
 }
 
 class _Unread extends StatelessWidget {
-  const _Unread({required this.onRetry});
+  const _Unread({required this.moving, required this.onRetry});
+
+  /// Whether the tasks are being moved, which passes.
+  final bool moving;
 
   final Future<void> Function() onRetry;
 
@@ -879,7 +889,10 @@ class _Unread extends StatelessWidget {
       child: SingleChildScrollView(
         child: Column(
           children: [
-            Semantics(liveRegion: true, child: Notice(words.openUnread)),
+            Semantics(
+              liveRegion: true,
+              child: Notice(moving ? words.tasksMovingAll : words.openUnread),
+            ),
             Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: NoticeMeasures.padding,

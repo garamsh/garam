@@ -32,13 +32,13 @@ export interface Written {
 }
 
 // What a window opened from somewhere holds from the start.
-export type Start = Partial<Pick<Written, "title" | "text" | "assignee">>;
+export type Start = Partial<Pick<Written, "title" | "text">>;
 
 const blank = (links: Written["links"], start?: Start): Written => ({
   id: crypto.randomUUID(),
   title: start?.title?.slice(0, TITLE) ?? "",
   text: start?.text?.slice(0, TEXT) ?? "",
-  assignee: start?.assignee ?? "",
+  assignee: "",
   links,
   buttons: [],
   personal: false,
@@ -60,6 +60,7 @@ export function useDraft({
   open,
   links = [],
   start,
+  prefer,
   made,
 }: {
   port: Pick<TaskPort, "people" | "create">;
@@ -67,6 +68,9 @@ export function useDraft({
   // What a task of this window links from the start.
   links?: Written["links"];
   start?: Start;
+  // Whom it is for until another is picked: the first of them who may be
+  // given it, or else the first of all.
+  prefer?: readonly string[];
   // Told the task's ID and the pages its assignee cannot read.
   made: (task: string, unshared: readonly Unshared[]) => void;
 }) {
@@ -97,7 +101,11 @@ export function useDraft({
 
   const people = known?.personal === written.personal ? known.all : [];
   const assignee =
-    people.find((one) => one.id === written.assignee) ?? people[0];
+    people.find((one) => one.id === written.assignee) ??
+    prefer
+      ?.map((id) => people.find((one) => one.id === id))
+      .find((one) => one !== undefined) ??
+    people[0];
   const ready = !!written.title.trim() && !sending;
 
   const clear = () => {

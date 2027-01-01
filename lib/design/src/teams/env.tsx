@@ -6,7 +6,6 @@ import {
 } from "react";
 
 import type { Action } from "./actions";
-import type { GiveTaskProps } from "./give-task";
 import type { Team } from "./port";
 import type { Word } from "./words";
 
@@ -26,6 +25,16 @@ export interface TeamSeat {
   primary?: { label: string; run: () => void };
 }
 
+export interface GiveTaskProps {
+  // Who of the team the task may be written for, the first choice first.
+  candidates: string[];
+  // The button the window opens from; none while it is closed.
+  on?: HTMLElement;
+  close: () => void;
+  // The task was made.
+  given: () => void;
+}
+
 // What the Teams screen asks of the app that mounts it besides its port:
 // its words, how it says a failed call, and each bot's saved look. The
 // app gives the same object across draws.
@@ -39,8 +48,9 @@ export interface TeamsEnv {
   seed?: (bot: { id: string; name: string }) => string;
   // Opens what a team may do in the organization, where an app has that.
   access?: (team: Team) => void;
-  // Writes a task for someone of a team: the shared window inside the
-  // app's Cowork. Absent where the app keeps no tasks.
+  // Writes a task for someone of a team, in the window every task is
+  // written in. Absent where the app keeps no tasks. It is the same
+  // component across draws, which keeps what was written.
   giveTask?: ComponentType<GiveTaskProps>;
   // The seats of the organization's (ADR-0394) that no bot is in, where
   // the app reads them: a team's page lists its own under its members,

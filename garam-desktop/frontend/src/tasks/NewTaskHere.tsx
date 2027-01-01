@@ -19,6 +19,7 @@ export interface NewTaskHereProps {
   open: boolean;
   // What the window holds from the start.
   start?: Start;
+  prefer?: readonly string[];
   // Where the task is made from, as `chat/<message>`.
   origin?: string;
   close: () => void;
@@ -63,6 +64,7 @@ function Window({
   port,
   open,
   start,
+  prefer,
   close,
   made,
 }: NewTaskHereProps & { port: TaskPort }) {
@@ -73,6 +75,7 @@ function Window({
         port={port}
         open={open}
         start={start}
+        prefer={prefer}
         close={close}
         made={(task, unshared) => {
           made?.(task);

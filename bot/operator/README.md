@@ -56,7 +56,7 @@ Keep the token in a file, `token`, and the root in `garam-root.pem`. The token i
 Both come from `registry.garam.sh`, which serves them to anyone, so your cluster pulls with no login (operator ADR 0118). Each operator release publishes them under one version, `<version>`, such as `0.1.0-dev.14`:
 
 - **The chart:** `oci://registry.garam.sh/garam/charts/garam-connector`, at `--version <version>`.
-- **The images:** the release's notes list each one as `<repository>:<version>@sha256:<digest>`, the form the chart requires: the manager, the connector and the tool proxy (`garam/bot/operator-*`), the bot runtime (`garam/bot/runtime`), the workspace helper (`garam/bot/workspacefile`) and the Claude Code workspace (`garam/bot/claude-code`). Use them as written: the digest is what your cluster runs.
+- **The images:** the release's notes list each one as `<repository>:<version>@sha256:<digest>`, the form the chart requires: the manager, the connector and the tool proxy (`garam/bot/operator-*`), the bot runtime (`garam/bot/runtime`), the workspace helper (`garam/bot/workspacefile`), the Claude Code workspace (`garam/bot/claude-code`) and the adapter of a bot on Adam (`garam/bot/body-adapter`, for `images.bodyAdapter`, which is set only with `images.adam`). The registry does not yet serve the last one without a login. Use them as written: the digest is what your cluster runs.
 
 To check what the registry holds for a version:
 
@@ -206,10 +206,10 @@ The cluster keeps its key: the chart never rewrites the identity Secret. The con
 
 ## Removing
 
-1. Delete your bots first, so the manager removes what it built for each: `kubectl -n bots delete bots,workspaces --all`.
+1. Delete your bots first, so the manager removes what it built for each: `kubectl -n bots delete bots,workspaces --all`. Where bots run on Adam's bodies, move them to another engine before that, and delete the model keys' Secrets in the bodies' namespace.
 2. `helm uninstall garam --namespace garam-system`. It deletes the programs, their rights, the claims in the release namespace, the workspace namespace with every workspace in it, and the identity Secret, with the cluster's key.
 3. Delete the cluster in garam, which revokes its keys. A later install registers again with a new token.
-4. What stays until you delete it: interface 1's CRDs, the tool proxy's namespace with its keys, the tool Secrets' namespace, the agent-sandbox namespace with its Sandboxes and their claims, and the namespaces you created. Deleting the agent-sandbox namespace deletes the bots' files in it; a release installed again under the same name and namespace takes it over.
+4. What stays until you delete it: interface 1's CRDs, the tool proxy's namespace with its keys, the tool Secrets' namespace, the agent-sandbox namespace with its Sandboxes and their claims, the bodies' namespace with its network policy, the model keys' Secrets and the volumes that hold conversations, and the namespaces you created. Delete the keys' Secrets first. Deleting the agent-sandbox namespace deletes the bots' files in it; a release installed again under the same name and namespace takes it over.
 
    ```sh
    kubectl delete crd bots.bot.garam.sh workspaces.bot.garam.sh

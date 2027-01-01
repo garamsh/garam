@@ -13,4 +13,7 @@ import (
 func TestKeychain_GivesNoKeyToAProgramThatIsNotSignedForIt(t *testing.T) {
 	_, err := KeyIn(Keychain{})
 	require.ErrorContains(t, err, "signed for 0 access groups")
+	// One that cannot reach the key does not say that it removed it: the
+	// removal of all of it goes on by what this answers.
+	require.ErrorContains(t, Keychain{}.Remove(), "signed for 0 access groups")
 }

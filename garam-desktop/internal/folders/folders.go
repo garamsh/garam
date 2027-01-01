@@ -55,6 +55,17 @@ type Linux struct {
 	Log string
 }
 
+// Why is the file in which a holder leaves why it ended.
+func (l Linux) Why() string { return filepath.Join(l.Disks, "holder.why") }
+
+// LoginOff is the file that says that the person turned off that the
+// Linux starts at sign-in.
+func (l Linux) LoginOff() string { return filepath.Join(l.Disks, "login.off") }
+
+// Removing is the file that says that all of the Linux is being removed.
+// It is there until the removal ended.
+func (l Linux) Removing() string { return filepath.Join(l.Disks, "removing") }
+
 // GaramsLinux is where garam's Linux lies.
 func GaramsLinux(env Env) (Linux, error) { return garamsLinux(runtime.GOOS, env) }
 

@@ -384,7 +384,7 @@ func TestOffLimit_IsLongerThanTheLinuxsOwn(t *testing.T) {
 	for _, unit := range []string{"garam-bot-daemon.service", "garam-bot-runner@.service"} {
 		assert.Greater(t, manager, limit("bot/packaging/"+unit), unit)
 	}
-	assert.Greater(t, offLimit, manager)
+	assert.Greater(t, OffLimit, manager)
 }
 
 // An app that took it for off would count a key as taken back.

@@ -37,6 +37,22 @@ const (
 	Removing State = "removing"
 )
 
+// Short is what too little free room of the PC's disk does to the bots
+// while the Linux is up.
+type Short string
+
+// The shortages of room.
+const (
+	// NotShort is room enough.
+	NotShort Short = ""
+	// Low is less free than is kept for the bots, so that none starts a
+	// command.
+	Low Short = "low"
+	// Held is bots that are stopped. They start by themselves once there
+	// is room.
+	Held Short = "held"
+)
+
 // Reason is why garam's Linux is Failed.
 type Reason string
 
@@ -75,14 +91,9 @@ type Status struct {
 	Download int64 `json:"download"`
 	Need     int64 `json:"need"`
 	// More is the room that is to be made where a set-up failed for Space,
-	// and to be out of Full, Held or Low.
-	More int64 `json:"more"`
-	// Low says that the PC's disk has less free than is kept for the bots,
-	// so that none starts a command.
-	Low bool `json:"low"`
-	// Held says that the bots are stopped for want of room while the Linux
-	// is up. They start by themselves once there is room.
-	Held bool `json:"held"`
+	// and to be out of Full or of Short.
+	More  int64 `json:"more"`
+	Short Short `json:"short"`
 	// Stuck says of Removing that it ended with something left, and Left
 	// names the bots that are. It goes on when RemoveAll is asked again.
 	Stuck bool     `json:"stuck"`
@@ -469,11 +480,17 @@ func (s *Setup) Status(ctx context.Context) Status {
 		if free, err := s.Free(); err == nil {
 			more = max(holder.KeptFree-free, 0)
 		}
-		bots, linux := s.Files.full()
-		if linux {
+		status := Status{State: Starting, More: more}
+		switch s.Files.stopped() {
+		case holder.StoppedLinux:
 			return Status{State: Full, More: more}
+		case holder.StoppedBots:
+			status.Short = Held
+		case holder.StoppedNone:
+			if more > 0 {
+				status.Short = Low
+			}
 		}
-		status := Status{State: Starting, More: more, Low: more > 0 && !bots, Held: bots}
 		if s.Holding.Answers(ctx) {
 			status.State = Ready
 		}

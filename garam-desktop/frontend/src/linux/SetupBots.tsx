@@ -43,8 +43,8 @@ export function SetupBots({ port }: { port: LinuxPort }) {
         {why(status)}
       </p>
     );
-  // It starts by itself once there is room, and the person has nothing to
-  // press.
+  // It starts by itself once there is room, and the person has nothing
+  // to press.
   if (status.state === "full")
     return (
       <div className="flex flex-col gap-6 px-4 pt-8 md:px-10 md:pt-7.5">
@@ -222,13 +222,13 @@ export function HereBanner({ port }: { port: LinuxPort }) {
   return banner("info", t("linux.doing"), t("linux.starting"));
 }
 
-// Says above the bots of this Mac that its disk has too little free room
-// for them, and how much more is to be freed.
+// Says above the bots of this Mac that its disk has too little free
+// room for them, and how much more is to be freed.
 export function SpaceNotice({ port }: { port: LinuxPort }) {
   const t = useT();
   const { status } = useStatus(port);
-  const full = status?.state === "full" || !!status?.held;
-  if (!status || (!full && !status.low)) return null;
+  const full = status?.state === "full" || status?.short === "held";
+  if (!status || (!full && !status.short)) return null;
   return (
     <Banner
       tone={full ? "danger" : "warn"}

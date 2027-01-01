@@ -11,10 +11,10 @@ export interface Status {
   download: number;
   need: number;
   more: number;
-  // The disk has less free than is kept, so that no bot starts new work.
-  low: boolean;
-  // The bots are stopped for want of room while the space is up.
-  held: boolean;
+  // While the space is up: "low" where the disk has less free than is
+  // kept, so that no bot starts new work, "held" where the bots are
+  // stopped for want of room, and "" otherwise.
+  short: string;
   stuck: boolean;
   left: string[] | null;
 }

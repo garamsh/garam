@@ -27,16 +27,7 @@ func roomy(t *testing.T, free int64) (*program, *atomic.Int64) {
 }
 
 // held is what the program's mark says is stopped.
-func held(p *program) [2]bool {
-	bots, linux := Stopped(p.FullMark)
-	return [2]bool{bots, linux}
-}
-
-var (
-	none     = [2]bool{false, false}
-	theBots  = [2]bool{true, false}
-	theLinux = [2]bool{true, true}
-)
+func held(p *program) Stopped { return StoppedAt(p.FullMark) }
 
 func TestProgram_StopsTheBotsBelow5GiBAndTheLinuxBelow2AndStartsThemAbove10(t *testing.T) {
 	p, free := roomy(t, 5<<30)
@@ -46,32 +37,33 @@ func TestProgram_StopsTheBotsBelow5GiBAndTheLinuxBelow2AndStartsThemAbove10(t *t
 	go func() { over <- p.Run(ctx) }()
 	require.Eventually(t, func() bool { return len(p.s.said()) == 1 }, soon, time.Millisecond)
 	time.Sleep(50 * time.Millisecond)
-	assert.Equal(t, none, held(p), "5 GiB is room enough")
+	assert.Equal(t, StoppedNone, held(p), "5 GiB is room enough")
 
 	free.Store(5<<30 - 1)
-	require.Eventually(t, func() bool { return held(p) == theBots }, soon, time.Millisecond)
-	// More than they were stopped below, and not yet more than is kept free.
+	require.Eventually(t, func() bool { return held(p) == StoppedBots }, soon, time.Millisecond)
+	// More than they were stopped below, and not yet more than is kept
+	// free.
 	free.Store(KeptFree)
 	time.Sleep(100 * time.Millisecond)
-	assert.Equal(t, theBots, held(p))
+	assert.Equal(t, StoppedBots, held(p))
 	free.Store(2 << 30)
 	time.Sleep(100 * time.Millisecond)
-	assert.Equal(t, theBots, held(p))
+	assert.Equal(t, StoppedBots, held(p))
 	assert.Len(t, p.starts(), 1, "the Linux stays up")
 	free.Store(KeptFree + 1)
-	require.Eventually(t, func() bool { return held(p) == none }, soon, time.Millisecond)
+	require.Eventually(t, func() bool { return held(p) == StoppedNone }, soon, time.Millisecond)
 	assert.Len(t, p.starts(), 1)
 
 	free.Store(2<<30 - 1)
-	require.Eventually(t, func() bool { return held(p) == theLinux }, soon, time.Millisecond)
+	require.Eventually(t, func() bool { return held(p) == StoppedLinux }, soon, time.Millisecond)
 	free.Store(KeptFree)
 	time.Sleep(200 * time.Millisecond)
 	assert.Len(t, p.starts(), 1)
-	assert.Equal(t, theLinux, held(p))
+	assert.Equal(t, StoppedLinux, held(p))
 
 	free.Store(KeptFree + 1)
 	require.Eventually(t, func() bool { return len(p.s.said()) == 2 }, soon, time.Millisecond)
-	assert.Equal(t, none, held(p))
+	assert.Equal(t, StoppedNone, held(p))
 	assert.Len(t, p.starts(), 2)
 	end()
 	require.NoError(t, <-over)
@@ -94,12 +86,12 @@ func TestProgram_StartsNoLinuxWithoutRoomAndEndsWhileItWaits(t *testing.T) {
 			defer end()
 			over := make(chan error, 1)
 			go func() { over <- p.Run(ctx) }()
-			require.Eventually(t, func() bool { return held(p) == theLinux }, soon, time.Millisecond)
+			require.Eventually(t, func() bool { return held(p) == StoppedLinux }, soon, time.Millisecond)
 			time.Sleep(100 * time.Millisecond)
 			assert.Empty(t, p.starts())
 			end()
 			require.NoError(t, <-over)
-			assert.Equal(t, theLinux, held(p), "the next holder waits too")
+			assert.Equal(t, StoppedLinux, held(p), "the next holder waits too")
 		})
 	}
 }
@@ -111,7 +103,7 @@ func TestProgram_StartsTheLinuxWithItsBotsStoppedWhereOnlyTheyAreToBe(t *testing
 	over := make(chan error, 1)
 	go func() { over <- p.Run(ctx) }()
 	require.Eventually(t, func() bool { return len(p.s.said()) == 1 }, soon, time.Millisecond)
-	assert.Equal(t, theBots, held(p))
+	assert.Equal(t, StoppedBots, held(p))
 	end()
 	require.NoError(t, <-over)
 }

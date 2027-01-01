@@ -65,8 +65,8 @@ export function BotsContent({
     // the preparing screen, which has its own.
     const prepares = botsApart && core.linux && blocked.state === "down";
     if (!prepares) return <div className="px-4 md:px-10">{screen}</div>;
-    // While the space is off for want of room, the bots of other PCs are
-    // listed all the same.
+    // While the space is off for want of room, the bots of other PCs
+    // are listed all the same.
     if (!far.bots.length) return screen;
     return (
       <WhileFull port={core.linux!} otherwise={screen}>

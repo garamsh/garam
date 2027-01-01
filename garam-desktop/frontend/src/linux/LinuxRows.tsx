@@ -52,8 +52,8 @@ function SpaceRow({
         {why(status)}
       </p>
     );
-  else if (status.state === "full" || status.held || status.low) {
-    const full = status.state === "full" || status.held;
+  else if (status.state === "full" || status.short) {
+    const full = status.state === "full" || status.short === "held";
     const more = roomOf(status.more);
     detail = (
       <p

@@ -571,12 +571,12 @@ func TestStatus_SaysThatTheDiskIsLowAndThatItTurnedTheLinuxOff(t *testing.T) {
 	p.free = holder.KeptFree
 	assert.Equal(t, Status{State: Ready}, s.Status(t.Context()))
 	p.free = holder.KeptFree - 1
-	assert.Equal(t, Status{State: Ready, Low: true, More: 1}, s.Status(t.Context()))
+	assert.Equal(t, Status{State: Ready, Short: Low, More: 1}, s.Status(t.Context()))
 
 	mark := folders.Linux{Disks: s.Files.Disks}.Full()
 	require.NoError(t, os.WriteFile(mark, nil, 0o600))
 	p.free = 4 << 30
-	assert.Equal(t, Status{State: Ready, Held: true, More: holder.KeptFree - 4<<30}, s.Status(t.Context()), "the bots alone")
+	assert.Equal(t, Status{State: Ready, Short: Held, More: holder.KeptFree - 4<<30}, s.Status(t.Context()), "the bots alone")
 
 	require.NoError(t, os.WriteFile(mark, []byte("off"), 0o600))
 	p.free = 1 << 30

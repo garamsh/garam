@@ -89,7 +89,7 @@ func run() (told bool, err error) {
 			Work:   filepath.Join(at.Disks, "work.img"),
 			Told: bridge.Told{Addresses: thispc.Addresses, Memory: thispc.Memory, Disk: func(context.Context) (bridge.Disk, error) {
 				n, err := free()
-				full, _ := holder.Stopped(at.Full())
+				full := holder.StoppedAt(at.Full()) != holder.StoppedNone
 				return bridge.Disk{Free: uint64(max(n, 0)), Full: full}, err //nolint:gosec // not negative
 			}},
 			Sleeps: holder.Sleeps,

@@ -13,14 +13,14 @@ import (
 // decision 35).
 const (
 	// KeptFree is what the PC keeps free while bots work. Below it no
-	// command starts, which the daemon sees to, and what was stopped for
-	// want of room starts again only above it, so that it does not stop and
-	// start by turns.
+	// command starts, which the daemon sees to, and what was stopped
+	// for want of room starts again only above it, so that it does not
+	// stop and start by turns.
 	KeptFree = 10 << 30
 	// stopBelow has the daemon stop every bot.
 	stopBelow = 5 << 30
-	// endBelow ends the Linux in order, before a write of it can fail: the
-	// bots are stopped and the room still goes.
+	// endBelow ends the Linux in order, before a write of it can fail:
+	// the bots are stopped and the room still goes.
 	endBelow = 2 << 30
 	// lookRoom is how often the free room is read.
 	lookRoom = 2 * time.Second
@@ -32,17 +32,30 @@ var errFull = errors.New("the PC's disk is almost full")
 // linuxOff is what the mark holds where the Linux is off with the bots.
 const linuxOff = "off"
 
-// Stopped is what the file at mark says is stopped for want of room: every
-// bot, and the Linux with them. One that cannot be read says the bots.
-func Stopped(mark string) (bots, linux bool) {
+// Stopped is what is stopped for want of room.
+type Stopped int
+
+// What is stopped, each holding what is before it.
+const (
+	StoppedNone Stopped = iota
+	StoppedBots
+	StoppedLinux
+)
+
+// StoppedAt is what the file at mark says is stopped. One that cannot
+// be read says the bots.
+func StoppedAt(mark string) Stopped {
 	if mark == "" {
-		return false, false
+		return StoppedNone
 	}
 	said, err := os.ReadFile(mark) //nolint:gosec // the holder's own mark
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, false
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return StoppedNone
+	case string(said) == linuxOff:
+		return StoppedLinux
 	}
-	return true, string(said) == linuxOff
+	return StoppedBots
 }
 
 func (p *Program) mark(said string) {
@@ -52,34 +65,36 @@ func (p *Program) mark(said string) {
 	}
 }
 
-// look keeps at FullMark what free bytes ask to be stopped, and is whether
-// the Linux is to be off.
+// look keeps at FullMark what free bytes ask to be stopped, and is
+// whether the Linux is to be off.
 func (p *Program) look(free int64) (off bool, err error) {
-	bots, off := Stopped(p.FullMark)
+	stopped := StoppedAt(p.FullMark)
 	switch {
 	case free > KeptFree:
-		if !bots {
+		if stopped == StoppedNone {
 			return false, nil
 		}
-		if err := os.Remove(p.FullMark); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return off, err
+		err := os.Remove(p.FullMark)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return stopped == StoppedLinux, err
 		}
 		return false, nil
-	case off:
+	case stopped == StoppedLinux:
 		return true, nil
 	case free < endBelow:
 		p.mark(linuxOff)
 		return true, nil
-	case free < stopBelow && !bots:
+	case free < stopBelow && stopped == StoppedNone:
 		p.mark("")
 	}
 	return false, nil
 }
 
-// roomy returns once the PC has room for the Linux to start, or ctx ends.
+// roomy returns once the PC has room for the Linux to start, or ctx
+// ends.
 func (p *Program) roomy(ctx context.Context) error {
 	for said := false; ; {
-		_, off := Stopped(p.FullMark)
+		off := StoppedAt(p.FullMark) == StoppedLinux
 		free, err := p.Room()
 		if err != nil {
 			p.Holder.Log.Warn("the free room of the PC's disk is not known", "error", err)
@@ -101,8 +116,9 @@ func (p *Program) roomy(ctx context.Context) error {
 	}
 }
 
-// watchRoom looks at the room while the Linux is held, and ends the context
-// it answers, with errFull as its cause, once the Linux is to be off.
+// watchRoom looks at the room while the Linux is held, and ends the
+// context it answers, with errFull as its cause, once the Linux is to
+// be off.
 func (p *Program) watchRoom(ctx context.Context) (context.Context, func()) {
 	ctx, cancel := context.WithCancelCause(ctx)
 	done := make(chan struct{})

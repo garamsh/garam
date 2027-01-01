@@ -35,8 +35,7 @@ const status = (over: Partial<Status> = {}): Status => ({
   more: 0,
   stuck: false,
   left: null,
-  low: false,
-  held: false,
+  short: "",
   ...over,
 });
 
@@ -403,7 +402,7 @@ describe("a Mac whose disk is filling", () => {
 
   it("says that new work does not start, and how much to free", async () => {
     const { port } = space(
-      status({ state: "ready", low: true, more: 3_100_000_000 }),
+      status({ state: "ready", short: "low", more: 3_100_000_000 }),
     );
     inSettings(<LinuxRows port={port} />);
     expect(
@@ -412,7 +411,7 @@ describe("a Mac whose disk is filling", () => {
   });
 
   it("says that the bots are off while the space is up", async () => {
-    const { port } = space(status({ state: "ready", held: true, more: 1 }));
+    const { port } = space(status({ state: "ready", short: "held", more: 1 }));
     inSettings(<LinuxRows port={port} />);
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain(linuxEn["linux.full"]);

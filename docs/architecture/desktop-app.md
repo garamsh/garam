@@ -1722,10 +1722,10 @@ developer-mode on|off` under a polkit action of its own, which asks
   no command. Below 5 GiB it holds every bot stopped, and the Linux and
   its daemon stay up, so the bots are still listed. Below 2 GiB the
   Linux is ended in order. What was stopped starts by itself once more
-  than 10 GiB is free, and a bot its person stopped stays stopped. A mark
-  beside the disks keeps which of the two is stopped, across a restart of
-  the app or the Mac. A new start of the daemon may assign its bots for
-  the moment before the room is told to it.
+  than 10 GiB is free, and a bot its person stopped stays stopped. A
+  mark beside the disks keeps which of the two is stopped, across a
+  restart of the app or the Mac. A new start of the daemon may assign
+  its bots for the moment before the room is told to it.
 - **Removing all of that Linux removes the bots first.** A mark is kept
   before anything is removed, and until the removal ended the app sets
   nothing up and the holder starts nothing. The person's bots are deleted

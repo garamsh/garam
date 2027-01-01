@@ -63,7 +63,7 @@ type Program struct {
 	// none, and FullMark is then not used.
 	Room func() (int64, error)
 	// FullMark is the file that says what is stopped for want of room
-	// (Stopped).
+	// (StoppedAt).
 	FullMark string
 
 	// They are those above where they are not set.
@@ -73,8 +73,9 @@ type Program struct {
 // Run makes the disks where there are none and holds the newest system
 // until ctx ends. One that does not start, or whose daemon does not
 // answer, gives way to the one before, while that is kept (ADR-0477
-// decision 10). As the PC's disk fills it marks the bots to be stopped, and
-// then ends the Linux and waits for room. It is bridge.ErrRuns where another holds the Linux.
+// decision 10). As the PC's disk fills it marks the bots to be stopped,
+// and then ends the Linux and waits for room. It is bridge.ErrRuns
+// where another holds the Linux.
 func (p *Program) Run(ctx context.Context) (err error) {
 	release, err := p.Holder.Folder.Alone(ctx)
 	if err != nil {
@@ -290,8 +291,8 @@ func (p *Program) once(ctx context.Context, which func() (update.LinuxSystem, er
 	return answered, err
 }
 
-// keeps has it kept that got answered, which another that brings a system
-// holds up, until ctx ends.
+// keeps has it kept that got answered, which another that brings a
+// system holds up, until ctx ends.
 func (p *Program) keeps(ctx context.Context, got update.LinuxSystem) {
 	for said := false; ; said = true {
 		err := p.Systems.Answered(got)
@@ -318,22 +319,22 @@ func (p *Program) changes(ctx context.Context, change func() error) error {
 	return errors.Join(change(), release())
 }
 
-// ErrOtherKey is a disk of the logins that was opened by another key than
-// the one this program reads, as of a build that another team signed,
-// which reads a keychain group of its own. The disk is left as it is. The
-// person who removes it signs in again on a new one.
+// ErrOtherKey is a disk of the logins that was opened by another key
+// than the one this program reads, as of a build that another team
+// signed, which reads a keychain group of its own. The disk is left as
+// it is. The person who removes it signs in again on a new one.
 var ErrOtherKey = errors.New("the disk of the logins is of another key")
 
 // printMark is the file beside the disk of the logins that holds the
-// fingerprint of the key that opened it: the version of this form on the
-// first line, and the fingerprint on the second.
+// fingerprint of the key that opened it: the version of this form on
+// the first line, and the fingerprint on the second.
 func (p *Program) printMark() string { return p.Logins + ".fingerprint" }
 
 // printForm is the first line of a printMark.
 const printForm = "1"
 
-// printIn is the fingerprint that the file at path holds, and false where
-// it holds none that this program reads.
+// printIn is the fingerprint that the file at path holds, and false
+// where it holds none that this program reads.
 func printIn(path string) ([]byte, bool, error) {
 	f, err := os.Open(path) //nolint:gosec // beside the disk of the logins
 	if errors.Is(err, fs.ErrNotExist) {
@@ -360,9 +361,9 @@ func fingerprint(k Key) []byte {
 	return hex.AppendEncode(nil, sum[:])
 }
 
-// key is the key of the logins. Where a disk was opened before it is that
-// disk's or none, and none is made: a disk without a fingerprint that a
-// Linux has formatted was opened too.
+// key is the key of the logins. Where a disk was opened before it is
+// that disk's or none, and none is made: a disk without a fingerprint
+// that a Linux has formatted was opened too.
 func (p *Program) key() (Key, error) {
 	opened := true
 	// What was kept of a disk that is gone says nothing of the next.

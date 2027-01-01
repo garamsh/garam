@@ -1,5 +1,5 @@
-// Package folders is the one place that says where the app keeps what is
-// on this PC, on each system (ADR-0477). Linux follows the XDG base
+// Package folders is the one place that says where the app keeps what
+// is on this PC, on each system (ADR-0477). Linux follows the XDG base
 // directory specification; macOS and Windows have folders of their own,
 // and no XDG variable is read on either. What the app has written stays
 // where it was put, so a change of a path here moves a person's data.
@@ -37,8 +37,8 @@ func Data(env Env) (string, error) { return data(runtime.GOOS, env) }
 // session.
 func Credentials(env Env) (string, error) { return credentials(runtime.GOOS, env) }
 
-// SessionLock is the file two instances of the app lock around a refresh
-// of the session they share in the keyring.
+// SessionLock is the file two instances of the app lock around a
+// refresh of the session they share in the keyring.
 func SessionLock(env Env) (string, error) { return sessionLock(runtime.GOOS, env) }
 
 // Linux is where garam's Linux lies on a Mac (ADR-0477).
@@ -62,12 +62,12 @@ func (l Linux) Why() string { return filepath.Join(l.Disks, "holder.why") }
 // Linux starts at sign-in.
 func (l Linux) LoginOff() string { return filepath.Join(l.Disks, "login.off") }
 
-// Removing is the file that says that all of the Linux is being removed.
-// It is there until the removal ended.
+// Removing is the file that says that all of the Linux is being
+// removed. It is there until the removal ended.
 func (l Linux) Removing() string { return filepath.Join(l.Disks, "removing") }
 
-// Full is the file that says that the Linux is off while the PC's disk is
-// almost full. The holder keeps it.
+// Full is the file that says that the Linux is off while the PC's disk
+// is almost full. The holder keeps it.
 func (l Linux) Full() string { return filepath.Join(l.Disks, "full") }
 
 // GaramsLinux is where garam's Linux lies.

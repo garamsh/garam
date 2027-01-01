@@ -86,9 +86,9 @@ func (f Files) removing() bool {
 	return !errors.Is(err, fs.ErrNotExist)
 }
 
-// full is what the holder stopped for want of room (holder.Stopped).
-func (f Files) full() (bots, linux bool) {
-	return holder.Stopped(folders.Linux{Disks: f.Disks}.Full())
+// stopped is what the holder stopped for want of room.
+func (f Files) stopped() holder.Stopped {
+	return holder.StoppedAt(folders.Linux{Disks: f.Disks}.Full())
 }
 
 // markRemoving keeps that a removal began.

@@ -114,6 +114,9 @@ func (m *Manager) Lookup(name string) (Engine, error) {
 
 // record is the file of a version's folder that says what the folder
 // holds, so that a version this program's list no longer names still runs.
+// A later release reads the records of earlier ones: it takes what they say
+// and computes no folder's name from them, so that a member its list gains,
+// loses or renames leaves what is on the disk there.
 const record = ".engine.json"
 
 // held is what record says: the engine as it was listed, and the bytes of
@@ -170,7 +173,7 @@ func (m *Manager) version(name, folder string) (Installed, bool) {
 		return Installed{}, false
 	}
 	var h held
-	if err := json.Unmarshal(data, &h); err != nil || h.Name != name || h.folder(m.opts.Arch) != folder {
+	if err := json.Unmarshal(data, &h); err != nil || h.Name != name || !folderOf(folder, h.Version) {
 		return Installed{}, false
 	}
 	found := Installed{Version: h.Version, Dir: dir, Programs: map[string]string{}}
@@ -181,12 +184,20 @@ func (m *Manager) version(name, folder string) (Installed, bool) {
 		}
 		file := filepath.Join(dir, filepath.FromSlash(inside))
 		info, err := os.Lstat(file)
-		if err != nil || !info.Mode().IsRegular() || info.Size() != h.Sizes[program] {
+		if err != nil || !info.Mode().IsRegular() {
+			return Installed{}, false
+		}
+		if size, told := h.Sizes[program]; told && info.Size() != size {
 			return Installed{}, false
 		}
 		found.Programs[program] = file
 	}
 	return found, true
+}
+
+// folderOf reports whether folder is one of that version's.
+func folderOf(folder, version string) bool {
+	return folderPattern.MatchString(folder) && folder[:strings.LastIndexByte(folder, '-')] == version
 }
 
 // Install fetches the listed version of the engine, once: one already

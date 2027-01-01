@@ -702,3 +702,27 @@ func TestPruneDuringADownloadKeepsWhatArrives(t *testing.T) {
 		t.Fatalf("left %q", got)
 	}
 }
+
+// A record an earlier release wrote, with members this one does not know and
+// without some it does, still says what runs; what the list names is then
+// fetched beside it.
+func TestARecordOfAnotherShapeStillRuns(t *testing.T) {
+	m := newMaker(t)
+	dir := t.TempDir()
+	first := install(t, manager(dir, m.plain("1.0", "old"), nil))
+	record := `{"name":"claude-code","version":"1.0","programs":{"claude":"bin/tool"},"more":true,` +
+		`"platforms":{"arm64":[{"address":"https://example.test/tool"}]}}`
+	if err := os.WriteFile(filepath.Join(first.Dir, ".engine.json"), []byte(record), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sut := manager(dir, m.plain("2.0", "new"), nil)
+	if held, ok := sut.Installed("claude-code"); !ok || held.Version != "1.0" || held.Dir != first.Dir {
+		t.Fatalf("Installed = %+v, %t", held, ok)
+	}
+	if err := sut.Update(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if held, ok := sut.Installed("claude-code"); !ok || held.Version != "2.0" {
+		t.Fatalf("Installed after an update = %+v, %t", held, ok)
+	}
+}

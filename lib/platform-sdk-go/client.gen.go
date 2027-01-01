@@ -8192,6 +8192,9 @@ type ConnectionProvider struct {
 	// Attribution What the service asks to be shown wherever its content is; absent where it asks nothing. A screen that does not draw the line of `ContentSource` offers no connection or provider that has this.
 	Attribution *Attribution `json:"attribution,omitempty"`
 
+	// ChosenThereForEveryone Whether the permissions are chosen on the service's own page and what is chosen there holds for everyone of the account there; a screen says so before a connection is made. Absent means it does not.
+	ChosenThereForEveryone *bool `json:"chosenThereForEveryone,omitempty"`
+
 	// DisplayName The app's name as a person reads it.
 	DisplayName string `json:"displayName"`
 

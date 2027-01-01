@@ -14112,6 +14112,8 @@ export interface components {
             scopes: string[];
             /** @description Whether the service is asked for every permission it has, whatever the organization's bots go on to use; a screen says so before a connection is made. Absent means the scopes are what is asked. */
             everyScope?: boolean;
+            /** @description Whether the permissions are chosen on the service's own page and what is chosen there holds for everyone of the account there; a screen says so before a connection is made. Absent means it does not. */
+            chosenThereForEveryone?: boolean;
             /** @description The hosts a gateway sends the connection's access token to; none where `tools` is true. */
             hosts: string[];
             /** @description Whether garam calls the service itself and gives a gateway no token; absent means it does not. */

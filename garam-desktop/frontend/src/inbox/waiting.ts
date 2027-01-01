@@ -1,4 +1,3 @@
-import { sectionsOf } from "@garam/design/arrivals/group";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { SEATS_CHANGED } from "./applications";
@@ -62,7 +61,7 @@ export function useYoursCount(
     const port = arrivalsPort(calls, (key) => key);
     const found = await answeredInTime(port.read({ done: false }));
     partial?.(found.unread.length > 0);
-    return sectionsOf(found).yours.length;
+    return found.yours;
   }, [calls, partial]);
   return useMenuCount(read, shown, `${TASK_CHANGED} ${SEATS_CHANGED}`);
 }

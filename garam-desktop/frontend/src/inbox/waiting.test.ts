@@ -36,51 +36,56 @@ const calls = (
   orgs: object[] = [],
 ) =>
   ({
-    // What garam counts is not what is listed.
-    list: async () => ({ rows: rows(), yours: 9, orgs }),
+    // garam's count, which holds its own rows' lines and may hold more
+    // than one page lists.
+    list: async () => ({ rows: rows(), yours: 2, orgs }),
     tasks: { list: async () => ({ tasks: mine }) },
   }) as unknown as ArrivalsCalls;
 
-test("counts the lines of the reader's turn as the Inbox does", async () => {
+test("adds the lines only this PC has to garam's count", async () => {
   const partial = vi.fn();
   const read = calls(
     () => [
-      row("a", "page/p1", "yours"),
+      // garam's own, counted by garam.
+      row("a", "grn:o1/iam/task/t9", "yours"),
       // Two rows of one link are one line.
-      row("b", "page/p1", "yours"),
-      row("c", "task:t1", ""),
-      row("d", "page/p2", ""),
+      row("pc:1", "page/p1", "yours"),
+      row("pc:2", "page/p1", "yours"),
+      // Not the reader's turn, and no task of theirs.
+      row("pc:3", "page/p2", ""),
+      // A task of theirs on this PC, begun: its line waits all the same.
+      row("pc:4", "task:t1", ""),
     ],
     // One is the line of its row, and one has no row.
     [task("t1"), task("t2")],
   );
   const { result } = renderHook(() => useYoursCount(read, "inbox", partial));
-  await waitFor(() => expect(result.current).toBe(3));
+  await waitFor(() => expect(result.current).toBe(5));
   expect(partial).toHaveBeenLastCalledWith(false);
 });
 
 test("says when a part of what waits was not read", async () => {
   const partial = vi.fn();
   const read = calls(
-    () => [row("a", "page/p1", "yours")],
+    () => [row("pc:a", "page/p1", "yours")],
     [],
     [{ org: "o1", name: "Acme", state: "moving" }],
   );
   const { result } = renderHook(() => useYoursCount(read, "inbox", partial));
-  await waitFor(() => expect(result.current).toBe(1));
+  await waitFor(() => expect(result.current).toBe(3));
   expect(partial).toHaveBeenLastCalledWith(true);
 });
 
 test.each([TASK_CHANGED, SEATS_CHANGED])(
   "reads the count again at %s",
   async (event) => {
-    let waiting = [row("a", "page/p1", "yours")];
+    let waiting = [row("pc:a", "page/p1", "yours")];
     const read = calls(() => waiting);
     const { result } = renderHook(() => useYoursCount(read, "inbox"));
-    await waitFor(() => expect(result.current).toBe(1));
+    await waitFor(() => expect(result.current).toBe(3));
 
     waiting = [];
     act(() => void dispatchEvent(new Event(event)));
-    await waitFor(() => expect(result.current).toBe(0));
+    await waitFor(() => expect(result.current).toBe(2));
   },
 );

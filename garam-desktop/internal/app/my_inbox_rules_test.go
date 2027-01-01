@@ -127,7 +127,6 @@ func TestMyInboxService_CountsTheTurnAfterAQuestionIsTakenBack(t *testing.T) {
 
 	got := f.list(t)
 
-	assert.Equal(t, 1, got.Yours)
 	require.Len(t, got.Rows, 1)
 	assert.Equal(t, inbox.TurnYours, got.Rows[0].Turn)
 }
@@ -163,7 +162,6 @@ func TestMyInboxService_SettlesTheRowsOfTasksJustMoved(t *testing.T) {
 	got := f.list(t)
 
 	assert.Equal(t, 2, got.Unread, "the two that wait")
-	assert.Equal(t, 1, got.Yours, "the one not put off")
 	for _, r := range got.Rows {
 		if r.Link == "task:later" {
 			require.NotNil(t, r.Later)

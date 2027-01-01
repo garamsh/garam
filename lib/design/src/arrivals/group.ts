@@ -62,7 +62,7 @@ export interface Sections {
  * came. The reader's own task waits until it ends, by its rows where it
  * has them and by itself where it has none.
  */
-export function sectionsOf(read: InboxRead): Sections {
+export function sectionsOf(read: Pick<InboxRead, "rows" | "mine">): Sections {
   const groups = groupsOf(read.rows.filter((row) => !settled(row)));
   const own = ownOf(read);
   // A row put off is not waiting until its time.
@@ -91,6 +91,23 @@ function ownOf({ rows, mine }: Pick<InboxRead, "rows" | "mine">) {
   );
   return new Map(
     mine.filter((task) => !off.has(task.link)).map((task) => [task.link, task]),
+  );
+}
+
+/**
+ * How many lines wait for the reader: garam's own count, and the lines
+ * garam knows nothing of, which `here` tells by their rows.
+ */
+export function yoursCount(
+  garam: number,
+  read: Pick<InboxRead, "rows" | "mine">,
+  here: (row: InboxRow) => boolean,
+): number {
+  return (
+    garam +
+    sectionsOf(read).yours.filter(({ group, task }) =>
+      group ? group.rows.every(here) : !task!.space,
+    ).length
   );
 }
 

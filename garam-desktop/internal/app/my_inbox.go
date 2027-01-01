@@ -181,23 +181,14 @@ func (s *MyInboxService) List(ctx context.Context, done bool) (inbox.List, error
 		slog.WarnContext(ctx, "the organizations' mail was not read", "error", err)
 	}
 	mine.rows = append(mine.rows, announced...)
-	now := s.now()
-	yours := map[string]bool{}
 	for _, r := range mine.rows {
 		if r.Done == done {
 			out.Rows = append(out.Rows, r)
 		}
-		if r.Done {
-			continue
-		}
-		if !r.Read {
+		if !r.Done && !r.Read {
 			out.Unread++
 		}
-		if r.Turn == inbox.TurnYours && (r.Later == nil || !r.Later.After(now)) {
-			yours[r.Link] = true
-		}
 	}
-	out.Yours += len(yours)
 	together(out.Rows)
 	return out, nil
 }

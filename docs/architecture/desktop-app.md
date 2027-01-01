@@ -311,8 +311,9 @@ whoever gave it where it was given to them, and whoever has it where they
 gave it. A
 comment being written keeps the box at the foot when a question comes,
 which then takes its answer under its own buttons. The
-Inbox's row of the menu counts the lines under the Inbox's "your turn",
-from the same read, and says "+" where a part of it was not read; it is
+Inbox's row of the menu and the head of its "your turn" say one number:
+garam's count of the lines that wait for the person, and the lines only
+this PC has. The menu says "+" where a part of it was not read, and it is
 read again every half minute and as a task or a row is changed here.
 Notifications holds what needs the person
 (the applications to register a bot that a bot asks to send, ADR-0335,

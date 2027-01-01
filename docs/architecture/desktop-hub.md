@@ -2072,7 +2072,9 @@ hub decides is how a bot reaches them:
   or putting its row away does not take it from the list; one put off
   stays off until its time. A question or a request that ended and
   is not read is with what else came, and is done once read. Rows of one
-  link are one line, whatever place in it each leads to. The menu's
+  link are one line, whatever place in it each leads to. A row of what
+  was done with an organization's data says it in its title, and leads
+  an owner alone to the data in the console. The menu's
   number is how many lines wait for the person: garam's own count, and
   the lines listed there that garam counted none of
   ([ADR-0499](./adr/0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)).

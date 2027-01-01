@@ -15,6 +15,7 @@ import { useBotsHere } from "../lib/platform";
 import type { Word as AppWord } from "../messages.en";
 import { type ArrivalsCalls, arrivalsPort } from "./arrivalsPort";
 import type { SeatCore } from "./InboxSeat";
+import { CompanyData } from "./CompanyData";
 import { useArrivalsCalls } from "./useArrivalsCalls";
 import { WaitingAnswer } from "./WaitingAnswer";
 
@@ -39,6 +40,7 @@ export function ArrivalsPage({
   openPage,
   openChat,
   openLink,
+  openCompanyData,
   calls,
 }: {
   core: HubCore;
@@ -56,6 +58,8 @@ export function ArrivalsPage({
   openPage: (org: string, page: string, comment?: string) => void;
   openChat: (participant: string) => void;
   openLink: (url: string) => void;
+  // Opens an organization's data in the console.
+  openCompanyData?: (org: string) => void;
   calls?: ArrivalsCalls;
 }) {
   const t = useT();
@@ -96,6 +100,14 @@ export function ArrivalsPage({
         row.held ? openChat(row.from!.id) : follow(row.link),
       openLink: follow,
       outside: openLink,
+      headActions: (row: InboxRow) =>
+        row.what === "company" && row.space && keeper && openCompanyData ? (
+          <CompanyData
+            core={keeper}
+            org={row.space.id}
+            open={openCompanyData}
+          />
+        ) : undefined,
       answer: (row: InboxRow, answered: () => void) =>
         row.held && !row.outcome ? (
           <WaitingAnswer
@@ -128,6 +140,7 @@ export function ArrivalsPage({
     openPage,
     openChat,
     openLink,
+    openCompanyData,
   ]);
   return (
     <ArrivalsProvider env={env}>

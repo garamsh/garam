@@ -159,6 +159,7 @@ export interface Subject {
     "id": string;
     "move"?: string;
     "event"?: string;
+    "company"?: string;
     "mentioned"?: boolean;
 
     /**

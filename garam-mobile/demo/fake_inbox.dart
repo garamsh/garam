@@ -41,6 +41,12 @@ class FakeInbox implements InboxPort {
   @override
   Future<void> markUnread(List<String> ids) async => _ask(ids, 'unread');
 
+  /// The organizations the person owns.
+  final owned = <String>{};
+
+  @override
+  Future<bool> owns(String org) async => owned.contains(org);
+
   void _ask(List<String> ids, String what) {
     if (refuses case final refused?) {
       refuses = null;

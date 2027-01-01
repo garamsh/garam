@@ -389,15 +389,24 @@ class _ButtonTextState extends State<_ButtonText> {
   }
 }
 
-/// A day, picked from its month.
+/// What [chooseDay] answers where the day is taken off.
+final noDay = DateTime(0);
+
+/// A day, picked from its month. A [clearable] one can be taken off.
 Future<DateTime?> chooseDay(
   BuildContext context, {
   required DateTime today,
   DateTime? chosen,
-}) => _sheet(context, _Calendar(today: today, chosen: chosen));
+  bool clearable = false,
+}) => _sheet(
+  context,
+  _Calendar(today: today, chosen: chosen, clearable: clearable),
+);
 
 class _Calendar extends StatefulWidget {
-  const _Calendar({required this.today, this.chosen});
+  const _Calendar({required this.today, this.chosen, required this.clearable});
+
+  final bool clearable;
 
   final DateTime today;
   final DateTime? chosen;
@@ -483,6 +492,14 @@ class _CalendarState extends State<_Calendar> {
             ),
             for (var w = 0; w < weeks; w++)
               week((i) => _day(day(w * 7 + i), locale)),
+            if (widget.clearable)
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(noDay),
+                child: Text(
+                  words.openClearDue,
+                  style: NewTaskMeasures.date.style(palette.foreground),
+                ),
+              ),
           ],
         ),
       ),

@@ -234,6 +234,7 @@ class OpenTask {
     required this.title,
     required this.stage,
     required this.assignee,
+    this.assigneeRef,
     required this.requester,
     required this.over,
     required this.version,
@@ -258,6 +259,9 @@ class OpenTask {
   final bool unreadable;
   final TaskStage stage;
   final TaskPerson assignee, requester;
+
+  /// What names the assignee among those a task can go to.
+  final String? assigneeRef;
 
   /// A day, or a moment in the phone's time.
   final DateTime? due;

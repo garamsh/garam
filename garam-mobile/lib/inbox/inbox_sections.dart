@@ -124,6 +124,14 @@ TaskKey? questionOf(InboxLine line) {
   return shows ? (org: at[1]!, id: at[2]!) : null;
 }
 
+/// The task a line opens whole.
+TaskKey? taskOf(InboxLine line) {
+  final head = line.head;
+  final at = _task.firstMatch(head.thing);
+  if (at == null || head.what == InboxWhat.unknown) return null;
+  return head.title.isEmpty ? null : (org: at[1]!, id: at[2]!);
+}
+
 /// The organization's page a line opens, where it can be read. The copy
 /// of a personal page is in no organization and does not open here.
 ({String org, String orgName, String id})? pageOf(InboxLine line) {

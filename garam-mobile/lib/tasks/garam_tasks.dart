@@ -238,6 +238,10 @@ class GaramTasks implements TasksPort {
       unreadable: task['unreadable'] == true,
       stage: stage,
       assignee: _person(task['assignee']),
+      assigneeRef: switch (task['assignee']) {
+        {'id': final String id} => id,
+        _ => null,
+      },
       requester: _person(task['requestedBy']),
       due: due == null ? null : DateTime.tryParse(due)?.toLocal(),
       steps: {

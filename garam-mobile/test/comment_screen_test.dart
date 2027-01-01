@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/tasks/task_screen.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/l10n/app_localizations.dart';
@@ -131,7 +132,7 @@ void main() {
     expect(find.byType(PageScreen), findsOneWidget);
   });
 
-  testWidgets('a task comment has no button to a screen there is not', (
+  testWidgets('a task comment leads to its task, not to a document', (
     tester,
   ) async {
     final comments = _Comments();
@@ -143,7 +144,9 @@ void main() {
     expect(find.byType(CommentScreen), findsOneWidget);
     expect(comments.reads.single.task, true);
     expect(find.text('문서 열기'), findsNothing);
-    expect(find.text('태스크 열기'), findsNothing);
+    await tester.tap(find.text('태스크 열기'));
+    await _turned(tester);
+    expect(find.byType(TaskScreen), findsOneWidget);
   });
 
   testWidgets('a copy of a personal page opens no screen', (tester) async {
@@ -269,7 +272,7 @@ void main() {
           ),
           title: '행사 안내',
           now: () => demoNow,
-          onOpenDocument: (_) {},
+          onOpenPlace: (_) {},
         ),
       ),
     );

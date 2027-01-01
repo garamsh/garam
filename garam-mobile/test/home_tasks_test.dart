@@ -4,6 +4,7 @@ import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/tasks/question_screen.dart';
+import 'package:garam_mobile/tasks/task_screen.dart';
 import 'package:garam_mobile/tasks/tasks_port.dart';
 
 import '../demo/fake_cowork.dart';
@@ -123,7 +124,7 @@ void main() {
     expect(find.text('older'), findsOneWidget);
   });
 
-  testWidgets('a task with a question opens it, and another does not', (
+  testWidgets('a task that asks opens its question, another whole', (
     tester,
   ) async {
     await _open(
@@ -139,6 +140,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(QuestionScreen), findsNothing);
+    expect(find.byType(TaskScreen), findsOneWidget);
+    Navigator.of(tester.element(find.byType(TaskScreen))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('asks'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));

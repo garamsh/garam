@@ -1,0 +1,219 @@
+/// The sheets of the screen of one task.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../design/choice_buttons.dart';
+import '../design/measures.dart';
+import '../design/theme.dart';
+import '../design/wide_button.dart';
+import '../devices/sheet.dart';
+import '../l10n/app_localizations.dart';
+
+/// The longest reason a task is handed back with, as garam bounds it.
+const handBackLimit = 2000;
+
+typedef SheetRow<T> = ({T value, Widget leading, String label});
+
+/// A list of things to do, picked from the foot.
+Future<T?> chooseRow<T>(BuildContext context, List<SheetRow<T>> rows) =>
+    showSheet<T>(
+      context,
+      radius: NewTaskMeasures.sheetRadius,
+      (context) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(
+            top: TaskScreenMeasures.sheetTop + TaskScreenMeasures.documentsTop,
+            bottom: TaskScreenMeasures.sheetBottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final row in rows)
+                MergeSemantics(
+                  child: Semantics(
+                    button: true,
+                    child: InkWell(
+                      onTap: () => Navigator.of(context).pop(row.value),
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minHeight: TaskScreenMeasures.sheetRow,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: TaskScreenMeasures.sheetSide,
+                        ),
+                        child: Row(
+                          spacing: TaskScreenMeasures.sheetGap,
+                          children: [
+                            row.leading,
+                            Expanded(
+                              child: Text(
+                                row.label,
+                                style: TaskScreenMeasures.sheetName.style(
+                                  paletteOf(context).foreground,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+/// Asks before a task is deleted.
+Future<bool> askDeleteTask(BuildContext context) async =>
+    await showSheet<bool>(context, (context) {
+      final words = Words.of(context);
+      final palette = paletteOf(context);
+      return SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            SheetMeasures.side,
+            SheetMeasures.top,
+            SheetMeasures.side,
+            SheetMeasures.bottom,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SheetGrab(),
+              Semantics(
+                header: true,
+                child: Text(
+                  words.openDeleteAsk,
+                  textAlign: TextAlign.center,
+                  style: LinkMeasures.title.style(palette.foreground),
+                ),
+              ),
+              const SizedBox(height: LinkMeasures.lineTop),
+              Text(
+                words.openDeleteAbout,
+                textAlign: TextAlign.center,
+                style: LinkMeasures.line.style(palette.mutedForeground),
+              ),
+              const SizedBox(height: SheetMeasures.buttonsTop),
+              Row(
+                spacing: SheetMeasures.buttonGap,
+                children: [
+                  Expanded(
+                    child: WideButton(
+                      label: words.cancel,
+                      onPressed: () => Navigator.of(context).pop(false),
+                    ),
+                  ),
+                  Expanded(
+                    child: WideButton(
+                      label: words.openDelete,
+                      fill: palette.danger,
+                      edge: palette.danger,
+                      ink: palette.background,
+                      onPressed: () => Navigator.of(context).pop(true),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }) ??
+    false;
+
+/// Why a task is handed back. [send] answers what to say where it did
+/// not go, and then the words stay.
+Future<void> writeHandBack(
+  BuildContext context,
+  Future<String?> Function(String reason) send,
+) => showSheet<void>(
+  context,
+  radius: NewTaskMeasures.sheetRadius,
+  (context) => _HandBack(send),
+);
+
+class _HandBack extends StatefulWidget {
+  const _HandBack(this.send);
+
+  final Future<String?> Function(String) send;
+
+  @override
+  State<_HandBack> createState() => _HandBackState();
+}
+
+class _HandBackState extends State<_HandBack> {
+  var _reason = '';
+  String? _problem;
+
+  Future<void> _send() async {
+    setState(() => _problem = null);
+    final problem = await widget.send(_reason.trim());
+    if (!mounted) return;
+    if (problem == null) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() => _problem = problem);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Words.of(context);
+    final palette = paletteOf(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        NewTaskMeasures.optionSide,
+        NewTaskMeasures.optionSide,
+        NewTaskMeasures.optionSide,
+        NewTaskMeasures.searchTop +
+            MediaQuery.viewInsetsOf(context).bottom +
+            MediaQuery.paddingOf(context).bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: NewTaskMeasures.chipGap,
+          children: [
+            TextField(
+              autofocus: true,
+              minLines: 1,
+              maxLines: 6,
+              onChanged: (reason) => setState(() => _reason = reason),
+              inputFormatters: [
+                LengthLimitingTextInputFormatter(handBackLimit),
+              ],
+              style: NewTaskMeasures.name.style(palette.foreground),
+              decoration: InputDecoration(
+                hintText: words.openHandBackWhy,
+                hintStyle: NewTaskMeasures.name.style(palette.mutedForeground),
+              ),
+            ),
+            if (_problem case final problem?)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  problem,
+                  style: CommentMeasures.note.style(palette.danger),
+                ),
+              ),
+            ChoiceButtons([
+              (
+                label: words.openHandBack,
+                primary: true,
+                onPressed: _reason.trim().isEmpty ? null : _send,
+              ),
+            ]),
+          ],
+        ),
+      ),
+    );
+  }
+}

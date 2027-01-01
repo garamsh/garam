@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/app/garam_app.dart';
@@ -5,6 +7,7 @@ import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/design/theme.dart';
 import 'package:garam_mobile/host/host_port.dart' show Personal;
 import 'package:garam_mobile/tasks/question_screen.dart';
+import 'package:garam_mobile/tasks/task_screen.dart';
 import 'package:garam_mobile/tasks/tasks_port.dart';
 
 import '../demo/fake_cowork.dart';
@@ -30,10 +33,17 @@ Future<void> _open(WidgetTester tester, FakeTasks tasks) async {
     ),
   );
   await tester.pump(const Duration(milliseconds: 300));
-  await tester.tap(find.byTooltip('태스크'));
-  await tester.pump();
-  await tester.pump(const Duration(seconds: 1));
-  await tester.tap(find.text(_title));
+  unawaited(
+    Navigator.of(tester.element(find.byType(TabShell))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => QuestionScreen(
+          tasks: tasks,
+          task: (org: 'seum', id: _title),
+          now: () => demoNow,
+        ),
+      ),
+    ),
+  );
   await _settle(tester);
 }
 
@@ -53,14 +63,23 @@ void main() {
     expect(find.text('다르게 답하기'), findsOneWidget);
   });
 
-  testWidgets('a task with none does not open', (tester) async {
+  testWidgets('a task row opens the task whole, question or not', (
+    tester,
+  ) async {
     usePhone(tester);
     await _open(tester, FakeTasks());
     Navigator.of(tester.element(find.byType(QuestionScreen))).pop();
     await _settle(tester);
-    await tester.tap(find.text('결제 화면 문구 고치기'));
+    await tester.tap(find.byTooltip('태스크'));
     await _settle(tester);
-    expect(find.byType(QuestionScreen), findsNothing);
+    for (final title in [_title, '결제 화면 문구 고치기']) {
+      await tester.tap(find.text(title));
+      await _settle(tester);
+      expect(find.byType(TaskScreen), findsOneWidget, reason: title);
+      expect(find.byType(QuestionScreen), findsNothing, reason: title);
+      Navigator.of(tester.element(find.byType(TaskScreen))).pop();
+      await _settle(tester);
+    }
   });
 
   testWidgets('a button answers with its place', (tester) async {
@@ -189,7 +208,7 @@ void main() {
       ),
     );
     await _settle(tester);
-    expect(find.text('취소됨'), findsOneWidget);
+    expect(find.text('질문을 거두었습니다'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
   });
 

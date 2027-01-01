@@ -1021,3 +1021,53 @@ abstract final class CommentMeasures {
   static const note = TextSpec(size: 14, height: 1.5);
   static const open = TextSpec(size: 15, weight: 550);
 }
+
+/// The screen of one task.
+abstract final class TaskScreenMeasures {
+  static const double bar = 64;
+  static const double orgStart = 48;
+  static const double end = 4;
+  static const double markGap = 7;
+  static const double headIcon = 18;
+  static const double more = 44;
+  static const double moreIcon = 24;
+  static const double side = 16;
+  static const double top = 22;
+  static const double bottom = 28;
+  static const double titleBottom = 8;
+  static const double label = 88;
+  static const double row = 44;
+  static const double valueGap = 9;
+  static const double face = 26;
+  static const double glyph = 18;
+  static const double chevron = 18;
+  static const double rowsBottom = 8;
+  static const double textTop = 16;
+  static const double cardTop = 20;
+  static const double cardRadius = 14;
+  static const double cardSide = 14;
+  static const double cardBottom = 16;
+  static const double cardText = 8;
+  static const double answerTop = 14;
+  static const double sectionTop = 20;
+  static const double section = 44;
+  static const double documentsTop = 8;
+  static const double commentsTop = 8;
+  static const double boxTop = 22;
+  static const double sheetTop = 10;
+  static const double sheetBottom = 6;
+  static const double sheetRow = 56;
+  static const double sheetSide = 20;
+  static const double sheetGap = 14;
+  static const double sheetIcon = 22;
+  static const double sheetScrim = 0.32;
+  static const orgName = TextSpec(size: 15);
+  static const rowLabel = TextSpec(size: 15.5);
+  static const value = TextSpec(size: 16);
+  static const yours = TextSpec(size: 16, weight: 650);
+  static const text = TextSpec(size: 16, height: 1.55);
+  static const asker = TextSpec(size: 16.5, weight: 600);
+  static const heading = TextSpec(size: 17, weight: 650);
+  static const count = TextSpec(size: 15);
+  static const sheetName = TextSpec(size: 17);
+}

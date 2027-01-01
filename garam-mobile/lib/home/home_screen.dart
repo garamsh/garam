@@ -298,7 +298,7 @@ class HomeScreen extends StatelessWidget {
         TaskStage.waiting => words.stageWaiting,
         _ => words.newTask,
       },
-      onOpen: task.asks && onOpenTask != null ? () => onOpenTask!(task) : null,
+      onOpen: onOpenTask != null ? () => onOpenTask!(task) : null,
     );
   };
 

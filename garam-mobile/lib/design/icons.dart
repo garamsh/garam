@@ -37,6 +37,9 @@ enum LineIcon {
   bulb,
   calendar,
   search,
+  more,
+  reopen,
+  trash,
 }
 
 class Line extends StatelessWidget {
@@ -341,6 +344,39 @@ class _LinePainter extends CustomPainter {
           ..moveTo(7, 10)
           ..lineTo(12, 15)
           ..lineTo(17, 10);
+      case LineIcon.more:
+        for (final x in const [5.5, 12.0, 18.5]) {
+          canvas.drawCircle(Offset(x, 12), 1.5, Paint()..color = color);
+        }
+      case LineIcon.reopen:
+        path
+          ..moveTo(3, 12)
+          ..arcToPoint(
+            const Offset(12, 3),
+            radius: const Radius.circular(9),
+            largeArc: true,
+            clockwise: false,
+          )
+          ..arcToPoint(
+            const Offset(5.26, 5.74),
+            radius: const Radius.circular(9.75),
+          )
+          ..lineTo(3, 8)
+          ..moveTo(3, 3)
+          ..lineTo(3, 8)
+          ..lineTo(8, 8);
+      case LineIcon.trash:
+        path
+          ..moveTo(4, 7)
+          ..lineTo(20, 7)
+          ..moveTo(9, 7)
+          ..lineTo(9, 4)
+          ..lineTo(15, 4)
+          ..lineTo(15, 7)
+          ..moveTo(6, 7)
+          ..lineTo(7, 20)
+          ..lineTo(17, 20)
+          ..lineTo(18, 7);
       case LineIcon.bulb:
         path
           ..moveTo(9, 18)

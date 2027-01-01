@@ -16,16 +16,12 @@ import (
 // orgErrands is garam with the person's bots on two PCs, refusing every
 // change of an errand with err.
 type orgErrands struct {
-	app.OrgTasks
+	app.OrgErrands
 	err error
 }
 
 func (o orgErrands) ErrandBots(context.Context) ([]document.ErrandBot, error) {
 	return []document.ErrandBot{{Name: "scout", PCID: "here"}, {Name: "mira", PCID: "here"}, {Name: "lost", PCID: "here"}, {Name: "scout", PCID: "there"}}, nil
-}
-
-func (o orgErrands) OrgAssignErrand(context.Context, string, string, document.TaskErrandDraft) (document.Task, error) {
-	return document.Task{}, o.err
 }
 
 func (o orgErrands) OrgAnswerErrand(context.Context, string, string, document.ErrandAnswerDraft) (document.Task, error) {
@@ -53,8 +49,8 @@ func (h *here) Stopped(_ context.Context, id string, run int) (errand.Reason, er
 	return map[string]errand.Reason{"e1": errand.ReasonKeyLimit}[id], map[int]error{9: errors.New("no store")}[run]
 }
 
-func TestCoworkTaskService_SaysWhyARunEnded(t *testing.T) {
-	s := app.NewCoworkTaskService(ownTasks(t), orgErrands{}, app.WithErrands(&here{}, "here"))
+func TestErrandService_SaysWhyARunEnded(t *testing.T) {
+	s := app.NewErrandService(orgErrands{}, app.WithErrands(&here{}, "here"))
 	why, err := s.ErrandStopped(t.Context(), "e1", 1)
 	require.NoError(t, err)
 	assert.Equal(t, "keyLimit", why)
@@ -65,8 +61,8 @@ func TestCoworkTaskService_SaysWhyARunEnded(t *testing.T) {
 	require.Error(t, err)
 }
 
-func TestCoworkTaskService_ABotOfThisPCSaysWhyItCanDoNoErrand(t *testing.T) {
-	s := app.NewCoworkTaskService(ownTasks(t), orgErrands{}, app.WithErrands(&here{}, "here"))
+func TestErrandService_ABotOfThisPCSaysWhyItCanDoNoErrand(t *testing.T) {
+	s := app.NewErrandService(orgErrands{}, app.WithErrands(&here{}, "here"))
 	bots, err := s.ErrandBots(t.Context())
 	require.NoError(t, err)
 	var said []string
@@ -83,16 +79,15 @@ func TestCoworkTaskService_ABotOfThisPCSaysWhyItCanDoNoErrand(t *testing.T) {
 	assert.Nil(t, p, "a passage is shown for the question about it alone")
 }
 
-func TestCoworkTaskService_WhatThePersonLetsWaitIsTakenAtOnce(t *testing.T) {
+func TestErrandService_WhatThePersonLetsWaitIsTakenAtOnce(t *testing.T) {
 	for _, refused := range []error{nil, errors.New("no")} {
 		at := &here{}
-		s := app.NewCoworkTaskService(ownTasks(t), orgErrands{err: refused}, app.WithErrands(at, "here"))
-		_, first := s.AssignErrand(t.Context(), "acme", "p", document.TaskErrandDraft{})
-		_, second := s.AnswerErrand(t.Context(), "e1", "q1", document.ErrandAnswerDraft{})
-		_, third := s.RestartErrand(t.Context(), "e1", 1)
-		for _, err := range []error{first, second, third} {
+		s := app.NewErrandService(orgErrands{err: refused}, app.WithErrands(at, "here"))
+		_, first := s.AnswerErrand(t.Context(), "e1", "q1", document.ErrandAnswerDraft{})
+		_, second := s.RestartErrand(t.Context(), "e1", 1)
+		for _, err := range []error{first, second} {
 			assert.Equal(t, refused == nil, err == nil)
 		}
-		assert.Equal(t, map[bool]int{true: 3, false: 0}[refused == nil], at.touched)
+		assert.Equal(t, map[bool]int{true: 2, false: 0}[refused == nil], at.touched)
 	}
 }

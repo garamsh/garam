@@ -562,33 +562,28 @@ func (a coworkAs) Change(ctx context.Context, id string, c hubtool.NodeChange) (
 	return a.wrote(ctx, a.limited, n, err)
 }
 
-// Questions implements hubtool.Cowork.
+// Questions implements hubtool.Cowork. An organization's body holds no
+// question, which is its task's (ADR-0475 decision 8), so only a
+// personal page may still draw one.
 func (a coworkAs) Questions(ctx context.Context, id string) ([]tasktool.Question, error) {
-	var read func(context.Context, string, string) ([]tasktool.Question, error)
-	if pages, ok := a.cowork.(PageQuestions); ok {
-		read = pages.PageQuestions
-	} else if a.tasks != nil {
-		read = a.tasks.Questions
-	} else {
+	if a.limited || a.tasks == nil {
 		return nil, nil
 	}
-	questions, err := read(ctx, a.call.Bot, id)
+	questions, err := a.tasks.Questions(ctx, a.call.Bot, id)
 	if err != nil {
 		slog.WarnContext(ctx, "the questions of a page were not read", "bot", a.call.Bot, "error", err)
 		return nil, fmt.Errorf("read the page's questions: %w", err)
 	}
-	if !a.limited {
-		open, err := a.service.open(ctx, a.call)
+	open, err := a.service.open(ctx, a.call)
+	if err != nil {
+		return nil, err
+	}
+	if open {
+		askers, err := a.service.askersOf(ctx, a.call, id)
 		if err != nil {
 			return nil, err
 		}
-		if open {
-			askers, err := a.service.askersOf(ctx, a.call, id)
-			if err != nil {
-				return nil, err
-			}
-			questions = askedQuestions(a.call, askers, questions)
-		}
+		questions = askedQuestions(a.call, askers, questions)
 	}
 	return questions, nil
 }

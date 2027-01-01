@@ -46,6 +46,10 @@ type workAPI struct {
 	none bool
 }
 
+func apiPerson(name string) map[string]any {
+	return map[string]any{"grn": "grn:user:" + name, "name": name}
+}
+
 func workTask(id string) map[string]any {
 	return map[string]any{"id": id, "org": "acme", "orgName": "Acme", "title": "Plans", "status": "todo",
 		"stage": "yours", "assignee": apiPerson("u-1"), "requestedBy": apiPerson("u-9"),

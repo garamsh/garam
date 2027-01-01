@@ -3,8 +3,6 @@ package bottool
 import (
 	"context"
 
-	"github.com/garamsh/garam/bot/api/tasktool"
-
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 )
 
@@ -133,13 +131,4 @@ func (m MemoryHere) ChangeMemory(ctx context.Context, bot, id string, c document
 // Forget implements Cowork.
 func (m MemoryHere) Forget(ctx context.Context, bot, id string) error {
 	return m.Here.Forget(ctx, bot, id)
-}
-
-// PageQuestions implements PageQuestions where the Cowork does: an
-// organization's pages ask from the Cowork itself.
-func (m MemoryHere) PageQuestions(ctx context.Context, bot, page string) ([]tasktool.Question, error) {
-	if pages, ok := m.Cowork.(PageQuestions); ok {
-		return pages.PageQuestions(ctx, bot, page)
-	}
-	return nil, nil
 }

@@ -74,9 +74,9 @@ func (noDelegation) Exchange(
 // garamsWord is garam's word on the runs, by their name. One it does not hold stands.
 type garamsWord map[string]bool
 
-func (g garamsWord) Stands(_ context.Context, bot, run string) (bool, error) {
+func (g garamsWord) State(_ context.Context, bot, run string) (runstate.State, error) {
 	over := g[run]
-	return bot == "grn:acme/iam/bot/"+brokerDeclaration && !over, nil
+	return runstate.State{Stands: bot == "grn:acme/iam/bot/"+brokerDeclaration && !over}, nil
 }
 
 // runsBy is what the task tools ask of the runs, at garam's word.

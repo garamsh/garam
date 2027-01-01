@@ -46,6 +46,13 @@ class InboxSender {
   final BotLook? look;
 }
 
+/// The words of a mail an organization sent to every member (ADR-0282).
+class OrgMail {
+  const OrgMail({required this.subject, required this.body});
+
+  final String subject, body;
+}
+
 class InboxRow {
   const InboxRow({
     required this.id,
@@ -64,6 +71,8 @@ class InboxRow {
     this.commentThread,
     this.later,
     this.seat,
+    this.mail,
+    this.card,
   });
 
   final String id;
@@ -100,6 +109,13 @@ class InboxRow {
   /// Until when the person put it off.
   final DateTime? later;
 
+  /// Of a row the phone made for an organization's mail. Its [id] and
+  /// [link] mean something to this phone alone.
+  final OrgMail? mail;
+
+  /// The bot's chat card a row asks with.
+  final String? card;
+
   /// Of a line the phone made for a seat.
   final SeatWait? seat;
 
@@ -114,6 +130,7 @@ class InboxList {
     this.gaps = const Gaps(),
     this.more = false,
     this.pages = 1,
+    this.mailUnread = false,
   });
 
   final List<InboxRow> rows;
@@ -125,6 +142,9 @@ class InboxList {
   /// Whether there are pages not read yet, and how many were read.
   final bool more;
   final int pages;
+
+  /// Whether the organizations' mail could not be read.
+  final bool mailUnread;
 }
 
 /// Rows were not put off or away, or nobody can tell whether they were.

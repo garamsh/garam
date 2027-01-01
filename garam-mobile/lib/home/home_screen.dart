@@ -218,11 +218,14 @@ class HomeScreen extends StatelessWidget {
       sections.tasks.isEmpty &&
       !_unread;
 
+  bool get _mailUnread => inbox?.mailUnread ?? false;
+
   bool _nothing(Sections sections) =>
       sections.yours.isEmpty &&
       sections.tasks.isEmpty &&
       sections.news.isEmpty &&
       _gaps.none &&
+      !_mailUnread &&
       !(inbox?.more ?? false) &&
       !_unread;
 
@@ -274,7 +277,7 @@ class HomeScreen extends StatelessWidget {
     final gaps = _gaps;
     final more = inbox?.more ?? false;
     return [
-      if (sections.news.isNotEmpty || !gaps.none)
+      if (sections.news.isNotEmpty || !gaps.none || _mailUnread)
         () => _Section(
           words.news,
           count: more || sections.news.isEmpty ? null : sections.news.length,
@@ -287,6 +290,7 @@ class HomeScreen extends StatelessWidget {
       if (gaps.moving.isNotEmpty)
         () => _Aside(words.tasksMovingOrgs(gaps.moving.join(', '))),
       if (gaps.allMoving) () => _Aside(words.tasksMovingAll),
+      if (_mailUnread) () => _Aside(words.orgMailUnread),
       for (final line in sections.news) () => _line(context, line),
       if (more) () => _More(key: ValueKey(inbox!.pages), onMore: onMoreNews),
     ];

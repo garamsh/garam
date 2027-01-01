@@ -135,6 +135,14 @@ func (a *told) end(outcome agent.Outcome) {
 	a.add(agent.Event{Type: agent.EventTaskDone, Outcome: outcome})
 }
 
+// stoppedAs is the end of the task that was told to stop.
+func (a *told) stoppedAs(task string) {
+	a.mu.Lock()
+	a.task = task
+	a.mu.Unlock()
+	a.end(agent.OutcomeStopped)
+}
+
 // gone is the end of the adapter, its session with it.
 func (a *told) gone() {
 	a.mu.Lock()

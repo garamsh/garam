@@ -137,6 +137,18 @@ func messageTaskID(id string) string {
 	return "m-" + hex.EncodeToString(digest[:16])
 }
 
+// workTask begins the task identifier of a turn that nobody typed, by which a process knows the run that
+// one before it left: garam hands such a turn out no more once it began.
+const workTask = "work-"
+
+// workTaskID is messageTaskID of a turn that nobody typed.
+func workTaskID(id string) string {
+	if of := workTask + id; taskID.MatchString(of) {
+		return of
+	}
+	return workTask + messageTaskID(workTask+id)
+}
+
 // httpClient answers the client trusting garam's root alone, built again when the root file changes.
 // It reads a poll for pollTimeout, follows no redirect, and goes through the proxy the
 // environment names, read as it is built.

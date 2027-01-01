@@ -38,8 +38,18 @@ type Chat struct {
 // personal is whether the turn is a person's own words.
 func (c Chat) personal() bool { return (c.Kind == "" || c.Kind == "chat") && !c.Outside }
 
+// byItself is whether nobody typed the turn: work that was given, an automation, or the end of a wait.
+func (c Chat) byItself() bool { return c.Kind != "" && c.Kind != "chat" }
+
+// garamItself is who a turn is from whose body is garam's own line.
+const garamItself = "garam"
+
 func (c Chat) input() []agent.Input {
-	return []agent.Input{{From: c.Sender, Text: c.Quoted.before(c.Sender) + c.Body}}
+	from := c.Sender
+	if c.Kind == "given" || c.Kind == "wait" || from == "" {
+		from = garamItself
+	}
+	return []agent.Input{{From: from, Text: c.Quoted.before(c.Sender) + c.Body}}
 }
 
 // Quoted is the earlier message a chat turn quotes (BotChatQuote).
@@ -124,6 +134,8 @@ type ChatSource struct {
 	// conversation garam named as deleted.
 	forget    func(ctx context.Context, conversation string) error
 	forgotten map[string]bool
+	// takes is whether the driver runs turns that nobody typed, nil where it was not said.
+	takes func() bool
 	// polling is the answer of the poll under way, nil where none is. It is
 	// only touched by Next, which is never called twice at once.
 	polling chan polled
@@ -139,6 +151,8 @@ type polled struct {
 // heldTurn is what a turn in hand is acknowledged and answered by.
 type heldTurn struct {
 	cursor, turn string
+	// claim names the hand-out, for a turn that nobody typed alone.
+	claim string
 	// suggestion is posted with the turn's answer and kept nowhere else.
 	suggestion string
 }
@@ -153,6 +167,13 @@ func NewChatSource(controller *ControllerClient) *ChatSource {
 func (c *ChatSource) Forgets(forget func(ctx context.Context, conversation string) error) {
 	c.forget = forget
 }
+
+// Takes sets what says, before each poll, whether the driver runs turns that nobody typed. It is set
+// before the first Next.
+func (c *ChatSource) Takes(takes func() bool) { c.takes = takes }
+
+// kindsTaken are the kinds of turns that nobody typed, which a poll names where the driver runs them.
+var kindsTaken = []string{"given", "automation", "wait"}
 
 // chatForgets is one page of listBotChatForgets, BotChatForgetList.
 type chatForgets struct {
@@ -237,6 +258,7 @@ func (c *ChatSource) fresh(ctx context.Context, m Message) bool {
 // chatDelivery is one hand-out of pollBotChat, BotChatDelivery.
 type chatDelivery struct {
 	Cursor string `json:"cursor"`
+	Claim  string `json:"claim_id"`
 	Turn   struct {
 		ID          string  `json:"id"`
 		Sender      string  `json:"sender"`
@@ -268,9 +290,10 @@ func (c *ChatSource) Next(ctx context.Context) (Message, error) {
 		if c.polling == nil {
 			answer := make(chan polled, 1)
 			c.polling = answer
+			takes := c.takes != nil && c.takes()
 			go func() {
 				c.sweep(context.WithoutCancel(ctx))
-				m, ok, err := c.poll(context.WithoutCancel(ctx))
+				m, ok, err := c.poll(context.WithoutCancel(ctx), takes)
 				answer <- polled{m: m, ok: ok, err: err}
 			}()
 		}
@@ -286,14 +309,22 @@ func (c *ChatSource) Next(ctx context.Context) (Message, error) {
 	}
 }
 
-// poll makes one poll, and answers no turn where it is to poll again at once.
-func (c *ChatSource) poll(ctx context.Context) (Message, bool, error) {
+// poll makes one poll, for turns that nobody typed too where takes, and answers no turn where it is to
+// poll again at once.
+func (c *ChatSource) poll(ctx context.Context, takes bool) (Message, bool, error) {
 	c.mu.Lock()
 	cursor := c.cursor
 	c.mu.Unlock()
-	query := ""
+	asked := url.Values{}
 	if cursor != "" {
-		query = "?cursor=" + url.QueryEscape(cursor)
+		asked.Set("cursor", cursor)
+	}
+	if takes {
+		asked["takes"] = kindsTaken
+	}
+	query := ""
+	if len(asked) > 0 {
+		query = "?" + asked.Encode()
 	}
 	status, body, err := c.call(ctx, http.MethodPost, "/chat", query, nil)
 	if err != nil {
@@ -305,13 +336,16 @@ func (c *ChatSource) poll(ctx context.Context) (Message, bool, error) {
 		if err := json.Unmarshal(body, &d); err != nil || d.Cursor == "" || d.Turn.ID == "" {
 			return Message{}, false, errors.New("the chat answered no turn")
 		}
-		id := messageTaskID(d.Turn.ID)
-		c.mu.Lock()
-		c.held[id] = heldTurn{cursor: d.Cursor, turn: d.Turn.ID}
-		c.mu.Unlock()
 		turn := Chat{
 			Sender: d.Turn.Sender, Body: d.Turn.Body, Quoted: d.Turn.Quoted, Kind: d.Turn.Kind, Outside: d.Turn.Outside,
 		}
+		id, held := messageTaskID(d.Turn.ID), heldTurn{cursor: d.Cursor, turn: d.Turn.ID}
+		if turn.byItself() {
+			id, held.claim = workTaskID(d.Turn.ID), d.Claim
+		}
+		c.mu.Lock()
+		c.held[id] = held
+		c.mu.Unlock()
 		// A name the adapter would refuse is none, so the person is answered all the same.
 		if agent.CheckConversation(d.Turn.ContextID) == nil {
 			turn.Conversation, turn.Continued = d.Turn.ContextID, d.Turn.Continued
@@ -329,6 +363,50 @@ func (c *ChatSource) poll(ctx context.Context) (Message, bool, error) {
 		return Message{}, false, nil
 	}
 	return Message{}, false, chatRefusal(status, body, "chat poll")
+}
+
+// Begin tells garam that the engine is about to start on m, a turn nobody typed, and answers whether it
+// may (beginBotChatTurn). From then on garam hands it out no more. Told again of one that began, garam
+// answers whether it may go on, so a call whose answer was lost is made again. Any other message begins
+// without a word.
+func (c *ChatSource) Begin(ctx context.Context, m Message) (bool, error) {
+	c.mu.Lock()
+	held, ok := c.held[m.ID]
+	c.mu.Unlock()
+	if turn, chat := m.Content.(Chat); !ok || !chat || !turn.byItself() {
+		return true, nil
+	}
+	payload, err := json.Marshal(map[string]string{"claim_id": held.claim})
+	if err != nil {
+		return false, err
+	}
+	status, body, err := c.call(ctx, http.MethodPost, "/chat/turns/"+url.PathEscape(held.turn)+"/begin", "", payload)
+	if err != nil {
+		return false, err
+	}
+	switch status {
+	case http.StatusOK:
+		var stands struct {
+			Stop *bool `json:"stop"`
+			Gone *bool `json:"gone"`
+		}
+		if err := json.Unmarshal(body, &stands); err != nil || stands.Stop == nil || stands.Gone == nil {
+			return false, errors.New("garam did not say whether the turn may begin")
+		}
+		return !*stands.Stop && !*stands.Gone, nil
+	case http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound, http.StatusConflict:
+		c.warn("turn not begun", chatRefusal(status, body, "beginning of a turn"))
+		return false, nil
+	}
+	return false, chatRefusal(status, body, "beginning of a turn")
+}
+
+// Leave lets go of m with no answer and no acknowledgement. Whether it is handed out again is garam's to
+// say: one that did not begin is, and one that did is shown as cut off.
+func (c *ChatSource) Leave(m Message) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.held, m.ID)
 }
 
 // Answer posts the turn's answer into its conversation: what its task said, or, where it said nothing,
@@ -354,10 +432,12 @@ func (c *ChatSource) Answer(ctx context.Context, m Message, end Ended) error {
 		// The turn is left to the place that stopped it.
 		return nil
 	}
-	if text == "" {
+	turn, ok := m.Content.(Chat)
+	// Given work is of no conversation, where a person would wait for an answer.
+	if text == "" && !(turn.byItself() && turn.Sender == "") {
 		text = "The task ended " + string(taskOutcome(end.Outcome)) + " without an answer."
 	}
-	if turn, ok := m.Content.(Chat); ok && m.renewed && turn.Continued && (failure == nil || !failure.Alone) {
+	if ok && m.renewed && turn.Continued && (failure == nil || !failure.Alone) {
 		text = NoticeRenewed + "\n\n" + text
 	}
 	if len(text) > MaxChatAnswer {
@@ -369,6 +449,9 @@ func (c *ChatSource) Answer(ctx context.Context, m Message, end Ended) error {
 	}
 	if held.suggestion != "" {
 		reply["suggestion"] = held.suggestion
+	}
+	if held.claim != "" {
+		reply["claim_id"] = held.claim
 	}
 	payload, err := json.Marshal(reply)
 	if err != nil {

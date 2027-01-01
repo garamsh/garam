@@ -58,11 +58,22 @@ type chatFake struct {
 	failures map[string]string
 	// cursors is the cursor each poll named.
 	cursors []string
-	// asked are the parameters a poll named beside its cursor.
-	asked    []string
+	// takes are the kinds each poll named beside a person's turns.
+	takes    [][]string
 	statuses []int
 	// forgets is the deleted conversations not yet acknowledged.
 	forgets []string
+	// began is each beginning of a turn, as the turn and its claim, and begins what the next ones are
+	// answered: a status, or what a 200 says.
+	began  []string
+	begins []beginning
+	// working is the turn that began and is handed out no more, and cut those a later poll left unanswered.
+	working *turn
+	// onBegin is called as a turn begins, before it is answered.
+	onBegin func()
+	cut     []string
+	// claims is the claim posted with each turn's answer, where one was.
+	claims map[string]string
 	// delay holds a turn's answer back that long, and polls counts the polls.
 	delay time.Duration
 	polls int
@@ -127,11 +138,7 @@ func (g *garam) chatPoll(w http.ResponseWriter, r *http.Request) {
 	g.mu.Lock()
 	g.chat.polls++
 	g.chat.cursors = append(g.chat.cursors, r.URL.Query().Get("cursor"))
-	for name := range r.URL.Query() {
-		if name != "cursor" {
-			g.chat.asked = append(g.chat.asked, name)
-		}
-	}
+	g.chat.takes = append(g.chat.takes, r.URL.Query()["takes"])
 	if len(g.chat.statuses) > 0 {
 		status := g.chat.statuses[0]
 		g.chat.statuses = g.chat.statuses[1:]
@@ -142,6 +149,14 @@ func (g *garam) chatPoll(w http.ResponseWriter, r *http.Request) {
 	if cursor := r.URL.Query().Get("cursor"); g.chat.out != nil && cursor == g.chat.cursor {
 		g.chat.acked = append(g.chat.acked, g.chat.out.id)
 		g.chat.out = nil
+	}
+	if working := g.chat.working; working != nil {
+		if r.URL.Query().Get("cursor") == "chat-cursor-"+working.id {
+			g.chat.acked = append(g.chat.acked, working.id)
+		} else {
+			g.chat.cut = append(g.chat.cut, working.id)
+		}
+		g.chat.working = nil
 	}
 	if g.chat.out == nil && len(g.chat.queue) > 0 {
 		next := g.chat.queue[0]
@@ -181,7 +196,7 @@ func (g *garam) chatPoll(w http.ResponseWriter, r *http.Request) {
 	if g.chat.out.outside {
 		handed["outside"] = true
 	}
-	delivery := map[string]any{"cursor": g.chat.cursor, "attempt": 1, "turn": handed}
+	delivery := map[string]any{"cursor": g.chat.cursor, "attempt": 1, "claim_id": "claim-" + g.chat.out.id, "turn": handed}
 	g.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(delivery)
@@ -196,6 +211,7 @@ func (g *garam) chatReply(w http.ResponseWriter, r *http.Request) {
 	var submitted struct {
 		Body, Suggestion string
 		Failure          json.RawMessage
+		Claim            string `json:"claim_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&submitted); err != nil {
 		http.Error(w, `{"kind":"invalid_argument","message":"body"}`, http.StatusBadRequest)
@@ -203,7 +219,10 @@ func (g *garam) chatReply(w http.ResponseWriter, r *http.Request) {
 	}
 	g.mu.Lock()
 	if g.chat.replies == nil {
-		g.chat.replies, g.chat.failures = map[string]string{}, map[string]string{}
+		g.chat.replies, g.chat.failures, g.chat.claims = map[string]string{}, map[string]string{}, map[string]string{}
+	}
+	if submitted.Claim != "" {
+		g.chat.claims[r.PathValue("turn")] = submitted.Claim
 	}
 	if submitted.Failure != nil {
 		g.chat.failures[r.PathValue("turn")] = string(submitted.Failure)
@@ -219,6 +238,46 @@ func (g *garam) chatReply(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	_, _ = fmt.Fprint(w, `{"id":"reply-1","sentAt":"2026-12-21T00:00:00Z"}`)
+}
+
+// beginning is garam's answer to a beginning: a refusal's status, or whether the turn is stopped or gone.
+type beginning struct {
+	status     int
+	stop, gone bool
+}
+
+// chatBegin answers beginBotChatTurn. A turn that began is handed out no more.
+func (g *garam) chatBegin(w http.ResponseWriter, r *http.Request) {
+	if !g.authorized(r) {
+		http.Error(w, `{"kind":"unauthenticated","message":"refused"}`, http.StatusUnauthorized)
+		return
+	}
+	var said struct {
+		Claim string `json:"claim_id"`
+	}
+	assert.NoError(g.t, json.NewDecoder(r.Body).Decode(&said))
+	g.mu.Lock()
+	if seen := g.chat.onBegin; seen != nil {
+		g.mu.Unlock()
+		seen()
+		g.mu.Lock()
+	}
+	id := r.PathValue("turn")
+	g.chat.began = append(g.chat.began, id+" "+said.Claim)
+	answer := beginning{}
+	if len(g.chat.begins) > 0 {
+		answer, g.chat.begins = g.chat.begins[0], g.chat.begins[1:]
+	}
+	if answer == (beginning{}) && g.chat.out != nil && g.chat.out.id == id {
+		g.chat.working, g.chat.out = g.chat.out, nil
+	}
+	g.mu.Unlock()
+	if answer.status != 0 {
+		g.scripted(w, answer.status)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = fmt.Fprintf(w, `{"watched":false,"stop":%t,"gone":%t}`, answer.stop, answer.gone)
 }
 
 // chatDelete deletes the conversation named: its turns go and it is a name to forget.
@@ -431,22 +490,6 @@ func TestChatSource_SaysWhatATaskFailedForAndNotTheEnginesWordsOfIt(t *testing.T
 			assert.NotContains(t, out.String(), notice, "the engine's words are logged")
 		})
 	}
-}
-
-// A poll names no turns it takes, so garam hands out those a person wrote and none of another origin, which the
-// body's adapter could not tell apart (bot ADR 0153).
-func TestChatSource_AsksForTurnsByItsCursorAlone(t *testing.T) {
-	g := startGaram(t)
-	chat := chatBot(t, g, &logs{})
-	g.chatPost(turn{id: "turn-1", sender: person, body: "ping"})
-
-	m, err := chat.Next(t.Context())
-	require.NoError(t, err)
-	require.Equal(t, "turn-1", m.ID)
-
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	assert.Empty(t, g.chat.asked)
 }
 
 func TestChatSource_GivesATurnClaimedForAPollItsCallerStoppedWaitingOnAtTheNextAsk(t *testing.T) {
@@ -696,7 +739,7 @@ func TestChatSource_GivesABodyOnlyWhatAPersonWrote(t *testing.T) {
 	}
 	for harness, given := range map[string][]string{
 		"adam":            {"turn-6", "turn-7"},
-		agentfake.Harness: {"turn-1", "turn-2", "turn-3", "turn-4", "turn-5", "turn-6", "turn-7"},
+		agentfake.Harness: {"work-turn-1", "work-turn-2", "work-turn-3", "work-turn-4", "turn-5", "turn-6", "turn-7"},
 	} {
 		t.Run(harness, func(t *testing.T) {
 			g := startGaram(t)
@@ -717,7 +760,7 @@ func TestChatSource_GivesABodyOnlyWhatAPersonWrote(t *testing.T) {
 			assert.Equal(t, given, ids)
 			_, replies := g.chatRecord()
 			for _, turn := range turns {
-				if !slices.Contains(given, turn.id) {
+				if !slices.Contains(given, turn.id) && !slices.Contains(given, "work-"+turn.id) {
 					assert.Equal(t, bot.NoticeNotAPersons, replies[turn.id], turn.id)
 				}
 			}

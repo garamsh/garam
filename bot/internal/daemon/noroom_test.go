@@ -8,6 +8,7 @@ import (
 
 	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/daemon"
 )
 
 func TestSetNoRoom_AssignsNoBotAndLeavesWhatItsOwnerStoppedStopped(t *testing.T) {
@@ -41,4 +42,49 @@ func TestSetNoRoom_AssignsNoBotAndLeavesWhatItsOwnerStoppedStopped(t *testing.T)
 	require.Len(t, assignment.Bots, 1)
 	assert.False(t, getBot(t, svc, "reviewer").Stopped)
 	assert.True(t, getBot(t, svc, "tester").Stopped)
+}
+
+func TestSetNoRoom_EndsAtOnceABegunMessageThatItsOwnerStops(t *testing.T) {
+	f := newFixture(t)
+	svc := workingOn(t, f)
+	_, err := svc.MessageEnvironment("reviewer", "m-1")
+	require.NoError(t, err)
+	svc.SetNoRoom(true)
+
+	stopped, err := svc.StopMessage("reviewer", "m-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.OutcomeCancelled, stopped.Outcome)
+}
+
+func TestSetNoRoom_LeavesTheMessageInHandAsAStopByItsOwnerDoes(t *testing.T) {
+	left := func(hold, release func(daemon.Service)) (held, after v1alpha1.Message) {
+		svc := workingOn(t, newFixture(t))
+		_, err := svc.MessageEnvironment("reviewer", "m-1")
+		require.NoError(t, err)
+		hold(svc)
+		held = messageNow(t, svc)
+		release(svc)
+		_, err = svc.MessageEnvironment("reviewer", "m-1")
+		require.NoError(t, err, "the Bot takes it again")
+		return held, messageNow(t, svc)
+	}
+	stop := func(stopped bool) func(daemon.Service) {
+		return func(svc daemon.Service) {
+			_, err := svc.SetStopped("reviewer", stopped)
+			require.NoError(t, err)
+		}
+	}
+	room := func(held bool) func(daemon.Service) {
+		return func(svc daemon.Service) { svc.SetNoRoom(held) }
+	}
+
+	ownerHeld, ownerAfter := left(stop(true), stop(false))
+	roomHeld, roomAfter := left(room(true), room(false))
+
+	for _, pair := range [][2]v1alpha1.Message{{ownerHeld, roomHeld}, {ownerAfter, roomAfter}} {
+		assert.Equal(t, pair[0].State, pair[1].State)
+		assert.Equal(t, pair[0].Outcome, pair[1].Outcome)
+	}
+	assert.Empty(t, roomAfter.Outcome)
 }

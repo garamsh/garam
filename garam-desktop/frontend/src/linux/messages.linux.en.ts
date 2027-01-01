@@ -10,7 +10,7 @@ export const linuxEn = {
   "linux.start": "Set up",
   "linux.low": "Your disk is low on room, so bots can’t start new work",
   "linux.lowAbout":
-    "Work already under way goes on. Free up {more} more and bots can start new work again.",
+    "Work under way stops after the command that’s running now. Free up {more} more and bots can work again.",
   "linux.full": "Your disk is almost full, so your bots are off",
   "linux.fullAbout": "Free up {more} more and they turn back on by themselves.",
   "linux.here": "Get this PC ready for bots too",

@@ -46,8 +46,14 @@ const PAGE = 50;
 
 // The columns, and those of a narrow holder, which drops who asked and
 // when it changed.
+// On a narrow page the rows share the table's tracks, so that the
+// title takes what the other columns' words leave; the due column goes
+// first. A wide page gives every column its own width.
+const TRACKS =
+  "grid gap-x-4 grid-cols-[auto_minmax(0,1fr)_fit-content(180px)_auto] @xl:grid-cols-[auto_minmax(0,1fr)_fit-content(180px)_fit-content(130px)_auto] @4xl:block";
 const COLUMNS =
-  "grid items-center gap-4 px-3 grid-cols-[130px_minmax(0,1fr)_180px_130px_28px] @4xl:grid-cols-[130px_minmax(0,1fr)_180px_180px_130px_130px_28px]";
+  "col-span-full grid grid-cols-subgrid items-center gap-4 px-3 @4xl:grid-cols-[130px_minmax(0,1fr)_180px_180px_130px_130px_28px]";
+const DUE = "hidden @xl:flex";
 const WIDE = "hidden @4xl:flex";
 
 export function TaskTable({
@@ -232,7 +238,12 @@ export function TaskTable({
           </Button>
         </div>
       </div>
-      <div role="table" aria-label={t("taskPages.title")} onKeyDown={walk}>
+      <div
+        role="table"
+        aria-label={t("taskPages.title")}
+        onKeyDown={walk}
+        className={TRACKS}
+      >
         <div
           role="row"
           className={cn(
@@ -244,7 +255,7 @@ export function TaskTable({
           {head("title")}
           {head("assignee")}
           {head("requester", WIDE)}
-          {head("due")}
+          {head("due", DUE)}
           {head("changed", WIDE)}
           <div role="columnheader" />
         </div>
@@ -282,7 +293,7 @@ export function TaskTable({
             </div>
             <Person person={task.assignee} />
             <Person person={task.requestedBy} className={WIDE} />
-            <div role="cell" className="truncate">
+            <div role="cell" className={cn("min-w-0 truncate", DUE)}>
               {task.due && due(task.due)}
             </div>
             <div

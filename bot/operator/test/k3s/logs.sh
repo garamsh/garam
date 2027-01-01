@@ -23,6 +23,9 @@ mask() {
       kubectl -n "$ns" logs "$pod" --all-containers --prefix --tail=300
     done
   done
+  kubectl -n bots get bots -o yaml
+  kubectl get modelprovider -o yaml
+  curl -s "http://$(kubectl -n peers get pod -l app=fake -o jsonpath='{.items[0].status.podIP}'):8080/seen"
   journalctl -u k3s --no-pager | grep -i 'mica\|error\|fail' | tail -100
   tail -100 /var/lib/rancher/k3s/agent/containerd/containerd.log
   dmesg -T | grep -v 'veth\|cni0' | tail -100

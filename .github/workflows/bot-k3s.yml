@@ -69,6 +69,8 @@ jobs:
         run: |
           sudo env "PATH=$PATH" operator/test/k3s/images.sh "$RUNNER_TEMP/images.env"
           sudo env "PATH=$PATH" operator/test/k3s/install.sh "$RUNNER_TEMP/images.env" "$PWD/operator/bin/helm"
+      - name: A Bot on claude-code answers
+        run: sudo env "PATH=$PATH" operator/test/k3s/chat.sh
       - name: Print what a failure is read from
         if: failure()
         run: sudo operator/test/k3s/logs.sh

@@ -13,16 +13,34 @@ helm=${2:?}
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 address=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
 
-echo "install.sh: the reference server"
-sed "s|PEERS_IMAGE|$PEERS|" "$here/peers.yaml" | kubectl apply -f - >/dev/null
+echo "install.sh: the egress gateway, trusting the test's CA"
+"$helm" upgrade mica /run/k3s-test-registry/mica-*.tgz --namespace mica-system --reuse-values --wait --timeout 5m \
+  --set gateway.image.repository=registry.test:5443/sluice --set "gateway.image.tag=${SLUICE#*sluice:}" >/dev/null
+kubectl -n mica-gateway rollout status daemonset/sluice --timeout=300s
+
+echo "install.sh: the stand-ins"
+pki=/var/lib/k3s-test/pki
+key=$(openssl rand -hex 24)
+echo "$key" >>/var/lib/k3s-test/keys
+kubectl create namespace peers >/dev/null
+for namespace in peers mica-gateway; do
+  printf '%s' "$key" | kubectl -n "$namespace" create secret generic model-key --from-file=key=/dev/stdin >/dev/null
+done
+kubectl -n peers create secret tls fake-tls --cert="$pki/tls.crt" --key="$pki/tls.key" >/dev/null
+sed -e "s|PEERS_IMAGE|$PEERS|" -e "s|FAKES_IMAGE|$FAKES|" "$here/peers.yaml" | kubectl apply -f - >/dev/null
 kubectl -n peers rollout status deployment/garam --timeout=180s
+kubectl -n peers rollout status deployment/fake --timeout=180s
+kubectl apply -f "$here/model.yaml" >/dev/null
+kubectl wait --for=condition=Ready modelprovider/fake --timeout=180s
 fixture() { kubectl -n peers exec -i deployment/garam -- cluster-connection-reference --dir /data "$@"; }
 
 echo "install.sh: the chart"
 kubectl create namespace garam-system >/dev/null
 kubectl create namespace bots >/dev/null
-kubectl -n peers exec deployment/garam -- cat /data/ca.pem |
-  kubectl -n garam-system create configmap garam-root --from-file=ca.crt=/dev/stdin >/dev/null
+{
+  kubectl -n peers exec deployment/garam -- cat /data/ca.pem
+  cat "$pki/ca.crt"
+} | kubectl -n garam-system create configmap garam-root --from-file=ca.crt=/dev/stdin >/dev/null
 minted=$(fixture mint-token)
 token=$(jq -r .registrationToken <<<"$minted")
 cluster=$(jq -r .cluster <<<"$minted")
@@ -36,7 +54,10 @@ printf '%s' "$token" |
   --set "workspaces.agentSandbox.toolProxyNodes.cidr=$address/32" \
   --set "images.manager=$MANAGER" --set "images.connector=$CONNECTOR" --set "images.toolProxy=$TOOL_PROXY" \
   --set "images.runtime=$RUNTIME" --set "images.workspaceHelper=$WORKSPACEFILE" \
-  --set "images.agents.claude-code=$CLAUDE_CODE"
+  --set "images.agents.claude-code=$CLAUDE_CODE" \
+  --set connector.garamMachine.url=https://fake.peers.svc:443 \
+  --set connector.garamMachine.origin=https://fake.peers.svc:443
+echo "$cluster" >/var/lib/k3s-test/cluster
 
 echo "install.sh: the connector's report"
 for _ in $(seq 60); do

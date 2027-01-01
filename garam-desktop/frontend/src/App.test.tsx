@@ -13,6 +13,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 
 import { Origin } from "../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import { App } from "./App";
+import { SHOW_BOT } from "./chat/cardsPort";
 import {
   Kind as MessageKind,
   State,
@@ -258,6 +259,25 @@ test("opens a bot's profile on a click, and another on the next", async () => {
   );
   fireEvent.click(pick(/^reviewer/));
   expect(opened("reviewer")).toBeDefined();
+});
+
+test("a card's Open settings opens the bot's connector settings", async () => {
+  show([bot("helper")]);
+  await screen.findByText("helper");
+
+  act(() => {
+    dispatchEvent(new CustomEvent(SHOW_BOT, { detail: "helper" }));
+  });
+
+  // By its words: a role query over the whole app takes seconds.
+  await waitFor(() => {
+    const section = screen.getByText("Connectors").closest("button");
+    expect(section?.ariaExpanded).toBe("true");
+    // The tab that holds it is the one shown.
+    expect(section?.closest<HTMLElement>("[role=tabpanel]")?.hidden).toBe(
+      false,
+    );
+  });
 });
 
 test("says how to get a first bot where the place holds none", async () => {

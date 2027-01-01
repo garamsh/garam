@@ -5,6 +5,8 @@
 //   node list.mjs seal <list> <signature>
 //   node list.mjs open <published file> <list> <signature>
 //   node list.mjs files <list>
+//   node list.mjs wanted <builds>
+//   node list.mjs source <folder> <source> <version>
 //   node list.mjs follows <new list> [<published list>]
 //   node list.mjs changed <published list> <lock of amd64> <lock of arm64>
 //   node list.mjs due <published list> <now>
@@ -19,7 +21,7 @@
 // the new list may not replace the published one. `changed` prints `true` where a package differs from the
 // published list's, and `due` where the published list expires within two weeks of <now>.
 import { createHash } from "node:crypto";
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const PRODUCT = "garam-linux-system";
@@ -66,6 +68,74 @@ export function packages(lock) {
   });
 }
 
+// wanted names the source of every package of the builds, and of what was built into one, each once
+// and with the folder its files take below sources/ (ADR-0493).
+export function wanted(builds) {
+  const sources = new Map();
+  const add = (source, version) => {
+    check(
+      /^[a-z0-9][a-z0-9+.-]+$/u.test(source) &&
+        /^([0-9]+:)?[0-9][A-Za-z0-9.+~-]*$/u.test(version),
+      `${source} ${version} is no source`,
+    );
+    const folder = `${source}/${version.replace(":", "_")}`;
+    sources.set(folder, { source, version, folder });
+  };
+  for (const arch of ARCHITECTURES) {
+    const file = join(builds, `linux-${arch}`, "source", "sources");
+    const lines = readFileSync(file, "utf8")
+      .split("\n")
+      .filter((line) => line && !line.startsWith("#"));
+    check(lines.length > 0, `${file} names no source`);
+    for (const line of lines) {
+      const [, , source, version] = line.split(" ");
+      add(source, version ?? "");
+      const built = line.split(" built-using: ")[1];
+      for (const part of built ? built.split(", ") : []) {
+        const found = /^(\S+) \(= (\S+)\)$/u.exec(part);
+        check(found, `${file}: ${part} names no source`);
+        add(found[1], found[2]);
+      }
+    }
+  }
+  return [...sources.keys()].sort().map((folder) => sources.get(folder));
+}
+
+// sourceFiles answers the files of one source, each with its size and hash, once its .dsc names the
+// source and version and every other file of the folder with those, and no file that is not there.
+export function sourceFiles(folder, source, version) {
+  const names = readdirSync(folder).sort();
+  const descriptions = names.filter((name) => name.endsWith(".dsc"));
+  check(descriptions.length === 1, `${folder} holds no one .dsc`);
+  const files = names.map((name) => {
+    const bytes = readFileSync(join(folder, name));
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    return { name, size: bytes.length, sha256 };
+  });
+  const lines = readFileSync(join(folder, descriptions[0]), "utf8").split("\n");
+  const said = (field) =>
+    lines.find((line) => line.startsWith(`${field}: `))?.slice(field.length + 2);
+  check(
+    said("Source") === source && said("Version") === version,
+    `${descriptions[0]} is of ${said("Source")} ${said("Version")}, not of ${source} ${version}`,
+  );
+  const start = lines.indexOf("Checksums-Sha256:");
+  check(start >= 0, `${descriptions[0]} names no hash`);
+  const named = [];
+  for (let i = start + 1; lines[i]?.startsWith(" "); i++) {
+    const [sha256, size, name] = lines[i].trim().split(" ");
+    named.push(`${name} ${size} ${sha256}`);
+  }
+  const there = files
+    .filter((file) => file.name !== descriptions[0])
+    .map((file) => `${file.name} ${file.size} ${file.sha256}`);
+  check(
+    named.sort().join("\n") === there.sort().join("\n"),
+    `the files in ${folder} are not those of its .dsc`,
+  );
+  return files;
+}
+
 // order compares two releases: a development build comes before a candidate, and both before the release.
 function order(a, b) {
   const parts = (version) => {
@@ -96,6 +166,7 @@ function holds(list) {
       list.expires === date(list.number + LIVES),
     "the list's dates are not those of its number",
   );
+  check(list.sources?.length > 0, "the list names no source");
   check(SNAPSHOT.test(list.snapshot), `${list.snapshot} is no snapshot`);
   check(SNAPSHOT.test(list.oldest), `${list.oldest} is no snapshot`);
   check(
@@ -134,6 +205,15 @@ export function make(snapshot, oldest, release, oldestApp, number, builds) {
       packages: packages(join(out, "lock")),
     };
   }
+  const sources = wanted(builds).map(({ source, version, folder }) => ({
+    source,
+    version,
+    files: sourceFiles(
+      join(builds, "sources", folder),
+      source,
+      version,
+    ).map((file) => ({ ...file, path: `sources/${folder}/${file.name}` })),
+  }));
   return holds({
     form: 1,
     product: PRODUCT,
@@ -145,6 +225,7 @@ export function make(snapshot, oldest, release, oldestApp, number, builds) {
     release,
     oldestApp,
     architectures,
+    sources,
   });
 }
 
@@ -228,9 +309,21 @@ switch (`${verb}:${args.length}`) {
   case "open:3":
     open(...args);
     break;
-  case "files:1":
-    for (const { files } of Object.values(holds(json(args[0])).architectures))
+  case "files:1": {
+    const list = holds(json(args[0]));
+    for (const { files } of [
+      ...Object.values(list.architectures),
+      ...list.sources,
+    ])
       for (const file of files) console.log(`${file.sha256} ${file.path}`);
+    break;
+  }
+  case "wanted:1":
+    for (const { source, version, folder } of wanted(args[0]))
+      console.log(`${source} ${version} ${folder}`);
+    break;
+  case "source:3":
+    console.log(JSON.stringify(sourceFiles(...args)));
     break;
   case "follows:1":
   case "follows:2":
@@ -244,7 +337,7 @@ switch (`${verb}:${args.length}`) {
     break;
   default:
     console.error(
-      "list.mjs: takes make, seal, open, files, follows, changed or due",
+      "list.mjs: takes make, seal, open, files, wanted, source, follows, changed or due",
     );
     process.exit(2);
 }

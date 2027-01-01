@@ -8,6 +8,7 @@
 #   boot.sh locked <build>/macos <logins>    the logins are not opened by GARAM_KEY, and nothing starts:
 #                                            the Linux answers GARAM_ANSWER, or else "unreadable"
 #
+# GARAM_VM_ACCEL=tcg emulates the processor, where there is no KVM, as on GitHub's arm64 runners.
 # GARAM_KEY is the key of the logins, 64 bytes in hexadecimal, and GARAM_LOGINS the file `pass` has them
 # in, which is made where it is not there. GARAM_BLKDEBUG is a file of QEMU's blkdebug, by which the disk
 # of `locked` fails. GARAM_AGAIN has guest.sh look for what the first start left there.
@@ -28,6 +29,20 @@ case $(uname -m) in
 x86_64) qemu='qemu-system-x86_64 -machine q35' ;;
 aarch64) qemu='qemu-system-aarch64 -machine virt' ;;
 *) echo "boot.sh: no QEMU for $(uname -m)" >&2; exit 1 ;;
+esac
+
+case ${GARAM_VM_ACCEL:-kvm} in
+kvm) accel='-enable-kvm -cpu host' ;;
+tcg)
+	# An emulated system takes many times as long to listen for its key.
+	export GARAM_KEY_TRIES=6000
+	# pauth-impdef: the architecture's own pointer authentication is very slow to emulate.
+	case $(uname -m) in
+	aarch64) accel='-accel tcg -cpu max,pauth-impdef=on' ;;
+	*) accel='-accel tcg -cpu max' ;;
+	esac
+	;;
+*) echo "boot.sh: no accelerator $GARAM_VM_ACCEL" >&2; exit 2 ;;
 esac
 
 # new_disk <file> <MiB>: as the holder makes one, which says in its last block that it never held data.
@@ -81,7 +96,7 @@ fi
 
 code=0
 # shellcheck disable=SC2086
-timeout "$limit" $qemu -enable-kvm -cpu host -smp "$(nproc)" -m "${GARAM_VM_MEMORY:-3G}" \
+timeout "$limit" $qemu $accel -smp "$(nproc)" -m "${GARAM_VM_MEMORY:-3G}" \
 	-nodefaults -no-reboot -display none -serial none \
 	-device virtio-serial-pci -chardev "file,id=console,path=$log" -device virtconsole,chardev=console \
 	-kernel "$system/vmlinuz" -initrd "$system/initrd.img" -append "$cmdline" \

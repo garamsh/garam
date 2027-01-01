@@ -8,7 +8,8 @@
 #   <out>/macos/cmdline         the kernel's command line, with the root hash
 #   <out>/windows/system.tar.zst  the file system WSL imports, once unpacked from zstd
 #   <out>/source/licenses.tar.zst  the copyright files of those packages and the licences they name
-#   <out>/source/sources        each package with its source's name and version, and where to get it
+#   <out>/source/sources        each package with its source's name and version, and where to get it;
+#                               SOURCES is the address the sources are published at (ADR-0493)
 #   <out>/lock                  the packages it was made of
 #
 # The same inputs make the same files. It fails, after building, where the packages are not those of lock-<arch>, with
@@ -231,11 +232,9 @@ sources_of() {
 		-cf - . | zstd -q -19 -T1 >"$dir/licenses.tar.zst"
 	{
 		echo "# The sources of the Ubuntu packages this system is made of. Each line is: package version"
-		echo "# source source-version [what else was built in]. Get one with apt-get source <source>=<source-version>"
-		echo "# and these sources.list lines:"
-		for suite in noble noble-updates noble-security; do
-			echo "#   deb-src $mirror $suite main universe"
-		done
+		echo "# source source-version [what else was built in]. The files of a source are at"
+		echo "#   ${SOURCES:?build.sh: SOURCES is unset}/<source>/<source-version, its : written _>/"
+		echo "# and <source>_<source-version without its epoch>.dsc there names the others."
 		cat "$work/sources"
 	} >"$dir/sources"
 }

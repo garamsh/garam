@@ -3508,11 +3508,17 @@ ADRs:
   app keeping to the higher number and taking no new system from an
   expired list; files, licences and sources are never overwritten; a
   person starts every publication; supersedes 0376 decision 6 in part;
-  accepted, the app not built
+  decision 6 superseded in part by 0493; accepted, the app not built
 - [0488](./adr/0488-a-release-holds-remote-use-garams-answer-says-who-uses-it-and-no-answer-is-a-no.md)
   — a release holds remote use, on Linux alone; garam's answer says who
   uses it, and no answer is a no; supersedes 0447 in part; accepted,
   built
+- [0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)
+  — the source of every package of garam's Linux is published once by
+  name and version under `garam/linux-system/sources/`, held to the
+  hashes of its `.dsc`, taken from the snapshot or else Launchpad, named
+  in the signed list, and kept while a system that holds it can be had;
+  supersedes 0487 decision 6 in part; accepted
 - [0494](./adr/0494-the-texts-of-the-roles-skills-are-published-under-mit-and-the-rest-of-what-garam-wrote-carries-no-license.md)
   — the 16 texts of the roles' skills are published in `skills/roles/`
   under the MIT license, which applies to that folder alone; the rest of

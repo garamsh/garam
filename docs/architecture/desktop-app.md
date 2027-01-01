@@ -644,29 +644,32 @@ Bots holds one table of the space's bots, and its "New bot" opens the
 form that makes one. It asks for a role first: nine cards, eight roles
 and one the person writes. The roles' words are one file the console can
 share (`lib/design/src/roles/`), and so is the form. A role fills the
-name and the instructions alone. It suggests connectors and a first
-automation, none of them selected, and the bot gets only what the person
-selected: a connector is given to it, a skill of their own added from
-the list is switched on for it, and the automation is made allowed the
-results the role names for it and the tools of each selected connector
-its task works with, never mail. A line under the automation says so
-before it is selected, from the same lists. The tools are read from the
-list the automation form picks other tools from; where a connector's are
-not in it, the automation is not made, and it counts as a part the bot
-did not get. Choosing another role refills what the person did not
-edit. A suggested connector the owner does not keep is offered with
-Connect where the app can sign in to it, which is GitHub, and is not
-listed otherwise. Slack is not suggested: it is an organization's bot's.
-A role's skills are not listed, as none has a body yet. The form also
-holds the AI account and the model, and behind "More settings" what the
-bot is for, the engine, the model its tasks run on, the sites it may
-reach and whether it keeps its files and memory. What it is for, where
-the person writes none, is the role's line, or the first line of the
-instructions for a role they wrote; the instructions are its SOUL. A name
-another of their bots holds is refused on the form. Creating the bot
-opens its chat. Where the bot was made and something selected could not
-be given, its page opens instead and says which, with Try again, which
-gives that alone and makes no second bot.
+name and the instructions alone. It suggests connectors, two skills of
+the public list and a first automation, none of them selected, and the
+bot gets only what the person selected: a connector is given to it, a
+skill of their own added from the list is switched on for it, and the
+automation is made allowed the results the role names for it and the
+tools of each selected connector its task works with, never mail. A line
+under the automation says so before it is selected, from the same lists.
+The tools are read from the list the automation form picks other tools
+from; where a connector's are not in it, the automation is not made, and
+it counts as a part the bot did not get. Choosing another role refills
+what the person did not edit. A suggested connector the owner does not
+keep is offered with Connect where the app can sign in to it, which is
+GitHub, and is not listed otherwise. Slack is not suggested: it is an
+organization's bot's. A suggested skill the person selects is added from
+the public list for the new bot alone; one they keep already is switched
+on for it under the same row, and one given to every bot is not
+suggested. None is suggested from a list that nothing can be added from.
+The form also holds the AI account and the model, and behind "More
+settings" what the bot is for, the engine, the model its tasks run on,
+the sites it may reach and whether it keeps its files and memory. What
+it is for, where the person writes none, is the role's line, or the
+first line of the instructions for a role they wrote; the instructions
+are its SOUL. A name another of their bots holds is refused on the form.
+Creating the bot opens its chat. Where the bot was made and something
+selected could not be given, its page opens instead and says which, with
+Try again, which gives that alone and makes no second bot.
 A row of the table has a checkbox, the name, the state the AI and where
 it runs; the chosen bots of this PC start or pause together from a
 toolbar over the table, which names a bot it could not change with the
@@ -1204,7 +1207,10 @@ for the PC, and draws no choice while one kind is all there is.
   fixed address: it takes none numbered below the highest it took, and no
   new system from a list past its date
   ([ADR-0487](./adr/0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md);
-  `packaging/linux-system/README.md` holds the list's form).
+  `packaging/linux-system/README.md` holds the list's form). The source
+  of every package is published beside it and kept while a system that
+  holds it can be had
+  ([ADR-0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)).
 - **Not built:** "This desktop" is an environment a bot can be made
   with, beside the OS sandbox, which stays the default. It is no
   workspace kind: the engine stays in the host sandbox, and the bot
@@ -1734,6 +1740,8 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)
+  — accepted: the sources of garam's Linux are published beside it
 - [ADR-0487](./adr/0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md)
   — accepted, the app not built: the one signed list of garam's Linux,
   numbered and expiring

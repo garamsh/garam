@@ -123,6 +123,7 @@ func chatCard(c platformsdk.ChatCard) cardask.Card {
 			State: card.State(c.State), AskedAt: c.AskedAt,
 		},
 		Bot: c.Bot, Task: c.Turn,
+		ContentFrom: contentFrom(c.ContentFrom),
 	}
 	for _, one := range c.Choices {
 		out.Choices = append(out.Choices, card.Choice{Const: one.Const, Title: one.Title, Note: text(one.Note)})

@@ -93,13 +93,16 @@ except OSError as e:
 ')
 test "$refusal" = EACCES || fail "the account that runs the bots and port 477: $refusal"
 
-# What the PC tells reaches the daemon's unit and a runner's.
+# What the PC tells reaches the daemon's unit and a runner's, and what it
+# tells of its disk the daemon's alone.
 for unit in garam-bot-daemon.service garam-bot-runner@test.service; do
 	told=$(as_garam systemctl --user show -p Environment --value "$unit")
-	for variable in GARAM_PC_ADDRESSES=/run/garam-pc/pc-addresses GARAM_PC_MEMORY=/run/garam-pc/pc-memory GARAM_PC_DISK=/run/garam-pc/pc-disk; do
+	for variable in GARAM_PC_ADDRESSES=/run/garam-pc/pc-addresses GARAM_PC_MEMORY=/run/garam-pc/pc-memory; do
 		case " $told " in *" $variable "*) ;; *) fail "$unit lacks $variable" ;; esac
 	done
 done
+told=$(as_garam systemctl --user show -p Environment --value garam-bot-daemon.service)
+case " $told " in *" GARAM_PC_DISK=/run/garam-pc/pc-disk "*) ;; *) fail "the daemon lacks GARAM_PC_DISK" ;; esac
 # The user manager lets a unit of its own end in the time that unit has, and is not ended before it.
 manager=$(systemctl show -p TimeoutStopUSec --value user@1000.service)
 for unit in garam-bot-daemon.service garam-bot-runner@test.service; do

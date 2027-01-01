@@ -27,6 +27,11 @@ images:
   # harness with none is answered unsupported (ADR 0099 decision 8). For example
   # {claude-code: <repository>:<tag>@sha256:<digest>}.
   agents: {}
+  # adam holds Adam's programs (garamsh/adam), and bodyAdapter is garam/bot/body-adapter: the images of the
+  # body that a bot whose harness is adam runs on. Both set, bots on Adam are on, and
+  # workspaces.agentSandbox.bodies says where; neither set, the chart renders nothing for them.
+  adam: ""
+  bodyAdapter: ""
 
 # apiServer is the address range and port the programs reach the Kubernetes API at, for their
 # NetworkPolicies' egress. Where the API server lies is the distribution's, and no portable selector
@@ -281,6 +286,19 @@ workspaces:
     # toolProxyURL of yours, that URL is reached the same way, and must be an https URL of a lower-case
     # DNS name.
     egressProxyURL: ""
+    # bodies are where bots whose harness is adam run (bot ADR 0153): a Pod beside the bot's Sandbox, with
+    # the model's key in it. Set only with images.adam and images.bodyAdapter, which turn it on. It needs
+    # the right to make a cluster-wide ValidatingAdmissionPolicy, garam, toolProxy,
+    # this place with its nodeAPI, connector.tokenBroker.senders, and an egress gateway that gives each
+    # container a socket of its own. The README says how to turn it on and change a key.
+    bodies:
+      # namespace holds the bodies, their volumes and the model keys' Secrets, and nothing else of yours.
+      # The chart renders it, PodSecurity restricted, closed to all traffic, and keeps it on uninstall.
+      namespace: ""
+      # routes are the model routes: for each {modelProvider, secret, host}, the ModelProvider's name, the
+      # Secret you create in namespace whose item key is the model's API key, and the API's <host>:<port>.
+      # A changed key is a Secret of another name.
+      routes: []
     # toolProxyNodes is where the connection to the chart's tool proxy comes from: the egress gateway
     # connects from the Sandbox's node, so the proxy's NetworkPolicy admits the nodes on the proxy's port.
     # cidr is the nodes' range, which defaults to nodeAPI.cidr; cilium true admits Cilium's host and

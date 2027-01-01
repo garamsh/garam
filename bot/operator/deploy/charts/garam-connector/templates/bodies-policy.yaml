@@ -1,0 +1,4 @@
+{{- if include "garam-connector.bodiesOn" . -}}
+{{- $text := include "garam-connector.bodiesPolicy" . -}}
+{{- replace "$(HASH)" (sha256sum $text) $text -}}
+{{- end }}

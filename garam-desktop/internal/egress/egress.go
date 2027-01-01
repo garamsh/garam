@@ -193,6 +193,15 @@ func (g *Gateway) Ready(ctx context.Context) (bool, error) {
 // a worker, has the list of model keys of the bot it is of, and a link to
 // that bot's LLM socket for its own.
 func (g *Gateway) Set(ctx context.Context, copies []secret.Copy, sides map[string][]string) (secret.LeftOut, error) {
+	return g.setAll(ctx, copies, sides, true)
+}
+
+// SetUnlisted implements secret.Gateway.
+func (g *Gateway) SetUnlisted(ctx context.Context, copies []secret.Copy, sides map[string][]string) (secret.LeftOut, error) {
+	return g.setAll(ctx, copies, sides, false)
+}
+
+func (g *Gateway) setAll(ctx context.Context, copies []secret.Copy, sides map[string][]string, listed bool) (secret.LeftOut, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	// They are kept before anything can fail, so that no SetApps puts a
@@ -205,6 +214,9 @@ func (g *Gateway) Set(ctx context.Context, copies []secret.Copy, sides map[strin
 	left, err := g.setTable(ctx, g.apps)
 	if err != nil {
 		return nil, err
+	}
+	if !listed {
+		return left, nil
 	}
 	g.listed = true
 	return left, g.mark(ctx)
@@ -293,7 +305,7 @@ func (g *Gateway) empty(ctx context.Context) error {
 // with nothing in them. The gateway forgets the CA of a workspace its
 // table does not have, and would make another, which no process of the
 // bot's that runs by then trusts. A file that is not read costs its bot
-// that alone.
+// that alone. One whose LLM socket is a link to its bot's names none.
 func (g *Gateway) bare() []egressapi.Workspace {
 	workspaces := []egressapi.Workspace{}
 	seen := map[string]bool{}
@@ -311,10 +323,24 @@ func (g *Gateway) bare() []egressapi.Workspace {
 					slog.Warn("a bot's CA is not kept", "error", err)
 				}
 			}
-			workspaces = append(workspaces, g.workspace(id))
+			workspace := g.workspace(id)
+			if g.linked(id) {
+				// The gateway refuses a table that has it make a socket where
+				// the link is.
+				workspace.LLMSocket = ""
+			}
+			workspaces = append(workspaces, workspace)
 		}
 	}
 	return workspaces
+}
+
+// linked says whether the LLM socket of the workspace id is a link that
+// linkLLM made. The copy of a Linux's files has the link as a file, and
+// no socket.
+func (g *Gateway) linked(id string) bool {
+	info, err := os.Lstat(filepath.Join(egresssocket.Sockets(g.dir), id+llmSuffix))
+	return err == nil && (g.linux != "" || info.Mode()&fs.ModeSymlink != 0)
 }
 
 func copyFile(from, to string) error {

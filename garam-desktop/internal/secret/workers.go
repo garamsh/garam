@@ -1,6 +1,7 @@
 package secret
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -12,19 +13,47 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// Sides answers the workers that have a turn in hand. It is called while
-// a step of the secrets is held, so it calls nothing of Service.
+// Sides answers the workers there are (ADR-0505 decisions 15 to 17).
+//
+// What answers them holds to this:
+//
+//   - Every worker that is not exported is answered, waiting, asking or
+//     at work: one left out loses its bot's model link, and would run on
+//     the owner's login. InHand is set for a turn in hand alone, and a
+//     worker that waits or asks has none.
+//   - The stop of the bot, the stop switch, a change of isolation, the
+//     removal of its chat or of the bot, an export and the end of the six
+//     hours are unknown here: each clears InHand itself.
+//   - Workers reads what is stored and asks no daemon, and is right
+//     before the first SyncGateway.
+//   - It is called while a step of the secrets is held, so it calls
+//     nothing of Service, and no lock it takes and no database
+//     transaction is held over a call of Service.
+//   - A side's name is one on this PC, is never used again, and is no
+//     bot's and no errand's.
+//   - The Secrets of a worker with a mark of outside words, or one an
+//     automation started, are empty (decisions 8 and 17). Nothing here
+//     checks it.
+//   - A side's tool calls do not go to Send or to list_secrets, which
+//     judge outside the gateway.
 type Sides interface {
-	InHand(ctx context.Context) ([]SideUse, error)
+	Workers(ctx context.Context) ([]SideUse, error)
 }
 
-// SideUse is a worker with a turn in hand: Side is its name, Bot that of
-// the bot it works for, and Secrets the identifiers of those picked for
-// it.
+// SideUse is a worker: Side is its name, Bot that of the bot it works
+// for, InHand whether a turn of it is in hand, and Secrets the
+// identifiers of those picked for it.
 type SideUse struct {
 	Side, Bot string
+	InHand    bool
 	Secrets   []string
 }
+
+// errOddWorker is a worker answered by Sides that none is lent to.
+var errOddWorker = errorx.New(errorx.KindInternal, "a worker has no name of its own")
+
+// errStayed is a copy that was to go and may be in the gateway still.
+var errStayed = errors.New("a copy that was to go may be in the gateway")
 
 // Picked is a secret picked for a worker, as the worker's record keeps
 // it: its identifier and name, and nothing of its value.
@@ -114,23 +143,54 @@ func (s *service) whyNotPicked(ctx context.Context, bot, name string, all []Secr
 // lendable answers, by a bot's use of a secret, the workers it lends the
 // secret to now: those with a turn in hand that picked it, where its
 // switch for the bot is on. Whether the bot holds the secret and is
-// allowed it now is the caller's to tell. It answers the workers with a
-// turn in hand too. s.step is held.
-func (s *service) lendable(ctx context.Context) (map[use][]string, []SideUse, error) {
+// allowed it now is the caller's to tell. It keeps in s.known the bot of
+// every worker, whose model they reach. A worker whose name is not its
+// own is lent nothing and is told of in the error, beside what the others
+// are lent. Where the workers cannot be told it answers nil and why, and
+// s.known stays as it was. s.step is held.
+func (s *service) lendable(ctx context.Context) (map[use][]string, error) {
 	if s.sides == nil {
-		return nil, nil, nil
+		return nil, nil
 	}
-	sides, err := s.sides.InHand(ctx)
+	sides, err := s.sides.Workers(ctx)
 	if err != nil {
-		return nil, nil, fmt.Errorf("the workers with a turn in hand: %w", err)
+		return nil, fmt.Errorf("the workers: %w", err)
 	}
-	sides = slices.SortedFunc(slices.Values(sides), func(a, b SideUse) int { return strings.Compare(a.Side, b.Side) })
-	lent := map[use][]string{}
+	taken, err := s.botNames(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("the workers' names: %w", err)
+	}
+	sides = slices.SortedFunc(slices.Values(sides), func(a, b SideUse) int {
+		return cmp.Or(strings.Compare(a.Side, b.Side), strings.Compare(a.Bot, b.Bot))
+	})
+	named := map[string]int{}
 	for _, side := range sides {
+		taken[side.Bot] = true
+		named[side.Side]++
+	}
+	lent, known := map[use][]string{}, map[string]string{}
+	var odd []error
+	for _, side := range sides {
+		if side.Side == "" || side.Bot == "" || taken[side.Side] {
+			odd = append(odd, fmt.Errorf("%w: %q of %q", errOddWorker, side.Side, side.Bot))
+			continue
+		}
+		// One answered twice keeps a model link, so that it does not run
+		// on the owner's login.
+		if _, ok := known[side.Side]; !ok {
+			known[side.Side] = side.Bot
+		}
+		if named[side.Side] > 1 {
+			odd = append(odd, fmt.Errorf("%w: %q is answered twice", errOddWorker, side.Side))
+			continue
+		}
+		if !side.InHand {
+			continue
+		}
 		for _, id := range slices.Compact(slices.Sorted(slices.Values(side.Secrets))) {
 			off, err := s.repository.KeptFromWorkers(ctx, id)
 			if err != nil {
-				return nil, nil, err
+				return nil, err
 			}
 			if !slices.Contains(off, side.Bot) {
 				u := use{bot: side.Bot, secret: id}
@@ -138,12 +198,40 @@ func (s *service) lendable(ctx context.Context) (map[use][]string, []SideUse, er
 			}
 		}
 	}
-	return lent, sides, nil
+	s.known = known
+	return lent, errors.Join(odd...)
 }
 
-// sidesByBot are the errands' bots and the workers of sides, by the bot
-// each works for.
-func (s *service) sidesByBot(ctx context.Context, sides []SideUse) (map[string][]string, error) {
+// botNames are the names that are no worker's: the bots given a secret,
+// and the errands' bots and theirs.
+func (s *service) botNames(ctx context.Context) (map[string]bool, error) {
+	uses, err := s.usesOf(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	names := map[string]bool{}
+	for _, u := range uses {
+		names[u.bot] = true
+	}
+	if s.errands == nil {
+		return names, nil
+	}
+	errands, err := s.errands(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for bot, sides := range errands {
+		names[bot] = true
+		for _, side := range sides {
+			names[side] = true
+		}
+	}
+	return names, nil
+}
+
+// sidesByBot are the errands' bots and the known workers, by the bot each
+// works for.
+func (s *service) sidesByBot(ctx context.Context) (map[string][]string, error) {
 	all := map[string][]string{}
 	if s.errands != nil {
 		errands, err := s.errands(ctx)
@@ -152,27 +240,39 @@ func (s *service) sidesByBot(ctx context.Context, sides []SideUse) (map[string][
 		}
 		maps.Copy(all, errands)
 	}
-	for _, side := range sides {
-		all[side.Bot] = append(slices.Clip(all[side.Bot]), side.Side)
+	for _, side := range slices.Sorted(maps.Keys(s.known)) {
+		bot := s.known[side]
+		all[bot] = append(slices.Clip(all[bot]), side)
 	}
 	return all, nil
 }
 
 // dropLent takes the copies of the secret id the workers of bot were
-// given out of the gateway at once. s.step is held.
+// given out of the gateway at once. The first that fails ends it: each
+// waits for the gateway, and the others' steps wait for this one.
+// s.step is held.
 func (s *service) dropLent(ctx context.Context, id, bot string) error {
-	var failed []error
+	return s.dropGiven(ctx, func(u use) bool { return u.secret == id && s.leads[u.bot] == bot })
+}
+
+// dropAllLent takes every worker's copy out of the gateway, where the
+// workers cannot be checked. It reads no database and outlives ctx.
+// s.step is held.
+func (s *service) dropAllLent(ctx context.Context) error {
+	return s.dropGiven(context.WithoutCancel(ctx), func(u use) bool { return s.leads[u.bot] != "" })
+}
+
+func (s *service) dropGiven(ctx context.Context, goes func(use) bool) error {
 	for u := range s.given {
-		if u.secret != id || s.leads[u.bot] != bot {
+		if !goes(u) {
 			continue
 		}
 		if _, err := s.gateway.Drop(ctx, u.secret, u.bot); err != nil {
-			failed = append(failed, gatewayFailed(err))
-			continue
+			return gatewayFailed(err)
 		}
 		delete(s.given, u)
 	}
-	return errors.Join(failed...)
+	return nil
 }
 
 // GrantedToWorkers implements Service.
@@ -244,8 +344,20 @@ func (s *service) SetForWorkers(ctx context.Context, id, bot string, on bool) er
 		dropErr = s.dropLent(ctx, id, bot)
 	}
 	_, err = s.sync(ctx)
-	if !on && dropErr == nil && errors.Is(err, ErrKeyringLocked) {
+	if err == nil {
 		return nil
+	}
+	// A locked keyring holds nothing back that a switch turned off takes.
+	if !on && dropErr == nil && errors.Is(err, ErrKeyringLocked) && !errors.Is(err, errStayed) {
+		if s.asked {
+			return nil
+		}
+		// Before the first check the sync left what an app before this
+		// one gave.
+		return gatewayFailed(s.gateway.Leave(ctx, nil, nil))
+	}
+	if dropErr != nil {
+		return errors.Join(dropErr, err)
 	}
 	return err
 }

@@ -166,7 +166,7 @@ func (s *service) TakeBack(ctx context.Context, id, bot string) error {
 	// nor is a locked keyring where this app gave the gateway no copy yet:
 	// Drop then had it forget all that it held.
 	_, err := s.sync(ctx)
-	if dropErr == nil && errors.Is(err, ErrKeyringLocked) {
+	if dropErr == nil && errors.Is(err, ErrKeyringLocked) && !errors.Is(err, errStayed) {
 		return nil
 	}
 	return err

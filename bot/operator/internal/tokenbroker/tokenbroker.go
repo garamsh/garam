@@ -35,7 +35,8 @@ const (
 	serviceName = "sluice.token.v1.TokenBroker"
 	// DefaultAudience is the audience the gateway's projected ServiceAccount token names for the broker.
 	DefaultAudience = "garam-token-broker"
-	// maxMessage bounds a request: a connection, a Sandbox and a principal of at most 1024 bytes.
+	// maxMessage bounds a request: a connection, a Sandbox with a principal of at most 1024 bytes or a container,
+	// and a proof key.
 	maxMessage = 16 << 10
 )
 
@@ -48,10 +49,10 @@ type Workspace struct {
 	BotUID       string
 }
 
-// Caller is whom a bearer token authenticates: the user, and the uid of the Pod the token is bound to, empty
-// for a token of none.
+// Caller is whom a bearer token authenticates: the user, and the uid and the node of the Pod the token is bound
+// to, empty for a token of none.
 type Caller struct {
-	User, Pod string
+	User, Pod, Node string
 }
 
 // Reviewer reviews a bearer token for an audience by a TokenReview, answering the caller it
@@ -173,12 +174,15 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // IssueToken admits the gateway, names the Bot whose workspace asks, and answers garam's token or its
 // refusal by the gRPC code CTOK-6 names. A Sandbox this release did not make for a Bot it applied is
-// refused without asking (CTOK-2).
+// refused without asking (CTOK-2). A container's request is answered of Bodies alone.
 func (b *Broker) IssueToken(ctx context.Context, req *tokenv1.IssueTokenRequest) (*tokenv1.IssueTokenResponse, error) {
 	caller, err := b.admit(ctx)
 	if err != nil {
 		b.cfg.Log.Warn("a token request is refused: the caller is not admitted", "error", err)
 		return nil, errNotAdmitted
+	}
+	if req.GetWorkspace().GetContainer() != nil {
+		return b.containerToken(ctx, req, caller)
 	}
 	sandbox := req.GetWorkspace().GetSandbox()
 	if sandbox == nil {

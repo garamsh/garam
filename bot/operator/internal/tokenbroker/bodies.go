@@ -9,6 +9,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
+	"k8s.io/apimachinery/pkg/util/validation"
 )
 
 // Box is a container of a bot's body as the gateway names it (mica ADR 0261 item 11). PodUID and Container
@@ -16,6 +17,8 @@ import (
 type Box struct {
 	PodUID, Container string
 	Namespace, Pod    string
+	// Node is the node of the gateway that asks, empty where its token names none.
+	Node string
 }
 
 // Bodies answers what the boxes of the bots' bodies may have a token for (bot ADR 0153).
@@ -45,13 +48,49 @@ var (
 	ErrNoRun = errors.New("the bot is at no run")
 )
 
-// issueToBox answers the token box may have by the name connection, which the gateway then holds at. Its
-// caller has admitted the gateway.
-//
-// sluice's IssueTokenRequest names no container yet, so IssueToken has no box to hand it (mica ADR 0261 §What
-// sluice lacks).
+// containerToken is IssueToken for a container: the gateway's table names one in a Sandbox's place, whole and with
+// no principal (sluice ADR 0035), so a request that says otherwise is refused. gateway is the caller.
+func (b *Broker) containerToken(ctx context.Context, req *tokenv1.IssueTokenRequest, gateway Caller) (*tokenv1.IssueTokenResponse, error) {
+	named := req.GetWorkspace().GetContainer()
+	box := Box{
+		PodUID: named.GetPodUid(), Container: named.GetName(), Namespace: named.GetNamespace(), Pod: named.GetPod(),
+		Node: gateway.Node,
+	}
+	wrong := ""
+	switch {
+	case req.GetWorkspace().GetSandbox() != nil:
+		wrong = "the request names both a Sandbox and a container"
+	case box.PodUID == "" || box.Container == "" || box.Namespace == "" || box.Pod == "":
+		wrong = "the request does not name the whole container"
+	case req.GetPrincipal() != "":
+		wrong = "the request names a principal for a container"
+	case req.GetWorkspace().GetId() == "":
+		// The gateway is told by it to drop the token as the run ends.
+		wrong = "the request names no workspace"
+	}
+	if wrong != "" {
+		b.cfg.Log.Info("a container's token request is refused", "connection", req.GetConnection(),
+			"namespace", loggedName(box.Namespace), "pod", loggedName(box.Pod),
+			"code", codes.InvalidArgument.String(), "error", wrong)
+		return nil, status.Error(codes.InvalidArgument, wrong)
+	}
+
+	return b.issueToBox(ctx, box, req.GetConnection(), place{gateway: gateway.Pod, workspace: req.GetWorkspace().GetId()})
+}
+
+// loggedName is name as the log says it: a name of an object of Kubernetes, and no other text of a request.
+func loggedName(name string) string {
+	if name != "" && len(validation.IsDNS1123Subdomain(name)) > 0 {
+		return "(no name)"
+	}
+
+	return name
+}
+
+// issueToBox answers the token box may have by the name connection, which the gateway then holds at.
 func (b *Broker) issueToBox(ctx context.Context, box Box, connection string, at place) (*tokenv1.IssueTokenResponse, error) {
-	log := b.cfg.Log.With("connection", connection, "namespace", box.Namespace, "pod", box.Pod, "container", box.Container)
+	log := b.cfg.Log.With("connection", connection, "namespace", loggedName(box.Namespace),
+		"pod", loggedName(box.Pod), "container", loggedName(box.Container))
 	refuse := func(err error) error {
 		refused := boxStatus(err)
 		log.Info("a container's token request is refused", "code", status.Code(refused).String(), "error", err)

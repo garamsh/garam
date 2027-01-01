@@ -179,6 +179,9 @@ func (s *Service) pod(ctx context.Context, asks tokenbroker.Box) (*corev1.Pod, e
 		return nil, fmt.Errorf("read the box's Pod: %w", err)
 	case string(pod.UID) != asks.PodUID:
 		return nil, fmt.Errorf("%w: its Pod was made again", tokenbroker.ErrNotGranted)
+	case asks.Node == "" || pod.Spec.NodeName != asks.Node:
+		// A gateway asks for the containers of its own node alone.
+		return nil, fmt.Errorf("%w: its Pod is not known to be on the gateway's node", tokenbroker.ErrNotGranted)
 	case pod.DeletionTimestamp != nil:
 		return nil, fmt.Errorf("%w: its Pod ends", tokenbroker.ErrNotGranted)
 	}

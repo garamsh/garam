@@ -27,6 +27,8 @@ type Declared struct {
 	// left as it is (garam ADR 0442 decision 14).
 	NotFromGaram bool
 	Harness      string
+	// Model is the model the Bot declares in its harness's words, and empty where it declares none (MODEL-1).
+	Model string
 	// EngineWord is whether the word that its engine may change, or what that waits for, stands on it (bot ADR
 	// 0153 decisions 14 and 20).
 	EngineWord bool

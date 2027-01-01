@@ -11,6 +11,7 @@ import (
 	"time"
 
 	hosting "github.com/garamsh/garam/bot/api/hosting/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/keypins"
 )
@@ -199,6 +200,9 @@ type Service interface {
 	// Tool answers the tool name as WS-1 answers it now to the Bot of uid at the place provider, and false
 	// where it does not. Its error says that it cannot be told now.
 	Tool(ctx context.Context, bot Bot, uid, provider, name string) (PlaceTool, bool, error)
+	// Endpoints answers the tools WS-1 answers the Bot of uid at the place provider, each with its address at the
+	// tool proxy, and none for a Bot that is not that one. Its error says that they cannot be told now.
+	Endpoints(ctx context.Context, bot Bot, uid, provider string) ([]access.Tool, error)
 }
 
 type service struct {

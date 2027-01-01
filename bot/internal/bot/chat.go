@@ -29,7 +29,14 @@ type Chat struct {
 	Conversation string
 	// Continued is whether the bot answered a turn of the conversation before this one.
 	Continued bool
+	// Kind is what garam says started the turn, empty for a person's own, and Outside whether the run began
+	// with the mark of words from outside.
+	Kind    string
+	Outside bool
 }
+
+// personal is whether the turn is a person's own words.
+func (c Chat) personal() bool { return (c.Kind == "" || c.Kind == "chat") && !c.Outside }
 
 func (c Chat) input() []agent.Input {
 	return []agent.Input{{From: c.Sender, Text: c.Quoted.before(c.Sender) + c.Body}}
@@ -238,6 +245,8 @@ type chatDelivery struct {
 		Traceparent string  `json:"traceparent"`
 		ContextID   string  `json:"contextId"`
 		Continued   bool    `json:"continued"`
+		Kind        string  `json:"kind"`
+		Outside     bool    `json:"outside"`
 		// Run is the run garam made for the turn, absent from a garam before it made one.
 		Run string `json:"run"`
 		// Suggest is set where the person writing is to be shown what they might say next.
@@ -300,7 +309,9 @@ func (c *ChatSource) poll(ctx context.Context) (Message, bool, error) {
 		c.mu.Lock()
 		c.held[id] = heldTurn{cursor: d.Cursor, turn: d.Turn.ID}
 		c.mu.Unlock()
-		turn := Chat{Sender: d.Turn.Sender, Body: d.Turn.Body, Quoted: d.Turn.Quoted}
+		turn := Chat{
+			Sender: d.Turn.Sender, Body: d.Turn.Body, Quoted: d.Turn.Quoted, Kind: d.Turn.Kind, Outside: d.Turn.Outside,
+		}
 		// A name the adapter would refuse is none, so the person is answered all the same.
 		if agent.CheckConversation(d.Turn.ContextID) == nil {
 			turn.Conversation, turn.Continued = d.Turn.ContextID, d.Turn.Continued
@@ -396,6 +407,9 @@ func (c *ChatSource) suggested(m Message, text string) bool {
 	}
 	return ok
 }
+
+// NoticeNotAPersons answers a turn that a body is not given, since it is not a person's own words.
+const NoticeNotAPersons = "I did not take this turn: on this engine I take only what a person writes to me in the chat."
 
 // NoticeRenewed is the line before the answer of a turn whose conversation could not be continued.
 const NoticeRenewed = "This is a new conversation: the earlier one could not be continued, so I do not remember what was said in it."

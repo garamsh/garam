@@ -3417,8 +3417,9 @@ ADRs:
   kind, whom and a link, and a preview is read by the reader's own
   right; the old task operations end with the move; the web keeps no
   screen for tasks or the Inbox; supersedes 0377, and 0379, 0380, 0383,
-  0398, 0432 and 0450 in part; superseded in part by 0486, 0496 and
-  0497; amended by 0481 and 0482, qualified by 0490; accepted, not built
+  0398, 0432 and 0450 in part; superseded in part by 0486, 0496,
+  0497 and 0499; amended by 0481 and 0482, qualified by 0490;
+  accepted, not built
 - [0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
   — of its screens for work the web keeps the console alone, with
   sign-in, one account screen and the pages for anyone; an
@@ -3561,7 +3562,7 @@ ADRs:
 - [0496](./adr/0496-the-inbox-has-three-groups-and-a-persons-turn-lists-their-unfinished-tasks-beside-its-rows.md)
   — the Inbox has the person's turn, news and done, and their turn lists
   their unfinished tasks beside its rows, each once; supersedes 0475 in
-  part; accepted, built on the desktop
+  part; superseded in part by 0499; accepted, built on the desktop
 - [0497](./adr/0497-an-organization-whose-tasks-are-not-moved-answers-as-one-being-moved-does.md)
   — an organization whose tasks are not moved yet answers 503
   `cowork.tasks_moving` as one being moved does, and the app says so and
@@ -3571,3 +3572,7 @@ ADRs:
   organization by one operation, which to a bot is its mail; only the
   sender and the recipient read it; a conversation is one line of the
   Inbox; supersedes 0321 in part; accepted, not built
+- [0499](./adr/0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)
+  — the Inbox's number, counted by the server, is how many lines the
+  person's turn lists, their unfinished tasks among them; supersedes
+  0475 and 0496 in part; accepted, not built

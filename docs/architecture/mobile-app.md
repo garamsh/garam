@@ -471,8 +471,9 @@ again. It links to no PC, and says so on Home and Chat.
   where the phone has nothing to open. News is counted only where
   every page was read. The header leads to every task.
 - **The number of the person's turn is garam's count** of the lines
-  that are theirs (`yours`), with what waits on the PCs and
-  the seat lines the phone adds. A task is not added to it a second
+  that are theirs (`yours`,
+  [ADR-0499](./adr/0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)),
+  with what waits on the PCs and the seat lines the phone adds. A task is not added to it a second
   time; only where garam's list was not read are the person's tasks
   counted on the phone. The header and the Home button ask one
   function (`lib/inbox/inbox_sections.dart`).

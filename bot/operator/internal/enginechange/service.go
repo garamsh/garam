@@ -233,6 +233,14 @@ func (s *Service) Loose(ctx context.Context, call Call) error {
 	return s.keep(ctx, call.Workspace, held, next)
 }
 
+// Engine is the engine the bot of the workspace runs on, as its last process had it, empty where nothing is
+// kept of it.
+func (s *Service) Engine(ctx context.Context, workspace string) (string, error) {
+	held, err := s.read(ctx, workspace)
+
+	return held.Engine, err
+}
+
 // Settle does for the workspace of a bot what no call of its process waits for.
 func (s *Service) Settle(ctx context.Context, pass Pass) error {
 	done, err := s.take(ctx, pass.Workspace)

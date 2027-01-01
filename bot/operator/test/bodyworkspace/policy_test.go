@@ -595,6 +595,38 @@ func TestNoBodyIsMadeWhereThePolicyIsNotFound(t *testing.T) {
 	}
 }
 
+// TestNoBodyIsMadeAnewOnceThePolicyIsGone takes the policy away while a body runs: the one that runs is
+// left, and none is made in its place.
+func TestNoBodyIsMadeAnewOnceThePolicyIsGone(t *testing.T) {
+	t.Parallel()
+	p := newPlace(t)
+	p.body(t)
+	pods := p.admin.CoreV1().Pods(p.bodies)
+	made, err := pods.Get(t.Context(), string(workspace), metav1.GetOptions{})
+	require.NoError(t, err)
+	require.NoError(t, p.admin.AdmissionregistrationV1().ValidatingAdmissionPolicies().Delete(t.Context(), p.policy,
+		metav1.DeleteOptions{}))
+	p.awaitProbe(t, "the policy is gone", func(err error) bool { return err == nil })
+	spec := v1alpha1.Spec{Image: adamImage,
+		Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 256 << 20, DiskBytes: 1 << 30}}
+
+	_, _, err = p.Create(t.Context(), workspace, spec)
+	require.NoError(t, err)
+	left, err := pods.Get(t.Context(), string(workspace), metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, made.UID, left.UID)
+
+	// Its Pod gone, as when a node loses it.
+	require.NoError(t, pods.Delete(t.Context(), string(workspace), metav1.DeleteOptions{GracePeriodSeconds: new(int64)}))
+	ws, _, err := p.Create(t.Context(), workspace, spec)
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.PhaseUnknown, ws.Status.Phase)
+	assert.Contains(t, ws.Status.Reason, "the bodies' admission policy was not found")
+	after, err := pods.List(t.Context(), metav1.ListOptions{})
+	require.NoError(t, err)
+	assert.Empty(t, after.Items)
+}
+
 // TestThePolicyIsFoundUnderAFullQuota shows that the quota, which is looked at after the policy, hides
 // nothing: the body's own Pod is what it refuses.
 func TestThePolicyIsFoundUnderAFullQuota(t *testing.T) {

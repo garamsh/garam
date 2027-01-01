@@ -14,6 +14,7 @@ import { macKeys } from "@garam/design/lib/keys";
 
 import { App } from "./App";
 import { CloseGuard } from "./computer/CloseGuard";
+import { EarlierModeAnnounce } from "./computer/EarlierMode";
 import { LanguageProvider, nameComputer } from "./i18n";
 import { LINUX, PlatformContext } from "./lib/platform";
 import { core } from "./core/place";
@@ -56,6 +57,7 @@ createRoot(document.getElementById("root")!).render(
           <App core={core} />
         </VersionChange>
         <CloseGuard core={core} />
+        <EarlierModeAnnounce core={core} />
         <TitleHints />
       </LanguageProvider>
     </PlatformContext.Provider>

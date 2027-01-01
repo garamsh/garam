@@ -107,7 +107,9 @@ func (daemon) Steps(context.Context, string, string, int64) (message.StepChanges
 
 func (daemon) Stop(context.Context, string, string) error { return message.ErrGone }
 
-func (daemon) Forget(context.Context, string, []string) (string, error) { return "", message.ErrGone }
+func (daemon) Forget(context.Context, string, []string) (message.Kept, error) {
+	return message.Kept{}, message.ErrGone
+}
 
 // client is a connector's server that notes what it is asked, and
 // refuses the tokens in refused.
@@ -116,6 +118,8 @@ type client struct {
 	tokens  []connectors.Token
 	calls   []connectors.Call
 	refused map[connectors.Token]bool
+	// ran has a refused call be one whose tool may have run.
+	ran bool
 }
 
 func (c *client) Tools(_ context.Context, server string, token connectors.Token) ([]connectors.Tool, error) {
@@ -124,7 +128,7 @@ func (c *client) Tools(_ context.Context, server string, token connectors.Token)
 	if c.refused[token] {
 		return nil, connectors.ErrSignInAgain
 	}
-	return []connectors.Tool{{Name: "search", Schema: json.RawMessage(`{"type":"object"}`)}}, nil
+	return []connectors.Tool{{Name: "search", Schema: json.RawMessage(`{"type":"object"}`), ReadOnly: true}}, nil
 }
 
 func (c *client) Call(
@@ -134,7 +138,10 @@ func (c *client) Call(
 	c.tokens = append(c.tokens, token)
 	c.calls = append(c.calls, call)
 	if c.refused[token] {
-		return connectors.Answer{}, connectors.ErrSignInAgain
+		if c.ran {
+			return connectors.Answer{}, connectors.ErrSignInAgain
+		}
+		return connectors.Answer{}, errors.Join(connectors.ErrNotSent, connectors.ErrSignInAgain)
 	}
 	return connectors.Answer{Text: "found"}, nil
 }
@@ -148,7 +155,7 @@ type hub struct {
 	authorizer  *authorizer
 }
 
-func open(t *testing.T, path string, k *keyring) hub {
+func open(t *testing.T, path string, k *keyring, options ...permission.Option) hub {
 	t.Helper()
 	db, err := store.Open(t.Context(), path)
 	require.NoError(t, err)
@@ -156,7 +163,7 @@ func open(t *testing.T, path string, k *keyring) hub {
 	participants := participant.NewService(participantsqlite.New(db), bots{})
 	require.NoError(t, participants.EnsureOwner(t.Context(), "Ada"))
 	permissions := permission.NewService(
-		permissionsqlite.New(db), participants, messagesqlite.New(db), time.Now)
+		permissionsqlite.New(db), participants, messagesqlite.New(db), time.Now, options...)
 	messages := message.NewService(messagesqlite.New(db), participants, permissions, daemon{}, time.Now)
 	c := &client{refused: map[connectors.Token]bool{}}
 	a := newAuthorizer()
@@ -197,8 +204,9 @@ func TestAdd_IsListedRemovedAndSurvivesARestart(t *testing.T) {
 
 	assert.Equal(t, connectors.Connector{
 		ID: "github", Name: "GitHub", ServerURL: "https://api.githubcopilot.com/mcp/",
-		KeyringRef: "connector/github", Bots: []string{},
+		KeyringRef: "connector/github", Bots: []string{}, Connected: github.Connected,
 	}, github)
+	assert.NotEmpty(t, github.Connected)
 	assert.Equal(t, "github-2", plain.ID)
 	assert.Empty(t, plain.KeyringRef)
 	assert.Equal(t, map[string]string{"connector/github": token}, h.keyring.tokens)
@@ -345,6 +353,76 @@ func TestGive_AllowsTheToolCallUntilTakenBack(t *testing.T) {
 	require.NoError(t, h.connectors.TakeBack(t.Context(), added.ID, "ann"))
 	assert.Equal(t, permission.AnswerNeedsGrant, check())
 	require.ErrorIs(t, h.connectors.Give(t.Context(), "nothing", "ann"), connectors.ErrNotFound)
+}
+
+// working is every bot working for an organization once it is set.
+type working struct{ for_ *bool }
+
+func (w working) Standing(context.Context, string) (permission.Standing, string, error) {
+	if *w.for_ {
+		return permission.StandingActive, "org:acme", nil
+	}
+	return permission.StandingNone, "", nil
+}
+
+func TestList_NamesTheBotsAnOrganizationBlocks(t *testing.T) {
+	registered := false
+	_, path := seeded(t)
+	h := open(t, path, &keyring{tokens: map[string]string{}},
+		permission.WithRegistrations(working{for_: &registered}))
+	added, err := h.connectors.Add(t.Context(), connectors.NewConnector{Name: "Files", ServerURL: "https://example.com"})
+	require.NoError(t, err)
+	require.NoError(t, h.connectors.Give(t.Context(), added.ID, "ann"))
+	blocked := func() []string {
+		listed, err := h.connectors.List(t.Context())
+		require.NoError(t, err)
+		return listed[0].Blocked
+	}
+	assert.Empty(t, blocked())
+
+	registered = true
+
+	assert.Equal(t, []string{"ann"}, blocked())
+}
+
+func TestSetAsks_ANewGrantDoesNotAskAndTakingItBackDropsTheValue(t *testing.T) {
+	h, _ := seeded(t)
+	added, err := h.connectors.Add(t.Context(), connectors.NewConnector{Name: "Files", ServerURL: "https://example.com"})
+	require.NoError(t, err)
+	require.ErrorIs(t, h.connectors.SetAsks(t.Context(), added.ID, "ann", true), permission.ErrNotGiven)
+	require.NoError(t, h.connectors.Give(t.Context(), added.ID, "ann"))
+	asks := func() bool {
+		asks, err := h.connectors.Asks(t.Context(), added.ID, "ann")
+		require.NoError(t, err)
+		return asks
+	}
+	assert.False(t, asks())
+
+	require.NoError(t, h.connectors.SetAsks(t.Context(), added.ID, "ann", true))
+	require.NoError(t, h.connectors.Give(t.Context(), added.ID, "ann"))
+	assert.True(t, asks(), "giving it again keeps the value")
+	listed, err := h.connectors.List(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []string{"ann"}, listed[0].Asking)
+
+	require.NoError(t, h.connectors.TakeBack(t.Context(), added.ID, "ann"))
+	require.NoError(t, h.connectors.Give(t.Context(), added.ID, "ann"))
+	assert.False(t, asks())
+}
+
+func TestTools_BelievesReadOnlyOfAServiceOfGaramsListAlone(t *testing.T) {
+	h, _ := seeded(t)
+	added, err := h.connectors.Add(t.Context(), connectors.NewConnector{Name: "Files", ServerURL: "https://example.com"})
+	require.NoError(t, err)
+	signedIn := signIn(t, h, connectors.Tokens{Access: "access"})
+
+	byHand, err := h.connectors.Tools(t.Context(), added.ID)
+	require.NoError(t, err)
+	listed, err := h.connectors.Tools(t.Context(), signedIn.Connector.ID)
+	require.NoError(t, err)
+
+	assert.False(t, byHand[0].ReadOnly)
+	assert.True(t, listed[0].ReadOnly)
 }
 
 func TestRemove_DeletesTheKeyringEntryAndEveryGrant(t *testing.T) {

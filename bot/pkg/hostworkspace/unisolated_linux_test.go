@@ -2,7 +2,10 @@ package hostworkspace
 
 import (
 	"maps"
+	"net"
+	"net/netip"
 	"os"
+	"os/user"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
@@ -67,6 +70,12 @@ func TestUnisolated_TheOneBotsWorkspaceRunsOnTheHostAndNoOtherDoes(t *testing.T)
 	assert.NotEqual(t, int32(0), code, "the Bot beside it stays in its sandbox")
 	assert.True(t, runOf(p, "open").made.Unsandboxed)
 	assert.False(t, runOf(p, "other").made.Unsandboxed)
+
+	// A run with no sandbox enforces no egress rule, so it takes none.
+	spec := unisolatedSpec(openBot)
+	spec.Egress = []v1alpha1.EgressRule{{Prefix: netip.MustParsePrefix("192.0.2.0/24"), Protocol: v1alpha1.ProtocolTCP}}
+	_, _, err := p.Create(t.Context(), "rules", spec)
+	assert.ErrorIs(t, err, v1alpha1.ErrUnsupported)
 }
 
 // The run with no sandbox is named the person's HOME and the services of their session, over what its spec
@@ -119,18 +128,49 @@ func TestUnisolated_TheSessionIsReadAtEachStartAndANameThePersonHasNotIsUnset(t 
 	assert.Equal(t, "/of/the/spec", spec.Env["SSH_AUTH_SOCK"], "the spec itself is as it was")
 }
 
-func TestUnisolated_DeveloperModeIsGivenNeitherThePersonsHomeNorSession(t *testing.T) {
+// A workspace in a sandbox sees neither the person's login file of garam's clients nor their session
+// bus, though it names each by its path. The run with no sandbox beside it reaches both, which shows that
+// the paths are there to be reached.
+func TestSandbox_FindsNoLoginFileAndNoBusOfThePersonByName(t *testing.T) {
 	requireSandbox(t)
 	cfg := testConfig(t)
-	cfg.Unsandboxed = true
-	cfg.PersonHome = t.TempDir()
-	cfg.PersonSession = func() map[string]string { return map[string]string{"SSH_AUTH_SOCK": "/run/the-agent"} }
+	opening(&cfg)
+	person := filepath.Dir(hostFile(t))
+	login := filepath.Join(person, ".config", "garam", "credentials")
+	require.NoError(t, os.MkdirAll(filepath.Dir(login), 0o700))
+	require.NoError(t, os.WriteFile(login, []byte("a login"), 0o600))
+	bus := filepath.Join(person, "bus")
+	listener, err := net.Listen("unix", bus)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = listener.Close() })
+	t.Setenv("HOME", person)
+	t.Setenv("XDG_RUNTIME_DIR", person)
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path="+bus)
+	cfg.PersonHome = person
 	p := newTestProvider(t, cfg)
+	running(t, p, "open", unisolatedSpec(openBot))
+	running(t, p, "isolated", v1alpha1.Spec{Labels: map[string]string{LabelBotUID: "another"}})
 
-	env := p.sandbox("w", v1alpha1.Spec{}, p.layout("w", true), p.release()).environment()
+	code, out := run(t, p, "open", "cat", login)
+	require.Equal(t, int32(0), code, out)
+	code, out = run(t, p, "open", guestHelperPath, "unix-connect", bus)
+	require.Equal(t, int32(0), code, out)
 
-	assert.NotContains(t, env, "GARAM_BOT_PERSON_HOME")
-	assert.NotContains(t, env, "SSH_AUTH_SOCK")
+	// The account's own names too, which the test reads nothing of.
+	account, err := user.Current()
+	require.NoError(t, err)
+	for _, path := range []string{
+		login, bus,
+		filepath.Join(account.HomeDir, ".config", "garam", "credentials"),
+		filepath.Join("/run/user", account.Uid, "bus"),
+	} {
+		code, _ = run(t, p, "isolated", "test", "-e", path)
+		assert.NotEqual(t, int32(0), code, "the workspace sees %s", path)
+	}
+	code, _ = run(t, p, "isolated", "cat", login)
+	assert.NotEqual(t, int32(0), code)
+	code, _ = run(t, p, "isolated", guestHelperPath, "unix-connect", bus)
+	assert.NotEqual(t, int32(0), code)
 }
 
 func TestUnisolated_AWorkspaceNotMadeSoStaysInItsSandbox(t *testing.T) {

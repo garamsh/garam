@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
@@ -154,16 +155,26 @@ func (b BotComments) Resolve(
 	return nil
 }
 
-// noticesListed is how many rows the bot's inbox asks for.
-const noticesListed = 50
+// noticesListed is how many notices the bot's inbox answers, and
+// noticesPages how many pages of rows it reads for them.
+const (
+	noticesListed = 50
+	noticesPages  = 3
+)
 
-// rowMail is the kind of a mail's row, which list_inbox lists as mail.
+// rowMail is the kind of a mail's row. list_inbox lists as mail those of
+// it that are no email, which no list of mail holds.
 const rowMail = "mail"
 
 // Notices implements bottool.Comments. Reading them starts nothing: the
 // platform answers them and sends none.
 func (b BotComments) Notices(ctx context.Context, bot string, unread bool) ([]bottool.Notice, bool, error) {
-	api, a, err := b.as(ctx, bot, actionTaskRead)
+	// A page's words are answered to a token that may read pages too. A
+	// bot that may not still has the rows of its tasks.
+	api, a, err := b.as(ctx, bot, actionTaskRead, actionDocumentRead)
+	if err != nil {
+		api, a, err = b.as(ctx, bot, actionTaskRead)
+	}
 	if err != nil {
 		return nil, false, err
 	}
@@ -172,21 +183,55 @@ func (b BotComments) Notices(ctx context.Context, bot string, unread bool) ([]bo
 	if unread {
 		params.Unread = &unread
 	}
-	resp, err := api.ListBotInboxWithResponse(ctx, a.Organization, a.Slug, params)
-	if err != nil {
-		return nil, false, errorx.Wrap(err, "list the bot's inbox", errorx.KindUnavailable)
-	}
-	if resp.JSON200 == nil {
-		return nil, false, taskRefusal(resp.HTTPResponse, resp.Body)
-	}
 	var out []bottool.Notice
-	for _, r := range resp.JSON200.Rows {
-		if r.Kind != rowMail {
-			out = append(out, noticeOfRow(r))
+	more := false
+	for range noticesPages {
+		resp, err := api.ListBotInboxWithResponse(ctx, a.Organization, a.Slug, params)
+		if err != nil {
+			return nil, false, errorx.Wrap(err, "list the bot's inbox", errorx.KindUnavailable)
+		}
+		if resp.JSON200 == nil {
+			return nil, false, taskRefusal(resp.HTTPResponse, resp.Body)
+		}
+		for _, r := range resp.JSON200.Rows {
+			if r.Kind != rowMail || r.Of.Type == "email" {
+				out = append(out, noticeOfRow(r))
+			}
+		}
+		more = more || resp.JSON200.More != nil && len(*resp.JSON200.More) > 0
+		params.PageToken = resp.JSON200.NextPageToken
+		if params.PageToken == nil || len(out) >= noticesListed {
+			break
 		}
 	}
-	more := resp.JSON200.NextPageToken != nil || resp.JSON200.More != nil && len(*resp.JSON200.More) > 0
+	more = more || params.PageToken != nil
+	if len(out) > noticesListed {
+		return turnsFirst(out, noticesListed), true, nil
+	}
 	return out, more, nil
+}
+
+// turnsFirst is at most n of all in their order, those that wait for the
+// bot kept before the others.
+func turnsFirst(all []bottool.Notice, n int) []bottool.Notice {
+	turns := 0
+	for _, one := range all {
+		if one.Turn {
+			turns++
+		}
+	}
+	others := max(n-turns, 0)
+	out := make([]bottool.Notice, 0, n)
+	for _, one := range all {
+		switch {
+		case len(out) == n:
+		case one.Turn:
+			out = append(out, one)
+		case others > 0:
+			out, others = append(out, one), others-1
+		}
+	}
+	return out
 }
 
 // noticeOfRow is a row of garam's Inbox as a bot reads it. Its title
@@ -198,6 +243,11 @@ func noticeOfRow(r platformsdk.InboxRow) bottool.Notice {
 	}
 	if r.From != nil {
 		out.By = document.CommentPerson{ID: r.From.Id, Name: r.From.Name, Bot: r.From.Bot}
+		out.Standing = tasktool.Standing(r.From.Standing)
+	}
+	// A row that names no writer says nothing of one.
+	if out.Standing == "" {
+		out.Standing = tasktool.StandingUnknown
 	}
 	// grn:<org>/iam/task/<id> and grn:<org>/iam/document/<page>, each
 	// perhaps with the place in it.

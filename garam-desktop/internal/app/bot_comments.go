@@ -227,10 +227,14 @@ func (b *BotComments) Notices(ctx context.Context, bot string, unread bool) ([]b
 	if err != nil {
 		return nil, false, err
 	}
-	moved := b.rows != nil && b.rows.moved()
+	tasks, err := b.movedTasks(ctx)
+	if err != nil {
+		return nil, false, err
+	}
 	for _, n := range pages {
-		// A notice of a task's page is left out: the task's rows tell it.
-		if moved && n.Comment == "" {
+		// What the page of a moved task tells is left out: the task's
+		// rows tell it.
+		if slices.Contains(tasks, n.Page) {
 			continue
 		}
 		all = append(all, bottool.Notice{
@@ -243,9 +247,48 @@ func (b *BotComments) Notices(ctx context.Context, bot string, unread bool) ([]b
 		all = slices.DeleteFunc(all, func(n bottool.Notice) bool { return n.Read })
 	}
 	if len(all) > maxNotices {
-		return all[:maxNotices], true, nil
+		return turnsFirst(all, maxNotices), true, nil
 	}
 	return all, false, nil
+}
+
+// turnsFirst is at most n of all in their order, those that wait for the
+// bot kept before the others.
+func turnsFirst(all []bottool.Notice, n int) []bottool.Notice {
+	turns := 0
+	for _, one := range all {
+		if one.Turn {
+			turns++
+		}
+	}
+	others := max(n-turns, 0)
+	out := make([]bottool.Notice, 0, n)
+	for _, one := range all {
+		switch {
+		case len(out) == n:
+		case one.Turn:
+			out = append(out, one)
+		case others > 0:
+			out, others = append(out, one), others-1
+		}
+	}
+	return out
+}
+
+// movedTasks are the IDs of the personal tasks, which the pages that
+// were tasks kept, none before the move.
+func (b *BotComments) movedTasks(ctx context.Context) ([]string, error) {
+	if b.rows == nil || !b.rows.moved() {
+		return nil, nil
+	}
+	all, unopened, err := b.rows.tasks.Store.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range all {
+		unopened = append(unopened, t.ID)
+	}
+	return unopened, nil
 }
 
 // taskNotices are the rows of the personal tasks for bot, as far back as
@@ -269,7 +312,7 @@ func (b *BotComments) taskNotices(ctx context.Context, bot string) ([]bottool.No
 		_, id, _ := strings.Cut(r.Link, ":")
 		one := bottool.Notice{
 			ID: r.ID, Kind: r.Kind, What: r.Of.Move, Link: r.Link, Task: id, Title: r.Title, Line: r.Line,
-			Turn: r.Turn == inbox.TurnYours, At: r.At, Read: marks[inbox.BotMarkID(bot, r.ID)].Read,
+			LineBy: r.LineBy, Turn: r.Turn == inbox.TurnYours, At: r.At, Read: marks[inbox.BotMarkID(bot, r.ID)].Read,
 		}
 		if r.Of.Type == "comment" {
 			one.What = r.Of.Type

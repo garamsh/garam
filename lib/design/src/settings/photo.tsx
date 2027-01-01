@@ -26,8 +26,9 @@ import { type Picture, PhotoCrop } from "./photo-crop";
 export type ProfilePhotoPort = {
   // Where the person's picture is read from; absent while they have none.
   url?: string;
-  // Takes the square the person framed.
-  save: (square: Blob) => Promise<void>;
+  // Takes the square the person framed; absent where the app takes no new
+  // picture, and one that is there can still be taken away.
+  save?: (square: Blob) => Promise<void>;
   remove: () => Promise<void>;
 };
 
@@ -120,7 +121,10 @@ export function ProfilePhoto({
       {personInitials(name)}
     </span>
   );
-  if (!photo) return <span className="shrink-0">{mark}</span>;
+  if (!photo || (!url && !photo.save)) {
+    return <span className="shrink-0">{mark}</span>;
+  }
+  const save = photo.save;
 
   const button = (props: ComponentProps<"button">) => (
     <button
@@ -134,7 +138,11 @@ export function ProfilePhoto({
         aria-hidden
         className="absolute -right-0.5 -bottom-0.5 grid size-8 place-items-center rounded-full border border-input bg-popover text-foreground"
       >
-        <CameraIcon className="size-4" />
+        {save ? (
+          <CameraIcon className="size-4" />
+        ) : (
+          <Trash2Icon className="size-4" />
+        )}
       </span>
     </button>
   );
@@ -154,17 +162,19 @@ export function ProfilePhoto({
               className="gap-1 rounded-t-2xl p-3"
             >
               <SheetTitle className="sr-only">{t("prefs.photo")}</SheetTitle>
-              <Button
-                variant="ghost"
-                className="h-13 justify-start gap-3.5 px-4 text-base"
-                onClick={() => {
-                  setSheet(false);
-                  pick();
-                }}
-              >
-                <ImageIcon />
-                {t("prefs.photoChange")}
-              </Button>
+              {save && (
+                <Button
+                  variant="ghost"
+                  className="h-13 justify-start gap-3.5 px-4 text-base"
+                  onClick={() => {
+                    setSheet(false);
+                    pick();
+                  }}
+                >
+                  <ImageIcon />
+                  {t("prefs.photoChange")}
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 className="h-13 justify-start gap-3.5 px-4 text-base text-danger"
@@ -180,10 +190,12 @@ export function ProfilePhoto({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>{button({})}</DropdownMenuTrigger>
           <DropdownMenuContent className="w-46">
-            <DropdownMenuItem className="h-9 gap-3 px-3" onSelect={pick}>
-              <ImageIcon />
-              {t("prefs.photoChange")}
-            </DropdownMenuItem>
+            {save && (
+              <DropdownMenuItem className="h-9 gap-3 px-3" onSelect={pick}>
+                <ImageIcon />
+                {t("prefs.photoChange")}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               variant="destructive"
               className="h-9 gap-3 px-3"
@@ -195,19 +207,21 @@ export function ProfilePhoto({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      <input
-        ref={input}
-        type="file"
-        accept={TYPES.join(",")}
-        className="hidden"
-        data-testid="photo-file"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          // The same file can be chosen again.
-          event.target.value = "";
-          if (file) void chosen(file);
-        }}
-      />
+      {save && (
+        <input
+          ref={input}
+          type="file"
+          accept={TYPES.join(",")}
+          className="hidden"
+          data-testid="photo-file"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            // The same file can be chosen again.
+            event.target.value = "";
+            if (file) void chosen(file);
+          }}
+        />
+      )}
       {failed &&
         notice &&
         createPortal(
@@ -239,13 +253,13 @@ export function ProfilePhoto({
           </div>,
           notice,
         )}
-      {picture && (
+      {picture && save && (
         <PhotoCrop
           // Another picture is framed afresh.
           key={picture.url}
           picture={picture}
           save={async (square) => {
-            await photo.save(square);
+            await save(square);
             setRemoved(undefined);
           }}
           pickAnother={pick}

@@ -116,9 +116,9 @@ func (b *Bots) Take(ctx context.Context, bot, id string) error {
 // Forget implements message.Bots. The daemon ends a task of them that
 // runs. A bot it does not hold is message.ErrGone: what its workspaces
 // recorded cannot be removed through it.
-func (b *Bots) Forget(ctx context.Context, bot string, ids []string) (string, error) {
+func (b *Bots) Forget(ctx context.Context, bot string, ids []string) (message.Kept, error) {
 	kept, err := b.client.ForgetMessages(ctx, bot, ids)
-	return kept, translate(err)
+	return message.Kept{By: kept.KeptBy, Missing: kept.Missing, Retries: kept.Retries}, translate(err)
 }
 
 // Steps implements message.Bots. A daemon that has no steps answers

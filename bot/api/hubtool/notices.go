@@ -113,9 +113,13 @@ func noticesOf(ctx context.Context, notices Notices, unread bool) inboxNotices {
 			Comment: n.Comment, Thread: n.Thread, Unshared: n.Unshared, Turn: n.Turn,
 			By: whoOf(n.By), At: n.At, Read: n.Read,
 		})
-		m.add("title", n.ID, m.anyone(), n.Title)
+		by := m.anyone()
+		if !m.personal && n.By.Standing != tasktool.StandingInOrg {
+			by.Standing = n.By.Standing
+		}
+		m.add("title", n.ID, by, n.Title)
 		if n.Line != "" {
-			m.add("line", n.ID, m.anyone(), n.Line)
+			m.add("line", n.ID, by, n.Line)
 		}
 		m.name(n.By)
 	}

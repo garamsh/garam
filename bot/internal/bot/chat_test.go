@@ -36,6 +36,8 @@ type turn struct {
 	quoted  *bot.Quoted
 	// traceparent is the trace garam stored it under, none where empty.
 	traceparent string
+	// run is the run garam made for the turn.
+	run string
 }
 
 // chatFake is the bot's chat at garam: the turns not yet handed out, the one handed out and not
@@ -156,6 +158,9 @@ func (g *garam) chatPoll(w http.ResponseWriter, r *http.Request) {
 	}
 	if g.chat.out.traceparent != "" {
 		handed["traceparent"] = g.chat.out.traceparent
+	}
+	if run := g.chat.out.run; run != "" {
+		handed["run"] = run
 	}
 	delivery := map[string]any{"cursor": g.chat.cursor, "attempt": 1, "turn": handed}
 	g.mu.Unlock()
@@ -521,4 +526,46 @@ func (g *garam) delayChat(delay time.Duration) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.chat.delay = delay
+}
+
+// The token's own wait grows to a minute while the connector is away. A wait of the poll's beside it would
+// add another.
+func TestDriver_PollsAsSoonAsATokenIsObtained(t *testing.T) {
+	g := startGaram(t)
+	out := &logs{}
+	source := chatBot(t, g, out)
+	g.identity.hold("")
+	g.chatPost(turn{id: "turn-1", sender: person, body: "ping"})
+	p := startAdapter(t)
+	// No wait for a message ends by itself.
+	polls := func(ctx context.Context, d time.Duration) error {
+		if d >= time.Second {
+			<-ctx.Done()
+		}
+		return ctx.Err()
+	}
+	driver, err := bot.NewDriver(bot.DriverConfig{
+		Bot: driverBot(agentfake.Harness), Place: p, Messages: source, Sleep: polls, Logger: slog.New(slog.NewTextHandler(out, nil)),
+	})
+	require.NoError(t, err)
+	runUntilCleanup(t, driver)
+	require.Eventually(t, func() bool { return driver.Status().Reason == bot.ReasonSourceUnavailable }, 10*time.Second, time.Millisecond,
+		"a bot with no token does not say that it reads no messages")
+
+	g.identity.hold(botToken)
+
+	require.Eventually(t, func() bool { return driver.Status().Completed == 1 }, 10*time.Second, time.Millisecond)
+}
+
+// garam may refuse every token the connector gives, and each refusal has one obtained at once.
+func TestDriver_WaitsAsBeforeWhereGaramRefusesTheTokenObtained(t *testing.T) {
+	g := startGaram(t)
+	out := &logs{}
+	source := chatBot(t, g, out)
+	g.identity.hold("refused")
+	waits := &sleeps{}
+	runDriverOn(t, startAdapter(t), driverBot(agentfake.Harness), source, waits, out)
+	require.Eventually(t, func() bool { g.identity.hold("refused"); return len(backoffs(waits)) >= 4 }, 10*time.Second, time.Millisecond)
+
+	assert.Equal(t, []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second}, backoffs(waits)[:4])
 }

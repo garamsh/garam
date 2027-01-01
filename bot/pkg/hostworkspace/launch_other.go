@@ -116,3 +116,8 @@ func (p *Provider) Records(context.Context, string, string) ([]Record, int, erro
 func (p *Provider) CopyRecords(context.Context, v1alpha1.Name, string, string, []string) (files, unread int, err error) {
 	return 0, 0, supported()
 }
+
+// Take refuses: the host sandbox runs on Linux alone.
+func (p *Provider) Take(context.Context, v1alpha1.Provider, v1alpha1.Name, v1alpha1.Name) (bool, error) {
+	return false, fmt.Errorf("%w: the host sandbox runs on Linux alone", v1alpha1.ErrUnsupported)
+}

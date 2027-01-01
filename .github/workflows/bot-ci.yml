@@ -234,6 +234,11 @@ jobs:
       - uses: ./.github/actions/restore-cache
         with:
           name: go-bot
+      # The removal of opencode's sessions (pkg/hostworkspace, ADR 0113) runs
+      # opencode in the host sandbox, which needs user namespaces and
+      # bubblewrap; the engines' target fails rather than skips without them.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends bubblewrap sqlite3
       - run: make -k test-acp-engines test-privileged-container
 
   operator-checks:

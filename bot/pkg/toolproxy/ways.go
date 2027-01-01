@@ -7,6 +7,9 @@ import (
 	"time"
 )
 
+// ErrOtherRun is a way that is open asked for as another run's.
+var ErrOtherRun = errors.New("the way is open for another run")
+
 // ErrTooManyWays is a bot that has as many ways open as it may.
 var ErrTooManyWays = errors.New("the bot has too many ways open")
 
@@ -24,12 +27,14 @@ type ways struct {
 // does not take the tokens of before.
 type way struct {
 	opening string
+	// run is the controller's name of the run the way is of, empty where it gave none.
+	run string
 	// until is when its last token expires.
 	until time.Time
 }
 
-// extend opens bot's way name, or keeps it open, until until, and answers its opening.
-func (w *ways) extend(bot, name string, now, until time.Time) (string, error) {
+// extend opens bot's way name of run, or keeps it open, until until, and answers its opening.
+func (w *ways) extend(bot, name, run string, now, until time.Time) (string, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.prune(now)
@@ -38,7 +43,10 @@ func (w *ways) extend(bot, name string, now, until time.Time) (string, error) {
 		if len(w.open[bot]) >= maxWays {
 			return "", ErrTooManyWays
 		}
-		held.opening = rand.Text()
+		held.opening, held.run = rand.Text(), run
+	}
+	if held.run != run {
+		return "", ErrOtherRun
 	}
 	if until.After(held.until) {
 		held.until = until
@@ -54,17 +62,34 @@ func (w *ways) extend(bot, name string, now, until time.Time) (string, error) {
 	return held.opening, nil
 }
 
-// has is whether opening is of a way of bot that is open.
-func (w *ways) has(bot, opening string) bool {
+// has is whether opening is of a way of bot that is open, and the run the way is of.
+func (w *ways) has(bot, opening string) (run string, open bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for _, held := range w.open[bot] {
 		if held.opening == opening {
-			return true
+			return held.run, true
 		}
 	}
 
-	return false
+	return "", false
+}
+
+// runOf is the one run bot's open ways are of, no run's name where they name none, and false where they
+// are of several, or some of one and some of none.
+func (w *ways) runOf(bot string, now time.Time) (string, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.prune(now)
+	run, first := "", true
+	for _, held := range w.open[bot] {
+		if !first && run != held.run {
+			return "", false
+		}
+		run, first = held.run, false
+	}
+
+	return run, true
 }
 
 // end ends bot's way name.

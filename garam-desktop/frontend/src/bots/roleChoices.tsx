@@ -3,6 +3,8 @@ import type { RoleDraft } from "@garam/design/roles/draft";
 import type { Choice, Choices, RoleFormWords } from "@garam/design/roles/form";
 import { useCallback } from "react";
 
+import { Kind } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/skill/models";
+import { State } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/skill/catalog/models";
 import type { HubCore } from "../core/hub";
 import type { LibraryCalls } from "../core/skillLibrary";
 import { useLanguage, useT } from "../i18n";
@@ -14,8 +16,11 @@ import {
 } from "../components/useConnect";
 import type { Part } from "./madeParts";
 
-// What this app offers a new bot: the owner's connectors and their own
-// skills, and the names their bots hold. It selects nothing itself.
+const publicKey = (id: string) => `public:${id}`;
+
+// What this app offers a new bot: the owner's connectors, their own
+// skills, the public skills the role suggests, and the names their bots
+// hold. It selects nothing itself.
 export function useRoleChoices({
   core,
   draft,
@@ -32,13 +37,15 @@ export function useRoleChoices({
   const participants = usePolled(core.participants).data;
   const { library } = core;
   const readSkills = useCallback(
-    async () => (library ? await library.skills() : []),
+    async () => (library ? await library.skills() : undefined),
     [library],
   );
-  // One given to every bot is the new one's already.
-  const skills = (usePolled(readSkills).data ?? []).filter(
-    (one) => !one.allBots,
+  const readPublic = useCallback(
+    async () => (library ? await library.public() : undefined),
+    [library],
   );
+  const kept = usePolled(readSkills).data;
+  const list = usePolled(readPublic).data;
   const github = useConnect({
     core,
     provider: "github",
@@ -103,16 +110,60 @@ export function useRoleChoices({
     toggle: (id, on) =>
       change({ ...draft, connectors: select(draft.connectors, id, on) }),
   };
+  // A skill of the public list is selected under its id there, so that
+  // it stays selected once it is one of the person's own.
+  const skills = new Map<
+    string,
+    { name: string; line: string; give: (bot: string) => Promise<unknown> }
+  >();
+  // A list read too long ago adds nothing, so it offers nothing.
+  for (const item of list?.state === State.Current ? (list.items ?? []) : [])
+    skills.set(publicKey(item.id), {
+      name: item.name[spoken],
+      line: item.summary[spoken],
+      give: (bot) =>
+        library!.addPublic(
+          { id: item.id, seen: item.seen },
+          { allBots: false, bots: [bot] },
+        ),
+    });
+  const own: string[] = [];
+  const everyBots = new Set<string>();
+  for (const one of kept ?? []) {
+    const listed =
+      one.kind === Kind.KindPublic ? publicKey(one.source.id) : undefined;
+    const key = listed && !own.includes(listed) ? listed : one.id;
+    own.push(key);
+    // One given to every bot is the new one's already.
+    if (one.allBots) everyBots.add(key);
+    skills.set(key, {
+      name: one.name,
+      line: one.summary,
+      give: (bot) => library!.switch(one.id, bot, true),
+    });
+  }
+  // Until the person's own are read, one they keep could be added twice.
+  const roleSkills = kept
+    ? (roleOf(draft.role)?.skills ?? [])
+        .map(publicKey)
+        .filter((key) => skills.has(key))
+    : [];
+  const picked = [...skills.keys()].filter(
+    (key) => draft.skills.includes(key) && !everyBots.has(key),
+  );
+  const shown = [...new Set([...roleSkills, ...picked])].filter(
+    (key) => !everyBots.has(key),
+  );
   const taught: Choices = {
-    rows: skills
-      .filter((one) => draft.skills.includes(one.id))
-      .map((one) => ({
-        id: one.id,
-        name: one.name,
-        line: one.summary,
-        checked: true,
-      })),
-    more: skills.filter((one) => !draft.skills.includes(one.id)),
+    rows: shown.map((key) => ({
+      id: key,
+      name: skills.get(key)!.name,
+      line: skills.get(key)!.line,
+      checked: draft.skills.includes(key),
+    })),
+    more: own
+      .filter((key) => !everyBots.has(key) && !shown.includes(key))
+      .map((key) => ({ id: key, name: skills.get(key)!.name })),
     toggle: (id, on) =>
       change({ ...draft, skills: select(draft.skills, id, on) }),
   };
@@ -176,12 +227,10 @@ export function useRoleChoices({
           name: one.name,
           give: () => core.giveConnector(one.id, bot),
         })),
-      ...skills
-        .filter((one) => draft.skills.includes(one.id))
-        .map((one) => ({
-          name: one.name,
-          give: () => library!.switch(one.id, bot, true),
-        })),
+      ...picked.map((key) => ({
+        name: skills.get(key)!.name,
+        give: () => skills.get(key)!.give(bot),
+      })),
     ],
   };
 }

@@ -104,9 +104,10 @@ func TestFinishSignInAs_DoesWhatASignInDoes(t *testing.T) {
 	for person, does := range map[string]bool{issuertest.Subject: true, "grn:user/eve": false} {
 		decisions := &forgetting{}
 		gate := app.NewNotifyGate(func(context.Context) (account.Notifications, error) { return account.Notifications{}, nil }, nil)
-		in, out := 0, 0
+		in, out, another := 0, 0, 0
 		service := app.NewAccountServiceWith(signingIn(t), gate, app.NewSpeech(nil, ""), decisions, app.AccountHooks{
 			SignedIn: func(context.Context) { in++ }, SignedOut: func() { out++ },
+			Another: func() { another++ },
 		})
 
 		err := app.FinishSignInAs(t.Context(), service, person)
@@ -118,6 +119,9 @@ func TestFinishSignInAs_DoesWhatASignInDoes(t *testing.T) {
 		}
 		require.NoError(t, err)
 		assert.Equal(t, []int{1, 1, 1}, []int{in, out, len(decisions.forgot)})
+		// The page is not told of another: a PC that is joining asks for
+		// this sign-in, and the screen it is on would close and end it.
+		assert.Zero(t, another)
 	}
 }
 
@@ -125,19 +129,22 @@ func TestFinishSignInAs_DoesWhatASignInDoes(t *testing.T) {
 // at no sign-in.
 func TestAccountHooks_LeftRunsOnlyWhereThePersonLeaves(t *testing.T) {
 	gate := app.NewNotifyGate(func(context.Context) (account.Notifications, error) { return account.Notifications{}, nil }, nil)
-	left, unbound := 0, 0
+	left, unbound, another := 0, 0, 0
 	service := app.NewAccountServiceWith(signingIn(t), gate, app.NewSpeech(nil, ""), &forgetting{}, app.AccountHooks{
-		Left:   func(context.Context) error { left++; return nil },
-		Unbind: func(context.Context) error { unbound++; return nil },
+		Another: func() { another++ },
+		Left:    func(context.Context) error { left++; return nil },
+		Unbind:  func(context.Context) error { unbound++; return nil },
 	})
 	require.NoError(t, service.FinishSignIn(t.Context()))
 	require.Zero(t, left+unbound, "a sign-in leaves them kept")
+	require.Equal(t, 1, another, "a sign-in may be another's")
 
 	out, err := service.SignOut(t.Context())
 
 	require.NoError(t, err)
 	assert.True(t, out.Revoked)
 	assert.Equal(t, []int{1, 1}, []int{left, unbound})
+	assert.Equal(t, 2, another)
 }
 
 // lockable is a keyring the screen can lock.

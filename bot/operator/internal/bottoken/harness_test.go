@@ -246,7 +246,7 @@ func (s *trust) published() [][]byte {
 
 // exchange is one delegation exchange the stand-in mint was asked for.
 type exchange struct {
-	bot      string
+	bot, run string
 	jkt      string
 	audience string
 	scope    []string
@@ -265,10 +265,10 @@ type mint struct {
 
 func newMint() *mint { return &mint{bound: map[string]string{}} }
 
-func (m *mint) Exchange(_ context.Context, bot string, jwk any, jkt, audience string,
+func (m *mint) Exchange(_ context.Context, bot, run string, jwk any, jkt, audience string,
 	scope []string) (machinetoken.Delegated, error) {
 	m.mu.Lock()
-	m.exchanges = append(m.exchanges, exchange{bot: bot, jkt: jkt, audience: audience, scope: scope})
+	m.exchanges = append(m.exchanges, exchange{bot: bot, run: run, jkt: jkt, audience: audience, scope: scope})
 	failure, delay := m.fail, m.delay
 	m.mu.Unlock()
 	time.Sleep(delay)

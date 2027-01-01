@@ -12,6 +12,7 @@ export const farEn = {
   "far.filesOne": "1 file, on {name}",
   "far.kept": "Something here is read on {name} only",
   "far.answerThere": "Answer this on {name}",
+  "far.allowThere": "Allow this on {name}",
   "far.answered": "Answered",
   "far.failed": "Could not do that: {reason}",
   "far.offTitle": "{name} is off",

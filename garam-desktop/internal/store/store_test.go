@@ -152,10 +152,12 @@ var mayBeRead = map[string]string{
 		"reads none of",
 	"0108_bot_askers.sql": "its trigger refuses no delete, and drops rows of tables that version reads none of",
 	"0109_remote_no_browser.sql": "it drops tables and columns of remote use, which no released version " +
-		"reads or writes: only a build with the garam_remote tag does, and none is released",
+		"reads or writes: no version released by then had remote use",
 	"0110_pressed_requests.sql": "its trigger refuses no delete, and drops rows of a table that version reads none of",
 	"0111_wait_isolation.sql":   "it sets a column that version neither reads nor writes",
 	"0112_turn_isolation.sql":   "it sets a column that version neither reads nor writes",
+	"0114_connector_asks.sql": "no screen of the release that adds it sets the value, so no card of a call is made " +
+		"for that version to read; the release that adds the screen raises oldestReader to this form (ADR-0395)",
 }
 
 // unnoticedNot are the statements that do more than add a table, an
@@ -346,13 +348,13 @@ func TestOpen_KeepsTheGrantsAndRequestsKeptBeforeSecrets(t *testing.T) {
 	require.NoError(t, db.QueryRow("SELECT count(*) FROM grant_requests WHERE state = 'open'").Scan(&requests))
 	assert.Equal(t, 2, grants)
 	assert.Equal(t, 1, requests)
-	_, err = db.Exec(`INSERT INTO grants VALUES ('mira', 'secret.use', 'api-key')`)
+	_, err = db.Exec(`INSERT INTO grants (principal, action, resource) VALUES ('mira', 'secret.use', 'api-key')`)
 	require.NoError(t, err)
 	_, err = db.Exec(`INSERT INTO grant_requests VALUES ('r2', 'mira', 'secret.use', 'api-key', 'open', 2)`)
 	require.NoError(t, err)
 	_, err = db.Exec(`INSERT INTO grant_requests VALUES ('r3', 'mira', 'tool.call', 'linear', 'open', 3)`)
 	require.Error(t, err, "one open request for a principal, an action and a resource")
-	_, err = db.Exec(`INSERT INTO grants VALUES ('mira', 'page.read', 'x')`)
+	_, err = db.Exec(`INSERT INTO grants (principal, action, resource) VALUES ('mira', 'page.read', 'x')`)
 	require.Error(t, err, "an action that is none of the five")
 }
 

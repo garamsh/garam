@@ -29,7 +29,6 @@ import {
 import { RegistrationState } from "../core/registeredBots";
 import {
   AdmitOutcome,
-  DeveloperOutcome,
   type Bot,
   type Core,
   Fault,
@@ -134,10 +133,6 @@ function fake(first: Bot, { tooOld = false, pending = false } = {}) {
     })),
     admit: vi.fn(async () => ({ outcome: AdmitOutcome.Admitted, detail: "" })),
     setBotsMemory: async () => {},
-    setDeveloperMode: async () => ({
-      outcome: DeveloperOutcome.DeveloperChanged,
-      detail: "",
-    }),
     onOpenBot: () => () => {},
     onWalk: () => () => {},
     onAccessNotice: () => () => {},
@@ -213,7 +208,7 @@ function deleted(
     trashUnavailable: false,
     left: DeleteStep.$zero,
     mounted: false,
-    kept: { keptBy: "", botRemoved: false },
+    kept: { keptBy: "", missing: "", retries: false, botRemoved: false },
     ...changes,
   };
 }
@@ -848,7 +843,9 @@ test("keeps the chat of a deleted bot where unticked", async () => {
 test("says where the engine keeps a record of the chat deleted with the bot", async () => {
   const core = fake(busy);
   core.deleteBot.mockResolvedValueOnce(
-    deleted({ kept: { keptBy: "codex", botRemoved: false } }),
+    deleted({
+      kept: { keptBy: "codex", missing: "", retries: false, botRemoved: false },
+    }),
   );
   await openBot(core);
   await choose("Delete…");
@@ -863,7 +860,7 @@ test("says what is left where a delete fails part way, and what stayed once done
     deleted({
       deleted: false,
       left: DeleteStep.StepBot,
-      kept: { keptBy: "codex", botRemoved: false },
+      kept: { keptBy: "codex", missing: "", retries: false, botRemoved: false },
     }),
   );
   await openBot(core);

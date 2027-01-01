@@ -1,0 +1,14 @@
+version: 1
+name:
+  ko: "게시글 쓰기"
+  en: "Write a post"
+summary:
+  ko: "한 주제로 짧은 글 세 가지를 씁니다"
+  en: "Writes three short versions on one topic"
+categories: [docs]
+author: garam
+repository: https://github.com/garamsh/garam
+path: skills/roles/marketing-post
+commit: 052e1a8968e2bfb1515ced6af45b1d9c569ff281
+license: MIT
+left: 0

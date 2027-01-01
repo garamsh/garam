@@ -127,6 +127,13 @@ type Settings struct {
 var (
 	// ErrAction is an action that is none of the six.
 	ErrAction = errorx.NewWithCode(errorx.KindInvalidArgument, "permission.action", "no such action", nil)
+	// ErrNoValue is asking first set for a bot that cannot be told to:
+	// one that runs without isolation, or whose isolation is not known
+	// (ADR-0483).
+	ErrNoValue = errorx.NewWithCode(errorx.KindFailedPrecondition, "permission.no_value",
+		"a bot that runs without isolation asks for nothing", nil)
+	// ErrNotGiven is asking first set for a grant that is not kept.
+	ErrNotGiven = errorx.NewWithCode(errorx.KindNotFound, "permission.not_given", "no such grant", nil)
 	// ErrLimit is a limit below zero.
 	ErrLimit = errorx.NewWithCode(errorx.KindInvalidArgument, "permission.limit", "a limit is below zero", nil)
 )

@@ -18,7 +18,6 @@ export type Word =
   | "team.mail.action"
   | "team.task.action"
   | "team.task.given"
-  | "team.task.unready"
   | "team.mail.title"
   | "team.mail.body"
   | "team.mail.failed"

@@ -165,6 +165,7 @@ export type {
     MixedOrganizations,
     NewerSkill,
     Offer,
+    OldLogins,
     OrgInbox,
     OrgKeys,
     OrgPreview,

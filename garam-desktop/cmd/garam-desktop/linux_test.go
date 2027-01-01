@@ -27,10 +27,11 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/update"
 )
 
-func TestHoldsLinux_AnAppleSiliconMacOfEightGigabytesOrMore(t *testing.T) {
-	assert.True(t, holdsLinux("arm64", 8<<30))
-	assert.False(t, holdsLinux("arm64", 8<<30-1))
-	assert.False(t, holdsLinux("amd64", 64<<30))
+func TestWhyNoLinux_AnAppleSiliconMacOfEightGigabytesAndMacOS14(t *testing.T) {
+	assert.Empty(t, whyNoLinux("arm64", 8<<30, "14.0"))
+	assert.Equal(t, app.NoBotsMemory, whyNoLinux("arm64", 8<<30-1, "14.0"))
+	assert.Equal(t, app.NoBotsChip, whyNoLinux("amd64", 64<<30, "14.0"))
+	assert.Equal(t, app.NoBotsOldSystem, whyNoLinux("arm64", 16<<30, "13.6"))
 }
 
 func TestOlderMac(t *testing.T) {

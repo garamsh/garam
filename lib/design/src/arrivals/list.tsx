@@ -62,8 +62,11 @@ export function InboxLines({
   mark,
   more,
   partial,
+  count,
 }: {
   sections: Sections;
+  // Said over the reader's turn in place of how many lines it lists.
+  count?: number;
   done: {
     open: boolean;
     toggle: () => void;
@@ -114,7 +117,7 @@ export function InboxLines({
       <InboxGroupHeading
         icon={<StageGlyph stage="yours" />}
         label={t("arrivals.yours")}
-        count={yours.length}
+        count={count ?? yours.length}
         yours
       />,
       <ul aria-label={t("arrivals.yours")} className="flex flex-col">

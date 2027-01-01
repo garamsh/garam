@@ -41,7 +41,7 @@ system's web view, with a TypeScript and React front end that uses
 The page's files are in folders by subject, one level deep, under
 `frontend/src/`: `core/` (what calls the Go core for more than one
 subject), `chat/`, `far/` (the bots of the owner's other PCs), `inbox/`,
-`cowork/`, `bots/`, `teams/`, `orgs/`,
+`cowork/`, `linux/` (the screens of the Linux bots work in on a Mac), `bots/`, `teams/`, `orgs/`,
 `settings/`, `skills/`, `store/`, `auth/` (the account and the engines'
 sign-ins), `computer/` (this PC, its daemon and the app's updates),
 `menu/`, `components/`, `lib/` and `testing/`. At the bottom is what
@@ -103,9 +103,11 @@ answered, or did not, no count of it or of who is in no team is given.
 Bots that could not be read are said, and the teams are drawn without
 their names. Teams whose parents lead back to them are drawn at the top,
 where they can be moved. Whether the dashboard or the list was chosen is
-kept on the PC. What a person is on is read from the tasks of the Inbox,
-which are those that name the viewer: no route reads an organization's
-tasks, so a person shown with none may still be doing some.
+kept on the PC. What a person is on is read from the viewer's list
+of tasks, which holds those that name them: a person shown with none may
+still be doing some. "Give a task" opens the window every task is made
+in, on the first of the team, its contact first, who may be given one,
+and else on the person themself.
 Who may change a team is the platform's answer, which the screen says
 where it refuses. The administration has no menu: its screens are Settings',
 and the requests of bots to register are answered in the Inbox's
@@ -265,15 +267,17 @@ replies to it, which takes the mark off, and to a bot of this PC it
 keeps the original's body, automation and author, so an automation's
 allowed tools still hold.
 A message's menu makes a task from it
-([ADR-0377](./adr/0377-a-task-is-a-cowork-page-with-an-assignee-that-reaches-their-inbox-by-reference-its-moves-follow-one-rule-in-lib-cowork-and-no-task-wakes-a-bot.md)):
-the draft is kept on this PC until it is sent, and the task is drawn
-under the message as a card that opens the shared small window. A
-personal task names the message as its `origin` and is found by it
-again; an organization's gets none, since only this PC keeps the message,
-so this PC keeps the message and the page's ID, never a title, with what
-is unsent. A card in sight that the list does not read is read again as
-the screen polls: one the person may no longer open shows no title, one
-made a moment ago included.
+([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md))
+in the window every task is made in, the task screens' own, with the
+message's first line as its title and its words as its text. The window
+holds what was written while the chat is open. The task is drawn under
+the message as a card of its stage, title and assignee, read again as
+the screen polls, which opens the task's screen; one the person may not
+read says that alone. A task names the message as its `origin`, but for
+an organization's task made from a message only this PC keeps, which
+names none. A personal task is found again by its `origin`; for an
+organization's, this PC keeps the message and the task's ID, never a
+title, and one it could not keep is said.
 An automation's form, on This computer and on a bot's profile, has "When a
 request comes in" beside its schedules
 ([ADR-0428](./adr/0428-an-automation-may-be-started-by-a-signed-request-from-outside-that-garam-holds-sealed-for-the-pc-and-a-confined-bot-reads-as-material.md)):
@@ -307,9 +311,10 @@ whoever gave it where it was given to them, and whoever has it where they
 gave it. A
 comment being written keeps the box at the foot when a question comes,
 which then takes its answer under its own buttons. The
-Inbox's row of the menu counts the tasks that are the person's turn and
-the held tasks and comments, read again as one is answered, moved or
-decided.
+Inbox's row of the menu and the head of its "your turn" say one number:
+garam's count of the lines that wait for the person, and the lines only
+this PC has. The menu says "+" where a part of it was not read, and it is
+read again every half minute and as a task or a row is changed here.
 Notifications holds what needs the person
 (the applications to register a bot that a bot asks to send, ADR-0335,
 grant requests, held mails, held tasks and comments), then the
@@ -1767,6 +1772,17 @@ developer-mode on|off` under a polkit action of its own, which asks
   and an app that is opened meanwhile waits for it to be gone before it
   opens another, showing the Linux as starting. A setup that is cancelled
   or an app that quits while a holder is being opened has that holder end.
+- **One value says where bots work.** The page hides what is of this
+  PC's own daemon (its start, its update, the notice of one that went
+  back, the isolation switch of an earlier version and the opening of a
+  bot's folders) where bots work in a space apart, and never by the
+  operating system. A Mac that can hold the Linux and holds none is set
+  up where the first bot is named and where bots are listed, and in
+  Settings, where the start at log-in, the sign-ins put aside and the
+  removal of everything are too. A download goes on as the person moves
+  between screens. A removal cut short goes on at the app's next start,
+  and while one runs its screens offer nothing else, or try again what
+  it left.
 - **Decided, not built:** macOS has a signed and notarized app in a disk
   image, which updates itself, and Windows an MSIX package in the
   Microsoft Store, which updates it. Neither carries the Linux bots work

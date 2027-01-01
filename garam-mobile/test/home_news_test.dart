@@ -19,6 +19,15 @@ import 'fake_api.dart';
 import 'pumped_app.dart';
 import 'scripted_host.dart';
 
+class _Refreshed extends FakeInbox {
+  _Refreshed(super.list);
+
+  int refreshes = 0;
+
+  @override
+  Future<void> refresh() async => refreshes++;
+}
+
 Future<void> _open(
   WidgetTester tester,
   InboxPort inbox, {
@@ -118,6 +127,31 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(inbox.marked, ['묻는 줄']);
     expect(find.byType(QuestionScreen), findsOneWidget);
+  });
+
+  testWidgets('an ended request with no screen is read by pressing it', (
+    tester,
+  ) async {
+    final inbox = _Refreshed(
+      InboxList(
+        rows: [
+          InboxRow(
+            id: '끝난 요청',
+            link: 'grn:o/iam/permission/p',
+            at: demoNow,
+            what: InboxWhat.permission,
+            title: '끝난 요청',
+            ended: true,
+          ),
+        ],
+      ),
+    );
+    await _open(tester, inbox);
+    final before = inbox.refreshes;
+    await tester.tap(find.text('끝난 요청'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(inbox.marked, ['끝난 요청']);
+    expect(inbox.refreshes, before + 1, reason: 'it leaves the news');
   });
 
   testWidgets('news not all read is not counted', (tester) async {

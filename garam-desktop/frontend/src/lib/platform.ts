@@ -17,6 +17,11 @@ export interface Platform {
   botsHere: boolean;
   // Why this computer runs no bot; empty where it does.
   noBots: string;
+  // The bots run in a space apart from this computer's own files and
+  // services (ADR-0477).
+  botsApart?: boolean;
+  // The system's version, said where it is why no bot runs.
+  version?: string;
 }
 
 export const LINUX: Platform = { os: "linux", botsHere: true, noBots: "" };
@@ -73,14 +78,18 @@ export const useBotsHere = () => usePlatform().botsHere;
 // computer.
 const REASONS: Record<string, { mac: Word; pc: Word }> = {
   notYet: { mac: "shell.noBots.notYetMac", pc: "shell.noBots.notYetPc" },
+  notSetUp: { mac: "shell.noBots.notSetUp", pc: "shell.noBots.notSetUp" },
+  chip: { mac: "shell.noBots.chip", pc: "shell.noBots.chip" },
+  memory: { mac: "shell.noBots.memory", pc: "shell.noBots.memory" },
+  oldSystem: { mac: "shell.noBots.oldSystem", pc: "shell.noBots.oldSystem" },
 };
 
 // The one sentence that says why bots cannot run here; absent where
 // they can.
 export function useNoBotsLine(): string | undefined {
   const t = useT();
-  const { os, botsHere, noBots } = usePlatform();
+  const { os, botsHere, noBots, version = "" } = usePlatform();
   if (botsHere) return undefined;
   const words = REASONS[noBots] ?? REASONS.notYet!;
-  return t(os === "darwin" ? words.mac : words.pc);
+  return t(os === "darwin" ? words.mac : words.pc, { version });
 }

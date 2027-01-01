@@ -80,14 +80,6 @@ export function drawnCard(card: HubCard | OrgCard): AppCard {
   };
 }
 
-// Whether a card is listed in the Inbox. A cowork question is listed
-// there as the question it is, and so is what a card only points at
-// while its asked text is unread.
-export const waitsInInbox = (card: AppCard) =>
-  card.state === "open" &&
-  card.refKind !== "cowork_question" &&
-  !(card.unread && card.refKind !== "");
-
 // The cards of a chat by the message each is drawn under: the last
 // answer of the turn that asked, or else the message of that turn. A
 // turn still at work shows none yet.

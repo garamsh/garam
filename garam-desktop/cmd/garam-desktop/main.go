@@ -139,7 +139,10 @@ func main() {
 	}
 	// A Mac that can hold garam's Linux is joined to it from the start, and
 	// runs bots once one was set up and answers.
-	linux := joinLinux(working, hubPath)
+	linux, noLinux, system := (*macLinux)(nil), app.NoBots(""), ""
+	if runtime.GOOS == "darwin" {
+		linux, noLinux, system = joinLinux(working, hubPath)
+	}
 	egressDir, linuxEgress := gateway.Dir(), (*app.EgressLinux)(nil)
 	if linux != nil {
 		egressDir, linuxEgress = linuxGatewayDir(hubPath), &linux.egress
@@ -260,7 +263,8 @@ func main() {
 		hub.Organizations)
 	app.FinishSignOut(working, accountService)
 	moving := app.NewTaskMoving(working, parts.ready, cowork, place.ClockSleep)
-	myInbox := app.NewMyInboxService(inbox.Tasks{Store: cowork.TaskRecords(), People: hub.Participants},
+	ownName := app.NewOwnName(hub.Participants, signedIn, time.Now)
+	myInbox := app.NewMyInboxService(inbox.Tasks{Store: cowork.TaskRecords(), People: ownName},
 		inboxsqlite.New(db), signedIn, moving, time.Now,
 		app.WithWaiting(app.OwnerWaiting{Asked: chats, Sites: hub.Addresses, People: hub.Participants,
 			Seats: registeredBots}),
@@ -315,6 +319,9 @@ func main() {
 		return wails.Env.OpenFileManager(folder, false)
 	}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets), app.WithStops(stops))
 	platformService := app.NewPlatformService(platform)
+	if noLinux != "" {
+		platformService.SetNoBots(noLinux, system)
+	}
 	keeper := gatewayKeeper(nil)
 	if gateway != nil {
 		keeper = gateway
@@ -409,8 +416,8 @@ func main() {
 			app.Bound(app.NewCoworkTaskService(hub.Tasks, signedIn, app.WithErrands(hub.Errands, pc),
 				app.WithMoved(moving.Moved))),
 			app.Bound(app.NewWorkTaskService(worktask.Personal{
-				Store: cowork.TaskRecords(), People: hub.Participants, Pages: bottool.PersonalCowork{Nodes: cowork},
-			}, signedIn, moving, app.WithWorkErrands(hub.Errands))),
+				Store: cowork.TaskRecords(), People: ownName, Pages: bottool.PersonalCowork{Nodes: cowork},
+			}, signedIn, moving, app.WithWorkErrands(hub.Errands), app.WithOwnName(ownName))),
 			app.Bound(myInbox),
 			app.Bound(app.NewCoworkUnsentService(unsent)),
 			app.Bound(shares),
@@ -453,7 +460,7 @@ func main() {
 		},
 	}
 	if linux != nil {
-		options.Services = append(options.Services, app.Bound(app.NewLinuxService(working, linux.setup)))
+		options.Services = append(options.Services, app.Bound(app.NewLinuxService(working, linux.setup, linux.settings)))
 	}
 	if devices.runs != nil {
 		options.Services = append(options.Services, parts.of(devices.runs), *devices.screen)

@@ -91,24 +91,15 @@ Sections sectionsOf(List<InboxRow> rows, List<TaskSummary> mine, DateTime now) {
   );
 }
 
-/// How many wait: what the PCs hold, what the Inbox counts, and each
-/// own task that the count does not have.
-int turnCount(
-  int onPcs,
-  InboxList? inbox,
-  List<TaskSummary> mine,
-  DateTime now,
-) {
-  final counted = {
-    for (final row in inbox?.rows ?? const <InboxRow>[])
-      if (row.turn && !row.settled && !_putOff(row, now)) row.thing,
-  };
-  return onPcs +
-      (inbox?.yours ?? 0) +
-      mine.where((task) => !counted.contains(taskThing(task))).length;
-}
+/// The number of the person's turn, said wherever it is: what the PCs
+/// hold and garam's count of its lines, with the seat lines
+/// the phone adds to it. Where garam's list was not read, [mine] are
+/// listed by themselves and counted here.
+int turnCount(int onPcs, InboxList? inbox, List<TaskSummary> mine) =>
+    onPcs + (inbox?.yours ?? 0) + ((inbox?.counted ?? false) ? 0 : mine.length);
 
 final _task = RegExp(r'^grn:([^/]+)/iam/task/([^/]+)$');
+final _bot = RegExp(r'^grn:([^/]+)/iam/bot/[^/]+$');
 final _page = RegExp(r'^grn:([^/]+)/iam/document/([^/]+)$');
 
 /// The task whose question a line opens, where it has one to show.
@@ -130,6 +121,22 @@ TaskKey? taskOf(InboxLine line) {
   final at = _task.firstMatch(head.thing);
   if (at == null || head.what == InboxWhat.unknown) return null;
   return head.title.isEmpty ? null : (org: at[1]!, id: at[2]!);
+}
+
+/// The bot's card a line opens, and the bot whose chat holds it.
+({String org, String orgName, String bot, String card})? cardOf(
+  InboxLine line,
+) {
+  final head = line.head;
+  final card = head.card;
+  final at = _bot.firstMatch(head.thing);
+  if (card == null || at == null) return null;
+  return (
+    org: at[1]!,
+    orgName: head.orgName ?? at[1]!,
+    bot: head.thing,
+    card: card,
+  );
 }
 
 /// The organization's page a line opens, where it can be read. The copy

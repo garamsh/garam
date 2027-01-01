@@ -1,7 +1,5 @@
-import { CoworkProvider } from "@garam/design/cowork/env/env";
 import { useTeamSeats } from "@garam/design/seats/team-seats";
-import { TeamsProvider } from "@garam/design/teams/env";
-import { GiveTask, type GiveTaskProps } from "@garam/design/teams/give-task";
+import { type GiveTaskProps, TeamsProvider } from "@garam/design/teams/env";
 import type { Team, TeamsPort } from "@garam/design/teams/port";
 import { SkillsProvider, useRead } from "@garam/design/skills/env";
 import { TeamSkillsTab } from "@garam/design/skills/team-skills";
@@ -14,9 +12,9 @@ import {
   useContext,
   useMemo,
   useRef,
+  useState,
 } from "react";
 
-import { Stage } from "../../bindings/github.com/garamsh/garam/lib/cowork";
 import { LooksContext } from "../components/HubAvatar";
 import { useLanguage, useT } from "../i18n";
 import { libraryPort } from "../skills/libraryPort";
@@ -26,7 +24,8 @@ import type { Core } from "../core/place";
 import { seatsPort, useSeatsEnv } from "./seatsPort";
 import { skillsPort, useSkills, useSkillsEnv } from "../skills/skillsPort";
 import { answeredInTime } from "../core/tasks";
-import { useTaskScreenEnv } from "../cowork/useTaskScreenEnv";
+import { workTaskCalls } from "../core/workTasks";
+import { NewTaskHere } from "../tasks/NewTaskHere";
 
 export type { TeamsPart };
 
@@ -64,15 +63,15 @@ function teamsPort(core: Core, t: ReturnType<typeof useT>): TeamsPort {
           ([id, line]) => (line ? [[id, line] as const] : []),
         ),
       ),
-    // The inbox holds the tasks that name the viewer, so this says what
-    // a person is on of those alone.
+    // The viewer's list holds the tasks that name them, so this says
+    // what a person is on of those alone.
     doing:
       tasks &&
       (async (org) => {
         const doing = new Map<string, string>();
-        const inbox = await answeredInTime(tasks.inbox());
-        for (const task of inbox?.tasks ?? []) {
-          if (task.org !== org || task.stage !== Stage.StageDoing) continue;
+        const list = await answeredInTime(workTaskCalls.list(false));
+        for (const task of list.tasks ?? []) {
+          if (task.org !== org || task.stage !== "doing") continue;
           if (!task.assignee.bot && !doing.has(task.assignee.id))
             doing.set(task.assignee.id, task.title);
         }
@@ -124,23 +123,28 @@ function teamsPort(core: Core, t: ReturnType<typeof useT>): TeamsPort {
   };
 }
 
-// The window a task is written in, inside the organization's Cowork.
+// The window a task of a team is written in, mounted from the first
+// press so that what was written is kept.
 function giveTaskFrom(
   core: Core,
   org: string,
-  account: string | undefined,
+  orgName: string,
 ): ComponentType<GiveTaskProps> {
-  return function Give(props) {
-    const env = useTaskScreenEnv({
-      core,
-      space: org,
-      account,
-      openLink: core.openLink,
-    });
+  return function Give({ candidates, on, close, given }) {
+    const [begun, setBegun] = useState(false);
+    if (on && !begun) setBegun(true);
     return (
-      <CoworkProvider env={env}>
-        <GiveTask {...props} />
-      </CoworkProvider>
+      begun && (
+        <NewTaskHere
+          core={core}
+          org={org}
+          orgName={orgName}
+          open={!!on}
+          prefer={candidates}
+          close={close}
+          made={given}
+        />
+      )
     );
   };
 }
@@ -233,16 +237,20 @@ export function Teams({
     seatPort,
     screen.org,
   );
+  const giveTask = useMemo(
+    () => (core.tasks ? giveTaskFrom(core, screen.org, orgName) : undefined),
+    [core, screen.org, orgName],
+  );
   const env = useMemo(
     () => ({
       seats,
       t,
       why,
       looks,
-      giveTask: core.tasks && giveTaskFrom(core, screen.org, account),
+      giveTask,
       skills,
     }),
-    [seats, t, why, looks, core, screen.org, account, skills],
+    [seats, t, why, looks, giveTask, skills],
   );
   const port = useMemo(() => teamsPort(core, t), [core, t]);
   return (

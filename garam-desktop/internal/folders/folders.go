@@ -11,6 +11,7 @@ package folders
 
 import (
 	"errors"
+	"fmt"
 	"path/filepath"
 	"runtime"
 
@@ -39,6 +40,42 @@ func Credentials(env Env) (string, error) { return credentials(runtime.GOOS, env
 // SessionLock is the file two instances of the app lock around a refresh
 // of the session they share in the keyring.
 func SessionLock(env Env) (string, error) { return sessionLock(runtime.GOOS, env) }
+
+// Linux is where garam's Linux lies on a Mac (ADR-0477).
+type Linux struct {
+	// Disks holds the disks of the work and of the logins.
+	Disks string
+	// Systems holds the systems that were brought, and nothing else: what
+	// is left half done in it is removed.
+	Systems string
+	// Bridge is where the app finds the Linux while it runs. Its sockets'
+	// paths are held to 104 bytes by macOS, so it is short.
+	Bridge string
+	// Log is the file of the holder's log.
+	Log string
+}
+
+// GaramsLinux is where garam's Linux lies.
+func GaramsLinux(env Env) (Linux, error) { return garamsLinux(runtime.GOOS, env) }
+
+func garamsLinux(goos string, env Env) (Linux, error) {
+	if goos != "darwin" {
+		return Linux{}, fmt.Errorf("garam's Linux is held on a Mac alone: %w", errors.ErrUnsupported)
+	}
+	home, err := env.Home()
+	if err != nil {
+		return Linux{}, err
+	}
+	disks := filepath.Join(home, "Library", "Application Support", app, "linux")
+	return Linux{
+		Disks:   disks,
+		Systems: filepath.Join(disks, "systems"),
+		// Short for the name of a socket, which holds 103 bytes, and no
+		// place that is cleaned while the sockets are in use.
+		Bridge: filepath.Join(home, "Library", "Application Support", "garam", "bridge"),
+		Log:    filepath.Join(home, "Library", "Logs", "garam", "linux-holder.log"),
+	}, nil
+}
 
 func data(goos string, env Env) (string, error) {
 	switch goos {

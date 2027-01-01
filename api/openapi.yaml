@@ -34008,6 +34008,31 @@ components:
           description: >-
             The identifier of the card this message answers, where it was
             made by `answerChatCard`.
+        failure:
+          $ref: '#/components/schemas/ChatFailure'
+    ChatFailure:
+      type: object
+      description: >-
+        On a bot's answer, what its task failed for (ADR-0491). Absent where
+        the task did not fail or the bot could not tell, and from a garam of
+        before.
+      required: [reason, alone]
+      properties:
+        reason:
+          type: string
+          description: >-
+            What stopped it, an open enumeration: `balanceEmpty` where the
+            credit of the account the bot's model is paid from is spent,
+            `credentialRefused` where the model's provider refused the key,
+            and `usageLimit` where it takes no more requests for now.
+            A screen shows it in the reader's language, and for one it does
+            not know the message's `body`.
+        alone:
+          type: boolean
+          description: >-
+            True where the bot had said nothing before it failed: `body` is
+            then an English sentence of the reason alone, and a screen that
+            shows `reason` leaves it out.
     ChatCardDraft:
       type: object
       additionalProperties: false
@@ -38902,6 +38927,11 @@ components:
         mentioned:
           type: boolean
           description: Whether the comment mentions the reader, with `type` `comment`.
+        thread:
+          type: string
+          description: >-
+            With `type` `comment`, the conversation the comment is in, by
+            its first comment's ID, as `CoworkComment.thread` names it.
         company:
           type: string
           enum: [export_asked, export_downloaded, export_failed, staff_allowed, staff_changed, staff_ended, email_domain_asked, email_domain_stopped, email_domain_ended, email_domain_mx_gone, email_stopped, email_reported, email_unowned]
@@ -38924,8 +38954,8 @@ components:
             value draws the link alone. Such a row has the kind `event`.
         connectionNotice:
           type: string
-          enum: [account_changed, connector_left, nobody_answers, slack_linked]
-          x-enum-varnames: [InboxConnectionAccountChanged, InboxConnectionConnectorLeft, InboxConnectionNobodyAnswers, InboxConnectionSlackLinked]
+          enum: [account_changed, connector_left, nobody_answers, slack_linked, answerer_changed]
+          x-enum-varnames: [InboxConnectionAccountChanged, InboxConnectionConnectorLeft, InboxConnectionNobodyAnswers, InboxConnectionSlackLinked, InboxConnectionAnswererChanged]
           description: >-
             With `type` `connection_notice`, what is told of a
             connection: it was made again with another account or more
@@ -38934,9 +38964,11 @@ components:
             a bot whose call would be asked, once, to who may configure
             it (ADR-0483 decision 7); `slack_linked`, a Slack account was
             linked to the reader, whose name in Slack is `line`
-            (garam-server ADR-0478 decision 5). It is no closed list: a screen
-            that does not know a value draws the link alone. Such a row
-            has the kind `event`.
+            (garam-server ADR-0478 decision 5); `answerer_changed`, somebody
+            else now answers a bot's asks, to who answered them while
+            one was open. It is no closed list: a screen that does not
+            know a value draws the link alone. Such a row has the kind
+            `event`.
     InboxAsk:
       type: object
       required: [text, buttons]

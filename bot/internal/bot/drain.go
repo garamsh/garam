@@ -11,11 +11,10 @@ import (
 // is the one of the task in hand, where another driver took it before (Resume). The zero value is clear, and
 // a Drain is safe for use by several goroutines.
 //
-// A message is done with before its task's end is reported, and for an Inbox that removes it. A ChatSource
-// cannot commit it then: garam acknowledges only by the cursor of a poll, which goes on to take a
-// message. So the last message done while the flag is set is acknowledged once polling resumes, and
-// where the process ends first, as a stop after the current task ends it, garam hands it out again and
-// its task runs a second time.
+// A message is done with before its task's end is reported, and for an Inbox that removes it. A ChatSource's
+// is done with by its answer (garam-server ADR-0486). One whose answer garam did not take is acknowledged
+// by the next poll, so where the process ends before that, as a stop after the current task ends it, garam
+// hands it out again and its task runs a second time.
 type Drain struct {
 	mu      sync.Mutex
 	set     bool

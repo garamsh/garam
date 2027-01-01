@@ -163,3 +163,42 @@ func TestMoveTasks_WritesNoTaskPageItCannotList(t *testing.T) {
 	require.Error(t, err)
 	assert.Equal(t, before, coworkFiles(t, s.dir))
 }
+
+// One record that never opens leaves the other tasks moved: records are
+// what is written, and it alone is left (ADR-0475 decision 20).
+func TestMoveTasks_OneRecordThatDoesNotOpenLeavesTheRestMoved(t *testing.T) {
+	s := newTasks(t)
+	ids := []string{}
+	for _, title := range []string{"one", "two"} {
+		given, err := s.Give(t.Context(), "owner", document.TaskDraft{Title: title, Assignee: "bot"})
+		require.NoError(t, err)
+		ids = append(ids, given.Page)
+	}
+	_, err := s.store.MoveTasks(t.Context())
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(s.dir, "task."+ids[0]+".blob.cw"), []byte("damaged"), 0o600))
+	s.open(t, time.Now)
+	s.store.AsEarlierVersion()
+	// Only a page written since its task was copied is read against it.
+	require.NoError(t, s.store.TrashPage(t.Context(), "owner", ids[0]))
+	s.open(t, time.Now)
+
+	done, err := s.store.MoveTasks(t.Context())
+
+	require.ErrorIs(t, err, personaltask.ErrLeft)
+	assert.Contains(t, done.Failed, ids[0])
+	assert.True(t, s.store.TasksMoved())
+}
+
+// A move that could not keep its list has moved nothing.
+func TestMoveTasks_IsNotMovedWithoutItsList(t *testing.T) {
+	s := newTasks(t)
+	_, err := s.Give(t.Context(), "owner", document.TaskDraft{Title: "one", Assignee: "bot"})
+	require.NoError(t, err)
+	s.store.StopList()
+
+	_, err = s.store.MoveTasks(t.Context())
+
+	require.Error(t, err)
+	assert.False(t, s.store.TasksMoved())
+}

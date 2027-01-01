@@ -37,7 +37,8 @@ export interface LinkPreview {
   title?: string;
 }
 
-export type RowKind = "task" | "question" | "mail" | "request" | "event";
+export type RowKind =
+  "task" | "question" | "mail" | "request" | "event" | "company";
 
 export type RowWhat =
   | "assign"
@@ -64,6 +65,8 @@ export type RowWhat =
   | "send"
   | "seat"
   | "connector"
+  // Something done with the organization's data, which the title says.
+  | "company"
   // A page written apart from the task made of it.
   | "diverged";
 

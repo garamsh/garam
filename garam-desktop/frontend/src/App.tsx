@@ -66,7 +66,7 @@ import { Teams, type TeamsPart } from "./teams/Teams";
 import { HeldFor } from "@garam/design/hooks/use-held";
 import { InSettings } from "./settings/InSettings";
 import {
-  type ConsoleScreen,
+  type ConsolePlace,
   consolePath,
   consoleScreens,
   useMakesProducts,
@@ -331,8 +331,17 @@ function Screens({ core }: { core: Core }) {
     core,
     signedIn && !admin && screenOrgId === orgId ? orgId : undefined,
   );
-  const openInConsole = (of: string, screen?: ConsoleScreen | "products") =>
-    void core.web().then((web) => core.openLink(web + consolePath(of, screen)));
+  const openInConsole = useCallback(
+    (of: string, screen?: ConsolePlace) =>
+      void core
+        .web()
+        .then((web) => core.openLink(web + consolePath(of, screen))),
+    [core],
+  );
+  const openCompanyData = useCallback(
+    (of: string) => openInConsole(of, "companyData"),
+    [openInConsole],
+  );
   // With no organization there is nothing of one to be on, but the
   // tasks, which are then the person's own.
   const shown =
@@ -1206,6 +1215,7 @@ function Screens({ core }: { core: Core }) {
                         )
                       }
                       openLink={core.openLink}
+                      openCompanyData={openCompanyData}
                     />
                   ) : shown === "cowork" || shown === "documents" ? (
                     <Cowork

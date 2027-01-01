@@ -26,6 +26,12 @@ export function whyOf(t: T, row: InboxRow, count: number) {
   return count > 1 ? t("arrivals.news.count", { why, n: String(count) }) : why;
 }
 
+/** What one of several rows of a thing says, in its words or the app's. */
+export function newsOf(t: T, row: InboxRow) {
+  if (row.line) return row.line;
+  return row.what === "company" ? titleOf(t, row) : whyOf(t, row, 1);
+}
+
 /** Who a line is from: its head's sender, and how many others. */
 export function senderOf(t: T, head: InboxRow, rows: readonly InboxRow[]) {
   const name = head.from?.name;

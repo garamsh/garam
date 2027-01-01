@@ -12,8 +12,9 @@ import (
 const (
 	// roundEvery is how often the turns in hand are read.
 	roundEvery = 2 * time.Second
-	// failedGone is why a turn whose side Bot is gone failed.
-	failedGone Why = "its bot is gone from this PC"
+	// retryHeld is how long a turn taken back for a usage limit or a
+	// sign-in is left, where nothing says when that is over.
+	retryHeld = 5 * time.Minute
 )
 
 // Run gives and reads the workers' turns until ctx ends, and reports
@@ -45,25 +46,32 @@ func (s *Service) Run(ctx context.Context, failed func(error)) {
 func (s *Service) Round(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	// A turn an earlier process gave goes on only once its side Bot holds
-	// what it may now.
+	var failed []error
+	// What an earlier process, or a Follow that failed, left the side
+	// Bots holding. A turn is ended or held whether or not this succeeds.
 	if !s.followed {
-		if err := s.sides.Follow(ctx); err != nil {
-			return errorx.Wrap(err, "give the workers' bots what they hold")
+		if err := s.refollow(ctx); err != nil {
+			failed = append(failed, err)
 		}
-		s.followed = true
 	}
 	given, err := s.repository.TurnsIn(ctx, TurnGiven)
 	if err != nil {
 		return err
 	}
-	var failed []error
 	for _, t := range given {
 		if err := s.follow(ctx, t); err != nil {
 			failed = append(failed, err)
 		}
 	}
 	return errors.Join(append(failed, s.give(ctx))...)
+}
+
+// refollow has the side Bots hold what they may now. Where it fails,
+// the next round does it again.
+func (s *Service) refollow(ctx context.Context) error {
+	err := s.sides.Follow(ctx)
+	s.followed = err == nil
+	return errorx.Wrap(err, "give the workers' bots what they hold")
 }
 
 // follow reads the turn in hand t and keeps how it stands.
@@ -77,36 +85,32 @@ func (s *Service) follow(ctx context.Context, t Turn) error {
 	if err != nil {
 		return errorx.Wrap(err, "read whether a lead's workers are held")
 	}
-	// A usage limit holds back the next turn: this one meets it itself.
+	// A usage limit of the lead holds back the next turn: this one meets
+	// it itself.
 	if why == WhyLeadStopped || why == WhyStopSwitch {
-		if err := s.daemon.Stop(ctx, w.SideBot); err != nil {
-			return errorx.Wrap(err, "stop a worker's bot")
-		}
-		if _, err := s.repository.RequeueTurn(ctx, t.ID, Event{Kind: EventHeld, Why: why, Until: until}, now); err != nil {
-			return err
-		}
-		return s.sides.Follow(ctx)
+		return s.hold(ctx, w, t, Event{Kind: EventHeld, Why: why, Until: until})
 	}
-	if now.Sub(t.Began) >= MaxTurn {
+	if t.Ran+now.Sub(t.Began) >= MaxTurn {
 		return s.finish(ctx, w, t, "", WhyTooLong)
 	}
 	p, err := s.daemon.Read(ctx, w.SideBot, t.ID)
 	switch {
 	case errors.Is(err, ErrGone):
-		return s.finish(ctx, w, t, "", failedGone)
+		return s.finish(ctx, w, t, "", WhyBotGone)
 	case err != nil:
 		return errorx.Wrap(err, "read a worker's turn")
 	case p.Ended:
 		return s.finish(ctx, w, t, p.Result, p.Failed)
-	case !p.Given:
-		// The app ended between keeping the turn as given and giving it.
-		if err := s.sides.Follow(ctx); err != nil {
-			return errorx.Wrap(err, "give a worker's bot what it holds")
+	case p.Waits != "":
+		// Nothing runs, so it leaves its place to another.
+		return s.hold(ctx, w, t, Event{Kind: EventHeld, Why: p.Waits, Until: p.Until})
+	case !p.Given || p.Stopped:
+		// The app ended between keeping the turn as given and giving it,
+		// or between stopping its Bot and taking it back.
+		if err := s.refollow(ctx); err != nil {
+			return err
 		}
 		return errorx.Wrap(s.daemon.Give(ctx, w.SideBot, t.ID, t.Words), "give a worker's turn")
-	case p.Waits != "":
-		_, err = s.repository.Apply(ctx, w.ID, Event{Kind: EventHeld, Why: p.Waits, Until: p.Until}, now)
-		return err
 	case w.State == StateWaiting:
 		_, err = s.repository.Apply(ctx, w.ID, Event{Kind: EventBegan}, now)
 		return err
@@ -114,16 +118,44 @@ func (s *Service) follow(ctx context.Context, t Turn) error {
 	return nil
 }
 
-// finish stops the side Bot, so that nothing of the turn runs on, and
-// keeps how it ended.
-func (s *Service) finish(ctx context.Context, w Worker, t Turn, result string, failed Why) error {
-	if err := s.daemon.Stop(ctx, w.SideBot); err != nil {
+// hold stops the side Bot and takes its turn back, to go on once
+// nothing holds it.
+func (s *Service) hold(ctx context.Context, w Worker, t Turn, held Event) error {
+	if err := s.daemon.Suspend(ctx, w.SideBot); err != nil {
 		return errorx.Wrap(err, "stop a worker's bot")
 	}
+	ctx, cancel := detached(ctx)
+	defer cancel()
+	if _, err := s.repository.RequeueTurn(ctx, t.ID, held, s.now()); err != nil {
+		return err
+	}
+	return s.refollow(ctx)
+}
+
+// finish ends the turn at the daemon, so that nothing of it runs on or
+// again, and keeps how it ended.
+func (s *Service) finish(ctx context.Context, w Worker, t Turn, result string, failed Why) error {
+	if err := s.daemon.End(ctx, w.SideBot, []string{t.ID}); err != nil {
+		return errorx.Wrap(err, "stop a worker's bot")
+	}
+	ctx, cancel := detached(ctx)
+	defer cancel()
 	if _, err := s.repository.EndTurn(ctx, t.ID, result, failed, s.now()); err != nil {
 		return err
 	}
-	return s.sides.Follow(ctx)
+	return s.refollow(ctx)
+}
+
+// resting says whether a turn that was taken back for a usage limit or a
+// sign-in is to be left, with its worker standing at status.
+func resting(status Status, t Turn, now time.Time) bool {
+	if t.Ran == 0 || (status.Why != WhyUsageLimit && status.Why != WhySignIn) {
+		return false
+	}
+	if !status.Until.IsZero() {
+		return now.Before(status.Until)
+	}
+	return now.Sub(status.Since) < retryHeld
 }
 
 // waiting answers the queued turns that may begin, and keeps for the
@@ -158,12 +190,23 @@ func (s *Service) waiting(ctx context.Context) ([]queued, error) {
 		if err != nil {
 			return nil, errorx.Wrap(err, "read whether a lead's workers are held")
 		}
+		now := s.now()
+		if why == "" && resting(w.Status, t, now) {
+			continue
+		}
 		held := Event{Kind: EventHeld, Why: why, Until: until}
 		if why == "" {
 			held.Why = WhyRoom
 		}
-		if w, err = s.repository.Apply(ctx, w.ID, held, s.now()); err != nil {
-			return nil, err
+		to, err := Next(w.Status, held, now)
+		if err != nil {
+			return nil, errorx.Wrap(err, "hold a worker")
+		}
+		// A round that changes nothing writes nothing.
+		if to.State != w.State || to.Why != w.Why || !to.Until.Equal(w.Until) {
+			if w, err = s.repository.Apply(ctx, w.ID, held, now); err != nil {
+				return nil, err
+			}
 		}
 		if why == "" {
 			ready = append(ready, queued{turn: t, worker: w})
@@ -219,8 +262,8 @@ func (s *Service) begin(ctx context.Context, q queued) (bool, error) {
 	if err := s.daemon.Declare(ctx, q.worker); err != nil {
 		return false, errorx.Wrap(err, "make a worker's bot")
 	}
-	if err := s.sides.Follow(ctx); err != nil {
-		return false, errorx.Wrap(err, "give a worker's bot what it holds")
+	if err := s.refollow(ctx); err != nil {
+		return false, err
 	}
 	// Kept as given before it is, so that an app that ends in between
 	// asks the daemon and gives it no second time.
@@ -228,8 +271,8 @@ func (s *Service) begin(ctx context.Context, q queued) (bool, error) {
 		return false, err
 	}
 	// What the turn may use follows it being kept as in hand.
-	if err := s.sides.Follow(ctx); err != nil {
-		return true, errorx.Wrap(err, "give a worker's bot what it holds")
+	if err := s.refollow(ctx); err != nil {
+		return true, err
 	}
 	return true, errorx.Wrap(s.daemon.Give(ctx, q.worker.SideBot, q.turn.ID, q.turn.Words), "give a worker's turn")
 }

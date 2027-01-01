@@ -25,6 +25,10 @@ type bots struct {
 	// running are the side Bots at work.
 	running map[string]bool
 	stopped []string
+	// ended are the messages the daemon was told to run no more.
+	ended []string
+	// onEnd is called as the daemon has ended a worker's turns.
+	onEnd func()
 	// followed is the turns in hand at the last Follow, by their
 	// messages.
 	followed map[string]bool
@@ -48,13 +52,20 @@ func newBots(t *testing.T) *bots {
 
 func (b *bots) clock() time.Time { return b.now }
 
-func (b *bots) Stop(_ context.Context, side string) error {
+func (b *bots) End(_ context.Context, side string, ids []string) error {
 	delete(b.running, side)
 	b.stopped = append(b.stopped, side)
+	b.ended = append(b.ended, ids...)
+	if b.onEnd != nil {
+		b.onEnd()
+	}
 	return nil
 }
 
 func (b *bots) Follow(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	b.failFollow--
 	if b.noFollow || b.failFollow == 0 {
 		return errors.New("the keyring is locked")
@@ -154,6 +165,15 @@ func TestService_StopsTheBotBeforeAWorkerReadsAsStopped(t *testing.T) {
 	require.NoError(t, service.StopAll(t.Context(), "scout", "scout", worker.WhyByPerson))
 	assert.Empty(t, b.running)
 	assert.ElementsMatch(t, []string{a.SideBot, second.SideBot}, b.stopped)
+	var messages []string
+	for _, id := range []string{a.ID, second.ID} {
+		turns, err := b.repository.Turns(t.Context(), id)
+		require.NoError(t, err)
+		for _, turn := range turns {
+			messages = append(messages, turn.ID)
+		}
+	}
+	assert.ElementsMatch(t, messages, b.ended, "the turn in hand and the one queued")
 	assert.Empty(t, b.followed, "an ended turn is followed by its bot holding nothing")
 	for _, id := range []string{a.ID, second.ID} {
 		d, err := service.Read(t.Context(), id)
@@ -163,4 +183,17 @@ func TestService_StopsTheBotBeforeAWorkerReadsAsStopped(t *testing.T) {
 			assert.NotContains(t, []worker.TurnState{worker.TurnQueued, worker.TurnGiven}, turn.State)
 		}
 	}
+}
+
+func TestService_FinishesAStopItsCallerNoLongerWaitsFor(t *testing.T) {
+	b, service := newService(t)
+	w, err := service.Start(t.Context(), draft("scout", "a"))
+	require.NoError(t, err)
+	b.begin(t, w)
+	ctx, cancel := context.WithCancel(t.Context())
+	b.onEnd = cancel
+	got, err := service.Stop(ctx, w.ID, worker.WhyByPerson)
+	require.NoError(t, err)
+	assert.Equal(t, worker.StateStopped, got.State)
+	assert.Empty(t, b.followed, "the stopped bot holds nothing")
 }

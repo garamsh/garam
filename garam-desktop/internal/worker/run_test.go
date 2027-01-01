@@ -13,21 +13,33 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/worker"
 )
 
+// held is a message the faked daemon holds for a side Bot.
+type held struct {
+	side          string
+	done          bool
+	result        string
+	failed, waits worker.Why
+	until         time.Time
+}
+
 // pc is the daemon, the leads and the rest the loop works with, faked,
-// and the Service over them.
+// and the Service over them. The daemon holds messages as the real one
+// does: it changes none it holds, a stopped Bot keeps its waiting ones,
+// and a Bot that runs again takes every one still waiting.
 type pc struct {
 	*bots
 	service *worker.Service
 	memory  uint64
 	others  int
 	// held says what holds a lead's workers.
-	held map[string]worker.Why
-	// messages are what each side Bot was given, by message, and gives
-	// how often. early counts those given before a Follow saw their turn
-	// in hand.
-	messages map[string]worker.Progress
-	gives    map[string]int
-	early    int
+	held     map[string]worker.Why
+	messages map[string]*held
+	off      map[string]bool
+	gone     map[string]bool
+	// takes is how often a Bot took up each message, and early counts
+	// those given before a Follow saw their turn in hand.
+	takes map[string]int
+	early int
 	// crash has Give fail as an app that ends there would leave it: the
 	// daemon holds the message and the caller hears nothing of it.
 	crash bool
@@ -35,12 +47,22 @@ type pc struct {
 
 func (p *pc) Memory(context.Context) (uint64, error)       { return p.memory, nil }
 func (p *pc) Declare(context.Context, worker.Worker) error { return nil }
+
 func (p *pc) Give(_ context.Context, side, id, _ string) error {
 	if !p.followed[id] {
 		p.early++
 	}
-	p.messages[id] = worker.Progress{Given: true}
-	p.gives[id]++
+	_, had := p.messages[id]
+	if !had {
+		p.messages[id] = &held{side: side}
+	}
+	for other, m := range p.messages {
+		starts := m.side == side && !m.done && p.off[side]
+		if starts || (other == id && !had && !p.off[side]) {
+			p.takes[other]++
+		}
+	}
+	delete(p.off, side)
 	p.running[side] = true
 	if p.crash {
 		return errors.New("the app ended")
@@ -48,8 +70,34 @@ func (p *pc) Give(_ context.Context, side, id, _ string) error {
 	return nil
 }
 
-func (p *pc) Read(_ context.Context, _, id string) (worker.Progress, error) {
-	return p.messages[id], nil
+func (p *pc) Read(_ context.Context, side, id string) (worker.Progress, error) {
+	m := p.messages[id]
+	switch {
+	case p.gone[side]:
+		return worker.Progress{}, worker.ErrGone
+	case m == nil:
+		return worker.Progress{}, nil
+	}
+	return worker.Progress{
+		Given: true, Stopped: !m.done && p.off[side], Ended: m.done, Result: m.result, Failed: m.failed,
+		Waits: m.waits, Until: m.until,
+	}, nil
+}
+
+func (p *pc) Suspend(_ context.Context, side string) error {
+	p.off[side] = true
+	delete(p.running, side)
+	return nil
+}
+
+func (p *pc) End(ctx context.Context, side string, ids []string) error {
+	p.off[side] = true
+	for _, id := range ids {
+		if m := p.messages[id]; m != nil && !m.done {
+			m.done, m.failed = true, "cancelled"
+		}
+	}
+	return p.bots.End(ctx, side, ids)
 }
 
 func (p *pc) InHand(context.Context) (int, error) { return p.others, nil }
@@ -61,7 +109,7 @@ func newPC(t *testing.T, gibibytes uint64) *pc {
 	t.Helper()
 	p := &pc{
 		bots: newBots(t), memory: gibibytes << 30, held: map[string]worker.Why{},
-		messages: map[string]worker.Progress{}, gives: map[string]int{},
+		messages: map[string]*held{}, off: map[string]bool{}, gone: map[string]bool{}, takes: map[string]int{},
 	}
 	p.restart()
 	return p
@@ -105,7 +153,8 @@ func (p *pc) turn(t *testing.T, w worker.Worker) worker.Turn {
 
 func (p *pc) end(t *testing.T, w worker.Worker, result string) {
 	t.Helper()
-	p.messages[p.turn(t, w).ID] = worker.Progress{Given: true, Ended: true, Result: result}
+	m := p.messages[p.turn(t, w).ID]
+	m.done, m.result = true, result
 }
 
 func TestService_GivesAsManyTurnsAsThePCHasRoomFor(t *testing.T) {
@@ -175,17 +224,11 @@ func TestService_GivesATurnOnceThoughTheAppEndsAsItDoes(t *testing.T) {
 	p.restart()
 	p.round(t)
 	p.round(t)
-	assert.Equal(t, 1, p.gives[p.turn(t, w).ID])
+	assert.Equal(t, 1, p.takes[p.turn(t, w).ID])
 	p.end(t, w, "all pass")
-	p.noFollow = true
-	p.restart()
-	require.Error(t, p.service.Round(t.Context()))
-	assert.Equal(t, worker.TurnGiven, p.turn(t, w).State, "a restart reads no turn before its bot holds what it may now")
-	p.noFollow = false
 	p.round(t)
-	assert.Empty(t, p.followed, "an ended turn is followed by its bot holding nothing")
 	assert.Equal(t, "all pass", p.turn(t, w).Result)
-	assert.Equal(t, 1, p.gives[p.turn(t, w).ID])
+	assert.Equal(t, 1, p.takes[p.turn(t, w).ID])
 }
 
 func TestService_GivesAKeptTurnTheDaemonNeverHad(t *testing.T) {
@@ -193,9 +236,11 @@ func TestService_GivesAKeptTurnTheDaemonNeverHad(t *testing.T) {
 	w := p.start(t, "scout", "a")
 	p.round(t)
 	delete(p.messages, p.turn(t, w).ID)
+	p.off[w.SideBot] = true
 	p.restart()
 	p.round(t)
-	assert.Equal(t, 2, p.gives[p.turn(t, w).ID])
+	assert.Equal(t, 2, p.takes[p.turn(t, w).ID])
+	assert.NotNil(t, p.messages[p.turn(t, w).ID])
 }
 
 func TestService_BeginsNothingWhereASideBotCannotBeGivenWhatItHolds(t *testing.T) {
@@ -203,11 +248,11 @@ func TestService_BeginsNothingWhereASideBotCannotBeGivenWhatItHolds(t *testing.T
 	w := p.start(t, "scout", "a")
 	p.noFollow = true
 	require.Error(t, p.service.Round(t.Context()))
-	assert.Empty(t, p.gives)
+	assert.Empty(t, p.takes)
 	assert.Equal(t, worker.TurnQueued, p.turn(t, w).State)
 	p.noFollow = false
 	p.round(t)
-	assert.Equal(t, 1, p.gives[p.turn(t, w).ID])
+	assert.Equal(t, 1, p.takes[p.turn(t, w).ID])
 }
 
 func TestService_GivesNoTurnItsBotWasNotFollowedFor(t *testing.T) {
@@ -217,9 +262,9 @@ func TestService_GivesNoTurnItsBotWasNotFollowedFor(t *testing.T) {
 	// then the one that follows it being in hand.
 	p.failFollow = 3
 	require.Error(t, p.service.Round(t.Context()))
-	assert.Empty(t, p.gives)
+	assert.Empty(t, p.takes)
 	p.round(t)
-	assert.Equal(t, 1, p.gives[p.turn(t, w).ID])
+	assert.Equal(t, 1, p.takes[p.turn(t, w).ID])
 	assert.Zero(t, p.early)
 }
 
@@ -243,14 +288,206 @@ func TestService_HoldsTheWorkersOfALeadThatIsStopped(t *testing.T) {
 	assert.Len(t, p.running, 1)
 }
 
-func TestService_ShowsWhatATurnWaitsFor(t *testing.T) {
+// tell queues words for w and gives them.
+func (p *pc) tell(t *testing.T, w worker.Worker, words string) {
+	t.Helper()
+	_, err := p.service.Tell(t.Context(), w.ID, words)
+	require.NoError(t, err)
+	p.round(t)
+}
+
+func TestService_AnEndedTurnsMessageNeverRunsAgain(t *testing.T) {
+	stop := func(t *testing.T, p *pc, w worker.Worker) {
+		_, err := p.service.Stop(t.Context(), w.ID, worker.WhyByPerson)
+		require.NoError(t, err)
+	}
+	for name, ended := range map[string]func(*testing.T, *pc, worker.Worker){
+		"a person's stop": stop,
+		"six hours": func(t *testing.T, p *pc, _ worker.Worker) {
+			p.now = p.now.Add(worker.MaxTurn)
+			p.round(t)
+		},
+		"a person's stop of a turn taken back": func(t *testing.T, p *pc, w worker.Worker) {
+			p.held["scout"] = worker.WhyStopSwitch
+			p.round(t)
+			delete(p.held, "scout")
+			stop(t, p, w)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newPC(t, 8)
+			w := p.start(t, "scout", "a")
+			p.round(t)
+			first := p.turn(t, w).ID
+			ended(t, p, w)
+			p.tell(t, w, "something else")
+			assert.Equal(t, 1, p.takes[first])
+			assert.Equal(t, 1, p.takes[p.turn(t, w).ID])
+		})
+	}
+}
+
+func TestService_ATurnTakenBackGoesOnUnderItsMessage(t *testing.T) {
 	p := newPC(t, 8)
 	w := p.start(t, "scout", "a")
 	p.round(t)
-	p.messages[p.turn(t, w).ID] = worker.Progress{Given: true, Waits: worker.WhySignIn}
+	id := p.turn(t, w).ID
+	p.held["scout"] = worker.WhyStopSwitch
 	p.round(t)
-	assert.Equal(t, worker.StateWaiting, p.states(t)["a"])
-	p.messages[p.turn(t, w).ID] = worker.Progress{Given: true}
+	delete(p.held, "scout")
+	p.round(t)
+	assert.Equal(t, 2, p.takes[id], "the bot takes up the message it was stopped in")
+	assert.Len(t, p.messages, 1)
+	assert.Equal(t, worker.StateWorking, p.states(t)["a"])
+
+	// The app ends between stopping the bot and taking the turn back.
+	require.NoError(t, p.Suspend(t.Context(), w.SideBot))
+	p.restart()
+	p.round(t)
+	assert.Equal(t, 3, p.takes[id])
+	assert.True(t, p.running[w.SideBot])
+}
+
+func TestService_AUsageLimitsWaitLeavesThePlaceAndIsNoPartOfTheTurn(t *testing.T) {
+	p := newPC(t, 4)
+	w, other := p.start(t, "scout", "a"), p.start(t, "scout", "b")
+	p.round(t)
+	p.now = p.now.Add(4 * time.Hour)
+	until := p.now.Add(5 * time.Hour)
+	id := p.turn(t, w).ID
+	p.messages[id].waits, p.messages[id].until = worker.WhyUsageLimit, until
+	p.round(t)
+	assert.Equal(t, map[string]bool{other.SideBot: true}, p.running, "the place goes to another")
+	got, err := p.repository.Worker(t.Context(), w.ID)
+	require.NoError(t, err)
+	assert.Equal(t, worker.WhyUsageLimit, got.Why)
+	assert.True(t, until.Equal(got.Until))
+
+	p.end(t, other, "done")
+	p.now = until.Add(-time.Second)
+	p.round(t)
+	assert.Empty(t, p.running, "not before the limit ends")
+	p.messages[id].waits, p.messages[id].until = "", time.Time{}
+	p.now = until
+	p.round(t)
+	assert.Equal(t, 2, p.takes[id])
+	p.now = p.now.Add(2*time.Hour - time.Second)
+	p.round(t)
+	assert.Equal(t, worker.StateWorking, p.states(t)["a"], "four hours ran, and the five waited are no part of it")
+	p.now = p.now.Add(time.Second)
+	p.round(t)
+	assert.Equal(t, worker.WhyTooLong, p.turn(t, w).Failed)
+}
+
+func TestService_TriesASignInsWaitAgainNowAndThen(t *testing.T) {
+	p := newPC(t, 8)
+	w := p.start(t, "scout", "a")
+	p.round(t)
+	id := p.turn(t, w).ID
+	p.messages[id].waits = worker.WhySignIn
+	p.round(t)
+	assert.Empty(t, p.running)
+	p.messages[id].waits = ""
+	p.now = p.now.Add(4 * time.Minute)
+	p.round(t)
+	assert.Empty(t, p.running)
+	p.now = p.now.Add(time.Minute)
 	p.round(t)
 	assert.Equal(t, worker.StateWorking, p.states(t)["a"])
+}
+
+func TestService_FailsATurnWhoseBotIsGone(t *testing.T) {
+	p := newPC(t, 8)
+	w := p.start(t, "scout", "a")
+	p.round(t)
+	p.gone[w.SideBot] = true
+	p.round(t)
+	assert.Equal(t, worker.WhyBotGone, p.turn(t, w).Failed)
+}
+
+func TestService_FollowsAgainAfterAFollowThatFailed(t *testing.T) {
+	for name, act := range map[string]func(*testing.T, *pc, worker.Worker){
+		"a turn that ends": func(t *testing.T, p *pc, w worker.Worker) {
+			p.end(t, w, "done")
+			require.Error(t, p.service.Round(t.Context()))
+		},
+		"a turn that is taken back": func(t *testing.T, p *pc, _ worker.Worker) {
+			p.held["scout"] = worker.WhyStopSwitch
+			require.Error(t, p.service.Round(t.Context()))
+		},
+		"a worker that is stopped": func(t *testing.T, p *pc, w worker.Worker) {
+			_, err := p.service.Stop(t.Context(), w.ID, worker.WhyByPerson)
+			require.Error(t, err)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newPC(t, 8)
+			w := p.start(t, "scout", "a")
+			p.round(t)
+			p.noFollow = true
+			act(t, p, w)
+			assert.NotEmpty(t, p.followed)
+			p.noFollow = false
+			p.round(t)
+			assert.Empty(t, p.followed)
+		})
+	}
+}
+
+func TestService_HoldsAStoppedLeadsWorkersThoughFollowFails(t *testing.T) {
+	p := newPC(t, 8)
+	p.start(t, "scout", "a")
+	p.round(t)
+	p.noFollow = true
+	p.restart()
+	p.held["scout"] = worker.WhyStopSwitch
+	require.Error(t, p.service.Round(t.Context()))
+	assert.Empty(t, p.running)
+}
+
+// writes counts the changes of the repository a round makes.
+type writes struct {
+	worker.Repository
+	count int
+}
+
+func (w *writes) Apply(ctx context.Context, id string, e worker.Event, at time.Time) (worker.Worker, error) {
+	w.count++
+	return w.Repository.Apply(ctx, id, e, at)
+}
+
+func (w *writes) BeginTurn(ctx context.Context, turn string, at time.Time) (worker.Worker, error) {
+	w.count++
+	return w.Repository.BeginTurn(ctx, turn, at)
+}
+
+func (w *writes) RequeueTurn(ctx context.Context, turn string, held worker.Event, at time.Time) (worker.Worker, error) {
+	w.count++
+	return w.Repository.RequeueTurn(ctx, turn, held, at)
+}
+
+func (w *writes) EndTurn(ctx context.Context, turn, result string, failed worker.Why, at time.Time) (worker.Worker, error) {
+	w.count++
+	return w.Repository.EndTurn(ctx, turn, result, failed, at)
+}
+
+func TestService_WritesNothingInARoundThatChangesNothing(t *testing.T) {
+	p := newPC(t, 4)
+	counted := &writes{Repository: p.repository}
+	p.service = worker.NewService(counted, p, p, p, p, p.clock)
+	first := p.start(t, "scout", "0")
+	for i := range 29 {
+		p.start(t, "scout", fmt.Sprint(i+1))
+	}
+	p.start(t, "mira", "held")
+	p.held["mira"] = worker.WhyStopSwitch
+	p.round(t)
+	m := p.messages[p.turn(t, first).ID]
+	m.waits = worker.WhySignIn
+	p.round(t)
+	p.round(t)
+	counted.count = 0
+	p.now = p.now.Add(2 * time.Second)
+	p.round(t)
+	assert.Zero(t, counted.count)
 }

@@ -174,4 +174,80 @@ void main() {
     }
     expect('${const ApiRefused(409, '비밀 제목')}', isNot(contains('비밀')));
   });
+
+  test('rows are put off, away and marked unread, and read again', () async {
+    final api = FakeApi()
+      ..answer('GET /v1/me/inbox', _page([]))
+      ..answer('POST /v1/me/inbox', {}, 204);
+    final inbox = GaramInbox(api.call);
+    await inbox.putOff(['a'], DateTime.utc(2027, 1, 2, 0));
+    await inbox.putOff(['a'], null);
+    await inbox.finish([for (var i = 0; i < 101; i++) '$i']);
+    await inbox.markUnread(['a']);
+    final marks = [
+      for (final (method, _, body) in api.asked)
+        if (method == 'POST') body! as Map<String, Object?>,
+    ];
+    expect(marks[0], {
+      'ids': ['a'],
+      'later': '2027-01-02T00:00:00.000Z',
+    });
+    expect(marks[1]['later'], '');
+    // A hundred rows at a time.
+    expect((marks[2]['ids'] as List).length, 100);
+    expect(marks[3], {
+      'ids': ['100'],
+      'done': true,
+    });
+    expect(marks[4]['read'], false);
+  });
+
+  test('a mark that did not go is told, and why where known', () async {
+    final api = FakeApi()
+      ..answer('POST /v1/me/inbox', {'reason': 'cowork.tasks_moving'}, 503);
+    final inbox = GaramInbox(api.call);
+    await expectLater(
+      inbox.finish(['a']),
+      throwsA(isA<InboxUnchanged>().having((e) => e.moving, 'moving', true)),
+    );
+  });
+
+  test('one organization is asked for, and no row of another kept', () async {
+    final api = FakeApi()
+      ..answer(
+        'GET /v1/me/inbox',
+        _page([
+          _row('a', {'type': 'move', 'move': 'assign'}),
+          _row('b', {'type': 'move', 'move': 'assign'}, more: {'org': 'other'}),
+        ]),
+      );
+    final list = await GaramInbox(api.call).watch(org: 'seum').first;
+    expect(api.asked.single.$2.queryParameters['org'], 'seum');
+    expect([for (final row in list.rows) row.id], ['a']);
+  });
+
+  test('one being moved is told from one with no tasks yet', () async {
+    final api = FakeApi()
+      ..answer('GET /v1/me/inbox', {
+        ..._page([]),
+        'orgs': [
+          {'org': 'seum', 'name': '세움', 'state': 'unavailable'},
+          {'org': 'dami', 'name': '다미', 'state': 'unavailable'},
+        ],
+      })
+      ..answer('GET /v1/orgs/seum/tasks', {
+        'reason': 'cowork.tasks_moving',
+      }, 503)
+      ..answer('GET /v1/orgs/dami/tasks', {}, 404);
+    final gaps = (await _first(GaramInbox(api.call))).gaps;
+    expect(gaps.moving, ['세움']);
+    expect(gaps.notYet, ['다미']);
+  });
+
+  test('where all there was is being moved, that is said', () async {
+    final api = FakeApi()
+      ..answer('GET /v1/me/inbox', {'reason': 'cowork.tasks_moving'}, 503);
+    final list = await _first(GaramInbox(api.call));
+    expect(list.gaps.allMoving, isTrue);
+  });
 }

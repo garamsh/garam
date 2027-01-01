@@ -212,6 +212,21 @@ void main() {
     expect(find.byType(TextField), findsNothing);
   });
 
+  testWidgets('a task being moved is said, on reading and answering', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final tasks = FakeTasks()..unread = const TaskRefused(moving: true);
+    await _open(tester, tasks);
+    expect(find.text('태스크를 옮기는 중이니 잠시 뒤 다시 열어 주세요.'), findsOneWidget);
+    await tester.tap(find.text('다시 시도'));
+    await _settle(tester);
+    tasks.refuses = const TaskRefused(moving: true);
+    await tester.tap(find.text('2분으로'));
+    await _settle(tester);
+    expect(find.text('태스크를 옮기는 중이니 잠시 뒤 다시 해 주세요.'), findsOneWidget);
+  });
+
   testWidgets('one that cannot be read is asked for again', (tester) async {
     usePhone(tester);
     final tasks = FakeTasks()..unread = StateError('down');

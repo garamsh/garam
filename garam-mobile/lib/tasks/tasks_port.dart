@@ -299,7 +299,14 @@ class TaskUnsure implements Exception {
 
 /// The task was not made, or the answer not kept, or nothing was read.
 class TaskRefused implements Exception {
-  const TaskRefused({this.notHere = false, this.changed = false});
+  const TaskRefused({
+    this.notHere = false,
+    this.changed = false,
+    this.moving = false,
+  });
+
+  /// The organization's tasks are being moved.
+  final bool moving;
 
   /// The organization does not have tasks yet.
   final bool notHere;
@@ -310,7 +317,8 @@ class TaskRefused implements Exception {
 
 /// Where the screens read tasks from.
 abstract interface class TasksPort {
-  Stream<TaskList> watch();
+  /// Every task, or with [org], an organization's slug, only its.
+  Stream<TaskList> watch({String? org});
 
   /// Reads further into the open tasks, or the [done] ones.
   Future<void> more({bool done = false});

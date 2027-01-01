@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:garam_mobile/seats/seats_port.dart';
 import 'package:garam_mobile/tasks/task_list_screen.dart';
 import 'package:garam_mobile/tasks/task_sheets.dart';
 import 'package:garam_mobile/design/stage_glyph.dart';
@@ -79,6 +80,7 @@ import 'package:garam_mobile/host/unlinked_host.dart';
 import 'package:garam_mobile/tasks/question_screen.dart';
 import 'package:garam_mobile/tasks/tasks_port.dart';
 
+import '../demo/fake_seats.dart';
 import '../demo/fake_comments.dart';
 import '../demo/fake_cowork.dart';
 import '../demo/fake_host.dart';
@@ -137,6 +139,7 @@ Future<void> _show(
   TasksPort? tasks,
   InboxPort? inbox,
   CommentsPort? comments,
+  SeatsPort? seats,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = (size ?? phone.size) * 2;
@@ -159,6 +162,7 @@ Future<void> _show(
         tasks: tasks,
         inbox: inbox,
         comments: comments,
+        seats: seats,
         startTab: tab,
         themeMode: theme,
         locale: const Locale('ko'),
@@ -307,6 +311,167 @@ Future<void> _showTasks(
   await tester.tap(find.byTooltip('태스크'));
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
+}
+
+/// Home with a line held, as the drawing of the held line stands.
+Future<void> _showHeld(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+  String line = '1월 매장 행사 안내',
+}) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    tasks: FakeTasks(),
+    // Read, as the drawn line is, so it can be marked unread.
+    inbox: FakeInbox(
+      InboxList(
+        yours: demoInbox.yours,
+        rows: [
+          for (final row in demoInbox.rows)
+            InboxRow(
+              id: row.id,
+              link: row.link,
+              at: row.at,
+              what: row.what,
+              title: row.title,
+              from: row.from,
+              org: row.org,
+              orgName: row.orgName,
+              turn: row.turn,
+              read: row.title == line || row.read,
+            ),
+        ],
+      ),
+    ),
+  );
+  await tester.scrollUntilVisible(
+    find.text(line),
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.longPress(find.text(line));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await _loadImages(tester);
+}
+
+/// Home of someone in two organizations, with the picker open or not.
+Future<void> _showOrgs(
+  WidgetTester tester,
+  Phone phone, {
+  Size? size,
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+  bool picking = false,
+}) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await _show(
+    tester,
+    phone,
+    size: size,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    tasks: FakeTasks()
+      ..organizations = const [
+        TaskOrg(slug: demoMarker, name: '세움'),
+        TaskOrg(slug: 'hanbit', name: '한빛 디자인'),
+      ],
+    inbox: FakeInbox(),
+  );
+  await tester.pump(const Duration(seconds: 1));
+  if (!picking) return;
+  await tester.tap(find.text('모든 조직'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+/// A seat that waits, opened from home.
+Future<void> _showSeat(
+  WidgetTester tester,
+  Phone phone, {
+  ThemeMode theme = ThemeMode.light,
+  double textScale = 1,
+  bool older = false,
+}) async {
+  await tester.pumpWidget(const SizedBox.shrink());
+  await _show(
+    tester,
+    phone,
+    theme: theme,
+    textScale: textScale,
+    tab: AppTab.home,
+    tasks: FakeTasks(),
+    inbox: FakeInbox(),
+    seats: FakeSeats(older: older),
+  );
+  await tester.pump(const Duration(seconds: 1));
+  final line = find.textContaining('고객 응대');
+  await tester.scrollUntilVisible(
+    line,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.tap(line.first);
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Map<String, Finder> _lineSheetParts() {
+  Finder row(String words) =>
+      find.ancestor(of: find.text(words), matching: find.byType(InkWell)).first;
+  final head = find.byType(BottomSheet);
+  Finder inHead(Finder f) => find.descendant(of: head, matching: f);
+  return {
+    'head face': inHead(find.byType(InitialAvatar)),
+    'head title': inHead(find.text('1월 매장 행사 안내')),
+    'head time': inHead(find.text('14:25')),
+    'tomorrow': row('내일 다시 보기'),
+    'tomorrow icon': find.descendant(
+      of: row('내일 다시 보기'),
+      matching: find.byType(Line),
+    ),
+    'tomorrow words': find.text('내일 다시 보기'),
+    'next week': row('다음 주에 다시 보기'),
+    'done': row('완료로 옮기기'),
+    'unread': row('읽지 않음으로 표시'),
+  };
+}
+
+Map<String, Finder> _orgChipParts() => {
+  'chip': find
+      .ancestor(of: find.text('모든 조직'), matching: find.byType(Container))
+      .first,
+  'chip name': find.text('모든 조직'),
+};
+
+Map<String, Finder> _orgSheetParts() {
+  Finder row(String words) => find
+      .ancestor(of: find.text(words).last, matching: find.byType(InkWell))
+      .first;
+  Finder lines(String words) =>
+      find.descendant(of: row(words), matching: find.byType(Line));
+  return {
+    'all': row('모든 조직'),
+    'all icon': lines('모든 조직').first,
+    'all words': find.text('모든 조직').last,
+    'all check': lines('모든 조직').last,
+    'first': row('세움'),
+    'first mark': find.descendant(
+      of: row('세움'),
+      matching: find.byType(OrgMark),
+    ),
+    'second': row('한빛 디자인'),
+  };
 }
 
 /// The new task of the drawing, with everything set.
@@ -2551,6 +2716,45 @@ void main() {
     )..addFont(rootBundle.load('assets/fonts/PretendardVariable.ttf'))).load();
   });
 
+  testWidgets('held lines, organizations and seats', (tester) async {
+    for (final phone in [_iphone, _android]) {
+      debugDefaultTargetPlatformOverride = phone.platform;
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          Future<void> save(String name) async {
+            expect(tester.takeException(), isNull);
+            await _save(tester, '${phone.name}-$name-${theme.name}$size');
+          }
+
+          await _showHeld(tester, phone, theme: theme, textScale: scale);
+          await save('held-line');
+          await _showOrgs(tester, phone, theme: theme, textScale: scale);
+          await save('org-chip');
+          await _showOrgs(
+            tester,
+            phone,
+            theme: theme,
+            textScale: scale,
+            picking: true,
+          );
+          await save('org-picker');
+          await _showSeat(tester, phone, theme: theme, textScale: scale);
+          await save('seat');
+          await _showSeat(
+            tester,
+            phone,
+            theme: theme,
+            textScale: scale,
+            older: true,
+          );
+          await save('seat-older');
+        }
+      }
+    }
+    debugDefaultTargetPlatformOverride = null;
+    tester.view.reset();
+  });
+
   testWidgets('notification screens', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     for (final theme in [ThemeMode.light, ThemeMode.dark]) {
@@ -3283,6 +3487,32 @@ void main() {
     }
 
     const framed = Size(500, 900);
+    const tall = Size(390, 850);
+    await measure(
+      'held line',
+      [(_iphone, drawing.lineSheetIos)],
+      const [
+        ('tomorrow words', 17, 400, 0xff17181b),
+        ('head title', 16.5, 600, 0xff17181b),
+      ],
+      (phone) => _showHeld(tester, phone, size: tall),
+      _lineSheetParts,
+      from: 'head face',
+    );
+    await measure(
+      'organization chip',
+      [(_iphone, drawing.orgChipIos)],
+      const [('chip name', 14.5, 550, 0xff17181b)],
+      (phone) => _showOrgs(tester, phone, size: tall),
+      _orgChipParts,
+    );
+    await measure(
+      'organization sheet',
+      [(_iphone, drawing.orgSheetIos)],
+      const [('all words', 17, 400, 0xff17181b)],
+      (phone) => _showOrgs(tester, phone, size: tall, picking: true),
+      _orgSheetParts,
+    );
     await measure(
       'new task',
       [(_iphone, drawing.newTaskIos)],

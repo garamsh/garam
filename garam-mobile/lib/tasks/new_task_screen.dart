@@ -118,7 +118,11 @@ class _NewTaskScreenState extends State<NewTaskScreen> {
     } on TaskUnsure {
       _problem = words.taskUnsure;
     } on TaskRefused catch (refused) {
-      _problem = refused.notHere ? words.notHereYet : words.taskNotMade;
+      _problem = refused.moving
+          ? words.tasksMovingRetry
+          : refused.notHere
+          ? words.notHereYet
+          : words.taskNotMade;
     } catch (error, stack) {
       FlutterError.reportError(
         FlutterErrorDetails(exception: error, stack: stack, library: 'garam'),

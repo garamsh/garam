@@ -85,18 +85,27 @@ class OrgMark extends StatelessWidget {
   }
 }
 
-/// One choice of a sheet.
-class _Option extends StatelessWidget {
-  const _Option({
+/// One choice of a sheet, or of a list that is checked off.
+class SheetOption extends StatelessWidget {
+  const SheetOption({
     super.key,
-    required this.leading,
+    this.leading,
     required this.name,
     required this.chosen,
     required this.onTap,
     this.aside,
+    this.side = NewTaskMeasures.optionSide,
+    this.whole = false,
   });
 
-  final Widget leading;
+  final Widget? leading;
+
+  /// What it holds off the edges itself; none on a screen that already
+  /// does.
+  final double side;
+
+  /// Every word shows, on as many lines as it takes.
+  final bool whole;
   final String name;
   final String? aside;
   final bool chosen;
@@ -116,13 +125,11 @@ class _Option extends StatelessWidget {
               minHeight: NewTaskMeasures.option,
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: NewTaskMeasures.optionSide,
-              ),
+              padding: EdgeInsets.symmetric(horizontal: side),
               child: Row(
                 spacing: NewTaskMeasures.optionGap,
                 children: [
-                  leading,
+                  ?leading,
                   Expanded(
                     child: Text.rich(
                       TextSpan(
@@ -135,8 +142,8 @@ class _Option extends StatelessWidget {
                             ),
                         ],
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: whole ? null : 1,
+                      overflow: whole ? null : TextOverflow.ellipsis,
                       style: NewTaskMeasures.name.style(
                         onTap == null
                             ? palette.mutedForeground
@@ -182,7 +189,7 @@ Future<TaskOrg?> chooseOrg(
       children: [
         _options(
           orgs.length,
-          (_, index) => _Option(
+          (_, index) => SheetOption(
             leading: OrgMark(
               orgs[index].name,
               size: NewTaskMeasures.optionFace,
@@ -272,7 +279,7 @@ class _AssigneesState extends State<_Assignees> {
         if (found.isEmpty) Notice(words.taskNobody),
         _options(found.length, (_, index) {
           final assignee = found[index];
-          return _Option(
+          return SheetOption(
             key: ValueKey(assignee.ref),
             leading: TaskFace(
               assignee.person,
@@ -306,7 +313,7 @@ Future<TaskDocument?> chooseDocument(
         _options(documents.length, (_, index) {
           final document = documents[index];
           final on = chosen.contains(document.link);
-          return _Option(
+          return SheetOption(
             leading: Line(
               LineIcon.document,
               size: NewTaskMeasures.optionIcon,

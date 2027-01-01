@@ -104,7 +104,10 @@ type Question struct {
 	By      Person    `json:"by"`
 	At      time.Time `json:"at"`
 	// Yours says it is open and the person's to answer.
-	Yours       bool       `json:"yours"`
+	Yours bool `json:"yours"`
+	// Outside says outside words are in it (ADR-0481 decision 17). A
+	// garam of before sends none, which a reader takes as true.
+	Outside     *bool      `json:"outside,omitempty"`
 	WithdrawnAt *time.Time `json:"withdrawnAt,omitempty"`
 	Answer      *Answer    `json:"answer,omitempty"`
 }

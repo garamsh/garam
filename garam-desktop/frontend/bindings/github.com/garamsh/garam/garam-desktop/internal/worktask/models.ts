@@ -200,6 +200,12 @@ export interface Question {
      * Yours says it is open and the person's to answer.
      */
     "yours": boolean;
+
+    /**
+     * Outside says outside words are in it (ADR-0481 decision 17). A
+     * garam of before sends none, which a reader takes as true.
+     */
+    "outside"?: boolean | null;
     "withdrawnAt"?: string | null;
     "answer"?: Answer | null;
 }

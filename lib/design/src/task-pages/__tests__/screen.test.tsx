@@ -178,6 +178,25 @@ describe("TasksScreen", () => {
     expect(screen.queryByRole("button", { name: "Two" })).toBeNull();
   });
 
+  it.each([
+    ["an open question with outside words", { outside: true }, true],
+    ["one without", { outside: false }, false],
+    [
+      "an ended one",
+      { outside: true, outcome: { at: "2026-12-28", takenBack: true } },
+      true,
+    ],
+  ])("says of %s whether outside words are in it", async (_, over, said) => {
+    show(
+      [task()],
+      {},
+      detail({ questions: [{ ...asked.questions[0], ...over }] }),
+    );
+    await openTask();
+    expect(await screen.findByText("Two minutes?")).toBeInTheDocument();
+    expect(screen.queryByText("taskPages.outside") !== null).toBe(said);
+  });
+
   it("says where later questions are not shown", async () => {
     show([task()], {}, detail({ moreQuestions: true }));
     await openTask();

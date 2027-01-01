@@ -99,8 +99,12 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(http.StatusOK, map[string]any{"moves": []any{move("m2"), move("m1")}})
 	case path == "/v1/orgs/acme/tasks/t/questions":
 		id := map[bool]string{true: "q", false: "q2"}[first]
-		out := map[string]any{"questions": []any{map[string]any{"id": id, "text": "Which?",
-			"buttons": []any{}, "by": apiPerson("u-9"), "at": placedAt, "yours": true}}}
+		question := map[string]any{"id": id, "text": "Which?",
+			"buttons": []any{}, "by": apiPerson("u-9"), "at": placedAt, "yours": true}
+		if first {
+			question["outside"] = false
+		}
+		out := map[string]any{"questions": []any{question}}
 		if first || a.endless {
 			out["nextPageToken"] = "q"
 		}
@@ -186,6 +190,11 @@ func TestOrgWorkTask_ReadsItWithWhatHappenedTheEarliestFirst(t *testing.T) {
 	require.Len(t, got.Questions, 2)
 	assert.True(t, got.Questions[0].Yours)
 	assert.Equal(t, "q2", got.Questions[1].ID)
+	// What garam says of outside words is passed on, and where it says
+	// nothing, nothing is said for it.
+	require.NotNil(t, got.Questions[0].Outside)
+	assert.False(t, *got.Questions[0].Outside)
+	assert.Nil(t, got.Questions[1].Outside)
 	assert.False(t, got.MoreQuestions)
 	require.Len(t, got.Comments, 2)
 	assert.Equal(t, "c2", got.Comments[1].ID)

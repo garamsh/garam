@@ -388,6 +388,11 @@ function Asked({
       <p className="mb-3 text-read whitespace-pre-wrap wrap-anywhere">
         <Mentions text={question.text} />
       </p>
+      {question.outside && (
+        <p className="-mt-2 mb-3 text-sm text-muted-foreground">
+          {t("taskPages.outside")}
+        </p>
+      )}
       {question.outcome ? (
         <Ended
           outcome={question.outcome}

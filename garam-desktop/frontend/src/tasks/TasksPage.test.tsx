@@ -137,6 +137,42 @@ test("moves a task over its last move, and links over its version", async () => 
   );
 });
 
+test.each([
+  ["an organization's question garam says nothing of", "acme", undefined, true],
+  ["one with words from outside", "acme", true, true],
+  ["one without", "acme", false, false],
+  ["a question of the reader's own task", "", undefined, false],
+])("says outside words are in %s", async (_, org, outside, said) => {
+  const made = calls({
+    task: vi.fn(async () => ({
+      task: task("a", org),
+      questions: [
+        {
+          id: "q",
+          text: "Which?",
+          buttons: [],
+          by: jin,
+          at: "2026-12-20T09:00:00Z",
+          yours: true,
+          outside,
+        },
+      ],
+    })) as unknown as WorkTaskCalls["task"],
+  });
+  const port = taskPort(
+    org,
+    "Acme",
+    made,
+    async () => [],
+    async () => [],
+    "Personal",
+  );
+
+  const one = await port.get("a");
+
+  expect(one.questions[0]!.outside).toBe(said);
+});
+
 test("names the pages to ask about to whoever was given the task", async () => {
   const port = taskPort(
     "acme",

@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ProtonMail/go-crypto/openpgp"
 	"github.com/stretchr/testify/assert"
@@ -281,4 +282,14 @@ func TestLinux_BringsTheSystemAndTheProgramsTogether(t *testing.T) {
 	got, err := both.System()
 	require.NoError(t, err)
 	require.NoError(t, got.Close())
+
+	// A newer app's image comes though no new system may be taken.
+	both.Programs = r.of("0.1.7")
+	r.publish("0.1.7", w.key)
+	require.NoError(t, both.Programs.Look(t.Context()))
+	w.u.now = func() time.Time { return now.Add(48 * time.Hour) }
+	require.ErrorIs(t, both.Bring(t.Context()), ErrListExpired)
+	img, err := both.Programs.Image("s")
+	require.NoError(t, err)
+	assert.Equal(t, "0.1.7", img.Version)
 }

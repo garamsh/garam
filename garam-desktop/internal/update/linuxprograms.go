@@ -384,12 +384,15 @@ func (l Linux) Look(ctx context.Context) (LinuxList, error) {
 	return list, l.Programs.Look(ctx)
 }
 
-// Bring has both lie whole on the Mac.
+// Bring has both lie whole on the Mac. Each is brought whether or not the
+// other is: a list of systems that is past its date holds back no image of
+// a newer app.
 func (l Linux) Bring(ctx context.Context) error {
-	if err := l.Systems.Bring(ctx); err != nil {
+	err := l.Systems.Bring(ctx)
+	if ctx.Err() != nil {
 		return err
 	}
-	return l.Programs.Bring(ctx)
+	return errors.Join(err, l.Programs.Bring(ctx))
 }
 
 // Progress is that of both.

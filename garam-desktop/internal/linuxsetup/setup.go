@@ -252,7 +252,7 @@ func (s *Setup) setUp(ctx context.Context) error {
 			return err
 		}
 		if !errors.Is(looked, update.ErrDownload) {
-			s.Log.Warn("a newer system of garam's Linux is not brought", "error", looked)
+			s.Log.Warn("what is newer of garam's Linux is not brought", "error", looked)
 		}
 	}
 	s.mu.Lock()

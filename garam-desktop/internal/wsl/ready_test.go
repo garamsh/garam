@@ -32,6 +32,7 @@ func pc(t *testing.T, a answers) wsl.PC {
 	return wsl.PC{
 		WSL: a, Folder: filepath.Join(t.TempDir(), "not", "there"),
 		Forbidden: func() (bool, error) { return false, nil },
+		Machines:  func() (bool, error) { return true, nil },
 		Memory:    func() (uint64, error) { return 8 << 30, nil },
 		Free:      func(string) (uint64, error) { return 12 << 30, nil },
 	}
@@ -47,7 +48,7 @@ func TestCheck_SaysWhatStandsInTheWay(t *testing.T) {
 		want wsl.Finding
 	}{
 		{"nothing", fine, wsl.Ready},
-		{"no WSL", failed("not installed", "not installed"), wsl.Missing},
+		{"a failure WSL gives no code for", failed("disk I/O error", "disk I/O error"), wsl.Other},
 		{"the WSL of Windows itself", answers{"--version": {out: "Invalid", failed: true}, "--status": {out: "Default Version: 2"}}, wsl.Old},
 		{"an old WSL", answers{"--version": {out: "WSL version: 1.2.5.0\nKernel: 5.15.90"}}, wsl.Old},
 		{"a version that cannot be read", answers{"--version": {out: "WSL"}}, wsl.Old},
@@ -62,6 +63,41 @@ func TestCheck_SaysWhatStandsInTheWay(t *testing.T) {
 			assert.Equal(t, "disk I/O error", got.Said)
 		}
 	}
+}
+
+// WSL ends --status with success on a PC that runs no virtual machine, and
+// says so in words.
+func TestCheck_AsksWindowsWhetherItRunsVirtualMachines(t *testing.T) {
+	words := answers{"--version": fine["--version"], "--status": {out: "가상화를 사용하도록 설정하세요. https://aka.ms/enablevirtualization"}}
+	failing := answers{"--version": {out: "not installed", failed: true}, "--status": {out: "not installed", failed: true}}
+	unasked := errors.New("access denied")
+	for _, tt := range []struct {
+		name string
+		wsl  answers
+		has  bool
+		err  error
+		want wsl.Finding
+	}{
+		{"no service", fine, false, nil, wsl.Missing},
+		{"no service and no WSL", failing, false, nil, wsl.Missing},
+		{"no service and a failing status", answers{"--version": fine["--version"], "--status": {failed: true}}, false, nil, wsl.Missing},
+		{"the service is there, whatever the words", words, true, nil, wsl.Ready},
+		{"it cannot be asked and the words say so", words, false, unasked, wsl.Missing},
+		{"it cannot be asked and the words say nothing", fine, false, unasked, wsl.Ready},
+		{"it cannot be asked of a failure", failing, false, unasked, wsl.Other},
+	} {
+		p := pc(t, tt.wsl)
+		p.Machines = func() (bool, error) { return tt.has, tt.err }
+		assert.Equal(t, tt.want, p.Check(t.Context()).Finding, tt.name)
+	}
+}
+
+// A WSL that did not answer in time is not taken for an old one.
+func TestCheck_ReadsNothingFromAQuestionThatRanOutOfTime(t *testing.T) {
+	over, cancel := context.WithCancel(t.Context())
+	cancel()
+	late := answers{"--version": {failed: true}, "--status": {out: "Default Version: 2"}}
+	assert.Equal(t, wsl.Other, pc(t, late).Check(over).Finding)
 }
 
 func TestCheck_RefusesAPCThatCannotHoldTheLinux(t *testing.T) {
@@ -90,7 +126,7 @@ func TestCheck_RefusesAPCThatCannotHoldTheLinux(t *testing.T) {
 }
 
 func TestInstall_SaysRefusedRestartAndWhatIsStillLacking(t *testing.T) {
-	missing := answers{"--version": {failed: true}, "--status": {failed: true}}
+	missing := answers{"--version": {failed: true}, "--status": {out: "WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED", failed: true}}
 	for _, tt := range []struct {
 		name string
 		code int
@@ -100,6 +136,7 @@ func TestInstall_SaysRefusedRestartAndWhatIsStillLacking(t *testing.T) {
 	}{
 		{"an administrator said no", 0, wsl.ErrRefused, fine, wsl.Refused},
 		{"the installer asks for a restart", 3010, nil, fine, wsl.Restart},
+		{"the installer started one", 1641, nil, fine, wsl.Restart},
 		{"it is on", 0, nil, fine, wsl.Ready},
 		{"it counts after a restart", 0, nil, missing, wsl.Restart},
 		{"it failed", 1, nil, missing, wsl.Missing},

@@ -144,6 +144,9 @@ type LinuxSystems struct {
 	folder, app string
 	// windows is a PC that takes the system as WSL does.
 	windows bool
+	// unpacked is the most that the file system of a Windows PC may be once
+	// unpacked.
+	unpacked int64
 	// keys reads the keys that a list is held to.
 	keys func() (openpgp.EntityList, error)
 }
@@ -152,7 +155,7 @@ type LinuxSystems struct {
 // held to the armored keys key, for the app of version app. The folder is
 // theirs alone: what is left half done in it is removed.
 func NewLinuxSystems(address string, key []byte, folder, app string) *LinuxSystems {
-	return &LinuxSystems{u: New(address, ""), folder: folder, app: app, windows: runtime.GOOS == "windows", keys: func() (openpgp.EntityList, error) {
+	return &LinuxSystems{u: New(address, ""), folder: folder, app: app, windows: runtime.GOOS == "windows", unpacked: largestUnpacked, keys: func() (openpgp.EntityList, error) {
 		keys, err := openpgp.ReadArmoredKeyRing(bytes.NewReader(key))
 		if err != nil {
 			return nil, errorx.Wrap(err, "read the packages key", errorx.KindFailedPrecondition)

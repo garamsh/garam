@@ -75,7 +75,7 @@ func (s *LinuxSystems) Rootfs() (_ LinuxRootfs, err error) {
 	}
 	return LinuxRootfs{
 		Snapshot: l.Snapshot,
-		Reader:   &bounded{r: z, left: largestUnpacked},
+		Reader:   &bounded{r: z, left: s.unpacked},
 		close: func() error {
 			z.Close()
 			return f.Close()

@@ -1835,7 +1835,8 @@ developer-mode on|off` under a polkit action of its own, which asks
   that name registered once with its disk in a folder an import here
   made. Whether the PC can hold it is read before
   anything is set up: its memory, WSL's policy, WSL's version and the
-  errors WSL names the same in every language, and the room on its disk.
+  errors WSL names the same in every language, whether Windows has its
+  service that runs virtual machines, and the room on its disk.
   WSL is turned on and updated by Microsoft's installer as an
   administrator. The system's tar is brought as a Mac's system is
   (`internal/update`): by the same signed list and key, in a folder of

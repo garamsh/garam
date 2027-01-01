@@ -16874,6 +16874,16 @@ paths:
         `bot.other_pc`. An organization that turned errands off refuses it
         403 `cowork.errand_off`, and a policy 403 `cowork.errand_forbidden`.
 
+
+        A run says whether outside words (ADR-0481) are in it. What it
+        writes bears their mark unless the take says `outside: false`, no
+        `keepMyErrandRun` raised it, and garam knows of none: the task or
+        the page, what the errand's conversation read, and the runs the
+        conversation went on from. What garam knows wins over what the PC
+        says. A garam of before takes no `outside`, and marks all a run
+        writes.
+
+
         A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/errandId'
@@ -16918,12 +16928,30 @@ paths:
         the errand ended, and 409 `cowork.errand_state` where this run is
         not the one at work.
 
+
+        A body of `outside: true` says too that outside words are in the
+        run from now on. The PC sends it before it hands such words to the
+        engine, not before the next write, and hands them over once it is
+        answered 204. Where it is refused or not answered, it hands them
+        over to no engine or ends the run. The mark is never lowered, and
+        the same word may be sent again. A garam of before reads no body
+        and marks all a run writes.
+
+
         A garam of before answers 404.
       parameters:
         - $ref: '#/components/parameters/errandId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrandKeep'
       responses:
         '204':
           description: Kept.
+        '400':
+          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -39918,6 +39946,21 @@ components:
           type: string
           pattern: '^[A-Za-z0-9_-]{43}$'
           description: The RFC 7638 thumbprint of the key the run's tokens are bound to, new for each run and kept in memory alone.
+        outside:
+          type: boolean
+          description: >-
+            `false` where the PC holds that no outside words are in what the
+            run begins with, the conversation it goes on with among it.
+            `true`, and leaving it out, are that there are.
+    ErrandKeep:
+      type: object
+      properties:
+        outside:
+          type: boolean
+          enum: [true]
+          description: >-
+            Outside words are in the run from now on. `true` alone is taken:
+            the mark is never lowered.
     ErrandRun:
       type: object
       required: [errand, run, conversation, fresh]

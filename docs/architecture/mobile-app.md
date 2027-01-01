@@ -461,11 +461,25 @@ again. It links to no PC, and says so on Home and Chat.
   records). The turn is what waits on the PCs, the Inbox's rows that are
   the person's, and every task the port says is in their turn that no
   row stands for, newest first. The rows of one thing are one line, but
-  two open questions are two. A line opens its task's question or its
-  organization's page, and opening it marks it read; a row of a kind the
-  build does not know draws its title alone and opens nothing. News is
-  counted only where every page was read. The header leads to every
-  task.
+  two open questions are two. A line opens its task's question, its
+  comment or its organization's page, and opening it marks it read; a
+  row of a kind the build does not know draws its title alone and opens
+  nothing. News is counted only where every page was read. The header
+  leads to every task.
+- **A comment is read as its line is opened** (`CommentsPort`,
+  `lib/comments/`), since a row holds no copy of the words: the page's
+  conversation the comment is in, found among the page's latest comments
+  where the row does not name it, or the task's comments. One that is
+  deleted is said to be gone, and one older than a page answers at once
+  to be read in the document. The box to reply in is there where the
+  person's rights on the page reach a comment and the conversation is
+  open, and on any task they read. A reply is sent once: where no answer
+  came the words stay in the box and the conversation is read again. A
+  task's comment goes under an ID kept while the words are the same; a
+  page takes none. A named person is drawn as words alone, and a link
+  opens as one on a page does. A page's comment leads to the page; a
+  task's leads nowhere, there being no screen for a whole task. The copy
+  of a personal page does not open.
 - **A task with a question opens it** from its row: the buttons it came
   with, each by its kind and with its note, a box for other words, what
   it was answered with once it has an answer, and the titles of the

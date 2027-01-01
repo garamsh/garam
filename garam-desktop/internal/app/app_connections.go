@@ -43,6 +43,22 @@ type localBots interface {
 
 var _ localBots = (*place.Client)(nil)
 
+// LinuxBots are the bots of a PC whose bots work in garam's Linux: none
+// once Gone says that no Linux is there, with no daemon to ask. So what
+// is pending of deleted bots is taken up after all of it was removed.
+type LinuxBots struct {
+	Daemon localBots
+	Gone   func() bool
+}
+
+// Bots answers the daemon's.
+func (l LinuxBots) Bots(ctx context.Context) ([]place.Bot, error) {
+	if l.Gone() {
+		return nil, nil
+	}
+	return l.Daemon.Bots(ctx)
+}
+
 // typedNames reads the names the person gave the bots of this PC and
 // the looks they are drawn with, which the hub keeps by the ID the
 // place knows a bot by. participant.Service is it.

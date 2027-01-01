@@ -80,6 +80,7 @@ func WithChats(chats chatEnder) PlaceOption { return func(s *PlaceService) { s.c
 // botSecrets are the grants of secrets to bots.
 type botSecrets interface {
 	TakeAllBack(ctx context.Context, bot string) error
+	ForgetGrants(ctx context.Context, bot string) error
 }
 
 // WithSecrets has a delete take back the secrets the Bot was given.

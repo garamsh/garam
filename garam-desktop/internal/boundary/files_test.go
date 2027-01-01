@@ -22,6 +22,8 @@ var writesInto = []string{"Create", "OpenFile", "Truncate", "WriteFile"}
 // writes into a file of the app's folder that has content.
 var writersInto = map[string]string{
 	"internal/store/store.go OpenFile":                                        "makes the database, which is copied whole",
+	"internal/linuxsetup/files.go WriteFile":                                  "makes a mark, which stays empty",
+	"internal/linuxsetup/login.go WriteFile":                                  "makes a mark, which stays empty",
 	"internal/participant/sqlite/sqlite.go OpenFile":                          "opens a lock, which stays empty",
 	"internal/automation/filestore/filestore.go OpenFile":                     "opens a lock, which stays empty",
 	"internal/app/sign_out_unfinished.go WriteFile":                           "makes a mark, which stays empty",
@@ -36,6 +38,7 @@ var writersInto = map[string]string{
 	"internal/app/cowork_files.go OpenFile":                                   "makes a file the person saves outside the folder, and only a new one",
 	"internal/app/skillfile_unix.go OpenFile":                                 "reads the file the person picked",
 	"internal/app/daemon.go WriteFile":                                        "writes into the daemon's folder of before",
+	"internal/holder/why.go WriteFile":                                        "writes into the folder of garam's Linux, which the launcher does not copy",
 	"internal/instance/instance.go OpenFile":                                  "opens a lock, which stays empty",
 	"internal/launched/launched.go OpenFile":                                  "makes a mark in the launcher's folder",
 	"internal/update/disk_unix.go OpenFile":                                   "opens a lock in the folder of versions, which stays empty",

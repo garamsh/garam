@@ -83,6 +83,12 @@ static OSStatus garamKeyAdd(const char *group, const void *key, size_t size) {
 	CFRelease(q);
 	return status;
 }
+static OSStatus garamKeyRemove(const char *group) {
+	CFMutableDictionaryRef q = garamKeyQuery(group);
+	OSStatus status = SecItemDelete(q);
+	CFRelease(q);
+	return status;
+}
 */
 import "C"
 
@@ -153,4 +159,18 @@ func (Keychain) Add(key []byte) error {
 // program that is not signed for the keychain.
 func keychainError(status C.OSStatus) error {
 	return fmt.Errorf("the keychain answers %d", int(status))
+}
+
+// Remove has no key kept, as where all that is of garam's Linux is
+// removed.
+func (Keychain) Remove() error {
+	named, err := group()
+	if err != nil {
+		return err
+	}
+	defer C.free(unsafe.Pointer(named))
+	if status := C.garamKeyRemove(named); status != C.errSecSuccess && status != C.errSecItemNotFound {
+		return keychainError(status)
+	}
+	return nil
 }

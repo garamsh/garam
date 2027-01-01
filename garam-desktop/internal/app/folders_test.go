@@ -133,6 +133,10 @@ func (b *takenBack) TakeAllBack(_ context.Context, bot string) error {
 	return b.err
 }
 
+func (b *takenBack) ForgetGrants(context.Context, string) error {
+	return errors.New("a bot of a daemon is not forgotten")
+}
+
 func TestBotFolders_TheDeleteEndsTheChatAsItWasAsked(t *testing.T) {
 	for name, test := range map[string]struct {
 		conversations bool

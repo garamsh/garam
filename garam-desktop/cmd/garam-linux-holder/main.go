@@ -28,25 +28,33 @@ import (
 var version = ""
 
 func main() {
-	if err := run(); err != nil {
+	told, err := run()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "garam-linux-holder:", err)
-		os.Exit(1)
+		if !told {
+			os.Exit(1)
+		}
 	}
 }
 
-func run() (err error) {
+// run holds the Linux. told says that the app learns of err from elsewhere
+// than the exit, which then says that nothing is to start this again.
+func run() (told bool, err error) {
 	at, err := folders.GaramsLinux(folders.Env{Getenv: os.Getenv, Home: os.UserHomeDir})
 	if err != nil {
-		return err
+		return false, err
+	}
+	if !holder.Stays(os.Args[1:], at.Removing(), at.LoginOff()) {
+		return false, nil
 	}
 	for _, dir := range []string{at.Disks, at.Systems, at.Bridge, filepath.Dir(at.Log)} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return err
+			return false, err
 		}
 	}
 	file, err := holder.OpenLog(at.Log)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
 	log := slog.New(slog.NewTextHandler(file, nil))
@@ -56,7 +64,7 @@ func run() (err error) {
 	defer removed()
 	app, err := holder.ThisApp()
 	if err != nil {
-		return err
+		return false, err
 	}
 	go func() {
 		if app.WaitRemoved(ctx) == nil {
@@ -66,12 +74,12 @@ func run() (err error) {
 	}()
 	console, err := holder.NewConsole()
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer func() { err = errors.Join(err, console.Close()) }()
 	memory, err := thispc.Memory(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	program := &holder.Program{
 		Holder: &holder.Holder{
@@ -91,12 +99,14 @@ func run() (err error) {
 			}
 			return m, nil
 		},
-		Spec: holder.Spec{Memory: holder.MemoryOf(memory.Total), CPUs: runtime.NumCPU(), Console: console},
-		Said: console.Last,
+		Spec:  holder.Spec{Memory: holder.MemoryOf(memory.Total), CPUs: runtime.NumCPU(), Console: console},
+		Said:  console.Last,
+		Began: func() error { return holder.Unsay(at.Why()) },
 	}
-	if err := program.Run(ctx); err != nil {
+	err = program.Run(ctx)
+	if err != nil {
 		log.Error("garam's Linux is not held", "error", err, "console", console.Last())
-		return err
 	}
-	return nil
+	said := holder.Say(at.Why(), err)
+	return said == nil && holder.Told(err), errors.Join(err, said)
 }

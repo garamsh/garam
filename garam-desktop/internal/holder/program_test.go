@@ -5,7 +5,9 @@ package holder
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -498,6 +500,8 @@ func TestProgram_StartsAfterADiskThatWasHalfPutAside(t *testing.T) {
 			was := filepath.Join(filepath.Dir(p.logins), "logins-cut.img")
 			require.NoError(t, os.WriteFile(p.logins, []byte("the logins of before"), 0o600))
 			require.NoError(t, cut(p.logins, was))
+			// A disk is put aside by one that read its key.
+			p.Keys.(*keychain).key = bytes.Repeat([]byte{1}, keySize)
 			p.holdsUntil(t, "new")
 			kept, err := os.ReadFile(was)
 			require.NoError(t, err)
@@ -580,4 +584,139 @@ func TestLoginsGroupOf_IsTheOneThatNamesTheLogins(t *testing.T) {
 		_, err := loginsGroupOf(groups)
 		assert.Error(t, err, name)
 	}
+}
+
+// printed is what is kept beside the disk of the logins of its key.
+func (p *program) printed(t *testing.T) string {
+	t.Helper()
+	found, err := os.ReadFile(p.printMark())
+	if errors.Is(err, fs.ErrNotExist) {
+		return ""
+	}
+	require.NoError(t, err)
+	return string(found)
+}
+
+func TestProgram_KeepsWhichKeyOpensTheLoginsAndNothingOfTheKey(t *testing.T) {
+	p := programOf(t, func(string, int, *linux) {})
+	p.holdsUntil(t, "new")
+	key := p.Keys.(*keychain).key
+	// The name and the form are read by every release after this one.
+	assert.Equal(t, p.logins+".fingerprint", p.printMark())
+	assert.Equal(t, "1\n"+string(fingerprint(Key{func() []byte { return key }}))+"\n", p.printed(t))
+	assert.NotContains(t, p.printed(t), hex.EncodeToString(key)[:16])
+	info, err := os.Stat(p.printMark())
+	require.NoError(t, err)
+	assert.Equal(t, fs.FileMode(0o600), info.Mode().Perm())
+}
+
+// A build that another team signed reads a keychain group of its own,
+// where it finds no key or another one.
+func TestProgram_StopsAtALoginsDiskOfAnotherKey(t *testing.T) {
+	for name, kept := range map[string][]byte{
+		"another": bytes.Repeat([]byte{7}, keySize),
+		"none":    nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := programOf(t, func(string, int, *linux) {})
+			p.holdsUntil(t, "new")
+			before := p.printed(t)
+			p.Keys.(*keychain).key = bytes.Clone(kept)
+			ctx, done := context.WithTimeout(t.Context(), soon)
+			defer done()
+			require.ErrorIs(t, p.Run(ctx), ErrOtherKey)
+			assert.Equal(t, []string{"new"}, p.starts())
+			assert.Empty(t, aside(t, p))
+			assert.Equal(t, before, p.printed(t))
+			assert.Equal(t, kept, p.Keys.(*keychain).key)
+		})
+	}
+}
+
+func TestProgram_MakesANewKeyForANewDiskOfTheLogins(t *testing.T) {
+	p := programOf(t, func(string, int, *linux) {})
+	p.holdsUntil(t, "new")
+	before := p.printed(t)
+	require.NoError(t, os.Remove(p.logins))
+	p.Keys.(*keychain).key = nil
+	p.s.answered = nil
+	p.holdsUntil(t, "new")
+	assert.NotEqual(t, before, p.printed(t))
+}
+
+// What says which key is read is not what the disk holds.
+func TestProgram_KeepsNoKeyForALoginsDiskThatWasNotOpened(t *testing.T) {
+	for _, answer := range []string{failed, unreadable} {
+		p := programOf(t, func(_ string, _ int, m *linux) { m.answer = answer })
+		p.s.one = true
+		require.ErrorIs(t, p.Run(t.Context()), ErrNotStarted)
+		assert.Empty(t, p.printed(t))
+	}
+}
+
+// The disk that was put aside is not what the new one is held to.
+func TestProgram_ForgetsTheKeyOfADiskThatIsPutAside(t *testing.T) {
+	p := programOf(t, func(_ string, n int, m *linux) {
+		if n > 1 {
+			m.answer = unreadable
+		}
+	})
+	p.s.one = true
+	p.holdsUntil(t, "new")
+	require.NotEmpty(t, p.printed(t))
+	require.ErrorIs(t, p.Run(t.Context()), ErrLogins)
+	assert.Len(t, aside(t, p), 1)
+	assert.Empty(t, p.printed(t))
+}
+
+// What the disk holds was written under a key. With none in the keychain
+// and no fingerprint to say which, the person is asked, and no key is
+// made.
+func TestProgram_MakesNoKeyForALoginsDiskThatWasWritten(t *testing.T) {
+	for name, mark := range map[string]*string{
+		"no fingerprint":        nil,
+		"an empty one":          new(""),
+		"one of another form":   new("2\n" + strings.Repeat("ab", 32) + "\n"),
+		"one that was cut":      new("1\nabab"),
+		"one that is no number": new("1\n" + strings.Repeat("zz", 32) + "\n"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := programOf(t, func(string, int, *linux) {})
+			require.NoError(t, os.WriteFile(p.logins, []byte("the logins of before"), 0o600))
+			if mark != nil {
+				require.NoError(t, os.WriteFile(p.printMark(), []byte(*mark), 0o600))
+			}
+			ctx, done := context.WithTimeout(t.Context(), soon)
+			defer done()
+			require.ErrorIs(t, p.Run(ctx), ErrOtherKey)
+			assert.Empty(t, p.starts())
+			assert.Nil(t, p.Keys.(*keychain).key)
+
+			// The key that is there opens it.
+			p.Keys.(*keychain).key = bytes.Repeat([]byte{1}, keySize)
+			p.holdsUntil(t, "new")
+		})
+	}
+}
+
+// A disk that was made and never formatted holds nothing of any key.
+func TestProgram_MakesAKeyForALoginsDiskThatIsStillNew(t *testing.T) {
+	p := programOf(t, func(string, int, *linux) {})
+	require.NoError(t, MakeLogins(p.logins))
+	p.holdsUntil(t, "new")
+	assert.NotNil(t, p.Keys.(*keychain).key)
+}
+
+// What one left is taken back only by one that holds the folder.
+func TestProgram_BeginsOnlyWhereNoOtherHolds(t *testing.T) {
+	p := programOf(t, func(string, int, *linux) {})
+	began := 0
+	p.Began = func() error { began++; return nil }
+	release, err := p.Holder.Folder.Alone(t.Context())
+	require.NoError(t, err)
+	require.ErrorIs(t, p.Run(t.Context()), bridge.ErrRuns)
+	assert.Zero(t, began)
+	require.NoError(t, release())
+	p.holdsUntil(t, "new")
+	assert.Equal(t, 1, began)
 }

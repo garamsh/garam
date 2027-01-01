@@ -20,6 +20,25 @@ const (
 	block = 4096
 )
 
+// unformatted says whether the disk at path is as makeDisk left it, which
+// no Linux has opened.
+func unformatted(path string) (making bool, err error) {
+	f, err := os.Open(path) //nolint:gosec // a disk of garam's Linux
+	if err != nil {
+		return false, err
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	info, err := f.Stat()
+	if err != nil || info.Size() < block {
+		return false, err
+	}
+	at := make([]byte, len(isNew))
+	if _, err := f.ReadAt(at, info.Size()-block); err != nil {
+		return false, err
+	}
+	return string(at) == isNew, nil
+}
+
 // MakeWork makes the disk of the work at path, new and of size bytes at most,
 // where there is none. It takes room on the PC as it is written.
 func MakeWork(path string, size int64) error { return makeDisk(path, size, nil) }

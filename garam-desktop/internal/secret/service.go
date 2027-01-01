@@ -53,6 +53,10 @@ type Service interface {
 	// TakeAllBack takes back every secret a bot was given, as TakeBack
 	// does one.
 	TakeAllBack(ctx context.Context, bot string) error
+	// ForgetGrants takes back in the hub every secret a bot was given and
+	// asks no gateway: for a bot that goes with the disk its gateway's
+	// copies are on.
+	ForgetGrants(ctx context.Context, bot string) error
 	// Bindings answers, by bot, what each bot's workspace binds where
 	// the gateway puts its secrets in: a binding of every HTTP secret it
 	// is granted and allowed, whose copy the gateway keeps (ADR-0296).

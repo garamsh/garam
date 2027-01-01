@@ -2948,3 +2948,35 @@ test("says a server not reached in one line with one retry, and only the retry w
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
 });
+
+// A chat whose latest page keeps its length as a message arrives, as a
+// cluster's does.
+test.each([
+  ["follows a new reply from the end", 0, true],
+  ["leaves one who reads above, and says a new reply came", 500, false],
+])("%s", async (_, below, follows) => {
+  const scrolled = recordScrolls();
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let said = [entry({ id: "1", body: "Plan the launch" })];
+  openPlaced({ conversation: async () => said });
+  const view = (await screen.findByText("Plan the launch")).closest(
+    ".overflow-y-auto",
+  )!;
+  Object.defineProperty(view, "scrollHeight", { value: below });
+  fireEvent.scroll(view);
+  const before = scrolled.length;
+
+  said = [{ ...replied("2", "1"), body: "Done" }];
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+
+  expect(screen.getByText("Done")).toBeDefined();
+  expect(scrolled.length > before).toBe(follows);
+  const mark = screen.queryByRole("button", { name: "New reply" });
+  expect(!!mark).toBe(!follows);
+
+  if (mark) {
+    fireEvent.click(mark);
+    expect(scrolled.length > before).toBe(true);
+    expect(screen.queryByRole("button", { name: "New reply" })).toBeNull();
+  }
+});

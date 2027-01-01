@@ -152,6 +152,7 @@ export const shellEn = {
   "conversation.profile": "Profile",
   "conversation.sendFailed": "Couldn’t send: {reason}",
   "conversation.readFailed": "Couldn’t read the conversation: {reason}",
+  "conversation.newBelow": "New reply",
   "conversation.empty": "Nothing said yet.",
   "conversation.waiting": "Waiting for {name}…",
   "conversation.attach": "Attach files",

@@ -149,7 +149,11 @@ const makeFromMessage = async () => {
   );
 };
 
+// A task is made once the window knows whom it may be given to.
 const create = async () => {
+  await waitFor(() =>
+    expect(screen.getByRole("dialog").textContent).toContain("Sam"),
+  );
   fireEvent.click(await screen.findByRole("button", { name: "Create" }));
 };
 
@@ -170,9 +174,6 @@ test.each([
     );
 
     await makeFromMessage();
-    await waitFor(() =>
-      expect(screen.getByRole("dialog").textContent).toContain("Sam"),
-    );
     await create();
 
     await waitFor(() =>

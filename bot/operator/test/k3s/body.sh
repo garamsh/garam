@@ -99,18 +99,14 @@ done
 kubectl -n garam-bodies wait --for=condition=Ready pods --all --timeout=300s
 "$here/keyscan.sh"
 
-if [ "$COMPUTER_JOINS" = true ]; then
-  echo "body.sh: the model refuses the key"
-  calls=$(seen | jq '.calls | length')
-  curl --fail --silent --request POST "$fake/refuse"
-  reply=$(ask 600 "Say that you are here.")
-  echo "body.sh: $reply"
-  curl --fail --silent --request DELETE "$fake/refuse"
-  seen | jq -e --argjson before "$calls" '.calls | length > $before' >/dev/null
-  "$here/keyscan.sh"
-else
-  echo "body.sh: SKIPPED: the key after the model refused it, since no computer joins"
-fi
+echo "body.sh: the model refuses the key"
+calls=$(seen | jq '.calls | length')
+curl --fail --silent --request POST "$fake/refuse"
+reply=$(ask 600 "Say that you are here.")
+echo "body.sh: $reply"
+curl --fail --silent --request DELETE "$fake/refuse"
+seen | jq -e --argjson before "$calls" '.calls | length > $before' >/dev/null
+"$here/keyscan.sh"
 
 echo "body.sh: a key of another name"
 head -n 1 /var/lib/k3s-test/keys | tr -d '\n' |

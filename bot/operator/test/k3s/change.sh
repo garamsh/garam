@@ -76,12 +76,6 @@ marked adam a_body_is_there
 echo "change.sh: $(answered "$turn")"
 kubectl -n garam-bodies wait --for=condition=Ready pods --all --timeout=300s
 
-if [ "$COMPUTER_JOINS" != true ]; then
-  echo "change.sh: SKIPPED: the mark from adam, and the change with the process started again"
-  moved claude-code no_body_is_left
-  exit 0
-fi
-
 echo "change.sh: the mark from adam, in the middle of a run"
 running "$(waiting 60)"
 old="$(uids garam-bodies) $(uids sandboxes)"

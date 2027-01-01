@@ -13,15 +13,23 @@ helm=${2:?}
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 address=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
 
-echo "install.sh: the egress gateway, trusting the test's CA, and the node API's certificate"
+echo "install.sh: the node API's certificate, and the egress gateway let to it and to verify by the test's CA"
 pki=/var/lib/k3s-test/pki
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=mica-node \
   -addext "subjectAltName=IP:$address" -addext basicConstraints=critical,CA:FALSE \
   -CA "$pki/ca.crt" -CAkey "$pki/ca.key" -keyout "$pki/node.key" -out "$pki/node.crt" 2>/dev/null
 kubectl -n mica-system create secret tls mica-node-api-tls --cert="$pki/node.crt" --key="$pki/node.key" >/dev/null
+kubectl -n mica-gateway create configmap test-ca --from-file=ca.crt="$pki/ca.crt" >/dev/null
+# The tool proxy's roots are the connector's to write, into its token broker's ConfigMap; the gateway
+# refuses the proxy until they are there.
+cas=$(jq -cn --arg node "$address:7443" '[
+  {hosts: [$node, "fake.peers.svc:443"], configMap: "test-ca", key: "ca.crt"},
+  {hosts: ["garam-tool-proxy.tool-proxy.svc:443"], configMap: "garam-token-broker", key: "tool-proxy-ca.crt"}]')
 "$helm" upgrade mica /run/k3s-test-registry/mica-*.tgz --namespace mica-system --reuse-values --wait --timeout 5m \
-  --set gateway.image.repository=registry.test:5443/sluice --set "gateway.image.tag=${SLUICE#*sluice:}" \
-  --set node.nodeAPI.tlsSecretName=mica-node-api-tls >/dev/null
+  --set node.nodeAPI.tlsSecretName=mica-node-api-tls \
+  --set "node.egressInternal={fake.peers.svc:443,garam-tool-proxy.tool-proxy.svc:443,$address:7443}" \
+  --set-json "gateway.destinationCAs=$cas" >/dev/null
+kubectl -n mica-system rollout status daemonset/mica-node --timeout=300s
 kubectl -n mica-gateway rollout status daemonset/sluice --timeout=300s
 
 echo "install.sh: the stand-ins"

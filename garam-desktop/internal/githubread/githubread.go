@@ -7,10 +7,14 @@ package githubread
 import "time"
 
 // Pick is a repository the owner picked for the tools, as owner/name,
-// and the apps they trust to write in it, each by its slug.
+// with GitHub's number of it, and the apps they trust to write in it,
+// each by its slug.
 type Pick struct {
 	Repository string
-	Apps       []string
+	// ID is read from GitHub as the repository is picked. A read is
+	// answered only where the name still leads to it.
+	ID   int64
+	Apps []string
 }
 
 // Part is what of a pull request or an issue is read.
@@ -66,6 +70,14 @@ type Item struct {
 	Updated time.Time `json:"updated"`
 }
 
+// Totals is all that is given of the files a fork's pull request
+// changes: a path is words its writer chose.
+type Totals struct {
+	Files     int `json:"files"`
+	Additions int `json:"additions"`
+	Deletions int `json:"deletions"`
+}
+
 // Post is a comment, a review or a commit's message.
 type Post struct {
 	Author string    `json:"author,omitempty"`
@@ -102,6 +114,11 @@ const (
 	// Unasked is a text by someone whose right to write GitHub does not
 	// tell the owner's sign-in.
 	Unasked Reason = "GitHub does not tell the owner's sign-in who may write"
+	// Limited is a text whose writer could not be asked about for the
+	// rate limit.
+	Limited Reason = "GitHub's rate limit is reached, so who may write was not read"
+	// Cut is the comments of a review thread past what one read gives.
+	Cut Reason = "past what one read gives of a thread"
 	// OfFork is what comes of a branch in another repository.
 	OfFork Reason = "the branch is in a fork"
 )
@@ -119,7 +136,9 @@ type Answer struct {
 	Item  *Item  `json:"item,omitempty"`
 	Posts []Post `json:"posts,omitempty"`
 	Files []File `json:"files,omitempty"`
-	Diff  string `json:"diff,omitempty"`
+	// Totals stands for the files of a fork's pull request.
+	Totals *Totals `json:"totals,omitempty"`
+	Diff   string  `json:"diff,omitempty"`
 	// Next is the After that reads on, empty at the end.
 	Next   string   `json:"next,omitempty"`
 	Hidden []Hidden `json:"hidden,omitempty"`

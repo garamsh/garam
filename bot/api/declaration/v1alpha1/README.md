@@ -14,6 +14,8 @@ The normative specification of garam-bot's interface 1, the declaration spec, at
 - Confined
 - Images
 - A workspace's start
+- A stop
+- Working for another Bot
 - Plugins
 - Screen targets
 - Status
@@ -198,6 +200,16 @@ A service is reached by the bot's workspace directly, with the service's own cli
   - `Available` is `False` with reason `Paused` from the word on, whether or not a process is left, and `Running` is `False` with reason `Paused` once none is.
   - A writer sets `workspaceStop` only on the word of someone answerable for the Bot, names it only for a place whose definitions carry 0.20.0, and a writer that does not name it on a later write of the Bot keeps the value it held, as START-1 has it for `workspaceStart`.
 
+## Working for another Bot
+
+`spec.worksFor` names the Bot of its place that a Bot does one piece of work for (bot ADR 0158). Release 0.21.0.
+
+- **WORK-1.** `worksFor` has `bot`, that Bot's name, and `as`, `Chat` for another conversation of that Bot, which shares its home, or `Worker` for work handed over, with a home of its own. It is the same from the Bot's first declaration to its last, and a change that adds, removes or alters it is refused.
+  - A Bot that works for another is run, paused, stopped and deleted with it, and what calls of tools are forbidden that one are forbidden it.
+  - What runs Bots MUST refuse a Bot, or not run it, where `bot` is a Bot it does not have, one of another owner, or one that works for another itself; where it is a `Chat` and no workspace of it can share a home; or where it is a `Worker` that does not ask for a sandbox in a place that runs Bots with none. Interface 12's OBJ-13 says how a PC's daemon does.
+  - A cluster runs none. Its connector reports such a declaration invalid, and its manager runs no process for such a Bot and says `Stopped`.
+  - A writer names it only for a place whose definitions carry 0.21.0.
+
 ## Plugins
 
 `spec.plugins` are the extension layers a Bot's workspaces carry over their image, and `spec.workspaceRestart` the word to restart them so a plugin that needs it is applied (bot ADR 0098). A plugin is a devcontainer Feature (containers.dev) built into an mvmd plugin artifact (mvmd ADR 0122). Release 0.15.0.
@@ -271,6 +283,7 @@ The file form is one object in one file, as YAML or JSON, with the same schema a
 - **Release 0.18.0 removes and tightens, once** (garam ADR 0442 decisions 1 and 2). The kinds WorkspaceClass and BotPool, a template's and a Workspace's `class` and a Bot's `pool` are gone, and a `services` entry's `scope` is required, with the version unchanged and nothing deprecated first. A declaration of the old form is refused under SCH-2, SCH-3 or SVC-1, so the readers and writers of a place change together. A definition of a removed kind, and its objects, stay on a cluster until its administrator deletes them, and nothing reads them.
 - **Release 0.19.0** (bot ADR 0143) widens when STA-2's `Queued` is written to a workspace the cluster finds no node for. The reason and the schema are as they were, so a reader of an earlier release shows it as it shows any `Queued`. The reader suite's `Readers.SetsAvailable` holds a writer that says it sets `Available` to setting it.
 - **Release 0.20.0** (bot ADR 0154) adds `workspaceStop` and STA-2's reason `Paused`. PAUSE-1 binds only a Bot that names a stop. A reader of an earlier release refuses a manifest that carries it as an unknown field (SCH-3), so a writer names it only for a place whose definitions carry 0.20.0, and says that an earlier place cannot stop the Bot rather than that the Bot stopped. The release also adds the writer suite, `conformance/writer/`, which holds a writer to keeping each word a write does not name.
+- **Release 0.21.0** (bot ADR 0158) adds `worksFor`. WORK-1 binds only a Bot that names it. A reader of an earlier release refuses a manifest that carries it as an unknown field (SCH-3).
 - **A deprecated element** is marked deprecated in this specification and in its Go doc comment, stays in its version, and is removed only by a new version.
 - **The first stable version, `v1`,** needs two production implementations passing the conformance suite.
 - `garamsh/garam-bot-operator`'s `interfaces/cluster-connection` carries these kinds at this version. A new version of this interface reaches that protocol as its own rules state.

@@ -3,6 +3,7 @@ package secret
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -115,10 +116,20 @@ func (s *service) uses(ctx context.Context, k Secret) ([]Use, error) {
 	if err != nil {
 		return nil, err
 	}
+	var off []string
+	if k.Kind == KindHTTP {
+		if off, err = s.repository.KeptFromWorkers(ctx, id); err != nil {
+			return nil, err
+		}
+	}
 	uses := []Use{}
 	for _, bot := range bots {
 		_, over := spent[use{bot: bot, secret: id}]
 		use := Use{Bot: bot, Spent: over}
+		if k.Kind == KindHTTP {
+			on := !slices.Contains(off, bot)
+			use.ForWorkers = &on
+		}
 		if k.Kind == KindModel {
 			use.Usage = []ModelUsage{}
 			if s.usage != nil {

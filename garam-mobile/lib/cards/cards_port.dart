@@ -34,6 +34,16 @@ class CardChoice {
   final String? note;
 }
 
+/// A service whose content the bot read, and which asks to be named
+/// wherever that content is shown. [url] is null where the service's
+/// address is not one to lead to.
+class CardSource {
+  const CardSource(this.name, {this.url});
+
+  final String name;
+  final Uri? url;
+}
+
 class CardAnswered {
   const CardAnswered({required this.at, this.said, this.declined = false});
 
@@ -55,6 +65,7 @@ class ChatCard {
     this.choices = const [],
     this.task,
     this.answered,
+    this.from = const [],
   });
 
   final String id;
@@ -68,6 +79,7 @@ class ChatCard {
   /// The task whose question the card draws, which is answered there.
   final String? task;
   final CardAnswered? answered;
+  final List<CardSource> from;
 }
 
 /// The card is not there for this person.

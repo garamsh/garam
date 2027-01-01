@@ -1034,6 +1034,7 @@
   "cardGone": "This question is no longer available.",
   "cardOnDesktop": "Answer this in the desktop app.",
   "cardUpdate": "Update the app to answer this.",
+  "cardFrom": "Content from",
   "cardOnTask": "Answer this on the task.",
   "cardChanged": "The question changed. Read it again and answer.",
   "cardDeclined": "Declined",

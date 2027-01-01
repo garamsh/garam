@@ -59,6 +59,32 @@ void main() {
     );
   });
 
+  test('a card names its sources and leads only to https', () async {
+    final api = FakeApi()
+      ..answer(_list, {
+        'cards': [
+          _card({
+            'contentFrom': [
+              for (final (name, url) in [
+                ('가', 'https://a.example/terms'),
+                ('나', 'http://b.example'),
+                ('다', 'javascript:alert(1)'),
+              ])
+                {
+                  'connection': name,
+                  'attribution': {'name': name, 'url': url, 'mark': 'm'},
+                },
+            ],
+          }),
+        ],
+      });
+    final card = await _read(api);
+    expect(
+      [for (final s in card.from) (s.name, s.url?.toString())],
+      [('가', 'https://a.example/terms'), ('나', null), ('다', null)],
+    );
+  });
+
   test('a kind or a state not known is said to be unknown', () async {
     final api = FakeApi()
       ..answer(_list, {

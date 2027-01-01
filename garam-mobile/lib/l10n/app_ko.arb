@@ -719,6 +719,7 @@
   "cardGone": "이 질문은 더 볼 수 없습니다.",
   "cardOnDesktop": "데스크톱 앱에서 답해 주세요.",
   "cardUpdate": "답하려면 앱을 업데이트해 주세요.",
+  "cardFrom": "내용을 가져온 곳",
   "cardOnTask": "태스크에서 답해 주세요.",
   "cardChanged": "질문이 바뀌었습니다. 다시 읽고 답해 주세요.",
   "cardDeclined": "거절",

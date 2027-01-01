@@ -60,6 +60,7 @@ class FakeCards implements CardsPort {
       at: card.at,
       choices: card.choices,
       answered: CardAnswered(said: said, at: demoNow),
+      from: card.from,
     );
   }
 }

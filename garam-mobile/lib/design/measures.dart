@@ -836,6 +836,11 @@ abstract final class QuestionMeasures {
   static const double answerTop = 18;
   static const double outsideTop = 6;
   static const outside = TextSpec(size: 14, height: 1.5);
+
+  /// The line of a card's sources: tall enough to press.
+  static const double sourceHeight = 44;
+  static const double sourceGap = 8;
+  static const double sourceBottom = 6;
   static const double boxMin = 50;
   static const double boxRadius = 12;
   static const double boxSide = 14;

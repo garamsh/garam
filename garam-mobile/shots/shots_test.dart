@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:garam_mobile/seats/seats_port.dart';
 import 'package:garam_mobile/cards/card_screen.dart';
+import 'package:garam_mobile/cards/cards_port.dart';
 import 'package:garam_mobile/host/bot_look.dart';
 import 'package:garam_mobile/inbox/mail_screen.dart';
 import 'package:garam_mobile/tasks/task_list_screen.dart';
@@ -719,8 +720,25 @@ Future<void> _showOpened(
   await _loadImages(tester);
 }
 
-Widget _cardScreen() => CardScreen(
-  cards: FakeCards(),
+/// The demo's card, its content read from a service that asks to be
+/// named.
+Widget _cardFromScreen() => _cardScreen(
+  FakeCards(
+    ChatCard(
+      id: demoCard.id,
+      kind: demoCard.kind,
+      message: demoCard.message,
+      revision: demoCard.revision,
+      state: demoCard.state,
+      at: demoCard.at,
+      choices: demoCard.choices,
+      from: [CardSource(demoMarker, url: Uri.parse('https://example.com'))],
+    ),
+  ),
+);
+
+Widget _cardScreen([FakeCards? cards]) => CardScreen(
+  cards: cards ?? FakeCards(),
   org: demoMarker,
   orgName: '세움',
   bot: demoMarker,
@@ -3690,6 +3708,7 @@ void main() {
         for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
           for (final (name, screen) in [
             ('card', _cardScreen),
+            ('card-from', _cardFromScreen),
             ('org-mail', _mailScreen),
           ]) {
             await _showOpened(

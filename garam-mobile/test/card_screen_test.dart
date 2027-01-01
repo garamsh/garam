@@ -28,6 +28,7 @@ ChatCard _card({
   CardState state = CardState.open,
   String? task,
   List<CardChoice>? choices,
+  List<CardSource> from = const [],
 }) => ChatCard(
   id: 'c',
   kind: kind,
@@ -37,6 +38,7 @@ ChatCard _card({
   at: demoNow,
   task: task,
   choices: choices ?? demoCard.choices,
+  from: from,
 );
 
 Future<FakeCards> _show(
@@ -44,6 +46,7 @@ Future<FakeCards> _show(
   ChatCard card, {
   FakeCards? cards,
   void Function(BuildContext, String)? onOpenTask,
+  Future<bool> Function(Uri)? openUrl,
 }) async {
   usePhone(tester);
   final port = cards ?? FakeCards(card);
@@ -58,6 +61,7 @@ Future<FakeCards> _show(
         name: '카이',
         now: () => demoNow,
         onOpenTask: onOpenTask,
+        openUrl: openUrl ?? (_) async => true,
       ),
     ),
   );
@@ -139,6 +143,54 @@ void main() {
       expect(find.text('문자로'), findsNothing);
       expect(find.byType(TextField), findsNothing);
     }
+  });
+
+  final sources = [
+    CardSource('가', url: Uri.parse('https://a.example/terms')),
+    const CardSource('나'),
+  ];
+
+  testWidgets('the sources are named in every state of a card', (tester) async {
+    for (final card in [
+      _card(from: sources),
+      _card(from: sources, kind: CardKind.send),
+      _card(from: sources, state: CardState.withdrawn),
+    ]) {
+      await tester.pumpWidget(const SizedBox());
+      await _show(tester, card);
+      for (final words in ['내용을 가져온 곳', '가', '나']) {
+        expect(find.text(words), findsOneWidget);
+      }
+    }
+    await tester.pumpWidget(const SizedBox());
+    final cards = await _show(tester, _card(from: sources));
+    await _press(tester, '문자로');
+    expect(cards.card.state, CardState.answered);
+    expect(find.text('내용을 가져온 곳'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await _show(tester, _card());
+    expect(find.text('내용을 가져온 곳'), findsNothing);
+  });
+
+  testWidgets('a source opens only once asked, one with no address never', (
+    tester,
+  ) async {
+    final opened = <Uri>[];
+    await _show(
+      tester,
+      _card(from: sources),
+      openUrl: (url) async {
+        opened.add(url);
+        return true;
+      },
+    );
+    await _press(tester, '나');
+    expect(find.text('https://a.example/terms'), findsNothing);
+    await _press(tester, '가');
+    expect(find.textContaining('a.example', findRichText: true), findsWidgets);
+    expect(opened, isEmpty);
+    await _press(tester, '열기');
+    expect(opened, [Uri.parse('https://a.example/terms')]);
   });
 
   testWidgets('a task\'s card opens the task', (tester) async {

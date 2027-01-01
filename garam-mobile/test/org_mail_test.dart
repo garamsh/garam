@@ -32,6 +32,12 @@ Map<String, Object?> _mail(String id, String at, {String org = 'seum'}) => {
   'sentAt': at,
 };
 
+Map<String, Object?> _read(String org, String state) => {
+  'org': org,
+  'name': org,
+  'state': state,
+};
+
 Map<String, Object?> _row(String id, String at) => {
   'id': id,
   'org': 'seum',
@@ -111,6 +117,39 @@ void main() {
       ),
     );
     expect([for (final row in list.rows) row.title], ['t', '제목 new']);
+  });
+
+  test('an organization left unread is said beside the mail read', () async {
+    for (final (more, unread) in [
+      (
+        {
+          'orgs': [_read('seum', 'read')],
+          'outsideOrgs': 'read',
+        },
+        false,
+      ),
+      (
+        {
+          'orgs': [_read('seum', 'read'), _read('hanbit', 'slow')],
+        },
+        true,
+      ),
+      (
+        {
+          'orgs': [_read('hanbit', 'unavailable')],
+        },
+        true,
+      ),
+      ({'outsideOrgs': 'slow'}, true),
+    ]) {
+      final api = _api([])
+        ..answer(_mails, {
+          'mail': [_mail('a', '2026-12-31T01:00:00Z')],
+          ...more,
+        });
+      final list = await _first(_garam(api));
+      expect((list.rows.single.title, list.mailUnread), ('제목 a', unread));
+    }
   });
 
   test('mail that cannot be read leaves the rest', () async {

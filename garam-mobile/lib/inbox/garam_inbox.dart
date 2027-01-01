@@ -111,12 +111,13 @@ class GaramInbox implements InboxPort {
     }
   }
 
-  /// The rows of the organizations' mail of the last year, or null where
-  /// it could not be read. A garam without the list has none.
-  Future<List<InboxRow>?> _mail(String? org) async {
+  /// The rows of the organizations' mail of the last year, and whether
+  /// some of it could not be read. A garam without the list has none.
+  Future<({List<InboxRow> rows, bool unread})> _mail(String? org) async {
     final today = now();
     final since = DateTime(today.year - 1, today.month, today.day);
     final found = <Map<String, Object?>>[];
+    var unread = false;
     try {
       String? token;
       for (var page = 0; page < _mailPages; page++) {
@@ -128,6 +129,12 @@ class GaramInbox implements InboxPort {
             {'org': ?org, 'pageSize': '100', 'pageToken': ?token},
           ),
         );
+        unread |=
+            objects(body['orgs']).any(
+              (one) =>
+                  (org == null || one['org'] == org) && one['state'] != 'read',
+            ) ||
+            !const [null, 'read'].contains(body['outsideOrgs']);
         final mail = objects(body['mail']);
         found.addAll(mail);
         token = text(body['nextPageToken']);
@@ -137,19 +144,22 @@ class GaramInbox implements InboxPort {
         if (token == null || older) break;
       }
       final marked = await marks.read();
-      return [
-        for (final one in found)
-          // A garam that does not read `org` answers for every one.
-          if (org == null || one['org'] == org)
-            if (_mailOf(one, marked) case final row?
-                when !row.at.isBefore(since))
-              row,
-      ];
+      return (
+        rows: [
+          for (final one in found)
+            // A garam that does not read `org` answers for every one.
+            if (org == null || one['org'] == org)
+              if (_mailOf(one, marked) case final row?
+                  when !row.at.isBefore(since))
+                row,
+        ],
+        unread: unread,
+      );
     } on ApiRefused catch (refused) {
-      return refused.status == 404 ? const [] : null;
+      return (rows: const <InboxRow>[], unread: refused.status != 404);
     } catch (error) {
       debugPrint('org mail unread: ${error.runtimeType}');
-      return null;
+      return (rows: const <InboxRow>[], unread: true);
     }
   }
 
@@ -231,10 +241,10 @@ class GaramInbox implements InboxPort {
         ? null
         : listed.map((row) => row.at).reduce((a, b) => a.isBefore(b) ? a : b);
     return InboxList(
-      mailUnread: mail == null,
+      mailUnread: mail.unread,
       rows: [
         ...listed,
-        for (final row in mail ?? const <InboxRow>[])
+        for (final row in mail.rows)
           if (oldest == null || !row.at.isBefore(oldest)) row,
       ],
       yours: yours,

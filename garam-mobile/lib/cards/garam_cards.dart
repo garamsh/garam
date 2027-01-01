@@ -98,7 +98,20 @@ class GaramCards implements CardsPort {
         _ => null,
       },
       answered: _answered(one['answer'], choices),
+      from: [
+        for (final source in objects(one['contentFrom']))
+          if (source['attribution'] case final Map<String, Object?> service)
+            if (text(service['name']) case final name? when name.isNotEmpty)
+              CardSource(name, url: _web(text(service['url']))),
+      ],
     );
+  }
+
+  static Uri? _web(String? address) {
+    final url = Uri.tryParse(address ?? '');
+    return url != null && url.isScheme('https') && url.host.isNotEmpty
+        ? url
+        : null;
   }
 
   static CardAnswered? _answered(Object? answer, List<CardChoice> choices) {

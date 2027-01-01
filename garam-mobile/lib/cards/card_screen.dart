@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../cowork/link_sheet.dart';
+import '../cowork/page_screen.dart' show openInBrowser;
 import '../design/answer_box.dart';
 import '../design/ask_heading.dart';
 import '../design/choice_buttons.dart';
@@ -27,6 +29,7 @@ class CardScreen extends StatefulWidget {
     required this.now,
     this.look,
     this.onOpenTask,
+    this.openUrl = openInBrowser,
   });
 
   final CardsPort cards;
@@ -38,6 +41,9 @@ class CardScreen extends StatefulWidget {
   final String name;
   final BotLook? look;
   final DateTime Function() now;
+
+  /// Opens a named service's address, once the person said so.
+  final Future<bool> Function(Uri url) openUrl;
 
   /// Goes to the task whose question the card draws.
   final void Function(BuildContext, String task)? onOpenTask;
@@ -192,7 +198,12 @@ class _CardScreenState extends State<CardScreen> {
             style: QuestionMeasures.text.style(palette.foreground),
           ),
         ),
-        const SizedBox(height: QuestionMeasures.answerTop),
+        if (card.from.isEmpty)
+          const SizedBox(height: QuestionMeasures.answerTop)
+        else ...[
+          _from(card.from),
+          const SizedBox(height: QuestionMeasures.sourceBottom),
+        ],
         ..._answer(card),
         if (_problem case final problem?) ...[
           const SizedBox(height: ButtonMeasures.gap),
@@ -204,6 +215,43 @@ class _CardScreenState extends State<CardScreen> {
             ),
           ),
         ],
+      ],
+    );
+  }
+
+  /// The services the card's content came from, each by its name.
+  Widget _from(List<CardSource> sources) {
+    final muted = paletteOf(context).mutedForeground;
+    final style = QuestionMeasures.outside.style(muted);
+    Widget tall(Widget child) => ConstrainedBox(
+      constraints: const BoxConstraints(
+        minHeight: QuestionMeasures.sourceHeight,
+      ),
+      child: Align(widthFactor: 1, heightFactor: 1, child: child),
+    );
+    return Wrap(
+      spacing: QuestionMeasures.sourceGap,
+      children: [
+        tall(Text(Words.of(context).cardFrom, style: style)),
+        for (final source in sources)
+          if (source.url case final url?)
+            Semantics(
+              link: true,
+              child: InkWell(
+                onTap: () => askToOpen(context, url, widget.openUrl),
+                child: tall(
+                  Text(
+                    source.name,
+                    style: style.copyWith(
+                      decoration: TextDecoration.underline,
+                      decorationColor: muted,
+                    ),
+                  ),
+                ),
+              ),
+            )
+          else
+            tall(Text(source.name, style: style)),
       ],
     );
   }

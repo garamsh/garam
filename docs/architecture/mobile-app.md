@@ -496,7 +496,9 @@ again. It links to no PC, and says so on Home and Chat.
   words written, with the revision read, and nothing else is sent; the
   card is read again after it. A kind the phone knows and does not
   answer says to answer it on the desktop, and only one it does not know
-  asks for an update.
+  asks for an update. Under its words it names the services whose
+  content was read and ask for it (`contentFrom`), in every state, and
+  leads only to an `https` address, once the person said so.
 - **An organization's mail is a line of the Inbox,** put together as
   the desktop does: `listMyOrgMail` of each organization, the last
   year's, beside the Inbox's rows. garam holds no mark for it, so read,

@@ -278,7 +278,7 @@ describe("arrivalsPort", () => {
     expect(calls.mark).not.toHaveBeenCalled();
   });
 
-  it("answers the reader's own tasks but those waiting on another", async () => {
+  it("answers the reader's own tasks but those another reviews", async () => {
     const task = (id: string, over: object = {}) => ({
       id,
       org: "acme",
@@ -297,19 +297,23 @@ describe("arrivalsPort", () => {
       tasks: [
         task("new"),
         task("begun", { status: "doing", stage: "doing" }),
-        task("review", { stage: "waiting" }),
+        task("outside", { status: "waiting", stage: "waiting" }),
+        task("review", { status: "review", stage: "waiting" }),
+        task("checked", { status: "review", stage: "yours" }),
         task("done", { stage: "done" }),
         task("theirs", { mine: false }),
         task("own", { org: "" }),
       ],
     } as never);
     const { mine } = await p.read({ done: false });
-    expect(mine.map((one) => [one.link, one.started])).toEqual([
-      ["grn:acme/iam/task/new", false],
-      ["grn:acme/iam/task/begun", true],
-      ["task:own", false],
+    expect(mine.map((one) => [one.link, one.begun])).toEqual([
+      ["grn:acme/iam/task/new", undefined],
+      ["grn:acme/iam/task/begun", "doing"],
+      ["grn:acme/iam/task/outside", "waiting"],
+      ["grn:acme/iam/task/checked", undefined],
+      ["task:own", undefined],
     ]);
     expect(mine[0]!.from.name).toBe("Hana");
-    expect((await p.read({ org: "acme", done: false })).mine).toHaveLength(2);
+    expect((await p.read({ org: "acme", done: false })).mine).toHaveLength(4);
   });
 });

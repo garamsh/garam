@@ -514,7 +514,7 @@ describe("InboxScreen", () => {
     at: "2026-12-28T13:05:00Z",
     from: sender("Hana"),
     title: "Check the totals",
-    started: true,
+    begun: "doing" as const,
   };
   const listing = (over: Partial<InboxRead>): Partial<InboxPort> => ({
     read: vi.fn(async (query) => (query.done ? read() : read(over))),
@@ -532,9 +532,16 @@ describe("InboxScreen", () => {
   });
 
   it("says a task not yet begun is a new one", async () => {
-    show([], listing({ mine: [{ ...own, started: false }] }));
+    show([], listing({ mine: [{ ...own, begun: undefined }] }));
     expect(await line(/Check the totals/)).toHaveTextContent(
       "arrivals.why.assign",
+    );
+  });
+
+  it("says a task waiting on something outside is waiting", async () => {
+    show([], listing({ mine: [{ ...own, begun: "waiting" }] }));
+    expect(await line(/Check the totals/)).toHaveTextContent(
+      "arrivals.why.wait",
     );
   });
 

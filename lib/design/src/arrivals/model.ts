@@ -113,8 +113,8 @@ export interface InboxRow {
   later?: string;
 }
 
-// A task the reader is the assignee of, neither done nor waiting on
-// another: their turn until it ends, whether a row says so or not.
+// A task the reader is the assignee of, neither done nor with another
+// to review: their turn until it ends, whether a row says so or not.
 export interface OwnTask {
   link: string;
   space?: Space;
@@ -122,8 +122,8 @@ export interface OwnTask {
   // Who asked for it.
   from: Sender;
   title: string;
-  // Whether the reader has begun it.
-  started: boolean;
+  // Where the work stands once begun: absent on one not yet begun.
+  begun?: "doing" | "waiting";
 }
 
 export interface InboxRead {

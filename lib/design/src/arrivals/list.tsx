@@ -79,10 +79,10 @@ export function InboxLines({
 }) {
   const { t } = useEnv();
   const { yours, news } = sections;
-  const line = (group: Group, putAway = false, started = false) => (
+  const line = (group: Group, putAway = false, begun?: OwnTask["begun"]) => (
     <Line
       group={group}
-      started={started}
+      begun={begun}
       actions={marksOf(group, putAway, t, mark)}
       current={current === group.key}
       select={() => select(group)}
@@ -118,7 +118,7 @@ export function InboxLines({
         {yours.map(({ key, group, task }) => (
           <li key={key}>
             {group ? (
-              line(group, false, task?.started)
+              line(group, false, task?.begun)
             ) : (
               <TaskLine task={task!} open={() => openTask(task!)} />
             )}
@@ -198,13 +198,13 @@ const MOVES = new Set(["assign", "return", "reopen", "change"]);
 
 function Line({
   group,
-  started,
+  begun,
   current,
   select,
   actions,
 }: {
   group: Group;
-  started: boolean;
+  begun: OwnTask["begun"];
   actions: readonly RowAction[];
   current: boolean;
   select: () => void;
@@ -243,8 +243,8 @@ function Line({
       reason={
         off
           ? t("arrivals.why.later", { when: when(off) })
-          : started && MOVES.has(head.what) && !open(head)
-            ? t("arrivals.why.doing")
+          : begun && MOVES.has(head.what) && !open(head)
+            ? t(BEGUN[begun])
             : whyOf(t, head, group.rows.length)
       }
     />
@@ -267,6 +267,13 @@ export function RowFace({ row }: { row: InboxRow }) {
   return <Face sender={row.from} />;
 }
 
+// What a line says of the reader's own begun task, in the task screens'
+// words.
+const BEGUN = {
+  doing: "arrivals.why.doing",
+  waiting: "arrivals.why.wait",
+} as const;
+
 function TaskLine({ task, open }: { task: OwnTask; open: () => void }) {
   const { t, when } = useEnv();
   return (
@@ -280,7 +287,7 @@ function TaskLine({ task, open }: { task: OwnTask; open: () => void }) {
       time={when(task.at)}
       sender={task.from.name}
       affiliation={task.space && <SpaceBadge space={task.space} />}
-      reason={t(task.started ? "arrivals.why.doing" : "arrivals.why.assign")}
+      reason={t(task.begun ? BEGUN[task.begun] : "arrivals.why.assign")}
     />
   );
 }

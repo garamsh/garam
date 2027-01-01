@@ -40,7 +40,7 @@ describe("sectionsOf", () => {
     at: "2026-12-28T13:05:00Z",
     from: { id: "h", name: "Hana", bot: false },
     title: "Check",
-    started: true,
+    begun: "doing" as const,
   };
   const read = { mine: [own], orgs: [], yours: 0, unread: [] };
   const keys = (turns: readonly { key: string }[]) =>
@@ -114,7 +114,7 @@ describe("doneOf", () => {
     at: "2026-12-28T13:05:00Z",
     from: { id: "h", name: "Hana", bot: false },
     title: "Check",
-    started: false,
+    begun: undefined,
   };
 
   it("does not list a task still the reader's as done by hand", () => {

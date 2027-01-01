@@ -255,12 +255,13 @@ export function arrivalsPort(
       const rows = org ? all.filter((row) => row.space?.id === org) : all;
       return {
         rows,
-        // One that waits on another is their turn and not the reader's.
+        // One another reviews is their turn and not the reader's.
         mine: (tasks?.tasks ?? [])
           .filter(
             (task) =>
               task.mine &&
-              (task.stage === "yours" || task.stage === "doing") &&
+              task.stage !== "done" &&
+              (task.status !== "review" || task.stage === "yours") &&
               (!org || task.org === org),
           )
           .map((task) => ({
@@ -273,7 +274,10 @@ export function arrivalsPort(
             at: task.last.at,
             from: sender(task.requestedBy as inbox.Sender),
             title: task.title,
-            started: task.status === "doing",
+            begun:
+              task.status === "doing" || task.status === "waiting"
+                ? task.status
+                : undefined,
           })),
         orgs: orgs.map((one) => ({
           id: one.org,

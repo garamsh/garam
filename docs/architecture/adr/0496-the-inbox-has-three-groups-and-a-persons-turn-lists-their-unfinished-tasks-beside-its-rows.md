@@ -17,12 +17,14 @@ group held bots' and others' work beside the person's own.
 1. The Inbox has three groups: the person's turn, news and done. The
    desktop's, the phone's and a bot's Inbox are alike.
 2. The person's turn lists the Inbox's rows and, beside them, every task
-   they are the assignee of that is not done and waits on nobody else.
+   they are the assignee of that is not done, but one another person
+   reviews. One that waits on something outside stays.
    Such a task is read from the tasks and is not stored as a row. Where
    a row of the task is listed, the task is listed once, by the row. The
    number stays as ADR-0475 decision 10 counts it: only what calls.
 3. A task the person began stays until it ends, and says only that it is
-   in progress where its row or its line says what happened.
+   in progress, or waiting, where its row or its line says what
+   happened.
 
 ## Consequences
 

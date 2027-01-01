@@ -2011,11 +2011,11 @@ hub decides is how a bot reaches them:
   for a comment on a page of this PC's.
 - **The Inbox's screen** (`lib/design` `arrivals`) lists what waits for
   the reader, then what else came, then what is done. Every task the
-  reader is the assignee of that is not done and waits on nobody else is
-  in the first, by its rows or, where it has none, by the task itself,
-  so beginning one or putting its row away does not take it from the
-  list; one put off stays off until its time. The menu's number still
-  counts rows alone.
+  reader is the assignee of that is not done, but one another person
+  reviews, is in the first, by its rows or, where it has none, by the
+  task itself, so beginning one, setting it to wait on something outside
+  or putting its row away does not take it from the list; one put off
+  stays off until its time. The menu's number still counts rows alone.
 - **The tools for messages, contacts, the Cowork, comments and a bot's
   memory are `bot/api/hubtool`'s**, which a cluster's connector serves
   too

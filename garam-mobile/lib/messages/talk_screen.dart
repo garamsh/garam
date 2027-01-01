@@ -264,7 +264,7 @@ class _TalkScreenState extends State<TalkScreen> {
                           constraints: BoxConstraints(
                             maxHeight: left.maxHeight,
                           ),
-                          child: _dock(talk),
+                          child: _dock(talk, boxHeight: left.maxHeight / 2),
                         ),
                     ],
                   ),
@@ -473,7 +473,10 @@ class _TalkScreenState extends State<TalkScreen> {
     final palette = paletteOf(context);
     final muted = MessageMeasures.person.style(palette.mutedForeground);
     if (!talk.canSend) {
-      return Text(words.messageCannotReply, style: muted);
+      final why = talk.other.bot && !talk.other.deleted
+          ? words.messageCannotReplyBot
+          : words.messageCannotReply;
+      return Text(why, style: muted);
     }
     final radius = BorderRadius.circular(MessageMeasures.boxRadius);
     return Column(
@@ -523,7 +526,8 @@ class _TalkScreenState extends State<TalkScreen> {
     );
   }
 
-  Widget _dock(Talk talk) {
+  /// The box grows to [boxHeight] and scrolls in it past that.
+  Widget _dock(Talk talk, {required double boxHeight}) {
     final words = Words.of(context);
     final palette = paletteOf(context);
     final draft = widget.draft;
@@ -546,6 +550,7 @@ class _TalkScreenState extends State<TalkScreen> {
             children: [
               Flexible(
                 child: Container(
+                  constraints: BoxConstraints(maxHeight: boxHeight),
                   padding: const EdgeInsets.all(MessageMeasures.dockPad),
                   decoration: BoxDecoration(
                     border: Border.all(color: palette.input),

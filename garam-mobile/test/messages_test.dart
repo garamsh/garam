@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/auth/lock_gate.dart';
+import 'package:garam_mobile/design/measures.dart';
 import 'package:garam_mobile/inbox/garam_inbox.dart';
 import 'package:garam_mobile/messages/draft.dart';
 import 'package:garam_mobile/messages/garam_messages.dart';
+import 'package:garam_mobile/messages/recipient_sheet.dart';
 import 'package:garam_mobile/messages/talk_screen.dart';
 
 import '../demo/fake_cowork.dart';
@@ -29,8 +31,12 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await _settle(tester);
 }
 
-Future<void> _app(WidgetTester tester, MessageServer server) async {
-  usePhone(tester);
+Future<void> _app(
+  WidgetTester tester,
+  MessageServer server, {
+  double textScale = 1,
+}) async {
+  usePhone(tester, textScale: textScale);
   await tester.pumpWidget(
     GaramApp(
       host: FakeHost(),
@@ -61,7 +67,10 @@ Future<void> _writeTo(WidgetTester tester, String name, String words) async {
 }
 
 /// A row of the Inbox for the conversation with [park].
-void _row(MessageServer server) => server.api.answer('GET /v1/me/inbox', {
+void _row(
+  MessageServer server, {
+  Map<String, Object?> from = const {'id': park, 'name': '박서연'},
+}) => server.api.answer('GET /v1/me/inbox', {
   'rows': [
     {
       'id': 'r1',
@@ -74,7 +83,7 @@ void _row(MessageServer server) => server.api.answer('GET /v1/me/inbox', {
       'turn': 'none',
       'preview': 'read',
       'title': '점검은 제가 갑니다',
-      'from': {'id': park, 'name': '박서연'},
+      'from': from,
       'read': false,
     },
   ],
@@ -154,7 +163,7 @@ void main() {
     await _app(tester, server);
     await _writeTo(tester, '박서연', '한 통');
     await _tap(tester, find.text('보내기'));
-    expect(find.text('답이 없어 이미 보내졌을 수 있습니다. 다시 보내도 한 통만 갑니다.'), findsOneWidget);
+    expect(find.text('보내졌는지 확인하지 못했습니다. 다시 보내도 한 통만 갑니다.'), findsOneWidget);
     expect(find.text('한 통'), findsOneWidget, reason: 'the words stay');
     await _tap(tester, find.text('보내기'));
 
@@ -200,8 +209,8 @@ void main() {
     await _writeTo(tester, '박서연', '글');
     for (final (status, reason, said) in [
       (409, 'message.recipient_unavailable', '지금은 이 상대에게 보낼 수 없습니다.'),
-      (429, 'message.limit', '한 시간에 보낼 수 있는 수를 넘었습니다. 잠시 뒤에 보내세요.'),
-      (403, 'other', '보내지 못했습니다.'),
+      (429, 'message.limit', '한 시간에 보낼 수 있는 수를 넘었습니다. 잠시 뒤에 다시 보내 주세요.'),
+      (403, 'other', '보내지 못했습니다. 다시 시도해 주세요.'),
     ]) {
       server.refusal = (status, reason);
       await _tap(tester, find.text('보내기'));
@@ -215,8 +224,58 @@ void main() {
     await _app(tester, server);
     await _writeTo(tester, '박서연', '가' * 10923);
     await _tap(tester, find.text('보내기'));
-    expect(find.text('글이 너무 깁니다.'), findsOneWidget);
+    expect(find.text('글이 너무 깁니다. 나눠서 보내 주세요.'), findsOneWidget);
     expect(server.sends, isEmpty);
+  });
+
+  for (final (scale, under) in [(1.0, false), (2.0, true)]) {
+    testWidgets('a recipient\'s organization at text $scale', (tester) async {
+      final server = MessageServer()
+        ..recipients = [
+          {'org': 'seum', 'orgName': '세움', 'id': park, 'name': '박서연'},
+          {
+            'org': 'seum',
+            'orgName': '세움',
+            'id': roa,
+            'kind': 'bot',
+            'name': '로아',
+          },
+        ];
+      server.recipients.first['kind'] = 'person';
+      await _app(tester, server, textScale: scale);
+      await _tap(tester, _write);
+      await _tap(tester, find.text('받는 이'));
+      final name = tester.getRect(find.text('박서연'));
+      final row = tester.getRect(
+        find.ancestor(of: find.text('박서연'), matching: find.byType(InkWell)),
+      );
+      final place = tester.getRect(
+        find.ancestor(
+          of: find.text('세움'),
+          matching: find.byType(RecipientPlace),
+        ),
+      );
+      if (under) {
+        expect(place.top, greaterThanOrEqualTo(name.bottom));
+        expect(place.left, name.left);
+      } else {
+        expect(place.right, row.right - NewTaskMeasures.optionSide);
+        expect(place.center.dy, closeTo(name.center.dy, 2));
+      }
+    });
+  }
+
+  testWidgets('a list of recipients that did not come says so', (tester) async {
+    final server = MessageServer();
+    final answers = server.api.on['GET /v1/me/direct-message-recipients']!;
+    await _app(tester, server);
+    server.api.on['GET /v1/me/direct-message-recipients'] = (_, _) => (500, {});
+    await _tap(tester, _write);
+    await _tap(tester, find.text('받는 이'));
+    expect(find.text('받는 이 목록을 읽지 못했습니다.'), findsOneWidget);
+    server.api.on['GET /v1/me/direct-message-recipients'] = answers;
+    await _tap(tester, find.text('다시 시도'));
+    expect(find.text('박서연'), findsOneWidget);
   });
 
   testWidgets('a search asks the server, and may find no one', (tester) async {
@@ -306,6 +365,58 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     expect(find.text('더는 답장할 수 없는 사람입니다'), findsOneWidget);
   });
+
+  testWidgets('a bot that cannot be answered is not called a person', (
+    tester,
+  ) async {
+    final server = MessageServer()
+      ..say(park, me, '점검은 제가 갑니다.')
+      ..canSend = false
+      ..other = {'id': park, 'kind': 'bot', 'name': '로아', 'deleted': false};
+    await _open(tester, server);
+    expect(find.text('지금은 이 봇에게 답장할 수 없습니다'), findsOneWidget);
+    expect(find.text('더는 답장할 수 없는 사람입니다'), findsNothing);
+  });
+
+  testWidgets('the reply box takes half of what is above the keyboard', (
+    tester,
+  ) async {
+    final server = MessageServer()..say(park, me, '점검은 제가 갑니다.');
+    await _open(tester, server);
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600);
+    await _reply(tester, '긴 글\n' * 20);
+    final head = tester.getRect(find.bySemanticsLabel('뒤로'));
+    final box = tester.getRect(
+      find
+          .ancestor(
+            of: find.byType(TextField),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect(box.height, lessThanOrEqualTo((844 - 300 - head.bottom) / 2));
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (deleted, name, shown) in [
+    (true, '', '나간 사람'),
+    (false, '', ''),
+    (false, '박서연', '박서연'),
+  ]) {
+    testWidgets('an Inbox sender, deleted $deleted, named "$name"', (
+      tester,
+    ) async {
+      final server = MessageServer();
+      _row(server, from: {'id': park, 'name': name, 'deleted': deleted});
+      await _app(tester, server);
+      expect(
+        find.text('나간 사람'),
+        shown == '나간 사람' ? findsOneWidget : findsNothing,
+      );
+      if (shown.isNotEmpty) expect(find.text(shown), findsOneWidget);
+    });
+  }
 
   testWidgets('older messages are read as the top is neared', (tester) async {
     final server = MessageServer()..page = 20;

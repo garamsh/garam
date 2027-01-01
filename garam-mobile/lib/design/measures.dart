@@ -1168,6 +1168,10 @@ abstract final class MentionMeasures {
 
 /// A message being written, read and answered.
 abstract final class MessageMeasures {
+  /// The text scale from which a recipient's organization has a line
+  /// of its own.
+  static const double largeTextScale = 1.6;
+
   static const double scrim = 0.32;
   static const double sheetTop = 292;
   static const double searchingTop = 15;

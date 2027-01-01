@@ -309,6 +309,7 @@ class GaramInbox implements InboxPort {
           text(from['name']) ?? '',
           bot: from['bot'] == true,
           look: looks[from['id']],
+          deleted: from['deleted'] == true,
         ),
         _ => null,
       },

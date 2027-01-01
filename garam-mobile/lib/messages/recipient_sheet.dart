@@ -207,7 +207,7 @@ class _RecipientsState extends State<_Recipients> {
     );
     if (found == null) {
       return _unread
-          ? Column(children: [said(words.messageUnread), retry()])
+          ? Column(children: [said(words.messageRecipientsUnread), retry()])
           : const Center(child: CircularProgressIndicator.adaptive());
     }
     final gaps = last!.gaps;
@@ -270,20 +270,7 @@ class _Row extends StatelessWidget {
                   size: MessageMeasures.face,
                 ),
                 const SizedBox(width: NewTaskMeasures.optionGap),
-                Expanded(
-                  child: Text(
-                    one.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: MessageMeasures.person.style(
-                      paletteOf(context).foreground,
-                    ),
-                  ),
-                ),
-                if (showOrg) ...[
-                  const SizedBox(width: NewTaskMeasures.optionGap),
-                  Flexible(child: RecipientPlace(one)),
-                ],
+                Expanded(child: _said(context)),
               ],
             ),
           ),
@@ -291,6 +278,40 @@ class _Row extends StatelessWidget {
       ),
     ),
   );
+
+  /// The name, with where they are at the row's end, or under the name
+  /// in large text.
+  Widget _said(BuildContext context) {
+    final name = Text(
+      one.name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: MessageMeasures.person.style(paletteOf(context).foreground),
+    );
+    if (!showOrg) return name;
+    final large =
+        MediaQuery.textScalerOf(context).scale(1) >=
+        MessageMeasures.largeTextScale;
+    if (large) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [name, RecipientPlace(one)],
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, room) => Row(
+        spacing: NewTaskMeasures.optionGap,
+        children: [
+          Expanded(child: name),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: room.maxWidth / 2),
+            child: RecipientPlace(one),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Where a recipient is: their organization, with their team where two

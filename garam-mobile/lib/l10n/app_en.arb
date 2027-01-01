@@ -1051,11 +1051,13 @@
   "@messageReplyTo": {"placeholders": {"name": {"type": "String"}}},
   "messageLeft": "Someone who left",
   "messageCannotReply": "You can no longer reply to this person",
-  "messageUnsure": "No reply came, so it may have been sent. Sending again sends it once.",
+  "messageCannotReplyBot": "You can’t reply to this bot right now",
+  "messageRecipientsUnread": "Couldn’t load the list of recipients.",
+  "messageUnsure": "Couldn’t confirm it was sent. If you send it again, only one will arrive.",
   "messageUnavailable": "This one cannot be written to now.",
-  "messageLimit": "You have sent as many as an hour takes. Send it a little later.",
-  "messageTooLong": "The message is too long.",
-  "messageFailed": "Not sent.",
+  "messageLimit": "You’ve reached the hourly limit. Try again in a while.",
+  "messageTooLong": "This message is too long. Send it in parts.",
+  "messageFailed": "Couldn’t send. Try again.",
   "messageUnread": "Could not read the messages.",
   "messageGone": "This message cannot be opened."
 }

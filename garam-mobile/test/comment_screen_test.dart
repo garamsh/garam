@@ -42,7 +42,7 @@ class _Comments implements CommentsPort {
   }
 
   @override
-  Future<void> reply(
+  Future<List<String>> reply(
     CommentPlace place,
     CommentTalk talk,
     String body, {
@@ -50,7 +50,17 @@ class _Comments implements CommentsPort {
   }) async {
     sent.add((body, id));
     if (failure case final failure?) throw failure;
+    return const [];
   }
+
+  @override
+  Future<void> change(CommentPlace place, String comment, String body) async {}
+
+  @override
+  Future<void> delete(CommentPlace place, String comment) async {}
+
+  @override
+  Future<List<Mentionable>> mentionable(CommentPlace place) async => const [];
 }
 
 InboxRow _row(

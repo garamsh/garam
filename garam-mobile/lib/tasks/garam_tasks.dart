@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import '../api/garam_api.dart';
 import '../api/gaps.dart';
+import '../comments/comments_port.dart' show Mentionable;
 import '../cowork/cowork_port.dart';
 import '../cowork/garam_cowork.dart';
 import '../host/host_port.dart' show Organization;
@@ -250,10 +251,8 @@ class GaramTasks implements TasksPort {
       final List<Object?> moves => moves,
       _ => const <Object?>[],
     };
-    final (question, documents) = await (
-      _shown(key, task),
-      _linked(key.org, task['links']),
-    ).wait;
+    final (me, documents) = await (_me(), _linked(key.org, task['links'])).wait;
+    final question = await _shown(key, task, asker: me);
     final due = text(task['due']);
     return OpenTask(
       key: key,
@@ -279,7 +278,25 @@ class GaramTasks implements TasksPort {
       over: over,
       version: version,
       documents: documents,
-      question: _asked(question, key, task, const []),
+      question: _asked(question, key, task, const [], me: me),
+      asked: switch (task['requestedBy']) {
+        {'id': final String id} => id == me,
+        _ => false,
+      },
+      people: [
+        for (final person in objects(task['people']))
+          if (person['id'] != me)
+            if ((text(person['id']), text(person['name'])) case (
+              final ref?,
+              final name?,
+            ))
+              Mentionable(
+                ref,
+                name,
+                bot: person['bot'] == true,
+                look: lookOf(person['look']),
+              ),
+      ],
     );
   }
 
@@ -290,11 +307,14 @@ class GaramTasks implements TasksPort {
     TaskStep.reopen: 'reopen',
   };
 
-  /// The question of [task] to show, null where it has none.
+  /// The question of [task] to show, null where it has none. With
+  /// [asker], one they asked that is still open comes before the one
+  /// answered last, so that they can take it back.
   Future<Map<String, Object?>?> _shown(
     TaskKey key,
-    Map<String, Object?> task,
-  ) async {
+    Map<String, Object?> task, {
+    String? asker,
+  }) async {
     Map<String, Object?>? answered;
     if (task['answered'] case final Map<String, Object?> last) answered = last;
     final open = switch (task['questions']) {
@@ -303,6 +323,7 @@ class GaramTasks implements TasksPort {
     };
     if (open == 0 && answered != null) return answered;
     Map<String, Object?>? shown;
+    Map<String, Object?>? own;
     Map<String, Object?>? other;
     String? token;
     do {
@@ -313,6 +334,9 @@ class GaramTasks implements TasksPort {
       );
       for (final question in objects(body['questions'])) {
         other = question;
+        if (asker != null && _unanswered(question) && _by(question) == asker) {
+          own ??= question;
+        }
         if (question['yours'] == true) {
           shown = question;
           break;
@@ -320,15 +344,38 @@ class GaramTasks implements TasksPort {
       }
       token = text(body['nextPageToken']);
     } while (shown == null && token != null);
-    return shown ?? answered ?? other;
+    return shown ?? own ?? answered ?? other;
+  }
+
+  static bool _unanswered(Map<String, Object?> question) =>
+      question['answer'] == null && question['withdrawnAt'] == null;
+
+  static Object? _by(Map<String, Object?> question) => switch (question['by']) {
+    {'id': final Object? id} => id,
+    _ => null,
+  };
+
+  /// What taking [question] back does, null where [me] did not ask it or
+  /// it is not open.
+  static Withdrawal? _withdrawal(
+    Map<String, Object?> question,
+    Map<String, Object?> task,
+    String me,
+  ) {
+    if (!_unanswered(question) || _by(question) != me) return null;
+    final assignee = task['assignee'];
+    final resumes = assignee is Map && assignee['id'] == me;
+    final answerer = resumes ? task['next'] ?? task['requestedBy'] : assignee;
+    return Withdrawal(answerer: _person(answerer).name, resumes: resumes);
   }
 
   static TaskQuestion? _asked(
     Map<String, Object?>? shown,
     TaskKey key,
     Map<String, Object?> task,
-    List<String> documents,
-  ) {
+    List<String> documents, {
+    String? me,
+  }) {
     final id = text(shown?['id']);
     final at = time(shown?['at']);
     final said = text(shown?['text']);
@@ -364,6 +411,7 @@ class GaramTasks implements TasksPort {
           : null,
       withdrawn: shown['withdrawnAt'] != null,
       outside: shown['outside'] != false,
+      withdrawal: me == null ? null : _withdrawal(shown, task, me),
     );
   }
 
@@ -466,9 +514,9 @@ class GaramTasks implements TasksPort {
   }
 
   @override
-  Future<void> create(String org, NewTask task) => _kept(() async {
+  Future<TaskShare?> create(String org, NewTask task) => _kept(() async {
     final due = task.due;
-    await ask(_call, 'POST', apiPath(['orgs', org, 'tasks']), {
+    final made = await ask(_call, 'POST', apiPath(['orgs', org, 'tasks']), {
       'id': task.id,
       'title': task.title,
       'assignee': task.assignee,
@@ -494,7 +542,67 @@ class GaramTasks implements TasksPort {
       if (task.links.isNotEmpty) 'links': task.links,
     });
     unawaited(_feeds.refresh());
+    return _toShare((org: org, id: task.id), made);
   }, linked: task.links.isNotEmpty);
+
+  /// What of the answer to a request that gave or linked can be shared
+  /// with the assignee, each page by its title. Null where nothing can.
+  Future<TaskShare?> _toShare(TaskKey key, Map<String, Object?> task) async {
+    final assignee = task['assignee'];
+    if (assignee is! Map) return null;
+    final ref = text(assignee['id']);
+    if (ref == null) return null;
+    final linked = await _linked(key.org, [
+      for (final page in objects(task['unshared']))
+        if (page['mayShare'] == true) page['link'],
+    ]);
+    final documents = [
+      for (final document in linked)
+        if (document.title case final title?)
+          TaskDocument(document.link, title),
+    ];
+    if (documents.isEmpty) return null;
+    return TaskShare(
+      task: key,
+      assignee: ref,
+      name: text(assignee['name']) ?? '',
+      documents: documents,
+    );
+  }
+
+  @override
+  Future<void> share(TaskShare asked, String link) => _kept(() async {
+    final org = asked.task.org;
+    // It is not shared with someone the task has left since.
+    final task = await ask(_call, 'GET', apiPath(_path(asked.task)));
+    if (task['assignee'] case {'id': final id} when id == asked.assignee) {
+      final page = link.split('/').last.split('#').first;
+      final path = apiPath(['orgs', org, 'cowork', 'nodes', page, 'sharing']);
+      final now = objects((await ask(_call, 'GET', path))['shares']).toList();
+      for (final share in now) {
+        if (share['recipient'] == asked.assignee &&
+            (share['role'] == 'edit' || share['role'] == 'manage')) {
+          return;
+        }
+      }
+      // The list is the whole of who the page is shared with, so each
+      // one keeps the role and the reach they have.
+      await ask(_call, 'PUT', path, {
+        'shares': [
+          for (final share in now)
+            if (share['recipient'] != asked.assignee)
+              {
+                'recipient': share['recipient'],
+                'role': share['role'],
+                if (share['pageOnly'] == true) 'pageOnly': true,
+              },
+          {'recipient': asked.assignee, 'role': 'edit', 'pageOnly': true},
+        ],
+      });
+      return;
+    }
+    throw const TaskRefused(reassigned: true);
+  }, linked: true);
 
   @override
   Future<void> answer(
@@ -518,11 +626,28 @@ class GaramTasks implements TasksPort {
   );
 
   @override
-  Future<void> assign(OpenTask task, String assignee) => _changing(
+  Future<TaskShare?> assign(OpenTask task, String assignee) async => _toShare(
     task.key,
-    'POST',
-    apiPath([..._path(task.key), 'moves']),
-    {'move': 'assign', 'over': task.over, 'to': assignee},
+    await _changing(task.key, 'POST', apiPath([..._path(task.key), 'moves']), {
+      'move': 'assign',
+      'over': task.over,
+      'to': assignee,
+    }),
+  );
+
+  @override
+  Future<void> write(OpenTask task, {String? title, String? text}) => _changing(
+    task.key,
+    'PATCH',
+    apiPath(_path(task.key)),
+    {'version': task.version, 'title': ?title, 'text': ?text},
+  );
+
+  @override
+  Future<void> withdraw(OpenTask task, String questionId) => _changing(
+    task.key,
+    'DELETE',
+    apiPath([..._path(task.key), 'questions', questionId]),
   );
 
   @override
@@ -534,18 +659,24 @@ class GaramTasks implements TasksPort {
   );
 
   @override
-  Future<void> link(OpenTask task, String link, {required bool on}) =>
-      _changing(
-        task.key,
-        on ? 'POST' : 'DELETE',
-        apiPath([
-          ..._path(task.key),
-          'links',
-        ], on ? null : {'link': link, 'version': '${task.version}'}),
-        on ? {'link': link, 'version': task.version} : null,
-        // A 404 may be the document, not the organization.
-        on,
-      );
+  Future<TaskShare?> link(
+    OpenTask task,
+    String link, {
+    required bool on,
+  }) async {
+    final changed = await _changing(
+      task.key,
+      on ? 'POST' : 'DELETE',
+      apiPath([
+        ..._path(task.key),
+        'links',
+      ], on ? null : {'link': link, 'version': '${task.version}'}),
+      on ? {'link': link, 'version': task.version} : null,
+      // A 404 may be the document, not the organization.
+      on,
+    );
+    return on ? _toShare(task.key, changed) : null;
+  }
 
   @override
   Future<void> delete(OpenTask task) =>
@@ -554,7 +685,7 @@ class GaramTasks implements TasksPort {
   /// One change to [task], after which what is watched of it is read
   /// again, whatever came of it: it may have been kept, or the task
   /// changed by someone else.
-  Future<void> _changing(
+  Future<Map<String, Object?>> _changing(
     TaskKey task,
     String method,
     Uri path, [
@@ -562,10 +693,7 @@ class GaramTasks implements TasksPort {
     bool linked = false,
   ]) async {
     try {
-      await _kept(
-        () async => await ask(_call, method, path, body),
-        linked: linked,
-      );
+      return await _kept(() => ask(_call, method, path, body), linked: linked);
     } finally {
       // A task deleted has nothing left to read.
       if (!(method == 'DELETE' && path.pathSegments.last == task.id)) {

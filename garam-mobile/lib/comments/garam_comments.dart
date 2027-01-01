@@ -4,6 +4,7 @@ library;
 import '../api/garam_api.dart';
 import '../cowork/cowork_port.dart' show CoworkRefused, CoworkWhy;
 import 'comments_port.dart';
+import 'mentions.dart';
 
 /// How many of a page's latest comments its list answers.
 const pageLatest = 200;
@@ -32,21 +33,40 @@ class GaramComments implements CommentsPort {
   }
 
   @override
-  Future<void> reply(
+  Future<List<String>> reply(
     CommentPlace place,
     CommentTalk talk,
     String body, {
     required String id,
   }) async {
+    final made = await _write(
+      'POST',
+      _comments(place),
+      place.task
+          ? {'id': id, 'body': body}
+          : {'body': body, 'thread': ?talk.thread},
+    );
+    final unreached = made['unreached'];
+    if (unreached is! List) return const [];
+    final names = mentionNames(body);
+    return [for (final ref in unreached) ?names[ref]];
+  }
+
+  @override
+  Future<void> change(CommentPlace place, String comment, String body) =>
+      _write('PATCH', _comment(place, comment), {'body': body});
+
+  @override
+  Future<void> delete(CommentPlace place, String comment) =>
+      _write('DELETE', _comment(place, comment));
+
+  Future<Map<String, Object?>> _write(
+    String method,
+    Uri path, [
+    Map<String, Object?>? body,
+  ]) async {
     try {
-      await ask(
-        _call,
-        'POST',
-        _comments(place),
-        place.task
-            ? {'id': id, 'body': body}
-            : {'body': body, 'thread': ?talk.thread},
-      );
+      return await ask(_call, method, path, body);
     } on ApiUnanswered {
       throw const ReplyUnsure();
     } on ApiRefused {
@@ -54,7 +74,49 @@ class GaramComments implements CommentsPort {
     }
   }
 
-  Uri _comments(CommentPlace place, [Map<String, String>? query]) => apiPath([
+  @override
+  Future<List<Mentionable>> mentionable(CommentPlace place) async {
+    try {
+      final me = text((await ask(_call, 'GET', apiPath(['me'])))['grn']);
+      if (me == null) return const [];
+      final [members, bots] = await Future.wait([
+        ask(_call, 'GET', apiPath(['orgs', place.org, 'members'])),
+        ask(_call, 'GET', apiPath(['orgs', place.org, 'registered-bots'])),
+      ]);
+      return [
+        for (final member in objects(members['items']))
+          if (member['suspendedAt'] == null && member['userGrn'] != me)
+            if ((text(member['userGrn']), text(member['nickname'])) case (
+              final ref?,
+              final name?,
+            ))
+              Mentionable(ref, name),
+        for (final bot in objects(bots['bots']))
+          if (bot['state'] == 'active')
+            if ((text(bot['grn']), text(bot['name'])) case (
+              final ref?,
+              final name?,
+            ))
+              Mentionable(ref, name, bot: true, look: lookOf(bot['look'])),
+      ];
+    } on ApiUnanswered {
+      return const [];
+    } on ApiRefused {
+      return const [];
+    }
+  }
+
+  Uri _comment(CommentPlace place, String comment) =>
+      _under(place, ['comments', comment]);
+
+  Uri _comments(CommentPlace place, [Map<String, String>? query]) =>
+      _under(place, ['comments'], query);
+
+  Uri _under(
+    CommentPlace place,
+    List<String> rest, [
+    Map<String, String>? query,
+  ]) => apiPath([
     'orgs',
     place.org,
     if (place.task) ...[
@@ -65,7 +127,7 @@ class GaramComments implements CommentsPort {
       'nodes',
       place.id,
     ],
-    'comments',
+    ...rest,
   ], query);
 
   Future<CommentTalk> _page(CommentPlace place) async {
@@ -125,6 +187,7 @@ class GaramComments implements CommentsPort {
   /// Whoever reads a task is in it and may comment.
   Future<CommentTalk> _task(CommentPlace place) async {
     final said = <Said>[];
+    final me = text((await ask(_call, 'GET', apiPath(['me'])))['grn']);
     String? token;
     var pages = 0;
     do {
@@ -135,7 +198,8 @@ class GaramComments implements CommentsPort {
       );
       for (final each in objects(body['comments'])) {
         if (each['by'] case final Map<String, Object?> by) {
-          if (_said(each, by) case final one?) said.add(one);
+          final mine = me != null && by['id'] == me;
+          if (_said(each, by, mine: mine) case final one?) said.add(one);
         }
       }
       token = text(body['nextPageToken']);
@@ -151,8 +215,9 @@ class GaramComments implements CommentsPort {
 
   static Said? _said(
     Map<String, Object?> comment,
-    Map<String, Object?> writer,
-  ) {
+    Map<String, Object?> writer, {
+    bool mine = false,
+  }) {
     final id = text(comment['id']);
     final at = time(comment['at']);
     if (id == null || at == null) return null;
@@ -166,6 +231,7 @@ class GaramComments implements CommentsPort {
       // Absent, from a garam of before, reads as true.
       outside: comment['outside'] != false,
       unreadable: comment['unreadable'] == true,
+      mine: mine,
     );
   }
 }

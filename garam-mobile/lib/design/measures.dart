@@ -985,6 +985,11 @@ abstract final class NewTaskMeasures {
 }
 
 abstract final class CommentMeasures {
+  /// The button beside a comment's time, which reaches past the row.
+  static const double more = 44;
+  static const double moreIcon = 20;
+  static const double moreTop = -10;
+  static const double moreEnd = -12;
   static const double side = 16;
   static const double top = 22;
   static const double bottom = 24;
@@ -1058,6 +1063,7 @@ abstract final class TaskScreenMeasures {
   static const double sheetTop = 10;
   static const double sheetBottom = 6;
   static const double sheetRow = 56;
+  static const double withdrawSide = 16;
   static const double sheetSide = 20;
   static const double sheetGap = 14;
   static const double sheetIcon = 22;
@@ -1085,4 +1091,47 @@ abstract final class OrgFilterMeasures {
   static const double mark = 26;
   static const name = TextSpec(size: 14.5, weight: 550);
   static const count = TextSpec(size: 15, tabular: true);
+}
+
+/// Asking whether to share a task's documents too.
+abstract final class ShareMeasures {
+  static const title = TextSpec(
+    size: 20,
+    weight: 650,
+    height: 1.35,
+    letterSpacing: -0.02,
+  );
+  static const double listTop = 14;
+  static const double row = 52;
+  static const role = TextSpec(size: 14.5);
+}
+
+/// The list of whom to call, and the box a comment is changed in.
+abstract final class MentionMeasures {
+  static const double row = 52;
+  static const double shown = 4;
+  static const double side = 18;
+  static const double gap = 12;
+  static const double face = 32;
+  static const double top = 6;
+  static const double bottom = 2;
+  static const name = TextSpec(size: 16);
+
+  static const double dockTop = 6;
+  static const double listBottom = 8;
+  static const double dockBottom = 10;
+  static const double head = 44;
+  static const headWords = TextSpec(size: 14.5, weight: 600);
+  static const double headEnd = 4;
+  static const double stop = 20;
+  static const double boxMargin = 12;
+  static const double boxRadius = 18;
+  static const double boxPadding = 4;
+  static const double send = 44;
+  static const double sendRadius = 13;
+  static const double sendIcon = 20;
+  static const words = TextSpec(size: 16, height: 1.5);
+  static const double wordsStart = 12;
+  static const double wordsEnd = 8;
+  static const double wordsTop = 10;
 }

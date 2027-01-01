@@ -45,6 +45,9 @@ type MessageRecord struct {
 	ConversationStarted bool `json:"conversationStarted,omitempty"`
 	// SandboxOnly is set where the message's task runs in no workspace without a sandbox (MSG-17).
 	SandboxOnly bool `json:"sandboxOnly,omitempty"`
+	// ScreenConfirmed is set where the owner gave the message at this computer, so its task may use the
+	// screen (MSG-19).
+	ScreenConfirmed bool `json:"screenConfirmed,omitempty"`
 	// NoSandbox is set where the message ended for SandboxOnly.
 	NoSandbox bool `json:"noSandbox,omitempty"`
 	// LoginEnded is set where the end of its engine's login cut the task short after it called a tool.
@@ -124,6 +127,11 @@ func (r *MessageRecords) AsksSuggestion(id string) error {
 // ForSandboxAlone records that the task of the message id runs in no workspace without a sandbox.
 func (r *MessageRecords) ForSandboxAlone(id string) error {
 	return r.change(id, func(record *MessageRecord) { record.SandboxOnly = true })
+}
+
+// ConfirmsScreen records that the task of the message id may use the screen.
+func (r *MessageRecords) ConfirmsScreen(id string) error {
+	return r.change(id, func(record *MessageRecord) { record.ScreenConfirmed = true })
 }
 
 // TurnOf records that the message id is a turn of conversation, before which earlier was said.

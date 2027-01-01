@@ -180,6 +180,9 @@ type Message struct {
 	// firing or the fixed words of Check tasks now among it, is not: that
 	// is the default (ADR-0377 decision 6).
 	Own bool `json:"-"`
+	// Here says the owner gave the message in the chat of the app on this
+	// PC, which lets the task it starts use the bot's screen.
+	Here bool `json:"-"`
 	// ForOrganization says the message is recorded as an organization's
 	// work: mail it carried to the bot, and the owner's Check tasks now.
 	// Every other message is the owner's work, which no organization is
@@ -284,6 +287,9 @@ type Draft struct {
 	// Own says the owner wrote the message themselves. Only the app's own
 	// screen sets it, and it holds for the owner's messages alone.
 	Own bool
+	// Here is Message.Here. Only the app's own chat sets it, and it holds
+	// for the owner's chat alone.
+	Here bool
 	// ForOrganization says the owner asks for an organization's work.
 	// It holds for the owner's messages alone.
 	ForOrganization bool

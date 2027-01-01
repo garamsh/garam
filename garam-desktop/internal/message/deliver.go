@@ -291,7 +291,11 @@ func (s *service) give(ctx context.Context, task Task) error {
 		return err
 	}
 	away := task.Sends().Away()
-	given := Given{Content: content, Files: files, Suggest: suggest, SandboxOnly: away}
+	given := Given{
+		Content: content, Files: files, Suggest: suggest, SandboxOnly: away,
+		// A held back reason of any kind is words the owner did not give here.
+		ScreenConfirmed: task.Message.Here && task.Sends() == 0,
+	}
 	if err := s.converse(ctx, task, &given); err != nil {
 		return err
 	}

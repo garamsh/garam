@@ -397,7 +397,7 @@ export const botsEn = {
   "screen.confirmClearNo": "Keep",
   "screen.hideInput": "Hide what I type (a password)",
   "screen.settingHint":
-    "The browser a plugin gave this bot. It opens http and https pages of these hosts alone, and its screen is seen on this PC.",
+    "The browser a plugin gave this bot. It opens http and https pages of these hosts alone, and its screen is seen on this PC. Work you ask for in the chat on this PC uses the signed-in sites without asking; work started by an automation or from another device can’t.",
   "screen.enabled": "The bot may use its browser",
   "screen.hosts": "Hosts, one on a line",
   "screen.save": "Save",

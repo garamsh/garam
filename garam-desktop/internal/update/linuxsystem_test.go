@@ -674,6 +674,86 @@ func TestSystem_TriesOneThatDidNotStartAgainWhereTheOneBeforeIsTooOld(t *testing
 	got, err := w.start()
 	require.NoError(t, err)
 	assert.Equal(t, january, got.Snapshot)
+	assert.True(t, got.DidNotStart, "though the list is the one it failed by")
+	w.publish(w.list(4, january), w.key)
+	_, err = w.s.Look(t.Context())
+	require.NoError(t, err)
+	got, err = w.start()
+	require.NoError(t, err)
+	assert.True(t, got.DidNotStart, "a newer list does not make it another")
+}
+
+// tooOldBeside is a PC with a system of december that is too old beside a
+// newer one of january.
+func tooOldBeside(t *testing.T) *linuxes {
+	t.Helper()
+	w := newLinuxes(t)
+	w.has(1, december)
+	w.release = "0.2.0"
+	w.has(2, january)
+	later := w.list(3, january)
+	later["oldest"] = january
+	w.publish(later, w.key)
+	_, err := w.s.Look(t.Context())
+	require.NoError(t, err)
+	return w
+}
+
+// A disk of the logins is put aside where nothing is there to go back to,
+// which one that was changed, or that needs a newer app, does not say.
+func TestSystem_SaysNotTooOldBesideAnotherReason(t *testing.T) {
+	t.Run("changed", func(t *testing.T) {
+		w := tooOldBeside(t)
+		upper(t, w.at(january, "vmlinuz"))
+		_, err := w.start()
+		require.ErrorIs(t, err, ErrChanged)
+		require.NotErrorIs(t, err, ErrTooOld)
+		assert.ErrorContains(t, err, "the oldest that may start")
+	})
+	t.Run("needs a newer app", func(t *testing.T) {
+		w := newLinuxes(t)
+		w.has(1, december)
+		w.release = "0.2.0"
+		newer := w.list(2, january)
+		newer["oldestApp"] = "0.1.6"
+		w.publish(newer, w.key)
+		_, err := w.s.Look(t.Context())
+		require.NoError(t, err)
+		require.NoError(t, w.s.Bring(t.Context()))
+		later := w.list(3, january)
+		later["oldest"] = january
+		w.publish(later, w.key)
+		_, err = w.s.Look(t.Context())
+		require.NoError(t, err)
+		// An app that was put back runs the older one alone.
+		w.s.app = "0.1.6-dev.11"
+		_, err = w.start()
+		require.ErrorIs(t, err, ErrAppTooOld)
+		require.NotErrorIs(t, err, ErrTooOld)
+		assert.ErrorContains(t, err, "the oldest that may start")
+	})
+}
+
+// A list with a higher number may name an older system than one before it.
+func TestSystem_PassesOverTheNewestWhereItIsTooOld(t *testing.T) {
+	w := newLinuxes(t)
+	w.has(1, january)
+	first, err := w.start()
+	require.NoError(t, err)
+	require.NoError(t, w.s.Answered(first))
+	w.release = "0.2.0"
+	w.has(2, december)
+	later := w.list(3, january)
+	later["oldest"] = january
+	w.publish(later, w.key)
+	_, err = w.s.Look(t.Context())
+	require.NoError(t, err)
+	require.DirExists(t, w.dir("0.1.0", january))
+	require.DirExists(t, w.dir("0.2.0", december))
+	got, err := w.start()
+	require.NoError(t, err)
+	assert.Equal(t, january, got.Snapshot)
+	require.ErrorIs(t, got.Passed, ErrTooOld)
 }
 
 func TestSystem_SaysBothWhyTheNewestWasPassedOverAndWhyTheOneBeforeDoesNotStart(t *testing.T) {

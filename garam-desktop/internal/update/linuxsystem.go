@@ -109,6 +109,9 @@ type LinuxSystem struct {
 
 	// Passed is why a newer system on the PC was passed over for this one.
 	Passed error
+	// DidNotStart is one that once did not start, whatever the list and the
+	// app were then.
+	DidNotStart bool
 
 	// name is its folder among the systems, and number that of its list.
 	name   string
@@ -737,6 +740,9 @@ func (s *LinuxSystems) check(dir, oldest string, keys openpgp.EntityList) (Linux
 		return LinuxSystem{}, fmt.Errorf("%w: %w", ErrChanged, err)
 	}
 	system := LinuxSystem{System: filepath.Join(dir, systemFile), CommandLine: string(bytes.TrimSpace(line)), Snapshot: l.Snapshot, name: filepath.Base(dir), number: l.Number}
+	// A mark that cannot be looked at counts as one.
+	_, err = os.Lstat(filepath.Join(dir, failedName))
+	system.DidNotStart = !errors.Is(err, fs.ErrNotExist)
 	for name, at := range map[string]*string{kernelFile: &system.Kernel, initrdFile: &system.Initrd} {
 		f, err := s.private(filepath.Join(dir, name), files[name])
 		if err != nil {

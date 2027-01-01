@@ -36,9 +36,11 @@ profile_fits() {
 	test "$(profile_says ProvisionsAllDevices)" = true ||
 		fail "the profile of $2 is not for programs given out by Developer ID"
 	ends=$(profile_says ExpirationDate) || fail "the profile of $2 says no day it ends"
-	# Both are written as 2006-01-02T15:04:05Z, which orders as text.
-	expr "x$ends" \> "x$(date -u +%Y-%m-%dT%H:%M:%SZ)" >/dev/null ||
-		fail "the profile of $2 has ended"
+	# Both are written as 2006-01-02T15:04:05Z, which orders as text. A
+	# build is not to end with its profile while it may still be in use.
+	later=$(($(date -u +%Y) + 5))-$(date -u +%m-%dT%H:%M:%SZ)
+	expr "x$ends" \> "x$later" >/dev/null ||
+		fail "the profile of $2 ends within five years"
 }
 
 # entitled holds the entitlements of the signed program $1 to the file $2.
@@ -48,6 +50,22 @@ entitled() {
 	plutil -convert xml1 -o "$work/wanted.xml" "$2"
 	cmp -s "$work/signed.xml" "$work/wanted.xml" ||
 		fail "the entitlements of a signed program are not those it was to have"
+}
+
+# bundle_is holds the bundle at $1 to the bundle ID $2, which is the one
+# its profile was held to.
+bundle_is() {
+	test "$(plutil -extract CFBundleIdentifier raw -o - "$1/Contents/Info.plist" 2>/dev/null)" = "$2" ||
+		fail "a bundle's ID is not that of its profile, $2"
+}
+
+# hardened holds the signed program $1 to the hardened runtime. What
+# codesign says of it names the certificate, and stays in the folder.
+hardened() {
+	codesign -d --verbose=2 "$1" >"$work/described" 2>&1 ||
+		fail "a signed program cannot be described"
+	grep -q '^CodeDirectory .*flags=0x[0-9a-f]*(.*runtime.*)' "$work/described" ||
+		fail "a signed program has no hardened runtime"
 }
 
 profile_says() { plutil -extract "$1" raw -o - "$decoded" 2>/dev/null; }

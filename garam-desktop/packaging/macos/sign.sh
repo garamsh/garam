@@ -74,6 +74,8 @@ esac
 group=$team.sh.garam.desktop.logins
 profile_fits "$work/app.provisionprofile" sh.garam.desktop "$group" "$GARAM_MAC_SIGNING_FINGERPRINT"
 profile_fits "$work/linux.provisionprofile" sh.garam.desktop.linux "$group" "$GARAM_MAC_SIGNING_FINGERPRINT"
+bundle_is "$app" sh.garam.desktop
+bundle_is "$holder_app" sh.garam.desktop.linux
 cp "$work/app.provisionprofile" "$app/Contents/embedded.provisionprofile"
 cp "$work/linux.provisionprofile" "$holder_app/Contents/embedded.provisionprofile"
 sed "s/@TEAM@/$team/g" "$here/entitlements.plist" >"$work/app.entitlements"
@@ -97,6 +99,7 @@ codesign --verify --strict --deep --verbose=2 "$app" || fail "the signature does
 # $2, and its certificate to the fingerprint.
 signed_with() {
 	entitled "$1" "$2"
+	hardened "$1"
 	codesign -d --extract-certificates="$work/certificate" "$1"
 	signed=$(openssl dgst -sha256 -r "$work/certificate0")
 	test "$(fingerprint "${signed%% *}")" = "$(fingerprint "$GARAM_MAC_SIGNING_FINGERPRINT")" ||
@@ -106,8 +109,11 @@ signed_with "$holder_app" "$work/linux.entitlements"
 signed_with "$app" "$work/app.entitlements"
 only_garam "$app"
 
-mkdir "$work/image"
-cp -R "$app" "$work/image/"
+# Whoever installs the app is to read it: what was made here, the profiles
+# and what codesign wrote among them, has the modes of this umask.
+chmod -R u=rwX,go=rX "$app"
+mkdir -m 755 "$work/image"
+cp -Rp "$app" "$work/image/"
 ln -s /Applications "$work/image/Applications"
 # The size is given: hdiutil's estimate leaves too little room.
 size=$(($(du -sm "$work/image" | cut -f1) + 50))

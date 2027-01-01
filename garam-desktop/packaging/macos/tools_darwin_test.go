@@ -79,6 +79,24 @@ func TestOnAMac_AProfileIsReadAsTheSystemWritesIt(t *testing.T) {
 	assert.Contains(t, said, "not for the signing certificate")
 }
 
+func TestOnAMac_ASignatureWithoutTheHardenedRuntimeIsToldApart(t *testing.T) {
+	work := t.TempDir()
+	program := filepath.Join(work, "program")
+	content, err := os.ReadFile("/usr/bin/true")
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(program, content, 0o700)) //nolint:gosec // it is a program
+	for _, options := range []string{"runtime", "library"} {
+		out, err := exec.Command("codesign", "-s", "-", "-f", "--options", options, program).CombinedOutput() //nolint:gosec // the test's own file
+		require.NoError(t, err, string(out))
+		said, err := sourced(t, work, `hardened "`+program+`"`)
+		if options == "runtime" {
+			assert.NoError(t, err, said)
+		} else {
+			assert.Error(t, err, said)
+		}
+	}
+}
+
 func TestOnAMac_TheEntitlementsOfASignatureAreReadBack(t *testing.T) {
 	work := t.TempDir()
 	program := filepath.Join(work, "program")

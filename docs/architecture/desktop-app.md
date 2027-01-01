@@ -1691,9 +1691,12 @@ developer-mode on|off` under a polkit action of its own, which asks
   builds nothing, takes only the app whose SHA-256 the build job named,
   refuses a bundle that holds any file but garam's own, and signs with
   the hardened runtime and the entitlements of
-  `garam-desktop/packaging/macos/entitlements.plist`, which are none
-  until the app has code that needs one. A last job deletes the unsigned
-  artifacts, and the run keeps nothing unless `keep_locked` is chosen.
+  `garam-desktop/packaging/macos/entitlements.plist` and, for the program
+  that holds garam's Linux, of `linux-holder/entitlements.plist` beside
+  it: the keychain group that both read the key of, and for that program
+  alone `com.apple.security.virtualization`. A last job deletes the
+  unsigned artifacts, and the run keeps nothing unless `keep_locked` is
+  chosen.
   Then a person opens the locked image and sends it to Apple's notary
   with `garam-desktop/packaging/notarize`, whose API key never reaches
   GitHub, while the job waits, staples the ticket and requires that

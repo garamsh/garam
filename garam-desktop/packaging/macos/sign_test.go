@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -23,9 +24,14 @@ var fakes = map[string]string{
 cms) cp "$4" "$6" ;;
 create-keychain) for a; do k=$a; done; : >"$k" ;;
 delete-keychain) rm "$2" ;;
+import) ls -l "$2" >"$IMPORTED" ;;
 find-identity) echo "  1) ABCDEF \"Developer ID Application: Example Holder (${TEAM:-TEAM123456})\"" ;;
 esac`,
 	"codesign": `case "$*" in
+"--force "*) for a; do last=$a; done
+	if test -d "$last"; then mkdir -p "$last/Contents/_CodeSignature"; echo x >"$last/Contents/_CodeSignature/CodeResources"; fi ;;
+"-d --verbose=2 "*) echo "CodeDirectory v=20500 size=1 flags=${FLAGS:-0x10000(runtime)} hashes=1" >&2
+	echo "Authority=Developer ID Application: Example Holder (TEAM123456)" >&2 ;;
 *--extract-certificates=*) for a; do case $a in --extract-certificates=*) printf '%s' "${EXTRACTED:-CERT}" >"${a#*=}0" ;; esac; done ;;
 *"--entitlements - --xml"*) for a; do last=$a; done
 	case $last in *garam-linux-holder.app) cat "${SIGNED_HOLDER}" ;; *) cat "${SIGNED_APP}" ;; esac ;;
@@ -39,7 +45,9 @@ esac`,
 esac`,
 	"uuidgen": `echo 00000000`,
 	"hdiutil": `case $1 in
-create) for a; do d=$a; done; echo image >"$d" ;;
+create) for a; do d=$a; done; echo image >"$d"
+	while test "$1" != -srcfolder; do shift; done
+	find "$2" ! -type l \( ! -perm -044 -o -type d ! -perm -011 \) >"$UNREADABLE" ;;
 attach) cp -R "$MOUNTED" "$5/garam.app" ;;
 detach) rm -rf "$2/garam.app" ;;
 esac`,
@@ -90,6 +98,8 @@ func setUp(t *testing.T) *run {
 	for _, name := range []string{"Contents/Info.plist", "Contents/MacOS/garam-desktop", "Contents/Resources/garam.icns", holder + "/Contents/Info.plist", holder + "/Contents/MacOS/garam-linux-holder"} {
 		r.write(filepath.Join(r.app, name), "x", 0o644)
 	}
+	r.write(filepath.Join(r.app, "Contents/Info.plist"), "CFBundleIdentifier=sh.garam.desktop\n", 0o644)
+	r.write(filepath.Join(r.app, holder, "Contents/Info.plist"), "CFBundleIdentifier=sh.garam.desktop.linux\n", 0o644)
 	require.NoError(t, os.CopyFS(filepath.Join(r.app, "Contents", "Resources", "licenses"), os.DirFS(filepath.Join("..", "licenses"))))
 	for name, body := range fakes {
 		r.write(filepath.Join(root, "bin", name), "#!/bin/sh\necho \""+name+" $*\" >>\"$CALLS\"\n"+body+"\n", 0o755)
@@ -106,6 +116,7 @@ func setUp(t *testing.T) *run {
 		"PATH": filepath.Join(root, "bin") + ":" + os.Getenv("PATH"), "CALLS": r.calls,
 		"RUNNER_TEMP": filepath.Join(root, "temp"), "SIGNED_APP": signed["SIGNED_APP"], "SIGNED_HOLDER": signed["SIGNED_HOLDER"],
 		"TRIES": filepath.Join(root, "tries"), "MOUNTED": r.app, "GARAM_STAPLE_PAUSE": "0",
+		"UNREADABLE": filepath.Join(root, "unreadable"), "IMPORTED": filepath.Join(root, "imported"),
 		"GARAM_MAC_SIGNING_P12_BASE64": "eA==", "GARAM_MAC_SIGNING_P12_PASSWORD": "pw",
 		"GARAM_MAC_SIGNING_FINGERPRINT":  certificate,
 		"GARAM_MAC_PROFILE_APP_BASE64":   profile("sh.garam.desktop", nil),
@@ -158,6 +169,9 @@ func TestSign_SignsInsideOutAndLeavesNoKey(t *testing.T) {
 			fields := strings.Fields(line)
 			signed = append(signed, strings.TrimPrefix(fields[len(fields)-1], r.root+"/"))
 			assert.Contains(t, line, "--timestamp")
+			if !strings.HasSuffix(strings.TrimSpace(line), ".dmg") {
+				assert.Contains(t, line, "--options runtime")
+			}
 			assert.NotContains(t, line, "--deep")
 		}
 	}
@@ -169,6 +183,13 @@ func TestSign_SignsInsideOutAndLeavesNoKey(t *testing.T) {
 	assert.Contains(t, out, "::add-mask::TEAM123456\n")
 	assert.Contains(t, out, "::add-mask::ABCDEF\n")
 	assert.Contains(t, r.called(), "security delete-keychain")
+	assert.NotContains(t, out, "Authority=")
+	unreadable, err := os.ReadFile(filepath.Join(r.root, "unreadable"))
+	require.NoError(t, err)
+	assert.Empty(t, string(unreadable), "only their owner reads them in the image")
+	imported, err := os.ReadFile(filepath.Join(r.root, "imported"))
+	require.NoError(t, err)
+	assert.Regexp(t, "^-rw-------", string(imported))
 	assert.Empty(t, r.left())
 }
 
@@ -197,6 +218,13 @@ func TestSign_Refuses(t *testing.T) {
 		"another certificate": {func(r *run) { r.env["EXTRACTED"] = "OTHER" }, "signed by another certificate"},
 		// It is written into the entitlements.
 		"a certificate that names no team": {func(r *run) { r.env["TEAM"] = "some team" }, "names no team"},
+		"an app of another bundle ID": {func(r *run) {
+			r.write(filepath.Join(r.app, "Contents/Info.plist"), "CFBundleIdentifier=sh.garam.other\n", 0o644)
+		}, "not that of its profile, sh.garam.desktop"},
+		"a holder of another bundle ID": {func(r *run) {
+			r.write(filepath.Join(r.app, holder, "Contents/Info.plist"), "CFBundleIdentifier=sh.garam.desktop\n", 0o644)
+		}, "not that of its profile, sh.garam.desktop.linux"},
+		"no hardened runtime": {func(r *run) { r.env["FLAGS"] = "0x0(none)" }, "no hardened runtime"},
 		"a profile of the app for another": {func(r *run) {
 			r.env["GARAM_MAC_PROFILE_APP_BASE64"] = profile("sh.garam.other", nil)
 		}, "another bundle ID or team"},
@@ -227,7 +255,8 @@ func TestSign_SignsNothingWithAProfileThatDoesNotFit(t *testing.T) {
 		"no keychain group":   {map[string]string{"Entitlements.keychain-access-groups.0": "OTHER12345.*"}, "does not grant the keychain group"},
 		"another certificate": {map[string]string{"DeveloperCertificates.0": base64.StdEncoding.EncodeToString([]byte("OTHER"))}, "not for the signing certificate"},
 		"one for some Macs":   {map[string]string{"ProvisionsAllDevices": "false"}, "given out by Developer ID"},
-		"one that ended":      {map[string]string{"ExpirationDate": "2020-01-01T00:00:00Z"}, "has ended"},
+		"one that ended":      {map[string]string{"ExpirationDate": "2020-01-01T00:00:00Z"}, "ends within five years"},
+		"one that ends soon":  {map[string]string{"ExpirationDate": time.Now().AddDate(4, 11, 0).UTC().Format("2006-01-02T15:04:05Z")}, "ends within five years"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := setUp(t)

@@ -1827,6 +1827,47 @@ refuse such a bot when they are built (decision 16).
   message garam carries here waits in the recipient's Inbox and starts
   no automation (ADR-0321, ADR-0320 §Errata).
 
+## Several chats and workers
+
+**Decided, not built**
+([ADR-0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md);
+the daemon's part is
+[bot ADR 0158](../../bot/docs/architecture/adr/0158-a-bot-may-work-for-another-bot-of-its-place-in-a-workspace-of-its-own-and-a-chats-shares-that-bots-home.md)).
+What is built gives a bot one task at a time and one chat.
+
+- **A piece of work is a chat or a worker, each with a hidden Bot of its
+  own at the daemon.** A bot's first chat stays in the Bot there is, with
+  its tasks, automations and the messages of other bots. Processes, a
+  run's way and tokens, the run at garam and a worker's secrets are the
+  work's. The name, instructions, memory, home, logins, browser and
+  registration are the bot's.
+- **Chats share the memory and the home live.** Each has its own
+  conversation, worktree, name, archive and turn in hand. A browser is
+  held by one turn at a time.
+- **A worker is started, spoken to, stopped and dismissed by its lead
+  bot.** Its turn's end, a failure and a question wake the lead in the
+  chat that started it. A person speaks to the lead. It starts no worker.
+- **Turns wait for room:** a place for each 2 GiB of the limit of all
+  bots, one of them left to chats. A chat's turn never waits for one.
+- **A worker has a clone and not a worktree.** One with work that is
+  not proved to be elsewhere too is kept until the owner deletes it or
+  the bot goes.
+- **A worker holds the secrets and connectors its lead picked, none at
+  first,** of those the owner lets workers have, while its turn is in
+  hand. One started in a turn with outside words is given none.
+- **The mark of outside words goes to a worker and comes back with its
+  words.** A lead woken by a worker begins with both marks, and never as
+  the owner's own word.
+- **Who may use a worker is judged at each use.** The owner's turns use
+  those of their chat, and an automation's or another bot's its own. A
+  marked turn uses none that was given a secret or a connector. Any
+  other turn sees the state and may stop one.
+- **A change of the bot's isolation stops its chats and workers,** and
+  what a worker made under the other isolation stays from the lead.
+- **A registered bot has a run at garam for each turn of each work.** It
+  starts no worker yet in given work that anyone but its owner asked
+  for.
+
 ## Products
 
 A product belongs to one organization and is kept by the platform, not
@@ -2724,6 +2765,8 @@ signs.
 
 ## Decisions this rests on
 
+- [ADR-0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md)
+  — accepted, not built: a bot's chats and workers as works apart
 - [ADR-0452](./adr/0452-a-sandboxed-bot-has-logins-of-its-own-and-reaches-a-private-network-by-passages-garam-holds-outside-the-sandbox.md)
   — accepted, not built: a personal bot in the sandbox reaches one
   address and port at a time of a private network by a passage garam

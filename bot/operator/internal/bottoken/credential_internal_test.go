@@ -68,6 +68,8 @@ func TestCredentials_APinHoldsHoweverTheCredentialIsEncoded(t *testing.T) {
 		publicKey(jose.RS256, &rsaKey.PublicKey),
 		publicKey(jose.ES256, &ecKey.PublicKey),
 	}}}
+	// The pins begin no later than either credential's iat, which is in whole seconds.
+	begun := time.Now()
 	rs, es := signCredential(t, jose.RS256, rsaKey), signCredential(t, jose.ES256, ecKey)
 
 	for name, test := range map[string]struct {
@@ -85,7 +87,7 @@ func TestCredentials_APinHoldsHoweverTheCredentialIsEncoded(t *testing.T) {
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			c := newCredentials(keys, DefaultAudience, time.Now, keypins.Stores{keypins.NewMemory(time.Now())})
+			c := newCredentials(keys, DefaultAudience, time.Now, keypins.Stores{keypins.NewMemory(begun)})
 			held, err := c.take(t.Context(), test.raw)
 			require.NoError(t, err)
 			require.NoError(t, c.commit(t.Context(), held, "key-1", keypins.Container{}))

@@ -38,6 +38,8 @@ export interface Worker {
   // A failure's reason in the person's language, where garam has no
   // name for it. Never a program's own error text.
   said?: string;
+  // The engine it waits to be signed in to, as the person knows it.
+  engine?: string;
   // When a usage limit ends, where that is known.
   until?: string;
   // When it came to stand as it does, and how long it had worked then.

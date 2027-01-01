@@ -56,7 +56,7 @@ export function WorkerView({
     worker.state === "working" ||
     worker.steps.some((step) => step.state === "running");
   const now = useNow(ticking);
-  const why = whyLine(worker, bot, workerSay, time);
+  const why = whyLine(worker, bot, workerSay, time, size);
   const secrets = worker.given.filter((one) => one.kind === "secret");
   const others = worker.given.filter((one) => one.kind !== "secret");
   const state = workerSay(`worker.state.${worker.state}`, named(bot));
@@ -81,6 +81,27 @@ export function WorkerView({
               >
                 {workerSay("worker.stop")}
               </Button>
+            )}
+            {!atWork(worker) && worker.kept !== undefined && (
+              <Confirm
+                trigger={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="ml-auto px-2.5 max-md:h-11"
+                  >
+                    {workerSay("worker.delete")}
+                  </Button>
+                }
+                title={workerSay("worker.delete.title", { name: worker.name })}
+                line={workerSay("worker.delete.line", {
+                  size: size(worker.kept),
+                })}
+                cancel={workerSay("worker.cancel")}
+                act={workerSay("worker.delete")}
+                confirm={removeFiles}
+              />
             )}
           </div>
           {why && worker.state !== "asking" && (
@@ -107,32 +128,6 @@ export function WorkerView({
         )}
         <Chips title={workerSay("worker.secrets")} given={secrets} />
         <Chips title={workerSay("worker.connectors")} given={others} />
-        {worker.kept !== undefined && (
-          <Part title={workerSay("worker.files")}>
-            <div className="flex items-center gap-2 px-2">
-              <span className="min-w-0 flex-1">
-                {workerSay("worker.files.kept", { size: size(worker.kept) })}
-              </span>
-              <Confirm
-                trigger={
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="px-2.5 max-md:h-11"
-                  >
-                    {workerSay("worker.files.delete")}
-                  </Button>
-                }
-                title={workerSay("worker.files.title")}
-                line={workerSay("worker.files.line")}
-                cancel={workerSay("worker.cancel")}
-                act={workerSay("worker.files.delete")}
-                confirm={removeFiles}
-              />
-            </div>
-          </Part>
-        )}
       </div>
       {worker.state !== "dismissed" && (
         <div className="shrink-0 border-t px-5 py-4">

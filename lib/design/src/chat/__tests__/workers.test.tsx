@@ -35,9 +35,13 @@ const worker = (id: string, over: Partial<Worker> = {}): Worker => ({
   ...over,
 });
 
-const words = { bot: "로아", say, workerSay, time };
+const size = (bytes: number) => `${bytes}B`;
+const words = { bot: "로아", say, workerSay, time, size };
 
-function list(workers: Worker[]) {
+function list(
+  workers: Worker[],
+  ways: { signIn?: (id: string) => void; seeStopSwitch?: () => void } = {},
+) {
   const open = vi.fn();
   const stop = vi.fn();
   const stopAll = vi.fn();
@@ -48,6 +52,7 @@ function list(workers: Worker[]) {
       open={open}
       stop={stop}
       stopAll={stopAll}
+      {...ways}
     />,
   );
   return { open, stop, stopAll };
@@ -93,14 +98,37 @@ describe("the workers of a chat", () => {
 
   test("stops all only after the person says so a second time", () => {
     const { stopAll } = list([worker("a"), worker("b")]);
-    fireEvent.click(button("worker.stopAll"));
+    fireEvent.click(button("worker.stopAllNamed"));
     expect(stopAll).not.toHaveBeenCalled();
     expect(screen.getByText("worker.stopAll.title 2")).toBeTruthy();
     fireEvent.click(button("worker.cancel"));
     expect(stopAll).not.toHaveBeenCalled();
-    fireEvent.click(button("worker.stopAll"));
+    fireEvent.click(button("worker.stopAllNamed"));
     fireEvent.click(button("worker.stopAll"));
     expect(stopAll).toHaveBeenCalledTimes(1);
+  });
+
+  test("offers the way out of a wait where the app has one", () => {
+    const signIn = vi.fn();
+    const seeStopSwitch = vi.fn();
+    const { open } = list(
+      [
+        worker("a", { state: "waiting", why: "sign_in" }),
+        worker("b", { state: "waiting", why: "stop_switch" }),
+        worker("c", { state: "waiting", why: "room" }),
+      ],
+      { signIn, seeStopSwitch },
+    );
+    fireEvent.click(button("worker.signIn"));
+    expect(signIn).toHaveBeenCalledWith("a");
+    fireEvent.click(button("worker.seeStopSwitch"));
+    expect(seeStopSwitch).toHaveBeenCalledTimes(1);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  test("offers none where the app has no way", () => {
+    list([worker("a", { state: "waiting", why: "sign_in" })]);
+    absent("worker.signIn");
   });
 
   test("counts a working time in whole minutes", () => {
@@ -112,7 +140,7 @@ describe("the workers of a chat", () => {
 
 describe("why a worker stands so", () => {
   const line = (over: Partial<Worker>) =>
-    whyLine(worker("a", over), "로아", workerSay, time);
+    whyLine(worker("a", over), "로아", workerSay, time, size);
 
   test.each([
     ["room", "worker.waits.room 로아/가"],
@@ -122,6 +150,12 @@ describe("why a worker stands so", () => {
     ["lead_stopped", "worker.waits.lead_stopped 로아/가"],
   ] as const)("says what a worker waits for: %s", (why, said) => {
     expect(line({ state: "waiting", why })).toBe(said);
+  });
+
+  test("names the engine to sign in to where it is known", () => {
+    expect(line({ state: "waiting", why: "sign_in", engine: "Claude" })).toBe(
+      "worker.waits.sign_in_to Claude",
+    );
   });
 
   test("says until when a usage limit holds where that is known", () => {
@@ -236,17 +270,37 @@ describe("a worker opened", () => {
     absent(/worker\.tell/);
   });
 
-  test("deletes the files left only after asking", () => {
+  test("deletes the unsaved work of an ended one only after asking", () => {
     const { removeFiles } = view({
       state: "dismissed",
       why: "lead",
       kept: 42,
     });
-    expect(screen.getByText("worker.files.kept 42B")).toBeTruthy();
-    fireEvent.click(button("worker.files.delete"));
+    absent("worker.stop");
+    fireEvent.click(button("worker.delete"));
     expect(removeFiles).not.toHaveBeenCalled();
-    fireEvent.click(button("worker.files.delete"));
+    expect(screen.getByText("worker.delete.line 42B")).toBeTruthy();
+    fireEvent.click(button("worker.delete"));
     expect(removeFiles).toHaveBeenCalledTimes(1);
+  });
+
+  test("offers no delete for one still at work", () => {
+    view({ kept: 42 });
+    absent("worker.delete");
+  });
+});
+
+describe("what a dismissed worker left", () => {
+  test("is said with its size after who let it go", () => {
+    expect(
+      whyLine(
+        worker("a", { state: "dismissed", why: "lead", kept: 240 }),
+        "로아",
+        workerSay,
+        time,
+        size,
+      ),
+    ).toBe("worker.kept.after worker.dismissed.lead 로아/가/240B");
   });
 });
 

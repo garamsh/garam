@@ -11,6 +11,9 @@ export type WorkerWord =
   | "worker.stop"
   | "worker.stopNamed"
   | "worker.stopAll"
+  | "worker.stopAllNamed"
+  | "worker.signIn"
+  | "worker.seeStopSwitch"
   | "worker.stopAll.title"
   | "worker.stopAll.line"
   | "worker.cancel"
@@ -24,13 +27,13 @@ export type WorkerWord =
   | "worker.question"
   | "worker.tell"
   | "worker.quote"
-  | "worker.files"
-  | "worker.files.kept"
-  | "worker.files.delete"
-  | "worker.files.title"
-  | "worker.files.line"
+  | "worker.kept"
+  | "worker.kept.after"
+  | "worker.delete"
+  | "worker.delete.title"
+  | "worker.delete.line"
   | `worker.state.${"working" | "waiting" | "asking" | "done" | "failed" | "stopped" | "dismissed"}`
-  | `worker.waits.${"room" | "usage_limit" | "usage_limit_until" | "sign_in" | "stop_switch" | "lead_stopped"}`
+  | `worker.waits.${"room" | "usage_limit" | "usage_limit_until" | "sign_in" | "sign_in_to" | "stop_switch" | "lead_stopped"}`
   | `worker.failed.${"memory" | "too_long" | "engine" | "key_limit" | "unknown" | "said"}`
   | `worker.stopped.${"person" | "lead"}`
   | `worker.dismissed.${"lead" | "idle"}`;
@@ -58,10 +61,26 @@ const FAILED: Partial<Record<WorkerWhy, WorkerWord>> = {
 };
 
 /**
- * The short line under a worker that says why it stands so; none for one
- * at work or done.
+ * The short line under a worker that says why it stands so, and what its
+ * dismissal left unsaved; none for one at work or done.
  */
 export function whyLine(
+  worker: Worker,
+  bot: string,
+  say: WorkerSay,
+  time: (at: string) => string,
+  // A size in bytes as the screen says one.
+  size: (bytes: number) => string,
+): string | undefined {
+  const why = reasonLine(worker, bot, say, time);
+  if (worker.kept === undefined) return why;
+  const left = { size: size(worker.kept) };
+  return why
+    ? say("worker.kept.after", { why, ...left })
+    : say("worker.kept", left);
+}
+
+function reasonLine(
   worker: Worker,
   bot: string,
   say: WorkerSay,
@@ -75,6 +94,8 @@ export function whyLine(
       return say("worker.waits.usage_limit_until", {
         time: time(worker.until),
       });
+    if (why === "sign_in" && worker.engine)
+      return say("worker.waits.sign_in_to", { engine: worker.engine });
     const word = why && WAITS[why];
     return word ? say(word, values) : say("worker.state.waiting");
   }

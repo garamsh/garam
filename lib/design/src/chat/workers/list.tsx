@@ -17,6 +17,15 @@ interface Words {
   workerSay: WorkerSay;
   // A time of day as the screen says one.
   time: (at: string) => string;
+  // A size in bytes as the screen says one.
+  size: (bytes: number) => string;
+}
+
+// What a waiting row offers to do about what it waits for, where the app
+// can do it.
+interface Ways {
+  signIn?: (id: string) => void;
+  seeStopSwitch?: () => void;
 }
 
 /**
@@ -29,14 +38,17 @@ export function WorkerList({
   open,
   stop,
   stopAll,
+  signIn,
+  seeStopSwitch,
   ...words
-}: Words & {
-  // The newest first.
-  workers: readonly Worker[];
-  open: (id: string) => void;
-  stop: (id: string) => void;
-  stopAll: () => void;
-}) {
+}: Words &
+  Ways & {
+    // The newest first.
+    workers: readonly Worker[];
+    open: (id: string) => void;
+    stop: (id: string) => void;
+    stopAll: () => void;
+  }) {
   const { workerSay } = words;
   const now = useNow(workers.some((worker) => worker.state === "working"));
   const [all, setAll] = useState(false);
@@ -53,6 +65,7 @@ export function WorkerList({
           now={now}
           open={() => open(worker.id)}
           stop={atWork(worker) ? () => stop(worker.id) : undefined}
+          way={wayOf(worker, { signIn, seeStopSwitch }, workerSay)}
           {...words}
         />
       ))}
@@ -71,6 +84,7 @@ export function WorkerList({
                   type="button"
                   variant="outline"
                   size="sm"
+                  aria-label={workerSay("worker.stopAllNamed")}
                   className="px-2.5 max-md:h-11"
                 >
                   {workerSay("worker.stopAll")}
@@ -79,7 +93,7 @@ export function WorkerList({
               title={workerSay("worker.stopAll.title", {
                 count: working.length,
               })}
-              line={workerSay("worker.stopAll.line", named(words.bot))}
+              line={workerSay("worker.stopAll.line")}
               cancel={workerSay("worker.cancel")}
               act={workerSay("worker.stopAll")}
               confirm={stopAll}
@@ -134,6 +148,19 @@ function Group({
   );
 }
 
+function wayOf(
+  worker: Worker,
+  { signIn, seeStopSwitch }: Ways,
+  say: WorkerSay,
+) {
+  if (worker.state !== "waiting") return undefined;
+  if (worker.why === "sign_in" && signIn)
+    return { label: say("worker.signIn"), act: () => signIn(worker.id) };
+  if (worker.why === "stop_switch" && seeStopSwitch)
+    return { label: say("worker.seeStopSwitch"), act: seeStopSwitch };
+  return undefined;
+}
+
 // A row's time counts whole minutes once it has one.
 const rowTime = (ms: number, say: Say) =>
   duration(ms < 60_000 ? ms : Math.floor(ms / 60_000) * 60_000, say);
@@ -147,13 +174,16 @@ function Row({
   say,
   workerSay,
   time,
+  size,
+  way,
 }: Words & {
   worker: Worker;
   now: number;
   open: () => void;
   stop?: () => void;
+  way?: { label: string; act: () => void };
 }) {
-  const why = whyLine(worker, bot, workerSay, time);
+  const why = whyLine(worker, bot, workerSay, time, size);
   const ms = workedFor(worker, now);
   return (
     <li className="group/worker relative -mx-1">
@@ -186,12 +216,19 @@ function Row({
             {why}
           </span>
         )}
-        {worker.kept !== undefined && (
-          <span className="col-span-2 col-start-2 text-xs text-muted-foreground">
-            {workerSay("worker.files")}
-          </span>
-        )}
       </button>
+      {way && (
+        // Under the words, in line with where they start.
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mb-2.5 ml-10 px-2.5 max-md:h-11"
+          onClick={way.act}
+        >
+          {way.label}
+        </Button>
+      )}
       {stop && (
         <Button
           type="button"

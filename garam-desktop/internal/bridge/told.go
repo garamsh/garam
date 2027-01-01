@@ -21,8 +21,8 @@ import (
 // time the answer takes is taken off.
 //
 // A Linux takes no member of a file that it does not know, and its bots
-// then reach nothing. What the PC learns to tell later has a name of
-// its own.
+// then reach nothing. What the PC learns to tell later has a name of its
+// own.
 
 // holds is how long what is told lasts, the longest its readers take.
 const holds = 30 * time.Second
@@ -56,11 +56,10 @@ type word struct {
 	Told json.RawMessage `json:"told"`
 }
 
-// apart is how far the Linux's clock may be from the PC's. A Linux
-// whose clock stood still would send with it what goes by the time, a
-// login's end and a certificate among it, so until its clock is set it
-// knows no address of the PC's and reaches nothing (ADR-0477 decision
-// 31).
+// apart is how far the Linux's clock may be from the PC's. A Linux whose
+// clock stood still would send with it what goes by the time, a login's end
+// and a certificate among it, so until its clock is set it knows no address
+// of the PC's and reaches nothing (ADR-0477 decision 31).
 const apart = 5 * time.Second
 
 // until is to when a file holds, by both clocks of the Linux.
@@ -69,17 +68,17 @@ type until struct {
 	Wall  float64 `json:"wall"`
 }
 
-// clocks are two clocks of the Linux at one moment. Where they no
-// longer agree, the Linux stood still between.
+// clocks are two clocks of the Linux at one moment. Where they no longer
+// agree, the Linux stood still between.
 type clocks struct {
 	// up is the uptime, sleep included, and wall the time since 1970.
 	up, wall time.Duration
 }
 
-// stamp is what the PC said of name by c, and was asked for at asked of
-// the uptime, which it holds from. The clock is compared as the answer
-// comes, as the PC says its time last: the time that the PC's reading
-// takes would hide a clock that is ahead.
+// stamp is what the PC said of name by c, and was asked for at asked of the
+// uptime, which it holds from. The clock is compared as the answer comes, as
+// the PC says its time last: the time that the PC's reading takes would hide
+// a clock that is ahead.
 func (c clocks) stamp(name string, said []byte, asked time.Duration) ([]byte, error) {
 	var w word
 	if err := strictly(said, &w); err != nil {
@@ -134,8 +133,7 @@ func (c clocks) stamp(name string, said []byte, asked time.Duration) ([]byte, er
 	return stamped, nil
 }
 
-// strictly reads the JSON of content into v, which has every member of
-// it.
+// strictly reads the JSON of content into v, which has every member of it.
 func strictly(content []byte, v any) error {
 	d := json.NewDecoder(bytes.NewReader(content))
 	d.DisallowUnknownFields()
@@ -153,8 +151,7 @@ var (
 	// tellAddresses is how often addresses that did not change are told
 	// again, well before they hold no more.
 	tellAddresses = 10 * time.Second
-	// tellWait bounds one time that something is told, its reading among
-	// it.
+	// tellWait bounds one time that something is told, its reading among it.
 	tellWait = 10 * time.Second
 	// wall is the PC's time since 1970, which goes on while the PC sleeps.
 	wall = func() time.Duration { return time.Duration(time.Now().UnixNano()) }
@@ -172,13 +169,13 @@ const (
 // thing as it is now, and ends with its context.
 type Told struct {
 	// Addresses are the PC's by the rule that a Linux PC reads its own by
-	// (bot ADR 0147, bot/internal/pcaddress): those of every interface,
-	// its loopback and its virtual ones among them, each with the prefix
-	// length of its network, and each IPv6 network that a route has beside
-	// an interface with no gateway, by the system's own making or a
-	// router's word. An address of DHCPv6 says /128, and such a route
-	// alone names the devices beside the PC. Where one of them cannot be
-	// read it is an error, and none is left out in silence.
+	// (bot ADR 0147, bot/internal/pcaddress): those of every interface, its
+	// loopback and its virtual ones among them, each with the prefix length
+	// of its network, and each IPv6 network that a route has beside an
+	// interface with no gateway, by the system's own making or a router's
+	// word. An address of DHCPv6 says /128, and such a route alone names the
+	// devices beside the PC. Where one of them cannot be read it is an
+	// error, and none is left out in silence.
 	Addresses func(context.Context) ([]netip.Prefix, error)
 	Memory    func(context.Context) (Memory, error)
 	// Disk is nil where none is told.
@@ -190,10 +187,10 @@ type Told struct {
 // addresses. What cannot be read is not told, and what was told of it
 // before ends by itself. One Tell runs at a time.
 //
-// The PC's clocks and the Linux's stop as it sleeps, so what it told
-// would hold after it woke on another network. Before the PC sleeps,
-// Pause takes that back. After it wakes, Resume has it told at once,
-// which the Linux takes once its clock is set to the PC's.
+// The PC's clocks and the Linux's stop as it sleeps, so what it told would
+// hold after it woke on another network. Before the PC sleeps, Pause
+// takes that back. After it wakes, Resume has it told at once, which the
+// Linux takes once its clock is set to the PC's.
 func (b *Bridge) Tell(ctx context.Context, t Told) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -235,8 +232,8 @@ func (b *Bridge) Tell(ctx context.Context, t Told) {
 	done.Wait()
 }
 
-// addressesOf is networks as the Linux takes them: an IPv4 address as
-// one, for whose IPv6 form its readers refuse all of them.
+// addressesOf is networks as the Linux takes them: an IPv4 address as one,
+// for whose IPv6 form its readers refuse all of them.
 func addressesOf(networks []netip.Prefix) ([]byte, error) {
 	if len(networks) == 0 {
 		// Its loopback has one at least.
@@ -258,9 +255,8 @@ func addressesOf(networks []netip.Prefix) ([]byte, error) {
 	return json.Marshal(a)
 }
 
-// Pause has Tell tell nothing more, and has the Linux hold no addresses
-// of the PC's. An error says that it may still, for as long as they
-// hold.
+// Pause has Tell tell nothing more, and has the Linux hold no addresses of
+// the PC's. An error says that it may still, for as long as they hold.
 func (b *Bridge) Pause(ctx context.Context) error {
 	b.telling.Lock()
 	b.paused = true
@@ -289,9 +285,9 @@ func (b *Bridge) pausing() (paused bool, resumed <-chan struct{}) {
 // errPaused is what Pause stopped.
 var errPaused = errors.New("the PC is about to sleep")
 
-// keep tells name what read answers until ctx ends, each every and,
-// where changes says so, on a change. What fails is tried less and less
-// often, up to every.
+// keep tells name what read answers until ctx ends, each every and, where
+// changes says so, on a change. What fails is tried less and less often, up
+// to every.
 func keep(ctx context.Context, b *Bridge, name string, every time.Duration, changes bool, read func(context.Context) ([]byte, error)) {
 	var last []byte
 	var at time.Duration
@@ -347,8 +343,8 @@ func keep(ctx context.Context, b *Bridge, name string, every time.Duration, chan
 	}
 }
 
-// tell says name as it is once the Linux waits for it, and answers what
-// it said.
+// tell says name as it is once the Linux waits for it, and answers what it
+// said.
 func (b *Bridge) tell(ctx context.Context, name string, read func(context.Context) ([]byte, error)) (said []byte, err error) {
 	err = b.say(ctx, name, func() (list, error) {
 		b.telling.Lock()

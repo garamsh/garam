@@ -1833,7 +1833,10 @@ developer-mode on|off` under a polkit action of its own, which asks
   PC's setup is not removed. One too broken to start, whose mark
   cannot be read, is removed at a person's word alone, where Windows has
   that name registered once with its disk in a folder an import here
-  made. Whether the PC can hold it is read before
+  made, and where the failure is the distribution's own: WSL says its
+  disk is corrupted, its shell is not there, or its disk file is gone. A
+  failure that may pass removes nothing, and a removal that leaves the
+  disk file is an error. Whether the PC can hold it is read before
   anything is set up: its memory, WSL's policy, WSL's version and the
   errors WSL names the same in every language, whether Windows has its
   service that runs virtual machines, and the room on its disk.

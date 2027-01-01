@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -20,7 +21,27 @@ var (
 	ErrNotOurs = errors.New("garam did not make this distribution")
 	// ErrExists is a name that a distribution has already.
 	ErrExists = errors.New("a distribution of this name is there already")
+	// ErrNotBroken is a distribution that did not start for a reason that
+	// may pass, or that is not known to be its own.
+	ErrNotBroken = errors.New("nothing says that the distribution itself is broken")
+	// ErrDiskLeft is a disk file that stayed after its registration went.
+	ErrDiskLeft = errors.New("a disk of garam's Linux is still there")
 )
+
+// Loss is what goes with a distribution, which a screen says before a person
+// decides.
+type Loss string
+
+const (
+	// LostWork is the bots' folders and histories, with the work that was
+	// not sent on.
+	LostWork Loss = "work"
+	// LostSignIns is the engines' sign-ins.
+	LostSignIns Loss = "sign-ins"
+)
+
+// diskFile is the file that WSL keeps a distribution's disk in.
+const diskFile = "ext4.vhdx"
 
 // cleanLimit is how long removing a distribution that was not made whole
 // may take.
@@ -131,7 +152,8 @@ func (d Distributions) clean(ctx context.Context, name, dir string) error {
 		return err
 	}
 	if slices.Contains(names, name) {
-		if err := d.Remove(ctx, name); err != nil {
+		// The folder of a disk that stayed is removed below.
+		if err := d.Remove(ctx, name); err != nil && !errors.Is(err, ErrDiskLeft) {
 			return err
 		}
 	}
@@ -201,54 +223,107 @@ func (d Distributions) Remove(ctx context.Context, name string) error {
 	return d.unregister(ctx, name)
 }
 
-// RemoveBroken removes name where it is too broken to start, so that its
-// mark cannot be read: its name is one this kind of build gives, and Windows
-// has it registered once, with its disk in a folder that an import of that
-// name made here. A mark that can be read decides as in Remove. It is for a
-// person's own word alone, since a run may also fail for a while.
-func (d Distributions) RemoveBroken(ctx context.Context, name string) error {
+// Broken says what RemoveBroken would take with name, and removes nothing.
+// It is for a distribution too broken to start, so that its mark cannot be
+// read: its name is one this kind of build gives, Windows has it registered
+// once, with its disk in a folder that an import of that name made here, and
+// the failure is one of the distribution itself. A mark that can be read
+// decides as in Remove.
+func (d Distributions) Broken(ctx context.Context, name string) ([]Loss, error) {
+	_, losses, err := d.inspect(ctx, name)
+	return losses, err
+}
+
+// RemoveBroken removes what [Distributions.Broken] allows, and answers what
+// went with it. It is for a person's own word alone.
+func (d Distributions) RemoveBroken(ctx context.Context, name string) ([]Loss, error) {
+	there, losses, err := d.inspect(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	if !there {
+		return nil, d.sweep(name)
+	}
+	if err := d.unregister(ctx, name); err != nil {
+		return nil, err
+	}
+	return losses, nil
+}
+
+// inspect says whether name is registered, and what removing it would take.
+func (d Distributions) inspect(ctx context.Context, name string) (bool, []Loss, error) {
 	if !d.ours(name) {
-		return fmt.Errorf("%w: %s", ErrNotOurs, name)
+		return false, nil, fmt.Errorf("%w: %s", ErrNotOurs, name)
 	}
 	id, err := d.folder()
 	if err != nil {
-		return err
+		return false, nil, err
 	}
 	names, err := registered(ctx, d.WSL)
 	if err != nil {
-		return err
+		return false, nil, err
 	}
 	if !slices.Contains(names, name) {
-		return nil
+		return false, nil, nil
 	}
+	all := []Loss{LostWork, LostSignIns}
 	ok, unread := d.made(ctx, name, id)
 	if unread == nil {
 		if !ok {
-			return fmt.Errorf("%w: %s", ErrNotOurs, name)
+			return false, nil, fmt.Errorf("%w: %s", ErrNotOurs, name)
 		}
-		return d.unregister(ctx, name)
+		return true, all, nil
 	}
 	if err := ctx.Err(); err != nil {
-		return err
+		return false, nil, err
 	}
 	if d.Locations == nil {
-		return unread
+		return false, nil, unread
 	}
 	at, err := d.Locations(name)
 	if err != nil {
-		return fmt.Errorf("find where %s is registered: %w", name, err)
+		return false, nil, fmt.Errorf("find where %s is registered: %w", name, err)
 	}
 	if len(at) != 1 || !d.holds(name, at[0]) {
-		return fmt.Errorf("%w: %s is not registered in the folder of the disks: %w", ErrNotOurs, name, unread)
+		return false, nil, fmt.Errorf("%w: %s is not registered in the folder of the disks: %w", ErrNotOurs, name, unread)
 	}
-	return d.unregister(ctx, name)
+	switch _, err := os.Stat(filepath.Join(plain(at[0]), diskFile)); {
+	case errors.Is(err, fs.ErrNotExist):
+		// A registration without its disk holds nothing.
+		return true, nil, nil
+	case err != nil:
+		return false, nil, fmt.Errorf("look for the disk of %s: %w", name, err)
+	case !ownFault(unread):
+		return false, nil, fmt.Errorf("%w: %s: %w", ErrNotBroken, name, unread)
+	}
+	return true, all, nil
 }
 
-// holds says whether at is a folder that an import of name made here.
+// faults are how a run in a distribution fails where it is the distribution
+// that is broken: WSL's code for its disk, and the words of WSL's own init,
+// which are not translated, for a system without its shell. A failure that
+// is none of these may pass: virtualization off, too little memory, WSL
+// being updated.
+var faults = []string{"WSL_E_DISK_CORRUPTED", "execvpe(/bin/sh) failed: No such file or directory"}
+
+func ownFault(err error) bool {
+	var failed *Error
+	return errors.As(err, &failed) && slices.ContainsFunc(faults, func(f string) bool { return strings.Contains(failed.Said, f) })
+}
+
+// plain is at without the form that Windows may record a long path in.
+func plain(at string) string { return filepath.Clean(strings.TrimPrefix(at, `\\?\`)) }
+
+// holds says whether at is a folder that an import of name made here, and
+// no link to another place.
 func (d Distributions) holds(name, at string) bool {
-	// Windows may record it as a long path, and heeds no case.
-	at = filepath.Clean(strings.TrimPrefix(at, `\\?\`))
-	return strings.EqualFold(filepath.Dir(at), filepath.Clean(d.Folder)) && madeFor(name, filepath.Base(at))
+	// Windows heeds no case.
+	at = plain(at)
+	if !strings.EqualFold(filepath.Dir(at), filepath.Clean(d.Folder)) || !madeFor(name, filepath.Base(at)) {
+		return false
+	}
+	info, err := os.Lstat(at)
+	return errors.Is(err, fs.ErrNotExist) || err == nil && info.IsDir()
 }
 
 // madeFor says whether folder is named as one made for the disk of name.
@@ -265,12 +340,14 @@ func (d Distributions) unregister(ctx context.Context, name string) error {
 }
 
 // sweep removes the folders of the disks of name that unregistering left
-// empty. One that holds anything stays.
+// empty. One that holds anything stays, and one that holds a disk is an
+// error: WSL ends with success where it could not delete it.
 func (d Distributions) sweep(name string) error {
 	entries, err := os.ReadDir(d.Folder)
 	if err != nil {
 		return fmt.Errorf("read the folder of the disks: %w", err)
 	}
+	var left error
 	for _, e := range entries {
 		if !e.IsDir() || !madeFor(name, e.Name()) {
 			continue
@@ -280,6 +357,9 @@ func (d Distributions) sweep(name string) error {
 		if err != nil {
 			return fmt.Errorf("read the folder of a disk: %w", err)
 		}
+		if slices.ContainsFunc(held, func(h os.DirEntry) bool { return h.Name() == diskFile }) {
+			left = errors.Join(left, fmt.Errorf("%w: %s", ErrDiskLeft, dir))
+		}
 		if len(held) > 0 {
 			continue
 		}
@@ -287,5 +367,5 @@ func (d Distributions) sweep(name string) error {
 			return fmt.Errorf("remove the folder of a disk: %w", err)
 		}
 	}
-	return nil
+	return left
 }

@@ -33,7 +33,9 @@ make test-boot      # starts the system once without KVM, by emulating its proce
 The system holds Ubuntu's packages, the units of
 [`bot/packaging`](../../bot/packaging) as they are, and what they are told
 beside them in drop-ins. It holds none of garam's programs: on macOS the daemon,
-its adapters, `sluice` and the bridge are in an image of their release, below.
+its adapters, `sluice` and the bridge are in an image of their release, below,
+which both systems mount at `/usr/lib/garam/programs` and run from by the same
+units.
 
 ## garam's programs
 

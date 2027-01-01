@@ -1,10 +1,14 @@
 package wsl_test
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -76,6 +80,8 @@ func TestOnWindows_DistributionsAreMadeMarkedAndOnlyOursRemoved(t *testing.T) {
 	_, err = exe.Run(ctx, nil, "--distribution", name, "--user", "garam", "--exec", "/bin/sh", "-c", "echo x >>/etc/garam/mark.json")
 	require.Error(t, err)
 
+	programsAreRunFromTheImage(ctx, t, exe, d, name)
+
 	// One of the same system that garam did not make, under a name garam gives.
 	_, err = exe.Run(ctx, system(), "--import", foreign, filepath.Join(folder, "foreign"), "-", "--version", "2")
 	require.NoError(t, err)
@@ -110,4 +116,56 @@ func TestOnWindows_DistributionsAreMadeMarkedAndOnlyOursRemoved(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, made)
 	assert.NoDirExists(t, at[0])
+}
+
+// programsAreRunFromTheImage puts garam's programs of this commit in name,
+// mounts them and starts the daemon and the gateway from them.
+func programsAreRunFromTheImage(ctx context.Context, t *testing.T, exe wsl.Exe, d wsl.Distributions, name string) {
+	t.Helper()
+	image, err := os.ReadFile(os.Getenv("GARAM_TEST_WSL_PROGRAMS"))
+	require.NoError(t, err, "GARAM_TEST_WSL_PROGRAMS names no image")
+	digest := sha256.Sum256(image)
+	sum := hex.EncodeToString(digest[:])
+	as := func(user, script string) (string, error) {
+		out, err := exe.Run(ctx, nil, "--distribution", name, "--user", user, "--exec", "/bin/sh", "-c", script)
+		return string(out), err
+	}
+
+	require.ErrorIs(t, d.AttachPrograms(ctx, name, sum), wsl.ErrPrograms)
+	require.NoError(t, d.PutPrograms(ctx, name, bytes.NewReader(image), sum))
+	require.NoError(t, d.AttachPrograms(ctx, name, sum))
+	require.NoError(t, d.AttachPrograms(ctx, name, sum))
+
+	// The mount is there for what systemd starts, and not for one run alone.
+	out, err := as("root", "grep -c /usr/lib/garam/programs /proc/1/mounts")
+	require.NoError(t, err)
+	assert.Equal(t, "1", strings.TrimSpace(out))
+	_, err = as("garam", "/usr/bin/garam-bot --version")
+	require.NoError(t, err)
+	for _, script := range []string{
+		"cat /var/lib/garam-programs/" + sum + ".img >/dev/null",
+		"echo x >>/var/lib/garam-programs/" + sum + ".img",
+		"touch /usr/lib/garam/programs/x",
+		"umount /usr/lib/garam/programs",
+	} {
+		_, err = as("garam", script)
+		assert.Error(t, err, script)
+	}
+	_, err = as("root", "touch /usr/lib/garam/programs/x")
+	assert.Error(t, err, "it is mounted read-only")
+
+	// What starts them is the app's to do. This says what comes of it.
+	out, err = as("root", "systemctl --user -M garam@ restart garam-egress garam-bot-daemon 2>&1; sleep 5; "+
+		"systemctl --user -M garam@ --no-pager status garam-egress garam-bot-daemon 2>&1; true")
+	require.NoError(t, err)
+	t.Log(out)
+
+	// A new start of the distribution mounts it again.
+	_, err = exe.Run(ctx, nil, "--terminate", name)
+	require.NoError(t, err)
+	_, err = as("garam", "test ! -e /usr/lib/garam/programs/garam-bot")
+	require.NoError(t, err)
+	require.NoError(t, d.AttachPrograms(ctx, name, sum))
+	_, err = as("garam", "/usr/bin/garam-bot --version")
+	require.NoError(t, err)
 }

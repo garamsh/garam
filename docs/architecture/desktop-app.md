@@ -1840,9 +1840,10 @@ developer-mode on|off` under a polkit action of its own, which asks
   administrator. The system's tar is brought as a Mac's system is
   (`internal/update`): by the same signed list and key, in a folder of
   the account's, and it is read from a file that is held so that no
-  program writes it from its check to the end of its import. **Not
-  built:** the programs in the distribution, its holder, and the app's
-  use of any of it.
+  program writes it from its check to the end of its import. The image
+  of garam's programs (ADR-0507) is kept by root in the distribution
+  and mounted at each start where root finds it whole. **Not built:**
+  its holder, and the app's use of any of it.
 - **One value says where bots work.** The page hides what is of this
   PC's own daemon (its start, its update, the notice of one that went
   back, the isolation switch of an earlier version and the opening of a

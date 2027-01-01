@@ -1,0 +1,106 @@
+package wsl
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"regexp"
+)
+
+// ErrPrograms is a distribution that does not hold the image of garam's
+// programs that was asked for, whole. The app puts it in again.
+var ErrPrograms = errors.New("the distribution does not hold this image of garam's programs")
+
+const (
+	// programsFolder is root's alone, in the distribution.
+	programsFolder = "/var/lib/garam-programs"
+	// programsMount is where the units find garam's programs.
+	programsMount = "/usr/lib/garam/programs"
+	// differs is the exit of a script that found no such image.
+	differs = 3
+)
+
+var sha256Form = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// asRoot runs script in name as root. The script holds no quotation mark,
+// which wsl.exe would read for itself.
+func (d Distributions) asRoot(ctx context.Context, name, script string, stdin io.Reader) error {
+	_, err := d.WSL.Run(ctx, stdin, "--distribution", name, "--user", "root", "--exec", "/bin/sh", "-c", script)
+	var exit interface{ ExitCode() int }
+	if errors.As(err, &exit) && exit.ExitCode() == differs {
+		return fmt.Errorf("%w: %w", ErrPrograms, err)
+	}
+	return err
+}
+
+// mine answers an error where name is none of garam's, or sum is no
+// SHA-256.
+func (d Distributions) mine(ctx context.Context, name, sum string) error {
+	if !sha256Form.MatchString(sum) {
+		return fmt.Errorf("%q is no SHA-256", sum)
+	}
+	if !d.ours(name) {
+		return fmt.Errorf("%w: %s", ErrNotOurs, name)
+	}
+	id, err := d.folder()
+	if err != nil {
+		return err
+	}
+	ok, err := d.made(ctx, name, id)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("%w: %s", ErrNotOurs, name)
+	}
+	return nil
+}
+
+// PutPrograms has name keep image, whose SHA-256 is sum, as the caller
+// checked it against the signed list (ADR-0507). The images whose sums are
+// in keep stay beside it, and every other goes.
+func (d Distributions) PutPrograms(ctx context.Context, name string, image io.Reader, sum string, keep ...string) error {
+	for _, other := range keep {
+		if !sha256Form.MatchString(other) {
+			return fmt.Errorf("%q is no SHA-256", other)
+		}
+	}
+	if err := d.mine(ctx, name, sum); err != nil {
+		return err
+	}
+	kept := "*/" + sum + ".img"
+	for _, other := range keep {
+		kept += "|*/" + other + ".img"
+	}
+	at := programsFolder + "/" + sum
+	script := "set -eu; umask 077; mkdir -p " + programsFolder + "; rm -f " + programsFolder + "/*.new; " +
+		"cat >" + at + ".new; " +
+		"test $(sha256sum " + at + ".new | cut -c 1-64) = " + sum + " || { rm -f " + at + ".new; exit 3; }; " +
+		"sync " + at + ".new; mv " + at + ".new " + at + ".img; sync " + programsFolder + "; " +
+		"for f in " + programsFolder + "/*.img; do case $f in " + kept + ") ;; *) rm -f $f ;; esac; done"
+	if err := d.asRoot(ctx, name, script, image); err != nil {
+		return fmt.Errorf("put garam's programs in %s: %w", name, err)
+	}
+	return nil
+}
+
+// AttachPrograms mounts the image of sum that name keeps, read-only, once
+// root there finds it whole. It is for each start of the distribution, and
+// does nothing where that image is mounted already.
+func (d Distributions) AttachPrograms(ctx context.Context, name, sum string) error {
+	if err := d.mine(ctx, name, sum); err != nil {
+		return err
+	}
+	file := programsFolder + "/" + sum + ".img"
+	script := "set -eu; " +
+		"if mountpoint -q " + programsMount + "; then " +
+		"if test x$(losetup -j " + file + " | cut -c 1) != x; then exit 0; fi; umount " + programsMount + "; fi; " +
+		"test -f " + file + " && test ! -L " + file + " || exit 3; " +
+		"test $(sha256sum " + file + " | cut -c 1-64) = " + sum + " || exit 3; " +
+		"mount -t squashfs -o ro,nosuid,nodev,loop " + file + " " + programsMount
+	if err := d.asRoot(ctx, name, script, nil); err != nil {
+		return fmt.Errorf("mount garam's programs in %s: %w", name, err)
+	}
+	return nil
+}

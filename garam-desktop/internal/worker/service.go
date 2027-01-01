@@ -12,6 +12,10 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
+// keepFor bounds what is kept once the daemon has done its part, which
+// the caller's end does not cut short.
+const keepFor = 30 * time.Second
+
 // Draft is a worker to be started.
 type Draft struct {
 	Bot       string
@@ -123,8 +127,8 @@ func (s *Service) Dismiss(ctx context.Context, id string, by Why) (Worker, error
 	return s.end(ctx, id, Event{Kind: EventDismissed, Why: by})
 }
 
-// end stops the worker's side Bot before it keeps e, so that no worker
-// reads as ended while a process of it runs.
+// end has the daemon end the worker's turns before it keeps e, so that
+// no worker reads as ended while a process of it runs.
 func (s *Service) end(ctx context.Context, id string, e Event) (Worker, error) {
 	w, err := s.repository.Worker(ctx, id)
 	if err != nil {
@@ -133,9 +137,24 @@ func (s *Service) end(ctx context.Context, id string, e Event) (Worker, error) {
 	if _, err := Next(w.Status, e, s.now()); err != nil {
 		return Worker{}, errorx.Wrap(err, "end a worker")
 	}
-	if err := s.daemon.Stop(ctx, w.SideBot); err != nil {
+	turns, err := s.repository.Turns(ctx, id)
+	if err != nil {
+		return Worker{}, err
+	}
+	// A queued turn may have been given before, and wait at the daemon.
+	var open []string
+	for _, t := range turns {
+		if t.State == TurnQueued || t.State == TurnGiven {
+			open = append(open, t.ID)
+		}
+	}
+	if err := s.daemon.End(ctx, w.SideBot, open); err != nil {
 		return Worker{}, errorx.Wrap(err, "stop a worker's bot")
 	}
+	// The bot is stopped: what it holds has to follow, whoever stops
+	// waiting for this.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), keepFor)
+	defer cancel()
 	if w, err = s.repository.Apply(ctx, id, e, s.now()); err != nil {
 		return Worker{}, err
 	}

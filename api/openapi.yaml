@@ -26895,6 +26895,20 @@ components:
           type: integer
           minimum: 0
           description: Files in Cowork, those in the trash as well.
+        installations:
+          type: integer
+          minimum: 0
+          description: >-
+            Apps the organization installed, its own and the connector of
+            its clusters among them. Absent from a server that does not
+            count them.
+        instances:
+          type: integer
+          minimum: 0
+          description: >-
+            Instances of those installations, its clusters among them,
+            each taking its keys and tokens with it. Absent from a server
+            that does not count them.
     InvitationCreate:
       type: object
       required: [role]

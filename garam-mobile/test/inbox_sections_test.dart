@@ -80,4 +80,22 @@ void main() {
     expect(turnCount(2, inbox, [_task('a'), _task('b')], _now), 2 + 5 + 1);
     expect(turnCount(0, null, [_task('a')], _now), 1);
   });
+
+  test('a line of a task that can be read opens it', () {
+    InboxLine line(String link, {String title = '제목'}) => InboxLine('k', [
+      InboxRow(
+        id: '1',
+        link: link,
+        title: title,
+        at: _now,
+        what: InboxWhat.progress,
+        turn: false,
+        asks: false,
+        settled: false,
+      ),
+    ]);
+    expect(taskOf(line('grn:o/iam/task/t#x')), (org: 'o', id: 't'));
+    expect(taskOf(line('grn:o/iam/task/t', title: '')), isNull);
+    expect(taskOf(line('grn:o/iam/document/p')), isNull);
+  });
 }

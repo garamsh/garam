@@ -9,7 +9,10 @@ class FakeComments implements CommentsPort {
   final CommentTalk? talk;
 
   @override
-  Future<CommentTalk> read(CommentPlace place) async => talk ?? demoTalk;
+  Future<CommentTalk> read(CommentPlace place) async =>
+      talk ??
+      // All of a task's comments, as its own screen reads them.
+      (place.task && place.comment == null ? demoTaskTalk(place.id) : demoTalk);
 
   @override
   Future<void> reply(
@@ -20,11 +23,36 @@ class FakeComments implements CommentsPort {
   }) async {}
 }
 
-Said _said(String id, String name, int minute, String body) => Said(
-  id: '$demoMarker $id',
-  name: name,
-  at: DateTime(demoNow.year, demoNow.month, demoNow.day, 14, minute),
-  body: body,
+Said _said(String id, String name, int minute, String body, {int hour = 14}) =>
+    Said(
+      id: '$demoMarker $id',
+      name: name,
+      at: DateTime(demoNow.year, demoNow.month, demoNow.day, hour, minute),
+      body: body,
+    );
+
+/// The comments of the drawings of one task.
+CommentTalk demoTaskTalk(String task) => CommentTalk(
+  mayReply: true,
+  said: switch (task) {
+    final id when id.endsWith('결제 재시도 간격 정하기') => [
+      _said('t1', '진', 29, '실패한 건은 모두 결제사 점검 시간에 몰려 있습니다.'),
+      _said(
+        't2',
+        '이지민',
+        30,
+        '[@샘](person:$demoMarker) 환불 문의가 이미 두 건 들어왔어요. '
+            '오늘 안에 부탁해요.',
+      ),
+    ],
+    final id when id.endsWith('고객 문의 정리') => [
+      _said('t3', '카이', 5, '문의 48건을 네 종류로 나눠 문서에 정리했습니다.', hour: 12),
+    ],
+    final id when id.endsWith('1월 행사 포스터 확인') => [
+      _said('t4', '이지민', 25, '첫날은 1월 10일로 바뀌었어요.'),
+    ],
+    _ => [_said('t5', '로아', 5, '무게와 배터리 시간이 사양표와 달라 고치고 있습니다.', hour: 13)],
+  },
 );
 
 final demoTalk = CommentTalk(

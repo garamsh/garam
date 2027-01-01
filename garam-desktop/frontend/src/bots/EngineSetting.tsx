@@ -217,9 +217,14 @@ export function EngineSetting({
       )}
       {lacked && (
         <p role="status" className="text-xs text-danger">
-          {t(lacked.elsewhere ? "engine.elsewhere" : "engine.missingHere", {
-            engine: lacked.name,
-          })}
+          {t(
+            !lacked.elsewhere
+              ? "engine.missingHere"
+              : lacked.id === "opencode"
+                ? "engine.opencodeElsewhere"
+                : "engine.elsewhere",
+            { engine: lacked.name },
+          )}
         </p>
       )}
       {unread && (

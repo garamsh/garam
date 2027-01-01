@@ -1117,9 +1117,12 @@ place's login store (LOGIN-4, LOGIN-7, ADR 0058).
   command and guide with a "Check again" button, and offer no sign-in;
   the app installs nothing. The screen of a PC's first bot shows the
   same, and so does the Claude card of Settings > AI accounts.
-- Codex and opencode count as installed where every command a bot of
-  theirs runs is on the system's paths, `codex` and `codex-acp` or
-  `opencode`: a bot's workspace finds nothing else in the home folder.
+- Codex counts as installed where every command a bot of its runs is on
+  the system's paths, `codex` and `codex-acp`: a bot's workspace finds
+  none of them in the home folder. opencode is the system's `opencode`,
+  else the program its official installer puts at
+  `~/.opencode/bin/opencode` (bot ADR 0157). Where a PC has it only
+  somewhere a bot cannot use, the app says where to install it.
   Claude Code is the system's `claude`, else the one its official
   installer links at `~/.local/bin/claude`, whether or not that folder
   is on the app's `PATH`; a bot reads that one file and cannot change

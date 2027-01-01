@@ -3,20 +3,36 @@
 package engineprograms
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 // SystemPath is the PATH a workspace of the host sandbox starts with.
 // A workspace sees these folders of the host and none of the person's
-// home, so a program anywhere else runs no Bot.
+// home, so a program anywhere else runs no Bot, but for the two their
+// makers' installers put below a home: ClaudeInstalled and
+// OpencodeInstalled.
 const SystemPath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 // ClaudeInstalled is where Claude Code's installer links the person's
 // claude, below their home. It is the one command of a home a workspace
-// is given: the file the link names, read-only, and nothing beside it.
+// is given of it: the file the link names, read-only, and nothing
+// beside it.
 const ClaudeInstalled = ".local/bin/claude"
+
+// OpencodeInstalled is where opencode's installer puts the program,
+// below the person's home. A workspace is given that one file, as it is
+// given Claude Code's (bot ADR 0157).
+const OpencodeInstalled = ".opencode/bin/opencode"
+
+// SystemDirs are the host's folders a workspace sees read-only, or as
+// the links they are.
+func SystemDirs() []string {
+	return []string{"/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32", "/etc", "/opt"}
+}
 
 // programs are the commands of each engine a Bot of it needs: the one
 // its sign-in runs and, last, the one its adapter starts.
@@ -46,14 +62,75 @@ func Claude(path, own string) string {
 	return ""
 }
 
+// Opencode answers the opencode a Bot runs: the first a folder of path,
+// a PATH, holds that a workspace sees, else the person's own where
+// OpencodeInstalled is and OwnOpencode takes it. It answers the empty
+// string where there is neither.
+func Opencode(path, own string) string {
+	dirs := filepath.SplitList(path)
+	for _, dir := range dirs {
+		if file := filepath.Join(dir, "opencode"); filepath.IsAbs(dir) && executable(file) && seen(file, dirs) {
+			return file
+		}
+	}
+	file, _ := OwnOpencode(own)
+	return file
+}
+
+// OwnOpencode answers the file a workspace is given of own, the
+// person's opencode where OpencodeInstalled is, its folders' links
+// followed, and false where it is not one to give: a link, a file that
+// is not a program by itself, such as a script, which reads more files
+// than a workspace is given, or one another account than the person's
+// or root's could have written.
+func OwnOpencode(own string) (string, bool) {
+	if !filepath.IsAbs(own) {
+		return "", false
+	}
+	info, err := os.Lstat(own)
+	if err != nil || !info.Mode().IsRegular() || info.Mode()&0o111 == 0 || !personsAlone(info) {
+		return "", false
+	}
+	f, err := os.Open(own)
+	if err != nil {
+		return "", false
+	}
+	defer func() { _ = f.Close() }()
+	magic := make([]byte, 4)
+	if _, err := io.ReadFull(f, magic); err != nil || string(magic) != "\x7fELF" {
+		return "", false
+	}
+	file, err := filepath.EvalSymlinks(own)
+	if err != nil {
+		return "", false
+	}
+	return file, true
+}
+
+// seen reports whether a workspace sees the file file names, its links
+// followed: one below a system folder or a folder of dirs.
+func seen(file string, dirs []string) bool {
+	resolved, err := filepath.EvalSymlinks(file)
+	if err != nil {
+		return false
+	}
+	return resolved == file || slices.ContainsFunc(append(SystemDirs(), dirs...), func(dir string) bool {
+		return strings.HasPrefix(resolved, filepath.Clean(dir)+string(filepath.Separator))
+	})
+}
+
 // Missing answers those of harness's programs a Bot finds none of: on
-// path, a PATH, and for claude below home too. An empty home is none.
+// path, a PATH, and for claude and opencode below home too. An empty
+// home is none.
 func Missing(harness, path, home string) []string {
 	var missing []string
 	for _, name := range programs[harness] {
 		found := held(name, filepath.SplitList(path))
-		if name == "claude" && home != "" {
+		switch {
+		case name == "claude" && home != "":
 			found = Claude(path, filepath.Join(home, ClaudeInstalled)) != ""
+		case name == "opencode" && home != "":
+			found = Opencode(path, filepath.Join(home, OpencodeInstalled)) != ""
 		}
 		if !found {
 			missing = append(missing, name)
@@ -62,11 +139,17 @@ func Missing(harness, path, home string) []string {
 	return missing
 }
 
-// Elsewhere reports whether a folder of the person's own holds one of
-// names: one of path, the PATH of the program that asks, or one below
-// home that a per-user install puts commands in. The file is looked
-// for and never run.
+// Elsewhere reports whether one of names, which Missing answered, is on
+// this PC where no bot runs it: in a folder of path, the PATH of the
+// program that asks, or one below home that a per-user install puts
+// commands in, or on the system's paths as a link out of what a
+// workspace sees. The file is looked for and never run.
 func Elsewhere(names []string, home, path string) bool {
+	return elsewhere(names, home, path, filepath.SplitList(SystemPath))
+}
+
+// elsewhere is Elsewhere with the system's paths system.
+func elsewhere(names []string, home, path string, system []string) bool {
 	dirs := filepath.SplitList(path)
 	if filepath.IsAbs(home) {
 		for _, dir := range []string{
@@ -78,9 +161,14 @@ func Elsewhere(names []string, home, path string) bool {
 		versions, _ := filepath.Glob(filepath.Join(home, ".nvm/versions/node/*/bin"))
 		dirs = append(dirs, versions...)
 	}
-	system := filepath.SplitList(SystemPath)
 	dirs = slices.DeleteFunc(dirs, func(dir string) bool { return slices.Contains(system, dir) })
-	return slices.ContainsFunc(names, func(name string) bool { return held(name, dirs) })
+	return slices.ContainsFunc(names, func(name string) bool {
+		// On a system path it is the person's where a workspace does not follow its link.
+		return held(name, dirs) || slices.ContainsFunc(system, func(dir string) bool {
+			file := filepath.Join(dir, name)
+			return executable(file) && !seen(file, system)
+		})
+	})
 }
 
 // held reports whether one of dirs holds an executable file of name.

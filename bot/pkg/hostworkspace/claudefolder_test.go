@@ -163,3 +163,57 @@ func TestSandbox_NamesTheWorkspacesBotToItsAdapter(t *testing.T) {
 	require.NoError(t, sb.err)
 	assert.Equal(t, "dodam", sb.environment()[GitNameVariable])
 }
+
+// anOpencodePlace is a place whose system paths are system and whose person's opencode is own, a
+// program by itself as opencode's installer puts it, which file names.
+func anOpencodePlace(t *testing.T) (p *Provider, system, own string) {
+	t.Helper()
+	p = aClaudePlace(t)
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	system, own = t.TempDir(), filepath.Join(home, ".opencode", "bin", "opencode")
+	require.NoError(t, os.MkdirAll(filepath.Dir(own), 0o700))
+	require.NoError(t, os.WriteFile(own, []byte("\x7fELF made up"), 0o700))
+	p.cfg.OpencodeCommand, p.commandPath = own, system
+	p.cfg.Engines = map[string]Engine{"opencode": {Entrypoint: []string{"/acp-adapter", "opencode"}}}
+
+	return p, system, own
+}
+
+var opencodeSpec = v1alpha1.Spec{Labels: map[string]string{HarnessLabel: "opencode"}}
+
+func TestSandbox_GivesAnOpencodeWorkspaceThePersonsOwnOpencodeAlone(t *testing.T) {
+	p, system, own := anOpencodePlace(t)
+	// A link of a system path to it does not reach into the home either.
+	for _, link := range []bool{false, true} {
+		if link {
+			require.NoError(t, os.Symlink(own, filepath.Join(system, "opencode")))
+		}
+		sb := p.sandbox("w", opencodeSpec, p.layout("w", false), p.release())
+		require.NoError(t, sb.err)
+		assert.Subset(t, sb.binds, []string{"--ro-bind", own, "/.garam/engine/opencode"})
+		assert.NotContains(t, sb.binds, filepath.Dir(own))
+		assert.Equal(t, "/.garam/engine:"+workspacePath, sb.environment()["PATH"])
+		assert.Empty(t, p.MissingPrograms("opencode"))
+	}
+
+	other := p.sandbox("w", v1alpha1.Spec{Labels: map[string]string{LabelAccount: DefaultAccount}}, p.layout("w", false), p.release())
+	require.NoError(t, other.err)
+	assert.NotContains(t, other.binds, own, "another engine's workspace does not see it")
+}
+
+func TestSandbox_GivesNoOpencodeWhereTheSystemHoldsOneOrTheLinkLeadsElsewhere(t *testing.T) {
+	p, system, own := anOpencodePlace(t)
+	require.NoError(t, os.WriteFile(filepath.Join(system, "opencode"), []byte("#!/bin/sh\n"), 0o700))
+	assert.NotContains(t, p.sandbox("w", opencodeSpec, p.layout("w", false), p.release()).binds, own)
+
+	require.NoError(t, os.Remove(filepath.Join(system, "opencode")))
+	other := filepath.Join(filepath.Dir(filepath.Dir(own)), "opencode")
+	require.NoError(t, os.Rename(own, other))
+	require.NoError(t, os.Symlink(other, filepath.Join(system, "opencode")))
+	sb := p.sandbox("w", opencodeSpec, p.layout("w", false), p.release())
+	require.NoError(t, sb.err)
+	assert.NotContains(t, sb.binds, other)
+	assert.Equal(t, workspacePath, sb.environment()["PATH"])
+	assert.Equal(t, []string{"opencode"}, p.MissingPrograms("opencode"))
+}

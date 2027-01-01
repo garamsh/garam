@@ -476,6 +476,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "engine.missingHere": "이 PC에 {engine}이(가) 없습니다.",
   "engine.elsewhere":
     "이 PC의 {engine}은(는) garam의 봇이 쓸 수 있는 자리에 없습니다.",
+  "engine.opencodeElsewhere":
+    "이 PC의 {engine}은(는) garam의 봇이 쓸 수 있는 자리에 없습니다. 공식 설치기로 ~/.opencode/bin에 설치하거나 /usr/bin 같은 시스템 폴더에 두세요.",
   "engine.unusable": "봇이 쓸 수 없음",
   "engine.notSignedIn": "로그인되지 않음",
   "engine.preparing": "준비 중입니다.",

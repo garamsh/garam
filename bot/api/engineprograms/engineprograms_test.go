@@ -78,3 +78,63 @@ func TestClaudeIsTheSystemsElseTheOneItsInstallerLinks(t *testing.T) {
 	require.NoError(t, os.Remove(filepath.Join(versions, "2.0.0")))
 	assert.Equal(t, []string{"claude"}, engineprograms.Missing("claude-code", t.TempDir(), home))
 }
+
+// program writes a command that is a program by itself, as opencode's
+// installer leaves it.
+func program(t *testing.T, file string, mode os.FileMode) {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+	require.NoError(t, os.WriteFile(file, []byte("\x7fELF made up"), 0o700))
+	require.NoError(t, os.Chmod(file, mode))
+}
+
+func TestOpencodeIsTheSystemsElseTheOneItsInstallerPuts(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	system := t.TempDir()
+	own := filepath.Join(home, engineprograms.OpencodeInstalled)
+	assert.Equal(t, []string{"opencode"}, engineprograms.Missing("opencode", system, home))
+
+	program(t, own, 0o755)
+	assert.Equal(t, own, engineprograms.Opencode(system, own))
+	assert.Empty(t, engineprograms.Missing("opencode", system, home))
+
+	// A link of a system folder to the installer's file is that file.
+	link := filepath.Join(system, "opencode")
+	require.NoError(t, os.Symlink(own, link))
+	assert.Equal(t, own, engineprograms.Opencode(system, own))
+
+	// One to any other file of the home is none a workspace is given.
+	other := filepath.Join(home, "tools", "opencode")
+	program(t, other, 0o755)
+	require.NoError(t, os.Remove(own))
+	require.NoError(t, os.Remove(link))
+	require.NoError(t, os.Symlink(other, link))
+	assert.Equal(t, []string{"opencode"}, engineprograms.Missing("opencode", system, home))
+
+	require.NoError(t, os.Remove(link))
+	program(t, link, 0o755)
+	assert.Equal(t, link, engineprograms.Opencode(system, own))
+}
+
+func TestOwnOpencodeTakesOneProgramOnlyThePersonWrites(t *testing.T) {
+	for name, lay := range map[string]func(t *testing.T, own string){
+		"a link": func(t *testing.T, own string) {
+			file := filepath.Join(t.TempDir(), "opencode")
+			program(t, file, 0o755)
+			require.NoError(t, os.MkdirAll(filepath.Dir(own), 0o700))
+			require.NoError(t, os.Symlink(file, own))
+		},
+		"a script":            func(t *testing.T, own string) { put(t, filepath.Dir(own), "opencode", 0o700) },
+		"a file others write": func(t *testing.T, own string) { program(t, own, 0o775) },
+		"a file nobody runs":  func(t *testing.T, own string) { program(t, own, 0o644) },
+		"a folder":            func(t *testing.T, own string) { require.NoError(t, os.MkdirAll(own, 0o700)) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			own := filepath.Join(t.TempDir(), engineprograms.OpencodeInstalled)
+			lay(t, own)
+			_, ok := engineprograms.OwnOpencode(own)
+			assert.False(t, ok)
+		})
+	}
+}

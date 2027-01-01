@@ -8,7 +8,8 @@ export const noEngine = (catalog: Engine[]) =>
 
 // What a card that makes a bot says of its engine: the one the bot is
 // made on, by name, and how to install Claude Code where this PC lacks
-// it, and Codex too where it holds no engine at all.
+// it, Codex and opencode too where it holds no engine at all, and
+// opencode where it is here but no bot can use it.
 export function NewBotEngine({
   catalog,
   engine,
@@ -30,7 +31,9 @@ export function NewBotEngine({
     : catalog.filter(
         (each) =>
           !each.installed &&
-          (each.id === "claude-code" || (none && each.id === "codex")),
+          (each.id === "claude-code" ||
+            (none && (each.id === "codex" || each.id === "opencode")) ||
+            (each.id === "opencode" && each.elsewhere)),
       );
   return (
     <>

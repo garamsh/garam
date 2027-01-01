@@ -227,8 +227,9 @@ func (p *Program) said() string {
 // daemon answered from it.
 func (p *Program) daemonMark() string { return p.Holder.Work + ".answered" }
 
-// start holds the system of how, and says whether its daemon answered. A start that failed is tried once more: an app that
-// looks whether the Linux runs has its disk locked for a moment.
+// start holds the system of how, and says whether its daemon answered.
+// A start that failed is tried once more: an app that looks whether the
+// Linux runs has its disk locked for a moment.
 func (p *Program) start(ctx context.Context, how try) (answered bool, err error) {
 	again, anew := true, how.replace
 	// A system that once did not start may be what cannot read the disk of

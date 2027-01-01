@@ -113,6 +113,8 @@ func (h *harness) Check(spec v1alpha1.SessionSpec) error {
 		return errors.New("home.config: the agent uses the user's login and configuration, which the Bot's files do not replace")
 	case spec.Model.UserLogin && !hasUserHome():
 		return errors.New("model.userLogin: the adapter has no user's home directory to find a login in")
+	case spec.Model.Cloud != nil:
+		return errors.New("model.cloud: this harness asks no cloud's own model API")
 	case !spec.Model.UserLogin && h.cfg.Profile.Gateway == nil:
 		return fmt.Errorf("model: the harness %s reaches its model only with the user's login, model.userLogin", h.cfg.Profile.Harness)
 	}

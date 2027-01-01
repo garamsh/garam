@@ -159,7 +159,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0118` — A next-message suggestion is the engine's own, handed to the person and kept nowhere
 - `0134` — What of garam's own skill a bot must act on stands in its instructions, and asking in the chat is a tool always sent
 - `0136` — Claude Code Bots go on with the next account at a usage limit until the person turns it off
-- `0137` — Claude Code signs in to a Claude Console account without an API key, by the request its own SDK sends, and runs on the Microsoft Foundry resource the person's own settings name, as on a model key (adds to 0109, 0096)
+- `0137` — Claude Code signs in to a Claude Console account without an API key, by the request its own SDK sends, and runs on the Microsoft Foundry resource, Amazon Bedrock or Google Vertex AI the person's own settings name, as on a model key (adds to 0109, 0096)
 - `0138` — A bot is given no engine folder of the person's, and opencode runs on a model key alone (changes 0109 decisions 9, 13 and 21, and 0099's profile of opencode)
 - `0139` — Codex signs in with the person's browser sent back to the daemon, and shows a code where that cannot be
 - `0140` — A workspace the cluster cannot serve as declared reads AdapterUnavailable, and not waiting

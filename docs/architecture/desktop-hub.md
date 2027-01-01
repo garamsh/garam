@@ -818,19 +818,23 @@ The app around them is [desktop-app.md](./desktop-app.md).
   named by `secret.GatewayName`, its value sealed with `sealed` to the
   first key `GET /v1/keys` answers, under every other field of it; a
   model key is an `llm` secret with its model API and models.
-  The key of the owner's Foundry resource (`secret.ProviderFoundry`, bot
-  ADR 0137) is one too, at the resource's host below `/anthropic`. Its
-  value and its models are read from the owner's settings of Claude Code
-  each time the table is set, and `hub.db` keeps its host alone, with the
-  models of when it was chosen; the keyring holds none. Its row is an
-  `anthropic` key's whose `cloud` is `foundry`, so that a version that
-  knows no cloud has its bots wait for the value. `UseFoundry` makes and
-  gives it, and of another resource changes the row in place, `Add`
-  refuses it, and `LeaveFoundry` removes it. A bot given an Anthropic key
-  of its own has no copy of it, whether that key can be used or not.
-  `Foundry`, which the page asks, has the table set again where the
-  settings changed. Settings that name another resource or none leave the
-  bots' copy out as a value that is gone.
+  The key of the owner's cloud (bot ADR 0137) is one too of a Foundry
+  resource, at the resource's host below `/anthropic`. One of Bedrock or
+  Vertex AI is a secret of kind `http` for the cloud's one host and the
+  path of its models, put in as a bearer in the bot's own requests, and
+  that host is on the bot's list of hosts. The value and the models are
+  read from the owner's settings of Claude Code, or the value from
+  `internal/cloudkey/`, each time the table is set. `hub.db` keeps the
+  host and Vertex AI's project alone, with the models of when it was
+  chosen; the keyring holds none. Its row is an `anthropic` key's whose
+  `cloud` names the cloud, so that a version that knows none has its bots
+  wait for the value. `UseCloud` makes and gives it, and of another cloud
+  changes the row in place, `Add` refuses it, and `LeaveCloud` removes
+  it. A bot given an Anthropic key of its own has no copy of it, whether
+  that key can be used or not. `Cloud`, which the page asks, has the
+  table set again where the settings or the key changed. Settings that
+  name another cloud or none, and a sign-in that ended, leave the bots'
+  copy out as a value that is gone.
   A workspace's `internal` list holds each site of the owner's HTTP
   secrets and of the services this PC's settings name, as
   `<host>:<port>`, 443 where the site has none, and `internalAddresses`

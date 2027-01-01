@@ -960,28 +960,42 @@ setting, and the menu orders the accounts. One older than release 0.34.0
 answers no account in use either: the screen then shows no badge and no
 "Switch", and such a daemon moves on by itself in that order.
 
-Under the accounts of `claude-code`, a row names the Microsoft Foundry
-resource that the person's own `~/.claude/settings.json` sets Claude
-Code up with (bot ADR 0137): "Microsoft Foundry" and the resource, with
-"API key". `internal/claudesettings/` reads the settings it names from
-that file, writes nothing, and says of a file it cannot read only that;
-there is then no row. `CloudService` lists it, and the page reads it
-with the accounts. "Switch" on the row has every bot on Claude Code run
-on it, also one made or moved to Claude Code later; the accounts then
-show none in use, and "Switch" on one of them, or "Stop using" on the
-row, has the bots run on the logins again. No bot goes to it or leaves
-it by itself. A bot moved to another engine is on it no more, and one
-given a model key of its own runs on that alone. While it is in use and
-the settings no longer name the resource, the row says so and the bots
-wait. Beside a daemon older than 0.49.0, which has a bot ask for a model
-the resource does not have, the row has no "Switch". Models the settings
-name anew reach a bot whose session is open within 10 minutes, before
-its next message.
+Under the accounts of `claude-code`, a row names the cloud that the
+person's own `~/.claude/settings.json` sets Claude Code up with (bot ADR
+0137): "Microsoft Foundry" and the resource with "API key", "Amazon
+Bedrock" and the region, or "Google Vertex AI" with the project and the
+region. `internal/claudesettings/` reads the settings it names from that
+file, writes nothing, and says of a file it cannot read only that; there
+is then no row, as there is none where the file names two clouds.
+`CloudService` lists it, and the page reads it with the accounts.
+"Switch" on the row has every bot on Claude Code run on it, also one made
+or moved to Claude Code later; the accounts then show none in use, and
+"Switch" on one of them, or "Stop using" on the row, has the bots run on
+the logins again. No bot goes to it or leaves it by itself. A bot moved
+to another engine is on it no more, and one given a model key of its own
+runs on that alone. While it is in use and the settings no longer name
+the cloud, the row says so and the bots wait. Beside a daemon that does
+not know how to run a bot on it, one older than 0.49.0 for Foundry and
+than 0.67.0 for the other two, the row has no "Switch". Models the
+settings name anew reach a bot whose session is open within 10 minutes,
+before its next message.
 
-What the person sets up themselves is a resource, its API key and at
-least one model's deployment, by the names Claude Code documents for
-Foundry. A sign-in with Microsoft Entra ID is not read. None of this was
-tried with a real Foundry resource.
+`internal/cloudkey/` makes the key of Bedrock and Vertex AI from the
+sign-in the person has with the cloud's own tool, with the makers' own
+libraries, and keeps it in memory. The app looks at it every 4 minutes
+while the bots run on the cloud and makes the next 10 minutes before it
+ends. Where the sign-in ended, the bots wait and the row says so, with
+"Sign in again" where the settings name a command for it, which runs on
+that press alone, and with a word to sign in at a terminal otherwise.
+
+What the person sets up themselves is, by the names Claude Code
+documents, at least one model and: for Foundry a resource and its API
+key; for Bedrock a region, and a profile they are signed in to or a
+bearer token; for Vertex AI a project and a region, and
+`gcloud auth application-default login` or a file of credentials. A
+sign-in with Microsoft Entra ID and `awsCredentialExport` are not read.
+None of this was tried with a real account of Foundry, Bedrock or
+Vertex AI.
 
 No bot can run on Amazon Bedrock or Google Vertex AI yet. Where those
 settings have Claude Code run on one, a line under Claude Code's name in

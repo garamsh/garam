@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/agenthome"
 )
 
@@ -137,6 +138,52 @@ func TestAdapter_WritesNothingOutsideTheBotOwnFiles(t *testing.T) {
 
 	assert.Equal(t, before, tree(t, home), "the user's home keeps what it was")
 	assert.Equal(t, managed, exists("/etc/claude-code"), "no managed-settings location appeared")
+}
+
+// Claude Code asks a cloud in the cloud's own form, at the session's loopback proxy, and has a placeholder in
+// the key's place (MODEL-1).
+func TestAdapter_AsksACloudInItsOwnForm(t *testing.T) {
+	for _, c := range []struct {
+		cloud        v1alpha1.Cloud
+		at           string
+		want, absent []string
+	}{
+		{
+			cloud: v1alpha1.Cloud{API: v1alpha1.CloudBedrock, Region: "eu-west-1"}, at: "ANTHROPIC_BEDROCK_BASE_URL",
+			want:   []string{"CLAUDE_CODE_USE_BEDROCK=1", "AWS_REGION=eu-west-1", "AWS_BEARER_TOKEN_BEDROCK=garam-bot-proxy"},
+			absent: []string{"CLAUDE_CODE_USE_VERTEX", "ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN"},
+		},
+		{
+			cloud: v1alpha1.Cloud{API: v1alpha1.CloudVertex, Region: "global", Project: "our-project"}, at: "ANTHROPIC_VERTEX_BASE_URL",
+			want: []string{
+				"CLAUDE_CODE_USE_VERTEX=1", "CLOUD_ML_REGION=global", "ANTHROPIC_VERTEX_PROJECT_ID=our-project",
+				"CLAUDE_CODE_SKIP_VERTEX_AUTH=1", "ANTHROPIC_AUTH_TOKEN=garam-bot-proxy",
+			},
+			absent: []string{"CLAUDE_CODE_USE_BEDROCK", "ANTHROPIC_BASE_URL", "AWS_BEARER_TOKEN_BEDROCK"},
+		},
+	} {
+		t.Run(c.cloud.API, func(t *testing.T) {
+			r := newRig(t)
+			r.spec.Model.BaseURL, r.spec.Model.Cloud = "https://cloud.example", &c.cloud
+			r.start("s")
+			var seen harnessSeen
+			require.NoError(t, json.Unmarshal([]byte(said(t, r.run("s", "t", askEnv))), &seen))
+
+			env := map[string]string{}
+			for _, entry := range seen.Env {
+				name, value, _ := strings.Cut(entry, "=")
+				env[name] = value
+				assert.NotContains(t, value, "model-key-1", name)
+			}
+			for _, want := range c.want {
+				assert.Contains(t, seen.Env, want)
+			}
+			assert.Contains(t, env[c.at], "http://127.0.0.1:")
+			for _, name := range c.absent {
+				assert.NotContains(t, env, name)
+			}
+		})
+	}
 }
 
 // TestAdapter_ChangesNoEnvironmentVariableOfItsOwn checks that a run leaves the adapter's

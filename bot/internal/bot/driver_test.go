@@ -1316,6 +1316,28 @@ func TestDriver_RunsAModelTheRouteIsFor(t *testing.T) {
 	}
 }
 
+func TestDriver_NamesTheCloudToAnAdapterThatAsksOne(t *testing.T) {
+	for release, takes := range map[string]bool{"0.23.0": true, "0.22.0": false} {
+		t.Run(release, func(t *testing.T) {
+			p := startAdapter(t)
+			p.release.Store(&release)
+			p.space.Model = access.Model{BaseURL: "https://cloud.example/v1", Cloud: &access.Cloud{API: access.CloudVertex, Region: "global", Project: "our-project"}}
+			driver := runDriver(t, p, driverBot(agentfake.Harness), t.TempDir(), &sleeps{}, &logs{})
+
+			if !takes {
+				require.Eventually(t, func() bool { return driver.Status().Reason == bot.ReasonAdapterUnavailable }, 5*time.Second, time.Millisecond)
+				_, opened := p.session()
+				assert.False(t, opened)
+				return
+			}
+			require.Eventually(t, func() bool { _, ok := p.session(); return ok }, 5*time.Second, time.Millisecond)
+			session, _ := p.session()
+			assert.Equal(t, "https://cloud.example/v1", session.Spec.Model.BaseURL)
+			assert.Equal(t, &agent.Cloud{API: agent.CloudVertex, Region: "global", Project: "our-project"}, session.Spec.Model.Cloud)
+		})
+	}
+}
+
 // An owner who renames a deployment, or gives the Bot another key, does so while its session is open.
 func TestDriver_OpensTheSessionAgainForAnotherModelOfThePlaceBeforeTheNextTask(t *testing.T) {
 	const url = "https://gateway.place.test/v1"

@@ -86,23 +86,6 @@ func (f file) models() []string {
 	return all
 }
 
-// Coming answers the clouds that the settings in home have Claude Code run
-// on and that no bot can run on yet: "bedrock", "vertex".
-func Coming(home string) ([]string, error) {
-	set, err := settings(home)
-	if err != nil {
-		return nil, err
-	}
-	var all []string
-	if on(set.named("CLAUDE_CODE_USE_BEDROCK")) {
-		all = append(all, "bedrock")
-	}
-	if on(set.named("CLAUDE_CODE_USE_VERTEX")) {
-		all = append(all, "vertex")
-	}
-	return all, nil
-}
-
 // on reports whether value switches a setting of Claude Code on.
 func on(value string) bool {
 	return slices.Contains([]string{"1", "true", "yes", "on"}, strings.ToLower(value))

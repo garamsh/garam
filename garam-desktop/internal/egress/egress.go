@@ -459,10 +459,11 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 		g.unmet(ctx, apps)
 		return nil, ErrNoKey
 	}
-	table, files, left := tableOf(g.workspace, keys[0], g.copies, apps, g.addresses(ctx))
+	table, files, left := tableOf(g.workspace, keys[0], withErrands(g.copies, g.errands), apps, g.addresses(ctx))
 	for bot, errands := range g.errands {
 		f := files[bot]
-		if f == nil || len(f.models) == 0 {
+		if f == nil || len(f.models) == 0 || f.models[0].Cloud != nil {
+			// An errand bot has the cloud of withErrands.
 			continue
 		}
 		// The gateway counts use by the workspace a request came for, so an
@@ -476,6 +477,10 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 		return nil, g.withheld(ctx, grants, err)
 	}
 	if err := errors.Join(g.willHold(grantedFile, grants), g.willHold(addressesFile, addresses)); err != nil {
+		g.unmet(ctx, apps)
+		return nil, err
+	}
+	if err := g.unlink(ctx, files); err != nil {
 		g.unmet(ctx, apps)
 		return nil, err
 	}
@@ -509,6 +514,23 @@ func (g *Gateway) stillConfirmed(ctx context.Context) func(line string) bool {
 		all, err := g.confirmed(ctx, host)
 		return err != nil || slices.ContainsFunc(all, func(a netip.Addr) bool { return a.String() == address })
 	}
+}
+
+// withErrands is copies with one of each cloud's key for the errand bots of
+// a bot that runs on it. A key the LLM listener puts in is reached by the
+// bot's own socket instead, and a bot has the one or the other.
+func withErrands(copies []secret.Copy, errands map[string][]string) []secret.Copy {
+	all := slices.Clone(copies)
+	for _, c := range copies {
+		if c.LLM == nil || c.LLM.Direct == nil {
+			continue
+		}
+		for _, errand := range errands[c.Bot] {
+			c.Bot = errand
+			all = append(all, c)
+		}
+	}
+	return all
 }
 
 // wanted says of a grant whether its secret is one of g.copies or apps
@@ -602,14 +624,20 @@ func tableOf(empty func(id string) egressapi.Workspace, key egressapi.Key, copie
 			}
 			continue
 		}
-		table.Secrets = append(table.Secrets, s)
+		if !slices.ContainsFunc(table.Secrets, func(have egressapi.Secret) bool { return have.SecretRef == s.SecretRef }) {
+			table.Secrets = append(table.Secrets, s)
+		}
 		w := workspace(c.Bot)
 		w.Bindings = append(w.Bindings, egressapi.Binding{Placeholder: c.Binding.Placeholder, Secret: s.SecretRef, Paused: pauseOf(c)})
 		if c.LLM != nil {
 			// A model key is put in at the LLM listener alone, which refuses
-			// a host the workspace does not have.
+			// a host the workspace does not have, but for a cloud the engine
+			// asks itself, through the bot's proxy socket.
 			w.Hosts = addHosts(w.Hosts, c.Binding.Sites)
 			files[c.Bot].models = append(files[c.Bot].models, modelOf(c))
+			if c.LLM.Direct != nil {
+				files[c.Bot].hosts = addHosts(files[c.Bot].hosts, c.Binding.Sites)
+			}
 			continue
 		}
 		w.Hosts = addHosts(w.Hosts, c.Binding.Sites)
@@ -657,7 +685,11 @@ func pauseOf(c secret.Copy) *egressapi.Pause {
 
 // modelOf is the model key c as the daemon hands it the bot's engine.
 func modelOf(c secret.Copy) egresssocket.Model {
-	return egresssocket.Model{Provider: string(c.LLM.Provider), Secret: c.Binding.Gateway, Placeholder: c.Binding.Placeholder, Runs: c.LLM.Runs}
+	m := egresssocket.Model{Provider: string(c.LLM.Provider), Secret: c.Binding.Gateway, Placeholder: c.Binding.Placeholder, Runs: c.LLM.Runs}
+	if d := c.LLM.Direct; d != nil {
+		m.Cloud = &egresssocket.Cloud{API: string(d.API), BaseURL: d.BaseURL, Region: d.Region, Project: d.Project}
+	}
+	return m
 }
 
 // missingWord is why in the words the daemon reads.
@@ -762,13 +794,15 @@ func appFits(w *egressapi.Workspace, a App) bool {
 }
 
 // sealedSecret is c as the gateway's secret: an HTTP secret put in as
-// it is, or a model key with its LLM settings, its value sealed to key
+// it is, as a cloud's key below its path, or a model key with its LLM settings, its value sealed to key
 // under every other field of it. The owner's limit of a day is the
 // app's to hold (ADR-0444), so the gateway is given none. The seal
 // binds no address.
 func sealedSecret(key egressapi.Key, c secret.Copy, addresses func(host string) []string) (egressapi.Secret, error) {
 	s := egressapi.Secret{SecretRef: egressapi.SecretRef{Caller: Caller, Name: c.Binding.Gateway}, Hosts: slices.Clone(c.Binding.Sites), KeyID: key.ID}
-	if c.LLM != nil {
+	if c.LLM != nil && c.LLM.Direct != nil {
+		s.PathPrefix = c.LLM.Direct.PathPrefix
+	} else if c.LLM != nil {
 		models := slices.Clone(c.LLM.AllowedModels)
 		slices.Sort(models)
 		s.Provider = egressapi.ProviderLLM
@@ -852,6 +886,27 @@ func (g *Gateway) linkLLM(ctx context.Context, bot, of string) error {
 		return err
 	}
 	return os.Symlink(target, path)
+}
+
+// unlink removes the link of linkLLM at each bot of files that is to have
+// an LLM socket of its own, as an errand's bot does once its bot's key
+// is a cloud's: the gateway makes no socket where a link is.
+func (g *Gateway) unlink(ctx context.Context, files map[string]*botFiles) error {
+	var failed []error
+	for bot, f := range files {
+		path := egresssocket.LLM(g.dir, bot)
+		// Beside garam's Linux a link is a list, and no socket is here.
+		info, err := os.Lstat(path)
+		if f.of != "" || errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			failed = append(failed, err)
+		} else if g.linux != "" || info.Mode()&fs.ModeSymlink != 0 {
+			failed = append(failed, g.take(ctx, path))
+		}
+	}
+	return errors.Join(failed...)
 }
 
 // removeLinks removes each link of linkLLM that keep does not name.

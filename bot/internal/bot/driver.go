@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -384,6 +385,11 @@ func (d *Driver) serve(ctx context.Context, progressed func()) error {
 		d.setReason(ReasonAdapterUnavailable)
 		return errNotReady
 	}
+	// An adapter before 0.23.0 refuses the member (WIRE-1), and would ask the cloud in another form.
+	if space.Model.Cloud != nil && !releaseAtLeast(info.SpecRelease, 0, 20) {
+		d.setReason(ReasonAdapterUnavailable)
+		return fmt.Errorf("the adapter of release %q asks no cloud's own model API, added in 0.23.0", info.SpecRelease)
+	}
 	d.info = info
 	if err := d.open(ctx, d.spec(space, info)); err != nil {
 		d.setReason(ReasonAdapterUnavailable)
@@ -438,6 +444,9 @@ func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec
 		Bot:          agent.Bot{Name: bot.Name},
 		Instructions: bot.Spec.Persona.Instructions,
 		Model:        agent.Model{BaseURL: space.Model.BaseURL, KeyFile: ModelKeyPath, Name: runs(space.Model, bot.Spec.Agent.Model)},
+	}
+	if c := space.Model.Cloud; c != nil {
+		spec.Model.Cloud = &agent.Cloud{API: c.API, Region: c.Region, Project: c.Project}
 	}
 	if releaseAtLeast(info.SpecRelease, 0, 9) {
 		// The Bot's home holds its whole definition, as its declaration states it, and the session
@@ -613,7 +622,7 @@ func (d *Driver) followModel(ctx context.Context) (bool, error) {
 		return false, nil
 	}
 	spec := d.spec(space, d.info)
-	if spec.Model == d.model {
+	if reflect.DeepEqual(spec.Model, d.model) {
 		return false, nil
 	}
 	var session agent.Session

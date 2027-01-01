@@ -30,6 +30,10 @@ const gatewayRetry = time.Minute
 // nothing is due: its organization may have taken it back.
 const gatewayRecheck = 10 * time.Minute
 
+// cloudRenew is how often the key of the cloud the bots run on is looked
+// at, which is made anew ten minutes before it ends.
+const cloudRenew = 4 * time.Minute
+
 // addressLook is how often the names whose addresses wait for the
 // owner, or did not answer yet, are looked up again.
 const addressLook = time.Minute
@@ -78,6 +82,9 @@ type gatewayStart struct {
 	// try, which changes whose organizations' decisions can be asked for;
 	// nil never does.
 	account chan struct{}
+	// cloud keeps the key of the cloud the bots run on from ending until
+	// the app ends; nil keeps none.
+	cloud app.CloudKeys
 	// done closes when the start has ended.
 	done chan struct{}
 }
@@ -156,6 +163,14 @@ func (m *gatewayStart) ServiceStartup(ctx context.Context, _ application.Service
 			m.retry(ctx, time.Tick(gatewayRetry), time.Tick(gatewayRecheck))
 		}()
 		defer func() { <-retried }()
+		if m.cloud != nil {
+			followed := make(chan struct{})
+			go func() {
+				defer close(followed)
+				app.FollowCloud(ctx, m.secrets, m.cloud, time.Tick(cloudRenew))
+			}()
+			defer func() { <-followed }()
+		}
 		// A gateway that never ran has no records, and that they are not read
 		// is not held against the limits.
 		if later, may := m.gateway.(laterKeeper); may && later.Await(ctx) != nil {

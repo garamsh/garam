@@ -3,13 +3,13 @@
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 cluster=$(cat /var/lib/k3s-test/cluster)
 
-# declare_bot HARNESS declares the test's Bot on that engine, as garam does.
+# declare_bot HARNESS [MODEL] declares the test's Bot on that engine, as garam does.
 declare_bot() {
-  jq -n --arg cluster "$cluster" --arg harness "$1" '{cluster: $cluster, id: "decl-bot-one", object: {
+  jq -n --arg cluster "$cluster" --arg harness "$1" --arg model "${2:-claude-test-1}" '{cluster: $cluster, id: "decl-bot-one", object: {
       apiVersion: "bot.garam.sh/v1alpha1", kind: "Bot", metadata: {name: "bot-one", namespace: "bots"},
       spec: {
         persona: {role: "The k3s test"},
-        agent: {harness: $harness, accounts: ["fake"], model: "claude-test-1", paidKeys: true},
+        agent: {harness: $harness, accounts: ["fake"], model: $model, paidKeys: true},
         workspaces: [{name: "main", template: {lifetime: "Bot"}}]
       }}}' |
     kubectl -n peers exec -i deployment/garam -- sh -c \

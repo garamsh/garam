@@ -7,4 +7,4 @@ spec:
   host: fake.peers.svc
   basePath: /api
   secretRef: {name: model-key, key: key}
-  allowedModels: [claude-test-1]
+  allowedModels: [claude-test-1, claude-test-2]

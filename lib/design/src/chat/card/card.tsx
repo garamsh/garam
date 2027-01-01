@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import { cn } from "../../lib/class-names";
 import { Button } from "../../ui/button";
 import { Textarea } from "../../ui/textarea";
+import { ContentFrom } from "../content-from";
 import { type Card, type CardAnswer, type CardPort, chosen } from "./port";
 import { KINDS } from "./kinds";
 import { cardBox, cardButton } from "./row";
@@ -45,23 +46,42 @@ export function ChatCard({
   const kind = KINDS.get(card.kind);
   const known =
     kind &&
+    (kind.draws?.(card) ?? true) &&
     (card.state === "open" ||
       card.state === "answered" ||
       card.state === "withdrawn");
   return (
     <section
       aria-label={port.say("card.asks", { bot: asker })}
-      aria-describedby={said}
+      aria-describedby={card.message ? said : undefined}
       className="mt-3 flex w-full min-w-0 flex-col items-start gap-3 break-keep"
     >
-      {/* The bot's words, as they are: no markup and no links. */}
-      <p
-        id={said}
-        dir="auto"
-        className="max-w-full text-read leading-chat wrap-anywhere whitespace-pre-wrap [unicode-bidi:isolate]"
-      >
-        {card.message}
-      </p>
+      {/* Kept through every state, so that what a press led to is
+          heard, though what was pressed is gone. */}
+      {kind?.news && (
+        <p role="status" className="sr-only">
+          {sent === undefined ? "" : kind.news(card, port)}
+        </p>
+      )}
+      {/* The bot's words, as they are: no markup and no links. A call
+          carries none. */}
+      {card.message && (
+        <p
+          id={said}
+          dir="auto"
+          className="max-w-full text-read leading-chat wrap-anywhere whitespace-pre-wrap [unicode-bidi:isolate]"
+        >
+          {card.message}
+        </p>
+      )}
+      {/* A call draws its own, between its table and its buttons. */}
+      {!kind?.bare && (
+        <ContentFrom
+          sources={card.contentFrom}
+          label={port.say("card.from")}
+          open={port.openLink}
+        />
+      )}
       {!known ? (
         <p className="text-xs text-muted-foreground">
           {port.say("card.needsNewer")}
@@ -75,14 +95,18 @@ export function ChatCard({
             busy={busy}
             press={press}
           />
-          <Foot
-            key={`foot ${card.revision}`}
-            port={port}
-            words={kind.words}
-            busy={busy}
-            press={press}
-          />
+          {!kind.bare && (
+            <Foot
+              key={`foot ${card.revision}`}
+              port={port}
+              words={kind.words}
+              busy={busy}
+              press={press}
+            />
+          )}
         </>
+      ) : kind.closed ? (
+        <kind.closed card={card} port={port} />
       ) : (
         <div
           className={cn(

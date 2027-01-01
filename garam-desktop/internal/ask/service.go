@@ -283,8 +283,9 @@ func (s *Service) read(ctx context.Context, w World, r Row) (Row, effect, error)
 	}
 	facts, err := kinds[r.Kind].facts(s, ctx, w, r, e)
 	if errors.Is(err, errGone) {
-		r.State, r.Gone = card.StateWithdrawn, true
-		return r, e, s.repository.Withdraw(ctx, r.ID, s.now())
+		at := s.now()
+		r.State, r.Gone, r.EndedAt = card.StateWithdrawn, true, &at
+		return r, e, s.repository.Withdraw(ctx, r.ID, at)
 	}
 	if err != nil {
 		return r, e, err

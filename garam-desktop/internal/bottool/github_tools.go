@@ -3,6 +3,7 @@ package bottool
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"github.com/garamsh/garam/garam-desktop/internal/githubread"
 )
@@ -19,6 +20,39 @@ type GitHubReads interface {
 	Issue(ctx context.Context, bot string, q githubread.Query) (githubread.Answer, error)
 }
 
+// readGitHub answers a read of a picked repository. What it gives was
+// written outside, so the turn is marked before GitHub is asked.
+func (s *service) readGitHub(ctx context.Context, c Call) Answer {
+	if s.reads == nil {
+		return failed(fmt.Sprintf("the hub does not serve %q", c.Name))
+	}
+	var a struct {
+		Repository string           `json:"repository"`
+		Number     int              `json:"number"`
+		Part       githubread.Part  `json:"part"`
+		State      githubread.State `json:"state"`
+		After      string           `json:"after"`
+	}
+	if err := arguments(c, &a); err != nil {
+		return failed(err.Error())
+	}
+	if err := s.took(ctx, c, true); err != nil {
+		return failed(err.Error())
+	}
+	read := s.reads.PullRequest
+	if c.Name == ReadIssue {
+		read = s.reads.Issue
+	}
+	answer, err := read(ctx, c.Bot, githubread.Query{
+		Repository: a.Repository, Number: a.Number, Part: a.Part, State: a.State, After: a.After,
+	})
+	if err != nil {
+		return failed(err.Error())
+	}
+	// Carried once: a diff is long.
+	return Answer{Text: answered(answer).Text}
+}
+
 // WithGitHubReads serves read_pull_request and read_issue, and lists
 // them to the bots given the GitHub connector.
 func WithGitHubReads(r GitHubReads) Option {
@@ -33,7 +67,8 @@ var githubTools = []Tool{
 		Name: ReadPullRequest,
 		Description: "Read a pull request of a repository your owner picked, or with no number list them. " +
 			"part chooses what of one: overview, comments, reviews, threads, commits, files or diff. " +
-			"The diff and commit messages of a fork's pull request are not given. " + githubTexts,
+			"Of a fork's pull request the changes are only counted: no diff, file names, branch name or commit messages. " +
+			"A commit's message is given where its author and committer may write. " + githubTexts,
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"repository":{"type":"string","description":"A GitHub repository as owner/name"},` +
 			`"number":{"type":"integer","minimum":1,"description":"The pull request; leave out to list"},` +

@@ -553,14 +553,18 @@ func (s *service) toAsk(ctx context.Context) questions {
 		// stays is taken back by the sync, or fails it.
 		_ = s.gateway.UnlistModelKeys(ctx)
 	}
-	if ready, err := s.gateway.Ready(ctx); err != nil || !ready {
+	// Of a gateway that does not answer it is asked too, as what is denied
+	// now may be there still.
+	ready, unanswered := s.gateway.Ready(ctx)
+	if !ready && unanswered == nil {
 		return questions{turn: s.turn}
 	}
 	q, err := s.questionsOf(ctx, "")
 	if err != nil {
 		return questions{turn: q.turn}
 	}
-	q.whole = true
+	// A sync that may reach no gateway counts for no later one.
+	q.whole = unanswered == nil
 	return q
 }
 
@@ -591,7 +595,12 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 	// does not answer while a bot was given a key, a check denied a bot, or
 	// a copy stayed that was to go.
 	again, listed := false, false
+	// unanswered is why a gateway did not say whether it is ready.
+	var unanswered error
 	defer func() {
+		if unanswered != nil && err != nil {
+			err = errors.Join(err, gatewayFailed(unanswered))
+		}
 		if !listed {
 			if unlisted := s.gateway.UnlistModelKeys(ctx); unlisted != nil {
 				err = errors.Join(err, gatewayFailed(unlisted))
@@ -600,20 +609,20 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 		s.listed = listed && err == nil
 		locked := errors.Is(err, ErrKeyringLocked)
 		s.waits.Store(locked)
-		s.behind.Store(again || err != nil && !locked)
+		// One that did not answer is tried again, whatever the keyring does.
+		s.behind.Store(again || err != nil && (!locked || unanswered != nil))
 	}()
 	s.countSpent(ctx)
 	if !s.listed {
-		// A mark of an earlier run says nothing of the grants now.
-		if err := s.gateway.UnlistModelKeys(ctx); err != nil {
-			return nil, gatewayFailed(err)
-		}
+		// A mark of an earlier run says nothing of the grants now. Where it
+		// stays, the gateway is still told what is to go, and this is
+		// answered at the end.
+		_ = s.gateway.UnlistModelKeys(ctx)
 	}
-	ready, err := s.gateway.Ready(ctx)
-	if err != nil {
-		return nil, gatewayFailed(err)
-	}
-	if !ready {
+	// One that does not answer may hold what is to go all the same, so it
+	// is given the table like one that does.
+	ready, unanswered := s.gateway.Ready(ctx)
+	if !ready && unanswered == nil {
 		// The gateway of an app before may run still.
 		if err := s.dropDenied(ctx); err != nil {
 			return nil, err
@@ -665,10 +674,10 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 // day, which needs no value and so no keyring.
 // The lists of model keys then name no such key, so they count as listed
 // no more first. s.step is held.
-func (s *service) dropDenied(ctx context.Context) error {
-	if err := s.gateway.UnlistModelKeys(ctx); err != nil {
-		return gatewayFailed(err)
-	}
+func (s *service) dropDenied(ctx context.Context) (err error) {
+	// A list that stays keeps no copy in the gateway.
+	unlisted := s.gateway.UnlistModelKeys(ctx)
+	defer func() { err = errors.Join(gatewayFailed(unlisted), err) }()
 	all, err := s.usesOf(ctx, "")
 	if err != nil {
 		return err

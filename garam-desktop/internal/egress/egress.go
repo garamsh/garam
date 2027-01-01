@@ -148,6 +148,9 @@ type Gateway struct {
 	listed bool
 	// confirmed are the addresses the owner confirmed for a host.
 	confirmed Confirmed
+	// notTaken is told that garam's Linux may still hold what was to be
+	// taken back, and is nil where nothing is told (linux.go).
+	notTaken func()
 }
 
 var _ secret.Gateway = (*Gateway)(nil)
@@ -193,12 +196,13 @@ func (g *Gateway) Ready(ctx context.Context) (bool, error) {
 func (g *Gateway) Set(ctx context.Context, copies []secret.Copy, errands map[string][]string) (secret.LeftOut, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	// They are kept before anything can fail, so that no SetApps puts a
+	// copy left out of them back, and what they take away is told of.
+	g.copies, g.errands, g.set = slices.Clone(copies), errands, true
 	if err := g.unlist(ctx); err != nil {
+		g.unmet(ctx, g.apps)
 		return nil, err
 	}
-	// They are kept before the gateway takes them, so that no SetApps puts
-	// a copy left out of them back where this fails part way.
-	g.copies, g.errands, g.set = slices.Clone(copies), errands, true
 	left, err := g.setTable(ctx, g.apps)
 	if err != nil {
 		return nil, err
@@ -272,10 +276,16 @@ func (g *Gateway) empty(ctx context.Context) error {
 	err := g.put(ctx, egressapi.Table{Forbidden: []netip.Prefix{}, Workspaces: g.bare()})
 	switch {
 	case g.notRunning(err):
-		// One that starts holds nothing.
+		// One that starts holds nothing. What a Linux that is off held is
+		// not held against the one that starts next.
 		err = nil
+		if g.linux != "" {
+			err = errors.Join(writeHeld(g.dir, grantedFile, []string{}), writeHeld(g.dir, addressesFile, []string{}))
+		}
 	case err == nil:
 		err = errors.Join(writeHeld(g.dir, grantedFile, []string{}), writeHeld(g.dir, addressesFile, []string{}))
+	default:
+		g.mayStillHold()
 	}
 	return errors.Join(called(err), endOthers(g.dir, grantedFile, nothing))
 }
@@ -442,9 +452,11 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 		return nil, errors.Join(called(err), others)
 	}
 	if err != nil {
+		g.unmet(ctx, apps)
 		return nil, called(err)
 	}
 	if len(keys) == 0 {
+		g.unmet(ctx, apps)
 		return nil, ErrNoKey
 	}
 	table, files, left := tableOf(g.workspace, keys[0], g.copies, apps, g.addresses(ctx))
@@ -461,9 +473,10 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 	}
 	grants, addresses := grantsOf(table), addressesOf(table)
 	if err := g.mayGive(ctx, grants, addresses); err != nil {
-		return nil, err
+		return nil, g.withheld(ctx, grants, err)
 	}
 	if err := errors.Join(g.willHold(grantedFile, grants), g.willHold(addressesFile, addresses)); err != nil {
+		g.unmet(ctx, apps)
 		return nil, err
 	}
 	err = called(g.put(ctx, table))
@@ -471,6 +484,9 @@ func (g *Gateway) setTable(ctx context.Context, apps []App) (secret.LeftOut, err
 		g.apps = apps
 	}
 	if err != nil {
+		if g.holdsRevoked(ctx, among(grants)) {
+			g.mayStillHold()
+		}
 		return nil, err
 	}
 	g.took = true

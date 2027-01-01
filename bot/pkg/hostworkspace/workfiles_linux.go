@@ -17,6 +17,10 @@ import (
 	"github.com/garamsh/garam/bot/pkg/hostworkspace/guest"
 )
 
+// copyTemps begin the names of the folders of a home that a copy writes in
+// before what it makes takes its name.
+var copyTemps = []string{cloneTemp, bringTemp}
+
 // cloneTimeout bounds a copy from one home to another.
 const cloneTimeout = 30 * time.Minute
 
@@ -46,7 +50,7 @@ func (p *Provider) CloneRepository(ctx context.Context, from v1alpha1.Provider, 
 	if !validCloneName(c.Name) {
 		return Cloned{}, fmt.Errorf("%w: %q is no name of a clone", v1alpha1.ErrInvalid, c.Name)
 	}
-	ctx, done, err := p.copies.begin(ctx, worker, source)
+	ctx, done, err := p.copies.begin(ctx, worker, &src.copies, source)
 	if err != nil {
 		return Cloned{}, err
 	}
@@ -59,11 +63,11 @@ func (p *Provider) CloneRepository(ctx context.Context, from v1alpha1.Provider, 
 		return Cloned{}, err
 	}
 	home := p.layout(worker, false).data
-	scratch := filepath.Join(p.cfg.dir(worker), "scratch")
-	if err := errors.Join(os.MkdirAll(home, 0o700), os.MkdirAll(scratch, 0o700)); err != nil {
+	passes := p.passDir(worker)
+	if err := errors.Join(os.MkdirAll(home, 0o700), os.MkdirAll(passes, 0o700)); err != nil {
 		return Cloned{}, err
 	}
-	pass, err := os.MkdirTemp(scratch, "clone-")
+	pass, err := os.MkdirTemp(passes, "clone-")
 	if err != nil {
 		return Cloned{}, err
 	}
@@ -79,16 +83,21 @@ func (p *Provider) CloneRepository(ctx context.Context, from v1alpha1.Provider, 
 			Home: v1alpha1.DataPath, Folder: c.Folder, Branch: c.Branch,
 			Out: filepath.Join(passMount, bundleName), MaxBytes: maxBytes, MinFree: free,
 		}, &bundled)
-	if err := cmp.Or(err, refused(bundled.Refused)); err != nil {
+	err = cmp.Or(err, refused(bundled.Refused))
+	if err := checked(bundled.Base, bundled.Bytes, err); err != nil {
 		return Cloned{}, err
 	}
 
-	binds := []string{"--bind", home, v1alpha1.DataPath, "--ro-bind", pass, passMount}
+	binds, err := writtenHome(home)
+	if err != nil {
+		return Cloned{}, err
+	}
+	binds = append(binds, "--ro-bind", pass, passMount)
 	req := guest.CloneRequest{
 		Home: v1alpha1.DataPath, Bundle: filepath.Join(passMount, bundleName), Name: c.Name,
-		Temp: ".clone-" + strings.ToLower(rand.Text()), Branch: c.Branch,
+		Temp: cloneTemp + strings.ToLower(rand.Text()), Branch: c.Branch,
 		Work:   "worker/" + cmp.Or(rec.Spec.Labels[LabelBotName], string(worker)),
-		Origin: bareOrigin(bundled.Origin), Bytes: bundled.Bytes, MinFree: free,
+		Origin: bareOrigin(bundled.Origin), Bytes: bundled.Bytes, MinFree: free, MaxBytes: maxBytes,
 	}
 	// The record is kept outside the home, where the worker cannot write
 	// it, and takes its name once the clone is there.
@@ -153,7 +162,7 @@ func (p *Provider) BringBack(ctx context.Context, from v1alpha1.Provider, source
 	if err := b.valid(); err != nil {
 		return Brought{}, err
 	}
-	ctx, done, err := p.copies.begin(ctx, worker, source)
+	ctx, done, err := p.copies.begin(ctx, worker, &src.copies, source)
 	if err != nil {
 		return Brought{}, err
 	}
@@ -173,20 +182,29 @@ func (p *Provider) BringBack(ctx context.Context, from v1alpha1.Provider, source
 	if made.Source != source {
 		return Brought{}, ErrNoClone
 	}
-	scratch := filepath.Join(p.cfg.dir(worker), "scratch")
-	if err := os.MkdirAll(scratch, 0o700); err != nil {
+	passes := p.passDir(worker)
+	if err := os.MkdirAll(passes, 0o700); err != nil {
 		return Brought{}, err
 	}
-	pass, err := os.MkdirTemp(scratch, "bring-")
+	pass, err := os.MkdirTemp(passes, "bring-")
 	if err != nil {
 		return Brought{}, err
 	}
 	defer os.RemoveAll(pass)
 	ctx, cancel := context.WithTimeout(ctx, cloneTimeout)
 	defer cancel()
+	// Where the fetching step checks objects, apart from what it reads.
+	check := filepath.Join(pass, "check")
+	if err := os.Mkdir(check, 0o700); err != nil {
+		return Brought{}, err
+	}
+	lead, err := writtenHome(src.layout(source, false).data)
+	if err != nil {
+		return Brought{}, err
+	}
 	sides := bringSides{
 		worker: []string{"--ro-bind", p.layout(worker, false).data, v1alpha1.DataPath, "--bind", pass, passMount},
-		lead:   []string{"--bind", src.layout(source, false).data, v1alpha1.DataPath, "--ro-bind", pass, passMount},
+		lead:   append(lead, "--ro-bind", pass, passMount, "--bind", check, checkMount),
 	}
 	brought := Brought{Base: made.Base}
 	if b.Branch != "" {
@@ -211,13 +229,15 @@ func (p *Provider) bringBranch(ctx context.Context, src *Provider, sides bringSi
 		Home: v1alpha1.DataPath, Folder: b.Clone, Branch: b.Branch,
 		Out: filepath.Join(passMount, bundleName), MaxBytes: maxBytes, MinFree: free,
 	}, &bundled)
-	if err := cmp.Or(err, refused(bundled.Refused)); err != nil {
+	err = cmp.Or(err, refused(bundled.Refused))
+	if err := checked(bundled.Base, bundled.Bytes, err); err != nil {
 		return "", err
 	}
 	var fetched guest.FetchAnswer
 	err = src.folderCommand(ctx, "fetch-branch", sides.lead, guest.FetchRequest{
 		Home: v1alpha1.DataPath, Folder: folder, Bundle: filepath.Join(passMount, bundleName),
-		Branch: b.Branch, Commit: bundled.Base, As: "worker/" + b.As, MinFree: free,
+		Branch: b.Branch, Commit: bundled.Base, As: "worker/" + b.As,
+		Check: filepath.Join(checkMount, "objects"), MaxBytes: maxBytes, MinFree: free,
 	}, &fetched)
 
 	return bundled.Base, cmp.Or(err, refused(fetched.Refused))
@@ -235,7 +255,7 @@ func (p *Provider) bringFiles(ctx context.Context, src *Provider, sides bringSid
 	}
 	req := guest.PlaceRequest{
 		Home: v1alpha1.DataPath, Pack: filepath.Join(passMount, bundleName),
-		Into: filepath.Join(fromWorkers, b.As), Temp: ".bring-" + strings.ToLower(rand.Text()), MinFree: free,
+		Into: filepath.Join(fromWorkers, b.As), Temp: bringTemp + strings.ToLower(rand.Text()), MaxBytes: maxBytes, MinFree: free,
 	}
 	var placed guest.PlaceAnswer
 	if err := src.folderCommand(ctx, "place", sides.lead, req, &placed); err != nil {
@@ -247,6 +267,51 @@ func (p *Provider) bringFiles(ctx context.Context, src *Provider, sides bringSid
 	}
 
 	return refused(placed.Refused)
+}
+
+// cloneTemp begins the name of the folder of a home a clone is made in.
+const cloneTemp = ".clone-"
+
+// bringTemp begins the name of the folder of a home files are placed from.
+const bringTemp = ".bring-"
+
+// checkMount is where the fetching step checks objects.
+const checkMount = "/tmp/check"
+
+// passDir holds what passes between the steps of a copy. It is outside
+// scratch, which each start of the workspace empties.
+func (p *Provider) passDir(worker v1alpha1.Name) string {
+	return filepath.Join(p.cfg.dir(worker), "pass")
+}
+
+// writtenHome shows a home to a step that writes in it, with the work
+// folder's configuration read-only as the Bot's own sandbox has it (bot
+// ADR 0099 decision 3).
+func writtenHome(home string) ([]string, error) {
+	kept, err := workBinds(home)
+
+	return append([]string{"--bind", home, v1alpha1.DataPath}, kept...), err
+}
+
+// sweepCopies removes what copies that a daemon did not end left.
+func (p *Provider) sweepCopies() {
+	names, err := p.cfg.names()
+	if err != nil {
+		p.log.Warn("copies left behind were not looked for", "error", err)
+		return
+	}
+	for _, name := range names {
+		left := []string{p.passDir(name)}
+		for _, temp := range copyTemps {
+			found, _ := filepath.Glob(filepath.Join(p.layout(name, false).data, temp+strings.Repeat("?", len(rand.Text()))+"*"))
+			left = append(left, found...)
+		}
+		for _, path := range left {
+			if err := guest.TakeOut(path); err != nil {
+				p.log.Warn("what a copy left was not removed", "workspace", name, "error", err)
+			}
+		}
+	}
 }
 
 // refused is the error a step's refusal is, nil for none.
@@ -274,6 +339,8 @@ func refused(r guest.Refusal) error {
 		return ErrNoFile
 	case guest.RefusedBadName:
 		return fmt.Errorf("%w: no name of a branch", v1alpha1.ErrInvalid)
+	case guest.RefusedBadObject:
+		return ErrBadObject
 	default:
 		return fmt.Errorf("the copy was refused: %s", r)
 	}

@@ -36,6 +36,14 @@ func leadAndWorker(t *testing.T) (p *Provider, repo, home string) {
 	requireSandbox(t)
 	p = newTestProvider(t, testConfig(t))
 	p.minFree = 1
+	p, repo = leadAndWorkerOf(t, p)
+
+	return p, repo, p.layout("worker", false).data
+}
+
+// leadAndWorkerOf makes them in p.
+func leadAndWorkerOf(t *testing.T, p *Provider) (_ *Provider, repo string) {
+	t.Helper()
 	running(t, p, "lead", v1alpha1.Spec{})
 	running(t, p, "worker", v1alpha1.Spec{})
 	repo = filepath.Join(p.layout("lead", false).data, "repo")
@@ -45,7 +53,7 @@ func leadAndWorker(t *testing.T) (p *Provider, repo, home string) {
 	hostGit(t, repo, "add", "file")
 	hostGit(t, repo, "commit", "--quiet", "-m", "one")
 
-	return p, repo, p.layout("worker", false).data
+	return p, repo
 }
 
 func cloneMain(t *testing.T, p *Provider) (Cloned, error) {
@@ -317,4 +325,38 @@ func TestCloneRepository_RefusesPastItsLimitsAndLeavesNothing(t *testing.T) {
 	p.maxBundle, p.minFree = 0, 1
 	_, err := cloneMain(t, p)
 	require.NoError(t, err, "control: within the limits it is made")
+}
+
+func TestSweepCopies_RemovesWhatAnEndedCopyLeft(t *testing.T) {
+	p, _, home := leadAndWorker(t)
+	left := filepath.Join(home, ".clone-"+strings.Repeat("a", 26))
+	pass := filepath.Join(p.passDir("worker"), "clone-1")
+	kept := filepath.Join(home, ".clone-mine")
+	for _, dir := range []string{left, left + "-check", pass, kept} {
+		require.NoError(t, os.MkdirAll(dir, 0o700))
+	}
+
+	p.sweepCopies()
+
+	assert.NoDirExists(t, left)
+	assert.NoDirExists(t, left+"-check")
+	assert.NoDirExists(t, pass)
+	assert.DirExists(t, kept)
+}
+
+func TestCopies_WaitForARemovalByTheSourcesOwnProvider(t *testing.T) {
+	p, _, _ := leadAndWorker(t)
+	// A place has a provider with a network and one without.
+	other := newTestProvider(t, p.cfg)
+	removed := other.copies.remove("lead")
+	done := make(chan error, 1)
+
+	go func() {
+		_, err := p.CloneRepository(t.Context(), other, "lead", "worker", Clone{Folder: "repo", Branch: "main", Name: "copy"})
+		done <- err
+	}()
+
+	assert.Never(t, func() bool { return len(done) > 0 }, 300*time.Millisecond, 10*time.Millisecond)
+	removed()
+	require.ErrorIs(t, <-done, v1alpha1.ErrNotFound)
 }

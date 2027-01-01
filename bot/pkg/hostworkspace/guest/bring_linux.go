@@ -23,19 +23,27 @@ func fetchBranch(req FetchRequest) (FetchAnswer, error) {
 	if gitIn(repo, io.Discard, "check-ref-format", ref) != nil {
 		return FetchAnswer{Refused: RefusedBadName}, nil
 	}
-	info, err := os.Stat(req.Bundle)
-	if err != nil {
-		return FetchAnswer{}, err
+	size, refused, err := arrived(req.Bundle, req.MaxBytes)
+	if err != nil || refused != "" {
+		return FetchAnswer{Refused: refused}, err
 	}
 	free, err := freeBytes(repo)
 	if err != nil {
 		return FetchAnswer{}, err
 	}
-	if free-info.Size() < req.MinFree {
+	if free-size < req.MinFree {
 		return FetchAnswer{Refused: RefusedNoRoom}, nil
+	}
+	sound, err := soundObjects(req.Bundle, req.Check)
+	if err != nil {
+		return FetchAnswer{}, err
+	}
+	if !sound {
+		return FetchAnswer{Refused: RefusedBadObject}, nil
 	}
 	// The objects alone: which ref moves is decided below.
 	if err := gitIn(repo, io.Discard, "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
+		"--recurse-submodules=no",
 		req.Bundle, "refs/heads/"+req.Branch); err != nil {
 		return FetchAnswer{}, err
 	}
@@ -52,19 +60,60 @@ func fetchBranch(req FetchRequest) (FetchAnswer, error) {
 	if err != nil {
 		return FetchAnswer{}, err
 	}
-	if slices.Contains(strings.Split(trees, "\n"), "branch "+ref) {
+	holds, err := held(repo, req.As)
+	if err != nil {
+		return FetchAnswer{}, err
+	}
+	if holds || slices.Contains(strings.Split(trees, "\n"), "branch "+ref) {
 		return FetchAnswer{Refused: RefusedCheckedOut}, nil
 	}
-	args := []string{"branch", "--no-track", req.As, req.Commit}
-	if there {
-		if gitIn(repo, io.Discard, "merge-base", "--is-ancestor", old, req.Commit) != nil {
-			return FetchAnswer{Refused: RefusedRewritten}, nil
-		}
-		// git itself refuses a branch that a rebase or a bisect holds.
-		args = []string{"branch", "--force", "--no-track", req.As, req.Commit}
+	if there && gitIn(repo, io.Discard, "merge-base", "--is-ancestor", old, req.Commit) != nil {
+		return FetchAnswer{Refused: RefusedRewritten}, nil
+	}
+	if !there {
+		old = "" // the ref is to be none still
 	}
 
-	return FetchAnswer{}, gitIn(repo, io.Discard, args...)
+	// It moves only from what was read above.
+	return FetchAnswer{}, gitIn(repo, io.Discard, "update-ref", "--no-deref", ref, req.Commit, old)
+}
+
+// held reports whether a rebase or a bisect of a worktree of repo holds
+// the branch, whose HEAD does not name it meanwhile.
+func held(repo, branch string) (bool, error) {
+	common, err := gitLine(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return false, err
+	}
+	trees := []string{common}
+	entries, err := os.ReadDir(path.Join(common, "worktrees"))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return false, err
+	}
+	for _, e := range entries {
+		trees = append(trees, path.Join(common, "worktrees", e.Name()))
+	}
+	names := map[string]string{
+		"rebase-merge/head-name": "refs/heads/" + branch,
+		"rebase-apply/head-name": "refs/heads/" + branch,
+		"BISECT_START":           branch,
+	}
+	for _, tree := range trees {
+		for file, name := range names {
+			raw, err := os.ReadFile(path.Join(tree, file))
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return false, err
+			}
+			if strings.TrimSpace(string(raw)) == name {
+				return true, nil
+			}
+		}
+	}
+
+	return false, nil
 }
 
 // openBeneath opens name below the folder at, and follows no link.
@@ -161,15 +210,15 @@ func place(req PlaceRequest) (answer PlaceAnswer, err error) {
 		return answer, err
 	}
 	defer home.Close()
-	info, err := os.Stat(req.Pack)
-	if err != nil {
-		return answer, err
+	size, refused, err := arrived(req.Pack, req.MaxBytes)
+	if err != nil || refused != "" {
+		return PlaceAnswer{Refused: refused}, err
 	}
 	free, err := freeBytes(req.Home)
 	if err != nil {
 		return answer, err
 	}
-	if free-info.Size() < req.MinFree {
+	if free-size < req.MinFree {
 		return PlaceAnswer{Refused: RefusedNoRoom}, nil
 	}
 	if err := os.Mkdir(temp, 0o700); err != nil {

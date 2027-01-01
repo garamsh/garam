@@ -1,6 +1,7 @@
 package guest
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"fmt"
@@ -15,14 +16,32 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// gitIn runs git in dir and answers what it wrote. A repository is a
-// Bot's to write, so none of its hooks run, nor a file system monitor it
-// names.
+// guarded are the settings that keep git from running a program that a
+// repository names, which is a Bot's to write: a folder of hooks, a file
+// system monitor, hooks declared in its settings by the events these
+// commands raise, and what follows a fetch.
+var guarded = []string{
+	"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "fetch.fsckObjects=true",
+	"-c", "maintenance.auto=false", "-c", "gc.auto=0", "-c", "core.alternateRefsCommand=true",
+	"-c", "hook.reference-transaction.enabled=false", "-c", "hook.post-checkout.enabled=false",
+	"-c", "hook.post-index-change.enabled=false", "-c", "hook.pre-auto-gc.enabled=false",
+}
+
+// gitCommand is git in dir with nothing of a user's or a machine's
+// settings. It reaches a file alone, and fetches nothing that a partial
+// clone lacks, which would go wherever its settings say.
+func gitCommand(dir string, args ...string) *exec.Cmd {
+	all := append(append([]string{"-C", dir}, guarded...), args...)
+	cmd := exec.Command("git", all...) //nolint:gosec // git, on the folders the sandbox shows
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0",
+		"GIT_ALLOW_PROTOCOL=file", "GIT_NO_LAZY_FETCH=1")
+
+	return cmd
+}
+
+// gitIn runs git in dir and writes what it answers to out.
 func gitIn(dir string, out io.Writer, args ...string) error {
-	cmd := exec.Command("git", append([]string{ //nolint:gosec // git, on the folders the sandbox shows
-		"-C", dir, "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "fetch.fsckObjects=true",
-	}, args...)...)
-	cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0")
+	cmd := gitCommand(dir, args...)
 	var said bytes.Buffer
 	cmd.Stdout, cmd.Stderr = out, &said
 	if err := cmd.Run(); err != nil {
@@ -87,7 +106,10 @@ func bundle(req BundleRequest) (BundleAnswer, error) {
 	}
 	// None is an exit of 1.
 	origin, _ := gitLine(repo, "config", "--get", "remote.origin.url")
-	files, err := treeBytes(repo, base)
+	files, err := treeBytes(repo, base, req.MaxBytes)
+	if errors.Is(err, errTooMuch) {
+		return BundleAnswer{Refused: RefusedTooLarge}, nil
+	}
 	if err != nil {
 		return incomplete(repo, ref, err)
 	}
@@ -105,32 +127,81 @@ func bundle(req BundleRequest) (BundleAnswer, error) {
 // incomplete answers a refusal where the bundling failed for objects the
 // repository lacks, as a partial clone does, and err otherwise.
 func incomplete(repo, ref string, err error) (BundleAnswer, error) {
-	var out bytes.Buffer
-	if gitIn(repo, &out, "rev-list", "--objects", "--missing=print", ref) == nil &&
-		(bytes.HasPrefix(out.Bytes(), []byte("?")) || bytes.Contains(out.Bytes(), []byte("\n?"))) {
+	missing := errors.New("an object is missing")
+	found := entries(repo, '\n', func(line string) error {
+		if strings.HasPrefix(line, "?") {
+			return missing
+		}
+		return nil
+	}, "rev-list", "--objects", "--missing=print", ref)
+	if errors.Is(found, missing) {
 		return BundleAnswer{Refused: RefusedIncomplete}, nil
 	}
 
 	return BundleAnswer{}, err
 }
 
-// treeBytes is the size of the files of commit.
-func treeBytes(repo, commit string) (int64, error) {
-	var out bytes.Buffer
-	if err := gitIn(repo, &out, "ls-tree", "-r", "-l", "-z", "--full-tree", commit); err != nil {
-		return 0, err
+// entries runs git and hands do each part of its answer that end ends, as
+// it comes: an answer may have no end of its own, as the files of a tree
+// that names one folder over and over. It stops git where do fails.
+func entries(dir string, end byte, do func(string) error, args ...string) error {
+	cmd := gitCommand(dir, args...)
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
 	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	for r := bufio.NewReader(out); ; {
+		entry, err := r.ReadString(end)
+		if err == nil {
+			err = do(strings.TrimSuffix(entry, string(end)))
+		}
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return cmd.Wait()
+			}
+
+			return errors.Join(err, cmd.Process.Kill(), ignoreExit(cmd.Wait()))
+		}
+	}
+}
+
+func ignoreExit(err error) error {
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		return nil
+	}
+
+	return err
+}
+
+// maxEntries is the most files one copy holds.
+const maxEntries = 1 << 20
+
+var errTooMuch = errors.New("the tree is past its limit")
+
+// treeBytes is the size of the files of commit, and errTooMuch where that
+// passes most or the files are too many.
+func treeBytes(repo, commit string, most int64) (int64, error) {
 	var total int64
-	for entry := range strings.SplitSeq(out.String(), "\x00") {
+	count := 0
+	err := entries(repo, 0, func(entry string) error {
 		head, _, _ := strings.Cut(entry, "\t")
 		// Mode, type, object and size, a dash for what has none.
 		if fields := strings.Fields(head); len(fields) == 4 {
 			n, _ := strconv.ParseInt(fields[3], 10, 64)
 			total += n
 		}
-	}
+		if count++; count > maxEntries || total > most {
+			return errTooMuch
+		}
 
-	return total, nil
+		return nil
+	}, "ls-tree", "-r", "-l", "-z", "--full-tree", commit)
+
+	return total, err
 }
 
 // errFull ends a bundle at the most it may be.
@@ -183,16 +254,21 @@ func writeBundle(repo, ref string, req BundleRequest) (int64, Refusal, error) {
 func clone(req CloneRequest) (answer CloneAnswer, err error) {
 	temp, name := filepath.Join(req.Home, req.Temp), filepath.Join(req.Home, req.Name)
 	if req.Drop {
-		return answer, os.RemoveAll(temp)
+		return answer, errors.Join(os.RemoveAll(temp), os.RemoveAll(temp+checkSuffix))
 	}
 	if _, err := os.Lstat(name); !errors.Is(err, fs.ErrNotExist) {
 		return CloneAnswer{Refused: RefusedExists}, nil
+	}
+	size, refused, err := arrived(req.Bundle, req.MaxBytes)
+	if err != nil || refused != "" {
+		return CloneAnswer{Refused: refused}, err
 	}
 	free, err := freeBytes(req.Home)
 	if err != nil {
 		return answer, err
 	}
-	if free-req.Bytes < req.MinFree {
+	// The objects are checked in a copy of their own before the clone.
+	if free-req.Bytes-size < req.MinFree {
 		return CloneAnswer{Refused: RefusedNoRoom}, nil
 	}
 	if err := os.Mkdir(temp, 0o700); err != nil {
@@ -204,6 +280,14 @@ func clone(req CloneRequest) (answer CloneAnswer, err error) {
 			err = errors.Join(err, os.RemoveAll(temp))
 		}
 	}()
+	sound, err := soundObjects(req.Bundle, temp+checkSuffix)
+	if err != nil || !sound {
+		if err == nil {
+			answer.Refused = RefusedBadObject
+		}
+
+		return answer, err
+	}
 	steps := [][]string{
 		{"clone", "--quiet", "--no-checkout", "--branch", req.Branch, req.Bundle, "."},
 		{"checkout", "--quiet", "-b", req.Work},
@@ -225,4 +309,63 @@ func clone(req CloneRequest) (answer CloneAnswer, err error) {
 	}
 
 	return answer, err
+}
+
+// arrived is the size of the file a step before this one made, which is
+// opened only where it is a plain file within most.
+func arrived(file string, most int64) (int64, Refusal, error) {
+	info, err := os.Lstat(file)
+	if err != nil {
+		return 0, "", err
+	}
+	if !info.Mode().IsRegular() {
+		return 0, "", fmt.Errorf("%s is no plain file", file)
+	}
+	if info.Size() > most {
+		return 0, RefusedTooLarge, nil
+	}
+
+	return info.Size(), "", nil
+}
+
+// checkSuffix ends the name of the folder a bundle's objects are checked
+// in, beside the clone's.
+const checkSuffix = "-check"
+
+// soundObjects reports whether every object of the bundle passes git's
+// check, in a repository made at scratch and removed again. A git before
+// 2.46 does not check what it takes from a bundle, whatever it is set to.
+func soundObjects(bundle, scratch string) (sound bool, err error) {
+	in, err := os.Open(bundle)
+	if err != nil {
+		return false, err
+	}
+	defer in.Close()
+	pack := bufio.NewReader(in)
+	format := "sha1"
+	// The pack follows the header's empty line.
+	for {
+		line, err := pack.ReadString('\n')
+		if err != nil {
+			return false, fmt.Errorf("the bundle's header: %w", err)
+		}
+		if name, ok := strings.CutPrefix(line, "@object-format="); ok {
+			format = strings.TrimSpace(name)
+		}
+		if line == "\n" {
+			break
+		}
+	}
+	if err := os.Mkdir(scratch, 0o700); err != nil {
+		return false, err
+	}
+	defer func() { err = errors.Join(err, os.RemoveAll(scratch)) }()
+	if err := gitIn(scratch, io.Discard, "init", "--quiet", "--bare", "--object-format="+format, "."); err != nil {
+		return false, err
+	}
+	cmd := gitCommand(scratch, "index-pack", "--stdin", "--strict")
+	cmd.Stdin = pack
+	err = cmd.Run()
+
+	return err == nil, ignoreExit(err)
 }

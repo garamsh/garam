@@ -128,6 +128,13 @@ signed() {
 # the other. What the list says beside the file is held by the app's own code
 # (garam-desktop/cmd/linux-programs-check), which the release runs.
 programs_of() {
+	# An image of another name would be published with nothing held to it.
+	for image in "$1"/*-programs.img; do
+		case ${image##*/} in
+		'*-programs.img' | *-linux-arm64-programs.img | *-linux-amd64-programs.img) ;;
+		*) die "no list is for ${image##*/}" ;;
+		esac
+	done
 	programs_for "$1" "$2" arm64 linux-programs.json
 	programs_for "$1" "$2" amd64 linux-programs-amd64.json
 }

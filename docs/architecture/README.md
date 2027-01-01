@@ -3588,3 +3588,8 @@ ADRs:
   — on macOS the daemon fetches each engine from its maker when the
   person asks, by a list built into garam-bot; supersedes 0477 in part;
   accepted, not built
+- [0504](./adr/0504-what-the-owner-does-on-a-personal-task-wakes-their-bot-outside-the-hours-limits-and-is-told-again-at-the-start-where-the-app-died.md)
+  — what the owner does on a personal task wakes the bot it reaches, by
+  no switch of what others wake, at depth 0 and outside the hour's
+  limits; what was told is kept, and the start tells what the app died
+  before telling; amends 0450; accepted, built

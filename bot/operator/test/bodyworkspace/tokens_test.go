@@ -36,11 +36,18 @@ func (noTools) OpenWayToken(context.Context, workspaceaccess.Bot, string, string
 	return access.Token{}, bodytoken.ErrNoWay
 }
 
-// run binds the body's Pod to node, as the scheduler does.
+// run binds the body's Pod to node, as the scheduler does, and waits until the API server's watch cache holds
+// that. A delete it answers with the unbound Pod removes the Pod at once
+// (kubernetes registry/generic/registry/store.go), which no delete after a node has run it meets.
 func (p *place) run(t *testing.T, node string) {
 	t.Helper()
-	require.NoError(t, p.admin.CoreV1().Pods(p.bodies).Bind(t.Context(), &corev1.Binding{
+	pods := p.admin.CoreV1().Pods(p.bodies)
+	require.NoError(t, pods.Bind(t.Context(), &corev1.Binding{
 		Name: string(workspace), Target: corev1.ObjectReference{Kind: "Node", Name: node}}, metav1.CreateOptions{}))
+	require.Eventually(t, func() bool {
+		held, err := pods.Get(t.Context(), string(workspace), metav1.GetOptions{ResourceVersion: "0"})
+		return err == nil && held.Spec.NodeName == node
+	}, takesHold, 10*time.Millisecond)
 }
 
 // gateway is the gateway of node, as the API server's review of its Pod's token names it.

@@ -22,6 +22,7 @@ export function SpaceMenu({
   orgs,
   org,
   choose,
+  listOpened,
   join,
   home,
   items,
@@ -47,6 +48,8 @@ export function SpaceMenu({
   // The organization chosen; absent in none.
   org?: Org;
   choose: (org: string) => void;
+  // Told each time the list of organizations opens.
+  listOpened?: () => void;
   join: () => void;
   // Opens the organization's home, from the organization chosen again.
   home: () => void;
@@ -150,6 +153,7 @@ export function SpaceMenu({
           ...one,
           onSelect: () => (one.id === org?.id ? home() : choose(one.id)),
         }))}
+        listOpened={listOpened}
         join={{ onSelect: join }}
         search={search}
         mine={items.filter((item) => !org || UPPER.includes(item)).map(row)}

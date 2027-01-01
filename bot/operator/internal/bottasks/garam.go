@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
@@ -79,6 +80,10 @@ type call struct {
 	// absent is what a garam that serves no such route is told as, nil where every garam does. One of before the
 	// route refuses its scope first.
 	absent error
+	// decided is whether a failure garam itself words says that nothing was done, and within how long garam may
+	// take to answer, zero for as long as the client waits.
+	decided bool
+	within  time.Duration
 	// told answers what a refusal of a status is told as instead, and false for one told as any other.
 	told func(status int) (error, bool)
 }
@@ -116,11 +121,14 @@ func (s *Service) send(ctx context.Context, bot string, held tokens, c call, out
 	}
 	var body io.Reader
 	if c.body != nil {
-		written, err := json.Marshal(c.body)
-		if err != nil {
+		var written bytes.Buffer
+		encoder := json.NewEncoder(&written)
+		// A call's arguments are bounded, and an escaped < takes six bytes of the bound.
+		encoder.SetEscapeHTML(false)
+		if err := encoder.Encode(c.body); err != nil {
 			return fmt.Errorf("write the request: %w", err)
 		}
-		body = bytes.NewReader(written)
+		body = bytes.NewReader(bytes.TrimSuffix(written.Bytes(), []byte("\n")))
 	}
 	at := strings.TrimRight(s.cfg.Garam, "/") + c.path
 	proof, err := s.key.proof(c.method, at, token, s.cfg.Now())
@@ -140,7 +148,11 @@ func (s *Service) send(ctx context.Context, bot string, held tokens, c call, out
 		request.Header.Set("Content-Type", "application/json")
 	}
 	writes := c.method != http.MethodGet
-	response, err := s.cfg.HTTP.Do(request)
+	client := *s.cfg.HTTP
+	if c.within > 0 {
+		client.Timeout = c.within
+	}
+	response, err := client.Do(request)
 	if err != nil {
 		// The URL of the error holds the call's arguments.
 		if failed, ok := errors.AsType[*url.Error](err); ok {
@@ -192,6 +204,9 @@ func (c call) refused(status int, read []byte) error {
 	}
 	why := hubtool.Refused(c.by, status, problem.Reason, problem.Detail)
 	// Only a refusal says nothing was written.
+	if c.decided && problem.Kind != "" {
+		return why
+	}
 	if c.method != http.MethodGet && (status < http.StatusBadRequest || status >= http.StatusInternalServerError) {
 		return fmt.Errorf("%w\n\n%w", why, c.unsure)
 	}

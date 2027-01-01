@@ -127,6 +127,34 @@ describe("arrivalsPort", () => {
     expect(rows[0]!.title).toBe("inbox.row.seat_offer: Painter");
   });
 
+  it("names the reader's own space on a row a bot of theirs sent", async () => {
+    const own = { org: undefined, orgName: undefined };
+    const { port: p } = port([
+      row({ ...own, from: { id: "loa", name: "Loa", bot: true } }),
+      row({ ...own, id: "r2" }),
+    ]);
+    const { rows } = await p.read({ done: false });
+    expect(rows.map((one) => one.space)).toEqual([
+      { id: "", name: "inbox.row.own_bots", own: true },
+      undefined,
+    ]);
+  });
+
+  it("words garam's events as the screens name them", async () => {
+    const { port: p } = port(
+      ["mentioned", "replied", "shared", "gone"].map((event) =>
+        row({ id: event, of: { type: "event", id: event, event } }),
+      ),
+    );
+    const { rows } = await p.read({ done: false });
+    expect(rows.map((one) => one.what)).toEqual([
+      "mention",
+      "reply",
+      "shared",
+      "gone",
+    ]);
+  });
+
   it("answers, comments on and finishes a row's task", async () => {
     const asked = row({
       ask: { question: "q1", text: "?", buttons: [] },

@@ -60,8 +60,12 @@ function whatOf(row: inbox.Row): RowWhat {
   if (row.of.source) return row.kind === "request" ? "permission" : "question";
   if (type === "move" && move) return move as RowWhat;
   if (type === "comment") return mentioned ? "mention" : "comment";
-  if (type === "event")
-    return (event === "mentioned" ? "mention" : event) as RowWhat;
+  if (type === "event") {
+    // garam names two events in the past tense, the screens do not.
+    if (event === "mentioned") return "mention";
+    if (event === "replied") return "reply";
+    return event as RowWhat;
+  }
   if (type === "mail") return "mail";
   if (type === "announcement") return "announcement";
   if (type === "request") return "permission";
@@ -112,9 +116,13 @@ export function arrivalsPort(
     const source = row.of.source;
     return {
       id: row.id,
+      // A row of no organization is the reader's own space, which is
+      // named where one of their bots sent it.
       space: row.org
         ? { id: row.org, name: row.orgName || row.org }
-        : undefined,
+        : row.from?.bot
+          ? { id: "", name: word("inbox.row.own_bots"), own: true }
+          : undefined,
       at: row.at,
       kind: row.kind as InboxRow["kind"],
       link: row.link,

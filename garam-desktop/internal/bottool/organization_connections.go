@@ -206,6 +206,7 @@ func (s *service) callConnection(ctx context.Context, c Call) Answer {
 		without := connectionSaid(t, ConnectionAnswer{State: got.State, Reason: got.Reason})
 		without.Text = fmt.Sprintf("%s\nWhat the service said is not given to you: %v", without.Text, err)
 		without.Failed = true
+		without.Unknown = without.Unknown || got.State == connectionDone
 		return without
 	}
 	return said

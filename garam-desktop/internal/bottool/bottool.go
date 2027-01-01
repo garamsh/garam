@@ -53,8 +53,8 @@ type Answer struct {
 	// Structured is the answer as an object, where it is one.
 	Structured json.RawMessage
 	Failed     bool
-	// Unknown is a failed answer that says what was asked may have been
-	// done. Nothing tells the bot to make such a call again.
+	// Unknown is a failed answer of what was done, or may have been.
+	// Nothing tells the bot to make such a call again.
 	Unknown bool
 }
 

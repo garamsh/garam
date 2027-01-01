@@ -186,7 +186,9 @@ rows:
   listContacts: own
   listMyChats: conversations
   listMyCoworkNotices: notices
+  listDirectMessages: messages
   listMyCoworkTasks: tasks
+  listMyDirectMessageRecipients: recipients
   listMyDoneCoworkTasks: tasks
   listMyInbox: rows
   listMyOrgMail: mail

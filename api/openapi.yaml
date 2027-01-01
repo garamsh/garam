@@ -1228,7 +1228,10 @@ paths:
         reaches the routes garam-server ADR-0395 decision 13 lists and no
         other. Of the operations on a task those are `getTask`,
         `listTaskMoves`, `moveTask`, `listTaskQuestions`,
-        `listTaskComments` and `commentTask`, on the errand's task.
+        `listTaskComments` and `commentTask`, on the errand's task. The
+        run's own word is reached too: `askMyOwner` and `handBackToMyOwner`
+        with `iam:task.write`, and `keepMyErrandRun`, which needs no scope
+        of its own.
 
         **`bot_run`** is a claim the assertion may carry: the ID of the run
         of an organization's bot the token is for, as `beginBotRun` answered
@@ -32147,6 +32150,13 @@ components:
             whatever the organization's bots go on to use; a screen says
             so before a connection is made. Absent means the scopes are
             what is asked.
+        chosenThereForEveryone:
+          type: boolean
+          description: >-
+            Whether the permissions are chosen on the service's own page
+            and what is chosen there holds for everyone of the account
+            there; a screen says so before a connection is made. Absent
+            means it does not.
         hosts:
           type: array
           description: The hosts a gateway sends the connection's access token to; none where `tools` is true.
@@ -40448,7 +40458,9 @@ components:
           description: The ID of the task's page, which is the task's ID where the task is no page (ADR-0475 decision 21).
         task:
           type: string
-          description: The task's ID; absent from a garam of before.
+          description: >-
+            The task's ID, on a task's errand alone; absent from the errand
+            of a page, and from a garam of before.
         bot:
           type: string
           description: The personal bot's GRN.

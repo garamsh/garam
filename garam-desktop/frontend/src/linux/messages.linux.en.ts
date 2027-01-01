@@ -8,6 +8,11 @@ export const linuxEn = {
     "Bots work in a separate space, away from your files on this PC.",
   "linux.bodyRoom": "You need at least {need} free on your disk.",
   "linux.start": "Set up",
+  "linux.low": "Your disk is low on room, so bots can’t start new work",
+  "linux.lowAbout":
+    "Work under way stops after the command that’s running now. Free up {more} more and bots can work again.",
+  "linux.full": "Your disk is almost full, so your bots are off",
+  "linux.fullAbout": "Free up {more} more and they turn back on by themselves.",
   "linux.here": "Get this PC ready for bots too",
   "linux.hereAbout":
     "Bots work in a separate space, away from your files on this PC. You download {size}, once.",

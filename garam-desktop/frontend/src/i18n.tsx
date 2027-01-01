@@ -243,9 +243,22 @@ export function useLocale() {
   return localeOf(words, window.navigator.language);
 }
 
+// Every clock of the app has 24 hours, with two digits of the hour, so
+// midnight is 00:05 in every language.
+function twentyFour(
+  options?: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormatOptions {
+  return {
+    ...options,
+    ...(options?.hour && { hour: "2-digit" }),
+    hourCycle: "h23",
+  };
+}
+
 // useFormat writes dates and times the way the person's language does,
 // and its region does: the region is the computer's, so American
-// English reads 9:46 AM and British English 9:46.
+// English reads Dec 28 and British English 28 Dec. A time of day is
+// written on a 24-hour clock in all of them.
 export function useFormat() {
   const locale = useLocale();
   return useMemo(
@@ -257,11 +270,11 @@ export function useFormat() {
       dateTime: (
         at: string | number | Date,
         options?: Intl.DateTimeFormatOptions,
-      ) => new Date(at).toLocaleString(locale, options),
+      ) => new Date(at).toLocaleString(locale, twentyFour(options)),
       time: (
         at: string | number | Date,
         options?: Intl.DateTimeFormatOptions,
-      ) => new Date(at).toLocaleTimeString(locale, options),
+      ) => new Date(at).toLocaleTimeString(locale, twentyFour(options)),
     }),
     [locale],
   );

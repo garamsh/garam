@@ -463,6 +463,71 @@ test("reads the tasks again by itself while the screen is open", () => {
   vi.useRealTimers();
 });
 
+test("draws what the bot doing a task asks, and sends the answer", async () => {
+  const bot = { id: "grn:user:iam/bot/rei", name: "Rei", bot: true };
+  const given = task("a", "acme", {
+    assignee: sam,
+    mine: true,
+    mayErrand: "yes",
+    errand: {
+      id: "e",
+      bot,
+      owner: sam,
+      state: "asking",
+      question: {
+        id: "q",
+        kind: "question",
+        by: bot,
+        at: "2026-12-20T09:00:00Z",
+        yours: true,
+        text: "Which sheet?",
+        buttons: [{ label: "This year's" }],
+      },
+    },
+  } as unknown as Partial<worktask.Task>);
+  const answerErrand = vi.fn(async () => ({}));
+  const takeBack = vi.fn() as unknown as WorkTaskCalls["takeBack"];
+  render(
+    <TasksPage
+      core={
+        {
+          ...core,
+          tasks: { errandBots: async () => [], answerErrand },
+        } as unknown as CoworkCore
+      }
+      org="acme"
+      name="Acme"
+      openPage={() => {}}
+      opened="a"
+      calls={calls({
+        list: vi.fn(async (done: boolean) => ({
+          tasks: done ? [] : [given],
+          orgs: [],
+          orgsUnread: false,
+        })) as unknown as WorkTaskCalls["list"],
+        task: vi.fn(async () => ({
+          task: given,
+        })) as unknown as WorkTaskCalls["task"],
+        takeBack,
+      })}
+    />,
+  );
+
+  expect(await screen.findByText("Which sheet?")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "This year's" }));
+  await waitFor(() =>
+    expect(answerErrand).toHaveBeenCalledWith("e", "q", { button: 0 }),
+  );
+
+  fireEvent.keyDown(screen.getByRole("button", { name: "More" }), {
+    key: "Enter",
+  });
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Take back from my bot" }),
+  );
+  await waitFor(() => expect(takeBack).toHaveBeenCalledWith("acme", "a"));
+});
+
 test("reads a page's tasks and those named, and is told of this app's changes", async () => {
   const ofPage = vi.fn(async (..._: unknown[]) => [task("a", "acme")]);
   const byIds = vi.fn(async (..._: unknown[]) => null);

@@ -1,4 +1,4 @@
-import { FileTextIcon, LockIcon } from "lucide-react";
+import { FileTextIcon, LockIcon, XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Bar } from "../components/rows-loading";
@@ -28,6 +28,7 @@ export function Documents({
   why,
   words,
   head,
+  remove,
 }: {
   of: string;
   load: () => Promise<readonly LinkPreview[]>;
@@ -36,6 +37,8 @@ export function Documents({
   words: DocumentWords;
   // What stands over the list, told how many links there are.
   head?: (count: number) => ReactNode;
+  // Takes a page off the list, where the reader may.
+  remove?: { label: (title: string) => string; run: (link: string) => void };
 }) {
   const [read, setRead] = useState<Read>(undefined);
   const [tries, setTries] = useState(0);
@@ -87,10 +90,10 @@ export function Documents({
         {read.links
           .filter((one) => one.state !== "hidden")
           .map((one) => (
-            <li key={one.link}>
+            <li key={one.link} className="flex items-center gap-1">
               <button
                 type="button"
-                className={`${line} outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50`}
+                className={`${line} min-w-0 outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50`}
                 onClick={() => open(one.link)}
               >
                 <FileTextIcon
@@ -99,6 +102,17 @@ export function Documents({
                 />
                 <span className="truncate">{one.title ?? one.link}</span>
               </button>
+              {remove && (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="shrink-0 text-muted-foreground"
+                  aria-label={remove.label(one.title ?? one.link)}
+                  onClick={() => remove.run(one.link)}
+                >
+                  <XIcon aria-hidden />
+                </Button>
+              )}
             </li>
           ))}
         {hidden > 0 && (

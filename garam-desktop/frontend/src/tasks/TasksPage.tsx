@@ -1,5 +1,8 @@
 import { useHeld } from "@garam/design/hooks/use-held";
-import { TaskPagesProvider } from "@garam/design/task-pages/env";
+import {
+  type TaskPagesEnv,
+  TaskPagesProvider,
+} from "@garam/design/task-pages/env";
 import { TasksScreen } from "@garam/design/task-pages/screen";
 import { useEffect, useMemo } from "react";
 
@@ -7,6 +10,7 @@ import type { CoworkCore } from "../core/coworkCore";
 import { type WorkTaskCalls, workTaskCalls } from "../core/workTasks";
 import { useT } from "../i18n";
 import { ownPeople } from "./ownPeople";
+import { TaskErrand } from "./TaskErrand";
 import { taskPort } from "./taskPort";
 import { useTaskPagesEnv } from "./useTaskPagesEnv";
 
@@ -55,8 +59,31 @@ export function TasksPage({
     seen?.();
   }, [opened, choose, seen]);
   const { env, picker } = useTaskPagesEnv(cowork, org, openPage);
+  // The errand with a bot is this app's own, drawn under a task of an
+  // organization.
+  const withErrand = useMemo(
+    (): TaskPagesEnv => ({
+      ...env,
+      errand: (task, changed) => {
+        const read = port.errandTask(task.id);
+        return (
+          !!read?.org &&
+          core.tasks && (
+            <TaskErrand
+              core={core}
+              calls={core.tasks}
+              task={read}
+              changed={changed}
+              openPage={openPage}
+            />
+          )
+        );
+      },
+    }),
+    [env, core, port, openPage],
+  );
   return (
-    <TaskPagesProvider env={env}>
+    <TaskPagesProvider env={withErrand}>
       <TasksScreen
         port={port}
         task={open || undefined}

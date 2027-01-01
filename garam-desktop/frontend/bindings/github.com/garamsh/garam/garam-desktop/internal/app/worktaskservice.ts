@@ -34,6 +34,14 @@ export function ByIDs(space: string, ids: string[] | null): $CancellablePromise<
 }
 
 /**
+ * Change rewrites the title or the text of a task, over the version of
+ * it the person read. A null one stays.
+ */
+export function Change(space: string, id: string, title: string | null, text: string | null, version: number): $CancellablePromise<worktask$0.Task> {
+    return $Call.ByID(1925982385, space, id, title, text, version);
+}
+
+/**
  * Comment writes the person's comment on a task, under the ID the page
  * made for it.
  */
@@ -54,6 +62,20 @@ export function Create(space: string, d: worktask$0.Draft): $CancellablePromise<
  */
 export function Delete(space: string, id: string): $CancellablePromise<void> {
     return $Call.ByID(2014960294, space, id);
+}
+
+/**
+ * DeleteComment deletes a comment from a task.
+ */
+export function DeleteComment(space: string, id: string, comment: string): $CancellablePromise<void> {
+    return $Call.ByID(537925419, space, id, comment);
+}
+
+/**
+ * EditComment changes a comment of the person's on a task.
+ */
+export function EditComment(space: string, id: string, comment: string, body: string): $CancellablePromise<void> {
+    return $Call.ByID(2993463358, space, id, comment, body);
 }
 
 /**
@@ -127,10 +149,24 @@ export function Share(org: string, id: string, link: string, assignee: string): 
 }
 
 /**
+ * TakeBack takes a task back from the person's bot.
+ */
+export function TakeBack(org: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(2634378225, org, id);
+}
+
+/**
  * Task answers one task with what happened to it.
  */
 export function Task(space: string, id: string): $CancellablePromise<worktask$0.Detail> {
     return $Call.ByID(1053973344, space, id);
+}
+
+/**
+ * Unlink takes a link off a task.
+ */
+export function Unlink(space: string, id: string, link: string, version: number): $CancellablePromise<worktask$0.Task> {
+    return $Call.ByID(1603583102, space, id, link, version);
 }
 
 /**

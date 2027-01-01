@@ -30,6 +30,8 @@ const (
 	PCAddresses = "pc-addresses"
 	// PCMemory is read by the daemon and the runners.
 	PCMemory = "pc-memory"
+	// PCDisk is read by the daemon.
+	PCDisk = "pc-disk"
 )
 
 // workspace is the gateway's id of a bot's workspace (egresssocket.ID).
@@ -72,7 +74,7 @@ func Files(told, gateway string) Target {
 	}
 }
 
-func isTold(name string) bool { return name == PCAddresses || name == PCMemory }
+func isTold(name string) bool { return name == PCAddresses || name == PCMemory || name == PCDisk }
 
 // list is one list as it is said.
 type list struct {

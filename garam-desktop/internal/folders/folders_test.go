@@ -109,3 +109,19 @@ func TestLinux_WithNoHomeThereIsNoFolder(t *testing.T) {
 
 	assert.Error(t, err)
 }
+
+// The Linux's folders are the person's alone, and the bridge's is short
+// enough for a socket: macOS holds a path to 104 bytes.
+func TestGaramsLinux_LiesInTheHomeOfAMac(t *testing.T) {
+	home := at(t, "Users", "abcdefghijklmnopqrst")
+	l, err := garamsLinux("darwin", env(home, nil))
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(home, "Library", "Application Support", "garam", "desktop", "linux"), l.Disks)
+	assert.Equal(t, filepath.Join(l.Disks, "systems"), l.Systems)
+	assert.Less(t, len(filepath.Join(l.Bridge, "token-broker.sock.999999")), 104)
+	assert.Equal(t, filepath.Join(home, "Library", "Logs", "garam", "linux-holder.log"), l.Log)
+	for _, goos := range []string{"linux", "windows"} {
+		_, err = garamsLinux(goos, env(home, nil))
+		require.ErrorIs(t, err, errors.ErrUnsupported, goos)
+	}
+}

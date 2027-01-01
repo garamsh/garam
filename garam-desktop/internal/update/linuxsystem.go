@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path"
 	"path/filepath"
@@ -105,6 +106,10 @@ type LinuxSystem struct {
 	System, CommandLine string
 	// Snapshot is the date it is of.
 	Snapshot string
+
+	// name is its folder among the systems, and number that of its list.
+	name   string
+	number int64
 
 	open []*os.File
 }
@@ -353,8 +358,12 @@ func (s *LinuxSystems) Bring(ctx context.Context) error {
 	return s.tidy(l, keys)
 }
 
-// tidy removes the systems before the one of l, but for the last of them that
-// may start again (ADR-0477 decision 10). What is not named as a system is not
+// answeredName marks a system whose daemon answered.
+const answeredName = "answered"
+
+// tidy removes the systems before the one of l, but for one of them to
+// go back to (ADR-0477 decision 10): the last whose daemon answered,
+// and where none did, the last. What is not named as a system is not
 // touched.
 func (s *LinuxSystems) tidy(l LinuxList, keys openpgp.EntityList) error {
 	entries, err := os.ReadDir(s.folder)
@@ -362,19 +371,60 @@ func (s *LinuxSystems) tidy(l LinuxList, keys openpgp.EntityList) error {
 		return written(err)
 	}
 	var old []string
-	before, number := "", int64(0)
+	before, number, answered := "", int64(0), false
 	for _, e := range entries {
-		if snapshot, release, _ := strings.Cut(e.Name(), "-"); !e.IsDir() || e.Name() == l.name() || !snapshotForm.MatchString(snapshot) || !versions.Valid(release) {
+		if e.Name() == l.name() || !named(e) {
 			continue
 		}
 		old = append(old, e.Name())
-		if k, err := s.kept(filepath.Join(s.folder, e.Name()), keys); err == nil && k.Number > number {
-			before, number = e.Name(), k.Number
+		k, err := s.kept(filepath.Join(s.folder, e.Name()), keys)
+		if err != nil {
+			continue
+		}
+		_, unmarked := os.Stat(filepath.Join(s.folder, e.Name(), answeredName))
+		if did := unmarked == nil; did && !answered || did == answered && k.Number > number {
+			before, number, answered = e.Name(), k.Number, did
 		}
 	}
 	for _, name := range old {
 		if name != before {
 			err = errors.Join(err, os.RemoveAll(filepath.Join(s.folder, name)))
+		}
+	}
+	return written(err)
+}
+
+// named says whether e is named as a system.
+func named(e fs.DirEntry) bool {
+	snapshot, release, _ := strings.Cut(e.Name(), "-")
+	return e.IsDir() && snapshotForm.MatchString(snapshot) && versions.Valid(release)
+}
+
+// Answered keeps that the daemon of got answered, and removes the
+// systems before it: nothing goes back past it.
+func (s *LinuxSystems) Answered(got LinuxSystem) error {
+	keys, err := versions.ReadKeys(s.u.keys)
+	if err != nil {
+		return err
+	}
+	unlock, err := alone(s.folder)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if err := put(filepath.Join(s.folder, got.name, answeredName), nil); err != nil {
+		return written(err)
+	}
+	entries, err := os.ReadDir(s.folder)
+	if err != nil {
+		return written(err)
+	}
+	for _, e := range entries {
+		if e.Name() == got.name || !named(e) {
+			continue
+		}
+		if k, kerr := s.kept(filepath.Join(s.folder, e.Name()), keys); kerr != nil || k.Number < got.number {
+			err = errors.Join(err, os.RemoveAll(filepath.Join(s.folder, e.Name())))
 		}
 	}
 	return written(err)
@@ -477,12 +527,21 @@ func (s *LinuxSystems) private(path string, want linuxFile) (_ *os.File, err err
 // is here. What starts it was checked against the list it was taken by. The
 // disk of the system was checked as it came, and the Linux checks each block
 // of it as it reads it, by the command line.
-func (s *LinuxSystems) System() (LinuxSystem, error) {
+func (s *LinuxSystems) System() (LinuxSystem, error) { return s.newest(math.MaxInt64) }
+
+// Before is the newest system before got, to go back to where got does
+// not start (ADR-0477 decision 10). It is held to what System holds one
+// to, and is ErrNoSystem where there is none.
+func (s *LinuxSystems) Before(got LinuxSystem) (LinuxSystem, error) { return s.newest(got.number - 1) }
+
+// newest is the newest system here whose list has the number most, or a
+// lower one.
+func (s *LinuxSystems) newest(most int64) (LinuxSystem, error) {
 	keys, err := versions.ReadKeys(s.u.keys)
 	if err != nil {
 		return LinuxSystem{}, err
 	}
-	newest, err := s.kept(s.folder, keys)
+	latest, err := s.kept(s.folder, keys)
 	if errors.Is(err, fs.ErrNotExist) {
 		return LinuxSystem{}, ErrNoSystem
 	}
@@ -506,14 +565,14 @@ func (s *LinuxSystems) System() (LinuxSystem, error) {
 		case s.runs(l) != nil:
 			// A newer app brought it.
 			unread = cmp.Or(unread, s.runs(l))
-		case l.Number > number && l.Number <= newest.Number:
+		case l.Number > number && l.Number <= min(most, latest.Number):
 			name, number = e.Name(), l.Number
 		}
 	}
 	if name == "" {
 		return LinuxSystem{}, cmp.Or(unread, error(ErrNoSystem))
 	}
-	return s.check(filepath.Join(s.folder, name), newest.Oldest, keys)
+	return s.check(filepath.Join(s.folder, name), latest.Oldest, keys)
 }
 
 func (s *LinuxSystems) check(dir, oldest string, keys openpgp.EntityList) (LinuxSystem, error) {
@@ -536,7 +595,7 @@ func (s *LinuxSystems) check(dir, oldest string, keys openpgp.EntityList) (Linux
 	if err != nil {
 		return LinuxSystem{}, fmt.Errorf("%w: %w", ErrChanged, err)
 	}
-	system := LinuxSystem{System: filepath.Join(dir, systemFile), CommandLine: string(bytes.TrimSpace(line)), Snapshot: l.Snapshot}
+	system := LinuxSystem{System: filepath.Join(dir, systemFile), CommandLine: string(bytes.TrimSpace(line)), Snapshot: l.Snapshot, name: filepath.Base(dir), number: l.Number}
 	for name, at := range map[string]*string{kernelFile: &system.Kernel, initrdFile: &system.Initrd} {
 		f, err := s.private(filepath.Join(dir, name), files[name])
 		if err != nil {

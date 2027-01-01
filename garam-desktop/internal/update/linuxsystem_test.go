@@ -441,6 +441,71 @@ func TestSystem_StartsNoneThatIsTooOldByANewerList(t *testing.T) {
 	assert.Equal(t, january, got.Snapshot)
 }
 
+func TestBefore_IsTheSystemToGoBackTo(t *testing.T) {
+	w := newLinuxes(t)
+	w.has(1, december)
+	first, err := w.start()
+	require.NoError(t, err)
+	_, err = w.s.Before(first)
+	require.ErrorIs(t, err, ErrNoSystem)
+	w.has(2, january)
+	second, err := w.start()
+	require.NoError(t, err)
+	before, err := w.s.Before(second)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, before.Close()) })
+	assert.Equal(t, december, before.Snapshot)
+	upper(t, w.at(december, "vmlinuz"))
+	_, err = w.s.Before(second)
+	require.ErrorIs(t, err, ErrChanged, "it is checked as any that starts")
+}
+
+func TestBefore_IsNoneThatIsTooOldByTheNewestList(t *testing.T) {
+	w := newLinuxes(t)
+	w.has(1, december)
+	newer := w.list(2, january)
+	newer["oldest"] = january
+	w.publish(newer, w.key)
+	_, err := w.s.Look(t.Context())
+	require.NoError(t, err)
+	require.NoError(t, w.s.Bring(t.Context()))
+	got, err := w.start()
+	require.NoError(t, err)
+	_, err = w.s.Before(got)
+	require.ErrorIs(t, err, ErrTooOld)
+}
+
+func TestAnswered_LeavesNothingBeforeIt(t *testing.T) {
+	w := newLinuxes(t)
+	w.has(1, december)
+	w.release = "0.2.0"
+	w.has(2, january)
+	got, err := w.start()
+	require.NoError(t, err)
+	w.release = "0.3.0"
+	w.has(3, january)
+	require.NoError(t, w.s.Answered(got))
+	assert.NoDirExists(t, filepath.Join(w.s.folder, december+"-0.1.0"))
+	assert.DirExists(t, filepath.Join(w.s.folder, january+"-0.2.0"))
+	assert.DirExists(t, filepath.Join(w.s.folder, january+"-0.3.0"), "one that came since stays")
+}
+
+// One that never answered takes the place of none that did.
+func TestBring_KeepsTheLastThatAnswered(t *testing.T) {
+	w := newLinuxes(t)
+	w.has(1, december)
+	proven, err := w.start()
+	require.NoError(t, err)
+	require.NoError(t, w.s.Answered(proven))
+	for i, release := range []string{"0.2.0", "0.3.0"} {
+		w.release = release
+		w.has(int64(i+2), january)
+	}
+	assert.DirExists(t, filepath.Join(w.s.folder, december+"-0.1.0"))
+	assert.NoDirExists(t, filepath.Join(w.s.folder, january+"-0.2.0"))
+	assert.DirExists(t, filepath.Join(w.s.folder, january+"-0.3.0"))
+}
+
 // The text of a release does not order as releases do.
 func TestSystem_IsTheNewestByTheListsAndNotByItsName(t *testing.T) {
 	w := newLinuxes(t)

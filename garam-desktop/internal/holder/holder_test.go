@@ -54,6 +54,9 @@ type linux struct {
 	frozen atomic.Bool
 	// answer is what it says to the key, and "" is that it opened the disk.
 	answer string
+	// serves has its daemon tell which versions it serves, where it has
+	// none that says no.
+	serves atomic.Bool
 
 	mu     sync.Mutex
 	joined *bridge.Bridge
@@ -99,9 +102,13 @@ func (l *linux) Connect(ctx context.Context, port uint32) (net.Conn, error) {
 	go func() {
 		b, err := bridge.Join(context.Background(), there, bridge.Linux, map[string]bridge.Target{
 			bridge.Daemon: func(_ context.Context, c net.Conn) error {
-				line, err := bufio.NewReader(c).ReadString('\n')
+				said := bufio.NewReader(c)
+				line, err := said.ReadString('\n')
 				if err != nil {
 					return err
+				}
+				if strings.HasPrefix(line, "GET ") {
+					return l.versions(c, said, line)
 				}
 				_, err = io.WriteString(c, "the daemon heard "+line)
 				return err
@@ -143,6 +150,25 @@ func (l *linux) Connect(ctx context.Context, port uint32) (net.Conn, error) {
 		l.mu.Unlock()
 	}()
 	return pc, ctx.Err()
+}
+
+// versions answers as the daemon's discovery does.
+func (l *linux) versions(c net.Conn, said *bufio.Reader, first string) error {
+	for {
+		line, err := said.ReadString('\n')
+		if err != nil {
+			return err
+		}
+		if line == "\r\n" {
+			break
+		}
+	}
+	status, body := "503 Service Unavailable", "{}"
+	if l.serves.Load() && first == "GET /daemon/versions HTTP/1.1\r\n" {
+		status, body = "200 OK", `{"versions":[{"version":"v1alpha1"}]}`
+	}
+	_, err := fmt.Fprintf(c, "HTTP/1.1 %s\r\nContent-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", status, len(body), body)
+	return errors.Join(err, c.Close())
 }
 
 // takeKey answers as the initial RAM disk does, or as answer says.

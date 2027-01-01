@@ -258,8 +258,18 @@ reach the site, and then a package `main.go` calls
   `internal/update` brings the Linux's system by the signed list
   (ADR-0487), keeps the one before, and starts it from copies of the
   kernel and the initial RAM disk that it made as it checked them.
-  `internal/thispc` reads the addresses and the memory. No program starts
-  any of it yet.
+  `internal/thispc` reads the addresses and the memory.
+  `cmd/garam-linux-holder` is the program that holds it, which nothing
+  starts yet. Its disks and systems are under the app's data folder in
+  `linux`, the bridge's folder is `~/Library/Caches/garam/linux`, and its
+  log `~/Library/Logs/garam/linux-holder.log`. A start that fails is
+  tried once more. While there is a system to go back to, one whose
+  daemon did not answer 3 minutes after the disk of the logins opened is
+  ended, and the one before started. The key of the logins is an item of
+  the data protection keychain, which a program that is not signed for it
+  cannot keep, so an unsigned holder starts nothing. A disk of the logins
+  that the key does not open is renamed, never removed, and a new one is
+  made in its place, once no system is left to go back to.
 - **`garam-launch/`**: `garam-launch/cmd/garam-launch/main.go`.
 - **`garam-mobile/`**: `garam-mobile/lib/main.dart`.
 - **`bot/`**: each binary under `bot/cmd/`, and the operator's under

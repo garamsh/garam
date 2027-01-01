@@ -6,17 +6,29 @@ package holder
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
+	"net/http"
 	"time"
 
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/bridge"
 )
 
-// ErrStopped is a Linux that ended though nobody asked it to.
-var ErrStopped = errors.New("garam's Linux ended by itself")
+var (
+	// ErrStopped is a Linux that ended though nobody asked it to.
+	ErrStopped = errors.New("garam's Linux ended by itself")
+	// ErrNotStarted is a Linux whose machine did not start, or whose disk
+	// of the logins did not open. It runs no more, unless the error also
+	// says that it could not be stopped.
+	ErrNotStarted = errors.New("start garam's Linux")
+	// errSilent is a Linux whose daemon did not answer in the time it had.
+	errSilent = errors.New("the daemon of garam's Linux did not answer")
+)
 
 const (
 	// offLimit is how long a Linux that was told to turn off has for it. Its
@@ -36,6 +48,10 @@ const (
 	// joinAgain is how long the next try waits. A Linux that starts takes
 	// about two seconds before it answers.
 	joinAgain = 200 * time.Millisecond
+	// askLimit is how long one question to the daemon may take, and
+	// askAnswer bounds what is read of its answer.
+	askLimit  = 5 * time.Second
+	askAnswer = 64 << 10
 )
 
 // Machine is what a Linux runs in. It starts once.
@@ -69,7 +85,12 @@ type Holder struct {
 
 	// offLimit and pressAgain are those above where they are not set.
 	offLimit, pressAgain time.Duration
-	sleep                sleeper
+	// booted is called once the disk of the logins is open, and answered
+	// once the daemon answered. Where within is set, a daemon that did not
+	// answer by then has the Linux ended.
+	booted, answered func()
+	within           time.Duration
+	sleep            sleeper
 }
 
 // Run runs the Linux in m until ctx ends, and then ends it in order. It
@@ -89,14 +110,17 @@ func (h *Holder) Run(ctx context.Context, m Machine) error {
 		if gone(m) {
 			err = errors.Join(err, off())
 		}
-		return fmt.Errorf("start garam's Linux: %w", err)
+		return fmt.Errorf("%w: %w", ErrNotStarted, err)
 	}
 	if err := h.Key.open(ctx, m); err != nil {
 		// No bot is there yet, so nothing is lost by ending it at once.
 		if gone(m) {
 			err = errors.Join(err, off())
 		}
-		return fmt.Errorf("start garam's Linux: %w", err)
+		return fmt.Errorf("%w: %w", ErrNotStarted, err)
+	}
+	if h.booted != nil {
+		h.booted()
 	}
 	// What the Linux ends in order may still need the PC.
 	joined, leave := context.WithCancel(context.WithoutCancel(ctx))
@@ -104,15 +128,73 @@ func (h *Holder) Run(ctx context.Context, m Machine) error {
 	go func() { defer close(left); h.join(joined, m) }()
 	defer func() { leave(); <-left }()
 
-	select {
-	case <-m.Done():
-		return errors.Join(ErrStopped, off())
-	case <-ctx.Done():
+	var answers <-chan struct{}
+	var late <-chan time.Time
+	if h.answered != nil {
+		answers = h.awaits(joined)
+		if h.within > 0 {
+			late = time.After(h.within)
+		}
+	}
+	var silent error
+	for waiting := true; waiting; {
+		select {
+		case <-m.Done():
+			return errors.Join(ErrStopped, off())
+		case <-answers:
+			answers, late = nil, nil
+			h.answered()
+		case <-late:
+			silent, waiting = fmt.Errorf("%w in %s", errSilent, h.within), false
+		case <-ctx.Done():
+			waiting = false
+		}
 	}
 	if err := h.end(m); err != nil {
-		return err
+		return errors.Join(silent, err)
 	}
-	return off()
+	return errors.Join(silent, off())
+}
+
+// awaits is closed once the daemon answered over the bridge, and never
+// where ctx ends first.
+func (h *Holder) awaits(ctx context.Context) <-chan struct{} {
+	answered := make(chan struct{})
+	client := &http.Client{Timeout: askLimit, Transport: &http.Transport{
+		DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", h.Folder.Daemon())
+		},
+	}}
+	go func() {
+		for {
+			if asked(ctx, client) {
+				close(answered)
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(joinAgain):
+			}
+		}
+	}()
+	return answered
+}
+
+// asked says whether the daemon told which versions it serves.
+func asked(ctx context.Context, client *http.Client) bool {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://daemon"+v1alpha1.VersionsPath, nil)
+	if err != nil {
+		return false
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = response.Body.Close() }()
+	var said v1alpha1.Versions
+	return response.StatusCode == http.StatusOK && json.NewDecoder(io.LimitReader(response.Body, askAnswer)).Decode(&said) == nil && len(said.Versions) > 0
 }
 
 // follow has the Linux hold no addresses of the PC's while the PC sleeps.

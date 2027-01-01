@@ -1,3 +1,4 @@
+import { linkTo } from "@garam/design/lib/references";
 import {
   act,
   cleanup,
@@ -278,6 +279,43 @@ test("a room is made by its name from a page's command line", async () => {
   );
   expect(await screen.findByRole("region", { name: "Lobby" })).toBeTruthy();
 });
+
+// This PC's store lets a folder alone hold what is made here, and an
+// organization's lets a page hold it too.
+test.each([
+  ["this PC's", "pc", "Notes/Plan", "Notes/Sync"],
+  ["this PC's", "pc", "Plan", "Sync"],
+  ["an organization's", "server", "Notes/Plan", "Notes/Plan/Sync"],
+] as const)(
+  "a schedule asked for on %s page is placed where it can be and linked (%s, %s)",
+  async (_, storage, page, made) => {
+    const space = fakeCowork(
+      [
+        coworkNode("Notes", NodeType.NodeDrawer),
+        coworkNode(page, NodeType.NodePage, { body: "Agenda" }),
+      ],
+      storage,
+    );
+    show(space);
+    if (page.includes("/")) await unfold("Notes");
+    fireEvent.click(await row("Plan"));
+    await screen.findByText("Agenda");
+    slash("schedule", /New schedule/);
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByRole("textbox", { name: "Name" }), {
+      target: { value: "Sync" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Create" }));
+
+    await waitFor(() => {
+      const schedule = space.nodes.find((n) => n.name === "Sync");
+      expect(schedule?.path).toBe(made);
+      expect(space.nodes.find((n) => n.name === "Plan")?.body).toContain(
+        linkTo("Sync", schedule?.id ?? ""),
+      );
+    });
+  },
+);
 
 test("a canvas asked for by the app is made by its name", async () => {
   const space = sample();

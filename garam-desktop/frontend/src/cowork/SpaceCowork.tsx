@@ -24,6 +24,8 @@ import { useReturnable } from "../menu/places";
 import type { CanvasImages } from "./canvasImages";
 import {
   type CoworkCore,
+  type CoworkNode,
+  type CoworkSpace,
   NodeType,
   type PageSharing,
   depthOf,
@@ -53,6 +55,23 @@ const MADE = [
   [NodeType.NodeSchedule, "cowork.newSchedule", "schedule event 일정"],
   [NodeType.NodeCanvas, "cowork.newCanvas", "canvas draw 캔버스 그림"],
 ] as const;
+
+// Where what is asked for beside the current node is made. This PC's
+// store lets a folder alone hold a node, so beside a page it is the
+// folder the page is in, and the top where it is in none.
+function holderOf(
+  nodes: CoworkNode[],
+  current: CoworkNode | undefined,
+  storage: CoworkSpace["storage"],
+) {
+  if (storage !== "pc") return current;
+  let at = current;
+  while (at && at.type !== NodeType.NodeDrawer) {
+    const up = at.path.slice(0, Math.max(at.path.lastIndexOf("/"), 0));
+    at = nodes.find((n) => n.path === up);
+  }
+  return at;
+}
 
 // The shared screens (ADR-0370) over the core's bindings, with the
 // desktop's own parts beside them.
@@ -145,7 +164,11 @@ export function SpaceCowork({
   // The skills' row is open while the organization has made none.
   const [starting, setStarting] = useState(false);
   // The + is open, at the folder's default type or the one asked for.
-  const [adding, setAdding] = useState<{ type?: NodeType }>();
+  const [adding, setAdding] = useState<{
+    type?: NodeType;
+    // Puts a link to what is made where it was asked for.
+    link?: (id: string, name: string) => void;
+  }>();
   const [gone, setGone] = useState<Undoable>();
   const [sharing, setSharing] = useState<PageSharing>();
   const { moveAndSay, asking, setAsking, moved, setMoved } = useMovePage({
@@ -254,8 +277,9 @@ export function SpaceCowork({
     if (leaving.current) void leaving.current(open);
     else open();
   };
-  // The node TypePicker makes a room, a schedule or a to-do in.
-  const into = currentNode?.path ?? "";
+  // What TypePicker makes a room, a schedule or a to-do in.
+  const holder = holderOf(nodes, currentNode, cowork.storage);
+  const into = holder?.path ?? "";
 
   const { env, unread } = useSpaceEnv({
     core,
@@ -493,7 +517,7 @@ export function SpaceCowork({
                 also,
                 icon: kindIcon(type),
                 group: "slash.links" as const,
-                run: () => setAdding({ type }),
+                run: (link) => setAdding({ type, link }),
               }))}
               shared={setSharing}
               openAt={openAt?.page === place.id ? openAt : undefined}
@@ -567,11 +591,9 @@ export function SpaceCowork({
         />
         {adding && (
           <TypePicker
-            into={currentNode?.name ?? title}
+            into={holder?.name ?? title}
             depth={depthOf(into) + 1}
-            defaultType={
-              currentNode?.drawer?.defaultType || NodeType.NodeChatRoom
-            }
+            defaultType={holder?.drawer?.defaultType || NodeType.NodeChatRoom}
             chosen={adding.type}
             create={async (type, name) => {
               await write(
@@ -587,6 +609,8 @@ export function SpaceCowork({
                     todo: null,
                   })
                   .then((made) => {
+                    // Before the page is left, so the line is kept.
+                    adding.link?.(made.id, made.name);
                     setAdding(undefined);
                     go(made.id);
                   }),

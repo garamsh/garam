@@ -723,7 +723,17 @@ export function Blocks({
       }
       case "extra": {
         set(base);
-        choice.run();
+        choice.run((ref, name) =>
+          insertAt(
+            b.id,
+            // Its name, as the tree may not hold what was made yet.
+            block("page", viewer, "", {
+              ref,
+              source: { markdown: linkTo(name, ref), place: 0 },
+            }),
+            emptyLine,
+          ),
+        );
         return;
       }
       case "file": {

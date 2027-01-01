@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bridge"
+	"github.com/garamsh/garam/garam-desktop/internal/folders"
 	"github.com/garamsh/garam/garam-desktop/internal/holder"
 	"github.com/garamsh/garam/garam-desktop/internal/update"
 )
@@ -562,6 +563,30 @@ func TestStatus_SaysThatALinuxDidNotEnd(t *testing.T) {
 	assert.Equal(t, Status{State: Failed, Reason: NotEnded}, s.Status(t.Context()))
 	s.SetStuck(false)
 	assert.Equal(t, Ready, s.Status(t.Context()).State)
+}
+
+func TestStatus_SaysThatTheDiskIsLowAndThatItTurnedTheLinuxOff(t *testing.T) {
+	s, p := setupOf(t)
+	p.here, p.there, p.answers = true, true, true
+	p.free = holder.KeptFree
+	assert.Equal(t, Status{State: Ready}, s.Status(t.Context()))
+	p.free = holder.KeptFree - 1
+	assert.Equal(t, Status{State: Ready, Short: Low, More: 1}, s.Status(t.Context()))
+
+	mark := folders.Linux{Disks: s.Files.Disks}.Full()
+	require.NoError(t, os.WriteFile(mark, nil, 0o600))
+	p.free = 4 << 30
+	assert.Equal(t, Status{State: Ready, Short: Held, More: holder.KeptFree - 4<<30}, s.Status(t.Context()), "the bots alone")
+
+	require.NoError(t, os.WriteFile(mark, []byte("off"), 0o600))
+	p.free = 1 << 30
+	assert.Equal(t, Status{State: Full, More: holder.KeptFree - 1<<30}, s.Status(t.Context()))
+	p.there = false
+	assert.NotEqual(t, Full, s.Status(t.Context()).State, "nothing waits to start it")
+
+	require.NoError(t, s.RemoveAll(t.Context()))
+	_, err := os.Lstat(mark)
+	assert.ErrorIs(t, err, fs.ErrNotExist)
 }
 
 type leftBots []string

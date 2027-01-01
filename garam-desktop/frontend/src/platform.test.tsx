@@ -136,6 +136,7 @@ const space = (state = "notReady", reason = "") =>
       more: 0,
       stuck: false,
       left: null,
+      short: "",
     })),
     login: async () => "on",
     holds: async () => ({ work: 0, logins: 0, system: 0, organizations: 0 }),

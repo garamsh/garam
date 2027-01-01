@@ -108,6 +108,36 @@ export enum Reason {
 };
 
 /**
+ * Short is what too little free room of the PC's disk does to the bots
+ * while the Linux is up.
+ */
+export enum Short {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * The shortages of room.
+     *
+     * NotShort is room enough.
+     */
+    NotShort = "",
+
+    /**
+     * Low is less free than is kept for the bots, so that none starts a
+     * command.
+     */
+    Low = "low",
+
+    /**
+     * Held is bots that are stopped. They start by themselves once there
+     * is room.
+     */
+    Held = "held",
+};
+
+/**
  * State is how far garam's Linux is.
  */
 export enum State {
@@ -124,6 +154,12 @@ export enum State {
     Starting = "starting",
     Ready = "ready",
     Failed = "failed",
+
+    /**
+     * Full is a Linux that is off while the PC's disk is almost full, with
+     * its bots. It starts by itself once there is room.
+     */
+    Full = "full",
 
     /**
      * Removing is a removal of all of it that has not ended. Nothing is set
@@ -154,9 +190,11 @@ export interface Status {
     "need": number;
 
     /**
-     * More is the room that is to be made where a set-up failed for Space.
+     * More is the room that is to be made where a set-up failed for Space,
+     * and to be out of Full or of Short.
      */
     "more": number;
+    "short": Short;
 
     /**
      * Stuck says of Removing that it ended with something left, and Left

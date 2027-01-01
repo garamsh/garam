@@ -38,12 +38,21 @@ enum InboxWhat {
 }
 
 class InboxSender {
-  const InboxSender(this.id, this.name, {this.bot = false, this.look});
+  const InboxSender(
+    this.id,
+    this.name, {
+    this.bot = false,
+    this.look,
+    this.deleted = false,
+  });
 
   final String id;
   final String name;
   final bool bot;
   final BotLook? look;
+
+  /// Whether it is a person who deleted their account.
+  final bool deleted;
 }
 
 /// The words of a mail an organization sent to every member (ADR-0282).

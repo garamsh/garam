@@ -13,6 +13,7 @@ import { Textarea } from "@garam/design/ui/textarea";
 import { EllipsisIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import { type ReactNode, useCallback } from "react";
 
+import { TIME_OF_DAY, TimeField } from "../components/TimeField";
 import { HubAvatar } from "../components/HubAvatar";
 import {
   type Automation,
@@ -41,7 +42,6 @@ import {
   shortWeekday,
   whenWords,
 } from "./automationRows";
-import { TIME_OF_DAY, TimeField } from "./TimeField";
 
 // Why a request from outside cannot start an automation of a bot:
 // beside the bot in the list, and below the form either as a sentence's

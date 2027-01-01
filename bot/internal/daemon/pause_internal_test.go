@@ -93,3 +93,22 @@ func TestPause_ABotStoppedByItsDeclarationEndsItsTaskAndIsStartedByALaterStartAl
 	assert.Empty(t, m.Outcome, "the message that came meanwhile waits for it")
 	assert.Nil(t, m.StartedAt)
 }
+
+// A paused Bot says so while every Bot is held for want of room, which ends and leaves it paused.
+func TestPause_IsSaidAheadOfADiskThatIsAlmostFull(t *testing.T) {
+	p := newStopped(t)
+	p.declares(stopWord)
+
+	p.SetNoRoom(true)
+	assert.Equal(t, declaration.ReasonPaused, p.available())
+	p.declares(stopWord + startWord)
+	assert.Equal(t, v1alpha1.ReasonStopped, p.available(), "started again, it waits for room as any other")
+	assigned, _ := p.Assignment()
+	assert.Empty(t, assigned.Bots)
+
+	p.declares(`,"workspaceStop":"2027-01-01T00:00:12Z"` + startWord)
+	p.SetNoRoom(false)
+	assert.Equal(t, declaration.ReasonPaused, p.available())
+	assigned, _ = p.Assignment()
+	assert.Empty(t, assigned.Bots)
+}

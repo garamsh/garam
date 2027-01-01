@@ -54,6 +54,8 @@ function readLine(markdown: string): Said {
     };
   const question = /^\[\]\(question:([^()\s]+)\)$/.exec(line);
   if (question) return { type: "question", text: "", ref: question[1] };
+  const task = /^\[\]\(task:([^()\s]+)\)$/.exec(line);
+  if (task) return { type: "task", text: "", ref: task[1] };
   if (/^<!-- bot .*-->$/.test(line)) return { type: "hidden", text: "" };
   const mark = markOf(line);
   if (mark) return { type: mark, text: "" };
@@ -165,6 +167,8 @@ function writeLine(
       return linkTo(b.task ? "" : title(b.ref ?? ""), b.ref ?? "");
     case "question":
       return `[](question:${b.ref ?? ""})`;
+    case "task":
+      return `[](task:${b.ref ?? ""})`;
     case "bot":
       return `<!-- bot ${inComment(`${b.bot?.who}: ${b.bot?.ask}`)} -->`;
     case "canvas":

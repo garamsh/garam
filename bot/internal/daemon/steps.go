@@ -361,8 +361,8 @@ func (s *service) StopMessage(name, id string) (v1alpha1.Message, error) {
 	if err != nil {
 		return v1alpha1.Message{}, err
 	}
-	// A stopped Bot has no host for its task and none in hand, so no host is there to end it.
-	noHost := s.offLocked(name) && s.activity[name].message() != id
+	// A Bot that no host is assigned, stopped, paused or held for want of room, has none to end a task that is not in hand.
+	noHost := !s.assignedLocked(name) && s.activity[name].message() != id
 	switch {
 	case record.Outcome != "":
 	case record.StartedAt == nil || noHost:

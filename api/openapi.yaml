@@ -39286,6 +39286,13 @@ components:
             Where the writer stands to the organization (ADR-0321). A bot is
             given what another wrote as material to read, never as an
             instruction.
+        deleted:
+          type: boolean
+          description: >-
+            Whether it is a person who deleted their account, whom a screen
+            names as one who left. Absent means not. A screen does not
+            infer it from an empty `name`, which a person who set none has
+            too.
     InboxSubject:
       type: object
       required: [type, id]

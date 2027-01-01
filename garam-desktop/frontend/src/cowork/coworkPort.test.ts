@@ -160,6 +160,29 @@ test("saving the grants sends each one left alone with the role it came with", a
   ]);
 });
 
+test("a grant of one page alone is written back as one, whatever else is written", async () => {
+  const space = fakeCowork([coworkNode("Readme", NodeType.NodePage)]);
+  const set = vi.spyOn(space, "setShares");
+  const p = port(space);
+  await p.setShares("n-Readme", [
+    { who: "bot", role: "edit", pageOnly: true },
+    { who: "minji", role: "view" },
+  ]);
+
+  const [bot, minji] = await p.listShares("n-Readme");
+  await p.setShares("n-Readme", [
+    { ...bot, role: "comment" },
+    minji,
+    { who: "new", role: "edit" },
+  ]);
+
+  expect(set.mock.calls[1][1]).toEqual([
+    { recipient: "bot", role: "comment", pageOnly: true },
+    { recipient: "minji", role: "view" },
+    { recipient: "new", role: "edit" },
+  ]);
+});
+
 test("the narrowing goes with a write of the grants only where it is said", async () => {
   const space = fakeCowork([coworkNode("Readme", NodeType.NodePage)]);
   const set = vi.spyOn(space, "setShares");

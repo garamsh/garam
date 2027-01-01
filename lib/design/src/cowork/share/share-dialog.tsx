@@ -372,7 +372,7 @@ export function ShareDialog({
                     {t("share.inherited", { page: parentTitle(from) })}
                   </span>
                 )}
-                {own && reach > 0 && (
+                {own && reach > 0 && !g.pageOnly && (
                   <span className="block text-xs text-muted-foreground">
                     {t("share.reach", { n: reach })}
                   </span>

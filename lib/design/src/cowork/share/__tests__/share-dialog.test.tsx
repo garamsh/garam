@@ -162,6 +162,21 @@ describe("the Share dialog", () => {
     ]);
   });
 
+  it("says no pages under it are reached by a grant of one page alone", () => {
+    dialog({
+      page: makePage("own", {
+        parent: "top",
+        title: "Kickoff",
+        share: [
+          { who: "minji", role: "edit", pageOnly: true },
+          { who: "team-design", role: "comment" },
+        ],
+      }),
+    });
+    expect(row("Minji")).not.toHaveTextContent("share.reach");
+    expect(row("Design team")).toHaveTextContent("share.reach n=1");
+  });
+
   it("removes a grant", async () => {
     const { setShare } = dialog();
     await userEvent.click(within(row("Minji")).getByRole("button"));

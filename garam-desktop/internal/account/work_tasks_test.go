@@ -393,6 +393,7 @@ func TestOrgWorkShare_AddsTheAssigneeAndKeepsTheOthers(t *testing.T) {
 
 	require.NoError(t, client.OrgWorkShare(t.Context(), "acme", "t", "grn:acme/iam/document/d", assignee))
 	require.Len(t, api.sent, 1)
+	// The share they had reached the pages under it too, and still does.
 	assert.JSONEq(t, `{"shares":[{"recipient":"u-9","role":"manage"},{"recipient":"`+assignee+
 		`","role":"edit"}]}`, api.sent[0])
 
@@ -411,6 +412,31 @@ func TestOrgWorkShare_AddsTheAssigneeAndKeepsTheOthers(t *testing.T) {
 	code, _, _ = errorx.CodeOf(err)
 	assert.Equal(t, "task.assignee_changed", code)
 	assert.Len(t, api.sent, 1, "nothing is shared with either")
+}
+
+func TestOrgWorkShare_ReachesThePageAloneAndWidensNoOnesShare(t *testing.T) {
+	alone := map[string]any{
+		"id": "u-9", "recipient": "u-9", "name": "u-9", "bot": false, "role": "comment", "pageOnly": true,
+		"by": "u-9", "at": placedAt,
+	}
+	assignee := "grn:user:u-1"
+	api := &shareAPI{shares: []any{alone}}
+	srv := httptest.NewServer(api)
+	t.Cleanup(srv.Close)
+	client := account.New(newSession(t, srv.URL, srv.Client()))
+	signIn(t, client, srv)
+
+	require.NoError(t, client.OrgWorkShare(t.Context(), "acme", "t", "grn:acme/iam/document/d", assignee))
+	api.shares = []any{map[string]any{
+		"id": "a", "recipient": assignee, "name": "a", "bot": false, "role": "view", "pageOnly": true,
+		"by": "u-9", "at": placedAt,
+	}}
+	require.NoError(t, client.OrgWorkShare(t.Context(), "acme", "t", "grn:acme/iam/document/d", assignee))
+
+	require.Len(t, api.sent, 2)
+	assert.JSONEq(t, `{"shares":[{"recipient":"u-9","role":"comment","pageOnly":true},
+		{"recipient":"`+assignee+`","role":"edit","pageOnly":true}]}`, api.sent[0])
+	assert.JSONEq(t, `{"shares":[{"recipient":"`+assignee+`","role":"edit","pageOnly":true}]}`, api.sent[1])
 }
 
 func TestOrgWorkTask_SaysThereAreMoreQuestionsThanItRead(t *testing.T) {

@@ -38,14 +38,21 @@ type Share struct {
 	Name      string    `json:"name"`
 	Bot       bool      `json:"bot"`
 	Role      ShareRole `json:"role"`
-	By        string    `json:"by"`
-	At        time.Time `json:"at"`
+	// PageOnly says it reaches this page and none of the pages under it
+	// (ADR-0377).
+	PageOnly bool      `json:"pageOnly,omitempty"`
+	By       string    `json:"by"`
+	At       time.Time `json:"at"`
 }
 
 // ShareDraft is one person or bot a page is to be shared with.
 type ShareDraft struct {
 	Recipient string    `json:"recipient"`
 	Role      ShareRole `json:"role"`
+	// PageOnly shares this page and none of the pages under it. A list
+	// replaces the page's shares, so a share read with it is written with
+	// it.
+	PageOnly bool `json:"pageOnly,omitempty"`
 }
 
 // Recipient is a person or bot a page may be shared with; Org is the

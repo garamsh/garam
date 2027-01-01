@@ -33,6 +33,15 @@ func TestPolicyForbids(t *testing.T) {
 	}
 }
 
+func TestHasService(t *testing.T) {
+	has, err := hasService("RpcSs")
+	require.NoError(t, err)
+	assert.True(t, has)
+	has, err = hasService("garam-no-such-service")
+	require.NoError(t, err)
+	assert.False(t, has)
+}
+
 // A GitHub runner has WSL 2 and its account is an administrator, who is
 // asked nothing.
 func TestOnWindows_ThisPCIsReadAsItIs(t *testing.T) {

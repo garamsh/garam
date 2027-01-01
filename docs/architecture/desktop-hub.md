@@ -346,12 +346,14 @@ The app around them is [desktop-app.md](./desktop-app.md).
   - **Which bots leave this PC is decided in one place,**
     `RemoteHub.Shown` in `internal/app/`: those of the owner's own whose
     commands are isolated. Every read and every write goes through what
-    it answered, which a test holds. A device knows a bot and its chat
-    by a random ID and by numbers of its own without gaps, so it is not
-    told that there is another. A bot that is no longer shown is one
+    it answered, which a test holds. A device knows each bot and each
+    chat by a random ID and by numbers of its own without gaps, so it is
+    not told that there is another. A bot that is no longer shown is one
     that never was, and each device that was told of it is told to
-    delete it until it says that it did. Its receipts that wait are
-    taken back.
+    delete it until it says that it did; so is a chat that is no more.
+    Its receipts that wait are taken back.
+  - **What a device says to a chat goes into that chat or into none.**
+    Words that name a bot alone are for its first chat.
   - **What was said while a bot was not shown stays here,** also once it
     is shown again: a device is given one line in its place, and nothing
     of it is a chat's last message, counted as unread or named as what

@@ -57,22 +57,16 @@ func TestChats_WordsGoIntoTheChatTheyNameAlone(t *testing.T) {
 	})
 }
 
-// [safety] A chat is read and written with what is of it: not with another
-// bot's ID, nor with a message of another chat.
+// [safety] A message of one chat is neither read nor answered through
+// another.
 func TestChats_TakeNothingOfAnother(t *testing.T) {
 	with(t, format.KindPhone, func(t *testing.T, _ *garam, a *pc, v *viewer) {
 		_, first, second := another(t, a, v)
-		a.hub.say("noah", "N0", "noah's", false)
-		noah, _ := v.of("Noah")
 		v.page(format.ChatGetData{Chat: first})
 
 		assert.Equal(t, format.ReasonUnknown, v.refused(format.SayMessageGet, format.MessageGetData{Chat: second, Message: "M0"}))
-		for _, data := range []format.ChatWriteData{
-			{Bot: noah, Chat: second, Text: "x"},
-			{Chat: second, Text: "x", RepliesTo: "M0"},
-		} {
-			assert.Equal(t, format.ReasonUnknown, v.keeps(format.SayChatWrite, data).Reason)
-		}
+		reply := format.ChatWriteData{Chat: second, Text: "x", RepliesTo: "M0", WrittenAt: 1}
+		assert.Equal(t, format.ReasonUnknown, v.keeps(format.SayChatWrite, reply).Reason)
 		assert.Empty(t, a.hub.wrote())
 	})
 }

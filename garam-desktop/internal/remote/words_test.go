@@ -629,7 +629,7 @@ func TestWrite_IsDoneOnce(t *testing.T) {
 		a.restart()
 		v.give(v.seal(format.ClassKept, 1, word))
 		require.Len(t, a.hub.wrote(), 1)
-		assert.Equal(t, remote.Words{Message: first.Message, Bot: "mira", Text: "hello"}, a.hub.wrote()[0])
+		assert.Equal(t, remote.Words{Message: first.Message, Chat: "mira", Bot: "mira", Text: "hello"}, a.hub.wrote()[0])
 
 		v.numbers[format.ClassKept] = 1
 		other := v.word(format.SayChatWrite, format.ChatWriteData{Bot: bot, Text: "another", WrittenAt: 1})
@@ -757,7 +757,7 @@ func TestTakeBack_WhatTheHubTookIsTooLate(t *testing.T) {
 		}
 		// The hub has the message, though the call that wrote it failed.
 		a.hub.onWrite = func(w remote.Words) error {
-			a.hub.said[w.Bot] = append(a.hub.said[w.Bot], remote.Message{ID: w.Message, FromOwner: true, At: time.Now(), Text: w.Text, Place: 1})
+			a.hub.said[w.Chat] = append(a.hub.said[w.Chat], remote.Message{ID: w.Message, FromOwner: true, At: time.Now(), Text: w.Text, Place: 1})
 			return errorx.New(errorx.KindUnavailable, "cut off")
 		}
 		v.hears()
@@ -771,7 +771,7 @@ func TestTakeBack_WhatTheHubTookIsTooLate(t *testing.T) {
 		// So is an answer that its card took.
 		a.hub.onWrite = nil
 		press := format.NewRandomID()
-		a.hub.cards = []remote.Waiting{{Key: "c", Kind: "choose", Bot: "mira", State: remote.EntryAnswered, Press: fmt.Sprintf("%s %x", v.ID(), press[:]), At: time.Now()}}
+		a.hub.cards = []remote.Waiting{{Key: "c", Kind: "choose", Bot: "mira", Chat: "mira", State: remote.EntryAnswered, Press: fmt.Sprintf("%s %x", v.ID(), press[:]), At: time.Now()}}
 		assert.Equal(t, format.ReasonTooLate, takeBack(press).Reason)
 
 		// Another device's word is none of this one's.

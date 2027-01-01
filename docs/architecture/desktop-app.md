@@ -1207,7 +1207,10 @@ for the PC, and draws no choice while one kind is all there is.
   fixed address: it takes none numbered below the highest it took, and no
   new system from a list past its date
   ([ADR-0487](./adr/0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md);
-  `packaging/linux-system/README.md` holds the list's form).
+  `packaging/linux-system/README.md` holds the list's form). The source
+  of every package is published beside it and kept while a system that
+  holds it can be had
+  ([ADR-0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)).
 - **Not built:** "This desktop" is an environment a bot can be made
   with, beside the OS sandbox, which stays the default. It is no
   workspace kind: the engine stays in the host sandbox, and the bot
@@ -1737,6 +1740,8 @@ account's places and bots are is the platform's.
 
 ## Decisions this rests on
 
+- [ADR-0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)
+  — accepted: the sources of garam's Linux are published beside it
 - [ADR-0487](./adr/0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md)
   — accepted, the app not built: the one signed list of garam's Linux,
   numbered and expiring

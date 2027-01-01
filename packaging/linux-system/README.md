@@ -16,6 +16,7 @@ reproducible` checks.
 make build          # on Ubuntu, with mmdebstrap, squashfs-tools, cryptsetup-bin, cpio and zstd
 make reproducible   # a second build, compared with the first
 make test           # boots the x86-64 system on KVM
+make test-boot      # starts the system once without KVM, by emulating its processor
 ```
 
 ## What is made
@@ -82,9 +83,17 @@ It stands at `garam/linux-system/` on the release storage and is replaced in pla
 | `release` | the release whose units the system holds |
 | `oldestApp` | the oldest release of the app that can run this system |
 | `architectures` | for `amd64` and `arm64`, each file with its path, size and SHA-256, and each package by name, version and SHA-256 |
+| `sources` | each source of those packages by name and version, its files each with its path, size and SHA-256 |
 
 Among the files of each architecture are `source/licenses.tar.zst`, the copyright files of the packages,
-and `source/sources`, each package with its source's name and version and the snapshot to get it from.
+and `source/sources`, each package with its source's name and version.
+
+The source files stand at `garam/linux-system/sources/<name>/<version>/`, `:` of an epoch written `_`,
+once for each name and version whichever systems hold it
+([ADR-0493](../../docs/architecture/adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)).
+The publication fetches them (`sources.sh`), from the snapshot or, for a version it no longer lists, from
+Launchpad, and holds each file to the hashes of its `.dsc`; one that cannot be had stops it. A source is
+not removed while a system that holds its package can be had.
 
 `oldest` is written in the file of that name here, and a change raises it where an older system is not to
 run. `oldestApp` is in `oldest-app`, and a change raises it where the units of a system need a newer
@@ -119,7 +128,7 @@ The first released app fixes these.
 - **Sizes.** The app sets a largest size for `list.json`, for each file and for each unpacked file, and
   stops reading a file at its listed size.
 - **Paths.** A path that is not exactly `<snapshot>-<release>/<arch>/<system>/<name>` is refused, and the
-  names of local files come from the app's own table.
+  names of local files come from the app's own table. An app takes nothing from `sources`.
 - **Growing the work's disk.** `resize2fs` is given a size that ends 1 MiB before the disk's end. Without
   one the file system would take in the last block.
 
@@ -134,5 +143,10 @@ read is left as it was, and so is a system short of a disk and an empty disk
 that does not say it is new. A disk whose making was cut off is made again, and one
 that was used and still says it is being made is not. One that cannot be
 grown is used at its size. A disk of the logins in another form, or whose
-reading fails, is answered `failed` and is not written. The Windows system is built and compared, and no test
+reading fails, is answered `failed` and is not written.
+
+GitHub's arm64 runners give no KVM, so the arm64 system is started once by
+emulation, in the weekly run and before a publication, and only there: it is
+given the key of a new disk of logins, the daemon must answer and the system be
+as it says. The Windows system is built and compared, and no test
 here imports it.

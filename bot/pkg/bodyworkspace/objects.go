@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
-	"strings"
 
 	corev1 "k8s.io/api/core/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
@@ -287,11 +286,10 @@ func (p *Provider) policiesOf(name v1alpha1.Name, body Body) ([]*unstructured.Un
 	}
 	policies := make([]*unstructured.Unstructured, 0, len(containers))
 	for _, container := range containers {
-		host, err := hostOf(addresses[container])
+		host, err := gatewayHostOf(addresses[container])
 		if err != nil {
 			return nil, err
 		}
-		host = strings.TrimSuffix(host, ":443") // the port an EgressPolicy means by naming none
 		policy := &unstructured.Unstructured{Object: map[string]any{
 			"apiVersion": egressPolicies.GroupVersion().String(), "kind": "EgressPolicy",
 			"spec": map[string]any{"connections": []any{

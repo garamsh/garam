@@ -58,7 +58,7 @@ type Computer struct {
 
 // Tool is one tool server.
 type Tool struct {
-	// Name is the bot's name for it, and URL its address at the tool proxy.
+	// Name is the bot's name for it, and URL its address at the tool proxy, whose path ends with the name.
 	Name, URL string
 }
 
@@ -74,6 +74,11 @@ func (b Body) check() error {
 		return fmt.Errorf("a body has %d tool servers, and %d at most", len(b.Tools), maxTools)
 	case b.Computer.Namespace == "":
 		return errors.New("a body's computer names no namespace")
+	}
+	for _, tool := range b.Tools {
+		if tool.Name == "" || !strings.HasSuffix(tool.URL, "/"+tool.Name) {
+			return fmt.Errorf("the address %q is not the tool server %q's at the tool proxy", tool.URL, tool.Name)
+		}
 	}
 
 	return nil

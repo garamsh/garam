@@ -22,6 +22,7 @@ import (
 	"github.com/garamsh/garam/bot/internal/harnesscontext"
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 
+	"github.com/garamsh/garam/bot/operator/internal/bodytoken"
 	"github.com/garamsh/garam/bot/operator/internal/bottasks"
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
@@ -119,7 +120,10 @@ type taskTools struct {
 	told sync.Map
 }
 
-var _ workspaceaccess.ControllerIssuer = (*taskTools)(nil)
+var (
+	_ workspaceaccess.ControllerIssuer = (*taskTools)(nil)
+	_ bodytoken.Ways                   = (*taskTools)(nil)
+)
 
 // bind makes the task tools over cfg, their surface signing with a key made now.
 func (t *taskTools) bind(cfg bottasks.Config, log *slog.Logger) error {
@@ -234,12 +238,26 @@ func (t *taskTools) issue(
 		return access.Token{}, fmt.Errorf("%w: %w", workspaceaccess.ErrToolsNotKnown, err)
 	case errors.Is(err, toolproxy.ErrOtherRun):
 		return access.Token{}, fmt.Errorf("%w: %w", workspaceaccess.ErrOtherRun, err)
+	case errors.Is(err, toolproxy.ErrNoWay):
+		return access.Token{}, fmt.Errorf("%w: %w", bodytoken.ErrNoWay, err)
 	case errors.Is(err, toolproxy.ErrTooManyWays):
 		return access.Token{}, workspaceaccess.RetryError{Err: err, Wait: time.Minute}
 	case err != nil:
 		return access.Token{}, err
 	}
 	return access.Token{Token: token, ExpiresIn: int64(life / time.Second)}, nil
+}
+
+// AtWay implements bodytoken.Ways.
+func (t *taskTools) AtWay(uid string) bool { return t.controller != nil && t.controller.AtWay(uid) }
+
+// OpenWayToken implements bodytoken.Ways.
+func (t *taskTools) OpenWayToken(
+	ctx context.Context, bot workspaceaccess.Bot, uid, tool string,
+) (access.Token, error) {
+	return t.issue(ctx, bot, uid, func(ctx context.Context, bot toolproxy.Bot) (string, time.Duration, error) {
+		return t.controller.IssueOpen(ctx, bot, tool)
+	})
 }
 
 // RunOf is the run the Bot of uid is at, by its open ways, and false where it cannot be told. With no

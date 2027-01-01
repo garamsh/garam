@@ -83,6 +83,8 @@ type controllerRig struct {
 	sink   *memorySink
 	mode   *toolproxy.Controller
 	server *httptest.Server
+	// ahead is how far the mode's clock is past the wall clock, in nanoseconds.
+	ahead *atomic.Int64
 }
 
 func newControllerRig(t *testing.T, alwaysLoaded ...string) *controllerRig {
@@ -99,11 +101,14 @@ func newControllerRig(t *testing.T, alwaysLoaded ...string) *controllerRig {
 			InputSchema: json.RawMessage(`{"type":"object"}`),
 		}},
 	}
-	mode, err := toolproxy.NewController(toolproxy.ControllerConfig{Sink: sink, SigningKey: newKey(t), AlwaysLoaded: alwaysLoaded})
+	ahead := &atomic.Int64{}
+	now := time.Now()
+	mode, err := toolproxy.NewController(toolproxy.ControllerConfig{Sink: sink, SigningKey: newKey(t), AlwaysLoaded: alwaysLoaded,
+		Now: func() time.Time { return now.Add(time.Duration(ahead.Load())) }})
 	require.NoError(t, err)
 	server := httptest.NewServer(mode.Surface())
 	t.Cleanup(server.Close)
-	return &controllerRig{sink: sink, mode: mode, server: server}
+	return &controllerRig{sink: sink, mode: mode, server: server, ahead: ahead}
 }
 
 // instructedSink is a memorySink that also has words about its entries.

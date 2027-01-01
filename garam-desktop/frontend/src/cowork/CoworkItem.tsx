@@ -118,12 +118,13 @@ function DayAndTime({
         onChange={(next) => change(joined(next, next ? time : ""))}
         language={spoken}
         words={{
-          none: t("cowork.noDue"),
+          none: t("cowork.noDate"),
           prevMonth: t("cowork.prevMonth"),
           nextMonth: t("cowork.nextMonth"),
-          clear: t("cowork.clearDue"),
+          clear: t("cowork.clearDate"),
         }}
-        className="min-w-0 flex-1"
+        // As tall as the time beside it.
+        className="h-9 min-w-0 flex-1"
       />
       <TimeField
         aria-label={t("cowork.timeOf", { name })}

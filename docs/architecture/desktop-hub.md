@@ -624,6 +624,28 @@ The app around them is [desktop-app.md](./desktop-app.md).
   and nothing falls back to a file. A token goes only to an `https`
   server, and a URL holding a user, a password, a query or a fragment
   is refused.
+- Each HTTP secret and connector a bot is given, and each connection of
+  its organization, has a switch, "Give to workers too" (ADR-0505
+  decision 15): whether the bot may pick it for a worker of its own. It
+  is on at first, and `hub.db` keeps only those turned off
+  (`bot_worker_items`). The database drops that row with the grant, so a
+  secret or connector given again starts on. A connection has no grant
+  on this PC, so its switch stays as it was set. A model key has no
+  switch. `internal/app/` binds reading and setting it; no screen sets it
+  yet. What the permission check refuses the bot is not listed for its
+  workers. A connection's switch is read only for a bot registered with
+  an organization, and set only for a name its organization has a
+  connection of, which takes garam answering.
+- A worker is lent an HTTP secret (ADR-0505 decision 15) while four
+  things hold: its bot is given the secret and allowed it now, it was
+  picked for the worker, the switch is on, and a turn of the worker is in
+  hand. Its copy in the gateway and its stand-in are its own. A take-back
+  or a switch turned off drops the copy at once; the end of a turn drops
+  it with the next sync. The worker's record keeps identifiers and names
+  alone. It is lent no model key: it reaches its bot's model by its bot's
+  LLM socket, as an errand does, and its use counts as the bot's.
+  **Not built:** workers, so the hub is told of no turn of one and lends
+  nothing.
 - The bots given a connector are the `tool.call` grants on its
   identifier, which `internal/permission/` now also takes back.
   Removing a connector deletes its keyring entry, then closes every

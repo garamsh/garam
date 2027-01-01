@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -272,4 +273,39 @@ func TestSluice_AnErrandFollowsItsBotsSocket(t *testing.T) {
 		stop()
 		require.Error(t, reach("errand-1"))
 	}
+}
+
+// A worker has a secret of its own and its bot's model keys: its
+// destination list keeps the secret's site, and its model requests come
+// by its bot's socket, where its own workspace makes none.
+func TestSluice_ASideWithASecretOfItsOwnReachesTheModelByItsBotsSocket(t *testing.T) {
+	dir := sluice(t)
+	key, mail := modelKey("ann"), httpSecret("mail", "w1", "mail.invalid")
+	g := egress.New(dir, confirmed)
+	// The link is there first, as where the gateway still holds it from a
+	// turn before: a workspace that named an LLM socket at its path would
+	// be refused.
+	for _, copies := range [][]secret.Copy{{key}, {key, mail}, {key, mail}} {
+		left, err := g.Set(t.Context(), copies, map[string][]string{"ann": {"w1"}})
+		require.NoError(t, err)
+		require.Empty(t, left)
+	}
+
+	status, said := ask(t, dir, "w1", key.Binding.Gateway, key.Binding.Placeholder)
+	assert.Equal(t, http.StatusBadGateway, status, said)
+	to, err := os.Readlink(egresssocket.LLM(dir, "w1"))
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Base(egresssocket.LLM(dir, "ann")), to)
+	hosts, err := egresssocket.ReadHosts(dir, "w1")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"mail.invalid"}, hosts)
+	own, err := egresssocket.ReadHosts(dir, "ann")
+	require.NoError(t, err)
+	assert.Empty(t, own, "the worker's secret is none of its bot's")
+
+	// The turn over, neither is left.
+	setAll(t, g, []secret.Copy{key})
+	_, err = os.Lstat(egresssocket.LLM(dir, "w1"))
+	require.ErrorIs(t, err, os.ErrNotExist)
+	assert.NoFileExists(t, egresssocket.HostsFile(dir, "w1"))
 }

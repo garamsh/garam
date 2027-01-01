@@ -31,6 +31,9 @@ type Connector struct {
 	// Blocked are the bots of Bots whose calls of it are refused though
 	// they were given it: an organization's doing.
 	Blocked []string `json:"blocked,omitempty"`
+	// KeptFromWorkers are the bots of Bots whose switch "Give to workers
+	// too" is off (ADR-0505 decision 15).
+	KeptFromWorkers []string `json:"keptFromWorkers,omitempty"`
 	// Connected changes each time a person adds the connector or signs
 	// in to it, and with no renewal of its token.
 	Connected string `json:"-"`

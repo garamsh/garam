@@ -31,6 +31,22 @@ type Service interface {
 	// Asks answers whether that bot asks first.
 	Asks(ctx context.Context, id, bot string) (bool, error)
 
+	// GrantedToWorkers answers the connectors bot may pick for a worker:
+	// each one it is given whose switch is on, without its bots.
+	GrantedToWorkers(ctx context.Context, bot string) ([]Connector, error)
+	// SetForWorkers sets the switch "Give to workers too" of the
+	// connector id for bot, which is on as a bot is given the connector
+	// and goes with that grant. It answers permission.ErrNotGiven for a
+	// bot not given it.
+	SetForWorkers(ctx context.Context, id, bot string, on bool) error
+	// ConnectionsKeptFromWorkers answers the connections of its
+	// organization whose switch is off for bot: every other is on.
+	ConnectionsKeptFromWorkers(ctx context.Context, bot string) ([]string, error)
+	// SetConnectionForWorkers sets that switch for a connection of bot's
+	// organization, by its name. garam holds who has one, so no grant
+	// here is asked for and the switch stays until it is set again.
+	SetConnectionForWorkers(ctx context.Context, connection, bot string, on bool) error
+
 	// Tools answers the tools of the connector id's server. Its token
 	// is read from the keyring for the listing; one the server refuses
 	// answers ErrSignInAgain.
@@ -68,6 +84,8 @@ type service struct {
 	client     Client
 	authorizer Authorizer
 	providers  []Provider
+	// organizations tells a bot's organization, nil where none is told.
+	organizations Organizations
 
 	// mu guards signIns, the sign-ins started since the app started.
 	mu      sync.Mutex

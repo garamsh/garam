@@ -34,10 +34,11 @@ type Gateway interface {
 	// forgotten. A copy the gateway does not take is left out, and
 	// answered with why; a model key's is told to the daemon as
 	// MissingRefused. The error is nil where every other copy is set.
-	// errands are the bots that do errands, by whose they are: each
-	// reaches its model as that bot does, with its model keys and as its
-	// use of them, and with none of its other secrets.
-	Set(ctx context.Context, copies []Copy, errands map[string][]string) (LeftOut, error)
+	// sides are the bots that work for another, its errands and workers,
+	// by whose they are: each reaches its model as that bot does, with
+	// its model keys and as its use of them. Any other secret a side has
+	// is a copy of its own among copies.
+	Set(ctx context.Context, copies []Copy, sides map[string][]string) (LeftOut, error)
 	// Drop takes the copy of the secret id for bot out of those Set was
 	// last given, and leaves the others as they are. It is false where the
 	// gateway does not run and so holds none, and where Set was given none
@@ -234,6 +235,14 @@ func WithErrands(errands func(ctx context.Context) (map[string][]string, error))
 	return func(s *service) { s.errands = errands }
 }
 
+// WithSides lends the workers that sides answers what each was picked of
+// its bot's HTTP secrets, while a turn of it is in hand, and has each
+// reach its bot's model as an errand does. Without it no worker is lent
+// any.
+func WithSides(sides Sides) Option {
+	return func(s *service) { s.sides = sides }
+}
+
 // WithClock sets what tells how long an allowance stands, in place of
 // time.Now.
 func WithClock(now func() time.Time) Option {
@@ -243,6 +252,10 @@ func WithClock(now func() time.Time) Option {
 // gathered are the copies of the secrets given to the bots.
 type gathered struct {
 	copies []Copy
+	// sides are the workers with a turn in hand, and leads the bot of
+	// each that has a copy among copies.
+	sides []SideUse
+	leads map[string]string
 	// left are the secrets some bot given them has no copy of for a
 	// fault of the secret or its grant.
 	left LeftOut
@@ -259,13 +272,18 @@ type gathered struct {
 // by the last check, in identifier and then bot order, with a Missing one for each
 // bot granted a model key it has no use of. A model key that names no
 // model, which the LLM gateway does not take, and a check that failed
-// leave out that copy alone. It asks no check itself. s.step is held.
+// leave out that copy alone. A worker has a copy of an HTTP secret of
+// its own beside its bot's, where lendable lends it one. It asks no check itself. s.step is held.
 func (s *service) copies(ctx context.Context) (gathered, error) {
 	kept, err := s.kept(ctx)
 	if err != nil {
 		return gathered{}, err
 	}
-	all := gathered{left: LeftOut{}}
+	lent, sides, err := s.lendable(ctx)
+	if err != nil {
+		return gathered{}, err
+	}
+	all := gathered{left: LeftOut{}, sides: sides, leads: map[string]string{}}
 	// own are the bots given a key of their own of the API the Foundry key
 	// speaks. They run on that or wait for it.
 	own := map[string]bool{}
@@ -319,6 +337,13 @@ func (s *service) copies(ctx context.Context) (gathered, error) {
 			c := copyFor(k, bot, value)
 			c.SpentUntil = s.spent[use{bot: bot, secret: k.ID}]
 			all.copies = append(all.copies, c)
+			if k.Kind != KindHTTP {
+				continue
+			}
+			for _, side := range lent[use{bot: bot, secret: k.ID}] {
+				all.copies = append(all.copies, copyFor(k, side, value))
+				all.leads[side] = bot
+			}
 		}
 	}
 	return all, nil
@@ -646,17 +671,17 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 	for _, c := range all.copies {
 		s.given[use{bot: c.Bot, secret: c.Binding.Secret}] = true
 	}
-	errands := map[string][]string{}
-	if s.errands != nil {
-		if errands, err = s.errands(ctx); err != nil {
-			return nil, err
-		}
+	maps.Copy(s.leads, all.leads)
+	sides, err := s.sidesByBot(ctx, all.sides)
+	if err != nil {
+		return nil, err
 	}
-	unset, err := s.gateway.Set(ctx, all.copies, errands)
+	unset, err := s.gateway.Set(ctx, all.copies, sides)
 	if err != nil {
 		return nil, gatewayFailed(err)
 	}
 	s.foundryRead = all.foundry
+	s.leads = all.leads
 	clear(s.given)
 	for _, c := range all.copies {
 		s.given[use{bot: c.Bot, secret: c.Binding.Secret}] = true
@@ -682,6 +707,9 @@ func (s *service) dropDenied(ctx context.Context) (err error) {
 	if err != nil {
 		return err
 	}
+	// Where the workers cannot be told, none keeps a copy.
+	lent, _, sidesErr := s.lendable(ctx)
+	defer func() { err = errors.Join(err, sidesErr) }()
 	stays, names, spent := map[use]bool{}, []string{}, map[string]time.Time{}
 	for _, u := range all {
 		if stays[u] = s.stands(u).ok; !stays[u] {
@@ -692,6 +720,10 @@ func (s *service) dropDenied(ctx context.Context) (err error) {
 			spent[name] = until
 		} else {
 			names = append(names, name)
+		}
+		for _, side := range lent[u] {
+			stays[use{bot: side, secret: u.secret}] = true
+			names = append(names, GatewayName(u.secret, side))
 		}
 	}
 	// s.given knows nothing of what an app before this one gave. A use
@@ -732,8 +764,8 @@ func (s *service) modelKeyGiven(ctx context.Context) (bool, error) {
 	return false, nil
 }
 
-// FollowErrands implements Service.
-func (s *service) FollowErrands(ctx context.Context) error {
+// FollowSides implements Service.
+func (s *service) FollowSides(ctx context.Context) error {
 	s.step.Lock()
 	defer s.step.Unlock()
 	_, err := s.sync(ctx)

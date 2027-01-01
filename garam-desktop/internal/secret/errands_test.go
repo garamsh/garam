@@ -13,7 +13,7 @@ import (
 
 // An errand uses its bot's own copy of a model key, never one of its
 // own: the gateway counts a limit by the copy and whose it is.
-func TestFollowErrands_TellsTheGatewayWhoseErrandsBotsDo(t *testing.T) {
+func TestFollowSides_TellsTheGatewayWhoseErrandsBotsDo(t *testing.T) {
 	g := &gateway{held: map[string]kept{}}
 	errands := map[string][]string{}
 	secrets, _ := withGateway(t, g, secret.WithErrands(func(context.Context) (map[string][]string, error) { return errands, nil }))
@@ -21,13 +21,13 @@ func TestFollowErrands_TellsTheGatewayWhoseErrandsBotsDo(t *testing.T) {
 	require.Empty(t, g.errands)
 
 	errands["ann"] = []string{"errand-1"}
-	require.NoError(t, secrets.FollowErrands(t.Context()))
+	require.NoError(t, secrets.FollowSides(t.Context()))
 	assert.Equal(t, errands, g.errands)
 	require.Len(t, g.held, 1)
 	assert.Contains(t, g.held, secret.GatewayName(key.ID, "ann"))
 }
 
-func TestFollowErrands_ChangesNothingWhereTheErrandsBotsAreNotKnown(t *testing.T) {
+func TestFollowSides_ChangesNothingWhereTheErrandsBotsAreNotKnown(t *testing.T) {
 	g := &gateway{held: map[string]kept{}}
 	var fails error
 	secrets, _ := withGateway(t, g, secret.WithErrands(func(context.Context) (map[string][]string, error) {
@@ -35,7 +35,7 @@ func TestFollowErrands_ChangesNothingWhereTheErrandsBotsAreNotKnown(t *testing.T
 	}))
 	claude(t, secrets, "ann")
 	fails = errors.New("the database is gone")
-	require.ErrorIs(t, secrets.FollowErrands(t.Context()), fails)
+	require.ErrorIs(t, secrets.FollowSides(t.Context()), fails)
 	assert.Len(t, g.held, 1)
 	assert.Equal(t, map[string][]string{"ann": {"errand-1"}}, g.errands)
 }

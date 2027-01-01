@@ -18,4 +18,9 @@ type Repository interface {
 	// Remove forgets the secret id and its sites. One not kept is no
 	// error.
 	Remove(ctx context.Context, id string) error
+	// KeptFromWorkers answers the bots whose switch "Give to workers
+	// too" is off for the secret id.
+	KeptFromWorkers(ctx context.Context, id string) ([]string, error)
+	// SetForWorkers keeps that switch of bot for the secret id.
+	SetForWorkers(ctx context.Context, id, bot string, on bool) error
 }

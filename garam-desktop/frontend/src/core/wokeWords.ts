@@ -27,6 +27,11 @@ export function wokeWords(
   if (woke.meeting) {
     return t("transcript.woke.meeting", { title: woke.meeting });
   }
+  if (woke.workers) {
+    return t("transcript.woke.workers", {
+      names: (woke.workers.ended ?? []).map((one) => one.name).join(", "),
+    });
+  }
   if (woke.waits && !woke.messages && !woke.tasks) {
     return t("transcript.woke.wait");
   }

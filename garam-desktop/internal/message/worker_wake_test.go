@@ -482,3 +482,55 @@ func TestSend_TheOwnersWordsAboutAWorkerNameItToItsLead(t *testing.T) {
 	assert.Equal(t, "w-mira", kept.AboutWorker)
 	assert.Equal(t, "make it blue", kept.Body, "the chat shows what the owner wrote")
 }
+
+func TestDeliver_TheStopSwitchHoldsAWakeByAWorkerThatWasMade(t *testing.T) {
+	h, start := working(t)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+	h.ended(t, started(start, theOwner, "docs"))
+	h.deliver(t)
+	require.Len(t, h.wakes(t, "mira"), 1)
+
+	require.NoError(t, h.SetStopSwitch(t.Context(), true))
+	h.deliver(t)
+
+	for _, wake := range h.wakes(t, "mira") {
+		assert.False(t, h.gave(wake.ID))
+	}
+}
+
+// TestWorkerWakesMade_IsNotEndedByAPress holds that only what the owner
+// wrote counts as their writing in the chat.
+func TestWorkerWakesMade_IsNotEndedByAPress(t *testing.T) {
+	h, start := working(t)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+	h.ended(t, started(start, theOwner, "docs"))
+	wake, _ := h.woken(t)
+	h.end(t, "mira", wake.ID, v1alpha1.OutcomeDone)
+	made := func() int {
+		n, err := h.WorkerWakesMade(t.Context(), "mira", "mira")
+		require.NoError(t, err)
+		return n
+	}
+	require.Equal(t, 1, made())
+	h.later = time.Minute
+
+	_, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "Allowed.", Own: true, Pressed: true,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 1, made())
+	h.send(t, "go on")
+	assert.Zero(t, made())
+}
+
+func TestDeliver_AWakeByAWorkerOfLateWorkWaitsForTheOwnersWords(t *testing.T) {
+	h := newHub(t)
+	work := aTask
+	work.Late = true
+	h.startGiven(t, "g1", work)
+	h.end(t, "mira", "g1", v1alpha1.OutcomeDone)
+	h.ended(t, started(message.Message{ID: "g1"}, message.Beginner{Kind: message.BeginnerGiven, ID: "c1"}, "docs"))
+	m := h.send(t, "hello")
+	h.deliver(t)
+	assert.True(t, h.gave(m.ID))
+}

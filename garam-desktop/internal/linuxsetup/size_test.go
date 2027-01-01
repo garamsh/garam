@@ -3,6 +3,7 @@
 package linuxsetup
 
 import (
+	"errors"
 	"os"
 	"testing"
 
@@ -66,4 +67,33 @@ func TestStatus_SaysStartingWhileTheDiskIsMadeLarger(t *testing.T) {
 	s, _ := setupOf(t)
 	s.setGrowing(true)
 	assert.Equal(t, Status{State: Starting}, s.Status(t.Context()))
+}
+
+func TestGrow_SaysThatTheLinuxDidNotStartAndNotThatItsDiskWasNotGrown(t *testing.T) {
+	s, p := setupOf(t)
+	p.here, p.there, p.starts = true, true, errors.New("it will not")
+	// Nor does its login item start it.
+	p.silent = true
+	diskOf(t, s, 64<<30)
+	p.free = 128 << 30
+
+	require.NoError(t, s.Grow(t.Context(), 128<<30))
+
+	assert.Equal(t, Status{State: Failed, Reason: NotStarted}, s.Status(t.Context()))
+}
+
+func TestGrow_StartsTheLinuxAgainWhereItWentOffThoughItsEndFailed(t *testing.T) {
+	s, p := setupOf(t)
+	p.here, p.there, p.gone = true, true, true
+	p.stops = errors.New("it did not say that it ended")
+	diskOf(t, s, 64<<30)
+	p.free = 128 << 30
+
+	require.Error(t, s.Grow(t.Context(), 128<<30))
+
+	assert.Equal(t, []string{"stop", "start"}, p.done())
+	assert.True(t, p.There())
+	info, err := os.Stat(s.Files.Work())
+	require.NoError(t, err)
+	assert.Equal(t, int64(64<<30), info.Size(), "a disk is not grown under a holder that may have it")
 }

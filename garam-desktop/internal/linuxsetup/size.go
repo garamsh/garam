@@ -53,7 +53,8 @@ func (s *Setup) Disk() (Disk, error) {
 var errSize = errors.New("the disk of the work cannot be made that size")
 
 // Grow makes the disk of the work size bytes, one of Disk's Choices. The
-// Linux is ended for it and started again, grown or not.
+// Linux is ended for it and started again, grown or not. Its error says
+// that the disk was not grown; Status says that the Linux did not start.
 func (s *Setup) Grow(ctx context.Context, size int64) error {
 	d, err := s.Disk()
 	if err != nil {
@@ -66,6 +67,16 @@ func (s *Setup) Grow(ctx context.Context, size int64) error {
 	if err != nil {
 		return err
 	}
+	// Kept after release, which forgets the failure before it.
+	var unstarted error
+	defer func() {
+		if unstarted != nil {
+			s.Log.Warn("garam's Linux did not start again", "error", unstarted)
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			s.reason = reasonOf(unstarted)
+		}
+	}()
 	defer release()
 	s.setGrowing(true)
 	defer s.setGrowing(false)
@@ -74,14 +85,15 @@ func (s *Setup) Grow(ctx context.Context, size int64) error {
 		return err
 	}
 	ran := s.Holding.There()
-	if err := s.Holding.Stop(ctx); err != nil {
-		return err
+	failed := s.Holding.Stop(ctx)
+	if failed == nil {
+		failed = holder.GrowWork(ctx, s.Files.Folder, s.Files.Work(), size)
 	}
-	grown := holder.GrowWork(ctx, s.Files.Folder, s.Files.Work(), size)
-	if !ran {
-		return grown
+	// One that failed to end may be off all the same.
+	if ran {
+		unstarted = s.start(ctx)
 	}
-	return errors.Join(grown, s.start(ctx))
+	return failed
 }
 
 func (s *Setup) setGrowing(growing bool) {

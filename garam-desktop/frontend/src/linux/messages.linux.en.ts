@@ -37,9 +37,9 @@ export const linuxEn = {
   "linux.rowReady": "Ready, {size}",
   "linux.max": "Disk size bots can use",
   "linux.maxAbout":
-    "Bots take up only what they use. You can make this larger, but not smaller again.",
+    "It doesn’t take up this much from the start. It grows up to this size as bots use it. You can make this larger, but not smaller again.",
   "linux.maxNone":
-    "Bots take up only what they use. This PC has too little free room to make this larger.",
+    "It doesn’t take up this much from the start. It grows up to this size as bots use it. This PC has too little free room to make this larger.",
   "linux.maxAsk": "Make the disk size {size}?",
   "linux.maxWarn":
     "Once it’s larger, you can’t go back to {now}. Bots pause while it’s made larger.",

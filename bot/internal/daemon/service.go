@@ -97,6 +97,9 @@ type Service interface {
 	// WorkingFor are the Bots that work for the Bot name (interface 1's WORK-1): the identity each holds, empty
 	// where it was given none, by its name.
 	WorkingFor(name string) map[string]string
+	// LeadOf is the Bot that the Bot name works for as a worker, and false where it works for none or the
+	// place holds that one no longer.
+	LeadOf(name string) (string, bool)
 	// EndForgottenMessages ends the messages whose records are to be removed and answers what is to be
 	// removed of them (MSG-13).
 	EndForgottenMessages(name string, ids []string) (Forgotten, error)

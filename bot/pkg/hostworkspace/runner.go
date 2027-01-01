@@ -130,6 +130,8 @@ type runnerMade struct {
 	Version string `json:"version,omitempty"`
 	// Unsandboxed is set for one with no sandbox.
 	Unsandboxed bool `json:"unsandboxed,omitempty"`
+	// Programs are the fetched files of the engine the run was given (Config.Fetched).
+	Programs map[string]string `json:"programs,omitempty"`
 }
 
 // digest tells one value from another without saying it. A member of a struct that is empty counts as one the

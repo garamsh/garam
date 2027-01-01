@@ -54,6 +54,13 @@ func (p *Provider) openCode(ctx context.Context, l layout, store openCodeStore, 
 	if e, ok := p.cfg.Engines[openCodeHarness]; ok && len(e.Command) > 0 {
 		program = e.Command
 	}
+	fetched, err := p.fetchedMount(&s, openCodeHarness)
+	if err != nil {
+		return openCode{}, err
+	}
+	if file := fetched[openCodeHarness]; file != "" {
+		program = []string{file}
+	}
 	run := func(ctx context.Context, argv []string, out io.Writer) (int, []byte, error) {
 		ctx, cancel := context.WithTimeout(ctx, forgetTimeout)
 		defer cancel()

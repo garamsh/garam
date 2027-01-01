@@ -75,6 +75,11 @@ type Config struct {
 	// claude, a claude-code workspace sees the file it names read-only and runs it (bot ADR 0099
 	// decision 1). Empty, a workspace runs the system's alone.
 	ClaudeCommand string
+	// Fetched, where set, answers the file of an engine's program that the place fetched, empty for one
+	// it has not. An engine's programs are then taken from there alone, whatever the system holds: a
+	// workspace is given the file read-only and does not start without it, and ClaudeCommand is not
+	// read (garam ADR-0502).
+	Fetched func(program string) string
 	// PublicNetwork lets a workspace whose spec has no egress rule reach public addresses through the
 	// proxy, and nothing private, link-local or of the host (NET-1). Off, such a workspace sends
 	// nothing out.
@@ -515,5 +520,6 @@ func (c Config) settings() string {
 		Logins        string
 		Engines       map[string]string
 		PersonHome    string
-	}{c.ReadOnly, c.Env, c.ClaudeCommand, c.PublicNetwork, c.EgressGateway, c.LoginDir, c.Logins, logins, c.PersonHome})
+		Fetched       bool
+	}{c.ReadOnly, c.Env, c.ClaudeCommand, c.PublicNetwork, c.EgressGateway, c.LoginDir, c.Logins, logins, c.PersonHome, c.Fetched != nil})
 }

@@ -152,6 +152,9 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, rel
 	if err := p.claudeCommand(&s, spec); err != nil {
 		s.err = err
 	}
+	if _, err := p.fetchedMount(&s, harnessOf(spec)); err != nil {
+		s.err = err
+	}
 
 	return s
 }
@@ -204,7 +207,7 @@ const GitNameVariable = "GARAM_BOT_GIT_NAME"
 // workspace started after Claude Code updated itself runs the new file, and one that runs keeps the
 // file it was bound. Nothing is bound where the person has no such command.
 func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
-	if p.engine(spec) != nil {
+	if p.engine(spec) != nil || p.cfg.Fetched != nil {
 		return nil
 	}
 	file := p.outOfView("claude", s.unsandboxed)
@@ -256,8 +259,13 @@ func (p *Provider) outOfView(name string, open bool) string {
 // finds no command of, none where the place names the engine's own
 // program (Engine.Command). The one the adapter starts is missing too
 // where it links to a file the workspace does not see (outOfView). What
-// runs Claude Code and a sign-in of Codex is given such a file.
+// runs Claude Code and a sign-in of Codex is given such a file. Where the
+// place fetches engines (Config.Fetched), a program is missing where it has
+// not been fetched, whatever the system holds.
 func (p *Provider) MissingPrograms(harness string) []string {
+	if p.cfg.Fetched != nil {
+		return slices.DeleteFunc(engineprograms.Of(harness), func(program string) bool { return p.cfg.Fetched(program) != "" })
+	}
 	if e, ok := p.cfg.Engines[harness]; ok && len(e.Command) > 0 {
 		return nil
 	}
@@ -280,7 +288,12 @@ func (p *Provider) searchPath() string { return cmp.Or(p.commandPath, workspaceP
 // ClaudeProgram is the file a claude-code workspace runs Claude Code from, its links followed, and
 // ErrNoProgram where it has none.
 func (p *Provider) ClaudeProgram() (string, fs.FileInfo, error) {
-	path := engineprograms.Claude(p.searchPath(), p.cfg.ClaudeCommand)
+	var path string
+	if p.cfg.Fetched != nil {
+		path = p.cfg.Fetched("claude")
+	} else {
+		path = engineprograms.Claude(p.searchPath(), p.cfg.ClaudeCommand)
+	}
 	if path == "" {
 		return "", nil, ErrNoProgram
 	}

@@ -1694,7 +1694,11 @@ developer-mode on|off` under a polkit action of its own, which asks
   `garam-desktop/packaging/macos/entitlements.plist` and, for the program
   that holds garam's Linux, of `linux-holder/entitlements.plist` beside
   it: the keychain group that both read the key of, and for that program
-  alone `com.apple.security.virtualization`. A last job deletes the
+  alone `com.apple.security.virtualization`. The job's last step starts
+  what was signed, with no secret and only once the signing's keychain
+  and files are gone: the app is to stay up when started and when
+  started again, and the program that holds garam's Linux is to get past
+  its key twice and end for want of a system. A last job deletes the
   unsigned artifacts, and the run keeps nothing unless `keep_locked` is
   chosen.
   Then a person opens the locked image and sends it to Apple's notary

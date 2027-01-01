@@ -1068,6 +1068,11 @@ export interface PersonalBotSwitch {
      * On says garam answers for the bot; false is switched off.
      */
     "on": boolean;
+
+    /**
+     * SignedOut says nobody is signed in, so there is no switch to show.
+     */
+    "signedOut"?: boolean;
 }
 
 /**

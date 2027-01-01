@@ -46,12 +46,14 @@ export function Profile({
       async () => (account ? await core.signInWays() : undefined),
       [core, account],
     ),
+    { org: "", screen: "profile", id: "ways" },
   );
   const sessions = useRead(
     useCallback(
       async () => (account ? await core.sessions() : undefined),
       [core, account],
     ),
+    { org: "", screen: "profile", id: "sessions" },
   );
   // What was changed on garam.sh is read on coming back from there.
   const { refresh: readWays } = ways;

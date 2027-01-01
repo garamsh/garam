@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { forgetHeld, HeldFor } from "@garam/design/hooks/use-held";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { Session, SignInWays } from "../core/account";
@@ -270,4 +271,39 @@ test("an account remote use is offered to is told, before signing out here that 
     ).toBe(offered);
     cleanup();
   }
+});
+
+test("draws the ways and sessions read before while it reads them again", async () => {
+  let read = {
+    signInWays: ways({ password: true }),
+    sessions: async () => [session("here", { current: true })],
+  };
+  const core = {
+    ...stubAccount,
+    signInWays: () => read.signInWays(),
+    sessions: () => read.sessions(),
+  } as Core;
+  const screenOf = (
+    <HeldFor account="sam">
+      <Profile
+        core={core}
+        signedIn
+        person={sam}
+        signIn={() => {}}
+        signOut={() => {}}
+        openAccount={async () => {}}
+      />
+    </HeldFor>
+  );
+  const first = render(screenOf);
+  await waitFor(() => expect(screen.getAllByRole("region")).toHaveLength(3));
+  first.unmount();
+  read = {
+    signInWays: () => new Promise(() => {}),
+    sessions: () => new Promise(() => {}),
+  };
+
+  render(screenOf);
+  expect(screen.getAllByRole("region")).toHaveLength(3);
+  forgetHeld();
 });

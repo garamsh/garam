@@ -53,6 +53,14 @@ export function PrepareUpdate(): $CancellablePromise<$models.PreparedUpdate> {
 }
 
 /**
+ * Running is the version of this app, empty for a development build. It
+ * asks nothing of anyone.
+ */
+export function Running(): $CancellablePromise<string> {
+    return $Call.ByID(3173024975);
+}
+
+/**
  * TryAgain has the next start of the app run that version once more. It
  * is what a person's press calls.
  */

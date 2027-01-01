@@ -52,10 +52,18 @@ export function Advanced({
   // A Mac whose bots are to be in a separate space, or are.
   const hasLinux = useHasLinux();
   // garam.sh's releases are Linux packages: elsewhere there is nothing to
-  // check or to say but the version that runs.
+  // check.
   const packaged = usePlatform().os === "linux";
-  const { checks, setChecks, checked, checkNow, prepared, app, daemon } =
-    useUpdates();
+  const {
+    version,
+    checks,
+    setChecks,
+    checked,
+    checkNow,
+    prepared,
+    app,
+    daemon,
+  } = useUpdates();
   const [starts, setStarts] = useState(0);
   const found = checked?.state === "found" ? checked.update : undefined;
   const fromPackage =
@@ -63,16 +71,11 @@ export function Advanced({
   const status =
     checked?.state === "checking"
       ? t("advanced.checking")
-      : found && !found.current
-        ? t("advanced.devBuild")
-        : found?.current && !found.available
-          ? t("advanced.newest", { version: found.current })
-          : found?.available
-            ? t("advanced.available", {
-                latest: found.latest,
-                current: found.current,
-              })
-            : undefined;
+      : found?.current && !found.available
+        ? t("advanced.newest")
+        : found?.available
+          ? t("advanced.available", { latest: found.latest })
+          : undefined;
   return (
     <div className="flex flex-col gap-8">
       <SettingsSection title={t("advanced.updates")}>
@@ -89,12 +92,12 @@ export function Advanced({
               again="update.daemonAgain"
             />
           )}
-          {!packaged && found && (
+          {version !== undefined && (
             <SettingsRow
-              id="updates"
+              id={packaged ? undefined : "updates"}
               title={
-                found.current
-                  ? t("advanced.daemonVersion", { version: found.current })
+                version
+                  ? t("advanced.daemonVersion", { version })
                   : t("advanced.devBuild")
               }
             />

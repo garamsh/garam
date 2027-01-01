@@ -58,6 +58,7 @@ export type Prepared =
 
 type UpdateCore = Pick<
   HubCore,
+  | "runningVersion"
   | "checkUpdate"
   | "prepareUpdate"
   | "wentBackFrom"
@@ -180,6 +181,9 @@ function usePreparedUpdate(
 // What the app knows of updates, read by the bar and by Settings › This
 // PC › Advanced from the one check the app makes.
 type Updates = {
+  // This app's version, empty for a development build and undefined
+  // until it is read.
+  version: string | undefined;
   checks: boolean;
   setChecks: (on: boolean) => void;
   checked: Checked | undefined;
@@ -193,6 +197,23 @@ type Updates = {
 
 const UpdatesContext = createContext<Updates | undefined>(undefined);
 
+// The version that runs, which the app says of itself: garam.sh is not
+// asked, so it is read whether or not the app looks for updates.
+function useRunningVersion(core: Pick<HubCore, "runningVersion">) {
+  const [version, setVersion] = useState<string>();
+  useEffect(() => {
+    let current = true;
+    core.runningVersion().then(
+      (running) => current && setVersion(running),
+      (error) => console.error("the version was not read", error),
+    );
+    return () => {
+      current = false;
+    };
+  }, [core]);
+  return version;
+}
+
 // Updates makes the app's one check, and runs it again on request.
 export function UpdatesProvider({
   core,
@@ -202,6 +223,7 @@ export function UpdatesProvider({
   children: ReactNode;
 }) {
   const { change } = useVersionChange();
+  const version = useRunningVersion(core);
   const [checks, set] = useChecksForUpdates();
   const [again, setAgain] = useState(0);
   const checked = useUpdateCheck(core, checks, again);
@@ -219,6 +241,7 @@ export function UpdatesProvider({
     { follow: core.onDaemonChanged },
   );
   const value: Updates = {
+    version,
     checks,
     setChecks: (on) => set(() => on),
     checked,

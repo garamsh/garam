@@ -66,7 +66,7 @@ function ending(card: Card) {
 
 // Where a call is named: the connector's name and the tool's.
 export const callTitle = (card: Card) =>
-  `${written(factOf(card, "name") ?? "")}: ${factOf(card, "tool") ?? ""}`;
+  `${service(card)}: ${written(factOf(card, "tool") ?? "")}`;
 
 /**
  * One call of a connector that waits for a press (ADR-0483): where it
@@ -81,6 +81,11 @@ export function CallPart({ card, port, busy, press }: PartProps) {
   const reason = factOf(card, "reason");
   const failed = factOf(card, "failed") !== undefined;
   const words = standing(card);
+  // What the service or the failure said, where the card quotes it.
+  const quoted =
+    state === "not_sent" || (state === "not_known" && failed)
+      ? reason
+      : undefined;
   const offers = (pick: string) =>
     card.choices.some((one) => one.const === pick);
   const button = (
@@ -106,7 +111,7 @@ export function CallPart({ card, port, busy, press }: PartProps) {
     );
   return (
     <div className={callBox}>
-      <Asked card={card} port={port} id={id} />
+      <Asked card={card} port={port} id={id} quoted={quoted} />
       <div className="flex flex-wrap gap-2">
         {button(CALL_PICKS.allow, "card.call.allow", "default")}
         {button(CALL_PICKS.deny, "card.call.deny", "outline")}
@@ -123,13 +128,14 @@ export function CallPart({ card, port, busy, press }: PartProps) {
           {port.say(words, { service: name })}
         </p>
       )}
-      {reason && state === "not_sent" && (
-        <Quoted label={port.say("card.call.reason")} text={reason} />
-      )}
-      {reason && state === "not_known" && failed && (
+      {quoted && (
         <Quoted
-          label={port.say("card.call.answer", { service: name })}
-          text={reason}
+          label={
+            state === "not_sent"
+              ? port.say("card.call.reason")
+              : port.say("card.call.answer", { service: name })
+          }
+          text={quoted}
         />
       )}
       {state === "waiting" && (
@@ -201,7 +207,18 @@ export function CallEnded({ card, port }: { card: Card; port: CardPort }) {
 }
 
 // The title and table of a call, the same while it waits and after.
-function Asked({ card, port, id }: { card: Card; port: CardPort; id: string }) {
+function Asked({
+  card,
+  port,
+  id,
+  quoted = "",
+}: {
+  card: Card;
+  port: CardPort;
+  id: string;
+  // Words drawn under the table, which the line above it covers too.
+  quoted?: string;
+}) {
   const rows = card.facts.flatMap(({ name, value }) => {
     const text = name.startsWith(ARGUMENT);
     if (!text && !name.startsWith(OTHER)) return [];
@@ -215,7 +232,10 @@ function Asked({ card, port, id }: { card: Card; port: CardPort; id: string }) {
       : port.say(value ? "card.call.spaces" : "card.call.empty");
   const server = factOf(card, "server") ?? "";
   const invisible =
-    hides(factOf(card, "name") ?? "", false) ||
+    [factOf(card, "name"), factOf(card, "tool"), server].some((one) =>
+      hides(one ?? "", false),
+    ) ||
+    hides(quoted) ||
     rows.some((row) => hides(row.key, false) || hides(row.value));
   return (
     <>
@@ -230,6 +250,9 @@ function Asked({ card, port, id }: { card: Card; port: CardPort; id: string }) {
           <bdi>{written(server)}</bdi>
         </p>
       </div>
+      {invisible && (
+        <p className="text-xs font-semibold">{port.say("card.send.hidden")}</p>
+      )}
       {rows.length > 0 && (
         <dl className={cn(cardBox, "w-full divide-y bg-transparent text-sm")}>
           {rows.map((row) => (
@@ -259,9 +282,6 @@ function Asked({ card, port, id }: { card: Card; port: CardPort; id: string }) {
             </div>
           ))}
         </dl>
-      )}
-      {invisible && (
-        <p className="text-xs font-semibold">{port.say("card.send.hidden")}</p>
       )}
       <ContentFrom
         sources={card.contentFrom}

@@ -475,6 +475,7 @@ export const hubCore = {
   createGroup: async (group: NewGroup) =>
     await ParticipantService.CreateGroup(group),
   // Asks garam.sh whether a release newer than this app exists.
+  runningVersion: async () => await UpdateService.Running(),
   checkUpdate: async () => await UpdateService.CheckUpdate(),
   // Downloads and checks that release, for as long as it takes.
   prepareUpdate: async () => await UpdateService.PrepareUpdate(),

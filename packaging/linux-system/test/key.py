@@ -4,6 +4,7 @@ It says what the Linux answered, and tries until that Linux listens. It tries ag
 which must reach nobody.
 """
 
+import os
 import socket
 import sys
 import time
@@ -20,7 +21,7 @@ def ask(cid, words):
 
 
 def until(cid, words):
-    for _ in range(600):
+    for _ in range(int(os.environ.get("GARAM_KEY_TRIES", "600"))):
         try:
             return ask(cid, words)
         except OSError:

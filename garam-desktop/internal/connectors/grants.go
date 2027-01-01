@@ -15,5 +15,8 @@ type Grants interface {
 	RevokeAll(ctx context.Context, action permission.Action, resource string) error
 	SetAsks(ctx context.Context, g permission.Grant, asks bool) error
 	Asking(ctx context.Context, action permission.Action, resource string) ([]string, error)
+	Check(
+		ctx context.Context, principal string, action permission.Action, resource string, about permission.About,
+	) (permission.Answer, error)
 	Principals(ctx context.Context, action permission.Action, resource string) ([]string, error)
 }

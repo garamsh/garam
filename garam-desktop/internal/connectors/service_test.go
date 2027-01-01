@@ -155,7 +155,7 @@ type hub struct {
 	authorizer  *authorizer
 }
 
-func open(t *testing.T, path string, k *keyring) hub {
+func open(t *testing.T, path string, k *keyring, options ...permission.Option) hub {
 	t.Helper()
 	db, err := store.Open(t.Context(), path)
 	require.NoError(t, err)
@@ -163,7 +163,7 @@ func open(t *testing.T, path string, k *keyring) hub {
 	participants := participant.NewService(participantsqlite.New(db), bots{})
 	require.NoError(t, participants.EnsureOwner(t.Context(), "Ada"))
 	permissions := permission.NewService(
-		permissionsqlite.New(db), participants, messagesqlite.New(db), time.Now)
+		permissionsqlite.New(db), participants, messagesqlite.New(db), time.Now, options...)
 	messages := message.NewService(messagesqlite.New(db), participants, permissions, daemon{}, time.Now)
 	c := &client{refused: map[connectors.Token]bool{}}
 	a := newAuthorizer()
@@ -353,6 +353,36 @@ func TestGive_AllowsTheToolCallUntilTakenBack(t *testing.T) {
 	require.NoError(t, h.connectors.TakeBack(t.Context(), added.ID, "ann"))
 	assert.Equal(t, permission.AnswerNeedsGrant, check())
 	require.ErrorIs(t, h.connectors.Give(t.Context(), "nothing", "ann"), connectors.ErrNotFound)
+}
+
+// working is every bot working for an organization once it is set.
+type working struct{ for_ *bool }
+
+func (w working) Standing(context.Context, string) (permission.Standing, string, error) {
+	if *w.for_ {
+		return permission.StandingActive, "org:acme", nil
+	}
+	return permission.StandingNone, "", nil
+}
+
+func TestList_NamesTheBotsAnOrganizationBlocks(t *testing.T) {
+	registered := false
+	_, path := seeded(t)
+	h := open(t, path, &keyring{tokens: map[string]string{}},
+		permission.WithRegistrations(working{for_: &registered}))
+	added, err := h.connectors.Add(t.Context(), connectors.NewConnector{Name: "Files", ServerURL: "https://example.com"})
+	require.NoError(t, err)
+	require.NoError(t, h.connectors.Give(t.Context(), added.ID, "ann"))
+	blocked := func() []string {
+		listed, err := h.connectors.List(t.Context())
+		require.NoError(t, err)
+		return listed[0].Blocked
+	}
+	assert.Empty(t, blocked())
+
+	registered = true
+
+	assert.Equal(t, []string{"ann"}, blocked())
 }
 
 func TestSetAsks_ANewGrantDoesNotAskAndTakingItBackDropsTheValue(t *testing.T) {

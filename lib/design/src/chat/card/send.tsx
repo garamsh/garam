@@ -1,8 +1,9 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import { cn } from "../../lib/class-names";
-import { hides, marked, written } from "../../lib/hidden-marks";
+import { hides, written } from "../../lib/hidden-marks";
 import { Button } from "../../ui/button";
+import { Marked } from "./marked";
 import { factOf, type PartProps } from "./port";
 import { cardBox, cardButton } from "./row";
 
@@ -200,23 +201,6 @@ export function SendPart({ card, port, busy, press }: PartProps) {
         </p>
       )}
     </div>
-  );
-}
-
-/** A text with a mark drawn where each hidden character stands. */
-function Marked({ text, lines = true }: { text: string; lines?: boolean }) {
-  return marked(text, lines).map((piece, at) =>
-    piece.mark ? (
-      <span
-        key={at}
-        data-hidden-mark
-        className="mx-px rounded-sm border px-0.5 font-mono text-[0.8em] font-normal text-muted-foreground"
-      >
-        {piece.text}
-      </span>
-    ) : (
-      piece.text
-    ),
   );
 }
 

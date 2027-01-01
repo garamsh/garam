@@ -3,8 +3,9 @@
 #
 #   publish.sh <signed> <builds>
 #
-# <signed> holds list.json (sign.sh), <builds> the linux-<arch>/ folders the list was made of. The files
-# go to garam/linux-system/<snapshot>-<release>/ and are never overwritten: one that is there with the
+# <signed> holds list.json (sign.sh), <builds> the linux-<arch>/ folders the list was made of and
+# sources/ (sources.sh). The systems' files go to garam/linux-system/<snapshot>-<release>/, the sources
+# to garam/linux-system/sources/<name>/<version>/ (ADR-0493), and none is overwritten: one that is there with the
 # listed bytes, as a run that was cut off leaves it, is not sent again. list.json goes last, to
 # garam/linux-system/, and is the only one replaced in place (ADR-0487). Nothing is sent where the list
 # is not signed, a file is not the one it names, other bytes are published at a file's path, or the list
@@ -48,16 +49,27 @@ case $status in
 *) die "reading the published list answered $status" ;;
 esac
 
-# Each file is the one the list names: sha256 and <snapshot>-<release>/<arch>/<system>/<name> a line,
-# whose build is in linux-<arch>/<system>/<name>.
+# local_file <path>: where <builds> has the file of a path: sources/<name>/<version>/<file> as it is,
+# and <snapshot>-<release>/<arch>/<system>/<name> in linux-<arch>/<system>/<name>.
+local_file() {
+	case $1 in
+	sources/*) echo "$1" ;;
+	*) echo "linux-${1#*/}" ;;
+	esac
+}
+# address <path>: a `+` of a source's name or version, which a server may read as a space, is written out.
+address() {
+	echo "$base/$1" | sed 's/+/%2B/g'
+}
+# Each file is the one the list names: sha256 and its path a line.
 while read -r sha256 path; do
-	echo "$sha256  linux-${path#*/}"
+	echo "$sha256  $(local_file "$path")"
 done <"$work/files" >"$work/sums"
 (cd "$builds" && sha256sum --check --quiet --strict "$work/sums") || die 'a file is not the one the list names'
 # What the storage lacks. A file that is there is compared by its bytes.
 : >"$work/missing"
 while read -r sha256 path; do
-	read_public "$work/there" "$base/$path?t=$now"
+	read_public "$work/there" "$(address "$path")?t=$now"
 	case $status in
 	404) echo "$path" >>"$work/missing" ;;
 	200)
@@ -74,9 +86,9 @@ aws configure set default.s3.max_concurrent_requests 4
 export AWS_MAX_ATTEMPTS=10
 put() {
 	aws --endpoint-url "$RELEASES_ENDPOINT" s3 cp "$1" "s3://$RELEASES_BUCKET/garam/linux-system/$2" --cache-control "$3" </dev/null
-	test -z "${PUBLISH_PURGE_LIST:-}" || echo "$base/$2" >>"$PUBLISH_PURGE_LIST"
+	test -z "${PUBLISH_PURGE_LIST:-}" || address "$2" >>"$PUBLISH_PURGE_LIST"
 }
 while read -r path; do
-	put "$builds/linux-${path#*/}" "$path" 'public, max-age=31536000, immutable'
+	put "$builds/$(local_file "$path")" "$path" 'public, max-age=31536000, immutable'
 done <"$work/missing"
 put "$signed/list.json" list.json 'public, max-age=60'

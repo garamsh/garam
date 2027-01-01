@@ -4,7 +4,10 @@ package holder
 
 import (
 	"bufio"
+	"bytes"
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -49,10 +52,13 @@ type linux struct {
 	deaf atomic.Int32
 	// frozen has the Linux read nothing of the bridge any more.
 	frozen atomic.Bool
+	// answer is what it says to the key, and "" is that it opened the disk.
+	answer string
 
 	mu     sync.Mutex
 	joined *bridge.Bridge
 	asked  []string
+	keys   []string
 	told   chan string
 	done   chan struct{}
 	over   sync.Once
@@ -84,7 +90,12 @@ func (l *linux) Connect(ctx context.Context, port uint32) (net.Conn, error) {
 	}
 	pc, end := net.Pipe()
 	there := &freezes{Conn: end, frozen: &l.frozen}
+	if port == 478 {
+		go l.takeKey(there)
+		return pc, ctx.Err()
+	}
 	assert.Equal(l.t, uint32(bridge.Port), port)
+	assert.Len(l.t, l.keys, 1, "the disk is open before the bridge")
 	go func() {
 		b, err := bridge.Join(context.Background(), there, bridge.Linux, map[string]bridge.Target{
 			bridge.Daemon: func(_ context.Context, c net.Conn) error {
@@ -132,6 +143,21 @@ func (l *linux) Connect(ctx context.Context, port uint32) (net.Conn, error) {
 		l.mu.Unlock()
 	}()
 	return pc, ctx.Err()
+}
+
+// takeKey answers as the initial RAM disk does, or as answer says.
+func (l *linux) takeKey(c net.Conn) {
+	defer func() { _ = c.Close() }()
+	said := make([]byte, len("garam-logins 1\n")+64)
+	if _, err := io.ReadFull(c, said); err != nil {
+		return
+	}
+	key, ok := strings.CutPrefix(string(said), "garam-logins 1\n")
+	assert.True(l.t, ok, "%q", said)
+	l.mu.Lock()
+	l.keys = append(l.keys, key)
+	l.mu.Unlock()
+	_, _ = io.WriteString(c, cmp.Or(l.answer, "opened\n"))
 }
 
 func (l *linux) TurnOff() error {
@@ -192,9 +218,9 @@ func holds(t *testing.T) *Holder {
 	dir, err := os.MkdirTemp("", "h")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	work := filepath.Join(t.TempDir(), "work.img")
+	key, work := NewKey(), filepath.Join(t.TempDir(), "work.img")
 	require.NoError(t, os.WriteFile(work, nil, 0o600))
-	return &Holder{Folder: bridge.Folder(dir), Work: work, Log: slog.New(slog.DiscardHandler), Told: bridge.Told{
+	return &Holder{Folder: bridge.Folder(dir), Work: work, Key: &key, Log: slog.New(slog.DiscardHandler), Told: bridge.Told{
 		Addresses: func(context.Context) ([]netip.Prefix, error) {
 			return []netip.Prefix{netip.MustParsePrefix("192.0.2.4/24")}, nil
 		},
@@ -501,6 +527,82 @@ func TestRun_StartsNoLinuxWhereItIsNotToldOfThePCsSleep(t *testing.T) {
 	require.ErrorIs(t, <-over, no)
 	assert.Empty(t, m.seen())
 	assert.True(t, h.Folder.Off())
+}
+
+func TestRun_GivesTheKeyOnceAndGoesOnWithNoDiskThatIsNotOpen(t *testing.T) {
+	h, m := holds(t), newLinux(t)
+	m.refuses.Store(2)
+	end, over := run(t, h, m)
+	answers(t, h)
+	end()
+	require.NoError(t, <-over)
+	assert.Equal(t, []string{string(h.Key.Bytes())}, m.keys)
+
+	for answer, want := range map[string]string{
+		"unreadable\n": ErrLogins.Error(),
+		"failed\n":     "the key may fit it",
+		"something\n":  "answers",
+	} {
+		h, m := holds(t), newLinux(t)
+		m.answer = answer
+		_, over := run(t, h, m)
+		err := <-over
+		require.ErrorContains(t, err, want)
+		assert.Equal(t, answer == "unreadable\n", errors.Is(err, ErrLogins))
+		assert.NotContains(t, err.Error(), string(h.Key.Bytes()[:8]))
+		assert.Equal(t, []string{"start", "stop"}, m.seen())
+		assert.Len(t, m.keys, 1)
+		assert.True(t, h.Folder.Off())
+	}
+}
+
+func TestRun_GivesNoKeyToALinuxThatIsOver(t *testing.T) {
+	h, m := holds(t), newLinux(t)
+	m.refuses.Store(math.MaxInt32)
+	_, over := run(t, h, m)
+	require.Eventually(t, func() bool { return len(m.seen()) == 1 }, soon, time.Millisecond)
+	m.ends()
+	require.ErrorIs(t, <-over, ErrStopped)
+	assert.True(t, h.Folder.Off())
+
+	h, m = holds(t), newLinux(t)
+	m.refuses.Store(math.MaxInt32)
+	end, over := run(t, h, m)
+	require.Eventually(t, func() bool { return len(m.seen()) == 1 }, soon, time.Millisecond)
+	end()
+	require.ErrorIs(t, <-over, context.Canceled)
+	assert.Equal(t, []string{"start", "stop"}, m.seen())
+}
+
+func TestKey_IsPrintedByNothing(t *testing.T) {
+	k := NewKey()
+	assert.NotEqual(t, k.Bytes(), NewKey().Bytes())
+	again, err := KeyOf(k.Bytes())
+	require.NoError(t, err)
+	assert.Equal(t, k.Bytes(), again.Bytes())
+	_, err = KeyOf(k.Bytes()[:63])
+	require.Error(t, err)
+	for _, how := range []string{"%v", "%+v", "%#v", "%s", "%x", "%q", "%d"} {
+		assert.Equal(t, "a key", fmt.Sprintf(how, k), how)
+		assert.Regexp(t, `\{(K:)?a key\}$`, fmt.Sprintf(how, struct{ K Key }{k}), how)
+	}
+	// A field that is not exported, by every way that a byte of the key could
+	// be written.
+	in := struct{ k Key }{k}
+	var log bytes.Buffer
+	slog.New(slog.NewTextHandler(&log, nil)).Info("in", "value", in, "at", &in, "key", k)
+	slog.New(slog.NewJSONHandler(&log, nil)).Info("in", "value", in, "at", &in, "key", k)
+	said := log.String()
+	for _, how := range []string{"%v", "%+v", "%#v", "%s", "%x", "%q", "%d"} {
+		said += fmt.Sprintf(how+how, in, &in)
+	}
+	for _, how := range []string{"%d", "%#v", "%x", "%X", "%s", "%q"} {
+		some := strings.Trim(fmt.Sprintf(how, k.Bytes()[:8]), "[]{}\"")
+		assert.NotContains(t, said, strings.TrimPrefix(some, "byte{"), how)
+	}
+	inJSON, err := json.Marshal(map[string]any{"key": k, "in": &k})
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"key":"a key","in":"a key"}`, string(inJSON))
 }
 
 func TestRun_LeavesTheLinuxOffWhereItDoesNotStart(t *testing.T) {

@@ -28,6 +28,12 @@ export interface Connector {
      * certain read: "always ask" (ADR-0483).
      */
     "asking"?: string[] | null;
+
+    /**
+     * Blocked are the bots of Bots whose calls of it are refused though
+     * they were given it: an organization's doing.
+     */
+    "blocked"?: string[] | null;
 }
 
 /**

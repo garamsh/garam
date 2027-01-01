@@ -1,11 +1,14 @@
 package ask
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -14,6 +17,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/permission"
 	"github.com/garamsh/garam/lib/card"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // The limits of a call that waits (ADR-0483 decisions 6, 11 and 17).
@@ -23,6 +27,11 @@ const (
 	// maxAnswer bounds what of a service's answer is told to the bot and
 	// kept.
 	maxAnswer = 256 << 10
+	// maxDepth bounds how far arguments nest, and maxShown what they
+	// come to as a card writes them out: indenting a deep value grows
+	// with the square of its depth.
+	maxDepth = 32
+	maxShown = 256 << 10
 	// callWaits is how long an ask waits, and callKept how long its
 	// arguments and answer are kept after it ended.
 	callWaits = 7 * 24 * time.Hour
@@ -39,6 +48,15 @@ const (
 	// FactReason is what a call that was not sent, or is not known, was
 	// answered with.
 	FactReason = "reason"
+	// FactFailed is set on a call that is not known because the service
+	// said that it failed, so FactReason is the service's words.
+	FactFailed = "failed"
+	// FactArgument before a name is one argument of the call that is a
+	// text, as it is, and FactJSON one that is anything else, as JSON.
+	FactArgument = "argument:"
+	FactJSON     = "json:"
+	// FactDoubt is there where an earlier try may have done the call.
+	FactDoubt = "doubt"
 )
 
 // toolName is the form of a tool's name a card shows: one that could
@@ -76,7 +94,11 @@ type call struct {
 	// before the last one is of another revision.
 	Tries  int    `json:"tries,omitempty"`
 	Reason string `json:"reason,omitempty"`
+	Failed bool   `json:"failed,omitempty"`
 	Answer string `json:"answer,omitempty"`
+	// Doubt says an earlier try may have done it, whatever the last one
+	// came to.
+	Doubt bool `json:"doubt,omitempty"`
 }
 
 // CallDraft is the call a bot makes of a connector.
@@ -93,6 +115,29 @@ func (s *Service) AskCall(ctx context.Context, bot, task string, d CallDraft) er
 	}
 	if !toolName.MatchString(d.Tool) {
 		return ErrCallTool
+	}
+	// What is kept is what is shown and what is sent: a name given twice
+	// is left once, so that the service reads no other than was shown.
+	arguments, err := oneOfEach(d.Arguments)
+	if err != nil {
+		return err
+	}
+	d.Arguments = arguments
+	if depth(d.Arguments) > maxDepth {
+		return ErrCallLarge
+	}
+	shown, err := (&call{Arguments: d.Arguments}).facts("")
+	if err != nil {
+		return err
+	}
+	size := 0
+	for _, f := range shown {
+		if strings.HasPrefix(f.Name, FactArgument) || strings.HasPrefix(f.Name, FactJSON) {
+			size += len(f.Value)
+		}
+	}
+	if size > maxShown {
+		return ErrCallLarge
 	}
 	at, ok, err := s.world.Server(ctx, d.Connector)
 	if err != nil || !ok {
@@ -186,6 +231,11 @@ func callFacts(s *Service, ctx context.Context, w World, r Row, e effect) ([]car
 			return nil, errGone
 		}
 	}
+	return c.facts(name)
+}
+
+// facts is what garam says of the call, at the connector called name.
+func (c *call) facts(name string) ([]card.Fact, error) {
 	facts := []card.Fact{
 		{Name: card.FactName, Value: name},
 		{Name: FactServer, Value: c.Server},
@@ -196,7 +246,77 @@ func callFacts(s *Service, ctx context.Context, w World, r Row, e effect) ([]car
 	if c.Reason != "" {
 		facts = append(facts, card.Fact{Name: FactReason, Value: c.Reason})
 	}
+	if c.Failed {
+		facts = append(facts, card.Fact{Name: FactFailed, Value: "true"})
+	}
+	if c.Doubt {
+		facts = append(facts, card.Fact{Name: FactDoubt, Value: "true"})
+	}
+	if len(c.Arguments) == 0 {
+		return facts, nil
+	}
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal(c.Arguments, &object); err != nil {
+		return nil, errorx.Wrap(err, "read the arguments")
+	}
+	for _, key := range slices.Sorted(maps.Keys(object)) {
+		fact := card.Fact{Name: FactArgument + key}
+		if json.Unmarshal(object[key], &fact.Value) != nil || string(object[key]) == "null" {
+			// Keeping the call escaped what reads as markup.
+			plain, err := oneOfEach(object[key])
+			if err != nil {
+				return nil, err
+			}
+			var indented bytes.Buffer
+			if err := json.Indent(&indented, plain, "", "  "); err != nil {
+				return nil, errorx.Wrap(err, "write an argument out")
+			}
+			fact = card.Fact{Name: FactJSON + key, Value: indented.String()}
+		}
+		facts = append(facts, fact)
+	}
 	return facts, nil
+}
+
+// depth is how far the arguments, which are JSON, nest.
+func depth(arguments json.RawMessage) int {
+	deepest, open, quoted := 0, 0, false
+	for i := 0; i < len(arguments); i++ {
+		switch b := arguments[i]; {
+		case quoted && b == '\\':
+			i++
+		case b == '"':
+			quoted = !quoted
+		case quoted:
+		case b == '{' || b == '[':
+			open++
+			deepest = max(deepest, open)
+		case b == '}' || b == ']':
+			open--
+		}
+	}
+	return deepest
+}
+
+// oneOfEach is arguments written again with each name once, its numbers
+// as they were written.
+func oneOfEach(arguments json.RawMessage) (json.RawMessage, error) {
+	if len(arguments) == 0 {
+		return arguments, nil
+	}
+	decoder := json.NewDecoder(bytes.NewReader(arguments))
+	decoder.UseNumber()
+	var value any
+	if err := decoder.Decode(&value); err != nil {
+		return nil, errorx.Wrap(err, "read the arguments")
+	}
+	var out bytes.Buffer
+	encoder := json.NewEncoder(&out)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(value); err != nil {
+		return nil, errorx.Wrap(err, "write the arguments")
+	}
+	return bytes.TrimSuffix(out.Bytes(), []byte("\n")), nil
 }
 
 func (c *call) at() Place { return Place{Server: c.Server, Connected: c.Connected} }
@@ -253,7 +373,7 @@ func (s *Service) answerCall(
 			return err
 		}
 		if a.Action != card.Accept || a.Pick == card.RejectOnce || a.Pick == card.EndCall {
-			if e.Call.State == callNotKnown {
+			if e.Call.State == callNotKnown || e.Call.Doubt {
 				e.Call.State = callEnded
 			} else {
 				e.Call.State = callDenied
@@ -270,7 +390,13 @@ func (s *Service) answerCall(
 		if _, err := s.messages.Following(turn, said, r.ID, ""); err != nil {
 			return err
 		}
-		e.Call.State, e.Call.Reason = callHanding, ""
+		// A call kept by an earlier form may give a name twice: what goes
+		// is what was shown.
+		if e.Call.Arguments, err = oneOfEach(e.Call.Arguments); err != nil {
+			return err
+		}
+		e.Call.Doubt = e.Call.Doubt || e.Call.State == callNotKnown
+		e.Call.State, e.Call.Reason, e.Call.Failed = callHanding, "", false
 		e.Call.Tries++
 		s.handing[id] = true
 		if out, err = s.changeCall(ctx, r, e); err != nil {
@@ -313,7 +439,7 @@ func (s *Service) answerCall(
 		case ended.NotSent:
 			e.Call.State = callNotSent
 		default:
-			e.Call.State = callNotKnown
+			e.Call.State, e.Call.Failed = callNotKnown, ended.Failed
 		}
 		e.Call.Reason = cut(ended.Text, maxAnswer)
 		out, err = s.changeCall(ctx, r, e)
@@ -350,15 +476,8 @@ func (s *Service) changeCall(ctx context.Context, r Row, e effect) (Card, error)
 			name = f.Value
 		}
 	}
-	r.Facts = []card.Fact{
-		{Name: card.FactName, Value: name},
-		{Name: FactServer, Value: e.Call.Server},
-		{Name: FactTool, Value: e.Call.Tool},
-		{Name: FactArguments, Value: string(e.Call.Arguments)},
-		{Name: FactState, Value: e.Call.State},
-	}
-	if e.Call.Reason != "" {
-		r.Facts = append(r.Facts, card.Fact{Name: FactReason, Value: e.Call.Reason})
+	if r.Facts, err = e.Call.facts(name); err != nil {
+		return r.Card, err
 	}
 	r.Choices = callChoices(e)
 	r.Revision = card.Revision(r.Card.Card, r.Effect)
@@ -408,7 +527,7 @@ func callNote(e effect, unanswered bool, limit int) string {
 	}
 	of := " your call of " + c.Tool + " at the connector " + c.Connector
 	switch {
-	case unanswered && c.State == callNotKnown:
+	case unanswered && (c.State == callNotKnown || c.Doubt):
 		return "It is not known whether" + of + " was done, and it ended with no answer of theirs. " +
 			"Look before you try again."
 	case unanswered:

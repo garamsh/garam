@@ -219,6 +219,7 @@ export function IsolationOff({
         )}
         <Part title={t("unisolate.changes")}>
           <p>{t("unisolate.offDetail")}</p>
+          <p>{t("unisolate.asYou")}</p>
           <p>{t("unisolate.onlyHere")}</p>
         </Part>
         {preview?.record && (

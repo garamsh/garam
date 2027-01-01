@@ -252,8 +252,14 @@ reach the site, and then a package `main.go` calls
   in order. One runs at a time, by `linux.lock` in that folder and by the
   machine's own lock of the disk of the work, and the Linux is off once
   both are free. macOS caches the disks, since uncached reads can give a
-  Linux wrong bytes while memory is short. `internal/thispc` reads the addresses and the memory. No
-  program starts either yet.
+  Linux wrong bytes while memory is short. It makes the disks of the work
+  and of the logins, and gives the Linux the key of the second once in a
+  start.
+  `internal/update` brings the Linux's system by the signed list
+  (ADR-0487), keeps the one before, and starts it from copies of the
+  kernel and the initial RAM disk that it made as it checked them.
+  `internal/thispc` reads the addresses and the memory. No program starts
+  any of it yet.
 - **`garam-launch/`**: `garam-launch/cmd/garam-launch/main.go`.
 - **`garam-mobile/`**: `garam-mobile/lib/main.dart`.
 - **`bot/`**: each binary under `bot/cmd/`, and the operator's under

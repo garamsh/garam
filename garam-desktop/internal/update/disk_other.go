@@ -1,12 +1,12 @@
-//go:build !linux
+//go:build !linux && !darwin
 
 package update
 
 import "github.com/garamsh/garam/lib/errorx"
 
-// A release has an update for linux alone
-// (tooling/update-manifest.mjs), so nothing is brought anywhere else.
-var errSystem = errorx.New(errorx.KindUnimplemented, "garam updates itself on Linux alone")
+// Nothing is brought to a folder on Windows: the Store updates the app
+// there, and garam's Linux is a distribution of WSL.
+var errSystem = errorx.New(errorx.KindUnimplemented, "garam brings nothing to a folder on this system")
 
 func free(string) (uint64, error) { return 0, errSystem }
 

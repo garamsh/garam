@@ -14,7 +14,7 @@ import (
 
 // aTask is work given on one task.
 var aTask = message.GivenWork{
-	Thing: "https://garam.example/acme/tasks/1", On: message.GivenTask, Changes: 2, Comments: 1, Conversation: "c1",
+	Thing: "grn:acme/iam/task/t1", On: message.GivenTask, Changes: 2, Comments: 1, Conversation: "c1",
 }
 
 // startGiven begins work for mira as the turn id.
@@ -40,7 +40,7 @@ func TestStartGiven_BeginsATurnThatCountsWhatCameAndIsInNoChat(t *testing.T) {
 
 	given := h.gaveTurn(t, "g1")
 	assert.Contains(t, given.Content, "From garam, not the owner")
-	assert.Contains(t, given.Content, "2 changes and 1 comment on the task https://garam.example/acme/tasks/1")
+	assert.Contains(t, given.Content, "2 changes and 1 comment on the task grn:acme/iam/task/t1")
 	assert.True(t, r.begun["g1"].Given)
 	assert.False(t, r.begun["g1"].ByPerson)
 	assert.Empty(t, h.said(t), "the owner's chat holds none of it")
@@ -51,6 +51,9 @@ func TestStartGiven_BeginsATurnThatCountsWhatCameAndIsInNoChat(t *testing.T) {
 	woken, err := h.Woken(t.Context(), "mira", "g1")
 	require.NoError(t, err)
 	assert.False(t, woken)
+	turn, err := h.Turn(t.Context(), "g1")
+	require.NoError(t, err)
+	assert.False(t, turn.Wake, "a letter it answers starts no chain of wakes")
 }
 
 func TestGivenWork_IsFalseOfTheOwnersTurn(t *testing.T) {

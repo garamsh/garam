@@ -1,6 +1,8 @@
 # ADR 0302: The Work tab lists the items of a bot's workers and subagents, as the daemon reports them
 
-> Status: accepted
+> Status: accepted; amended by
+> [ADR-0505](./0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md)
+> (a worker a bot starts is no item)
 > Date: 2026-12-14
 
 Drafted for #2832. It amends ADR-0265 decision 4.

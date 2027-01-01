@@ -13,6 +13,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"unsafe"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -30,6 +31,49 @@ func errnoOf(err error) string {
 	default:
 		return err.Error()
 	}
+}
+
+// filterCalls installs a filter that allows everything with each set of seccomp's flags, and says how each ended.
+func filterCalls() int {
+	runtime.LockOSThread()
+	if err := unix.Prctl(unix.PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0); err != nil {
+		fmt.Println("no_new_privs", errnoOf(err))
+		return exitFailed
+	}
+	allow := []unix.SockFilter{{Code: unix.BPF_RET | unix.BPF_K, K: unix.SECCOMP_RET_ALLOW}}
+	program := unix.SockFprog{Len: 1, Filter: &allow[0]}
+	for _, call := range []struct {
+		name  string
+		flags uintptr
+	}{
+		{"wait", unix.SECCOMP_FILTER_FLAG_NEW_LISTENER | unix.SECCOMP_FILTER_FLAG_WAIT_KILLABLE_RECV},
+		{"plain", 0},
+		{"tsync", unix.SECCOMP_FILTER_FLAG_TSYNC},
+	} {
+		_, _, errno := unix.Syscall(unix.SYS_SECCOMP, unix.SECCOMP_SET_MODE_FILTER, call.flags,
+			uintptr(unsafe.Pointer(&program))) //nolint:gosec // the kernel reads the filter from it
+		var err error
+		if errno != 0 {
+			err = errno
+		}
+		fmt.Println(call.name, errnoOf(err))
+	}
+
+	return 0
+}
+
+// TestSandbox_RefusesAWaitThatCannotBeFrozen holds that a sandbox's command installs a filter of its own, and
+// none whose notifications the kernel could not freeze a process in.
+func TestSandbox_RefusesAWaitThatCannotBeFrozen(t *testing.T) {
+	requireSandbox(t)
+	s, err := NewSandbox(SandboxConfig{HelperArgs: []string{"sandbox-guest"}})
+	require.NoError(t, err)
+	var out bytes.Buffer
+	code, err := s.bubblewrap.once(context.WithoutCancel(t.Context()),
+		s.sandbox([]string{guestHelperPath, "filter-calls"}), streams{out: &out, err: &out})
+	require.NoError(t, err)
+	require.Zero(t, code, out.String())
+	assert.Equal(t, "wait EINVAL\nplain works\ntsync works\n", out.String())
 }
 
 // ioUringCalls makes each io_uring call and says how it ended.

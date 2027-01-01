@@ -25,5 +25,5 @@ func Quiet(r Remote, limit time.Duration) Remote {
 
 // BotAPI is the platform as the bot, a GRN, with a token of its own.
 func BotAPI(ctx context.Context, c *Client, bot string, scope ...string) (*platformsdk.ClientWithResponses, error) {
-	return c.session.BotAPI(ctx, bot, scope)
+	return c.session.BotAPI(ctx, bot, "", scope)
 }

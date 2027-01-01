@@ -89,6 +89,15 @@ type Ender interface {
 	EndLeft() error
 }
 
+// Bounded is an Ender whose next run does not wait without end for what is left: after LeftWithin
+// the run fails, without the harness having heard of its task, while EndLeft is called on.
+type Bounded interface {
+	Ender
+	LeftWithin() time.Duration
+	// LeftReason is the reason such a run fails with. It is called while EndLeft may be running.
+	LeftReason() string
+}
+
 // endAgain is how long the Server waits before it asks an Ender again.
 const endAgain = time.Second
 
@@ -400,9 +409,19 @@ func (a *Server) stopTask(w http.ResponseWriter, id, task string) {
 // it started is left.
 func (a *Server) run(ctx context.Context, s *session, task v1alpha1.TaskRequest, previous, returned, gone chan struct{}) {
 	defer close(gone)
+	var late <-chan time.Time
+	bounded, ok := s.harness.(Bounded)
+	if ok {
+		late = time.After(bounded.LeftWithin())
+	}
 	select {
 	case <-previous:
 	case <-ctx.Done():
+	case <-late:
+		a.done(s, task.ID, v1alpha1.Event{Outcome: v1alpha1.OutcomeFailed, Reason: bounded.LeftReason()})
+		close(returned)
+		<-previous
+		return
 	}
 	// A stop or a delete before the harness started leaves nothing to run.
 	if ctx.Err() != nil {
@@ -464,13 +483,19 @@ func (a *Server) runTask(ctx context.Context, s *session, task v1alpha1.TaskRequ
 		cause = ""
 	}
 
+	a.done(s, task.ID, v1alpha1.Event{Outcome: outcome, Reason: reason, Cause: cause})
+}
+
+// done ends the running task with end, unless it was stopped or its session deleted.
+func (a *Server) done(s *session, task string, end v1alpha1.Event) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if s.running != task.ID || a.session != s {
+	if s.running != task || a.session != s {
 		return
 	}
 	s.running = ""
-	a.add(s, v1alpha1.Event{Task: task.ID, Type: v1alpha1.EventTaskDone, Outcome: outcome, Reason: reason, Cause: cause})
+	end.Task, end.Type = task, v1alpha1.EventTaskDone
+	a.add(s, end)
 }
 
 func (a *Server) events(w http.ResponseWriter, r *http.Request, id string) {

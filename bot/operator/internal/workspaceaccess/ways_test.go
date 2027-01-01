@@ -140,4 +140,8 @@ func TestWays_AreOpenedForTheRunTheBodyNames(t *testing.T) {
 	}
 	entries.wayErr = workspaceaccess.ErrOtherRun
 	assert.Equal(t, access.CodeInvalid, open(access.WayRequest{Run: "run-2"}).code, "a way stays of its run")
+	entries.wayErr = workspaceaccess.ErrRunOver
+	over := open(access.WayRequest{Run: "run-2"})
+	assert.Equal(t, http.StatusConflict, over.status)
+	assert.Equal(t, access.CodeRunOver, over.code)
 }

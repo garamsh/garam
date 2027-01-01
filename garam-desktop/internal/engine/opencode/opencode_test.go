@@ -5,6 +5,7 @@ package opencode_test
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -17,6 +18,14 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/engine/opencode"
 )
+
+// onPath asks the opencode install put on PATH.
+func onPath() opencode.Models {
+	return opencode.Models{Program: func() string {
+		file, _ := exec.LookPath("opencode")
+		return file
+	}}
+}
 
 // install puts a program named opencode on PATH that runs script, and
 // answers the file it writes its questions and environment to.
@@ -39,7 +48,7 @@ func TestList_AsksEachReleaseOfOpencodeAsItTakesIt(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			install(t, script)
 
-			ids, err := opencode.Models{}.List(t.Context())
+			ids, err := onPath().List(t.Context())
 
 			require.NoError(t, err)
 			assert.Equal(t, []string{"opencode/big-pickle", "opencode/one-free"}, ids)
@@ -50,7 +59,7 @@ func TestList_AsksEachReleaseOfOpencodeAsItTakesIt(t *testing.T) {
 func TestList_NamesTheModelsOfOpencodesMakersAlone(t *testing.T) {
 	install(t, `echo anthropic/claude-opus-5-6; echo opencode/one-free; echo opencode/one-free; echo "opencode/ --flag"; echo "x opencode/y"`)
 
-	ids, err := opencode.Models{}.List(t.Context())
+	ids, err := onPath().List(t.Context())
 
 	require.NoError(t, err)
 	assert.Equal(t, []string{"opencode/one-free"}, ids)
@@ -63,7 +72,7 @@ func TestList_GivesOpencodeNoKeyAndNothingOfThePersons(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "person-key")
 	seen := install(t, "echo opencode/one-free")
 
-	_, err := opencode.Models{}.List(t.Context())
+	_, err := onPath().List(t.Context())
 
 	require.NoError(t, err)
 	raw, err := os.ReadFile(seen)
@@ -78,7 +87,7 @@ func TestList_GivesOpencodeNoKeyAndNothingOfThePersons(t *testing.T) {
 func TestList_IsAnErrorWhereOpencodeNamesNone(t *testing.T) {
 	install(t, "exit 1")
 
-	ids, err := opencode.Models{}.List(t.Context())
+	ids, err := onPath().List(t.Context())
 
 	assert.Error(t, err)
 	assert.Empty(t, ids)
@@ -88,7 +97,7 @@ func TestList_EndsWhatOpencodeLeftRunning(t *testing.T) {
 	left := filepath.Join(t.TempDir(), "left")
 	install(t, "sleep 300 & echo $! > '"+left+"'; echo opencode/one-free")
 
-	ids, err := opencode.Models{}.List(t.Context())
+	ids, err := onPath().List(t.Context())
 
 	require.NoError(t, err)
 	assert.Equal(t, []string{"opencode/one-free"}, ids)
@@ -103,8 +112,22 @@ func TestList_EndsWhatOpencodeLeftRunning(t *testing.T) {
 func TestList_ReadsNoEndlessAnswer(t *testing.T) {
 	install(t, "echo opencode/one-free; yes")
 
-	ids, err := opencode.Models{}.List(t.Context())
+	ids, err := onPath().List(t.Context())
 
 	assert.Error(t, err)
 	assert.Empty(t, ids)
+}
+
+// The app's PATH need not hold the folder of the opencode a bot runs.
+func TestList_AsksTheProgramItIsNamedAndNoneWhereThereIsNone(t *testing.T) {
+	seen := install(t, "echo opencode/one-free")
+	file := filepath.Join(filepath.Dir(seen), "opencode")
+	t.Setenv("PATH", "/usr/bin:/bin")
+
+	ids, err := opencode.Models{Program: func() string { return file }}.List(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"opencode/one-free"}, ids)
+	_, err = opencode.Models{Program: func() string { return "" }}.List(t.Context())
+	assert.Error(t, err)
 }

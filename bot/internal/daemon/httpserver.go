@@ -453,6 +453,11 @@ func (h *handler) putMessage(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, fmt.Errorf("%w: %v", ErrInvalidRequest, err))
 		return
 	}
+	// The confirmation of the screen is the place owner's, as SCREEN-10 is (MSG-19).
+	if given.ScreenConfirmed && !v1alpha1.Admitted(r.Context(), h.owners) {
+		h.fail(w, r, ErrScreenForbidden)
+		return
+	}
 	message, err := h.svc.GiveMessage(r.PathValue("name"), r.PathValue("id"), given)
 	if err != nil {
 		h.fail(w, r, err)

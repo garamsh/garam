@@ -65,3 +65,12 @@ func TestLimitsOf_WhatABotStatesBringsItNoLowerThanTheLeast(t *testing.T) {
 
 	assert.Equal(t, gib/2, small.Bot.Memory, "a PC whose limit of all Bots is less than the least")
 }
+
+// A person waits for the Bot that a worker works for, and not for the worker.
+func TestBoundOf_GivesAWorkerLessOfTheCPUsThanABot(t *testing.T) {
+	limits := PCLimits(32<<30, 12)
+
+	assert.Equal(t, limits.Bot, boundOf(limits, v1alpha1.Spec{}), "the usual weight, 100")
+	worker := boundOf(limits, v1alpha1.Spec{Labels: map[string]string{LabelWorker: "true"}})
+	assert.Equal(t, Bound{Memory: limits.Bot.Memory, CPUs: limits.Bot.CPUs, Weight: 50}, worker)
+}

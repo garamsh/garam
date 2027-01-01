@@ -244,6 +244,30 @@ func (signedOutComments) Notices(context.Context, string, bool) ([]bottool.Notic
 
 func (signedOutComments) ReadNotices(context.Context, string, []string) error { return errSignedOut }
 
+// shownOf answers what the owner is shown of their registered bots'
+// organizations, else a refusal that asks to sign in.
+func shownOf(platform registeredbot.Platform, acting account.Acting) bottool.OwnersView {
+	if p, ok := platform.(interface {
+		OwnersView(account.Acting) bottool.OwnersView
+	}); ok {
+		return p.OwnersView(acting)
+	}
+	return signedOutView{}
+}
+
+// signedOutView is the bottool.OwnersView of a PC with no account.
+type signedOutView struct{}
+
+func (signedOutView) Title(context.Context, string, string) (string, error) { return "", errSignedOut }
+
+func (signedOutView) Comments(context.Context, string, string, document.CommentQuery) (document.CommentList, error) {
+	return document.CommentList{}, errSignedOut
+}
+
+func (signedOutView) Names(context.Context, string, []string) (map[string]string, error) {
+	return nil, errSignedOut
+}
+
 // skillsOf answers the skills the registered bots are given, else a
 // refusal that asks to sign in.
 func skillsOf(platform registeredbot.Platform, acting account.Acting) bottool.Skills {
@@ -265,6 +289,18 @@ func (signedOutSkills) List(context.Context, string) ([]hubtool.Skill, error) {
 
 func (signedOutSkills) Read(context.Context, string, string) (hubtool.SkillText, error) {
 	return hubtool.SkillText{}, errSignedOut
+}
+
+// connectionsOf answers the connections of their organizations that
+// garam calls for the registered bots, nil on a PC with no account,
+// whose bots have none.
+func connectionsOf(platform registeredbot.Platform, acting account.Acting) bottool.OrganizationConnections {
+	if p, ok := platform.(interface {
+		Connections(account.Acting) bottool.OrganizationConnections
+	}); ok {
+		return p.Connections(acting)
+	}
+	return nil
 }
 
 // contactsOf answers whom the registered bots can write to in their

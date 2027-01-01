@@ -17,8 +17,7 @@ export {
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
 
 // What the page asks of the core about the bots this PC runs for the
-// organizations (ADR-0251, ADR-0258). Only a name and a SOUL cross to an
-// organization; the core tells it where the bot would run.
+// organizations (ADR-0258, ADR-0394).
 export const registeredBotCore = {
   // This PC's registrations in every state, with the state the
   // organization last answered.
@@ -44,14 +43,6 @@ export const registeredBotCore = {
   // Has the seat's bot run on this PC instead of where it runs.
   bringSeatBot: async (org: string, seat: string, choice: SeatChoice) =>
     await RegisteredBotService.BringSeatBot(org, seat, choice),
-  // Offers a bot to the organization by its name and SOUL; an
-  // administrator accepts or refuses it.
-  offerBot: async (
-    org: string,
-    name: string,
-    soul: string,
-    workspaceKind = "",
-  ) => await RegisteredBotService.Request(org, { name, soul, workspaceKind }),
   // Reads where each registration stands, which makes the bot of one
   // that was accepted and disconnects the bot of one that ended.
   refreshRegistrations: async () => {

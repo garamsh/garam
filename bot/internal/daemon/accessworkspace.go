@@ -207,6 +207,9 @@ func (s *accessServer) specOf(c caller, t target, image string, caps workspace.C
 		if c.bot.Confined {
 			spec.Labels[hostworkspace.LabelConfined] = "true"
 		}
+		if c.bot.Worker {
+			spec.Labels[hostworkspace.LabelWorker] = "true"
+		}
 		if unisolated {
 			spec.Labels[hostworkspace.LabelUnisolated] = "true"
 		}

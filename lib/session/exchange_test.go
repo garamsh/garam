@@ -30,7 +30,7 @@ func TestExchangeForBot_SignsTheAssertionWithTheSessionKeyAndBindsTheTokenToTheP
 	s, issuer := vaultSession(t, session.NewMemoryVault())
 	jwk := proofKey(t)
 
-	got, err := s.ExchangeForBot(t.Context(), "grn:acme/iam/bot/ann", jwk, "codehub", []string{"read", "write"})
+	got, err := s.ExchangeForBot(t.Context(), "grn:acme/iam/bot/ann", "", jwk, "codehub", []string{"read", "write"})
 
 	require.NoError(t, err)
 	assert.Equal(t, "DPoP", got.TokenType)
@@ -58,7 +58,7 @@ func TestExchangeForBot_RefusesAProofKeyThatIsNotAPublicP256Key(t *testing.T) {
 	require.NoError(t, err)
 
 	for name, jwk := range map[string]json.RawMessage{"P-384": p384, "private": withPrivate, "not a key": json.RawMessage(`{}`)} {
-		_, err := s.ExchangeForBot(t.Context(), "grn:acme/iam/bot/ann", jwk, "codehub", []string{"read"})
+		_, err := s.ExchangeForBot(t.Context(), "grn:acme/iam/bot/ann", "", jwk, "codehub", []string{"read"})
 		require.Error(t, err, name)
 	}
 	assert.Empty(t, issuer.Exchanges, "nothing is sent for a key garam would refuse")
@@ -67,7 +67,7 @@ func TestExchangeForBot_RefusesAProofKeyThatIsNotAPublicP256Key(t *testing.T) {
 func TestExchangeForBot_ReportsTheEndpointsRefusalWithItsStatusAndCode(t *testing.T) {
 	s, issuer := vaultSession(t, session.NewMemoryVault())
 	jwk := proofKey(t)
-	_, err := s.ExchangeForBot(t.Context(), "grn:acme/iam/bot/ann", jwk, "codehub", nil)
+	_, err := s.ExchangeForBot(t.Context(), "grn:acme/iam/bot/ann", "", jwk, "codehub", nil)
 
 	var refused *session.ExchangeRefusal
 	require.ErrorAs(t, err, &refused, "the issuer takes no exchange without a scope")
@@ -85,7 +85,7 @@ func TestExchangeForBot_SendsTheKeyAsItParsedAndNotTheBytesTheCallerHeld(t *test
 	loose, err := json.MarshalIndent(members, "  ", "\t")
 	require.NoError(t, err)
 
-	_, err = s.ExchangeForBot(t.Context(), "grn:acme/iam/bot/ann", loose, "codehub", []string{"read"})
+	_, err = s.ExchangeForBot(t.Context(), "grn:acme/iam/bot/ann", "", loose, "codehub", []string{"read"})
 
 	require.NoError(t, err)
 	require.Len(t, issuer.Exchanges, 1)
@@ -95,4 +95,17 @@ func TestExchangeForBot_SendsTheKeyAsItParsedAndNotTheBytesTheCallerHeld(t *test
 	assert.NotContains(t, string(issuer.Exchanges[0].JWK), "\n", "no whitespace of the caller's")
 	assert.Equal(t, "EC", sent["kty"])
 	assert.Equal(t, "P-256", sent["crv"])
+}
+
+func TestExchangeForBot_ClaimsTheRunTheTokenActsIn(t *testing.T) {
+	s, issuer := vaultSession(t, session.NewMemoryVault())
+
+	_, err := s.ExchangeForBot(t.Context(), "grn:acme/iam/bot/ann", "run-1", proofKey(t), "codehub", []string{"read"})
+	require.NoError(t, err)
+	_, err = s.ExchangeForBot(t.Context(), "grn:acme/iam/bot/ann", "", proofKey(t), "codehub", []string{"read"})
+	require.NoError(t, err)
+
+	require.Len(t, issuer.Exchanges, 2)
+	assert.Equal(t, "run-1", issuer.Exchanges[0].Run)
+	assert.Empty(t, issuer.Exchanges[1].Run)
 }

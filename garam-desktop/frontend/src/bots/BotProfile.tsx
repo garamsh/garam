@@ -32,6 +32,7 @@ import { SuggestionSetting, suggests } from "./SuggestionSetting";
 import { HubAvatar } from "../components/HubAvatar";
 import { ClusterState } from "./ClusterState";
 import { useFormat, useT } from "../i18n";
+import { HELP, HelpLink } from "../lib/help";
 import { usePlatform } from "../lib/platform";
 import { message } from "../lib/message";
 import { useNames } from "../lib/names";
@@ -44,6 +45,7 @@ import { RestartDialog } from "./RestartDialog";
 import { StarButton } from "../components/StarButton";
 import { dayClock } from "../lib/dayClock";
 import { botStateWord, clock, stateOf } from "./state";
+import { BotBlocked } from "./BotBlocked";
 import type { Undoable } from "../components/Toast";
 
 // What holds the tab of a bot's own page that shows.
@@ -316,6 +318,9 @@ export function BotProfile({
     <span className="flex items-center gap-1.5">
       <Dot kind={state.kind} />
       {botStateWord(state.kind, t)}
+      {(state.kind === "unresponsive" || state.kind === "failed") && (
+        <HelpLink place={HELP.botStuck} />
+      )}
     </span>
   );
   const startButton = admin && startable(bot) && !asked && (
@@ -342,6 +347,7 @@ export function BotProfile({
   );
   const notices = (
     <>
+      <BotBlocked state={state} harness={bot.harness} />
       {bot.garam && (
         <ClusterState core={core} org={bot.garam.org} id={bot.garam.id} />
       )}

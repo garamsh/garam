@@ -1,0 +1,40 @@
+# The egress gateway of garam's Linux: sluice from the image of garam's programs, run by the account's
+# manager, as the app runs it on a Linux PC in garam-egress@.service (ADR-0477, ADR-0501). Its table is
+# the app's, given over the bridge. Its folder is the one a Linux PC has: the daemon shows no workspace
+# any of it, the control socket and the app's token broker among them.
+# The sockets are therefore there and not in /run/garam-bridge: the daemon refuses a socket folder or
+# a read-only path that shows this folder, and knows nothing of another.
+[Unit]
+Description=garam's egress gateway
+# Without the disk of garam's programs there is none to run.
+ConditionPathExists=/usr/lib/garam/programs/sluice
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+StateDirectory=garam/egress garam/egress/keys
+StateDirectoryMode=0700
+# The PC's addresses are not this Linux's: until they are told, nothing new is reached (ADR-0477).
+ExecStart=/usr/lib/garam/programs/sluice --control /run/garam-egress/sock/control --state %S/garam/egress --keys %S/garam/egress/keys --create-key --token-broker unix:///run/garam-egress/sock/token-broker --fake-ip-range 198.18.0.0/15 --host-addresses-file /run/garam-pc/pc-addresses
+# The manager starts it again however often it ends, with an empty table. The bridge has it end once no
+# app is there (ADR-0444).
+Restart=always
+RestartSec=2
+KillMode=mixed
+TimeoutStopSec=10
+OOMPolicy=continue
+UMask=0077
+
+# As on a Linux PC. AF_VSOCK is none of these, so it opens no vsock (ADR-0477).
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~io_uring_setup:EPERM io_uring_enter:EPERM io_uring_register:EPERM
+
+[Install]
+WantedBy=default.target

@@ -46,8 +46,12 @@ export function wokeWords(
         : tasks;
   const names = (woke.names ?? []).join(", ");
   if (woke.stopped) {
-    return t("transcript.woke.stopped", { what, names });
+    return names
+      ? t("transcript.woke.stopped", { what, names })
+      : t("transcript.woke.stopped.unnamed", { what });
   }
-  const seen = t("transcript.woke", { what, names });
+  const seen = names
+    ? t("transcript.woke", { what, names })
+    : t("transcript.woke.unnamed", { what });
   return woke.waits ? t("transcript.woke.andWait", { seen }) : seen;
 }

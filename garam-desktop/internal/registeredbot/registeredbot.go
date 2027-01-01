@@ -26,18 +26,6 @@ const (
 	StateEnded     State = "ended"
 )
 
-// Offer is all that crosses to an organization: the bot's name and SOUL,
-// and where and how it runs.
-type Offer struct {
-	Name string `json:"name"`
-	SOUL string `json:"soul"`
-	// Isolation is isolated or on_this_pc, as the PC's workspace reads.
-	Isolation string `json:"isolation"`
-	// WorkspaceKind is the kind of workspace the owner chose for the bot
-	// a registration makes. Empty follows the PC's default.
-	WorkspaceKind string `json:"workspaceKind"`
-}
-
 // Registration is one of this PC's registered bots.
 type Registration struct {
 	ID           string `json:"id"`
@@ -153,8 +141,13 @@ var (
 	// ErrUntold is a server that takes no word of a bot's AI yet.
 	ErrUntold = errorx.NewWithCode(errorx.KindFailedPrecondition, "registeredbot.untold",
 		"the organization's server does not take which AI a bot runs on yet", nil)
-	// ErrSOUL is an offer with no SOUL or no name.
-	ErrSOUL = errorx.NewWithCode(errorx.KindInvalidArgument, "registeredbot.soul", "offer a name and a SOUL", nil)
+	// ErrInstructions is an application for a new seat that says nothing
+	// its bot is to do.
+	ErrInstructions = errorx.NewWithCode(errorx.KindInvalidArgument, "registeredbot.instructions",
+		"add instructions for this bot first", nil)
+	// ErrName is an application for a new seat with no name for it.
+	ErrName = errorx.NewWithCode(errorx.KindInvalidArgument, "registeredbot.name",
+		"give the bot a name first", nil)
 )
 
 // Acting is what an active registered bot acts as at the platform: the

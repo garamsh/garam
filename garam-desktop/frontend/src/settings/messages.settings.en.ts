@@ -478,6 +478,10 @@ export const settingsEn = {
   "engine.missingHere": "{engine} isn’t installed on this PC.",
   "engine.elsewhere":
     "{engine} isn’t where garam’s bots can use it on this PC.",
+  "engine.opencodeElsewhere":
+    "{engine} isn’t where garam’s bots can use it on this PC. Install it with its official installer, which puts it in ~/.opencode/bin, or in a system folder such as /usr/bin.",
+  "engine.opencodeReinstall":
+    "garam’s bots can’t use the ~/.opencode/bin/opencode on this PC. It must be the program itself, not a link or a script, and only you may be able to change it or its folders. Delete it, then install it again with the official installer.",
   "engine.unusable": "bots can’t use it",
   "engine.notSignedIn": "not signed in",
   "engine.preparing": "not ready yet",
@@ -497,7 +501,7 @@ export const settingsEn = {
   "engine.signInSettings":
     "Sign in to {engine} first, under AI accounts in Settings.",
   "engine.runsOnKey":
-    "{engine} runs on a model key, not on your login. Afterwards, choose the bot’s model and give it that model’s key. The free models of opencode need no key.",
+    "{engine} runs on a model key, not on your login. Afterwards, give the bot a model key and choose its model. The free models of opencode need no key.",
   "engine.signInWith": "Sign in first with",
   "engine.onThisPc": " on this PC.",
   "workspace.hostSandbox": "OS sandbox",

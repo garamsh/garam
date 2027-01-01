@@ -101,6 +101,9 @@ export const seatsKo: Record<keyof typeof seatsEn, string> = {
   "seat.teams.ok": "확인",
   "seat.withdraw": "신청 거두기",
   "seat.withdraw.title": "{name} 자리 신청을 거둘까요",
+  "error.registeredbot.instructions":
+    "먼저 이 봇의 지시문을 적어 주세요. 봇 설정의 지시문에 있습니다.",
+  "error.registeredbot.name": "먼저 봇의 이름을 적어 주세요.",
   "error.registeredbot.seat_changed": "그사이 바뀌었습니다. 다시 열어 주세요",
   "error.registeredbot.seat_engine": "자리의 봇은 Claude나 Codex에서 돕니다",
   "error.registeredbot.developer_mode":

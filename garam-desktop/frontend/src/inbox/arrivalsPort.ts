@@ -52,6 +52,14 @@ export type HeldWord = `inbox.row.${string}`;
 // How often the lists are read again.
 const EVERY = 5_000;
 
+// What is said of a thing done with an organization's data. garam may
+// name more of them than this build knows.
+const COMPANY: readonly string[] = [
+  "export_asked",
+  "export_downloaded",
+  "export_failed",
+];
+
 const TASK = /^(?:task:|grn:[^/]+\/iam\/task\/)([^#]+)/;
 // A page of this PC's own is linked with no organization.
 const COMMENT = /(?:^page\/|\/iam\/document\/)([^#]+)#comment=(.+)$/;
@@ -70,6 +78,7 @@ function whatOf(row: inbox.Row): RowWhat {
     return event as RowWhat;
   }
   if (type === "mail") return "mail";
+  if (type === "company") return "company";
   if (type === "announcement") return "announcement";
   if (type === "request") return "permission";
   return "question";
@@ -111,7 +120,10 @@ export function arrivalsPort(
   calls: ArrivalsCalls,
   word: (key: string) => string,
 ): InboxPort {
-  const titleOf = ({ title, of: { source, event } }: inbox.Row) => {
+  const titleOf = ({ title, of }: inbox.Row) => {
+    const { type, source, event, company = "" } = of;
+    if (type === "company")
+      return word(`inbox.row.${COMPANY.includes(company) ? company : type}`);
     if (event === "offer") return `${word("inbox.row.seat_offer")}: ${title}`;
     return title || (source ? word(`inbox.row.${source}`) : "");
   };

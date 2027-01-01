@@ -11,7 +11,13 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { Chat } from "./Chat";
 import type { HubCore, Participant } from "../core/hub";
-import { ListingState, LoginState, SignInKind, type Core } from "../core/place";
+import {
+  ListingState,
+  LoginState,
+  Advice,
+  SignInKind,
+  type Core,
+} from "../core/place";
 import { StarsContext } from "../components/stars";
 import { stubCore } from "../testing/stubCore";
 import { Kind } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
@@ -391,6 +397,7 @@ const signedOut: Partial<Core> = {
       keylessKnown: false,
       missing: [],
       elsewhere: false,
+      advice: Advice.AdviceNone,
     },
   ],
 };

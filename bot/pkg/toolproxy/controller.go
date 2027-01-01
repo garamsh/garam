@@ -6,11 +6,13 @@ import (
 	"crypto/elliptic"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
@@ -31,7 +33,8 @@ var ErrBusy = errors.New("too many of the bot's requests wait")
 const UnknownToolCode = jsonrpc.CodeInvalidParams
 
 // Sink holds the controller-mode tools a place's client serves: at a PC, the daemon, which hands each call
-// to its owner's client over interface 12 (ADR 0061). Neither method decides a permission.
+// to its owner's client over interface 12 (ADR 0061). Neither method decides a permission. Of a request by a
+// way CallRun tells each the run.
 type Sink interface {
 	// ControllerTools is the list of MCP tools bot's controller-mode entry tool offers, empty where the client
 	// gave none. It answers ErrUnknown where the place holds no bot of bot's name and uid, or the bot
@@ -49,6 +52,12 @@ type Instructed interface {
 	// ControllerInstructions answers the instructions of bot's controller-mode entry tool, empty for none.
 	// It answers ErrUnknown as ControllerTools does.
 	ControllerInstructions(ctx context.Context, bot Bot, tool string) (string, error)
+}
+
+// Explaining is a Sink whose list may lack for a while a tool that it listed before, which a harness still calls.
+type Explaining interface {
+	// ExplainUnlisted answers a call of name, which bot's list lacks now, and false where the tool is unknown.
+	ExplainUnlisted(ctx context.Context, bot Bot, tool, name string) (daemon.ToolAnswer, bool)
 }
 
 // Awaiting is a Sink that may learn of a bot's task later than the bot's first request.
@@ -96,6 +105,8 @@ type Controller struct {
 	ways   ways
 	// started is when the Controller was made, which Warming counts from.
 	started time.Time
+	// unserved holds each Bot's uid and tool already logged as one the MCP library does not take.
+	unserved sync.Map
 }
 
 // NewController returns the Controller under cfg.
@@ -185,6 +196,9 @@ func (g *Controller) EndWay(uid, way string) { g.ways.end(uid, way) }
 // EndWays ends every way of the bot of uid, as EndWay.
 func (g *Controller) EndWays(uid string) { g.ways.endAll(uid) }
 
+// EndRun ends each way of the bot of uid that is open for run, as EndWay, and answers whether one was.
+func (g *Controller) EndRun(uid, run string) bool { return g.ways.endRun(uid, run, g.cfg.Now()) }
+
 // RunOf is the run the bot of uid is at, by its open ways: none's name where they name none, and false
 // where they are of several, or some of one and some of none.
 func (g *Controller) RunOf(uid string) (run string, ok bool) { return g.ways.runOf(uid, g.cfg.Now()) }
@@ -192,17 +206,25 @@ func (g *Controller) RunOf(uid string) (run string, ok bool) { return g.ways.run
 // wayKey is the context key of the callWay of a call.
 type wayKey struct{}
 
-// callWay is how a call came: whether by a way, and the run that way is of.
+// callWay is how a call came: whether by a way, the run that way is of, and when.
 type callWay struct {
-	run  string
-	open bool
+	run   string
+	open  bool
+	began time.Time
 }
 
-// CallRun is the run the way of a Sink's call is of, as IssueOf was told it, empty for a call of none, and
-// whether the call came by a way at all.
+// CallRun is the run the way of a request a Sink is asked for is of, as IssueOf was told it, empty for one of
+// none, and whether the request came by a way at all.
 func CallRun(ctx context.Context) (run string, way bool) {
 	by, _ := ctx.Value(wayKey{}).(callWay)
 	return by.run, by.open
+}
+
+// CallBegan is when the request a Sink is asked for came, which a place's proxy waits for a bounded time from, and
+// the zero time of no request.
+func CallBegan(ctx context.Context) time.Time {
+	by, _ := ctx.Value(wayKey{}).(callWay)
+	return by.began
 }
 
 // Surface serves the tool surface at interface 8's tool paths.
@@ -270,6 +292,8 @@ func (g *Controller) serve(w http.ResponseWriter, r *http.Request, name string) 
 		writeError(w, http.StatusForbidden, toolproxy.CodeForbidden, "the token is for another tool")
 		return
 	}
+	by := callWay{run: run, open: way != "", began: time.Now()}
+	r = r.WithContext(context.WithValue(r.Context(), wayKey{}, by))
 	list, err := g.cfg.Sink.ControllerTools(r.Context(), bot, name)
 	switch {
 	case errors.Is(err, ErrUnknown):
@@ -301,7 +325,7 @@ func (g *Controller) serve(w http.ResponseWriter, r *http.Request, name string) 
 		}
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, toolproxy.MaxRequestBody)
-	server := g.server(bot, name, way, run, list, g.instructions(r.Context(), bot, name))
+	server := g.server(bot, name, way, by, list, g.instructions(r.Context(), bot, name))
 	mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}).ServeHTTP(w, r)
 }
@@ -330,11 +354,16 @@ func (g *Controller) instructions(ctx context.Context, bot Bot, tool string) str
 // errWayEnded answers a call whose way ended before it was made, as while its body was still coming.
 var errWayEnded = errors.New("the token's way has ended")
 
-// server is the MCP server of one request: list's tools, each call handed to the sink as bot's, of run,
+// server is the MCP server of one request: list's tools, each call handed to the sink as bot's, as by came,
 // while way, where the token is of one, is open.
-func (g *Controller) server(bot Bot, tool, way, run string, list []daemon.Tool, instructions string) *mcp.Server {
+func (g *Controller) server(bot Bot, tool, way string, by callWay, list []daemon.Tool, instructions string) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "garam-tools", Version: "1"},
 		&mcp.ServerOptions{Instructions: instructions})
+	if sink, ok := g.cfg.Sink.(Explaining); ok {
+		server.AddReceivingMiddleware(explaining(list, func(ctx context.Context, name string) (daemon.ToolAnswer, bool) {
+			return sink.ExplainUnlisted(context.WithValue(ctx, wayKey{}, by), bot, tool, name)
+		}))
+	}
 	for _, t := range list {
 		offered := &mcp.Tool{Name: t.Name, Title: t.Title, Description: t.Description, InputSchema: t.InputSchema}
 		if slices.Contains(g.cfg.AlwaysLoaded, t.Name) {
@@ -346,7 +375,7 @@ func (g *Controller) server(bot Bot, tool, way, run string, list []daemon.Tool, 
 				offered.Annotations = &annotations
 			}
 		}
-		server.AddTool(offered, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		err := addTool(server, offered, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			arguments := req.Params.Arguments
 			if len(arguments) == 0 {
 				arguments = json.RawMessage(`{}`)
@@ -356,7 +385,7 @@ func (g *Controller) server(bot Bot, tool, way, run string, list []daemon.Tool, 
 					return nil, errWayEnded
 				}
 			}
-			ctx = context.WithValue(ctx, wayKey{}, callWay{run: run, open: way != ""})
+			ctx = context.WithValue(ctx, wayKey{}, by)
 			answer, err := g.cfg.Sink.CallControllerTool(ctx, bot, tool, req.Params.Name, arguments)
 			switch {
 			case errors.Is(err, ErrUnknownTool):
@@ -366,8 +395,41 @@ func (g *Controller) server(bot Bot, tool, way, run string, list []daemon.Tool, 
 			}
 			return result(answer), nil
 		})
+		if err != nil {
+			if _, told := g.unserved.LoadOrStore(bot.UID+" "+t.Name, struct{}{}); !told {
+				g.cfg.Log.Warn("a controller-mode tool is not served", "bot", bot.Name, "tool", t.Name, "error", err)
+			}
+		}
 	}
 	return server
+}
+
+// explaining answers a call of a tool that list lacks with what explain says of it, and leaves one it says nothing
+// of to the library, which answers that it is unknown.
+func explaining(list []daemon.Tool, explain func(ctx context.Context, name string) (daemon.ToolAnswer, bool)) mcp.Middleware {
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			call, ok := req.(*mcp.CallToolRequest)
+			if ok && !slices.ContainsFunc(list, func(t daemon.Tool) bool { return t.Name == call.Params.Name }) {
+				if answer, known := explain(ctx, call.Params.Name); known {
+					return result(answer), nil
+				}
+			}
+			return next(ctx, method, req)
+		}
+	}
+}
+
+// addTool adds tool to server, or answers why the library takes it from nobody: it panics at a schema it does
+// not take, which another's server may have written, and the bot's other tools are not to go with that one.
+func addTool(server *mcp.Server, tool *mcp.Tool, handler mcp.ToolHandler) (err error) {
+	defer func() {
+		if v := recover(); v != nil {
+			err = fmt.Errorf("%v", v)
+		}
+	}()
+	server.AddTool(tool, handler)
+	return nil
 }
 
 // result is answer as MCP's CallToolResult, its content passed as given. A block MCP does not take

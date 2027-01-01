@@ -115,9 +115,13 @@ type Config struct {
 	// Delegation answers the services the Bot's declaration names. Every other connection is asked of garam
 	// by interface 4's connection token call.
 	Delegation Delegator
-	// Run is the run the Bot of uid is at, which a service's token is of, and false where it cannot be told,
-	// for which no token is asked. Nil, or an empty run, is a token of none.
+	// Run is the run the Bot of uid is at, which its tokens are of, and false where it cannot be told, for which
+	// no token is asked. Nil, or an empty run, is a token of none.
 	Run func(uid string) (run string, ok bool)
+	// Stands is whether run of the Bot of uid stands, asked before each token of a run, and Held is told until when
+	// a gateway may use one. Both are set with Run.
+	Stands func(ctx context.Context, uid, run string) bool
+	Held   func(ctx context.Context, uid, run string, until time.Time)
 	// OwnAudience answers whether a service of the cluster's own accepts audience, for which no service's
 	// token is asked (interface 1 SVC-2).
 	OwnAudience func(ctx context.Context, audience string) (bool, error)
@@ -200,6 +204,14 @@ func (b *Broker) IssueToken(ctx context.Context, req *tokenv1.IssueTokenRequest)
 	if service, ok := bot.Services[req.GetConnection()]; ok {
 		return b.delegate(ctx, log, ask, bot.UID, service, place{gateway: caller.Pod, workspace: req.GetWorkspace().GetId()})
 	}
+	var held time.Time
+	at := place{gateway: caller.Pod, workspace: req.GetWorkspace().GetId()}
+	answered := b.discards.asking(bot.UID, at)
+	defer func() { answered(held) }()
+	run, err := b.runOf(ctx, log, bot.UID)
+	if err != nil {
+		return nil, err
+	}
 	token, err := b.cfg.Garam.Issue(ctx, ask)
 	if err == nil {
 		err = connection.CheckConnectionToken(token, b.cfg.Now())
@@ -209,9 +221,15 @@ func (b *Broker) IssueToken(ctx context.Context, req *tokenv1.IssueTokenRequest)
 		log.Info("garam issued no token", "code", status.Code(refused).String(), "error", err)
 		return nil, refused
 	}
-	log.Info("a token is issued", "expiresAt", token.ExpiresAt, "tokenType", token.TokenType)
+	expires := token.ExpiresAt
+	if b.cfg.Run != nil {
+		// Of a run whose name is not known too: a gateway would use it for the next one, which garam is asked about.
+		expires = b.runTokenExpiry(ctx, bot.UID, run, expires, at)
+		held = expires
+	}
+	log.Info("a token is issued", "expiresAt", expires, "tokenType", token.TokenType)
 	return &tokenv1.IssueTokenResponse{
-		AccessToken: token.AccessToken, ExpiresAt: timestamppb.New(token.ExpiresAt), Hosts: token.Hosts,
+		AccessToken: token.AccessToken, ExpiresAt: timestamppb.New(expires), Hosts: token.Hosts,
 		Header:           &tokenv1.Header{Name: token.Header.Name, Scheme: token.Header.Scheme},
 		UserAgentComment: token.UserAgentComment, TokenType: token.TokenType,
 	}, nil
@@ -239,21 +257,48 @@ func (b *Broker) refuseService(ctx context.Context, log *slog.Logger, service Se
 
 const (
 	// runTokenReuse is the longest life answered of a token of a run, which a gateway keeps it for. A run that
-	// ends without its bot's process saying so, as one a person stops or whose process hangs, is told to no
-	// gateway, and garam issues nothing for it once the gateway asks again.
+	// ends without its bot's process saying so is asked about meanwhile (Config.Held).
 	runTokenReuse = time.Minute
 	// runTokenReuseUntold is the same for a gateway that cannot be told to drop it. The gateway knows no run, so
 	// it would send what it kept for the next one too, where garam takes it no more.
 	runTokenReuseUntold = 10 * time.Second
 )
 
-// runTokenLife is the life answered of a token of a run that lives life and is then held at.
-func (b *Broker) runTokenLife(life time.Duration, at place) time.Duration {
+// runTokenExpiry is until when a token of run of the Bot of uid that lives until expires is given, and then held at. Of
+// an unnamed run nothing is asked on.
+func (b *Broker) runTokenExpiry(ctx context.Context, uid, run string, expires time.Time, at place) time.Time {
+	reuse := runTokenReuseUntold
 	if b.discards.reaches(at) {
-		return min(life, runTokenReuse)
+		reuse = runTokenReuse
+	}
+	if soon := b.cfg.Now().Add(reuse); soon.Before(expires) {
+		expires = soon
+	}
+	if run != "" {
+		b.cfg.Held(ctx, uid, run, expires)
 	}
 
-	return min(life, runTokenReuseUntold)
+	return expires
+}
+
+// runOf is the run a token of the Bot of uid is of now, none's name where it is of none, and errNoRunNow where it
+// cannot be told or does not stand.
+func (b *Broker) runOf(ctx context.Context, log *slog.Logger, uid string) (string, error) {
+	if b.cfg.Run == nil {
+		return "", nil
+	}
+	refused := ""
+	run, ok := b.cfg.Run(uid)
+	switch {
+	case !ok:
+		refused = "the Bot's open ways do not tell one run the token could be of"
+	case run != "" && !b.cfg.Stands(ctx, uid, run):
+		refused = "the run does not stand"
+	default:
+		return run, nil
+	}
+	log.Info("a token request is refused", "code", codes.Unavailable.String(), "error", refused)
+	return "", errNoRunNow
 }
 
 // delegate answers a service's token by the delegation exchange: the principal is the bot's GRN, and the
@@ -270,13 +315,9 @@ func (b *Broker) delegate(ctx context.Context, log *slog.Logger, ask connection.
 	var held time.Time
 	answered := b.discards.asking(uid, at)
 	defer func() { answered(held) }()
-	run := ""
-	if b.cfg.Run != nil {
-		var ok bool
-		if run, ok = b.cfg.Run(uid); !ok {
-			log.Info("a token request is refused", "code", codes.Unavailable.String(), "error", "the Bot's open ways do not tell one run the token could be of")
-			return nil, errNoRunNow
-		}
+	run, err := b.runOf(ctx, log, uid)
+	if err != nil {
+		return nil, err
 	}
 	delegated, err := b.cfg.Delegation.Exchange(ctx, ask.Principal, run, ask.ProofKey, ask.ProofKey.Thumbprint(),
 		service.Audience, service.Scope)
@@ -285,12 +326,9 @@ func (b *Broker) delegate(ctx context.Context, log *slog.Logger, ask connection.
 		log.Info("garam issued no token", "code", status.Code(refused).String(), "error", err)
 		return nil, refused
 	}
-	life := delegated.ExpiresIn
+	expires := b.cfg.Now().Add(delegated.ExpiresIn)
 	if run != "" {
-		life = b.runTokenLife(life, at)
-	}
-	expires := b.cfg.Now().Add(life)
-	if run != "" {
+		expires = b.runTokenExpiry(ctx, uid, run, expires, at)
 		held = expires
 	}
 	log.Info("a token is issued", "expiresAt", expires, "tokenType", delegated.TokenType)

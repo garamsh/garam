@@ -55,8 +55,9 @@ func (s *Session) ErrandAPI(
 	}
 	// The session's generation is part of the name, so a token given
 	// before a sign-out is never presented after it.
-	id, held := k.tokens.holder(strconv.Itoa(s.bots.current())+"\x00"+bot+"\x00"+errand, scope)
-	token, err := s.botToken(ctx, bot, errand, k.key, scope, held)
+	as := actor{bot: bot, errand: errand}
+	id, held := k.tokens.holder(actor{bot: strconv.Itoa(s.bots.current()) + "\x00" + bot, errand: errand}, scope)
+	token, err := s.botToken(ctx, as, k.key, scope, held)
 	if err != nil {
 		return nil, err
 	}

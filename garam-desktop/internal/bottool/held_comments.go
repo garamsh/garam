@@ -130,7 +130,7 @@ func (h *HeldTasks) ApproveComment(ctx context.Context, id string, forGood bool)
 	if err := h.stand(ctx, id, TaskRunning); err != nil {
 		return err
 	}
-	if err := h.do(ctx, k); err != nil {
+	if err := h.approved(ctx, k); err != nil {
 		// A write can fail after the comment was made.
 		if made, _, madeErr := h.did(ctx, k); madeErr != nil || !made {
 			return h.ended(ctx, id, commentReasons, err)

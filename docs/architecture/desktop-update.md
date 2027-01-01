@@ -870,7 +870,7 @@ was cut off before it does anything else.
   differ.
 - **The system part has a number,** `systemPart` in the installed
   `/usr/lib/garam/update.json`, raised only when a unit, a profile, a polkit action, the launcher, the
-  signing key or a library dependency changes. A version that needs a
+  signing key, or a library or program it depends on changes. A version that needs a
   higher one asks for the password once, through a polkit action whose
   text says what changes. The new version waits for it and is not turned
   on before.

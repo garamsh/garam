@@ -11,4 +11,7 @@ type Finder interface {
 	// Elsewhere reports whether one of names is in a folder of the
 	// person's own, where no bot reaches it.
 	Elsewhere(names []string) bool
+	// Advice answers what the person can do about names at the place
+	// their installer puts them in.
+	Advice(names []string) Advice
 }

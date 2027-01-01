@@ -1,7 +1,13 @@
 package daemon
 
 import (
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -61,4 +67,22 @@ func TestFinishNoSandbox_LeavesAnEndAsItIs(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.OutcomeCancelled, ended.Outcome)
 	assert.Empty(t, ended.Reason)
+}
+
+// The message a client sends over the socket keeps its sandboxOnly (MSG-17).
+func TestPutMessage_ABotWithNoSandboxRunsNoMessageGivenForOneAlone_MSG17(t *testing.T) {
+	_, _, _, kept := turnedOff(t)
+	uids := []int{os.Geteuid()}
+	h := NewHandler(kept, func() []int { return uids }, uids, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequestWithContext(screenPeer(t), http.MethodPut,
+		v1alpha1.Prefix+"/objects/Bot/ada/messages/only", strings.NewReader(`{"content":"hello","sandboxOnly":true}`)))
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+
+	_, err := kept.MessageEnvironment("ada", "only")
+
+	require.ErrorIs(t, err, ErrMessageDone)
+	ended, err := kept.Message("ada", "only")
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.ReasonNoSandbox, ended.Reason)
 }

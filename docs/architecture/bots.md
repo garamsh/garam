@@ -208,10 +208,10 @@ How garam-server stores, wakes and judges these is garam-server's
     limited, and what comes by the hour. garam stops one organization
     whose email comes back or is reported. How it is received, kept and
     sent is garam-server's `agent-email.md`.
-- **Decided, not built: a bot of an organization uses the
-  organization's connections as tools**
-  ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)),
-  on a PC and on a cluster alike. The organization's list says which bots
+- **A bot of an organization uses the organization's connections as
+  tools, on a PC and on a cluster alike**
+  ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).
+  The organization's list says which bots
   may have one, and the bot's settings whether it does and whether it
   asks first. An ask goes to the bot's owner, or to the member named
   under "Asks go to". garam-server makes each call and keeps the token.
@@ -499,6 +499,23 @@ How garam-server stores, wakes and judges these is garam-server's
   way, an organization's bots 600, and a chain of bots ends at depth 10.
   One piece of given work runs an hour at most, and one cut off is
   started again by a person alone.
+
+## Workers and several chats of a bot
+
+**Decided, not built, for a bot on a PC**
+([ADR-0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md)).
+Nothing is decided for a cluster's bot.
+
+- Each chat and each worker of a registered bot has runs of its own at
+  garam, several at once, by the operations there are.
+- It starts workers in its owner's own turns, and in given work that its
+  owner alone asked for. Work that others asked for has to wait for a
+  run that names the one it was split from, which `beginBotRun` does not
+  take.
+- A worker acts as the registered bot, manages nothing of the
+  organization, and has of its connectors those its lead picked.
+- The hub's side is in [desktop-hub.md](./desktop-hub.md) §Several chats
+  and workers.
 
 ## Rationale
 

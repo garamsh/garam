@@ -23,8 +23,9 @@ func answer(t *testing.T, open bool, arch, number uint32, argument ...uint32) ui
 	data := make([]byte, 64)
 	binary.BigEndian.PutUint32(data[callNumber:], number)
 	binary.BigEndian.PutUint32(data[callArch:], arch)
-	for _, a := range argument {
-		binary.BigEndian.PutUint32(data[callArgument:], a)
+	// Each argument is 8 bytes, the low half first.
+	for i, a := range argument {
+		binary.BigEndian.PutUint32(data[callArgument+8*i:], a)
 	}
 	got, err := vm.Run(data)
 	require.NoError(t, err)
@@ -92,6 +93,31 @@ func TestRefusedCalls_RefusesAVsockThroughEveryABI(t *testing.T) {
 				assert.Equal(t, noFamily, answer(t, open, abi.arch, abi.socket, unix.AF_VSOCK))
 				for _, family := range []uint32{unix.AF_UNIX, unix.AF_INET, unix.AF_INET6, unix.AF_NETLINK} {
 					assert.Equal(t, allowed, answer(t, open, abi.arch, abi.socket, family), "family %d", family)
+				}
+			}
+		})
+	}
+}
+
+func TestRefusedCalls_RefusesAWaitThatCannotBeFrozenThroughEveryABI(t *testing.T) {
+	const (
+		invalid = unix.SECCOMP_RET_ERRNO | uint32(unix.EINVAL)
+		allowed = uint32(unix.SECCOMP_RET_ALLOW)
+		filter  = unix.SECCOMP_SET_MODE_FILTER
+		wait    = unix.SECCOMP_FILTER_FLAG_WAIT_KILLABLE_RECV
+		listen  = unix.SECCOMP_FILTER_FLAG_NEW_LISTENER
+	)
+	for name, abi := range map[string]struct{ arch, seccomp uint32 }{
+		"x86-64": {unix.AUDIT_ARCH_X86_64, 317}, "x32": {unix.AUDIT_ARCH_X86_64, x32Call | 317},
+		"i386": {unix.AUDIT_ARCH_I386, 354}, "arm64": {unix.AUDIT_ARCH_AARCH64, 277}, "arm": {unix.AUDIT_ARCH_ARM, 383},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, open := range []bool{false, true} {
+				for _, flags := range []uint32{wait, wait | listen, wait | listen | unix.SECCOMP_FILTER_FLAG_TSYNC} {
+					assert.Equal(t, invalid, answer(t, open, abi.arch, abi.seccomp, filter, flags), "flags %#x", flags)
+				}
+				for _, flags := range []uint32{0, unix.SECCOMP_FILTER_FLAG_TSYNC, listen, unix.SECCOMP_FILTER_FLAG_LOG} {
+					assert.Equal(t, allowed, answer(t, open, abi.arch, abi.seccomp, filter, flags), "flags %#x", flags)
 				}
 			}
 		})

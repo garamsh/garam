@@ -31,6 +31,7 @@ export function ErrandLine({
   restart,
   paused,
   busy,
+  signIn,
   face,
   t,
 }: {
@@ -47,6 +48,8 @@ export function ErrandLine({
   // Its owner paused the bot, which restart starts.
   paused?: boolean;
   busy?: boolean;
+  // Given to the owner alone, for a bot that waits for a sign-in.
+  signIn?: { label: string; open: () => void };
   face: ErrandFaceOf;
   t: ErrandT;
 }) {
@@ -80,6 +83,16 @@ export function ErrandLine({
         )}
         {said && <span className="block text-xs empty:hidden">{said}</span>}
       </span>
+      {mine && said && signIn && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={signIn.open}
+          className="shrink-0 touch:min-h-11"
+        >
+          {signIn.label}
+        </Button>
+      )}
       {mine && restart && (
         <Button
           variant="outline"

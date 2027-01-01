@@ -1510,3 +1510,22 @@ func TestCall_APageWithNoParentIsNotMade(t *testing.T) {
 		assert.Contains(t, words[1], "parent is missing", "no page is made")
 	})
 }
+
+// A sign-in tells nothing here, so a held errand is looked at again by
+// the service's own clock.
+func TestRun_ASignInStartsTheWaitingErrandWithNoWordFromAnyone(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		g, p := newGaram(waiting()), newPlace()
+		p.reason = "signInNeeded"
+		r := drive(t, g, p, newMemory(), finish)
+		defer r.stop()
+		after(time.Minute)
+		assert.Empty(t, g.words())
+
+		p.mu.Lock()
+		p.reason = ""
+		p.mu.Unlock()
+		after(time.Minute)
+		assert.Equal(t, []string{"take e1", "finish "}, g.words())
+	})
+}

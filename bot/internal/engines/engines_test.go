@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -593,6 +594,21 @@ func TestAnArchiveIsBoundedAsItIsRead(t *testing.T) {
 	err := manager(t.TempDir(), of("1.0", p)).Install(t.Context(), "claude-code", nil)
 	if !errors.Is(err, pinfetch.ErrUnverified) || !strings.Contains(err.Error(), "more than 4 bytes") {
 		t.Fatalf("Install = %v", err)
+	}
+}
+
+// A later list that names a program more for the same files finds the folder short of it, so the engine
+// is not there and is fetched again.
+func TestAFolderWithoutAProgramTheListNamesIsNotInstalled(t *testing.T) {
+	m := newMaker(t)
+	dir := t.TempDir()
+	list := m.plain("1.0", "tool")
+	install(t, manager(dir, list))
+
+	list.Engines[0].Programs = maps.Clone(list.Engines[0].Programs)
+	list.Engines[0].Programs["host"] = "bin/host"
+	if found, ok := manager(dir, list).Installed("claude-code"); ok {
+		t.Fatalf("Installed = %+v", found)
 	}
 }
 

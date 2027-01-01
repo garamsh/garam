@@ -89,10 +89,10 @@ func BotCluster(name string) string {
 
 // Instructions is the text a server of a bot's garam tools gives its harness as the server's
 // instructions: who the bot is, that it may have skills and garam's own where the server serves their list, and the
-// tools, by name, it serves. It holds nothing of the bot's own
+// tools, by name, it serves, after each of notes on a line of its own. It holds nothing of the bot's own
 // instructions. A value that reads as an address or an email is left out. It is at most 8 KiB: where
 // the tools' names would pass that, as many as fit are given and the rest are counted.
-func Instructions(who Identity, tools []string) string {
+func Instructions(who Identity, tools []string, notes ...string) string {
 	who.Name, who.Role = value(who.Name), value(who.Role)
 	who.Organization, who.Owner = value(who.Organization), value(who.Owner)
 	who.RunsOn = value(who.RunsOn)
@@ -109,6 +109,9 @@ func Instructions(who Identity, tools []string) string {
 	// Before the tools' names, so it keeps its place where they do not all fit. No skill is named here.
 	if slices.Contains(tools, ListSkills) {
 		head += garamLine(tools) + skillsLine
+	}
+	for _, note := range notes {
+		head += note + "\n"
 	}
 	const tail = "You have no tool that makes a new bot."
 	return head + toolLine(tools, maxText-len(head)-len(tail)) + tail

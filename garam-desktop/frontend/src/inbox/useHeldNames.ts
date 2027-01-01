@@ -51,7 +51,7 @@ function useMembers(
       const left = new Map<string, boolean>();
       await Promise.all(
         [...new Set(pairs.map(([org]) => org))].map((org) =>
-          answeredInTime(cowork.coworkSpace(org).people()).then(
+          answeredInTime(cowork.coworkSpace(org).taskPeople()).then(
             (all) => {
               if (!current) return;
               const here = new Set(all.map((p) => p.id));

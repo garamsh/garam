@@ -12,6 +12,12 @@ export const CLAUDE_GUIDE = "https://code.claude.com/docs/en/setup";
 
 export const CODEX_GUIDE = "https://developers.openai.com/codex/cli";
 
+// opencode's own installer and its guide. It puts the command in
+// ~/.opencode/bin, the one place below a home the PC's service takes it
+// from.
+export const OPENCODE_INSTALL = "curl -fsSL https://opencode.ai/install | bash";
+export const OPENCODE_GUIDE = "https://opencode.ai/docs";
+
 // The npm package each command of Codex comes in. The install is the
 // whole system's: a bot's workspace finds nothing in the home folder.
 const CODEX_PACKAGES: Record<string, string> = {
@@ -85,7 +91,20 @@ export function EngineInstall({
   );
 }
 
-// The install of a catalog engine this PC lacks, Claude Code or Codex.
+// What is said of an engine that is on this PC where no bot uses it, or
+// at its installer's place and refused, and nothing for one that is
+// neither.
+export const unusableKey = (engine: Engine) =>
+  engine.advice === "reinstall"
+    ? "engine.opencodeReinstall"
+    : engine.advice === "install"
+      ? "engine.opencodeElsewhere"
+      : engine.elsewhere
+        ? "engine.elsewhere"
+        : undefined;
+
+// The install of a catalog engine this PC lacks, Claude Code, Codex or
+// opencode.
 export function MissingEngine({
   engine,
   openLink,
@@ -97,19 +116,27 @@ export function MissingEngine({
 }) {
   const t = useT();
   const claude = engine.id === "claude-code";
+  const opencode = engine.id === "opencode";
   const named = { engine: engine.name };
+  const unusable = unusableKey(engine);
   return (
     <EngineInstall
       openLink={openLink}
       about={
-        engine.elsewhere
-          ? t("engine.elsewhere", named)
+        unusable
+          ? t(unusable, named)
           : claude
             ? t("claude.notInstalled")
             : t("engine.missingHere", named)
       }
-      command={claude ? CLAUDE_INSTALL : codexInstall(engine.missing ?? [])}
-      guide={claude ? CLAUDE_GUIDE : CODEX_GUIDE}
+      command={
+        claude
+          ? CLAUDE_INSTALL
+          : opencode
+            ? OPENCODE_INSTALL
+            : codexInstall(engine.missing ?? [])
+      }
+      guide={claude ? CLAUDE_GUIDE : opencode ? OPENCODE_GUIDE : CODEX_GUIDE}
       onCheck={onCheck}
     />
   );

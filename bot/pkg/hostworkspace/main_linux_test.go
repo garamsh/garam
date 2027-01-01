@@ -61,6 +61,8 @@ func TestMain(m *testing.M) {
 			os.Exit(socketCallsAndSandboxed())
 		case "socket-calls":
 			os.Exit(socketCalls())
+		case "filter-calls":
+			os.Exit(filterCalls())
 		case "key-calls":
 			os.Exit(keyCalls())
 		case "stand-in-runner":

@@ -32,6 +32,10 @@ import '../inbox/inbox_sections.dart';
 import '../inbox/line_actions.dart';
 import '../cowork/page_screen.dart';
 import '../l10n/app_localizations.dart';
+import '../messages/draft.dart';
+import '../messages/messages_port.dart';
+import '../messages/talk_screen.dart';
+import '../messages/write_screen.dart';
 import '../seats/seat_rows.dart';
 import '../seats/seat_screen.dart';
 import '../seats/seats_port.dart';
@@ -70,6 +74,7 @@ class TabShell extends StatefulWidget {
     this.comments,
     this.cards,
     this.seats,
+    this.messages,
   });
 
   final HostPort host;
@@ -83,6 +88,7 @@ class TabShell extends StatefulWidget {
   final CommentsPort? comments;
   final CardsPort? cards;
   final SeatsPort? seats;
+  final MessagesPort? messages;
   final AppTab startTab;
   final DateTime Function() now;
 
@@ -123,6 +129,15 @@ class _TabShellState extends State<TabShell> {
   SeatWaits? _seats;
   var _seatsUnread = false;
 
+  /// Whether this garam has messages. One that could not be told
+  /// leaves what was known.
+  var _canMessage = false;
+
+  /// What is being written, kept while the app runs: the new message,
+  /// and the replies by organization and whom they are to.
+  final _writing = MessageDraft();
+  final _replies = <(String, String), MessageDraft>{};
+
   /// What is said where something asked of a line did not go.
   String? _problem;
   StreamSubscription<Home>? _unlinked;
@@ -153,6 +168,7 @@ class _TabShellState extends State<TabShell> {
     );
     unawaited(_readChanges());
     unawaited(_readOrgs());
+    unawaited(_readMessages());
     final link = widget.link;
     if (link == null) return;
     _unlinked = _homes.listen((home) {
@@ -254,6 +270,10 @@ class _TabShellState extends State<TabShell> {
     _resumes?.dispose();
     unawaited(_unlinked?.cancel());
     unawaited(_orgReading?.cancel());
+    _writing.dispose();
+    for (final draft in _replies.values) {
+      draft.dispose();
+    }
     for (final scroll in _scrolls.values) {
       scroll.dispose();
     }
@@ -265,7 +285,43 @@ class _TabShellState extends State<TabShell> {
     unawaited(widget.tasks?.refresh());
     unawaited(widget.inbox?.refresh());
     unawaited(_readOrgs());
+    unawaited(_readMessages());
   }
+
+  Future<void> _readMessages() async {
+    final reachable = await widget.messages?.reachable();
+    if (reachable != null && mounted) {
+      setState(() => _canMessage = reachable);
+    }
+  }
+
+  Widget _talkScreen(
+    MessagesPort messages,
+    String org,
+    String orgName,
+    String other,
+  ) => TalkScreen(
+    messages: messages,
+    org: org,
+    orgName: orgName,
+    other: other,
+    draft: _replies.putIfAbsent((org, other), MessageDraft.new),
+    now: widget.now,
+  );
+
+  void _write(MessagesPort messages) => _push(
+    WriteScreen(
+      messages: messages,
+      draft: _writing,
+      onSent: (context, to) => unawaited(
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => _talkScreen(messages, to.org, to.orgName, to.id),
+          ),
+        ),
+      ),
+    ),
+  );
 
   /// Organizations that cannot be read leave those already known.
   Future<void> _readOrgs() async {
@@ -515,6 +571,10 @@ class _TabShellState extends State<TabShell> {
       open = () => _push(_taskScreen(tasks, task));
     } else if (cardOf(line) case final card? when widget.cards != null) {
       open = () => _push(_cardScreen(line, card, widget.cards!));
+    } else if (messageOf(line) case final talk? when widget.messages != null) {
+      open = () => _push(
+        _talkScreen(widget.messages!, talk.org, talk.orgName, talk.other),
+      );
     } else if (line.head.mail case final mail?) {
       open = () => _push(_mailScreen(line.head, mail));
     } else if (line.rows.any((row) => row.ended && !row.read)) {
@@ -714,6 +774,10 @@ class _TabShellState extends State<TabShell> {
                         onOpenTasks: switch (widget.tasks) {
                           final tasks? => () => _openTasks(tasks),
                           null => null,
+                        },
+                        onWrite: switch (widget.messages) {
+                          final port? when _canMessage => () => _write(port),
+                          _ => null,
                         },
                         onOpenTask: switch (widget.tasks) {
                           final tasks? => (task) => _openMine(tasks, task),

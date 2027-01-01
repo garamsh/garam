@@ -2,7 +2,7 @@ import {
   CoworkTaskService,
   WorkTaskService,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
-import { telling } from "./tasks";
+import { PAGE_SHARED, telling } from "./tasks";
 
 // A call that changes what is counted of the tasks.
 const told =
@@ -24,7 +24,12 @@ export const workTaskCalls = {
   remove: told(WorkTaskService.Delete),
   link: WorkTaskService.Link,
   give: WorkTaskService.Give,
-  share: WorkTaskService.Share,
+  // Told whatever was answered: a screen that shows the page's sharing
+  // would otherwise write its older list over what was added.
+  share: (...args: Parameters<typeof WorkTaskService.Share>) =>
+    Promise.resolve(WorkTaskService.Share(...args)).finally(() =>
+      dispatchEvent(new Event(PAGE_SHARED)),
+    ),
   errandBots: CoworkTaskService.ErrandBots,
   // What the person is called where they are signed in, else empty.
   ownName: WorkTaskService.OwnName,

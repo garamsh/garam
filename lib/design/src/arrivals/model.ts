@@ -103,6 +103,8 @@ export interface InboxRow {
   // A task the reader may finish from the row.
   finishable?: boolean;
   reply: ReplyKind;
+  // A conversation that can no longer be answered, by whom it is with.
+  closed?: "person" | "bot";
   preview: PreviewState;
   // What "open" leads to: the task, the page or the chat.
   opens?: "task" | "page" | "chat";

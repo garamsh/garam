@@ -61,7 +61,7 @@ export function ArrivalsPage({
   const t = useT();
   const { spoken } = useLanguage();
   const format = useFormat();
-  // Where no bot runs on this PC there is none to write to.
+  // Where no bot runs on this PC none of its own is written to.
   const botsHere = useBotsHere();
   const built = useArrivalsCalls({
     core,
@@ -70,13 +70,9 @@ export function ArrivalsPage({
     account,
     organizations,
   });
-  const read = useMemo(
-    () => arrivalsPort(calls ?? built, (key) => t(key as AppWord)),
-    [calls, built, t],
-  );
   const port = useMemo(
-    () => (botsHere ? read : { ...read, compose: undefined }),
-    [read, botsHere],
+    () => arrivalsPort(calls ?? built, (key) => t(key as AppWord), botsHere),
+    [calls, built, t, botsHere],
   );
   const env = useMemo(() => {
     const follow = (link: string) => {

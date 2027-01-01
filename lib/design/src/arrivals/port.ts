@@ -20,12 +20,30 @@ export interface Marks {
 export type Answering = Pick<InboxPort, "answer" | "reply" | "finish">;
 
 // Whom a new message goes to, with the organization they are of.
-export type Recipient = Sender & { space?: Space };
+export type Recipient = Sender & {
+  space?: Space;
+  // The organization the send is made under, none for a bot of this
+  // device. One who is in two is listed once for each.
+  org?: string;
+};
+
+export interface Reached {
+  // Those a message reaches now, in the order they are offered.
+  list: readonly Recipient[];
+  // Says there may be more than those listed, as where some were not
+  // read.
+  partial?: boolean;
+  // The names of the organizations whose people were not read.
+  unread?: readonly string[];
+  // Why no organization's people were read; the rest of the list stands.
+  failed?: unknown;
+}
 
 export interface Composing {
-  // Those a message reaches now, and no one else.
-  recipients(): Promise<readonly Recipient[]>;
-  send(to: string, body: string): Promise<void>;
+  // Those whose name holds `query`, and no one a message does not reach.
+  recipients(query: string): Promise<Reached>;
+  // A send made again under its `requestId` arrives once.
+  send(to: Recipient, body: string, requestId: string): Promise<void>;
 }
 
 // One message of an exchange.
@@ -33,8 +51,9 @@ export interface Message {
   id: string;
   from: Sender;
   at: string;
-  // Markdown.
+  // Markdown, or with `plain` text shown as it was written.
   text: string;
+  plain?: boolean;
   // A warning on the sender, such as one of no organization of the
   // reader's, and whether the words wait to be asked for.
   mark?: string;

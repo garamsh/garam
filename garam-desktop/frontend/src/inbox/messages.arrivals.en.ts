@@ -10,8 +10,11 @@ export const arrivalsEn = {
   "arrivals.new": "New message",
   "arrivals.new.to": "To",
   "arrivals.new.text": "Message",
-  "arrivals.new.noOne":
-    "Messages go to your bots on this PC. You have none yet.",
+  "arrivals.new.noOne": "There is no one to write to",
+  "arrivals.new.find": "Find",
+  "arrivals.new.noName": "No such name",
+  "arrivals.new.unread":
+    "Couldn’t load whom you can write to in {name}.",
   "arrivals.new.botReadsLater":
     "{name} reads it the next time they work. For an answer now, talk in a chat.",
   "arrivals.new.cancel": "Cancel",
@@ -78,6 +81,9 @@ export const arrivalsEn = {
   "arrivals.reply.page": "Reply to the comment",
   "arrivals.reply.comment": "Write a comment",
   "arrivals.reply.mail": "Reply to {name}",
+  "arrivals.reply.send": "Send",
+  "arrivals.reply.closed": "You can no longer reply to this person",
+  "arrivals.reply.closedBot": "You can’t reply to this bot right now",
   "arrivals.task.finish": "Finish",
   "arrivals.doc.hidden": "A document you cannot see",
   "arrivals.doc.hiddenMany": "{n} documents you cannot see",

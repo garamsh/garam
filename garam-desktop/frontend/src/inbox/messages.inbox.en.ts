@@ -32,6 +32,14 @@ export const inboxEn = {
   "inbox.you": "You",
   "inbox.outOfOrg": "Outside your organization",
   "inbox.unknownSender": "Unverified",
+  "inbox.row.left": "Someone who left",
+  "inbox.message.tooLong": "This message is too long. Send it in parts.",
+  "error.message.recipient_unavailable":
+    "This one cannot be written to now.",
+  "error.message.limit":
+    "You’ve reached the hourly limit. Try again in a while.",
+  "error.message.unsure":
+    "Couldn’t confirm it was sent. If you send it again, only one will arrive.",
   "ask.title": "{name} asks you",
   "ask.register": "Send the application",
   "ask.apply":

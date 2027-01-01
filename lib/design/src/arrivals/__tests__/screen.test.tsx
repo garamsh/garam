@@ -115,7 +115,9 @@ describe("InboxScreen", () => {
     const send = vi.fn(async () => {});
     show([], {
       compose: {
-        recipients: async () => [sender("Kai", true), sender("Yuna")],
+        recipients: async () => ({
+          list: [sender("Kai", true), sender("Yuna")],
+        }),
         send,
       },
     });
@@ -131,18 +133,22 @@ describe("InboxScreen", () => {
     );
     expect(submit).toHaveProperty("disabled", true);
 
-    await user.click(window.getByRole("combobox", { name: "arrivals.new.to" }));
+    await user.click(window.getByRole("button", { name: "arrivals.new.to" }));
     await user.click(await screen.findByRole("option", { name: /Kai/ }));
 
     await user.click(submit);
-    expect(send).toHaveBeenCalledExactlyOnceWith("Kai", "Sort the questions");
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: "Kai" }),
+      "Sort the questions",
+      expect.any(String),
+    );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("keeps what was written where the send fails", async () => {
     show([], {
       compose: {
-        recipients: async () => [sender("Kai", true)],
+        recipients: async () => ({ list: [sender("Kai", true)] }),
         send: async () => {
           throw new Error("not sent");
         },
@@ -151,7 +157,7 @@ describe("InboxScreen", () => {
     const user = userEvent.setup();
     await user.click(await line(/^arrivals\.new$/));
     const window = within(await screen.findByRole("dialog"));
-    await user.click(window.getByRole("combobox", { name: "arrivals.new.to" }));
+    await user.click(window.getByRole("button", { name: "arrivals.new.to" }));
     await user.click(await screen.findByRole("option", { name: /Kai/ }));
     const text = window.getByRole("textbox", { name: "arrivals.new.text" });
     await user.type(text, "Later{Enter}");
@@ -160,6 +166,99 @@ describe("InboxScreen", () => {
       "not sent",
     );
     expect(text).toHaveProperty("value", "Later");
+  });
+
+  it("finds whom to write to by any part of a name", async () => {
+    const seo = { ...sender("Seo"), org: "acme" };
+    const recipients = vi.fn(async (query: string) => ({
+      list:
+        query === "" ? [seo, sender("Kai", true)] : query === "e" ? [seo] : [],
+    }));
+    show([], { compose: { recipients, send: async () => {} } });
+    const user = userEvent.setup();
+    await user.click(await line(/^arrivals\.new$/));
+    const window = within(await screen.findByRole("dialog"));
+    await user.click(window.getByRole("button", { name: "arrivals.new.to" }));
+    const find = await screen.findByPlaceholderText("arrivals.new.find");
+    await user.type(find, "e");
+    await waitFor(() =>
+      expect(screen.queryByRole("option", { name: /Kai/ })).toBeNull(),
+    );
+    expect(screen.getByRole("option", { name: /Seo/ })).toBeTruthy();
+    await user.type(find, "zz");
+    expect(await screen.findByText("arrivals.new.noName")).toBeTruthy();
+    expect(recipients).toHaveBeenLastCalledWith("ezz");
+  });
+
+  it("sends the same message again under the same ID", async () => {
+    const send = vi.fn<(...args: unknown[]) => Promise<void>>(async () => {
+      throw new Error("not sent");
+    });
+    const seo = { ...sender("Seo"), org: "acme" };
+    show([], {
+      compose: { recipients: async () => ({ list: [seo] }), send },
+    });
+    const user = userEvent.setup();
+    await user.click(await line(/^arrivals\.new$/));
+    const window = within(await screen.findByRole("dialog"));
+    await user.click(window.getByRole("button", { name: "arrivals.new.to" }));
+    await user.click(await screen.findByRole("option", { name: /Seo/ }));
+    const text = window.getByRole("textbox", { name: "arrivals.new.text" });
+    await user.type(text, "Later{Enter}");
+    await window.findByRole("alert");
+    await user.type(text, "{Enter}");
+    await user.type(text, "!{Enter}");
+    const ids = send.mock.calls.map((call) => call[2]);
+    expect(ids).toHaveLength(3);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[1]);
+  });
+
+  const message = row({
+    id: "d",
+    link: "talk",
+    kind: "mail",
+    what: "mail",
+    title: "The date is set",
+    from: sender("Yuna"),
+    reply: "mail",
+  });
+
+  it("writes a reply over several lines and sends it whole", async () => {
+    const port = show([message], {
+      thread: async () => [
+        {
+          id: "1",
+          from: sender("Yuna"),
+          at: message.at,
+          text: "**as written**",
+          plain: true,
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    await user.click(await line(/The date is set/));
+    expect(await pane().findByText("**as written**")).toBeTruthy();
+    const send = () =>
+      pane().queryByRole("button", { name: "arrivals.reply.send" });
+    expect(send()).toBeNull();
+    const box = pane().getByRole("textbox");
+    await user.type(box, "One{Shift>}{Enter}{/Shift}two");
+    expect(port.reply).not.toHaveBeenCalled();
+    await user.click(send()!);
+    expect(port.reply).toHaveBeenCalledWith(message, "One\ntwo");
+    // The box stays for the next one.
+    await waitFor(() => expect(box).toHaveProperty("value", ""));
+    expect(box).toHaveProperty("disabled", false);
+  });
+
+  it("offers no reply to one who can no longer be written to", async () => {
+    show([{ ...message, reply: "none", closed: "person" }], {
+      thread: async () => [],
+    });
+    await userEvent.click(await line(/The date is set/));
+    expect(await pane().findByText("arrivals.reply.closed")).toBeTruthy();
+    expect(pane().queryByRole("textbox")).toBeNull();
   });
 
   it("opens a line and sends one of its answers once", async () => {
@@ -646,7 +745,7 @@ describe("InboxScreen", () => {
         changed = call;
         return () => {};
       },
-      compose: { recipients: async () => [], send: async () => {} },
+      compose: { recipients: async () => ({ list: [] }), send: async () => {} },
     });
     await screen.findByRole("note");
     await userEvent.click(screen.getByRole("button", { name: "arrivals.new" }));
@@ -661,7 +760,7 @@ describe("InboxScreen", () => {
   it("is one line and a new message where there is nothing", async () => {
     show([], {
       ...listing({}),
-      compose: { recipients: async () => [], send: async () => {} },
+      compose: { recipients: async () => ({ list: [] }), send: async () => {} },
     });
     expect(await screen.findByRole("note")).toHaveTextContent("arrivals.empty");
     expect(screen.getByRole("button", { name: "arrivals.new" })).toBeVisible();

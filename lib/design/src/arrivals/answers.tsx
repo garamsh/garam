@@ -5,6 +5,7 @@ import { useHeld } from "../hooks/use-held";
 import { cn } from "../lib/class-names";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { Textarea } from "../ui/textarea";
 import type { AskButton, Outcome } from "./model";
 
 // The one filled button keeps its clear border; the rest are outlined.
@@ -61,7 +62,13 @@ export function Answers({
 }: {
   buttons?: readonly (AskButton & { press: () => Promise<void> })[];
   finish?: { label: string; press: () => Promise<void> };
-  line?: { label: string; send: (words: string) => Promise<void> };
+  // `long` makes the line a box of several lines with a button named
+  // `send`, which stays open for the next one once it has gone.
+  line?: {
+    label: string;
+    send: (words: string) => Promise<void>;
+    long?: { send: string };
+  };
   note?: string;
   why: (error: unknown) => string;
   // Told once garam has answered, to read again.
@@ -86,7 +93,7 @@ export function Answers({
     try {
       await call();
       drop();
-      setGone(true);
+      if (which >= 0 || !line?.long) setGone(true);
       answered();
     } catch (error) {
       setFailed(why(error));
@@ -137,7 +144,44 @@ export function Answers({
             {finish.label}
           </Button>
         )}
-        {line && (
+        {line?.long && (
+          <div className="min-w-0 flex-1 rounded-row border border-foreground/16 focus-within:border-ring">
+            <Textarea
+              variant="bare"
+              aria-label={line.label}
+              placeholder={line.label}
+              value={words}
+              rows={1}
+              disabled={busy}
+              // Eight lines of 24 pixels, and then it scrolls.
+              className="max-h-51 overflow-y-auto px-3 py-2.5 text-sm leading-6"
+              onChange={(event) => setWords(event.target.value)}
+              onKeyDown={(event) => {
+                if (
+                  event.key !== "Enter" ||
+                  event.shiftKey ||
+                  event.nativeEvent.isComposing
+                )
+                  return;
+                event.preventDefault();
+                submit();
+              }}
+            />
+            {words.trim() !== "" && (
+              <div className="flex justify-end px-2.5 pb-2.5">
+                <Button
+                  className={cn(press, "h-9")}
+                  disabled={busy}
+                  aria-busy={sending === -1}
+                  onClick={submit}
+                >
+                  {line.long.send}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+        {line && !line.long && (
           <Input
             aria-label={line.label}
             placeholder={line.label}

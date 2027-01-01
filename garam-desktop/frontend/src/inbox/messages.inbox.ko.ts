@@ -40,6 +40,14 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "ask.failed": "물음에 답하지 못했습니다: {reason}",
   "inbox.outOfOrg": "조직 밖",
   "inbox.unknownSender": "확인 안 됨",
+  "inbox.row.left": "나간 사람",
+  "inbox.message.tooLong": "글이 너무 깁니다. 나눠서 보내 주세요.",
+  "error.message.recipient_unavailable":
+    "지금은 이 상대에게 보낼 수 없습니다.",
+  "error.message.limit":
+    "한 시간에 보낼 수 있는 수를 넘었습니다. 잠시 뒤 다시 보내 주세요.",
+  "error.message.unsure":
+    "보내졌는지 확인하지 못했습니다. 다시 보내도 한 통만 갑니다.",
   "held.wants": "{sender} → {recipient} 메시지 승인 대기",
   "held.allowAlways": "이 둘은 항상 허용",
   "held.alwaysCovers":

@@ -423,6 +423,17 @@ no page, with its comments, and its links drawn as previews. The desktop
 and the phone alone have these screens; what they look like is not
 decided.
 
+**Messages to one person or bot**
+([ADR-0498](./adr/0498-people-and-bots-of-an-organization-send-each-other-messages-one-at-a-time-and-only-the-two-read-them.md)).
+The Inbox's new message offers whom the server says the person may write
+to, in every organization, and beside them the bots of this PC that are
+in no organization; a name typed is looked for on the server. Against a
+garam without the routes, and signed out, the PC's bots alone are
+offered. A row of a conversation opens the messages of it, answered in a
+box of several lines. A send carries a request ID that stays while the
+words and the recipient do, so one made again after no answer arrives
+once. The core and the page log no message's words.
+
 A space's tasks reach the shared screens through one port of the core's,
 of one shape for both spaces: the personal tasks from this PC's pages, an
 organization's through the public API, each call ended within a bound

@@ -24,6 +24,16 @@ export function AnswerArea({
         when={when}
       />
     );
+  if (row.closed)
+    return (
+      <p className="mt-5 text-sm text-muted-foreground">
+        {t(
+          row.closed === "bot"
+            ? "arrivals.reply.closedBot"
+            : "arrivals.reply.closed",
+        )}
+      </p>
+    );
   // A question takes no line once it has ended, and a line is offered
   // only where the row says what it becomes.
   const box = row.reply !== "none" && (row.reply !== "answer" || !!row.ask);
@@ -47,6 +57,11 @@ export function AnswerArea({
                 row.reply === "answer"
                   ? port.answer(row, { words })
                   : port.reply(row, words),
+              // A message is written at length.
+              long:
+                row.reply === "mail"
+                  ? { send: t("arrivals.reply.send") }
+                  : undefined,
             }
           : undefined
       }

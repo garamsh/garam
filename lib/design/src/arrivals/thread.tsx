@@ -76,7 +76,9 @@ export function Thread({
 
 export function Line({ message }: { message: Message }) {
   const { t, when, outside } = useEnv();
-  const text = (
+  const text = message.plain ? (
+    <p className="whitespace-pre-wrap">{message.text}</p>
+  ) : (
     <Markdown
       text={message.text}
       copyLabel={t("arrivals.thread.copy")}

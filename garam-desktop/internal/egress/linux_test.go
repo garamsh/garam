@@ -377,6 +377,28 @@ func TestInLinux_TakesALostCopyForNoEmptyGateway(t *testing.T) {
 	}
 }
 
+// A gateway of another release is given a table without the word of
+// where a secret is put in, which one before it refuses whole.
+func TestInLinux_SaysToAGatewayOfAnotherReleaseNothingOfWhereASecretIsPutIn(t *testing.T) {
+	linux, copied := gatewayDir(t), gatewayDir(t)
+	f, _ := inLinux(t, linux)
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	c := serve(t, linux, key)
+	_, err = egress.NewLinux(copied, f, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	g := egress.NewInLinux(copied, f, confirmed)
+	setAll(t, g, []secret.Copy{httpSecret("web", "ann", "web.invalid")})
+	require.Len(t, c.table.Secrets, 1)
+	require.True(t, c.table.Secrets[0].Anywhere, "control: the app's own release is told")
+
+	t.Cleanup(egress.ReleaseIs("v9"))
+	require.NoError(t, g.Again(t.Context()))
+
+	require.Len(t, c.table.Secrets, 1)
+	assert.False(t, c.table.Secrets[0].Anywhere)
+}
+
 // A Linux that starts anew has none of the files, and the mark comes back
 // after them.
 func TestInLinux_GivesALinuxThatStartedAnewEveryFileBeforeTheMark(t *testing.T) {

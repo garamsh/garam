@@ -13,6 +13,10 @@ export interface TaskPagesEnv {
   // The app's language as a locale, such as "ko".
   language: string;
   why: (error: unknown) => string;
+  // A comment's words as the app draws what is written, which loads
+  // nothing from outside and opens a link only as the app opens one.
+  // Absent, they are shown as they were typed.
+  words?: (text: string) => ReactNode;
   // Opens a linked page.
   openLink: (link: string) => void;
   // Asks the reader for a page to link. Absent where no service keeps
@@ -21,6 +25,9 @@ export interface TaskPagesEnv {
   // The button that opens the app's menu, where the app has no bar of its
   // own over a narrow screen.
   menu?: ReactNode;
+  // Why a bot of the reader's is not among those an organization's task
+  // may be given to, said at the end of that list.
+  leftOut?: string;
   // What stands of a bot doing the task for its assignee, and what it
   // asks, where the app draws that. `changed` reads the task again.
   errand?: (task: TaskDetail, changed: () => void) => ReactNode;

@@ -6,8 +6,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyPane } from "@garam/design/components/empty-pane";
 import { declaredAI, useAIWords } from "./botAI";
 import { BotProfile, ClusterProfile, RegistrationProfile } from "./BotProfile";
-import { OfferForm, RegistrationCard, stateWord } from "./BotRegistration";
+import { RegistrationCard, stateWord } from "./BotRegistration";
 import { type BotRow, BotTable } from "./BotTable";
+import { SeatApply } from "./SeatApply";
 import { BotUsage } from "./BotUsage";
 import { availabilityState, type PlacedState, TONE_DOT } from "./placedState";
 import { Dot } from "./Dot";
@@ -15,11 +16,7 @@ import { useFormat, useT } from "../i18n";
 import { RowsLoading } from "../components/Loading";
 import { BringSeat, runsElsewhere } from "../teams/SeatBring";
 import type { Bot, Core } from "../core/place";
-import {
-  type Registration,
-  RegistrationState,
-  type SeatView,
-} from "../core/registeredBots";
+import { RegistrationState, type SeatView } from "../core/registeredBots";
 import { botStateWord, clock, stateOf } from "./state";
 import type { Undoable } from "../components/Toast";
 import { usePolled } from "../lib/usePolled";
@@ -53,8 +50,8 @@ type OrgBotsProps = {
 // the organization placed on its clusters that the person may chat with
 // (ADR-0303), in one list that says where each runs. A bot opens in its
 // profile, where a bot of this PC is registered; its chat is in Chat.
-// Only the owner starts a registration: the organization asks for none
-// (ADR-0335). Offering a bot is also the menu row's action.
+// The owner applies for a seat with one of their bots (ADR-0394), which
+// is also the menu row's action.
 export function OrgBots(props: OrgBotsProps) {
   // Another organization is another list: nothing chosen or picked in
   // one carries to the next.
@@ -111,8 +108,21 @@ function Bots({
   );
   // The bot asked for by another screen, chosen once it is read.
   const answered = useRef<{ id: string }>(undefined);
-  // The bot whose profile offers it to the organization.
-  const [registering, setRegistering] = useState<string>();
+  // The bot whose profile applies for a seat with it.
+  const [applying, setApplying] = useState<string>();
+  // An application went out, which the list says until another is begun.
+  const [sent, setSent] = useState(false);
+  const apply = (bot: string) => {
+    setSent(false);
+    setApplying(bot);
+  };
+  const applied = (done: boolean) => {
+    setApplying(undefined);
+    setOffering(false);
+    if (!done) return;
+    setSent(true);
+    seatList.reread?.();
+  };
   const here = (data ?? []).filter(
     (r) =>
       r.organization === org.id && r.state !== RegistrationState.StateEnded,
@@ -249,27 +259,14 @@ function Bots({
               here
               changed={done}
             />
-          ) : registering === bot.name ? (
-            <OfferForm
-              core={core}
-              org={org}
-              taken={taken}
-              bot={bot.name}
-              close={() => setRegistering(undefined)}
-              sent={(r: Registration) => {
-                done();
-                setRegistering(undefined);
-                setChosen(r.id);
-              }}
-            />
           ) : taken.includes(bot.name) ? null : (
             <Button
               size="sm"
               variant="outline"
               className="self-start"
-              onClick={() => setRegistering(bot.name)}
+              onClick={() => apply(bot.name)}
             >
-              {t("botProfile.register", { organization: org.name })}
+              {t("botProfile.apply", { organization: org.name })}
             </Button>
           )}
         </BotProfile>
@@ -353,24 +350,25 @@ function Bots({
           </p>
         )
       )}
-      {offering && (
-        <OfferForm
+      {sent && (
+        <p role="status" className="text-sm">
+          {t("apply.sent", { organization: org.name })}
+        </p>
+      )}
+      {(offering || applying) && (
+        <SeatApply
           core={core}
           org={org}
           taken={taken}
-          close={() => setOffering(false)}
-          sent={(r) => {
-            done();
-            setOffering(false);
-            setChosen(r.id);
-          }}
+          bot={applying}
+          close={applied}
         />
       )}
     </>
   );
   // Until both reads answer, the list is not yet known.
   const reading = (!data && !failure) || (!placed.data && !placed.failure);
-  if (reading || (!rows.length && !offering)) {
+  if (reading || !rows.length) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-8 py-7">
         {above}

@@ -77,6 +77,10 @@ const ready = async () => ({
   lastContactAt: null,
 });
 
+// A field of the application's form, by its label.
+const field = (dialog: HTMLElement, label: string) =>
+  within(dialog).getByLabelText(label) as HTMLInputElement;
+
 function show(
   core: Core,
   {
@@ -176,25 +180,38 @@ test("ends the active registration from the bot's profile after asking", async (
   await waitFor(() => expect(endRegistered).toHaveBeenCalledWith("a"));
 });
 
-test("registers a bot of this PC from its profile, with its name and SOUL", async () => {
-  const offerBot = vi.fn(async (organization: string, name: string) =>
-    registrationOf({ organization, name }),
-  );
-  const core = stubCore({ ...withBots(["mira"]), offerBot });
+test("applies for a seat from a bot's profile, filled with its name and instructions", async () => {
+  const applyForSeat = vi.fn(async () => {});
+  const core = stubCore({ ...withBots(["mira"]), applyForSeat });
   show(core, { bots: [own("mira")] });
 
   const profile = await open("mira");
   fireEvent.click(
-    within(profile).getByRole("button", { name: "Register with Acme" }),
+    within(profile).getByRole("button", { name: "Apply for a seat in Acme" }),
   );
-  fireEvent.click(within(profile).getByRole("button", { name: "Offer" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText(/The bot you have now stays/)).toBeTruthy();
+  await waitFor(() =>
+    expect(field(dialog, "Instructions").value).toBe("Paint."),
+  );
+  expect(field(dialog, "Name").value).toBe("mira");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
 
   await waitFor(() =>
-    expect(offerBot).toHaveBeenCalledWith("o1", "mira", "Paint.", ""),
+    expect(applyForSeat).toHaveBeenCalledWith("o1", {
+      seat: "",
+      version: 0,
+      name: "mira",
+      job: "",
+      instructions: "Paint.",
+    }),
   );
+  expect(
+    await screen.findByText(/An administrator of Acme reads it/),
+  ).toBeTruthy();
 });
 
-test("offers no registration for a bot a registration made", async () => {
+test("offers no application with a bot a registration made", async () => {
   const core = stubCore({
     registrations: async () => [
       registrationOf({
@@ -213,48 +230,49 @@ test("offers no registration for a bot a registration made", async () => {
     expect(within(made).getByRole("heading", { name: "Acme" })).toBeTruthy(),
   );
   expect(
-    within(made).queryByRole("button", { name: "Register with Acme" }),
+    within(made).queryByRole("button", { name: "Apply for a seat in Acme" }),
   ).toBeNull();
   // Control: a bot of the person's own is offered.
   const mine = await open("mira");
   expect(
-    within(mine).getByRole("button", { name: "Register with Acme" }),
+    within(mine).getByRole("button", { name: "Apply for a seat in Acme" }),
   ).toBeTruthy();
 });
 
-test("offers a bot with its name and SOUL from the menu's action", async () => {
-  const offerBot = vi.fn(async (organization: string, name: string) =>
-    registrationOf({ organization, name }),
-  );
-  const core = stubCore({ ...withBots(["mira"]), offerBot });
-  show(core, { offering: true });
-  await screen.findByRole("option", { name: "mira" });
-  fireEvent.click(screen.getByRole("button", { name: "Offer" }));
-  await waitFor(() =>
-    expect(offerBot).toHaveBeenCalledWith("o1", "mira", "Paint.", ""),
-  );
-});
-
-test("offers a bot into the workspace kind the person chose", async () => {
-  const offerBot = vi.fn(async (organization: string, name: string) =>
-    registrationOf({ organization, name }),
-  );
+test("applies with the bot picked, whose instructions are written in the window where it has none", async () => {
+  const applyForSeat = vi.fn(async () => {});
   const core = stubCore({
-    ...withBots(["mira"]),
-    offerBot,
-    workspaceKinds: async () => [
-      { kind: "host_sandbox", ready: true, message: "" },
-      { kind: "microvm", ready: true, message: "" },
-    ],
-  } as never);
-  show(core, { offering: true });
-  await screen.findByRole("option", { name: "mira" });
-  fireEvent.change(screen.getByLabelText("Where it works"), {
-    target: { value: "microvm" },
+    ...withBots(["mira", "nari"]),
+    readBot: async (name: string) =>
+      ({
+        settings: { definition: { soul: name === "mira" ? "Paint." : "" } },
+      }) as never,
+    applyForSeat,
   });
-  fireEvent.click(screen.getByRole("button", { name: "Offer" }));
+  show(core, { offering: true });
+  const dialog = await screen.findByRole("dialog");
   await waitFor(() =>
-    expect(offerBot).toHaveBeenCalledWith("o1", "mira", "Paint.", "microvm"),
+    expect(field(dialog, "Instructions").value).toBe("Paint."),
+  );
+  fireEvent.change(await within(dialog).findByLabelText("Bot"), {
+    target: { value: "nari" },
+  });
+  await waitFor(() => expect(field(dialog, "Name").value).toBe("nari"));
+  expect(field(dialog, "Instructions").value).toBe("");
+  const send = within(dialog).getByRole("button", { name: "Apply" });
+  expect(send.hasAttribute("disabled")).toBe(true);
+  fireEvent.change(field(dialog, "Instructions"), {
+    target: { value: "Sing." },
+  });
+  fireEvent.click(send);
+  await waitFor(() =>
+    expect(applyForSeat).toHaveBeenCalledWith("o1", {
+      seat: "",
+      version: 0,
+      name: "nari",
+      job: "",
+      instructions: "Sing.",
+    }),
   );
 });
 

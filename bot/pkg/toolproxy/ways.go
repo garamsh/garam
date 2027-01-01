@@ -127,6 +127,25 @@ func (w *ways) endAll(bot string) {
 	delete(w.open, bot)
 }
 
+// endRun ends the ways of bot that are of run, and answers whether one was open.
+func (w *ways) endRun(bot, run string, now time.Time) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.prune(now)
+	ended := false
+	for name, held := range w.open[bot] {
+		if held.run == run {
+			delete(w.open[bot], name)
+			ended = true
+		}
+	}
+	if len(w.open[bot]) == 0 {
+		delete(w.open, bot)
+	}
+
+	return ended
+}
+
 // prune drops the ways whose last token has expired. Its caller holds mu.
 func (w *ways) prune(now time.Time) {
 	for bot, held := range w.open {

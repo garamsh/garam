@@ -253,12 +253,30 @@ describe("TasksScreen", () => {
     await openTask();
     await userEvent.click(await button("taskPages.link"));
     expect(port.link).toHaveBeenCalledWith(one, "grn:page");
+    expect(await button("Sam")).toHaveAttribute(
+      "title",
+      "taskPages.assign.change",
+    );
     await userEvent.click(await button("Sam"));
     await userEvent.click(await screen.findByRole("menuitem", { name: /Jin/ }));
     expect(port.move).toHaveBeenCalledWith(one, "assign", "Jin");
     await userEvent.click(await button("taskPages.give"));
     await userEvent.click(await screen.findByRole("menuitem", { name: /Roa/ }));
     expect(port.give).toHaveBeenCalledWith(one, "Roa");
+  });
+
+  it("says at the end of a list of bots why one is not in it", async () => {
+    const one = detail({ givable: true });
+    env.leftOut = "left out";
+    try {
+      show([task()], {}, one);
+      await openTask();
+      await userEvent.click(await button("taskPages.give"));
+      await screen.findByRole("menuitem", { name: /Roa/ });
+      expect(screen.getByText("left out")).toBeInTheDocument();
+    } finally {
+      delete env.leftOut;
+    }
   });
 
   it("makes a task with answer buttons, once, under one ID", async () => {

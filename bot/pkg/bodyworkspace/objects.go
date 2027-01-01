@@ -276,7 +276,8 @@ func (p *Provider) bindingOf(name v1alpha1.Name) *rbacv1.RoleBinding {
 }
 
 // policiesOf are the EgressPolicies of the body's containers: each opens the one host its container calls,
-// with the one token it uses. The brain's is the route's, which is the place's.
+// with the one token it uses. The brain's is the route's, which is the place's. A name is in hosts too,
+// since MICA opens an address inside the cluster only for a host named there.
 func (p *Provider) policiesOf(name v1alpha1.Name, body Body) ([]*unstructured.Unstructured, error) {
 	addresses := map[string]string{containerAdapter: body.Computer.URL, containerComputer: body.Computer.URL}
 	containers := []string{containerAdapter, containerComputer}
@@ -290,11 +291,11 @@ func (p *Provider) policiesOf(name v1alpha1.Name, body Body) ([]*unstructured.Un
 		if err != nil {
 			return nil, err
 		}
+		spec := map[string]any{"hosts": []any{host}, "connections": []any{
+			map[string]any{"name": connectionOf(container), "hosts": []any{host}},
+		}}
 		policy := &unstructured.Unstructured{Object: map[string]any{
-			"apiVersion": egressPolicies.GroupVersion().String(), "kind": "EgressPolicy",
-			"spec": map[string]any{"connections": []any{
-				map[string]any{"name": connectionOf(container), "hosts": []any{host}},
-			}},
+			"apiVersion": egressPolicies.GroupVersion().String(), "kind": "EgressPolicy", "spec": spec,
 		}}
 		policy.SetName(policyOf(name, container))
 		policy.SetNamespace(p.cfg.Namespace)

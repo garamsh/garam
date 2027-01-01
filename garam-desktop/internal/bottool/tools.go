@@ -74,6 +74,14 @@ var workTool = Tool{
 }
 
 func (s *service) Call(ctx context.Context, c Call) Answer {
+	if s.inRun != nil {
+		named, err := s.inRun(ctx, c.Bot, c.Task)
+		if err != nil {
+			slog.WarnContext(ctx, "the run of a tool's call was not read", "bot", c.Bot, "task", c.Task, "error", err)
+			return failed("The run this task is could not be read, so " + c.Name + " was not called.")
+		}
+		ctx = named
+	}
 	if refused, ok := s.unallowed(ctx, c); ok {
 		return refused
 	}
@@ -203,6 +211,7 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	if err != nil {
 		return failed(fmt.Sprintf("the hub could not tell what %q is served: %v", c.Bot, err))
 	}
+	_, _, isConnection := connectorTool(c.Name)
 	switch {
 	case hubtool.IsAsk(c.Name), hubtool.IsFind(c.Name):
 		return s.callHub(ctx, c, limited, nil)
@@ -223,6 +232,8 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 			return seatNoted(a)
 		}
 		return a
+	case limited && isConnection && s.connections != nil:
+		return s.callConnection(ctx, c)
 	case limited && !isBoardTool(c.Name):
 		return failed(fmt.Sprintf("the hub does not serve %q to a bot registered with an organization", c.Name))
 	case !limited && isBoardTool(c.Name):

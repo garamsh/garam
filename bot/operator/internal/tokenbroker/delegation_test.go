@@ -3,7 +3,9 @@ package tokenbroker_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -20,7 +22,8 @@ import (
 
 const (
 	// dpop is the token type of a bound token.
-	dpop = "DPoP"
+	dpop         = "DPoP"
+	bearerScheme = "Bearer"
 	// invalidRequest is the OAuth error of an exchange garam cannot take.
 	invalidRequest = "invalid_request"
 	// serviceName is the service the Bot's declaration names, and ownAudience an audience of the cluster's own.
@@ -311,6 +314,8 @@ func TestIssueToken_AServicesTokenIsOfTheRunTheBotIsAtAndKeptNoLongerThanItMayBe
 			var of string
 			h := newHarness(t, withService(d), func(c *tokenbroker.Config) {
 				c.Run = func(uid string) (string, bool) { of = uid; return test.run, test.ok }
+				c.Stands = func(context.Context, string, string) bool { return true }
+				c.Held = func(context.Context, string, string, time.Time) {}
 			})
 			req := request()
 			req.Connection = serviceName
@@ -328,4 +333,89 @@ func TestIssueToken_AServicesTokenIsOfTheRunTheBotIsAtAndKeptNoLongerThanItMayBe
 			assert.WithinDuration(t, time.Now().Add(test.stands), got.GetExpiresAt().AsTime(), 5*time.Second)
 		})
 	}
+}
+
+// Nothing of a company's is given to a run that does not stand, and garam is asked for no token of it.
+func TestIssueToken_GivesARunThatDoesNotStandNothing(t *testing.T) {
+	stands := true
+	var asked, held []string
+	d := &delegator{answer: machinetoken.Delegated{AccessToken: accessToken, TokenType: dpop, ExpiresIn: tokenLife, Owner: owner}}
+	h, at := inRun(t, withService(d), withBodies(&bodies{}), func(c *tokenbroker.Config) {
+		c.Stands = func(_ context.Context, uid, run string) bool {
+			asked = append(asked, uid+" "+run)
+			return stands
+		}
+		c.Held = func(_ context.Context, uid, run string, until time.Time) {
+			held = append(held, fmt.Sprint(uid, " ", run, " ", until.Sub(c.Now()).Round(time.Second)))
+		}
+	})
+	h.follow(t, gatewayToken)
+	h.garam.set(func(w http.ResponseWriter) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(connection.ConnectionToken{
+			AccessToken: accessToken, ExpiresAt: at.now().Add(time.Hour), Hosts: []string{host},
+			Header: connection.ConnectionTokenHeader{Name: authorization, Scheme: bearerScheme}, TokenType: bearerScheme,
+		})
+	})
+	connected := request()
+	connected.Workspace.Id = workspaceID
+	service := request()
+	service.Connection, service.ProofJwk, service.Workspace.Id = serviceName, proofJWK, workspaceID
+	requests := map[string]*tokenv1.IssueTokenRequest{
+		"an app connection": connected, "a service": service, "a body's tool": boxRequest("tools-0", toolConnection),
+	}
+	for name, req := range requests {
+		got, err := h.issue(t, gatewayToken, req)
+		require.NoError(t, err, name)
+		assert.Equal(t, time.Minute, got.GetExpiresAt().AsTime().Sub(at.now()).Round(time.Second), name)
+	}
+	assert.Equal(t, slices.Repeat([]string{botUID + " " + runName}, 3), asked)
+	assert.Equal(t, slices.Repeat([]string{botUID + " " + runName + " 1m0s"}, 3), held)
+	issued, exchanged := len(h.garam.asked()), d.calls
+
+	stands = false
+	for name, req := range requests {
+		_, err := h.issue(t, gatewayToken, req)
+		assert.Equal(t, codes.Unavailable, status.Code(err), name)
+	}
+	assert.Len(t, h.garam.asked(), issued)
+	assert.Equal(t, exchanged, d.calls)
+	assert.Len(t, held, 3)
+	_, err := h.issue(t, gatewayToken, boxRequest("computer", nodeConnection))
+	assert.NoError(t, err, "the computer is the place's own")
+}
+
+// The gateway is told to drop the token of a connection too as the run ends, and keeps it as short, also where the
+// run is one garam gave no name.
+func TestIssueToken_AnAppConnectionsTokenOfARunIsDroppedAsTheRunEnds(t *testing.T) {
+	for name, run := range map[string]string{"a run": runName, "one without a name": ""} {
+		t.Run(name, func(t *testing.T) { dropsAnAppConnectionsToken(t, run) })
+	}
+}
+
+func dropsAnAppConnectionsToken(t *testing.T, run string) {
+	t.Helper()
+	held := 0
+	h, at := inRun(t, func(c *tokenbroker.Config) {
+		c.Run = func(string) (string, bool) { return run, true }
+		c.Held = func(context.Context, string, string, time.Time) { held++ }
+	})
+	h.garam.set(func(w http.ResponseWriter) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(connection.ConnectionToken{
+			AccessToken: accessToken, ExpiresAt: at.now().Add(time.Hour), Hosts: []string{host},
+			Header: connection.ConnectionTokenHeader{Name: authorization, Scheme: bearerScheme}, TokenType: bearerScheme,
+		})
+	})
+	stream, _ := h.follow(t, gatewayToken)
+	req := request()
+	req.Workspace.Id = workspaceID
+	got, err := h.issue(t, gatewayToken, req)
+	require.NoError(t, err)
+	assert.Equal(t, time.Minute, got.GetExpiresAt().AsTime().Sub(at.now()).Round(time.Second))
+	assert.Equal(t, run != "", held == 1, "garam is asked on about a run it knows")
+
+	h.broker.Discard(botUID)
+
+	assert.Equal(t, workspaceID, word(t, stream).GetWorkspace().GetId())
 }

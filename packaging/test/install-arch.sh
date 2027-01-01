@@ -62,7 +62,7 @@ grep -q 'id="sh.garam.bot.system-state"' /usr/share/polkit-1/actions/sh.garam.bo
 	fail "no polkit action moves the system service's state"
 
 info=$(pacman -Qip "$package")
-for dep in gtk4 webkitgtk-6.0 libsoup3 systemd; do
+for dep in gtk4 webkitgtk-6.0 libsoup3 systemd sqlite; do
 	printf '%s\n' "$info" | grep -q "$dep" || fail "$dep is not a dependency"
 done
 for opt in bubblewrap docker polkit noto-fonts-cjk gst-plugins-good gst-libav; do

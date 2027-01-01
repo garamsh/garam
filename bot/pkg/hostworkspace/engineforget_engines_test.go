@@ -26,6 +26,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/engineprograms"
 	"github.com/garamsh/garam/bot/internal/agenthome"
 )
 
@@ -43,9 +44,13 @@ func TestEngines_ForgetLeavesNoWordOfASession(t *testing.T) {
 		for _, inEngineFolder := range []bool{false, true} {
 			t.Run(fmt.Sprintf("opencode %s, engine folder %v", major, inEngineFolder), func(t *testing.T) {
 				require.FileExists(t, program, "both versions are installed")
-				forgetWithEngine(t, program, inEngineFolder, major != "1")
+				forgetWithEngine(t, program, program, inEngineFolder, major != "1")
 			})
 		}
+		t.Run(fmt.Sprintf("opencode %s in the home alone", major), func(t *testing.T) {
+			require.FileExists(t, program, "both versions are installed")
+			forgetWithEngine(t, program, "", false, major != "1")
+		})
 	}
 }
 
@@ -110,7 +115,9 @@ const (
 	cutWord   = "zqxcutword"
 )
 
-func forgetWithEngine(t *testing.T, program string, inEngineFolder, background bool) {
+// forgetWithEngine removes with remover what program kept, and where remover is
+// empty with a copy of program that is on the PC in the home alone.
+func forgetWithEngine(t *testing.T, program, remover string, inEngineFolder, background bool) {
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
 	defer cancel()
 	// opencode 2 runs a subagent behind the session that started it, so one can
@@ -119,7 +126,7 @@ func forgetWithEngine(t *testing.T, program string, inEngineFolder, background b
 	server := httptest.NewServer(stub)
 	t.Cleanup(server.Close)
 
-	p, l := engineStore(t, program, server.URL, program)
+	p, l := engineStore(t, program, server.URL, remover)
 	const name = "w"
 	acp := func(run, session, prompt string) string {
 		return acpTurn(ctx, t, p, l, inEngineFolder, program, run, session, prompt, nil)
@@ -169,19 +176,32 @@ func forgetWithEngine(t *testing.T, program string, inEngineFolder, background b
 }
 
 // engineStore is a workspace w where program runs against the stand-in at url,
-// and whose removals are done by remover.
+// and whose removals are done by remover, or, where it is empty, by the copy of
+// program that is the person's own.
 func engineStore(t *testing.T, program, url, remover string) (*Provider, layout) {
 	t.Helper()
 	helper, err := os.Executable()
 	require.NoError(t, err)
 	root := shortDir(t)
+	shown, removing := remover, []string{remover}
+	if remover == "" {
+		shown, removing = program, nil
+	}
 	p := newTestProvider(t, Config{
 		StateDir: filepath.Join(root, "state"), Place: "p", RuntimeDir: filepath.Join(root, "run"),
 		RunnersDir: filepath.Join(root, "runners"), Helper: helper,
 		HelperArgs: []string{"sandbox-guest"}, RunnerArgs: []string{"workspace-runner"},
-		Entrypoint: []string{"/bin/true"}, ReadOnly: []string{filepath.Dir(remover)},
-		Engines: map[string]Engine{openCodeHarness: {Entrypoint: []string{"/bin/true"}, Command: []string{remover}}},
+		Entrypoint: []string{"/bin/true"}, ReadOnly: []string{filepath.Dir(shown)},
+		Engines: map[string]Engine{openCodeHarness: {Entrypoint: []string{"/bin/true"}, Command: removing}},
 	})
+	if remover == "" {
+		own := filepath.Join(root, "home", engineprograms.OpencodeInstalled)
+		raw, err := os.ReadFile(program)
+		require.NoError(t, err)
+		require.NoError(t, os.MkdirAll(filepath.Dir(own), 0o700))
+		require.NoError(t, os.WriteFile(own, raw, 0o700))
+		p.cfg.OpencodeCommand, p.commandPath = own, t.TempDir()
+	}
 	l := p.layout("w", false)
 	for _, run := range []string{"gone", "kept", "cut"} {
 		require.NoError(t, os.MkdirAll(filepath.Join(l.data, "tasks", run), 0o700))

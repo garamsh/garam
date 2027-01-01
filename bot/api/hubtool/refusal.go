@@ -181,6 +181,9 @@ func Refused(what string, status int, reason, detail string) error {
 	if said, ok := pageWords[reason]; ok {
 		return errors.New(said)
 	}
+	if said, ok := connectionWords[reason]; ok {
+		return errors.New(said)
+	}
 	return errors.New(Quoted(what, status, detail))
 }
 

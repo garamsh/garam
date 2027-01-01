@@ -1242,7 +1242,13 @@ paths:
         `invalid_grant` with the `reason` `bot.run_over`, and no token without
         the claim is given in its place. An assertion without it is answered a
         token without it, until the session began a run; from then on one of a
-        bot of an organization is `invalid_grant` with `bot.no_run`. For an
+        bot of an organization is `invalid_grant` with `bot.no_run`. One for
+        garam's own `audience` with the `scope` `iam:message.send` alone is
+        still answered, for what the hub asks while the bot is at no work:
+        it opens `reportRegisteredBotPresence`, `listRegisteredBotMail`,
+        `takeRegisteredBotMail`, `recordRegisteredBotAccess` and, for an
+        answer carried after its run ended, `replyRegisteredBotMail`, and
+        every other route refuses it with 403 `bot.no_run`. For an
         `audience` whose service is not registered as sending the run, a run
         of the kind `given`, `automation` or `wait` is `invalid_target`. An
         assertion with `bot_run` and a request with `errand` is
@@ -21667,6 +21673,8 @@ paths:
           description: >-
             Past a limit of the bot or of who asked, where the row waits until
             `Retry-After`, or past the open runs one session has of the bot.
+            The `reason` is `bot.asker_limit` for the limit of who asked,
+            which rests their work alone, and `bot.limit` for any other.
           headers:
             Retry-After:
               description: Seconds until the run may begin.
@@ -33448,7 +33456,8 @@ components:
             garam cannot say who asked, or whoever confirms may not chat
             with the bot; `bot.too_deep`, on the 403 past the
             depth of a chain; `bot.started`, on the 409 that says a row has
-            started a run; `bot.run_state`, on the 409 that refuses starting
+            started a run; `bot.limit` and `bot.asker_limit`, on the 429
+            past a limit of the bot, or of who asked; `bot.run_state`, on the 409 that refuses starting
             a run again, or going on in its place, that was not broken off or
             was started again before, and beginning another by the same `id`; `bot.subscription`, on the
             403 that refuses turning a bot on to anyone but whose
@@ -34388,6 +34397,15 @@ components:
           description: >-
             The identifier of the card this message answers, where it was
             made by `answerChatCard`.
+        automation:
+          type: string
+          format: uuid
+          description: >-
+            Of a message that garam wrote for an automation as it came due,
+            the automation: `sender` made it, `body` is its instruction, and
+            nobody typed it then. A screen shows one line that an automation
+            began it, with the instruction behind it (ADR-0474 decision 7).
+            Absent on any other message. The automation may be gone since.
         failure:
           $ref: '#/components/schemas/ChatFailure'
     ChatFailure:
@@ -38911,15 +38929,17 @@ components:
               x-enum-varnames: [BotWorkGiveEveryone, BotWorkGiveChosen]
             people:
               type: array
-              maxItems: 100
-              description: The GRNs of members. With `chosen`, at least one here or in `teams`.
+              maxItems: 40
+              description: >-
+                The GRNs of members. With `chosen`, at least one here or in
+                `teams`, and at most 40 of the two together.
               items:
                 type: string
                 maxLength: 512
             teams:
               type: array
-              maxItems: 100
-              description: The GRNs of teams.
+              maxItems: 40
+              description: The GRNs of teams. Counted with `people` towards 40.
               items:
                 type: string
                 maxLength: 512

@@ -587,7 +587,7 @@ func TestWoken_StaysWithWhatAWokenTurnLeadsTo(t *testing.T) {
 	input, _ = h.inputs.Load(wake.ID)
 	assert.Contains(t, input, "From: garam (not the owner)\n\n")
 
-	pressed, err := h.Following(wake.Message, "Monday", "card", "note")
+	pressed, err := h.Following(wake.Message, "Monday", "card", "note", true)
 	require.NoError(t, err)
 	assert.True(t, pressed.Wake)
 
@@ -768,4 +768,26 @@ func TestDeliver_AQuietLetterNotJudgedAtOnceWakesNobody(t *testing.T) {
 	h.deliver(t)
 
 	assert.Empty(t, h.wakes(t, "noor"))
+}
+
+func TestDeliver_AWakeSaysTheOwnerByTheNameTheyAreSignedInUnder(t *testing.T) {
+	for name, c := range map[string]struct {
+		signedIn string
+		names    []string
+	}{
+		"signed in":     {signedIn: "Cupa", names: []string{"Cupa"}},
+		"not signed in": {names: []string{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, _ := working(t)
+			h.signedIn = c.signedIn
+			require.NoError(t, h.OwnerActed(t.Context(), "noor", "p1", "act1", false))
+
+			h.deliver(t)
+
+			wakes := h.wakes(t, "noor")
+			require.Len(t, wakes, 1)
+			assert.Equal(t, &message.Woke{Tasks: 1, Names: c.names}, wakes[0].Woke)
+		})
+	}
 }

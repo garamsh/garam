@@ -27,6 +27,9 @@ type coworkAPI struct {
 	// drafted is each page asked to be made, as sent.
 	drafted []map[string]any
 	bare    bool
+	// placed is the bots on a cluster the person may chat with; nil
+	// refuses the list.
+	placed []any
 	// noTree is a server from before the tree, which also says nothing of
 	// drawers.
 	noTree bool
@@ -101,6 +104,8 @@ func (c *coworkAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			map[string]any{"userGrn": "grn:user:u-1", "role": "owner", "since": placedAt, "nickname": "sam"},
 			map[string]any{"userGrn": "grn:user:u-9", "role": "member", "since": placedAt},
 		})
+	case path == "/v1/orgs/acme/chat/bots" && c.placed != nil:
+		_ = json.NewEncoder(w).Encode(map[string]any{"bots": c.placed})
 	case path == "/v1/orgs/acme/registered-bots":
 		_ = json.NewEncoder(w).Encode(map[string]any{"bots": []any{map[string]any{
 			"grn": "grn:acme:bot:loa", "name": "Loa", "createdAt": placedAt, "state": "active", "startedBy": "owner",
@@ -242,6 +247,39 @@ func TestOrgCoworkPeople_ListsTheMembersThenTheBots(t *testing.T) {
 		{ID: "grn:user:u-9"},
 		{ID: "grn:acme:bot:loa", Name: "Loa", Bot: true},
 	}, people)
+}
+
+// The server takes the GRN of a bot on a cluster as an assignee: its
+// cowork_parties view holds every placed bot as an active party.
+func TestOrgTaskPeople_AddsTheBotsOnAClusterOnce(t *testing.T) {
+	placed := func(grn, name string) map[string]any {
+		return map[string]any{"grn": grn, "name": name, "namespace": "default", "instance": "grn:acme:instance:i", "instanceName": "main"}
+	}
+	api := &coworkAPI{placed: []any{placed("grn:acme:iam/bot/decl-1", "Nova"), placed("grn:acme:bot:loa", "Loa")}}
+	c := api.client(t)
+
+	people, err := c.OrgTaskPeople(t.Context(), "acme")
+
+	require.NoError(t, err)
+	assert.Equal(t, []document.Person{
+		{ID: "grn:user:u-1", Name: "sam", You: true},
+		{ID: "grn:user:u-9"},
+		{ID: "grn:acme:bot:loa", Name: "Loa", Bot: true},
+		{ID: "grn:acme:iam/bot/decl-1", Name: "Nova", Bot: true},
+	}, people)
+	attendees, err := c.OrgCoworkPeople(t.Context(), "acme")
+	require.NoError(t, err)
+	assert.Len(t, attendees, 3, "a schedule is not attended by a bot on a cluster")
+}
+
+func TestOrgTaskPeople_ListsThePeopleWhereTheBotsAreNotRead(t *testing.T) {
+	api := &coworkAPI{}
+	c := api.client(t)
+
+	people, err := c.OrgTaskPeople(t.Context(), "acme")
+
+	require.NoError(t, err)
+	assert.Len(t, people, 3)
 }
 
 func TestCheckOrgCoworkBotRead_ReadsTheOrganizationsDecision(t *testing.T) {

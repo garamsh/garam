@@ -76,7 +76,10 @@ export type Login = place.Login;
 // An engine of the core's catalog: its name, whether this PC holds it
 // and how it signs in.
 export type Engine = engine.Engine;
-export { SignInKind } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/engine";
+export {
+  Advice,
+  SignInKind,
+} from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/engine";
 export type LoginAnswer = app.LoginAnswer;
 export type AccountsAnswer = app.AccountsAnswer;
 export type LeftRecords = place.LeftRecords;

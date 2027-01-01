@@ -39,6 +39,10 @@ type way struct {
 	// name is the open way's, empty while none is. It is set before the way is asked for, so that one
 	// whose answer was lost is ended too.
 	name string
+	// barred is whether the connector opens no way for the run in hand, as its controller says that it stands no
+	// more, and refused is closed then. mu of the Workspace guards refused.
+	barred  bool
+	refused chan struct{}
 	// written is whether the workspace holds its tokens for the run in hand.
 	written bool
 	// due is when its tokens are written again.
@@ -86,17 +90,58 @@ func (w *Workspace) BeginRun(ctx context.Context, task, run string, ends bool) e
 		return w.loosen(ctx, space)
 	}
 	w.way.loose = false
-	if w.way.task == task && w.way.run == run && w.way.written {
-		return nil
+	if w.way.task != task || w.way.run != run {
+		w.way.task, w.way.run, w.way.written = task, run, false
+		w.bar(false)
 	}
-	w.way.task, w.way.run, w.way.written = task, run, false
+	if !w.way.written && !w.way.barred {
+		if err := w.followAnew(ctx, space); err != nil {
+			return err
+		}
+	}
+	if w.way.barred {
+		return ErrRunOver
+	}
 
-	return w.followAnew(ctx, space)
+	return nil
+}
+
+// bar notes whether the connector opens no way for the run in hand. Its caller holds turn.
+func (w *Workspace) bar(barred bool) {
+	w.way.barred = barred
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	switch {
+	case !barred:
+		w.allow()
+	case !w.way.over.Load():
+		close(w.way.refused)
+	}
+}
+
+// allow has RunOver say nothing. Its caller holds mu.
+func (w *Workspace) allow() {
+	select {
+	case <-w.way.refused:
+		w.way.refused = make(chan struct{})
+	default:
+	}
+}
+
+// RunOver implements AdapterPlace.
+func (w *Workspace) RunOver() <-chan struct{} {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	return w.way.refused
 }
 
 // EndRun implements AdapterPlace.
 func (w *Workspace) EndRun(ctx context.Context) {
 	w.way.over.Store(true)
+	w.mu.Lock()
+	w.allow()
+	w.mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, endWayLimit)
 	defer cancel()
 	done, err := w.takeWay(ctx)
@@ -150,12 +195,15 @@ func (w *Workspace) loosen(ctx context.Context, space access.Workspace) error {
 // openWay opens a way for the run in hand and writes its tokens. Its caller holds turn and has ended
 // the way before.
 func (w *Workspace) openWay(ctx context.Context, space access.Workspace) error {
+	// A way asked for now is none that a break before it could have lost.
+	w.way.lost.Store(false)
 	w.way.name = rand.Text()
 
 	return w.renewWay(ctx, space)
 }
 
-// renewWay writes the open way's tokens anew. Its caller holds turn.
+// renewWay writes the open way's tokens anew, and bars the run where it stands no more. Its caller holds turn and has
+// not barred it.
 func (w *Workspace) renewWay(ctx context.Context, space access.Workspace) error {
 	var body []byte
 	if w.way.run != "" {
@@ -165,6 +213,14 @@ func (w *Workspace) renewWay(ctx context.Context, space access.Workspace) error 
 		}
 	}
 	answer, _, err := w.call(ctx, http.MethodPut, access.WaysSuffix+"/"+w.way.name, body)
+	var refused *refusal7
+	if errors.As(err, &refused) && refused.Code == access.CodeRunOver {
+		// The name is kept, so that the run's end is told to the connector as any other's.
+		w.way.written = false
+		w.bar(true)
+
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -292,8 +348,9 @@ func (w *Workspace) wayTurn(ctx context.Context) (time.Duration, error) {
 			return 0, err
 		}
 	}
-	if w.way.name == "" {
-		// The place serves no tool of a way now. The session's next write opens one once it does.
+	if w.way.name == "" || w.way.barred {
+		// The place serves no tool of a way now, or none for this run. The session's next write opens one once
+		// it does.
 		return 0, nil
 	}
 
@@ -303,7 +360,7 @@ func (w *Workspace) wayTurn(ctx context.Context) (time.Duration, error) {
 // followWay writes the tokens of the run in hand's way with the session's, opening one where the place
 // serves a tool of a way since the run began. Its caller holds turn.
 func (w *Workspace) followWay(ctx context.Context, space access.Workspace) error {
-	if w.way.loose || w.way.task == "" {
+	if w.way.loose || w.way.task == "" || w.way.barred {
 		return nil
 	}
 	if w.way.written && len(wayTools(space)) > 0 {

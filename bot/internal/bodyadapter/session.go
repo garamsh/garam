@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1alpha1"
@@ -50,7 +51,7 @@ const (
 )
 
 // session is one session of a body. The Server calls Run and EndLeft one at a time, so its fields
-// need no lock.
+// need no lock, but for what LeftReason reads.
 type session struct {
 	adapter *Adapter
 	// home is whether a task names its conversation.
@@ -66,11 +67,18 @@ type session struct {
 	halt    uint64
 	ended   bool
 	resumed bool
+
+	// without is the tool servers a turn waited for in vain and that are not back, their names by
+	// their plugins' names.
+	without map[string]string
+	// atComputer is whether the last attempt of EndLeft that failed failed at the computer. It is read
+	// beside EndLeft.
+	atComputer atomic.Bool
 }
 
 var (
 	_ agentserver.Session = (*session)(nil)
-	_ agentserver.Ender   = (*session)(nil)
+	_ agentserver.Bounded = (*session)(nil)
 )
 
 // Run gives the body one task.
@@ -83,8 +91,10 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 	case s.home && task.Conversation == "":
 		return v1alpha1.OutcomeFailed, reasonWork
 	}
-	number, refused, err := s.say(ctx, task)
+	number, refused, notice, err := s.say(ctx, task)
 	switch {
+	case errors.Is(err, errNotSaid):
+		return v1alpha1.OutcomeStopped, "stopped by the caller"
 	case ctx.Err() != nil:
 		s.cancel(task.ID)
 		return v1alpha1.OutcomeStopped, "stopped by the caller"
@@ -94,38 +104,49 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 		return v1alpha1.OutcomeFailed, refused
 	}
 
+	if notice != "" {
+		emit(v1alpha1.Event{Type: v1alpha1.EventMessage, Text: notice, Notice: true})
+	}
+
 	return s.follow(ctx, task.ID, number, emit)
 }
 
 // say configures the body and gives it the task's input, unless the task is of a conversation the
-// body does not talk in. The conversation's name is on the disk before the brain hears anything of it.
-func (s *session) say(ctx context.Context, task v1alpha1.TaskRequest) (number uint64, refused string, err error) {
+// body does not talk in, or the body has no computer. The conversation's name is on the disk before the
+// brain hears anything of it. notice is what the caller is to be told of the turn.
+func (s *session) say(ctx context.Context, task v1alpha1.TaskRequest) (number uint64, refused, notice string, err error) {
 	if err := s.configure(ctx); err != nil {
-		return 0, "", fmt.Errorf("configure the body: %w", err)
+		return 0, "", "", fmt.Errorf("configure the body: %w", err)
 	}
 	held, err := readRecord(s.adapter.cfg.StateFile)
 	if err != nil {
-		return 0, "", err
+		return 0, "", "", err
 	}
 	switch {
 	case held == nil:
 		heard, err := s.heardBefore(ctx)
 		if err != nil {
-			return 0, "", fmt.Errorf("read the body's record: %w", err)
+			return 0, "", "", fmt.Errorf("read the body's record: %w", err)
 		}
 		if heard {
-			return 0, reasonLost, nil
+			return 0, reasonLost, "", nil
 		}
 	case held.Conversation != task.Conversation:
-		return 0, reasonConversation, nil
+		return 0, reasonConversation, "", nil
 	}
 	text := heardText(task)
 	// A task given again is the same input, also where the caller now says more of what came before.
 	if held != nil && held.Task == task.ID {
 		text = held.Heard
+	} else {
+		// A task given again may be one the body already hears, which it goes on with either way.
+		refused, notice, err = s.connect(ctx)
+		if err != nil || refused != "" {
+			return 0, refused, "", err
+		}
 	}
 	if err := writeRecord(s.adapter.cfg.StateFile, record{Conversation: task.Conversation, Task: task.ID, Heard: text}); err != nil {
-		return 0, "", err
+		return 0, "", "", err
 	}
 	s.said, s.halt, s.ended, s.resumed = true, 0, false, false
 	request := &bodyv1.SayRequest{Key: sayKey(task.ID), Source: source, Heard: &textv1.Heard{Text: text}}
@@ -136,10 +157,10 @@ func (s *session) say(ctx context.Context, task v1alpha1.TaskRequest) (number ui
 		return err
 	})
 	if err != nil {
-		return 0, "", fmt.Errorf("give the body the task: %w", err)
+		return 0, "", "", fmt.Errorf("give the body the task: %w", err)
 	}
 
-	return number, "", nil
+	return number, "", notice, nil
 }
 
 func (s *session) configure(ctx context.Context) error {
@@ -327,7 +348,9 @@ func (s *session) EndLeft() error {
 		s.halt = halted.GetNumber()
 	}
 	if !s.ended {
-		if err := s.adapter.cfg.Computer.EndProcesses(ctx); err != nil {
+		err := s.adapter.cfg.Computer.EndProcesses(ctx)
+		s.atComputer.Store(err != nil)
+		if err != nil {
 			return fmt.Errorf("end the computer's processes: %w", err)
 		}
 		s.ended = true
@@ -353,6 +376,20 @@ func (s *session) EndLeft() error {
 	s.said = false
 
 	return nil
+}
+
+// LeftWithin is how long a turn waits for the turn before to be ended behind.
+func (s *session) LeftWithin() time.Duration { return s.adapter.cfg.LeftWithin }
+
+// LeftReason is why a turn that waited so long fails.
+func (s *session) LeftReason() string {
+	what := "did not finish"
+	if s.atComputer.Load() {
+		what = "did not get through at the computer"
+	}
+
+	return fmt.Sprintf("the clean-up of the turn before %s within %s, so the turn was not given to the model",
+		what, s.adapter.cfg.LeftWithin)
 }
 
 // Forget answers that it failed for the conversation the body talks in, which the Body contract has no

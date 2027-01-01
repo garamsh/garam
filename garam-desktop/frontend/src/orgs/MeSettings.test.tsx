@@ -5,6 +5,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { forgetHeld, HeldFor } from "@garam/design/hooks/use-held";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { Notifications as Kinds } from "../core/account";
@@ -383,4 +384,31 @@ test("the profile opens where the account is deleted, and says why it could not"
   openAccount.mockRejectedValueOnce(new Error("no browser"));
   fireEvent.click(button);
   expect((await screen.findByRole("alert")).textContent).toBe("no browser");
+});
+
+test("the notifications read before are drawn while they are read again", async () => {
+  let answer = async () => ({ chats: true, faults: false });
+  const screenOf = (
+    <HeldFor account="sam">
+      <Notifications
+        core={{ notifications: () => answer(), setNotification: vi.fn() }}
+      />
+    </HeldFor>
+  );
+  const first = render(screenOf);
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole("switch", { name: /Chats/ })
+        .getAttribute("aria-checked"),
+    ).toBe("true"),
+  );
+  first.unmount();
+  answer = () => new Promise(() => {});
+
+  render(screenOf);
+  expect(
+    screen.getByRole("switch", { name: /Chats/ }).getAttribute("aria-checked"),
+  ).toBe("true");
+  forgetHeld();
 });

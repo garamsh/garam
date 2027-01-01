@@ -105,6 +105,10 @@ func TestWorkspace_OpensItsWayAgainSoonOnceTheConnectorAnswersAfterABreak(t *tes
 	one := strings.TrimPrefix(writtenFiles(c)[bot.ToolTokenPath(hub)], "of ")
 	time.Sleep(50 * time.Millisecond)
 	require.Equal(t, []string{"DELETE", "PUT " + one}, c.asked(), "control: its tokens stand an hour")
+	// The break before the way was opened is none of its own, so no renewal of it is due soon.
+	for _, d := range c.slept.recorded() {
+		require.False(t, d > time.Millisecond && d <= 5*time.Second, "a renewal due in %s", d)
+	}
 	before := len(c.slept.recorded())
 
 	w.Redialled()

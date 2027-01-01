@@ -6,7 +6,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	authorizationv1 "k8s.io/api/authorization/v1"
-	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/garamsh/garam/bot/pkg/bodyworkspace"
@@ -18,9 +17,7 @@ func TestAnEndedBodyIsGoneOnceTheAPIServerHoldsItsPodNoMore(t *testing.T) {
 	p.body(t)
 	pods := p.admin.CoreV1().Pods(p.bodies)
 	// The Pod is on a node, and no kubelet here says that it has ended.
-	require.NoError(t, pods.Bind(t.Context(), &corev1.Binding{
-		Namespace: p.bodies, Name: string(workspace), Target: corev1.ObjectReference{Kind: "Node", Name: "node-1"},
-	}, metav1.CreateOptions{}))
+	p.run(t, "node-1")
 
 	for range 2 {
 		gone, err := p.Halt(t.Context(), workspace)

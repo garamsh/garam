@@ -26,6 +26,7 @@ import (
 	"github.com/garamsh/garam/bot/operator/internal/bottasks"
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
+	"github.com/garamsh/garam/bot/operator/internal/runstate"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
 
@@ -112,6 +113,9 @@ type taskTools struct {
 	controller *toolproxy.Controller
 	// gateways hold the tokens of the runs the ways are of, nil where the connector issues them none.
 	gateways runTokens
+	// runs is what garam says of the runs the ways are of, and named the Bots whose ways were opened, by their uid.
+	runs  *runstate.Runs
+	named sync.Map
 	// unread is when a Bot was last answered no task tools for want of the declarations, in Unix
 	// nanoseconds.
 	unread atomic.Int64
@@ -125,8 +129,10 @@ var (
 	_ bodytoken.Ways                   = (*taskTools)(nil)
 )
 
-// bind makes the task tools over cfg, their surface signing with a key made now.
-func (t *taskTools) bind(cfg bottasks.Config, log *slog.Logger) error {
+// bind makes the task tools over cfg, their surface signing with a key made now, and the word of garam on each run
+// over runs, whose ends are the surface's.
+func (t *taskTools) bind(cfg bottasks.Config, runs runstate.Config, log *slog.Logger) error {
+	cfg.Stands = t.Stands
 	service, err := bottasks.NewService(cfg)
 	if err != nil {
 		return err
@@ -142,8 +148,36 @@ func (t *taskTools) bind(cfg bottasks.Config, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	runs.End, runs.Dropped, runs.Log = controller.EndRun, t.discard, log
+	if t.runs, err = runstate.New(runs); err != nil {
+		return err
+	}
 	t.bots, t.controller, t.log = cfg.Bots, controller, log
 	return nil
+}
+
+// Stands is whether run of the Bot of uid stands by garam's word, which ends one that does not.
+func (t *taskTools) Stands(ctx context.Context, uid, run string) bool {
+	bot, ok := t.botAt(ctx, uid)
+	return ok && t.runs.Stands(ctx, bot, run)
+}
+
+// Held has garam asked about run of the Bot of uid until until, while a gateway may use a token of it.
+func (t *taskTools) Held(ctx context.Context, uid, run string, until time.Time) {
+	if bot, ok := t.botAt(ctx, uid); ok {
+		t.runs.Held(bot, run, until)
+	}
+}
+
+// botAt is the Bot of uid, and false for one no way was opened of here, which is at no run.
+func (t *taskTools) botAt(ctx context.Context, uid string) (runstate.Bot, bool) {
+	named, ok := t.named.Load(uid)
+	if !ok {
+		return runstate.Bot{}, false
+	}
+	bot, _ := named.(toolproxy.Bot)
+	held, ok, err := t.bots.Bot(ctx, bot)
+	return runstate.Bot{Namespace: bot.Namespace, Name: bot.Name, UID: uid, GRN: held.GRN}, ok && err == nil
 }
 
 // Reserved implements workspaceaccess.ControllerIssuer: while the task tools are bound, their entry's
@@ -207,8 +241,18 @@ func (t *taskTools) ControllerToken(
 	})
 }
 
+// stopRuns has workspaces stop the ones of a Bot. Where the connector serves none, no Bot has a run here.
+func stopRuns(workspaces workspaceaccess.Service) func(ctx context.Context, bot runstate.Bot, still func() bool) error {
+	return func(ctx context.Context, bot runstate.Bot, still func() bool) error {
+		if workspaces == nil {
+			return nil
+		}
+		return workspaces.StopWorkspaces(ctx, workspaceaccess.Bot{Namespace: bot.Namespace, Name: bot.Name}, bot.UID, still)
+	}
+}
+
 // WayToken implements workspaceaccess.ControllerIssuer. It opens none while a gateway may send a token of a
-// run that ended, which would then be the next run's.
+// run that ended, which would then be the next run's, and none for a run garam says does not stand.
 func (t *taskTools) WayToken(
 	ctx context.Context, bot workspaceaccess.Bot, uid, tool, way, run string,
 ) (access.Token, error) {
@@ -219,8 +263,22 @@ func (t *taskTools) WayToken(
 			return access.Token{}, workspaceaccess.RetryError{Err: errRunTokenHeld, Wait: still}
 		}
 	}
+	if t.runs != nil && t.runs.Over(uid, run) {
+		return access.Token{}, workspaceaccess.ErrRunOver
+	}
 	return t.issue(ctx, bot, uid, func(ctx context.Context, bot toolproxy.Bot) (string, time.Duration, error) {
-		return t.controller.IssueOf(ctx, bot, tool, way, run)
+		token, life, err := t.controller.IssueOf(ctx, bot, tool, way, run)
+		if err != nil {
+			return "", 0, err
+		}
+		t.named.Store(uid, bot)
+		if !t.runs.Began(uid, run) {
+			// garam said so while the way was opened, which then outlived the end of the run's ways.
+			t.controller.EndWay(uid, way)
+			t.discard(uid)
+			return "", 0, workspaceaccess.ErrRunOver
+		}
+		return token, life, nil
 	})
 }
 
@@ -260,19 +318,21 @@ func (t *taskTools) OpenWayToken(
 	})
 }
 
-// RunOf is the run the Bot of uid is at, by its open ways, and false where it cannot be told. With no
-// controller-mode tool served, no way names a run.
+// RunOf is the run the Bot of uid is at, by its open ways, and false where it cannot be told, as after a run that
+// was ended here and whose processes may go on. With no controller-mode tool served, no way names a run.
 func (t *taskTools) RunOf(uid string) (string, bool) {
 	if t == nil || t.controller == nil {
 		return "", true
 	}
-	return t.controller.RunOf(uid)
+	run, ok := t.controller.RunOf(uid)
+	return run, ok && !t.runs.Left(uid)
 }
 
 // EndWay implements workspaceaccess.ControllerIssuer.
 func (t *taskTools) EndWay(uid, way string) {
 	if t.controller != nil {
 		t.controller.EndWay(uid, way)
+		t.runs.ProcessEnded(uid)
 	}
 	t.discard(uid)
 }
@@ -281,6 +341,7 @@ func (t *taskTools) EndWay(uid, way string) {
 func (t *taskTools) EndWays(uid string) {
 	if t.controller != nil {
 		t.controller.EndWays(uid)
+		t.runs.ProcessEnded(uid)
 	}
 	t.discard(uid)
 }

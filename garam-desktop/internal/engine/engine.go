@@ -45,6 +45,22 @@ type Model struct {
 	Name string `json:"name"`
 }
 
+// Advice is what the person can do at the place an engine's official
+// installer puts it in, where a bot takes it from there.
+type Advice string
+
+const (
+	// AdviceNone is an engine or a system with no such place, or one
+	// with nothing to do there.
+	AdviceNone Advice = ""
+	// AdviceInstall is an engine on this PC where no bot uses it, which
+	// the installer would put where one does.
+	AdviceInstall Advice = "install"
+	// AdviceReinstall is something at the installer's place that no bot
+	// is given.
+	AdviceReinstall Advice = "reinstall"
+)
+
 // Engine is one engine of the catalog.
 type Engine struct {
 	// ID is the name a Bot's spec.agent.harness takes.
@@ -65,8 +81,11 @@ type Engine struct {
 	Missing []string `json:"missing"`
 	// Elsewhere reports whether one of Missing is in a folder of the
 	// person's own, where no bot reaches it.
-	Elsewhere bool   `json:"elsewhere"`
-	SignIn    SignIn `json:"signIn"`
+	Elsewhere bool `json:"elsewhere"`
+	// Advice is how opencode, where Missing, comes to be one a bot
+	// finds through the place its official installer puts it in.
+	Advice Advice `json:"advice"`
+	SignIn SignIn `json:"signIn"`
 	// Hosts are the hosts the engine reaches its model at, which a bot
 	// on it may reach when it is given none. Empty is an engine whose
 	// hosts depend on the provider its owner signs in with.

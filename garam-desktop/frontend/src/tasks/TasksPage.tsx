@@ -25,6 +25,7 @@ export function TasksPage({
   opened,
   seen,
   calls = workTaskCalls,
+  leftOut,
 }: {
   core: CoworkCore;
   org: string;
@@ -35,6 +36,8 @@ export function TasksPage({
   opened?: string;
   seen?: () => void;
   calls?: WorkTaskCalls;
+  // This PC has a bot of an engine no task of an organization goes to.
+  leftOut?: boolean;
 }) {
   const t = useT();
   const cowork = useMemo(() => core.coworkSpace(org), [core, org]);
@@ -46,7 +49,7 @@ export function TasksPage({
         org,
         name,
         calls,
-        () => cowork.people(),
+        () => cowork.taskPeople(),
         () => ownPeople(own, calls),
         ownName,
       ),
@@ -64,6 +67,7 @@ export function TasksPage({
   const withErrand = useMemo(
     (): TaskPagesEnv => ({
       ...env,
+      leftOut: org && leftOut ? t("assign.leftOut") : undefined,
       errand: (task, changed) => {
         const read = port.errandTask(task.id);
         return (
@@ -80,7 +84,7 @@ export function TasksPage({
         );
       },
     }),
-    [env, core, port, openPage],
+    [env, core, port, openPage, org, leftOut, t],
   );
   return (
     <TaskPagesProvider env={withErrand}>

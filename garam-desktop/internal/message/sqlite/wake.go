@@ -241,21 +241,51 @@ func (r *Repository) EndWatch(ctx context.Context, id, how string, now time.Time
 // AddTaskEvent implements message.Repository. A change that waits for
 // the same bot, sender and task stands for the one before.
 func (r *Repository) AddTaskEvent(ctx context.Context, e message.WakeEvent) error {
-	err := r.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx,
-			"DELETE FROM wake_events WHERE wake = '' AND task = 1 AND bot = ? AND sender = ? AND ref = ?",
-			e.Bot, e.Sender, e.Ref); err != nil {
-			return err
-		}
-		_, err := tx.ExecContext(ctx,
-			"INSERT INTO wake_events (bot, sender, ref, task, chain, depth, marks) VALUES (?, ?, ?, 1, ?, ?, ?)",
-			e.Bot, e.Sender, e.Ref, e.Origin.Chain, e.Origin.Depth, e.Origin.Marks)
-		return err
-	})
+	err := r.write(ctx, func(tx *sql.Tx) error { return addTaskEvent(ctx, tx, e) })
 	if err != nil {
 		return errorx.Wrap(err, "keep what happened in a task")
 	}
 	return nil
+}
+
+// AddOwnerEvent implements message.Repository.
+func (r *Repository) AddOwnerEvent(ctx context.Context, e message.WakeEvent, act string, told bool) error {
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		done, err := tx.ExecContext(ctx,
+			"INSERT OR IGNORE INTO task_told (page, act, bot) VALUES (?, ?, ?)", e.Ref, act, e.Bot)
+		if err != nil {
+			return err
+		}
+		if n, err := done.RowsAffected(); err != nil || n == 0 || told {
+			return err
+		}
+		return addTaskEvent(ctx, tx, e)
+	})
+	if err != nil {
+		return errorx.Wrap(err, "keep what the owner did on a task")
+	}
+	return nil
+}
+
+// ActsSince implements message.Repository.
+func (r *Repository) ActsSince(ctx context.Context) (time.Time, error) {
+	var at int64
+	if err := r.db.QueryRowContext(ctx, "SELECT at FROM task_told_since").Scan(&at); err != nil {
+		return time.Time{}, errorx.Wrap(err, "read since when the owner's acts wake")
+	}
+	return time.UnixMilli(at).UTC(), nil
+}
+
+func addTaskEvent(ctx context.Context, tx *sql.Tx, e message.WakeEvent) error {
+	if _, err := tx.ExecContext(ctx,
+		"DELETE FROM wake_events WHERE wake = '' AND task = 1 AND bot = ? AND sender = ? AND ref = ?",
+		e.Bot, e.Sender, e.Ref); err != nil {
+		return err
+	}
+	_, err := tx.ExecContext(ctx,
+		"INSERT INTO wake_events (bot, sender, ref, task, chain, depth, marks) VALUES (?, ?, ?, 1, ?, ?, ?)",
+		e.Bot, e.Sender, e.Ref, e.Origin.Chain, e.Origin.Depth, e.Origin.Marks)
+	return err
 }
 
 // LastWakeEvent implements message.Repository.

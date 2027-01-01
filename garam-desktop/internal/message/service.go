@@ -31,8 +31,9 @@ type Service interface {
 	// Turn answers the message id.
 	Turn(ctx context.Context, id string) (Message, error)
 	// Following is the owner's next message after the turn asked, made and
-	// not kept: it answers the card named, with note for the bot.
-	Following(asked Message, body, card, note string) (Message, error)
+	// not kept: it answers the card named, with note for the bot. pressed
+	// says body is garam's words of a press.
+	Following(asked Message, body, card, note string, pressed bool) (Message, error)
 	// MarkTurn adds marks to the turn of bot that is task, as where a
 	// hub tool gave it outside content (ADR-0450 decision 13), and
 	// TurnMarked answers its marks. Both are ErrNoTask where bot has no
@@ -142,6 +143,13 @@ type Service interface {
 	// waiting on it wakes it.
 	Origin(ctx context.Context, bot, task string) (Origin, error)
 	Happened(ctx context.Context, from, to, page string, o Origin) error
+	// OwnerActed keeps that the owner's act, on the task of the page,
+	// reaches the bot to, which may wake it, once for each act. One
+	// told says the bot is told of it another way, and wakes nobody.
+	OwnerActed(ctx context.Context, to, page, act string, told bool) error
+	// ActsSince is when the owner's acts began to be told of. An older
+	// one wakes nobody.
+	ActsSince(ctx context.Context) (time.Time, error)
 	Seen(ctx context.Context, bot, page string, upTo int64) error
 	// Changes answers where the events stand, which Seen is given from
 	// before a task is read, so that a change that arrives during the
@@ -314,7 +322,11 @@ type service struct {
 	keySpent func(ctx context.Context, bot string) (bool, error)
 	// keptHere is WithKeptHere's; nil keeps nobody.
 	keptHere func(ctx context.Context, bot string) (bool, error)
-	now      func() time.Time
+	// runs is WithRuns's; nil tells garam of no turn.
+	runs Runs
+	// ownerName is WithOwnerName's; nil names the owner in no woke line.
+	ownerName func(ctx context.Context) string
+	now       func() time.Time
 }
 
 // Option sets what a service is given beyond NewService's arguments.
@@ -356,6 +368,12 @@ func WithKeySpent(spent func(ctx context.Context, bot string) (bool, error)) Opt
 // tell, the task waits.
 func WithKeptHere(kept func(ctx context.Context, bot string) (bool, error)) Option {
 	return func(s *service) { s.keptHere = kept }
+}
+
+// WithOwnerName has what the app says of a wake name the owner as name
+// answers them, which is empty where nobody is signed in.
+func WithOwnerName(name func(ctx context.Context) string) Option {
+	return func(s *service) { s.ownerName = name }
 }
 
 // NewService returns the Service over its parts, which tells the time
@@ -433,7 +451,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 		m.ID, m.Chain = d.ID, d.ID
 	}
 	m.Uploads, m.Automation = uploads, d.Automation
-	m.Card, m.CardNote = d.Card, d.CardNote
+	m.Card, m.CardNote, m.Pressed = d.Card, d.CardNote, d.Pressed
 	m.Outside, m.OutsideCut = d.Outside, d.Outside != "" && d.OutsideCut
 	m.ByItself = d.Again == "" && (d.ByItself || d.Automation != "")
 	m.Marks, m.StatusOnly = d.Marks, d.StatusOnly
@@ -445,6 +463,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 		m.Marks |= MarkOutside
 	}
 	m.Own = d.Own && sender.ID == participant.OwnerID
+	m.Here = d.Here && sender.ID == participant.OwnerID && d.Kind == KindChat
 	m.ForOrganization = d.ForOrganization && sender.ID == participant.OwnerID
 	for _, u := range uploads {
 		m.Files = append(m.Files, FileInfo{Name: u.Name, Type: u.Type, Size: int64(len(u.Data))})
@@ -522,8 +541,8 @@ func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
 	}
 	return Draft{
 		Kind: KindChat, Sender: d.Sender, Recipient: to, Body: first.Body,
-		Automation: first.Automation, Own: first.Own, Again: d.Again,
-		ForOrganization: first.ForOrganization, Card: first.Card, CardNote: first.CardNote,
+		Automation: first.Automation, Own: first.Own, Here: first.Here, Again: d.Again,
+		ForOrganization: first.ForOrganization, Card: first.Card, CardNote: first.CardNote, Pressed: first.Pressed,
 		Marks: first.Marks, Wake: first.Wake,
 	}, nil
 }

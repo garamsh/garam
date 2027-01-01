@@ -559,6 +559,10 @@ type trustingConnector struct {
 	refuseWays int
 	// runs are the bodies the ways were opened with, in order.
 	runs []string
+	// over are the runs its controller says stand no more, by the body a way of them is asked for with.
+	over map[string]bool
+	// off is whether the workspace is stopped, until it is acquired again.
+	off bool
 	// life is the seconds a way's token lives, an hour where 0.
 	life int64
 	// hold, where set, has a session tokens call wait until it is closed, holding telling of each.
@@ -607,7 +611,13 @@ func (c *trustingConnector) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		c.mu.Lock()
 	}
 	defer c.mu.Unlock()
+	if path == "" && r.Method == http.MethodPut {
+		c.off = false
+	}
 	switch {
+	case c.off:
+		w.WriteHeader(http.StatusConflict)
+		_ = json.NewEncoder(w).Encode(access.ErrorBody{Error: access.CodeNotRunning})
 	case path == "" && (r.Method == http.MethodPut || r.Method == http.MethodGet):
 		_ = json.NewEncoder(w).Encode(access.Workspace{
 			Attachment: attachment, Phase: workspace.PhaseRunning, Tools: c.tools,
@@ -648,6 +658,11 @@ func (c *trustingConnector) way(w http.ResponseWriter, r *http.Request, name str
 		return
 	}
 	body, _ := io.ReadAll(r.Body)
+	if c.over[string(body)] {
+		w.WriteHeader(http.StatusConflict)
+		_ = json.NewEncoder(w).Encode(access.ErrorBody{Error: access.CodeRunOver})
+		return
+	}
 	c.runs = append(c.runs, string(body))
 	tools := map[string]access.Token{}
 	for _, t := range c.tools {

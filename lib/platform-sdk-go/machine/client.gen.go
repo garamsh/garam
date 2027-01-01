@@ -187,6 +187,30 @@ func (e BotPresenceReportStatus) Valid() bool {
 	}
 }
 
+// Defines values for BotRunAllowOutputs.
+const (
+	BotRunAllowChat     BotRunAllowOutputs = "chat"
+	BotRunAllowDocument BotRunAllowOutputs = "document"
+	BotRunAllowMail     BotRunAllowOutputs = "mail"
+	BotRunAllowTodo     BotRunAllowOutputs = "todo"
+)
+
+// Valid indicates whether the value is a known member of the BotRunAllowOutputs enum.
+func (e BotRunAllowOutputs) Valid() bool {
+	switch e {
+	case BotRunAllowChat:
+		return true
+	case BotRunAllowDocument:
+		return true
+	case BotRunAllowMail:
+		return true
+	case BotRunAllowTodo:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExecutionIntrospectionCredential.
 const (
 	ExecutionIntrospectionCredentialCurrent ExecutionIntrospectionCredential = "current"
@@ -1042,8 +1066,23 @@ type BotPresenceReport struct {
 // BotPresenceReportStatus `working` is a bot that has a turn or a run in hand and waits for no person; one that waits is `online`.
 type BotPresenceReportStatus string
 
+// BotRunAllow Of a run that an automation began, which always has it: what its maker lets the bot use in the run (ADR-0320 decision 6), as the automation stands now. The connector answers a call in that run of a tool that is neither named here nor of an output named here as failed, before any other check, and one that is allowed still goes through the checks each call has. Empty lists allow nothing, as where the automation is gone. The bot's answer in the chat is no call and needs none. Absent of any other run, which nothing here bounds, and from a garam of before.
+type BotRunAllow struct {
+	// Outputs What the bot may make, each of them every tool that makes it. It is no closed list, and a value that is not known allows nothing.
+	Outputs []BotRunAllowOutputs `json:"outputs"`
+
+	// Tools The names of tools, as the bot's model reads them.
+	Tools []string `json:"tools"`
+}
+
+// BotRunAllowOutputs defines model for BotRunAllow.Outputs.
+type BotRunAllowOutputs string
+
 // BotRunState defines model for BotRunState.
 type BotRunState struct {
+	// Allow Of a run that an automation began, which always has it: what its maker lets the bot use in the run (ADR-0320 decision 6), as the automation stands now. The connector answers a call in that run of a tool that is neither named here nor of an output named here as failed, before any other check, and one that is allowed still goes through the checks each call has. Empty lists allow nothing, as where the automation is gone. The bot's answer in the chat is no call and needs none. Absent of any other run, which nothing here bounds, and from a garam of before.
+	Allow *BotRunAllow `json:"allow,omitempty"`
+
 	// Stands False once the run ended or was told to stop.
 	Stands bool `json:"stands"`
 }
@@ -2186,7 +2225,7 @@ type ClientInterface interface {
 
 	// GetBotRunState Ask whether a run of a bot stands. Is the instance the bot is placed on.
 	//
-	// A connector asks it before each use of a company's connector or a secret in a run (garam-server ADR-0475 decision 11). It holds an answer for 10 seconds at most, and reads any answer but a 200 with `stands` true as no. It then closes the run's way and ends its processes.
+	// A connector asks it before each call of a tool, each use of a company's connector and each use of a secret in a run (garam-server ADR-0475 decision 11). It holds an answer for 10 seconds at most, and reads any answer but a 200 with `stands` true as no. It then closes the run's way and ends its processes.
 	// A run garam never made, one of another bot and a bot that is not placed on the caller by a live declaration are 404, alike.
 	//
 	// Corresponds with GET /bots/{bot}/runs/{run} (the `GetBotRunState` operationId).
@@ -3144,7 +3183,7 @@ func (c *Client) ReportProvisioningState(ctx context.Context, botGrn BotGrn, bod
 
 // GetBotRunState Ask whether a run of a bot stands. Is the instance the bot is placed on.
 //
-// A connector asks it before each use of a company's connector or a secret in a run (garam-server ADR-0475 decision 11). It holds an answer for 10 seconds at most, and reads any answer but a 200 with `stands` true as no. It then closes the run's way and ends its processes.
+// A connector asks it before each call of a tool, each use of a company's connector and each use of a secret in a run (garam-server ADR-0475 decision 11). It holds an answer for 10 seconds at most, and reads any answer but a 200 with `stands` true as no. It then closes the run's way and ends its processes.
 // A run garam never made, one of another bot and a bot that is not placed on the caller by a live declaration are 404, alike.
 //
 // Corresponds with GET /bots/{bot}/runs/{run} (the `GetBotRunState` operationId).
@@ -5944,7 +5983,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetBotRunStateWithResponse Ask whether a run of a bot stands. Is the instance the bot is placed on.
 	//
-	// A connector asks it before each use of a company's connector or a secret in a run (garam-server ADR-0475 decision 11). It holds an answer for 10 seconds at most, and reads any answer but a 200 with `stands` true as no. It then closes the run's way and ends its processes.
+	// A connector asks it before each call of a tool, each use of a company's connector and each use of a secret in a run (garam-server ADR-0475 decision 11). It holds an answer for 10 seconds at most, and reads any answer but a 200 with `stands` true as no. It then closes the run's way and ends its processes.
 	// A run garam never made, one of another bot and a bot that is not placed on the caller by a live declaration are 404, alike.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -10187,7 +10226,7 @@ func (c *ClientWithResponses) ReportProvisioningStateWithResponse(ctx context.Co
 
 // GetBotRunStateWithResponse Ask whether a run of a bot stands. Is the instance the bot is placed on.
 //
-// A connector asks it before each use of a company's connector or a secret in a run (garam-server ADR-0475 decision 11). It holds an answer for 10 seconds at most, and reads any answer but a 200 with `stands` true as no. It then closes the run's way and ends its processes.
+// A connector asks it before each call of a tool, each use of a company's connector and each use of a secret in a run (garam-server ADR-0475 decision 11). It holds an answer for 10 seconds at most, and reads any answer but a 200 with `stands` true as no. It then closes the run's way and ends its processes.
 // A run garam never made, one of another bot and a bot that is not placed on the caller by a live declaration are 404, alike.
 //
 // Returns a wrapper object for the known response body format(s).

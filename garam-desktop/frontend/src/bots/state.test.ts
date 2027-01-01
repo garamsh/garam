@@ -144,3 +144,27 @@ test("a Bot with no tokens of its key left for the day says so, though it works"
   expect(spent({ stopped: true }).kind).toBe("paused");
   expect(spent({ keySpent: false }).kind).toBe("starting");
 });
+
+test.each([
+  "auth expired, the account needs a new sign-in",
+  "the account needs a sign-in",
+  "the place holds no usable account of this engine",
+  "the place keeps no login for the bot, and it was given no model key",
+  "this bot runs unisolated and needs a sign-in of its own",
+])("a Bot with no login (%s) waits for a sign-in", (message) => {
+  const state = stateOf(
+    available("AuthExhausted", message),
+    english,
+    inEnglish,
+  );
+  expect(state.signIn).toBe(true);
+  expect(state.sentence).not.toContain(message);
+});
+
+test("a Bot that will not run confined says so in the app's words", () => {
+  const why =
+    "this PC holds settings of the engine from its administrator, which a confined bot cannot be kept from";
+  const state = stateOf(available("AuthExhausted", why), english, inEnglish);
+  expect(state.sentence).not.toBe(why);
+  expect(state.signIn).toBeUndefined();
+});

@@ -139,6 +139,7 @@ connector:
   # holding token-broker and audience, and gives the connector get and update on it there alone; the connector
   # writes ca.crt and keeps it in step with its serving certificates. Each must exist first and be a sender's;
   # there is no default, since the gateway's namespace is the operator's to name.
+  # Bots on Adam need it: the connector writes the tool proxy's roots there too, as tool-proxy-ca.crt.
   # A service a Bot's declaration names is exchanged by the broker itself, under garam's delegation exchange
   # (garam-server ADR-0362), for the audience, scope and server garam declared (garam ADR 0442 decision 12);
   # nothing is written here for it. Every other connection is asked of garam by interface 4's connection token

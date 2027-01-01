@@ -48,9 +48,10 @@ for process in /proc/[0-9]*; do
   fi
 done
 
-# pid prints one process of the container with that id.
+# pid prints one process of the container with that id. A process that ends during the search makes grep
+# fail though it found one, and the caller checks for an empty answer.
 pid() {
-  grep -lF "$1" /proc/[0-9]*/cgroup 2>/dev/null | head -n 1 | cut -d/ -f3
+  { grep -lF "$1" /proc/[0-9]*/cgroup 2>/dev/null || true; } | sed -n '1s|^/proc/\([0-9]*\)/.*|\1|p'
 }
 files() { grep -rqFf "$work/key" --exclude-dir=proc --exclude-dir=sys --exclude-dir=dev "$@" 2>/dev/null; }
 # The brain's files hold it, which shows that the search reaches a container's files.

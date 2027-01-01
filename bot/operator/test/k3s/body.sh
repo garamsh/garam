@@ -31,7 +31,7 @@ brain_id() {
 }
 # brain_pid prints one process of the brain, which is on the node since the body's Pod is no virtual machine.
 brain_pid() {
-  grep -lF "$(brain_id)" /proc/[0-9]*/cgroup 2>/dev/null | head -n 1 | cut -d/ -f3
+  { grep -lF "$(brain_id)" /proc/[0-9]*/cgroup 2>/dev/null || true; } | sed -n '1s|^/proc/\([0-9]*\)/.*|\1|p'
 }
 
 pid=$(brain_pid)

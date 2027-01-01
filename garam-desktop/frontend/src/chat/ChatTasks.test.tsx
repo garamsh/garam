@@ -9,12 +9,12 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import type * as document from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
-import { ChatTasks } from "./ChatTasks";
+import type * as worktask from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/worktask";
+import { ChatTasks, type ChatTasksProps } from "./ChatTasks";
 import type { CoworkCore } from "../core/coworkCore";
 import type { Entry } from "../core/hub";
 import { fakeCowork } from "../testing/stubCowork";
-import { TASK_WAIT, type TaskCalls, taskCalls } from "../core/tasks";
+import { type WorkTaskCalls, workTaskCalls } from "../core/workTasks";
 import { Transcript } from "./Transcript";
 
 afterEach(() => {
@@ -57,7 +57,7 @@ beforeEach(() => {
       disconnect() {}
     },
   );
-  // The small window asks whether this is a phone; jsdom cannot say.
+  // The window asks whether this is a phone; jsdom cannot say.
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener: () => {},
@@ -74,55 +74,59 @@ const entry = {
   failed: false,
 } as unknown as Entry;
 
-const made = (over: object = {}) =>
+const made = (over: Partial<worktask.Task> = {}) =>
   ({
-    page: "t1",
+    org: "",
+    id: "t1",
     title: "Ship the notes",
-    status: "todo",
     stage: "yours",
     assignee: { id: "u1", name: "Sam", bot: false },
-    requestedBy: { id: "u1", name: "Sam", bot: false },
-    last: {
-      id: "m1",
-      move: "assign",
-      by: { id: "u1", name: "Sam", bot: false },
-      at: "2026-12-22T09:00:00Z",
-    },
-    questions: 0,
-    moves: [],
     origin: "chat/m7",
+    last: { id: "m1", at: "2026-12-22T09:00:00Z" },
     ...over,
-  }) as unknown as document.Task;
+  }) as unknown as worktask.Task;
+
+const detail = (over: Partial<worktask.Task> = {}) =>
+  ({ task: made(over) }) as unknown as worktask.Detail;
+
+const opened = vi.fn();
 
 const show = (
   space: string,
-  over: Partial<TaskCalls>,
+  over: Partial<WorkTaskCalls> = {},
+  unsent: Partial<ChatTasksProps["unsent"]> = {},
   pages = {},
-  comments?: CoworkCore["comments"],
 ) => {
-  const calls: TaskCalls = {
-    ...taskCalls,
+  const calls = {
+    ...workTaskCalls,
     fromChat: async () => [],
-    drafts: async () => [],
-    keepDraft: async () => {},
-    dropDraft: async () => {},
-    cards: async () => ({}),
-    keepCard: async () => {},
+    task: async () => detail(),
     ...over,
-  };
+  } as unknown as WorkTaskCalls;
   const cowork: CoworkCore = {
     coworkSpace: () => ({
       ...fakeCowork([]),
-      people: async () => [{ id: "u1", name: "Sam", bot: false, you: true }],
+      people: async () => [
+        { id: "u2", name: "Ada", bot: false, you: false },
+        { id: "u1", name: "Sam", bot: false, you: true },
+      ],
       ...pages,
     }),
-    tasks: calls,
-    comments,
   };
   render(
     <ChatTasks
-      chat={{ cowork, calls, space, account: "u1", openLink: () => {} }}
-      other="ada"
+      chat={{
+        cowork,
+        calls,
+        unsent: {
+          cards: async () => ({}),
+          keepCard: async () => {},
+          ...unsent,
+        } as ChatTasksProps["unsent"],
+        space,
+        orgName: space && "Acme",
+        openTask: opened,
+      }}
     >
       {(of) => (
         <Transcript
@@ -145,279 +149,177 @@ const makeFromMessage = async () => {
   );
 };
 
-test("makes a personal task from a message, naming the message as its origin", async () => {
-  const create = vi.fn(async () => made());
-  const keepDraft = vi.fn(async () => {});
-  show("", { create, keepDraft });
-
-  await makeFromMessage();
+const create = async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Create" }));
-
-  await waitFor(() =>
-    expect(create).toHaveBeenCalledWith(
-      "",
-      expect.objectContaining({
-        title: "Ship the notes",
-        body: "Ship the notes\nby Friday",
-        origin: "chat/m7",
-        parent: "",
-      }),
-    ),
-  );
-  expect(keepDraft).toHaveBeenCalled();
-  expect(
-    await screen.findByRole("button", {
-      name: /Ship the notes.*Your turn.*Assigned to/,
-    }),
-  ).toBeDefined();
-});
-
-test("gives an organization's task no origin and still draws its card", async () => {
-  const create = vi.fn(async (..._: Parameters<TaskCalls["create"]>) =>
-    made({ origin: "" }),
-  );
-  show("acme", { create });
-
-  await makeFromMessage();
-  fireEvent.click(await screen.findByRole("button", { name: "Create" }));
-
-  expect(
-    await screen.findByRole("button", { name: /Ship the notes.*Your turn/ }),
-  ).toBeDefined();
-  expect(create.mock.calls[0][1].origin).toBe("");
-});
-
-test("draws the personal tasks made from a message before", async () => {
-  show("", { fromChat: async () => [made({ stage: "done" })] });
-
-  expect(
-    await screen.findByRole("button", { name: /Ship the notes.*Done/ }),
-  ).toBeDefined();
-});
-
-test("keeps what was written when the task is refused", async () => {
-  const create = vi.fn(async () => {
-    throw new Error("no");
-  });
-  show("", { create });
-
-  await makeFromMessage();
-  fireEvent.click(await screen.findByRole("button", { name: "Create" }));
-
-  await waitFor(() => expect(create).toHaveBeenCalled());
-  expect(screen.getByDisplayValue("Ship the notes")).toBeDefined();
-});
-
-const page = {
-  id: "t1",
-  kind: "page",
-  version: 1,
-  parent: "",
-  title: "Ship the notes",
-  body: "",
-  order: 1,
-  editor: "u1",
-  changedAt: "2026-12-22T09:00:00Z",
 };
 
-const spacePages = (get: () => Promise<unknown>) => ({
-  pages: { ...fakeCowork([]).pages, get },
-});
+const card = (name: RegExp) => screen.findByRole("button", { name });
 
-const openCard = async () =>
-  fireEvent.click(
-    await screen.findByRole("button", { name: /Ship the notes.*Your turn/ }),
-  );
-
-test("reads the task once as its window opens", async () => {
-  const task = vi.fn(async () => made());
-  show(
-    "",
-    { fromChat: async () => [made()], task, questions: async () => [] },
-    spacePages(async () => page),
-  );
-
-  await openCard();
-  await screen.findByRole("button", { name: "Open as page" });
-  await new Promise((done) => setTimeout(done, 200));
-
-  expect(task).toHaveBeenCalledTimes(1);
-});
-
-test("says the task could not be read where its page gets no answer", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
+test.each([
+  ["the person's own", ""],
+  ["an organization's", "acme"],
+])(
+  "makes %s task of a message, named as its origin and the person's",
+  async (_, space) => {
+    const make = vi.fn(async (..._: unknown[]) => made({ org: space }));
+    const keepCard = vi.fn(async () => {});
     show(
-      "",
-      {
-        fromChat: async () => [made()],
-        task: async () => made(),
-        questions: async () => [],
-      },
-      spacePages(() => new Promise(() => {})),
+      space,
+      { create: make as unknown as WorkTaskCalls["create"] },
+      { keepCard: keepCard as never },
     );
 
-    await openCard();
-    await vi.advanceTimersByTimeAsync(TASK_WAIT + 100);
+    await makeFromMessage();
+    await waitFor(() =>
+      expect(screen.getByRole("dialog").textContent).toContain("Sam"),
+    );
+    await create();
 
+    await waitFor(() =>
+      expect(make).toHaveBeenCalledWith(
+        space,
+        expect.objectContaining({
+          title: "Ship the notes",
+          text: "Ship the notes\nby Friday",
+          assignee: "u1",
+          origin: "chat/m7",
+        }),
+      ),
+    );
     expect(
-      await screen.findByRole("button", { name: "Try again" }),
+      await card(/Ship the notes.*Your turn.*Assigned to Sam/),
     ).toBeDefined();
-  } finally {
-    vi.useRealTimers();
-  }
-});
-
-test("draws the card an organization's chat kept, read from the task", async () => {
-  const task = vi.fn(async () => made({ org: "acme", stage: "done" }));
-  show("acme", { cards: async () => ({ m7: ["t1"] }), task });
-
-  expect(
-    await screen.findByRole("button", { name: /Ship the notes.*Done/ }),
-  ).toBeDefined();
-  expect(task).toHaveBeenCalledWith("acme", "t1");
-});
-
-test("keeps the message and the page of an organization's task, not its title", async () => {
-  const keepCard = vi.fn(async () => {});
-  show("acme", { create: async () => made({ origin: "" }), keepCard });
-
-  await makeFromMessage();
-  fireEvent.click(await screen.findByRole("button", { name: "Create" }));
-
-  await waitFor(() =>
-    expect(keepCard).toHaveBeenCalledWith("acme", "m7", "t1"),
-  );
-});
-
-test.each([403, 404])(
-  "shows no title of a kept card answered %i",
-  async (status) => {
-    show("acme", {
-      cards: async () => ({ m7: ["t1"] }),
-      task: async () => {
-        throw new Error("no", { cause: { status } });
-      },
-    });
-
-    expect(
-      await screen.findByRole("button", { name: "A task you may not open" }),
-    ).toBeDefined();
+    // This PC keeps the cards of an organization's alone.
+    expect(keepCard.mock.calls).toEqual(space ? [["acme", "m7", "t1"]] : []);
   },
 );
 
-test("a task's window takes a reply where the core keeps comments", async () => {
+test("keeps what was written when the window is cancelled out of", async () => {
+  const make = vi.fn(async () => {
+    throw new Error("no");
+  });
+  show("", { create: make as unknown as WorkTaskCalls["create"] });
+
+  await makeFromMessage();
+  await create();
+
+  await screen.findByText("no");
+  expect(screen.getByDisplayValue("Ship the notes")).toBeDefined();
+});
+
+test("draws the personal tasks made from a message before and opens one", async () => {
+  opened.mockClear();
+  show("", {
+    fromChat: (async () => [made()]) as unknown as WorkTaskCalls["fromChat"],
+    task: (async () =>
+      detail({ stage: "done" })) as unknown as WorkTaskCalls["task"],
+  });
+
+  fireEvent.click(await card(/Ship the notes.*Done/));
+
+  expect(opened).toHaveBeenCalledWith("", "t1");
+});
+
+test("draws the card an organization's chat kept, read from the task", async () => {
+  const task = vi.fn(async () => detail({ org: "acme", stage: "done" }));
   show(
-    "",
-    {
-      fromChat: async () => [made()],
-      task: async () => made(),
-      pageTasks: async () => [],
-      questions: async () => [],
-      reply: async () => "",
-      keepReply: async () => {},
-      dropReply: async () => {},
-    },
-    // The reply box is for someone who may comment on the task's page.
-    spacePages(async () => ({ ...page, role: "edit" })),
-    {
-      list: async () =>
-        ({ threads: [], comments: [], version: 1, revision: 0 }) as never,
-      add: vi.fn(),
-      change: vi.fn(),
-      remove: vi.fn(),
-      setAside: vi.fn(),
-    },
+    "acme",
+    { task: task as unknown as WorkTaskCalls["task"] },
+    { cards: (async () => ({ m7: ["t1"] })) as never },
   );
 
-  await openCard();
-
-  expect(
-    await screen.findByRole("textbox", { name: /comment|reply/i }),
-  ).toBeDefined();
+  expect(await card(/Ship the notes.*Done/)).toBeDefined();
+  expect(task).toHaveBeenCalledWith("acme", "t1");
 });
 
 const refusal = (status: number) => new Error("no", { cause: { status } });
 
+const kept = { cards: (async () => ({ m7: ["t1"] })) as never };
+
+test.each([403, 404])(
+  "shows no title of a kept card answered %i",
+  async (status) => {
+    show(
+      "acme",
+      {
+        task: (async () => {
+          throw refusal(status);
+        }) as unknown as WorkTaskCalls["task"],
+      },
+      kept,
+    );
+
+    expect(await card(/^A task you may not open$/)).toBeDefined();
+  },
+);
+
+test("says a card could not be read where the read fails otherwise", async () => {
+  show(
+    "acme",
+    {
+      task: (async () => {
+        throw refusal(503);
+      }) as unknown as WorkTaskCalls["task"],
+    },
+    kept,
+  );
+
+  expect(await card(/^The task could not be read\.$/)).toBeDefined();
+});
+
 test("reads a kept card only while it is on the screen", async () => {
   inSight = false;
-  const task = vi.fn(async () => made({ org: "acme" }));
-  show("acme", { cards: async () => ({ m7: ["t1"] }), task });
+  const task = vi.fn(async () => detail({ org: "acme" }));
+  show("acme", { task: task as unknown as WorkTaskCalls["task"] }, kept);
 
   await screen.findByRole("button", { name: "…" });
   expect(task).not.toHaveBeenCalled();
 
   scroll(true);
 
-  expect(
-    await screen.findByRole("button", { name: /Ship the notes/ }),
-  ).toBeDefined();
-});
-
-test("reads again a card that could not be read, with no window", async () => {
-  const task = vi
-    .fn(async () => made({ org: "acme" }))
-    .mockRejectedValueOnce(refusal(500));
-  show("acme", { cards: async () => ({ m7: ["t1"] }), task });
-
-  await screen.findByRole("button", { name: "The task could not be read." });
-
-  expect(
-    await screen.findByRole(
-      "button",
-      { name: /Ship the notes/ },
-      { timeout: 4000 },
-    ),
-  ).toBeDefined();
-});
-
-test("takes the title off a card made here once it may not be opened", async () => {
-  let shut = false;
-  show("acme", {
-    create: async () => made({ origin: "" }),
-    task: async () => {
-      if (shut) throw refusal(403);
-      return made({ org: "acme", origin: "" });
-    },
-  });
-  await makeFromMessage();
-  fireEvent.click(await screen.findByRole("button", { name: "Create" }));
-  await screen.findByRole("button", { name: /Ship the notes.*Your turn/ });
-
-  shut = true;
-
-  expect(
-    await screen.findByRole(
-      "button",
-      { name: "A task you may not open" },
-      { timeout: 4000 },
-    ),
-  ).toBeDefined();
+  expect(await card(/Ship the notes/)).toBeDefined();
 });
 
 const lockedPages = {
   notices: async () => ({ locked: "cowork.locked", damaged: "" }),
 };
-const sealed = async (): Promise<never> => {
-  throw new Error("locked");
-};
 
-test("asks for the keyring where the personal Cowork is locked", async () => {
-  show("", { drafts: sealed }, { pages: lockedPages });
+test("asks for the keyring where the person's own tasks are locked", async () => {
+  show("", {}, {}, { pages: lockedPages });
 
   expect(
     await screen.findByText("Unlock this PC's keyring to use your Cowork."),
   ).toBeDefined();
-  expect(screen.queryByText("The task could not be read.")).toBeNull();
 });
 
 test("says nothing of the person's keyring in an organization's chat", async () => {
-  const drafts = vi.fn(sealed);
-  const cards = vi.fn(sealed);
-  show("acme", { drafts, cards }, { pages: lockedPages });
+  const cards = vi.fn(async () => ({}));
+  show("acme", {}, { cards: cards as never }, { pages: lockedPages });
 
-  await waitFor(() => expect(drafts).toHaveBeenCalled());
   await waitFor(() => expect(cards).toHaveBeenCalled());
   await screen.findByRole("button", { name: "Message actions" });
   expect(screen.queryByRole("status")).toBeNull();
+});
+
+test("reads the people once for a space's cards, and none without a card", async () => {
+  const people = vi.fn(async () => [
+    { id: "u1", name: "Sam", bot: false, you: true },
+  ]);
+  show("", {}, {}, { people });
+  await screen.findByRole("button", { name: "Message actions" });
+  expect(people).not.toHaveBeenCalled();
+  cleanup();
+
+  const two = async () =>
+    ["t1", "t2"].map((id) => made({ id })) as worktask.Task[];
+  show(
+    "",
+    { fromChat: two as unknown as WorkTaskCalls["fromChat"] },
+    {},
+    { people },
+  );
+  expect(
+    await screen.findAllByRole("button", { name: /Ship the notes/ }),
+  ).toHaveLength(2);
+  expect(people).toHaveBeenCalledTimes(1);
 });

@@ -281,7 +281,7 @@ func TestOrgWorkWrites_SendWhatTheyAreGiven(t *testing.T) {
 	c := api.client(t)
 
 	_, err := c.OrgWorkCreate(t.Context(), "acme", worktask.Draft{
-		ID: newTask, Title: "Plans", Links: []string{"page:acme/d"},
+		ID: newTask, Title: "Plans", Links: []string{"page:acme/d"}, Origin: "chat/m7",
 		Ask: &worktask.Ask{Text: "Which?", Buttons: []worktask.Button{{Label: "a", Kind: "default"}}},
 	})
 	require.NoError(t, err)
@@ -289,7 +289,7 @@ func TestOrgWorkWrites_SendWhatTheyAreGiven(t *testing.T) {
 	_, moved := c.OrgWorkMove(t.Context(), "acme", "t", worktask.MoveDraft{Move: "done", Over: "m1"})
 
 	require.Len(t, api.asked, 3)
-	assert.JSONEq(t, `{"id":"`+newTask+`","title":"Plans","links":["page:acme/d"],`+
+	assert.JSONEq(t, `{"id":"`+newTask+`","title":"Plans","links":["page:acme/d"],"origin":"chat/m7",`+
 		`"ask":{"text":"Which?","buttons":[{"label":"a","kind":"default"}]}}`,
 		strings.TrimPrefix(api.asked[0], "POST /v1/orgs/acme/tasks "))
 	assert.JSONEq(t, `{"id":"`+newTask+`","body":"seen"}`,

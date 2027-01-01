@@ -266,7 +266,7 @@ func (c *Client) OrgWorkCreate(ctx context.Context, org string, d worktask.Draft
 	}
 	body := platformsdk.TaskDraft{
 		Id: id, Title: d.Title, Text: optionalText(d.Text), Assignee: optionalText(d.Assignee),
-		Due: optionalText(d.Due), Ask: ask,
+		Due: optionalText(d.Due), Ask: ask, Origin: optionalText(d.Origin),
 	}
 	if len(d.Links) > 0 {
 		body.Links = &d.Links

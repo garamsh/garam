@@ -263,7 +263,8 @@ func main() {
 		hub.Organizations)
 	app.FinishSignOut(working, accountService)
 	moving := app.NewTaskMoving(working, parts.ready, cowork, place.ClockSleep)
-	myInbox := app.NewMyInboxService(inbox.Tasks{Store: cowork.TaskRecords(), People: hub.Participants},
+	ownName := app.NewOwnName(hub.Participants, signedIn, time.Now)
+	myInbox := app.NewMyInboxService(inbox.Tasks{Store: cowork.TaskRecords(), People: ownName},
 		inboxsqlite.New(db), signedIn, moving, time.Now,
 		app.WithWaiting(app.OwnerWaiting{Asked: chats, Sites: hub.Addresses, People: hub.Participants,
 			Seats: registeredBots}),
@@ -415,8 +416,8 @@ func main() {
 			app.Bound(app.NewCoworkTaskService(hub.Tasks, signedIn, app.WithErrands(hub.Errands, pc),
 				app.WithMoved(moving.Moved))),
 			app.Bound(app.NewWorkTaskService(worktask.Personal{
-				Store: cowork.TaskRecords(), People: hub.Participants, Pages: bottool.PersonalCowork{Nodes: cowork},
-			}, signedIn, moving, app.WithWorkErrands(hub.Errands))),
+				Store: cowork.TaskRecords(), People: ownName, Pages: bottool.PersonalCowork{Nodes: cowork},
+			}, signedIn, moving, app.WithWorkErrands(hub.Errands), app.WithOwnName(ownName))),
 			app.Bound(myInbox),
 			app.Bound(app.NewCoworkUnsentService(unsent)),
 			app.Bound(shares),

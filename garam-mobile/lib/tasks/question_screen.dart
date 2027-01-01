@@ -1,23 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
-import '../chat/space_mark.dart';
-import '../design/back_arrow.dart';
-import '../design/bot_avatar.dart';
+import '../design/answer_box.dart';
+import '../design/ask_heading.dart';
 import '../design/choice_buttons.dart';
-import '../design/head_button.dart';
 import '../design/icons.dart';
-import '../design/initial_avatar.dart';
 import '../design/measures.dart';
 import '../design/notice.dart';
 import '../design/theme.dart';
-import '../host/host_port.dart' show Organization;
 import '../l10n/app_localizations.dart';
 import 'task_list_screen.dart';
 import 'tasks_port.dart';
-
-/// The longest words an answer takes, as garam bounds it.
-const answerLimit = 2000;
 
 /// A task's question, opened: who asked, what, the answer and the linked
 /// documents.
@@ -65,8 +57,17 @@ class _QuestionScreenState extends State<QuestionScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _Heading(
-                question,
+              AskHeading(
+                asked: switch (question) {
+                  final asked? => (
+                    name: asked.by.name,
+                    look: asked.by.look,
+                    state: asked.byState,
+                    space: asked.space,
+                    at: asked.at,
+                  ),
+                  null => null,
+                },
                 now: widget.now,
                 onOpen: switch (widget.onOpenTask) {
                   final open? => () => open(context),
@@ -183,111 +184,6 @@ class _Unread extends StatelessWidget {
   }
 }
 
-class _Heading extends StatelessWidget {
-  const _Heading(this.question, {required this.now, required this.onOpen});
-
-  final VoidCallback? onOpen;
-
-  /// Null until the port has answered.
-  final TaskQuestion? question;
-  final DateTime Function() now;
-
-  @override
-  Widget build(BuildContext context) {
-    final words = Words.of(context);
-    final palette = paletteOf(context);
-    final muted = palette.mutedForeground;
-    final question = this.question;
-    final scaler = MediaQuery.textScalerOf(context)
-        .clamp(maxScaleFactor: ChatHeaderMeasures.maxTextScale);
-    return Container(
-      constraints: const BoxConstraints(
-        minHeight: ChatHeaderMeasures.minHeight,
-      ),
-      padding: const EdgeInsets.only(
-        left: ChatHeaderMeasures.start,
-        right: ChatHeaderMeasures.end,
-      ),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: palette.border)),
-      ),
-      child: Row(
-        children: [
-          const BackArrow(),
-          if (question != null) ...[
-            switch (question.by.look) {
-              final look? => BotAvatar(
-                look: look,
-                state: question.byState,
-                size: ChatHeaderMeasures.face,
-              ),
-              null => InitialAvatar(
-                question.by.name,
-                size: ChatHeaderMeasures.face,
-              ),
-            },
-            const SizedBox(width: ChatHeaderMeasures.faceGap),
-            Expanded(
-              child: MergeSemantics(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text.rich(
-                      TextSpan(
-                        text: question.by.name,
-                        children: [
-                          const WidgetSpan(
-                            child: SizedBox(width: QuestionMeasures.timeGap),
-                          ),
-                          TextSpan(
-                            text: taskTime(question.at, now(), words),
-                            style: QuestionMeasures.time.style(muted),
-                          ),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textScaler: scaler,
-                      style: ChatHeaderMeasures.name.style(palette.foreground),
-                    ),
-                    Row(
-                      spacing: ChatRowMeasures.markGap,
-                      children: [
-                        SpaceMark(question.space),
-                        if (question.space case Organization(:final name))
-                          Expanded(
-                            child: Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textScaler: scaler,
-                              style: ChatHeaderMeasures.second.style(muted),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ] else
-            const Spacer(),
-          if (onOpen case final open?) ...[
-            const SizedBox(width: CommentMeasures.openGap),
-            HeadButton(
-              Words.of(context).openTaskButton,
-              onPressed: open,
-              scaler: scaler,
-            ),
-            const SizedBox(width: CommentMeasures.openEnd),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 /// The buttons a question came with, and a box for other words.
 class QuestionAnswer extends StatefulWidget {
   const QuestionAnswer(
@@ -364,12 +260,7 @@ class _QuestionAnswerState extends State<QuestionAnswer>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final words = Words.of(context);
     final palette = paletteOf(context);
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(QuestionMeasures.boxRadius),
-      borderSide: BorderSide(color: palette.input),
-    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: ButtonMeasures.gap,
@@ -395,38 +286,11 @@ class _QuestionAnswerState extends State<QuestionAnswer>
               '${button.label} · $note',
               style: QuestionMeasures.answeredBy.style(palette.mutedForeground),
             ),
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: QuestionMeasures.boxMin),
-          child: TextField(
-            controller: _words,
-            enabled: !_sending,
-            onChanged: (_) => updateKeepAlive(),
-            minLines: 1,
-            maxLines: 6,
-            textInputAction: TextInputAction.send,
-            inputFormatters: [LengthLimitingTextInputFormatter(answerLimit)],
-            // Not onSubmitted alone, which would close the keyboard on an
-            // empty box.
-            onEditingComplete: () {
-              final said = _words.text.trim();
-              if (said.isNotEmpty) _send(words: said);
-            },
-            style: QuestionMeasures.box.style(palette.foreground),
-            decoration: InputDecoration(
-              hintText: words.answerDifferently,
-              hintStyle: QuestionMeasures.box.style(palette.mutedForeground),
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: QuestionMeasures.boxSide,
-                vertical: QuestionMeasures.boxPadding,
-              ),
-              enabledBorder: border,
-              disabledBorder: border,
-              focusedBorder: border.copyWith(
-                borderSide: BorderSide(color: palette.ring, width: 2),
-              ),
-            ),
-          ),
+        AnswerBox(
+          controller: _words,
+          enabled: !_sending,
+          onChanged: updateKeepAlive,
+          onSend: (said) => _send(words: said),
         ),
         if (_problem case final problem?)
           Semantics(

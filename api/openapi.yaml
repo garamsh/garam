@@ -22435,10 +22435,13 @@ paths:
         or that garam sends its own email from, is 400
         `email.domain_name`. One whose MX record is another service's,
         with `receives`, is 409 `email.domain_in_use`. Past the 5
-        domains not ended of an organization, 3 of them `pending`, or
-        the deployment's room for pending ones, it is 409
-        `email.domain_limit`. A garam that has no email is 409
-        `email_unconfigured`.
+        domains not ended of an organization, 3 of them `pending`, 6
+        `pending` ones of a person, or the deployment's room for pending
+        ones, it is 409 `email.domain_limit`. So is one past 20
+        connectings in an hour of an organization or of a person, or 200
+        of the deployment; a refused one counts, and one the mail service
+        or the DNS failed to answer does not. A garam that has no email
+        is 409 `email_unconfigured`.
       parameters:
         - $ref: '#/components/parameters/org'
       requestBody:

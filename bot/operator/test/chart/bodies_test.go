@@ -10,6 +10,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/garamsh/garam/bot/pkg/bodyworkspace"
 
+	"github.com/garamsh/garam/bot/operator/internal/bodyplace"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
 )
 
@@ -48,14 +50,18 @@ var bodiesPlaceValues = append(slices.Clone(sandboxWorkspaceValues),
 	`--set-json=connector.tokenBroker.senders=[{"namespace":"gateway","serviceAccount":"gateway","cidr":"10.1.0.0/16"}]`,
 )
 
+// routeModels are the models a route lists.
+const routeModels = `"models":[{"name":"model-a","windowTokens":200000,"maxAnswerTokens":8000}]`
+
 // bodiesValues turn bots on Adam on, with two model routes.
 var bodiesValues = append(slices.Clone(bodiesPlaceValues),
 	"--set=images.adam="+adamImage,
 	"--set=images.bodyAdapter="+bodyAdapterImage,
+	"--set=images.agents.adam=example.com/garam/bot/agent:0123456789ab@sha256:"+strings.Repeat("9", 64),
 	"--set=workspaces.agentSandbox.bodies.namespace="+bodiesNamespace,
 	`--set-json=workspaces.agentSandbox.bodies.routes=[`+
-		`{"modelProvider":"first.provider","secret":"key-first","host":"first.example:443"},`+
-		`{"modelProvider":"second","secret":"key-second","host":"second.example:8443"}]`,
+		`{"modelProvider":"first.provider","secret":"key-first","host":"first.example:443",`+routeModels+`},`+
+		`{"modelProvider":"second","secret":"key-second","host":"second.example:8443","basePath":"/api",`+routeModels+`}]`,
 )
 
 var sourceLine = regexp.MustCompile(`(?m)^---\n# Source: [^\n]+\n`)
@@ -174,10 +180,20 @@ func TestChart_GrantsTheConnectorOnlyWhatABodyNeeds(t *testing.T) {
 	}
 }
 
+// badPath is what the chart says of a basePath it refuses.
+const badPath = "is not a path"
+
 func TestChart_RefusesBodiesItCannotRun(t *testing.T) {
 	const taken = "is the release namespace"
 	route := func(routes string) string { return "--set-json=workspaces.agentSandbox.bodies.routes=[" + routes + "]" }
-	const good = `{"modelProvider":"one","secret":"key-one","host":"one.example:443"}`
+	const good = `{"modelProvider":"one","secret":"key-one","host":"one.example:443",` + routeModels + `}`
+	model := func(fields string) string {
+		return route(`{"modelProvider":"one","secret":"key-one","host":"one.example:443","models":[` + fields + `]}`)
+	}
+	basePath := func(path string) string {
+		return route(`{"modelProvider":"one","secret":"key-one","host":"one.example:443","basePath":"` + path + `",` +
+			routeModels + `}`)
+	}
 	namespace := func(name string) string { return "--set=workspaces.agentSandbox.bodies.namespace=" + name }
 	// Turning the tool proxy off takes the rules the chart already has about it out of the way.
 	const proxyOff = "--set=toolProxy.enabled=false"
@@ -221,9 +237,33 @@ func TestChart_RefusesBodiesItCannotRun(t *testing.T) {
 		"a Secret's name": {
 			route(`{"modelProvider":"one","secret":"Key","host":"one.example:443"}`),
 			"is not a DNS label", nil},
+		"a basePath that names a host": {basePath("@other.example"), badPath, nil},
+		"a basePath with a port":       {basePath(":8443"), badPath, nil},
+		"a basePath ending with /":     {basePath("/api/"), badPath, nil},
+		"a basePath with ..":           {basePath("/a/../b"), badPath, nil},
+		"a basePath with a query":      {basePath("/a?b"), badPath, nil},
+		"a basePath with a variable":   {basePath("/$(a)"), badPath, nil},
 		"two routes of a provider": {
 			route(good + `,{"modelProvider":"one","secret":"key-two","host":"one.example:443"}`),
 			"two model routes are of", nil},
+		"no model": {
+			route(`{"modelProvider":"one","secret":"key-one","host":"one.example:443"}`),
+			"lists no model", nil},
+		"a model without a name": {
+			model(`{"windowTokens":10,"maxAnswerTokens":1}`),
+			"a model without a name", nil},
+		"a model without a window": {
+			model(`{"name":"m","maxAnswerTokens":1}`),
+			"needs windowTokens and maxAnswerTokens", nil},
+		"an answer as large as the window": {
+			model(`{"name":"m","windowTokens":10,"maxAnswerTokens":10}`),
+			"needs windowTokens and maxAnswerTokens", nil},
+		"a cost limit without prices": {
+			route(`{"modelProvider":"one","secret":"key-one","host":"one.example:443","maxTaskMicroUSD":5,` + routeModels + `}`),
+			"needs price.input and price.output", nil},
+		"no image of the engine moved from": {"--set=images.agents.adam=null", "need images.agents.adam", nil},
+		"ModelProviders not read": {"--set=connector.readModelProviders=false",
+			"set connector.readModelProviders", nil},
 		"two routes of a Secret": {
 			route(good + `,{"modelProvider":"two","secret":"key-one","host":"one.example:443"}`),
 			"two model routes name", nil},
@@ -233,6 +273,32 @@ func TestChart_RefusesBodiesItCannotRun(t *testing.T) {
 			require.ErrorContains(t, err, test.want)
 		})
 	}
+}
+
+func TestChart_HandsTheConnectorAndTheManagerTheBodiesTheyRead(t *testing.T) {
+	objects := render(t, bodiesValues...)
+	arguments := func(program string) map[string]string {
+		given := map[string]string{}
+		deployment := named[appsv1.Deployment](t, objects, "Deployment", releaseNamespace, releaseName+"-"+program)
+		for _, argument := range deployment.Spec.Template.Spec.Containers[0].Args {
+			name, value, _ := strings.Cut(argument, "=")
+			given[name] = value
+		}
+
+		return given
+	}
+	connector := arguments("connector")
+
+	assert.Contains(t, arguments("manager"), "--bodies")
+	assert.Equal(t, bodiesNamespace, connector["--bodies-namespace"])
+	assert.Equal(t, adamImage, connector["--bodies-adam-image"])
+	assert.Equal(t, bodyAdapterImage, connector["--bodies-adapter-image"])
+	routes, err := bodyplace.ParseRoutes(connector["--bodies-routes"])
+	require.NoError(t, err)
+	require.Len(t, routes, 2)
+	assert.Equal(t, "/api", routes["second"].BasePath)
+	policy := manifests(t, "bodies-policy.yaml", bodiesValues...)
+	assert.Contains(t, policy[0], "(policy "+connector["--bodies-policy-hash"]+")")
 }
 
 func TestChart_RefusesBodiesValuesWithoutTheImages(t *testing.T) {

@@ -2,6 +2,7 @@ package bot_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -59,6 +60,8 @@ type adapterPlace struct {
 	refuseInfo atomic.Bool
 	// release, where set, is the specRelease the adapter's info answers in place of agentfake's.
 	release atomic.Pointer[string]
+	// harness is what the info names where release stands in for it, agentfake's where empty.
+	harness string
 	// cutForget has the connection of a forget cut with no answer.
 	cutForget atomic.Bool
 	// holding is the number of events reads the adapter holds open, held how many it has held, and
@@ -127,7 +130,9 @@ func startAdapter(t *testing.T) *adapterPlace {
 		}
 		if release := p.release.Load(); release != nil && strings.HasSuffix(r.URL.Path, "/info") {
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(agent.Info{Harness: agentfake.Harness, SpecRelease: *release, Services: p.serves, SeesLeft: !p.blind.Load()})
+			_ = json.NewEncoder(w).Encode(agent.Info{
+				Harness: cmp.Or(p.harness, agentfake.Harness), SpecRelease: *release, Services: p.serves, SeesLeft: !p.blind.Load(),
+			})
 			return
 		}
 		if p.ending.Load() && r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/sessions/bot") {

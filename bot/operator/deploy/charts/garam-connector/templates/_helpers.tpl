@@ -539,6 +539,12 @@ that holds anything else.
 {{- if not $bodies.routes -}}
 {{- fail "workspaces.agentSandbox.bodies.routes names no model route" -}}
 {{- end -}}
+{{- if not (.Values.images.agents | default dict).adam -}}
+{{- fail "bots on Adam need images.agents.adam: the workspace image of the engine bots move from (bot ADR 0153)" -}}
+{{- end -}}
+{{- if not (include "garam-connector.readModelProviders" .) -}}
+{{- fail "bots on Adam read the ModelProviders: set connector.readModelProviders" -}}
+{{- end -}}
 {{- $providers := dict -}}
 {{- $secrets := dict -}}
 {{- range $bodies.routes -}}
@@ -554,11 +560,31 @@ that holds anything else.
 {{- if gt (atoi (regexFind "[0-9]+$" .host)) 65535 -}}
 {{- fail (printf "the model route of %s: the port of host %q is not from 1 to 65535" .modelProvider .host) -}}
 {{- end -}}
+{{- if .basePath -}}
+{{- if or (gt (len .basePath) 1024) (not (regexMatch "^(/[A-Za-z0-9._~!&'*+,;=:-]+)+$" .basePath)) (regexMatch "/\\.\\.?(/|$)" .basePath) -}}
+{{- fail (printf "the model route of %s: basePath %q is not a path that starts with /, does not end with one, and has no \".\" or \"..\" segment, query, fragment, @ or %%" .modelProvider .basePath) -}}
+{{- end -}}
+{{- end -}}
 {{- if hasKey $providers .modelProvider -}}
 {{- fail (printf "two model routes are of the ModelProvider %s" .modelProvider) -}}
 {{- end -}}
 {{- if hasKey $secrets .secret -}}
 {{- fail (printf "two model routes name the Secret %s" .secret) -}}
+{{- end -}}
+{{- if not .models -}}
+{{- fail (printf "the model route of %s lists no model" .modelProvider) -}}
+{{- end -}}
+{{- $route := . -}}
+{{- range .models -}}
+{{- if not .name -}}
+{{- fail (printf "the model route of %s has a model without a name" $route.modelProvider) -}}
+{{- end -}}
+{{- if not (and (gt (int64 .windowTokens) 0) (gt (int64 .maxAnswerTokens) 0) (lt (int64 .maxAnswerTokens) (int64 .windowTokens))) -}}
+{{- fail (printf "the model route of %s: each model needs windowTokens and maxAnswerTokens above 0, maxAnswerTokens below windowTokens" $route.modelProvider) -}}
+{{- end -}}
+{{- if and $route.maxTaskMicroUSD (not (and .price (gt (int64 .price.input) 0) (gt (int64 .price.output) 0))) -}}
+{{- fail (printf "the model route of %s: with maxTaskMicroUSD each model needs price.input and price.output" $route.modelProvider) -}}
+{{- end -}}
 {{- end -}}
 {{- $_ := set $providers .modelProvider true -}}
 {{- $_ := set $secrets .secret true -}}

@@ -670,6 +670,13 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 			d.cfg.Logger.Warn("message is no task; rejected", "task", m.ID)
 			return d.finish(ctx, OutcomeRejected)
 		}
+		// A body's brain takes what it is given as a person's own words (ADR 0153).
+		if turn, ok := m.Content.(Chat); ok && d.info.Harness == bodyHarness && !turn.personal() {
+			d.cfg.Logger.Warn("turn is not a person's own words; not given to the body", "task", m.ID,
+				"kind", turn.Kind, "outside", turn.Outside)
+			d.said[d.run] = []string{NoticeNotAPersons}
+			return d.finish(ctx, OutcomeRejected)
+		}
 	}
 	if !d.recalled {
 		if err := d.recall(); err != nil {
@@ -1358,6 +1365,9 @@ func (d *Driver) lastEnded(ctx context.Context) (string, error) {
 type giver interface {
 	Give(id string) (Message, bool, error)
 }
+
+// bodyHarness is the harness of a Bot's body on Adam.
+const bodyHarness = "adam"
 
 // begun is a message whose task a driver before began and that has no end yet, which goes on before any other
 // begins. While the drain is set it is the one to resume alone.

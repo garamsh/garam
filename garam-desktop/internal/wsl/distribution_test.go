@@ -35,7 +35,10 @@ type fake struct {
 	// order is the names of the entries of the last import.
 	order []string
 	// cut fails an import after it was registered.
-	cut          bool
+	cut bool
+	// broken is a distribution that no longer starts.
+	broken       string
+	folders      map[string]string
 	unregistered []string
 }
 
@@ -53,6 +56,10 @@ func (f *fake) Run(_ context.Context, stdin io.Reader, args ...string) ([]byte, 
 		}
 		return []byte(out.String()), nil
 	case "--import":
+		if f.folders == nil {
+			f.folders = map[string]string{}
+		}
+		f.folders[args[1]] = args[2]
 		files := map[string]file{}
 		f.order = nil
 		in := tar.NewReader(stdin)
@@ -78,6 +85,9 @@ func (f *fake) Run(_ context.Context, stdin io.Reader, args ...string) ([]byte, 
 		}
 		return nil, nil
 	case "--distribution":
+		if args[1] == f.broken {
+			return nil, &wsl.Error{Args: args, Said: "the disk is damaged", Err: errors.New("exit 1")}
+		}
 		// The mark's script: it prints a file of root's with mode 644.
 		m, ok := f.distributions[args[1]]["/etc/garam/mark.json"]
 		if ok && m.uid == 0 && m.mode == 0o644 {
@@ -218,4 +228,70 @@ func TestError_SaysWhatWSLSaid(t *testing.T) {
 	}
 	assert.Equal(t, "virtualization is off", wsl.Text(b))
 	assert.Equal(t, "plain", wsl.Text([]byte("plain")))
+}
+
+func (f *fake) locations(name string) ([]string, error) { return []string{f.folders[name]}, nil }
+
+func TestRemove_LeavesNoEmptyFolderOfADisk(t *testing.T) {
+	f := newFake()
+	d := distributions(t, f)
+	name, err := d.Import(t.Context(), snapshot, system(t, "./a"))
+	require.NoError(t, err)
+	kept := filepath.Join(d.Folder, name+"-1")
+	require.NoError(t, os.MkdirAll(filepath.Join(kept, "something"), 0o700))
+	other := filepath.Join(d.Folder, "garam-linux-20270201T000000Z-2")
+	require.NoError(t, os.Mkdir(other, 0o700))
+
+	require.NoError(t, d.Remove(t.Context(), name))
+
+	assert.NoDirExists(t, f.folders[name])
+	assert.DirExists(t, kept, "it holds something")
+	assert.DirExists(t, other, "another's")
+}
+
+func TestRemoveBroken_RemovesOneOfOursThatDoesNotStart(t *testing.T) {
+	f := newFake()
+	d := distributions(t, f)
+	d.Locations = f.locations
+	name, err := d.Import(t.Context(), snapshot, system(t, "./a"))
+	require.NoError(t, err)
+	f.broken = name
+	require.Error(t, d.Remove(t.Context(), name), "the ordinary removal cannot read its mark")
+	// As Windows may record it.
+	f.folders[name] = `\\?\` + f.folders[name]
+
+	require.NoError(t, d.RemoveBroken(t.Context(), name))
+
+	assert.Equal(t, []string{name}, f.unregistered)
+	require.NoError(t, d.RemoveBroken(t.Context(), name), "it is gone")
+}
+
+func TestRemoveBroken_KeepsWhatItCannotTellIsOurs(t *testing.T) {
+	f := newFake()
+	d := distributions(t, f)
+	name, err := d.Import(t.Context(), snapshot, system(t, "./a"))
+	require.NoError(t, err)
+	ours := f.folders[name]
+	f.broken = name
+	require.Error(t, d.RemoveBroken(t.Context(), name), "nothing says where it is")
+	for what, at := range map[string][]string{
+		"nowhere":            nil,
+		"elsewhere":          {filepath.Join(t.TempDir(), name+"-1")},
+		"registered twice":   {ours, ours},
+		"under a folder":     {filepath.Join(ours, name+"-1")},
+		"the folder itself":  {d.Folder},
+		"another's folder":   {filepath.Join(d.Folder, "Ubuntu")},
+		"with no digits":     {filepath.Join(d.Folder, name+"-")},
+		"of another version": {filepath.Join(d.Folder, "garam-linux-20270201T000000Z-1")},
+	} {
+		d.Locations = func(string) ([]string, error) { return at, nil }
+		require.ErrorIs(t, d.RemoveBroken(t.Context(), name), wsl.ErrNotOurs, what)
+	}
+	d.Locations = f.locations
+	require.ErrorIs(t, d.RemoveBroken(t.Context(), "Ubuntu"), wsl.ErrNotOurs)
+	// One that starts and has no mark of ours is not broken.
+	f.broken = ""
+	f.distributions[name] = map[string]file{}
+	require.ErrorIs(t, d.RemoveBroken(t.Context(), name), wsl.ErrNotOurs)
+	assert.Empty(t, f.unregistered)
 }

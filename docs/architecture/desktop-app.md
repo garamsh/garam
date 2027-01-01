@@ -1830,7 +1830,10 @@ developer-mode on|off` under a polkit action of its own, which asks
   yet** (`internal/wsl`, ADR-0477 part 6). It is imported from the
   system's tar as a distribution of garam's own with a mark that only
   root in it writes, and one without the mark of this build and this
-  PC's setup is not removed. Whether the PC can hold it is read before
+  PC's setup is not removed. One too broken to start, whose mark
+  cannot be read, is removed at a person's word alone, where Windows has
+  that name registered once with its disk in a folder an import here
+  made. Whether the PC can hold it is read before
   anything is set up: its memory, WSL's policy, WSL's version and the
   errors WSL names the same in every language, and the room on its disk.
   WSL is turned on and updated by Microsoft's installer as an

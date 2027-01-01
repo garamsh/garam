@@ -74,6 +74,7 @@ func TestOnWindows_DistributionsAreMadeMarkedAndOnlyOursRemoved(t *testing.T) {
 	require.ErrorIs(t, d.Remove(ctx, foreign), wsl.ErrNotOurs)
 	other := d
 	other.Folder = filepath.Join(folder, "other")
+	other.Locations = wsl.Locations
 	require.ErrorIs(t, other.Remove(ctx, name), wsl.ErrNotOurs)
 
 	// No group of the PC's other accounts is on the disk's file.
@@ -87,8 +88,18 @@ func TestOnWindows_DistributionsAreMadeMarkedAndOnlyOursRemoved(t *testing.T) {
 		assert.NotContains(t, sd.String(), group)
 	}
 
-	require.NoError(t, d.Remove(ctx, name))
+	// Where Windows records it is what tells a broken one to be ours.
+	at, err := wsl.Locations(name)
+	require.NoError(t, err)
+	require.Len(t, at, 1)
+	d.Locations = wsl.Locations
+	_, err = exe.Run(ctx, nil, "--distribution", name, "--user", "root", "--exec", "/bin/sh", "-c", "rm /bin/sh")
+	require.NoError(t, err)
+	require.Error(t, d.Remove(ctx, name))
+	require.ErrorIs(t, other.RemoveBroken(ctx, name), wsl.ErrNotOurs)
+	require.NoError(t, d.RemoveBroken(ctx, name))
 	made, err = d.Made(ctx)
 	require.NoError(t, err)
 	assert.Empty(t, made)
+	assert.NoDirExists(t, at[0])
 }

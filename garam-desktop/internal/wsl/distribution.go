@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -35,6 +36,10 @@ type Distributions struct {
 	// Development is a build that is no release. Neither kind of build
 	// touches the other's.
 	Development bool
+	// Locations answers the folder that each registration of name has its
+	// disk file in, as Windows records it. Without it RemoveBroken removes
+	// nothing.
+	Locations func(name string) ([]string, error)
 }
 
 // DiskFolder is where the disk files of the account of home lie.
@@ -193,8 +198,94 @@ func (d Distributions) Remove(ctx context.Context, name string) error {
 	if !ok {
 		return fmt.Errorf("%w: %s", ErrNotOurs, name)
 	}
+	return d.unregister(ctx, name)
+}
+
+// RemoveBroken removes name where it is too broken to start, so that its
+// mark cannot be read: its name is one this kind of build gives, and Windows
+// has it registered once, with its disk in a folder that an import of that
+// name made here. A mark that can be read decides as in Remove. It is for a
+// person's own word alone, since a run may also fail for a while.
+func (d Distributions) RemoveBroken(ctx context.Context, name string) error {
+	if !d.ours(name) {
+		return fmt.Errorf("%w: %s", ErrNotOurs, name)
+	}
+	id, err := d.folder()
+	if err != nil {
+		return err
+	}
+	names, err := registered(ctx, d.WSL)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(names, name) {
+		return nil
+	}
+	ok, unread := d.made(ctx, name, id)
+	if unread == nil {
+		if !ok {
+			return fmt.Errorf("%w: %s", ErrNotOurs, name)
+		}
+		return d.unregister(ctx, name)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if d.Locations == nil {
+		return unread
+	}
+	at, err := d.Locations(name)
+	if err != nil {
+		return fmt.Errorf("find where %s is registered: %w", name, err)
+	}
+	if len(at) != 1 || !d.holds(name, at[0]) {
+		return fmt.Errorf("%w: %s is not registered in the folder of the disks: %w", ErrNotOurs, name, unread)
+	}
+	return d.unregister(ctx, name)
+}
+
+// holds says whether at is a folder that an import of name made here.
+func (d Distributions) holds(name, at string) bool {
+	// Windows may record it as a long path, and heeds no case.
+	at = filepath.Clean(strings.TrimPrefix(at, `\\?\`))
+	return strings.EqualFold(filepath.Dir(at), filepath.Clean(d.Folder)) && madeFor(name, filepath.Base(at))
+}
+
+// madeFor says whether folder is named as one made for the disk of name.
+func madeFor(name, folder string) bool {
+	digits, found := strings.CutPrefix(folder, name+"-")
+	return found && digits != "" && strings.Trim(digits, "0123456789") == ""
+}
+
+func (d Distributions) unregister(ctx context.Context, name string) error {
 	if _, err := d.WSL.Run(ctx, nil, "--unregister", name); err != nil {
 		return fmt.Errorf("unregister %s: %w", name, err)
+	}
+	return d.sweep(name)
+}
+
+// sweep removes the folders of the disks of name that unregistering left
+// empty. One that holds anything stays.
+func (d Distributions) sweep(name string) error {
+	entries, err := os.ReadDir(d.Folder)
+	if err != nil {
+		return fmt.Errorf("read the folder of the disks: %w", err)
+	}
+	for _, e := range entries {
+		if !e.IsDir() || !madeFor(name, e.Name()) {
+			continue
+		}
+		dir := filepath.Join(d.Folder, e.Name())
+		held, err := os.ReadDir(dir)
+		if err != nil {
+			return fmt.Errorf("read the folder of a disk: %w", err)
+		}
+		if len(held) > 0 {
+			continue
+		}
+		if err := os.Remove(dir); err != nil {
+			return fmt.Errorf("remove the folder of a disk: %w", err)
+		}
 	}
 	return nil
 }

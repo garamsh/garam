@@ -15072,6 +15072,11 @@ export interface components {
             contentFrom?: components["schemas"]["ContentSource"][];
             /** @description The identifier of the card this message answers, where it was made by `answerChatCard`. */
             card?: string;
+            /**
+             * Format: uuid
+             * @description Of a message that garam wrote for an automation as it came due, the automation: `sender` made it, `body` is its instruction, and nobody typed it then. A screen shows one line that an automation began it, with the instruction behind it (ADR-0474 decision 7). Absent on any other message. The automation may be gone since.
+             */
+            automation?: string;
             failure?: components["schemas"]["ChatFailure"];
         };
         /** @description On a bot's answer, what its task failed for (ADR-0491). Absent where the task did not fail or the bot could not tell, and from a garam of before. */

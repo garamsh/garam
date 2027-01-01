@@ -34394,6 +34394,15 @@ components:
           description: >-
             The identifier of the card this message answers, where it was
             made by `answerChatCard`.
+        automation:
+          type: string
+          format: uuid
+          description: >-
+            Of a message that garam wrote for an automation as it came due,
+            the automation: `sender` made it, `body` is its instruction, and
+            nobody typed it then. A screen shows one line that an automation
+            began it, with the instruction behind it (ADR-0474 decision 7).
+            Absent on any other message. The automation may be gone since.
         failure:
           $ref: '#/components/schemas/ChatFailure'
     ChatFailure:

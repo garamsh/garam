@@ -1,0 +1,62 @@
+package worker
+
+import (
+	"context"
+	"time"
+
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+)
+
+// Repository keeps the workers. Each method is one transaction, and
+// every state it keeps is what Next answers.
+type Repository interface {
+	// Create keeps a new worker, waiting for room, with its first turn.
+	// It answers ErrNameTaken where a worker of the chat that is not
+	// dismissed has the name.
+	Create(ctx context.Context, w Worker, first Turn) error
+	// Worker answers the worker id, or ErrUnknown.
+	Worker(ctx context.Context, id string) (Worker, error)
+	// BySideBot answers the worker whose side Bot is name, and false
+	// for none.
+	BySideBot(ctx context.Context, name string) (Worker, bool, error)
+	// Workers answers the bot's workers, and every bot's for an empty
+	// one, the oldest first.
+	Workers(ctx context.Context, bot string) ([]Worker, error)
+	// Apply keeps what e does to the worker. Where it stops or
+	// dismisses, no turn of the worker's stays queued or given.
+	Apply(ctx context.Context, id string, e Event, at time.Time) (Worker, error)
+	// Mark adds marks to the worker's. None is ever taken away.
+	Mark(ctx context.Context, id string, marks message.Marks) error
+	// SetKept keeps the size of the files left of the worker, nil once
+	// none are.
+	SetKept(ctx context.Context, id string, bytes *int64) error
+	// KeepClone keeps c in place of the worker's clone of its name.
+	KeepClone(ctx context.Context, id string, c Clone) error
+
+	// QueueTurn keeps t as one that waits, and its words as the answer
+	// to what the worker asked and was not answered.
+	QueueTurn(ctx context.Context, t Turn) (Worker, error)
+	// BeginTurn keeps that the queued turn is given. It answers ErrState
+	// where the turn is not queued or the worker has one given.
+	BeginTurn(ctx context.Context, turn string, at time.Time) (Worker, error)
+	// EndTurn ends the given turn with its result, failed saying why
+	// where it failed. A worker with a turn still queued waits for it.
+	// It answers ErrState where the turn is not given.
+	EndTurn(ctx context.Context, turn, result string, failed Why, at time.Time) (Worker, error)
+	// RequeueTurn takes a given turn back, to go on later, adds what it
+	// ran to its Ran and keeps what held, a held event, says holds it. It
+	// answers ErrState where the turn is not given.
+	RequeueTurn(ctx context.Context, turn string, held Event, at time.Time) (Worker, error)
+	// Turns answers the worker's turns, the first queued first.
+	Turns(ctx context.Context, id string) ([]Turn, error)
+	// TurnsIn answers every worker's turns in state, the first queued
+	// first.
+	TurnsIn(ctx context.Context, state TurnState) ([]Turn, error)
+	// Told keeps that the lead was told how the turn ended.
+	Told(ctx context.Context, turn string) error
+
+	// Ask keeps a question of the worker's given turn.
+	Ask(ctx context.Context, q Question) error
+	// Questions answers the worker's, the first asked first.
+	Questions(ctx context.Context, id string) ([]Question, error)
+}

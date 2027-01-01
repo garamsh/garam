@@ -34,6 +34,8 @@ export const arrivalsKo: Record<keyof typeof arrivalsEn, string> = {
   "arrivals.orgAllShort": "전체",
   "arrivals.orgFailed": "{name}의 것을 읽지 못했습니다",
   "arrivals.orgOld": "{name}의 서버를 새로 올려야 볼 수 있습니다",
+  "arrivals.orgMoving":
+    "{name}의 태스크를 옮기는 중이니 잠시 뒤 다시 열어 주세요",
   "arrivals.ownSpace": "나",
   "arrivals.everyone": "공지",
   "arrivals.andOthers": "{name} 외 {n}명",

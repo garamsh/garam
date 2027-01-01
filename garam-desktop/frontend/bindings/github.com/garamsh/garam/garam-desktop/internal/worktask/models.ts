@@ -168,13 +168,16 @@ export interface MoveDraft {
 }
 
 /**
- * OrgRead is how reading one organization went: `read`, or `slow` or
- * `unavailable` where nothing of it is in the list.
+ * OrgRead is how reading one organization went: `read`, or `slow`,
+ * `unavailable` or `moving` where nothing of it is in the list. `moving`
+ * is an `unavailable` one whose own path says its tasks are being
+ * moved, and RetryAfter is then the seconds it says to wait.
  */
 export interface OrgRead {
     "org": string;
     "name": string;
     "state": string;
+    "retryAfter"?: number;
 }
 
 /**

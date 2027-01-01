@@ -4,6 +4,7 @@ import { InboxHeading } from "../components/inbox";
 import { EmptyPane } from "../components/empty-pane";
 import { Rows } from "../components/rows-loading";
 import { ScreenHead } from "../components/screen-head";
+import { useRetryAfter } from "../hooks/use-retry-after";
 import { OrgFilter, OrgUnread } from "../inbox/org-filter";
 import { InboxChoose } from "../inbox/reading";
 import { Button } from "../ui/button";
@@ -16,6 +17,12 @@ import { NewMessage } from "./new-message";
 import { InboxPane } from "./pane";
 import { type Lists, useInbox } from "./use-inbox";
 
+const UNREAD = {
+  failed: "arrivals.orgFailed",
+  old: "arrivals.orgOld",
+  moving: "arrivals.orgMoving",
+} as const;
+
 /**
  * The Inbox (ADR-0475 decision 9): one list of what came, and beside it
  * the one opened. What came does not change, and each is answered once.
@@ -24,6 +31,7 @@ export function InboxScreen({ port }: { port: InboxPort }) {
   const { t, why, menu, open } = useEnv();
   const [org, setOrg] = useState<string>();
   const { lists, failed, reload, more } = useInbox(port, org);
+  useRetryAfter(lists?.open.unread, reload);
   const [showDone, setShowDone] = useState(false);
   const [writing, setWriting] = useState(false);
   // The line last opened, as it stood then: it stays open where a read
@@ -187,12 +195,7 @@ export function InboxScreen({ port }: { port: InboxPort }) {
               {lists?.open.unread.map((one) => (
                 <OrgUnread
                   key={one.id}
-                  line={t(
-                    one.why === "old"
-                      ? "arrivals.orgOld"
-                      : "arrivals.orgFailed",
-                    { name: one.name },
-                  )}
+                  line={t(UNREAD[one.why], { name: one.name })}
                   retry={t("arrivals.retry")}
                   onRetry={() => void reload()}
                 />

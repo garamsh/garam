@@ -38,6 +38,7 @@ function show(
     documents: vi.fn(async () => []),
     move: vi.fn(async () => []),
     remove: vi.fn(async () => {}),
+    setDue: vi.fn(async () => {}),
     answer: vi.fn(async () => {}),
     comment: vi.fn(async () => {}),
     link: vi.fn(async () => {}),
@@ -413,6 +414,98 @@ describe("TasksScreen", () => {
     expect(
       screen.getAllByRole("button", { name: "taskPages.new" }),
     ).toHaveLength(1);
+  });
+
+  it("hands a task back once why is written, and keeps it where that fails", async () => {
+    let down = true;
+    const port = show(
+      [task()],
+      {
+        move: vi.fn(async () => {
+          if (down) throw new Error("refused");
+          return [];
+        }),
+      },
+      detail({ moves: ["return"] }),
+    );
+    await openTask();
+    await userEvent.click(await button("taskPages.more"));
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "taskPages.move.return" }),
+    );
+    const send = within(screen.getByRole("dialog")).getByRole("button", {
+      name: "taskPages.move.return",
+    });
+    const why = screen.getByRole("textbox", { name: "taskPages.return.why" });
+    expect(send).toBeDisabled();
+    await userEvent.type(why, "   ");
+    expect(send).toBeDisabled();
+    expect(port.move).not.toHaveBeenCalled();
+    await userEvent.type(why, "not mine");
+    await userEvent.click(send);
+    expect(await screen.findByRole("alert")).toHaveTextContent("refused");
+    expect(why).toHaveValue("   not mine");
+    down = false;
+    await userEvent.click(send);
+    expect(port.move).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "t" }),
+      "return",
+      undefined,
+      "not mine",
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("changes the day a task is due where the reader may", async () => {
+    const port = show([task()], {}, detail({ redates: true }));
+    await openTask();
+    await userEvent.click(await button("taskPages.draft.due"));
+    await userEvent.click(
+      document.querySelector<HTMLElement>('[aria-current="date"]')!,
+    );
+    expect(port.setDue).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "t" }),
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    );
+  });
+
+  it("shows a due day that the reader may not change as words alone", async () => {
+    show([task()], {}, detail({ due: "2027-01-08" }));
+    await openTask();
+    expect(await screen.findByText("2027-01-08")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "2027-01-08" })).toBeNull();
+  });
+
+  it("says an organization's tasks are being moved and reads again after the named time", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let moving = true;
+      const port = show([], {
+        list: vi.fn(async () => ({
+          tasks: [],
+          unread: moving
+            ? [
+                {
+                  id: "o",
+                  name: "Acme",
+                  why: "moving" as const,
+                  retryAfter: 40,
+                },
+              ]
+            : [],
+        })),
+      });
+      expect(
+        await screen.findByText("taskPages.orgMoving Acme"),
+      ).toBeInTheDocument();
+      moving = false;
+      await act(() => vi.advanceTimersByTimeAsync(39_000));
+      expect(port.list).toHaveBeenCalledTimes(1);
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(screen.queryByText("taskPages.orgMoving Acme")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("says a failed read and reads again when asked", async () => {

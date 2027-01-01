@@ -144,6 +144,24 @@ func TestWorkTaskService_ListsBothSpacesAndActsOnAPersonalTask(t *testing.T) {
 	assert.Empty(t, kept)
 }
 
+func TestWorkTaskService_SetsAPersonalTasksDueOverTheVersionRead(t *testing.T) {
+	s := app.NewWorkTaskService(ownRecords(t), orgWork{}, movedTo{is: true})
+	made, err := s.Create(t.Context(), "", worktask.Draft{ID: "t1", Title: "pick"})
+	require.NoError(t, err)
+
+	dated, err := s.SetDue(t.Context(), "", "t1", "2027-01-08", made.Version)
+	require.NoError(t, err)
+	assert.Equal(t, "2027-01-08", dated.Due)
+	_, err = s.SetDue(t.Context(), "", "t1", "2027-01-09", made.Version)
+	require.Error(t, err, "a due date written since the version read")
+	_, err = s.SetDue(t.Context(), "", "t1", "soon", dated.Version)
+	require.Error(t, err, "what is no day")
+
+	cleared, err := s.SetDue(t.Context(), "", "t1", "", dated.Version)
+	require.NoError(t, err)
+	assert.Empty(t, cleared.Due)
+}
+
 func TestWorkTaskService_AnswersThePersonalPartWhereTheOrganizationsAreNotRead(t *testing.T) {
 	s := app.NewWorkTaskService(ownRecords(t), orgWork{err: errorx.New(errorx.KindUnavailable, "down")}, movedTo{is: true})
 	_, err := s.Create(t.Context(), "", worktask.Draft{ID: "t1", Title: "pick"})

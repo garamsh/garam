@@ -2,8 +2,10 @@ package account
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"github.com/google/uuid"
 
@@ -15,11 +17,23 @@ import (
 // An organization's tasks by garam's task operations (ADR-0475 decision
 // 21), read and moved as the signed-in person. The old Cowork
 // operations are in cowork_tasks.go: none of these falls back to them,
-// so an organization whose tasks are not moved answers these 404.
+// so an organization whose tasks are not moved answers these 503
+// cowork.tasks_moving, as one being moved does.
 
 // listPages is how many pages of the person's tasks are read, of
 // tasksListed each.
 const listPages = 10
+
+// tasksMoving is the code garam refuses an organization's paths with
+// while its tasks are not moved.
+const tasksMoving = "cowork.tasks_moving"
+
+// orgUnavailable and orgMoving are states of an organization a list
+// could not read.
+const (
+	orgUnavailable = "unavailable"
+	orgMoving      = "moving"
+)
 
 // questionPages is how many pages of a task's questions are read.
 const questionPages = 10
@@ -58,12 +72,13 @@ func (c *Client) OrgWorkList(ctx context.Context, only string, done bool) (workt
 			out.Tasks = append(out.Tasks, one)
 		}
 		out.Orgs = worseReads(out.Orgs, page.Orgs)
-		if resp.JSON200.NextPageToken == nil {
-			return out, nil
+		out.More = resp.JSON200.NextPageToken != nil
+		if !out.More {
+			break
 		}
 		params.PageToken = resp.JSON200.NextPageToken
 	}
-	out.More = true
+	markMoving(ctx, api, out.Orgs)
 	return out, nil
 }
 
@@ -80,6 +95,28 @@ func worseReads(was, now []worktask.OrgRead) []worktask.OrgRead {
 		}
 	}
 	return was
+}
+
+// markMoving tells the organizations being moved from the others a list
+// of the person's could not read. Such a list says `unavailable` of
+// both, so each one's own path is asked, for a task no one has.
+func markMoving(ctx context.Context, api *platformsdk.ClientWithResponses, reads []worktask.OrgRead) {
+	for i := range reads {
+		if reads[i].State != orgUnavailable {
+			continue
+		}
+		resp, err := api.ListTasksWithResponse(ctx, reads[i].Org,
+			&platformsdk.ListTasksParams{Id: &[]string{uuid.NewString()}})
+		if err != nil || resp.StatusCode() != http.StatusServiceUnavailable {
+			continue
+		}
+		var said platformsdk.Error
+		if json.Unmarshal(resp.Body, &said) != nil || said.Reason == nil || *said.Reason != tasksMoving {
+			continue
+		}
+		reads[i].State = orgMoving
+		reads[i].RetryAfter, _ = strconv.Atoi(resp.HTTPResponse.Header.Get("Retry-After"))
+	}
 }
 
 // OrgWorkTask reads an organization's task with what happened to it.
@@ -238,6 +275,20 @@ func (c *Client) OrgWorkMove(ctx context.Context, org, id string, d worktask.Mov
 	}
 	t, err := taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
 	return titled(ctx, api, org, t), err
+}
+
+// OrgWorkSetDue sets the day an organization's task is due, over the
+// version of it the person read. An empty due takes it off.
+func (c *Client) OrgWorkSetDue(ctx context.Context, org, id, due string, version int) (worktask.Task, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return worktask.Task{}, err
+	}
+	resp, err := api.ChangeTaskWithResponse(ctx, org, id, platformsdk.TaskChange{Due: &due, Version: version})
+	if err != nil {
+		return worktask.Task{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+	}
+	return taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
 }
 
 // OrgWorkAnswer answers a question of an organization's task.

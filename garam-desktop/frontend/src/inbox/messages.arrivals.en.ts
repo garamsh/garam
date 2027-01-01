@@ -33,6 +33,8 @@ export const arrivalsEn = {
   "arrivals.orgAllShort": "All",
   "arrivals.orgFailed": "{name} could not be read",
   "arrivals.orgOld": "Update {name}'s server to see these",
+  "arrivals.orgMoving":
+    "{name}'s tasks are being moved. Open this again in a moment",
   "arrivals.ownSpace": "Me",
   "arrivals.everyone": "Announcement",
   "arrivals.andOthers": "{name} and {n} more",

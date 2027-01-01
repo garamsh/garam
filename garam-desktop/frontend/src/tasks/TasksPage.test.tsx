@@ -105,6 +105,54 @@ test("says an organization whose tasks could not be read", async () => {
   ]);
 });
 
+test("says an organization's tasks are being moved, and when to ask again", async () => {
+  const port = taskPort(
+    "acme",
+    "Acme",
+    calls({
+      list: vi.fn(async () => ({
+        tasks: [],
+        orgs: [{ org: "acme", name: "Acme", state: "moving", retryAfter: 40 }],
+        orgsUnread: false,
+      })) as unknown as WorkTaskCalls["list"],
+    }),
+    async () => [],
+    async () => [],
+    "Personal",
+  );
+
+  expect((await port.list()).unread).toEqual([
+    { id: "acme", name: "Acme", why: "moving", retryAfter: 40 },
+  ]);
+});
+
+test("hands a task back with why, and sets its due over its version", async () => {
+  const made = calls({
+    setDue: vi.fn(async () =>
+      task("a", "acme"),
+    ) as unknown as WorkTaskCalls["setDue"],
+  });
+  const port = taskPort(
+    "acme",
+    "Acme",
+    made,
+    async () => [],
+    async () => [],
+    "Personal",
+  );
+  const [one] = (await port.list()).tasks;
+
+  await port.setDue(one as never, "2027-01-08");
+  await port.move(one!, "return", undefined, "not mine");
+
+  expect(made.setDue).toHaveBeenCalledWith("acme", "a", "2027-01-08", 4);
+  expect(made.move).toHaveBeenCalledWith(
+    "acme",
+    "a",
+    expect.objectContaining({ move: "return", note: "not mine" }),
+  );
+});
+
 test("moves a task over its last move, and links over its version", async () => {
   const made = calls({
     link: vi.fn(async () =>

@@ -34,6 +34,9 @@ type workAPI struct {
 	assignee string
 	// unshared answers a new task with a page its assignee cannot read.
 	unshared bool
+	// closed adds to the list of tasks, and to the Inbox, cove and dune
+	// that neither could read: cove's tasks are being moved.
+	closed bool
 }
 
 func workTask(id string) map[string]any {
@@ -77,6 +80,9 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			out["rows"], out["nextPageToken"] = []any{row("r1")}, "r1"
 			out["more"], out["outsideOrgs"] = []any{"grn:acme/iam/task/r1"}, "read"
 		}
+		if a.closed {
+			out["orgs"] = closedOrgs()
+		}
 		answer(http.StatusOK, out)
 	case path == "/v1/me/inbox" || path == "/v1/me/inbox/marks":
 		w.WriteHeader(http.StatusNoContent)
@@ -92,8 +98,19 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// acme answers the first page and not the second.
 		state := map[bool]string{true: "read", false: "slow"}[first]
 		out["orgs"] = []any{map[string]any{"org": "acme", "name": "Acme", "state": state}}
+		if a.closed {
+			out["orgs"] = closedOrgs()
+		}
 		answer(http.StatusOK, out)
+	case path == "/v1/orgs/cove/tasks" && r.Method == http.MethodGet:
+		w.Header().Set("Content-Type", "application/problem+json")
+		w.Header().Set("Retry-After", "30")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"kind": "unavailable", "reason": "cowork.tasks_moving", "status": 503, "detail": "moving"})
 	case path == "/v1/orgs/acme/tasks/t" && r.Method == http.MethodGet:
+		answer(http.StatusOK, workTask("t"))
+	case path == "/v1/orgs/acme/tasks/t" && r.Method == http.MethodPatch:
 		answer(http.StatusOK, workTask("t"))
 	case path == "/v1/orgs/acme/tasks/t/moves" && r.Method == http.MethodGet:
 		answer(http.StatusOK, map[string]any{"moves": []any{move("m2"), move("m1")}})
@@ -138,6 +155,13 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func closedOrgs() []any {
+	return []any{
+		map[string]any{"org": "cove", "name": "Cove", "state": "unavailable"},
+		map[string]any{"org": "dune", "name": "Dune", "state": "unavailable"},
+	}
+}
+
 func (a *workAPI) client(t *testing.T) *account.Client {
 	t.Helper()
 	srv := httptest.NewServer(a)
@@ -174,6 +198,33 @@ func TestOrgWorkList_MarksTheTasksThePersonIsTheAssigneeOf(t *testing.T) {
 	require.Len(t, got.Tasks, 2)
 	assert.True(t, got.Tasks[0].Mine)
 	assert.False(t, got.Tasks[1].Mine)
+}
+
+func TestOrgWorkSetDue_SendsTheDayOverTheVersionRead(t *testing.T) {
+	api := &workAPI{}
+	c := api.client(t)
+
+	_, err := c.OrgWorkSetDue(t.Context(), "acme", "t", "", 3)
+
+	require.NoError(t, err)
+	// An empty due is sent, which takes the day off.
+	assert.Equal(t, []string{`PATCH /v1/orgs/acme/tasks/t {"due":"","version":3}`}, api.asked)
+}
+
+func TestOrgLists_TellAnOrganizationBeingMovedFromOneNotRead(t *testing.T) {
+	c := (&workAPI{closed: true}).client(t)
+	want := []worktask.OrgRead{
+		{Org: "cove", Name: "Cove", State: "moving", RetryAfter: 30},
+		{Org: "dune", Name: "Dune", State: "unavailable"},
+	}
+
+	tasks, err := c.OrgWorkList(t.Context(), "", false)
+	require.NoError(t, err)
+	rows, err := c.OrgInboxRows(t.Context(), false)
+	require.NoError(t, err)
+
+	assert.Equal(t, want, tasks.Orgs)
+	assert.Equal(t, want, rows.Orgs)
 }
 
 func TestOrgWorkTask_ReadsItWithWhatHappenedTheEarliestFirst(t *testing.T) {

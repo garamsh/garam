@@ -57,6 +57,8 @@ export interface TaskDetail extends TaskSummary {
   // Whether there are questions that are not here, the latest asked.
   moreQuestions?: boolean;
   comments: readonly Comment[];
+  // Whether the reader may change the day it is due.
+  redates: boolean;
   // Whether the reader may link a page.
   writes: boolean;
   // Whether the reader may give it to a bot of their own.
@@ -66,7 +68,14 @@ export interface TaskDetail extends TaskSummary {
 export interface TaskRead {
   tasks: readonly TaskSummary[];
   // The organizations or places that could not be read, by name.
-  unread: readonly { id: string; name: string; why: "failed" | "old" }[];
+  unread: readonly {
+    id: string;
+    name: string;
+    // `moving`: its tasks are being moved, and reading again after
+    // retryAfter seconds may answer them.
+    why: "failed" | "old" | "moving";
+    retryAfter?: number;
+  }[];
 }
 
 // A linked page the assignee cannot read and the giver may share.

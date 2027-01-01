@@ -97,6 +97,28 @@ func TestWorkspace_WritesARunsTokensAnewWhileItGoesOnAndNoLonger(t *testing.T) {
 	assert.Len(t, c.asked(), asked, "the tokens of an ended way are asked for")
 }
 
+func TestWorkspace_OpensItsWayAgainSoonOnceTheConnectorAnswersAfterABreak(t *testing.T) {
+	c := &trustingConnector{}
+	w := startWays(t, c)
+	w.Redialled()
+	require.NoError(t, w.BeginRun(t.Context(), "one", "run-1", true))
+	one := strings.TrimPrefix(writtenFiles(c)[bot.ToolTokenPath(hub)], "of ")
+	time.Sleep(50 * time.Millisecond)
+	require.Equal(t, []string{"DELETE", "PUT " + one}, c.asked(), "control: its tokens stand an hour")
+	before := len(c.slept.recorded())
+
+	w.Redialled()
+
+	again := func() bool { return slices.Equal(c.asked(), []string{"DELETE", "PUT " + one, "PUT " + one}) }
+	require.Eventually(t, again, 10*time.Second, time.Millisecond, "%v", c.asked())
+	c.mu.Lock()
+	assert.Equal(t, []string{`{"run":"run-1"}`, `{"run":"run-1"}`}, c.runs, "a connector that started again is told the run")
+	c.mu.Unlock()
+	soon := slices.DeleteFunc(c.slept.recorded()[before:], func(d time.Duration) bool { return d > time.Minute })
+	require.NotEmpty(t, soon, "every Bot of the connector asks at once")
+	assert.LessOrEqual(t, slices.Max(soon), 5*time.Second)
+}
+
 // noHub has the place serve hub no more.
 func noHub(c *trustingConnector) {
 	c.setTools([]access.Tool{{Name: tool, URL: "https://tools.example/" + tool}})

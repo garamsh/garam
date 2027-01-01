@@ -29,6 +29,8 @@ import { JoinOrg } from "../orgs/JoinOrg";
 import { message } from "../lib/message";
 import { useFormat, useT } from "../i18n";
 import { useBotsHere } from "../lib/platform";
+import { useHasLinux } from "../linux/useLinux";
+import { Wipe } from "../linux/Wipe";
 import { InColumn } from "../menu/ListColumn";
 import { InSettings } from "./InSettings";
 import { Look } from "./Look";
@@ -265,6 +267,7 @@ function Page({
 }) {
   const t = useT();
   const botsHere = useBotsHere();
+  const hasLinux = useHasLinux();
   switch (section) {
     case "profile":
       return <Profile core={core} {...account} />;
@@ -306,6 +309,7 @@ function Page({
               <Groups core={core} />
             </>
           )}
+          {hasLinux && core.linux && <Wipe port={core.linux} />}
         </SettingsPage>
       );
     default:

@@ -41,7 +41,7 @@ system's web view, with a TypeScript and React front end that uses
 The page's files are in folders by subject, one level deep, under
 `frontend/src/`: `core/` (what calls the Go core for more than one
 subject), `chat/`, `far/` (the bots of the owner's other PCs), `inbox/`,
-`cowork/`, `bots/`, `teams/`, `orgs/`,
+`cowork/`, `linux/` (the screens of the Linux bots work in on a Mac), `bots/`, `teams/`, `orgs/`,
 `settings/`, `skills/`, `store/`, `auth/` (the account and the engines'
 sign-ins), `computer/` (this PC, its daemon and the app's updates),
 `menu/`, `components/`, `lib/` and `testing/`. At the bottom is what
@@ -1765,6 +1765,17 @@ developer-mode on|off` under a polkit action of its own, which asks
   and an app that is opened meanwhile waits for it to be gone before it
   opens another, showing the Linux as starting. A setup that is cancelled
   or an app that quits while a holder is being opened has that holder end.
+- **One value says where bots work.** The page hides what is of this
+  PC's own daemon (its start, its update, the notice of one that went
+  back, the isolation switch of an earlier version and the opening of a
+  bot's folders) where bots work in a space apart, and never by the
+  operating system. A Mac that can hold the Linux and holds none is set
+  up where the first bot is named and where bots are listed, and in
+  Settings, where the start at log-in, the sign-ins put aside and the
+  removal of everything are too. A download goes on as the person moves
+  between screens. A removal cut short goes on at the app's next start,
+  and while one runs its screens offer nothing else, or try again what
+  it left.
 - **Decided, not built:** macOS has a signed and notarized app in a disk
   image, which updates itself, and Windows an MSIX package in the
   Microsoft Store, which updates it. Neither carries the Linux bots work

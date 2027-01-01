@@ -557,3 +557,20 @@ it.each(["darwin", "windows"])(
     expect(screen.queryByText(/newest version/)).toBeNull();
   },
 );
+
+it("says nothing of the bots' service where bots work apart", async () => {
+  const c = core(async () => update({ available: false }));
+  c.daemonWentBackFrom.mockResolvedValue("0.1.1");
+  render(
+    <PlatformContext
+      value={{ os: "darwin", botsHere: true, noBots: "", botsApart: true }}
+    >
+      {withCheck(c, <UpdateNotice core={c} />, <Advanced core={c} />)}
+    </PlatformContext>,
+  );
+  await screen.findAllByText("Version 0.1.0");
+  await waitFor(() => expect(c.daemonWentBackFrom).toHaveBeenCalled());
+  // The answer is on the screen's state by now.
+  await act(async () => {});
+  expect(screen.queryByText(daemonFailed)).toBeNull();
+});

@@ -9,7 +9,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 
 import { useT } from "../i18n";
-import { useBotsHere } from "../lib/platform";
+import { useBotsHere, usePlatform } from "../lib/platform";
 import { type Core, ListingState, SwitchOutcome } from "../core/place";
 import { message } from "../lib/message";
 import { nameOf } from "../lib/names";
@@ -48,10 +48,12 @@ function useEarlierMode(core: EarlierCore): {
 } {
   const [found, setFound] = useState<"earlier" | "gone">();
   const [asked, setAsked] = useState(0);
-  // A computer that runs no bot is not asked.
+  // A computer that runs no bot is not asked, nor is one whose bots are
+  // in a separate space, which never had the setting.
   const botsHere = useBotsHere();
+  const { botsApart } = usePlatform();
   useEffect(() => {
-    if (!botsHere) return;
+    if (!botsHere || botsApart) return;
     let live = true;
     let reads = 0;
     let timer: ReturnType<typeof setTimeout>;
@@ -86,7 +88,7 @@ function useEarlierMode(core: EarlierCore): {
       live = false;
       clearTimeout(timer);
     };
-  }, [core, asked, botsHere]);
+  }, [core, asked, botsHere, botsApart]);
   const again = useCallback(() => setAsked((n) => n + 1), []);
   return { earlier: found === "earlier", gone: found === "gone", again };
 }

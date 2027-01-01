@@ -13,6 +13,8 @@ import { App } from "./App";
 import { LINUX, type Platform, PlatformContext } from "./lib/platform";
 import { toMenu } from "./testing/shellTesting";
 import { stubCore } from "./testing/stubCore";
+import type { LinuxPort } from "./core/linux";
+import { ListingState } from "./core/place";
 
 stubLocalStorage();
 
@@ -121,3 +123,78 @@ test("a PC that runs bots offers them", async () => {
   await screen.findByRole("navigation", { name: "Settings" });
   expect(screen.getByRole("button", { name: "AI accounts" })).toBeTruthy();
 });
+
+const space = (state = "notReady") =>
+  ({
+    status: vi.fn(async () => ({
+      state,
+      got: 0,
+      total: 0,
+      reason: "",
+      download: 165_000_000,
+      need: 165_000_000,
+      more: 0,
+      stuck: false,
+      left: null,
+    })),
+    login: async () => "on",
+    holds: async () => ({ work: 0, logins: 0, system: 0, organizations: 0 }),
+    oldLogins: async () => [],
+    setUp: vi.fn(async () => {}),
+    cancel: async () => {},
+    setLogin: async () => {},
+    openLoginSettings: async () => {},
+    removeAll: async () => {},
+    signInAnew: async () => {},
+    removeOldLogins: async () => {},
+  }) satisfies LinuxPort;
+
+test("a Mac that is not set up begins there, and in My bots", async () => {
+  const { core, asked } = noDaemon();
+  const on: Platform = { os: "darwin", botsHere: false, noBots: "notSetUp" };
+  show(on, { ...core, linux: space() });
+  expect(await screen.findByRole("button", { name: "Set up" })).toBeTruthy();
+  toMenu("Inbox");
+  toMenu("My bots");
+  expect(await screen.findByRole("button", { name: "Set up" })).toBeTruthy();
+  openSettings();
+  await screen.findByRole("navigation", { name: "Settings" });
+  fireEvent.click(screen.getByRole("button", { name: "This computer" }));
+  expect(
+    await screen.findByText("Separate space your bots work in"),
+  ).toBeTruthy();
+  expect(asked).not.toHaveBeenCalled();
+}, 30_000);
+
+test("where bots work apart nothing of this PC's service is offered", async () => {
+  const earlierMode = vi.fn(async () => false);
+  const core = stubCore({
+    linux: space("ready"),
+    earlierMode,
+    daemonStatus: async () => ({
+      state: ListingState.ListingDown,
+      status: {
+        version: "",
+        kind: "",
+        providers: [],
+        developerModeKnown: false,
+        developerMode: false,
+      },
+      detail: "",
+      user: "",
+      daemonOlder: false,
+    }),
+  });
+  show({ os: "darwin", botsHere: true, noBots: "", botsApart: true }, core);
+  openSettings();
+  await screen.findByRole("navigation", { name: "Settings" });
+  fireEvent.click(screen.getByRole("button", { name: "This computer" }));
+  expect(
+    await screen.findByText("Separate space your bots work in"),
+  ).toBeTruthy();
+  await screen.findByRole("button", { name: "Delete everything" });
+  expect(
+    screen.queryByRole("button", { name: "Start the service" }),
+  ).toBeNull();
+  expect(earlierMode).not.toHaveBeenCalled();
+}, 30_000);

@@ -14,7 +14,8 @@ import { type BotRow, BotTable } from "./BotTable";
 import { Dot } from "./Dot";
 import { useFormat, useT } from "../i18n";
 import { useNames } from "../lib/names";
-import { useNoBotsLine } from "../lib/platform";
+import { SetupBots } from "../linux/SetupBots";
+import { useNoBotsLine, usePlatform } from "../lib/platform";
 import type { Bot, Core } from "../core/place";
 import { RegistrationState } from "../core/registeredBots";
 import { clock, stateOf, botStateWord } from "./state";
@@ -74,6 +75,7 @@ export function BotList({
   const say = useSay();
   const far = useContext(FarsContext);
   const noBots = useNoBotsLine();
+  const notSetUp = usePlatform().noBots === "notSetUp";
   const works = useWorks(core);
   // The bot a row asked to delete, until its profile has heard it.
   const [removing, setRemoving] = useState<string>();
@@ -89,6 +91,7 @@ export function BotList({
   );
   const notice = <PersonalBotNotice core={core} bots={bots} />;
   if (!bots.length && !far.bots.length) {
+    if (notSetUp && core.linux) return <SetupBots port={core.linux} />;
     return (
       <>
         {notice}

@@ -826,7 +826,7 @@ func sealedSecret(key egressapi.Key, c secret.Copy, addresses func(host string) 
 	}
 	sealedOne, err := s.Seal(key.PublicKey, egressapi.Value(c.Value), "")
 	if err != nil {
-		return egressapi.Secret{}, errorx.Wrap(ErrRefused, "seal "+c.Binding.Gateway+": "+err.Error())
+		return egressapi.Secret{}, errorx.Wrap(ErrRefused, "seal "+c.Binding.Gateway+": "+unquoted(err.Error()))
 	}
 	return sealedOne, nil
 }

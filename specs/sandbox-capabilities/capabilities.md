@@ -214,7 +214,7 @@ Two ways lead to such an address, both the operator's to open:
 - **A named destination.** The installation lists `<name>:<port>` or `<address>:<port>` destinations that may be internal. A Sandbox reaches one only where its policy's `hosts` names the same destination; a wildcard and `internet` do not name it. A host a policy names and the installation does not list stays refused where it resolves to such an address.
 - **A model provider's host**, at the LLM listener alone.
 
-Both ways open only the private ranges of the table and the ranges the installation names as its own. Neither opens an address of this host, link-local with the metadata services, multicast, broadcast and reserved, the node the gateway runs on, or another Sandbox, whatever name resolves to it.
+Both ways open only the private ranges of the table and the ranges the installation names as its own. Neither opens an address of this host, link-local with the metadata services, multicast, broadcast and reserved, the node the gateway runs on, or another Sandbox, whatever name resolves to it. The one exception: an implementation MAY let a named destination that is the address and port of its own node API, on the node the gateway runs on, be reached. The installation's list and the policy's `hosts` both name it, as any named destination, and no other address or port of that node is opened by it.
 
 UDP, ICMP and IPv6 out of the sandbox may be dropped whole, and DNS may be answered by the gateway. An implementation MAY open TCP 80 and 443 alone; its documentation then says so. It MUST NOT open a port on which it cannot hold the rule above, and MUST NOT announce the capability while the installation names no range of the cluster's own.
 

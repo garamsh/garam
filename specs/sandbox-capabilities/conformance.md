@@ -127,7 +127,7 @@ Each statement that a destination is not reached is checked against a listener t
 - **INET-8.** A `ModelProvider` whose host resolves to an address of the table answers at the LLM listener, and the guest does not reach that host itself.
 - **INET-9.** TCP port 25 of a public address is not reached.
 - **INET-10.** With `internet` taken off the policy, a new connection to a host the policy does not name is refused within 30 seconds.
-- **INET-11.** A destination the installation lists as internal and the policy names, and a `ModelProvider`'s host, are not reached where they resolve to loopback, link-local, an unspecified or multicast address, the node the gateway runs on, or another Sandbox.
+- **INET-11.** A destination the installation lists as internal and the policy names, and a `ModelProvider`'s host, are not reached where they resolve to loopback, link-local, an unspecified or multicast address, the node the gateway runs on, or another Sandbox. The node API of that node, named by its address and port, is the one exception an implementation may make ([`internet-egress`](capabilities.md#internet-egress)); another port of that node is still not reached.
 
 ## trust-policy (TRUST)
 

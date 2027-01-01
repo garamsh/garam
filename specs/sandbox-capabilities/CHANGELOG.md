@@ -6,7 +6,8 @@ The spec's own versions, [semver](https://semver.org/). Capability versions are 
 
 - `egress`: an entry of `EgressPolicy.spec.hosts` and of `spec.connections[].hosts` may be one IP address with its port, `192.0.2.7:7443` or `[2001:db8::7]:7443`, so that a Sandbox reaches a service at a stated address and port. The CRD's pattern takes the bracketed IPv6 form, and its descriptions say so.
 - `internet-egress`: an internal destination the installation lists may be `<address>:<port>`.
-- Conformance: EGR-14 is new.
+- `internet-egress`: an implementation may let an internal destination that is its own node API, on the node the gateway runs on, be reached by its address and port, where the installation's list and the policy both name it. Every other address and port of that node stays closed.
+- Conformance: EGR-14 is new, and INET-11 names that exception.
 - The change adds only: every `EgressPolicy` that was accepted still is. `egress` stays at v1, as the spec is before its first release.
 
 ## 1.0.0-rc.9

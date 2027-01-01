@@ -164,7 +164,10 @@ describe("a comment", () => {
     const port = show(one);
     await press("taskPages.comment.more");
     await pick("taskPages.comment.edit");
-    await userEvent.type(box("taskPages.comment.editing"), ", better");
+    const words = box("taskPages.comment.editing") as HTMLTextAreaElement;
+    // What is typed goes after what was written.
+    expect(words.selectionStart).toBe(words.value.length);
+    await userEvent.type(words, ", better");
     await press("taskPages.save");
     expect(port.editComment).toHaveBeenCalledWith(
       one,

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type FocusEvent, useState } from "react";
 
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -30,6 +30,12 @@ export function rewritten({ over, title, text }: Writing) {
 
 export const isRewritten = (writing: Writing) =>
   Object.keys(rewritten(writing)).length > 0;
+
+// A box opened on words already written takes the caret after them.
+export const caretAtEnd = ({
+  currentTarget: box,
+}: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+  box.setSelectionRange(box.value.length, box.value.length);
 
 // The title and the words in boxes. What did not go stays in them.
 export function EditWords({
@@ -77,6 +83,7 @@ export function EditWords({
       <Input
         aria-label={t("taskPages.draft.title")}
         autoFocus
+        onFocus={caretAtEnd}
         value={writing.title}
         readOnly={sending}
         className="h-11 rounded-row px-3 text-lg font-title"

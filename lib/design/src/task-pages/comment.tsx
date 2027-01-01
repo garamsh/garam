@@ -11,6 +11,7 @@ import {
 } from "../ui/dropdown-menu";
 import { Textarea } from "../ui/textarea";
 import { Confirm } from "./confirm";
+import { caretAtEnd } from "./edit";
 import { useEnv } from "./env";
 import type { Comment } from "./model";
 
@@ -98,6 +99,7 @@ export function CommentRow({
             <Textarea
               aria-label={t("taskPages.comment.editing")}
               autoFocus
+              onFocus={caretAtEnd}
               value={body}
               readOnly={busy}
               className="rounded-row px-3 text-sm leading-6"

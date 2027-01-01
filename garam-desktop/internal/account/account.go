@@ -73,6 +73,9 @@ type Client struct {
 	unplaced unplaced
 	// readsNoPC is what RegisteredBots.ReadsNoPC answers.
 	readsNoPC atomic.Bool
+	// servesRuns is whether garam answered for a bot's run since the app
+	// started.
+	servesRuns atomic.Bool
 }
 
 // callLimit bounds a call that other work waits for: about a page's

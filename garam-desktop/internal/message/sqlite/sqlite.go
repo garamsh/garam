@@ -30,8 +30,8 @@ func New(db *sql.DB) *Repository {
 }
 
 const insert = "INSERT INTO messages " +
-	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result, automation, standing, own, for_organization, outside, outside_cut, card, card_note, by_itself, marks, wake, status_only, woke, here) " +
-	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+	"(id, kind, sender, recipient, group_id, body, replied_to, sent_at, state, chain, depth, result, automation, standing, own, for_organization, outside, outside_cut, card, card_note, by_itself, marks, wake, status_only, woke, pressed, here) " +
+	"VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 
 // answered has insert make a kept message the reply that has its
 // identifier: what the bot chatted in the turn and then answered with.
@@ -65,7 +65,7 @@ const messageMarks = "m.marks | (m.outside <> '' OR m.standing <> '')"
 
 const columns = "m.id, m.kind, m.sender, m.recipient, m.group_id, m.body, COALESCE(m.replied_to, ''), " +
 	"m.sent_at, m.state, m.chain, m.depth, m.result, m.automation, m.standing, m.own, m.for_organization, " +
-	"m.outside, m.outside_cut, m.card, m.card_note, m.by_itself, m.wake, m.status_only, m.woke, m.here, " + messageMarks
+	"m.outside, m.outside_cut, m.card, m.card_note, m.by_itself, m.wake, m.status_only, m.woke, m.pressed, m.here, " + messageMarks
 
 // entryColumns are what an entry says of its message's task.
 const entryColumns = "COALESCE(t.state, ''), COALESCE(t.reason, ''), COALESCE(t.moved_to, ''), " +
@@ -92,8 +92,12 @@ func (r *Repository) Add(ctx context.Context, m message.Message, bot string) err
 				return err
 			}
 		}
-		if m.Turn != "" && m.Kind == message.KindChat {
-			if _, err := tx.ExecContext(ctx, "INSERT INTO turn_chats (message, task) VALUES (?, ?)",
+		if m.Turn != "" {
+			into := "turn_chats"
+			if m.Kind == message.KindMail {
+				into = "turn_letters"
+			}
+			if _, err := tx.ExecContext(ctx, "INSERT INTO "+into+" (message, task) VALUES (?, ?)",
 				m.ID, m.Turn); err != nil {
 				return err
 			}
@@ -288,7 +292,7 @@ func (r *Repository) tasks(ctx context.Context, where string, args ...any) (all 
 // Given implements message.Repository.
 func (r *Repository) Given(ctx context.Context, id string) error {
 	err := r.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, "UPDATE tasks SET state = 'given' WHERE message = ? AND state = 'pending'", id); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE tasks SET state = 'given', reason = '' WHERE message = ? AND state = 'pending'", id); err != nil {
 			return err
 		}
 		_, err := tx.ExecContext(ctx, "UPDATE wake_events SET given = 1 WHERE wake = ?", id)
@@ -318,7 +322,7 @@ func (r *Repository) Started(ctx context.Context, id string, at time.Time) error
 
 // Reason implements message.Repository.
 func (r *Repository) Reason(ctx context.Context, id, reason string) error {
-	if _, err := r.db.ExecContext(ctx, "UPDATE tasks SET reason = ? WHERE message = ? AND state = 'given'", reason, id); err != nil {
+	if _, err := r.db.ExecContext(ctx, "UPDATE tasks SET reason = ? WHERE message = ? AND state IN ('pending', 'given')", reason, id); err != nil {
 		return fmt.Errorf("record why the task waits: %w", err)
 	}
 	return nil
@@ -407,7 +411,7 @@ func values(m message.Message) []any {
 		m.ID, m.Kind, m.Sender, m.Recipient, m.Group, m.Body, m.RepliedTo, m.SentAt.UnixMilli(),
 		m.State, m.Chain, m.Depth, m.Result, m.Automation, m.Standing, m.Own, m.ForOrganization,
 		m.Outside, m.OutsideCut, m.Card, m.CardNote, m.ByItself, m.Marks, m.Wake, m.StatusOnly,
-		wokeText(m.Woke), m.Here,
+		wokeText(m.Woke), m.Pressed, m.Here,
 	}
 }
 
@@ -418,7 +422,7 @@ func scan(row interface{ Scan(...any) error }, m *message.Message, more ...any) 
 	into := append([]any{
 		&m.ID, &m.Kind, &m.Sender, &m.Recipient, &m.Group, &m.Body, &m.RepliedTo, &sentAt,
 		&m.State, &m.Chain, &m.Depth, &m.Result, &m.Automation, &m.Standing, &m.Own, &m.ForOrganization,
-		&m.Outside, &m.OutsideCut, &m.Card, &m.CardNote, &m.ByItself, &m.Wake, &m.StatusOnly, &woke, &m.Here, &m.Marks,
+		&m.Outside, &m.OutsideCut, &m.Card, &m.CardNote, &m.ByItself, &m.Wake, &m.StatusOnly, &woke, &m.Pressed, &m.Here, &m.Marks,
 	}, more...)
 	if err := row.Scan(into...); err != nil {
 		return err

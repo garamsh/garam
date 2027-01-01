@@ -398,6 +398,14 @@ func TestScreenCalls_ATakeOverAnswersTheBotTakenOverUntilHandBackAndRefusesASeco
 		assert.Equal(t, http.StatusForbidden, got.Code, "%s %s: %s", route.method, route.path, got.Body)
 		assert.Contains(t, got.Body.String(), v1alpha1.ErrScreenForbidden)
 	}
+	put := httptest.NewRequestWithContext(screenPeer(t), http.MethodPut, v1alpha1.Prefix+"/objects/Bot/ada/messages/theirs",
+		strings.NewReader(`{"content":"hello","screenConfirmed":true}`))
+	refusedPut := httptest.NewRecorder()
+	other.ServeHTTP(refusedPut, put)
+	assert.Equal(t, http.StatusForbidden, refusedPut.Code, "MSG-19: %s", refusedPut.Body)
+	assert.Contains(t, refusedPut.Body.String(), v1alpha1.ErrScreenForbidden)
+	_, err = svc.Message("ada", "theirs")
+	assert.Error(t, err, "the Bot is given nothing")
 	assert.Nil(t, launcher.hosts.Load(), "a refused account starts no browser")
 	list := screenRoute(t, owner, http.MethodGet, "", "")
 	require.Equal(t, http.StatusOK, list.Code, list.Body.String())
@@ -550,4 +558,27 @@ func TestListenOn_RemovingAtOnceRemovesTheSocket(t *testing.T) {
 		require.NoError(t, server.remove())
 		require.NoFileExists(t, socket)
 	}
+}
+
+// A confirmation made ahead (SCREEN-10) is of the next task alone, also where that task's message confirms it too.
+func TestScreenSocket_AConfirmationMadeAheadIsTakenByATaskItsMessageConfirms(t *testing.T) {
+	s, place, provider, svc := socketAccess(t, v1alpha1.PlacePC, screenBot("true"))
+	s.tools.screens = hubOf(t, &screenLauncher{target: &screenTarget{}}, time.Hour)
+	socket := screenSocketOf(t, s, place, provider)
+	owner := NewHandler(svc, func() []int { return []int{os.Geteuid()} }, []int{os.Geteuid()},
+		slog.New(slog.NewTextHandler(io.Discard, nil)), WithScreens(s.tools.screens))
+	got := screenRoute(t, owner, http.MethodPost, "/confirm-task", "")
+	require.Equal(t, http.StatusNoContent, got.Code, got.Body.String())
+	_, err := svc.GiveMessage("ada", "asked", v1alpha1.NewMessage{Content: "hello", ScreenConfirmed: true})
+	require.NoError(t, err)
+	open := map[string]any{"target": "browser", "url": "https://allowed.test/"}
+
+	messageInHand(t, svc, "asked")
+	text, isErr := screenCall(t, socket, "screen_open", open)
+	assert.False(t, isErr, text)
+
+	messageInHand(t, svc, "never-given")
+	text, isErr = screenCall(t, socket, "screen_open", open)
+	assert.True(t, isErr)
+	assert.Contains(t, text, screen.CodeNotConfirmed)
 }

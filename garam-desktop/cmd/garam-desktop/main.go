@@ -361,7 +361,7 @@ func main() {
 		ShouldQuit: func() bool { return mayQuit(closing.Hold, func() { window.Show() }) },
 		Services: []application.Service{
 			app.Bound(places),
-			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material)),
+			app.Bound(app.NewBotStatusService(local, hub.Participants, hub.Board, hub.Material, hub.Apart)),
 			app.Bound(switcher),
 			app.Bound(app.NewMaterialService(hub.Material)),
 			app.Bound(app.NewLoginService(local)),
@@ -401,7 +401,7 @@ func main() {
 			parts.of(&daemonFollows{daemon}),
 			parts.of(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, appsHeld: appsHeld(linux), presence: reporter, errands: hub.Errands,
-				sweep: hub.SweepRequests}),
+				tellRuns: hub.TellRuns, sweep: hub.SweepRequests}),
 			parts.of(&repair{participants: hub.Participants}),
 			app.Bound(app.NewAutomationService(hub.Automations, automations)),
 			app.Bound(app.NewAutomationListService(hub)),

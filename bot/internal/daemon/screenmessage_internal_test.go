@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -58,4 +59,31 @@ func TestScreenSocket_OnlyTheTaskOfAMessageThatConfirmsTheScreenHasItsCallsAnswe
 	require.NoError(t, err)
 	messageInHand(t, svc, "asked")
 	refused("a message already done confirms no task")
+}
+
+// TestService_AMessagesConfirmationOfTheScreenLastsOverARestartForThatMessageAlone holds MSG-19 over a
+// restart of the daemon.
+func TestService_AMessagesConfirmationOfTheScreenLastsOverARestartForThatMessageAlone(t *testing.T) {
+	dir := t.TempDir()
+	start := func() *service {
+		svc, err := NewService(Options{
+			StateDir: filepath.Join(dir, "state"), DeclarationsDir: filepath.Join(dir, "declarations"),
+			BindingsDir: filepath.Join(dir, "bindings"),
+		})
+		require.NoError(t, err)
+		return svc.(*service)
+	}
+	first := start()
+	putAdaWith(t, first, screenBot("true"))
+	for id, confirms := range map[string]bool{"asked": true, "other": false} {
+		_, err := first.GiveMessage("ada", id, v1alpha1.NewMessage{Content: "hello", ScreenConfirmed: confirms})
+		require.NoError(t, err)
+	}
+
+	again := start()
+
+	again.mu.Lock()
+	defer again.mu.Unlock()
+	assert.True(t, again.screenConfirmedLocked("ada", "asked"))
+	assert.False(t, again.screenConfirmedLocked("ada", "other"))
 }

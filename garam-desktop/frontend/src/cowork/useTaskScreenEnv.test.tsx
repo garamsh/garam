@@ -12,7 +12,7 @@ const people = [
 ];
 
 const envOf = (space: string, read: () => Promise<typeof people>) => {
-  const cowork = { ...fakeCowork([]), people: read };
+  const cowork = { ...fakeCowork([]), taskPeople: read };
   const core = { coworkSpace: () => cowork } as CoworkCore;
   return renderHook(() =>
     useTaskScreenEnv({

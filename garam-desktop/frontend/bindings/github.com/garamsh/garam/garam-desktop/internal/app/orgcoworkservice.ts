@@ -187,6 +187,13 @@ export function StartMeeting(org: string, id: string, draft: document$0.MeetingD
 }
 
 /**
+ * TaskPeople answers who a task may be given to and a page may call.
+ */
+export function TaskPeople(org: string): $CancellablePromise<document$0.Person[] | null> {
+    return $Call.ByID(35209562, org);
+}
+
+/**
  * Trash moves a node and what it holds to the trash.
  */
 export function Trash(org: string, id: string): $CancellablePromise<document$0.Node> {

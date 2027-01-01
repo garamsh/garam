@@ -31,8 +31,9 @@ type Service interface {
 	// Turn answers the message id.
 	Turn(ctx context.Context, id string) (Message, error)
 	// Following is the owner's next message after the turn asked, made and
-	// not kept: it answers the card named, with note for the bot.
-	Following(asked Message, body, card, note string) (Message, error)
+	// not kept: it answers the card named, with note for the bot. pressed
+	// says body is garam's words of a press.
+	Following(asked Message, body, card, note string, pressed bool) (Message, error)
 	// MarkTurn adds marks to the turn of bot that is task, as where a
 	// hub tool gave it outside content (ADR-0450 decision 13), and
 	// TurnMarked answers its marks. Both are ErrNoTask where bot has no
@@ -314,7 +315,9 @@ type service struct {
 	keySpent func(ctx context.Context, bot string) (bool, error)
 	// keptHere is WithKeptHere's; nil keeps nobody.
 	keptHere func(ctx context.Context, bot string) (bool, error)
-	now      func() time.Time
+	// runs is WithRuns's; nil tells garam of no turn.
+	runs Runs
+	now  func() time.Time
 }
 
 // Option sets what a service is given beyond NewService's arguments.
@@ -433,7 +436,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 		m.ID, m.Chain = d.ID, d.ID
 	}
 	m.Uploads, m.Automation = uploads, d.Automation
-	m.Card, m.CardNote = d.Card, d.CardNote
+	m.Card, m.CardNote, m.Pressed = d.Card, d.CardNote, d.Pressed
 	m.Outside, m.OutsideCut = d.Outside, d.Outside != "" && d.OutsideCut
 	m.ByItself = d.Again == "" && (d.ByItself || d.Automation != "")
 	m.Marks, m.StatusOnly = d.Marks, d.StatusOnly
@@ -524,7 +527,7 @@ func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
 	return Draft{
 		Kind: KindChat, Sender: d.Sender, Recipient: to, Body: first.Body,
 		Automation: first.Automation, Own: first.Own, Here: first.Here, Again: d.Again,
-		ForOrganization: first.ForOrganization, Card: first.Card, CardNote: first.CardNote,
+		ForOrganization: first.ForOrganization, Card: first.Card, CardNote: first.CardNote, Pressed: first.Pressed,
 		Marks: first.Marks, Wake: first.Wake,
 	}, nil
 }

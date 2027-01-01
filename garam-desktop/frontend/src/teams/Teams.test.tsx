@@ -701,7 +701,7 @@ test("writes a task from a team’s page for who receives the team’s mail", as
         tasks: taskCalls,
         coworkSpace: () => ({
           ...fakeCowork([]),
-          people: async () => [
+          taskPeople: async () => [
             { id: "u/ann", name: "Ann", bot: false, you: true },
             { id: "u/bo", name: "Bo", bot: false, you: false },
           ],
@@ -747,7 +747,7 @@ test("writes a task for one who may be given it, not for a bot that may not", as
         tasks: taskCalls,
         coworkSpace: () => ({
           ...fakeCowork([]),
-          people: async () => [
+          taskPeople: async () => [
             { id: "u/ann", name: "Ann", bot: false, you: true },
             { id: "u/bo", name: "Bo", bot: false, you: false },
           ],
@@ -777,7 +777,7 @@ test("is the person's own where no one of the team may be given it", async () =>
         tasks: taskCalls,
         coworkSpace: () => ({
           ...fakeCowork([]),
-          people: async () => [
+          taskPeople: async () => [
             { id: "u/ann", name: "Ann", bot: false, you: true },
           ],
         }),

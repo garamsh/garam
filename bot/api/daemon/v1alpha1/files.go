@@ -100,6 +100,9 @@ func DecodeNewMessage(data []byte) (NewMessage, error) {
 		Files        []json.RawMessage `json:"files"`
 		Conversation string            `json:"conversation"`
 		Earlier      string            `json:"earlier"`
+
+		SandboxOnly     bool `json:"sandboxOnly"`
+		ScreenConfirmed bool `json:"screenConfirmed"`
 	}
 	if err := json.Unmarshal(data, &head); err != nil {
 		return NewMessage{}, fmt.Errorf("the body is not JSON: %v", err)
@@ -110,6 +113,7 @@ func DecodeNewMessage(data []byte) (NewMessage, error) {
 	given := NewMessage{
 		Content: head.Content, Suggest: head.Suggest, Environment: head.Environment,
 		Conversation: head.Conversation, Earlier: head.Earlier,
+		SandboxOnly: head.SandboxOnly, ScreenConfirmed: head.ScreenConfirmed,
 	}
 	for i, raw := range head.Files {
 		var f MessageFile

@@ -48,6 +48,7 @@ var bodiesPlaceValues = append(slices.Clone(sandboxWorkspaceValues),
 	"--set=workspaces.agentSandbox.nodeAPI.caConfigMap.name=node-roots",
 	"--set=workspaces.agentSandbox.nodeAPI.cidr=10.0.0.0/16",
 	`--set-json=connector.tokenBroker.senders=[{"namespace":"gateway","serviceAccount":"gateway","cidr":"10.1.0.0/16"}]`,
+	`--set-json=connector.tokenBroker.caNamespaces=["gateway"]`,
 )
 
 // routeModels are the models a route lists.
@@ -224,6 +225,9 @@ func TestChart_RefusesBodiesItCannotRun(t *testing.T) {
 		"no gateway to hand tokens to": {
 			"--set-json=connector.tokenBroker.senders=[]",
 			"tokenBroker.senders", nil},
+		"no namespace for the gateway's copy": {
+			"--set-json=connector.tokenBroker.caNamespaces=[]",
+			"set connector.tokenBroker.caNamespaces", nil},
 		"no route": {route(""), "names no model route", nil},
 		"a route without a host": {
 			route(`{"modelProvider":"one","secret":"key-one"}`),

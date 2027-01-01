@@ -174,6 +174,14 @@ export const en = {
   "transcript.noModelOrKey":
     "Waiting: this bot runs on a model key alone. Choose its model and give it that model’s key",
   "transcript.engineUnanswered": "The AI is not answering. Checking again",
+  "transcript.organizationUnreached":
+    "Waiting: this bot works for an organization, and garam.sh can’t be reached",
+  "transcript.organizationSignedOut":
+    "Waiting: this bot works for an organization. Sign in to garam.sh",
+  "transcript.organizationRefused":
+    "Not started: the organization doesn’t allow this bot to work now",
+  "transcript.organizationStopped":
+    "Not started: the organization stopped this work",
   "transcript.restarted": "Started again",
   "transcript.stoppedForMemory": "A command was stopped for memory",
   "transcript.outOfMemory": "Stopped for memory",

@@ -474,6 +474,11 @@ class GaramTasks implements TasksPort {
       ask(_call, 'GET', apiPath(['orgs', org, 'members'])),
       ask(_call, 'GET', apiPath(['orgs', org, 'registered-bots'])),
     ]);
+    final active = [
+      for (final bot in objects(bots['bots']))
+        if (bot['state'] == 'active') bot,
+    ];
+    final placed = await clusterBots(_call, org, active.map((b) => b['grn']));
     return TaskChoices(
       assignees: [
         for (final member in objects(members['items']))
@@ -483,13 +488,12 @@ class GaramTasks implements TasksPort {
               final name?,
             ))
               TaskAssignee(grn, TaskPerson(name), me: grn == me),
-        for (final bot in objects(bots['bots']))
-          if (bot['state'] == 'active')
-            if ((text(bot['grn']), text(bot['name'])) case (
-              final grn?,
-              final name?,
-            ))
-              TaskAssignee(grn, TaskPerson(name, look: lookOf(bot['look']))),
+        for (final bot in [...active, ...placed])
+          if ((text(bot['grn']), text(bot['name'])) case (
+            final grn?,
+            final name?,
+          ))
+            TaskAssignee(grn, TaskPerson(name, look: lookOf(bot['look']))),
       ],
       documents: await _documents(org),
     );

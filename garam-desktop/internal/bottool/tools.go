@@ -74,6 +74,14 @@ var workTool = Tool{
 }
 
 func (s *service) Call(ctx context.Context, c Call) Answer {
+	if s.inRun != nil {
+		named, err := s.inRun(ctx, c.Bot, c.Task)
+		if err != nil {
+			slog.WarnContext(ctx, "the run of a tool's call was not read", "bot", c.Bot, "task", c.Task, "error", err)
+			return failed("The run this task is could not be read, so " + c.Name + " was not called.")
+		}
+		ctx = named
+	}
 	if refused, ok := s.unallowed(ctx, c); ok {
 		return refused
 	}

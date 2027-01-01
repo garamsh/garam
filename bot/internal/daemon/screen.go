@@ -163,7 +163,9 @@ func (s screenSource) Confirmed(context.Context) bool {
 	if err != nil || !ok || bot.UID != s.uid {
 		return false
 	}
-	return bot.ScreenConfirmed || s.confirms.confirmed(bot.UID, taskOf(bot))
+	// A confirmation made ahead is for this task and is taken, whether or not its message confirms it too.
+	ahead := s.confirms.confirmed(bot.UID, taskOf(bot))
+	return bot.ScreenConfirmed || ahead
 }
 
 // Granted is the task in hand where the owner has confirmed it. It is read as notes are written, so it takes no

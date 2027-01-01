@@ -74,3 +74,18 @@ func TestDeliver_WhatComesOfAChatGivenHere(t *testing.T) {
 	require.True(t, given)
 	assert.True(t, got.ScreenConfirmed, "said again")
 }
+
+// A card's press starts a turn whose message does not say it was given
+// here, though the turn that asked was.
+func TestFollowing_OfAChatGivenHereDoesNotConfirmTheScreen(t *testing.T) {
+	h := newHub(t)
+	asked, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "look it up", Own: true, Here: true,
+	})
+	require.NoError(t, err)
+
+	next, err := h.Following(asked, "yes", "c1", "", true)
+
+	require.NoError(t, err)
+	assert.False(t, next.Here)
+}

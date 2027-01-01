@@ -116,6 +116,8 @@ type Message struct {
 	// it, which the bot's input alone carries.
 	Card     string
 	CardNote string `json:"-"`
+	// Pressed says Body is garam's words of the owner's press of Card.
+	Pressed bool `json:"-"`
 
 	// ID is also the identifier of the message's task, where it has one.
 	ID        string `json:"id"`
@@ -161,7 +163,8 @@ type Message struct {
 	// Set on what Receive keeps alone.
 	Untold bool `json:"-"`
 	// Turn is the message whose task the sender had in hand, empty for
-	// the owner's. Set on what is kept, and not read back.
+	// the owner's. Set on what is kept, and read back with the mail of an
+	// inbox alone.
 	Turn string `json:"-"`
 	// Wake says the message is garam's line that something waits for the
 	// bot: a turn of its chat that no one wrote (ADR-0450 decision 6).
@@ -253,6 +256,8 @@ type Draft struct {
 	// Card is the card this answers, and CardNote what garam says of the
 	// answer to the bot (ADR-0432).
 	Card, CardNote string
+	// Pressed is Message.Pressed.
+	Pressed bool
 
 	Kind      Kind
 	Sender    string
@@ -485,6 +490,19 @@ const (
 	// ReasonOutOfMemory is a task that failed because it was stopped for
 	// memory.
 	ReasonOutOfMemory = "outOfMemory"
+	// ReasonOrganizationUnreached is a task of a bot of an organization
+	// that waits until garam is reached, which is told of its run before
+	// it begins. The hub names it, as it does the three that follow.
+	ReasonOrganizationUnreached = "organizationUnreached"
+	// ReasonOrganizationSignedOut is such a task that waits until the
+	// person signs in to garam.
+	ReasonOrganizationSignedOut = "organizationSignedOut"
+	// ReasonOrganizationRefused is such a task that was given to nobody,
+	// as garam did not let it begin.
+	ReasonOrganizationRefused = "organizationRefused"
+	// ReasonOrganizationStopped is such a task that was given to nobody,
+	// as it was stopped at garam before it began.
+	ReasonOrganizationStopped = "organizationStopped"
 )
 
 // EventKind says what happened in a conversation besides a message.

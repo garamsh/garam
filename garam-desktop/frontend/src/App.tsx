@@ -60,6 +60,7 @@ import { SeatLinkDialog } from "./inbox/SeatLinkDialog";
 import { OrgBots } from "./bots/OrgBots";
 import { OrgHome } from "./orgs/OrgHome";
 import { OrgPeople } from "./orgs/OrgPeople";
+import { PageTasksFrame } from "./tasks/PageTasksFrame";
 import { TasksPage } from "./tasks/TasksPage";
 import { Teams, type TeamsPart } from "./teams/Teams";
 import { HeldFor } from "@garam/design/hooks/use-held";
@@ -1197,12 +1198,17 @@ function Screens({ core }: { core: Core }) {
                       openLink={core.openLink}
                       offerViews={offerViews}
                       offerCommands={offerCommands}
-                      openTask={(org, task) =>
-                        enter(screenOf("tasks", org || screenOrg?.id), {
-                          drill: true,
-                          task,
-                        })
-                      }
+                      taskFrame={(of) => (
+                        <PageTasksFrame
+                          {...of}
+                          open={(org, task) =>
+                            enter(screenOf("tasks", org || screenOrg?.id), {
+                              drill: true,
+                              task,
+                            })
+                          }
+                        />
+                      )}
                       account={person?.id}
                       accountFailure={
                         personFailure && t("shell.readPersonFailed")

@@ -1,5 +1,4 @@
 import { CoworkProvider } from "@garam/design/cowork/env/env";
-import { TaskPagesProvider } from "@garam/design/task-pages/env";
 import {
   Palette,
   type PaletteCommand,
@@ -31,7 +30,7 @@ import {
 } from "../core/coworkCore";
 import { Trash } from "./CoworkDesk";
 import { skillsPort, useSkills, useSkillsEnv } from "../skills/skillsPort";
-import { useTaskPagesEnv } from "../tasks/useTaskPagesEnv";
+import type { TaskFrame } from "./taskFrame";
 import { FilesPane, HomePane } from "./CoworkHomePane";
 import { type OfferViews, PageScreen } from "./CoworkPageScreen";
 import { kindIcon, TypePicker } from "./CoworkPicker";
@@ -69,10 +68,10 @@ export function SpaceCowork({
   offerViews,
   offerCommands,
   inMenu = false,
-  openTask,
+  taskFrame = ({ children }) => children(undefined),
 }: {
-  // Shows a task's screen.
-  openTask?: (org: string, task: string) => void;
+  // Gives the documents their tasks; absent where there are none.
+  taskFrame?: TaskFrame;
   offerViews?: OfferViews;
   // Offers the palette what Cowork does beside its own commands.
   offerCommands?: (commands?: PaletteCommand[]) => void;
@@ -262,9 +261,7 @@ export function SpaceCowork({
   // The node TypePicker makes a room, a schedule or a to-do in.
   const into = currentNode?.path ?? "";
 
-  const { env, unread, taskWindow } = useSpaceEnv({
-    spaceName: title,
-    openTask,
+  const { env, unread } = useSpaceEnv({
     core,
     space,
     owner,
@@ -314,12 +311,15 @@ export function SpaceCowork({
 
   const Listed = inMenu ? "div" : "nav";
 
-  // What a task's line on a page asks of the shared task parts.
-  const taskPages = useTaskPagesEnv(cowork, space, (_, page) => go(page));
-
-  return (
-    <CoworkProvider env={env}>
-      <TaskPagesProvider env={taskPages.env}>
+  return taskFrame({
+    core,
+    space,
+    spaceName: title,
+    pages: port,
+    titleOf: (id) => pages[id]?.title,
+    openPage: go,
+    children: (tasks) => (
+      <CoworkProvider env={{ ...env, pageTasks: tasks }}>
         <SkillsProvider env={skillsEnv}>
           <InColumn>
             <Listed
@@ -564,7 +564,6 @@ export function SpaceCowork({
               />
             )}
           </div>
-          {taskWindow}
           {asking && (
             <MoveAsk asking={asking} close={() => setAsking(undefined)} />
           )}
@@ -634,7 +633,7 @@ export function SpaceCowork({
             />
           )}
         </SkillsProvider>
-      </TaskPagesProvider>
-    </CoworkProvider>
-  );
+      </CoworkProvider>
+    ),
+  });
 }

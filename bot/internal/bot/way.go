@@ -151,6 +151,8 @@ func (w *Workspace) loosen(ctx context.Context, space access.Workspace) error {
 // the way before.
 func (w *Workspace) openWay(ctx context.Context, space access.Workspace) error {
 	w.way.name = rand.Text()
+	// A connector that started again before now held no way of this name to lose.
+	w.way.lost.Store(false)
 
 	return w.renewWay(ctx, space)
 }

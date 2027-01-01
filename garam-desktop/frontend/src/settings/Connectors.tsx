@@ -6,7 +6,6 @@ import {
   SettingsRow,
   SettingsSection,
   SettingsTile,
-  SettingsEmpty,
 } from "@garam/design/settings/frame";
 import { Button } from "@garam/design/ui/button";
 import { Input } from "@garam/design/ui/input";
@@ -18,7 +17,7 @@ import {
   SelectValue,
 } from "@garam/design/ui/select";
 import { useUnsaved } from "@garam/design/settings/unsaved";
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 
 import {
   type Connector,
@@ -28,6 +27,7 @@ import {
 } from "../core/hub";
 import { useT } from "../i18n";
 import {
+  ABOUT,
   Connect,
   type ConnectorsCore,
   PROVIDERS,
@@ -47,29 +47,38 @@ export function Connectors({ core }: { core: ConnectorsCore }) {
   const { data: all, failure, refresh } = usePolled(core.connectors);
   const participants = usePolled(core.participants).data;
   const bots = participants?.filter((one) => one.kind === "bot") ?? [];
-  const github = useConnect({
+  const offered = (provider: string) =>
+    !!all && !all.some((one) => one.provider === provider);
+  const connect = {
     core,
-    provider: "github",
-    offer: !!all && !all.some((one) => one.provider === "github"),
     changed: refresh,
-  });
+    words: t("connectors.connectShort"),
+  };
+  const services = {
+    github: useConnect({
+      ...connect,
+      provider: "github",
+      offer: offered("github"),
+    }),
+    notion: useConnect({
+      ...connect,
+      provider: "notion",
+      offer: offered("notion"),
+    }),
+  };
+  const keys = Object.keys(PROVIDERS) as (keyof typeof PROVIDERS)[];
 
   return (
-    <SettingsSection
-      id="services"
-      title={t("connectors.services")}
-      action={github.button}
-    >
+    <SettingsSection id="services" title={t("connectors.services")}>
       <p className="text-sm text-muted-foreground">{t("connectors.about")}</p>
       {failure && (
         <SettingsFailure>
           {t("connectors.unreadable", { reason: failure })}
         </SettingsFailure>
       )}
-      {github.said}
-      {all?.length === 0 && (
-        <SettingsEmpty>{t("connectors.none")}</SettingsEmpty>
-      )}
+      {keys.map((key) => (
+        <Fragment key={key}>{services[key].said}</Fragment>
+      ))}
       {all?.map((connector) => (
         <ConnectorCard
           key={connector.id}
@@ -78,6 +87,18 @@ export function Connectors({ core }: { core: ConnectorsCore }) {
           bots={bots}
           changed={refresh}
         />
+      ))}
+      {keys.filter(offered).map((key) => (
+        <article key={key} aria-label={PROVIDERS[key]} className={SETTINGS_BOX}>
+          <SettingsRow
+            leading={<SettingsTile>{PROVIDERS[key].slice(0, 1)}</SettingsTile>}
+            title={<h3>{PROVIDERS[key]}</h3>}
+            detail={t(ABOUT[key])}
+            wrap
+          >
+            {services[key].button}
+          </SettingsRow>
+        </article>
       ))}
       <Advanced core={core} added={refresh} />
     </SettingsSection>
@@ -101,6 +122,10 @@ function ConnectorCard({
   const [failure, setFailure] = useState<string>();
   const [removing, setRemoving] = useState(false);
   const [chosen, setChosen] = useState("");
+  // A service's connector says what it does in place of its server, and
+  // that it is connected until its server refuses the sign-in.
+  const about = ABOUT[connector.provider as keyof typeof ABOUT];
+  const [refused, setRefused] = useState(false);
   const nameOf = (id: string) => bots.find((bot) => bot.id === id)?.name ?? id;
   const given = connector.bots ?? [];
   const others = bots.filter((bot) => !given.includes(bot.id));
@@ -137,9 +162,16 @@ function ConnectorCard({
       <SettingsRow
         leading={<SettingsTile>{connector.name.slice(0, 1)}</SettingsTile>}
         title={<h3>{connector.name}</h3>}
-        detail={<span className="break-all">{connector.serverUrl}</span>}
+        detail={
+          <span className="break-all">
+            {about ? t(about) : connector.serverUrl}
+          </span>
+        }
         wrap
       >
+        {about && !refused && (
+          <span className="text-xs text-ok">{t("connectors.isConnected")}</span>
+        )}
         <SettingsButton disabled={busy} onClick={() => setRemoving(true)}>
           {t("secrets.remove")}
         </SettingsButton>
@@ -171,6 +203,7 @@ function ConnectorCard({
         <Tools
           core={core}
           connector={connector}
+          refusedSignIn={setRefused}
           signInAgain={
             connector.provider in PROVIDERS
               ? (read: () => void) => (
@@ -259,9 +292,12 @@ function Tools({
   core,
   connector,
   signInAgain,
+  refusedSignIn,
 }: {
   core: HubCore;
   connector: Connector;
+  // Told each reading whether the server refused the sign-in.
+  refusedSignIn: (refused: boolean) => void;
   // How the owner signs a provider's connector in again, given how the
   // tools are read again once they have.
   signInAgain?: (read: () => void) => React.ReactNode;
@@ -278,13 +314,17 @@ function Tools({
     setAnswer(undefined);
     setFailure(undefined);
     core.connectorTools(id).then(
-      (next) => current && setAnswer(next),
+      (next) => {
+        if (!current) return;
+        setAnswer(next);
+        refusedSignIn(next.state === "signInAgain");
+      },
       (error) => current && setFailure(message(error)),
     );
     return () => {
       current = false;
     };
-  }, [core, id]);
+  }, [core, id, refusedSignIn]);
   useEffect(read, [read, asked]);
 
   const again = (

@@ -1,9 +1,12 @@
-// Package oauth signs the owner in to a connector's provider with
-// OAuth's device authorization grant (RFC 8628) and refreshes its token
-// (RFC 6749 §6), with a public client that holds no secret (ADR-0222).
-// The hub listens on no network for it: the owner enters a code at the
-// provider in their own browser while the hub asks the provider for
-// the token. No error it answers holds a token or a device code.
+// Package oauth signs the owner in to a connector's provider and
+// refreshes its token (RFC 6749 §6), with a public client that holds no
+// secret. A provider with a device flow is signed in to with it (RFC
+// 8628, ADR-0222): the owner enters a code at the provider in their own
+// browser while the hub asks for the token, and the hub listens on no
+// network. A provider with none is signed in to with a code and PKCE
+// (ADR-0483 decision 16), which the browser brings back to a listener on
+// 127.0.0.1 that lives for that one sign-in. No error it answers holds a
+// token, a code or a verifier.
 package oauth
 
 import (
@@ -87,6 +90,9 @@ type answer struct {
 
 // Start implements connectors.Authorizer.
 func (c Client) Start(ctx context.Context, p connectors.Provider) (connectors.Device, error) {
+	if p.DeviceURL == "" {
+		return c.authorize(ctx, p)
+	}
 	form := url.Values{"client_id": {p.ClientID}}
 	if len(p.Scopes) > 0 {
 		form.Set("scope", strings.Join(p.Scopes, " "))
@@ -119,6 +125,9 @@ func (c Client) Start(ctx context.Context, p connectors.Provider) (connectors.De
 
 // Wait implements connectors.Authorizer.
 func (c Client) Wait(ctx context.Context, p connectors.Provider, d connectors.Device) (connectors.Tokens, error) {
+	if d.Await != nil {
+		return d.Await(ctx)
+	}
 	form := url.Values{
 		"client_id":   {p.ClientID},
 		"device_code": {string(d.Code)},
@@ -157,20 +166,30 @@ func (c Client) Wait(ctx context.Context, p connectors.Provider, d connectors.De
 
 // Refresh implements connectors.Authorizer.
 func (c Client) Refresh(ctx context.Context, p connectors.Provider, refresh connectors.Token) (connectors.Tokens, error) {
-	a, err := c.post(ctx, p.TokenURL, url.Values{
+	form := url.Values{
 		"client_id":     {p.ClientID},
 		"grant_type":    {"refresh_token"},
 		"refresh_token": {string(refresh)},
-	})
+	}
+	if p.DeviceURL == "" {
+		form.Set("resource", p.ServerURL)
+	}
+	a, err := c.post(ctx, p.TokenURL, form)
 	if err != nil {
 		return connectors.Tokens{}, err
 	}
 	switch a.Error {
 	case "":
-		return tokens(a)
+		t, err := tokens(a)
+		if p.DeviceURL == "" {
+			t.Client = p.ClientID
+		}
+		return t, err
 	// RFC 6749 §5.2 answers a refresh token no longer accepted
 	// invalid_grant; GitHub answers bad_refresh_token.
-	case "invalid_grant", "bad_refresh_token":
+	// A registered client the provider no longer knows answers
+	// invalid_client, and only signing in again registers another.
+	case "invalid_grant", "bad_refresh_token", "invalid_client":
 		return connectors.Tokens{}, connectors.ErrSignInAgain
 	default:
 		return connectors.Tokens{}, refusal(a)

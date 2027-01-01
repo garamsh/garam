@@ -40,6 +40,8 @@ type authorizer struct {
 	mu        sync.Mutex
 	refreshed result
 	refreshes []connectors.Token
+	// clients is the client each refresh named.
+	clients []string
 }
 
 type result struct {
@@ -65,9 +67,12 @@ func (a *authorizer) Wait(ctx context.Context, _ connectors.Provider, _ connecto
 	}
 }
 
-func (a *authorizer) Refresh(_ context.Context, _ connectors.Provider, token connectors.Token) (connectors.Tokens, error) {
+func (a *authorizer) Refresh(_ context.Context, p connectors.Provider, token connectors.Token) (connectors.Tokens, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if p.DeviceURL == "" {
+		a.clients = append(a.clients, p.ClientID)
+	}
 	a.refreshes = append(a.refreshes, token)
 	if a.closing != nil {
 		a.closing()
@@ -279,7 +284,7 @@ func TestRemove_OfASignedInConnectorDeletesItsRefreshToken(t *testing.T) {
 	require.NoError(t, h.connectors.Remove(t.Context(), signedIn.Connector.ID))
 
 	assert.Empty(t, h.keyring.tokens)
-	assert.Equal(t, []string{"connector/github", "connector/github/refresh"}, h.keyring.deletes)
+	assert.Equal(t, []string{"connector/github", "connector/github/refresh", "connector/github/client"}, h.keyring.deletes)
 }
 
 func TestWithToken_KeepsARenewedTokenThoughTheAppClosesMeanwhile(t *testing.T) {
@@ -344,4 +349,32 @@ func TestCall_SendsNothingToAConnectorSignedInToSinceItWasShown(t *testing.T) {
 		Tool: "search", Shown: &connectors.Shown{ServerURL: "https://other.example/mcp", Connected: listed().Connected},
 	})
 	require.ErrorIs(t, err, connectors.ErrChangedSince)
+}
+
+// byCode is a provider signed in to by a code, which registers a client
+// for each sign-in.
+var byCode = connectors.Provider{Key: "notion", Name: "Notion", ServerURL: "https://notion.example/mcp"}
+
+func TestSignIn_ByACodeKeepsItsClientAndRefreshesWithIt(t *testing.T) {
+	h, _ := seeded(t)
+	started, err := h.connectors.StartSignIn(t.Context(), byCode.Key)
+	require.NoError(t, err)
+	h.authorizer.ends <- result{tokens: connectors.Tokens{Access: access, Refresh: refresh, Client: "registered"}}
+	signedIn := finished(t, h, started.ID)
+	require.Equal(t, connectors.SignInDone, signedIn.State)
+	assert.Equal(t, "registered", h.keyring.tokens["connector/notion/client"])
+	h.client.refused[access] = true
+	// An answer that names no new refresh token leaves the old one.
+	h.authorizer.refreshed = result{tokens: connectors.Tokens{Access: "new", Client: "registered"}}
+
+	_, err = h.connectors.Tools(t.Context(), signedIn.Connector.ID)
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"registered"}, h.authorizer.clients)
+	assert.Equal(t, map[string]string{
+		"connector/notion": "new", "connector/notion/refresh": string(refresh), "connector/notion/client": "registered",
+	}, h.keyring.tokens)
+
+	require.NoError(t, h.connectors.Remove(t.Context(), signedIn.Connector.ID))
+	assert.Empty(t, h.keyring.tokens)
 }

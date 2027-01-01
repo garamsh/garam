@@ -128,7 +128,6 @@ export const settingsEn = {
   "connectors.about":
     "Give bots a service’s tools. Its token never reaches a bot.",
   "connectors.unreadable": "Couldn’t read the connectors: {reason}",
-  "connectors.none": "No connectors yet.",
   "connectors.noKeyring":
     "This computer has no keyring to keep a connector’s token in. Install and start a Secret Service keyring, such as GNOME Keyring, then try again.",
   "connectors.signInAgain":
@@ -166,6 +165,15 @@ export const settingsEn = {
   "connectors.add": "Add connector",
   "connectors.signInAgainTo": "Sign in to {service} again",
   "connectors.connect": "Connect {service}",
+  "connectors.connectShort": "Connect",
+  "connectors.isConnected": "Connected",
+  "connectors.approveInBrowser":
+    "Sign in to {service} in your browser and allow it.",
+  "connectors.waitingShort": "Waiting",
+  "connectors.notAllowed": "Not connected: {service} didn’t allow it.",
+  "connectors.lapsed": "Not connected: it wasn’t allowed within 10 minutes.",
+  "connectors.close": "Close",
+  "connectors.retry": "Try again",
   "connectors.startFailed": "Couldn’t start signing in to {service}: {reason}",
   "connectors.starting": "Starting…",
   "connectors.refusedAt": "You refused the sign-in at {service}.",

@@ -85,6 +85,11 @@ func (s *service) keep(ctx context.Context, k Connector, tokens Tokens) error {
 	if k.Provider == "" {
 		return nil
 	}
+	if tokens.Client != "" {
+		if err := s.keyring.Set(ctx, clientRef(k), tokens.Client); err != nil {
+			return redact(err, tokens)
+		}
+	}
 	if tokens.Refresh == "" {
 		return s.keyring.Delete(ctx, refreshRef(k))
 	}
@@ -96,6 +101,10 @@ func (s *service) keep(ctx context.Context, k Connector, tokens Tokens) error {
 
 // refreshRef is the keyring reference of a connector's refresh token.
 func refreshRef(k Connector) string { return k.KeyringRef + "/refresh" }
+
+// clientRef is the keyring reference of the client registered for a
+// connector's sign-in.
+func clientRef(k Connector) string { return k.KeyringRef + "/client" }
 
 // forget closes the open grant requests for the connector id, then
 // takes back every grant of it: a request granted before the first
@@ -152,6 +161,9 @@ func (s *service) Remove(ctx context.Context, id string) error {
 	}
 	if c.KeyringRef != "" && c.Provider != "" {
 		if err := s.keyring.Delete(ctx, refreshRef(c)); err != nil {
+			return err
+		}
+		if err := s.keyring.Delete(ctx, clientRef(c)); err != nil {
 			return err
 		}
 	}

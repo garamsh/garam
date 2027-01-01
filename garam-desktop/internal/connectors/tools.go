@@ -126,6 +126,15 @@ func (s *service) refresh(ctx context.Context, c Connector, refused Token) (Toke
 	if err != nil {
 		return "", err
 	}
+	// A sign-in by a code registered a client of its own, which the
+	// refresh token was issued to.
+	if p.DeviceURL == "" {
+		client, err := s.keyring.Get(ctx, clientRef(c))
+		if err != nil {
+			return "", err
+		}
+		p.ClientID = string(client)
+	}
 	// A provider may end the old refresh token as it gives a new one, so
 	// from here the app's closing cuts off neither the answer nor the
 	// keeping of it.
@@ -134,6 +143,11 @@ func (s *service) refresh(ctx context.Context, c Connector, refused Token) (Toke
 	tokens, err := s.authorizer.Refresh(ctx, p, refresh)
 	if err != nil {
 		return "", err
+	}
+	// RFC 6749 §6 lets an answer name no new refresh token, and the old
+	// one then holds.
+	if p.DeviceURL == "" && tokens.Refresh == "" {
+		tokens.Refresh = refresh
 	}
 	if err := s.keep(ctx, c, tokens); err != nil {
 		return "", err

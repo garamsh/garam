@@ -1,6 +1,15 @@
 import { useBusyHands } from "@garam/design/hooks/use-handed";
 import { SettingsButton } from "@garam/design/settings/frame";
 import { Button } from "@garam/design/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@garam/design/ui/dialog";
+import { LoaderCircleIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import {
@@ -24,7 +33,13 @@ export type ConnectorsCore = HubCore & {
 
 // The services the owner connects by signing in, by the key the core
 // knows each by.
-export const PROVIDERS = { github: "GitHub" } as const;
+export const PROVIDERS = { github: "GitHub", notion: "Notion" } as const;
+
+// What each service's connector does, said beside its name.
+export const ABOUT = {
+  github: "botConnectors.github",
+  notion: "botConnectors.notion",
+} as const satisfies Record<keyof typeof PROVIDERS, Word>;
 
 // What the owner does about a step a connector's answer did not take,
 // in words they act on.
@@ -65,8 +80,10 @@ interface ConnectProps {
 }
 
 // Connecting a service by signing in to it: the button, and what is said
-// under it, the code the owner enters at the service in the system's
-// browser while the core waits for the sign-in among them.
+// under it. While the core waits for the sign-in the owner approves in
+// the system's browser, a service with a code to enter there shows it in
+// place, and one without it shows a dialog, where why it did not connect
+// is said too.
 export function useConnect({
   core,
   provider,
@@ -84,6 +101,8 @@ export function useConnect({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [ended, setEnded] = useState<string>();
+  // Why a sign-in with no code to enter did not connect.
+  const [unconnected, setUnconnected] = useState<string>();
   // The core waits for the browser, and another app would not.
   useBusyHands(!!signIn);
 
@@ -91,6 +110,7 @@ export function useConnect({
     setBusy(true);
     setFailure(undefined);
     setEnded(undefined);
+    setUnconnected(undefined);
     core
       .startConnectorSignIn(provider)
       .then(
@@ -109,9 +129,10 @@ export function useConnect({
       )
       .finally(() => setBusy(false));
   };
-  const end = (words?: string) => {
+  const end = (words?: string, connected = false) => {
+    if (signIn && !signIn.userCode && !connected) setUnconnected(words);
+    else setEnded(words);
     setSignIn(undefined);
-    setEnded(words);
     changed();
   };
 
@@ -128,6 +149,17 @@ export function useConnect({
       ),
     };
   }
+  const refused = unconnected !== undefined && (
+    <SignInDialog service={service} close={() => setUnconnected(undefined)}>
+      <DialogDescription role="alert">{unconnected}</DialogDescription>
+      <DialogFooter>
+        <Button variant="outline" onClick={() => setUnconnected(undefined)}>
+          {t("connectors.close")}
+        </Button>
+        <Button onClick={start}>{t("connectors.retry")}</Button>
+      </DialogFooter>
+    </SignInDialog>
+  );
   return {
     button: offer ? (
       <SettingsButton
@@ -138,11 +170,12 @@ export function useConnect({
         {busy ? t("connectors.starting") : (words ?? label)}
       </SettingsButton>
     ) : undefined,
-    said: (ended || failure) && (
+    said: (refused || ended || failure) && (
       <section
         aria-label={t("connectors.connect", { service })}
         className="flex flex-col items-start gap-2"
       >
+        {refused}
         {ended && (
           <p role="status" className="text-xs text-muted-foreground">
             {ended}
@@ -165,9 +198,40 @@ const ENDINGS = {
   expired: "connectors.expired",
   cancelled: undefined,
 } as const satisfies Record<string, Word | undefined>;
+// The same of a sign-in with no code to enter.
+const CODE_ENDINGS = {
+  refused: "connectors.notAllowed",
+  expired: "connectors.lapsed",
+  cancelled: undefined,
+} as const satisfies Record<keyof typeof ENDINGS, Word | undefined>;
 
-// A sign-in the owner finishes at the service: the code and where to
-// enter it, read again until it ends.
+// The dialog of a sign-in with no code to enter.
+function SignInDialog({
+  service,
+  close,
+  children,
+}: {
+  service: string;
+  close: () => void;
+  children: React.ReactNode;
+}) {
+  const t = useT();
+  return (
+    <Dialog open onOpenChange={(open) => !open && close()}>
+      <DialogContent
+        showCloseButton={false}
+        onInteractOutside={(event) => event.preventDefault()}
+      >
+        <DialogHeader>
+          <DialogTitle>{t("connectors.connect", { service })}</DialogTitle>
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// A sign-in the owner finishes at the service, read again until it ends.
 function SignInWaiting({
   core,
   service,
@@ -177,7 +241,7 @@ function SignInWaiting({
   core: ConnectorsCore;
   service: string;
   signIn: SignIn;
-  end: (words?: string) => void;
+  end: (words?: string, connected?: boolean) => void;
 }) {
   const t = useT();
   const read = useCallback(
@@ -203,6 +267,7 @@ function SignInWaiting({
           t("connectors.connected", {
             name: progress.connector?.name ?? service,
           }),
+          true,
         );
         return;
       case SignInState.SignInFailed:
@@ -214,7 +279,9 @@ function SignInWaiting({
         );
         return;
       default: {
-        const ending = ENDINGS[progress.state];
+        const ending = (signIn.userCode ? ENDINGS : CODE_ENDINGS)[
+          progress.state
+        ];
         end(ending && t(ending, { service }));
       }
     }
@@ -232,6 +299,43 @@ function SignInWaiting({
     );
   };
 
+  if (!signIn.userCode) {
+    return (
+      <SignInDialog service={service} close={cancel}>
+        <DialogDescription>
+          {t("connectors.approveInBrowser", { service })}
+        </DialogDescription>
+        <p
+          role="status"
+          className="flex items-center gap-2 text-sm text-muted-foreground"
+        >
+          <LoaderCircleIcon
+            aria-hidden
+            className="size-4 animate-spin motion-reduce:animate-none"
+          />
+          {t("connectors.waitingShort")}
+        </p>
+        {failure && (
+          <p role="alert" className="text-xs text-danger">
+            {t("connectors.signInUnreadable", { reason: failure })}
+          </p>
+        )}
+        {cancelFailure && (
+          <p role="alert" className="text-xs text-danger">
+            {cancelFailure}
+          </p>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={cancel}>
+            {t("secrets.cancel")}
+          </Button>
+          <Button onClick={() => core.openLink(signIn.verificationUri)}>
+            {t("connectors.openAgain", { service })}
+          </Button>
+        </DialogFooter>
+      </SignInDialog>
+    );
+  }
   return (
     <section
       aria-label={t("connectors.signingIn", { service })}

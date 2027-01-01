@@ -168,7 +168,7 @@ func open(t *testing.T, path string, k *keyring, options ...permission.Option) h
 	c := &client{refused: map[connectors.Token]bool{}}
 	a := newAuthorizer()
 	return hub{
-		connectors:  connectors.NewService(sqlite.New(db), k, permissions, messages, c, a, provider),
+		connectors:  connectors.NewService(sqlite.New(db), k, permissions, messages, c, a, provider, byCode),
 		permissions: permissions,
 		messages:    messages,
 		keyring:     k,

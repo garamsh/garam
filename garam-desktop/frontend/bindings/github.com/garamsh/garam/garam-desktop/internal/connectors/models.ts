@@ -47,8 +47,9 @@ export interface NewConnector {
 }
 
 /**
- * SignIn is a sign-in the owner finishes at the provider: the code to
- * enter and where.
+ * SignIn is a sign-in the owner finishes at the provider: where, and the
+ * code to enter there, empty where the sign-in is by a code the provider
+ * sends back to this PC.
  */
 export interface SignIn {
     "id": string;

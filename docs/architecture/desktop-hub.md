@@ -19,8 +19,9 @@ The app around them is [desktop-app.md](./desktop-app.md).
 
 - Go packages in `garam-desktop/internal/`, run in the app's process,
   over one SQLite database of the local user's (decision 1). The hub
-  listens on no network, a connector's sign-in included (ADR-0222
-  decision 2), and does nothing while the app is closed.
+  listens on no network but for the one Notion sign-in, on 127.0.0.1
+  while it waits (ADR-0483 decision 16; GitHub's is by the device flow,
+  ADR-0222), and does nothing while the app is closed.
 - Domain packages carry no Wails or daemon type, so another host can
   take them (decision 2).
 
@@ -649,6 +650,19 @@ The app around them is [desktop-app.md](./desktop-app.md).
   the refusal shows ran no tool, is made again; where no refresh token is kept or GitHub no longer accepts
   it, the connector needs signing in again, which its card offers, and
   signing in again keeps its identifier and the bots given it.
+- A Connect row for Notion beside GitHub's signs the owner in to
+  Notion's remote MCP server, `https://mcp.notion.com/mcp`, by a code
+  with PKCE (ADR-0483 decision 16). For each sign-in
+  `internal/connectors/oauth/` opens a listener on 127.0.0.1 at a port
+  the system picks, registers a public client redirecting to it
+  (RFC 7591) and opens Notion's page in the system's browser. The first
+  return bearing the sign-in's `state` is taken and checked to name
+  Notion as its issuer; another state, or a second return, is refused.
+  The listener closes at that return, at a cancel, when a newer sign-in
+  replaces this one, or after 10 minutes. The registered client's
+  identifier is kept in the keyring with the tokens, which renew and are
+  removed as GitHub's are. The page shows a dialog while it waits and
+  says there why a sign-in did not connect.
 - The hub lists a connector's tools (name, description and the JSON
   Schema of their arguments) and calls one with arguments, through
   `internal/connectors/mcp/` over MCP's streamable HTTP transport
@@ -1784,7 +1798,9 @@ hub decides is how a bot reaches them:
   reaches a workspace (decision 16). A service with a device flow is
   signed in to with it, through a public client the garamsh
   organization registers, and its refresh token is in the keyring too
-  (ADR-0222). An organization's apps stay with
+  (ADR-0222); one without is signed in to by a code with PKCE through a
+  client registered for the sign-in (ADR-0483 decision 16). An
+  organization's apps stay with
   [bot ADR 0038](../../bot/docs/architecture/adr/0038-garam-brokers-external-apps-through-one-official-app-per-service-scopes-in-garam-iam-and-short-narrowed-tokens.md).
 - A secret is a value in this PC's keychain that the hub, or the PC's
   egress gateway in place of the bot's stand-in, sends for a bot given

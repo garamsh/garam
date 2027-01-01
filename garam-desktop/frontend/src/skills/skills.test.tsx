@@ -17,7 +17,7 @@ import { InboxSeat } from "../inbox/InboxSeat";
 import { WaitingAnswer } from "../inbox/WaitingAnswer";
 import type { SeatView } from "../core/registeredBots";
 import type { SkillCalls } from "../core/skillAdmin";
-import { seatSkillsPort, skillsPort } from "./skillsPort";
+import { seatSkillsPort, skillsPort, useSkills } from "./skillsPort";
 import { coworkNode, fakeCowork } from "../testing/stubCowork";
 import { stubCore } from "../testing/stubCore";
 
@@ -287,4 +287,39 @@ test("a seat's changed terms say how many skills wait too", () => {
     />,
   );
   expect(screen.getByText("Skills to accept: 2")).toBeDefined();
+});
+
+test("an organization come back to has its last answer while it is read again", async () => {
+  const answers: Record<string, boolean> = { acme: true, other: false };
+  let held: Promise<void> | undefined;
+  const skills = calls({
+    list: vi.fn(async (_account, org: string) => {
+      await held;
+      return { mayApply: answers[org] ?? false, items: [] };
+    }),
+  });
+  const drawn: [string, boolean | undefined][] = [];
+  function Menu({ org }: { org: string }) {
+    const may = useSkills(skills, SAM, org).data?.mayApply;
+    drawn.push([org, may]);
+    return <p>{may === undefined ? "unread" : String(may)}</p>;
+  }
+  const { rerender } = render(<Menu org="acme" />);
+  await screen.findByText("true");
+  rerender(<Menu org="other" />);
+  await screen.findByText("false");
+
+  // It is still being read as it shows.
+  let answer = () => {};
+  held = new Promise<void>((done) => {
+    answer = done;
+  });
+  rerender(<Menu org="acme" />);
+  expect(screen.getByText("true")).toBeDefined();
+
+  // What it answers now takes the place of what was kept.
+  answers.acme = false;
+  answer();
+  await screen.findByText("false");
+  expect(drawn).not.toContainEqual(["other", true]);
 });

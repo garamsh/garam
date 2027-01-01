@@ -31,10 +31,13 @@ const ACTIONS = {
 export function BotPermissions({
   core,
   bot,
+  called = bot.name,
   changed,
 }: {
   core: HubCore & Pick<Core, "readBot" | "updateBot">;
   bot: Bot;
+  // The bot's name to people, absent where it was not read.
+  called?: string;
   changed: () => void;
 }) {
   const { name } = bot;
@@ -160,7 +163,7 @@ export function BotPermissions({
       )}
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold">
-          {t("botPermissions.senders", { name })}
+          {t("botPermissions.senders", { name: called })}
         </h2>
         {data?.senders.length === 0 && (
           <p className="text-sm text-muted-foreground">

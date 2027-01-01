@@ -110,11 +110,12 @@ export function forgetHeld() {
   changed();
 }
 
-function useName({ org, screen, id }: HeldAbout): string | undefined {
+const thing = ({ org, screen, id }: HeldAbout) =>
+  JSON.stringify([org, screen, id ?? ""]);
+
+function useName(about: HeldAbout): string | undefined {
   const owner = useContext(Account);
-  return owner === undefined
-    ? undefined
-    : named(owner, JSON.stringify([org, screen, id ?? ""]));
+  return owner === undefined ? undefined : named(owner, thing(about));
 }
 
 const NOTHING = Symbol("nothing held");
@@ -131,7 +132,7 @@ export function useHeld<T>(
   const name = useName(about);
   const [own] = useState(() => new Map<string, unknown>());
   const store = name === undefined ? own : values;
-  const key = name ?? "";
+  const key = name ?? thing(about);
   const read = () => (store.has(key) ? store.get(key) : NOTHING);
   const held = useSyncExternalStore(subscribe, read, read);
   const set = useCallback(

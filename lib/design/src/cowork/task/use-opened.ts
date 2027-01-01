@@ -8,7 +8,7 @@ import { refusalOf } from "../port/port";
 // The app's tree leaves out the pages under a task, so that it knows
 // none says nothing about access. One not answered yet is absent.
 export function useOpened(refs: string[]): Map<string, string | null> {
-  const port = useEnv().tasks?.port;
+  const getPage = useEnv().pageTasks?.getPage;
   const [answers, setAnswers] = useState(
     () => new Map<string, string | null>(),
   );
@@ -16,7 +16,7 @@ export function useOpened(refs: string[]): Map<string, string | null> {
   const wanted = refs.join(" ");
 
   useEffect(() => {
-    if (!port || !wanted) return;
+    if (!getPage || !wanted) return;
     let current = true;
     const answer = (ref: string, title: string | null) =>
       setAnswers((was) => new Map(was).set(ref, title));
@@ -27,7 +27,7 @@ export function useOpened(refs: string[]): Map<string, string | null> {
         if (asked.current.has(ref)) continue;
         asked.current.add(ref);
         try {
-          answer(ref, (await port.getPage(ref)).title);
+          answer(ref, (await getPage(ref)).title);
         } catch (error) {
           const none =
             error instanceof Error && "status" in error && error.status === 404;
@@ -45,6 +45,6 @@ export function useOpened(refs: string[]): Map<string, string | null> {
       current = false;
       removeEventListener("focus", again);
     };
-  }, [port, wanted]);
+  }, [getPage, wanted]);
   return answers;
 }

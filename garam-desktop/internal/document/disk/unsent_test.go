@@ -153,3 +153,38 @@ func TestUnsent_OrganizationsRecordThatDoesNotOpenIsThrownAwayAndOwnKept(t *test
 	require.NoError(t, err)
 	assert.Equal(t, "mine", mine)
 }
+
+// A record that cannot be read as the account is known is no damaged one:
+// it is there once it can be read, for its own account alone.
+func TestUnsent_OrganizationsRecordThatCannotBeReadNowIsKept(t *testing.T) {
+	for next, want := range map[string]string{"sam": "theirs", "ada": ""} {
+		t.Run(next, func(t *testing.T) {
+			s, root := open(t)
+			require.NoError(t, s.Unsent().KeepFor("sam"))
+			require.NoError(t, s.Unsent().KeepReply("acme", "k", "theirs"))
+			record := filepath.Join(root, "unsent-organizations.blob.cw")
+			aside := filepath.Join(t.TempDir(), "record")
+			require.NoError(t, os.Rename(record, aside))
+			// A directory in its place fails the read and not the seal.
+			require.NoError(t, os.Mkdir(record, 0o700))
+
+			u := s.Unsent()
+			require.Error(t, u.KeepFor(next))
+			_, err := u.Reply("acme", "k")
+			require.Error(t, err)
+			require.Error(t, u.KeepReply("acme", "k", "over it"))
+
+			require.NoError(t, os.Remove(record))
+			require.NoError(t, os.Rename(aside, record))
+			got, err := u.Reply("acme", "k")
+			require.NoError(t, err)
+			assert.Equal(t, want, got)
+			// It is that account's from then on.
+			require.NoError(t, u.KeepReply("acme", "k", "mine"))
+			require.NoError(t, reopen(t, root).Unsent().KeepFor(next))
+			got, err = u.Reply("acme", "k")
+			require.NoError(t, err)
+			assert.Equal(t, "mine", got)
+		})
+	}
+}

@@ -12007,6 +12007,9 @@ type InboxSender struct {
 	Address *string `json:"address,omitempty"`
 	Bot     bool    `json:"bot"`
 
+	// Deleted Whether it is a person who deleted their account, whom a screen names as one who left. Absent means not. A screen does not infer it from an empty `name`, which a person who set none has too.
+	Deleted *bool `json:"deleted,omitempty"`
+
 	// Id The person's or the bot's GRN. Empty for the sender of an email from outside, whose `standing` is `unknown` and whose `name` is their own claim.
 	Id   string `json:"id"`
 	Name string `json:"name"`
@@ -13161,6 +13164,12 @@ type OrgDeletionCounts struct {
 
 	// Groups Groups, each taking its membership rows with it.
 	Groups int `json:"groups"`
+
+	// Installations Apps installed in the organization, as `listInstallations` lists them: those garam installs in every organization and the connector of its clusters are among them. Absent from a server that does not count them.
+	Installations *int `json:"installations,omitempty"`
+
+	// Instances Instances of those installations, its clusters among them, each taking its keys and tokens with it. Absent from a server that does not count them.
+	Instances *int `json:"instances,omitempty"`
 
 	// Invitations Invitations issued for this organization, accepted and pending alike. A pending one stops admitting anybody.
 	Invitations int `json:"invitations"`

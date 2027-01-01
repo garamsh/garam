@@ -35,6 +35,21 @@ type leftAccount struct {
 	mu      sync.Mutex
 	account string
 	forget  bool
+	// owed is the account the organizations' record is yet to be kept
+	// for, as it could not be read when that was said.
+	owed string
+}
+
+func (l *leftAccount) owe(account string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.owed = account
+}
+
+func (l *leftAccount) owes() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.owed
 }
 
 // keep records what was said where vault is locked, and says whether it
@@ -129,8 +144,18 @@ func nothingUnsent() unsent {
 	}
 }
 
-// read opens the record the space is kept in.
+// read opens the record the space is kept in. The organizations' is kept
+// for the account first, where it could not be when that was said.
 func (u *Unsent) read(space string) (unsent, error) {
+	if account := u.left.owes(); space != "" && account != "" {
+		if err := u.keepOrgsFor(account); err != nil {
+			return unsent{}, err
+		}
+	}
+	return u.open(space)
+}
+
+func (u *Unsent) open(space string) (unsent, error) {
 	all := nothingUnsent()
 	data, err := u.vault.Blob(blobOf(space))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -225,15 +250,25 @@ func (u *Unsent) KeepCard(space, message, page string) error {
 
 // KeepFor keeps the organizations' records for account: those another
 // account left, as where its session lapsed, are forgotten first, and
-// so is a record that does not open.
+// so is a record that is damaged. One that could not be read this time
+// stays, and is kept for account before it is read next.
 func (u *Unsent) KeepFor(account string) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.left.keep(u.vault, func() { u.left.account = account }) {
 		return nil
 	}
+	return errors.Join(u.keepOrgsFor(account), u.keepWritingFor(account))
+}
+
+func (u *Unsent) keepOrgsFor(account string) error {
 	// Any organization's slug names the one record they share.
-	all, err := u.read("any")
+	all, err := u.open("any")
+	if err != nil && !damaged(err) {
+		u.left.owe(account)
+		return err
+	}
+	u.left.owe("")
 	others := err != nil || all.Account != "" && all.Account != account
 	if err != nil {
 		slog.Error("what is unsent of the organizations does not open and is thrown away", "error", err)
@@ -247,7 +282,7 @@ func (u *Unsent) KeepFor(account string) error {
 		// Another account's records must not stay to be read.
 		err = errors.Join(err, u.vault.RemoveBlob(orgsBlob))
 	}
-	return errors.Join(err, u.keepWritingFor(account))
+	return err
 }
 
 // ForgetOrganizations forgets what is kept of every organization, which
@@ -258,5 +293,6 @@ func (u *Unsent) ForgetOrganizations() error {
 	if u.left.keep(u.vault, func() { u.left.forget, u.left.account = true, "" }) {
 		return nil
 	}
+	u.left.owe("")
 	return errors.Join(u.vault.RemoveBlob(orgsBlob), u.vault.RemoveBlob(orgsWritingBlob))
 }

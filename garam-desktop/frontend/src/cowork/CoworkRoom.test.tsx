@@ -135,7 +135,12 @@ test("a meeting started in the room keeps its notes in its page, until it is end
   const space = sample();
   show(space);
   await openRoom();
-  fireEvent.click(await meeting().findByText("Start a meeting"));
+  const start = (await meeting().findByText(
+    "Start a meeting",
+  )) as HTMLButtonElement;
+  // It is drawn before the room is read, and a click on it then is lost.
+  await waitFor(() => expect(start.disabled).toBe(false));
+  fireEvent.click(start);
   const dialog = within(await screen.findByRole("dialog"));
   fireEvent.change(dialog.getByLabelText("Meeting page"), {
     target: { value: "Launch sync" },

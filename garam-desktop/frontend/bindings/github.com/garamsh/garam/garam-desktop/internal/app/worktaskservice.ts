@@ -26,6 +26,14 @@ export function Answer(space: string, id: string, question: string, d: worktask$
 }
 
 /**
+ * ByIDs answers those of the tasks of a space a body names that the
+ * person is in. Nothing is said of the others.
+ */
+export function ByIDs(space: string, ids: string[] | null): $CancellablePromise<worktask$0.Task[] | null> {
+    return $Call.ByID(3389780346, space, ids);
+}
+
+/**
  * Comment writes the person's comment on a task, under the ID the page
  * made for it.
  */
@@ -84,6 +92,14 @@ export function List(done: boolean): $CancellablePromise<worktask$0.List> {
  */
 export function Move(space: string, id: string, d: worktask$0.MoveDraft): $CancellablePromise<worktask$0.Task> {
     return $Call.ByID(3978098224, space, id, d);
+}
+
+/**
+ * OfPage answers the tasks of a space that link a page and name the
+ * person, the open ones before the done ones.
+ */
+export function OfPage(space: string, page: string): $CancellablePromise<worktask$0.Task[] | null> {
+    return $Call.ByID(3736432303, space, page);
 }
 
 /**

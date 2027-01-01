@@ -11449,6 +11449,10 @@ export interface components {
             documents: number;
             /** @description Files in Cowork, those in the trash as well. */
             files: number;
+            /** @description Apps installed in the organization, as `listInstallations` lists them: those garam installs in every organization and the connector of its clusters are among them. Absent from a server that does not count them. */
+            installations?: number;
+            /** @description Instances of those installations, its clusters among them, each taking its keys and tokens with it. Absent from a server that does not count them. */
+            instances?: number;
         };
         InvitationCreate: {
             /**
@@ -17476,6 +17480,8 @@ export interface components {
              * @enum {string}
              */
             standing: "in_org" | "out_of_org" | "unknown";
+            /** @description Whether it is a person who deleted their account, whom a screen names as one who left. Absent means not. A screen does not infer it from an empty `name`, which a person who set none has too. */
+            deleted?: boolean;
         };
         /** @description The move, comment, question, card, mail, request, event or company matter a row is of. */
         InboxSubject: {

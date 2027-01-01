@@ -33,9 +33,9 @@ type garam struct {
 	conversation int
 	fresh        bool
 	// clean is what each take said.
-	clean []bool
-	closed       map[string]time.Time
-	asked        *errand.Asked
+	clean  []bool
+	closed map[string]time.Time
+	asked  *errand.Asked
 	// down fails every call named in it.
 	down map[string]error
 	told []string

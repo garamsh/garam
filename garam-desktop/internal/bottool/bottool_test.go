@@ -317,7 +317,7 @@ var coworkTools = []string{
 	bottool.Recall, bottool.ReadMemory, bottool.Remember, bottool.ReviseMemory, bottool.Forget,
 	bottool.ListComments, bottool.CommentOnPage, bottool.ResolveConversation, bottool.MarkNoticesRead,
 	tasktool.ListTasks, tasktool.ReadTask, tasktool.GiveTask, tasktool.TakeTask, tasktool.UpdateTask,
-	tasktool.AskAboutTask, tasktool.AnswerTask, tasktool.ReturnTask, tasktool.FinishTask,
+	tasktool.AskAboutTask, tasktool.AnswerTask, tasktool.ReturnTask, tasktool.FinishTask, tasktool.CommentOnTask,
 }
 
 // documents holds the one document d1 in the folder f1, which bots

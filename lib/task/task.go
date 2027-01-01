@@ -212,10 +212,10 @@ func (t Task) Parties() []string {
 	return out
 }
 
-// Writes reports whether who may give the task on, change who is
-// accountable for it and write its title, text, due date, links and
-// readers: its assignee, whoever asked for it and whoever is
-// accountable, and not who is only asked or added to read.
+// Writes reports whether who may give the task on and write its title,
+// text, due date, links and readers: its assignee, whoever asked for it
+// and whoever is accountable, and not who is only asked or added to
+// read.
 func (t Task) Writes(who string) bool {
 	return t.parties(who) != 0
 }
@@ -223,6 +223,13 @@ func (t Task) Writes(who string) bool {
 // Deletes reports whether who may delete the task: whoever asked for it
 // or is accountable.
 func (t Task) Deletes(who string) bool {
+	return t.parties(who)&partyRequester != 0
+}
+
+// SetsAccountable reports whether who may name who is accountable for
+// the task, or take them off: whoever asked for it or is accountable.
+// They alone delete it, so they alone say who else may (ADR-0486).
+func (t Task) SetsAccountable(who string) bool {
 	return t.parties(who)&partyRequester != 0
 }
 

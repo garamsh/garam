@@ -5,7 +5,9 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 )
@@ -55,4 +57,25 @@ func TestMemoryHere_ReachesTheMemoryHereInAllItsWays(t *testing.T) {
 
 	assert.Equal(t, []string{"list", "read", "remember", "change", "forget"}, here)
 	assert.Empty(t, there)
+}
+
+type askedPages struct{ spyCowork }
+
+func (askedPages) PageQuestions(context.Context, string, string) ([]tasktool.Question, error) {
+	return []tasktool.Question{{ID: "q1"}}, nil
+}
+
+// TestMemoryHere_ReadsThePageQuestionsOfTheCoworkItWraps holds that an
+// organization's Cowork, wrapped for its memory, keeps saying what is
+// asked on its pages.
+func TestMemoryHere_ReadsThePageQuestionsOfTheCoworkItWraps(t *testing.T) {
+	var reached []string
+	var wrapped bottool.Cowork = bottool.MemoryHere{Cowork: askedPages{spyCowork{reached: &reached}}}
+
+	pages, ok := wrapped.(bottool.PageQuestions)
+	require.True(t, ok)
+	asked, err := pages.PageQuestions(t.Context(), "b", "p")
+
+	require.NoError(t, err)
+	assert.Equal(t, []tasktool.Question{{ID: "q1"}}, asked)
 }

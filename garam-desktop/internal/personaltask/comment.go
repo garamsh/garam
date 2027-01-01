@@ -32,7 +32,7 @@ func (s *Store) Comment(ctx context.Context, id, who, comment, body string) (Tas
 		if len(t.Comments) >= task.MaxComments {
 			return task.ErrComments
 		}
-		if err := task.CheckComment(body, t.in); err != nil {
+		if err := task.CheckComment(body, t.In); err != nil {
 			return err
 		}
 		t.Comments = append(t.Comments, Comment{ID: comment, By: who, Body: body, At: s.now().UTC()})
@@ -50,7 +50,7 @@ func (s *Store) EditComment(ctx context.Context, id, who, comment, body string) 
 		if t.Comments[held].By != who {
 			return task.ErrCommentAuthor
 		}
-		if err := task.CheckComment(body, t.in); err != nil {
+		if err := task.CheckComment(body, t.In); err != nil {
 			return err
 		}
 		at := s.now().UTC()
@@ -79,7 +79,9 @@ func (t Task) comment(id string) int {
 	return slices.IndexFunc(t.Comments, func(c Comment) bool { return c.ID == id })
 }
 
-// in reports whether who is in the task: a party to it or a reader.
-func (t Task) in(who string) bool {
-	return slices.Contains(t.Rules().Parties(), who) || slices.Contains(t.Readers, who)
+// In reports whether who is in the task: a party to it, a reader of it
+// or one a question of it asked.
+func (t Task) In(who string) bool {
+	return slices.Contains(t.Rules().Parties(), who) || slices.Contains(t.Readers, who) ||
+		slices.ContainsFunc(t.Questions, func(q Question) bool { return q.To == who })
 }

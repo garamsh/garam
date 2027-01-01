@@ -351,7 +351,7 @@ How garam-server stores, wakes and judges these is garam-server's
   is noted once for each change into it (#2902, #2747), and
   `getBotUsage` answers the month's notices. No default cluster
   exists to stop one ([ADR-0350](./adr/0350-garam-ships-no-default-bot-cluster-and-no-connector-module.md)).
-- **A bot declared on a cluster works tasks** by the nine task tools
+- **A bot declared on a cluster works tasks** by the ten task tools
   below, served as the controller-mode tool `hub` to every bot a
   connected cluster's connector applied, declared or not
   ([ADR-0386](./adr/0386-every-bot-of-a-connected-cluster-is-served-hub-declared-or-not-and-garam-tells-every-bot-who-it-is.md)).
@@ -385,7 +385,7 @@ How garam-server stores, wakes and judges these is garam-server's
   cluster's connector and a PC's desktop give it, and it is apart from
   the bot's own instructions
   ([ADR-0386](./adr/0386-every-bot-of-a-connected-cluster-is-served-hub-declared-or-not-and-garam-tells-every-bot-who-it-is.md)).
-- **A bot works in Cowork through twenty-one hub tools**, a bot of the
+- **A bot works in Cowork through twenty-two hub tools**, a bot of the
   owner's in the personal Cowork on its PC as a participant, a bot
   registered with an organization in that organization's Cowork as
   itself, with a delegated token of its own
@@ -406,23 +406,22 @@ How garam-server stores, wakes and judges these is garam-server's
   | Memory | `revise_memory` | rewrites one |
   | Memory | `forget` | deletes one for good |
   | Task | `list_tasks` | lists the open tasks that name the bot, or the done ones |
-  | Task | `read_task` | reads one with its page, its questions, what happened to it and the moves the bot may make |
-  | Task | `give_task` | gives a new task, one that is there or a page to someone, `me` for the bot, with a question where one is asked |
+  | Task | `read_task` | reads one with its text, questions, comments, links, what happened to it and the moves the bot may make |
+  | Task | `give_task` | gives a new task or one that is there to someone, `me` for the bot, with a body and links, and a question where one is asked |
   | Task | `take_task` | takes one up |
   | Task | `update_task` | says how it goes, or that it waits on something outside |
   | Task | `ask_about_task` | asks a question the task waits on, of who asked for it or of someone named |
   | Task | `answer_task` | answers a question that is the bot's to answer, by a button or in words |
   | Task | `return_task` | gives one back with the reason |
   | Task | `finish_task` | marks one done |
+  | Task | `comment_on_task` | comments on one, mentioning someone in it |
 
-  **Decided, not built: the task tools are the base's**
+  The task tools are the base's
   ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)
-  decision 24). The nine names stay and `comment_on_task` is
-  added. `give_task` makes a task that is no page, with `links` in place
-  of `parent`; `read_task` answers the comments, the links' previews and no page; `list_inbox` answers one shape of row
-  with the bot's mail in it. They take `iam:task.read` and
-  `iam:task.write`, and are served where an organization has Cowork off,
-  where no Cowork tool is.
+  decision 24): a task is no page, on the PC a sealed record and in an
+  organization a row the task routes hold, taking `iam:task.read` and
+  `iam:task.write`. **Decided, not built:** `list_inbox` answers one
+  shape of row with the bot's mail in it.
 
   The task tools are `bot/api/tasktool`'s, the same at every place that
   serves them. Each write names the task's last move as the bot read

@@ -30,9 +30,10 @@ type (
 		Bot bool   `json:"bot"`
 	}
 	moveFact struct {
-		ID       string      `json:"id"`
-		Move     string      `json:"move"`
-		By       personFact  `json:"by"`
+		ID   string `json:"id"`
+		Move string `json:"move"`
+		// By is absent where garam made the move.
+		By       *personFact `json:"by,omitempty"`
 		At       time.Time   `json:"at"`
 		Status   string      `json:"status"`
 		To       *personFact `json:"to,omitempty"`
@@ -65,18 +66,40 @@ type (
 		Next          *personFact `json:"next,omitempty"`
 		Due           string      `json:"due,omitempty"`
 		OpenQuestions int         `json:"openQuestions"`
+		Comments      int         `json:"comments,omitempty"`
+		Unshared      []string    `json:"unshared,omitempty"`
 		Last          *moveFact   `json:"last,omitempty"`
 		Material      []material  `json:"material"`
 	}
 )
 
-// material is one thing somebody wrote, quoted. What says which: a title, a body, the note of a
-// move, a question, an answer or a person's name.
+// What an answer states of a comment and of a link.
+type (
+	commentFact struct {
+		ID     string     `json:"id"`
+		By     personFact `json:"by"`
+		At     time.Time  `json:"at"`
+		Edited bool       `json:"edited,omitempty"`
+	}
+	linkFact struct {
+		ID    string `json:"id"`
+		State string `json:"state,omitempty"`
+		Kind  string `json:"kind,omitempty"`
+	}
+)
+
+// linkShape is a link garam makes: a page's GRN, with a place in it, or
+// a personal task's link by its kind and IDs.
+var linkShape = regexp.MustCompile(`^(grn:[a-z0-9-]{1,100}/iam/document/[A-Za-z0-9_-]{1,100}(#(block|comment|message)=[A-Za-z0-9_-]{1,100})?|` +
+	`(page|room|comment|mail|org-mail|message)(/[A-Za-z0-9_-]{1,100}){1,2})$`)
+
+// material is one thing somebody wrote, quoted. What says which: a title, a text, a comment, a
+// link's title, the note of a move, a question, an answer or a person's name.
 type material struct {
 	What string `json:"what"`
 	// Of is the ID of what it is of: the move, the question or the person.
 	Of string `json:"of,omitempty"`
-	// By is its writer, absent where any writer of the page may have written it.
+	// By is its writer, absent where any writer of it may have written it.
 	By       string           `json:"by,omitempty"`
 	Standing Standing         `json:"standing"`
 	Text     string           `json:"text"`
@@ -103,8 +126,16 @@ func optionalFact(p *Person) *personFact {
 
 func moveOf(m Move) moveFact {
 	return moveFact{
-		ID: m.ID, Move: m.Move, By: fact(m.By), At: m.At, Status: m.Status, To: optionalFact(m.To), Question: m.Question,
+		ID: m.ID, Move: m.Move, By: maker(m.By), At: m.At, Status: m.Status, To: optionalFact(m.To), Question: m.Question,
 	}
+}
+
+// maker is who made a move, nil where garam did.
+func maker(p Person) *personFact {
+	if p.ID == "" {
+		return nil
+	}
+	return optionalFact(&p)
 }
 
 func standing(p Person) Standing {
@@ -122,7 +153,7 @@ func wrote(what, of string, by Person, text string) material {
 func names(people ...*Person) []material {
 	var out []material
 	for _, p := range people {
-		if p == nil || p.Name == "" || slices.ContainsFunc(out, func(m material) bool { return m.Of == p.ID }) {
+		if p == nil || p.ID == "" || p.Name == "" || slices.ContainsFunc(out, func(m material) bool { return m.Of == p.ID }) {
 			continue
 		}
 		out = append(out, wrote("name", p.ID, *p, p.Name))
@@ -136,10 +167,18 @@ func titled(t Task) taskFact {
 	f := taskFact{
 		ID: t.ID, Stage: t.Stage, Status: t.Status, Over: t.Last.ID, Moves: append([]string{}, t.Moves...),
 		Assignee: fact(t.Assignee), RequestedBy: fact(t.RequestedBy), Accountable: optionalFact(t.Accountable),
-		Next: optionalFact(t.Next), Due: t.Due, OpenQuestions: t.OpenQuestions, Material: []material{},
+		Next: optionalFact(t.Next), Due: t.Due, OpenQuestions: t.OpenQuestions, Comments: t.Comments,
+		Material: []material{},
+	}
+	for _, link := range t.Unshared {
+		if linkShape.MatchString(link) {
+			f.Unshared = append(f.Unshared, link)
+		} else {
+			f.Material = append(f.Material, material{What: "link", Standing: anyWriter(t), Text: Quote(link)})
+		}
 	}
 	if t.Title != "" {
-		// Any writer of the page may have changed it. They stand where whoever the task names does.
+		// Any writer of the task may have changed it. They stand where whoever the task names does.
 		f.Material = append(f.Material, material{What: "title", Standing: anyWriter(t), Text: Quote(t.Title)})
 	}
 	if t.Last.ID != "" {
@@ -153,7 +192,7 @@ func titled(t Task) taskFact {
 	return f
 }
 
-// anyWriter is the standing of a writer that is not known: the organization's, whose Cowork nobody
+// anyWriter is the standing of a writer that is not known: the organization's, whose tasks nobody
 // else writes, and unknown on a PC, where the owner and each of their bots stand apart.
 func anyWriter(t Task) Standing {
 	if t.Assignee.Standing == StandingInOrg {
@@ -223,8 +262,10 @@ func renderList(l List) (string, error) {
 	return Encode(struct {
 		Tasks []taskFact `json:"tasks"`
 		More  bool       `json:"more,omitempty"`
-		Note  string     `json:"note"`
-	}{tasks, l.More, Note})
+		// Unopened says some tasks are there and could not be opened.
+		Unopened int    `json:"unopened,omitempty"`
+		Note     string `json:"note"`
+	}{tasks, l.More, l.Unopened, Note})
 }
 
 // Render is the task as a write that left it so is answered.
@@ -239,6 +280,7 @@ func Render(t Task) (string, error) {
 const (
 	shownMoves     = 20
 	shownQuestions = 20
+	shownComments  = 20
 )
 
 // recent answers the latest most of all, and how many it left out.
@@ -259,23 +301,23 @@ func shown(all []Question) ([]Question, int) {
 	return kept, left
 }
 
-func renderPage(p Page) (string, error) {
-	t := titled(p.Task)
-	moves, earlier := recent(p.Moves, shownMoves)
-	if p.More {
+func renderDetail(d Detail) (string, error) {
+	t := titled(d.Task)
+	moves, earlier := recent(d.Moves, shownMoves)
+	if d.More {
 		// The moves read are not all there are, so their count is no count.
 		earlier = 0
 	}
-	questions, older := shown(p.Questions)
-	if p.Body != "" {
-		// By names who last wrote the page: others may have written before.
-		t.Material = append(t.Material, wrote("body", "", p.Editor, p.Body))
+	questions, older := shown(d.Questions)
+	if d.Text != "" {
+		// Any writer of the task may have written it.
+		t.Material = append(t.Material, material{What: "text", Standing: anyWriter(d.Task), Text: Quote(d.Text)})
 	}
-	history, asked, people := []moveFact{}, []questionFact{}, []*Person{&p.Editor}
+	history, asked, people := []moveFact{}, []questionFact{}, []*Person{}
 	for _, m := range moves {
 		history = append(history, moveOf(m))
 		people = append(people, &m.By, m.To)
-		if m.Note != "" && m.ID != p.Task.Last.ID {
+		if m.Note != "" && m.ID != d.Task.Last.ID {
 			t.Material = append(t.Material, wrote("note", m.ID, m.By, m.Note))
 		}
 	}
@@ -287,6 +329,29 @@ func renderPage(p Page) (string, error) {
 		}
 		t.Material = append(t.Material, questionMaterial(q)...)
 	}
+	latest, olderComments := recent(d.Comments, shownComments)
+	if d.MoreComments {
+		olderComments = 0
+	}
+	comments := []commentFact{}
+	for _, c := range latest {
+		comments = append(comments, commentFact{ID: c.ID, By: fact(c.By), At: c.At, Edited: c.Edited})
+		people = append(people, &c.By)
+		t.Material = append(t.Material, wrote("comment", c.ID, c.By, c.Body))
+	}
+	links := []linkFact{}
+	for _, l := range d.Links {
+		id := l.ID
+		// One that is no address of garam's was written by somebody.
+		if !linkShape.MatchString(id) {
+			t.Material = append(t.Material, material{What: "link", Standing: anyWriter(d.Task), Text: Quote(id)})
+			id = ""
+		}
+		links = append(links, linkFact{ID: id, State: l.State, Kind: l.Kind})
+		if l.Title != "" {
+			t.Material = append(t.Material, material{What: "link", Of: id, Standing: anyWriter(d.Task), Text: Quote(l.Title)})
+		}
+	}
 	for _, n := range names(people...) {
 		if !slices.ContainsFunc(t.Material, func(m material) bool { return m.What == "name" && m.Of == n.Of }) {
 			t.Material = append(t.Material, n)
@@ -294,14 +359,22 @@ func renderPage(p Page) (string, error) {
 	}
 	return Encode(struct {
 		Task             taskFact       `json:"task"`
+		Links            []linkFact     `json:"links"`
 		Questions        []questionFact `json:"questions"`
 		EarlierQuestions int            `json:"earlierQuestions,omitempty"`
-		History          []moveFact     `json:"history"`
-		EarlierHistory   int            `json:"earlierHistory,omitempty"`
+		Comments         []commentFact  `json:"comments"`
+		EarlierComments  int            `json:"earlierComments,omitempty"`
+		// MoreComments says there are earlier comments, where how many
+		// is not known.
+		MoreComments   bool       `json:"moreComments,omitempty"`
+		History        []moveFact `json:"history"`
+		EarlierHistory int        `json:"earlierHistory,omitempty"`
 		// MoreHistory says there is earlier history, where how much is not known.
-		MoreHistory bool   `json:"moreHistory,omitempty"`
-		Note        string `json:"note"`
-	}{t, asked, older, history, earlier, p.More, Note})
+		MoreHistory bool `json:"moreHistory,omitempty"`
+		// Unreadable says the text could not be read.
+		Unreadable bool   `json:"textUnreadable,omitempty"`
+		Note       string `json:"note"`
+	}{t, links, asked, older, comments, olderComments, d.MoreComments, history, earlier, d.More, d.Unreadable, Note})
 }
 
 // questionLine is where a body draws a question: a line of its own.

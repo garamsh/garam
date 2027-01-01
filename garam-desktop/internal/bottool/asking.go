@@ -2,12 +2,10 @@ package bottool
 
 import (
 	"context"
-	"errors"
 	"slices"
 
 	"github.com/garamsh/garam/bot/api/tasktool"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
-	"github.com/garamsh/garam/lib/cowork"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -68,7 +66,7 @@ func (s *service) askersOf(ctx context.Context, c Call, ref string) ([]string, e
 // its values that names a new assignee. Where the moves read hold no
 // hand-over of the owner's and there were earlier ones, it cannot be
 // told.
-func asks(c Call, askers []string, p tasktool.Page) bool {
+func asks(c Call, askers []string, p tasktool.Detail) bool {
 	if !mayAsk(c, askers, p.Task.RequestedBy.ID) {
 		return false
 	}
@@ -90,16 +88,6 @@ func asks(c Call, askers []string, p tasktool.Page) bool {
 // no move, which no tool of a task makes.
 const moveChange = "change"
 
-// personalTask is the task of this PC that id names, and false where it
-// names none.
-func (s *service) personalTask(ctx context.Context, c Call, id string) (tasktool.Page, bool, error) {
-	page, err := s.coworks.PersonalTasks.As(c.Bot, "").Read(ctx, id)
-	if errors.Is(err, cowork.ErrTask) || errorx.IsKind(err, errorx.KindNotFound) {
-		return tasktool.Page{}, false, nil
-	}
-	return page, err == nil, err
-}
-
 // anothersTask says whether id is a task of this PC that c's bot, which
 // runs with no sandbox, is not given. Of an isolated bot nothing is read.
 func (s *service) anothersTask(ctx context.Context, c Call, id string) (bool, error) {
@@ -114,7 +102,7 @@ func (s *service) anothersTask(ctx context.Context, c Call, id string) (bool, er
 			return anothers, nil
 		}
 	}
-	page, is, err := s.personalTask(ctx, c, id)
+	page, is, err := s.coworks.PersonalTasks.Any(ctx, id)
 	if err != nil {
 		return false, err
 	}
@@ -173,7 +161,7 @@ func askedLast(c Call, askers []string, t tasktool.Task) tasktool.Task {
 
 // askedPage is p, a task that c's bot may be given, without what others
 // wrote into it by its moves and questions.
-func askedPage(c Call, askers []string, p tasktool.Page) tasktool.Page {
+func askedPage(c Call, askers []string, p tasktool.Detail) tasktool.Detail {
 	for i, m := range p.Moves {
 		if m.Note != "" && !mayAsk(c, askers, m.By.ID) {
 			p.Moves[i].Note = waiting
@@ -189,14 +177,30 @@ func askedPage(c Call, askers []string, p tasktool.Page) tasktool.Page {
 			p.Questions[i].Answer = &answer
 		}
 	}
+	for i, one := range p.Comments {
+		if !mayAsk(c, askers, one.By.ID) {
+			p.Comments[i].Body = waiting
+		}
+	}
+	p.Links = untitled(p.Links)
 	p.Task = askedLast(c, askers, p.Task)
 	return p
+}
+
+// untitled is links without their titles, which whoever writes what they
+// lead to words.
+func untitled(links []tasktool.Link) []tasktool.Link {
+	out := slices.Clone(links)
+	for i := range out {
+		out[i].Title = ""
+	}
+	return out
 }
 
 // askedQuestions is questions of a page as c's bot, which runs with no
 // sandbox, is given them.
 func askedQuestions(c Call, askers []string, questions []tasktool.Question) []tasktool.Question {
-	return askedPage(c, askers, tasktool.Page{Questions: questions}).Questions
+	return askedPage(c, askers, tasktool.Detail{Questions: questions}).Questions
 }
 
 // mayWrite is errWaiting where c's bot is not given the task of id, which

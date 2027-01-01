@@ -334,3 +334,15 @@ test("counts held tasks and comments beside the menu, again once one is decided"
   act(() => void dispatchEvent(new Event("garam:task-changed")));
   await waitFor(() => expect(result.current).toBe(2));
 });
+
+test("says a comment on a task is one, and reads no page for it", async () => {
+  await show({
+    heldComments: async () => [
+      held({ onTask: true, quote: "", title: "Renew" }),
+    ],
+  });
+
+  expect(screen.getByText("On a task")).toBeTruthy();
+  expect(screen.queryByText("On the whole page")).toBeNull();
+  expect(button("Approve").disabled).toBe(false);
+});

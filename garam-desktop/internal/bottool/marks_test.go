@@ -414,8 +414,8 @@ func (answeringTasks) List(context.Context, bool) (tasktool.List, error) {
 	return tasktool.List{Tasks: []tasktool.Task{{ID: "t9", Title: "Ship"}}}, nil
 }
 
-func (answeringTasks) Read(context.Context, string) (tasktool.Page, error) {
-	return tasktool.Page{Task: tasktool.Task{ID: "t9", Title: "Ship"}}, nil
+func (answeringTasks) Read(context.Context, string) (tasktool.Detail, error) {
+	return tasktool.Detail{Task: tasktool.Task{ID: "t9", Title: "Ship"}}, nil
 }
 
 func (answeringTasks) Answer(context.Context, string, string, tasktool.AnswerDraft) (tasktool.Task, error) {
@@ -623,9 +623,10 @@ var markings = map[string]marking{
 	tasktool.GiveTask: marksWritten, tasktool.TakeTask: marksWritten,
 	tasktool.UpdateTask: marksWritten, tasktool.AskAboutTask: marksWritten,
 	tasktool.AnswerTask: marksWritten, tasktool.ReturnTask: marksWritten,
-	tasktool.FinishTask:  marksWritten,
-	hubtool.NameWork:     marksNone,
-	bottool.ListProducts: marksAlways, bottool.ReadProduct: marksAlways,
+	tasktool.FinishTask:    marksWritten,
+	tasktool.CommentOnTask: marksWritten,
+	hubtool.NameWork:       marksNone,
+	bottool.ListProducts:   marksAlways, bottool.ReadProduct: marksAlways,
 	bottool.ListItems: marksAlways, bottool.ReadItem: marksAlways,
 	bottool.CreateItem: marksAlways, bottool.ChangeItem: marksAlways,
 	bottool.HandOnItem: marksAlways, bottool.FinishItem: marksAlways,

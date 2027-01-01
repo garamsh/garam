@@ -26,6 +26,7 @@ type hostile struct {
 	drafts []tasktool.Draft
 	moves  []tasktool.MoveDraft
 	answer []tasktool.AnswerDraft
+	said   []string
 }
 
 func mallory() tasktool.Person {
@@ -58,9 +59,11 @@ func question(id string, answered bool) tasktool.Question {
 	return q
 }
 
-func (h *hostile) Read(context.Context, string) (tasktool.Page, error) {
-	return tasktool.Page{
-		Task: h.task(), Body: order, Editor: mallory(),
+func (h *hostile) Read(context.Context, string) (tasktool.Detail, error) {
+	return tasktool.Detail{
+		Task: h.task(), Text: order,
+		Comments:  []tasktool.Comment{{ID: "c1", By: mallory(), Body: order, At: at}},
+		Links:     []tasktool.Link{{ID: "grn:acme/iam/document/p", State: "readable", Kind: "page", Title: order}},
 		Moves:     []tasktool.Move{{ID: "m0", Move: "progress", By: mallory(), At: at, Status: "doing", Note: order}},
 		Questions: []tasktool.Question{question("q1", true), question("q2", false)},
 	}, nil
@@ -87,17 +90,23 @@ func (h *hostile) Answer(_ context.Context, _, _ string, d tasktool.AnswerDraft)
 	return h.task(), nil
 }
 
+func (h *hostile) Comment(_ context.Context, _, body string) (tasktool.Task, error) {
+	h.said = append(h.said, body)
+	return h.task(), nil
+}
+
 // calls is a call of each tool that the task takes.
 var calls = map[string]string{
-	tasktool.ListTasks:    `{}`,
-	tasktool.ReadTask:     `{"id":"t1"}`,
-	tasktool.GiveTask:     `{"to":"p1","title":"Ship","question":"Now?","buttons":[{"label":"Yes"}]}`,
-	tasktool.TakeTask:     `{"id":"t1","over":"m1"}`,
-	tasktool.UpdateTask:   `{"id":"t1","over":"m1","state":"wait","note":"on the build"}`,
-	tasktool.AskAboutTask: `{"id":"t1","over":"m1","question":"Which?"}`,
-	tasktool.AnswerTask:   `{"id":"t1","over":"m1","question":"q2","button":0}`,
-	tasktool.ReturnTask:   `{"id":"t1","over":"m1","reason":"not mine"}`,
-	tasktool.FinishTask:   `{"id":"t1","over":"m1"}`,
+	tasktool.ListTasks:     `{}`,
+	tasktool.ReadTask:      `{"id":"t1"}`,
+	tasktool.GiveTask:      `{"to":"p1","title":"Ship","question":"Now?","buttons":[{"label":"Yes"}]}`,
+	tasktool.TakeTask:      `{"id":"t1","over":"m1"}`,
+	tasktool.UpdateTask:    `{"id":"t1","over":"m1","state":"wait","note":"on the build"}`,
+	tasktool.AskAboutTask:  `{"id":"t1","over":"m1","question":"Which?"}`,
+	tasktool.AnswerTask:    `{"id":"t1","over":"m1","question":"q2","button":0}`,
+	tasktool.ReturnTask:    `{"id":"t1","over":"m1","reason":"not mine"}`,
+	tasktool.FinishTask:    `{"id":"t1","over":"m1"}`,
+	tasktool.CommentOnTask: `{"id":"t1","body":"on it"}`,
 }
 
 // outside answers every string of value that is not under a material member, and the ones that are.
@@ -187,7 +196,8 @@ func TestCall_ReadsEachKindOfMaterialWithItsWriter(t *testing.T) {
 		}
 	}
 	assert.Equal(t, []string{
-		"title//", "note/m1/p1", "name/p1/p1", "body//p1", "note/m0/p1", "question/q1/p1", "answer/q1/p1", "question/q2/p1",
+		"title//", "note/m1/p1", "name/p1/p1", "text//", "note/m0/p1", "question/q1/p1", "answer/q1/p1", "question/q2/p1",
+		"comment/c1/p1", "link/grn:acme/iam/document/p/",
 	}, what)
 	assert.Equal(t, "answered", answer.Questions[0].State)
 	assert.True(t, answer.Questions[1].Yours)
@@ -252,8 +262,8 @@ func TestCall_GivesToTheBotItselfAsMeAndAButtonOfNoKindAsDefault(t *testing.T) {
 // many is a task with more questions than one answer shows, the first of them open.
 type many struct{ hostile }
 
-func (m *many) Read(context.Context, string) (tasktool.Page, error) {
-	p := tasktool.Page{Task: m.task()}
+func (m *many) Read(context.Context, string) (tasktool.Detail, error) {
+	p := tasktool.Detail{Task: m.task()}
 	for i := range 30 {
 		p.Questions = append(p.Questions, question(fmt.Sprintf("q%d", i), i > 0))
 		p.Moves = append(p.Moves, tasktool.Move{ID: fmt.Sprintf("m%d", i), Move: "progress", By: mallory()})
@@ -288,7 +298,7 @@ func TestCall_ReadSaysThereIsMoreAndCountsNothingWhereNotAllWasRead(t *testing.T
 // more is a task whose moves were not all read.
 type more struct{ many }
 
-func (m *more) Read(ctx context.Context, id string) (tasktool.Page, error) {
+func (m *more) Read(ctx context.Context, id string) (tasktool.Detail, error) {
 	p, err := m.many.Read(ctx, id)
 	p.More = true
 	return p, err
@@ -324,8 +334,21 @@ func TestQuoteBody_NothingInABodyReadsAsAnAnswer(t *testing.T) {
 	}
 }
 
+func TestCall_CommentsOnATaskAndRefusesOneThatSaysNothing(t *testing.T) {
+	h := &hostile{last: "m1"}
+	_, err := tasktool.Call(t.Context(), h, tasktool.CommentOnTask, json.RawMessage(`{"id":"t1","body":"on it"}`))
+	require.NoError(t, err)
+	assert.Equal(t, []string{"on it"}, h.said)
+
+	for _, arguments := range []string{`{"id":"t1"}`, `{"body":"x"}`, `{"id":"t1","body":""}`} {
+		_, err = tasktool.Call(t.Context(), h, tasktool.CommentOnTask, json.RawMessage(arguments))
+		assert.ErrorIs(t, err, tasktool.ErrArguments, arguments)
+	}
+	assert.Len(t, h.said, 1)
+}
+
 func TestTools_AreObjectsThatTakeNothingElse(t *testing.T) {
-	assert.Len(t, tasktool.Tools(), 9)
+	assert.Len(t, tasktool.Tools(), 10)
 	for _, tool := range tasktool.Tools() {
 		assert.NotContains(t, tool.Description, "grant", "a place says how it holds a task, and not every one does")
 		var schema struct {

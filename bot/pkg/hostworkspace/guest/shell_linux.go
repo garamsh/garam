@@ -106,7 +106,7 @@ func beside(name string, args []string, stderr io.Writer, plain func([]string, i
 	}
 	// Told however the command ended: a runner ends what is left of one
 	// whose caller went without saying so.
-	said := ended(fd)
+	said := ended(socket)
 	if !status.Signaled() {
 		return status.ExitStatus()
 	}
@@ -201,14 +201,17 @@ func execLine(args []string, stderr io.Writer) int {
 	return 126
 }
 
-// ended tells the runner that the command of the connection fd is over and
-// answers what it says ended it, empty where no limit did.
-func ended(fd int) string {
-	if _, err := unix.Write(fd, []byte{'\n'}); err != nil {
+// ended tells the runner that the command of socket's connection is over
+// and answers what it says ended it, empty where no limit did.
+func ended(socket *os.File) string {
+	// Through the file, which reads again where a signal ends the read:
+	// one with a timeout is never restarted by the system, and the runtime
+	// signals its own threads.
+	if _, err := socket.Write([]byte{'\n'}); err != nil {
 		return ""
 	}
 	said := make([]byte, 256)
-	n, err := unix.Read(fd, said)
+	n, err := socket.Read(said)
 	if err != nil || n <= 0 {
 		return ""
 	}

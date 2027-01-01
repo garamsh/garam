@@ -15,4 +15,14 @@ type Repository interface {
 	Connected(ctx context.Context, id, connected string) error
 	// Remove forgets the connector id. One not kept is no error.
 	Remove(ctx context.Context, id string) error
+	// KeptFromWorkers answers the bots whose switch "Give to workers
+	// too" is off for the connector id.
+	KeptFromWorkers(ctx context.Context, id string) ([]string, error)
+	// SetForWorkers keeps that switch of bot for the connector id.
+	SetForWorkers(ctx context.Context, id, bot string, on bool) error
+	// ConnectionsKeptFromWorkers answers the connections of its
+	// organization whose switch is off for bot, in name order.
+	ConnectionsKeptFromWorkers(ctx context.Context, bot string) ([]string, error)
+	// SetConnectionForWorkers keeps that switch of bot for a connection.
+	SetConnectionForWorkers(ctx context.Context, connection, bot string, on bool) error
 }

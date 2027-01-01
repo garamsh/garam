@@ -76,15 +76,27 @@ sleep 2
   fail "nothing listens at the body's address"
 computer=$(kubectl -n sandboxes get pods -o name)
 [ "$(wc -w <<<"$computer")" -eq 1 ] || fail "not one computer runs: $computer"
-from_computer() { kubectl -n sandboxes exec "$computer" -- curl --silent --max-time 10 "$@"; }
+# asks [HOST PORT] has the computer, whose image has node and no curl, ask for the body's address, through
+# the proxy at HOST and PORT where given. It prints the status answered, or why there is none.
+asks() {
+  kubectl -n sandboxes exec "$computer" -- node -e '
+    const http = require("http");
+    const [url, host, port] = process.argv.slice(1);
+    const say = (what) => { console.log(what); process.exit(0); };
+    const asked = host ? { host, port, path: url } : url;
+    const request = http.request(asked, (answer) => say(answer.statusCode));
+    request.setTimeout(10000, () => say("timeout"));
+    request.on("error", (error) => say(error.code));
+    request.end();
+  ' "http://$body_ip:8999/" "$@"
+}
 # The proxy answers the computer, which shows that the refusals are not a computer with no network.
-proxy=http://10.77.255.1:3128
-status=$(from_computer --proxy "$proxy" --output /dev/null --write-out '%{http_code}' "http://$body_ip:8999/") || true
+status=$(asks 10.77.255.1 3128)
 echo "body.sh: the computer asks the gateway for the body's address: $status"
-[[ $status =~ ^[45] ]] || fail "the gateway does not refuse the computer the body's address"
-if from_computer --noproxy '*' "http://$body_ip:8999/" >/dev/null; then
-  fail "the computer reaches the body's address with no proxy"
-fi
+[[ $status =~ ^[45][0-9][0-9]$ ]] || fail "the gateway does not refuse the computer the body's address"
+status=$(asks)
+echo "body.sh: the computer asks the body's address with no proxy: $status"
+[[ -n $status && ! $status =~ ^[0-9]+$ ]] || fail "the computer reaches the body's address with no proxy"
 kill "$listener"
 listener=
 

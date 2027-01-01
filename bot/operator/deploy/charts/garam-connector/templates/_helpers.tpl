@@ -500,3 +500,109 @@ garam-connector.workloadProofFile is --workload-proof-file.
 {{- include "garam-connector.workloadIdentityDir" . }}/token
 {{- end -}}
 {{- end -}}
+
+{{/*
+bodiesOn answers "true" where bots whose harness is adam run on Adam's body (bot ADR 0153): the images of
+the body are given. It refuses a configuration that lacks what a body needs, and a namespace for the bodies
+that holds anything else.
+*/}}
+{{- define "garam-connector.bodiesOn" -}}
+{{- $w := .Values.workspaces -}}
+{{- $sandbox := $w.agentSandbox -}}
+{{- $bodies := $sandbox.bodies -}}
+{{- if or .Values.images.adam .Values.images.bodyAdapter -}}
+{{- if not (and .Values.images.adam .Values.images.bodyAdapter) -}}
+{{- fail "images.adam and images.bodyAdapter are set together" -}}
+{{- end -}}
+{{- if not .Values.connector.enabled -}}
+{{- fail "images.adam and images.bodyAdapter are set with the connector off" -}}
+{{- end -}}
+{{- if not (include "garam-connector.garamOn" .) -}}
+{{- fail "bots on Adam need garam: set connector.garamURL and connector.garamRoot.configMap" -}}
+{{- end -}}
+{{- if not (include "garam-connector.toolProxyOn" .) -}}
+{{- fail "bots on Adam need the chart's tool proxy: set toolProxy.enabled" -}}
+{{- end -}}
+{{- if not (and $w.namespace $sandbox.namespace $sandbox.nodeAPI.caConfigMap.name) -}}
+{{- fail "bots on Adam need the agent-sandbox place with its node API: set workspaces.agentSandbox.namespace and workspaces.agentSandbox.nodeAPI.caConfigMap.name" -}}
+{{- end -}}
+{{- if not .Values.connector.tokenBroker.senders -}}
+{{- fail "bots on Adam get their tokens at the egress gateway: set connector.tokenBroker.senders" -}}
+{{- end -}}
+{{- if not $bodies.namespace -}}
+{{- fail "workspaces.agentSandbox.bodies.namespace is required where bots on Adam are on" -}}
+{{- end -}}
+{{- $taken := concat (include "garam-connector.watched" . | fromJsonArray) (list .Release.Namespace $w.namespace $sandbox.namespace .Values.toolProxy.namespace .Values.toolProxy.credentialsNamespace) -}}
+{{- if has $bodies.namespace $taken -}}
+{{- fail (printf "workspaces.agentSandbox.bodies.namespace %s is the release namespace, a watched one, the workspaces', the agent-sandbox place's, the tool proxy's or its credentials'" $bodies.namespace) -}}
+{{- end -}}
+{{- if not $bodies.routes -}}
+{{- fail "workspaces.agentSandbox.bodies.routes names no model route" -}}
+{{- end -}}
+{{- $providers := dict -}}
+{{- $secrets := dict -}}
+{{- range $bodies.routes -}}
+{{- if not (and .modelProvider .secret .host) -}}
+{{- fail "each of workspaces.agentSandbox.bodies.routes needs modelProvider, secret and host" -}}
+{{- end -}}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" .secret) -}}
+{{- fail (printf "the model route of %s: secret %q is not a DNS label" .modelProvider .secret) -}}
+{{- end -}}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)*:[1-9][0-9]{0,4}$" .host) -}}
+{{- fail (printf "the model route of %s: host %q is not <host>:<port>" .modelProvider .host) -}}
+{{- end -}}
+{{- if gt (atoi (regexFind "[0-9]+$" .host)) 65535 -}}
+{{- fail (printf "the model route of %s: the port of host %q is not from 1 to 65535" .modelProvider .host) -}}
+{{- end -}}
+{{- if hasKey $providers .modelProvider -}}
+{{- fail (printf "two model routes are of the ModelProvider %s" .modelProvider) -}}
+{{- end -}}
+{{- if hasKey $secrets .secret -}}
+{{- fail (printf "two model routes name the Secret %s" .secret) -}}
+{{- end -}}
+{{- $_ := set $providers .modelProvider true -}}
+{{- $_ := set $secrets .secret true -}}
+{{- end -}}
+true
+{{- else if or $bodies.namespace $bodies.routes -}}
+{{- fail "workspaces.agentSandbox.bodies is set without images.adam and images.bodyAdapter" -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+routePolicy is the name of the EgressPolicy of the model route of the ModelProvider named by the argument. A
+changed key keeps it, so that a body made before keeps its door.
+*/}}
+{{- define "garam-connector.routePolicy" -}}
+model-{{ sha256sum . | trunc 12 }}
+{{- end -}}
+
+{{/*
+bodiesPolicy is the text of the bodies' admission policy with every name filled in but its hash, byte for
+byte as bodyworkspace.RenderPolicy fills it before it takes the hash. files/admission-policy.yaml is a link
+to the one text, pkg/bodyworkspace's.
+*/}}
+{{- define "garam-connector.bodiesPolicy" -}}
+{{- $sandbox := .Values.workspaces.agentSandbox -}}
+{{- $routes := dict -}}
+{{- range $sandbox.bodies.routes -}}
+{{- $_ := set $routes .secret (include "garam-connector.routePolicy" .modelProvider) -}}
+{{- end -}}
+{{- $text := required "the chart lacks files/admission-policy.yaml" (.Files.Get "files/admission-policy.yaml") | replace "$(ROUTES)" (toJson $routes) -}}
+{{- $values := dict
+  "$(NAME)" (printf "%s.%s-bodies" .Release.Namespace .Release.Name)
+  "$(CONNECTOR)" (printf "system:serviceaccount:%s:%s-connector" .Release.Namespace .Release.Name)
+  "$(BODIES)" $sandbox.bodies.namespace
+  "$(SANDBOXES)" $sandbox.namespace
+  "$(PREFIX)" (printf "w%s-" (printf "%s/%s" .Release.Namespace .Release.Name | sha256sum | trunc 12))
+  "$(AUDIENCE)" (required "workspaces.agentSandbox.nodeAPI.audience is required where the node API is on" $sandbox.nodeAPI.audience)
+  "$(ADAM_IMAGE)" (include "garam-connector.image" (dict "name" "adam" "ref" .Values.images.adam))
+  "$(ADAPTER_IMAGE)" (include "garam-connector.image" (dict "name" "bodyAdapter" "ref" .Values.images.bodyAdapter)) -}}
+{{- range $token, $value := $values -}}
+{{- if not (regexMatch "^[A-Za-z0-9][-A-Za-z0-9._:/@]*$" $value) -}}
+{{- fail (printf "the bodies' admission policy's %s is %q" $token $value) -}}
+{{- end -}}
+{{- $text = replace $token $value $text -}}
+{{- end -}}
+{{- $text -}}
+{{- end -}}

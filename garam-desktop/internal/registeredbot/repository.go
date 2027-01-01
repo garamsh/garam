@@ -39,4 +39,9 @@ type Repository interface {
 	MovedMemory(ctx context.Context, registration string) (map[string]int, error)
 	// KeepMoved keeps that m was written.
 	KeepMoved(ctx context.Context, registration string, m MovedPage) error
+	// Drop removes the registration id with all that is kept under it.
+	Drop(ctx context.Context, id string) error
+	// DropChoices removes what was chosen for every seat, so that no bot
+	// is made of it.
+	DropChoices(ctx context.Context) error
 }

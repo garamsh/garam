@@ -32,11 +32,11 @@ var (
 )
 
 const (
-	// offLimit is how long a Linux that was told to turn off has for it. Its
+	// OffLimit is how long a Linux that was told to turn off has for it. Its
 	// daemon has 210 seconds, for the bots' tool calls in hand and a login's
 	// renewal under way (garam-bot-daemon.service), and the manager of the
 	// daemon a little longer (packaging/linux-system).
-	offLimit = 4 * time.Minute
+	OffLimit = 4 * time.Minute
 	// pressAgain is how long the next press of the power button waits. A
 	// Linux that has just started hears none yet.
 	pressAgain = 5 * time.Second
@@ -165,16 +165,28 @@ func (h *Holder) Run(ctx context.Context, m Machine) error {
 	return errors.Join(silent, off())
 }
 
+// Answers says whether the daemon of the Linux behind folder answers.
+func Answers(ctx context.Context, folder bridge.Folder) bool {
+	client := daemonOf(folder)
+	defer client.CloseIdleConnections()
+	return asked(ctx, client)
+}
+
+// daemonOf calls the daemon of the Linux behind folder.
+func daemonOf(folder bridge.Folder) *http.Client {
+	return &http.Client{Timeout: askLimit, Transport: &http.Transport{
+		DisableKeepAlives: true,
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", folder.Daemon())
+		},
+	}}
+}
+
 // awaits is closed once the daemon answered over the bridge, and never
 // where ctx ends first.
 func (h *Holder) awaits(ctx context.Context) <-chan struct{} {
 	answered := make(chan struct{})
-	client := &http.Client{Timeout: askLimit, Transport: &http.Transport{
-		DisableKeepAlives: true,
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "unix", h.Folder.Daemon())
-		},
-	}}
+	client := daemonOf(h.Folder)
 	go func() {
 		for {
 			if asked(ctx, client) {
@@ -247,7 +259,7 @@ func stopped(m Machine) error {
 
 // end turns m off, and stops it where it takes too long.
 func (h *Holder) end(m Machine) error {
-	limit, again := cmp.Or(h.offLimit, offLimit), cmp.Or(h.pressAgain, pressAgain)
+	limit, again := cmp.Or(h.offLimit, OffLimit), cmp.Or(h.pressAgain, pressAgain)
 	late := time.After(limit)
 	var last error
 	for {

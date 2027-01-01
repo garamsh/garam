@@ -354,6 +354,29 @@ func (s *PersonalBotService) deleted(ctx context.Context, name string) {
 // two bots would share: the name comes off the list, the record stays.
 // A bot of the name made since is declared once the old record is gone.
 func (s *PersonalBotService) settle(ctx context.Context) {
+	s.settleBeside(ctx, s.personal.names)
+}
+
+// forsaken is deleted for a bot that goes with its disk, on a PC whose
+// daemon is not reached: no bot is left there for a record to be shared
+// with, so garam's are deleted without asking for them.
+func (s *PersonalBotService) forsaken(ctx context.Context, name string) {
+	for _, told := range s.gone {
+		told(name)
+	}
+	ctx, stop := s.whileOpen(ctx)
+	defer stop()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// The names are the hub's, and one may be that of a bot of another PC:
+	// a record that names no PC is not taken for this one's.
+	s.removed.addHere(name)
+	s.settleBeside(ctx, func(context.Context) ([]string, error) { return nil, nil })
+}
+
+// settleBeside is settle with the local bots that local answers.
+func (s *PersonalBotService) settleBeside(ctx context.Context,
+	local func(context.Context) ([]string, error)) {
 	pending := s.removed.names()
 	if len(pending) == 0 {
 		return
@@ -363,14 +386,17 @@ func (s *PersonalBotService) settle(ctx context.Context) {
 		s.warn(ctx, "the personal bots garam holds were not read", "", err)
 		return
 	}
-	names, err := s.personal.names(ctx)
+	names, err := local(ctx)
 	if err != nil {
 		s.warn(ctx, "the personal bots were not read", "", err)
 		return
 	}
 	for _, name := range pending {
 		done := true
-		of := slices.DeleteFunc(slices.Clone(records), func(b account.PersonalBot) bool { return b.Name != name })
+		here := s.removed.onlyHere(name)
+		of := slices.DeleteFunc(slices.Clone(records), func(b account.PersonalBot) bool {
+			return b.Name != name || here && b.PC == ""
+		})
 		if len(of) > 1 && s.personal.account.ReadsNoPC() {
 			s.personal.log.WarnContext(ctx, "a deleted bot's records are kept: garam holds several of the name and does not say which PC each is of", "bot", name)
 			continue
@@ -420,6 +446,9 @@ type PersonalRemovals struct {
 	mu   sync.Mutex
 	path string
 	set  map[string]struct{}
+	// here are the names of set whose records are deleted only where they
+	// name this PC. They are kept in a file of their own.
+	here map[string]struct{}
 	last map[string]takenShown
 }
 
@@ -464,21 +493,28 @@ func (r *PersonalRemovals) tookLast(name, grn string, shown account.Shown) bool 
 // OpenPersonalRemovals reads the names kept in the file at path; an
 // empty path keeps them in memory only.
 func OpenPersonalRemovals(path string) *PersonalRemovals {
-	r := &PersonalRemovals{path: path, set: map[string]struct{}{}, last: map[string]takenShown{}}
-	if path == "" {
-		return r
+	r := &PersonalRemovals{path: path, set: map[string]struct{}{}, here: map[string]struct{}{}, last: map[string]takenShown{}}
+	if path != "" {
+		readNames(path, r.set)
+		readNames(path+hereSuffix, r.here)
 	}
-	data, err := os.ReadFile(path)
+	return r
+}
+
+// hereSuffix is of the file of the names that are deleted here alone.
+const hereSuffix = ".here"
+
+func readNames(path string, into map[string]struct{}) {
+	data, err := os.ReadFile(path) //nolint:gosec // the app's own
 	if err != nil {
-		return r
+		return
 	}
 	var names []string
 	if json.Unmarshal(data, &names) == nil {
 		for _, n := range names {
-			r.set[n] = struct{}{}
+			into[n] = struct{}{}
 		}
 	}
-	return r
 }
 
 func (r *PersonalRemovals) names() []string {
@@ -504,13 +540,34 @@ func (r *PersonalRemovals) add(name string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.set[name] = struct{}{}
+	delete(r.here, name)
 	r.save()
+}
+
+// addHere is add of a name whose records are deleted only where they name
+// this PC.
+func (r *PersonalRemovals) addHere(name string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.set[name]; !ok {
+		r.here[name] = struct{}{}
+	}
+	r.set[name] = struct{}{}
+	r.save()
+}
+
+func (r *PersonalRemovals) onlyHere(name string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, ok := r.here[name]
+	return ok
 }
 
 func (r *PersonalRemovals) drop(name string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.set, name)
+	delete(r.here, name)
 	r.save()
 }
 
@@ -518,12 +575,21 @@ func (r *PersonalRemovals) save() {
 	if r.path == "" {
 		return
 	}
-	data, err := json.Marshal(slices.Sorted(maps.Keys(r.set)))
-	if err != nil {
-		return
+	// The names that are held to this PC go first: one that is pending
+	// without its mark would be deleted for every PC's.
+	writeNames(r.path+hereSuffix, r.here)
+	writeNames(r.path, r.set)
+}
+
+func writeNames(path string, names map[string]struct{}) {
+	data, err := json.Marshal(slices.Sorted(maps.Keys(names)))
+	if err == nil {
+		err = os.WriteFile(path+".tmp", data, 0o600)
 	}
-	tmp := r.path + ".tmp"
-	if os.WriteFile(tmp, data, 0o600) == nil {
-		_ = os.Rename(tmp, r.path)
+	if err == nil {
+		err = os.Rename(path+".tmp", path)
+	}
+	if err != nil {
+		slog.Warn("the deleted bots whose records garam holds are kept in memory alone", "error", err)
 	}
 }

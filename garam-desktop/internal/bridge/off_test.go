@@ -188,3 +188,19 @@ func TestOff_IsKnownOfAHolderThatWasKilled(t *testing.T) {
 	_ = holder.Wait()
 	assert.True(t, f.Off())
 }
+
+// A number that is left would name another program once the system gave
+// it out again, and the next holder to begin would be read as it.
+func TestAlone_LeavesNoProcessNumberBehind(t *testing.T) {
+	f := bridge.Folder(t.TempDir())
+	require.NoError(t, os.Chmod(string(f), 0o700)) //nolint:gosec // a folder
+	release, err := f.Alone(t.Context())
+	require.NoError(t, err)
+	pid, there := f.Holder()
+	assert.True(t, there)
+	assert.Equal(t, os.Getpid(), pid)
+	require.NoError(t, release())
+	found, err := os.ReadFile(filepath.Join(string(f), "holder.lock"))
+	require.NoError(t, err)
+	assert.Empty(t, found)
+}

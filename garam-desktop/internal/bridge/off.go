@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -46,7 +47,37 @@ func (f Folder) Alone(ctx context.Context) (release func() error, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("lock that garam's Linux has a holder: %w", err)
 	}
-	return file.Close, nil
+	// Whoever ends the holder reads which process it is.
+	if err := names(file, strconv.Itoa(os.Getpid())); err != nil {
+		return nil, fmt.Errorf("lock that garam's Linux has a holder: %w", errors.Join(err, file.Close()))
+	}
+	// A holder that has just begun is not read as the one before.
+	return func() error { return errors.Join(names(file, ""), file.Close()) }, nil
+}
+
+// Holder says which process holds f, and false where none does. pid is 0
+// of a holder that has not said it yet.
+func (f Folder) Holder() (pid int, there bool) {
+	if Ours(string(f), 0o077) != nil {
+		return 0, false
+	}
+	lock, err := f.open(holderName, os.O_RDONLY)
+	if err != nil {
+		return 0, false
+	}
+	defer func() { _ = lock.Close() }()
+	if free, err := tryLock(lock, together); err != nil || free {
+		return 0, false
+	}
+	said, err := io.ReadAll(io.LimitReader(lock, 20))
+	if err != nil {
+		return 0, true
+	}
+	pid, err = strconv.Atoi(string(said))
+	if err != nil || pid < 2 {
+		return 0, true
+	}
+	return pid, true
 }
 
 // Runs says in f, until release is called or this process ends, that the

@@ -1,4 +1,4 @@
-import { CalendarIcon, FileTextIcon, PaperclipIcon } from "lucide-react";
+import { FileTextIcon, PaperclipIcon } from "lucide-react";
 import { useEffect } from "react";
 
 import {
@@ -12,7 +12,6 @@ import {
   ComposeWindow,
 } from "../components/compose-window";
 import { OrgBadge } from "../components/inbox";
-import { DateField } from "../ui/date-field";
 import {
   Select,
   SelectContent,
@@ -30,6 +29,7 @@ import {
   useDraft,
   type Written,
 } from "./draft";
+import { DueField } from "./due-field";
 import { useEnv } from "./env";
 import type { Unshared } from "./model";
 import type { TaskPort } from "./port";
@@ -55,7 +55,7 @@ export function NewTask({
   close: () => void;
   made: (task: string, unshared: readonly Unshared[]) => void;
 }) {
-  const { t, language, due, pickDocument } = useEnv();
+  const { t, pickDocument } = useEnv();
   const draft = useDraft({
     port,
     open,
@@ -79,32 +79,9 @@ export function NewTask({
   if (!open) return null;
 
   const dueField = (
-    <DateField
+    <DueField
       value={written.due ?? ""}
       onChange={(day) => write({ due: day || undefined })}
-      language={language}
-      words={{
-        none: t("taskPages.draft.noDue"),
-        prevMonth: t("taskPages.draft.prevMonth"),
-        nextMonth: t("taskPages.draft.nextMonth"),
-        clear: t("taskPages.draft.clearDue"),
-      }}
-      trigger={
-        written.due ? (
-          <button type="button" className="flex items-center gap-1.75">
-            <CalendarIcon
-              aria-hidden
-              className="size-4 text-muted-foreground"
-            />
-            {due(written.due)}
-          </button>
-        ) : (
-          <Chip>
-            <CalendarIcon aria-hidden />
-            {t("taskPages.draft.due")}
-          </Chip>
-        )
-      }
     />
   );
 
@@ -206,6 +183,7 @@ export function NewTask({
         )}
         {pickDocument && !written.personal && (
           <Chip
+            aria-label={t("taskPages.draft.link")}
             onClick={() => {
               void pickDocument().then((picked) => {
                 if (picked)
@@ -220,7 +198,7 @@ export function NewTask({
             }}
           >
             <PaperclipIcon aria-hidden />
-            {t("taskPages.draft.link")}
+            {t("taskPages.draft.linkChip")}
           </Chip>
         )}
         <AddButton draft={draft} />

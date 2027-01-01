@@ -148,6 +148,25 @@ func (p Personal) Move(ctx context.Context, id string, d MoveDraft) (Task, error
 	return p.task(ctx, t), nil
 }
 
+// SetDue sets the day the task id is due, over the version of it the
+// owner read. An empty due takes it off.
+func (p Personal) SetDue(ctx context.Context, id, due string, version int) (Task, error) {
+	t, err := p.Store.Change(ctx, id, version, func(t *personaltask.Task) error {
+		if !t.Rules().Writes(me) {
+			return task.ErrParty
+		}
+		t.Due = nil
+		if due != "" {
+			t.Due = &personaltask.Due{Start: due}
+		}
+		return nil
+	})
+	if err != nil {
+		return Task{}, err
+	}
+	return p.task(ctx, t), nil
+}
+
 // Answer keeps the owner's answer to a question of the task id.
 func (p Personal) Answer(ctx context.Context, id, question string, d AnswerDraft) (Task, error) {
 	t, err := p.Store.Answer(ctx, id, me, question, personaltask.Response{Button: d.Button, Words: d.Words})

@@ -17,6 +17,7 @@ import {
 } from "../ui/dropdown-menu";
 import { TaskMenu } from "./actions";
 import { CommentBox } from "./comment-box";
+import { DueField } from "./due-field";
 import { useEnv } from "./env";
 import type { MoveKind, Question, Sender, TaskDetail } from "./model";
 import type { TaskPort } from "./port";
@@ -145,9 +146,17 @@ export function TaskPage({
                     {task.personal ? t("taskPages.personal") : port.beside}
                   </Property>
                 )}
-                {task.due && (
+                {(task.due || task.redates) && (
                   <Property name={t("taskPages.column.due")}>
-                    {env.due(task.due)}
+                    {task.redates ? (
+                      <DueField
+                        value={task.due ?? ""}
+                        disabled={busy}
+                        onChange={(day) => act(() => port.setDue(task, day))}
+                      />
+                    ) : (
+                      env.due(task.due!)
+                    )}
                   </Property>
                 )}
               </dl>

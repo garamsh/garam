@@ -35,6 +35,7 @@ export type Word =
   | "arrivals.orgAllShort"
   | "arrivals.orgFailed"
   | "arrivals.orgOld"
+  | "arrivals.orgMoving"
   | "arrivals.ownSpace"
   | "arrivals.everyone"
   | "arrivals.andOthers"

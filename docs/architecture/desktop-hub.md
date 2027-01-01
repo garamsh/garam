@@ -2003,8 +2003,11 @@ hub decides is how a bot reaches them:
   `personaltask.Store` in the same shape, `internal/worktask`'s. It lists
   both together, and where the organizations are not read it says so and
   answers the personal ones. None of its organization calls falls back to
-  the Cowork's task operations, so one whose tasks are not moved answers
-  404. **No task is written by both services:** until a copy of this PC's
+  the Cowork's task operations, so one whose tasks are not moved, or are
+  being moved, answers 503 `cowork.tasks_moving` and the screens say its
+  tasks are being moved and read again after the time garam names
+  ([ADR-0497](./adr/0497-an-organization-whose-tasks-are-not-moved-answers-as-one-being-moved-does.md)).
+  **No task is written by both services:** until a copy of this PC's
   pages has been made whole (`app.TaskMoving.Moved`) the new one answers
   no personal task, and from then on `app.CoworkTaskService` refuses every
   write of one with 410 `app.update_needed`; an organization's are

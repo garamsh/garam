@@ -31,6 +31,12 @@ func (c *Client) OrgInboxRows(ctx context.Context, done bool) (inbox.List, error
 		if err != nil {
 			return inbox.List{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
 		}
+		if resp.StatusCode() == http.StatusServiceUnavailable && len(out.Orgs) == 0 {
+			if reads := movingOrgs(ctx, api, ""); reads != nil {
+				out.Orgs = reads
+				return out, nil
+			}
+		}
 		page, err := taskAnswer[inbox.List](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
 		if err != nil {
 			return inbox.List{}, err
@@ -46,12 +52,13 @@ func (c *Client) OrgInboxRows(ctx context.Context, done bool) (inbox.List, error
 		if page.OutsideOrgs != "" && (out.OutsideOrgs == "" || page.OutsideOrgs != orgRead) {
 			out.OutsideOrgs = page.OutsideOrgs
 		}
-		if resp.JSON200.NextPageToken == nil {
-			return out, nil
+		out.Truncated = resp.JSON200.NextPageToken != nil
+		if !out.Truncated {
+			break
 		}
 		params.PageToken = resp.JSON200.NextPageToken
 	}
-	out.Truncated = true
+	markMoving(ctx, api, out.Orgs)
 	return out, nil
 }
 

@@ -60,7 +60,7 @@ if test "$os" = darwin; then
 	codesign -s - -f --entitlements packaging/garam-linux-holder.entitlements "$out/holder.test"
 	GARAM_TEST_ENTITLED=1 "$out/holder.test" -test.count=1 -test.timeout 1m -test.v -test.run '^TestNewVM_IsOneThatMacOSTakes$'
 	# What a Mac brings of that Linux, whose files it opens in a way of its own.
-	go test -count=1 -timeout 1m -run '^Test(LinuxSystems|Look|Bring_(Takes|Leaves|Names|Keeps)|System|Before|Answered)_' ./internal/update/
+	go test -count=1 -timeout 1m -run '^Test(LinuxSystems|Look|Bring_(Takes|Leaves|Names|Keeps|Removes)|System|Before|Answered)_' ./internal/update/
 	# The program that holds it, which only a Mac builds.
 	go build -trimpath -buildvcs=false -o "$out/garam-linux-holder" ./cmd/garam-linux-holder
 fi

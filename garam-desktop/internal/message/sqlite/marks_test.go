@@ -47,3 +47,20 @@ func TestRepositoryMessage_WhatBeganOutsideReadsAsMarked(t *testing.T) {
 		assert.True(t, begun, column)
 	}
 }
+
+// Where a message was given and that a card was pressed are kept apart.
+func TestRepositoryMessage_KeepsHereAndPressedApart(t *testing.T) {
+	_, r := openHub(t)
+	ctx := t.Context()
+	for id, given := range map[string]struct{ here, pressed bool }{"here": {here: true}, "pressed": {pressed: true}} {
+		m := chat(id, "owner", "mira")
+		m.Chain, m.Here, m.Pressed = id, given.here, given.pressed
+		require.NoError(t, r.Add(ctx, m, "mira"))
+
+		got, err := r.Message(ctx, id)
+
+		require.NoError(t, err)
+		assert.Equal(t, given.here, got.Here, id)
+		assert.Equal(t, given.pressed, got.Pressed, id)
+	}
+}

@@ -398,7 +398,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "screen.confirmClearNo": "그대로 두기",
   "screen.hideInput": "입력을 가립니다 (비밀번호)",
   "screen.settingHint":
-    "플러그인이 이 봇에게 준 브라우저입니다. 아래 호스트의 http와 https 페이지만 열고, 화면은 이 PC에서만 보입니다.",
+    "플러그인이 이 봇에게 준 브라우저입니다. 아래 호스트의 http와 https 페이지만 열고, 화면은 이 PC에서만 보입니다. 이 PC의 채팅에서 시킨 일은 묻지 않고 로그인된 사이트를 쓰고, 자동화나 다른 기기에서 시킨 일은 쓰지 못합니다.",
   "screen.enabled": "봇이 브라우저를 쓸 수 있음",
   "screen.hosts": "호스트, 한 줄에 하나",
   "screen.save": "저장",

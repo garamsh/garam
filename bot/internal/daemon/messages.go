@@ -75,6 +75,9 @@ func (s *service) GiveMessage(name, id string, given v1alpha1.NewMessage) (v1alp
 	if err == nil && given.SandboxOnly {
 		err = records.ForSandboxAlone(id)
 	}
+	if err == nil && given.ScreenConfirmed {
+		err = records.ConfirmsScreen(id)
+	}
 	if err == nil && given.Conversation != "" {
 		err = records.TurnOf(id, given.Conversation, given.Earlier)
 	}

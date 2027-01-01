@@ -245,6 +245,18 @@ func TestGive_GivesATaskForASandboxAloneToNoDaemonThatCannotKeepIt(t *testing.T)
 	require.NoError(t, bots.Give(t.Context(), "ann", "m2", message.Given{Content: "hello"}))
 }
 
+func TestGive_ConfirmsTheScreenOnlyToADaemonThatTakesIt(t *testing.T) {
+	for release, confirmed := range map[string]bool{"0.66.0": true, "0.65.0": false} {
+		d := startDaemon(t, release)
+
+		require.NoError(t, daemon.New(place.New(nil)).Give(t.Context(), "ann", "m1", message.Given{Content: "hello", ScreenConfirmed: true}))
+
+		given := d.given()
+		require.Len(t, given, 1)
+		assert.Equal(t, confirmed, given[0].ScreenConfirmed, release)
+	}
+}
+
 func TestGive_NamesTheConversationOnlyToADaemonThatContinuesOne(t *testing.T) {
 	for release, continues := range map[string]bool{"0.46.0": true, "0.45.0": false} {
 		d := startDaemon(t, release)

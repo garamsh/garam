@@ -49,7 +49,7 @@ func (b *Bots) Converses(ctx context.Context) (bool, error) {
 func (b *Bots) Give(ctx context.Context, bot, id string, given message.Given) error {
 	m := v1alpha1.NewMessage{
 		Content: given.Content, Suggest: given.Suggest, Conversation: given.Conversation, Earlier: given.Earlier,
-		SandboxOnly: given.SandboxOnly,
+		SandboxOnly: given.SandboxOnly, ScreenConfirmed: given.ScreenConfirmed,
 	}
 	if len(given.Files) > 0 {
 		// A refused message ends its task: the daemon would drop the

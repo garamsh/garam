@@ -60,6 +60,9 @@ type AccessBot struct {
 	WorkspaceStart time.Time
 	// Unisolated is set where its owner turned its isolation off at this PC and it may run so.
 	Unisolated bool
+	// ScreenConfirmed is set where the task in hand is of a message that confirms the screen's use
+	// (MSG-19).
+	ScreenConfirmed bool
 }
 
 func (b AccessBot) attachment(name string) (declaration.WorkspaceAttachment, bool) {
@@ -122,6 +125,7 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 			answer.ScreenTargets = append(answer.ScreenTargets, t)
 		}
 	}
+	answer.ScreenConfirmed = len(answer.ScreenTargets) > 0 && s.screenConfirmedLocked(name, answer.Message)
 	for _, svc := range bot.Spec.Permissions.Services {
 		answer.Services = append(answer.Services, svc.Name)
 	}
@@ -153,4 +157,18 @@ func (s *service) KeepsWorkspace(name, uid string) bool {
 	_, held := s.objects[v1alpha1.KindBot+"/"+name]
 
 	return s.unread || held && s.botUIDs[name] == uid
+}
+
+// screenConfirmedLocked reports whether message is one of the Bot that confirms the screen's use and
+// is not done. A task with no message, and a record that cannot be read, confirm nothing. s.mu is held.
+func (s *service) screenConfirmedLocked(name, message string) bool {
+	if message == "" {
+		return false
+	}
+	records, err := s.recordsLocked(name)
+	if err != nil {
+		return false
+	}
+	record, err := records.Get(message)
+	return err == nil && record.ScreenConfirmed && record.Outcome == ""
 }

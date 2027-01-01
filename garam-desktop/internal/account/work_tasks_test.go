@@ -30,6 +30,8 @@ type workAPI struct {
 	asked  []string
 	// endless answers a next page of the questions every time.
 	endless bool
+	// assignee, where given, is the assignee of task "a" in the list.
+	assignee string
 	// unshared answers a new task with a page its assignee cannot read.
 	unshared bool
 }
@@ -81,7 +83,11 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/v1/me/tasks":
 		out := map[string]any{"tasks": []any{workTask("b")}}
 		if first {
-			out["tasks"], out["nextPageToken"] = []any{workTask("a")}, "a"
+			one := workTask("a")
+			if a.assignee != "" {
+				one["assignee"] = map[string]any{"id": a.assignee, "name": "Me", "bot": false}
+			}
+			out["tasks"], out["nextPageToken"] = []any{one}, "a"
 		}
 		// acme answers the first page and not the second.
 		state := map[bool]string{true: "read", false: "slow"}[first]
@@ -148,6 +154,22 @@ func TestOrgWorkList_ReadsEveryPageAndKeepsTheOrganizationThatWasNotRead(t *test
 	assert.Equal(t, "Acme", got.Tasks[0].SpaceName)
 	assert.Equal(t, []worktask.OrgRead{{Org: "acme", Name: "Acme", State: "slow"}}, got.Orgs)
 	assert.False(t, got.More)
+}
+
+func TestOrgWorkList_MarksTheTasksThePersonIsTheAssigneeOf(t *testing.T) {
+	api := &workAPI{}
+	c := api.client(t)
+	me, err := c.Person()
+	require.NoError(t, err)
+	require.NotEmpty(t, me)
+	api.assignee = me
+
+	got, err := c.OrgWorkList(t.Context(), "", false)
+
+	require.NoError(t, err)
+	require.Len(t, got.Tasks, 2)
+	assert.True(t, got.Tasks[0].Mine)
+	assert.False(t, got.Tasks[1].Mine)
 }
 
 func TestOrgWorkTask_ReadsItWithWhatHappenedTheEarliestFirst(t *testing.T) {

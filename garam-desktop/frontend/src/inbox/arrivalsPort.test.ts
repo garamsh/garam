@@ -277,4 +277,39 @@ describe("arrivalsPort", () => {
     await p.mark([rows[0]!.id], { read: true });
     expect(calls.mark).not.toHaveBeenCalled();
   });
+
+  it("answers the reader's own tasks but those waiting on another", async () => {
+    const task = (id: string, over: object = {}) => ({
+      id,
+      org: "acme",
+      orgName: "Acme",
+      title: id,
+      mine: true,
+      status: "todo",
+      stage: "yours",
+      requestedBy: { id: "hana", name: "Hana", bot: false },
+      createdAt: "2026-12-01T00:00:00Z",
+      last: { id: "m", at: "2026-12-28T00:00:00Z" },
+      ...over,
+    });
+    const { port: p, calls } = port([]);
+    calls.tasks.list.mockResolvedValue({
+      tasks: [
+        task("new"),
+        task("begun", { status: "doing", stage: "doing" }),
+        task("review", { stage: "waiting" }),
+        task("done", { stage: "done" }),
+        task("theirs", { mine: false }),
+        task("own", { org: "" }),
+      ],
+    } as never);
+    const { mine } = await p.read({ done: false });
+    expect(mine.map((one) => [one.link, one.started])).toEqual([
+      ["grn:acme/iam/task/new", false],
+      ["grn:acme/iam/task/begun", true],
+      ["task:own", false],
+    ]);
+    expect(mine[0]!.from.name).toBe("Hana");
+    expect((await p.read({ org: "acme", done: false })).mine).toHaveLength(2);
+  });
 });

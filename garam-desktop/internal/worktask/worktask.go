@@ -26,15 +26,17 @@ type Person struct {
 // Task is one task. Space is the organization's slug, empty for the
 // personal space.
 type Task struct {
-	Space       string  `json:"org"`
-	SpaceName   string  `json:"orgName"`
-	ID          string  `json:"id"`
-	Title       string  `json:"title"`
-	Text        string  `json:"text,omitempty"`
-	Unreadable  bool    `json:"unreadable,omitempty"`
-	Status      string  `json:"status"`
-	Stage       string  `json:"stage"`
-	Assignee    Person  `json:"assignee"`
+	Space      string `json:"org"`
+	SpaceName  string `json:"orgName"`
+	ID         string `json:"id"`
+	Title      string `json:"title"`
+	Text       string `json:"text,omitempty"`
+	Unreadable bool   `json:"unreadable,omitempty"`
+	Status     string `json:"status"`
+	Stage      string `json:"stage"`
+	Assignee   Person `json:"assignee"`
+	// Mine says the person is the assignee.
+	Mine        bool    `json:"mine,omitempty"`
 	Accountable *Person `json:"accountable,omitempty"`
 	Next        *Person `json:"next,omitempty"`
 	RequestedBy Person  `json:"requestedBy"`

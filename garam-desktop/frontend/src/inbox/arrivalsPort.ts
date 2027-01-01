@@ -208,8 +208,8 @@ export function arrivalsPort(
     read: async ({ org, done }) => {
       const [list, tasks, applications] = await Promise.all([
         call(calls.list(done)),
-        // What is being done is a part of the open list alone, and one
-        // that cannot be read hides no row.
+        // The reader's own tasks are a part of the open list alone, and
+        // where they cannot be read no row is hidden.
         done ? undefined : call(calls.tasks.list(false)).catch(() => undefined),
         done ? undefined : calls.applications?.(),
       ]);
@@ -255,9 +255,13 @@ export function arrivalsPort(
       const rows = org ? all.filter((row) => row.space?.id === org) : all;
       return {
         rows,
-        working: (tasks?.tasks ?? [])
+        // One that waits on another is their turn and not the reader's.
+        mine: (tasks?.tasks ?? [])
           .filter(
-            (task) => task.stage === "doing" && (!org || task.org === org),
+            (task) =>
+              task.mine &&
+              (task.stage === "yours" || task.stage === "doing") &&
+              (!org || task.org === org),
           )
           .map((task) => ({
             link: task.org
@@ -267,8 +271,9 @@ export function arrivalsPort(
               ? { id: task.org, name: task.orgName || task.org }
               : undefined,
             at: task.last.at,
-            from: sender(task.assignee as inbox.Sender),
+            from: sender(task.requestedBy as inbox.Sender),
             title: task.title,
+            started: task.status === "doing",
           })),
         orgs: orgs.map((one) => ({
           id: one.org,

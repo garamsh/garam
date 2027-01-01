@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { row } from "../testing";
-import { groupsOf, headOf, sectionsOf } from "../group";
+import { doneOf, groupsOf, headOf, sectionsOf } from "../group";
 
 describe("groupsOf", () => {
   it("draws the rows of one link as one, the newest on top", () => {
@@ -35,23 +35,21 @@ describe("groupsOf", () => {
 });
 
 describe("sectionsOf", () => {
-  const read = {
-    working: [
-      {
-        link: "task",
-        at: "2026-12-28T13:05:00Z",
-        from: { id: "b", name: "Loa", bot: true },
-        title: "Check",
-      },
-    ],
-    orgs: [],
-    yours: 0,
-    unread: [],
+  const own = {
+    link: "task",
+    at: "2026-12-28T13:05:00Z",
+    from: { id: "h", name: "Hana", bot: false },
+    title: "Check",
+    started: true,
   };
+  const read = { mine: [own], orgs: [], yours: 0, unread: [] };
+  const keys = (turns: readonly { key: string }[]) =>
+    turns.map((turn) => turn.key);
 
   it("leaves out a row put away and one that has ended", () => {
     const sections = sectionsOf({
       ...read,
+      mine: [],
       rows: [
         row({ id: "a", link: "a", done: true }),
         row({
@@ -63,15 +61,67 @@ describe("sectionsOf", () => {
         row({ id: "d", link: "d" }),
       ],
     });
-    expect(sections.yours.map((group) => group.key)).toEqual(["c"]);
+    expect(keys(sections.yours)).toEqual(["c"]);
     expect(sections.news.map((group) => group.key)).toEqual(["d"]);
   });
 
-  it("does not list a task as being done while it waits for the reader", () => {
+  it("lists the reader's own task by itself where no row stands for it", () => {
     const sections = sectionsOf({
       ...read,
-      rows: [row({ link: "task", turn: true })],
+      rows: [
+        row({ link: "later", turn: true, at: "2026-12-28T15:00:00Z" }),
+        row({ link: "task", done: true }),
+      ],
     });
-    expect(sections.working).toEqual([]);
+    expect(keys(sections.yours)).toEqual(["later", "task"]);
+    expect(sections.yours[1]).toMatchObject({ task: own });
+    expect(sections.yours[1].group).toBeUndefined();
+  });
+
+  it("lists it once, by its rows, where it has one", () => {
+    const sections = sectionsOf({
+      ...read,
+      rows: [row({ link: "task", what: "comment" })],
+    });
+    expect(keys(sections.yours)).toEqual(["task"]);
+    expect(sections.yours[0].group).toBeDefined();
+    expect(sections.news).toEqual([]);
+  });
+
+  it("leaves out a task the reader put off until its time", () => {
+    const sections = sectionsOf({
+      ...read,
+      rows: [row({ link: "task", turn: true, later: "2999-01-01T00:00:00Z" })],
+    });
+    expect(sections.yours).toEqual([]);
+    expect(keys(sections.news)).toEqual(["task"]);
+  });
+});
+
+describe("doneOf", () => {
+  const rows = [
+    row({ id: "away", link: "task", done: true }),
+    row({
+      id: "answered",
+      link: "task",
+      done: true,
+      outcome: { at: "2026-12-28T14:00:00Z", takenBack: false },
+    }),
+    row({ id: "other", link: "page", done: true }),
+  ];
+  const own = {
+    link: "task",
+    at: "2026-12-28T13:05:00Z",
+    from: { id: "h", name: "Hana", bot: false },
+    title: "Check",
+    started: false,
+  };
+
+  it("does not list a task still the reader's as done by hand", () => {
+    expect(doneOf({ rows, mine: [own] }).map((one) => one.id)).toEqual([
+      "answered",
+      "other",
+    ]);
+    expect(doneOf({ rows, mine: [] })).toHaveLength(3);
   });
 });

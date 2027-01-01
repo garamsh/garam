@@ -31,6 +31,10 @@ func (c *Client) OrgWorkList(ctx context.Context, only string, done bool) (workt
 	if err != nil {
 		return worktask.List{}, err
 	}
+	me, err := c.session.Person()
+	if err != nil {
+		return worktask.List{}, err
+	}
 	size := platformsdk.PageSize(tasksListed)
 	params := &platformsdk.ListMyTasksParams{PageSize: &size}
 	if only != "" {
@@ -49,7 +53,10 @@ func (c *Client) OrgWorkList(ctx context.Context, only string, done bool) (workt
 		if err != nil {
 			return worktask.List{}, err
 		}
-		out.Tasks = append(out.Tasks, page.Tasks...)
+		for _, one := range page.Tasks {
+			one.Mine = me != "" && one.Assignee.ID == me
+			out.Tasks = append(out.Tasks, one)
+		}
 		out.Orgs = worseReads(out.Orgs, page.Orgs)
 		if resp.JSON200.NextPageToken == nil {
 			return out, nil

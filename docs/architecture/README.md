@@ -3405,8 +3405,8 @@ ADRs:
   kind, whom and a link, and a preview is read by the reader's own
   right; the old task operations end with the move; the web keeps no
   screen for tasks or the Inbox; supersedes 0377, and 0379, 0380, 0383,
-  0398, 0432 and 0450 in part; superseded in part by 0486; amended by
-  0481 and 0482; accepted, not built
+  0398, 0432 and 0450 in part; superseded in part by 0486 and 0496;
+  amended by 0481 and 0482; accepted, not built
 - [0476](./adr/0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
   — of its screens for work the web keeps the console alone, with
   sign-in, one account screen and the pages for anyone; an
@@ -3529,3 +3529,7 @@ ADRs:
   what garam wrote, code and documents, carries no license, and what
   others made keeps its own; permission given by a published version is
   not taken back, so a changed text is a new version; accepted
+- [0496](./adr/0496-the-inbox-has-three-groups-and-a-persons-turn-lists-their-unfinished-tasks-beside-its-rows.md)
+  — the Inbox has the person's turn, news and done, and their turn lists
+  their unfinished tasks beside its rows, each once; supersedes 0475 in
+  part; accepted, built on the desktop

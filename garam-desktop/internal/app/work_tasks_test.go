@@ -127,6 +127,7 @@ func TestWorkTaskService_ListsBothSpacesAndActsOnAPersonalTask(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, list.Tasks, 2)
 	assert.Equal(t, []string{"t1", "w"}, []string{list.Tasks[0].ID, list.Tasks[1].ID})
+	assert.True(t, list.Tasks[0].Mine, "a task the person gave themselves")
 
 	done, err := s.Move(t.Context(), "", "t1", worktask.MoveDraft{Move: "finish", Over: made.Last.ID})
 	require.NoError(t, err)

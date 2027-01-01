@@ -23,9 +23,17 @@ const DRAFT = { org: "", screen: "arrivalsNewMessage" };
  * the list's head. It offers only whom a message reaches, and what was
  * written stays until it is sent or given up.
  */
-export function NewMessage({ compose }: { compose: Composing }) {
+export function NewMessage({
+  compose,
+  open,
+  setOpen,
+}: {
+  compose: Composing;
+  // Held by the screen, which draws the button in one of two places.
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}) {
   const { t, why } = useEnv();
-  const [open, setOpen] = useState(false);
   const [people, setPeople] = useState<readonly Recipient[]>();
   const [unread, setUnread] = useState<string>();
   const [written, write, drop] = useHeld(DRAFT, { to: "", body: "" });

@@ -218,6 +218,11 @@ export interface Task {
     "status": string;
     "stage": string;
     "assignee": Person;
+
+    /**
+     * Mine says the person is the assignee.
+     */
+    "mine"?: boolean;
     "accountable"?: Person | null;
     "next"?: Person | null;
     "requestedBy": Person;

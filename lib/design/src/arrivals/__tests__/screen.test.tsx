@@ -508,4 +508,82 @@ describe("InboxScreen", () => {
     await choose(/News/, "arrivals.menu.done");
     expect(port.mark).toHaveBeenCalledWith(["b", "a"], { done: true });
   });
+
+  const own = {
+    link: "task",
+    at: "2026-12-28T13:05:00Z",
+    from: sender("Hana"),
+    title: "Check the totals",
+    started: true,
+  };
+  const listing = (over: Partial<InboxRead>): Partial<InboxPort> => ({
+    read: vi.fn(async (query) => (query.done ? read() : read(over))),
+  });
+
+  it("lists the reader's own task in their turn and opens it", async () => {
+    show([], listing({ mine: [own] }));
+    const turn = await screen.findByRole("list", { name: "arrivals.yours" });
+    const task = within(turn).getByRole("button", { name: /Check the totals/ });
+    expect(task).toHaveTextContent("arrivals.why.doing");
+    await userEvent.click(task);
+    expect(env.open).toHaveBeenCalledWith(
+      expect.objectContaining({ link: "task", opens: "task" }),
+    );
+  });
+
+  it("says a task not yet begun is a new one", async () => {
+    show([], listing({ mine: [{ ...own, started: false }] }));
+    expect(await line(/Check the totals/)).toHaveTextContent(
+      "arrivals.why.assign",
+    );
+  });
+
+  it("says of a begun task's move that it is in progress", async () => {
+    const assigned = row({ link: "task", what: "assign", title: own.title });
+    show([], listing({ rows: [assigned], mine: [own] }));
+    expect(await line(/Check the totals/)).toHaveTextContent(
+      "arrivals.why.doing",
+    );
+  });
+
+  it("keeps the word of a comment on a begun task", async () => {
+    const comment = row({ link: "task", what: "comment", title: own.title });
+    show([], listing({ rows: [comment], mine: [own] }));
+    expect(await line(/Check the totals/)).toHaveTextContent(
+      "arrivals.why.comment",
+    );
+  });
+
+  it("keeps the message being written where the first thing comes", async () => {
+    let rows: InboxRow[] = [];
+    let changed = () => {};
+    show([], {
+      read: vi.fn(async (query) => (query.done ? read() : read({ rows }))),
+      subscribe: (call) => {
+        changed = call;
+        return () => {};
+      },
+      compose: { recipients: async () => [], send: async () => {} },
+    });
+    await screen.findByRole("note");
+    await userEvent.click(screen.getByRole("button", { name: "arrivals.new" }));
+    rows = [row({ title: "Came" })];
+    act(() => changed());
+    await screen.findByText("Came");
+    expect(
+      screen.getByRole("textbox", { name: "arrivals.new.text" }),
+    ).toBeVisible();
+  });
+
+  it("is one line and a new message where there is nothing", async () => {
+    show([], {
+      ...listing({}),
+      compose: { recipients: async () => [], send: async () => {} },
+    });
+    expect(await screen.findByRole("note")).toHaveTextContent("arrivals.empty");
+    expect(screen.getByRole("button", { name: "arrivals.new" })).toBeVisible();
+    expect(
+      screen.queryByRole("region", { name: "arrivals.opened" }),
+    ).toBeNull();
+  });
 });

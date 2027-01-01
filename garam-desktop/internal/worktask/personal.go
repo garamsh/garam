@@ -258,7 +258,7 @@ func (p Personal) task(ctx context.Context, t personaltask.Task) Task {
 	rules := t.Rules()
 	out := Task{
 		ID: t.ID, Title: t.Title, Text: t.Text, Status: string(t.Status), Stage: string(rules.StageFor(me)),
-		Assignee: p.person(ctx, t.Assignee), RequestedBy: p.person(ctx, t.RequestedBy),
+		Assignee: p.person(ctx, t.Assignee), RequestedBy: p.person(ctx, t.RequestedBy), Mine: t.Assignee == me,
 		Accountable: p.optional(ctx, t.Accountable), Next: p.optional(ctx, t.Next),
 		Links: append([]string{}, t.Links...), Comments: len(t.Comments), Moves: []string{},
 		Writes: rules.Writes(me), Deletes: rules.Deletes(me), Version: t.Version,

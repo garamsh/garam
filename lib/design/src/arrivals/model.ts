@@ -113,18 +113,22 @@ export interface InboxRow {
   later?: string;
 }
 
-// A task somebody is doing for the reader now, listed beside the rows.
-export interface WorkingTask {
+// A task the reader is the assignee of, neither done nor waiting on
+// another: their turn until it ends, whether a row says so or not.
+export interface OwnTask {
   link: string;
   space?: Space;
   at: string;
+  // Who asked for it.
   from: Sender;
   title: string;
+  // Whether the reader has begun it.
+  started: boolean;
 }
 
 export interface InboxRead {
   rows: readonly InboxRow[];
-  working: readonly WorkingTask[];
+  mine: readonly OwnTask[];
   // The organizations to narrow by, each with what waits there.
   orgs: readonly { id: string; name: string; yours: number }[];
   yours: number;

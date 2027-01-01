@@ -13,15 +13,15 @@ import { openMore } from "../teams/context-menu";
 import { Button } from "../ui/button";
 import { useEnv } from "./env";
 import { Face } from "./face";
-import type { InboxRow, WorkingTask } from "./model";
+import type { InboxRow, OwnTask } from "./model";
 import { senderOf, titleOf, whyOf } from "./words-of";
 import { SpaceBadge } from "./badge";
-import { type Group, headOf, putOff, type Sections } from "./group";
+import { type Group, headOf, open, putOff, type Sections } from "./group";
 import { marksOf } from "./marks";
 import type { Marks } from "./port";
 
 // A line of this list is 62px.
-const line = "min-h-15.5";
+const tall = "min-h-15.5";
 
 // Up and Down move between the lines, Home and End to the first and the
 // last; Enter is the line's own.
@@ -58,7 +58,7 @@ export function InboxLines({
   done,
   current,
   select,
-  openWorking,
+  openTask,
   mark,
   more,
 }: {
@@ -73,23 +73,25 @@ export function InboxLines({
   };
   current?: string;
   select: (group: Group) => void;
-  openWorking: (task: WorkingTask) => void;
+  openTask: (task: OwnTask) => void;
   mark: (rows: readonly InboxRow[], marks: Marks) => void;
   more?: () => void;
 }) {
   const { t } = useEnv();
-  const { yours, working, news } = sections;
+  const { yours, news } = sections;
+  const line = (group: Group, putAway = false, started = false) => (
+    <Line
+      group={group}
+      started={started}
+      actions={marksOf(group, putAway, t, mark)}
+      current={current === group.key}
+      select={() => select(group)}
+    />
+  );
   const lines = (groups: readonly Group[], label: string, putAway = false) => (
     <ul aria-label={label} className="flex flex-col">
       {groups.map((group) => (
-        <li key={group.key}>
-          <Line
-            group={group}
-            actions={marksOf(group, putAway, t, mark)}
-            current={current === group.key}
-            select={() => select(group)}
-          />
-        </li>
+        <li key={group.key}>{line(group, putAway)}</li>
       ))}
     </ul>
   );
@@ -112,20 +114,14 @@ export function InboxLines({
         count={yours.length}
         yours
       />,
-      lines(yours, t("arrivals.yours")),
-    );
-  if (working.length > 0)
-    part(
-      "doing",
-      <InboxGroupHeading
-        icon={<StageGlyph stage="doing" />}
-        label={t("arrivals.doing")}
-        count={working.length}
-      />,
-      <ul aria-label={t("arrivals.doing")} className="flex flex-col">
-        {working.map((task) => (
-          <li key={task.link}>
-            <Working task={task} open={() => openWorking(task)} />
+      <ul aria-label={t("arrivals.yours")} className="flex flex-col">
+        {yours.map(({ key, group, task }) => (
+          <li key={key}>
+            {group ? (
+              line(group, false, task?.started)
+            ) : (
+              <TaskLine task={task!} open={() => openTask(task!)} />
+            )}
           </li>
         ))}
       </ul>,
@@ -196,13 +192,19 @@ function More({ load }: { load: () => void }) {
   );
 }
 
+// A move's word gives way to "in progress" once the reader has begun
+// the task; a question or a comment still says what came.
+const MOVES = new Set(["assign", "return", "reopen", "change"]);
+
 function Line({
   group,
+  started,
   current,
   select,
   actions,
 }: {
   group: Group;
+  started: boolean;
   actions: readonly RowAction[];
   current: boolean;
   select: () => void;
@@ -219,7 +221,7 @@ function Line({
       current={current}
       open={select}
       more={t("arrivals.menu.more")}
-      className={line}
+      className={tall}
       avatar={<RowFace row={head} />}
       title={titleOf(t, head)}
       mark={
@@ -241,7 +243,9 @@ function Line({
       reason={
         off
           ? t("arrivals.why.later", { when: when(off) })
-          : whyOf(t, head, group.rows.length)
+          : started && MOVES.has(head.what) && !open(head)
+            ? t("arrivals.why.doing")
+            : whyOf(t, head, group.rows.length)
       }
     />
   );
@@ -263,20 +267,20 @@ export function RowFace({ row }: { row: InboxRow }) {
   return <Face sender={row.from} />;
 }
 
-function Working({ task, open }: { task: WorkingTask; open: () => void }) {
+function TaskLine({ task, open }: { task: OwnTask; open: () => void }) {
   const { t, when } = useEnv();
   return (
     <InboxListRow
       id={task.link}
       open={open}
       more=""
-      className={line}
-      avatar={<Face sender={{ ...task.from, status: "working" }} />}
+      className={tall}
+      avatar={<Face sender={task.from} />}
       title={task.title}
       time={when(task.at)}
       sender={task.from.name}
       affiliation={task.space && <SpaceBadge space={task.space} />}
-      reason={t("arrivals.working")}
+      reason={t(task.started ? "arrivals.why.doing" : "arrivals.why.assign")}
     />
   );
 }

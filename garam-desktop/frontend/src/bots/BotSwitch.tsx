@@ -8,7 +8,7 @@ type Switch = Awaited<ReturnType<Core["botSwitch"]>>;
 
 // Whether garam answers for a personal bot: on, or switched off so that
 // it reaches nothing through garam. A bot garam holds none for shows no
-// switch.
+// switch, and nothing is said with nobody signed in.
 export function BotSwitch({
   core,
   bot,
@@ -67,7 +67,7 @@ export function BotSwitch({
           {t("botSwitch.on")}
         </label>
       )}
-      {held && !held.declared && (
+      {held && !held.declared && !held.signedOut && (
         <p className="text-xs text-muted-foreground">
           {t("botSwitch.undeclared")}
         </p>

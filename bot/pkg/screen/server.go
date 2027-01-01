@@ -223,7 +223,9 @@ func (m *Manager) pick(ctx context.Context, kind string) (*running, error) {
 		return nil, refuse(CodeStopped, "the target %q is stopped", kind)
 	}
 	if c, ok := m.src.(Confirming); ok && !c.Confirmed(ctx) {
-		return nil, refuse(CodeNotConfirmed, "the owner has not confirmed this task for the screen; it is asked about once for each task")
+		return nil, refuse(CodeNotConfirmed, "this task may not use the screen: it is not confirmed as one the owner wrote in this bot's chat in the "+
+			"garam app on this computer. Ask the owner to write it there as a new message; if it is still refused, "+
+			"to update the app.")
 	}
 	if r, ok := m.running[kind]; ok {
 		return r, nil

@@ -483,6 +483,11 @@ export interface ErrandBot {
     "unable"?: string;
 
     /**
+     * Elsewhere says the record names another PC than this one.
+     */
+    "elsewhere"?: boolean;
+
+    /**
      * Look is nil where garam holds none.
      */
     "look"?: BotLook | null;

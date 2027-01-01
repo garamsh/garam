@@ -209,6 +209,7 @@ export interface MenuInside {
 export function SpaceMenu({
   org,
   orgs,
+  listOpened,
   join,
   search,
   mine,
@@ -222,6 +223,9 @@ export function SpaceMenu({
   // The organization chosen; absent in none.
   org?: { id: string; name: string };
   orgs: readonly MenuOrg[];
+  // Told each time the list of organizations opens, for the app to read
+  // it again.
+  listOpened?: () => void;
   // The way into another organization.
   join: MenuPlace;
   search: () => void;
@@ -350,7 +354,11 @@ export function SpaceMenu({
     >
       <div className="px-2 pt-2">
         {org ? (
-          <DropdownMenu>
+          <DropdownMenu
+            onOpenChange={(out) => {
+              if (out) listOpened?.();
+            }}
+          >
             <DropdownMenuTrigger
               aria-label={t("shell.switchOrg", { name: org.name })}
               className="flex h-10 w-full min-w-0 items-center gap-2 rounded-lg px-2 transition-colors outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-accent"

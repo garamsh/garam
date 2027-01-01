@@ -62,7 +62,8 @@ export const modelKey = (
 // named is that a model has to be chosen: the engine's own may be one
 // the key refuses, and an engine that runs on a key alone has none.
 // Such a one takes a key of each provider, the first listed of each, and
-// its free models need none.
+// its free models need none: with no key, those are all it may be
+// given.
 export function modelsOn(
   engine: Engine | undefined,
   held: Secret[],
@@ -76,10 +77,7 @@ export function modelsOn(
     const allowed = keys.flatMap((key) =>
       (key.allowedModels ?? []).map((model) => `${key.provider}/${model}`),
     );
-    return {
-      ids: keys.length ? [...allowed, ...ids.filter(isFree)] : ids,
-      named: true,
-    };
+    return { ids: [...allowed, ...ids.filter(isFree)], named: true };
   }
   // A key of the bot's own comes before a cloud's.
   const key = held.find((each) => !isCloud(each.provider)) ?? held[0];

@@ -1,0 +1,72 @@
+{
+  "engines": [
+    {
+      "name": "claude-code",
+      "version": "2.1.354",
+      "maker": "Anthropic",
+      "license": "Proprietary: © Anthropic PBC, all rights reserved",
+      "terms": "https://code.claude.com/docs/en/legal-and-compliance",
+      "programs": {
+        "claude": "claude"
+      },
+      "platforms": {
+        "amd64": [
+          {
+            "url": "https://downloads.claude.ai/claude-code-releases/2.1.354/linux-x64/claude.zst",
+            "size": 130706259,
+            "digest": "sha256:0c55b4b22dc71e21a9083c3850a413c9659d820ef7fd56dd3faaacd463317b3b",
+            "unpack": "zstd",
+            "to": "claude",
+            "unpackedSize": 326361776,
+            "unpackedDigest": "sha256:90de4f327e39b750d9592f5c5254b398f43b5dbc6faa91dc688b7006966ed7e5"
+          }
+        ],
+        "arm64": [
+          {
+            "url": "https://downloads.claude.ai/claude-code-releases/2.1.354/linux-arm64/claude.zst",
+            "size": 129609680,
+            "digest": "sha256:c7b5fbd26effa3ae3de5dfd302e590cba4e4fc334869b5010550899d2440512c",
+            "unpack": "zstd",
+            "to": "claude",
+            "unpackedSize": 350545480,
+            "unpackedDigest": "sha256:55193c39ec51dd1c4629b69717761f1ce4ff2fa1f119f8d9d99e5a23c27546ef"
+          }
+        ]
+      }
+    },
+    {
+      "name": "opencode",
+      "version": "1.19.6",
+      "maker": "Anomaly",
+      "license": "MIT",
+      "terms": "https://github.com/anomalyco/opencode/blob/v1.19.6/LICENSE",
+      "programs": {
+        "opencode": "opencode"
+      },
+      "platforms": {
+        "amd64": [
+          {
+            "url": "https://github.com/anomalyco/opencode/releases/download/v1.19.6/opencode-linux-x64-baseline.tar.gz",
+            "size": 79862500,
+            "digest": "sha256:8443113b3f3dfebf8b0fa91c4377e5519a62b9231732d9344a5df001e4a852b3",
+            "unpack": "tar.gz",
+            "from": "opencode",
+            "to": "opencode",
+            "unpackedSize": 215845040
+          }
+        ],
+        "arm64": [
+          {
+            "url": "https://github.com/anomalyco/opencode/releases/download/v1.19.6/opencode-linux-arm64.tar.gz",
+            "size": 78729407,
+            "digest": "sha256:5b68c1f4c5e75b4134e664cc8f36d634d64208d4fcfe5bcf3b48bab699c2dbac",
+            "unpack": "tar.gz",
+            "from": "opencode",
+            "to": "opencode",
+            "unpackedSize": 212651000
+          }
+        ]
+      }
+    }
+  ]
+}

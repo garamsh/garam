@@ -5,7 +5,10 @@
 > (decision 9) and
 > [ADR-0418](./0418-a-chat-reply-quotes-the-message-it-names-unless-it-says-the-same-words-again-and-the-bot-is-given-the-quote.md);
 > amended by
-> [ADR-0450](./0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
+> [ADR-0450](./0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md);
+> decision 1 superseded by
+> [ADR-0505](./0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md)
+> (one conversation for each chat)
 > Date: 2026-12-27
 
 This is the desktop app's part. The daemon's and the engines' adapters'

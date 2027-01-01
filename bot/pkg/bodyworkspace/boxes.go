@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"path"
 	"strings"
 
@@ -77,9 +78,17 @@ func specIn(pod *corev1.Pod) (adamSpec, error) {
 	return adamSpec{}, errors.New("the adapter has none")
 }
 
-// gatewayHostOf is hostOf as an EgressPolicy names it, which means port 443 by naming none.
+// gatewayHostOf is hostOf as an EgressPolicy names it, which means port 443 by naming none. An IP
+// address keeps its port, since MICA takes one only with it.
 func gatewayHostOf(raw string) (string, error) {
 	host, err := hostOf(raw)
+	if err != nil {
+		return "", err
+	}
+	name, port, err := net.SplitHostPort(host)
+	if err != nil || port != "443" || net.ParseIP(name) != nil {
+		return host, err
+	}
 
-	return strings.TrimSuffix(host, ":443"), err
+	return strings.TrimSuffix(host, ":443"), nil
 }

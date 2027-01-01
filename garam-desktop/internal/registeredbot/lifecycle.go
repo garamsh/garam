@@ -11,20 +11,6 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-func (s *service) Request(ctx context.Context, org string, o Offer) (Registration, error) {
-	o, err := validOffer(o)
-	if err != nil {
-		return Registration{}, err
-	}
-	remote, err := s.platform.Request(ctx, org, o)
-	if err != nil {
-		return Registration{}, err
-	}
-	r := s.kept(org, remote, o.SOUL)
-	r.Isolation, r.WorkspaceKind = o.Isolation, o.WorkspaceKind
-	return r, s.repository.Add(ctx, r)
-}
-
 // alone waits until no other Sync, End or Leave runs, or ctx ends, and
 // answers the function that lets the next one run. Each reads a
 // registration, asks the organization and saves what it read changed,

@@ -3,6 +3,7 @@ package bottasks_test
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -42,6 +43,8 @@ const (
 // post answers garam's mail and chat routes: Kim's mail m1 waits for keeper, and mail for a bot of another
 // organization, or of another bot, is refused as garam refuses it.
 type post struct {
+	// mu holds taken, as a request cut off may still be served beside the next.
+	mu    sync.Mutex
 	taken []string
 	// writer wrote m1, otherGRN where it is empty, and read says it was taken, so it is listed no more.
 	writer string
@@ -54,7 +57,9 @@ type post struct {
 
 func (p *post) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
+	p.mu.Lock()
 	p.taken = append(p.taken, strings.TrimSpace(r.Method+" "+r.URL.EscapedPath()+" "+string(body)))
+	p.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	if p.refuse != nil {
 		p.refuse(w, r)
@@ -535,7 +540,8 @@ func TestService_SaysNoTokenOfAnyCall(t *testing.T) {
 			server := httptest.NewServer(&post{refuse: refuse})
 			t.Cleanup(server.Close)
 			s, err := bottasks.NewService(bottasks.Config{
-				Bots: both(), Delegation: &delegation{}, Garam: server.URL, HTTP: server.Client(),
+				Stands: func(context.Context, string, string) bool { return true },
+				Bots:   both(), Delegation: &delegation{}, Garam: server.URL, HTTP: server.Client(),
 				Log: slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug})),
 			})
 			require.NoError(t, err)
@@ -560,7 +566,8 @@ func TestService_LogsWhichBotCalledWhichToolAndHowItEnded(t *testing.T) {
 	server := httptest.NewServer(&post{})
 	t.Cleanup(server.Close)
 	s, err := bottasks.NewService(bottasks.Config{
-		Bots: both(), Delegation: &delegation{}, Garam: server.URL, HTTP: server.Client(),
+		Stands: func(context.Context, string, string) bool { return true },
+		Bots:   both(), Delegation: &delegation{}, Garam: server.URL, HTTP: server.Client(),
 		Log: slog.New(slog.NewTextHandler(&log, nil)),
 	})
 	require.NoError(t, err)

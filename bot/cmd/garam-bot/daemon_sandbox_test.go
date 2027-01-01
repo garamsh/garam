@@ -196,6 +196,7 @@ func TestPersonsOwn_RunsOnThePersonsClaudeLoginAndCommandAndNamesThemTheOwner(t 
 	assert.Equal(t, login, cfg.userLoginDir, "the folder Claude Code keeps the person's login in (ADR 0099 decision 1)")
 	assert.Equal(t, []int{os.Getuid()}, cfg.loginUIDs, "the one account the socket admits is the place owner's (ADR 0100)")
 	assert.Equal(t, filepath.Join(home, ".local", "bin", "claude"), cfg.sandbox.claudeCommand)
+	assert.Equal(t, filepath.Join(home, ".opencode", "bin", "opencode"), cfg.sandbox.opencodeCommand)
 	assert.Equal(t, home, cfg.sandbox.personHome)
 }
 
@@ -232,6 +233,7 @@ func TestPersonsOwn_GivesAPlaceThatSharesItsSocketNothing(t *testing.T) {
 		assert.Empty(t, cfg.userLoginDir, name)
 		assert.Empty(t, cfg.loginUIDs, name)
 		assert.Empty(t, cfg.sandbox.claudeCommand, name)
+		assert.Empty(t, cfg.sandbox.opencodeCommand, name)
 		assert.Empty(t, cfg.sandbox.personHome, name)
 	}
 }

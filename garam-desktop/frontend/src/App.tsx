@@ -66,7 +66,7 @@ import { Teams, type TeamsPart } from "./teams/Teams";
 import { HeldFor } from "@garam/design/hooks/use-held";
 import { InSettings } from "./settings/InSettings";
 import {
-  type ConsoleScreen,
+  type ConsolePlace,
   consolePath,
   consoleScreens,
   useMakesProducts,
@@ -123,8 +123,10 @@ import { useBotList } from "./bots/useBotList";
 import { BotsContent, Loading } from "./bots/BotsContent";
 import { useSearchFinds } from "./menu/useSearchFinds";
 import { ofOrganization, type Target, useWayBack } from "./menu/useWayBack";
+import { HelpProvider } from "./lib/help";
 import { LinkOpener } from "./lib/linkOpener";
 import { ConnectorsOpener } from "./lib/connectorsOpener";
+import { AccountsOpener, accountsRow } from "./lib/accountsOpener";
 import { StopSwitchOpener } from "./lib/stopSwitchOpener";
 import { Toast, type Undoable } from "./components/Toast";
 import { MessageToasts } from "./chat/MessageToasts";
@@ -151,11 +153,13 @@ type View = MenuKey | "home" | "store" | "settings" | "new" | "first";
 export function App({ core }: { core: Core }) {
   return (
     <LinkOpener.Provider value={core.openLink}>
-      <KeptNotices>
-        <Toasts>
-          <WithFars core={core} />
-        </Toasts>
-      </KeptNotices>
+      <HelpProvider core={core}>
+        <KeptNotices>
+          <Toasts>
+            <WithFars core={core} />
+          </Toasts>
+        </KeptNotices>
+      </HelpProvider>
     </LinkOpener.Provider>
   );
 }
@@ -331,8 +335,17 @@ function Screens({ core }: { core: Core }) {
     core,
     signedIn && !admin && screenOrgId === orgId ? orgId : undefined,
   );
-  const openInConsole = (of: string, screen?: ConsoleScreen | "products") =>
-    void core.web().then((web) => core.openLink(web + consolePath(of, screen)));
+  const openInConsole = useCallback(
+    (of: string, screen?: ConsolePlace) =>
+      void core
+        .web()
+        .then((web) => core.openLink(web + consolePath(of, screen))),
+    [core],
+  );
+  const openCompanyData = useCallback(
+    (of: string) => openInConsole(of, "companyData"),
+    [openInConsole],
+  );
   // With no organization there is nothing of one to be on, but the
   // tasks, which are then the person's own.
   const shown =
@@ -584,6 +597,10 @@ function Screens({ core }: { core: Core }) {
       : undefined;
   const openAccounts = () =>
     enter(screenOf("settings"), { drill: true, section: "ai" });
+  const openAccountsAt = (harness?: string) => {
+    openAccounts();
+    if (harness) setSought(accountsRow(harness));
+  };
   const openStopSwitch = () => {
     enter(screenOf("settings"), { drill: true, section: "automations" });
     setSought("stop-switch");
@@ -867,16 +884,21 @@ function Screens({ core }: { core: Core }) {
                     <SpaceMenu
                       orgs={orgs}
                       org={org}
-                      // The screen shown stays; the organization's home
+                      // The screen shown stays, but the tasks, which open
+                      // on the chosen one's list; the organization's home
                       // opens from its name.
                       choose={(id) =>
-                        leave(
-                          () =>
-                            void core
-                              .chooseOrganization(id)
-                              .then(readOrganizations, readOrganizations),
-                        )
+                        leave(() => {
+                          if (shown === "tasks") {
+                            setOpenedTask(undefined);
+                            setAt(id);
+                          }
+                          void core
+                            .chooseOrganization(id)
+                            .then(readOrganizations, readOrganizations);
+                        })
                       }
+                      listOpened={() => void readOrganizations()}
                       join={() =>
                         enter(screenOf("settings"), {
                           drill: true,
@@ -1206,6 +1228,7 @@ function Screens({ core }: { core: Core }) {
                         )
                       }
                       openLink={core.openLink}
+                      openCompanyData={openCompanyData}
                     />
                   ) : shown === "cowork" || shown === "documents" ? (
                     <Cowork
@@ -1279,6 +1302,12 @@ function Screens({ core }: { core: Core }) {
                       openPage={openCowork}
                       opened={openedTask}
                       seen={() => setOpenedTask(undefined)}
+                      leftOut={state.read?.bots.some(
+                        (bot) =>
+                          !!bot.harness &&
+                          bot.harness !== "claude-code" &&
+                          bot.harness !== "codex",
+                      )}
                     />
                   ) : shown === "teams" && screenOrg ? (
                     <Teams
@@ -1432,9 +1461,11 @@ function Screens({ core }: { core: Core }) {
   return (
     <ConnectorsOpener.Provider value={openConnectors}>
       <StopSwitchOpener.Provider value={openStopSwitch}>
-        <DaemonAnsweredContext.Provider value={state.read?.at}>
-          {screens}
-        </DaemonAnsweredContext.Provider>
+        <AccountsOpener.Provider value={openAccountsAt}>
+          <DaemonAnsweredContext.Provider value={state.read?.at}>
+            {screens}
+          </DaemonAnsweredContext.Provider>
+        </AccountsOpener.Provider>
       </StopSwitchOpener.Provider>
     </ConnectorsOpener.Provider>
   );

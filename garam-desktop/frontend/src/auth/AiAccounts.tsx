@@ -32,6 +32,7 @@ import { asked, markAsked, markClaude, settledSwitches } from "./autoSwitch";
 import { EngineInstall, MissingEngine } from "./EngineInstall";
 import { ClaudeLogin } from "./ClaudeLogin";
 import { useFormat, useT } from "../i18n";
+import { accountsRow } from "../lib/accountsOpener";
 import { codeOf, message } from "../lib/message";
 import type { Word } from "../messages.en";
 import type {
@@ -55,7 +56,7 @@ import {
   useAccounts,
   type Switches,
 } from "./accounts";
-import { SIGN_IN, SignInButton, SignInStep } from "./SignIns";
+import { SIGN_IN, SignInButton, SignInStep, UpdateNeeded } from "./SignIns";
 
 // The codes of a daemon this account cannot use at all.
 const PLACE_REFUSED = ["place.unreachable", "place.not_admitted"];
@@ -69,6 +70,7 @@ const WINDOWS: Record<UsageLimit["window"], Word> = {
 interface LoginRead {
   forbidden: boolean;
   notInstalled: boolean;
+  old: boolean;
 }
 
 // The AI accounts of Settings: a card for each engine this PC keeps
@@ -77,7 +79,7 @@ interface LoginRead {
 export function AiAccounts({ core }: { core: Core }) {
   const t = useT();
   const place = useContext(PlaceStateContext);
-  const { engines, refresh, cancel } = useAccounts();
+  const { engines, signing, refresh, cancel } = useAccounts();
   const [login, setLogin] = useState<LoginRead>();
   // Read once, so the switch and every card's order say the same.
   const { switches, setAuto, failed: autoFailed } = useAuto(core);
@@ -89,6 +91,7 @@ export function AiAccounts({ core }: { core: Core }) {
         setLogin({
           forbidden: answer.state === "forbidden",
           notInstalled: answer.login?.state === "notInstalled",
+          old: answer.login?.state === "unsupported",
         }),
       (error: unknown) => console.error(error),
     );
@@ -200,6 +203,12 @@ export function AiAccounts({ core }: { core: Core }) {
                     onCheck={() => check(ADDS)}
                   />
                 ) : undefined
+              }
+              // A sign-in that just failed of it says so itself.
+              old={
+                engine.harness === ADDS &&
+                !!login?.old &&
+                signing[ADDS]?.session?.reason !== "unsupported"
               }
             />
           );
@@ -338,6 +347,7 @@ function Engine({
   accounts,
   command,
   install,
+  old,
 }: {
   core: Core;
   // The engine's switch of moving on by itself, where there is one.
@@ -352,6 +362,8 @@ function Engine({
   // How to install the engine, in place of its accounts, where this PC
   // lacks it.
   install?: ReactNode;
+  // Whether the engine here is too old for the place's logins.
+  old?: boolean;
 }) {
   const t = useT();
   const { engines, signing, signIn, change } = useAccounts();
@@ -386,6 +398,8 @@ function Engine({
   return (
     <section
       aria-label={name}
+      data-setting={accountsRow(harness)}
+      tabIndex={-1}
       className="flex flex-col rounded-2xl border bg-card"
     >
       <div className="flex min-h-15 items-center gap-3 px-5">
@@ -411,6 +425,11 @@ function Engine({
           </Button>
         ) : null}
       </div>
+      {old && (
+        <div className="px-5 pb-4">
+          <UpdateNeeded />
+        </div>
+      )}
       {install ? (
         <div className="px-5 pb-4">{install}</div>
       ) : none ? (

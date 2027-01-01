@@ -35,7 +35,7 @@ const (
 )
 
 // systemPaths are the host's paths a workspace sees read-only, or as the links they are.
-var systemPaths = []string{"/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32", "/etc", "/opt"}
+var systemPaths = engineprograms.SystemDirs()
 
 // layout is the host's folders of one run of a workspace.
 type layout struct {
@@ -152,6 +152,7 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, rel
 	if err := p.claudeCommand(&s, spec); err != nil {
 		s.err = err
 	}
+	p.opencodeCommand(&s, spec)
 
 	return s
 }
@@ -231,6 +232,39 @@ func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
 	return nil
 }
 
+// opencodeDir is the folder of a sandbox that holds the person's own
+// opencode and nothing else.
+const opencodeDir = "/.garam/engine"
+
+// opencodeCommand gives an opencode workspace the person's own opencode (giveOpencode).
+func (p *Provider) opencodeCommand(s *sandboxSpec, spec v1alpha1.Spec) {
+	if spec.Labels[HarnessLabel] == "opencode" {
+		p.giveOpencode(s)
+	}
+}
+
+// giveOpencode gives a sandbox that runs opencode the person's own, the file Config.OpencodeCommand names
+// where engineprograms.OwnOpencode takes it, where the system's paths hold none the sandbox sees: that file
+// alone, read-only, first on the sandbox's PATH (bot ADR 0157). A sandbox built after opencode updated itself
+// runs the new file, and one that runs keeps the file it was bound.
+func (p *Provider) giveOpencode(s *sandboxSpec) {
+	if p.onCommandPath("opencode") != "" && p.outOfView("opencode", s.unsandboxed) == "" {
+		return
+	}
+	file, ok := engineprograms.OwnOpencode(p.cfg.OpencodeCommand)
+	if !ok {
+		return
+	}
+	dir := opencodeDir
+	if s.unsandboxed {
+		dir = filepath.Dir(file)
+	} else {
+		s.binds = append(s.binds, "--ro-bind", file, filepath.Join(opencodeDir, "opencode"))
+	}
+	// Beneath what the spec sets.
+	s.env = slices.Insert(s.env, min(1, len(s.env)), map[string]string{"PATH": dir + ":" + workspacePath})
+}
+
 // outOfView is the real file of the command name on the search path where a link leads it out of what a
 // workspace sees, as one into the person's home does, and empty where the workspace sees it or there is
 // none. A workspace runs it by that file, which it is bound. Only a program of one file runs this way.
@@ -266,6 +300,11 @@ func (p *Provider) MissingPrograms(harness string) []string {
 	programs := engineprograms.Of(harness)
 	if harness == ClaudeHarness || len(programs) == 0 {
 		return missing
+	}
+	if harness == "opencode" {
+		if _, ok := engineprograms.OwnOpencode(p.cfg.OpencodeCommand); ok {
+			return nil
+		}
 	}
 	if starts := programs[len(programs)-1]; p.outOfView(starts, false) != "" {
 		missing = append(missing, starts)

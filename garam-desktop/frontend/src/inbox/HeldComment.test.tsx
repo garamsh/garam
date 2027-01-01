@@ -186,7 +186,8 @@ const members = (people: { id: string; name: string }[]) => ({
   cowork: {
     coworkSpace: () => ({
       ...fakeCowork([]),
-      people: async () => people.map((p) => ({ ...p, bot: false, you: false })),
+      taskPeople: async () =>
+        people.map((p) => ({ ...p, bot: false, you: false })),
     }),
   },
   registrations: async () => [

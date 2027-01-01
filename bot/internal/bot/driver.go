@@ -206,6 +206,13 @@ type Driver struct {
 	// steps are the current run's, and stopped says that the adapter was asked to end it.
 	steps   runSteps
 	stopped bool
+	// handed is set once the current message's task may have reached the adapter. workAsked is when the
+	// source was last asked whether work that nobody typed may go on, and workStopped whether it said no.
+	handed      bool
+	workAsked   time.Time
+	workStopped bool
+	// ranOver is whether the place said that the current run stands no more.
+	ranOver bool
 	// span is the current message's task's span, ended with it.
 	span trace.Span
 	// suggestion is what the current run's harness suggests the person says next. It is held here until
@@ -396,6 +403,12 @@ func (d *Driver) serve(ctx context.Context, progressed func()) error {
 		d.setReason(ReasonAdapterUnavailable)
 		return err
 	}
+	if d.found {
+		if err := d.stopLeft(ctx); err != nil {
+			d.setReason(ReasonAdapterUnavailable)
+			return err
+		}
+	}
 	d.setReason("")
 	for {
 		if err := d.step(ctx, progressed); err != nil {
@@ -582,7 +595,9 @@ func (d *Driver) catchUp(ctx context.Context) error {
 	}
 	if session.State == agent.SessionWorking && session.Task == d.run {
 		// The way of a process before this one ends with it, and the run goes on with one of its own.
-		if err := d.cfg.Place.BeginRun(ctx, d.run, d.current.run, d.endsRuns()); err != nil {
+		// One of a run that stands no more is stopped by the next step.
+		err := d.cfg.Place.BeginRun(ctx, d.run, d.current.run, d.endsRuns())
+		if d.ranOver = errors.Is(err, ErrRunOver); err != nil && !d.ranOver {
 			return err
 		}
 		d.given = true
@@ -701,7 +716,7 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 			}
 		}
 	}
-	stops := d.cfg.Stops.next()
+	stops, over := d.cfg.Stops.next(), d.cfg.Place.RunOver()
 	if d.steps.redactor == nil && (d.found || d.given) {
 		d.knowEnvironment(ctx)
 	}
@@ -711,6 +726,10 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		}
 	}
 	if d.fresh {
+		if d.cutOff() {
+			d.cfg.Logger.Warn("work was cut off with its workspace; not run again", "task", d.current.ID)
+			return d.leave(ctx)
+		}
 		if ended, err := d.cutShort(ctx); err != nil || ended {
 			return err
 		}
@@ -725,8 +744,8 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		}
 		return d.settle(ctx, outcome)
 	}
-	// A stopped message is never begun (STEPS-4).
-	stop := d.cfg.Stops.has(d.current.ID)
+	// A stopped message is never begun (STEPS-4), nor is a run that stands no more given again.
+	stop := d.runOver() || d.cfg.Stops.has(d.current.ID)
 	if stop && !d.given {
 		return d.finish(ctx, agent.OutcomeStopped)
 	}
@@ -750,7 +769,7 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 	}
 	d.setState(agent.SessionWorking)
 	before := d.next
-	if stop && !d.stopped {
+	if (stop || d.workOver(ctx)) && !d.stopped {
 		held, err := d.stopTask(ctx)
 		if err != nil {
 			return err
@@ -761,9 +780,9 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		d.stopped = true
 	}
 	if d.stopped {
-		stops = nil
+		stops, over = nil, nil
 	}
-	if err := d.readUntilStopped(ctx, stops, agent.MaxWait); err != nil {
+	if err := d.readUntilStopped(ctx, stops, over, d.eventsWait()); err != nil {
 		return err
 	}
 	if d.next > before {
@@ -1193,11 +1212,21 @@ func (d *Driver) give(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if d.workOnTheWrongAdapter() {
+		d.cfg.Logger.Warn("the adapter gives a run no way any more; work is left to be handed out again", "task", d.current.ID)
+		return d.leave(ctx)
+	}
 	if stopped, err := d.beginRun(ctx); err != nil {
 		return err
 	} else if stopped {
 		return d.finish(ctx, agent.OutcomeStopped)
 	}
+	if may, err := d.mayBegin(ctx); err != nil {
+		return err
+	} else if !may {
+		return d.leave(ctx)
+	}
+	d.handed = true
 	_, err = d.client.call(ctx, http.MethodPost, "sessions/"+sessionID+"/tasks", body, nil)
 	var refused *adapterRefusal
 	if errors.As(err, &refused) && refused.Code == agent.CodeConflict && releaseAtLeast(d.release, 0, 18) {
@@ -1246,7 +1275,8 @@ const (
 func (d *Driver) saysEnding() bool { return releaseAtLeast(d.release, 0, 21) }
 
 // beginRun gives the current run its own way once nothing of a run before is left, for a process of
-// that one could read its tokens otherwise. It reports whether the message was stopped meanwhile, and
+// that one could read its tokens otherwise. It reports whether the message was stopped meanwhile, as one
+// whose run garam says stands no more is, and
 // answers a session that runs another task as the adapter does. Where the adapter cannot tell what is
 // left, the run has no way of its own.
 func (d *Driver) beginRun(ctx context.Context) (stopped bool, err error) {
@@ -1278,7 +1308,13 @@ func (d *Driver) beginRun(ctx context.Context) (stopped bool, err error) {
 		}
 	}
 
-	return false, d.cfg.Place.BeginRun(ctx, d.run, d.current.run, d.endsRuns())
+	err = d.cfg.Place.BeginRun(ctx, d.run, d.current.run, d.endsRuns())
+	if errors.Is(err, ErrRunOver) {
+		d.ranOver = true
+		return true, nil
+	}
+
+	return false, err
 }
 
 // endsRuns is whether the adapter tells when nothing of a run is left.
@@ -1495,7 +1531,7 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	d.status.State = agent.SessionIdle
 	d.mu.Unlock()
 	if answerer, ok := d.cfg.Messages.(Answerer); ok {
-		m.renewed, m.stopped = d.anew[d.run], d.cfg.Stops.has(m.ID)
+		m.renewed, m.stopped = d.anew[d.run], d.workStopped || d.ranOver || d.cfg.Stops.has(m.ID)
 		if err := answerer.Answer(ctx, m, Ended{
 			Outcome: outcome, Cause: d.causes[d.run],
 			Said: strings.Join(d.said[d.run], "\n\n"), Words: strings.Join(d.words[d.run], "\n\n"),
@@ -1506,7 +1542,13 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	if err := d.cfg.Messages.Done(ctx, m, outcome); err != nil {
 		d.cfg.Logger.Error("message not acknowledged", "task", m.ID, "error", err)
 	}
-	d.cfg.Drain.finished(m.ID)
+	d.letGo(outcome)
+	return nil
+}
+
+// letGo has no message current any more.
+func (d *Driver) letGo(outcome agent.Outcome) {
+	d.cfg.Drain.finished(d.current.ID)
 	if !d.reported {
 		d.endItems()
 		d.endSteps()
@@ -1522,7 +1564,7 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	d.current, d.span, d.given, d.refused, d.run, d.attempt, d.reported = nil, nil, false, 0, "", 0, false
 	d.called, d.cutAt, d.suggestion = false, time.Time{}, ""
 	d.steps, d.stopped = runSteps{}, false
-	return nil
+	d.handed, d.workAsked, d.workStopped, d.ranOver = false, time.Time{}, false, false
 }
 
 // suggestionTaker is a source that posts the suggestion of its own message's task with the answer, and

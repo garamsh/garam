@@ -28,7 +28,9 @@
 > starts a marked task that no restricted task wrote);
 > decision 10 by
 > [ADR-0485](./0485-garams-own-slack-app-lets-a-linked-member-call-a-bot-from-a-channel-as-given-work-everybody-elses-words-stay-outside-words-and-what-was-read-goes-within-three-days.md)
-> (the restricted task a call from Slack starts answers in its thread)
+> (the restricted task a call from Slack starts answers in its thread);
+> decisions 1, 14, 17 and 18 amended for a bot's own workers by
+> [ADR-0505](./0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md)
 > Date: 2026-12-27
 
 ## Contents

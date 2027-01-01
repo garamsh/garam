@@ -133,6 +133,7 @@ export const NOT_WRITES: Uncounted<Calls> = {
   slackLink: true,
   groups: true,
   // The update itself, which goes on or begins again on its own.
+  runningVersion: true,
   checkUpdate: true,
   prepareUpdate: true,
   installUpdate: true,
@@ -184,6 +185,7 @@ export const NOT_WRITES: Uncounted<Calls> = {
     mySchedule: true,
     myTodos: true,
     people: true,
+    taskPeople: true,
     pins: true,
     room: true,
     roomMessages: true,

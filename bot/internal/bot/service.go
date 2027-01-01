@@ -250,6 +250,7 @@ func (s *service) runBot(ctx context.Context, bot *v1alpha1.Bot) error {
 		}
 		if source, ok := messages.(*ChatSource); ok {
 			source.Forgets(driver.ForgetConversation)
+			source.Takes(driver.TakesWork)
 		}
 		background(driver.Run)
 	}

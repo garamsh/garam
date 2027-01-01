@@ -79,7 +79,7 @@ type Model struct {
 	Runs []string `json:"runs,omitempty"`
 	// Cloud is set where BaseURL is a cloud's own model API, which the
 	// harness asks in the cloud's form, through the workspace's proxy
-	// (WS-1, release 0.23.0, bot ADR 0137).
+	// (WS-1, release 0.24.0, bot ADR 0137).
 	Cloud *Cloud `json:"cloud,omitempty"`
 }
 
@@ -199,7 +199,7 @@ type ErrorBody struct {
 var Codes = []Code{
 	CodeInvalid, CodeInvalidCredential, CodeInvalidDPoPProof, CodeInvalidKey, CodeUnknownBot, CodeNotFound,
 	CodeNotRunning, CodeDeleting, CodeUnsupported, CodeWaitingForGateway, CodeTemporarilyUnavailable,
-	CodeMachineLimit,
+	CodeMachineLimit, CodeRunOver,
 }
 
 // CheckTokenPath refuses a path FILE-1 does not take: one that is not clean, not under TokenDir, or

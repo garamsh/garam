@@ -1282,7 +1282,7 @@ class Account extends ChangeNotifier implements WaysPort {
   @override
   Future<void> openOrganization(String slug, OrganizationPage page) async {
     await launchUrl(
-      endpoint.replace(pathSegments: ['console', 'orgs', slug, page.name]),
+      endpoint.replace(pathSegments: ['console', 'orgs', slug, ...page.path]),
       mode: LaunchMode.externalApplication,
     );
   }

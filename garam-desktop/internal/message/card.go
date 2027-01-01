@@ -74,7 +74,7 @@ func (s *service) Turn(ctx context.Context, id string) (Message, error) {
 
 // Following implements Service. What the turn asked was bound to, the
 // next is: Own and Automation are copied from it.
-func (s *service) Following(asked Message, body, card, note string) (Message, error) {
+func (s *service) Following(asked Message, body, card, note string, pressed bool) (Message, error) {
 	if !OfOwnersChat(asked, asked.Recipient) {
 		return Message{}, ErrNotTheirChat
 	}
@@ -83,7 +83,7 @@ func (s *service) Following(asked Message, body, card, note string) (Message, er
 	}
 	m := s.message(KindChat, participant.OwnerID, asked.Recipient, body, "")
 	m.Own, m.Automation, m.ForOrganization = asked.Own, asked.Automation, asked.ForOrganization
-	m.Card, m.CardNote = card, note
+	m.Card, m.CardNote, m.Pressed = card, note, pressed
 	// A card's press lifts nothing (ADR-0450 decision 15).
 	m.Marks, m.Wake = asked.Marks, asked.Wake
 	return m, nil

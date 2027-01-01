@@ -3584,3 +3584,18 @@ ADRs:
   — on macOS the daemon, its adapters, `sluice` and the bridge run from a
   read-only dm-verity disk of the app's release, named by a signed list
   of that release; supersedes 0477 in part; accepted, not built
+- [0502](./adr/0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md)
+  — on macOS the daemon fetches each engine from its maker when the
+  person asks, by a list built into garam-bot; supersedes 0477 in part;
+  accepted, not built
+- [0504](./adr/0504-what-the-owner-does-on-a-personal-task-wakes-their-bot-outside-the-hours-limits-and-is-told-again-at-the-start-where-the-app-died.md)
+  — what the owner does on a personal task wakes the bot it reaches, by
+  no switch of what others wake, at depth 0 and outside the hour's
+  limits; what was told is kept, and the start tells what the app died
+  before telling; amends 0450; accepted, built
+- [0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md)
+  — each chat of a bot and each worker it starts has a hidden Bot of its
+  own at the daemon, so processes, rights and secrets are the work's and
+  end with it; chats share the bot's memory and home, a worker has a
+  clone and the secrets picked for it; supersedes 0265 (decision 1) and
+  0219 and 0446 in part; amends 0302 and 0450; accepted, not built

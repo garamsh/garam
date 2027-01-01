@@ -66,15 +66,27 @@ func (d *Driver) stopTask(ctx context.Context) (bool, error) {
 	return err == nil, err
 }
 
-// readUntilStopped is read, ended early once the place's stops change, so that a stop does not wait
-// for the harness's next event.
-func (d *Driver) readUntilStopped(ctx context.Context, changed <-chan struct{}, wait int) error {
+// runOver is whether the place says that the current run stands no more, which ends it as a stop does.
+func (d *Driver) runOver() bool {
+	select {
+	case <-d.cfg.Place.RunOver():
+		d.ranOver = true
+	default:
+	}
+	return d.ranOver
+}
+
+// readUntilStopped is read, ended early once the place's stops change or over is closed, so that a stop does not
+// wait for the harness's next event.
+func (d *Driver) readUntilStopped(ctx context.Context, changed, over <-chan struct{}, wait int) error {
 	call, cancel := context.WithCancel(ctx)
 	watched := make(chan struct{})
 	go func() {
 		defer close(watched)
 		select {
 		case <-changed:
+			cancel()
+		case <-over:
 			cancel()
 		case <-call.Done():
 		}

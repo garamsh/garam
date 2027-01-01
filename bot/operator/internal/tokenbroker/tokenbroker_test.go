@@ -124,7 +124,7 @@ func issued(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(connection.ConnectionToken{
 		AccessToken: accessToken, ExpiresAt: time.Now().Add(time.Hour), Hosts: []string{host},
-		Header: connection.ConnectionTokenHeader{Name: authorization, Scheme: "Bearer"},
+		Header: connection.ConnectionTokenHeader{Name: authorization, Scheme: bearerScheme},
 	})
 }
 
@@ -265,7 +265,7 @@ func TestIssueToken_TheGatewaysRequestReachesGaramAndItsTokenComesBack(t *testin
 	assert.True(t, got.GetExpiresAt().AsTime().After(time.Now()))
 	assert.Equal(t, []string{host}, got.GetHosts())
 	assert.Equal(t, authorization, got.GetHeader().GetName())
-	assert.Equal(t, "Bearer", got.GetHeader().GetScheme())
+	assert.Equal(t, bearerScheme, got.GetHeader().GetScheme())
 	asked := h.garam.asked()
 	require.Len(t, asked, 1)
 	assert.Equal(t, connection.ConnectionTokenRequest{

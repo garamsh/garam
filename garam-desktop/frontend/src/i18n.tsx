@@ -10,6 +10,7 @@ import {
 
 import { en, type Word } from "./messages.en";
 import { ko } from "./messages.ko";
+import { fill } from "./lib/josa";
 import { OS_WORDS } from "./lib/osWords";
 
 // What the person chose: a language of the app's words, or the one the
@@ -121,11 +122,7 @@ export function translate(
   values?: Record<string, string | number>,
 ): string {
   const text = WORDS[language][word];
-  return values
-    ? text.replace(/\{(\w+)\}/g, (whole, name: string) =>
-        name in values ? String(values[name]) : whole,
-      )
-    : text;
+  return values ? fill(text, values) : text;
 }
 
 // What the page asks of the core about the language.

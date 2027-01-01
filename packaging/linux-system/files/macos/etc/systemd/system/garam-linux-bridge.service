@@ -7,6 +7,6 @@ After=garam-linux-bridge.socket
 
 [Service]
 User=garam
-ExecStart=/usr/lib/garam/garam-linux-bridge --vsock --daemon=/run/user/1000/garam-bot/api.sock --egress=/run/garam-bridge/egress.sock --token-broker=/run/garam-bridge/broker/broker.sock --lists=/run/garam-bridge/lists --told=/run/garam-pc
+ExecStart=/usr/lib/garam/garam-linux-bridge --vsock --daemon=/run/user/1000/garam-bot/api.sock --egress=/run/garam-egress/sock/control --token-broker=/run/garam-egress/sock/token-broker --lists=/run/garam-egress/sock --told=/run/garam-pc
 Restart=always
 NoNewPrivileges=yes

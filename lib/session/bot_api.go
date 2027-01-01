@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -78,8 +79,10 @@ func (b *botTokens) keyOf(bot string) (*ecdsa.PrivateKey, error) {
 	return key, nil
 }
 
-func (b *botTokens) holder(bot string, scope []string) (string, *heldBotToken) {
-	id := bot + "\x00" + strings.Join(scope, " ")
+// holder is what holds the token given to as for scope, with the name
+// it is held under. A token that acts in a run is no other run's.
+func (b *botTokens) holder(as actor, scope []string) (string, *heldBotToken) {
+	id := strings.Join([]string{as.bot, as.run, as.errand, strings.Join(scope, " ")}, "\x00")
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.held == nil {
@@ -105,15 +108,26 @@ func (b *botTokens) forget(id string, h *heldBotToken) {
 	}
 }
 
+// forgetRun drops the tokens given to the bot's run.
+func (b *botTokens) forgetRun(bot, run string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	maps.DeleteFunc(b.held, func(id string, _ *heldBotToken) bool {
+		return strings.HasPrefix(id, bot+"\x00"+run+"\x00")
+	})
+}
+
 // BotAPI is a client of the platform's API calling as the bot named by
 // bot, a GRN, with a delegated token for exactly scope, the actions the
 // call needs (garam-server ADR-0374 decision 8). Each request carries
 // the token under the DPoP scheme and a proof of the bot's key, which
 // this process makes and keeps in memory alone. The token is asked for
-// by ExchangeForBot at the first call, kept for its bot and scope, and
-// asked for again once it lapses within 30 seconds; one garam answers
-// 401 to is dropped. A session signed out is unauthenticated.
-func (s *Session) BotAPI(ctx context.Context, bot string, scope []string) (*platformsdk.ClientWithResponses, error) {
+// by ExchangeForBot at the first call, kept for its bot, run and scope,
+// and asked for again once it lapses within 30 seconds; one garam
+// answers 401 to is dropped. run is the run of the bot the calls are
+// made in, empty for none, and ForgetBotRun drops what was given to it.
+// A session signed out is unauthenticated.
+func (s *Session) BotAPI(ctx context.Context, bot, run string, scope []string) (*platformsdk.ClientWithResponses, error) {
 	scope = slices.Compact(slices.Sorted(slices.Values(scope)))
 	if bot == "" || len(scope) == 0 {
 		return nil, errorx.New(errorx.KindInvalidArgument, "a bot's call names the bot and the actions it needs")
@@ -122,12 +136,21 @@ func (s *Session) BotAPI(ctx context.Context, bot string, scope []string) (*plat
 	if err != nil {
 		return nil, err
 	}
-	id, held := s.bots.holder(bot, scope)
-	token, err := s.botToken(ctx, bot, "", key, scope, held)
+	as := actor{bot: bot, run: run}
+	id, held := s.bots.holder(as, scope)
+	token, err := s.botToken(ctx, as, key, scope, held)
 	if err != nil {
 		return nil, err
 	}
 	return s.boundAPI(key, token, func() { s.bots.forget(id, held) })
+}
+
+// ForgetBotRun drops the tokens the bot, a GRN, was given for its run,
+// once the run is over and garam takes them no more.
+func (s *Session) ForgetBotRun(bot, run string) {
+	if run != "" {
+		s.bots.forgetRun(bot, run)
+	}
 }
 
 // boundAPI is a client whose every request presents token with a proof
@@ -150,11 +173,10 @@ func (s *Session) boundAPI(key *ecdsa.PrivateKey, token string, drop func()) (*p
 	return client, nil
 }
 
-// botToken answers the live token held for the bot and scope, and for
-// its errand where one is named, asking for one where it holds none or
-// it lapses within botTokenLead.
+// botToken answers the live token held for as and scope, asking for one
+// where it holds none or it lapses within botTokenLead.
 func (s *Session) botToken(
-	ctx context.Context, bot, errand string, key *ecdsa.PrivateKey, scope []string, held *heldBotToken,
+	ctx context.Context, as actor, key *ecdsa.PrivateKey, scope []string, held *heldBotToken,
 ) (string, error) {
 	held.mu.Lock()
 	defer held.mu.Unlock()
@@ -166,7 +188,7 @@ func (s *Session) botToken(
 		return "", errorx.Wrap(err, "the bot's proof key")
 	}
 	started, generation := s.Now(), s.bots.current()
-	got, err := s.exchangeForBot(ctx, bot, errand, jwk, s.APIBase(), scope)
+	got, err := s.exchangeForBot(ctx, as, jwk, s.APIBase(), scope)
 	if err != nil {
 		return "", err
 	}

@@ -102,8 +102,7 @@ func (p *Process) Run(ctx context.Context) (done <-chan struct{}, err error) {
 		return nil, errorOf("remove an old socket of the gateway's", err)
 	}
 	cmd := exec.CommandContext(ctx, p.binary, //nolint:gosec // the app names the program and every argument
-		"--control", control, "--state", p.home, "--keys", filepath.Join(p.home, "keys"), "--create-key",
-		"--token-broker", "unix://"+egresssocket.TokenBroker(p.dir), "--fake-ip-range", fakeIPs)
+		arguments(control, p.home, filepath.Join(p.home, "keys"), egresssocket.TokenBroker(p.dir))...)
 	cmd.Args[0] = Binary
 	cmd.Stdout = logWriter{log: p.log, stream: "stdout"}
 	cmd.Stderr = logWriter{log: p.log, stream: "stderr"}
@@ -138,6 +137,14 @@ func (p *Process) Run(ctx context.Context) (done <-chan struct{}, err error) {
 		case <-tick.C:
 		}
 	}
+}
+
+// arguments are the gateway's, as the unit of garam's Linux gives them
+// too: its control socket, the folders of what it keeps, and the socket it
+// asks for an app connection's token.
+func arguments(control, state, keys, broker string) []string {
+	return []string{"--control", control, "--state", state, "--keys", keys, "--create-key",
+		"--token-broker", "unix://" + broker, "--fake-ip-range", fakeIPs}
 }
 
 // removeSocket removes the socket at path, and nothing that is none.

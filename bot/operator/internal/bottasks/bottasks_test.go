@@ -91,10 +91,17 @@ func (c *clock) read() time.Time { return c.now }
 
 func serve(t *testing.T, handler http.Handler, held bots, d *delegation, at *clock) *bottasks.Service {
 	t.Helper()
+	return serveBy(t, handler, held, d, at, http.DefaultTransport)
+}
+
+// serveBy is serve with each request to garam sent by transport.
+func serveBy(t *testing.T, handler http.Handler, held bots, d *delegation, at *clock, transport http.RoundTripper) *bottasks.Service {
+	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	service, err := bottasks.NewService(bottasks.Config{
-		Bots: held, Delegation: d, Garam: server.URL, HTTP: server.Client(), Now: at.read,
+		Stands: func(context.Context, string, string) bool { return true },
+		Bots:   held, Delegation: d, Garam: server.URL, HTTP: &http.Client{Transport: transport}, Now: at.read,
 	})
 	require.NoError(t, err)
 	return service

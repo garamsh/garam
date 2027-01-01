@@ -38,7 +38,26 @@ export interface BotState {
   kind: Kind;
   sentence: string;
   since?: string;
+  // It waits for a sign-in to its AI.
+  signIn?: boolean;
 }
+
+// What the daemon says of a Bot no login is there for (bot ADR 0070).
+const NO_LOGIN = [
+  "auth expired",
+  "the account needs a sign-in",
+  "the place holds no usable account",
+  "the place keeps no login",
+  "this bot runs unisolated and needs a sign-in",
+];
+
+// And of one it will not run confined, each by its opening words.
+const CONFINED: [string, Word][] = [
+  ["a confined bot runs on a personal plan", "assign.unable.plan"],
+  ["this PC holds settings of the engine", "assign.unable.managed"],
+  ["the engine as it is installed here", "assign.unable.engine"],
+  ["it is yet to be seen whose plan", "transcript.engineUnanswered"],
+];
 
 // A word of the app in a language, with each {name} filled in.
 export type Say = (
@@ -151,6 +170,16 @@ export function stateOf(
       sentence: t("state.usageLimit", { time: day(back) }),
     };
   }
+  const why = available.message ?? "";
+  if (NO_LOGIN.some((opening) => why.startsWith(opening))) {
+    return {
+      kind: "notReady",
+      sentence: t("state.signInNeeded"),
+      signIn: true,
+    };
+  }
+  const confined = CONFINED.find(([opening]) => why.startsWith(opening));
+  if (confined) return { kind: "notReady", sentence: t(confined[1]) };
   if (reason === "AuthExhausted" && available.message) {
     // Only Claude Code is looked for before a Bot runs on it.
     if (available.message.startsWith("the engine is not installed")) {
@@ -162,9 +191,6 @@ export function stateOf(
     // No engine named when it ends.
     if (available.message === "auth exhausted, reset unknown") {
       return { kind: "notReady", sentence: t("state.usageLimitUnknown") };
-    }
-    if (available.message.startsWith("auth expired")) {
-      return { kind: "notReady", sentence: t("state.signInNeeded") };
     }
     if (available.message.startsWith("auth not confirmed")) {
       return { kind: "notReady", sentence: t("transcript.engineUnanswered") };

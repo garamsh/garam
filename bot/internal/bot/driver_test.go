@@ -269,6 +269,9 @@ func (p *adapterPlace) EndRun(context.Context) {
 	}
 }
 
+// RunOver answers of a run that stands on.
+func (p *adapterPlace) RunOver() <-chan struct{} { return nil }
+
 func (p *adapterPlace) ran() []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()

@@ -49,7 +49,7 @@ export function PageTasksFrame({
         space,
         spaceName,
         calls,
-        () => cowork.people(),
+        () => cowork.taskPeople(),
         () => ownPeople(own, calls),
         ownName,
       ),

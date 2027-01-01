@@ -307,6 +307,29 @@ describe("InboxScreen", () => {
     );
   });
 
+  it("says of each thing done with a company's data what it was", async () => {
+    const done = {
+      link: "export",
+      kind: "company",
+      what: "company",
+      from: sender("Yuna"),
+    } as const;
+    show([
+      row({ ...done, id: "a", title: "Asked for the company data" }),
+      row({
+        ...done,
+        id: "d",
+        title: "Downloaded the company data",
+        at: "2026-12-28T15:00:00Z",
+      }),
+    ]);
+    await userEvent.click(await line(/Downloaded the company data/));
+    expect(
+      pane().getByRole("heading", { name: "Downloaded the company data" }),
+    ).toBeInTheDocument();
+    expect(pane().getByText("Asked for the company data")).toBeInTheDocument();
+  });
+
   it("says once how many linked pages cannot be seen", async () => {
     show([question], {
       documents: vi.fn(async (): Promise<LinkPreview[]> => [

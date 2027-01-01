@@ -111,7 +111,7 @@ func listMail(t *testing.T, s *session.Session, scope ...string) error {
 
 func listMailAs(t *testing.T, s *session.Session, as string, scope ...string) error {
 	t.Helper()
-	api, err := s.BotAPI(t.Context(), as, scope)
+	api, err := s.BotAPI(t.Context(), as, "", scope)
 	if err != nil {
 		return err
 	}
@@ -210,9 +210,9 @@ func TestBotAPI_DropsATokenGaramAnswers401To(t *testing.T) {
 func TestBotAPI_RefusesACallThatNamesNoBotOrNoAction(t *testing.T) {
 	s, res, _ := botSession(t)
 
-	_, err := s.BotAPI(t.Context(), bot, nil)
+	_, err := s.BotAPI(t.Context(), bot, "", nil)
 	require.Error(t, err)
-	_, err = s.BotAPI(t.Context(), "", []string{"iam:message.send"})
+	_, err = s.BotAPI(t.Context(), "", "", []string{"iam:message.send"})
 	require.Error(t, err)
 
 	assert.Empty(t, res.issuer.Exchanges)
@@ -278,7 +278,7 @@ func TestBotAPI_KeepsNoTokenAnExchangeBeganBeforeSignOutAnswered(t *testing.T) {
 	require.Error(t, listMail(t, s, "iam:message.send"))
 	assert.Empty(t, res.seen(), "the old session's token is not put to use")
 
-	_, err := s.BotAPI(t.Context(), bot, []string{"iam:message.send"})
+	_, err := s.BotAPI(t.Context(), bot, "", []string{"iam:message.send"})
 	require.Error(t, err, "and none is held for the next call")
 	assert.Len(t, res.issuer.Exchanges, 1, "signed out, nothing more is asked for")
 }
@@ -315,4 +315,53 @@ func TestBotAPI_KeepsTwoBotsApart(t *testing.T) {
 	require.Len(t, calls, 3)
 	assert.NotEqual(t, calls[0].Authorization, calls[1].Authorization)
 	assert.Equal(t, calls[0].Authorization, calls[2].Authorization, "the first bot's token is still its own")
+}
+
+func listMailIn(t *testing.T, s *session.Session, run string, scope ...string) error {
+	t.Helper()
+	api, err := s.BotAPI(t.Context(), bot, run, scope)
+	if err != nil {
+		return err
+	}
+	_, err = api.ListRegisteredBotMailWithResponse(t.Context(), "acme", "ann", nil)
+	return err
+}
+
+func TestBotAPI_KeepsTheTokensOfEachRunApart(t *testing.T) {
+	s, res, _ := botSession(t)
+
+	require.NoError(t, listMailIn(t, s, "run-1", "iam:message.send"))
+	require.NoError(t, listMailIn(t, s, "run-2", "iam:message.send"))
+	require.NoError(t, listMail(t, s, "iam:message.send"))
+	require.NoError(t, listMailIn(t, s, "run-1", "iam:message.send"))
+
+	exchanges := res.issuer.Exchanges
+	require.Len(t, exchanges, 3, "each run has a token of its own, and so has a call of none")
+	assert.Equal(t, []string{"run-1", "run-2", ""}, []string{exchanges[0].Run, exchanges[1].Run, exchanges[2].Run})
+	calls := res.seen()
+	require.Len(t, calls, 4)
+	assert.Equal(t, calls[0].Authorization, calls[3].Authorization, "the first run's token is still its own")
+	assert.NotEqual(t, calls[0].Authorization, calls[1].Authorization)
+	assert.NotEqual(t, calls[0].Authorization, calls[2].Authorization)
+}
+
+func TestForgetBotRun_DropsTheTokensOfThatRunAlone(t *testing.T) {
+	s, res, _ := botSession(t)
+	require.NoError(t, listMailIn(t, s, "run-1", "iam:message.send"))
+	require.NoError(t, listMailIn(t, s, "run-12", "iam:message.send"))
+	require.NoError(t, listMail(t, s, "iam:message.send"))
+
+	s.ForgetBotRun(bot, "run-1")
+	s.ForgetBotRun(bot, "")
+	require.NoError(t, listMailIn(t, s, "run-12", "iam:message.send"))
+	require.NoError(t, listMail(t, s, "iam:message.send"))
+	require.Len(t, res.issuer.Exchanges, 3, "another run's token and that of none are kept")
+
+	res.issuer.Over = func(run string) bool { return run == "run-1" }
+	err := listMailIn(t, s, "run-1", "iam:message.send")
+
+	var refused *session.ExchangeRefusal
+	require.ErrorAs(t, err, &refused, "a run that is over is asked about again, and refused")
+	assert.Equal(t, "bot.run_over", refused.Reason)
+	assert.Len(t, res.seen(), 5, "no request leaves for it")
 }

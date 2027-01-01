@@ -478,6 +478,10 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "engine.missingHere": "이 PC에 {engine}이(가) 없습니다.",
   "engine.elsewhere":
     "이 PC의 {engine}은(는) garam의 봇이 쓸 수 있는 자리에 없습니다.",
+  "engine.opencodeElsewhere":
+    "이 PC의 {engine}은(는) garam의 봇이 쓸 수 있는 자리에 없습니다. 공식 설치기로 ~/.opencode/bin에 설치하거나 /usr/bin 같은 시스템 폴더에 두세요.",
+  "engine.opencodeReinstall":
+    "이 PC의 ~/.opencode/bin/opencode는 garam의 봇이 쓸 수 없습니다. 링크나 스크립트가 아닌 프로그램이어야 하고, 이 파일과 폴더는 본인만 바꿀 수 있어야 합니다. 지운 뒤 공식 설치기로 다시 설치하세요.",
   "engine.unusable": "봇이 쓸 수 없음",
   "engine.notSignedIn": "로그인되지 않음",
   "engine.preparing": "준비 중입니다.",
@@ -497,7 +501,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "engine.signInSettings":
     "먼저 설정의 AI 계정에서 {engine}에 로그인해 주세요.",
   "engine.runsOnKey":
-    "{engine} 봇은 로그인이 아니라 모델 키로 일합니다. 변경한 뒤 봇의 모델을 고르고 그 모델의 키를 주세요. opencode의 무료 모델은 키가 없어도 됩니다.",
+    "{engine} 봇은 로그인이 아니라 모델 키로 일합니다. 변경한 뒤 봇에게 모델 키를 주고 모델을 고르세요. opencode의 무료 모델은 키가 없어도 됩니다.",
   "engine.signInWith": "먼저 이 PC에서",
   "engine.onThisPc": "로 로그인해 주세요.",
   "workspace.hostSandbox": "OS 샌드박스",

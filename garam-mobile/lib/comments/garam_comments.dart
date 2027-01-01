@@ -83,6 +83,15 @@ class GaramComments implements CommentsPort {
         ask(_call, 'GET', apiPath(['orgs', place.org, 'members'])),
         ask(_call, 'GET', apiPath(['orgs', place.org, 'registered-bots'])),
       ]);
+      final active = [
+        for (final bot in objects(bots['bots']))
+          if (bot['state'] == 'active') bot,
+      ];
+      final placed = await clusterBots(
+        _call,
+        place.org,
+        active.map((b) => b['grn']),
+      );
       return [
         for (final member in objects(members['items']))
           if (member['suspendedAt'] == null && member['userGrn'] != me)
@@ -91,13 +100,12 @@ class GaramComments implements CommentsPort {
               final name?,
             ))
               Mentionable(ref, name),
-        for (final bot in objects(bots['bots']))
-          if (bot['state'] == 'active')
-            if ((text(bot['grn']), text(bot['name'])) case (
-              final ref?,
-              final name?,
-            ))
-              Mentionable(ref, name, bot: true, look: lookOf(bot['look'])),
+        for (final bot in [...active, ...placed])
+          if ((text(bot['grn']), text(bot['name'])) case (
+            final ref?,
+            final name?,
+          ))
+            Mentionable(ref, name, bot: true, look: lookOf(bot['look'])),
       ];
     } on ApiUnanswered {
       return const [];

@@ -246,7 +246,10 @@ func inService(t *testing.T, unit string, names ...string) []string {
 func TestUnits_ARunnersHardeningIsTheDaemons(t *testing.T) {
 	daemons := inService(t, "garam-bot-daemon.service", "Type", "TimeoutStartSec", "WatchdogSec", "Environment", "EnvironmentFile", "ExecStart",
 		"Restart", "RestartSec", "StateDirectory", "StateDirectoryMode", "RuntimeDirectory", "RuntimeDirectoryMode")
-	assert.Equal(t, daemons, inService(t, "garam-bot-runner@.service", "Type", "Slice", "ExecStart", "Restart", "Delegate"))
+	runners := inService(t, "garam-bot-runner@.service", "Type", "Slice", "ExecStart", "Restart", "Delegate")
+	// A Bot's browser runs in a runner alone, and confines its processes with this call.
+	require.Contains(t, runners, "SystemCallFilter=seccomp", "a Bot's browser would end as it starts")
+	assert.Equal(t, daemons, slices.DeleteFunc(runners, func(line string) bool { return line == "SystemCallFilter=seccomp" }))
 	assert.Contains(t, inService(t, "garam-bot-runner@.service"), "Delegate=yes", "the runner divides its control group (garam ADR-0469)")
 	assert.Contains(t, daemons, "NoNewPrivileges=yes")
 	assert.Contains(t, daemons, "KillMode=mixed", "a signal of systemd's to the sandbox would cut a login's renewal")

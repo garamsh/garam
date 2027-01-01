@@ -119,13 +119,48 @@ func TestRenewals_KeepsNothingOfAConnectionThatEnded(t *testing.T) {
 	require.Eventually(t, func() bool { return kept() == 0 }, time.Second, 10*time.Millisecond, "nothing was sent there")
 }
 
+// unanswering is a network on which every host is one that takes what is sent and says nothing, at once: a
+// connection that is not open yet when the Bot closes it counts as no renewal, so a test that reached the
+// real host would end a run by how far away that host is.
+func unanswering(t *testing.T) hostnet.Net {
+	t.Helper()
+	host, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = host.Close() })
+	go func() {
+		for {
+			conn, err := host.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer conn.Close()
+				_, _ = io.Copy(io.Discard, conn)
+			}()
+		}
+	}()
+
+	return hostnet.Net{
+		LookupIP: func(context.Context, string) ([]netip.Addr, error) {
+			return []netip.Addr{netip.MustParseAddr("1.1.1.1")}, nil
+		},
+		DialAddr: func(context.Context, netip.AddrPort) (net.Conn, error) {
+			return net.Dial("tcp", host.Addr().String())
+		},
+	}
+}
+
 // connectsOn is a workspace of a Claude Code Bot that opens one connection after another to where Claude Code
-// renews its login, as a Bot could to put its own end off, and answers the provider and the spec.
+// renews its login, as a Bot could to put its own end off, and answers the provider and the spec. Each
+// connection is open before the next replaces it, and counts for renewalWrites after, so one counts at
+// every time.
 func connectsOn(t *testing.T) (*Provider, v1alpha1.Spec) {
 	t.Helper()
 	requireSandbox(t)
 	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
-	p.renewalWait = 2 * time.Second
+	// Long enough that a slow machine's calls are all made before it has passed.
+	p.renewalWait = 10 * time.Second
+	reaching(p, unanswering(t))
 	writeFiles(t, filepath.Join(p.cfg.Logins, ClaudeHarness, DefaultAccount), map[string]string{"login/.credentials.json": "{}"})
 	spec := engineSpec(ClaudeHarness, DefaultAccount)
 	spec.Env, spec.Resources = map[string]string{"RIGHTS": "old"}, resources
@@ -133,6 +168,7 @@ func connectsOn(t *testing.T) (*Provider, v1alpha1.Spec) {
 	const connect = `while :; do
 		exec 3<>/dev/tcp/127.0.0.1/3128
 		printf 'CONNECT platform.claude.com:443 HTTP/1.1\r\nHost: platform.claude.com:443\r\n\r\n' >&3
+		read -r -t 30 _ <&3
 		sleep 0.02
 	done`
 	go func() {
@@ -141,7 +177,7 @@ func connectsOn(t *testing.T) (*Provider, v1alpha1.Spec) {
 	p.mu.Lock()
 	one := p.live["one"]
 	p.mu.Unlock()
-	require.Eventually(t, func() bool { return one.renewing(t.Context()) }, 10*time.Second, time.Millisecond)
+	require.Eventually(t, func() bool { return one.renewing(t.Context()) }, time.Minute, time.Millisecond)
 
 	return p, spec
 }
@@ -165,7 +201,7 @@ func TestRenewals_ABotThatKeepsConnectingKeepsNoRunItsPlaceEnds(t *testing.T) {
 		assert.True(t, run.alive(), "it waits for what may be a renewal")
 		select {
 		case <-run.done:
-		case <-time.After(4 * time.Second):
+		case <-time.After(time.Minute):
 			t.Fatal("the run goes on")
 		}
 	}
@@ -198,7 +234,7 @@ func TestRenewals_ABotThatKeepsConnectingKeepsNoRunItsPlaceEnds(t *testing.T) {
 		require.Eventually(t, func() bool {
 			_, err := p.Get(t.Context(), "one")
 			return errors.Is(err, v1alpha1.ErrNotFound)
-		}, 5*time.Second, 10*time.Millisecond)
+		}, time.Minute, 10*time.Millisecond)
 	})
 	t.Run("a stop", func(t *testing.T) {
 		t.Parallel()

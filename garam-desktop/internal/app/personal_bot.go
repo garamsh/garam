@@ -88,6 +88,8 @@ type PersonalBotSwitch struct {
 	Declared bool `json:"declared"`
 	// On says garam answers for the bot; false is switched off.
 	On bool `json:"on"`
+	// SignedOut says nobody is signed in, so there is no switch to show.
+	SignedOut bool `json:"signedOut,omitempty"`
 }
 
 // Switch reads whether garam answers for the personal bot name.
@@ -96,6 +98,9 @@ func (s *PersonalBotService) Switch(ctx context.Context, name string) (PersonalB
 		return PersonalBotSwitch{}, err
 	}
 	held, err := s.personal.held(ctx)
+	if errorx.IsKind(err, errorx.KindUnauthenticated) {
+		return PersonalBotSwitch{SignedOut: true}, nil
+	}
 	if err != nil {
 		return PersonalBotSwitch{}, err
 	}

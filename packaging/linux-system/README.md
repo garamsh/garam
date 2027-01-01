@@ -59,6 +59,19 @@ the disk, or where the hash does not match, the machine turns off. The app holds
 the list and the image with `lib/versions`, which `linux-programs-check` runs for
 the release and for the boot tests.
 
+On macOS the account's manager runs `sluice` from that image
+(`garam-egress.service`), with the arguments and the settings of the unit a
+Linux PC runs it in (`garam-egress@.service`) and the PC's addresses, and starts
+it again however it ends, with an empty table. Once no app was connected to it
+for two minutes, the bridge has it start again, so that what the app gave does
+not stay without the app (ADR-0444). Its folder is `/run/garam-egress`: the
+daemon is told it, and the bridge carries the control socket, the token broker
+and the lists of it. The daemon shows no bot that folder, by a socket folder or
+a read-only path. Once the app gave a bot's list of served destinations, those
+are not reached while `sluice` does not run. Until then, as after each start of
+the Linux, such a request goes out by the bot's own proxy, within the bot's
+rules and carrying the placeholder, not the value.
+
 On macOS names are asked of the network's own name servers, again after one
 second and five times in all (`garam-resolv.service`), and not through
 systemd-resolved, which asks a lost question again only after the daemon has
@@ -89,6 +102,7 @@ A system that replaces another meets the work and the logins the other left
 | The words of garam's programs on macOS | `garam.programs=<rootHash>` and `garam.programsoffset=<hashOffset>` on the command line, both required |
 | Where garam's programs are on macOS | `/usr/lib/garam/programs` |
 | The files of the image that the system names | `garam-bot`, `garam-linux-bridge`, and the adapters beside `garam-bot` |
+| The gateway on macOS | `sluice` of the image, run by `garam-egress.service` with `--control`, `--state`, `--keys`, `--create-key`, `--token-broker`, `--fake-ip-range` and `--host-addresses-file`; its folder `/run/garam-egress`, its control socket `sock/control` in it. The bridge of the image names the unit |
 | The bridge on macOS | virtio-vsock port 477, held by the system manager ([ADR-0477](../../docs/architecture/adr/0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)) |
 
 ## The signed list
@@ -176,7 +190,8 @@ neither a system nor an image with another root hash or one changed byte may
 start. A work disk that is
 newer, does not say its form, names it or the logins by a link or cannot be
 read is left as it was, and so is a system short of a disk and an empty disk
-that does not say it is new. A disk whose making was cut off is made again, and one
+that does not say it is new. The egress gateway answers, is started again once
+killed, and while it is stopped a bot's proxy does not dial what it serves. A disk whose making was cut off is made again, and one
 that was used and still says it is being made is not. One that cannot be
 grown is used at its size. A disk of the logins in another form, or whose
 reading fails, is answered `failed` and is not written.

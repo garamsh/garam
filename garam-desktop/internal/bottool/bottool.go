@@ -193,6 +193,8 @@ type service struct {
 	// asking holds ask_owner from its look for the same question to the
 	// one it asks.
 	asking sync.Mutex
+	// reads serves garam's GitHub tools, nil where they are not served.
+	reads GitHubReads
 }
 
 // Automations says what the task of an automation's firing may call.

@@ -1,10 +1,11 @@
 name: linux-system
 
-# garam's Linux, the one its bots run in on macOS and Windows (ADR-0477):
-# it is built for both architectures, built again to see that the same
-# inputs make the same files, and the x86-64 one is booted on KVM. The
-# arm64 one, for which GitHub has no KVM, is started once by emulation in
-# the weekly run and before a publication.
+# garam's Linux, the one its bots run in on macOS and Windows
+# (ADR-0477): it is built for both architectures, built again to see
+# that the same inputs make the same files, and the x86-64 one is booted
+# on KVM. The arm64 one, for which GitHub has no KVM, is started once by
+# emulation in the weekly run, in a run by hand and before a
+# publication.
 #
 # It runs where what goes into the system changes. The daemon's tests run
 # inside it here, and a change to the daemon alone runs them in bot-ci.
@@ -72,7 +73,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_snapshot:
-        description: "On a release tag: build from this date of Ubuntu's snapshot (YYYYMMDDTHHMMSSZ), sign and publish"
+        description: "On a release tag: build from this time of snapshot.debian.org (YYYYMMDDTHHMMSSZ), sign and publish"
         type: string
         required: false
       publish_past_key:
@@ -128,8 +129,9 @@ jobs:
       SNAPSHOT: ${{ needs.plan.outputs.snapshot }}
       # Where the publication puts the packages' sources, which the system's list of them says.
       SOURCES: ${{ vars.RELEASES_PUBLIC }}/garam/linux-system/sources
-      # Emulation is slow, so only what may be published is started by it.
-      EMULATED: ${{ matrix.arch == 'arm64' && (github.event_name == 'schedule' || inputs.publish_snapshot != '') }}
+      # Emulation is slow, so only the weekly run and a run by hand, as
+      # a publication is, start it so.
+      EMULATED: ${{ matrix.arch == 'arm64' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -140,7 +142,7 @@ jobs:
       - name: Install the build's tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mmdebstrap squashfs-tools cryptsetup-bin cpio zstd
+          sudo apt-get install -y --no-install-recommends mmdebstrap squashfs-tools cryptsetup-bin cpio gpg xz-utils zstd
       - if: matrix.arch == 'amd64'
         run: make -C packaging/linux-system check
       - run: make -C packaging/linux-system build SNAPSHOT="$SNAPSHOT" SOURCES="$SOURCES"
@@ -171,7 +173,7 @@ jobs:
           cache: false
       # A change's own run alone: the weekly run and a publication build a release, which may be one
       # from before this check.
-      - if: github.event_name == 'pull_request' || github.event_name == 'push'
+      - if: github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.publish_snapshot)
         run: make -C packaging/linux-system test-engines
       - if: matrix.arch == 'amd64' || env.EMULATED == 'true'
         uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0

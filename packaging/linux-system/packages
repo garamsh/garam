@@ -1,4 +1,4 @@
-# What garam's Linux is made of, beside Ubuntu's essential set and apt: one package a line, a comment
+# What garam's Linux is made of, beside Debian's essential set and apt: one package a line, a comment
 # saying what needs it. Every package that ends up in the system, these and what they depend on, is in
 # lock-<arch> by name, version and SHA-256.
 
@@ -26,11 +26,15 @@ iproute2
 procps
 # The Node that runs codex-acp, of the engines the daemon fetches (ADR-0502), needs libatomic.so.1.
 libatomic1
-# The system itself: its disks, its modules, its names, and the signatures of Ubuntu's archive.
+# The system itself: its disks, its modules, its names, and the
+# signatures of Debian's archive.
 e2fsprogs
 kmod
 systemd-resolved
-ubuntu-keyring
+debian-archive-keyring
+# The kernel settings that protect links, FIFOs and regular files
+# (ADR-0511 decision 6).
+linux-sysctl-defaults
 # The initial RAM disk, which opens the system through dm-verity.
 busybox-static
 cryptsetup-bin

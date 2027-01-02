@@ -53,7 +53,10 @@ export function BotList({
   showConnectors,
   org,
   teams,
+  tasks,
 }: {
+  // The tasks of a bot, for its page in the new frame.
+  tasks?: (bot: { name: string; called: string }) => ReactNode;
   // Leads to the Teams screen of the new frame, whose bot page this
   // then is; absent in the old menus.
   teams?: () => void;
@@ -171,6 +174,7 @@ export function BotList({
       page={
         opened && {
           framed: !!teams,
+          tasks: tasks?.({ name: selected, called: names(selected) }),
           back: teams
             ? {
                 label: t("frame.teams"),

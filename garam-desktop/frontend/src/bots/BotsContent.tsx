@@ -31,7 +31,10 @@ export function BotsContent({
   showConnectors,
   org,
   teams,
+  tasks,
 }: {
+  // The tasks of a bot, for its page in the new frame.
+  tasks?: (bot: { name: string; called: string }) => ReactNode;
   // Leads to the Teams screen of the new frame.
   teams?: () => void;
   // The organization a seat may be asked of, absent for none.
@@ -122,6 +125,7 @@ export function BotsContent({
         showConnectors={showConnectors}
         org={org}
         teams={teams}
+        tasks={tasks}
       />
     </>
   );

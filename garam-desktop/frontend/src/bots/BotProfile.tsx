@@ -173,6 +173,8 @@ export interface BotPageOf {
   // The page of the new frame: chat and the bot's menu at its head, and
   // its skills and what it was written listed with what it is doing.
   framed?: boolean;
+  // The tasks the bot is on, listed above its skills.
+  tasks?: ReactNode;
 }
 
 // One of the lists the new frame's page shows under what a bot is doing.
@@ -576,6 +578,9 @@ export function BotProfile({
               {work}
               {page.framed && (
                 <>
+                  {page.tasks && (
+                    <div className="border-b px-4 py-3">{page.tasks}</div>
+                  )}
                   <ListedSection title={t("botProfile.skills")}>
                     {page.skills(() => {})}
                   </ListedSection>

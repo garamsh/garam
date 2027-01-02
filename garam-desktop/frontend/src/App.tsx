@@ -61,6 +61,7 @@ import { OrgBots } from "./bots/OrgBots";
 import { OrgHome } from "./orgs/OrgHome";
 import { OrgPeople } from "./orgs/OrgPeople";
 import { PageTasksFrame } from "./tasks/PageTasksFrame";
+import { BotTasksHere } from "./tasks/BotTasksHere";
 import { TasksPage } from "./tasks/TasksPage";
 import { Teams, type TeamsPart } from "./teams/Teams";
 import { HeldFor } from "@garam/design/hooks/use-held";
@@ -1558,6 +1559,26 @@ function Screens({ core }: { core: Core }) {
                         org={org}
                         teams={
                           NEW_FRAME ? () => enter(rowOpens("teams")) : undefined
+                        }
+                        tasks={
+                          NEW_FRAME
+                            ? (bot) => (
+                                <BotTasksHere
+                                  key={`${screenOrg?.id ?? ""}/${bot.name}`}
+                                  core={core}
+                                  org={screenOrg?.id ?? ""}
+                                  orgName={screenOrg?.name ?? ""}
+                                  bot={bot}
+                                  openTask={(task) =>
+                                    enter(screenOf("tasks"), {
+                                      drill: true,
+                                      task,
+                                    })
+                                  }
+                                  openPage={openCowork}
+                                />
+                              )
+                            : undefined
                         }
                         showConnectors={
                           connectorsOf === open ? connectorsShown : undefined

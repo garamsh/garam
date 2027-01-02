@@ -36,16 +36,24 @@ const nari = {
 } as unknown as Bot;
 
 async function openTeams() {
-  vi.spyOn(workTaskCalls, "list").mockResolvedValue({
-    tasks: [
-      {
-        org: "",
-        title: "Send the quote",
-        stage: "doing",
-        assignee: { id: "nari", bot: true },
-      },
-    ],
-  } as never);
+  vi.spyOn(workTaskCalls, "list").mockImplementation((async (
+    done: boolean,
+  ) => ({
+    tasks: done
+      ? []
+      : [
+          {
+            org: "",
+            title: "Send the quote",
+            stage: "doing",
+            assignee: { id: "nari", name: "nari", bot: true },
+            requestedBy: { id: "you", name: "You", bot: false },
+            id: "t1",
+            version: 1,
+            last: { id: "m1", at: "2027-01-02T00:00:00Z" },
+          },
+        ],
+  })) as never);
   render(
     <App
       core={stubCore({
@@ -106,6 +114,13 @@ test("opens a bot's own page with three tabs and its menu at the head", async ()
     expect.stringMatching(/^Automations/),
     "Settings",
   ]);
+  const held = screen.getByRole("region", { name: "Tasks" });
+  expect(
+    await within(held).findByRole("button", { name: /Send the quote/ }),
+  ).toBeDefined();
+  expect(within(held).getByRole("button", { name: /assign/i })).toBeDefined();
+  fireEvent.click(within(held).getByRole("button", { name: /assign/i }));
+  fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
   expect(screen.getByRole("region", { name: "Skills" })).toBeDefined();
   expect(screen.getByRole("region", { name: "Inbox" })).toBeDefined();
   const way = screen.getByRole("navigation", { name: "breadcrumb" });

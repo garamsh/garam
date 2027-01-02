@@ -35,7 +35,7 @@ const DOORS = {
   cowork:
     "Cowork|CoworkItem|CoworkPageScreen|PagePicker|canvasImages|coworkDrafts|coworkFiles|liveEditor|messages.canvas.en|messages.canvas.ko|messages.comments.en|messages.comments.ko|messages.cowork.en|messages.cowork.ko|messages.coworkUi.en|messages.coworkUi.ko|messages.tasks.en|messages.tasks.ko|coworkKept|coworkRefusal|taskFrame|useOwnLock|useTaskScreenEnv",
   tasks:
-    "NewTaskHere|PageTasksFrame|TasksPage|messages.tasks.en|messages.tasks.ko|taskPort",
+    "BotTasksHere|NewTaskHere|PageTasksFrame|TasksPage|messages.tasks.en|messages.tasks.ko|taskPort",
   linux:
     "Bar|LinuxRows|SetupBots|Wipe|useLinux|messages.linux.en|messages.linux.ko|words",
   engines:

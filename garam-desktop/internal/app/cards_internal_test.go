@@ -168,6 +168,8 @@ func (d deleting) DeleteChat(context.Context, string) (message.Deletion, error) 
 	return message.Deletion{}, d.fails
 }
 
+func (d deleting) EndDeletion(context.Context, string) error { return nil }
+
 // undecided is the cards' messages, in which no turn is found.
 type undecided struct{ cardask.Messages }
 
@@ -191,7 +193,7 @@ func (o *oneCard) Of(context.Context, string) ([]cardask.Row, error) {
 
 func (o *oneCard) Delete(context.Context, string) error { return nil }
 
-func (o *oneCard) DeleteChat(context.Context, string) error { return nil }
+func (o *oneCard) DeleteChat(context.Context, string, time.Time) error { return nil }
 
 func (o *oneCard) Deferred(context.Context) ([]cardask.Row, error) { return nil, nil }
 

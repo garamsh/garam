@@ -35,6 +35,7 @@ export function WorkerView({
   stop,
   tell,
   removeFiles,
+  unknown = false,
   close,
   closeLabel,
   size,
@@ -47,6 +48,8 @@ export function WorkerView({
   tell?: () => void;
   // Deletes the unsaved files it left.
   removeFiles?: () => void;
+  // Not all of what was left could be looked at, so no size is said.
+  unknown?: boolean;
   close: () => void;
   closeLabel: string;
   // A size in bytes as the screen says one.
@@ -96,9 +99,13 @@ export function WorkerView({
                   </Button>
                 }
                 title={workerSay("worker.delete.title", { name: worker.name })}
-                line={workerSay("worker.delete.line", {
-                  size: size(worker.kept),
-                })}
+                line={
+                  unknown
+                    ? workerSay("worker.delete.unknown")
+                    : workerSay("worker.delete.line", {
+                        size: size(worker.kept),
+                      })
+                }
                 cancel={workerSay("worker.cancel")}
                 act={workerSay("worker.delete")}
                 confirm={removeFiles}

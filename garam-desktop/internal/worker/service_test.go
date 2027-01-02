@@ -19,7 +19,6 @@ import (
 // bots is the side Bots and what they hold, faked, over a real
 // Repository.
 type bots struct {
-	t          *testing.T
 	repository *sqlite.Repository
 	now        time.Time
 	// running are the side Bots at work.
@@ -49,7 +48,7 @@ func newBots(t *testing.T) *bots {
 		_, err := db.ExecContext(t.Context(), "INSERT INTO participants (id, kind, name, role) VALUES (?, 'bot', ?, '')", bot, bot)
 		require.NoError(t, err)
 	}
-	return &bots{t: t, repository: sqlite.New(db), now: time.Unix(1000, 0).UTC(), running: map[string]bool{}}
+	return &bots{repository: sqlite.New(db), now: time.Unix(1000, 0).UTC(), running: map[string]bool{}}
 }
 
 func (b *bots) clock() time.Time { return b.now }
@@ -76,7 +75,10 @@ func (b *bots) Follow(ctx context.Context) error {
 		return errors.New("the keyring is locked")
 	}
 	turns, err := b.repository.TurnsIn(ctx, worker.TurnGiven)
-	require.NoError(b.t, err)
+	if err != nil {
+		// ctx may end while this reads: Run, not the test, judges that.
+		return err
+	}
 	b.followed = map[string]bool{}
 	for _, turn := range turns {
 		b.followed[turn.ID] = true

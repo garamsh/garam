@@ -93,7 +93,11 @@ func (m *messages) OwnersChat(_ context.Context, _, task string) (bool, error) {
 	return m.owners != "" && m.owners == task, nil
 }
 
-func (m *messages) ReachInTask(_ context.Context, bot, to string) (bool, error) {
+func (m *messages) ReachInTask(_ context.Context, bot, task, to string) (bool, error) {
+	// As the hub, which knows no turn by an empty ID.
+	if task == "" {
+		return false, message.ErrNoTask
+	}
 	time.Sleep(m.pause)
 	m.kept.Lock()
 	defer m.kept.Unlock()

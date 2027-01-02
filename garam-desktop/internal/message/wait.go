@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -72,6 +73,8 @@ type Wait struct {
 	// Isolation is how the bot's isolation stood when it made it
 	// (WithIsolation).
 	Isolation string `json:"-"`
+	// Chat is the further chat it was made in, empty for the first.
+	Chat string `json:"-"`
 }
 
 // AddWait implements Service.
@@ -143,12 +146,29 @@ func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wai
 	}
 	// One step deeper than the turn, so that a wait that makes another
 	// ends at the chain's depth.
+	chat := waitChat(bot, running)
 	return w, s.repository.AddWait(ctx, WakeEvent{
-		Bot: bot, Sender: bot, Ref: w.ID, Due: w.At, Watch: watched.Data, About: watched.About,
+		Bot: bot, Chat: chat, Sender: bot, Ref: w.ID, Due: w.At, Watch: watched.Data, About: watched.About,
 		Note: w.Note, Made: w.Made, Isolation: w.Isolation, Beginner: running.Message.beginner(),
 		// The turn's marks go on to the wake it asked for (decision 13).
 		Origin: Origin{Chain: running.Message.Chain, Depth: running.Message.Depth + 1, Marks: running.Sends()},
 	})
+}
+
+// waitChat is what a wait made by the turn running of bot says its chat
+// is: empty for the first.
+func waitChat(bot string, running Task) string {
+	if running.Message.Chat == bot {
+		return ""
+	}
+	return running.Message.Chat
+}
+
+// waitsOf are the waits made in the chat of the turn running.
+func (s *service) waitsOf(ctx context.Context, bot string, running Task) ([]Wait, error) {
+	all, err := s.repository.Waits(ctx, bot)
+	chat := waitChat(bot, running)
+	return slices.DeleteFunc(all, func(w Wait) bool { return w.Chat != chat }), err
 }
 
 // blank says whether text shows nothing: spaces and characters drawn
@@ -162,10 +182,11 @@ func blank(text string) bool {
 
 // Waits implements Service.
 func (s *service) Waits(ctx context.Context, bot, task string) ([]Wait, error) {
-	if _, err := s.inHand(ctx, bot, task, "list its waits"); err != nil {
+	running, err := s.inHand(ctx, bot, task, "list its waits")
+	if err != nil {
 		return nil, err
 	}
-	return s.repository.Waits(ctx, bot)
+	return s.waitsOf(ctx, bot, running)
 }
 
 // CancelWait implements Service.
@@ -173,8 +194,16 @@ func (s *service) CancelWait(ctx context.Context, bot, task, id string) error {
 	s.deciding.Lock()
 	defer s.deciding.Unlock()
 
-	if _, err := s.inHand(ctx, bot, task, "cancel a wait"); err != nil {
+	running, err := s.inHand(ctx, bot, task, "cancel a wait")
+	if err != nil {
 		return err
+	}
+	held, err := s.waitsOf(ctx, bot, running)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(held, func(w Wait) bool { return w.ID == id }) {
+		return errNoSuchWait
 	}
 	return s.cancel(ctx, bot, id)
 }
@@ -194,10 +223,12 @@ func (s *service) DropWait(ctx context.Context, bot, id string) error {
 func (s *service) cancel(ctx context.Context, bot, id string) error {
 	dropped, err := s.repository.CancelWait(ctx, bot, id)
 	if err == nil && !dropped {
-		return errorx.New(errorx.KindNotFound, "you hold no such wait")
+		return errNoSuchWait
 	}
 	return err
 }
+
+var errNoSuchWait = errorx.New(errorx.KindNotFound, "you hold no such wait")
 
 // Watches implements Service.
 func (s *service) Watches(ctx context.Context) ([]Watch, error) {

@@ -59,6 +59,9 @@ func Cases() []Case {
 		{Requirement: "GATE-2", Name: "secret bindings are refused without the capability", run: bindingsRefused},
 		{Requirement: "GATE-2", Name: "secret bindings are kept and answered by reads", run: bindingsKept},
 		{Requirement: "GATE-2", Name: "a placeholder other than the gateway's own is refused", run: foreignPlaceholderRefused},
+		{Requirement: "SHARE-1", Name: "a shared data volume is refused without the capability", run: sharingRefused},
+		{Requirement: "SHARE-1", Name: "a workspace shares another's data volume, live, and removes nothing of it", run: sharedData},
+		{Requirement: "SHARE-1", Name: "a shared data volume is another's own, is kept, and holds its workspace while one that shares it runs", run: sharingRules},
 		{Requirement: "NET-1", Name: "egress rules are refused without the egress capability", run: egressRefused},
 		{Requirement: "NET-1", Name: "egress rules are taken with the egress capability", run: egressTaken},
 		{Requirement: "NET-1", Name: "a rule-less workspace on the public network reaches no private, link-local or host address", run: publicNetworkKeepsPrivate},
@@ -843,6 +846,84 @@ func bindingsRefused(t *testing.T, e *env) {
 	_, _, err := e.Provider.Create(t.Context(), e.name(t), spec)
 	wantErr(t, "Create with a secret binding", err, v1alpha1.ErrUnsupported)
 	e.running(t, e.spec()) // control: the spec without it is taken
+}
+
+func sharingRefused(t *testing.T, e *env) {
+	if e.caps.SharedHome {
+		t.Skip("the implementation shares data volumes")
+	}
+	spec := e.spec()
+	spec.HomeOf = e.running(t, e.spec())
+	_, _, err := e.Provider.Create(t.Context(), e.name(t), spec)
+	wantErr(t, "Create with a shared data volume", err, v1alpha1.ErrUnsupported)
+}
+
+// sharing makes a workspace and one that shares its data volume.
+func sharing(t *testing.T, e *env) (home, sharer v1alpha1.Name, spec v1alpha1.Spec) {
+	t.Helper()
+	if !e.caps.SharedHome {
+		t.Skip("the implementation shares no data volume")
+	}
+	home = e.running(t, e.spec())
+	spec = e.spec()
+	spec.HomeOf = home
+
+	return home, e.running(t, spec), spec
+}
+
+func sharedData(t *testing.T, e *env) {
+	home, sharer, _ := sharing(t, e)
+	other := v1alpha1.DataPath + "/shared.txt"
+	for _, way := range []struct {
+		from, to v1alpha1.Name
+		path     string
+	}{{home, sharer, file}, {sharer, home, other}} {
+		if err := e.Provider.WriteFile(t.Context(), way.from, way.path, []byte("shared")); err != nil {
+			t.Fatalf("WriteFile(%s): %v", way.from, err)
+		}
+		if got, err := e.Provider.ReadFile(t.Context(), way.to, way.path); err != nil || string(got) != "shared" {
+			t.Fatalf("ReadFile(%s) = %q, %v, want what the other wrote", way.to, got, err)
+		}
+	}
+	if err := e.Provider.Delete(t.Context(), sharer); err != nil {
+		t.Fatalf("Delete(the one that shares): %v", err)
+	}
+	for _, path := range []string{file, other} {
+		if got, err := e.Provider.ReadFile(t.Context(), home, path); err != nil || string(got) != "shared" {
+			t.Fatalf("ReadFile(%s) after the delete = %q, %v, want it kept", path, got, err)
+		}
+	}
+}
+
+func sharingRules(t *testing.T, e *env) {
+	home, sharer, spec := sharing(t, e)
+
+	again := e.spec()
+	again.HomeOf = sharer
+	_, _, err := e.Provider.Create(t.Context(), e.name(t), again)
+	wantErr(t, "Create sharing one that shares", err, v1alpha1.ErrInvalid)
+	again.HomeOf = "no-such-workspace"
+	_, _, err = e.Provider.Create(t.Context(), e.name(t), again)
+	wantErr(t, "Create sharing one that is not there", err, v1alpha1.ErrNotFound)
+	_, _, err = e.Provider.Create(t.Context(), sharer, e.spec())
+	wantErr(t, "Create of the sharer with a data volume of its own", err, v1alpha1.ErrConflict)
+	_, _, err = e.Provider.Create(t.Context(), home, spec)
+	wantErr(t, "Create of the shared one as a sharer", err, v1alpha1.ErrConflict)
+
+	err = e.Provider.Delete(t.Context(), home)
+	wantErr(t, "Delete while one that shares it runs", err, v1alpha1.ErrConflict)
+	if _, err := e.Provider.Stop(t.Context(), sharer, 0); err != nil {
+		t.Fatalf("Stop: %v", err)
+	}
+	e.waitPhase(t, sharer, v1alpha1.PhaseStopped)
+	if err := e.Provider.Delete(t.Context(), home); err != nil {
+		t.Fatalf("Delete with its sharer stopped: %v", err)
+	}
+	if !e.poll(t, func() bool { _, err := e.Provider.Get(t.Context(), home); return errors.Is(err, v1alpha1.ErrNotFound) }) {
+		t.Fatalf("%s is still there", home)
+	}
+	_, err = e.Provider.Start(t.Context(), sharer)
+	wantErr(t, "Start with the shared one gone", err, v1alpha1.ErrNotFound)
 }
 
 func bindingsKept(t *testing.T, e *env) {

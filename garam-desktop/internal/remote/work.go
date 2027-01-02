@@ -61,15 +61,15 @@ func (s *service) inHand(ctx context.Context, h *heard, v served, chats []Conver
 	if err != nil {
 		return nil, err
 	}
-	byBot := map[string][]string{}
+	byChat := map[string][]string{}
 	for _, one := range all {
 		if one.InHand() {
-			byBot[one.Bot] = append(byBot[one.Bot], one.Message)
+			byChat[one.Chat] = append(byChat[one.Chat], one.Message)
 		}
 	}
 	knows := map[string]bool{}
-	for bot, messages := range byBot {
-		told, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), bot, messages)
+	for chat, messages := range byChat {
+		told, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), chat, messages)
 		if err != nil {
 			return nil, err
 		}
@@ -87,8 +87,8 @@ func (s *service) inHand(ctx context.Context, h *heard, v served, chats []Conver
 	given := make([]format.Work, len(works))
 	for i, one := range works {
 		chat := ""
-		if slices.ContainsFunc(chats, func(c Conversation) bool { return c.Bot == one.Bot }) {
-			chat = v.names.Chat[one.Bot]
+		if slices.ContainsFunc(chats, func(c Conversation) bool { return c.Chat == one.Chat }) {
+			chat = v.names.Chat[one.Chat]
 		}
 		given[i] = v.work(one, chat)
 	}
@@ -97,14 +97,14 @@ func (s *service) inHand(ctx context.Context, h *heard, v served, chats []Conver
 
 // worksOfChat are the works done for messages, by those, and the latest of
 // the chat that are in hand and whose message the device was told of.
-func (s *service) worksOfChat(ctx context.Context, h *heard, v served, bot, chat string, messages []string) (map[string]format.Work, []format.Work, error) {
-	of, err := v.worksOf(ctx, messages)
+func (s *service) worksOfChat(ctx context.Context, h *heard, v served, of ChatRef, chat string, messages []string) (map[string]format.Work, []format.Work, error) {
+	done, err := v.worksOf(ctx, messages)
 	if err != nil {
 		return nil, nil, err
 	}
-	works := make(map[string]format.Work, len(of))
-	for _, one := range of {
-		if one.Bot == bot {
+	works := make(map[string]format.Work, len(done))
+	for _, one := range done {
+		if one.Chat == of.ID {
 			works[one.Message] = v.work(one, chat)
 		}
 	}
@@ -112,12 +112,12 @@ func (s *service) worksOfChat(ctx context.Context, h *heard, v served, bot, chat
 	if err != nil {
 		return nil, nil, err
 	}
-	all = slices.DeleteFunc(all, func(w Work) bool { return w.Bot != bot || !w.InHand() })
+	all = slices.DeleteFunc(all, func(w Work) bool { return w.Chat != of.ID || !w.InHand() })
 	ids := make([]string, len(all))
 	for i, one := range all {
 		ids[i] = one.Message
 	}
-	knows, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), bot, ids)
+	knows, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), of.ID, ids)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -130,24 +130,24 @@ func (s *service) worksOfChat(ctx context.Context, h *heard, v served, bot, chat
 	return works, inHand, nil
 }
 
-// workOf is the bot of a work that the device was told of.
-func (s *service) workOf(ctx context.Context, h *heard, message string) (served, string, error) {
+// workOf is the chat of a work that the device was told of.
+func (s *service) workOf(ctx context.Context, h *heard, message string) (served, ChatRef, error) {
 	v, err := s.serve(ctx, h.d)
 	if err != nil {
-		return served{}, "", err
+		return served{}, ChatRef{}, err
 	}
-	of, err := v.worksOf(ctx, []string{message})
+	all, err := v.worksOf(ctx, []string{message})
 	if err != nil {
-		return served{}, "", err
+		return served{}, ChatRef{}, err
 	}
-	if len(of) == 0 {
-		return served{}, "", ErrNoBot
+	if len(all) == 0 {
+		return served{}, ChatRef{}, ErrNoBot
 	}
-	bot := of[0].Bot
-	if _, err := s.told(ctx, h, v, bot, message); err != nil {
-		return served{}, "", err
+	of := ChatRef{ID: all[0].Chat, Bot: all[0].Bot}
+	if _, err := s.told(ctx, h, v, of, message); err != nil {
+		return served{}, ChatRef{}, err
 	}
-	return v, bot, nil
+	return v, of, nil
 }
 
 // steps answers the steps of a work of an open chat that changed since
@@ -157,16 +157,16 @@ func (s *service) steps(ctx context.Context, h *heard, id format.RandomID) error
 	if err := h.word.Read(&data); err != nil {
 		return err
 	}
-	v, bot, err := s.workOf(ctx, h, data.Work)
+	v, of, err := s.workOf(ctx, h, data.Work)
 	if err != nil {
 		return err
 	}
-	w := s.watches[watched{folder: h.d.Folder, device: h.from.ID(), bot: bot}]
+	w := s.watches[watched{folder: h.d.Folder, device: h.from.ID(), chat: of.ID}]
 	if w == nil || !s.now().Before(w.until) {
 		// A step is given for a chat that is open and at no other time.
 		return refusal{format.ReasonUnavailable}
 	}
-	all, err := v.stepsOf(ctx, bot, data.Work)
+	all, err := v.stepsOf(ctx, of.Bot, data.Work)
 	if err != nil {
 		return err
 	}
@@ -239,11 +239,11 @@ func (s *service) stop(ctx context.Context, h *heard, id format.RandomID) error 
 	if err := h.word.Read(&data); err != nil {
 		return err
 	}
-	v, bot, err := s.workOf(ctx, h, data.Work)
+	v, of, err := s.workOf(ctx, h, data.Work)
 	if err != nil {
 		return err
 	}
-	if err := v.stopWork(ctx, bot, data.Work); err != nil {
+	if err := v.stopWork(ctx, of.Bot, data.Work); err != nil {
 		return err
 	}
 	return s.say(ctx, h.d, h.from.ID(), format.SayWorkStopped, &id, format.WorkStopData{Work: data.Work})

@@ -208,6 +208,15 @@ spec:
             {{- end }}
             - {{ printf "--bodies-routes=%s" (toJson $routes) | quote }}
             - --bodies-policy-hash={{ include "garam-connector.bodiesPolicy" $ | sha256sum }}
+            {{- with .bodies.nodeSelector }}
+            - {{ printf "--bodies-node-selector=%s" (toJson .) | quote }}
+            {{- end }}
+            {{- with .bodies.tolerations }}
+            - {{ printf "--bodies-tolerations=%s" (toJson .) | quote }}
+            {{- end }}
+            {{- with .bodies.storageClass }}
+            - --bodies-storage-class={{ . }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- end }}

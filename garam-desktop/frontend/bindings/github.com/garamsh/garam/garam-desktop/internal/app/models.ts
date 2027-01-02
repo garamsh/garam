@@ -613,6 +613,12 @@ export interface IsolationSwitch {
     "loginLeft"?: string[] | null;
 
     /**
+     * WorkersLeft are the bots isolated again with a worker that would
+     * not stop. It goes on, isolated as every worker is.
+     */
+    "workersLeft"?: string[] | null;
+
+    /**
      * Stops are the names of the seats' bots that run now, which a
      * switch off stops. Preview alone says them.
      */
@@ -1753,6 +1759,34 @@ export interface Sender {
 }
 
 /**
+ * SideFiles says whether a side Bot's folder holds anything that is
+ * nowhere else.
+ */
+export enum SideFiles {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * SideFilesSaved is a folder the daemon proved to lose nothing.
+     */
+    SideFilesSaved = "saved",
+
+    /**
+     * SideFilesUnsaved is one that holds files or work of a repository
+     * not proved to be elsewhere.
+     */
+    SideFilesUnsaved = "unsaved",
+
+    /**
+     * SideFilesUnknown is one that was not looked at, as of a Bot that
+     * runs, or could not be.
+     */
+    SideFilesUnknown = "unknown",
+};
+
+/**
  * SignedOut is what signing out came to.
  */
 export interface SignedOut {
@@ -1946,6 +1980,28 @@ export enum SwitchOutcome {
 };
 
 /**
+ * UnknownSide is a Bot of the place that works for one of the owner's
+ * and that no record of the app has. It may be another garam's of this
+ * PC, over another data folder, so a screen says so and does not offer
+ * to delete it for good at first.
+ */
+export interface UnknownSide {
+    "name": string;
+
+    /**
+     * Bot is the one it works for.
+     */
+    "bot": string;
+    "running": boolean;
+
+    /**
+     * Kind is what it does: "worker" or "chat".
+     */
+    "kind": string;
+    "files": SideFiles;
+}
+
+/**
  * Update is what a check found.
  */
 export interface Update {
@@ -1996,6 +2052,15 @@ export interface Update {
      * it, or the administrator turned updates in the app off.
      */
     "inApp": boolean;
+}
+
+/**
+ * WorkerConnection is a connection of a bot's organization that the
+ * bot's workers can be given.
+ */
+export interface WorkerConnection {
+    "name": string;
+    "provider": string;
 }
 
 /**
@@ -2059,6 +2124,12 @@ export interface WorkerDetail {
      */
     "workedMs": number;
     "runningSince"?: string | null;
+
+    /**
+     * Removes is when a kept folder that holds only files outside its
+     * repositories is removed, absent where no such file was found.
+     */
+    "removes"?: string | null;
 
     /**
      * Result is what its last ended turn said.
@@ -2180,4 +2251,10 @@ export interface WorkerView {
      */
     "workedMs": number;
     "runningSince"?: string | null;
+
+    /**
+     * Removes is when a kept folder that holds only files outside its
+     * repositories is removed, absent where no such file was found.
+     */
+    "removes"?: string | null;
 }

@@ -63,6 +63,11 @@ export enum Why {
     WhyLeadStopped = "lead_stopped",
 
     /**
+     * WhyCopying is a worker whose copies are being made.
+     */
+    WhyCopying = "copying",
+
+    /**
      * Why a worker failed, where garam knows it by name.
      */
     WhyMemory = "memory",
@@ -74,6 +79,12 @@ export enum Why {
      * WhyBotGone is a side Bot the PC holds no longer.
      */
     WhyBotGone = "bot_gone",
+
+    /**
+     * WhyRefused is a turn garam refuses to begin or stops: its run, or
+     * the lead's it is split from, is over or may not be.
+     */
+    WhyRefused = "refused",
 
     /**
      * Who ended a worker's work or the worker.

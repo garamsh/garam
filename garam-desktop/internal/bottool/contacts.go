@@ -111,7 +111,7 @@ func (m messagesAs) write(ctx context.Context, d hubtool.Message) (hubtool.Sent,
 	if err != nil {
 		return hubtool.Sent{}, err
 	}
-	held, err := m.service.messages.ReachInTask(ctx, m.call.Bot, channel)
+	held, err := m.service.messages.ReachInTask(ctx, m.call.Bot, m.call.Task, channel)
 	switch {
 	case err != nil:
 		return hubtool.Sent{}, err

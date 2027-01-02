@@ -13,17 +13,21 @@ import (
 
 const noSystem = `echo "garam-linux-holder: garam's Linux is not on this PC" >&2; exit 1`
 
+const built = "1.2.3-dev.4"
+
 // launch is launch.sh over a disk image whose app and holder are the
 // shell lines appDoes and holderDoes.
 type launch struct {
 	root, appDoes, holderDoes string
-	env                       map[string]string
+	// says is what the app answers to --version.
+	says string
+	env  map[string]string
 }
 
 func launching(t *testing.T) *launch {
 	t.Helper()
 	root := t.TempDir()
-	l := &launch{root: root, appDoes: "exec sleep 20", holderDoes: noSystem}
+	l := &launch{root: root, appDoes: "exec sleep 20", holderDoes: noSystem, says: "garam-desktop version " + built}
 	l.env = map[string]string{
 		"PATH":                 filepath.Join(root, "bin") + ":" + os.Getenv("PATH"),
 		"RUNNER_TEMP":          filepath.Join(root, "temp"),
@@ -49,9 +53,9 @@ func (l *launch) write(t *testing.T, name, body string) {
 // run answers what the script said and which programs it started.
 func (l *launch) run(t *testing.T) (said, started string, err error) {
 	t.Helper()
-	l.write(t, "garam.app/Contents/MacOS/garam-desktop", `echo app >>"$STARTS"`+"\n"+l.appDoes)
+	l.write(t, "garam.app/Contents/MacOS/garam-desktop", `if test "${1-}" = --version; then echo '`+l.says+`'; exit; fi`+"\n"+`echo app >>"$STARTS"`+"\n"+l.appDoes)
 	l.write(t, "garam.app/"+holder+"/Contents/MacOS/garam-linux-holder", `echo holder >>"$STARTS"`+"\n"+l.holderDoes)
-	command := exec.Command("sh", "launch.sh", filepath.Join(l.root, "garam.dmg"))
+	command := exec.Command("sh", "launch.sh", filepath.Join(l.root, "garam.dmg"), built)
 	command.Env = []string{}
 	for k, v := range l.env {
 		command.Env = append(command.Env, k+"="+v)
@@ -138,7 +142,25 @@ func TestLaunch_FailsAHolderThatDoesNotGetPastTheKey(t *testing.T) {
 	}
 }
 
-// The workflow runs it last and gives it nothing.
+func TestLaunch_SaysTheVersionAndFailsAnAppOfAnother(t *testing.T) {
+	l := launching(t)
+
+	said, _, err := l.run(t)
+
+	require.NoError(t, err, said)
+	assert.Contains(t, said, "launch: the app says: garam-desktop version "+built)
+
+	l = launching(t)
+	l.says = "garam-desktop version 1.2.3"
+
+	said, started, err := l.run(t)
+
+	require.Error(t, err, said)
+	assert.Contains(t, said, "the app was to say version "+built)
+	assert.Empty(t, started)
+}
+
+// The workflow runs it last and gives it the version alone.
 func TestLaunch_TheWorkflowRunsItWithNoSecretAfterTheLastUpload(t *testing.T) {
 	content, err := os.ReadFile("../../../.github/workflows/desktop-signing.yml")
 	require.NoError(t, err)
@@ -146,10 +168,12 @@ func TestLaunch_TheWorkflowRunsItWithNoSecretAfterTheLastUpload(t *testing.T) {
 	require.True(t, found)
 	step, _, found := strings.Cut(after, "\n  # The one job that may delete")
 	require.True(t, found)
-	assert.Contains(t, step, `run: garam-desktop/packaging/macos/launch.sh "$RUNNER_TEMP/garam.dmg"`)
 	_, step, found = strings.Cut(step, "- name: start the signed app")
 	require.True(t, found)
 	assert.NotContains(t, step, "secrets.")
-	assert.NotContains(t, step, "env:")
-	assert.NotContains(t, step, "if:")
+	assert.Equal(t, `
+        env:
+          VERSION: ${{ inputs.version }}
+        run: garam-desktop/packaging/macos/launch.sh "$RUNNER_TEMP/garam.dmg" "$VERSION"
+`, step)
 }

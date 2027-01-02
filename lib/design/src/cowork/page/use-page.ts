@@ -402,6 +402,18 @@ export function dropAll(port: CoworkPort) {
   lostOn(port).clear();
 }
 
+// Who is told as writing comes to be held: an app that must know before
+// it is asked to end.
+const holding = new Set<() => void>();
+const tellHolding = () => holding.forEach((hears) => hears());
+
+// Calls `hears` as a page comes to hold writing not kept, before
+// anything is sent. Its release is not told; `holdsAny` says it.
+export function onHolding(hears: () => void): () => void {
+  holding.add(hears);
+  return () => void holding.delete(hears);
+}
+
 // Whether anything written through the port is not kept.
 export const holdsAny = (port: CoworkPort): boolean =>
   lostOn(port).size > 0 || sessionsOf(port).some(owes);
@@ -767,6 +779,7 @@ export function usePage(
       show(s, applied(s.latest, made));
       if (s.found) s.found.typed = { ...s.found.typed, ...made };
       else s.pending = { ...s.pending, ...made };
+      tellHolding();
       noteSoon(port, s);
       return typed;
     },
@@ -1083,6 +1096,7 @@ export function usePage(
         if (ses.current !== s) park(port, s);
       };
       s.held = true;
+      tellHolding();
       s.running = done.then(next, next);
       return done;
     },

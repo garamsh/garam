@@ -318,7 +318,7 @@ func (t checkedTasks) hold(ctx context.Context, k keptTask) (tasktool.Task, erro
 	if k.Origin, err = t.service.messages.Origin(ctx, t.bot, t.call.Task); err != nil {
 		return tasktool.Task{}, err
 	}
-	if _, err := t.service.held.hold(ctx, k); err != nil {
+	if _, err := t.service.held.hold(ctx, t.call.Task, k); err != nil {
 		return tasktool.Task{}, err
 	}
 	return tasktool.Task{}, errHeld
@@ -352,7 +352,7 @@ func (t checkedTasks) reaches(ctx context.Context, to string) (held bool, reache
 	default:
 		reached = to
 	}
-	held, err = t.service.messages.ReachInTask(ctx, t.bot, reached)
+	held, err = t.service.messages.ReachInTask(ctx, t.bot, t.call.Task, reached)
 	// What the owner asked for in their own chat needs no approval of
 	// theirs. It counts to the hour's limit all the same.
 	return held && !t.owners, reached, err

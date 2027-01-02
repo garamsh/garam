@@ -321,7 +321,8 @@ func (s *service) ownAccountOf(harness, name string) (account, uid string, err e
 // takesOwnLoginLocked reports whether the Bot may be given a login of its own: it is one whose isolation
 // can be turned off, and it runs on a login. s.mu is held.
 func (s *service) takesOwnLoginLocked(bot *declaration.Bot) bool {
-	return bot.Spec.Agent.Harness == hostworkspace.ClaudeHarness && !sandboxRequired(bot) &&
+	// A chat runs on the login of the Bot it works for, and takes none.
+	return !isChat(bot) && bot.Spec.Agent.Harness == hostworkspace.ClaudeHarness && !sandboxRequired(bot) &&
 		s.providerOfLocked(bot) == s.opts.HostProvider && s.opts.Unisolates != nil && !s.opts.IsolationRefused &&
 		s.usesLoginLocked(bot)
 }

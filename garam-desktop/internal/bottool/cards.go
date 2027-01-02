@@ -24,7 +24,7 @@ type Cards interface {
 	Askable(ctx context.Context, bot, task string) error
 	Ask(ctx context.Context, bot, task string, d card.Draft) error
 	Question(ctx context.Context, bot, task, page, question, text string, buttons []card.Choice) error
-	Held(ctx context.Context, bot string, ref ask.Ref, id string) error
+	Held(ctx context.Context, bot, task string, ref ask.Ref, id string) error
 	// AskCall keeps a call of a connector to wait for a press.
 	AskCall(ctx context.Context, bot, task string, d ask.CallDraft) error
 }
@@ -45,21 +45,21 @@ var (
 
 func servedOne(t hubtool.Tool) Tool { return served([]hubtool.Tool{t})[0] }
 
-func (s *service) noticed(ctx context.Context, bot, id string, comment bool) {
+func (s *service) noticed(ctx context.Context, bot, task, id string, comment bool) {
 	ref := ask.RefHeldTask
 	if comment {
 		ref = ask.RefHeldComment
 	}
-	s.heldCard(ctx, bot, ref, id)
+	s.heldCard(ctx, bot, task, ref, id)
 }
 
 // heldCard makes the card of what is held. It waits in the inbox either
 // way, so a card that cannot be made fails nothing.
-func (s *service) heldCard(ctx context.Context, bot string, ref ask.Ref, id string) {
+func (s *service) heldCard(ctx context.Context, bot, task string, ref ask.Ref, id string) {
 	if s.cards == nil {
 		return
 	}
-	if err := s.cards.Held(ctx, bot, ref, id); err != nil {
+	if err := s.cards.Held(ctx, bot, task, ref, id); err != nil {
 		slog.WarnContext(ctx, "no card was made of a held send", "bot", bot, "kind", ref, "id", id, "error", err)
 	}
 }

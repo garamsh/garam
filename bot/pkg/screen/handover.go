@@ -40,7 +40,12 @@ type keptNote struct {
 	Tab  string                      `json:"tab,omitempty"`
 	Refs map[string]map[string]int64 `json:"refs,omitempty"`
 	Held bool                        `json:"held,omitempty"`
-	Task string                      `json:"task,omitempty"`
+	// Opened is set once the person who holds the target put an input to it.
+	Opened bool   `json:"opened,omitempty"`
+	Task   string `json:"task,omitempty"`
+	// Driver is the turn whose calls came last, and Foreign that another Bot's came before it.
+	Driver  Turn `json:"driver,omitzero"`
+	Foreign bool `json:"foreign,omitempty"`
 }
 
 // keep writes the note of the running target anew where it changed.
@@ -61,6 +66,8 @@ func (m *Manager) keep(ctx context.Context, kind string, r *running) {
 		return
 	}
 	note.Tab, note.Refs, note.Held = r.current, r.refs, m.heldLocked(kind)
+	note.Opened = m.opened[kind]
+	note.Driver, note.Foreign = r.driver, r.foreign
 	raw, err := json.Marshal(note)
 	m.mu.Unlock()
 	if err != nil || bytes.Equal(raw, r.kept) {
@@ -105,13 +112,15 @@ func (m *Manager) Adopt(ctx context.Context, kind string, t Target, note json.Ra
 		return errors.New("a target of the kind runs already")
 	}
 	r := newRunning(t)
-	r.current = kept.Tab
+	r.current, r.driver, r.foreign = kept.Tab, kept.Driver, kept.Foreign
 	if kept.Refs != nil {
 		r.refs = kept.Refs
 	}
 	m.running[kind] = r
 	if kept.Held {
 		m.held[kind] = time.Now().Add(m.lease)
+		m.opened[kind] = kept.Opened
+		m.handLocked(kind)
 	}
 	if g, ok := m.src.(Granting); ok && kept.Task != "" {
 		g.Grant(kept.Task)

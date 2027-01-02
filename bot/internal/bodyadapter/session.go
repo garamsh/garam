@@ -2,16 +2,18 @@ package bodyadapter
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
 
-	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1alpha1"
-	textv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/text/v1alpha1"
+	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1beta1"
+	textv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/text/v1beta1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -29,6 +31,8 @@ const (
 	// callWithin bounds one call of the core, and configureWithin the wait for one that is starting.
 	callWithin      = 10 * time.Second
 	configureWithin = 30 * time.Second
+	// forgetWithin bounds one call to forget, which the core answers within 10 s of its own.
+	forgetWithin = 30 * time.Second
 	// endWithin bounds one attempt to end what a task left.
 	endWithin = time.Minute
 	// again is the wait before a call the core could not take is made again.
@@ -135,7 +139,7 @@ func (s *session) say(ctx context.Context, task v1alpha1.TaskRequest) (number ui
 		if heard {
 			return 0, reasonLost, "", nil
 		}
-	case held.Conversation != task.Conversation:
+	case held.Conversation != "" && held.Conversation != task.Conversation:
 		return 0, reasonConversation, "", nil
 	}
 	text := heardText(task)
@@ -152,7 +156,11 @@ func (s *session) say(ctx context.Context, task v1alpha1.TaskRequest) (number ui
 	if err := s.finishLeft(ctx); err != nil {
 		return 0, "", "", fmt.Errorf("end behind the turn before: %w", err)
 	}
-	if err := writeRecord(s.adapter.cfg.StateFile, record{Conversation: task.Conversation, Task: task.ID, Heard: text}); err != nil {
+	next := record{Conversation: task.Conversation, Task: task.ID, Heard: text}
+	if held != nil {
+		next.Forgets = held.Forgets
+	}
+	if err := writeRecord(s.adapter.cfg.StateFile, next); err != nil {
 		return 0, "", "", err
 	}
 	s.said, s.halt, s.ended, s.resumed = true, 0, false, false
@@ -199,7 +207,7 @@ func (s *session) configure(ctx context.Context) error {
 	return s.retry(ctx, configureWithin, func(ctx context.Context) error {
 		_, err := s.adapter.cfg.Body.Configure(ctx, &bodyv1.ConfigureRequest{Spec: s.spec})
 
-		return err
+		return explain(err, "Configure")
 	})
 }
 
@@ -333,6 +341,8 @@ func (s *session) follow(ctx context.Context, task string, number uint64, emit f
 			event := next.message.GetEvent()
 			s.cursor = event.GetId()
 			if outcome, reason, done := turn.take(event, emit); done {
+				agentserver.Caused(ctx, turn.cause)
+
 				return outcome, reason
 			}
 		case <-tick.C:
@@ -424,26 +434,76 @@ func (s *session) LeftReason() string {
 		what, s.adapter.cfg.LeftWithin)
 }
 
-// Forget answers that it failed for the conversation the body talks in, which the Body contract has no
-// call to forget. It holds nothing of any other.
-func (s *session) Forget(_ context.Context, conversation string) error {
+// Forget has the body forget the conversation it talks in, after which it takes the first turn of any
+// (CONV-3). It fails while a unit of the body still keeps something of it. It holds nothing of any other.
+func (s *session) Forget(ctx context.Context, conversation string) error {
 	held, err := readRecord(s.adapter.cfg.StateFile)
 	if err != nil {
 		return err
 	}
-	if held != nil && held.Conversation != conversation {
-		return nil
-	}
 	if held == nil {
-		ctx, cancel := context.WithTimeout(context.Background(), configureWithin)
+		ctx, cancel := context.WithTimeout(ctx, configureWithin)
 		defer cancel()
 		heard, err := s.heardBefore(ctx)
 		if err != nil || !heard {
 			return err
 		}
+
+		return errors.New(reasonLost)
+	}
+	if held.Conversation != conversation {
+		return nil
+	}
+	// A key deletes nothing that came after its first call, so what was said since takes a new one. It
+	// is on the disk before the body hears it, so a call that is made again is the same one.
+	if held.Task != "" {
+		held.Forgets = append(held.Forgets, rand.Text())
+		held.Task, held.Heard = "", ""
+		if err := writeRecord(s.adapter.cfg.StateFile, *held); err != nil {
+			return err
+		}
+	}
+	var keys, units []string
+	for _, key := range held.Forgets {
+		call, cancel := context.WithTimeout(ctx, forgetWithin)
+		answer, err := s.adapter.cfg.Body.Forget(call, &bodyv1.ForgetRequest{Key: key})
+		cancel()
+		if err != nil {
+			return fmt.Errorf("have the body forget the conversation: %w", explain(err, "Forget"))
+		}
+		if left := answer.GetUnitsLeft(); len(left) > 0 {
+			keys, units = append(keys, key), append(units, left...)
+		}
+	}
+	held.Forgets = keys
+	if len(keys) == 0 {
+		held.Conversation = ""
+	}
+	if err := writeRecord(s.adapter.cfg.StateFile, *held); err != nil {
+		return err
+	}
+	if len(units) > 0 {
+		slices.Sort(units)
+
+		return fmt.Errorf("the body still keeps something of the conversation at %s", strings.Join(slices.Compact(units), ", "))
 	}
 
-	return errors.New("the body cannot forget a conversation")
+	return nil
+}
+
+// explain words an answer by which the core says that it does not know the called method of the Body
+// contract.
+func explain(err error, method string) error {
+	if status.Code(err) != codes.Unimplemented {
+		return err
+	}
+	said := status.Convert(err).Message()
+	if said != "" {
+		said = " (the core says: " + said + ")"
+	}
+
+	return fmt.Errorf("the body's core does not serve %s of %s%s, so the body's image and the adapter's are of "+
+		"different releases of Adam", method, bodyv1.BodyService_ServiceDesc.ServiceName, said)
 }
 
 // Close releases nothing: the body goes on without a session.

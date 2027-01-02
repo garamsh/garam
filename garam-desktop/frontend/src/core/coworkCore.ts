@@ -541,11 +541,13 @@ export const closingCore = {
   // Calls ask when the app is asked to close: the core then holds it
   // open until it is told to close, or that the person stays. A quiet
   // ask is a signalled quit, which nothing holds and no person is asked.
-  onClosing: (ask: (quiet: boolean) => void) => {
+  onClosing: (ask: (quiet: boolean) => void, listening?: () => void) => {
     const off = Events.On(APP_CLOSING, (event) => ask(event.data === true));
-    void ClosingService.Watch();
+    void ClosingService.Watch().then(listening);
     return off;
   },
+  closingUnwritten: async (seq: number, holds: boolean) =>
+    await ClosingService.Unwritten(seq, holds),
   closingHeard: async () => await ClosingService.Heard(),
   closingStay: async () => await ClosingService.Stay(),
   close: async () => await ClosingService.Close(),

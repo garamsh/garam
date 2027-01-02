@@ -41,7 +41,7 @@ type Call struct {
 	Socket bool
 }
 
-// The node API's query parameters a call names (specs/sandbox-capabilities).
+// The node API's query parameters a call names (mica's lib/capabilityapi).
 const (
 	queryPath    = "path"
 	queryPattern = "pattern"

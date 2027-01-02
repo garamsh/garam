@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -42,10 +43,11 @@ func (s *Service) noted(tell []telling, body string) string {
 	}
 }
 
-// Untold is what bot has yet to be told of the turns that asked a call
-// and have no card left open, to go with the owner's next message, body:
-// a call that ends with no press begins no turn of its own.
-func (s *Service) Untold(ctx context.Context, bot, body string) (message.Untold, error) {
+// Untold is what bot has yet to be told of the turns of its chat that
+// asked a call and have no card left open, to go with the owner's next
+// message there, body: a call that ends with no press begins no turn of
+// its own.
+func (s *Service) Untold(ctx context.Context, bot, chat, body string) (message.Untold, error) {
 	var out message.Untold
 	// A message sent from under a press finds the lock held. What is
 	// untold goes with the message after.
@@ -58,6 +60,7 @@ func (s *Service) Untold(ctx context.Context, bot, body string) (message.Untold,
 		if err != nil {
 			return err
 		}
+		all = slices.DeleteFunc(all, func(r Row) bool { return r.Chat != chat })
 		// A call nobody looked at since it ran out ends now.
 		world := s.memo()
 		for i, r := range all {

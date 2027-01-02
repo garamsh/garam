@@ -56,6 +56,8 @@ type AccessBot struct {
 	Confined bool
 	// Worker is set where the Bot works for another as a worker (interface 1's WORK-1).
 	Worker bool
+	// Shares is the Bot whose home the Bot's workspace has, set where it works for one as a chat.
+	Shares *SharedBot
 	// WorkspaceStart is when someone answerable for the Bot last asked that a workspace its place
 	// stopped on its own run again, and zero where nobody did (interface 1 START-1).
 	WorkspaceStart time.Time
@@ -66,6 +68,15 @@ type AccessBot struct {
 	// ScreenConfirmed is set where the task in hand is of a message that confirms the screen's use
 	// (MSG-19).
 	ScreenConfirmed bool
+}
+
+// SharedBot is what the workspace of a Bot whose home another shares is found by.
+type SharedBot struct {
+	Name, UID string
+	// Egress is AccessBot's of it, and Provider that of its first attachment's class.
+	Egress      bool
+	Provider    string
+	Attachments []declaration.WorkspaceAttachment
 }
 
 func (b AccessBot) attachment(name string) (declaration.WorkspaceAttachment, bool) {
@@ -113,6 +124,12 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 		EgressHosts: slices.Compact(slices.Sorted(slices.Values(egressHosts(bot.Spec.Permissions.Egress)))),
 	}
 	answer.Forbidden = s.forbiddenLocked(bot)
+	if lead, held := s.sharedLocked(bot); held {
+		answer.Shares = &SharedBot{
+			Name: lead.Name, UID: s.botUIDs[lead.Name], Egress: len(lead.Spec.Permissions.Egress) > 0,
+			Provider: s.providerOfLocked(lead), Attachments: slices.Clone(lead.Spec.Workspaces),
+		}
+	}
 	if a := s.activity[name]; a.busy() {
 		answer.Task, answer.Message = a.currentID, a.message()
 	}
@@ -120,7 +137,7 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 	if bot.Spec.WorkspaceStart != nil {
 		answer.WorkspaceStart = bot.Spec.WorkspaceStart.Time
 	}
-	for _, t := range bot.Spec.ScreenTargets {
+	for _, t := range s.screenTargetsLocked(bot) {
 		if t.Enabled && t.Kind == declaration.ScreenBrowser {
 			answer.ScreenTargets = append(answer.ScreenTargets, t)
 		}
@@ -157,6 +174,22 @@ func (s *service) KeepsWorkspace(name, uid string) bool {
 	_, held := s.objects[v1alpha1.KindBot+"/"+name]
 
 	return s.unread || held && s.botUIDs[name] == uid
+}
+
+// screenTargetsLocked are the targets the Bot's screen is declared by: a chat's is the Bot's it works for, and
+// a worker has no screen. s.mu is held.
+func (s *service) screenTargetsLocked(bot *declaration.Bot) []declaration.ScreenTarget {
+	switch {
+	case bot.Spec.WorksFor == nil:
+		return bot.Spec.ScreenTargets
+	case !isChat(bot):
+		return nil
+	}
+	if lead, held := s.sharedLocked(bot); held {
+		return lead.Spec.ScreenTargets
+	}
+
+	return nil
 }
 
 // screenConfirmedLocked reports whether message is one of the Bot that confirms the screen's use and

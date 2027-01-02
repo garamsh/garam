@@ -106,9 +106,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   asked is told it in the reply. It answers the chat
   between any two participants and every chat one takes part in, latest
   first, and the mail one exchanged, sent and received, its Inbox
-  threads (ADR 0289). A bot has one chat with the owner (ADR 0265, which
-  supersedes ADR 0230's topic conversations; migration 0039 folded the
-  topics kept into it), and a bot's `send_chat` answers it. The
+  threads (ADR 0289). A bot has a first chat with the owner (ADR 0265,
+  which supersedes ADR 0230's topic conversations; migration 0039 folded
+  the topics kept into it) and may have further ones (§Several chats and
+  workers). The
   owner's chat may quote an earlier one of the same chat, theirs or the
   bot's, which the task's input then holds before the words; one in the
   same words as the owner's own says it again, and quotes what that
@@ -346,12 +347,19 @@ The app around them is [desktop-app.md](./desktop-app.md).
   - **Which bots leave this PC is decided in one place,**
     `RemoteHub.Shown` in `internal/app/`: those of the owner's own whose
     commands are isolated. Every read and every write goes through what
-    it answered, which a test holds. A device knows a bot and its chat
-    by a random ID and by numbers of its own without gaps, so it is not
-    told that there is another. A bot that is no longer shown is one
+    it answered, which a test holds. A device knows each bot and each
+    chat by a random ID and by numbers of its own without gaps, so it is
+    not told that there is another. A bot that is no longer shown is one
     that never was, and each device that was told of it is told to
-    delete it until it says that it did. Its receipts that wait are
-    taken back.
+    delete it until it says that it did; so is a chat that is no more.
+    Its receipts that wait are taken back.
+  - **What a device says to a chat goes into that chat or into none.**
+    Words that name a bot alone are for its first chat.
+    A view says which chats are further ones, so another PC, which shows
+    one chat of a bot, shows the first.
+  - **A chat's name is told as what was said in it is,** since it says
+    that: a device is given it where the bot was shown as it was given
+    and it names no hidden bot, and else the bot's name.
   - **What was said while a bot was not shown stays here,** also once it
     is shown again: a device is given one line in its place, and nothing
     of it is a chat's last message, counted as unread or named as what
@@ -650,8 +658,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   bot's LLM socket, as an errand does, and its use counts as the bot's.
   Where that bot's key is Bedrock's or Vertex AI's, it is given a copy of
   that key instead, as an errand's Bot is.
-  **Not built:** what runs a worker's turns, so the hub is told of none
-  and lends nothing.
+  Where no app runs a worker's turns none is in hand, and nothing is lent.
 - The bots given a connector are the `tool.call` grants on its
   identifier, which `internal/permission/` now also takes back.
   Removing a connector deletes its keyring entry, then closes every
@@ -1870,33 +1877,124 @@ refuse such a bot when they are built (decision 16).
 
 ## Several chats and workers
 
-**Decided, not built**
+**Decided, and built in part**
 ([ADR-0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md);
 the daemon's part is
 [bot ADR 0158](../../bot/docs/architecture/adr/0158-a-bot-may-work-for-another-bot-of-its-place-in-a-workspace-of-its-own-and-a-chats-shares-that-bots-home.md)).
-What is built gives a bot one task at a time and shows it one chat. The
+The desktop app has the workers below and further chats of a bot. The
 hub keeps each chat as a row of its own, a bot's first under the bot's
-ID, and each message, question and change says its chat. It can begin a
+ID, and each message, question and change says its chat. It begins a
 further chat by the chat's first message, named by that message's first
 words until the bot names its first work, and it puts the answer of an
-organization's call into the chat that asked for it. The app's service
-begins, sends in, reads, names, archives and deletes one chat of a bot,
-and deleting it drops that chat's questions alone. The page calls none
-of it for a further chat, and the hub refuses to begin one.
+organization's call into the chat that asked for it. The page begins,
+sends in, reads, names, archives and deletes one chat of a bot of this
+PC, and deleting it drops that chat's questions alone. It begins one
+from the list of a bot's chats, and where the owner picks, to start a
+chat with, a bot there already is one with. A bot on a cluster or on
+another PC has no further chat begun here.
 
-The tools for workers are made and switched on for no bot:
-`internal/bottool/` serves a lead `start_worker`, `list_workers`,
-`read_worker`, `tell_worker`, `stop_worker` and `dismiss_worker`, and a
-worker `ask_lead` and the connectors it was given, only where the app
-passes it what keeps and runs workers. One function there answers who may
+The hub gives one task at a time to each lane, which is the side Bot of
+the task's chat and else the bot. A further chat's side Bot is written as
+its bot is before each of its turns, started once written, and works for
+it in the bot's workspace. A change that stops the bot to write it waits
+for the turns its chats have in hand. A side Bot is given a copy of each HTTP secret of its bot under a
+stand-in of its own, its model calls go by its bot's model socket, and
+the hub's tools are put on it, and a turn waits until each of these is
+done. While the keyring is locked the turn says it waits for the keys. Its call is its bot's call, made in a turn
+of its own chat and no other, and it lists its own chat's waits alone.
+The chats of a bot an organization registered, of one outside the host
+sandbox and of one on a daemon before release 0.73.0, the first with
+which a chat shares its bot's screen, take turns as the
+bot, and no side Bot of theirs is given its secrets. A chat that has a
+turn with the bot unended waits for it before its side Bot is given the
+next, and a turn the side Bot already holds is not given again. A side
+Bot is given none of its bot's app connections and is told of none. What a
+turn does is judged by the task its call names: its marks, and the chat
+its card of a held send is in. What holds a whole bot, a switch of its
+isolation or a chat's deletion, holds every lane of it. Work given to a
+bot by an organization is its first chat's and waits on no other lane.
+A wait's wake is a turn of the chat the wait was made in, and one wake is
+one chat's. What the bot is yet to be told of its calls, the note that a
+card is still open and a suggested reply are each of one chat.
+
+A further chat's side Bot is stopped once its chat had no turn for 10
+minutes, and its next turn starts it again. One that has a turn to come,
+an open card or a wait is not stopped, nor is one of which the daemon
+reports a task in hand or a subagent running, which is asked again. The
+daemon reports nothing of a process that a task left behind, so such a
+one ends with the side Bot.
+
+Deleting a bot with its conversations deletes every chat of it, and
+keeping them archives every one. A deletion takes what the chat held
+when it was asked for, and what bots write in the turns of those
+messages, however late. What else is said in it after that stays and
+begins a new record at the engine. Before anything of the chat goes, its
+workers are dismissed and none is started from it; a folder not proved
+saved stays, as with any dismissal. The hub keeps the deletion until
+the chat's messages, cards and held sends are gone. One that was cut off
+is always finished, within the same bounds, and one that then fails is
+tried again after waits that grow. What the finished one left at the
+engine, the bot's chat says once. A deletion that answered with a
+failure is the owner's to ask again (ADR-0413 §Errata). Deleting a further chat drops its waits,
+removes its side Bot and takes back what that was given, and a run of
+the app removes the side Bots of chats it no longer holds. What an
+engine keeps of a further chat's turns is in its side Bot's own folders
+and goes with it, so the chat's deletion says no engine keeps them; the
+files its turns made in the bot's home stay.
+
+`internal/app/` passes the tools for workers what keeps and runs them
+where its `HubParts.WorkerTools` is set, as the desktop app sets it.
+With it, `internal/bottool/` serves a lead `start_worker`, `list_workers`,
+`read_worker`, `tell_worker`, `stop_worker`, `take_from_worker` and
+`dismiss_worker`, and a
+worker `ask_lead` and the connectors it was given. A worker's list is put
+for each turn once the turn is kept as in hand and before its Bot is given
+it, and one that cannot be put keeps no turn from being given. The
+listings of one round have ten seconds between them, and what holds the
+turn is asked again after them. The side
+Bot is stopped once its turn ends, so nothing it started is left between
+turns. Where an organization refuses a registered bot a host, its workers
+that declare it are stopped and narrowed at once, before the bot's own
+narrowing waits for its task, and one is narrowed as it is declared. A
+worker started by an unmarked turn keeps the secrets picked for it after
+it reads outside words (ADR-0505 decisions 16 and 17). One function there answers who may
 do what with a worker, at every call, from the turn as `internal/message/`
 answers it. A worker reaches no other tool of the hub, and asks at most
 one question in a turn. The dismissed workers a list names are the latest
-ten.
+ten. A start names the repositories it copies, by folders below
+`/workspace`, and each copy is named after its folder, as `copy-<name>`
+where a home keeps that name for itself. A take brings a copy's branch
+as `worker/<name>-<part of the ID>`, or named files into a folder of
+`/workspace/from-workers/` of their own. The turn bears the worker's
+marks before anything is brought. Nothing is taken while the worker has
+a turn in hand or to come, and it is given none while something is
+taken. A take that outlasts the call says what may have arrived. A bot
+registered with an organization has them too. Its workers are given
+connections of the organization in place of this PC's connectors, named
+as the lead's run has them and with the switch on, and each call is of
+the worker's own run, after the worker is marked. A worker's call asks
+nobody: garam is told to refuse one a person would be asked about, the
+worker is told to have its lead make it, and a worker has no connection
+where garam does not say it can refuse so. A connection that only what a
+person asked for may use is refused when it is picked. A connection is
+kept with its organization, and one of the same name of another is not
+it.
 
 `internal/worker/` keeps how long a worker and its folder last
-(ADR-0505 decisions 12 to 14). It asks for a worker's clones before the
-worker starts and starts none where one fails. It dismisses a worker
+(ADR-0505 decisions 12 to 14). It keeps a worker before its clones are
+made: the start answers at once, the worker waits as copying, and its
+first turn is given once every clone is made. Two workers' clones at most
+are made at once in the whole app. Before the worker's Bot is declared,
+before each clone and before the last is kept, the lead is asked after: a
+bot held, deleted, made again under its name or switched to another
+isolation has nothing more copied for its old workers. Where a clone
+cannot be made, the worker fails with which, its lead is woken and what
+was made is removed; why is said where it is a refusal, and otherwise
+kept to the log. A worker whose clones an app that ended left unfinished
+fails the same way. What could not be removed is tried again, at longer
+intervals and once after a start. Stopping a worker leaves its clones to
+be made, and dismissing it or forgetting it with its lead ends the
+making. It dismisses a worker
 nobody has spoken to for seven days, counted from when its last turn
 ended where that is later; one with a turn still to run, or whose lead
 is stopped or held by the stop switch, is not idle, and the seven days
@@ -1908,20 +2006,34 @@ what in its folder is nowhere else: the folder is deleted, as it was
 looked at, only where that is proved, and with files outside its clones
 only seven days after they were first found. Any other answer keeps it,
 looked at again later, until the owner deletes it. A worker no turn of
-which began and that has no clone is deleted without asking. The owner
-deletes what they were shown, or, where the folder cannot be read,
-deletes it as one whose contents are unknown. A side Bot that a start
-was making when the app ended is removed by the next. `dismiss_worker`
-tells the lead how much of a kept folder is unsaved, and names none of
-it. Folders are looked after apart from the turns, so that a check holds
-up no stop.
+which began and that has no clone, or never got all of its clones, is
+deleted without asking. The owner deletes what they were shown, or, where
+the folder cannot be read, deletes it as one whose contents are unknown.
+`dismiss_worker` tells the lead how much of a kept folder is unsaved, and
+names none of it. Folders are copied into and looked after apart from the
+turns, so that neither holds up a stop.
 
-**Not built:** what runs a worker's turns, what carries those calls to
-the daemon, the tool that takes from a worker, telling the lead the
-names of what is unsaved, showing a deleted chat's kept folders in the
-bot's settings, connections of an organization, and workers of a
-registered bot's own tools. The automatic deletion of a kept folder
-waits while any worker's secrets cannot be taken back.
+Deleting a bot takes its workers along: their Bots and folders go as the
+bot's folders do, and the records and secrets go only once the daemon no
+longer holds the bot. A deletion the app did not finish is finished at
+its next start, and one the daemon refused is not kept as asked for.
+Each worker keeps the daemon's identity of its bot (OBJ-12): where a bot
+of that name has another, as one deleted elsewhere and made again, the
+old records are removed before a turn of theirs is given. A start that
+finds its bot gone, made again or isolated otherwise than when it began
+makes nothing. The isolation switch stops every worker of the bot first
+and begins none while it changes it; turned back on, it says where one
+would not stop. A side Bot that no record of the app names is shown to
+the owner, with what it does and whether its folder holds anything that
+is nowhere else, who can stop or delete it
+(`internal/app/unknown_sides.go`). It may be another garam's of the PC,
+over another data folder.
+
+**Not built:** telling the lead the names of what is unsaved, showing a
+deleted chat's kept folders in the bot's settings, and a registered bot's
+workers reaching that bot's own tools. The
+automatic deletion of a kept folder waits while any worker's secrets
+cannot be taken back.
 
 - **A piece of work is a chat or a worker, each with a hidden Bot of its
   own at the daemon.** A bot's first chat stays in the Bot there is, with
@@ -1975,8 +2087,38 @@ waits while any worker's secrets cannot be taken back.
 - **A change of the bot's isolation stops its chats and workers,** and
   what a worker made under the other isolation stays from the lead.
 - **A registered bot has a run at garam for each turn of each work.** It
-  starts no worker yet in given work that anyone but its owner asked
-  for.
+  starts no worker in given work that anyone but its owner asked for.
+  The runs of a worker of given work, and of the turns that wake its lead,
+  are split from the lead's run of that work, so that who asks for the
+  work later, its stop and its hour reach them; where garam has no such
+  run or refuses one, nothing is done. A turn that is taken back or held
+  ends its run and begins another. A worker garam refuses or stops fails,
+  and its lead is told. Garam is asked to begin a worker's run without
+  holding back a stop.
+
+## GitHub
+
+**Decided, not built**, for a personal bot on a PC
+([ADR-0506](./adr/0506-a-bot-reads-and-writes-github-by-garams-tools-and-the-shell-of-a-turn-nobody-asked-for-does-not-reach-it.md)).
+
+- **garam has its own tools for GitHub,** on the repositories the owner
+  picked, by the owner's sign-in, which enters no turn: reading, writing,
+  and fetching and pushing branches.
+- **A text is given only where all who wrote or edited it may write to
+  the repository.** A CI log is given only for a run that such people
+  began, of the repository's own code. What was read so bears a narrow
+  mark, which is the mark of outside words beside anything else.
+- **Heavy writes** are merging, approving, starting a workflow and
+  releasing. Each repository has a switch for merging and approving, one
+  for workflows and one for releases, off at first. Off, the owner is
+  asked and a worker is refused.
+- **The shell of a turn the owner did not ask for reaches no GitHub,** a
+  worker's among them. The owner's own turn reaches it and bears the mark
+  from then on.
+- **The daemon's proxy holds this** and says which turn reached GitHub,
+  by interface 12 ([bot's security](../../bot/docs/architecture/security.md)).
+- **A bot whose shell is not held so** is given no wake by a review and no
+  tool that reads what people wrote.
 
 ## Products
 
@@ -2803,6 +2945,13 @@ it, and ends it with the turn.
 - The tools of the organization's connections are put on the bot before
   its turn is given, for ten seconds at most. Where they do not come, the
   turn opens with garam's line that some may be missing.
+- A worker's turn has a run of its own beside its lead's, begun before
+  the side Bot is given the turn and ended with it: the end of one ends
+  no other. It is told to garam as no person's, and as `outside` where
+  the worker is marked; a mark taken in the turn renews the run before
+  the words are answered to the worker. A worker whose run garam stops
+  or refuses is `stopped`, and one that garam cannot be asked about
+  waits. A run of a worker answers none of the bot's mail.
 - A personal bot has no run.
 
 **A registered bot starts on what it is given**
@@ -2954,6 +3103,9 @@ signs.
 
 ## Decisions this rests on
 
+- [ADR-0506](./adr/0506-a-bot-reads-and-writes-github-by-garams-tools-and-the-shell-of-a-turn-nobody-asked-for-does-not-reach-it.md)
+  — accepted, not built: a bot's GitHub tools, and the shell of a turn
+  its owner did not ask for
 - [ADR-0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md)
   — accepted, not built: a bot's chats and workers as works apart
 - [ADR-0452](./adr/0452-a-sandboxed-bot-has-logins-of-its-own-and-reaches-a-private-network-by-passages-garam-holds-outside-the-sandbox.md)

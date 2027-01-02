@@ -1,14 +1,16 @@
 package bodyworkspace_test
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1alpha1"
+	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1beta1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -24,13 +26,7 @@ import (
 // which does not check a spec as the core does. No launcher runs, so no plugin joins: the core takes
 // the spec, and the turn is not given to it without the computer.
 func TestAdamsCoreTakesTheSpecOfABodysPod(t *testing.T) {
-	core := os.Getenv("ADAM_CORE")
-	if core == "" {
-		if os.Getenv("GARAM_BOT_REQUIRE_ADAM") != "" {
-			t.Fatal("GARAM_BOT_REQUIRE_ADAM is set and ADAM_CORE names no program")
-		}
-		t.Skip("ADAM_CORE names no adam-core program")
-	}
+	core := realCore(t)
 	for name, tc := range map[string]struct {
 		basePath string
 		tools    bool
@@ -61,6 +57,100 @@ func TestAdamsCoreTakesTheSpecOfABodysPod(t *testing.T) {
 			assert.Equal(t, uint64(1), status.GetStatus().GetRevision())
 		})
 	}
+}
+
+// TestAdamsCoreTakesASayAndAForgetOfTheAdapter has the adapter configure Adam's real core and give it a
+// turn, without the connections, which only a launcher would join: a core of another release of the
+// contract takes neither.
+func TestAdamsCoreTakesASayAndAForgetOfTheAdapter(t *testing.T) {
+	core := realCore(t)
+	c := newCluster(t, bodyworkspace.Route{
+		Secret: "anthropic-key-1", EgressPolicy: "model-anthropic", Host: "api.anthropic.com:443",
+	})
+	c.body.Tools = nil
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	spec := adapterSpec(t, c)
+	spec.Plugins = slices.DeleteFunc(spec.Plugins, func(p *bodyv1.Plugin) bool { return p.GetConnection() != nil })
+	spec.Routes = slices.DeleteFunc(spec.Routes, func(r *bodyv1.Route) bool { return r.GetConnection() != "host" })
+	body := startCore(t, core)
+	adapter := bodyadapter.New(bodyadapter.Config{
+		Body: body, Spec: spec, StateFile: filepath.Join(t.TempDir(), "adapter.json"),
+	})
+	session, err := adapter.Start(agent.SessionSpec{Model: agent.Model{Name: "model-1"}, Home: &agent.Home{}})
+	require.NoError(t, err)
+	running, stop := context.WithCancel(t.Context())
+	ended := make(chan string, 1)
+	go func() {
+		_, reason := session.Run(running, agent.TaskRequest{
+			ID: "one", Conversation: "conversation-of-the-tester", Input: []agent.Input{{Text: "hello"}},
+		}, func(agent.Event) {})
+		ended <- reason
+	}()
+
+	// No brain runs, so the turn goes on until it is stopped, once the core has the input.
+	// A turn that ends by itself says why, as where the core is of another release of the contract.
+	for deadline := time.After(20 * time.Second); ; {
+		select {
+		case reason := <-ended:
+			t.Fatalf("the core did not take the turn: %s", reason)
+		case <-deadline:
+			t.Fatal("the core has heard nothing")
+		case <-time.After(50 * time.Millisecond):
+		}
+		status, err := body.GetStatus(t.Context(), &bodyv1.GetStatusRequest{})
+		if err == nil && status.GetStatus().GetLastEvent() > 0 {
+			break
+		}
+	}
+	stop()
+	select {
+	case reason := <-ended:
+		assert.Equal(t, "stopped by the caller", reason)
+	case <-time.After(20 * time.Second):
+		t.Fatal("the turn did not end")
+	}
+	assert.Equal(t, []string{"hello"}, heard(t, body))
+	require.NoError(t, session.Forget(t.Context(), "conversation-of-the-tester"))
+	assert.Empty(t, heard(t, body))
+}
+
+// heard are the texts the core's record holds as said to it.
+func heard(t *testing.T, body bodyv1.BodyServiceClient) []string {
+	t.Helper()
+	status, err := body.GetStatus(t.Context(), &bodyv1.GetStatusRequest{})
+	require.NoError(t, err)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	stream, err := body.ReadEvents(ctx, &bodyv1.ReadEventsRequest{})
+	require.NoError(t, err)
+	var texts []string
+	for last := status.GetStatus().GetLastEvent(); last > 0; {
+		next, err := stream.Recv()
+		require.NoError(t, err)
+		if said := next.GetEvent().GetInput().GetInput().GetSaid(); said != nil {
+			texts = append(texts, said.GetHeard().GetText())
+		}
+		if next.GetEvent().GetId() >= last {
+			break
+		}
+	}
+
+	return texts
+}
+
+// realCore is the program ADAM_CORE names.
+func realCore(t *testing.T) string {
+	t.Helper()
+	core := os.Getenv("ADAM_CORE")
+	if core == "" {
+		if os.Getenv("GARAM_BOT_REQUIRE_ADAM") != "" {
+			t.Fatal("GARAM_BOT_REQUIRE_ADAM is set and ADAM_CORE names no program")
+		}
+		t.Skip("ADAM_CORE names no adam-core program")
+	}
+
+	return core
 }
 
 // adapterSpec is the spec in the environment of the Pod's adapter.

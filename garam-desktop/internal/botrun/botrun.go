@@ -32,6 +32,10 @@ const (
 // Run is one run of a bot, for one turn of it. Turn is the message the
 // bot is given, by which the hub knows a turn.
 type Run struct {
+	// Lane is the side Bot whose turn it is, empty for a turn of Bot
+	// itself. A bot has a run of each lane at once, and none of one ends
+	// another's.
+	Lane string
 	Turn string
 	// Apart says it is of no turn: what this PC has done as the bot
 	// outside one. Turn names that alone then.
@@ -47,6 +51,12 @@ type Run struct {
 	Rows []string
 	// After is the run this one goes on in place of, empty for none.
 	After string
+	// SplitFrom is the run of given work this one is split from, empty for
+	// none. One split has no After: it is split again.
+	SplitFrom string
+	// Leaving says the turn was taken back: the run is to end, and the
+	// turn begins another when it is given again.
+	Leaving bool
 	// ID is garam's of the run, empty until it was answered.
 	ID string
 	// ByPerson says the owner themselves sent the turn's words in the
@@ -64,8 +74,12 @@ type Run struct {
 // given says r began with what waited in the bot's Inbox.
 func (r Run) given() bool { return len(r.Rows) > 0 }
 
-// knows says a turn of r may be one of kind.
+// knows says a turn of r may be one of kind. One split from given work
+// is of given work and of nothing else.
 func (r Run) knows(kind string) bool {
+	if r.SplitFrom != "" {
+		return kind == KindGiven
+	}
 	return kind == KindOwner || r.given() && kind == KindGiven
 }
 
@@ -163,6 +177,8 @@ type Repository interface {
 	// Open answers the runs kept, the oldest first.
 	Open(ctx context.Context) ([]Run, error)
 	Drop(ctx context.Context, turn string) error
+	// Leave keeps that the run of bot's turn is to end.
+	Leave(ctx context.Context, bot, turn string) error
 }
 
 // Registrations knows the bots that act in an organization.
@@ -175,21 +191,30 @@ type Registrations interface {
 	Answer(ctx context.Context, bot string) error
 }
 
-// Turns are the turns of this PC's bots. message.Service is it.
-type Turns interface {
-	WorksOf(ctx context.Context, messages []string) ([]message.Work, error)
-	StopWork(ctx context.Context, message string) error
-}
+// Turns are the turns of this PC's bots, those of their side Bots among
+// them.
+type Turns = message.RunTurns
 
 // Service keeps the runs of this PC's bots as garam knows them. It is
 // the message.Runs of the hub.
 type Service interface {
 	message.Runs
+	// ReadTurns has the turns read and stopped through wrap of what they
+	// were read through. It is called before the Service is used.
+	ReadTurns(wrap func(Turns) Turns)
+	// Leave has the run of bot's turn end, as the turn was taken back and
+	// waits. It asks nothing of garam: the next Pass does.
+	Leave(ctx context.Context, bot, turn string) error
+	// SplitOf answers the run that what begins in bot's turn of given
+	// work is split from: the one the turn's own is split from, and else
+	// its own. Empty where the turn has none such.
+	SplitOf(ctx context.Context, bot, turn string) (string, error)
 	// In is ctx naming the run of bot's turn to what asks garam with it,
 	// and ctx itself where the turn has none that stands.
 	In(ctx context.Context, bot, turn string) (context.Context, error)
-	// InHand is In of the turn bot has in hand: a PC's bot is at one at a
-	// time. It is for what asks by the bot alone, as its gateway does.
+	// InHand is In of the turn bot has in hand of its own, where it is at
+	// one at a time. It is for what asks by the bot alone, as its gateway
+	// does, and answers none of a side Bot's run.
 	InHand(ctx context.Context, bot string) (context.Context, error)
 	// Apart has f done as bot outside a turn of it, as what its owner
 	// approved is: in a run of its own, which f's ctx names and which

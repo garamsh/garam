@@ -19,11 +19,11 @@ type botsTasks struct {
 	waiting []message.Task
 }
 
-func (t botsTasks) Running(context.Context, string) (message.Task, bool, error) {
+func (t botsTasks) InHand(context.Context, string) ([]message.Task, error) {
 	if t.running == nil {
-		return message.Task{}, false, nil
+		return nil, nil
 	}
-	return *t.running, true, nil
+	return []message.Task{*t.running}, nil
 }
 
 func (t botsTasks) Waiting(context.Context, string) ([]message.Task, error) { return t.waiting, nil }

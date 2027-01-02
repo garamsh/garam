@@ -42,3 +42,17 @@ func TestCall_ServesListAppConnectionsOnlyToARegisteredBot(t *testing.T) {
 
 	assert.True(t, answer.Failed, "the owner's bot has no organization to hold an app connection for it")
 }
+
+// [safety] A chat's side Bot is given no app connection, so it is told of
+// none.
+func TestCall_ListsNoAppConnectionsToAChatsSideBot(t *testing.T) {
+	s := bottool.NewService(&messages{}, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, &servers{}, nil, always,
+		bottool.WithAppConnections(bound{}))
+	c := call(bottool.ListAppConnections, `{}`)
+	c.As = "chat-1"
+
+	answer := s.Call(t.Context(), c)
+
+	require.False(t, answer.Failed, answer.Text)
+	assert.JSONEq(t, `{"connections":[]}`, string(answer.Structured))
+}

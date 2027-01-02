@@ -39,6 +39,22 @@ func TestDaemonOptions_ReadsWhatItsOwnerTurnedOffOnlyInAPersonsOwnService(t *tes
 	assert.True(t, opts.IsolationRefused)
 }
 
+func TestDaemonOptions_TheHostSandboxSharesADataVolumeWhereItHasLoginFolders(t *testing.T) {
+	cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
+	needsHostSandbox(t, cfg)
+	cfg.options.StateDir = filepath.Join(t.TempDir(), "state")
+	cfg.loginsDir = ""
+
+	opts, err := daemonOptions(cfg)
+	require.NoError(t, err)
+	assert.Empty(t, opts.SharingProvider)
+
+	cfg.loginsDir = filepath.Join(t.TempDir(), "logins")
+	opts, err = daemonOptions(cfg)
+	require.NoError(t, err)
+	assert.Equal(t, hostProvider, opts.SharingProvider)
+}
+
 // isolating is a provider that hands on what it is told to keep.
 type isolating struct {
 	workspace.Provider

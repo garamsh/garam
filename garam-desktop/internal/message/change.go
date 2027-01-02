@@ -1,5 +1,7 @@
 package message
 
+import "time"
+
 // ChangeKind is what a change of a chat is to.
 type ChangeKind string
 
@@ -54,6 +56,9 @@ type ChatSettings struct {
 	// Title is Conversation.Title.
 	Title    string
 	Archived bool
+	// Given and NamedAt are Conversation's.
+	Given   string
+	NamedAt time.Time
 }
 
 // PlacedEntry is an entry of a chat with where it stands in it.

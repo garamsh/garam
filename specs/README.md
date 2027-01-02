@@ -22,7 +22,9 @@ Each spec has its own folder:
 |---|---|---|
 | [bot-identity](bot-identity/) | Draft v0.1.0 | How a bot acts for its owner: the bot's ID, the delegated token, the owner's one login, the switches that stop a bot, and what an app does with the token |
 | [remote-devices](remote-devices/) | Draft v0.1.0 | How a person's own devices use the bots of their computer through a server that cannot read them: the signed list, the approval, the sealed envelope and the words |
-| [sandbox-capabilities](sandbox-capabilities/) | 1.0.0-rc.4 | How a Kubernetes cluster announces what its sandbox runtime can do, the names a caller uses for each, the CRDs, and the workspace node API |
+
+The sandbox capabilities spec is kept in MICA's repository, as
+[lib/capabilityapi](https://github.com/garamsh/mica/tree/lib/capabilityapi/v1.0.0-rc.11/lib/capabilityapi).
 
 ## Versions
 

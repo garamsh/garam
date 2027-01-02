@@ -31,6 +31,8 @@ type Browser struct {
 	ready   map[string]chan struct{} // tab id -> closed once the tab is set up
 	going   map[string]*navigation   // session -> the navigation that waits
 	refused map[string]string        // session -> the last document the browser was refused
+	frames  map[string]string        // session of a frame of its own process -> the session it is in
+	within  time.Duration            // how long a navigation is waited for
 }
 
 // navigation is what a tab told since it was sent to an address. Another document's news may be among it:
@@ -58,7 +60,8 @@ func (n *navigation) done(loader string) bool {
 func NewBrowser(ctx context.Context, pipe io.ReadWriteCloser, hosts []string) (*Browser, error) {
 	b := &Browser{
 		hosts: lowered(hosts), pages: map[string]string{}, ready: map[string]chan struct{}{},
-		going: map[string]*navigation{}, refused: map[string]string{},
+		going: map[string]*navigation{}, refused: map[string]string{}, frames: map[string]string{},
+		within: loadWithin,
 	}
 	b.c = newCDP(pipe, b.onEvent)
 	go b.c.read() // a browser that ran on speaks at once
@@ -107,8 +110,35 @@ func (b *Browser) onEvent(session, method string, params json.RawMessage) {
 	switch method {
 	case "Page.lifecycleEvent", "Page.navigatedWithinDocument":
 		b.onPage(session, method, params)
-	case "Target.attachedToTarget", "Fetch.requestPaused":
+	case "Target.attachedToTarget":
+		b.onFrame(session, params)
 		go b.onHeld(session, method, params)
+	case "Fetch.requestPaused":
+		go b.onHeld(session, method, params)
+	case "Target.detachedFromTarget":
+		var e struct {
+			SessionID string `json:"sessionId"`
+		}
+		if json.Unmarshal(params, &e) == nil {
+			b.mu.Lock()
+			delete(b.frames, e.SessionID)
+			b.mu.Unlock()
+		}
+	}
+}
+
+// onFrame notes, in the order the browser tells it, a frame that another process draws.
+func (b *Browser) onFrame(session string, params json.RawMessage) {
+	var e struct {
+		SessionID  string `json:"sessionId"`
+		TargetInfo struct {
+			Type string `json:"type"`
+		} `json:"targetInfo"`
+	}
+	if json.Unmarshal(params, &e) == nil && e.TargetInfo.Type == "iframe" {
+		b.mu.Lock()
+		b.frames[e.SessionID] = session
+		b.mu.Unlock()
 	}
 }
 
@@ -327,13 +357,18 @@ func (b *Browser) Navigate(ctx context.Context, tab, address string) error {
 		LoaderID  string `json:"loaderId"`
 		ErrorText string `json:"errorText"`
 	}
-	if err := b.c.call(ctx, session, "Page.navigate", map[string]any{"url": address}, &nav); err != nil {
-		return err
+	// A site that takes the connection and answers nothing holds this answer back without end.
+	asked, cancel := context.WithTimeout(ctx, b.within)
+	err = b.c.call(asked, session, "Page.navigate", map[string]any{"url": address}, &nav)
+	cancel()
+	if err == nil && nav.ErrorText == "" {
+		err = b.waitLoaded(ctx, n, nav.LoaderID)
 	}
-	if nav.ErrorText == "" {
-		if err := b.waitLoaded(ctx, n, nav.LoaderID); err != nil {
-			return err
+	if err != nil {
+		if ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) {
+			b.stop(ctx, session)
 		}
+		return err
 	}
 	b.mu.Lock()
 	refused, wasRefused := b.refused[session]
@@ -454,19 +489,91 @@ func (b *Browser) Read(ctx context.Context, tab string) (Reading, error) {
 	if len(tree.Nodes) > 0 {
 		walk(tree.Nodes[0].NodeID, 0, "")
 	}
-	tabs, err := b.Tabs(ctx)
+	hosts, err := b.drawn(ctx, session)
 	if err != nil {
 		return Reading{}, err
 	}
-	for _, t := range tabs {
-		if t.ID == tab {
-			if u, err := url.Parse(t.URL); err == nil {
-				out.Host = u.Hostname()
-			}
+	out.Host = hosts[0]
+
+	return out, nil
+}
+
+// stop ends the navigation of a call that was given up. Left to go on, it keeps the tab from telling what it
+// shows until the site answers.
+func (b *Browser) stop(ctx context.Context, session string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), drawnWithin)
+	defer cancel()
+	// A tab that will not stop is still asked what it shows, and answers nothing of it where it cannot tell.
+	_ = b.c.call(ctx, session, "Page.stopLoading", map[string]any{}, nil)
+}
+
+// drawnWithin is how long a tab has to say what it shows.
+const drawnWithin = 5 * time.Second
+
+// frameTree is a document and those of its frames that the same process draws.
+type frameTree struct {
+	Frame struct {
+		URL string `json:"url"`
+	} `json:"frame"`
+	Children []frameTree `json:"childFrames"`
+}
+
+func (t frameTree) hosts() []string {
+	// A blob's address is the site's that made it.
+	out := []string{hostname(strings.TrimPrefix(t.Frame.URL, "blob:"))}
+	for _, c := range t.Children {
+		out = append(out, c.hosts()...)
+	}
+
+	return out
+}
+
+// Drawn asks the tab's own documents, and not the browser's list of tabs, which names the address a tab is on
+// its way to while it shows the page before.
+func (b *Browser) Drawn(ctx context.Context, tab string) ([]string, error) {
+	session, err := b.session(tab)
+	if err != nil {
+		return nil, err
+	}
+
+	return b.drawn(ctx, session)
+}
+
+// drawn are the hosts of the documents of session and of the frames of other processes in it, the session's
+// own first.
+func (b *Browser) drawn(ctx context.Context, session string) ([]string, error) {
+	var got struct {
+		Tree frameTree `json:"frameTree"`
+	}
+	ctx, cancel := context.WithTimeout(ctx, drawnWithin)
+	defer cancel()
+	if err := b.c.call(ctx, session, "Page.getFrameTree", map[string]any{}, &got); err != nil {
+		return nil, err
+	}
+	hosts := got.Tree.hosts()
+	for _, child := range b.framesOf(session) {
+		more, err := b.drawn(ctx, child)
+		if err != nil {
+			return nil, err
+		}
+		hosts = append(hosts, more...)
+	}
+
+	return hosts, nil
+}
+
+// framesOf are the sessions of the frames drawn by another process than that of session.
+func (b *Browser) framesOf(session string) []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var out []string
+	for child, parent := range b.frames {
+		if parent == session {
+			out = append(out, child)
 		}
 	}
 
-	return out, nil
+	return out
 }
 
 // element is the node of a backend id, its value withheld where it is a password field's.

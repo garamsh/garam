@@ -37,6 +37,10 @@ func TestMain(m *testing.M) {
 			os.Exit(guest.Main(os.Args[2:], os.Stderr))
 		case "workspace-runner":
 			os.Exit(RunnerMain(os.Args[2:], os.Stderr))
+		case "earlier-browser-runner":
+			os.Exit(earlierBrowserRunner(os.Args[2], runnerBrowser{}))
+		case "screenless-browser-runner":
+			os.Exit(earlierBrowserRunner(os.Args[2], runnerBrowser{Turns: "/turns"}))
 		case "test-runner":
 			os.Exit(testRunner(os.Args[2]))
 		case "adapter":

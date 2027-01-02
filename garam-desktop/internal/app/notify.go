@@ -23,9 +23,12 @@ type Notification struct {
 	// Chat is the participant whose chat with the person holds the
 	// message ID, which a click opens, empty for any other
 	// notification.
-	Chat  string
-	Title string
-	Body  string
+	Chat string
+	// Thread is which of that participant's chats holds the message,
+	// empty where it is not known.
+	Thread string
+	Title  string
+	Body   string
 }
 
 // Notifier tells the person when a Bot stops responding or fails to

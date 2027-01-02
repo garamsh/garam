@@ -49,6 +49,13 @@ type layout struct {
 	home     string // at homePath
 	engine   string // at the engine's login folder below homePath
 	settings string // the files of AccountLogin.Settings
+	// shares is the home of a sharer, whose data and home are that one's,
+	// and ownDir the sharer's folder.
+	shares v1alpha1.Name
+	ownDir string
+	// err is why whether the workspace shares another's data volume is not
+	// known, and nothing then starts on this layout.
+	err error
 }
 
 func (p *Provider) layout(name v1alpha1.Name, egress bool) layout {
@@ -63,6 +70,13 @@ func (p *Provider) layout(name v1alpha1.Name, egress bool) layout {
 		home:     filepath.Join(dir, "home"),
 		engine:   filepath.Join(dir, "engine"),
 		settings: filepath.Join(dir, "scratch", "settings"),
+	}
+	home, err := p.cfg.homeOf(name)
+	l.err = err
+	if home != "" {
+		of := p.cfg.dir(home)
+		l.data, l.home = filepath.Join(of, "data"), filepath.Join(of, "home")
+		l.shares, l.ownDir = home, dir
 	}
 	if egress {
 		l.egress = p.cfg.egressDir(name)
@@ -404,6 +418,10 @@ func (p *Provider) loginMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) err
 	s.binds = append(s.binds, binds...)
 	if p.cfg.Logins == "" {
 		return nil
+	}
+
+	for _, m := range sharedMounts {
+		s.binds = append(s.binds, "--bind", l.sharedFolder(m.inData, m.own), filepath.Join(v1alpha1.DataPath, m.inData))
 	}
 
 	return p.ownMounts(s, spec, l)

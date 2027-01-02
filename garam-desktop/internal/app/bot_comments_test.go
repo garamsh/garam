@@ -72,7 +72,10 @@ func (*post) Origin(context.Context, string, string) (message.Origin, error) {
 
 func (*post) OwnersChat(_ context.Context, _, task string) (bool, error) { return task == "chat", nil }
 
-func (p *post) ReachInTask(_ context.Context, _, to string) (bool, error) {
+func (p *post) ReachInTask(_ context.Context, _, task, to string) (bool, error) {
+	if task == "" {
+		return false, message.ErrNoTask
+	}
 	if p.over {
 		return false, message.ErrDenied
 	}

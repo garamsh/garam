@@ -394,9 +394,10 @@ func (s openCodeStore) host() string { return filepath.Join(s.root, filepath.Fro
 // openCodeStores are the folders of the workspace that hold a database: its
 // engine folder where it has one, and the one in its HOME.
 func openCodeStores(l layout) ([]openCodeStore, error) {
-	all := []openCodeStore{
-		{root: l.engine, under: ".", login: true},
-		{root: l.data, under: ".home/.local/share/opencode"},
+	all := []openCodeStore{{root: l.engine, under: ".", login: true}}
+	// A sharer shows its engine folder over the one in its home's HOME.
+	if l.shares == "" {
+		all = append(all, openCodeStore{root: l.data, under: ".home/.local/share/opencode"})
 	}
 	var found []openCodeStore
 	for _, store := range all {

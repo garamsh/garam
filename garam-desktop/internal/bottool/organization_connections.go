@@ -26,6 +26,25 @@ type ConnectionRequest struct {
 	Connection string
 	Tool       string
 	Arguments  json.RawMessage
+	// RefuseAsked has a call a person would be asked about refused with
+	// ErrAskedFirst: nothing is made and nobody is asked.
+	RefuseAsked bool
+}
+
+// ErrAskedFirst is a call with RefuseAsked that a person would be asked
+// about first.
+var ErrAskedFirst = errorx.New(errorx.KindFailedPrecondition, "a person is asked about that call first")
+
+// WorkerConnectionList is what garam gives a bot's worker in its run.
+type WorkerConnectionList struct {
+	// Organization is the one the bot is registered to.
+	Organization string
+	// Tools is none where garam cannot be asked to refuse a call a person
+	// would be asked about, which a worker may not make.
+	Tools []hubtool.ConnectionTool
+	// PersonOnly names the tools that only a run a person asked for may
+	// call, which a worker's never is.
+	PersonOnly []string
 }
 
 // OrganizationConnections is the connections of their organizations that
@@ -35,6 +54,8 @@ type OrganizationConnections interface {
 	// Tools answers the tools bot has in the run, none where garam gives
 	// it none or knows of no such tools.
 	Tools(ctx context.Context, bot string) ([]hubtool.ConnectionTool, error)
+	// ForWorkers answers what the bot's workers may have of them.
+	ForWorkers(ctx context.Context, bot string) (WorkerConnectionList, error)
 	// Call answers ErrUnsure of a call that may have been made, and any
 	// other error of one that was not.
 	Call(ctx context.Context, bot string, c ConnectionRequest) (hubtool.ConnectionCall, error)
@@ -92,6 +113,9 @@ func (s *service) restrictedList(bot string) []Tool {
 	list := restrictedTools()
 	for _, t := range hubtool.EmailTools(s.emailBoxes.of(bot)) {
 		list = append(list, Tool{Name: t.Name, Description: t.Description, Schema: t.Schema})
+	}
+	if s.workers != nil {
+		list = append(list, workerTools...)
 	}
 	had := s.connectionTools.of(bot)
 	if had.inRun {
@@ -205,7 +229,7 @@ func (s *service) callConnection(ctx context.Context, c Call) Answer {
 	if !isObject(given) {
 		return failed(connectors.ErrArguments.Error())
 	}
-	made, err := s.settled(ctx, c.Bot, t, ConnectionRequest{
+	made, err := settled(ctx, s.connections, c.Bot, t, ConnectionRequest{
 		Request: uuid.New(), Connection: t.Connection, Tool: t.Tool, Arguments: given,
 	})
 	if err != nil {
@@ -280,8 +304,8 @@ const (
 // settled sends call of t until garam says how it ended, which nobody can
 // tell where it does not in time. It is made once however often it is
 // sent, since each names the same request.
-func (s *service) settled(
-	ctx context.Context, bot string, t hubtool.ConnectionTool, call ConnectionRequest,
+func settled(
+	ctx context.Context, connections OrganizationConnections, bot string, t hubtool.ConnectionTool, call ConnectionRequest,
 ) (hubtool.ConnectionCall, error) {
 	end := time.Now().Add(connectionWithin)
 	if by, ok := ctx.Deadline(); ok && by.Add(-connectionSpare).Before(end) {
@@ -293,7 +317,7 @@ func (s *service) settled(
 	// open is set once the call may have been made.
 	open := false
 	for wait := connectionAgain; ; wait = min(2*wait, connectionSeldom) {
-		made, err := s.connections.Call(ctx, bot, call)
+		made, err := connections.Call(ctx, bot, call)
 		switch {
 		case err == nil && !made.Handing():
 			return made, nil

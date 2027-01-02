@@ -90,6 +90,7 @@ final class ChatSummary {
     required this.space,
     required this.latest,
     required this.at,
+    this.chatName,
     this.several,
   });
 
@@ -97,6 +98,9 @@ final class ChatSummary {
   final SeveralChats? several;
   final String id;
   final String botName;
+
+  /// The chat's own name, where its bot has more than this one.
+  final String? chatName;
   final BotLook look;
   final BotState state;
   final Space space;

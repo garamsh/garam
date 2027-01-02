@@ -24,6 +24,8 @@ type lateRuns struct {
 	// puttings holds the turn whose tools were put on a bot last: a bot's
 	// ID to its *putting.
 	puttings sync.Map
+	// wraps are ReadTurns's, called before the runs were made.
+	wraps []func(botrun.Turns) botrun.Turns
 }
 
 // putting is a turn's tools being put on its bot, which are or came to
@@ -58,7 +60,19 @@ var (
 func (l *lateRuns) make(db *sql.DB, platform registeredbot.Platform, registered registeredbot.Service, messages message.Service, now func() time.Time) {
 	if p, ok := platform.(botrun.Platform); ok {
 		l.service = botrun.NewService(botrunsqlite.New(db), p, registered, messages, now)
+		for _, wrap := range l.wraps {
+			l.service.ReadTurns(wrap)
+		}
 	}
+}
+
+// ReadTurns is botrun.Service's, also of runs that are not made yet.
+func (l *lateRuns) ReadTurns(wrap func(botrun.Turns) botrun.Turns) {
+	if l.service == nil {
+		l.wraps = append(l.wraps, wrap)
+		return
+	}
+	l.service.ReadTurns(wrap)
 }
 
 // Begin implements message.Runs.
@@ -69,7 +83,9 @@ func (l *lateRuns) Begin(ctx context.Context, bot, turn string, start message.Ru
 	if err := l.service.Begin(ctx, bot, turn, start); err != nil {
 		return err
 	}
-	if l.ready == nil {
+	// A side Bot's run gives its bot no tools: what is put on the bot is
+	// what it may use in a turn of its own.
+	if l.ready == nil || start.Lane != "" {
 		return nil
 	}
 	select {
@@ -162,4 +178,20 @@ func (l *lateRuns) Pass(ctx context.Context) error {
 		return nil
 	}
 	return l.service.Pass(ctx)
+}
+
+// Leave implements worker.Runs.
+func (l *lateRuns) Leave(ctx context.Context, bot, turn string) error {
+	if l.service == nil {
+		return nil
+	}
+	return l.service.Leave(ctx, bot, turn)
+}
+
+// SplitOf implements bottool.WorkerOrigins.
+func (l *lateRuns) SplitOf(ctx context.Context, bot, turn string) (string, error) {
+	if l.service == nil {
+		return "", nil
+	}
+	return l.service.SplitOf(ctx, bot, turn)
 }

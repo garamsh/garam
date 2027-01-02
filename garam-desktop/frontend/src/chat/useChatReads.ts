@@ -1,4 +1,5 @@
 import { type ChatState } from "./chatManage";
+import { chatsByBot, rowOf } from "./severalChats";
 import { useCallback, useMemo } from "react";
 
 import { OWNER, type Sent } from "../core/hub";
@@ -20,21 +21,24 @@ export function useChatReads(core: ChatCore, asked: string) {
   const chatsRead = usePolled(
     useCallback(() => core.conversations(OWNER), [core]),
   );
-  // The latest message of each chat, which the list shows and orders
-  // by.
-  const last = useMemo(
-    () =>
-      new Map<string, Sent>(
-        (chatsRead.data ?? []).map((one) => [one.with, one.last] as const),
-      ),
+  // The chats of each of this PC's bots, and what each one's row says of
+  // them all.
+  const byBot = useMemo(
+    () => chatsByBot(chatsRead.data ?? []),
     [chatsRead.data],
   );
+  const here = useMemo(
+    () => new Map([...byBot].map(([bot, chats]) => [bot, rowOf(chats)])),
+    [byBot],
+  );
+  // The latest message of each row, which the list shows and orders by.
+  const last = useMemo(
+    () => new Map<string, Sent>([...here].map(([id, row]) => [id, row.last])),
+    [here],
+  );
   const unread = useMemo(
-    () =>
-      new Map(
-        (chatsRead.data ?? []).map((one) => [one.with, one.unread] as const),
-      ),
-    [chatsRead.data],
+    () => new Map([...here].map(([id, row]) => [id, row.unread])),
+    [here],
   );
   // The chats kept by the platform, of every organization in one read;
   // one it could not read is asked again by itself (ADR-0398).
@@ -76,18 +80,19 @@ export function useChatReads(core: ChatCore, asked: string) {
   const chatStates = useMemo(
     () =>
       new Map<string, ChatState>([
-        ...(chatsRead.data ?? []).map(
-          (one) =>
+        ...[...here].map(
+          ([id, row]) =>
             [
-              one.with,
-              { name: one.name, archived: one.archived, lastId: one.last.id },
+              id,
+              { name: row.name, archived: row.archived, lastId: row.last.id },
             ] as const,
         ),
         ...placedChats.map((one) => [one.with, one] as const),
       ]),
-    [chatsRead.data, placedChats],
+    [here, placedChats],
   );
   return {
+    byBot,
     chatsRead,
     orgChats,
     alone,

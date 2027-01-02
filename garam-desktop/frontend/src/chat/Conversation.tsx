@@ -11,6 +11,8 @@ import {
   chatHead,
 } from "@garam/design/chat/shape";
 import { WorkCard, WorkLine } from "@garam/design/chat/work-card";
+import { WorkersLine } from "@garam/design/chat/workers/list";
+import { useWorkers, type WorkersPort } from "./useWorkers";
 import { StatusFace } from "@garam/design/components/status-mark";
 import { Button } from "@garam/design/ui/button";
 import { PlusIcon, XIcon } from "lucide-react";
@@ -90,6 +92,9 @@ const AT_END = 16;
 export function Conversation({
   core,
   other,
+  chat = other.id,
+  begin,
+  began,
   shown,
   working,
   draft,
@@ -104,6 +109,8 @@ export function Conversation({
   viewed,
   step: viewedStep,
   openWork,
+  workers,
+  openWorkers,
   sent,
   unchosen = false,
   onWrote,
@@ -121,6 +128,12 @@ export function Conversation({
 }: {
   core: HubCore;
   other: Participant;
+  // Which of the chats with the other this is; the first has its ID.
+  chat?: string;
+  // Given where this chat has no message yet: the first begins it, and
+  // answers what the chat is then called by, which began is told.
+  begin?: (body: string, files: Upload[]) => Promise<string>;
+  began?: (chat: string) => void;
   // The other is a bot of this PC that runs without isolation.
   unisolated?: boolean;
   shown?: { message: string };
@@ -142,12 +155,21 @@ export function Conversation({
   // The panel is open beside the chat.
   panelOpen?: boolean;
   // Draws the panel, given what the other made in the chat.
-  panel?: (said: readonly Said[], record: ChatWorkRecord) => ReactNode;
+  panel?: (
+    said: readonly Said[],
+    record: ChatWorkRecord,
+    // Puts a worker over the box of the next message.
+    tell: (worker: { id: string; name: string }) => void,
+  ) => ReactNode;
   // The work the panel shows, and the step of it.
   viewed?: string;
   step?: string;
   // Opens the panel at a work, or at one step of it.
   openWork?: (id: string, step?: string) => void;
+  // Where the bot's workers are read, and what opens their list; absent,
+  // a work says nothing of them.
+  workers?: WorkersPort;
+  openWorkers?: () => void;
   // Nobody chose this chat, so showing it does not mark it read.
   unchosen?: boolean;
   // Told when the owner wrote here.
@@ -192,15 +214,25 @@ export function Conversation({
     !gone &&
     signIn !== "none" &&
     (accounts.waiting.has(other.id) || !!elsewhere || old);
-  const read = useCallback(() => core.conversation(other.id), [core, other.id]);
+  // The hub keeps nothing to read of a chat not begun.
+  const unbegun = !!begin;
+  const read = useCallback(
+    async () => (unbegun ? [] : core.conversation(chat)),
+    [core, chat, unbegun],
+  );
   const readEvents = useCallback(
-    () => core.conversationEvents(other.id),
-    [core, other.id],
+    async () => (unbegun ? [] : core.conversationEvents(chat)),
+    [core, chat, unbegun],
   );
   const { data: events } = usePolled(readEvents);
+  // The bot's cards are of all its chats; one that names none is in the
+  // first, which has the bot's ID.
   const readCards = useCallback(
-    async () => (await core.cards(other.id)).map(drawnCard),
-    [core, other.id],
+    async () =>
+      (await core.cards(other.id))
+        .filter((one) => (one.chat || other.id) === chat)
+        .map(drawnCard),
+    [core, other.id, chat],
   );
   const { data: cards, refresh: refreshCards } = usePolled(readCards);
   const { data: entries, failure: readFailure, refresh } = usePolled(read);
@@ -209,7 +241,7 @@ export function Conversation({
   const [{ busy: sending = false, failure: unsent }, act] = useHeldAct({
     org: "",
     screen: "chatSend",
-    id: other.id,
+    id: chat,
   });
   const [sendFailure, setSendFailure] = useState<string>();
   // The messages sent again. Each stays here until its send fails: what
@@ -217,12 +249,18 @@ export function Conversation({
   // press before the first is drawn.
   const resent = useResent(core, other.id);
   // The files chosen to go with the next message.
-  const [files, setFiles] = useHanded<File[]>(`chat.files ${other.id}`, []);
+  const [files, setFiles] = useHanded<File[]>(`chat.files ${chat}`, []);
   // The message the next one quotes, in the chat it was chosen in.
   // It is held with its words, which stay where it leaves the latest page.
   const [chosen, setChosen] = useHanded<{ chat: string; entry: Entry }>(
-    `chat.quote ${other.id}`,
+    `chat.quote ${chat}`,
   );
+  // The worker the next message is about, in the chat it was chosen in.
+  const [about, setAbout] = useHanded<{
+    chat: string;
+    id: string;
+    name: string;
+  }>(`chat.about ${chat}`);
   const box = useRef<HTMLFormElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const marked = useRef<HTMLLIElement>(null);
@@ -287,17 +325,14 @@ export function Conversation({
   const upTo = cluster ? entries?.at(-1)?.id : undefined;
   useEffect(() => {
     if (!count || !inUse || unchosen) return;
-    (upTo
-      ? core.readOrgChat(other.id, upTo)
-      : core.markChatRead(other.id)
-    ).then(
+    (upTo ? core.readOrgChat(other.id, upTo) : core.markChatRead(chat)).then(
       () => {
         dispatchEvent(new Event(CHAT_READ));
         sent();
       },
       () => {},
     );
-  }, [core, other.id, count, inUse, upTo, unchosen]);
+  }, [core, other.id, chat, count, inUse, upTo, unchosen]);
 
   const [now, setNow] = useState(Date.now);
   const { marks, waiting, next } = unanswered(entries ?? [], cluster, now);
@@ -321,34 +356,54 @@ export function Conversation({
   if (notice && [...marks.keys()].some((id) => !explained.has(id)))
     setExplained(new Set([...explained, ...marks.keys()]));
   // A chat takes words, files or both.
-  const sendable = Boolean(draft.trim() || files.length);
+  // Words about a worker take no files.
+  const spoken = about?.chat === chat ? about : undefined;
+  const filesInWay = Boolean(spoken && files.length);
+  const sendable = Boolean(draft.trim() || files.length) && !filesInWay;
   const send = () => {
     if (sending || !sendable || blocked) return;
     setSendFailure(undefined);
     const going = files;
     const replied = chosen;
+    const told = about;
     const repliedTo = quoting?.id;
+    let started: string | undefined;
     act(
       () =>
-        (going.length
-          ? Promise.all(going.map(upload)).then((all) =>
-              repliedTo
-                ? core.sendWithFiles(other.id, draft, all, repliedTo)
-                : core.sendWithFiles(other.id, draft, all),
-            )
-          : repliedTo
-            ? core.send(other.id, draft, repliedTo)
-            : core.send(other.id, draft)
+        (begin
+          ? Promise.all(going.map(upload))
+              .then((all) => begin(draft, all))
+              .then((id) => {
+                started = id;
+              })
+          : spoken
+            ? core.sendAboutWorker(spoken.id, draft, repliedTo)
+            : // A further chat is sent to by its own call.
+              chat !== other.id
+              ? Promise.all(going.map(upload)).then((all) =>
+                  core.sendInChat(other.id, chat, draft, all, repliedTo),
+                )
+              : going.length
+                ? Promise.all(going.map(upload)).then((all) =>
+                    repliedTo
+                      ? core.sendWithFiles(other.id, draft, all, repliedTo)
+                      : core.sendWithFiles(other.id, draft, all),
+                  )
+                : repliedTo
+                  ? core.send(other.id, draft, repliedTo)
+                  : core.send(other.id, draft)
         ).then(() => {
           // What was typed meanwhile stays.
           setDraft((now) => (now === draft ? "" : now));
           setFiles((now) => (now === going ? [] : now));
           setChosen((now) => (now === replied ? undefined : now));
+          setAbout((now) => (now === told ? undefined : now));
           follow();
           refresh();
           tasksOf.refresh();
           sent();
           onWrote?.();
+          if (started) began?.(started);
         }),
       (error) => t("conversation.sendFailed", { reason: message(error) }),
     );
@@ -375,7 +430,7 @@ export function Conversation({
   const nameOf = (id: string) => (id === other.id ? other.name : id);
   const writer = (id: string) =>
     id === other.id ? other.name : t("conversation.you");
-  const quoting = chosen?.chat === other.id ? chosen.entry : undefined;
+  const quoting = chosen?.chat === chat ? chosen.entry : undefined;
   const save = (id: string, index: number) => {
     setSendFailure(undefined);
     core.messageFile(id, index).then(
@@ -388,7 +443,7 @@ export function Conversation({
   };
   const reply = (id: string) => {
     const entry = entries?.find((one) => one.id === id);
-    if (entry) setChosen({ chat: other.id, entry });
+    if (entry) setChosen({ chat, entry });
     box.current?.querySelector("textarea")?.focus();
   };
   const work = activity(entries ?? [], events ?? [], other.id, working);
@@ -396,12 +451,14 @@ export function Conversation({
   const tasksOf = useChatWork({
     core,
     bot: other.id,
+    chat,
     entries: entries ?? [],
     working,
     viewed,
     changed: sent,
   });
   const { running } = tasksOf;
+  const hands = useWorkers(workers, other.id, undefined, chat);
   // The card grows at the chat's foot; a view at the end follows it.
   const grown = running && `${running.work.id}/${running.steps?.length}`;
   useEffect(() => {
@@ -628,6 +685,15 @@ export function Conversation({
                 say={say}
                 open={openWork && ((id) => openWork(running.work.id, id))}
                 chosen={viewed === running.work.id ? viewedStep : undefined}
+                after={
+                  openWorkers && (
+                    <WorkersLine
+                      workers={hands.of(running.work.id)}
+                      say={t}
+                      open={openWorkers}
+                    />
+                  )
+                }
               />
             )}
             {/* A bot on a cluster has no tasks here to draw from. */}
@@ -688,6 +754,25 @@ export function Conversation({
                   take={setDraft}
                   above={
                     <>
+                      {spoken && (
+                        <ChatQuote
+                          author={t("worker.quote")}
+                          text={spoken.name}
+                          className="mt-0.5 mb-2.5"
+                          remove={{
+                            label: t("conversation.unabout"),
+                            press: () => setAbout(undefined),
+                          }}
+                        />
+                      )}
+                      {filesInWay && (
+                        <p
+                          role="status"
+                          className="px-1 pb-2 text-xs text-danger"
+                        >
+                          {t("conversation.aboutNoFiles")}
+                        </p>
+                      )}
                       {quoting && (
                         <ChatQuote
                           author={writer(quoting.sender)}
@@ -776,6 +861,10 @@ export function Conversation({
           files: entry.files,
         })),
         tasksOf.record,
+        (worker) => {
+          setAbout({ chat, ...worker });
+          box.current?.querySelector("textarea")?.focus();
+        },
       )}
     </div>
   );

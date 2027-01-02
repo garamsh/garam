@@ -111,13 +111,47 @@ type daemon struct {
 	mu      sync.Mutex
 	given   []given
 	started map[string]bool
+	// removals are the Bots whose folders were checked or asked to go and
+	// the Bots deleted, in that order.
+	removals []string
+	// refused are the removals, as removals names them, the daemon
+	// answers with this error instead, and permanent the Bots whose
+	// folders were asked to be removed for good.
+	refused   map[string]v1alpha1.Error
+	permanent []string
+	// serveWork, where set, answers the requests it takes for itself.
+	serveWork func(http.ResponseWriter, *http.Request) bool
 }
 
 // record notes the message each PUT of one gives.
 func (d *daemon) record(next http.Handler) http.Handler {
 	messages := v1alpha1.Prefix + "/objects/Bot/"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		d.mu.Lock()
+		served := d.serveWork
+		d.mu.Unlock()
+		if served != nil && served(w, r) {
+			return
+		}
 		rest, ok := strings.CutPrefix(r.URL.Path, messages)
+		what := ""
+		if name, found := strings.CutSuffix(rest, "/folders/remove"); ok && found {
+			what = "folders " + name
+			d.noteRemoval(name, r)
+		} else if name, found := strings.CutSuffix(rest, "/folders/check"); ok && found {
+			what = "check " + name
+		} else if ok && r.Method == http.MethodDelete && !strings.Contains(rest, "/") {
+			what = "bot " + rest
+		}
+		if what != "" {
+			d.removed(what)
+			if refusal, refused := d.refusal(what); refused {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusConflict)
+				_ = json.NewEncoder(w).Encode(refusal)
+				return
+			}
+		}
 		bot, id, isMessage := strings.Cut(rest, "/messages/")
 		if r.Method != http.MethodPut || !ok || !isMessage {
 			next.ServeHTTP(w, r)
@@ -137,6 +171,46 @@ func (d *daemon) record(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func (d *daemon) removed(what string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.removals = append(d.removals, what)
+}
+
+// noteRemoval keeps that name's folders were asked to go for good,
+// where they were.
+func (d *daemon) noteRemoval(name string, r *http.Request) {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	var removal v1alpha1.FolderRemoval
+	if json.Unmarshal(body, &removal) != nil || !removal.Permanent {
+		return
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.permanent = append(d.permanent, name)
+}
+
+// refuse has the daemon answer the removal what with err.
+func (d *daemon) refuse(what string, err v1alpha1.Error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.refused == nil {
+		d.refused = map[string]v1alpha1.Error{}
+	}
+	d.refused[what] = err
+}
+
+func (d *daemon) refusal(what string) (v1alpha1.Error, bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	err, refused := d.refused[what]
+	return err, refused
 }
 
 // fresh answers what bot was given and its harness has not taken.
@@ -441,7 +515,7 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 		}
 		assert.ElementsMatch(t, []string{"Hello, mira.", "Hello, Ada."}, bodies)
 		assert.Equal(t, []app.Notification{
-			{ID: reply.ID, Chat: "mira", Title: "mira replied", Body: "Open garam to read it."},
+			{ID: reply.ID, Chat: "mira", Thread: "mira", Title: "mira replied", Body: "Open garam to read it."},
 		}, s.notify(t))
 		assert.Empty(t, s.notify(t), "a reply is told of once")
 	})
@@ -456,7 +530,7 @@ func TestFirstRelease_TheOwnerWorksWithBotsFromChatToAFinishedProduct(t *testing
 		assert.Equal(t, message.StateSent, state, "a chat to the owner goes")
 
 		assert.Equal(t, []app.Notification{
-			{ID: id, Chat: "mira", Title: "mira wrote to you", Body: "Open garam to read it."},
+			{ID: id, Chat: "mira", Thread: "mira", Title: "mira wrote to you", Body: "Open garam to read it."},
 		}, s.notify(t))
 		assert.Empty(t, s.notify(t), "a chat is told of once")
 		s.end(t, "mira", task.id, "")

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1alpha1"
+	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1beta1"
 )
 
 // ComputerPlugin is the name the body's spec gives the plugin that works on the computer.

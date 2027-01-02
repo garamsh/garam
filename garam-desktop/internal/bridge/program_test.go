@@ -57,3 +57,19 @@ func TestProgram_IsAStreamWhoseCloseEndsTheProgramAndAReadThatWaits(t *testing.T
 	}
 	require.NotNil(t, cmd.ProcessState, "the program was not waited for")
 }
+
+func TestProgram_ClosesTwiceAndKeepsADeadline(t *testing.T) {
+	self, err := os.Executable()
+	require.NoError(t, err)
+	cmd := exec.Command(self)
+	cmd.Env = append(os.Environ(), echoes+"=1")
+	stream, err := bridge.Program(cmd)
+	require.NoError(t, err)
+
+	require.NoError(t, stream.SetDeadline(time.Now().Add(10*time.Millisecond)))
+	_, err = stream.Read(make([]byte, 1))
+	require.ErrorIs(t, err, os.ErrDeadlineExceeded)
+
+	require.NoError(t, stream.Close())
+	assert.NoError(t, stream.Close())
+}

@@ -1,6 +1,6 @@
 # ADR 0493: The sources of garam's Linux are published beside it, once by name and version, and kept while a system can be had
 
-> Status: accepted; supersedes decision 6 of [ADR-0487](./0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md) in part
+> Status: accepted; supersedes decision 6 of [ADR-0487](./0487-the-signed-list-of-garams-linux-is-one-file-replaced-in-place-numbered-and-expiring-with-its-files-licences-and-sources-at-paths-of-its-own.md) in part; decisions 4 and 6 superseded in part by [ADR-0511](./0511-garams-linux-is-made-from-debian-13-and-states-for-itself-what-the-base-it-left-set-for-it.md)
 > Date: 2027-01-01
 
 The PM gave the number and decided the points below.

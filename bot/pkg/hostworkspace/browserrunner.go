@@ -49,6 +49,14 @@ func (b *HeldBrowser) Version() string { return b.launch.Version }
 // Hosts are the names the browser reaches.
 func (b *HeldBrowser) Hosts() []string { return b.launch.Hosts }
 
+// Turns is the turn folder the browser's connections to GitHub are held to, empty for one started by a
+// program that held them to none.
+func (b *HeldBrowser) Turns() string { return string(b.launch.Turns) }
+
+// Follows reports whether the browser goes by the turn that drives it (DriveBrowser): one that an earlier
+// program runs goes by its own Bot's turn alone.
+func (b *HeldBrowser) Follows() bool { return b.launch.Screen }
+
 // Note is what the place before last had the runner keep, empty for nothing.
 func (b *HeldBrowser) Note() json.RawMessage { return b.note }
 
@@ -81,9 +89,15 @@ func (r BrowserRunners) start(ctx context.Context, name string, spec BrowserSpec
 	egress := filepath.Join(dir, runnerEgressName)
 	b.launch = runnerBrowser{
 		Argv: r.Sandbox.bubblewrap.args(r.Sandbox.browserSandbox(spec, egress, argv)), Egress: hostText(egress),
-		Hosts: spec.Hosts, PCTold: pcaddress.FromEnvironment().Set(), Label: label, Version: r.Version,
+		Hosts: spec.Hosts, Turns: hostText(spec.Turns), PCTold: pcaddress.FromEnvironment().Set(), Label: label, Version: r.Version, Screen: true,
 	}
-	if err = runner.ask(ctx, http.MethodPost, runnerBrowserPath, nil, b.launch, nil); err == nil {
+	err = runner.ask(ctx, http.MethodPost, runnerBrowserPath, nil, b.launch, nil)
+	if err == nil && b.launch.Turns != "" {
+		// What the runner says it kept is believed over what it was given: one of an earlier program drops what it
+		// does not know, and its browser does not follow (Follows).
+		b.launch.Screen, err = runner.holdsTurns(ctx)
+	}
+	if err == nil {
 		err = b.attach(ctx)
 	}
 	if err != nil {
@@ -91,6 +105,24 @@ func (r BrowserRunners) start(ctx context.Context, name string, spec BrowserSpec
 	}
 
 	return b, nil
+}
+
+// ErrBrowserUpdating is a browser that an earlier version of the app left running, which cannot be held to a
+// task's turn. It ends by itself once it is left alone.
+var ErrBrowserUpdating = errors.New("the browser still runs as the version before the update: wait about 10 minutes after the update and try again")
+
+// holdsTurns fails unless the runner says that its browser is held to a turn folder. One of an earlier program
+// drops the folder it does not know. It answers too whether the runner's browser goes by the screen file.
+func (c *runnerClient) holdsTurns(ctx context.Context) (bool, error) {
+	state, err := c.state(ctx)
+	if err != nil {
+		return false, err
+	}
+	if state.Browser == nil || state.Browser.Turns == "" {
+		return false, ErrBrowserUpdating
+	}
+
+	return state.Browser.Screen, nil
 }
 
 // Running takes the lease of each browser whose runner runs on since a place before. One that cannot be held

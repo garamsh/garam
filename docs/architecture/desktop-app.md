@@ -237,13 +237,13 @@ on the platform, up to its latest message. The mark is what a cluster
 bot last reported to its organization, and for this PC's bots what the
 place says of them; nothing is drawn where neither is known. The + on
 the row opens a dialog that finds a bot by name or place to start a
-chat with. There is
-one chat for each bot (the default thread), and the page offers no
-topics to open, rename or close. A conversation has a header with the
-status and where the bot runs, and the bot's name as a button that opens
-its profile beside the chat (ADR-0365). A button there opens the chat's
-panel: the pages and files the bot made in the chat, read from its
-messages, and the way to that profile, each opening in the panel's place
+chat with. A bot has
+one chat, and a bot of this PC may have more (ADR-0505), which the list
+shows under its row; there are no topics. A conversation has a header
+with the status and where the bot runs, and the bot's name as a button
+that opens its profile beside the chat (ADR-0365). A button there opens
+the chat's panel: the pages and files the bot made in the chat, read
+from its messages, and the way to that profile, each opening in the panel's place
 at the width its edge was dragged to (ADR-0422).
 A bot's message carries its
 face, name and time, the owner's its time under the bubble, and each day
@@ -474,7 +474,14 @@ back and the Cowork home lists
 ([ADR-0455](./adr/0455-the-desktop-app-keeps-unsaved-writing-on-a-cowork-page-in-its-core-sealed-with-the-coworks-other-files-and-closes-on-what-it-has-kept.md)).
 Closing the window or quitting is held while the page writes what is
 left, and the person is asked only where that cannot be written or
-kept. Signing
+kept. On macOS a held quit is answered as a refused one, which stops
+a logout, so the page also tells the core as it changes whether there
+is anything to write: writing not kept, the cursor in a page's line or
+title, or a pointer or drag at work. Where the page last said none of
+these, a quit goes through at once. A quit that overtakes that word
+loses what it was about to say, and a logout with the cursor left in a
+line is still held
+(`garam-desktop/frontend/src/computer/unwritten.ts`). Signing
 out asks the same of the organizations' writing and then forgets it; the
 personal space's is this PC's and stays. An app ended by a signal asks
 nothing, writes for at most five seconds and ends; one that is killed is
@@ -1767,7 +1774,11 @@ developer-mode on|off` under a polkit action of its own, which asks
 - The package's updates come from the repositories of ADR-0376.
   AppImage, Flatpak and Snap are not built.
 - **The Mac disk image is signed by hand.**
-  `.github/workflows/desktop-signing.yml` runs on `dev` alone. The job
+  `.github/workflows/desktop-signing.yml` runs on `dev` alone. It takes
+  the version in a release's form (ADR-0443): the app and the program
+  that holds garam's Linux say it whole, by which each takes the programs
+  image of that release, and the manifests macOS and Windows read take
+  its numbers alone. The job
   that builds the app is given no secret; the job that holds the
   Developer ID certificate, from the environment `desktop-signing`,
   builds nothing, takes only the app whose SHA-256 the build job named,
@@ -1778,7 +1789,8 @@ developer-mode on|off` under a polkit action of its own, which asks
   it: the keychain group that both read the key of, and for that program
   alone `com.apple.security.virtualization`. The job's last step starts
   what was signed, with no secret and only once the signing's keychain
-  and files are gone: the app is to stay up when started and when
+  and files are gone: the app is to say the version it was given, to stay
+  up when started and when
   started again, and the program that holds garam's Linux is to get past
   its key twice and end for want of a system. A last job deletes the
   unsigned artifacts, and the run keeps nothing unless `keep_locked` is
@@ -1830,16 +1842,58 @@ developer-mode on|off` under a polkit action of its own, which asks
   that the start was handed no way to run a program of Windows and that
   nothing is mounted but what garam's Linux has under WSL 2. A
   distribution that does not read so, or is not read, is not started.
-  Not built: the start that asks.
-
 - **On Windows the bridge is held to the account** (ADR-0477). The
   bridge's folder is refused where another account owns it or, for a
   folder that is to be closed, may open it; the system and its
   administrators stand where root does. A connection is taken from a
   process of this account alone. A Windows PC's Linux is one disk, so its
   holder is made without a disk of the logins, and no other system's
-  build can make one so. Not built: the Windows machine that the holder
-  runs.
+  build can make one so.
+- **A Windows PC's machine is the distribution and the runs of
+  `wsl.exe` on it** (`internal/wsl`). A run of no end holds it, for
+  Windows ends a distribution that no program of its own holds; where
+  that run ends, the distribution is ended. A start mounts the programs
+  past the walls and then starts their units. The bridge is a program of
+  the distribution's, run as the daemon's account, and its standard
+  input and output are the stream: nothing listens for the PC. It is
+  turned off by `systemctl poweroff` and stopped by `wsl --terminate`.
+  A start ends a distribution that still runs, as after a holder that
+  was killed, and one that garam did not make is read for its mark and
+  neither ended nor given anything of garam's to run. Once the hold is
+  over no further run is started, as one would start it again. Its disk
+  does not say whether it runs, for WSL keeps that attached while its
+  virtual machine runs, so the holder writes in the bridge's folder that
+  one was started, and takes that away once it has ended it: until then
+  the Linux is not said to be off. An import writes a last file that
+  says it is whole; one without it is not run and is imported anew. A
+  distribution whose disk is in garam's folder and whose mark is of
+  another setup stops the holder, which makes none beside it.
+- **What holds it makes it and goes back** (`internal/holder`). The
+  newest distribution that garam made runs, and one is imported from the
+  brought system where there is none; none is made beside one that cannot
+  be read. A start that failed is tried once more, and programs whose
+  Linux ended by itself are not kept as failed. A start that finds the image of the app's programs not kept
+  there puts it in. Where the daemon does not answer, the programs give
+  way to those that answered last, and the disk's room is watched as on a
+  Mac. The holder's lock names a file of its own, for a distribution's
+  disk does not say whether it runs. What Windows tells of
+  itself is read by the rule of a Mac (`internal/thispc`): an IPv6
+  network is beside the PC where a route of no gateway has it, and it
+  was not added by hand. Its program
+  (`cmd/garam-linux-holder`) keeps the disks of the distribution outside
+  the app's data, and the rest in it, each folder closed to other
+  accounts. It is told to end by an event of the person's session, and
+  every run it starts ends with it, so a holder that is killed holds no
+  Linux. **Not built,** and each needed before a bot is started on a
+  Windows PC: the app's start of it and its start at sign-in, removing
+  all of it, following the PC's sleep and setting the Linux's clock
+  after it, using the notice of a sign-out or a shutdown, being told to
+  end from another session of the account, and a time limit on WSL's
+  listing, reading and importing.
+- **garam's Linux is made from Debian 13**
+  ([ADR-0511](./adr/0511-garams-linux-is-made-from-debian-13-and-states-for-itself-what-the-base-it-left-set-for-it.md)),
+  from `main` alone, at one dated snapshot, with Debian's kernel on a Mac. `packaging/linux-system/README.md` is authoritative for what it
+  holds, how it is built and what cannot change after a release.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as
@@ -1938,7 +1992,7 @@ developer-mode on|off` under a polkit action of its own, which asks
   program writes it from its check to the end of its import. The image
   of garam's programs (ADR-0507) is kept by root in the distribution
   and mounted at each start where root finds it whole. **Not built:**
-  its holder, and the app's use of any of it.
+  the app's use of any of it.
 - **One value says where bots work.** The page hides what is of this
   PC's own daemon (its start, its update, the notice of one that went
   back, the isolation switch of an earlier version and the opening of a

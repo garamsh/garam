@@ -9,8 +9,9 @@
 # Usage: tooling/ci/desktop-os.sh, from the repository root, with the
 # page already built in garam-desktop/frontend/dist. The picture of the
 # first screen is left at garam-desktop/packaging/out/first-screen.png,
-# and the package beside it. VERSION is the release's, x.y.z, where one
-# is built.
+# and the package beside it. VERSION is the release's, x.y.z,
+# x.y.z-dev.N or x.y.z-rc.N, where one is built: the programs say it
+# whole, and a bundle or package manifest takes its numbers alone.
 #
 # On macOS it keeps and forgets values in the Keychain of whoever runs
 # it, and starts the app for them, so it is a runner's to run.
@@ -24,9 +25,10 @@ fail() { echo "desktop-os: $*" >&2; exit 1; }
 
 # VERSION goes into the linker's flags: a space or a line break in it
 # would add a flag.
-case ${VERSION:-} in
-*[!0-9.]*) fail "VERSION holds more than digits and dots" ;;
-esac
+if test -n "${VERSION:-}"; then
+	sh "$(dirname "$0")/../release-version.sh" "v$VERSION" >/dev/null 2>&1 ||
+		fail "VERSION is not x.y.z, x.y.z-dev.N or x.y.z-rc.N"
+fi
 test -f garam-desktop/frontend/dist/index.html ||
 	fail "no page in garam-desktop/frontend/dist — build it first: make -C garam-desktop/frontend install build"
 os=$(go env GOOS)
@@ -39,6 +41,9 @@ cd garam-desktop
 out=packaging/out
 mkdir -p "$out"
 version=${VERSION:-0.0.1}
+# macOS and Windows take numbers and dots for the version of a bundle and
+# of a package.
+numbers=${version%%-*}
 stamp=${VERSION:+-X github.com/garamsh/garam/garam-desktop/internal/app.Version=$VERSION}
 # Go links a .syso file beside the command into the build its name
 # names, which is how the Windows executable takes its icon.
@@ -80,7 +85,7 @@ if test "$os" = windows; then
 	cp "$out/garam-desktop.exe" "$package/"
 	cp "$out/icons/"*.png "$package/Assets/"
 	. packaging/windows/identity.env
-	sed -e "s|@VERSION@|$version|" \
+	sed -e "s|@VERSION@|$numbers|" \
 		-e "s|@IDENTITY_NAME@|$IDENTITY_NAME|" \
 		-e "s|@IDENTITY_PUBLISHER@|$IDENTITY_PUBLISHER|" \
 		-e "s|@PUBLISHER_DISPLAY_NAME@|$PUBLISHER_DISPLAY_NAME|" \
@@ -102,14 +107,14 @@ GOARCH=arm64 go build -tags production -trimpath -buildvcs=false -ldflags="-w -s
 mkdir -p "$app/Contents/Resources"
 cp "$out/icons/garam.icns" "$app/Contents/Resources/"
 cp -R packaging/licenses "$app/Contents/Resources/"
-sed "s/@VERSION@/$version/g" packaging/macos/Info.plist >"$app/Contents/Info.plist"
+sed "s/@VERSION@/$numbers/g" packaging/macos/Info.plist >"$app/Contents/Info.plist"
 # That program is an app of its own in this one, as a login item is, so that
 # it carries a provisioning profile once it is signed for others.
 holder=$app/Contents/Library/LoginItems/garam-linux-holder.app
 mkdir -p "$holder/Contents/MacOS"
 GOARCH=arm64 go build -trimpath -buildvcs=false -ldflags="-w -s -X main.version=$version" \
 	-o "$holder/Contents/MacOS/garam-linux-holder" ./cmd/garam-linux-holder
-sed "s/@VERSION@/$version/g" packaging/macos/linux-holder/Info.plist >"$holder/Contents/Info.plist"
+sed "s/@VERSION@/$numbers/g" packaging/macos/linux-holder/Info.plist >"$holder/Contents/Info.plist"
 codesign -s - -f --entitlements packaging/garam-linux-holder.entitlements "$holder"
 codesign -s - -f "$app"
 echo "desktop-os: built $app"

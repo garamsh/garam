@@ -33,6 +33,8 @@ type botIdentity interface {
 	PersonalBotRecords(ctx context.Context) ([]account.PersonalBot, error)
 	ReadsNoPC() bool
 	DeletePersonalBot(ctx context.Context, grn string) error
+	OtherPCBots(ctx context.Context) ([]account.PersonalBot, error)
+	DeleteOtherPCBot(ctx context.Context, grn string) error
 	SwitchPersonalBot(ctx context.Context, grn string, on bool) (account.PersonalBot, error)
 }
 

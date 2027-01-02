@@ -49,6 +49,14 @@ func (h *personalHost) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// unstamped is bots without when each was registered.
+func unstamped(bots []account.PersonalBot) []account.PersonalBot {
+	for i := range bots {
+		bots[i].Registered = time.Time{}
+	}
+	return bots
+}
+
 // personalAPI is a fake garam whose personal bots routes are host's.
 func personalAPI(t *testing.T, host http.Handler) (account.RegisteredBots, *httptest.Server) {
 	t.Helper()
@@ -77,7 +85,7 @@ func TestPersonalBots_AreReadSwitchedAndDeletedByTheIDOfTheirGRN(t *testing.T) {
 	signIn(t, bots.Client, srv)
 	listed, err := bots.PersonalBots(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []account.PersonalBot{{Name: "ada", GRN: "grn:root/iam/bot/b1"}}, listed)
+	assert.Equal(t, []account.PersonalBot{{Name: "ada", GRN: "grn:root/iam/bot/b1"}}, unstamped(listed))
 
 	off, err := bots.SwitchPersonalBot(t.Context(), "grn:root/iam/bot/b1", false)
 	require.NoError(t, err)
@@ -223,7 +231,7 @@ func TestPersonalBots_AreThoseOfThisPCAndOnesThatNameNone(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []account.PersonalBot{
 		{Name: "pat", GRN: own, PC: thisPC}, {Name: "kim", GRN: free},
-	}, listed, "one that names no PC is not this PC's where it has its own of the name")
+	}, unstamped(listed), "one that names no PC is not this PC's where it has its own of the name")
 
 	require.NoError(t, bots.DeletePersonalBot(t.Context(), own))
 	assert.Error(t, bots.DeletePersonalBot(t.Context(), others), "another PC's is refused")
@@ -341,7 +349,7 @@ func TestDeclarePersonalBot_KeepsTheOldestAtAGaramThatReadsNoPCThoughTheSecondIs
 	assert.Equal(t, 1, host.declared, "what it holds is declared no second time")
 	listed, err := bots.PersonalBots(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []account.PersonalBot{{Name: "pat", GRN: old}, {Name: "kim", GRN: kim}}, listed, "the bot keeps the GRN its grants are of")
+	assert.Equal(t, []account.PersonalBot{{Name: "pat", GRN: old}, {Name: "kim", GRN: kim}}, unstamped(listed), "the bot keeps the GRN its grants are of")
 	records, err := bots.PersonalBotRecords(t.Context())
 	require.NoError(t, err)
 	assert.Len(t, records, 3, "a deletion reaches the second one too")
@@ -376,4 +384,86 @@ func TestReadsNoPC_EndsWithTheFirstRecordThatNamesAPC(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, free, got)
 	assert.Equal(t, thisPC, host.bots[0]["pc"], "the record takes this PC")
+}
+
+// otherPCs keeps the records of several PCs. lost has a deletion end
+// with no answer.
+type otherPCs struct {
+	records []map[string]any
+	deleted []string
+	lost    bool
+}
+
+func (h *otherPCs) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method == http.MethodGet {
+		_ = json.NewEncoder(w).Encode(map[string]any{"bots": h.records})
+		return
+	}
+	h.deleted = append(h.deleted, strings.TrimPrefix(r.URL.Path, "/api/v1/me/bots/")+" pc="+r.URL.Query().Get("pc"))
+	if h.lost {
+		panic(http.ErrAbortHandler)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func recordOn(id, pc, status string) map[string]any {
+	record := map[string]any{
+		"grn": "grn:root/iam/bot/" + id, "name": id, "createdAt": time.Unix(0, 0).UTC(), "pcName": pc + "'s",
+	}
+	if pc != "" {
+		record["pc"] = pc
+	}
+	if status != "" {
+		record["status"] = status
+	}
+	return record
+}
+
+func ofOtherPCs(t *testing.T) (account.RegisteredBots, *otherPCs) {
+	t.Helper()
+	host := &otherPCs{records: []map[string]any{
+		recordOn("here", "this-pc", "online"), recordOn("unplaced", "", ""),
+		recordOn("far", "old-pc", "working"), recordOn("gone", "old-pc", "offline"),
+	}}
+	bots, srv := personalAPI(t, host)
+	bots.PC = "this-pc"
+	signIn(t, bots.Client, srv)
+	return bots, host
+}
+
+func TestOtherPCBots_AreTheRecordsThatNameAnotherPC(t *testing.T) {
+	bots, _ := ofOtherPCs(t)
+
+	listed, err := bots.OtherPCBots(t.Context())
+
+	require.NoError(t, err)
+	require.Len(t, listed, 2)
+	assert.Equal(t, "far", listed[0].Name)
+	assert.Equal(t, "old-pc's", listed[0].PCName)
+	assert.True(t, listed[0].On)
+	assert.False(t, listed[1].On)
+}
+
+func TestDeleteOtherPCBot_NamesTheRecordsPCAndRefusesThisPCs(t *testing.T) {
+	bots, host := ofOtherPCs(t)
+
+	for _, id := range []string{"here", "unplaced"} {
+		err := bots.DeleteOtherPCBot(t.Context(), "grn:root/iam/bot/"+id)
+		assert.True(t, errorx.IsKind(err, errorx.KindFailedPrecondition), id)
+	}
+	assert.Empty(t, host.deleted)
+
+	require.NoError(t, bots.DeleteOtherPCBot(t.Context(), "grn:root/iam/bot/gone"))
+	require.NoError(t, bots.DeleteOtherPCBot(t.Context(), "grn:root/iam/bot/never"))
+	assert.Equal(t, []string{"gone pc=old-pc"}, host.deleted)
+}
+
+func TestDeleteOtherPCBot_WithNoAnswerSaysItIsUnknown(t *testing.T) {
+	bots, host := ofOtherPCs(t)
+	host.lost = true
+
+	err := bots.DeleteOtherPCBot(t.Context(), "grn:root/iam/bot/gone")
+
+	assert.ErrorIs(t, err, account.ErrDeletionUnknown)
 }

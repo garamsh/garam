@@ -32,6 +32,7 @@ func (noNames) List(context.Context) ([]participant.Participant, error) { return
 
 // garamBots is garam's record of the person's personal bots.
 type garamBots struct {
+	otherPCs []account.PersonalBot
 	held map[string]string
 	// down is why garam is not reached; every call answers it.
 	down   error
@@ -70,6 +71,12 @@ func (g *garamBots) PersonalBots(context.Context) ([]account.PersonalBot, error)
 func (g *garamBots) PersonalBotRecords(ctx context.Context) ([]account.PersonalBot, error) {
 	return g.PersonalBots(ctx)
 }
+
+func (g *garamBots) OtherPCBots(context.Context) ([]account.PersonalBot, error) {
+	return g.otherPCs, g.down
+}
+
+func (g *garamBots) DeleteOtherPCBot(context.Context, string) error { return g.down }
 
 func (g *garamBots) ReadsNoPC() bool { return false }
 

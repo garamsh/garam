@@ -61,6 +61,13 @@ type PersonalBot struct {
 	// PC is the ID of the PC the record names, empty for a record of
 	// before, which the first PC that declares the name takes.
 	PC string
+	// PCName is what that PC is called, to show, empty where garam has
+	// none.
+	PCName string
+	// On says the bot's PC last told garam the bot was there.
+	On bool
+	// Registered is when garam first held the record.
+	Registered time.Time
 	// DisplayName is what people read as the bot's name, empty for a
 	// record that has none and at a garam that keeps none.
 	DisplayName string
@@ -125,6 +132,37 @@ func (p RegisteredBots) PersonalBotRecords(ctx context.Context) ([]PersonalBot, 
 	return slices.DeleteFunc(listed, func(b PersonalBot) bool { return b.PC != "" && b.PC != p.PC }), nil
 }
 
+// OtherPCBots answers the records that name another PC, oldest first.
+func (p RegisteredBots) OtherPCBots(ctx context.Context) ([]PersonalBot, error) {
+	listed, err := p.listPersonal(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(listed, func(b PersonalBot) bool { return b.PC == "" || b.PC == p.PC }), nil
+}
+
+// ErrDeletionUnknown is a deletion garam did not answer, so that the
+// record may or may not be there.
+var ErrDeletionUnknown = errors.New("the deletion was not answered")
+
+// DeleteOtherPCBot has garam delete another PC's record of grn. One
+// garam holds no longer is already deleted. A record of this PC's, or
+// of none, is refused: its bot is deleted here, with its folders.
+func (p RegisteredBots) DeleteOtherPCBot(ctx context.Context, grn string) error {
+	listed, err := p.listPersonal(ctx)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(listed, func(b PersonalBot) bool { return b.GRN == grn })
+	if i < 0 {
+		return nil
+	}
+	if pc := listed[i].PC; pc != "" && pc != p.PC {
+		return p.deletePersonal(ctx, grn, pc)
+	}
+	return errorx.New(errorx.KindFailedPrecondition, "the bot is not another PC's")
+}
+
 // ReadsNoPC says that garam answered a declaration of this PC's with a
 // record that names none, so it is one of before: it records another
 // bot at every declaration, and no record of its says whose PC it is
@@ -156,7 +194,11 @@ func (p RegisteredBots) listPersonal(ctx context.Context) ([]PersonalBot, error)
 }
 
 func personalBot(b platformsdk.PersonalBot) PersonalBot {
-	bot := PersonalBot{Name: b.Name, GRN: b.Grn, Off: b.SwitchedOffAt != nil}
+	bot := PersonalBot{Name: b.Name, GRN: b.Grn, Off: b.SwitchedOffAt != nil, Registered: b.CreatedAt}
+	if b.PcName != nil {
+		bot.PCName = *b.PcName
+	}
+	bot.On = b.Status != nil && *b.Status != platformsdk.PresenceOffline
 	if b.Pc != nil {
 		bot.PC = *b.Pc
 	}
@@ -306,6 +348,11 @@ func (p RegisteredBots) heldAs(ctx context.Context, name string) (PersonalBot, b
 // exchange is answered for it again. A bot garam holds none of is
 // already deleted. A record that names another PC is refused.
 func (p RegisteredBots) DeletePersonalBot(ctx context.Context, grn string) error {
+	return p.deletePersonal(ctx, grn, p.PC)
+}
+
+// deletePersonal deletes the record of grn, which names pc.
+func (p RegisteredBots) deletePersonal(ctx context.Context, grn, pc string) error {
 	slug, err := personalSlug(grn)
 	if err != nil {
 		return err
@@ -314,9 +361,13 @@ func (p RegisteredBots) DeletePersonalBot(ctx context.Context, grn string) error
 	if err != nil {
 		return err
 	}
-	deleted, err := api.DeletePersonalBotWithResponse(ctx, slug, &platformsdk.DeletePersonalBotParams{Pc: &p.PC})
+	deleted, err := api.DeletePersonalBotWithResponse(ctx, slug, &platformsdk.DeletePersonalBotParams{Pc: &pc})
 	if err != nil {
-		return errorx.Wrap(err, "delete the personal bot", errorx.KindUnavailable)
+		return errorx.Wrap(errors.Join(ErrDeletionUnknown, err), "delete the personal bot", errorx.KindUnavailable)
+	}
+	if deleted.StatusCode() >= http.StatusInternalServerError {
+		return errorx.Wrap(errors.Join(ErrDeletionUnknown, refusal(deleted.HTTPResponse, deleted.Body)),
+			"delete the personal bot", errorx.KindUnavailable)
 	}
 	if deleted.StatusCode() != http.StatusNoContent && deleted.StatusCode() != http.StatusNotFound {
 		return refusal(deleted.HTTPResponse, deleted.Body)

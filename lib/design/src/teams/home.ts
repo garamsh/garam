@@ -13,7 +13,6 @@ export type HomeWord =
   | "home.add.invite"
   | "home.add.team"
   | "home.mine"
-  | "home.under";
 
 // One of the account's own bots, and how its page is opened.
 export interface MineBot {

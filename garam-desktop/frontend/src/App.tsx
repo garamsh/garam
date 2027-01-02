@@ -113,7 +113,9 @@ import {
 import { NEW_FRAME } from "./frame/flag";
 import { CoworkTasks } from "./frame/CoworkTasks";
 import { head } from "./frame/Head";
-import { TeamPeople } from "./frame/TeamPeople";
+import type { Home } from "@garam/design/teams/home";
+import { TeamFirst } from "./frame/TeamFirst";
+import { OwnBots, TeamPeople } from "./frame/TeamPeople";
 import { TeamSkills } from "./frame/TeamSkills";
 import { canvasImagesOf } from "./cowork/canvasImages";
 import { SpaceMenu } from "./menu/SpaceMenu";
@@ -1001,6 +1003,47 @@ function Screens({ core }: { core: Core }) {
       today
     );
 
+  // The Teams screen of the new frame draws its first screen itself,
+  // under the frame's head.
+  const withHome = (teams: (home?: Home) => ReactNode) => {
+    if (!NEW_FRAME) return teams();
+    if (teamsPart === "people" || teamsPart === "bots")
+      return underTeam(teams());
+    const openOwn = (name?: string) => {
+      enter(screenOf("bots"));
+      setOpen(name);
+    };
+    return (
+      <TeamFirst
+        core={core}
+        head={teamHead}
+        bots={state.read?.bots ?? []}
+        openBot={openOwn}
+        openFar={chatWith}
+        openBots={() => openOwn()}
+        troubled={!!state.blocked || !!state.failure || notSetUp}
+        newBot={botsHere ? newBot : undefined}
+        invite={
+          admin && screenOrg
+            ? () => openInConsole(screenOrg.id, "members")
+            : undefined
+        }
+      >
+        {teams}
+      </TeamFirst>
+    );
+  };
+  // In an organization the list of one's own bots is reached from the
+  // teams.
+  const underOwn = (list: ReactNode) =>
+    NEW_FRAME && org ? (
+      <OwnBots back={() => enter(screenOf("teams", orgId))} page={!!open}>
+        {list}
+      </OwnBots>
+    ) : (
+      underTeam(list)
+    );
+
   const screens = (
     <StarsContext.Provider value={stars}>
       <LooksContext.Provider value={looks}>
@@ -1412,8 +1455,9 @@ function Screens({ core }: { core: Core }) {
                       />
                     )
                   ) : shown === "teams" && screenOrg ? (
-                    underTeam(
+                    withHome((home) => (
                       <Teams
+                        home={home}
                         key={screenOrg.id}
                         core={core}
                         account={person?.id}
@@ -1457,8 +1501,8 @@ function Screens({ core }: { core: Core }) {
                             chat={chatWith}
                           />
                         )}
-                      </Teams>,
-                    )
+                      </Teams>
+                    ))
                   ) : shown === "store" ? (
                     <Store core={core} />
                   ) : shown === "settings" ? (
@@ -1496,7 +1540,7 @@ function Screens({ core }: { core: Core }) {
                   ) : shown === undefined && state.read ? (
                     <Loading />
                   ) : (
-                    underTeam(
+                    underOwn(
                       <BotsContent
                         newBot={newBot}
                         state={state}

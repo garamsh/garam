@@ -36,9 +36,7 @@ export function useTargetWords(
     if (!teams && ids.length && !failed) return "";
     if (target.others) named.push(t("skills.otherTeams"));
     if (target.bots?.length)
-      named.push(
-        t("skills.botsNamed", { count: String(target.bots.length) }),
-      );
+      named.push(t("skills.botsNamed", { count: String(target.bots.length) }));
     return named.join(", ") || t("skills.noTeam");
   };
   return { words, name };

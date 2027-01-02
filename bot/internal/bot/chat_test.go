@@ -164,6 +164,13 @@ func (g *garam) chatPost(turns ...turn) {
 	g.mu.Unlock()
 }
 
+// chatPolls is how many times the chat was polled.
+func (g *garam) chatPolls() int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.chat.polls
+}
+
 // script has the chat's next polls answer statuses.
 func (g *garam) script(statuses ...int) {
 	g.mu.Lock()
@@ -793,6 +800,42 @@ func TestDriver_PollsAsSoonAsATokenIsObtained(t *testing.T) {
 	g.identity.hold(botToken)
 
 	require.Eventually(t, func() bool { return driver.Status().Completed == 1 }, 10*time.Second, time.Millisecond)
+}
+
+// garam goes away for a moment at each of its releases, and nobody may write for hours after.
+func TestDriver_SaysItsSourceIsBackAtAPollThatGivesNoMessage(t *testing.T) {
+	g := startGaram(t)
+	out := &logs{}
+	source := chatBot(t, g, out)
+	g.script(hangUp, http.StatusServiceUnavailable)
+	waits := &sleeps{}
+	var driver *bot.Driver
+	said := make(chan string, 8)
+	waits.hook = func(_ int, d time.Duration) {
+		if d >= time.Second {
+			said <- driver.Status().Reason
+		}
+	}
+	driver, err := bot.NewDriver(bot.DriverConfig{
+		Bot: driverBot(agentfake.Harness), Place: startAdapter(t), Messages: source, Sleep: waits.sleep,
+		Logger: slog.New(slog.NewTextHandler(out, nil)),
+	})
+	require.NoError(t, err)
+	runUntilCleanup(t, driver)
+
+	// The fourth poll is asked once the third was answered, with nothing.
+	require.Eventually(t, func() bool { return g.chatPolls() >= 4 }, 10*time.Second, time.Millisecond)
+	assert.Empty(t, driver.Status().Reason)
+	assert.Equal(t, agent.SessionIdle, driver.Status().State)
+	assert.Equal(t, []time.Duration{time.Second, 2 * time.Second}, backoffs(waits))
+	for range 2 {
+		assert.Equal(t, bot.ReasonSourceUnavailable, <-said, "the source is said to be back while its polls still fail")
+	}
+
+	// It was reached since, so the back-off begins again.
+	g.script(http.StatusServiceUnavailable)
+	require.Eventually(t, func() bool { return len(backoffs(waits)) == 3 }, 10*time.Second, time.Millisecond)
+	assert.Equal(t, time.Second, backoffs(waits)[2])
 }
 
 // garam may refuse every token the connector gives, and each refusal has one obtained at once.

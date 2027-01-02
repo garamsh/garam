@@ -141,6 +141,8 @@ type ChatSource struct {
 	unwatched time.Time
 	// takes is whether the driver runs turns that nobody typed, nil where it was not said.
 	takes func() bool
+	// answered is told of each poll garam answered, nil where nobody asked to be.
+	answered func()
 	// polling is the answer of the poll under way, nil where none is. It is
 	// only touched by Next, which is never called twice at once.
 	polling chan polled
@@ -288,6 +290,9 @@ type chatDelivery struct {
 // TokenObtained implements tokenWaiter.
 func (c *ChatSource) TokenObtained() <-chan struct{} { return c.controller.cfg.Identity.Obtained() }
 
+// PollAnswered implements pollTeller.
+func (c *ChatSource) PollAnswered(tell func()) { c.answered = tell }
+
 // Next polls the bot's chat until it answers a turn. A poll garam answers 429 answers a *RetryLater.
 //
 // A poll is not cut short when ctx ends: garam may have claimed a turn for it already, spending one of
@@ -311,6 +316,9 @@ func (c *ChatSource) Next(ctx context.Context) (Message, error) {
 			return Message{}, ctx.Err()
 		case got := <-c.polling:
 			c.polling = nil
+			if got.err == nil && c.answered != nil {
+				c.answered()
+			}
 			if got.err != nil || got.ok && c.fresh(ctx, got.m) {
 				return got.m, got.err
 			}

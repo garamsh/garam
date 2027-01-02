@@ -45,7 +45,7 @@ func (*givenMira) Given(context.Context, string, string) ([]givenwork.Row, error
 	return []givenwork.Row{{ID: "n1", Link: "grn:acme/iam/task/t1", Of: givenwork.OfMove, Move: "assign", From: kim}}, nil
 }
 
-func (*givenMira) BeginGiven(_ context.Context, _ string, rows []string) (string, botrun.Held, error) {
+func (*givenMira) BeginGiven(_ context.Context, _ string, rows []string, _ bool) (string, botrun.Held, error) {
 	return "t1", botrun.Held{ID: "r1", Kind: botrun.KindGiven, Rows: rows, Askers: []botrun.Asker{{ID: kim}}}, nil
 }
 

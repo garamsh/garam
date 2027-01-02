@@ -143,8 +143,14 @@ func useGeneration(home, dir string) error {
 func grantsOf(table egressapi.Table) []string {
 	of := map[egressapi.SecretRef][]string{}
 	for _, s := range table.Secrets {
+		// One held to a header is granted there alone, so that a copy
+		// from before it was, or of another path, is more than it.
+		at := ""
+		if h := s.Header; h != nil {
+			at = " header " + strings.ToLower(h.Name) + " " + h.Scheme + " below " + s.PathPrefix
+		}
 		for _, host := range s.Hosts {
-			of[s.SecretRef] = append(of[s.SecretRef], "host "+host)
+			of[s.SecretRef] = append(of[s.SecretRef], "host "+host+at)
 		}
 		if s.LLM == nil {
 			continue

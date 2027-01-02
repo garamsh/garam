@@ -15,7 +15,7 @@ var (
 	taskPattern    = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 	// conversationPattern is a conversation's name (CONV-1).
 	conversationPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{16,128}$`)
-	modelPattern        = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]{0,127}$`)
+	modelPattern        = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/@\[\]-]{0,127}$`)
 	envPattern          = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,127}$`)
 )
 
@@ -331,8 +331,8 @@ func CheckEnvironment(env map[string]string) error {
 // them with the user's login (MODEL-1).
 func checkModel(m Model) error {
 	if m.UserLogin {
-		if m.BaseURL != "" || m.KeyFile != "" {
-			return errors.New("model.userLogin is given with the egress gateway's baseUrl or keyFile")
+		if m.BaseURL != "" || m.KeyFile != "" || m.Cloud != nil {
+			return errors.New("model.userLogin is given with the egress gateway's baseUrl, keyFile or cloud")
 		}
 
 		return nil
@@ -343,6 +343,30 @@ func checkModel(m Model) error {
 	}
 	if !absolute(m.KeyFile) {
 		return fmt.Errorf("model keyFile %q is not an absolute, clean path", m.KeyFile)
+	}
+	if m.Cloud == nil {
+		return nil
+	}
+	if u.Scheme != "https" {
+		return errors.New("model.cloud is given with a baseUrl that is no https URL")
+	}
+
+	return checkCloud(*m.Cloud)
+}
+
+// cloudWord is a cloud's region or project.
+var cloudWord = regexp.MustCompile(`^[a-z][-a-z0-9]{0,62}$`)
+
+// checkCloud holds a cloud to a form this version names, its region,
+// and a project with CloudVertex alone (MODEL-1).
+func checkCloud(c Cloud) error {
+	switch {
+	case c.API != CloudBedrock && c.API != CloudVertex:
+		return fmt.Errorf("model.cloud.api %q is neither %s nor %s", c.API, CloudBedrock, CloudVertex)
+	case !cloudWord.MatchString(c.Region):
+		return fmt.Errorf("model.cloud.region %q is no region", c.Region)
+	case c.API == CloudVertex && !cloudWord.MatchString(c.Project), c.API != CloudVertex && c.Project != "":
+		return errors.New("model.cloud.project is given with vertex, and with it alone")
 	}
 
 	return nil

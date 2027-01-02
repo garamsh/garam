@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"log/slog"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/claudesettings"
 	"github.com/garamsh/garam/garam-desktop/internal/engine"
@@ -12,73 +13,115 @@ import (
 	"github.com/garamsh/garam/lib/errorx"
 )
 
-// CloudFoundry is the CloudAccount.ID of a Microsoft Foundry resource.
-const CloudFoundry = "foundry"
-
 // CloudAccount is a cloud the owner's settings of Claude Code run it on,
 // which the bots on Claude Code run on where the owner chooses it (bot
 // ADR 0137). It carries no credential.
 type CloudAccount struct {
+	// ID is which cloud it is: a secret.Provider.
 	ID string `json:"id"`
-	// Where names which of the owner's it is: a Foundry resource.
+	// Where names which of the owner's it is, as secret.Cloud.Where
+	// does.
 	Where string `json:"where"`
 	InUse bool   `json:"inUse"`
 	// Gone says that the settings name it no longer, while it is in use.
 	Gone bool `json:"gone"`
+	// Next names what of the owner's the settings name instead, which
+	// the bots move to by the owner's press alone.
+	Next string `json:"next"`
+	// Unusable is why no bot can run on it (claudesettings.Reason),
+	// empty where one can, and Setting the name of the setting it is
+	// about.
+	Unusable string `json:"unusable"`
+	Setting  string `json:"setting"`
+	// SignIn says that no bot works on it until the owner signs in to
+	// it, while it is in use.
+	SignIn bool `json:"signIn"`
+	// Refresh says that the settings name a command that signs in to
+	// it.
+	Refresh bool `json:"refresh"`
 	// CanUse says that the bots can be had run on it: the daemon that runs
 	// them knows how to.
 	CanUse bool `json:"canUse"`
 }
 
-// CloudService shows the owner's clouds of Claude Code and has the bots
-// run on one. What is in the settings stays there: it is read, and only
+// CloudKeys has the key of the cloud the owner's settings name
+// (cloudkey.Keys).
+type CloudKeys interface {
+	Read() (*claudesettings.Cloud, error)
+	Renew(ctx context.Context) error
+	SignIn(ctx context.Context) error
+	// Drop forgets the key made.
+	Drop()
+}
+
+// CloudService shows the owner's cloud of Claude Code and has the bots
+// run on it. What is in the settings stays there: it is read, and only
 // the egress gateway is given the key.
 type CloudService struct {
 	secrets      secret.Service
 	participants participant.Service
-	runs         func(context.Context) error
-	home         func() (string, error)
+	keys         CloudKeys
+	daemon       CloudDaemon
 }
 
-// NewCloudService returns the service over secrets and participants. runs
-// answers nil where the daemon has a bot run the models its key is for,
-// and home the folder the settings are in.
-func NewCloudService(secrets secret.Service, participants participant.Service, runs func(context.Context) error,
-	home func() (string, error)) *CloudService {
-	return &CloudService{secrets: secrets, participants: participants, runs: runs, home: home}
+// CloudDaemon is the daemon that runs the bots: whether it knows how to
+// run them on a cloud (place.Client).
+type CloudDaemon interface {
+	// RunsKeyModels answers nil where a bot runs a model its key is
+	// for.
+	RunsKeyModels(ctx context.Context) error
+	// RunsCloudKeys answers nil where a bot's engine asks the cloud
+	// itself.
+	RunsCloudKeys(ctx context.Context) error
+}
+
+// NewCloudService returns the service over secrets, participants, keys
+// and daemon.
+func NewCloudService(secrets secret.Service, participants participant.Service, keys CloudKeys, daemon CloudDaemon) *CloudService {
+	return &CloudService{secrets: secrets, participants: participants, keys: keys, daemon: daemon}
 }
 
 // List reads the clouds, none where the settings name none, are missing
-// or cannot be read.
+// or cannot be read. It asks no cloud.
 func (s *CloudService) List(ctx context.Context) ([]CloudAccount, error) {
-	found, err := s.secrets.Foundry(ctx)
-	if err != nil || found.Resource == "" {
+	found, err := s.secrets.Cloud(ctx)
+	if err != nil || found.Provider == "" {
 		return []CloudAccount{}, err
 	}
-	return []CloudAccount{{ID: CloudFoundry, Where: found.Resource, InUse: found.InUse, Gone: found.Gone,
-		CanUse: s.runs(ctx) == nil}}, nil
+	named, err := s.keys.Read()
+	return []CloudAccount{{ID: string(found.Provider), Where: found.Where, InUse: found.InUse, Gone: found.Gone,
+		Next: found.Next, Unusable: found.Unusable, Setting: found.Setting, SignIn: found.SignIn,
+		Refresh: err == nil && named != nil && named.Refresh != "",
+		CanUse:  found.Unusable == "" && s.runs(ctx, found.Provider) == nil}}, nil
 }
 
-// Coming answers the clouds the settings have Claude Code run on that no
-// bot can run on yet (claudesettings.Coming), and none where the settings
-// cannot be read.
-func (s *CloudService) Coming(ctx context.Context) ([]string, error) {
-	home, err := s.home()
-	if err != nil {
-		return nil, err
+// runs answers nil where the daemon can run a bot on the cloud of p.
+func (s *CloudService) runs(ctx context.Context, p secret.Provider) error {
+	if p == secret.ProviderFoundry {
+		return s.daemon.RunsKeyModels(ctx)
 	}
-	coming, err := claudesettings.Coming(home)
-	if err != nil {
-		slog.WarnContext(ctx, "Claude Code's settings were not read", "error", err)
-		return []string{}, nil
-	}
-	return coming, nil
+	return s.daemon.RunsCloudKeys(ctx)
 }
 
 // Use has every bot on Claude Code run on the cloud, in place of the
 // logins, which stay as they are.
 func (s *CloudService) Use(ctx context.Context) ([]CloudAccount, error) {
-	if err := s.runs(ctx); err != nil {
+	found, err := s.secrets.Cloud(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// The settings may name another cloud than the one in use.
+	named, err := s.keys.Read()
+	if err != nil {
+		return nil, err
+	}
+	if found.Next != "" && named != nil {
+		found.Provider = secret.Provider(named.Kind)
+	}
+	if err := s.runs(ctx, found.Provider); err != nil {
+		return nil, err
+	}
+	if err := s.keys.Renew(ctx); err != nil {
 		return nil, err
 	}
 	all, err := s.participants.List(ctx)
@@ -91,18 +134,69 @@ func (s *CloudService) Use(ctx context.Context) ([]CloudAccount, error) {
 			bots = append(bots, p.ID)
 		}
 	}
-	if err := s.secrets.UseFoundry(ctx, bots); err != nil {
+	if err := s.secrets.UseCloud(ctx, bots); err != nil {
+		return nil, err
+	}
+	// The app's own tick drops a key while its cloud is not yet in use.
+	if err := s.keys.Renew(ctx); err != nil {
+		slog.WarnContext(ctx, "the key of Claude Code's cloud was not renewed", "error", err)
+	}
+	return s.List(ctx)
+}
+
+// Leave has every bot run on the logins again. The key is dropped
+// whether or not that succeeds.
+func (s *CloudService) Leave(ctx context.Context) ([]CloudAccount, error) {
+	err := s.secrets.LeaveCloud(ctx)
+	s.keys.Drop()
+	if err != nil {
 		return nil, err
 	}
 	return s.List(ctx)
 }
 
-// Leave has every bot run on the logins again.
-func (s *CloudService) Leave(ctx context.Context) ([]CloudAccount, error) {
-	if err := s.secrets.LeaveFoundry(ctx); err != nil {
+// SignIn runs the command of the owner's settings that signs in to the
+// cloud, by the owner's press alone.
+func (s *CloudService) SignIn(ctx context.Context) ([]CloudAccount, error) {
+	if err := s.keys.SignIn(ctx); err != nil {
 		return nil, err
 	}
 	return s.List(ctx)
+}
+
+// FollowCloud keeps the key of a cloud in use from ending, once at each
+// tick and before the first, until ctx ends. It runs no command of the
+// settings.
+func FollowCloud(ctx context.Context, secrets secret.Service, keys CloudKeys, tick <-chan time.Time) {
+	for {
+		followCloud(ctx, secrets, keys)
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick:
+		}
+	}
+}
+
+func followCloud(ctx context.Context, secrets secret.Service, keys CloudKeys) {
+	used, err := secrets.Cloud(ctx)
+	if err == nil && wantsKey(used) {
+		if err = keys.Renew(ctx); err == nil {
+			// The owner may have left it while its key was made.
+			used, err = secrets.Cloud(ctx)
+		}
+	}
+	if err == nil && !wantsKey(used) {
+		keys.Drop()
+	}
+	if err != nil && ctx.Err() == nil {
+		slog.WarnContext(ctx, "the key of Claude Code's cloud was not renewed", "error", err)
+	}
+}
+
+// wantsKey reports whether c is in use and the settings still name it.
+func wantsKey(c secret.Cloud) bool {
+	return c.InUse && !c.Gone && c.Unusable == ""
 }
 
 // onClaudeCode reports whether p is a bot that runs on Claude Code.
@@ -113,18 +207,36 @@ func onClaudeCode(p participant.Participant) bool {
 // claudeCode is the engine whose settings name the clouds.
 const claudeCode = "claude-code"
 
-// FoundryOf reads the Foundry resource of the settings in home.
-func FoundryOf(home func() (string, error)) func() (*secret.FoundrySettings, error) {
-	return func() (*secret.FoundrySettings, error) {
+// CloudOf reads the cloud of the settings in home, and of keys, as the
+// secrets take it. Another cloud switched on beside a Foundry is taken
+// in its place, as one the settings do not choose among.
+func CloudOf(home func() (string, error), keys CloudKeys) func() (*secret.CloudSettings, error) {
+	return func() (*secret.CloudSettings, error) {
 		dir, err := home()
 		if err != nil {
 			return nil, err
 		}
-		found, err := claudesettings.Read(dir)
-		if err != nil || found == nil {
+		foundry, err := claudesettings.Read(dir)
+		if err != nil {
 			return nil, err
 		}
-		return &secret.FoundrySettings{Resource: found.Resource, Key: secret.Value(found.Key), Models: found.Models}, nil
+		found, err := keys.Read()
+		if err != nil {
+			return nil, err
+		}
+		if found == nil {
+			if foundry == nil {
+				return nil, nil
+			}
+			return &secret.CloudSettings{Provider: secret.ProviderFoundry, Resource: foundry.Resource,
+				Key: secret.Value(foundry.Key), Models: foundry.Models}, nil
+		}
+		c := &secret.CloudSettings{Provider: secret.Provider(found.Kind), Region: found.Region, Project: found.Project,
+			Profile: found.Profile, Key: secret.Value(found.Key), Models: found.Models}
+		if found.Unusable != nil {
+			c.Unusable, c.Setting = string(found.Unusable.Reason), found.Unusable.Setting
+		}
+		return c, nil
 	}
 }
 
@@ -137,7 +249,7 @@ func (l *lateCloud) give(ctx context.Context, p participant.Participant) {
 	if l.secrets == nil || !onClaudeCode(p) {
 		return
 	}
-	if err := l.secrets.GiveFoundry(context.WithoutCancel(ctx), p.ID); err != nil {
+	if err := l.secrets.GiveCloud(context.WithoutCancel(ctx), p.ID); err != nil {
 		slog.WarnContext(ctx, "the bot was not given the cloud the others run on", "bot", p.ID, "error", err)
 	}
 }
@@ -148,7 +260,7 @@ func (l *lateCloud) take(ctx context.Context, p participant.Participant) {
 	if l.secrets == nil || p.Kind != participant.KindBot || onClaudeCode(p) {
 		return
 	}
-	if err := l.secrets.TakeFoundry(context.WithoutCancel(ctx), p.ID); err != nil {
+	if err := l.secrets.TakeCloud(context.WithoutCancel(ctx), p.ID); err != nil {
 		slog.WarnContext(ctx, "the cloud was not taken back from the bot", "bot", p.ID, "error", err)
 	}
 }

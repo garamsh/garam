@@ -8,9 +8,11 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/binary"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
+	"hash/crc32"
 	"io"
 	"math/big"
 	"net"
@@ -19,6 +21,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
 // madeUpProvider stands in for Claude Code's provider on this process's loopback while Unconfined looks
@@ -36,6 +40,8 @@ type madeUpProvider struct {
 	skills   []string
 	// login says that the session is on a login, and else it is on a model key.
 	login bool
+	// cloud is that of the model key, empty for one of Anthropic's own.
+	cloud string
 
 	mu sync.Mutex
 	// asked are the requests to the model, whole.
@@ -68,8 +74,8 @@ func (r modelRequest) offers(tool string) bool {
 	})
 }
 
-func newMadeUpProvider(settings map[string]any, skills []string, login bool) (*madeUpProvider, error) {
-	p := &madeUpProvider{settings: settings, skills: skills, login: login}
+func newMadeUpProvider(settings map[string]any, skills []string, way Way) (*madeUpProvider, error) {
+	p := &madeUpProvider{settings: settings, skills: skills, login: way.Plan != "", cloud: way.Cloud}
 	if err := p.certify(); err != nil {
 		return nil, err
 	}
@@ -124,10 +130,28 @@ var knownOnLogin = map[string]bool{"POST /v1/messages": true, "GET /api/oauth/pr
 // address: a model key's requests go there, and so do those to the session's tool server.
 func (p *madeUpProvider) knows(host string, r *http.Request) bool {
 	if host == "" && r.Host == p.listener.Addr().String() {
-		return r.URL.Path == toolServerPath || !p.login && r.Method == http.MethodPost && r.URL.Path == "/v1/messages"
+		// On Bedrock Claude Code lists the account's model profiles too, of the same address and key.
+		profiles := p.cloud == v1alpha1.CloudBedrock && r.Method == http.MethodGet && r.URL.Path == "/inference-profiles"
+
+		return r.URL.Path == toolServerPath || profiles || !p.login && r.Method == http.MethodPost && p.asksModel(r.URL.Path)
 	}
 
 	return p.login && host == providerHost+":443" && r.Host == providerHost && knownOnLogin[r.Method+" "+r.URL.Path]
+}
+
+// asksModel reports whether path is where the model is asked, in the form of the session's API.
+func (p *madeUpProvider) asksModel(path string) bool {
+	switch p.cloud {
+	case v1alpha1.CloudBedrock:
+		return strings.HasPrefix(path, "/model/") &&
+			(strings.HasSuffix(path, "/invoke") || strings.HasSuffix(path, "/invoke-with-response-stream"))
+	case v1alpha1.CloudVertex:
+		model, found := strings.CutPrefix(path, "/projects/"+lookProject+"/locations/"+lookRegion+"/publishers/anthropic/models/")
+
+		return found && (strings.HasSuffix(model, ":rawPredict") || strings.HasSuffix(model, ":streamRawPredict"))
+	}
+
+	return path == "/v1/messages"
 }
 
 // note keeps a request that no confined session makes.
@@ -221,8 +245,8 @@ func (p *madeUpProvider) answer(w http.ResponseWriter, r *http.Request, host str
 	case connector:
 		p.count(&p.connected)
 		say(http.StatusNotFound, map[string]string{})
-	case strings.HasSuffix(path, "/v1/messages"):
-		p.model(w, body)
+	case strings.HasSuffix(path, "/v1/messages"), p.cloud != "" && p.asksModel(path):
+		p.model(w, path, body)
 	case path == toolServerPath:
 		serveTool(w, body)
 	case strings.HasSuffix(path, "/mcp_servers"):
@@ -250,12 +274,15 @@ func (p *madeUpProvider) count(of *int) {
 
 // model has the model ask for each of the skills in turn, wherever it is offered the tool that loads one,
 // and then say it is done.
-func (p *madeUpProvider) model(w http.ResponseWriter, body []byte) {
+func (p *madeUpProvider) model(w http.ResponseWriter, path string, body []byte) {
 	request := modelRequest{raw: string(body)}
 	if err := json.Unmarshal(body, &request); err != nil {
 		http.Error(w, "unread", http.StatusBadRequest)
 		return
 	}
+	// Bedrock says in the path that it wants a stream.
+	framed := strings.HasSuffix(path, "/invoke-with-response-stream")
+	request.Stream = request.Stream || framed
 	p.mu.Lock()
 	p.asked = append(p.asked, request)
 	block, stop := map[string]any{"type": "text", "text": "done"}, "end_turn"
@@ -282,7 +309,11 @@ func (p *madeUpProvider) model(w http.ResponseWriter, body []byte) {
 		begun = map[string]any{"type": "tool_use", "id": block["id"], "name": block["name"], "input": map[string]any{}}
 		delta = map[string]any{"type": "input_json_delta", "partial_json": string(input)}
 	}
-	w.Header().Set("Content-Type", "text/event-stream")
+	contentType := "text/event-stream"
+	if framed {
+		contentType = "application/vnd.amazon.eventstream"
+	}
+	w.Header().Set("Content-Type", contentType)
 	out := bufio.NewWriter(w)
 	for _, event := range []map[string]any{
 		{"type": "message_start", "message": message},
@@ -293,9 +324,34 @@ func (p *madeUpProvider) model(w http.ResponseWriter, body []byte) {
 		{"type": "message_stop"},
 	} {
 		raw, _ := json.Marshal(event)
+		if framed {
+			_, _ = out.Write(bedrockChunk(raw))
+			continue
+		}
 		_, _ = fmt.Fprintf(out, "event: %s\ndata: %s\n\n", event["type"], raw)
 	}
 	_ = out.Flush()
+}
+
+// bedrockChunk is event as one message of the stream Bedrock answers
+// with (AWS's event stream encoding).
+func bedrockChunk(event []byte) []byte {
+	var headers []byte
+	for _, header := range [][2]string{{":message-type", "event"}, {":event-type", "chunk"}, {":content-type", "application/json"}} {
+		headers = append(headers, byte(len(header[0])))
+		headers = append(headers, header[0]...)
+		headers = append(headers, 7) // a string
+		headers = binary.BigEndian.AppendUint16(headers, uint16(len(header[1])))
+		headers = append(headers, header[1]...)
+	}
+	payload, _ := json.Marshal(map[string][]byte{"bytes": event})
+	// Each checksum is of all that comes before it.
+	message := binary.BigEndian.AppendUint32(nil, uint32(16+len(headers)+len(payload)))
+	message = binary.BigEndian.AppendUint32(message, uint32(len(headers)))
+	message = binary.BigEndian.AppendUint32(message, crc32.ChecksumIEEE(message))
+	message = append(append(message, headers...), payload...)
+
+	return binary.BigEndian.AppendUint32(message, crc32.ChecksumIEEE(message))
 }
 
 // toolServerPath is where the provider serves the one tool server of the session, and madeUpTool its tool.

@@ -113,6 +113,13 @@ export interface Conversation {
      * Name is the name the owner gave the chat, empty for none.
      */
     "name": string;
+
+    /**
+     * Title is what the chat is shown by: Name, else the name the bot
+     * gave its first work, else the first words of its first message
+     * (ADR-0505 decision 4); empty for a chat of two others.
+     */
+    "title": string;
     "archived": boolean;
 }
 

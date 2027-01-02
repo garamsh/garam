@@ -294,10 +294,10 @@ function Line({
   );
 }
 
-// An announcement is from the organization itself, so its mark stands
-// where a face would.
+// An announcement, and a row no one is named as sending, is from the
+// organization itself, so its mark stands where a face would.
 export function RowFace({ row }: { row: InboxRow }) {
-  if (row.what === "announcement" && row.space)
+  if (row.space && !row.space.own && (row.what === "announcement" || !row.from))
     return (
       <span
         aria-hidden

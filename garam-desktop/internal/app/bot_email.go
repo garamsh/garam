@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
-	"path/filepath"
+	"path"
 	"strings"
 	"unicode"
 
@@ -128,18 +128,36 @@ func (s *BotEmailService) SaveAttachment(ctx context.Context, org, bot string, f
 	return errors.Join(saveTo(to, r), r.Close())
 }
 
+// maxOffered is the most bytes of an offered name, under the 255 that
+// file systems take.
+const maxOffered = 200
+
 // offered is the name a file is offered to be saved by. Its writer is a
-// stranger, so it keeps no folder and no character that is not seen,
-// which could show another ending than the file has.
+// stranger, so it keeps no folder, no dot that would hide the file, and
+// no character that is not seen, which could show another ending than
+// the file has.
 func offered(name string) string {
-	name = filepath.Base(strings.Map(func(r rune) rune {
-		if unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp) {
+	name = strings.Join(strings.Fields(strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsSpace(r):
+			return ' '
+		case strings.ContainsRune(`\:*?"<>|`, r):
+			return '_'
+		case unicode.In(r, unicode.Cc, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector):
 			return -1
 		}
 		return r
-	}, name))
-	if name == "." || name == string(filepath.Separator) {
+	}, name)), " ")
+	name = strings.Trim(path.Base(name), ". ")
+	if name == "" || name == "/" {
 		return "attachment"
 	}
-	return name
+	if len(name) <= maxOffered {
+		return name
+	}
+	ending := path.Ext(name)
+	if len(ending) > maxOffered/10 {
+		ending = ""
+	}
+	return strings.TrimRight(strings.ToValidUTF8(name[:maxOffered-len(ending)], ""), ". ") + ending
 }

@@ -34,9 +34,19 @@ make test-boot      # starts the system once without KVM, by emulating its proce
 The system holds Ubuntu's packages, the units of
 [`bot/packaging`](../../bot/packaging) as they are, and what they are told
 beside them in drop-ins. It holds none of garam's programs: on macOS the daemon,
-its adapters, `sluice` and the bridge are in an image of their release, below.
+its adapters, `sluice` and the bridge are in an image of their release, below,
+which both systems mount at `/usr/lib/garam/programs` and run from by the same
+units.
 
 ## garam's programs
+
+A Windows PC takes the same image made for x86-64,
+`garam-<version>-linux-amd64-programs.img`, listed in
+`linux-programs-amd64.json`
+([ADR-0507](../../docs/architecture/adr/0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md)).
+It is compressed with gzip, not zstd, which WSL's kernel does not read from a
+squashfs. The release builds and checks it and does not publish it. What follows
+is a Mac's.
 
 `programs.sh` makes the image a release of the app runs in its Linux on macOS
 ([ADR-0501](../../docs/architecture/adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)):

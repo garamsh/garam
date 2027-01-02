@@ -409,7 +409,9 @@ again. It links to no PC, and says so on Home and Chat.
   can read: it keeps neither app unless `keep_locked` is chosen at the
   start, and then each for one day, locked (`tool/lock.sh`) to the
   certificates in the environment's variable `GARAM_LOCK_CERTS`, whose
-  keys the workflow does not hold. It also starts the signed Android release on an emulator
+  keys the workflow does not hold. Who opens one compares its SHA-256
+  with the one the run said, as the lock itself does not show a changed
+  file. It also starts the signed Android release on an emulator
   and waits for the first screen. A release is still refused remote use
   (`build-android`).
 - **The app's version is garam's** without `-dev.N` or `-rc.N`

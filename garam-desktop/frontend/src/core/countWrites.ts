@@ -116,6 +116,7 @@ export const NOT_WRITES: Uncounted<Calls> = {
   ownerAsks: true,
   botPermissions: true,
   botWaking: true,
+  givenWork: true,
   organizationDecisions: true,
   settings: true,
   automations: true,

@@ -46,8 +46,9 @@ export function WorkerList({
     // The newest first.
     workers: readonly Worker[];
     open: (id: string) => void;
-    stop: (id: string) => void;
-    stopAll: () => void;
+    // Absent, nothing offers to stop one, or all.
+    stop?: (id: string) => void;
+    stopAll?: () => void;
   }) {
   const { workerSay } = words;
   const now = useNow(workers.some((worker) => worker.state === "working"));
@@ -64,7 +65,7 @@ export function WorkerList({
           worker={worker}
           now={now}
           open={() => open(worker.id)}
-          stop={atWork(worker) ? () => stop(worker.id) : undefined}
+          stop={stop && atWork(worker) ? () => stop(worker.id) : undefined}
           way={wayOf(worker, { signIn, seeStopSwitch }, workerSay)}
           {...words}
         />
@@ -78,26 +79,28 @@ export function WorkerList({
           title={workerSay("worker.list")}
           count={working.length}
           action={
-            <Confirm
-              trigger={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={workerSay("worker.stopAllNamed")}
-                  className="px-2.5 max-md:h-11"
-                >
-                  {workerSay("worker.stopAll")}
-                </Button>
-              }
-              title={workerSay("worker.stopAll.title", {
-                count: working.length,
-              })}
-              line={workerSay("worker.stopAll.line")}
-              cancel={workerSay("worker.cancel")}
-              act={workerSay("worker.stopAll")}
-              confirm={stopAll}
-            />
+            stopAll && (
+              <Confirm
+                trigger={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={workerSay("worker.stopAllNamed")}
+                    className="px-2.5 max-md:h-11"
+                  >
+                    {workerSay("worker.stopAll")}
+                  </Button>
+                }
+                title={workerSay("worker.stopAll.title", {
+                  count: working.length,
+                })}
+                line={workerSay("worker.stopAll.line")}
+                cancel={workerSay("worker.cancel")}
+                act={workerSay("worker.stopAll")}
+                confirm={stopAll}
+              />
+            )
           }
         >
           {rows(working)}

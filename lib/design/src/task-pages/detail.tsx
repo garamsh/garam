@@ -190,7 +190,7 @@ export function TaskPage({
               )}
               <dl className="grid grid-cols-[96px_minmax(0,1fr)] border-b pb-4 text-sm">
                 <Property name={t("taskPages.column.stage")}>
-                  <StageMark stage={task.stage} />
+                  <StageMark stage={task.stage} start={task.start} />
                 </Property>
                 <Property
                   name={t("taskPages.column.assignee")}

@@ -1,17 +1,18 @@
 import { Button } from "@garam/design/ui/button";
 import { hides, written } from "@garam/design/lib/hidden-marks";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import type {
   Email,
   EmailAnswer,
   EmailFile,
+  EmailParty,
   EmailSend,
 } from "../core/botEmail";
 import { useT } from "../i18n";
-import { message } from "../lib/message";
+import { codeOf, message } from "../lib/message";
 import type { Word } from "../messages.en";
-import { Address, Attachments, Fact, Named, Words } from "./EmailParts";
+import { Address, Attachments, Fact, keyOf, Named, Words } from "./EmailParts";
 
 // Why a send waits. garam may name more than this build knows.
 const WHYS = {
@@ -33,29 +34,44 @@ const whysOf = ({ why }: EmailSend): Word[] => {
 /**
  * An email the bot asked to send, whole and as it goes, and what the
  * person may press: one that waits goes or not, and one of which it is
- * not known whether it went is sent again or left.
+ * not known whether it went is sent again or left. To anybody but who
+ * answers for the email it offers no press.
  */
 export function EmailAsk({
   send,
   emails,
+  responsible,
   answer,
   save,
 }: {
   send: EmailSend;
   // What came and went before it in the thread.
   emails: readonly Email[];
+  responsible: EmailParty | null;
   // Told what was pressed. It is read again after either end.
   answer: (answer: EmailAnswer) => Promise<void>;
   save: (file: EmailFile) => Promise<void>;
 }) {
   const t = useT();
   const id = useId();
-  const [toReplyTo, setToReplyTo] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const mine = !!responsible?.you;
+  // The revision whose reply address was picked: a pick is of what was
+  // shown.
+  const [picked, setPicked] = useState<number>();
+  const toReplyTo = picked === send.revision;
+  const [pressing, setPressing] = useState(false);
+  // What was shown as a press ended. It takes no other until it is read
+  // again, and each read gives an object of its own.
+  const [old, setOld] = useState<EmailSend>();
+  const shown = useRef(send);
+  useEffect(() => {
+    shown.current = send;
+  }, [send]);
+  const busy = pressing || old === send;
   const [failure, setFailure] = useState<string>();
-  const choice = choiceOf(send, emails);
+  const choice = mine ? choiceOf(send, emails) : undefined;
   const press = (pressed: EmailAnswer["answer"]) => {
-    setBusy(true);
+    setPressing(true);
     setFailure(undefined);
     answer({
       answer: pressed,
@@ -63,9 +79,16 @@ export function EmailAsk({
       toReplyTo: pressed === "send" && !!choice && toReplyTo,
     })
       .catch((error: unknown) =>
-        setFailure(t("email.answerFailed", { reason: message(error, t) })),
+        setFailure(
+          codeOf(error)?.code === "email.answer_unknown"
+            ? t("email.answerUnknown")
+            : t("email.answerFailed", { reason: message(error, t) }),
+        ),
       )
-      .finally(() => setBusy(false));
+      .finally(() => {
+        setOld(shown.current);
+        setPressing(false);
+      });
   };
   const button = (
     pressed: EmailAnswer["answer"],
@@ -110,7 +133,9 @@ export function EmailAsk({
                   name={`${id}to`}
                   className="mt-0.5 size-4 shrink-0 accent-primary"
                   checked={toReplyTo === (at === 1)}
-                  onChange={() => setToReplyTo(at === 1)}
+                  onChange={() =>
+                    setPicked(at === 1 ? send.revision : undefined)
+                  }
                 />
                 <Address of={one} />
               </label>
@@ -145,19 +170,29 @@ export function EmailAsk({
         )}
       </dl>
       <Words text={send.text} />
-      <div className="flex flex-wrap gap-2">
-        {send.state === "waiting" ? (
-          <>
-            {button("send", "email.allow", "default")}
-            {button("refuse", "email.deny", "outline")}
-          </>
-        ) : (
-          <>
-            {button("send_again", "email.sendAgain", "default")}
-            {button("end", "email.end", "outline")}
-          </>
-        )}
-      </div>
+      {mine ? (
+        <div className="flex flex-wrap gap-2">
+          {send.state === "waiting" ? (
+            <>
+              {button("send", "email.allow", "default")}
+              {button("refuse", "email.deny", "outline")}
+            </>
+          ) : (
+            <>
+              {button("send_again", "email.sendAgain", "default")}
+              {button("end", "email.end", "outline")}
+            </>
+          )}
+        </div>
+      ) : (
+        <p>
+          {responsible
+            ? t("email.answers", {
+                name: written(responsible.name) || t("botEmail.unnamed"),
+              })
+            : t("email.answersNobody")}
+        </p>
+      )}
       <div id={`${id}why`} className="text-xs text-muted-foreground">
         {send.state === "waiting" && send.askedBy.length > 0 && (
           <p>
@@ -186,14 +221,23 @@ export function EmailAsk({
 
 // Of one that waits where the sender's reply address differs: the
 // sender's own address and that one, of which the person picks one, and
-// whom else it goes to.
+// whom else it goes to. garam puts the reply address in the place of the
+// From it answers, so where it is not plain which one that is there is
+// nothing to pick.
 function choiceOf({ state, replyTo, to }: EmailSend, emails: readonly Email[]) {
-  if (state !== "waiting" || !replyTo || to.length === 0) return undefined;
-  const answered = emails.findLast((one) => one.replyTo?.address === replyTo);
-  const from = answered?.from.address.toLowerCase();
-  const own = to.find((one) => one.address.toLowerCase() === from) ?? to[0]!;
+  if (state !== "waiting" || !replyTo) return undefined;
+  const asked = replyTo.toLowerCase();
+  const answered = emails.filter(
+    (one) =>
+      !one.out &&
+      one.replyTo &&
+      [one.replyTo.address.toLowerCase(), keyOf(one.replyTo)].includes(asked),
+  );
+  const senders = new Set(answered.map((one) => keyOf(one.from)));
+  const own = to.find((one) => senders.has(keyOf(one)));
+  if (senders.size !== 1 || !own) return undefined;
   return {
-    pick: [own, answered?.replyTo ?? { address: replyTo, ascii: "" }] as const,
+    pick: [own, answered[0]!.replyTo!] as const,
     rest: to.filter((one) => one !== own),
   };
 }

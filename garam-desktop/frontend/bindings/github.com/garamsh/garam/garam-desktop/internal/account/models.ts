@@ -374,6 +374,17 @@ export interface EmailThread {
      * that went is an email too.
      */
     "sends": EmailSend[] | null;
+
+    /**
+     * SendsUnread says that what the bot asked to send could not be read.
+     */
+    "sendsUnread": boolean;
+
+    /**
+     * Responsible answers what waits, deletes and takes out of the spam
+     * folder, nil where nobody is named.
+     */
+    "responsible": EmailParty | null;
 }
 
 /**

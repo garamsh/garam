@@ -23,6 +23,12 @@ type threadServer struct {
 	status  int
 	refusal map[string]any
 	pressed map[string]any
+	// unread is the status the list of sends answers with, and lost says
+	// that a press gets no answer.
+	unread int
+	lost   bool
+	// responsible is who answers for the bot's email.
+	responsible string
 }
 
 func (s *threadServer) client(t *testing.T) *account.Client {
@@ -39,10 +45,21 @@ func (s *threadServer) client(t *testing.T) *account.Client {
 			if r.URL.Query().Get("thread") != "t1" {
 				return answer(w, http.StatusBadRequest, nil)
 			}
+			if s.unread != 0 {
+				return answer(w, s.unread, map[string]any{"detail": "sending is off"})
+			}
 			return answer(w, http.StatusOK, s.sends)
+		case "GET " + botEmailPath:
+			if s.responsible == "" {
+				return answer(w, http.StatusOK, map[string]any{"on": true})
+			}
+			return answer(w, http.StatusOK, map[string]any{"on": true, "responsible": map[string]any{"grn": s.responsible, "name": "Seoyeon"}})
 		case "POST " + botEmailPath + "/sends/s1/answer":
 			if json.NewDecoder(r.Body).Decode(&s.pressed) != nil {
 				return answer(w, http.StatusBadRequest, nil)
+			}
+			if s.lost {
+				panic(http.ErrAbortHandler)
 			}
 			return answer(w, http.StatusOK, map[string]any{"id": "s1", "state": "sending"})
 		case "GET " + botEmailPath + "/messages/e1/attachments/f1":
@@ -139,6 +156,63 @@ func TestAnswerEmailSend_SaysWhatWasPressed(t *testing.T) {
 	err := c.AnswerEmailSend(t.Context(), "acme", "painter", "s1", account.EmailAnswer{Answer: "send", Revision: 3})
 	code, _, _ := errorx.CodeOf(err)
 	assert.Equal(t, "email.send_changed", code)
+}
+
+// A press that got no answer may have been taken, and a refusal was not.
+func TestAnswerEmailSend_SaysWhereItCannotTell(t *testing.T) {
+	for name, tt := range map[string]struct {
+		server threadServer
+		code   string
+	}{
+		"no answer":        {threadServer{lost: true}, "email.answer_unknown"},
+		"a proxy's answer": {threadServer{status: http.StatusBadGateway}, "email.answer_unknown"},
+		"a failure":        {threadServer{status: http.StatusInternalServerError, refusal: map[string]any{"detail": "no"}}, "email.answer_unknown"},
+		"turned off":       {threadServer{status: http.StatusServiceUnavailable, refusal: map[string]any{"detail": "no", "reason": "email_unconfigured"}}, ""},
+		"stopped":          {threadServer{status: http.StatusServiceUnavailable, refusal: map[string]any{"detail": "no", "reason": "email.sending_stopped"}}, "email.sending_stopped"},
+		"not theirs":       {threadServer{status: http.StatusForbidden, refusal: map[string]any{"detail": "no"}}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := tt.server.client(t).AnswerEmailSend(t.Context(), "acme", "painter", "s1", account.EmailAnswer{Answer: "send", Revision: 3})
+			require.Error(t, err)
+			code, _, _ := errorx.CodeOf(err)
+			assert.Equal(t, tt.code, code)
+		})
+	}
+}
+
+func TestEmailThread_NamesWhoAnswersForIt(t *testing.T) {
+	page := map[string]map[string]any{"": {"thread": map[string]any{"id": "t1", "lastAt": time.Now()}, "emails": []any{}}}
+	me := "grn:user:u-1"
+	for name, tt := range map[string]struct {
+		responsible string
+		want        *account.EmailParty
+	}{
+		"them":    {me, &account.EmailParty{GRN: me, Name: "Seoyeon", You: true}},
+		"another": {"grn:root/iam/user/u2", &account.EmailParty{GRN: "grn:root/iam/user/u2", Name: "Seoyeon"}},
+		"nobody":  {"", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := &threadServer{pages: page, responsible: tt.responsible, sends: map[string]any{"sends": []any{}}}
+			got, err := s.client(t).EmailThread(t.Context(), "acme", "painter", "t1")
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got.Responsible)
+		})
+	}
+}
+
+func TestEmailThread_ShowsWhatCameWhereTheSendsCannotBeRead(t *testing.T) {
+	s := &threadServer{
+		pages: map[string]map[string]any{"": {
+			"thread": map[string]any{"id": "t1", "lastAt": time.Now(), "subject": "An order"},
+			"emails": []any{map[string]any{"id": "e1", "at": time.Now(), "text": "Theirs."}},
+		}},
+		unread: http.StatusServiceUnavailable,
+	}
+	got, err := s.client(t).EmailThread(t.Context(), "acme", "painter", "t1")
+	require.NoError(t, err)
+	assert.True(t, got.SendsUnread)
+	assert.Empty(t, got.Sends)
+	assert.Len(t, got.Emails, 1)
 }
 
 func TestEmailAttachment_IsOfTheEmailOrOfTheSend(t *testing.T) {

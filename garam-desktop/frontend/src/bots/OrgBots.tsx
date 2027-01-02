@@ -21,6 +21,7 @@ import { botStateWord, clock, stateOf } from "./state";
 import type { Undoable } from "../components/Toast";
 import { usePolled } from "../lib/usePolled";
 import { useRead } from "../lib/useRead";
+import { useNames } from "../lib/names";
 import { useSeatList } from "../teams/Teams";
 
 type OrgBotsProps = {
@@ -44,8 +45,8 @@ type OrgBotsProps = {
   onOpened?: () => void;
 };
 
-// An organization's Bots (ADR-0365): the bots of this PC, each with its
-// registration in the organization where it has one (ADR-0251,
+// An organization's Bots (ADR-0365): the bots of this PC that have a
+// seat or a registration in the organization (ADR-0508, ADR-0251,
 // ADR-0258), the requests that wait for an administrator, and the bots
 // the organization placed on its clusters that the person may chat with
 // (ADR-0303), in one list that says where each runs. A bot opens in its
@@ -73,6 +74,7 @@ function Bots({
   const t = useT();
   const format = useFormat();
   const words = useAIWords(core);
+  const names = useNames(core);
   // The bot a row asked to delete, until its profile has heard it.
   const [removing, setRemoving] = useState<string>();
   const read = useCallback(async () => {
@@ -136,6 +138,12 @@ function Bots({
   );
   // The bots registrations made: not the owner's to offer.
   const taken = (data ?? []).map((r) => r.bot).filter(Boolean);
+  // The bots of this PC that are this organization's.
+  const ours = (bots ?? []).filter(
+    (bot) =>
+      registrationOf(bot.name) ||
+      seats.data?.some((s) => s.organization === org.id && s.bot === bot.name),
+  );
   // Those this PC lists neither a bot nor a registration of.
   const away = elsewhere.filter(
     (s) =>
@@ -169,11 +177,11 @@ function Bots({
     botsChanged();
   };
   const rows: BotRow[] = [
-    ...(bots ?? []).map((bot): BotRow => {
+    ...ours.map((bot): BotRow => {
       const { kind } = stateOf(bot, t, (at) => clock(at, format.time));
       return {
         id: bot.name,
-        name: bot.name,
+        name: names(bot.name),
         avatar: bot.name,
         word: botStateWord(kind, t),
         dot: <Dot kind={kind} />,
@@ -367,7 +375,10 @@ function Bots({
     </>
   );
   // Until both reads answer, the list is not yet known.
-  const reading = (!data && !failure) || (!placed.data && !placed.failure);
+  const reading =
+    (!data && !failure) ||
+    (!placed.data && !placed.failure) ||
+    (!seats.data && !seats.failure);
   if (reading || !rows.length) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-8 py-7">

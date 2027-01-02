@@ -12,6 +12,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	bottooldaemon "github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
 	"github.com/garamsh/garam/garam-desktop/internal/errand"
+	"github.com/garamsh/garam/garam-desktop/internal/givenwork"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/presence"
@@ -32,6 +33,8 @@ type delivery struct {
 	access     botaccess.Service
 	// tellRuns tells garam how the runs of those bots go on (ADR-0481).
 	tellRuns func(ctx context.Context) error
+	// given starts those bots on what waits in their Inbox.
+	given *givenwork.Service
 	// egress narrows each registered bot's declared hosts by its
 	// organization's decision (bot ADR 0083).
 	egress *app.EgressNarrower
@@ -118,10 +121,10 @@ func (d *delivery) followRuns(ctx context.Context) {
 
 // carry reads where each registration stands, binds each registered
 // bot's app connections, carries each registered bot's mail with the
-// bot's delegated token and tells the organizations of the opens they
-// have not been told of, until ctx ends. A failure is
-// logged and the next round tries again: a PC that cannot reach garam.sh
-// keeps its mail waiting.
+// bot's delegated token, starts the bots on what they were given and
+// tells the organizations of the opens they have not been told of, until
+// ctx ends. A failure is logged and the next round tries again: a PC that
+// cannot reach garam.sh keeps its mail waiting.
 func (d *delivery) carry(ctx context.Context) {
 	tick := time.NewTicker(carrierEvery)
 	defer tick.Stop()
@@ -137,7 +140,7 @@ func (d *delivery) carry(ctx context.Context) {
 	if d.apps != nil {
 		steps = append(steps, step{onlyWhile(d.appsHeld, d.apps.Bind), true})
 	}
-	steps = append(steps, step{d.registered.Deliver, true}, step{d.access.Flush, false})
+	steps = append(steps, step{d.registered.Deliver, true}, step{d.given.Pass, true}, step{d.access.Flush, false})
 	for {
 		for _, step := range steps {
 			err := step.run(ctx)

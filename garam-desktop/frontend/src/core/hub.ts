@@ -6,12 +6,14 @@ import {
   ChangeService,
   ConnectorService,
   DocumentService,
+  GivenWorkService,
   MaterialService,
   MessageService,
   OrgKeyService,
   SlackLinkService,
   ParticipantService,
   SecretService,
+  WorkerService,
   SettingsService,
   StopSwitchService,
   UpdateService,
@@ -25,6 +27,7 @@ import type * as ask from "../../bindings/github.com/garamsh/garam/garam-desktop
 import type * as automation from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
 import type * as connectors from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
 import type * as document from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+import type * as givenwork from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/givenwork";
 import type * as material from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/material";
 import type * as message from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import type * as participant from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
@@ -33,6 +36,8 @@ import type * as secret from "../../bindings/github.com/garamsh/garam/garam-desk
 
 // app.DaemonChanged, as Go spells it.
 const DAEMON_CHANGED = "daemon-changed";
+// app.WorkersChanged: the workers are to be read again.
+const WORKERS_CHANGED = "workers-changed";
 // app.DataCopying, as Go spells it.
 const DATA_COPYING = "data-copying";
 
@@ -62,6 +67,10 @@ export { Status as AvailabilityStatus } from "../../bindings/github.com/garamsh/
 export type Participant = participant.Participant;
 export type NewBot = participant.NewBot;
 export type Entry = message.Entry;
+export type {
+  WorkerView as HubWorker,
+  WorkerDetail as HubWorkerDetail,
+} from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 export type Event = message.Event;
 export type HubWork = message.Work;
 export type HubStep = message.Step;
@@ -91,6 +100,9 @@ export type Automation = automation.Resource;
 export type AutomationRow = app.AutomationRow;
 export type AutomationTool = app.AutomationTool;
 export type BotWait = message.Wait;
+export type GivenWork = givenwork.Setting;
+export type Chosen = givenwork.Chosen;
+export { Kind as ChosenKind } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/givenwork";
 export type AutomationSpec = automation.Spec;
 export type AutomationAllow = automation.Allow;
 // The organization one mail belongs to, as the bots that handled it
@@ -358,6 +370,12 @@ export const hubCore = {
   setBotWaking: async (bot: string, on: boolean) => {
     await WakingService.SetWaking(bot, on);
   },
+  // Whose work starts the registered bot by itself, off until its owner
+  // turns it on (ADR-0481 decision 11).
+  givenWork: async (bot: string) => await GivenWorkService.Setting(bot),
+  setGivenWork: async (bot: string, to: GivenWork) => {
+    await GivenWorkService.Set(bot, to);
+  },
   settings: async () => await SettingsService.Settings(),
   setSettings: async (settings: Settings) => {
     await SettingsService.SetSettings(settings);
@@ -434,6 +452,14 @@ export const hubCore = {
   },
   // The secrets, without their values.
   secrets: async () => (await SecretService.Secrets()) ?? [],
+  // Whether this app lets bots start workers, and those of a chat, the
+  // oldest first.
+  workersOn: async () => await WorkerService.WorkersOn(),
+  workers: async (bot: string, chat: string) =>
+    (await WorkerService.Workers(bot, chat)) ?? [],
+  worker: async (id: string) => await WorkerService.Worker(id),
+  onWorkersChanged: (changed: () => void) =>
+    Events.On(WORKERS_CHANGED, () => changed()),
   // The names the bots' secrets and services go to that have an address
   // inside a network (ADR-0449), and those of sites whose address waits
   // for the owner, looked up now.

@@ -221,7 +221,8 @@ How garam-server stores, wakes and judges these is garam-server's
     "Outside" and their whole address, with its ASCII form. What the bot
     asks to send is shown whole, as it goes, with why it waits. Who
     answers for the email allows or denies it, and picks the address
-    where the sender's reply address differs. An attachment is saved
+    where the sender's reply address differs; anybody else who reads it
+    is told who that is and presses nothing. An attachment is saved
     where the person chooses, and is never opened.
     Spam is at the list's very end, closed, and wakes nobody. Who
     answers for the email takes one out of it, or deletes a thread for
@@ -481,14 +482,19 @@ How garam-server stores, wakes and judges these is garam-server's
   links `[name](node:<id>)` and mentions `[@name](person:<GRN>)`; no
   mention and no task wakes a bot, and a meeting wakes whom it names
   when it starts. What starts one by itself is
-  decided and not built (§What starts a bot of an organization). The
-  PC's side is [desktop-hub.md](./desktop-hub.md)
+  built on a person's PC alone (§What starts a bot of an organization).
+  The PC's side is [desktop-hub.md](./desktop-hub.md)
   §Connectors, automations and documents.
 
 ## What starts a bot of an organization
 
-**Decided, not built**
+**Decided, built in part**
 ([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)).
+
+A bot on a person's PC starts on the work of its Inbox, a message of a
+bot aside, as [desktop-hub.md](./desktop-hub.md) §A bot's token says.
+A cluster's bot does not yet, and no bot of an organization starts by a
+message, an automation or a wait.
 
 - **Given work** is what an active person or bot of the bot's own
   organization did, in a row of its Inbox: a task given or returned, the

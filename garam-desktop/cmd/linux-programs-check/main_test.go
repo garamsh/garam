@@ -55,3 +55,29 @@ func TestRun_PrintsTheWordsOfTheSignedImageAlone(t *testing.T) {
 	assert.ErrorIs(t, run(args, &out), versions.ErrManifest, "an image that was changed")
 	assert.Empty(t, out.String())
 }
+
+func TestRun_ReadsTheListOfTheArchitecture(t *testing.T) {
+	now := time.Now()
+	key := versionstest.Key(t, now.Add(-time.Hour), 24*time.Hour)
+	folder := t.TempDir()
+	keys := filepath.Join(t.TempDir(), "keys.asc")
+	versionstest.WriteKeys(t, keys, key)
+	image := bytes.Repeat([]byte{1}, 8192)
+	sum := sha256.Sum256(image)
+	name := versions.ProgramsImage("1.2.3", "amd64")
+	raw, err := json.Marshal(versions.Programs{
+		Product: "garam-linux-programs", Architecture: "amd64", Version: "1.2.3",
+		Image:    versions.Archive{Name: name, Size: 8192, SHA256: hex.EncodeToString(sum[:])},
+		RootHash: strings.Repeat("a", 64), HashOffset: 4096,
+	})
+	require.NoError(t, err)
+	for file, data := range map[string][]byte{
+		name: image, "linux-programs-amd64.json": raw, "linux-programs-amd64.json.sig": versionstest.Sign(t, key, raw, now),
+	} {
+		require.NoError(t, os.WriteFile(filepath.Join(folder, file), data, 0o600))
+	}
+	var out bytes.Buffer
+
+	require.NoError(t, run([]string{folder, "1.2.3", "amd64", keys}, &out))
+	require.Error(t, run([]string{folder, "1.2.3", "arm64", keys}, &out), "the arm64 list is another file")
+}

@@ -1,7 +1,7 @@
 import { Marked } from "@garam/design/chat/card/marked";
 import { sizeOf } from "@garam/design/cowork/files/size";
 import { Button } from "@garam/design/ui/button";
-import { type ReactNode, useState } from "react";
+import { memo, type ReactNode, useState } from "react";
 
 import type { EmailAttachment, EmailFile, Mailbox } from "../core/botEmail";
 import { useT } from "../i18n";
@@ -33,14 +33,51 @@ export function Named({ of }: { of: Mailbox }) {
   );
 }
 
-/** The words of an email, as text alone: no link in them is followed. */
-export function Words({ text }: { text: string }) {
+/** An address as two are compared: its ASCII form, in lower case. */
+export const keyOf = ({ address, ascii }: Pick<Mailbox, "address" | "ascii">) =>
+  (ascii || address).toLowerCase();
+
+/**
+ * The words of an email, as text alone: no link in them is followed. A
+ * thread is read again and again, and a long text is not drawn each time.
+ */
+export const Words = memo(function Words({ text }: { text: string }) {
   return (
     <div
       dir="auto"
       className="wrap-anywhere whitespace-pre-wrap [unicode-bidi:isolate]"
     >
       <Marked text={text} />
+    </div>
+  );
+});
+
+// How much of an email that came is drawn before it is unfolded.
+const LINES = 60;
+const LETTERS = 4_000;
+
+/** Words that fold where they are very long. What is yet to go never does. */
+export function LongWords({ text }: { text: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const start = text
+    .split("\n", LINES)
+    .join("\n")
+    .slice(0, LETTERS)
+    // Not between the two halves of one letter.
+    .replace(/[\ud800-\udbff]$/, "");
+  if (start.length === text.length) return <Words text={text} />;
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <Words text={open ? text : start} />
+      <Button
+        variant="link"
+        className="h-auto p-0 text-sm touch:min-h-11"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {t(open ? "email.showLess" : "email.showAll")}
+      </Button>
     </div>
   );
 }

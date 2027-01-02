@@ -39,6 +39,9 @@ export interface EmailThread {
   subject: string;
   emails: Email[];
   sends: EmailSend[];
+  sendsUnread: boolean;
+  // Who alone answers, deletes and takes out of the spam folder.
+  responsible: EmailParty | null;
 }
 
 export type EmailThreadLine = Omit<account.EmailThreadLine, "with"> & {

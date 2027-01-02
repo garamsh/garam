@@ -1,4 +1,4 @@
-import { EllipsisIcon } from "lucide-react";
+import { EllipsisIcon, type LucideIcon } from "lucide-react";
 import { Fragment } from "react";
 
 import { Button } from "../ui/button";
@@ -14,6 +14,8 @@ import { useT } from "./env";
 export interface Action {
   label: string;
   run: () => void;
+  // Drawn before the label.
+  icon?: LucideIcon;
   destructive?: boolean;
   // The account may not do this, so it is not offered.
   denied?: boolean;
@@ -57,6 +59,7 @@ export function MoreMenu({
               variant={one.destructive ? "destructive" : "default"}
               onSelect={one.run}
             >
+              {one.icon && <one.icon aria-hidden />}
               {one.label}
             </DropdownMenuItem>
           </Fragment>

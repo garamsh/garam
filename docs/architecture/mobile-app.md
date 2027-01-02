@@ -147,6 +147,11 @@ again. It links to no PC, and says so on Home and Chat.
   the desktop's editor reads them, no HTML is drawn and no address is
   fetched. A link is opened only when pressed, after its whole address is
   shown, and only an `http` or `https` address or a page of garam.
+- **A body to be changed is blocks that keep their bytes**
+  (`lib/cowork/page_draft.dart`). Headings, words, lists and checks can
+  be changed; a table, a picture, code, columns, a quote and a mark the
+  phone does not know are written back as they were read, and so is
+  every block nobody changed. No screen changes a page yet.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the
   PC has them.
 - **A work is one line under the words that asked for it**: its state,
@@ -451,11 +456,17 @@ again. It links to no PC, and says so on Home and Chat.
   says so, over what the PC holds.
 - **What it encrypts with is listed in
   [mobile-cryptography.md](./mobile-cryptography.md).**
+- **The line icons are Lucide's own elements,** each the one the
+  desktop uses for the same meaning, at a stroke of 2 on its 24px grid.
+  `tool/lucide.mjs` writes `lib/design/lucide.g.dart` and Lucide's
+  licence from the `lucide-react` that `lib/design` pins, and
+  `check-gen` fails where either differs. `path_parsing` reads the path
+  data, and `lib/design/svg_shapes.dart` draws it.
 - **Licences are read from Flutter's `LicenseRegistry`.** Settings lists
   what each system's build links, and what the registry does not collect
-  is added in `lib/settings/licences.dart`: the font, the iPhone's and
-  Android's own libraries, and BoringSSL and the scanner's in a build
-  with remote use.
+  is added in `lib/settings/licences.dart`: the font, Lucide, the
+  iPhone's and Android's own libraries, and BoringSSL and the scanner's
+  in a build with remote use.
 - **The icon and the launch screen are drawn in `icon/`**; the two
   systems' resources are made from those files. The app's icon is the
   same in light and dark, the iPhone's dark image being the light one;

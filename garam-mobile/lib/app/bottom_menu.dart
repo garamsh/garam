@@ -106,14 +106,7 @@ class _Tab extends StatelessWidget {
               Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Line(
-                    icon,
-                    size: MenuMeasures.icon,
-                    color: color,
-                    stroke: selected
-                        ? MenuMeasures.selectedStroke
-                        : MenuMeasures.stroke,
-                  ),
+                  Line(icon, size: MenuMeasures.icon, color: color),
                   if (count > 0)
                     Positioned(
                       left: MenuMeasures.badgeStart,

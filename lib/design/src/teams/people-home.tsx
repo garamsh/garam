@@ -168,6 +168,7 @@ function Title({
   open,
   team,
   more,
+  view,
 }: {
   name: string;
   count?: number;
@@ -175,13 +176,24 @@ function Title({
   // The team's ID, which the focus comes back by.
   team?: string;
   more?: ReactNode;
+  view: HomeView;
 }) {
+  // In the list the way in stands beside the name, in a block at its end.
+  const blocks = view === "blocks";
+  const way = (
+    <ChevronRightIcon
+      aria-hidden
+      className="size-4 shrink-0 text-muted-foreground"
+    />
+  );
   return (
     <div
       onContextMenu={openMore}
-      className="group/title flex items-center gap-1 pr-2 pl-2.5"
+      className={`group/title flex items-center gap-1 ${blocks ? "pr-2 pl-2.5" : ""}`}
     >
-      <h2 className="flex min-w-0 flex-1 text-base font-bold">
+      <h2
+        className={`flex min-w-0 text-base font-bold ${blocks ? "flex-1" : ""}`}
+      >
         <button
           type="button"
           data-team={team}
@@ -196,15 +208,13 @@ function Title({
           )}
         </button>
       </h2>
+      {!blocks && way}
       {more && (
         <span className="opacity-0 group-hover/title:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
           {more}
         </span>
       )}
-      <ChevronRightIcon
-        aria-hidden
-        className="size-4 shrink-0 text-muted-foreground"
-      />
+      {blocks && way}
     </div>
   );
 }
@@ -265,8 +275,13 @@ export function PeopleHome({
             const name = home.t("home.mine");
             return (
               <Section key="mine" label={name} view={view}>
-                <Title name={name} count={bots.length} open={mine.open} />
-                <ul>
+                <Title
+                  view={view}
+                  name={name}
+                  count={bots.length}
+                  open={mine.open}
+                />
+                <ul className={blocks ? undefined : "-mx-2.5"}>
                   {(blocks
                     ? namedIn(bots.map(({ person }) => person)).flatMap((one) =>
                         bots.filter((bot) => bot.person === one),
@@ -286,6 +301,7 @@ export function PeopleHome({
           return (
             <Section key={team.id} label={team.name} view={view}>
               <Title
+                view={view}
                 name={team.name}
                 count={ids?.length}
                 team={team.id}
@@ -301,7 +317,7 @@ export function PeopleHome({
                   {t("team.empty")}
                 </p>
               ) : (
-                <ul>
+                <ul className={blocks ? undefined : "-mx-2.5"}>
                   {(blocks ? namedIn(members) : members).map((person) => (
                     <Row
                       key={person.id}

@@ -101,6 +101,10 @@ export interface ContentSource {
  * participant has not read.
  */
 export interface Conversation {
+    /**
+     * Chat is the ID of the owner's chat, empty for one of two others.
+     */
+    "chat"?: string;
     "with": string;
     "last": Message;
     "unread": number;
@@ -205,6 +209,14 @@ export interface Entry {
      * empty for none (ADR-0505 decision 9).
      */
     "aboutWorker"?: string;
+
+    /**
+     * Chat is the ID of the owner's chat the message is in (ADR-0505
+     * decision 1), empty for one in none. A message kept with none goes
+     * into the chat of the turn it was sent in or of the message it
+     * answers, and else into the first chat of the other side.
+     */
+    "chat"?: string;
 
     /**
      * Standing is where the sender stands to the recipient's
@@ -518,6 +530,14 @@ export interface Mail {
     "aboutWorker"?: string;
 
     /**
+     * Chat is the ID of the owner's chat the message is in (ADR-0505
+     * decision 1), empty for one in none. A message kept with none goes
+     * into the chat of the turn it was sent in or of the message it
+     * answers, and else into the first chat of the other side.
+     */
+    "chat"?: string;
+
+    /**
      * Standing is where the sender stands to the recipient's
      * organization, as the message server marked mail it carried here:
      * one of the Standing values, and empty for a message no server
@@ -603,6 +623,14 @@ export interface Message {
      * empty for none (ADR-0505 decision 9).
      */
     "aboutWorker"?: string;
+
+    /**
+     * Chat is the ID of the owner's chat the message is in (ADR-0505
+     * decision 1), empty for one in none. A message kept with none goes
+     * into the chat of the turn it was sent in or of the message it
+     * answers, and else into the first chat of the other side.
+     */
+    "chat"?: string;
 
     /**
      * Standing is where the sender stands to the recipient's
@@ -949,6 +977,11 @@ export interface Work {
      */
     "message": string;
     "bot": string;
+
+    /**
+     * Chat is the chat the message is in, empty for a message in none.
+     */
+    "chat"?: string;
 
     /**
      * Name is what the bot named it, empty for none, and Done and Total

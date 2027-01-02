@@ -61,6 +61,9 @@ func WithNewChats() Option {
 	return func(s *service) { s.newChats = true }
 }
 
+// NewChats implements Service.
+func (s *service) NewChats() bool { return s.newChats }
+
 // firstWords names a chat by what began it: its first line, cut short.
 func firstWords(body string) string {
 	line, _, _ := strings.Cut(strings.TrimSpace(body), "\n")

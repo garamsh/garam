@@ -230,6 +230,8 @@ type Service interface {
 	// order they were made. Chat answers one, or ErrUnknownChat.
 	Chats(ctx context.Context, bot string) ([]Chat, error)
 	Chat(ctx context.Context, id string) (Chat, error)
+	// NewChats says whether Send takes Draft.NewChat.
+	NewChats() bool
 	// AskedCall records that bot, in the task it has in hand, asked for a
 	// call of the organization that a person is yet to allow.
 	AskedCall(ctx context.Context, bot, task, call string) error

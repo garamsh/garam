@@ -227,6 +227,49 @@ func (s *RemoteScreenService) Confirm(ctx context.Context, id string) (RemoteApp
 	return approved(s.remote.ConfirmApproval(ctx, approval))
 }
 
+// RemoteRequest is a phone's request that this PC show its approval code
+// (ADR-0514).
+type RemoteRequest struct {
+	ID string
+	// Name is what the phone calls itself, made fit to show.
+	Name string
+	// On says that remote use is on, so that the code shows with nothing
+	// more to ask.
+	On bool
+}
+
+// Request is the request whose window is open, nil for none.
+func (s *RemoteScreenService) Request(context.Context) (*RemoteRequest, error) {
+	r := s.remote.Request()
+	if r == nil {
+		return nil, nil
+	}
+	return &RemoteRequest{ID: r.ID, Name: r.Name, On: r.On}, nil
+}
+
+// AcceptRequest shows the code for the phone of the request id, turning
+// remote use on first where it is off, after the system's password.
+func (s *RemoteScreenService) AcceptRequest(ctx context.Context, id string) (RemoteApproval, error) {
+	return approved(s.remote.AcceptRequest(ctx, id, remote.Begin{Name: s.name, Role: format.RoleBoth}))
+}
+
+// CloseRequest closes the window of the request id. never has this PC take
+// no request from then on.
+func (s *RemoteScreenService) CloseRequest(ctx context.Context, id string, never bool) error {
+	return worded(s.remote.CloseRequest(ctx, id, never))
+}
+
+// TakesRequests is the switch for phones' requests.
+func (s *RemoteScreenService) TakesRequests(ctx context.Context) (bool, error) {
+	take, err := s.remote.TakesRequests(ctx)
+	return take, worded(err)
+}
+
+// TakeRequests sets the switch for phones' requests.
+func (s *RemoteScreenService) TakeRequests(ctx context.Context, take bool) error {
+	return worded(s.remote.TakeRequests(ctx, take))
+}
+
 // approvalOf is the approval that id names.
 func approvalOf(id string) (format.RandomID, error) {
 	var out format.RandomID

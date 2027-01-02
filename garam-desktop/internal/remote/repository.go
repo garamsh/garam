@@ -26,6 +26,11 @@ type Repository interface {
 	// Go ends the stop that from has. One that came since stays.
 	Go(ctx context.Context, from Use) error
 
+	// TakesRequests says whether this PC takes a phone's request to show
+	// its code, which it does until TakeRequests says not.
+	TakesRequests(ctx context.Context) (bool, error)
+	TakeRequests(ctx context.Context, take bool) error
+
 	// Claimed records the session that says it is this PC.
 	Claimed(ctx context.Context, session string) error
 

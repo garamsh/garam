@@ -348,7 +348,40 @@ func (r Remote) Claim(ctx context.Context, device format.Hash, claim format.Sign
 // Follow implements remote.Relay. A stream that says nothing for
 // liveIdle, not even garam's comment line, has ended.
 func (r Remote) Follow(ctx context.Context, device format.Hash, on func(devices.Event) error) error {
-	api, err := r.Client.session.SignedIn(ctx)
+	return r.follow(ctx, "follow what is sent to this PC", func(ctx context.Context, api *platformsdk.Client) (*http.Response, error) {
+		return api.StreamMyRemoteDevice(ctx, device.String())
+	}, on)
+}
+
+// FollowAsks implements remote.Relay. Whatever else comes on the stream is
+// dropped.
+func (r Remote) FollowAsks(ctx context.Context, on func(devices.Asked) error) error {
+	return r.follow(ctx, "follow the requests to this PC", func(ctx context.Context, api *platformsdk.Client) (*http.Response, error) {
+		return api.StreamMyRemoteRequests(ctx)
+	}, func(e devices.Event) error {
+		if e.Asked == nil {
+			return nil
+		}
+		return on(*e.Asked)
+	})
+}
+
+// Answer implements remote.Relay.
+func (r Remote) Answer(ctx context.Context, ask string, answer devices.Answer) error {
+	body := platformsdk.RemoteAskAnswer{Answer: platformsdk.RemoteAskAnswerAnswer(answer)}
+	return r.call(ctx, "answer the request to this PC", http.StatusNoContent, func(ctx context.Context, api *platformsdk.ClientWithResponses) (*http.Response, []byte, error) {
+		resp, err := api.AnswerMyRemoteAskWithResponse(ctx, ask, body)
+		if err != nil {
+			return nil, nil, err
+		}
+		return resp.HTTPResponse, resp.Body, nil
+	})
+}
+
+// follow holds one of this PC's streams, which ends where it says nothing
+// for longer than garam's beats.
+func (r Remote) follow(ctx context.Context, what string, open func(context.Context, *platformsdk.Client) (*http.Response, error), on func(devices.Event) error) error {
+	signedIn, err := r.Client.session.SignedIn(ctx)
 	if err != nil {
 		return err
 	}
@@ -357,9 +390,13 @@ func (r Remote) Follow(ctx context.Context, device format.Hash, on func(devices.
 	quiet := cmp.Or(r.idle, liveIdle)
 	idle := time.AfterFunc(quiet, cancel)
 	defer idle.Stop()
-	resp, err := api.StreamMyRemoteDevice(ctx, device.String())
+	api, ok := signedIn.ClientInterface.(*platformsdk.Client)
+	if !ok {
+		return errorx.New(errorx.KindInternal, "the API client is of another kind")
+	}
+	resp, err := open(ctx, api)
 	if err != nil {
-		return errorx.Wrap(err, "follow what is sent to this PC", errorx.KindUnavailable)
+		return errorx.Wrap(err, what, errorx.KindUnavailable)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
@@ -458,6 +495,19 @@ func remoteEvent(event, data string) (e devices.Event, known bool, err error) {
 			return devices.Event{}, false, bad
 		}
 		e.Present = &devices.Presence{Device: *device, On: presence.Connected}
+	case "ask":
+		var asked platformsdk.RemoteAsk
+		if err := json.Unmarshal([]byte(data), &asked); err != nil {
+			return devices.Event{}, false, unread(what, err)
+		}
+		// A way this app does not know is not one it can answer.
+		if asked.Way != platformsdk.RemoteAskWayQr || asked.Ask == "" || asked.Session == "" {
+			return devices.Event{}, false, nil
+		}
+		e.Asked = &devices.Asked{ID: asked.Ask, Session: asked.Session}
+		if asked.Name != nil {
+			e.Asked.Name = *asked.Name
+		}
 	default:
 		return devices.Event{}, false, nil
 	}
@@ -509,9 +559,12 @@ func (r Remote) Taken(ctx context.Context, device format.Hash, taken []devices.N
 }
 
 // BeginApproval implements remote.Relay.
-func (r Remote) BeginApproval(ctx context.Context, id format.RandomID, adds format.Kind, way format.Way) error {
+func (r Remote) BeginApproval(ctx context.Context, id format.RandomID, adds format.Kind, way format.Way, asker string) error {
 	body := platformsdk.RemoteApprovalBegin{
 		Approval: approvalID(id), Way: platformsdk.RemoteApprovalBeginWay(way), Adds: new(platformsdk.RemoteApprovalBeginAdds(adds)),
+	}
+	if asker != "" {
+		body.For = &asker
 	}
 	return r.call(ctx, "begin the approval of a device", http.StatusCreated, func(ctx context.Context, api *platformsdk.ClientWithResponses) (*http.Response, []byte, error) {
 		resp, err := api.BeginMyRemoteApprovalWithResponse(ctx, body)

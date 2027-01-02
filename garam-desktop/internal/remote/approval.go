@@ -97,6 +97,11 @@ type approving struct {
 
 // Approve implements Service.
 func (s *service) Approve(ctx context.Context, adds format.Kind, way format.Way) (Approval, error) {
+	return s.approve(ctx, adds, way, "")
+}
+
+// approve is Approve, for the session asker alone where it is not empty.
+func (s *service) approve(ctx context.Context, adds format.Kind, way format.Way, asker string) (Approval, error) {
 	switch {
 	case adds != format.KindPC && adds != format.KindPhone:
 		return Approval{}, errorx.New(errorx.KindInvalidArgument, "a device is a PC or a phone")
@@ -130,7 +135,7 @@ func (s *service) Approve(ctx context.Context, adds format.Kind, way format.Way)
 	if err != nil {
 		return Approval{}, err
 	}
-	if err := s.relay.BeginApproval(ctx, a.id, adds, way); err != nil {
+	if err := s.relay.BeginApproval(ctx, a.id, adds, way, asker); err != nil {
 		return Approval{}, err
 	}
 	return s.start(ctx, a), nil
@@ -398,7 +403,7 @@ func (s *service) ours() *approving {
 func (s *service) forgetApproval() {
 	s.drop()
 	s.mu.Lock()
-	s.approving = nil
+	s.approving, s.window = nil, nil
 	s.mu.Unlock()
 }
 

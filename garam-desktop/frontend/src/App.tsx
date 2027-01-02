@@ -130,6 +130,7 @@ import { AccountsOpener, accountsRow } from "./lib/accountsOpener";
 import { StopSwitchOpener } from "./lib/stopSwitchOpener";
 import { Toast, type Undoable } from "./components/Toast";
 import { MessageToasts } from "./chat/MessageToasts";
+import { RemoteRequestWindow } from "@garam/design/settings/remote-request";
 import { UpdateNotice } from "./computer/UpdateNotice";
 import { UnsavedDialog } from "./computer/UnsavedDialog";
 import {
@@ -157,6 +158,7 @@ export function App({ core }: { core: Core }) {
         <KeptNotices>
           <Toasts>
             <WithFars core={core} />
+            <PhoneRequests core={core} />
           </Toasts>
         </KeptNotices>
       </HelpProvider>
@@ -171,6 +173,19 @@ function WithFars({ core }: { core: Core }) {
     <FarsContext.Provider value={fars}>
       <Screens core={core} />
     </FarsContext.Provider>
+  );
+}
+
+// The window a phone's request to connect opens, over any screen.
+function PhoneRequests({ core }: { core: Core }) {
+  const t = useT();
+  if (!core.remote) return null;
+  return (
+    <RemoteRequestWindow
+      port={core.remote}
+      t={t}
+      message={(error) => message(error, t)}
+    />
   );
 }
 

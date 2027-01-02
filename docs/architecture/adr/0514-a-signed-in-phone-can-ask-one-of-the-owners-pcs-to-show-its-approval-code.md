@@ -1,6 +1,6 @@
 # ADR 0514: A signed-in phone can ask one of the owner's PCs to show its approval code
 
-> Status: accepted, not built; supersedes in part
+> Status: accepted, built in part; supersedes in part
 > [ADR-0447](./0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
 > §1: the first sentence of decision 8, and the last sentence but two of
 > decision 11 in the one case of decision 5 below

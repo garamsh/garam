@@ -52,6 +52,23 @@ export const remoteCore: RemotePort & {
   offered(): Promise<boolean>;
   onAccount(changed: () => void): () => void;
 } = {
+  requests: {
+    request: async () => {
+      const found = await RemoteScreenService.Request();
+      return found
+        ? { id: found.ID, name: found.Name, on: found.On }
+        : undefined;
+    },
+    onRequest: (changed) => Events.On("remote-far-changed", () => changed()),
+    accept: async (id) => approval(await RemoteScreenService.AcceptRequest(id)),
+    close: async (id, never) => {
+      await RemoteScreenService.CloseRequest(id, never);
+    },
+    takes: async () => await RemoteScreenService.TakesRequests(),
+    take: async (take) => {
+      await RemoteScreenService.TakeRequests(take);
+    },
+  },
   offered: async () => await RemoteScreenService.Offered(),
   onAccount: (changed) => Events.On("remote-account-changed", () => changed()),
   status: async () => status(await RemoteScreenService.Status()),

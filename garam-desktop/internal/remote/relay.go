@@ -58,7 +58,29 @@ type Event struct {
 	Ready *Ready
 	// Present says that another device came to garam or left it.
 	Present *Presence
+	// Asked is a phone that asks this PC to show its code.
+	Asked *Asked
 }
+
+// Asked is a request of a signed-in phone that this PC show its approval
+// code (ADR-0514). It carries no key and proves nothing.
+type Asked struct {
+	// ID is garam's name for the request, and Session the session that
+	// asks, which the approval is begun for.
+	ID, Session string
+	// Name is what that session calls its device: words from outside.
+	Name string
+}
+
+// Answer is what a PC says to the session that asked.
+type Answer string
+
+// The answers.
+const (
+	AnswerOpened  Answer = "opened"
+	AnswerLocked  Answer = "locked"
+	AnswerRefused Answer = "refused"
+)
 
 // Presence is whether a device has a connection to garam.
 type Presence struct {
@@ -134,6 +156,11 @@ type Relay interface {
 	// Follow hands each event of the device's connection to on, and
 	// returns once the connection ends or on fails.
 	Follow(ctx context.Context, device format.Hash, on func(Event) error) error
+	// FollowAsks hands each request to on while this PC has remote use
+	// off, and returns once the stream ends or on fails.
+	FollowAsks(ctx context.Context, on func(Asked) error) error
+	// Answer tells the session that asked what this PC did.
+	Answer(ctx context.Context, ask string, answer Answer) error
 	// Send gives garam an envelope, or answers ErrBoxFull. wake asks
 	// garam to push to the recipient, a phone.
 	Send(ctx context.Context, e format.Envelope, wake bool) error
@@ -142,7 +169,9 @@ type Relay interface {
 
 	// BeginApproval opens an approval of a device of the kind adds, which
 	// garam reads only to choose by: what is added is proved and signed.
-	BeginApproval(ctx context.Context, id format.RandomID, adds format.Kind, way format.Way) error
+	// Where asker is not empty, garam takes the other device's parts from
+	// that session alone.
+	BeginApproval(ctx context.Context, id format.RandomID, adds format.Kind, way format.Way, asker string) error
 	// OpenApproval answers ErrNoApproval where none is open.
 	OpenApproval(ctx context.Context) (Carried, error)
 	GiveOffer(ctx context.Context, id format.RandomID, part Part, offer format.Signed) error

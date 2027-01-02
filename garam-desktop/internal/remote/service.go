@@ -116,6 +116,20 @@ type Service interface {
 	// and ends the approval there is. It answers ErrSigning where what
 	// they confirmed is being signed.
 	CancelApproval(ctx context.Context) error
+
+	// Request is the window a phone's request opened, nil for none
+	// (ADR-0514).
+	Request() *Request
+	// AcceptRequest shows the code for the phone of the request id. Where
+	// remote use is off it turns it on as b says first, which asks all that
+	// TurnOn asks.
+	AcceptRequest(ctx context.Context, id string, b Begin) (Approval, error)
+	// CloseRequest closes the window, with its code. never has this PC take
+	// no request from then on.
+	CloseRequest(ctx context.Context, id string, never bool) error
+	// TakesRequests is the switch, on at first, and TakeRequests sets it.
+	TakesRequests(ctx context.Context) (bool, error)
+	TakeRequests(ctx context.Context, take bool) error
 }
 
 // service holds two locks. change is held by whatever changes the list
@@ -173,6 +187,15 @@ type service struct {
 	errands map[*errand]struct{}
 	// apart says that garam's clock and this PC's do not agree.
 	apart bool
+	// window is what a phone's request opened, askedAt when each one
+	// of the last hour did, and hangUpAsks ends the stream for requests.
+	window     *window
+	askedAt    []time.Time
+	hangUpAsks context.CancelFunc
+
+	wakeAsks  chan struct{}
+	requested func()
+	locked    func(context.Context) bool
 }
 
 // Config is what a Service is made of.
@@ -186,9 +209,16 @@ type Config struct {
 	// nobody known. What was kept of another's devices is then not told.
 	// Nil tells it whoever is signed in.
 	Person func() (string, error)
-	// Changed is called as what is held of another PC changes, and must
-	// return at once. Nil for nobody to tell.
+	// Changed is called as what is held of another PC changes and as a
+	// phone's request opens a window, and must return at once. Nil for
+	// nobody to tell.
 	Changed func()
+	// Requested is called as a phone's request opens a window, and must
+	// return at once. Nil for nobody to tell.
+	Requested func()
+	// Locked says whether the screen is locked, over which no window opens.
+	// Nil for never.
+	Locked func(context.Context) bool
 	// Now is the clock, nil for the system's.
 	Now func() time.Time
 	// LookEvery is how often the PC looks which bots its devices may know
@@ -205,6 +235,7 @@ func NewService(c Config) Service {
 		repository: c.Repository, keyring: c.Keyring, relay: c.Relay, confirmer: c.Confirmer, hub: c.Hub,
 		person: c.Person, now: c.Now, lookEvery: cmp.Or(c.LookEvery, lookEvery), log: cmp.Or(c.Log, slog.Default()), wake: make(chan struct{}, 1),
 		opened: make(chan struct{}, 1), watches: map[watched]*watch{}, fars: map[format.Hash]*far{}, changed: c.Changed,
+		wakeAsks: make(chan struct{}, 1), locked: c.Locked, requested: c.Requested,
 	}
 	now := s.now
 	if now == nil {
@@ -456,9 +487,11 @@ func (s *service) leaves(ctx context.Context) ([]format.Device, error) {
 
 // Wake implements Service.
 func (s *service) Wake() {
-	select {
-	case s.wake <- struct{}{}:
-	default:
+	for _, wake := range []chan struct{}{s.wake, s.wakeAsks} {
+		select {
+		case wake <- struct{}{}:
+		default:
+		}
 	}
 }
 

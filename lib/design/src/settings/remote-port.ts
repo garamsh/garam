@@ -48,7 +48,31 @@ export interface RemoteApproval {
   ends: number;
 }
 
+// A phone's request that this PC show its approval code (ADR-0514).
+export interface RemoteRequest {
+  id: string;
+  // What the phone calls itself, made fit to show.
+  name: string;
+  // Remote use is on, so that the code shows with nothing more to ask.
+  on: boolean;
+}
+
+export interface RemoteRequestPort {
+  request(): Promise<RemoteRequest | undefined>;
+  // Calls changed where a request may have come, until the answer is
+  // called.
+  onRequest(changed: () => void): () => void;
+  // Shows the code for the phone, turning remote use on first where it is
+  // off.
+  accept(id: string): Promise<RemoteApproval>;
+  close(id: string, never: boolean): Promise<void>;
+  takes(): Promise<boolean>;
+  take(take: boolean): Promise<void>;
+}
+
 export interface RemotePort {
+  // Absent where no phone can ask this app.
+  requests?: RemoteRequestPort;
   status(): Promise<RemoteStatus>;
   // Whether the account has a list this PC is not in.
   elsewhere(): Promise<boolean>;

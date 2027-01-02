@@ -72,3 +72,18 @@ func mayQuit(hold func() bool, show func()) bool {
 	show()
 	return false
 }
+
+// bringOut shows the window where it is put away, so that a phone's request
+// is seen. One that is on the screen is left as it is: what the person is
+// typing into keeps the keyboard.
+func bringOut(window *application.WebviewWindow) {
+	if window == nil {
+		return
+	}
+	if !window.IsVisible() {
+		window.Show()
+	}
+	if window.IsMinimised() {
+		window.UnMinimise()
+	}
+}

@@ -594,6 +594,17 @@ export const settingsEn = {
   "remote.startOverMessages":
     "Messages waiting for a PC to turn on are deleted",
   "remote.startOver": "Start new",
+  "remote.requestTitle": "{name} asks to connect",
+  "remote.requestPhone": "A phone",
+  "remote.requestScan":
+    "Scan it with your own phone. Do not send a picture of it to anyone.",
+  "remote.requestOn": "Turn on and show the code",
+  "remote.requestOnDetail": "Use from other devices has to be on for this PC.",
+  "remote.requestAdded": "Your phone is connected",
+  "remote.requestNever": "Do not show this again",
+  "remote.requestSwitch": "Show a code when my phone asks",
+  "remote.requestSwitchDetail":
+    "Pressing Connect on a phone of your account opens a QR code on this PC.",
   "remote.scanTitle": "Scan this with your phone",
   "remote.scanDetail": "Scan it in the garam app on your phone.",
   "remote.scanNewTitle": "Scan this with the phone you use",

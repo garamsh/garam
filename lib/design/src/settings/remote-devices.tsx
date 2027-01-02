@@ -33,6 +33,7 @@ import {
 } from "./remote-approval";
 import type {
   RemoteApproval,
+  RemoteRequestPort,
   RemoteDevice,
   RemoteKind,
   RemotePort,
@@ -326,6 +327,13 @@ export function RemoteDevices({
               onChange={(on) => void turn(on)}
             />
           </SettingsRow>
+          {port.requests && (
+            <RequestSwitch
+              requests={port.requests}
+              t={t}
+              failed={(error) => setFailure(words.current(error))}
+            />
+          )}
         </SettingsGroup>
         <SettingsList label={title}>
           {devices.map((device) => (
@@ -942,5 +950,37 @@ function Joining({
         {t(phone ? "remote.followAlsoPhone" : "remote.followAlsoPC")}
       </DialogText>
     </RemoteDialog>
+  );
+}
+
+// Whether a phone of the account may have this PC show its code.
+function RequestSwitch({
+  requests,
+  t,
+  failed,
+}: {
+  requests: RemoteRequestPort;
+  t: RemoteT;
+  failed: (error: unknown) => void;
+}) {
+  const [takes, setTakes] = useState<boolean>();
+  useEffect(() => {
+    void requests.takes().then(setTakes, () => {});
+  }, [requests]);
+  if (takes === undefined) return null;
+  return (
+    <SettingsRow
+      title={t("remote.requestSwitch")}
+      detail={t("remote.requestSwitchDetail")}
+      wrap
+    >
+      <SettingsSwitch
+        label={t("remote.requestSwitch")}
+        checked={takes}
+        onChange={(next) =>
+          void requests.take(next).then(() => setTakes(next), failed)
+        }
+      />
+    </SettingsRow>
   );
 }

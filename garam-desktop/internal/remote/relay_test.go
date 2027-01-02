@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"testing/synctest"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/remote"
@@ -54,6 +55,11 @@ type garam struct {
 	woken []format.Hash
 	// full is a device whose box takes nothing.
 	full format.Hash
+	// asks are the streams for requests, by session, answered what a PC
+	// answered to each and asker whom the last approval was begun for.
+	asks     map[string]chan remote.Asked
+	answered map[string]remote.Answer
+	asker    string
 	// skew is how far garam's clock is from the devices'.
 	skew time.Duration
 }
@@ -64,6 +70,7 @@ func newGaram() *garam {
 		claimed:   map[string]format.Hash{}, signIns: map[string]int{}, revoked: map[string]bool{}, recent: map[string]bool{}, streams: map[format.Hash]chan remote.Event{},
 		calls: map[string]int{}, answer: map[string]func() error{}, after: map[string]func() error{},
 		waiting: map[format.Hash][]format.Envelope{}, ended: map[format.Hash][]format.Envelope{},
+		asks: map[string]chan remote.Asked{}, answered: map[string]remote.Answer{},
 	}
 }
 
@@ -83,12 +90,16 @@ func (g *garam) done(name string) error {
 	return nil
 }
 
+// count is every call but the stream for requests, which a PC with remote
+// use off holds (ADR-0514).
 func (g *garam) count() int {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	all := 0
-	for _, n := range g.calls {
-		all += n
+	for name, n := range g.calls {
+		if name != "follow asks" {
+			all += n
+		}
 	}
 	return all
 }
@@ -396,13 +407,69 @@ func (r sessionOf) Follow(ctx context.Context, id format.Hash, on func(remote.Ev
 	}
 }
 
-func (r sessionOf) BeginApproval(_ context.Context, id format.RandomID, adds format.Kind, way format.Way) error {
+func (r sessionOf) FollowAsks(ctx context.Context, on func(remote.Asked) error) error {
+	stream := make(chan remote.Asked, 16)
+	r.mu.Lock()
+	err := r.did("follow asks")
+	if err == nil {
+		r.asks[r.session] = stream
+	}
+	r.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	defer func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if r.asks[r.session] == stream {
+			delete(r.asks, r.session)
+		}
+	}()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case a := <-stream:
+			if err := on(a); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+func (r sessionOf) Answer(_ context.Context, ask string, answer remote.Answer) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.did("answer"); err != nil {
+		return err
+	}
+	r.answered[ask] = answer
+	return nil
+}
+
+// ask sends a phone's request to the PC of a session, on whichever stream
+// it holds, and gives its answer, "" where it holds none.
+func (g *garam) ask(session string, a remote.Asked) remote.Answer {
+	g.mu.Lock()
+	if stream := g.asks[session]; stream != nil {
+		stream <- a
+	} else if stream := g.streams[g.claimed[session]]; stream != nil {
+		stream <- remote.Event{Asked: &a}
+	}
+	g.mu.Unlock()
+	synctest.Wait()
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.answered[a.ID]
+}
+
+func (r sessionOf) BeginApproval(_ context.Context, id format.RandomID, adds format.Kind, way format.Way, asker string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err := r.did("begin approval"); err != nil {
 		return err
 	}
-	r.approval, r.adds = &remote.Carried{ID: id, Adds: adds, Way: way}, adds
+	r.approval, r.adds, r.asker = &remote.Carried{ID: id, Adds: adds, Way: way}, adds, asker
 	return nil
 }
 

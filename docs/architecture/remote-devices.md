@@ -37,10 +37,13 @@ format names no browser.
 - **An approval has a key of its own** that asks for the person at each
   use on a phone. A PC's keyring does not ask by itself, so an approval
   made on a PC proves less.
-- **A signed-in phone is to ask a PC to show its code**
-  ([ADR-0514](./adr/0514-a-signed-in-phone-can-ask-one-of-the-owners-pcs-to-show-its-approval-code.md),
-  not built). The request opens a window there and does
-  nothing else; the approval is the one above.
+- **A signed-in phone may ask a PC to show its code,** built in part:
+  the PC takes the request and opens its window, and no phone asks yet
+  ([ADR-0514](./adr/0514-a-signed-in-phone-can-ask-one-of-the-owners-pcs-to-show-its-approval-code.md)). The
+  request opens a window there and does nothing else; the approval is
+  the one above. A Linux desktop that says neither that its screen
+  is locked nor that it is not is taken for unlocked; a Mac whose login
+  session cannot be read is taken for locked.
 - **A receiving key is vouched for by its device's signature** and
   changes weekly. A phone's is X25519, for suite 1; a host has a
   P-256 key besides, for suite 2, which was the browser's

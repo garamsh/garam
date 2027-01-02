@@ -1102,3 +1102,34 @@ func TestDeliver_AChatIsToldOfItsOwnStoppedWorkersAlone(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, h.answer(t, next, "ok").Content, "stopped your worker")
 }
+
+// TestDeliver_AWorkerWakesItsChatAndOneOfGivenWorkInASplitRun holds
+// ADR-0505 decisions 9 and 22 together.
+func TestDeliver_AWorkerWakesItsChatAndOneOfGivenWorkInASplitRun(t *testing.T) {
+	r := &told{}
+	h := hubOfRuns(t, r)
+	h.makeChats(t)
+	h.startGiven(t, "g1", ownersTask())
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", "g1", v1alpha1.OutcomeDone, ""))
+	h.deliver(t)
+	other, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "another", NewChat: true, Own: true,
+	})
+	require.NoError(t, err)
+	h.end(t, "mira", other.ID, v1alpha1.OutcomeDone)
+	h.ended(t, ofChat(other, "docs"))
+	h.ended(t, started(message.Message{ID: "g1"}, message.Beginner{Kind: message.BeginnerGiven, ID: "c1"}, "tests"))
+
+	chats, runs := map[string]string{}, map[string]message.RunStart{}
+	for range 2 {
+		turn, _ := h.woken(t)
+		workers := h.stands(t, turn.ID).Workers
+		require.Len(t, workers, 1, "they wake apart")
+		chats[workers[0]], runs[workers[0]] = h.stands(t, turn.ID).Chat, r.begun[turn.ID]
+		h.end(t, "mira", turn.ID, v1alpha1.OutcomeDone)
+	}
+
+	assert.Equal(t, map[string]string{"w-docs": other.Chat, "w-tests": "mira"}, chats)
+	assert.Equal(t, map[string]message.RunStart{"w-docs": {}, "w-tests": {SplitFrom: "lead-run"}}, runs)
+}

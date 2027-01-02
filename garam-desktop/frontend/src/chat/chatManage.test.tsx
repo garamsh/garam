@@ -44,6 +44,7 @@ const chatWith = (
   with: id,
   unread: 0,
   name: "",
+  title: "",
   archived: false,
   ...over,
   last: {

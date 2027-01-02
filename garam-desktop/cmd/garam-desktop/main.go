@@ -45,6 +45,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/inbox"
 	inboxsqlite "github.com/garamsh/garam/garam-desktop/internal/inbox/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/launched"
+	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/presence"
@@ -406,7 +407,7 @@ func main() {
 			app.Bound(app.NewGivenWorkService(hub.GivenWork)),
 			app.Bound(app.NewStopSwitchService(hub.Messages)),
 			app.Bound(app.NewWorkerService(worker.NewReader(workersqlite.New(db)),
-				app.NewWorkerActs(workers, chats, func() {
+				app.NewWorkerActs(workers, chats, messagedaemon.New(local), func() {
 					if wails != nil {
 						wails.Event.Emit(app.WorkersChanged)
 					}

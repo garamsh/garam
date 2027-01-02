@@ -8,6 +8,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/worker"
@@ -26,7 +27,7 @@ func TestStory_TheOwnerActsOnWorkers(t *testing.T) {
 	local := place.New(nil)
 	runs := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages)
 	changed := 0
-	acts := app.NewWorkerActs(runs, app.NewMessageService(s.hub.Messages), func() { changed++ })
+	acts := app.NewWorkerActs(runs, app.NewMessageService(s.hub.Messages), messagedaemon.New(local), func() { changed++ })
 	start := func(bot, name string) worker.Worker {
 		t.Helper()
 		w, err := runs.Start(t.Context(), worker.Draft{

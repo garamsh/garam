@@ -147,12 +147,12 @@ type WordStore interface {
 	// wait are undelivered. withdrawn says that there were any.
 	Name(ctx context.Context, shown Shown, now int64) (names Names, withdrawn bool, err error)
 
-	// Chat is how far a device was told of a chat, which is counted from
-	// then on.
-	Chat(ctx context.Context, folder string, to format.Hash, chat string) (Told, error)
-	// Number gives changes the device's own numbers and places. through
-	// is the hub's number they reach to.
-	Number(ctx context.Context, folder string, to format.Hash, chat string, changes []MessageChange, through int64) error
+	// Chats is how far a device was told of each of chats, which are
+	// counted from then on.
+	Chats(ctx context.Context, folder string, to format.Hash, chats []string) (map[string]Told, error)
+	// Number gives the changes of each chat the device's own numbers and
+	// places, all at once.
+	Number(ctx context.Context, folder string, to format.Hash, of []Numbering) error
 	// ToldOf are those of messages that a device was told of.
 	ToldOf(ctx context.Context, folder string, to format.Hash, chat string, messages []string) (map[string]bool, error)
 	// Heard forgets the messages that are gone, up to a change the device
@@ -275,4 +275,12 @@ type ItemQuery struct {
 type Erase struct {
 	Items       []format.ItemRef
 	Undelivered []format.RandomID
+}
+
+// Numbering is the changes of one chat that a device is to be told, and
+// the hub's number they reach to.
+type Numbering struct {
+	Chat    string
+	Changes []MessageChange
+	Through int64
 }

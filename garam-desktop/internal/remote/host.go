@@ -371,12 +371,10 @@ func (s *service) view(ctx context.Context, h *heard, answers *format.RandomID, 
 	have := func(kind, id string) {
 		add(func(p *format.ViewData) { p.Have = append(p.Have, format.ItemRef{Kind: kind, ID: id}) })
 	}
-	told := map[string]Told{}
-	for _, chat := range v.chats {
-		// Counted as told of it from now on.
-		if told[chat.ID], err = s.follows(ctx, h, v, chat); err != nil {
-			return nil, err
-		}
+	// Counted as told of them from now on.
+	told, err := s.follows(ctx, h, v, v.chats...)
+	if err != nil {
+		return nil, err
 	}
 	for _, bot := range v.bots {
 		state := bot.State
@@ -533,45 +531,65 @@ func fits(data any) bool {
 	return err == nil && len(raw) <= room
 }
 
-// follows gives a device its own numbers of what changed in a chat, and
-// answers how far they reach.
-func (s *service) follows(ctx context.Context, h *heard, v served, of ChatRef) (Told, error) {
+// follows gives a device its own numbers of what changed in each chat,
+// and answers how far they reach, by the chat's ID.
+func (s *service) follows(ctx context.Context, h *heard, v served, chats ...ChatRef) (map[string]Told, error) {
 	folder, to := h.d.Folder, h.from.ID()
-	told, err := s.repository.Chat(ctx, folder, to, of.ID)
+	ids := make([]string, len(chats))
+	for i, of := range chats {
+		ids[i] = of.ID
+	}
+	told, err := s.repository.Chats(ctx, folder, to, ids)
 	if err != nil {
-		return Told{}, err
+		return nil, err
 	}
-	var all []MessageChange
-	through := told.Through
-	for more := true; more; {
-		var changes []MessageChange
-		changes, through, more, err = v.changes(ctx, of, through, changesAtOnce)
-		if err != nil {
-			return Told{}, err
+	// Chats are kept together, some changes at a time.
+	var pending []Numbering
+	held, changed := 0, false
+	keep := func() error {
+		if len(pending) == 0 {
+			return nil
 		}
-		all = append(all, changes...)
+		err := s.repository.Number(ctx, folder, to, pending)
+		pending, held, changed = nil, 0, true
+		return err
 	}
-	if through == told.Through {
-		return told, nil
-	}
-	// The new ones take their places in the order of the hub's, some at a
-	// time. How far they reach is kept with the last of them: one that is
-	// numbered already keeps its place.
-	if err := s.number(ctx, folder, to, of.ID, all, through); err != nil {
-		return Told{}, err
-	}
-	return s.repository.Chat(ctx, folder, to, of.ID)
-}
-
-func (s *service) number(ctx context.Context, folder string, to format.Hash, chat string, all []MessageChange, through int64) error {
-	slices.SortStableFunc(all, func(a, b MessageChange) int { return cmp.Compare(a.Place, b.Place) })
-	for len(all) > changesAtOnce {
-		if err := s.repository.Number(ctx, folder, to, chat, all[:changesAtOnce], 0); err != nil {
-			return err
+	for _, of := range chats {
+		var all []MessageChange
+		through := told[of.ID].Through
+		for more := true; more; {
+			var changes []MessageChange
+			changes, through, more, err = v.changes(ctx, of, through, changesAtOnce)
+			if err != nil {
+				return nil, err
+			}
+			all = append(all, changes...)
 		}
-		all = all[changesAtOnce:]
+		if through == told[of.ID].Through {
+			continue
+		}
+		// The new ones take their places in the order of the hub's. How far
+		// they reach is kept with the last of them: one that is numbered
+		// already keeps its place.
+		slices.SortStableFunc(all, func(a, b MessageChange) int { return cmp.Compare(a.Place, b.Place) })
+		for len(all) > changesAtOnce {
+			pending = append(pending, Numbering{Chat: of.ID, Changes: all[:changesAtOnce]})
+			all = all[changesAtOnce:]
+			if err := keep(); err != nil {
+				return nil, err
+			}
+		}
+		pending = append(pending, Numbering{Chat: of.ID, Changes: all, Through: through})
+		if held += len(all); held >= changesAtOnce {
+			if err := keep(); err != nil {
+				return nil, err
+			}
+		}
 	}
-	return s.repository.Number(ctx, folder, to, chat, all, through)
+	if err := keep(); err != nil || !changed {
+		return told, err
+	}
+	return s.repository.Chats(ctx, folder, to, ids)
 }
 
 // page answers a page of a chat, and says which chat it was.
@@ -606,10 +624,11 @@ func (s *service) pageOf(ctx context.Context, h *heard, v served, of ChatRef, da
 	if data.Limit > 0 {
 		limit = int(min(data.Limit, pageItems))
 	}
-	told, err := s.follows(ctx, h, v, of)
+	kept, err := s.follows(ctx, h, v, of)
 	if err != nil {
 		return format.ChatPageData{}, err
 	}
+	told := kept[of.ID]
 	items, err := s.repository.Items(ctx, h.d.Folder, h.from.ID(), of.ID, ItemQuery{After: data.After, Before: data.Before, Limit: limit + 1})
 	if err != nil {
 		return format.ChatPageData{}, err

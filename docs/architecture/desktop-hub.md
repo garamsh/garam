@@ -354,6 +354,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
     Its receipts that wait are taken back.
   - **What a device says to a chat goes into that chat or into none.**
     Words that name a bot alone are for its first chat.
+    A view says which chats are further ones, so another PC, which shows
+    one chat of a bot, shows the first.
+  - **A chat's name is told as what was said in it is,** since it says
+    that: a device is given it where the bot was shown as it was given
+    and it names no hidden bot, and else the bot's name.
   - **What was said while a bot was not shown stays here,** also once it
     is shown again: a device is given one line in its place, and nothing
     of it is a chat's last message, counted as unread or named as what

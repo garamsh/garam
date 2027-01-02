@@ -526,16 +526,24 @@ func scanAll(ctx context.Context, tx *sql.Tx, read func(*sql.Rows) error, query 
 	return rows.Err()
 }
 
-// Chat implements remote.Repository.
-func (r *Repository) Chat(ctx context.Context, folder string, to format.Hash, chat string) (told remote.Told, err error) {
-	err = r.within(ctx, "read how far a device was told of a chat", func(tx *sql.Tx) error {
+// Chats implements remote.Repository.
+func (r *Repository) Chats(ctx context.Context, folder string, to format.Hash, chats []string) (told map[string]remote.Told, err error) {
+	told = make(map[string]remote.Told, len(chats))
+	err = r.within(ctx, "read how far a device was told of its chats", func(tx *sql.Tx) error {
 		if err := peer(ctx, tx, folder, to); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO remote_chats (folder, device, chat) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", folder, to[:], chat); err != nil {
-			return err
+		for _, chat := range chats {
+			if _, err := tx.ExecContext(ctx, "INSERT INTO remote_chats (folder, device, chat) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", folder, to[:], chat); err != nil {
+				return err
+			}
+			var one remote.Told
+			if err := readTold(ctx, tx, folder, to, chat, &one); err != nil {
+				return err
+			}
+			told[chat] = one
 		}
-		return readTold(ctx, tx, folder, to, chat, &told)
+		return nil
 	})
 	return told, err
 }
@@ -546,54 +554,64 @@ func readTold(ctx context.Context, from queryer, folder string, to format.Hash, 
 }
 
 // Number implements remote.Repository.
-func (r *Repository) Number(ctx context.Context, folder string, to format.Hash, chat string, changes []remote.MessageChange, through int64) error {
-	return r.within(ctx, "number the changes of a chat for a device", func(tx *sql.Tx) error {
-		var told remote.Told
-		if err := readTold(ctx, tx, folder, to, chat, &told); err != nil {
+func (r *Repository) Number(ctx context.Context, folder string, to format.Hash, of []remote.Numbering) error {
+	return r.within(ctx, "number the changes of chats for a device", func(tx *sql.Tx) error {
+		for _, one := range of {
+			if err := number(ctx, tx, folder, to, one); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func number(ctx context.Context, tx *sql.Tx, folder string, to format.Hash, of remote.Numbering) error {
+	chat, changes, through := of.Chat, of.Changes, of.Through
+	var told remote.Told
+	if err := readTold(ctx, tx, folder, to, chat, &told); err != nil {
+		return err
+	}
+	places, stands := map[string]int64{}, map[string]bool{}
+	var added []remote.MessageChange
+	for _, one := range changes {
+		var place int64
+		err := tx.QueryRowContext(ctx, "SELECT place FROM remote_items WHERE folder = ? AND device = ? AND chat = ? AND message = ?",
+			folder, to[:], chat, one.Message).Scan(&place)
+		switch {
+		case err == nil:
+			places[one.Message], stands[one.Message] = place, true
+		case !errors.Is(err, sql.ErrNoRows):
+			return err
+		case !one.Gone:
+			added = append(added, one)
+		}
+	}
+	slices.SortStableFunc(added, func(a, b remote.MessageChange) int { return cmp.Compare(a.Place, b.Place) })
+	for _, one := range added {
+		if _, known := places[one.Message]; !known {
+			told.Place++
+			places[one.Message] = told.Place
+		}
+	}
+	for _, one := range changes {
+		place, known := places[one.Message]
+		if !known {
+			// It came and went before the device was told of it.
+			continue
+		}
+		if _, stood := stands[one.Message]; stood && one.Line {
+			continue
+		}
+		told.Change++
+		if _, err := tx.ExecContext(ctx, "INSERT INTO remote_items (folder, device, chat, message, change, place, gone, line) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "+
+			"ON CONFLICT (folder, device, chat, message) DO UPDATE SET change = excluded.change, gone = excluded.gone",
+			folder, to[:], chat, one.Message, told.Change, place, flag(one.Gone), flag(one.Line)); err != nil {
 			return err
 		}
-		places, stands := map[string]int64{}, map[string]bool{}
-		var added []remote.MessageChange
-		for _, one := range changes {
-			var place int64
-			err := tx.QueryRowContext(ctx, "SELECT place FROM remote_items WHERE folder = ? AND device = ? AND chat = ? AND message = ?",
-				folder, to[:], chat, one.Message).Scan(&place)
-			switch {
-			case err == nil:
-				places[one.Message], stands[one.Message] = place, true
-			case !errors.Is(err, sql.ErrNoRows):
-				return err
-			case !one.Gone:
-				added = append(added, one)
-			}
-		}
-		slices.SortStableFunc(added, func(a, b remote.MessageChange) int { return cmp.Compare(a.Place, b.Place) })
-		for _, one := range added {
-			if _, known := places[one.Message]; !known {
-				told.Place++
-				places[one.Message] = told.Place
-			}
-		}
-		for _, one := range changes {
-			place, known := places[one.Message]
-			if !known {
-				// It came and went before the device was told of it.
-				continue
-			}
-			if _, stood := stands[one.Message]; stood && one.Line {
-				continue
-			}
-			told.Change++
-			if _, err := tx.ExecContext(ctx, "INSERT INTO remote_items (folder, device, chat, message, change, place, gone, line) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "+
-				"ON CONFLICT (folder, device, chat, message) DO UPDATE SET change = excluded.change, gone = excluded.gone",
-				folder, to[:], chat, one.Message, told.Change, place, flag(one.Gone), flag(one.Line)); err != nil {
-				return err
-			}
-		}
-		_, err := tx.ExecContext(ctx, "UPDATE remote_chats SET through = ?, change = ?, place = ? WHERE folder = ? AND device = ? AND chat = ?",
-			max(through, told.Through), told.Change, told.Place, folder, to[:], chat)
-		return err
-	})
+	}
+	_, err := tx.ExecContext(ctx, "UPDATE remote_chats SET through = ?, change = ?, place = ? WHERE folder = ? AND device = ? AND chat = ?",
+		max(through, told.Through), told.Change, told.Place, folder, to[:], chat)
+	return err
 }
 
 // ToldOf implements remote.Repository.

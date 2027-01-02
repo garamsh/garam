@@ -76,9 +76,9 @@ func (d *Driver) runOver() bool {
 	return d.ranOver
 }
 
-// readUntilStopped is read, ended early once the place's stops change or over is closed, so that a stop does not
-// wait for the harness's next event.
-func (d *Driver) readUntilStopped(ctx context.Context, changed, over <-chan struct{}, wait int) error {
+// readUntilStopped is read, ended early once the place's stops change or over or halt is closed, so that a
+// stop does not wait for the harness's next event.
+func (d *Driver) readUntilStopped(ctx context.Context, changed, over, halt <-chan struct{}, wait int) error {
 	call, cancel := context.WithCancel(ctx)
 	watched := make(chan struct{})
 	go func() {
@@ -87,6 +87,8 @@ func (d *Driver) readUntilStopped(ctx context.Context, changed, over <-chan stru
 		case <-changed:
 			cancel()
 		case <-over:
+			cancel()
+		case <-halt:
 			cancel()
 		case <-call.Done():
 		}

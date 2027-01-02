@@ -375,23 +375,33 @@ func (p *Provider) onCommandPath(name string) string {
 	return ""
 }
 
+// workBinds lay over the home at data the configuration of its work
+// folder, read-only.
+func workBinds(data string) ([]string, error) {
+	repo := filepath.Join(data, workFolder)
+	if info, err := os.Lstat(repo); err != nil || !info.IsDir() {
+		return nil, nil
+	}
+	var binds []string
+	// A mount point is not renamed, so no other folder takes the place of one that holds the configuration.
+	for _, dir := range []string{"", ".git"} {
+		if info, err := os.Lstat(filepath.Join(repo, dir)); err == nil && info.IsDir() {
+			binds = append(binds, "--bind", filepath.Join(repo, dir), filepath.Join(v1alpha1.DataPath, workFolder, dir))
+		}
+	}
+	kept, _, err := configMounts(repo, filepath.Join(v1alpha1.DataPath, workFolder), WorkConfig, "", false)
+
+	return append(binds, kept...), err
+}
+
 // loginMounts binds the configuration of the work folder, the Bot's repository, read-only, and where the
 // place has login folders the workspace's own engine folder with the login its label names (ownMounts).
 func (p *Provider) loginMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) error {
-	repo := filepath.Join(l.data, workFolder)
-	if info, err := os.Lstat(repo); err == nil && info.IsDir() {
-		// A mount point is not renamed, so no other folder takes the place of one that holds the configuration.
-		for _, dir := range []string{"", ".git"} {
-			if info, err := os.Lstat(filepath.Join(repo, dir)); err == nil && info.IsDir() {
-				s.binds = append(s.binds, "--bind", filepath.Join(repo, dir), filepath.Join(v1alpha1.DataPath, workFolder, dir))
-			}
-		}
-		binds, _, err := configMounts(repo, filepath.Join(v1alpha1.DataPath, workFolder), WorkConfig, "", false)
-		if err != nil {
-			return err
-		}
-		s.binds = append(s.binds, binds...)
+	binds, err := workBinds(l.data)
+	if err != nil {
+		return err
 	}
+	s.binds = append(s.binds, binds...)
 	if p.cfg.Logins == "" {
 		return nil
 	}

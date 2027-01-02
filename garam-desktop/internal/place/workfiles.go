@@ -7,11 +7,49 @@ import (
 	"net/http"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // workFilesSince is the release that carries the files of a worker
 // (WFIL-1).
 const workFilesSince = "0.69.0"
+
+// What the daemon refuses of a worker's files (WFIL-6). ErrNoHome says
+// only that no folder was found, and is leave to delete nothing.
+var (
+	ErrWorkerBusy       = workFilesRefusal("the worker has not stopped")
+	ErrNoRepository     = workFilesRefusal("the folder holds no repository")
+	ErrNoBranch         = workFilesRefusal("the repository has no such branch")
+	ErrNoClone          = workFilesRefusal("no such clone was made")
+	ErrNoFile           = workFilesRefusal("no such file")
+	ErrCloneExists      = workFilesRefusal("the name is taken")
+	ErrCloneTooLarge    = workFilesRefusal("the branch is too large to copy")
+	ErrNoRoom           = workFilesRefusal("the disk has too little room")
+	ErrBadHistory       = workFilesRefusal("the branch's history cannot be copied")
+	ErrBranchCheckedOut = workFilesRefusal("the branch is checked out")
+	ErrBranchRewritten  = workFilesRefusal("the branch's history was rewritten")
+	ErrFolderChanged    = workFilesRefusal("the folder may have changed since it was checked")
+)
+
+func workFilesRefusal(message string) error {
+	return errorx.New(errorx.KindFailedPrecondition, message)
+}
+
+var workFilesRefusals = map[string]error{
+	v1alpha1.ErrBotBusy:          ErrWorkerBusy,
+	v1alpha1.ErrNoRepository:     ErrNoRepository,
+	v1alpha1.ErrNoBranch:         ErrNoBranch,
+	v1alpha1.ErrNoClone:          ErrNoClone,
+	v1alpha1.ErrNoFile:           ErrNoFile,
+	v1alpha1.ErrCloneExists:      ErrCloneExists,
+	v1alpha1.ErrCloneTooLarge:    ErrCloneTooLarge,
+	v1alpha1.ErrNoRoom:           ErrNoRoom,
+	v1alpha1.ErrBadHistory:       ErrBadHistory,
+	v1alpha1.ErrBranchCheckedOut: ErrBranchCheckedOut,
+	v1alpha1.ErrBranchRewritten:  ErrBranchRewritten,
+	v1alpha1.ErrFolderChanged:    ErrFolderChanged,
+}
 
 type (
 	// CloneOrder asks for a clone of one branch of a repository of the
@@ -83,6 +121,11 @@ func (c *Client) workFiles(ctx context.Context, method, worker, route string, bo
 		want = http.StatusOK
 	}
 	if a.status != want {
+		var refused v1alpha1.Error
+		_ = json.Unmarshal(a.body, &refused)
+		if known, ok := workFilesRefusals[refused.Error]; ok {
+			return fmt.Errorf("%w: %w", known, a.failure(method, path))
+		}
 		return a.failure(method, path)
 	}
 	if out == nil {

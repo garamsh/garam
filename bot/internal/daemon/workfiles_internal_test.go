@@ -28,6 +28,28 @@ type carrier struct {
 	removeFails    error
 	// looked is called while a folder is looked at or removed.
 	looked func()
+	// absent are the names it holds no folder of, and only those it does, where either is set.
+	only    map[workspace.Name]bool
+	findErr error
+	// asked is told the home a check or a removal is of.
+	asked func(workspace.Name)
+	// stopping is how many times Get answers that the workspace is still ending.
+	stopping int
+}
+
+func (c *carrier) Get(_ context.Context, name workspace.Name) (workspace.Workspace, error) {
+	if c.findErr != nil {
+		return workspace.Workspace{}, c.findErr
+	}
+	if c.only != nil && !c.only[name] {
+		return workspace.Workspace{}, workspace.ErrNotFound
+	}
+	phase := workspace.PhaseStopped
+	if c.stopping > 0 {
+		c.stopping--
+		phase = workspace.PhaseStopping
+	}
+	return workspace.Workspace{Status: workspace.Status{Phase: phase}}, nil
 }
 
 func (c *carrier) CloneRepository(_ context.Context, _ workspace.Provider, source, worker workspace.Name, r hostworkspace.Clone) (hostworkspace.Cloned, error) {
@@ -45,7 +67,10 @@ func (c *carrier) Stop(context.Context, workspace.Name, time.Duration) (workspac
 	return workspace.Workspace{}, c.stopFails
 }
 
-func (c *carrier) Unsaved(context.Context, workspace.Name) (guest.UnsavedAnswer, hostworkspace.Generation, error) {
+func (c *carrier) Unsaved(_ context.Context, name workspace.Name) (guest.UnsavedAnswer, hostworkspace.Generation, error) {
+	if c.asked != nil {
+		c.asked(name)
+	}
 	c.did = append(c.did, "check")
 	if c.looked != nil {
 		c.looked()
@@ -53,7 +78,10 @@ func (c *carrier) Unsaved(context.Context, workspace.Name) (guest.UnsavedAnswer,
 	return guest.UnsavedAnswer{Proved: true, Repositories: []guest.UnsavedRepository{{Path: "repo", Reasons: []string{"a stash"}}}}, "seen", nil
 }
 
-func (c *carrier) DeleteChecked(_ context.Context, _ workspace.Name, checked hostworkspace.Generation) error {
+func (c *carrier) DeleteChecked(_ context.Context, name workspace.Name, checked hostworkspace.Generation) error {
+	if c.asked != nil {
+		c.asked(name)
+	}
 	c.did = append(c.did, "remove")
 	if c.looked != nil {
 		c.looked()
@@ -87,7 +115,12 @@ func working(t *testing.T) (*stopped, *carrier, WorkFiles) {
 	require.NoError(t, p.puts("fix", workerOf("fix", "ada")))
 	home, ok := p.Home("fix", "main")
 	require.True(t, ok)
-	c := &carrier{}
+	uid, _ := p.BotUID("fix")
+	adas, _ := p.BotUID("ada")
+	c := &carrier{only: map[workspace.Name]bool{
+		workspaceName(p.Place().ID, "fix", uid, "main", false):  true,
+		workspaceName(p.Place().ID, "ada", adas, "main", false): true,
+	}}
 
 	return p, c, NewWorkFiles(p.service, []WorkspaceProvider{{Name: home.Provider, Provider: c}})
 }
@@ -132,7 +165,7 @@ func TestWorkFiles_LooksAtAndRemovesAStoppedWorkerAlone_WFIL4(t *testing.T) {
 
 	u, err := files.Unsaved(t.Context(), "fix")
 	require.NoError(t, err)
-	assert.Equal(t, []string{"stop", "check"}, c.did, "its workspace has ended before it is looked at")
+	assert.Equal(t, []string{"stop", "stop", "check"}, c.did, "its workspace has ended before it is looked at")
 	assert.Equal(t, v1alpha1.Unsaved{Proved: true, Checked: "seen",
 		Repositories: []v1alpha1.UnsavedRepository{{Path: "repo", Reasons: []string{"a stash"}}}}, u)
 
@@ -186,7 +219,10 @@ func TestWorkFiles_FindsEachHomeAtItsProvider_WFIL1(t *testing.T) {
 	putBotWithEgressHosts(t, p.service, "example.com")
 	home, ok := p.Home("fix", "main")
 	require.True(t, ok)
-	isolated := &carrier{}
+	fix, _ := p.BotUID("fix")
+	adas, _ := p.BotUID("ada")
+	public.only = map[workspace.Name]bool{workspaceName(p.Place().ID, "ada", adas, "main", false): true}
+	isolated := &carrier{only: map[workspace.Name]bool{workspaceName(p.Place().ID, "fix", fix, "main", true): true}}
 	files := NewWorkFiles(p.service, []WorkspaceProvider{{Name: home.Provider, Provider: public, Isolated: isolated}})
 	_, err := p.SetStopped("fix", true)
 	require.NoError(t, err)
@@ -195,11 +231,58 @@ func TestWorkFiles_FindsEachHomeAtItsProvider_WFIL1(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, []string{"stop", "check"}, isolated.did)
-	assert.Empty(t, public.did)
+	assert.Equal(t, []string{"stop"}, public.did, "the other name is stopped too, and not looked at")
 
 	// ada declares egress, so a clone's source is at the provider with a network.
 	uid, _ := p.BotUID("ada")
 	_, err = files.Clone(t.Context(), "fix", v1alpha1.CloneRequest{})
 	require.NoError(t, err)
 	assert.Equal(t, workspaceName(p.Place().ID, "ada", uid, "main", false), isolated.source)
+}
+
+// A workspace that is still ending is not looked at.
+func TestWorkFiles_WaitsForAWorkspaceToEnd_WFIL4(t *testing.T) {
+	p, c, files := working(t)
+	_, err := p.SetStopped("fix", true)
+	require.NoError(t, err)
+	c.stopping = 3
+	ending := -1
+	c.looked = func() { ending = c.stopping }
+
+	_, err = files.Unsaved(t.Context(), "fix")
+
+	require.NoError(t, err)
+	assert.Zero(t, ending)
+}
+
+// A folder that the network the worker had named is found, one under each name is not taken for all
+// it has, and one that cannot be looked for is not said to be absent.
+func TestWorkFiles_FindsAFolderUnderEitherName_WFIL4(t *testing.T) {
+	p, c, files := working(t)
+	_, err := p.SetStopped("fix", true)
+	require.NoError(t, err)
+	uid, _ := p.BotUID("fix")
+	now := workspaceName(p.Place().ID, "fix", uid, "main", false)
+	other := otherRoute(now)
+	var at workspace.Name
+	c.asked = func(name workspace.Name) { at = name }
+
+	c.only = map[workspace.Name]bool{other: true}
+	u, err := files.Unsaved(t.Context(), "fix")
+	require.NoError(t, err)
+	assert.Equal(t, other, at)
+	require.NoError(t, files.Remove(t.Context(), "fix", v1alpha1.CheckedRemoval{Checked: u.Checked}))
+	assert.Equal(t, other, at)
+
+	c.only, c.did = map[workspace.Name]bool{now: true, other: true}, nil
+	_, err = files.Unsaved(t.Context(), "fix")
+	require.ErrorIs(t, err, hostworkspace.ErrChanged)
+	require.ErrorIs(t, files.Remove(t.Context(), "fix", v1alpha1.CheckedRemoval{Checked: "seen"}), hostworkspace.ErrChanged)
+	assert.Empty(t, c.did)
+
+	c.findErr = errors.New("the disk failed")
+	_, err = files.Unsaved(t.Context(), "fix")
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, ErrNoHome)
+	assert.Empty(t, c.did)
 }

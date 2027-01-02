@@ -75,52 +75,123 @@ type home struct {
 	uid      string
 }
 
-func (w *workFiles) homeOf(bot string) (home, error) {
+// homeOf is the home of bot under the name its declaration gives it now.
+func (w *workFiles) homeOf(bot string) (now home, other home, err error) {
 	info, err := w.svc.DeclaredBot(bot)
 	if err != nil {
-		return home{}, err
+		return now, other, err
 	}
 	providerName, name, err := homeNameOf(w.svc, bot, info, false)
 	if err != nil {
-		return home{}, err
+		return now, other, err
 	}
 	p, ok := w.providers[providerName]
 	if !ok {
-		return home{}, fmt.Errorf("%w: the daemon runs no %q provider", ErrNoHome, providerName)
+		// Not ErrNoHome: its folder may be there all the same.
+		return now, other, fmt.Errorf("the daemon runs no %q provider", providerName)
 	}
-	held := p.Provider
+	at := func(workspace.Name) workspace.Provider { return p.Provider }
 	// A Bot with no network of its own has its home at the provider that has none.
 	if p.Isolated != nil {
 		if _, name, err = homeNameOf(w.svc, bot, info, true); err != nil {
-			return home{}, err
+			return now, other, err
 		}
-		held = routed{public: p.Provider, isolated: p.Isolated}.of(name)
+		at = routed{public: p.Provider, isolated: p.Isolated}.of
 	}
-	carries, ok := held.(workProvider)
-	if !ok {
-		return home{}, fmt.Errorf("%w: the %q provider carries no files", ErrNoHome, providerName)
+	for _, h := range []struct {
+		to   *home
+		name workspace.Name
+	}{{&now, name}, {&other, otherRoute(name)}} {
+		carries, ok := at(h.name).(workProvider)
+		if !ok {
+			return now, other, fmt.Errorf("the %q provider carries no files", providerName)
+		}
+		*h.to = home{provider: carries, name: h.name, uid: info.UID}
 	}
 
-	return home{provider: carries, name: name, uid: info.UID}, nil
+	return now, other, nil
+}
+
+// has says whether h holds a folder.
+func has(ctx context.Context, h home) (bool, error) {
+	_, err := h.provider.Get(ctx, h.name)
+	if errors.Is(err, workspace.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("find a home: %w", err)
+	}
+
+	return true, nil
+}
+
+// folders are the homes of bot that hold a folder, and now the one its declaration names. A Bot whose
+// network was changed has its folder under the other name until it next runs.
+func (w *workFiles) folders(ctx context.Context, bot string) (held []home, now home, err error) {
+	now, other, err := w.homeOf(bot)
+	if err != nil {
+		return nil, now, err
+	}
+	for _, h := range []home{now, other} {
+		ok, err := has(ctx, h)
+		if err != nil {
+			return nil, now, err
+		}
+		if ok {
+			held = append(held, h)
+		}
+	}
+
+	return held, now, nil
+}
+
+// workerHome is the one home of a worker. Where it has a folder under both names, neither is taken
+// for the whole of what it has.
+func (w *workFiles) workerHome(ctx context.Context, worker string) (home, error) {
+	held, now, err := w.folders(ctx, worker)
+	switch {
+	case err != nil:
+		return home{}, err
+	case len(held) > 1:
+		return home{}, fmt.Errorf("%w: the worker has a folder under each of its two names", hostworkspace.ErrChanged)
+	case len(held) == 1:
+		return held[0], nil
+	}
+
+	return now, nil
+}
+
+// leadHome is the home of the Bot worked for: the one it runs in, or where that holds no folder yet,
+// the one that does.
+func (w *workFiles) leadHome(ctx context.Context, lead string) (home, error) {
+	held, now, err := w.folders(ctx, lead)
+	if err != nil {
+		return home{}, err
+	}
+	if len(held) == 1 {
+		return held[0], nil
+	}
+
+	return now, nil
 }
 
 // pair is the homes of the worker and of the Bot it works for.
-func (w *workFiles) pair(worker string) (side, lead home, err error) {
+func (w *workFiles) pair(ctx context.Context, worker string) (side, lead home, err error) {
 	of, ok := w.svc.LeadOf(worker)
 	if !ok {
 		return side, lead, ErrNotWorker
 	}
-	if side, err = w.homeOf(worker); err != nil {
+	if side, err = w.workerHome(ctx, worker); err != nil {
 		return side, lead, err
 	}
-	lead, err = w.homeOf(of)
+	lead, err = w.leadHome(ctx, of)
 
 	return side, lead, err
 }
 
 // Clone implements WorkFiles.
 func (w *workFiles) Clone(ctx context.Context, worker string, r v1alpha1.CloneRequest) (v1alpha1.CloneAnswer, error) {
-	side, lead, err := w.pair(worker)
+	side, lead, err := w.pair(ctx, worker)
 	if err != nil {
 		return v1alpha1.CloneAnswer{}, err
 	}
@@ -135,7 +206,7 @@ func (w *workFiles) Clone(ctx context.Context, worker string, r v1alpha1.CloneRe
 
 // Take implements WorkFiles.
 func (w *workFiles) Take(ctx context.Context, worker string, r v1alpha1.TakeRequest) (v1alpha1.TakeAnswer, error) {
-	side, lead, err := w.pair(worker)
+	side, lead, err := w.pair(ctx, worker)
 	if err != nil {
 		return v1alpha1.TakeAnswer{}, err
 	}
@@ -151,23 +222,58 @@ func (w *workFiles) still(ctx context.Context, worker string) (side home, releas
 	if _, ok := w.svc.LeadOf(worker); !ok {
 		return side, nil, ErrNotWorker
 	}
+	// Held first, so that none begins after the worker is seen stopped.
+	release = w.svc.HoldTasks(worker)
+	defer func() {
+		if err != nil {
+			release()
+		}
+	}()
 	entry, err := w.svc.Object(v1alpha1.KindBot, worker)
 	if err != nil {
-		return side, nil, err
+		return side, release, err
 	}
 	if !entry.Stopped {
-		return side, nil, fmt.Errorf("%w: it has not stopped", ErrBotBusy)
+		return side, release, fmt.Errorf("%w: it has not stopped", ErrBotBusy)
 	}
-	if side, err = w.homeOf(worker); err != nil {
-		return side, nil, err
+	if side, err = w.workerHome(ctx, worker); err != nil {
+		return side, release, err
 	}
-	release = w.svc.HoldTasks(worker)
-	if _, err := side.provider.Stop(ctx, side.name, stopWorkerGrace); err != nil && !errors.Is(err, workspace.ErrNotFound) {
-		release()
-		return side, nil, fmt.Errorf("stop a worker's workspace: %w", err)
+	now, other, err := w.homeOf(worker)
+	if err != nil {
+		return side, release, err
+	}
+	for _, h := range []home{now, other} {
+		if err := end(ctx, h); err != nil {
+			return side, release, fmt.Errorf("stop a worker's workspace: %w", err)
+		}
 	}
 
 	return side, release, nil
+}
+
+// end returns once the workspace of h is seen stopped. It is given stopWorkerGrace to end by itself,
+// and is then halted.
+func end(ctx context.Context, h home) error {
+	_, err := h.provider.Stop(ctx, h.name, stopWorkerGrace)
+	for deadline := time.After(stopWorkerGrace); err == nil; {
+		var held workspace.Workspace
+		if held, err = h.provider.Get(ctx, h.name); err != nil || held.Status.Phase == workspace.PhaseStopped {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-deadline:
+			return halt(ctx, h.provider, h.name)
+		case <-time.After(haltPoll):
+		}
+	}
+	if errors.Is(err, workspace.ErrNotFound) {
+		return nil
+	}
+
+	return err
 }
 
 // Unsaved implements WorkFiles.

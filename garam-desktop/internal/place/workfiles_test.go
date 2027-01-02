@@ -1,6 +1,7 @@
 package place_test
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -96,6 +97,7 @@ func TestWorkFiles_AnythingElseIsAnError(t *testing.T) {
 			files, err := client.Unsaved(t.Context(), "fix")
 
 			require.Error(t, err)
+			assert.Equal(t, answer.status == http.StatusConflict, errors.Is(err, place.ErrFolderChanged))
 			assert.Zero(t, files)
 			assert.Error(t, client.RemoveUnsaved(t.Context(), "fix", "seen"))
 		})

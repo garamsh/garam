@@ -11,12 +11,16 @@ import type { Person, Teamwork } from "./use-teams";
 export const LEAD_FACE = 24;
 export const TEAM_FACE = 30;
 export const ROW_FACE = 34;
+// Of a row of a block.
+export const BLOCK_FACE = 32;
 
-type FaceSize = typeof LEAD_FACE | typeof TEAM_FACE | typeof ROW_FACE;
+type FaceSize =
+  typeof LEAD_FACE | typeof TEAM_FACE | typeof BLOCK_FACE | typeof ROW_FACE;
 
 const PERSON_FACE: Record<FaceSize, string> = {
   24: "size-6",
   30: "size-7.5",
+  32: "size-8",
   34: "size-8.5",
 };
 

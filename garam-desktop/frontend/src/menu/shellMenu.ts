@@ -25,6 +25,23 @@ export const LOWER: readonly MenuKey[] = ["teams", "tasks", "cowork"];
 // menu's row; the others open straight onto their screen.
 export const NESTS: ReadonlySet<MenuKey> = new Set(["chat", "documents"]);
 
+// The four menus of the new frame, the same in an organization and in
+// none.
+export const FRAME_MENU: readonly MenuKey[] = [
+  "inbox",
+  "chat",
+  "teams",
+  "cowork",
+];
+
+// The row of the new frame that a screen of the old menus stands under.
+export function frameRow(menu: string): MenuKey | undefined {
+  if (menu === "tasks" || menu === "documents" || menu === "cowork")
+    return "cowork";
+  if (menu === "bots" || menu === "skills" || menu === "teams") return "teams";
+  return FRAME_MENU.find((one) => one === menu);
+}
+
 // The menu: the person's five, and under them the organization's three
 // where the person is in one. In none, the tasks are the person's own
 // and follow their five (ADR-0475).

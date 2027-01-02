@@ -52,8 +52,15 @@ export function BotList({
   skills,
   showConnectors,
   org,
+  teams,
+  tasks,
   chatBots,
 }: {
+  // The tasks of a bot, for its page in the new frame.
+  tasks?: (bot: { name: string; called: string }) => ReactNode;
+  // Leads to the Teams screen of the new frame, whose bot page this
+  // then is; absent in the old menus.
+  teams?: () => void;
   // The Bots that hold the bots' further chats, as the place lists them.
   chatBots?: Listing["chatBots"];
   core: Core;
@@ -172,7 +179,17 @@ export function BotList({
       asked={() => setRemoving(undefined)}
       page={
         opened && {
-          back: { label: t("menu.mybots"), go: () => open(undefined) },
+          framed: !!teams,
+          tasks: tasks?.({ name: selected, called: names(selected) }),
+          back: teams
+            ? {
+                label: t("frame.teams"),
+                go: () => {
+                  open(undefined);
+                  teams();
+                },
+              }
+            : { label: t("menu.mybots"), go: () => open(undefined) },
           about: participants.data?.find((one) => one.id === selected)?.role,
           skills: (counted) =>
             skills && (

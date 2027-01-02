@@ -61,6 +61,7 @@ import { OrgBots } from "./bots/OrgBots";
 import { OrgHome } from "./orgs/OrgHome";
 import { OrgPeople } from "./orgs/OrgPeople";
 import { PageTasksFrame } from "./tasks/PageTasksFrame";
+import { BotTasksHere } from "./tasks/BotTasksHere";
 import { TasksPage } from "./tasks/TasksPage";
 import { Teams, type TeamsPart } from "./teams/Teams";
 import { HeldFor } from "@garam/design/hooks/use-held";
@@ -101,7 +102,22 @@ import {
 import { useRemoteOffered } from "./lib/useRemoteOffered";
 import { ScreenIndicator } from "./bots/ScreenIndicator";
 import { Shell } from "./menu/Shell";
-import { MENU_WORDS, type MenuKey, menuOf, NESTS, YOU } from "./menu/shellMenu";
+import {
+  FRAME_MENU,
+  frameRow,
+  MENU_WORDS,
+  type MenuKey,
+  menuOf,
+  NESTS,
+  YOU,
+} from "./menu/shellMenu";
+import { NEW_FRAME } from "./frame/flag";
+import { CoworkTasks } from "./frame/CoworkTasks";
+import { head } from "./frame/Head";
+import type { Home } from "@garam/design/teams/home";
+import { TeamFirst } from "./frame/TeamFirst";
+import { OwnBots, TeamPeople } from "./frame/TeamPeople";
+import { TeamSkills } from "./frame/TeamSkills";
 import { canvasImagesOf } from "./cowork/canvasImages";
 import { SpaceMenu } from "./menu/SpaceMenu";
 import type { PaletteCommand } from "@garam/design/cowork/palette/palette";
@@ -611,7 +627,8 @@ function Screens({ core }: { core: Core }) {
     enter(screenOf("settings"), { drill: true, section: "connectors" });
   // Inside the chosen organization's Cowork the menu is Cowork's own
   // (ADR-0423), and its way back leads where it was entered from.
-  const coworkMenu = active === "cowork" && !signingIn && screenOrgId === orgId;
+  const coworkMenu =
+    !NEW_FRAME && active === "cowork" && !signingIn && screenOrgId === orgId;
   // Settings replaces the menu with its own in the same way.
   const settingsMenu = shown === "settings" && !signingIn;
   const { beforeCowork, beforeSettings, goBack } = useWayBack({
@@ -651,7 +668,44 @@ function Screens({ core }: { core: Core }) {
     (offered?: PaletteCommand[]) => setCoworkCommands(offered),
     [],
   );
-  const menus = menuOf(!!org);
+  const menus = NEW_FRAME ? [...FRAME_MENU] : menuOf(!!org);
+  // The screen a row of the menu opens. Of the new frame's, the teams
+  // of a person in no organization are their own bots and their Cowork
+  // their own documents.
+  const rowOpens = (menu: MenuKey) =>
+    screenOf(
+      !NEW_FRAME || org
+        ? menu
+        : menu === "teams"
+          ? "bots"
+          : menu === "cowork"
+            ? "documents"
+            : menu,
+      orgId,
+    );
+  const coworkHead = head<MenuKey>({
+    title: "frame.cowork",
+    tabs: [
+      ...(org
+        ? [{ view: "cowork" as const, label: "frame.recent" as const }]
+        : []),
+      { view: "documents", label: "frame.documents" },
+      { view: "tasks", label: "frame.tasks" },
+    ],
+    current: shown as MenuKey,
+    pick: (menu) => enter(screenOf(menu, orgId)),
+  });
+  const teamHead = head<MenuKey>({
+    title: "frame.teams",
+    tabs: [
+      { view: org ? "teams" : "bots", label: "frame.people" },
+      ...(core.library
+        ? [{ view: "skills" as const, label: "frame.skills" as const }]
+        : []),
+    ],
+    current: shown as MenuKey,
+    pick: (menu) => enter(screenOf(menu, orgId)),
+  });
   // The search was asked for Cowork's pages and files alone.
   const [pagesOnly, setPagesOnly] = useState(false);
   useShortcuts({
@@ -780,7 +834,7 @@ function Screens({ core }: { core: Core }) {
         label: wordOf(menu),
         group: "go",
         icon: <Icon />,
-        run: () => enter(screenOf(menu, orgId)),
+        run: () => enter(rowOpens(menu)),
       };
     }),
     ...(org
@@ -833,6 +887,167 @@ function Screens({ core }: { core: Core }) {
     });
   };
 
+  const openOwnConsole =
+    org && (managed.length || makesProducts)
+      ? () =>
+          openInConsole(
+            org.id,
+            admin ? undefined : mayApplySkills ? "skills" : "products",
+          )
+      : undefined;
+  const coworkMore = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          data-more
+          variant="ghost"
+          size="icon-xs"
+          aria-label={t("cowork.menuMore")}
+          title={t("cowork.menuMore")}
+        >
+          <MoreHorizontalIcon aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-auto">
+        <DropdownMenuItem onSelect={() => askOrgCowork("folder")}>
+          {t("cowork.ui.newFolder")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => askOrgCowork("trash")}>
+          {t("cowork.trash")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  const newChat = // Where no bot runs, "+" stands only where there
+    // is one of elsewhere to chat with.
+    (botsHere || fars.bots.length > 0 || looks.size > 0) && (
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        className="text-muted-foreground"
+        aria-label={t("chat.new")}
+        title={t("chat.new")}
+        aria-haspopup="dialog"
+        onClick={() => {
+          const ask = () => {
+            setFolded(false);
+            setFinding(true);
+          };
+          if (shown === "chat") ask();
+          else go("chat", ask);
+        }}
+      >
+        <PlusIcon aria-hidden className="size-4" />
+      </Button>
+    );
+  const action =
+    active === "documents" ? (
+      <>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              data-more
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t("cowork.ui.more")}
+              title={t("cowork.ui.more")}
+            >
+              <MoreHorizontalIcon aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-auto">
+            <DropdownMenuItem onSelect={() => askCowork("folder")}>
+              {t("cowork.ui.newFolder")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => askCowork("home")}>
+              {t("cowork.home")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => askCowork("trash")}>
+              {t("cowork.trash")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </>
+    ) : (
+      active === "teams" &&
+      teamsPart === "bots" &&
+      botsHere && (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={t("orgBots.offer")}
+          title={t("orgBots.offer")}
+          onClick={() => setOffering(true)}
+        >
+          <PlusIcon aria-hidden />
+        </Button>
+      )
+    );
+  // The new frame's heads over the screens the old menus show.
+  const underCowork = (screen: ReactNode) =>
+    NEW_FRAME ? (
+      <>
+        {coworkHead()}
+        <div className="flex min-h-0 flex-1 flex-col">{screen}</div>
+      </>
+    ) : (
+      screen
+    );
+  const underTeam = (today: ReactNode) =>
+    NEW_FRAME ? (
+      <TeamPeople
+        head={teamHead}
+        today={today}
+        action={shown === "teams" && action}
+      />
+    ) : (
+      today
+    );
+
+  // The Teams screen of the new frame draws its first screen itself,
+  // under the frame's head.
+  const withHome = (teams: (home?: Home) => ReactNode) => {
+    if (!NEW_FRAME) return teams();
+    if (teamsPart === "people" || teamsPart === "bots")
+      return underTeam(teams());
+    const openOwn = (name?: string) => {
+      enter(screenOf("bots"));
+      setOpen(name);
+    };
+    return (
+      <TeamFirst
+        core={core}
+        head={teamHead}
+        bots={state.read?.bots ?? []}
+        openBot={openOwn}
+        openFar={chatWith}
+        openBots={() => openOwn()}
+        troubled={!!state.blocked || !!state.failure || notSetUp}
+        newBot={botsHere ? newBot : undefined}
+        invite={
+          admin && screenOrg
+            ? () => openInConsole(screenOrg.id, "members")
+            : undefined
+        }
+      >
+        {teams}
+      </TeamFirst>
+    );
+  };
+  // In an organization the list of one's own bots is reached from the
+  // teams.
+  const underOwn = (list: ReactNode) =>
+    NEW_FRAME && org ? (
+      <OwnBots back={() => enter(screenOf("teams", orgId))} page={!!open}>
+        {list}
+      </OwnBots>
+    ) : NEW_FRAME && open ? (
+      // One bot's page has its own head.
+      list
+    ) : (
+      underTeam(list)
+    );
+
   const screens = (
     <StarsContext.Provider value={stars}>
       <LooksContext.Provider value={looks}>
@@ -879,7 +1094,8 @@ function Screens({ core }: { core: Core }) {
                     coworkMenu ||
                     settingsMenu ||
                     (!!active &&
-                      NESTS.has(active as MenuKey) &&
+                      (NESTS.has(active as MenuKey) ||
+                        (NEW_FRAME && active === "cowork")) &&
                       (!ofOrganization(active) || screenOrgId === orgId))
                   }
                   column={
@@ -915,11 +1131,13 @@ function Screens({ core }: { core: Core }) {
                         active === "home" ||
                         (ofOrganization(active) && screenOrgId !== orgId)
                           ? undefined
-                          : active
+                          : NEW_FRAME && active
+                            ? frameRow(active)
+                            : active
                       }
                       open={!folded}
                       fold={(out) => setFolded(!out)}
-                      pick={(menu) => enter(screenOf(menu, orgId))}
+                      pick={(menu) => enter(rowOpens(menu))}
                       waiting={org ? waiting : 0}
                       yours={yours}
                       yoursPartial={yoursPartial}
@@ -932,19 +1150,7 @@ function Screens({ core }: { core: Core }) {
                         enter(screenOf("settings"), { drill: true, section })
                       }
                       settingsCurrent={settingsMenu}
-                      openConsole={
-                        org && (managed.length || makesProducts)
-                          ? () =>
-                              openInConsole(
-                                org.id,
-                                admin
-                                  ? undefined
-                                  : mayApplySkills
-                                    ? "skills"
-                                    : "products",
-                              )
-                          : undefined
-                      }
+                      openConsole={openOwnConsole}
                       entered={
                         settingsMenu
                           ? {
@@ -973,33 +1179,7 @@ function Screens({ core }: { core: Core }) {
                               }
                             : undefined
                       }
-                      coworkMore={
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              data-more
-                              variant="ghost"
-                              size="icon-xs"
-                              aria-label={t("cowork.menuMore")}
-                              title={t("cowork.menuMore")}
-                            >
-                              <MoreHorizontalIcon aria-hidden />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="start" className="w-auto">
-                            <DropdownMenuItem
-                              onSelect={() => askOrgCowork("folder")}
-                            >
-                              {t("cowork.ui.newFolder")}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onSelect={() => askOrgCowork("trash")}
-                            >
-                              {t("cowork.trash")}
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      }
+                      coworkMore={coworkMore}
                       account={
                         <>
                           {keyringLocked && (
@@ -1017,84 +1197,21 @@ function Screens({ core }: { core: Core }) {
                             )}
                         </>
                       }
-                      newChat={
-                        // Where no bot runs, "+" stands only where there
-                        // is one of elsewhere to chat with.
-                        (botsHere ||
-                          fars.bots.length > 0 ||
-                          looks.size > 0) && (
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            className="text-muted-foreground"
-                            aria-label={t("chat.new")}
-                            title={t("chat.new")}
-                            aria-haspopup="dialog"
-                            onClick={() => {
-                              const ask = () => {
-                                setFolded(false);
-                                setFinding(true);
-                              };
-                              if (shown === "chat") ask();
-                              else go("chat", ask);
-                            }}
-                          >
-                            <PlusIcon aria-hidden className="size-4" />
-                          </Button>
-                        )
-                      }
-                      action={
-                        active === "documents" ? (
-                          <>
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button
-                                  data-more
-                                  variant="ghost"
-                                  size="icon-xs"
-                                  aria-label={t("cowork.ui.more")}
-                                  title={t("cowork.ui.more")}
-                                >
-                                  <MoreHorizontalIcon aria-hidden />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent
-                                align="start"
-                                className="w-auto"
-                              >
-                                <DropdownMenuItem
-                                  onSelect={() => askCowork("folder")}
-                                >
-                                  {t("cowork.ui.newFolder")}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onSelect={() => askCowork("home")}
-                                >
-                                  {t("cowork.home")}
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onSelect={() => askCowork("trash")}
-                                >
-                                  {t("cowork.trash")}
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </>
-                        ) : (
-                          active === "teams" &&
-                          teamsPart === "bots" &&
-                          botsHere && (
-                            <Button
-                              variant="ghost"
-                              size="icon-xs"
-                              aria-label={t("orgBots.offer")}
-                              title={t("orgBots.offer")}
-                              onClick={() => setOffering(true)}
-                            >
-                              <PlusIcon aria-hidden />
-                            </Button>
-                          )
-                        )
+                      newChat={newChat}
+                      action={action}
+                      list={
+                        !NEW_FRAME
+                          ? undefined
+                          : shown === "chat"
+                            ? { label: t("menu.chat"), action: newChat }
+                            : active === "documents"
+                              ? { label: wordOf("documents"), action }
+                              : active === "cowork"
+                                ? {
+                                    label: screenOrg?.name,
+                                    action: coworkMore,
+                                  }
+                                : {}
                       }
                     />
                   }
@@ -1233,48 +1350,59 @@ function Screens({ core }: { core: Core }) {
                       openCompanyData={openCompanyData}
                     />
                   ) : shown === "cowork" || shown === "documents" ? (
-                    <Cowork
-                      key={coworkAt}
-                      core={core}
-                      space={coworkAt}
-                      inMenu={coworkMenu}
-                      title={
-                        coworkAt === YOU
-                          ? wordOf("documents")
-                          : orgName(coworkAt)
-                      }
-                      canvasImages={
-                        coworkAt === YOU
-                          ? (id) => canvasImagesOf(core, id)
-                          : undefined
-                      }
-                      opening={opening}
-                      openLink={core.openLink}
-                      offerViews={offerViews}
-                      offerCommands={offerCommands}
-                      taskFrame={(of) => (
-                        <PageTasksFrame
-                          {...of}
-                          open={(org, task) =>
-                            enter(screenOf("tasks", org || screenOrg?.id), {
-                              drill: true,
-                              task,
-                            })
-                          }
-                        />
-                      )}
-                      account={person?.id}
-                      accountFailure={
-                        personFailure && t("shell.readPersonFailed")
-                      }
-                      readAccount={readPerson}
-                    />
+                    underCowork(
+                      <Cowork
+                        key={coworkAt}
+                        core={core}
+                        space={coworkAt}
+                        inMenu={coworkMenu}
+                        title={
+                          coworkAt === YOU
+                            ? wordOf("documents")
+                            : orgName(coworkAt)
+                        }
+                        canvasImages={
+                          coworkAt === YOU
+                            ? (id) => canvasImagesOf(core, id)
+                            : undefined
+                        }
+                        opening={opening}
+                        openLink={core.openLink}
+                        offerViews={offerViews}
+                        offerCommands={offerCommands}
+                        taskFrame={(of) => (
+                          <PageTasksFrame
+                            {...of}
+                            open={(org, task) =>
+                              enter(screenOf("tasks", org || screenOrg?.id), {
+                                drill: true,
+                                task,
+                              })
+                            }
+                          />
+                        )}
+                        account={person?.id}
+                        accountFailure={
+                          personFailure && t("shell.readPersonFailed")
+                        }
+                        readAccount={readPerson}
+                      />,
+                    )
                   ) : shown === "skills" && core.library ? (
-                    <Skills
-                      library={core.library}
-                      skills={core.skills}
-                      account={person?.id}
-                    />
+                    NEW_FRAME ? (
+                      <TeamSkills
+                        head={teamHead}
+                        library={core.library}
+                        skills={core.skills}
+                        account={person?.id}
+                      />
+                    ) : (
+                      <Skills
+                        library={core.library}
+                        skills={core.skills}
+                        account={person?.id}
+                      />
+                    )
                   ) : shown === "home" && screenOrg ? (
                     <OrgHome
                       key={screenOrg.id}
@@ -1296,65 +1424,89 @@ function Screens({ core }: { core: Core }) {
                       }}
                     />
                   ) : shown === "tasks" ? (
-                    <TasksPage
-                      key={screenOrg?.id ?? ""}
-                      core={core}
-                      org={screenOrg?.id ?? ""}
-                      name={screenOrg?.name ?? ""}
-                      openPage={openCowork}
-                      opened={openedTask}
-                      seen={() => setOpenedTask(undefined)}
-                      leftOut={state.read?.bots.some(
-                        (bot) =>
-                          !!bot.harness &&
-                          bot.harness !== "claude-code" &&
-                          bot.harness !== "codex",
-                      )}
-                    />
+                    NEW_FRAME ? (
+                      <CoworkTasks
+                        head={coworkHead}
+                        key={screenOrg?.id ?? ""}
+                        core={core}
+                        org={screenOrg?.id ?? ""}
+                        name={screenOrg?.name ?? ""}
+                        openPage={openCowork}
+                        opened={openedTask}
+                        seen={() => setOpenedTask(undefined)}
+                        leftOut={state.read?.bots.some(
+                          (bot) =>
+                            !!bot.harness &&
+                            bot.harness !== "claude-code" &&
+                            bot.harness !== "codex",
+                        )}
+                      />
+                    ) : (
+                      <TasksPage
+                        key={screenOrg?.id ?? ""}
+                        core={core}
+                        org={screenOrg?.id ?? ""}
+                        name={screenOrg?.name ?? ""}
+                        openPage={openCowork}
+                        opened={openedTask}
+                        seen={() => setOpenedTask(undefined)}
+                        leftOut={state.read?.bots.some(
+                          (bot) =>
+                            !!bot.harness &&
+                            bot.harness !== "claude-code" &&
+                            bot.harness !== "codex",
+                        )}
+                      />
+                    )
                   ) : shown === "teams" && screenOrg ? (
-                    <Teams
-                      key={screenOrg.id}
-                      core={core}
-                      account={person?.id}
-                      orgName={screenOrg.name}
-                      openSkill={(page) => openCowork(screenOrg.id, page)}
-                      org={screenOrg.id}
-                      part={teamsPart}
-                      show={chooseTeamsPart}
-                      showMember={(id, bot) => {
-                        setTeamsPart(bot ? "bots" : "people");
-                        setMember({ id });
-                      }}
-                    >
-                      {teamsPart === "bots" ? (
-                        <OrgBots
-                          key={screenOrg.id}
-                          core={core}
-                          org={screenOrg}
-                          offering={offering}
-                          setOffering={setOffering}
-                          bots={state.read?.bots}
-                          botsChanged={retry}
-                          paused={paused}
-                          chat={chatWith}
-                          opened={member}
-                          onOpened={forgetMember}
-                        />
-                      ) : (
-                        <OrgPeople
-                          key={screenOrg.id}
-                          core={core}
-                          org={screenOrg}
-                          role={role?.org === screenOrg.id ? role.role : ""}
-                          admin={!!admin}
-                          manage={() => openInConsole(screenOrg.id, "members")}
-                          changed={readOrganizations}
-                          opened={member}
-                          onOpened={forgetMember}
-                          chat={chatWith}
-                        />
-                      )}
-                    </Teams>
+                    withHome((home) => (
+                      <Teams
+                        home={home}
+                        key={screenOrg.id}
+                        core={core}
+                        account={person?.id}
+                        orgName={screenOrg.name}
+                        openSkill={(page) => openCowork(screenOrg.id, page)}
+                        org={screenOrg.id}
+                        part={teamsPart}
+                        show={chooseTeamsPart}
+                        showMember={(id, bot) => {
+                          setTeamsPart(bot ? "bots" : "people");
+                          setMember({ id });
+                        }}
+                      >
+                        {teamsPart === "bots" ? (
+                          <OrgBots
+                            key={screenOrg.id}
+                            core={core}
+                            org={screenOrg}
+                            offering={offering}
+                            setOffering={setOffering}
+                            bots={state.read?.bots}
+                            botsChanged={retry}
+                            paused={paused}
+                            chat={chatWith}
+                            opened={member}
+                            onOpened={forgetMember}
+                          />
+                        ) : (
+                          <OrgPeople
+                            key={screenOrg.id}
+                            core={core}
+                            org={screenOrg}
+                            role={role?.org === screenOrg.id ? role.role : ""}
+                            admin={!!admin}
+                            manage={() =>
+                              openInConsole(screenOrg.id, "members")
+                            }
+                            changed={readOrganizations}
+                            opened={member}
+                            onOpened={forgetMember}
+                            chat={chatWith}
+                          />
+                        )}
+                      </Teams>
+                    ))
                   ) : shown === "store" ? (
                     <Store core={core} />
                   ) : shown === "settings" ? (
@@ -1366,6 +1518,7 @@ function Screens({ core }: { core: Core }) {
                       org={org}
                       console={managed}
                       openConsole={(to) => org && openInConsole(org.id, to)}
+                      openConsoleHome={NEW_FRAME ? openOwnConsole : undefined}
                       finding={settingsFinding}
                       setFinding={setSettingsFinding}
                       sought={sought}
@@ -1391,22 +1544,47 @@ function Screens({ core }: { core: Core }) {
                   ) : shown === undefined && state.read ? (
                     <Loading />
                   ) : (
-                    <BotsContent
-                      newBot={newBot}
-                      state={state}
-                      retry={retry}
-                      core={core}
-                      open={open}
-                      setOpen={setOpen}
-                      paused={paused}
-                      admitAsked={admitAsked}
-                      chat={chatWith}
-                      skills={skillsFrom}
-                      org={org}
-                      showConnectors={
-                        connectorsOf === open ? connectorsShown : undefined
-                      }
-                    />
+                    underOwn(
+                      <BotsContent
+                        newBot={newBot}
+                        state={state}
+                        retry={retry}
+                        core={core}
+                        open={open}
+                        setOpen={setOpen}
+                        paused={paused}
+                        admitAsked={admitAsked}
+                        chat={chatWith}
+                        skills={skillsFrom}
+                        org={org}
+                        teams={
+                          NEW_FRAME ? () => enter(rowOpens("teams")) : undefined
+                        }
+                        tasks={
+                          NEW_FRAME
+                            ? (bot) => (
+                                <BotTasksHere
+                                  key={`${screenOrg?.id ?? ""}/${bot.name}`}
+                                  core={core}
+                                  org={screenOrg?.id ?? ""}
+                                  orgName={screenOrg?.name ?? ""}
+                                  bot={bot}
+                                  openTask={(task) =>
+                                    enter(screenOf("tasks"), {
+                                      drill: true,
+                                      task,
+                                    })
+                                  }
+                                  openPage={openCowork}
+                                />
+                              )
+                            : undefined
+                        }
+                        showConnectors={
+                          connectorsOf === open ? connectorsShown : undefined
+                        }
+                      />,
+                    )
                   )}
                   <Commands
                     commands={

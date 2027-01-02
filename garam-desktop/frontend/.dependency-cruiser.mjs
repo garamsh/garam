@@ -23,6 +23,7 @@ const ORDER = [
   "inbox",
   "store",
   "settings",
+  "frame",
   "testing",
 ];
 // Everything in these is there for the others to import.
@@ -34,7 +35,7 @@ const DOORS = {
   cowork:
     "Cowork|CoworkItem|CoworkPageScreen|PagePicker|canvasImages|coworkDrafts|coworkFiles|liveEditor|messages.canvas.en|messages.canvas.ko|messages.comments.en|messages.comments.ko|messages.cowork.en|messages.cowork.ko|messages.coworkUi.en|messages.coworkUi.ko|messages.tasks.en|messages.tasks.ko|coworkKept|coworkRefusal|taskFrame|useOwnLock|useTaskScreenEnv",
   tasks:
-    "NewTaskHere|PageTasksFrame|TasksPage|messages.tasks.en|messages.tasks.ko|taskPort",
+    "BotTasksHere|NewTaskHere|PageTasksFrame|TasksPage|messages.tasks.en|messages.tasks.ko|taskPort",
   linux:
     "Bar|LinuxRows|SetupBots|Wipe|useLinux|messages.linux.en|messages.linux.ko|words",
   engines:
@@ -53,6 +54,8 @@ const DOORS = {
   store: "OProducts|Store|messages.store.en|messages.store.ko",
   settings:
     "InSettings|Settings|consoleScreens|messages.settings.en|messages.settings.ko|theme",
+  frame:
+    "CoworkTasks|Head|TeamFirst|TeamPeople|TeamSkills|flag|messages.frame.en|messages.frame.ko",
   testing: "",
 };
 // What opens the app, and the words every folder draws from.

@@ -419,6 +419,22 @@ func TestPick_KeepsTheNameAndNumberGitHubAnswers(t *testing.T) {
 	assert.Empty(t, picks)
 }
 
+func TestPick_TurnsNoSwitchOnThatTheOwnerDidNot(t *testing.T) {
+	_, s := open(t)
+	picks, err := s.Picks(t.Context())
+	require.NoError(t, err)
+	require.Len(t, picks, 1)
+	assert.Equal(t, githubread.Switches{}, picks[0].Switches)
+
+	for _, on := range []githubread.Switches{{Merge: true}, {Workflows: true}, {Releases: true}, {}} {
+		require.NoError(t, pick(s, t.Context(), githubread.Pick{Repository: "o/r", Switches: on}))
+
+		picks, err = s.Picks(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, on, picks[0].Switches)
+	}
+}
+
 func TestPullRequest_ReadsALongDiffInPieces(t *testing.T) {
 	g, s := open(t)
 	g.pull = pull("alice", "a title", home)

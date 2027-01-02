@@ -34,6 +34,8 @@ func TestTaskRehelp_IsWhoeverMayGiveTheTaskOn(t *testing.T) {
 		_, err := helped(task.StatusDoing, "").Rehelp(who, []string{rey, ian})
 		assert.ErrorIs(t, err, task.ErrParty, "%q adds", who)
 	}
+	_, err := helped(task.StatusDoing, "").Rehelp(mina, []string{rey})
+	assert.ErrorIs(t, err, task.ErrParty, "a stranger sends the list as it is")
 }
 
 func TestTaskRehelp_LetsAHelperTakeThemselvesOffAndNothingElse(t *testing.T) {
@@ -159,4 +161,9 @@ func TestTaskEndsRun_StopsWhoIsNoLongerOnIt(t *testing.T) {
 		assert.True(t, held.EndsRun(passed, who), "passed on: %s", who)
 		assert.False(t, held.EndsRun(held, who), "unchanged: %s", who)
 	}
+}
+
+func TestTaskRehelp_NeedsAnAssignee(t *testing.T) {
+	_, err := task.Task{RequestedBy: hana}.Rehelp(hana, []string{rey})
+	assert.ErrorIs(t, err, task.ErrNoAssignee)
 }

@@ -3,10 +3,13 @@ package hostworkspace_test
 import (
 	"bufio"
 	"context"
+	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -125,7 +128,35 @@ func taken(address string) bool {
 	return errors.Is(err, syscall.EADDRINUSE)
 }
 
-// back is the person's browser coming back from the provider.
+// listensHere answers whether this process listens at address. Another that took the port since this one
+// left it, as a test of another package may, is not it.
+func listensHere(t *testing.T, address string) bool {
+	t.Helper()
+	at, err := netip.ParseAddrPort(address)
+	require.NoError(t, err)
+	// The kernel writes an IPv4 address as the number that its bytes are in memory.
+	ip := at.Addr().As4()
+	local := fmt.Sprintf("%08X:%04X", binary.NativeEndian.Uint32(ip[:]), at.Port())
+	sockets, err := os.ReadFile("/proc/self/net/tcp")
+	require.NoError(t, err)
+	const listening = "0A"
+	held := map[string]bool{}
+	for line := range strings.Lines(string(sockets)) {
+		if f := strings.Fields(line); len(f) > 9 && f[1] == local && f[3] == listening {
+			held["socket:["+f[9]+"]"] = true
+		}
+	}
+	descriptors, err := os.ReadDir("/proc/self/fd")
+	require.NoError(t, err)
+	for _, d := range descriptors {
+		// One that was closed since it was listed is no listener.
+		if open, err := os.Readlink(filepath.Join("/proc/self/fd", d.Name())); err == nil && held[open] {
+			return true
+		}
+	}
+	return false
+}
+
 // asTheUser is the context of a request the person who runs the test made over the daemon's socket.
 func asTheUser(t *testing.T) context.Context {
 	t.Helper()
@@ -141,6 +172,7 @@ func asTheUser(t *testing.T) context.Context {
 	return v1alpha1.ConnContext(t.Context(), conn)
 }
 
+// back is the person's browser coming back from the provider.
 func back(t *testing.T, address, state string) (int, string) {
 	t.Helper()
 	r, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+address+"/auth/callback?code=c&state="+state, nil)
@@ -177,18 +209,14 @@ func TestEngines_CodexIsSignedInByTheBrowserComingBackToThisPC(t *testing.T) {
 	assert.Equal(t, "signed in"+strings.Repeat(".", 200000), body, "the page arrives whole though the engine ends with it")
 	require.NoError(t, device.Wait(func() {}))
 	assert.Equal(t, []bool{true}, *ended)
-	_, err := net.Dial("tcp", address)
-	assert.Error(t, err, "nothing listens once the sign-in ended")
+	assert.False(t, listensHere(t, address), "nothing listens once the sign-in ended")
 }
 
 func TestEngines_CodexsBrowserSignInListensOnlyWhileItRuns(t *testing.T) {
 	run, address, ended := browserRun(t)
-	conn, err := net.Dial("tcp", address)
-	require.NoError(t, err)
-	require.NoError(t, conn.Close())
+	require.True(t, listensHere(t, address))
 	run.End()
-	_, err = net.Dial("tcp", address)
-	assert.Error(t, err)
+	assert.False(t, listensHere(t, address))
 	assert.Equal(t, []bool{false}, *ended)
 }
 
@@ -225,10 +253,7 @@ func TestEngines_CodexShowsACodeWhereTheBrowserCannotComeBack(t *testing.T) {
 			require.Equal(t, "ABCD-1234", device.UserCode())
 			require.NoError(t, device.Wait(func() {}))
 			assert.Equal(t, []bool{true}, *ended, "the sign-in ends once, however it was made")
-			if !tt.taken {
-				_, err = net.Dial("tcp", address)
-				assert.Error(t, err)
-			}
+			assert.Equal(t, tt.taken, listensHere(t, address), "the other program is this test, and the sign-in leaves the port")
 		})
 	}
 }

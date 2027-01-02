@@ -1,0 +1,261 @@
+package worker
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"slices"
+	"time"
+
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// checkFor is the most one call about a worker's folder takes.
+const checkFor = 10 * time.Minute
+
+// ErrNoFolder is a check that found no folder. Unlike ErrGone it leaves
+// no leave to delete, save where a removal was asked for already.
+var ErrNoFolder = errorx.New(errorx.KindNotFound, "no folder of the worker was found")
+
+// Unsaved is what of a worker's folder is nowhere else (ADR-0505
+// decision 14). Its zero value proves nothing.
+type Unsaved struct {
+	// Proved says that every repository of the folder was checked and
+	// holds nothing that is nowhere else.
+	Proved bool
+	Clones []UnsavedClone
+	// Files are those outside every repository, and More says that
+	// there are more than are named.
+	Files []string
+	More  bool
+	// Unreadable says that some of the folder was not looked at.
+	Unreadable bool
+	Bytes      int64
+	// Checked names this answer to RemoveChecked.
+	Checked string
+}
+
+// UnsavedClone is one repository of the folder, and why it is not
+// proved: no reason where it is.
+type UnsavedClone struct {
+	Path       string
+	Reasons    []string
+	Unreadable bool
+}
+
+// saved says whether u proves that no repository holds work that is
+// nowhere else. Anything u says against it counts, and an answer with no
+// name for RemoveChecked proves nothing.
+func (u Unsaved) saved() bool {
+	return u.Proved && u.Checked != "" && !u.Unreadable && !slices.ContainsFunc(u.Clones, UnsavedClone.unsaved)
+}
+
+// Unproved is how many repositories of u are not proved to lose nothing.
+func (u Unsaved) Unproved() int {
+	n := 0
+	for _, c := range u.Clones {
+		if c.unsaved() {
+			n++
+		}
+	}
+	return n
+}
+
+func (c UnsavedClone) unsaved() bool { return c.Unreadable || len(c.Reasons) > 0 }
+
+// loose says whether the folder holds files outside its repositories.
+func (u Unsaved) loose() bool { return u.More || len(u.Files) > 0 }
+
+// Pick is what a lead takes of a worker's: the branch of a clone, or
+// files, brought as As.
+type Pick struct {
+	Clone string
+	Files []string
+	As    string
+}
+
+// Taking is what was brought: the commit the clone came with and the one
+// taken, both empty for files.
+type Taking struct {
+	Base   string
+	Commit string
+}
+
+// Folders is the workers' folders at the PC's daemon.
+type Folders interface {
+	// Clone makes c of the lead's repository in the folder of w's side
+	// Bot and answers the commit it begins at.
+	Clone(ctx context.Context, w Worker, c Clone) (string, error)
+	// Take brings p from w's folder into the lead's.
+	Take(ctx context.Context, w Worker, p Pick) (Taking, error)
+	// Unsaved answers what of w's folder is nowhere else, ErrGone where
+	// the side Bot is gone. A daemon that only finds no folder is not
+	// that: ErrGone leaves nothing to keep. It is asked only once
+	// nothing of w runs.
+	Unsaved(ctx context.Context, w Worker) (Unsaved, error)
+	// Remove deletes the side Bot with its folder, whatever is in it. One
+	// that is gone is no error.
+	Remove(ctx context.Context, sideBot string) error
+	// RemoveChecked deletes them only where nothing ran in the folder
+	// since the answer of Unsaved that checked names.
+	RemoveChecked(ctx context.Context, sideBot, checked string) error
+}
+
+// furnish declares w's side Bot and makes its clones, answering them
+// with where each begins. Where one cannot be made, nothing stays.
+func (s *Service) furnish(ctx context.Context, w Worker) ([]Clone, error) {
+	if len(w.Clones) == 0 {
+		return nil, nil
+	}
+	// Kept before the daemon is asked, so that what an app that ends here
+	// leaves is removed by the next.
+	if err := s.repository.Making(ctx, w.SideBot); err != nil {
+		return nil, err
+	}
+	if err := s.daemon.Declare(ctx, w); err != nil {
+		return nil, errors.Join(errorx.Wrap(err, "make a worker's bot"), s.discard(ctx, w.SideBot))
+	}
+	made := slices.Clone(w.Clones)
+	for i, c := range made {
+		base, err := s.folders.Clone(ctx, w, c)
+		if err != nil {
+			return nil, errors.Join(errorx.Wrap(err, "make a worker's clone"), s.discard(ctx, w.SideBot))
+		}
+		made[i].Base = base
+	}
+	return made, nil
+}
+
+// discard removes the folder of a worker that never started, in which
+// nothing has run.
+func (s *Service) discard(ctx context.Context, sideBot string) error {
+	ctx, cancel := detached(ctx)
+	defer cancel()
+	if err := s.folders.Remove(ctx, sideBot); err != nil {
+		return errorx.Wrap(err, "remove what was made for a worker")
+	}
+	return s.repository.Made(ctx, sideBot)
+}
+
+// standing answers the worker id where its folder may still be there.
+func (s *Service) standing(ctx context.Context, id string) (Worker, error) {
+	w, err := s.repository.Worker(ctx, id)
+	if err == nil && w.State == StateDismissed && w.Kept == nil {
+		err = errorx.Wrap(ErrState, "the worker's files are gone")
+	}
+	return w, err
+}
+
+// left answers the dismissed worker id whose folder may still be there,
+// with its folder held until unlock.
+func (s *Service) left(ctx context.Context, id string) (w Worker, unlock func(), err error) {
+	if unlock, err = s.lock(ctx, id); err != nil {
+		return Worker{}, nil, err
+	}
+	w, err = s.standing(ctx, id)
+	if err == nil && w.State != StateDismissed {
+		err = errorx.Wrap(ErrState, "dismiss the worker first")
+	}
+	if err != nil {
+		unlock()
+		return Worker{}, nil, err
+	}
+	return w, unlock, nil
+}
+
+// Take brings p from the worker's folder to its lead's.
+func (s *Service) Take(ctx context.Context, id string, p Pick) (Taking, error) {
+	unlock, err := s.lock(ctx, id)
+	if err != nil {
+		return Taking{}, err
+	}
+	defer unlock()
+	w, err := s.standing(ctx, id)
+	if err != nil {
+		return Taking{}, err
+	}
+	call, cancel := context.WithTimeout(ctx, checkFor)
+	defer cancel()
+	t, err := s.folders.Take(call, w, p)
+	if err != nil {
+		return Taking{}, errorx.Wrap(err, "take from a worker")
+	}
+	for _, c := range w.Clones {
+		if c.Name == p.Clone && t.Commit != "" {
+			ctx, cancel := detached(ctx)
+			defer cancel()
+			c.Taken = t.Commit
+			// What was taken is taken: a record that fails is no
+			// failure of it.
+			if err := s.repository.KeepClone(ctx, id, c); err != nil {
+				slog.WarnContext(ctx, "the commit taken from a worker was not kept", "worker", id, "error", err)
+			}
+		}
+	}
+	return t, nil
+}
+
+// Left answers what a dismissed worker's folder still holds.
+func (s *Service) Left(ctx context.Context, id string) (Unsaved, error) {
+	w, unlock, err := s.left(ctx, id)
+	if err != nil {
+		return Unsaved{}, err
+	}
+	defer unlock()
+	call, cancel := context.WithTimeout(ctx, checkFor)
+	defer cancel()
+	u, err := s.folders.Unsaved(call, w)
+	if err != nil {
+		return Unsaved{}, errorx.Wrap(err, "read what a worker left")
+	}
+	keep, cancel := detached(ctx)
+	defer cancel()
+	return u, s.found(keep, w, u)
+}
+
+// DeleteFiles deletes the folder of a dismissed worker with what is
+// nowhere else in it, as the check checked names saw it. It is the
+// owner's alone: no bot's tool comes here.
+func (s *Service) DeleteFiles(ctx context.Context, id, checked string) error {
+	if checked == "" {
+		return errorx.Wrap(ErrState, "look at what is left before deleting it")
+	}
+	w, unlock, err := s.left(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if err := s.stopForOwner(ctx, w); err != nil {
+		return err
+	}
+	if err := s.removeChecked(ctx, w, checked); err != nil {
+		return errorx.Wrap(err, "delete a worker's folder")
+	}
+	return s.gone(ctx, w.ID)
+}
+
+// DeleteUnread deletes the folder of a dismissed worker whose contents
+// cannot be read, whatever is in it. It is the owner's alone, who is to
+// be told that the contents are unknown. One that can be read is deleted
+// by DeleteFiles.
+func (s *Service) DeleteUnread(ctx context.Context, id string) error {
+	w, unlock, err := s.left(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if err := s.stopForOwner(ctx, w); err != nil {
+		return err
+	}
+	call, cancel := context.WithTimeout(ctx, checkFor)
+	defer cancel()
+	_, err = s.folders.Unsaved(call, w)
+	if err == nil {
+		return errorx.Wrap(ErrState, "what is left can be read: look at it, then delete what you saw")
+	}
+	// A caller that stopped waiting says nothing of the folder.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return errorx.Wrap(s.remove(ctx, w), "delete a worker's folder")
+}

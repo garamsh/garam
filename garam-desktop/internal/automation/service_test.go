@@ -562,7 +562,7 @@ func TestNextFiringMovesWithFiringsAndOff(t *testing.T) {
 
 // The task a firing gives may call what the automation allows, and
 // nothing once it is gone.
-func TestPermits(t *testing.T) {
+func TestAllowsTool(t *testing.T) {
 	h := newHub(t)
 	ctx := context.Background()
 	d := draft(automation.Schedule{Every: automation.EveryDay, At: "09:00"}, "report", true)
@@ -572,14 +572,14 @@ func TestPermits(t *testing.T) {
 		t.Fatal(err)
 	}
 	for tool, want := range map[string]bool{"list_inbox": true, "send_mail": true, "send_chat": false} {
-		if got, err := h.Permits(ctx, a.ID, tool); err != nil || got != want {
+		if got, err := h.AllowsTool(ctx, a.ID, tool); err != nil || got != want {
 			t.Errorf("Permits(%s) answered %v %v, want %v", tool, got, err, want)
 		}
 	}
 	if err := h.Remove(ctx, a.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := h.Permits(ctx, a.ID, "list_inbox"); err != nil || got {
+	if got, err := h.AllowsTool(ctx, a.ID, "list_inbox"); err != nil || got {
 		t.Fatalf("a removed automation permits: %v %v", got, err)
 	}
 }

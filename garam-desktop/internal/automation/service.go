@@ -77,13 +77,13 @@ type Service interface {
 	// stop switch is on. One that stays due is sent once for all the
 	// times it missed.
 	Fire(ctx context.Context) error
-	// Permits says whether the task a firing of the automation id gave
+	// AllowsTool says whether the task a firing of the automation id gave
 	// may call the tool named tool: what its allow list says, and
 	// nothing for one that is gone.
-	Permits(ctx context.Context, id, tool string) (bool, error)
-	// PermitsConnector says whether the automation id allows a tool of
+	AllowsTool(ctx context.Context, id, tool string) (bool, error)
+	// AllowsConnector says whether the automation id allows a tool of
 	// the connector.
-	PermitsConnector(ctx context.Context, id, connector string) (bool, error)
+	AllowsConnector(ctx context.Context, id, connector string) (bool, error)
 	// Connect gives the Service what requests from outside need. Until
 	// then no webhook is made and no request is taken.
 	Connect(o Outside)
@@ -359,13 +359,13 @@ func (s *service) Remove(ctx context.Context, id string) error {
 	return s.repository.Remove(ctx, id)
 }
 
-func (s *service) Permits(ctx context.Context, id, tool string) (bool, error) {
+func (s *service) AllowsTool(ctx context.Context, id, tool string) (bool, error) {
 	allow, err := s.allowOf(ctx, id)
 	return allow.Permits(tool), err
 }
 
-// PermitsConnector implements Service.
-func (s *service) PermitsConnector(ctx context.Context, id, connector string) (bool, error) {
+// AllowsConnector implements Service.
+func (s *service) AllowsConnector(ctx context.Context, id, connector string) (bool, error) {
 	allow, err := s.allowOf(ctx, id)
 	return allow.PermitsConnector(connector), err
 }

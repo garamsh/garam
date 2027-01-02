@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { Core } from "../core/place";
 import { useT } from "../i18n";
 import { useRead } from "../lib/useRead";
+import { useNames } from "../lib/names";
 import { seatsPort, useSeatsEnv } from "../teams/seatsPort";
 
 // The application for a new seat written from one of the owner's bots
@@ -30,6 +31,7 @@ export function SeatApply({
   const env = useSeatsEnv();
   const port = useMemo(() => seatsPort(core), [core]);
   const listing = useRead(core.listBots);
+  const names = useNames(core);
   const mine = bot
     ? [bot]
     : (listing.data?.bots ?? [])
@@ -70,7 +72,7 @@ export function SeatApply({
                 >
                   {mine.map((name) => (
                     <option key={name} value={name}>
-                      {name}
+                      {names(name)}
                     </option>
                   ))}
                 </select>

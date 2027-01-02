@@ -120,6 +120,13 @@ final class LatestMessage extends Latest {
   const LatestMessage(super.text);
 }
 
+/// An answer that is nothing but why the bot's task failed (ADR-0491).
+final class LatestFailure extends Latest {
+  const LatestFailure(super.text, this.reason);
+
+  final String reason;
+}
+
 /// A question of the bot that waits for the owner.
 final class OpenQuestion extends Latest {
   const OpenQuestion(super.text);

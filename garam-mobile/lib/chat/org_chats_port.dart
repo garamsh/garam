@@ -6,15 +6,22 @@ library;
 
 import '../host/host_port.dart';
 
-/// One row of an organization's bot in the chat list.
+/// The rows of organizations' bots in the chat list.
 final class OrgChatList {
-  const OrgChatList(this.chats, {this.unread = const []});
+  const OrgChatList(
+    this.chats, {
+    this.unread = const [],
+    this.unreached = false,
+  });
 
   /// The latest first, those never written to last.
   final List<ChatSummary> chats;
 
   /// The names of the organizations whose bots could not be read.
   final List<String> unread;
+
+  /// Whether the person's organizations themselves could not be read.
+  final bool unreached;
 }
 
 abstract interface class OrgChatsPort implements ChatPort {

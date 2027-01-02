@@ -86,6 +86,11 @@ final class StaysOnHost extends ChatEntry {
   const StaysOnHost(super.id);
 }
 
+/// An automation came due here and began the turn below it.
+final class AutomationBegan extends ChatEntry {
+  const AutomationBegan(super.id);
+}
+
 /// What the owner wrote.
 final class OwnerWords extends ChatEntry {
   const OwnerWords(
@@ -132,6 +137,7 @@ final class BotReply extends ChatEntry {
     this.writing = false,
     this.rest = More.none,
     this.from = const [],
+    this.failure,
   });
 
   final String text;
@@ -146,6 +152,9 @@ final class BotReply extends ChatEntry {
   /// The names of the services whose content the bot read, which their
   /// providers ask to have named wherever it is shown.
   final List<String> from;
+
+  /// Why the bot's task failed, where [text] says nothing but that.
+  final String? failure;
 }
 
 /// What the bot did for the words above it.

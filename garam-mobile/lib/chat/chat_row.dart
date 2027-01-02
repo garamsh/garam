@@ -9,6 +9,7 @@ import '../host/bot_chat.dart';
 import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
 import 'chat_mark_view.dart';
+import 'reply.dart';
 import 'space_mark.dart';
 
 /// When a chat last changed: the time today, "Yesterday", else the date.
@@ -45,7 +46,13 @@ class ChatRow extends StatelessWidget {
     final several = chat.several;
     final question = several == null && chat.latest is OpenQuestion;
     final yours = question || several?.mark == ChatMark.yours;
-    final line = several?.name ?? chat.latest.text;
+    final line =
+        several?.name ??
+        switch (chat.latest) {
+          LatestFailure(:final reason, :final text) =>
+            botFailure(reason, words) ?? text,
+          final latest => latest.text,
+        };
     final count = several == null ? null : words.chatsCount(several.count);
     final space = switch (chat.space) {
       Personal() => words.personalSpace,

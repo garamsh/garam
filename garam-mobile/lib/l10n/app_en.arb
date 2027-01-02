@@ -1148,5 +1148,7 @@
   "@orgChatsUnread": {"placeholders": {"names": {"type": "String"}}},
   "botBalanceEmpty": "The credit this bot's model is paid from is spent, so it couldn't answer.",
   "botCredentialRefused": "The model's provider refused the key, so the bot couldn't answer.",
-  "botUsageLimit": "The model takes no more requests for now."
+  "botUsageLimit": "The model takes no more requests for now.",
+  "orgChatsUnreadAll": "Couldn't read your organizations' bots.",
+  "automationBegan": "An automation began this."
 }

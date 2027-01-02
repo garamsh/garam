@@ -783,5 +783,7 @@
   "orgChatsUnread": "{names}의 봇을 읽지 못했습니다.",
   "botBalanceEmpty": "이 봇이 쓰는 API 크레딧이 부족해 답하지 못했습니다.",
   "botCredentialRefused": "모델 제공사가 키를 거절해 답하지 못했습니다.",
-  "botUsageLimit": "모델이 지금은 요청을 더 받지 않습니다."
+  "botUsageLimit": "모델이 지금은 요청을 더 받지 않습니다.",
+  "orgChatsUnreadAll": "조직의 봇을 읽지 못했습니다.",
+  "automationBegan": "자동 실행이 시작했습니다."
 }

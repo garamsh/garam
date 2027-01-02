@@ -22,6 +22,8 @@ type slow struct {
 
 func (s *slow) Holds(context.Context, string) (bool, error) { return true, nil }
 
+func (s *slow) Guide(context.Context, string, string) (string, error) { return "", nil }
+
 func (s *slow) Call(ctx context.Context, _, _, name string, _ json.RawMessage) (hubtool.Answer, error) {
 	s.came <- name
 	select {

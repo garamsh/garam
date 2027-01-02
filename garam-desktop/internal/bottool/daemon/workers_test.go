@@ -31,6 +31,10 @@ func (w *workers) Tools(context.Context, string, string) ([]bottool.Tool, error)
 	return []bottool.Tool{{Name: bottool.AskLead, Description: "Ask.", Schema: json.RawMessage(`{"type":"object"}`)}}, nil
 }
 
+func (w *workers) Guide(_ context.Context, bot, turn string) (string, error) {
+	return "guide of " + bot + " in " + turn, nil
+}
+
 func (w *workers) Call(_ context.Context, bot, task, name string, _ json.RawMessage) bottool.Answer {
 	w.calls = append(w.calls, bot+" "+task+" "+name)
 	return bottool.Answer{Text: "answered as a worker"}
@@ -88,4 +92,6 @@ func TestServer_PutsAWorkersOwnListOnItsBot(t *testing.T) {
 	require.NoError(t, h.tools.ReadyWorker(t.Context(), "ada", "turn-1"))
 
 	assert.Equal(t, []string{"ask_lead"}, h.listed(t, "ada"))
+	list, _ := h.list(t, "ada")
+	assert.Equal(t, "guide of ada in turn-1", list.Instructions)
 }

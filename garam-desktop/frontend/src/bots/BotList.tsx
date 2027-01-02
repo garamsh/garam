@@ -22,7 +22,7 @@ import { RegistrationState } from "../core/registeredBots";
 import { atWorkInChats, clock, stateOf, botStateWord } from "./state";
 import type { Undoable } from "../components/Toast";
 import { usePolled } from "../lib/usePolled";
-import { drawnWork, useSay, useWorks, listable } from "../chat/works";
+import { useDrawWork, useSay, useWorks, listable } from "../chat/works";
 
 const nobody = async () => [];
 
@@ -81,6 +81,7 @@ export function BotList({
   const words = useAIWords(core);
   const names = useNames(core);
   const say = useSay();
+  const draw = useDrawWork();
   const far = useContext(FarsContext);
   const noBots = useNoBotsLine();
   const { noBots: whyNone, botsApart } = usePlatform();
@@ -130,7 +131,7 @@ export function BotList({
     const kind = said === "ready" && inChats.has(bot.name) ? "working" : said;
     const all = (works.data ?? [])
       .filter((work) => work.bot === bot.name && listable(work))
-      .map((work) => drawnWork(work));
+      .map((work) => draw(work));
     // A bot that pauses after its task still works on it.
     const inHand =
       (kind === "working" || kind === "pausing") &&

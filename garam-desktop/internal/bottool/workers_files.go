@@ -152,7 +152,8 @@ func (s *service) takeFromWorker(
 			"asked for may have arrived, %s: look there before you take it again.", where))
 	}
 	if len(files) == 0 && got.Commit == got.Base {
-		arrived.Note = "The worker committed nothing new on that branch."
+		arrived.Note = fmt.Sprintf("The worker committed nothing new on that branch. It may have committed "+
+			"elsewhere: with tell_worker, have it move the work into %s%s and commit it there.", workspace, copied)
 	}
 	return arrived, nil
 }

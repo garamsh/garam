@@ -35,6 +35,8 @@ func TestWorkers_StartWithACopyNamedAfterEachRepository(t *testing.T) {
 		`{"folder":"/workspace/repo","branch":"main"}]}`)
 
 	require.False(t, answer.Failed, answer.Text)
+	assert.Contains(t, answer.Text, `{"name":"app","folder":"src/app","at":"/workspace/app"}`)
+	assert.Contains(t, answer.Text, `{"name":"app-2","folder":"lib/app","at":"/workspace/app-2"}`)
 	all, err := l.workers.List(t.Context(), "mira", "mira")
 	require.NoError(t, err)
 	require.Len(t, all, 1)
@@ -193,6 +195,7 @@ func TestWorkers_SayThatTheWorkerCommittedNothingNew(t *testing.T) {
 
 	require.False(t, answer.Failed, answer.Text)
 	assert.Contains(t, answer.Text, "committed nothing new")
+	assert.Contains(t, answer.Text, "with tell_worker, have it move the work into /workspace/app and commit it there")
 }
 
 func TestWorkers_TakeNothingFromAWorkerOfAnotherChat(t *testing.T) {

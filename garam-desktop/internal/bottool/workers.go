@@ -236,8 +236,9 @@ var workerTools = []Tool{
 			`"model":{"type":"string","description":"A model of your engine, if not the usual one"},` +
 			`"secrets":{"type":"array","items":{"type":"string"},"description":"Names of your secrets it needs"},` +
 			`"connectors":{"type":"array","items":{"type":"string"},"description":"Names of your connectors it needs"},` +
-			`"copies":{"type":"array","maxItems":8,"description":"Repositories it gets a copy of, each under the ` +
-			`repository's name. What you have not committed is not in it","items":{"type":"object","properties":{` +
+			`"copies":{"type":"array","maxItems":8,"description":"Repositories it gets a copy of, each at ` +
+			`/workspace/<the repository's name> in its own home (the answer names the path): write that path in ` +
+			`work. What you have not committed is not in it","items":{"type":"object","properties":{` +
 			`"folder":{"type":"string","description":"The repository, below /workspace, such as repo"},` +
 			`"branch":{"type":"string"}},"required":["folder","branch"],"additionalProperties":false}}},` +
 			`"required":["name","work"],"additionalProperties":false}`),
@@ -596,7 +597,29 @@ func (s *service) startWorker(ctx context.Context, c Call, t markedTurn) (any, e
 	if err != nil {
 		return nil, err
 	}
-	return summary(w), nil
+	return started(w), nil
+}
+
+// workerStarted is a worker as its start answers it: with where each of
+// its copies will be, for the lead to write in what it says to it.
+type workerStarted struct {
+	workerSummary
+	Copies []startedCopy `json:"copies,omitempty"`
+}
+
+type startedCopy struct {
+	Name   string `json:"name"`
+	Folder string `json:"folder"`
+	// At is the copy in the worker's home.
+	At string `json:"at"`
+}
+
+func started(w worker.Worker) workerStarted {
+	out := workerStarted{workerSummary: summary(w)}
+	for _, c := range w.Clones {
+		out.Copies = append(out.Copies, startedCopy{Name: c.Name, Folder: c.Folder, At: workspace + c.Name})
+	}
+	return out
 }
 
 // pickFor picks what bot names for a worker: connectors of this PC's, or

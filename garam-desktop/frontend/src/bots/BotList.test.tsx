@@ -1,9 +1,10 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import { BotList } from "./BotList";
 import { giveParts } from "./madeParts";
 import { LanguageProvider } from "../i18n";
+import type { HubWork } from "../core/hub";
 import type { Bot } from "../core/place";
 import { RegistrationState } from "../core/registeredBots";
 import { stubCore } from "../testing/stubCore";
@@ -128,6 +129,49 @@ test("offers a seat of the chosen organization on the opened bot's own page, and
 
   rerender(drawn());
   expect(screen.queryByRole("button", { name: /Acme/ })).toBeNull();
+});
+
+// The table calls a work its bot did not name as the chat does (ADR-0513).
+test("calls the work in hand by what was asked where its bot gave no name", async () => {
+  const at = new Date().toISOString();
+  render(
+    <BotList
+      core={{
+        ...stubCore(),
+        works: async () => [
+          {
+            message: "1",
+            bot: "mira",
+            name: "",
+            asked: "Run the **payment** tests\nand tell me",
+            state: "running" as HubWork["state"],
+            startedAt: at,
+            steps: 1,
+          },
+        ],
+      }}
+      bots={[
+        bot("mira", {
+          activity: {
+            current: { summary: "Writing", startedAt: at },
+            finished: [],
+          },
+          available: { status: "True", reason: "Ready", since: at },
+        }),
+      ]}
+      open={() => {}}
+      newBot={() => {}}
+      changed={() => {}}
+      paused={() => {}}
+      chat={() => {}}
+    />,
+  );
+
+  const row = await screen.findByRole("row", { name: /mira/ });
+  await waitFor(() =>
+    expect(row.textContent).toContain("Run the payment tests"),
+  );
+  expect(row.textContent).not.toContain("and tell me");
 });
 
 test("a bot that works in a further chat of its stands as working", async () => {

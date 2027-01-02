@@ -25,7 +25,7 @@ import { useFormat, useT } from "../i18n";
 import { sentWhen } from "../lib/sentWhen";
 import { FarPlace, FarStatusFace } from "../far/FarFace";
 import { atDate, type FarBot, LOST } from "../far/useFars";
-import { drawnWork, useSay, listable } from "./works";
+import { useDrawWork, useSay, listable } from "./works";
 
 // What a row says of a chat besides its name: when it was last said,
 // how the bot stands, and whose it is, the person's own where no
@@ -119,6 +119,7 @@ export function ChatList({
   const t = useT();
   const format = useFormat();
   const say = useSay();
+  const draw = useDrawWork();
   const starring = useStars();
   const [stars] = useFavorites("chat", [
     ...everyone,
@@ -132,7 +133,7 @@ export function ChatList({
   const kept = useRef<Kept>({});
   const keptNote = useKeptNote();
   const drawn = works.filter(listable).map((work) => ({
-    ...drawnWork(work),
+    ...draw(work),
     bot: work.bot,
   }));
 

@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
@@ -404,6 +405,10 @@ func TestRemoteHub_TellsTheWorksOfAChat(t *testing.T) {
 	assert.Equal(t, "ASK", works[0].Message)
 	assert.Equal(t, remote.WorkWaiting, works[0].State)
 	assert.True(t, works[0].InHand())
+	// What the screens of this PC call the work by stays on it (ADR-0513).
+	sent, err := json.Marshal(works[0])
+	require.NoError(t, err)
+	assert.NotContains(t, string(sent), "build")
 	of, err := h.WorksOf(t.Context(), []string{"ASK", "none"})
 	require.NoError(t, err)
 	require.Len(t, of, 1)

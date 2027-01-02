@@ -2,8 +2,10 @@ import type { Work, WorkStep } from "@garam/design/chat/work";
 import type { Say } from "@garam/design/chat/words";
 import { useCallback, useState } from "react";
 
+import { plainText } from "../components/Markdown";
 import type { HubCore, HubStep, HubWork } from "../core/hub";
-import { useT } from "../i18n";
+import { wokeWords } from "../core/wokeWords";
+import { useFormat, useT } from "../i18n";
 import { codeOf } from "../lib/message";
 import { usePolled } from "../lib/usePolled";
 
@@ -40,12 +42,28 @@ export const ended = (work: HubWork) =>
 export const listable = (work: HubWork) =>
   !ended(work) || told(work) || work.state === "stopped";
 
-// A work as the screens draw it. since is when its message was sent,
+// What a screen calls a work: its bot's name for it, else what the app
+// says of the wake it is for, else the first line of the owner's message
+// (ADR-0513). None where none of those is known.
+function workName(
+  work: HubWork,
+  t: ReturnType<typeof useT>,
+  format: ReturnType<typeof useFormat>,
+) {
+  if (work.name) return work.name;
+  if (work.woke) return wokeWords(work.woke, t, format);
+  const line = work.asked?.split("\n").find((one) => one.trim());
+  return plainText(line ?? "") || undefined;
+}
+
+// Draws a work as the screens do. since is when its message was sent,
 // which is how long one that waits has waited.
-export function drawnWork(work: HubWork, since?: string): Work {
-  return {
+export function useDrawWork() {
+  const t = useT();
+  const format = useFormat();
+  return (work: HubWork, since?: string): Work => ({
     id: work.message,
-    name: work.name || undefined,
+    name: workName(work, t, format),
     // One being stopped stands as it did, and says that it is stopping.
     state:
       work.state === "stopping"
@@ -62,7 +80,7 @@ export function drawnWork(work: HubWork, since?: string): Work {
       work.done != null && work.total != null
         ? { done: work.done, count: work.total }
         : undefined,
-  };
+  });
 }
 
 const STEP_STATES = ["running", "done", "failed", "cancelled"] as const;

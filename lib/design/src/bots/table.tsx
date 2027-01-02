@@ -96,9 +96,9 @@ function Name({
   );
 }
 
-// Where the table is narrow, what a bot does takes what the other columns
-// leave and is cut to that, so a long name moves no column out of sight.
-const STATE_COLUMN = "md:max-xl:w-full md:max-xl:max-w-0";
+// What a bot does is cut to its column, which takes what the other columns
+// leave where the table is narrow, so a long name moves no column.
+const STATE_COLUMN = "md:max-w-0 md:max-xl:w-full";
 
 // How the list is laid out at this width.
 type Layout = {

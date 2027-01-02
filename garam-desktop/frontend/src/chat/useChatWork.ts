@@ -2,20 +2,18 @@ import type { Work, WorkStep } from "@garam/design/chat/work";
 import { useCallback, useEffect, useState } from "react";
 
 import { type Entry, type HubCore, type HubWork, OWNER } from "../core/hub";
-import { useFormat, useT } from "../i18n";
-import { plainText } from "../components/Markdown";
+import { useT } from "../i18n";
 import { message } from "../lib/message";
 import { usePolled } from "../lib/usePolled";
 import {
-  drawnWork,
   ended,
   listable,
   runs,
   told,
+  useDrawWork,
   useSteps,
   useStop,
 } from "./works";
-import { wokeWords } from "../core/wokeWords";
 
 // How long the place may go unanswered before the work of its bot is
 // said to be disconnected (ADR-0417 decision 8).
@@ -35,11 +33,6 @@ export interface ChatWorkRecord {
   // The newest first.
   works: Work[];
   viewed?: ViewedWork;
-}
-
-// The first line of a message, which names a work its bot did not.
-function firstLine(body: string) {
-  return plainText(body.split("\n").find((line) => line.trim()) ?? "");
 }
 
 function useLasting(holds: boolean, ms: number) {
@@ -97,21 +90,8 @@ export function useChatWork({
       .map((entry) => [entry.id, entry]),
   );
   const t = useT();
-  const format = useFormat();
-  // In the chat itself a work with no name is called by the message.
-  const drawn = (work: HubWork): Work => {
-    const entry = asked.get(work.message);
-    const said = drawnWork(work, entry?.sentAt);
-    return {
-      ...said,
-      name:
-        said.name ??
-        (entry &&
-          (entry.woke
-            ? wokeWords(entry.woke, t, format)
-            : firstLine(entry.body) || undefined)),
-    };
-  };
+  const draw = useDrawWork();
+  const drawn = (work: HubWork) => draw(work, asked.get(work.message)?.sentAt);
   // A bot that is stopped keeps its task, and does not work on it.
   const running = works.find(
     (work) => runs(work) && told(work) && working !== false,

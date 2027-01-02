@@ -84,6 +84,7 @@ type Outside interface {
 type Workers interface {
 	Holds(ctx context.Context, bot string) (bool, error)
 	Tools(ctx context.Context, bot, turn string) ([]bottool.Tool, error)
+	Guide(ctx context.Context, bot, turn string) (string, error)
 	Call(ctx context.Context, bot, task, name string, arguments json.RawMessage) bottool.Answer
 }
 
@@ -390,10 +391,12 @@ func (s *Server) ReadyWorker(ctx context.Context, bot, turn string) error {
 	if len(tools) == 0 {
 		return unlisted
 	}
+	guide, unread := s.workers.Guide(ctx, bot, turn)
+	unlisted = errors.Join(unlisted, unread)
 	s.putting.Lock()
 	defer s.putting.Unlock()
 	list, left := fit(tools)
-	list.Instructions = bottool.WorkerGuide
+	list.Instructions = guide
 	if len(left) > 0 {
 		unlisted = errors.Join(unlisted, fmt.Errorf("the worker's list leaves out %d tools: %q", len(left), left))
 	}

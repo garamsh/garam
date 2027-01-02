@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -291,4 +292,43 @@ func TestRepository_SaysWhenAChatWasNamed(t *testing.T) {
 	past()
 	require.NoError(t, c.repo.SetChat(t.Context(), "third", message.ChatChange{Name: &name}))
 	assert.EqualValues(t, 1, named("third").UnixMilli(), "the same name is not given anew")
+}
+
+// A work carries what a screen of this PC calls it by where its bot did
+// not name it (ADR-0513).
+func TestRepository_TellsWhatEachWorkWasAskedBy(t *testing.T) {
+	long := strings.Repeat("가", 600)
+	workers := &message.WokeWorkers{From: "t1", Ended: []message.WokeWorker{{ID: "w1", Name: "intro"}}}
+	for _, one := range []struct {
+		name, sender, body string
+		woke               *message.Woke
+		asked              string
+		told               bool
+	}{
+		{name: "the owner's message", sender: "owner", body: "\n\t run the tests\nthen say", asked: "run the tests\nthen say"},
+		{name: "a long one", sender: "owner", body: long, asked: strings.Repeat("가", 500)},
+		{name: "another bot's letter", sender: "juno", body: "run the tests"},
+		{name: "a worker's news", sender: "owner", body: "news", woke: &message.Woke{Workers: workers}, asked: "news", told: true},
+		{name: "a given work's line", sender: "owner", body: "given", woke: &message.Woke{Given: &message.GivenWork{}}},
+	} {
+		t.Run(one.name, func(t *testing.T) {
+			c := newChats(t)
+			require.NoError(t, c.repo.Add(t.Context(), message.Message{
+				ID: "a1", Kind: message.KindChat, Sender: one.sender, Recipient: "mira", Body: one.body,
+				Woke: one.woke, SentAt: time.Now(), State: message.StateSent, Chain: "a1",
+			}, "mira"))
+
+			works, err := c.repo.WorksOf(t.Context(), []string{"a1"})
+
+			require.NoError(t, err)
+			require.Len(t, works, 1)
+			assert.Equal(t, one.asked, works[0].Asked)
+			if one.told {
+				require.NotNil(t, works[0].Woke)
+				assert.Equal(t, workers, works[0].Woke.Workers)
+			} else {
+				assert.Nil(t, works[0].Woke)
+			}
+		})
+	}
 }

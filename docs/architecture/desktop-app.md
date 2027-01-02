@@ -256,8 +256,11 @@ record and one step's output in the panel, and the send button stops
 that work while nothing is written
 ([ADR-0417](./adr/0417-a-bots-work-has-a-name-the-bot-gives-it-and-its-steps-and-output-are-shown-to-the-person-of-the-conversation-alone.md)).
 The chat list and the Bots list and table open a bot's works as rows,
-which carry names and no steps. A work the bot did not name is called by
-its message's first line in its own chat and "Working" in the lists.
+which carry names and no steps. A work the bot did not name is called
+alike in its chat and in these lists of the same PC: by what the app says
+of a wake, else by its message's first line, and by how it stands where
+neither is known; that name is never sent off the PC
+([ADR-0513](./adr/0513-a-list-on-the-same-pc-calls-an-unnamed-work-what-the-conversation-does.md)).
 The starred chats are listed first,
 and the Bots list and table group the starred bots above the others
 (ADR-0391). Its composer takes files, sent with the message through

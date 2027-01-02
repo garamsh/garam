@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
@@ -53,11 +55,47 @@ var askLeadTool = Tool{
 		`"required":["question"],"additionalProperties":false}`),
 }
 
-// WorkerGuide is what a worker is told of its tools.
+// WorkerGuide is what every worker is told of itself and its tools.
 const WorkerGuide = "You are a worker: you do one piece of work for another bot, your lead. Your last words of a " +
 	"turn are the result your lead is given. When you are stuck or need a decision, ask with ask_lead and end " +
-	"your turn. You cannot ask the owner anything and you start no worker. A copy of a repository you were given is " +
-	"a folder of /workspace: commit what you make there, on the branch it is on, or your lead cannot take it."
+	"your turn. You cannot ask the owner anything and you start no worker."
+
+// Guide is what the worker whose Bot is sideBot is told in the turn
+// turn: WorkerGuide, and where each copy it was given is. It is
+// WorkerGuide alone where the worker cannot be read.
+func (s *WorkerSide) Guide(ctx context.Context, sideBot, turn string) (string, error) {
+	w, err := s.records.InTurn(context.WithoutCancel(ctx), sideBot, turn)
+	if err != nil {
+		return WorkerGuide, err
+	}
+	return WorkerGuide + copiesGuide(w), nil
+}
+
+// copiesGuide says of each copy w was given where it is and which branch
+// its lead takes. A copy's names are a bot's words: they stand in garam's
+// own instruction only where they can say nothing else.
+func copiesGuide(w worker.Worker) string {
+	var out strings.Builder
+	for _, c := range w.Clones {
+		if c.Base == "" || c.Name != folderName(c.Name) {
+			continue
+		}
+		from := ""
+		if plainBranch.MatchString(c.Branch) {
+			from = fmt.Sprintf(", made from the branch %q", c.Branch)
+		}
+		fmt.Fprintf(&out, "\nYour copy of %s is %s%s%s, on your own branch %q.",
+			c.Name, workspace, c.Name, from, "worker/"+w.SideBot)
+	}
+	if out.Len() == 0 {
+		return ""
+	}
+	return "\n" + out.String() + "\nYou start in another, empty folder: cd into a copy first, and commit there, " +
+		"on that branch. What you commit elsewhere, or on another branch, your lead cannot take."
+}
+
+// plainBranch is a branch's name that reads as a name and nothing else.
+var plainBranch = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._/-]{0,99}$`)
 
 const askedFirst = "That call asks the owner first, and a worker cannot ask them. Ask your lead with ask_lead."
 

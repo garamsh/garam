@@ -178,17 +178,44 @@ test("draws the work in hand at the chat's foot, with its count in the head, and
   ).toContain("17 passed");
 });
 
-test("calls a work its bot did not name by its message in the chat alone", async () => {
-  chat(coreOf({ works: [work({ name: "" })] }));
+test.each([
+  ["its bot named", { name: "Run the tests" }, "Run the tests"],
+  [
+    "only asked of it",
+    { name: "", asked: "Run the **payment** tests\nand tell me" },
+    "Run the payment tests",
+  ],
+  [
+    "a worker's news began",
+    {
+      name: "",
+      asked: "[From garam, not the owner] a worker ended",
+      woke: {
+        messages: 0,
+        tasks: 0,
+        names: [],
+        workers: {
+          from: "t1",
+          ended: [{ id: "w1", name: "intro", turn: "t2", how: "done" }],
+        },
+      },
+    },
+    "Started on word from its workers: intro",
+  ],
+  ["nothing is known of", { name: "" }, "Working"],
+])(
+  "calls a work %s the same in the chat and in the list",
+  async (_, of, called) => {
+    chat(coreOf({ works: [work(of as Partial<HubWork>)], entries: [] }));
 
-  expect((await card()).textContent).toContain("Run the payment tests");
-  expect((await card()).textContent).not.toContain("and tell me");
-  const row = within(screen.getByRole("list", { name: "Chats" })).getByRole(
-    "listitem",
-  );
-  await waitFor(() => expect(row.textContent).toContain("Working"));
-  expect(row.textContent).not.toContain("Run the payment tests");
-});
+    expect((await card()).textContent).toContain(called);
+    const row = within(screen.getByRole("list", { name: "Chats" })).getByRole(
+      "listitem",
+    );
+    await waitFor(() => expect(row.textContent).toContain(called));
+    expect(row.textContent).not.toContain("and tell me");
+  },
+);
 
 test("stops the work with the send button while nothing is written", async () => {
   const stopWork = vi.fn(async () => {});
@@ -386,6 +413,7 @@ test("says an ended work in a line above its answer, and reads its steps once it
       works: [
         work({
           name: "",
+          asked: "Run the payment tests\nand tell me",
           state: "done" as HubWork["state"],
           startedAt: ago(100),
           endedAt: ago(20),

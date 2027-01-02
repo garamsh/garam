@@ -87,7 +87,7 @@ func run() (told bool, err error) {
 	free := func() (int64, error) { return linuxsetup.FreeAt(at.Disks) }
 	linux := &holder.Holder{
 		Folder: bridge.Folder(at.Bridge),
-		Work:   filepath.Join(at.Disks, "holder.held"),
+		Work:   filepath.Join(at.Disks, holder.HeldName),
 		Told: bridge.Told{Addresses: thispc.Addresses, Memory: thispc.Memory, Disk: func(context.Context) (bridge.Disk, error) {
 			n, err := free()
 			full := holder.StoppedAt(at.Full()) != holder.StoppedNone

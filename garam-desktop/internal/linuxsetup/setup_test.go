@@ -687,3 +687,41 @@ func TestStatus_SaysTheRoomWhereOneOfTheTwoListsCame(t *testing.T) {
 	p.look = fmt.Errorf("%w: %w", update.ErrPartly, update.ErrListExpired)
 	assert.Equal(t, Status{State: NotReady, Download: 7, Need: 14 + 10<<30}, s.Status(t.Context()))
 }
+
+// distributionsOf are those of a Windows PC, which fails as err says.
+type distributionsOf struct {
+	disks   string
+	removed int
+	err     error
+}
+
+func (d *distributionsOf) RemoveAll(context.Context) ([]string, error) {
+	d.removed++
+	if d.err != nil {
+		return nil, d.err
+	}
+	return []string{"garam-linux-dev-of-another"}, os.RemoveAll(filepath.Join(d.disks, "made-1"))
+}
+
+func TestRemoveAll_OfAWindowsPCRemovesTheDistributionsAndKeepsNoKey(t *testing.T) {
+	s, p := setupOf(t)
+	d := &distributionsOf{disks: s.Files.Disks, err: errors.New("one could not be read")}
+	s.Files.Distributions, s.Files.Key = d, nil
+	require.NoError(t, os.MkdirAll(filepath.Join(d.disks, "made-1"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(d.disks, "made-1", "ext4.vhdx"), make([]byte, 4096), 0o600))
+	require.NoError(t, os.WriteFile(s.Files.Work(), nil, 0o600))
+
+	holds, err := s.Files.Holds()
+	require.NoError(t, err)
+	assert.Equal(t, int64(4096), holds.Work)
+
+	require.Error(t, s.RemoveAll(t.Context()))
+	assert.FileExists(t, s.Files.Work(), "what may hold the work is forgotten")
+
+	d.err = nil
+	require.NoError(t, s.RemoveAll(t.Context()))
+
+	assert.NoFileExists(t, s.Files.Work())
+	assert.Equal(t, 2, d.removed)
+	assert.True(t, p.key, "a key was removed where there is none")
+}

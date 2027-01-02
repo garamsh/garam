@@ -95,6 +95,8 @@ rm -f "$root"/etc/apt/sources.list.d/*
 	grep -E '^(ID|VERSION_ID|VERSION_CODENAME)=' "$root/usr/lib/os-release"
 } >"$work/os-release"
 install -m 644 "$work/os-release" "$root/usr/lib/os-release"
+sed -i "s/the Debian GNU\/Linux system/garam's Linux/; s/Debian GNU\/Linux [0-9]*/garam's Linux/; s/Debian GNU\/Linux/garam's Linux/" \
+	"$root/etc/issue" "$root/etc/issue.net" "$root/etc/motd"
 
 # What both systems are.
 cp -a --no-preserve=ownership "$here/files/both/." "$root/"

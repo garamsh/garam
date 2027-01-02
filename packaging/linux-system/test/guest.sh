@@ -58,6 +58,9 @@ test "$(findmnt -n -o SOURCE /)" = /dev/mapper/system || fail 'the system is not
 for line in "NAME=\"garam's Linux\"" "PRETTY_NAME=\"garam's Linux\"" ID=debian 'VERSION_ID="13"'; do
 	grep -qxF "$line" /etc/os-release || fail "/etc/os-release does not say $line"
 done
+for file in /etc/issue /etc/issue.net /etc/motd; do
+	grep -q "garam's Linux" "$file" && ! grep -q 'Debian GNU' "$file" || fail "$file does not name garam's Linux"
+done
 test "$(grep -c 'signed-by=/usr/share/keyrings/debian-archive-keyring.pgp' /etc/apt/sources.list)" = 3 ||
 	fail "apt's sources are not held to the system's keyring: $(cat /etc/apt/sources.list)"
 # The kernel settings, which Debian's kernel and packages do not all set

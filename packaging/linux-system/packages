@@ -1,4 +1,4 @@
-# What garam's Linux is made of, beside Ubuntu's essential set and apt: one package a line, a comment
+# What garam's Linux is made of, beside Debian's essential set and apt: one package a line, a comment
 # saying what needs it. Every package that ends up in the system, these and what they depend on, is in
 # lock-<arch> by name, version and SHA-256.
 

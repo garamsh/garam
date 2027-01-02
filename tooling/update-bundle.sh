@@ -15,8 +15,8 @@
 #     Where <dir> holds the packages too, it writes and signs
 #     packages.json, which lists them for root's helper. No package can
 #     hold its own hash, so that is a file of its own. Where <dir> holds
-#     the linux-programs.json of the programs of garam's Linux
-#     (ADR-0501), it signs that too.
+#     the linux-programs.json or linux-programs-amd64.json of the
+#     programs of garam's Linux (ADR-0501, ADR-0507), it signs those too.
 #   update-bundle.sh check <dir> [<version>]
 #     reads <dir> as an app does, with the public key alone: each
 #     signature, the archive's hash and every file in it, and that it is
@@ -93,7 +93,9 @@ sign_bundle() {
 	cp "$dir/update.json" "$made/"
 	node "$here/update-manifest.mjs" packages "$dir/update.json" "$dir" >"$made/packages.json" || die 'nothing signed'
 	test -s "$made/packages.json" || rm "$made/packages.json"
-	test ! -e "$dir/linux-programs.json" || cp "$dir/linux-programs.json" "$made/"
+	for list in linux-programs.json linux-programs-amd64.json; do
+		test ! -e "$dir/$list" || cp "$dir/$list" "$made/"
+	done
 	for file in "$made"/*.json; do
 		gpg --batch --quiet --yes --detach-sign "$@" --output "$file.sig" "$file" || die 'nothing signed'
 	done
@@ -121,20 +123,34 @@ signed() {
 		die "$2 is signed by a subkey that expired or was revoked"
 }
 
-# programs_of <dir> <folder of what was signed> holds an image of the programs
-# of garam's Linux to its signed list: neither is published without the other.
-# What the list says beside the file is held by the app's own code
+# programs_of <dir> <folder of what was signed> holds each image of the
+# programs of garam's Linux to its signed list: neither is published without
+# the other. What the list says beside the file is held by the app's own code
 # (garam-desktop/cmd/linux-programs-check), which the release runs.
 programs_of() {
-	set -- "$1" "$2" "$1"/*-programs.img
-	if test ! -e "$3" && test ! -e "$2/linux-programs.json"; then
+	# An image of another name would be published with nothing held to it.
+	for image in "$1"/*-programs.img; do
+		case ${image##*/} in
+		'*-programs.img' | *-linux-arm64-programs.img | *-linux-amd64-programs.img) ;;
+		*) die "no list is for ${image##*/}" ;;
+		esac
+	done
+	programs_for "$1" "$2" arm64 linux-programs.json
+	programs_for "$1" "$2" amd64 linux-programs-amd64.json
+}
+
+programs_for() {
+	of=$1 made_in=$2 arch=$3 list=$4
+	set -- "$of"/*-linux-"$arch"-programs.img
+	if test ! -e "$1" && test ! -e "$made_in/$list"; then
 		return
 	fi
-	test $# = 3 && test -e "$3" || die "it holds no one image of the programs"
-	signed "$2" linux-programs.json
-	cmp -s "$2/linux-programs.json" "$1/linux-programs.json" || die 'linux-programs.json is another'
-	grep -qF "\"name\":\"${3##*/}\",\"size\":$(wc -c <"$3" | tr -d ' '),\"sha256\":\"$(sha256sum "$3" | cut -d ' ' -f 1)\"" \
-		"$2/linux-programs.json" || die "linux-programs.json does not list ${3##*/}"
+	test $# = 1 && test -e "$1" || die "it holds no one image of the programs for $arch"
+	image=$1
+	signed "$made_in" "$list"
+	cmp -s "$made_in/$list" "$of/$list" || die "$list is another"
+	grep -qF "\"name\":\"${image##*/}\",\"size\":$(wc -c <"$image" | tr -d ' '),\"sha256\":\"$(sha256sum "$image" | cut -d ' ' -f 1)\"" \
+		"$made_in/$list" || die "$list does not list ${image##*/}"
 }
 
 # check_bundle <dir> <folder of what was signed> [<version>]

@@ -20,11 +20,6 @@ type Repository interface {
 	// AddToNewChat is Add of the first message of another chat of its
 	// recipient, made with it under the name given, by m.Chat.
 	AddToNewChat(ctx context.Context, name, sideBot string, m Message, bot string) error
-	// KeepCall records that the turn task asked for the call, so that
-	// CallChat answers the chat of bot that asked for one of calls, empty
-	// for none known.
-	KeepCall(ctx context.Context, task, call string) error
-	CallChat(ctx context.Context, bot string, calls []string) (string, error)
 	// TurnChats answers what was chatted to recipient in the turn that
 	// is the task id, in order, and left the hub.
 	TurnChats(ctx context.Context, id, recipient string) ([]Message, error)

@@ -31,7 +31,7 @@ const (
 // or a column that a row may be written without, such as one that drops
 // a column or gives its values another meaning, raises this to its own
 // form. ADR-0395 has such a change made over two releases.
-const oldestReader = 119
+const oldestReader = 122
 
 // ErrNewerSchema is a database a later version of the app has written
 // in a form that this one cannot work on.

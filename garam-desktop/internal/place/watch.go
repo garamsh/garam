@@ -183,7 +183,7 @@ func (v *View) Bots() []Bot {
 func botsOf(objects map[string]v1alpha1.Entry) []Bot {
 	bots := []Bot{}
 	for _, e := range objects {
-		if _, errand := errandOf(e); errand {
+		if _, side := sideOf(e); side {
 			continue
 		}
 		if bot, ok := botOf(e); ok {
@@ -192,19 +192,6 @@ func botsOf(objects map[string]v1alpha1.Entry) []Bot {
 	}
 	sort.Slice(bots, func(i, j int) bool { return bots[i].Name < bots[j].Name })
 	return bots
-}
-
-// errandOf answers the name of an entry that is an errand's Bot, and
-// false for any other.
-func errandOf(e v1alpha1.Entry) (string, bool) {
-	var object struct {
-		Kind     string            `json:"kind"`
-		Metadata metav1.ObjectMeta `json:"metadata"`
-	}
-	if json.Unmarshal(e.Object, &object) != nil || object.Kind != v1alpha1.KindBot {
-		return "", false
-	}
-	return object.Metadata.Name, object.Metadata.Annotations[annotationErrand] != ""
 }
 
 // botOf reads an entry as a Bot, and says whether it is one.

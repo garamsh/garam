@@ -18,13 +18,6 @@ CREATE TABLE chats (
     CHECK (first = (id = bot))
 ) STRICT;
 
--- The calls of the organization that a chat asked for and a person is
--- yet to allow, so that their answers are turns of that chat.
-CREATE TABLE chat_calls (
-    call TEXT PRIMARY KEY,
-    chat TEXT NOT NULL REFERENCES chats (id) ON DELETE CASCADE
-);
-
 CREATE INDEX chats_of_bot ON chats (bot);
 CREATE UNIQUE INDEX chats_side_bot ON chats (side_bot) WHERE side_bot <> '';
 

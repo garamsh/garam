@@ -308,29 +308,3 @@ func moment(at sql.NullInt64) *time.Time {
 	t := time.UnixMilli(at.Int64).UTC()
 	return &t
 }
-
-// KeepCall implements message.Repository.
-func (r *Repository) KeepCall(ctx context.Context, task, call string) error {
-	return r.set(ctx, "keep the call",
-		"INSERT OR IGNORE INTO chat_calls (call, chat) SELECT ?1, chat FROM messages WHERE id = ?2 AND chat IS NOT NULL",
-		call, task)
-}
-
-// CallChat implements message.Repository.
-func (r *Repository) CallChat(ctx context.Context, bot string, calls []string) (string, error) {
-	ids, err := json.Marshal(calls)
-	if err != nil {
-		return "", fmt.Errorf("find the chat of the calls: %w", err)
-	}
-	var chat string
-	err = r.db.QueryRowContext(ctx,
-		"SELECT c.id FROM chat_calls a JOIN chats c ON c.id = a.chat "+
-			"WHERE c.bot = ? AND a.call IN (SELECT value FROM json_each(?)) LIMIT 1", bot, string(ids)).Scan(&chat)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
-	}
-	if err != nil {
-		return "", fmt.Errorf("find the chat of the calls: %w", err)
-	}
-	return chat, nil
-}

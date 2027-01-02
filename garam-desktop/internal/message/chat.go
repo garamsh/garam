@@ -82,14 +82,6 @@ func firstWords(body string) string {
 
 const firstWordsMax = 40
 
-// AskedCall implements Service.
-func (s *service) AskedCall(ctx context.Context, bot, task, call string) error {
-	if _, err := s.inHand(ctx, bot, task, "keep the call"); err != nil {
-		return err
-	}
-	return s.repository.KeepCall(ctx, task, call)
-}
-
 // Chats implements Service.
 func (s *service) Chats(ctx context.Context, bot string) ([]Chat, error) {
 	return s.repository.Chats(ctx, bot)

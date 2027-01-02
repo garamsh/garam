@@ -817,7 +817,7 @@ func TestTakeOver_ARunWhoseAdapterServesAtThePortIsStillReached(t *testing.T) {
 
 // The restart of a runner's unit ends the runner of before, which the limit
 // of the next one must not reach, and what a Bot is held to is what somebody
-// chose.
+// chose, a worker with less of the CPUs than others.
 func TestStart_LimitsTheUnitOnceItsRunnerStarted(t *testing.T) {
 	cfg, _ := outlivedConfig(t)
 	limits := PCLimits(32<<30, 12)
@@ -842,12 +842,12 @@ func TestStart_LimitsTheUnitOnceItsRunnerStarted(t *testing.T) {
 		return nil
 	}
 
-	running(t, newTestProvider(t, cfg), "one", v1alpha1.Spec{})
+	running(t, newTestProvider(t, cfg), "one", v1alpha1.Spec{Labels: map[string]string{LabelWorker: "true"}})
 
 	mu.Lock()
 	defer mu.Unlock()
 	assert.Equal(t, []string{"start", "limit"}, did)
-	assert.Equal(t, Bound{Memory: 8 << 30, CPUs: 1}, held)
+	assert.Equal(t, Bound{Memory: 8 << 30, CPUs: 1, Weight: workerWeight}, held)
 }
 
 // A helper of an earlier version does not know the flag that asks for a word and ends at it, so its run is

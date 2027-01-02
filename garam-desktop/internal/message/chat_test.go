@@ -239,22 +239,13 @@ func TestStartGiven_PutsTheAnswerOfACallIntoTheChatThatAskedForIt(t *testing.T) 
 	h.makeChats(t)
 	m := h.beginChat(t, "Post it")
 	h.deliver(t)
-	require.NoError(t, h.AskedCall(t.Context(), "mira", m.ID, "call-1"))
 	h.answer(t, m, "Waiting for a person.")
-	// Another chat reading the call does not take its answer.
-	other := h.beginChat(t, "How is it?")
-	h.deliver(t)
-	require.NoError(t, h.AskedCall(t.Context(), "mira", other.ID, "call-1"))
-	h.answer(t, other, "Still waiting.")
 
-	h.startGiven(t, "answered", message.GivenWork{Calls: []string{"call-1"}, Owners: true})
-	h.startGiven(t, "unknown", message.GivenWork{Calls: []string{"call-2"}, Owners: true})
+	h.startGiven(t, "answered", message.GivenWork{Calls: []string{"call-1"}, Owners: true, AskedIn: m.ID})
 
 	answered, err := h.kept.Message(t.Context(), "answered")
 	require.NoError(t, err)
-	unknown, err := h.kept.Message(t.Context(), "unknown")
-	require.NoError(t, err)
-	assert.Equal(t, [2]string{m.Chat, "mira"}, [2]string{answered.Chat, unknown.Chat})
+	assert.Equal(t, m.Chat, answered.Chat)
 }
 
 func TestFollowing_GoesOnInTheChatThatAsked(t *testing.T) {

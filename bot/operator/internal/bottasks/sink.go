@@ -11,6 +11,7 @@ import (
 	daemon "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
+	"github.com/garamsh/garam/bot/operator/internal/runstate"
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
@@ -41,7 +42,45 @@ func (s *Service) ControllerTools(ctx context.Context, bot toolproxy.Bot, tool s
 	if err != nil {
 		return nil, err
 	}
-	return offeredWith(s.connections(ctx, bot, held)), nil
+	listed, _ := s.listed(ctx, bot, held)
+	return listed, nil
+}
+
+// listed is the tools held is served in the run of the request ctx is of, without those that the automation that
+// began it does not allow, and what was read of its connections. Where garam does not say what it allows, each is
+// listed and none is done: an engine reads its tools as it begins, and would have none for the run.
+func (s *Service) listed(ctx context.Context, bot toolproxy.Bot, held Bot) ([]daemon.Tool, connected) {
+	had := s.connections(ctx, bot, held)
+	tools := offeredWith(had)
+	if allow, err := s.allow(ctx, bot); err == nil && allow != nil {
+		tools = slices.DeleteFunc(tools, func(t daemon.Tool) bool { return !allow.Permits(t.Name) })
+	}
+	return tools, had
+}
+
+// allow is what the run of the request ctx is of may use, and nil where nothing bounds it, as a request of no run.
+func (s *Service) allow(ctx context.Context, bot toolproxy.Bot) (*hubtool.Allow, error) {
+	run, _ := toolproxy.CallRun(ctx)
+	if run == "" {
+		return nil, nil
+	}
+	return s.cfg.Allow(ctx, bot.UID, run)
+}
+
+// unallowed is what a bot is told of a call of the tool name that the automation that began its run does not allow,
+// and empty for one it does, which goes on to the checks each call has.
+func (s *Service) unallowed(ctx context.Context, bot toolproxy.Bot, name string) string {
+	allow, err := s.allow(ctx, bot)
+	switch {
+	case errors.Is(err, runstate.ErrOver):
+		return hubtool.ErrRunOver.Error()
+	case err != nil:
+		// It may be no automation's: nothing said so.
+		return "garam did not answer whether this work may use " + name + ", so it was not done. Try again in a moment."
+	case allow != nil && !allow.Permits(name):
+		return hubtool.NotAllowed(name)
+	}
+	return ""
 }
 
 // ControllerInstructions implements toolproxy.Instructed: who the Bot is, as garam names it now.
@@ -50,8 +89,7 @@ func (s *Service) ControllerInstructions(ctx context.Context, bot toolproxy.Bot,
 	if err != nil {
 		return "", err
 	}
-	had := s.connections(ctx, bot, held)
-	listed := offeredWith(had)
+	listed, had := s.listed(ctx, bot, held)
 	names := make([]string, 0, len(listed))
 	for _, t := range listed {
 		names = append(names, t.Name)
@@ -102,6 +140,9 @@ func (s *Service) CallControllerTool(
 	if err != nil {
 		return daemon.ToolAnswer{}, err
 	}
+	if told := s.unallowed(ctx, bot, name); told != "" {
+		return answer(hubtool.Answer{Text: told}, true)
+	}
 	run, way := toolproxy.CallRun(ctx)
 	var connection hubtool.ConnectionTool
 	if !own && (name != hubtool.ReadConnectionCall || run == "") {
@@ -144,10 +185,17 @@ func (s *Service) CallControllerTool(
 }
 
 // ExplainUnlisted implements toolproxy.Explaining: while the tools of a run's connections cannot be read, no name is
-// told as unknown.
-func (s *Service) ExplainUnlisted(ctx context.Context, bot toolproxy.Bot, tool, _ string) (daemon.ToolAnswer, bool) {
+// told as unknown. One that the run's automation does not allow is told as that.
+func (s *Service) ExplainUnlisted(ctx context.Context, bot toolproxy.Bot, tool, name string) (daemon.ToolAnswer, bool) {
 	held, err := s.held(ctx, bot, tool)
-	if err != nil || !s.connections(ctx, bot, held).unread {
+	if err != nil {
+		return daemon.ToolAnswer{}, false
+	}
+	if allow, err := s.allow(ctx, bot); err == nil && allow != nil && !allow.Permits(name) {
+		said, err := answer(hubtool.Answer{Text: hubtool.NotAllowed(name)}, true)
+		return said, err == nil
+	}
+	if !s.connections(ctx, bot, held).unread {
 		return daemon.ToolAnswer{}, false
 	}
 	said, err := answer(hubtool.Answer{Text: errUnread.Error()}, true)

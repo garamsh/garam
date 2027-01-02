@@ -164,6 +164,20 @@ func TestSandbox_NamesTheWorkspacesBotToItsAdapter(t *testing.T) {
 	assert.Equal(t, "dodam", sb.environment()[GitNameVariable])
 }
 
+func TestSandbox_TellsAWorkersAdapterThatItIsOne(t *testing.T) {
+	p := aClaudePlace(t)
+	spec := v1alpha1.Spec{Labels: map[string]string{LabelAccount: DefaultAccount}}
+
+	sb := p.sandbox("w", spec, p.layout("w", false), p.release())
+	require.NoError(t, sb.err)
+	assert.Empty(t, sb.environment()[WorkerVariable], "control: a Bot that works for none")
+
+	spec.Labels[LabelWorker] = "true"
+	sb = p.sandbox("w", spec, p.layout("w", false), p.release())
+	require.NoError(t, sb.err)
+	assert.Equal(t, "true", sb.environment()[WorkerVariable])
+}
+
 // anOpencodePlace is a place whose system paths are system and whose person's opencode is own, a
 // program by itself as opencode's installer puts it, which file names.
 func anOpencodePlace(t *testing.T) (p *Provider, system, own string) {

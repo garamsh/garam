@@ -393,6 +393,48 @@ void main() {
     expect(port.body, contains('남의 끝'));
   });
 
+  testWidgets('a page saved behind the lock leaves its screen then', (
+    tester,
+  ) async {
+    final shut = ValueNotifier(false);
+    final port = _Port()..held = Completer<void>();
+    await _open(tester, port, shut: shut);
+    await _edit(tester);
+    await _type(tester, '끝', '끝.');
+    await tester.pump(saveAfter);
+
+    shut.value = true;
+    await _settle(tester);
+    // Not saved yet, so still held.
+    expect(find.byType(EditScreen, skipOffstage: false), findsOneWidget);
+
+    port.held!.complete();
+    await _settle(tester);
+    expect(find.byType(EditScreen, skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('a choice is still drawn while its sheet closes', (tester) async {
+    final port = _Port();
+    await _open(tester, port);
+    await _edit(tester);
+    port
+      ..body = _body.replaceFirst('끝', '남의 끝')
+      ..version = 2;
+    await _type(tester, '끝', '내 끝');
+    await _done(tester);
+
+    await tester.tap(find.text('상대 글 남기기'));
+    await tester.pump(const Duration(milliseconds: 20));
+    // A change of the window draws the closing sheet again.
+    tester.view.physicalSize = Size(
+      tester.view.physicalSize.width,
+      tester.view.physicalSize.height - 1,
+    );
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(tester.takeException(), isNull);
+    await _settle(tester);
+  });
+
   testWidgets('a screen gone while a save is on its way sends no more', (
     tester,
   ) async {

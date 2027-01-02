@@ -145,11 +145,16 @@ class _EditScreenState extends State<EditScreen> {
     if (_edit.dirty) {
       unawaited(_edit.save());
     } else {
-      final route = ModalRoute.of(context)!;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (route.isActive) route.navigator?.removeRoute(route);
-      });
+      _putAway();
     }
+  }
+
+  /// Takes the screen, and what it holds, off the app.
+  void _putAway() {
+    final route = ModalRoute.of(context)!;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (route.isActive) route.navigator?.removeRoute(route);
+    });
   }
 
   void _fill() {
@@ -186,6 +191,8 @@ class _EditScreenState extends State<EditScreen> {
         unawaited(_ask());
       default:
     }
+    // Saved behind the lock, nothing of the page is held further.
+    if (mounted && _shut && !_edit.dirty) _putAway();
     if (mounted) setState(() {});
   }
 
@@ -363,14 +370,17 @@ class _EditScreenState extends State<EditScreen> {
   }
 
   Future<void> _ask() async {
-    if (_asking || _shut) return;
+    // Read once: the sheet is drawn again while it closes, by when the
+    // choice has been taken.
+    final clash = _edit.clash;
+    if (_asking || _shut || clash == null) return;
     _asking = true;
     FocusManager.instance.primaryFocus?.unfocus();
     final mine = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       enableDrag: false,
-      builder: (_) => _ClashSheet(_edit.clash!),
+      builder: (_) => _ClashSheet(clash),
     );
     _asking = false;
     if (mine != null && mounted) await _edit.keep(mine: mine);

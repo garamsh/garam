@@ -49,26 +49,35 @@ type Button struct {
 
 // Ask is a question as a bot sends it.
 type Ask struct {
-	Text    string
-	Buttons []Button
+	Text string
+	// Context is what the one asked needs to know to answer from the question alone.
+	Context string
+	// Multiple says that an answer may take more than one button.
+	Multiple bool
+	Buttons  []Button
 }
 
 // Answer is the one answer to a question: a button by its place from 0, with its label, or words.
 type Answer struct {
 	Button *int
 	Label  string
-	Words  string
-	By     Person
-	At     time.Time
+	// Picks are the places of the buttons pressed on a question that takes several.
+	Picks []int
+	Words string
+	By    Person
+	At    time.Time
 }
 
 // Question is a question sent with a task, as the bot reads it.
 type Question struct {
-	ID      string
-	Text    string
-	Buttons []Button
-	By      Person
-	At      time.Time
+	ID   string
+	Text string
+	// Context is empty on a question sent without.
+	Context  string
+	Multiple bool
+	Buttons  []Button
+	By       Person
+	At       time.Time
 	// Yours says it is open and the bot may answer it now.
 	Yours     bool
 	Withdrawn bool

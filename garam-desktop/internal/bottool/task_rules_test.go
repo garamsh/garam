@@ -26,7 +26,7 @@ func TestTasks_ABotAskedFromOutsideATaskAnswersAndWakesTheAsker(t *testing.T) {
 	given, err := tasks.Give(t.Context(), participant.OwnerID, document.TaskDraft{Title: "Check", Assignee: "mira"})
 	require.NoError(t, err)
 	answered(t, s.Call(t.Context(), call(tasktool.AskAboutTask,
-		on(given.Page, given.Last.ID, `,"question":"Which?","to":"noor"`))))
+		on(given.Page, given.Last.ID, `,"question":"Which?","context":"c","to":"noor"`))))
 	questions, err := tasks.Questions(t.Context(), "mira", given.Page)
 	require.NoError(t, err)
 	require.Len(t, questions, 1)

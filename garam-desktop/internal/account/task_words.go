@@ -114,7 +114,8 @@ func (w *taskWords) task(t platformsdk.Task) tasktool.Task {
 func (w *taskWords) question(q platformsdk.TaskQuestion) tasktool.Question {
 	w.bears(q.Outside)
 	out := tasktool.Question{
-		ID: q.Id, Text: q.Text, By: w.person(q.By), At: q.At, Yours: q.Yours, Withdrawn: q.WithdrawnAt != nil,
+		ID: q.Id, Text: q.Text, Context: text(q.Context), Multiple: q.Multiple != nil && *q.Multiple,
+		By: w.person(q.By), At: q.At, Yours: q.Yours, Withdrawn: q.WithdrawnAt != nil,
 	}
 	for _, b := range q.Buttons {
 		out.Buttons = append(out.Buttons, tasktool.Button{Label: b.Label, Kind: string(b.Kind), Note: text(b.Note)})
@@ -122,6 +123,9 @@ func (w *taskWords) question(q platformsdk.TaskQuestion) tasktool.Question {
 	if a := q.Answer; a != nil {
 		w.bears(a.Outside)
 		out.Answer = &tasktool.Answer{Button: a.Button, Label: text(a.Label), Words: text(a.Words), By: w.person(a.By), At: a.At}
+		if a.Picks != nil {
+			out.Answer.Picks = *a.Picks
+		}
 	}
 	return out
 }

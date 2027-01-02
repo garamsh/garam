@@ -26,7 +26,7 @@ func New(db *sql.DB) *Repository {
 	return &Repository{db: db}
 }
 
-const columns = "id, bot, task, kind, message, choices, facts, effect, revision, state, answer, ref_kind, ref, told, asked_at, gone, unsent, device, press"
+const columns = "id, bot, task, kind, message, choices, facts, effect, revision, state, answer, ref_kind, ref, told, asked_at, gone, unsent, device, press, context, multiple"
 
 func (r *Repository) write(ctx context.Context, change func(*sql.Tx) error) error {
 	tx, err := r.db.BeginTx(ctx, nil)
@@ -67,9 +67,9 @@ func (r *Repository) Add(ctx context.Context, row ask.Row, withdraw bool) error 
 			}
 		}
 		_, err := tx.ExecContext(ctx,
-			"INSERT INTO cards ("+columns+", chat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 0, ?, 0, 0, '', '', ?)",
+			"INSERT INTO cards ("+columns+", chat) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 0, ?, 0, 0, '', '', ?, ?, ?)",
 			row.ID, row.Bot, row.Task, row.Kind, row.Message, string(choices), string(facts), row.Effect,
-			row.Revision, row.State, row.RefKind, row.Ref, row.AskedAt.UnixMilli(), chat)
+			row.Revision, row.State, row.RefKind, row.Ref, row.AskedAt.UnixMilli(), row.Context, row.Multiple, chat)
 		return err
 	})
 	if err != nil {
@@ -83,7 +83,8 @@ func scan(row interface{ Scan(...any) error }) (ask.Row, error) {
 	var choices, facts, answer string
 	var askedAt, endedAt int64
 	if err := row.Scan(&r.ID, &r.Bot, &r.Task, &r.Kind, &r.Message, &choices, &facts, &r.Effect,
-		&r.Revision, &r.State, &answer, &r.RefKind, &r.Ref, &r.Told, &askedAt, &r.Gone, &r.Unsent, &r.Device, &r.Press, &endedAt, &r.Chat); err != nil {
+		&r.Revision, &r.State, &answer, &r.RefKind, &r.Ref, &r.Told, &askedAt, &r.Gone, &r.Unsent, &r.Device, &r.Press,
+		&r.Context, &r.Multiple, &endedAt, &r.Chat); err != nil {
 		return ask.Row{}, err
 	}
 	r.AskedAt = time.UnixMilli(askedAt).UTC()

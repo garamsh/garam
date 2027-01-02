@@ -72,11 +72,22 @@ func choosePress(s *Service, ctx context.Context, r Row, e effect, a card.Answer
 	if r.RefKind != RefQuestion || a.Action != card.Accept {
 		return nil
 	}
-	pick := ""
-	if i, err := strconv.Atoi(a.Pick); err == nil && i < len(r.Choices) {
-		pick = r.Choices[i].Title
+	return s.world.Answer(ctx, e.Page, e.Question, pickedTitles(r, a), a.Words)
+}
+
+// pickedTitles are what the choices a takes say, in the card's order.
+func pickedTitles(r Row, a card.Answer) []string {
+	picks := a.Picks
+	if len(picks) == 0 {
+		picks = []string{a.Pick}
 	}
-	return s.world.Answer(ctx, e.Page, e.Question, pick, a.Words)
+	var titles []string
+	for _, pick := range picks {
+		if i, err := strconv.Atoi(pick); err == nil && i >= 0 && i < len(r.Choices) {
+			titles = append(titles, r.Choices[i].Title)
+		}
+	}
+	return titles
 }
 
 func contactFacts(_ *Service, ctx context.Context, w World, r Row, e effect) ([]card.Fact, error) {

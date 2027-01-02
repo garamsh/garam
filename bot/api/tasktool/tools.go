@@ -27,20 +27,30 @@ type Tool struct {
 	Schema json.RawMessage
 }
 
+// AloneRule is what a tool that asks a person says of how to write the question.
+const AloneRule = " This person decides from this card alone, in their inbox: write it so that they can " +
+	"decide without reading the conversation before it."
+
+// ContextSchema is the schema of a question's context, for a tool that sends one.
+const ContextSchema = `{"type":"string","minLength":1,"maxLength":400,"description":"The situation they need ` +
+	`to decide, in one or two plain sentences, with no markup and no link"}`
+
 // Buttons is the schema of a question's buttons, for a tool that sends one.
 const Buttons = `{"type":"array","maxItems":6,"description":"The answers you offer, in order; they can always answer in their own words instead",` +
 	`"items":{"type":"object","properties":{` +
 	`"label":{"type":"string","minLength":1,"maxLength":40,"description":"What the button says, unlike every other"},` +
-	`"kind":{"type":"string","enum":["primary","default","danger"],"description":"primary for the one you suggest, at most one; ` +
+	`"kind":{"type":"string","enum":["primary","default","danger"],"description":"primary for the one you suggest, at most one unless the question takes several; it is ` +
+	`shown as your suggestion; ` +
 	`danger for what cannot be undone; default if none"},` +
-	`"note":{"type":"string","maxLength":100,"description":"A line on what choosing it means"}},` +
-	`"required":["label"],"additionalProperties":false}}`
+	`"note":{"type":"string","maxLength":100,"description":"A line on what choosing it brings about"}},` +
+	`"required":["label","note"],"additionalProperties":false}}`
 
 const (
 	idSchema   = `"id":{"type":"string","description":"The task's id, from list_tasks"}`
 	overSchema = `"over":{"type":"string","description":"The task's over as you last read it"}`
 	// questionSchema is a question's text.
 	questionSchema = `{"type":"string","minLength":1,"maxLength":200,"description":"What you ask them, in a sentence or two"}`
+	multipleSchema = `{"type":"boolean","description":"Whether they may choose more than one button"}`
 	// overRule is what every write says of over.
 	overRule = " If the task moved since you read it, nothing is done: read it again."
 )
@@ -75,7 +85,8 @@ var tools = []Tool{
 		Name: GiveTask,
 		Description: "Give someone a task: a new one with a title, or, with id and over, one that is there. It waits in their inbox and wakes nobody. A question goes with it for them to answer. " +
 			"Giving a task to someone else takes back every question still open on it. A link the other cannot read " +
-			"is named under unshared. In an organization, a task you give for your owner to someone else carries no question." + overRule,
+			"is named under unshared. In an organization, a task you give for your owner to someone else carries no question. " +
+			"A question needs context, and a note on every button." + AloneRule + overRule,
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"to":{"type":"string","description":"Whom to give it to, by the id a task or a mention names them by; me for you"},` +
 			`"title":{"type":"string","maxLength":100,"description":"A new task's title"},` +
@@ -84,7 +95,8 @@ var tools = []Tool{
 			`"links":{"type":"array","maxItems":20,"items":{"type":"string"},"description":"The ids of the pages a new task is about, as find_in_cowork and read_node give them; a link gives nobody the page"},` +
 			`"id":{"type":"string","description":"The task to give, in place of a new one"},` +
 			`"over":{"type":"string","description":"With id, the task's over as you last read it"},` +
-			`"question":` + questionSchema + `,"buttons":` + Buttons + `},` +
+			`"question":` + questionSchema + `,"context":` + ContextSchema + `,"multiple":` + multipleSchema + `,` +
+			`"buttons":` + Buttons + `},` +
 			`"required":["to"],"additionalProperties":false}`),
 	},
 	{
@@ -103,11 +115,12 @@ var tools = []Tool{
 	{
 		Name: AskAboutTask,
 		Description: "Ask a question you cannot go on with a task of yours without. The task waits on whom you ask, " +
-			"and their answer does not wake you: you read it when you next look." + overRule,
+			"and their answer does not wake you: you read it when you next look." + AloneRule + overRule,
 		Schema: json.RawMessage(`{"type":"object","properties":{` + idSchema + `,` + overSchema + `,` +
-			`"question":` + questionSchema + `,"buttons":` + Buttons + `,` +
+			`"question":` + questionSchema + `,"context":` + ContextSchema + `,"multiple":` + multipleSchema + `,` +
+			`"buttons":` + Buttons + `,` +
 			`"to":{"type":"string","description":"Whom to ask, by the id a task names them by; who asked for the task where left out"}},` +
-			`"required":["id","over","question"],"additionalProperties":false}`),
+			`"required":["id","over","question","context"],"additionalProperties":false}`),
 	},
 	{
 		Name: AnswerTask,

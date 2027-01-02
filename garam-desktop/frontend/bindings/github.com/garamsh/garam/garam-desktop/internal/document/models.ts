@@ -1317,6 +1317,13 @@ export interface TaskQuestion {
 export interface TaskQuestionDraft {
     "text": string;
     "buttons"?: TaskButton[] | null;
+
+    /**
+     * Context and Multiple are kept for a tool's question that waits for
+     * the owner; a question on a Cowork page holds neither.
+     */
+    "context"?: string;
+    "multiple"?: boolean;
 }
 
 /**

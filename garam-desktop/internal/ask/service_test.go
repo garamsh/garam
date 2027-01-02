@@ -166,8 +166,8 @@ func (w *world) Decide(_ context.Context, _ ask.Ref, id string, d ask.Decision) 
 
 func (w *world) Asking(context.Context, string, string) (bool, error) { return w.asking, nil }
 
-func (w *world) Answer(_ context.Context, _, question, pick, words string) error {
-	return w.press("answered "+question+" "+pick+words, func() { w.asking = false })
+func (w *world) Answer(_ context.Context, _, question string, picks []string, words string) error {
+	return w.press("answered "+question+" "+strings.Join(picks, ", ")+words, func() { w.asking = false })
 }
 
 func (w *world) press(what string, then func()) error {
@@ -691,7 +691,8 @@ func TestOutside_APressThatFailsLeavesTheCardOpenAndOneThatDoesIsDoneOnce(t *tes
 			pick := card.AllowOnce
 			if tc.kind == ask.RefQuestion {
 				h.world.asking, pick = true, "0"
-				require.NoError(t, h.Question(t.Context(), "mira", turn.ID, "page", "q", "Which?", []card.Choice{{Title: "a"}}))
+				require.NoError(t, h.Question(t.Context(), "mira", turn.ID, "page", "q",
+					card.Draft{Message: "Which?", Choices: []card.Choice{{Title: "a"}}}))
 			} else {
 				h.world.held["one"] = ask.Held{To: "Noor", Title: "t", Body: "b", Scope: ask.ScopeRecipient}
 				require.NoError(t, h.Held(t.Context(), "mira", turn.ID, tc.kind, "one"))
@@ -1051,7 +1052,7 @@ func TestAnswerAway_IsRefusedForWhatThePCAloneAnswers(t *testing.T) {
 		"connector": func(t *testing.T, h *hub, turn string) error { return h.Ask(t.Context(), "mira", turn, connector) },
 		"a task's question": func(t *testing.T, h *hub, turn string) error {
 			h.world.asking = true
-			return h.Question(t.Context(), "mira", turn, "page", "q", "Which?", []card.Choice{{Title: "a"}})
+			return h.Question(t.Context(), "mira", turn, "page", "q", card.Draft{Kind: card.KindChoose, Message: "Which?", Choices: []card.Choice{{Title: "a"}}})
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

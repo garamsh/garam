@@ -109,11 +109,14 @@ func (s *Service) Ask(ctx context.Context, bot, task string, d card.Draft) error
 			return err
 		}
 		r := s.row(bot, task, d.Kind, d.Message)
+		r.Context, r.Multiple = d.Context, d.Multiple
 		var e effect
 		switch d.Kind {
 		case card.KindChoose:
 			for i, c := range d.Choices {
-				r.Choices = append(r.Choices, card.Choice{Const: strconv.Itoa(i), Title: c.Title, Note: c.Note})
+				r.Choices = append(r.Choices, card.Choice{
+					Const: strconv.Itoa(i), Title: c.Title, Note: c.Note, Recommended: c.Recommended,
+				})
 			}
 		case card.KindContact:
 			e.Targets = d.Refs
@@ -168,19 +171,21 @@ func (s *Service) file(ctx context.Context, bot, connector string) (string, erro
 }
 
 // Question keeps the card of the question the turn task asked on the
-// task page, with its buttons.
-func (s *Service) Question(
-	ctx context.Context, bot, task, page, question, text string, buttons []card.Choice,
-) error {
+// task page, with its buttons: d is the card's words, its context and
+// choices included.
+func (s *Service) Question(ctx context.Context, bot, task, page, question string, d card.Draft) error {
 	world := s.memo()
 	_, _ = world.Asking(ctx, page, question)
 	return s.locked(func() error {
 		if err := s.turn(ctx, bot, task); err != nil {
 			return err
 		}
-		r := s.row(bot, task, card.KindChoose, text)
-		for i, b := range buttons {
-			r.Choices = append(r.Choices, card.Choice{Const: strconv.Itoa(i), Title: b.Title, Note: b.Note})
+		r := s.row(bot, task, card.KindChoose, d.Message)
+		r.Context, r.Multiple = d.Context, d.Multiple
+		for i, b := range d.Choices {
+			r.Choices = append(r.Choices, card.Choice{
+				Const: strconv.Itoa(i), Title: b.Title, Note: b.Note, Recommended: b.Recommended,
+			})
 		}
 		r.RefKind, r.Ref = RefQuestion, page
 		return s.keep(ctx, world, r, effect{Page: page, Question: question}, true)

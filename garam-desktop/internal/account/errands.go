@@ -268,7 +268,8 @@ func (r errandRun) Keep(ctx context.Context) error {
 // Ask implements errand.Cowork.
 func (r errandRun) Ask(ctx context.Context, q errand.Question) error {
 	draft := platformsdk.ErrandAskDraft{
-		Kind: platformsdk.ErrandAskDraftKind(q.Kind), Text: optional(q.Text), Page: optional(q.Page), Skill: optional(q.Skill),
+		Kind: platformsdk.ErrandAskDraftKind(q.Kind), Text: optional(q.Text), Context: optional(q.Context),
+		Page: optional(q.Page), Skill: optional(q.Skill),
 	}
 	if q.Length > 0 {
 		draft.Length = &q.Length
@@ -342,7 +343,9 @@ func errandLinks(t platformsdk.Task, w *taskWords) []tasktool.Link {
 func askedOwner(q platformsdk.TaskErrandQuestion, w *taskWords) errand.Asked {
 	out := errand.Asked{
 		Kind: errand.Kind(q.Kind), Skill: text(q.Skill),
-		Question: tasktool.Question{ID: q.Id, Text: text(q.Text), By: w.person(q.By), At: q.At},
+		Question: tasktool.Question{
+			ID: q.Id, Text: text(q.Text), Context: text(q.Context), By: w.person(q.By), At: q.At,
+		},
 	}
 	if q.Length != nil {
 		out.Length = *q.Length

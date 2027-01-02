@@ -153,7 +153,9 @@ func (s *Store) Move(ctx context.Context, id, who string, step Step) (Task, erro
 // words.
 type Response struct {
 	Button *int
-	Words  string
+	// Picks are the buttons taken of a question that takes several.
+	Picks []int
+	Words string
 	// Over, where given, is the ID of the task's last move as the caller
 	// saw it.
 	Over *string
@@ -178,11 +180,13 @@ func (s *Store) Answer(ctx context.Context, id, who, question string, r Response
 		case !was.Answers(who, q.By):
 			return task.ErrParty
 		}
-		if err := q.Question.rules().CheckAnswer(r.Button, nil, r.Words); err != nil {
+		rules := q.Question.rules()
+		if err := rules.CheckAnswer(r.Button, r.Picks, r.Words); err != nil {
 			return err
 		}
+		button, picks := rules.Picked(r.Button, r.Picks)
 		at := s.now().UTC()
-		q.Answer = &Answer{Button: r.Button, Words: r.Words, By: who, At: at}
+		q.Answer = &Answer{Button: button, Picks: picks, Words: r.Words, By: who, At: at}
 		next := was
 		if !t.Asks(who) {
 			var err error
@@ -271,7 +275,7 @@ func (t Task) question(id string) int {
 
 // ask keeps a question of by's to to and answers its ID.
 func (t *Task) ask(q task.Question, by, to string, at time.Time) string {
-	asked := Asked{Text: q.Text}
+	asked := Asked{Text: q.Text, Context: q.Context, Multiple: q.Multiple}
 	for _, b := range q.Buttons {
 		asked.Buttons = append(asked.Buttons, Button(b))
 	}
@@ -281,7 +285,7 @@ func (t *Task) ask(q task.Question, by, to string, at time.Time) string {
 }
 
 func (a Asked) rules() task.Question {
-	out := task.Question{Text: a.Text}
+	out := task.Question{Text: a.Text, Context: a.Context, Multiple: a.Multiple}
 	for _, b := range a.Buttons {
 		out.Buttons = append(out.Buttons, task.Button(b))
 	}

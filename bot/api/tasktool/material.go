@@ -43,12 +43,15 @@ type (
 		By     personFact `json:"by"`
 		At     time.Time  `json:"at"`
 		Button *int       `json:"button,omitempty"`
+		Picks  []int      `json:"picks,omitempty"`
 	}
 	questionFact struct {
 		ID    string     `json:"id"`
 		By    personFact `json:"by"`
 		At    time.Time  `json:"at"`
 		State string     `json:"state"`
+		// Multiple says that an answer may take several buttons.
+		Multiple bool `json:"multiple,omitempty"`
 		// Yours says the bot may answer it now.
 		Yours  bool        `json:"yours"`
 		Answer *answerFact `json:"answer,omitempty"`
@@ -108,7 +111,7 @@ func PageOf(given string) string {
 }
 
 // material is one thing somebody wrote, quoted. What says which: a title, a text, a comment, a
-// link's title, the note of a move, a question, an answer or a person's name.
+// link's title, the note of a move, a question, its context, an answer or a person's name.
 type material struct {
 	What string `json:"what"`
 	// Of is the ID of what it is of: the move, the question or the person.
@@ -226,15 +229,25 @@ func (q Question) state() string {
 }
 
 func questionOf(q Question) questionFact {
-	f := questionFact{ID: q.ID, By: fact(q.By), At: q.At, State: q.state(), Yours: q.Yours}
+	f := questionFact{ID: q.ID, By: fact(q.By), At: q.At, State: q.state(), Yours: q.Yours, Multiple: q.Multiple}
 	if a := q.Answer; a != nil {
-		f.Answer = &answerFact{By: fact(a.By), At: a.At, Button: a.Button}
+		f.Answer = &answerFact{By: fact(a.By), At: a.At, Button: a.Button, Picks: a.Picks}
 	}
 	return f
 }
 
-// said is what the answer says: its button's label, or its words.
-func (a Answer) said() string {
+// said is what q's answer says: the labels of the buttons pressed, or its words.
+func (q Question) said() string {
+	a := q.Answer
+	if len(a.Picks) > 1 {
+		var labels []string
+		for _, i := range a.Picks {
+			if i >= 0 && i < len(q.Buttons) {
+				labels = append(labels, q.Buttons[i].Label)
+			}
+		}
+		return strings.Join(labels, ", ")
+	}
 	if a.Button != nil {
 		return a.Label
 	}
@@ -251,8 +264,11 @@ func questionMaterial(q Question) []material {
 		asked.Buttons = append(asked.Buttons, m)
 	}
 	out := []material{asked}
+	if q.Context != "" {
+		out = append(out, wrote("context", q.ID, q.By, q.Context))
+	}
 	if q.Answer != nil {
-		out = append(out, wrote("answer", q.ID, q.Answer.By, q.Answer.said()))
+		out = append(out, wrote("answer", q.ID, q.Answer.By, q.said()))
 	}
 	return out
 }

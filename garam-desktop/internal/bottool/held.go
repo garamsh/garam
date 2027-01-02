@@ -703,7 +703,7 @@ func askOf(q *document.TaskQuestionDraft) *tasktool.Ask {
 	if q == nil {
 		return nil
 	}
-	out := &tasktool.Ask{Text: q.Text}
+	out := &tasktool.Ask{Text: q.Text, Context: q.Context, Multiple: q.Multiple}
 	for _, b := range q.Buttons {
 		out.Buttons = append(out.Buttons, tasktool.Button{Label: b.Label, Kind: string(b.Kind), Note: b.Note})
 	}

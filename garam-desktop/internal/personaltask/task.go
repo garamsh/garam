@@ -124,8 +124,10 @@ type Question struct {
 // Asked is the words and buttons of a question. It is task.Question
 // under the names the disk has, which a rename there leaves as they are.
 type Asked struct {
-	Text    string   `json:"text"`
-	Buttons []Button `json:"buttons,omitempty"`
+	Text     string   `json:"text"`
+	Context  string   `json:"context,omitempty"`
+	Buttons  []Button `json:"buttons,omitempty"`
+	Multiple bool     `json:"multiple,omitempty"`
 }
 
 // Button is an answer a question offers.
@@ -137,10 +139,12 @@ type Button struct {
 
 // Answer is the one answer to a question.
 type Answer struct {
-	Button *int      `json:"button,omitempty"`
-	Words  string    `json:"words,omitempty"`
-	By     string    `json:"by"`
-	At     time.Time `json:"at"`
+	Button *int `json:"button,omitempty"`
+	// Picks are the buttons taken of a question that takes several.
+	Picks []int     `json:"picks,omitempty"`
+	Words string    `json:"words,omitempty"`
+	By    string    `json:"by"`
+	At    time.Time `json:"at"`
 }
 
 // Notice is the latest thing a task tells one participant.

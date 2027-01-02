@@ -458,6 +458,11 @@ How garam-server stores, wakes and judges these is garam-server's
   `iam:task.write`. `list_inbox` answers the rows of the bot's Inbox
   under `notices` beside its mail, and `mark_notices_read` marks them,
   whether the bot's Cowork is on or off.
+  Decided, not built: every organization has Cowork, and a task may
+  have up to five helpers
+  ([ADR-0521](./adr/0521-a-task-has-up-to-five-helpers-who-never-finish-it-a-documents-readers-see-the-line-of-a-task-made-in-it-and-every-organization-has-cowork.md)),
+  whom `give_task` and `update_task` name and `read_task` and
+  `list_tasks` answer beside who is responsible.
 
   The task tools are `bot/api/tasktool`'s, the same at every place that
   serves them. Each write names the task's last move as the bot read

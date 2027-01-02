@@ -85,8 +85,9 @@ here by version.
 garam is the base and every organization has it: people, bots,
 permissions, chat, tasks, questions, the Inbox, approvals, automations
 and connectors. A service is what an organization turns on over it, and
-Cowork is the first. Until this is built a task is a Cowork page and no
-organization turns Cowork off.
+Cowork is the first, which every organization has
+([ADR-0521](./adr/0521-a-task-has-up-to-five-helpers-who-never-finish-it-a-documents-readers-see-the-line-of-a-task-made-in-it-and-every-organization-has-cowork.md)).
+Until this is built a task is a Cowork page.
 
 ## Units
 

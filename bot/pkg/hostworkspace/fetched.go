@@ -82,20 +82,24 @@ func (p *Provider) fetchedMount(s *sandboxSpec, harness string) (map[string]stri
 // FetchesEngines reports whether the place runs the engines it fetched and no other.
 func (p *Provider) FetchesEngines() bool { return p.cfg.Fetched != nil }
 
-// ProgramsInUse are the fetched files that the runs that go on were given.
-func (p *Provider) ProgramsInUse() []string {
+// ProgramsInUse are the fetched files that the runs that go on were given, and false where a run goes on
+// that did not say, as one taken over from another version of garam-bot does not: it may use any of them.
+func (p *Provider) ProgramsInUse() ([]string, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	var files []string
+	told := true
 	for _, run := range p.live {
-		if run.alive() {
-			for _, file := range run.made.Programs {
-				files = append(files, file)
-			}
+		if !run.alive() {
+			continue
+		}
+		told = told && !run.untold
+		for _, file := range run.made.Programs {
+			files = append(files, file)
 		}
 	}
 
-	return files
+	return files, told
 }
 
 // onPath reports whether path, a PATH, names dir.

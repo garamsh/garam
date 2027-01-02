@@ -147,7 +147,9 @@ func TestFetched_TellsEveryFileACodexWasGiven(t *testing.T) {
 	p := newTestProvider(t, cfg)
 	running(t, p, "w", aCodex)
 
-	assert.ElementsMatch(t, slices.Collect(maps.Values(files)), p.ProgramsInUse())
+	given, told := p.ProgramsInUse()
+	assert.True(t, told)
+	assert.ElementsMatch(t, slices.Collect(maps.Values(files)), given)
 }
 
 func TestFetched_AWorkspaceDoesNotStartWithoutItsEnginesProgram(t *testing.T) {
@@ -234,13 +236,18 @@ func TestFetched_TellsWhatItsRunsWereGiven(t *testing.T) {
 	files := map[string]string{"claude": fetchedProgram(t, "claude", "fetched")}
 	p := newTestProvider(t, aFetchingPlace(t, files))
 	assert.True(t, p.FetchesEngines())
-	assert.Empty(t, p.ProgramsInUse())
+	used := func() []string {
+		given, told := p.ProgramsInUse()
+		assert.True(t, told)
+		return given
+	}
+	assert.Empty(t, used())
 
 	running(t, p, "w", v1alpha1.Spec{Resources: resources})
-	assert.Equal(t, []string{files["claude"]}, p.ProgramsInUse())
+	assert.Equal(t, []string{files["claude"]}, used())
 
 	require.NoError(t, p.Delete(t.Context(), "w"))
-	assert.Eventually(t, func() bool { return len(p.ProgramsInUse()) == 0 }, 10*time.Second, 10*time.Millisecond)
+	assert.Eventually(t, func() bool { return len(used()) == 0 }, 10*time.Second, 10*time.Millisecond)
 	assert.False(t, (&Provider{}).FetchesEngines())
 }
 

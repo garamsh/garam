@@ -218,6 +218,16 @@ func (m messagesAs) TeamMail(ctx context.Context) ([]hubtool.Mail, bool, error) 
 	if err != nil {
 		return nil, false, err
 	}
+	given, err := m.service.messages.GivenWork(ctx, m.call.Bot, m.call.Task)
+	if err != nil {
+		return nil, false, err
+	}
+	if given {
+		for i := range mail {
+			mail[i].Body = hiddenGiven
+		}
+		return mail, more, nil
+	}
 	return mail, more, m.service.took(ctx, m.call, len(mail) > 0)
 }
 
@@ -227,6 +237,10 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, bool, error) {
 	out := make([]hubtool.Mail, 0, len(all))
 	given, marks := m.gives(), message.Marks(0)
 	open, refused, pressed := false, make([]bool, len(all)), make([]bool, len(all))
+	work, failed := m.service.messages.GivenWork(ctx, m.call.Bot, m.call.Task)
+	if failed != nil {
+		return nil, false, failed
+	}
 	if !m.limited {
 		// Of an isolated bot nothing more is read.
 		is, failed := m.service.open(ctx, m.call)
@@ -264,6 +278,8 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, bool, error) {
 		case pressed[i]:
 			// The turn bears the request's marks since its wake.
 			marks |= one.Marks &^ message.MarkOutside
+		case work && m.call.Name != hubtool.ReadMail:
+			body = hiddenGiven
 		case m.limited:
 			marks |= one.Marks | message.MarkOutside
 		case m.call.Name == hubtool.ReadMail:
@@ -286,7 +302,7 @@ func (m messagesAs) Inbox(ctx context.Context) ([]hubtool.Mail, bool, error) {
 	if err != nil {
 		return out, false, err
 	}
-	return out, false, m.service.tookMarked(ctx, m.call, marks)
+	return out, false, m.service.tookMarked(ctx, m.call, marks, false)
 }
 
 // notAsked says whether one is mail that a bot with no sandbox is not

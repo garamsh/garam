@@ -552,3 +552,29 @@ test("reads a page's tasks and those named, and is told of this app's changes", 
   dispatchEvent(new Event(TASK_CHANGED));
   expect(changed).toHaveBeenCalledTimes(1);
 });
+
+test("hands on how a bot's start on a task stands", async () => {
+  const start = { state: "waiting", reason: "turn" };
+  const port = taskPort(
+    "acme",
+    "Acme",
+    calls({
+      list: vi.fn(async () => ({
+        tasks: [task("a", "acme", { start }), task("b", "acme")],
+        orgs: [],
+        orgsUnread: false,
+        moving: false,
+        more: false,
+      })) as unknown as WorkTaskCalls["list"],
+    }),
+    async () => [],
+    async () => [],
+    "Personal",
+  );
+
+  // Both of the lists read, the open and the done, hold the same here.
+  const [held, plain] = (await port.list()).tasks;
+
+  expect(held?.start).toEqual(start);
+  expect(plain?.start).toBeUndefined();
+});

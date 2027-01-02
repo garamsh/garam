@@ -123,7 +123,11 @@ const notKnown = "\nIt is not known whether it was done: look before you try aga
 // certainRead says whether tool is one garam knows only reads. A list
 // that cannot be read now marks nothing as a read.
 func (s *service) certainRead(ctx context.Context, id, tool string) bool {
-	tools, err := s.connectors.Tools(ctx, id)
+	return certainReadOf(ctx, s.connectors, id, tool)
+}
+
+func certainReadOf(ctx context.Context, c Connectors, id, tool string) bool {
+	tools, err := c.Tools(ctx, id)
 	return err == nil && slices.ContainsFunc(tools, func(t connectors.Tool) bool { return t.Name == tool && t.ReadOnly })
 }
 

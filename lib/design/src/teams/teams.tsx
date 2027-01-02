@@ -17,6 +17,8 @@ import { useHeld, useHeldScroll } from "../hooks/use-held";
 import { type Action, MoreMenu } from "./actions";
 import { type Kind, KindChoice, ofKind } from "./kinds";
 import { useEnv } from "./env";
+import type { Home } from "./home";
+import { HomeActions, PeopleHome } from "./people-home";
 import type { Team, TeamsPort } from "./port";
 import { TeamDashboard } from "./dashboard";
 import { type TeamChange, TeamDialog } from "./dialog";
@@ -49,6 +51,7 @@ export function TeamsScreen({
   showMember,
   at,
   actions,
+  home,
   children,
 }: {
   port: TeamsPort;
@@ -62,6 +65,9 @@ export function TeamsScreen({
   at?: { team: string | undefined; go: (team?: string) => void };
   // What the ⋯ of the screen's head holds, absent for none.
   actions?: Action[];
+  // Draws "People and bots" at the top in place of the cards and the
+  // list, `part` "dashboard" as its blocks.
+  home?: Home;
   // The list of the people or of the bots, where one is shown.
   children: React.ReactNode;
 }) {
@@ -186,6 +192,108 @@ export function TeamsScreen({
       </div>
     );
   }
+  const states = (
+    <>
+      {work.failure && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p role="alert" className="text-xs text-danger">
+            {t("team.readFailed", { reason: work.failure })}
+          </p>
+          <Button variant="outline" size="sm" onClick={work.refresh}>
+            {t("team.retry")}
+          </Button>
+        </div>
+      )}
+      {work.peopleUnread && (
+        <p role="alert" className="text-xs text-danger">
+          {t("team.peopleUnread")}
+        </p>
+      )}
+      {work.botsUnread && (
+        <p role="alert" className="text-xs text-danger">
+          {t("team.botsUnread")}
+        </p>
+      )}
+    </>
+  );
+  const finder = teams.length > FINDS && (
+    <Input
+      type="search"
+      className="w-48 max-md:order-3 max-md:mx-4 max-md:mt-4 max-md:basis-full"
+      value={find}
+      onChange={(event) => setFind(event.target.value)}
+      placeholder={t("team.find")}
+      aria-label={t("team.find")}
+    />
+  );
+  const dialog = change && (
+    <TeamDialog
+      port={port}
+      org={org}
+      work={work}
+      change={change}
+      close={() => setChange(undefined)}
+      done={done}
+    />
+  );
+  const more = actions && (
+    <MoreMenu
+      label={t("team.actions", { name: t("menu.teams") })}
+      actions={actions}
+    />
+  );
+  if (home && !team) {
+    const blocks = view === "dashboard" ? "blocks" : "list";
+    return (
+      <div
+        ref={scrolled}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+      >
+        {home.header(
+          <>
+            {finder}
+            <HomeActions
+              home={home}
+              view={blocks}
+              pick={(to) => show(to === "blocks" ? "dashboard" : "teams")}
+              newTeam={
+                work.teams && work.may("create")
+                  ? () => setChange({ kind: "create", parent: "" })
+                  : undefined
+              }
+            />
+            {more}
+          </>,
+        )}
+        <div className="flex flex-col gap-6 px-6 pt-4 pb-7 max-sm:px-4">
+          {states}
+          {!work.teams ? (
+            !work.failure && <Rows label={t("team.reading")} />
+          ) : (
+            <>
+              {wanted && found.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t("team.noneFound")}
+                </p>
+              ) : (
+                <PeopleHome
+                  work={work}
+                  teams={found}
+                  home={home}
+                  view={blocks}
+                  open={open}
+                  ask={setChange}
+                  showMember={showMember}
+                />
+              )}
+              {!wanted && <Unassigned work={work} show={showMember} />}
+            </>
+          )}
+          {dialog}
+        </div>
+      </div>
+    );
+  }
   return (
     <Tabs
       {...tabs}
@@ -200,16 +308,7 @@ export function TeamsScreen({
               count={work.teams && work.tree.top.length}
               lead={menu}
             >
-              {teams.length > FINDS && (
-                <Input
-                  type="search"
-                  className="w-48 max-md:order-3 max-md:mx-4 max-md:mt-4 max-md:basis-full"
-                  value={find}
-                  onChange={(event) => setFind(event.target.value)}
-                  placeholder={t("team.find")}
-                  aria-label={t("team.find")}
-                />
-              )}
+              {finder}
               {views}
               {work.teams && work.may("create") && (
                 <ScreenAction
@@ -218,34 +317,10 @@ export function TeamsScreen({
                   {t("team.create.new")}
                 </ScreenAction>
               )}
-              {actions && (
-                <MoreMenu
-                  label={t("team.actions", { name: t("menu.teams") })}
-                  actions={actions}
-                />
-              )}
+              {more}
             </ScreenHead>
           )}
-          {work.failure && (
-            <div className="flex flex-wrap items-center gap-3">
-              <p role="alert" className="text-xs text-danger">
-                {t("team.readFailed", { reason: work.failure })}
-              </p>
-              <Button variant="outline" size="sm" onClick={work.refresh}>
-                {t("team.retry")}
-              </Button>
-            </div>
-          )}
-          {work.peopleUnread && (
-            <p role="alert" className="text-xs text-danger">
-              {t("team.peopleUnread")}
-            </p>
-          )}
-          {work.botsUnread && (
-            <p role="alert" className="text-xs text-danger">
-              {t("team.botsUnread")}
-            </p>
-          )}
+          {states}
           {!work.teams ? (
             !work.failure && <Rows label={t("team.reading")} />
           ) : teams.length === 0 ? (
@@ -291,16 +366,7 @@ export function TeamsScreen({
               {!wanted && <Unassigned work={work} show={showMember} />}
             </>
           )}
-          {change && (
-            <TeamDialog
-              port={port}
-              org={org}
-              work={work}
-              change={change}
-              close={() => setChange(undefined)}
-              done={done}
-            />
-          )}
+          {dialog}
         </>,
       )}
     </Tabs>

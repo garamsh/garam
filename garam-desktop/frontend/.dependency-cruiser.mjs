@@ -23,6 +23,7 @@ const ORDER = [
   "inbox",
   "store",
   "settings",
+  "frame",
   "testing",
 ];
 // Everything in these is there for the others to import.
@@ -53,6 +54,8 @@ const DOORS = {
   store: "OProducts|Store|messages.store.en|messages.store.ko",
   settings:
     "InSettings|Settings|consoleScreens|messages.settings.en|messages.settings.ko|theme",
+  frame:
+    "CoworkTasks|Head|TeamFirst|TeamPeople|TeamSkills|flag|messages.frame.en|messages.frame.ko",
   testing: "",
 };
 // What opens the app, and the words every folder draws from.

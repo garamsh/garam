@@ -44,7 +44,8 @@ subject), `chat/`, `far/` (the bots of the owner's other PCs), `inbox/`,
 `cowork/`, `linux/` (the screens of the Linux bots work in on a Mac), `bots/`, `teams/`, `orgs/`,
 `settings/`, `skills/`, `store/`, `auth/` (the account and the engines'
 sign-ins), `computer/` (this PC, its daemon and the app's updates),
-`menu/`, `components/`, `lib/` and `testing/`. At the bottom is what
+`menu/`, `components/`, `lib/`, `frame/` (the four-menu frame, off in every
+build) and `testing/`. At the bottom is what
 opens the app. `pnpm boundaries` (dependency-cruiser, in the page's
 `make ci`) fails on a new file at the bottom, on a new folder, on an
 import of a file another folder keeps to itself and on an import from a

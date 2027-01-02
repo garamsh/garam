@@ -48,6 +48,8 @@ func (h *hostTurns) Begin(_ context.Context, _ daemon.Service, name, id string) 
 	return h.fails
 }
 
+func (h *hostTurns) Close(context.Context, daemon.Service) error { return nil }
+
 func (h *hostTurns) Reached(daemon.Service, string, string) bool { return false }
 
 // The conformance run reads the server through a fixture's own instances and key, so this is what

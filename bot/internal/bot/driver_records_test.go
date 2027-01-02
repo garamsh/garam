@@ -158,7 +158,7 @@ func TestDriver_EndsAFailedTaskTheDaemonWillNotRunAgain(t *testing.T) {
 	record, err := records.Get("001-nope")
 	require.NoError(t, err)
 	assert.Equal(t, agent.OutcomeFailed, record.Outcome)
-	assert.Equal(t, []string{"started", "failed"}, starts.seen(), "the failure is reported once")
+	assert.Equal(t, []string{"started", "failed", "settled"}, starts.seen(), "the failure is reported once")
 }
 
 // taskLog is a TaskReporter that notes what it was told.
@@ -171,6 +171,7 @@ func (l *taskLog) TaskStarted(string, string) { l.note("started") }
 func (l *taskLog) TaskEnded(o bot.TaskOutcome, _ []bot.TaskLink) {
 	l.note(string(o))
 }
+func (l *taskLog) TaskSettled()                                   { l.note("settled") }
 func (l *taskLog) Item(string, string, bot.TaskOutcome, []string) {}
 func (l *taskLog) Step(daemon.StepContent)                        {}
 func (l *taskLog) Output(daemon.StepContent)                      {}
@@ -259,7 +260,7 @@ func runFailingOn(t *testing.T, records *bot.MessageRecords, text string, n int3
 
 func TestDriver_AMessageThatFailsOnEveryAccountEndsFailedWithOneResult(t *testing.T) {
 	seen, record := runFailing(t, "write the release notes", 2, bot.RetryRun, bot.RetryNot)
-	assert.Equal(t, []string{"started", "failed", "started", "failed"}, seen)
+	assert.Equal(t, []string{"started", "failed", "started", "failed", "settled"}, seen)
 	assert.Equal(t, agent.OutcomeFailed, record.Outcome, "the last run's end is the message's one result")
 	assert.Empty(t, record.Retry)
 }

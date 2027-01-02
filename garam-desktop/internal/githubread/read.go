@@ -20,7 +20,7 @@ var (
 	errMoved = errorx.New(errorx.KindFailedPrecondition,
 		"that name leads to another repository now; your owner has to pick it again")
 	errChanged = errorx.New(errorx.KindFailedPrecondition,
-		"the pull request changed since that piece; read the diff again from its start")
+		"what that piece was of changed since; read it again from its start")
 	errPart = errorx.New(errorx.KindInvalidArgument, "there is no such part to read")
 )
 
@@ -297,10 +297,18 @@ func (j *judge) overview(ctx context.Context, q Query, query string, pull bool) 
 
 func (j *judge) comments(ctx context.Context, q Query, query string, pull bool) (Answer, error) {
 	var comments list[said]
-	if _, err := j.single(ctx, q, query, pull, &comments); err != nil {
+	n, err := j.single(ctx, q, query, pull, &comments)
+	if err != nil {
 		return Answer{}, err
 	}
-	a := Answer{Posts: j.posts(ctx, comments.Nodes), Next: comments.PageInfo.next()}
+	a := Answer{Next: comments.PageInfo.next()}
+	// A moved issue's comments came with it, and who edited them in the
+	// repository it left is not told.
+	if len(n.Moved.Nodes) > 0 {
+		j.hideMany(Untold, len(comments.Nodes))
+	} else {
+		a.Posts = j.posts(ctx, comments.Nodes)
+	}
 	a.Hidden = j.counted()
 	return a, nil
 }

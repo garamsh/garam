@@ -34,6 +34,9 @@ var (
 
 	errUngiven  = errorx.New(errorx.KindPermissionDenied, "you are not given the GitHub connector")
 	errUnpicked = errorx.New(errorx.KindPermissionDenied, "your owner has not picked that repository for you")
+
+	errAnotherApp = errorx.New(errorx.KindFailedPrecondition,
+		"a trusted app's name now belongs to another app; take it out of the trusted apps, then add it again")
 )
 
 type service struct {
@@ -88,10 +91,17 @@ func (s *service) Pick(ctx context.Context, p Pick) (Picked, error) {
 			return picked, err
 		}
 	}
+	before, err := s.repository.Picks(ctx)
+	if err != nil {
+		return picked, err
+	}
 	apps := slices.Clone(p.Apps)
 	for i, app := range apps {
 		if apps[i], err = asking.app(ctx, app.Slug); err != nil {
 			return picked, err
+		}
+		if anothers(before, p.ID, apps[i]) {
+			return picked, errAnotherApp
 		}
 	}
 	p.Apps = apps
@@ -100,6 +110,17 @@ func (s *service) Pick(ctx context.Context, p Pick) (Picked, error) {
 
 func (s *service) Drop(ctx context.Context, repository string) error {
 	return s.repository.Delete(ctx, repository)
+}
+
+// anothers says whether the repository id's pick trusts app's slug as
+// the app of another number. The slug was given up and taken since, so
+// the owner's trust does not pass to who took it.
+func anothers(picks []Pick, id int64, app App) bool {
+	return slices.ContainsFunc(picks, func(p Pick) bool {
+		return p.ID == id && slices.ContainsFunc(p.Apps, func(trusted App) bool {
+			return strings.EqualFold(trusted.Slug, app.Slug) && trusted.Bot != app.Bot
+		})
+	})
 }
 
 func checkRepository(repository string) error {

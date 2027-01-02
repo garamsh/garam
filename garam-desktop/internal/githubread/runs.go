@@ -22,12 +22,18 @@ const (
 	ofActions = "github-actions"
 )
 
+// ofQueue begins the branches a merge queue makes, each of which holds a
+// pull request's code, a fork's among them, before it landed.
+const ofQueue = "gh-readonly-queue/"
+
 var (
 	sha = regexp.MustCompile(`^[0-9a-f]{40}$`)
 	// queued names the branch a merge group is to land on, the last pull
 	// request of it and the commit it is built on.
 	queued = regexp.MustCompile(`^gh-readonly-queue/(.+)/pr-([0-9]+)-([0-9a-f]{40})$`)
 
+	errBranch = errorx.New(errorx.KindPermissionDenied,
+		"that branch is not read: it holds what someone who may not write to the repository wrote, or may")
 	errSHA = errorx.New(errorx.KindInvalidArgument, "sha is a commit's 40 hex digits")
 	errJob = errorx.New(errorx.KindInvalidArgument, "that job is not of that run")
 )
@@ -38,6 +44,18 @@ type restActor struct {
 	Type  string `json:"type"`
 	Login string `json:"login"`
 	ID    int64  `json:"id"`
+}
+
+// actor is a as GraphQL names one, without the [bot] of an app.
+func (a *restActor) actor() *actor {
+	if a == nil {
+		return nil
+	}
+	login := a.Login
+	if a.Type == bot {
+		login = strings.TrimSuffix(login, "[bot]")
+	}
+	return &actor{Type: a.Type, Login: login, ID: a.ID}
 }
 
 // ran is a run as GitHub answers it.
@@ -137,6 +155,15 @@ func (j *judge) printed(ctx context.Context, home repository, r ran) Reason {
 // its branch's name and its jobs'. It asks all of decision 3 but whether
 // the owner allowed the workflow.
 func (j *judge) began(ctx context.Context, home repository, r ran) Reason {
+	why, judged := j.ran[r.ID]
+	if !judged {
+		why = j.beganOnce(ctx, home, r)
+		j.ran[r.ID] = why
+	}
+	return why
+}
+
+func (j *judge) beganOnce(ctx context.Context, home repository, r ran) Reason {
 	switch {
 	case r.fork(j.pick.ID):
 		return OfFork
@@ -157,22 +184,38 @@ func (j *judge) began(ctx context.Context, home repository, r ran) Reason {
 	return ""
 }
 
+// headed is a pull request of a commit as GitHub lists one.
+type headed struct {
+	Number int `json:"number"`
+	Head   struct {
+		Ref  string `json:"ref"`
+		Repo *struct {
+			ID int64 `json:"id"`
+		} `json:"repo"`
+	} `json:"head"`
+}
+
+// pullsOf answers the pull requests GitHub lists for commit.
+func (j *judge) pullsOf(ctx context.Context, commit string) ([]headed, error) {
+	all, read := j.of[commit]
+	if read {
+		return all, nil
+	}
+	if err := j.read(ctx, &all, of(j.pick.Repository, "commits", commit, "pulls"), nil); err != nil {
+		return nil, err
+	}
+	j.of[commit] = all
+	return all, nil
+}
+
 // pullsHere judges the title and body of the pull requests a run of a
 // pull request event is of, which a workflow may print.
 func (j *judge) pullsHere(ctx context.Context, r ran) Reason {
-	var all []struct {
-		Number int `json:"number"`
-		Head   struct {
-			Ref  string `json:"ref"`
-			Repo *struct {
-				ID int64 `json:"id"`
-			} `json:"repo"`
-		} `json:"head"`
-	}
 	if !sha.MatchString(r.HeadSHA) {
 		return Untold
 	}
-	if err := j.read(ctx, &all, of(j.pick.Repository, "commits", r.HeadSHA, "pulls"), nil); err != nil {
+	all, err := j.pullsOf(ctx, r.HeadSHA)
+	if err != nil {
 		return unread(err)
 	}
 	found := false
@@ -194,6 +237,15 @@ func (j *judge) pullsHere(ctx context.Context, r ran) Reason {
 // wrote answers why a pull request's title or body was written by
 // someone it may not be.
 func (j *judge) wrote(ctx context.Context, number int) Reason {
+	why, judged := j.pulled[number]
+	if !judged {
+		why = j.wroteOnce(ctx, number)
+		j.pulled[number] = why
+	}
+	return why
+}
+
+func (j *judge) wroteOnce(ctx context.Context, number int) Reason {
 	n, err := j.single(ctx, Query{Number: number}, pullOverview, true, nil)
 	if err != nil {
 		return unread(err)
@@ -211,11 +263,8 @@ func (j *judge) starter(ctx context.Context, home repository, branch string, a *
 	if a == nil {
 		return Untold
 	}
-	if a.Type != bot {
-		return j.one(ctx, &actor{Type: a.Type, Login: a.Login})
-	}
-	if a.Login != mergeQueue {
-		return j.one(ctx, &actor{Type: a.Type, Login: strings.TrimSuffix(a.Login, "[bot]"), ID: a.ID})
+	if a.Type != bot || a.Login != mergeQueue {
+		return j.one(ctx, a.actor())
 	}
 	if branch == home.Default {
 		return ""

@@ -10,8 +10,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func ofABrowser(rules *egressRules) { rules.browser = true }
-
 // carries reports whether a byte the client writes reaches the server of its connection.
 func carries(t *testing.T, client io.Writer, server io.Reader) bool {
 	t.Helper()
@@ -33,8 +31,7 @@ func carries(t *testing.T, client io.Writer, server io.Reader) bool {
 
 func TestPersonHold_OpensGitHubInTheBrowserAlone(t *testing.T) {
 	g := newGated(t, ofABrowser)
-	g.begin(t, "one", false)
-	require.NoError(t, g.provider.EndTurn(t.Context(), githubBot, "one"))
+	g.begin(t, "one", true)
 	_, _, status := g.connect(t, "github.com:443")
 	require.Equal(t, http.StatusForbidden, status, "nobody holds the browser")
 
@@ -62,6 +59,7 @@ func TestPersonHold_OpensGitHubInTheBrowserAlone(t *testing.T) {
 
 func TestPersonHold_ThatLapsedOrIsAnotherCarriesNothing(t *testing.T) {
 	g := newGated(t, ofABrowser)
+	g.begin(t, "one", true)
 	require.NoError(t, HoldForPerson(g.dir, time.Now().Add(time.Minute)))
 	client, _, status := g.connect(t, "github.com:443")
 	require.Equal(t, http.StatusOK, status)

@@ -17,6 +17,9 @@ type Turns interface {
 	// End keeps the Bot name from GitHub once the task of the message id has ended, until another begins. A
 	// message that still waits for its end is left as it is.
 	End(ctx context.Context, place Service, name, id string) error
+	// Close ends the turns of place's Bots whose messages ended with nothing having closed them: those of
+	// a daemon that ended in between.
+	Close(ctx context.Context, place Service) error
 	// Reached reports whether task of the Bot name reached GitHub, true where that cannot be read.
 	Reached(place Service, name, task string) bool
 }
@@ -26,6 +29,7 @@ type turnKeeper interface {
 	BeginTurn(ctx context.Context, botUID, task string, refuseGitHub bool) error
 	EndTurn(ctx context.Context, botUID, task string) error
 	ReachedGitHub(botUID, task string) (bool, error)
+	TurnTask(botUID string) (string, error)
 }
 
 // Turn is what a message's task begins with.
@@ -105,6 +109,37 @@ func (t turns) End(ctx context.Context, place Service, name, id string) error {
 		keepers, _ := keepersOf(provider)
 		for _, keeper := range keepers {
 			failed = append(failed, keeper.EndTurn(ctx, turn.UID, id))
+		}
+	}
+
+	return errors.Join(failed...)
+}
+
+func (t turns) Close(ctx context.Context, place Service) error {
+	entries, err := place.Objects(v1alpha1.KindBot)
+	if err != nil {
+		return err
+	}
+	bots, err := entryNames(entries)
+	if err != nil {
+		return err
+	}
+	var failed []error
+	for _, b := range bots {
+		uid, err := place.BotIdentity(b)
+		if err != nil {
+			failed = append(failed, err)
+			continue
+		}
+		for _, provider := range t.providers {
+			keepers, _ := keepersOf(provider)
+			for _, keeper := range keepers {
+				task, err := keeper.TurnTask(uid)
+				if err == nil && task != "" {
+					err = t.End(ctx, place, b, task)
+				}
+				failed = append(failed, err)
+			}
 		}
 	}
 

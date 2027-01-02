@@ -24,6 +24,53 @@ var (
 	errPath = errorx.New(errorx.KindInvalidArgument, "path is of a file or folder in the repository")
 )
 
+// tagDepth is the most tags that point to one another garam follows.
+const tagDepth = 5
+
+var (
+	errTags      = errorx.New(errorx.KindFailedPrecondition, "that tag points through more tags than garam follows")
+	errNotCommit = errorx.New(errorx.KindFailedPrecondition, "that name points to no commit")
+	errEmpty     = errorx.New(errorx.KindFailedPrecondition, "the repository has no commit yet")
+)
+
+// mayRead refuses the branch ref where a pull request from it is by
+// someone who may not write, or where that cannot be told.
+func (j *judge) mayRead(ctx context.Context, ref string) error {
+	repo, err := j.ofRepository(ctx, branchQuery, map[string]any{"ref": "refs/heads/" + ref})
+	if err != nil {
+		return err
+	}
+	var branch struct {
+		Pulls list[node] `json:"associatedPullRequests"`
+	}
+	if err := decode(repo.List, &branch); err != nil {
+		return err
+	}
+	switch why := j.holds(ctx, branch.Pulls); why {
+	case "":
+		return nil
+	case Limited:
+		return errLimited
+	case Unasked, TooMany:
+		return errLater
+	default:
+		return errBranch
+	}
+}
+
+// holds answers why a branch the pull requests are from may not be given.
+func (j *judge) holds(ctx context.Context, pulls list[node]) Reason {
+	if pulls.PageInfo.HasNextPage {
+		return Untold
+	}
+	for _, p := range pulls.Nodes {
+		if why := j.withheld(ctx, p); why != "" {
+			return why
+		}
+	}
+	return ""
+}
+
 // folderLimit is the most entries of a folder one answer holds.
 const folderLimit = 1000
 
@@ -56,8 +103,13 @@ type object struct {
 
 // commitOf answers the commit of the branch, or else the tag, ref. Only
 // such a name leads to one: GitHub serves a fork's commits by their own
-// names, by a pull request's ref and by owner:branch.
-func (j *judge) commitOf(ctx context.Context, ref string) (string, error) {
+// names, by a pull request's ref and by owner:branch. A branch of the
+// merge queue is not read, nor one other than def that a pull request
+// is from whose changes may not be given.
+func (j *judge) commitOf(ctx context.Context, def, ref string) (string, error) {
+	if strings.HasPrefix(ref, ofQueue) {
+		return "", errBranch
+	}
 	parts, ok := segments(ref)
 	if !ok || sha.MatchString(strings.ToLower(ref)) || strings.HasPrefix(ref, "refs/") ||
 		strings.ContainsAny(ref, ":~^?*[\\ ") {
@@ -75,15 +127,23 @@ func (j *judge) commitOf(ctx context.Context, ref string) (string, error) {
 		if found.Ref != "refs/"+kind+"/"+ref {
 			continue
 		}
+		if kind == "heads" && ref != def {
+			if err := j.mayRead(ctx, ref); err != nil {
+				return "", err
+			}
+		}
 		// An annotated tag points to its own object first.
-		if found.Object.Type == "tag" && sha.MatchString(found.Object.SHA) {
+		for follow := 0; follow < tagDepth && found.Object.Type == "tag" && sha.MatchString(found.Object.SHA); follow++ {
 			err = j.read(ctx, &found, of(j.pick.Repository, "git", "tags", found.Object.SHA), nil)
 			if err != nil {
 				return "", err
 			}
 		}
+		if found.Object.Type == "tag" {
+			return "", errTags
+		}
 		if found.Object.Type != "commit" || !sha.MatchString(found.Object.SHA) {
-			return "", errNone
+			return "", errNotCommit
 		}
 		return found.Object.SHA, nil
 	}
@@ -96,6 +156,8 @@ func (s *service) Read(ctx context.Context, asker string, q RepositoryQuery) (Re
 	if err != nil {
 		return RepositoryAnswer{}, err
 	}
+	// The lists are read by the name alone, which this found to lead to
+	// the picked repository a moment before.
 	home, err := j.confirm(ctx)
 	if err != nil {
 		return RepositoryAnswer{}, err
@@ -107,13 +169,13 @@ func (s *service) Read(ctx context.Context, asker string, q RepositoryQuery) (Re
 	var a RepositoryAnswer
 	switch q.Part {
 	case PartFile:
-		a, err = j.file(ctx, q, ref)
+		a, err = j.file(ctx, q, home.Default, ref)
 	case PartHistory:
-		a, err = j.history(ctx, q, ref)
+		a, err = j.history(ctx, q, home.Default, ref)
 	case PartCompare:
-		a, err = j.compare(ctx, q, ref)
+		a, err = j.compare(ctx, q, home.Default, ref)
 	case PartBranches:
-		a, err = j.refs(ctx, q, "branches")
+		a, err = j.branches(ctx, q, home.Default)
 	case PartTags:
 		a, err = j.refs(ctx, q, "tags")
 	case PartReleases:
@@ -130,14 +192,19 @@ func (s *service) Read(ctx context.Context, asker string, q RepositoryQuery) (Re
 	return a, nil
 }
 
-// slice answers the piece of text that begins at the byte after names,
-// and the after of the next.
-func slice(text []byte, after string) (string, string, error) {
+// slice answers the piece of text, read at the commits at, that begins
+// where after says, and the after of the next. It refuses an after of
+// other commits.
+func slice(text []byte, at, after string) (string, string, error) {
 	from := 0
 	if after != "" {
+		read, where, ok := strings.Cut(after, ":")
 		var err error
-		if from, err = strconv.Atoi(after); err != nil || from < 0 {
+		if from, err = strconv.Atoi(where); !ok || err != nil || from < 0 {
 			return "", "", errorx.New(errorx.KindInvalidArgument, "after is not one an answer gave")
+		}
+		if read != at {
+			return "", "", errChanged
 		}
 	}
 	from = min(from, len(text))
@@ -147,7 +214,7 @@ func slice(text []byte, after string) (string, string, error) {
 	}
 	next := ""
 	if to < len(text) {
-		next = strconv.Itoa(to)
+		next = at + ":" + strconv.Itoa(to)
 	}
 	return strings.ToValidUTF8(string(text[from:to]), "�"), next, nil
 }
@@ -170,12 +237,14 @@ func typeOf(mode int) string {
 		return TypeSymlink
 	case 0o160000:
 		return TypeSubmodule
+	case 0o100644, 0o100755, 0o100664:
+		return TypeFile
 	}
-	return TypeFile
+	return TypeOther
 }
 
 // file answers a folder's entries or a file's content.
-func (j *judge) file(ctx context.Context, q RepositoryQuery, ref string) (RepositoryAnswer, error) {
+func (j *judge) file(ctx context.Context, q RepositoryQuery, def, ref string) (RepositoryAnswer, error) {
 	at := strings.Trim(q.Path, "/")
 	var parts []string
 	if at != "" {
@@ -184,7 +253,7 @@ func (j *judge) file(ctx context.Context, q RepositoryQuery, ref string) (Reposi
 			return RepositoryAnswer{}, errPath
 		}
 	}
-	commit, err := j.commitOf(ctx, ref)
+	commit, err := j.commitOf(ctx, def, ref)
 	if err != nil {
 		return RepositoryAnswer{}, err
 	}
@@ -256,14 +325,14 @@ func (j *judge) content(
 		return RepositoryAnswer{Entries: []Entry{entry}}, nil
 	}
 	a := RepositoryAnswer{}
-	a.Content, a.Next, err = slice(content, q.After)
+	a.Content, a.Next, err = slice(content, commit, q.After)
 	return a, err
 }
 
 // history answers ref's commits, newest first, each message where its
 // author and committer may write.
-func (j *judge) history(ctx context.Context, q RepositoryQuery, ref string) (RepositoryAnswer, error) {
-	tip, err := j.commitOf(ctx, ref)
+func (j *judge) history(ctx context.Context, q RepositoryQuery, def, ref string) (RepositoryAnswer, error) {
+	tip, err := j.commitOf(ctx, def, ref)
 	if err != nil {
 		return RepositoryAnswer{}, err
 	}
@@ -291,12 +360,12 @@ func (j *judge) history(ctx context.Context, q RepositoryQuery, ref string) (Rep
 }
 
 // compare answers the diff from base to ref.
-func (j *judge) compare(ctx context.Context, q RepositoryQuery, ref string) (RepositoryAnswer, error) {
-	base, err := j.commitOf(ctx, q.Base)
+func (j *judge) compare(ctx context.Context, q RepositoryQuery, def, ref string) (RepositoryAnswer, error) {
+	base, err := j.commitOf(ctx, def, q.Base)
 	if err != nil {
 		return RepositoryAnswer{}, err
 	}
-	tip, err := j.commitOf(ctx, ref)
+	tip, err := j.commitOf(ctx, def, ref)
 	if err != nil {
 		return RepositoryAnswer{}, err
 	}
@@ -309,11 +378,46 @@ func (j *judge) compare(ctx context.Context, q RepositoryQuery, ref string) (Rep
 		whole = append(slices.Clip(whole), "\n[garam reads no more of this diff]\n"...)
 	}
 	a := RepositoryAnswer{Truncated: cut}
-	a.Diff, a.Next, err = slice(whole, q.After)
+	a.Diff, a.Next, err = slice(whole, base+"..."+tip, q.After)
 	return a, err
 }
 
-// refs answers a page of the branches or tags.
+// branches answers a page of the branches, each by name where commitOf
+// would read it, and counts the others.
+func (j *judge) branches(ctx context.Context, q RepositoryQuery, def string) (RepositoryAnswer, error) {
+	repo, err := j.ofRepository(ctx, branchesQuery, map[string]any{"after": cursor(q.After)})
+	if err != nil {
+		return RepositoryAnswer{}, err
+	}
+	var found list[struct {
+		Name   string `json:"name"`
+		Target struct {
+			Oid string `json:"oid"`
+		} `json:"target"`
+		Pulls list[node] `json:"associatedPullRequests"`
+	}]
+	if err := decode(repo.List, &found); err != nil {
+		return RepositoryAnswer{}, err
+	}
+	a := RepositoryAnswer{Next: found.PageInfo.next()}
+	for _, b := range found.Nodes {
+		why := Reason("")
+		switch {
+		case strings.HasPrefix(b.Name, ofQueue):
+			why = OfQueue
+		case b.Name != def:
+			why = j.holds(ctx, b.Pulls)
+		}
+		if why != "" {
+			j.hide(why)
+			continue
+		}
+		a.Names = append(a.Names, Named{Name: b.Name, SHA: b.Target.Oid})
+	}
+	return a, nil
+}
+
+// refs answers a page of the tags.
 func (j *judge) refs(ctx context.Context, q RepositoryQuery, kind string) (RepositoryAnswer, error) {
 	params, next, err := paged(q.After, 100)
 	if err != nil {
@@ -348,9 +452,12 @@ func (j *judge) releases(ctx context.Context, q RepositoryQuery) (RepositoryAnsw
 		Name       string     `json:"name"`
 		Draft      bool       `json:"draft"`
 		Prerelease bool       `json:"prerelease"`
-		Published  time.Time  `json:"published_at"`
+		Published  *time.Time `json:"published_at"`
 		Author     *restActor `json:"author"`
-		Assets     []Asset    `json:"assets"`
+		Assets     []struct {
+			Asset
+			Uploader *restActor `json:"uploader"`
+		} `json:"assets"`
 	}
 	if err := j.read(ctx, &all, of(j.pick.Repository, "releases"), params); err != nil {
 		return RepositoryAnswer{}, err
@@ -359,18 +466,19 @@ func (j *judge) releases(ctx context.Context, q RepositoryQuery) (RepositoryAnsw
 	for _, r := range all {
 		release := Release{Tag: r.Tag, Draft: r.Draft, Prerelease: r.Prerelease, Published: r.Published}
 		// Only those who may write can edit a release, so its author is
-		// the one GitHub may tell a stranger by.
-		var by *actor
-		if r.Author != nil {
-			by = &actor{Type: r.Author.Type, Login: r.Author.Login, ID: r.Author.ID}
-			if by.Type == "Bot" {
-				by.Login = strings.TrimSuffix(by.Login, "[bot]")
-			}
-		}
-		if why := j.one(ctx, by); why != "" {
+		// the one GitHub may tell a stranger by. A file is named by its
+		// uploader too.
+		if why := j.one(ctx, r.Author.actor()); why != "" {
 			j.hide(why)
 		} else {
-			release.Name, release.Assets = r.Name, r.Assets
+			release.Name = r.Name
+			for _, asset := range r.Assets {
+				if why := j.one(ctx, asset.Uploader.actor()); why != "" {
+					j.hide(why)
+					continue
+				}
+				release.Assets = append(release.Assets, asset.Asset)
+			}
 		}
 		a.Releases = append(a.Releases, release)
 	}

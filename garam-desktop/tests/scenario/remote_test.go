@@ -201,7 +201,15 @@ func (r *relay) Taken(_ context.Context, _ format.Hash, taken []remote.Name) err
 	return nil
 }
 
-func (r *relay) BeginApproval(_ context.Context, id format.RandomID, _ format.Kind, way format.Way) error {
+// FollowAsks carries no request: this PC's remote use is turned on at it.
+func (r *relay) FollowAsks(ctx context.Context, _ func(remote.Asked) error) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func (r *relay) Answer(context.Context, string, remote.Answer) error { return nil }
+
+func (r *relay) BeginApproval(_ context.Context, id format.RandomID, _ format.Kind, way format.Way, _ string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.did()

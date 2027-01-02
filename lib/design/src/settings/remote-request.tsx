@@ -65,6 +65,14 @@ export function RemoteRequestWindow({
     }
   }, [requests, id]);
 
+  // What came of one request says nothing of the next.
+  const [shown, setShown] = useState(id);
+  if (shown !== id) {
+    setShown(id);
+    setApproval(undefined);
+    setFailure(undefined);
+  }
+
   // With remote use on there is nothing to ask before the code: it is
   // opened once for each request.
   const opened = useRef<string>(undefined);
@@ -72,10 +80,11 @@ export function RemoteRequestWindow({
   useEffect(() => {
     if (opened.current === id) return;
     opened.current = id;
-    setApproval(undefined);
-    setFailure(undefined);
-    if (on) void accept();
-  }, [id, on, accept]);
+    if (!requests || !id || !on) return;
+    void requests
+      .accept(id)
+      .then(setApproval, (error) => setFailure(words.current(error)));
+  }, [id, on, requests]);
 
   const close = useCallback(
     async (never: boolean) => {

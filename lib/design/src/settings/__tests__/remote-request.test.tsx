@@ -102,7 +102,10 @@ describe("the window a phone's request opens", () => {
     const { port, set } = fake({ id: "a", name: "pocket", on: true });
     show(port);
     await screen.findByText("remote.requestScan");
-    set({ step: "confirm", other: { name: "pocket", kind: "phone" } });
+    set({
+      step: "confirm",
+      other: { name: "pocket", kind: "phone", role: "viewer" },
+    });
     const allow = await screen.findByRole(
       "button",
       { name: "remote.allow" },

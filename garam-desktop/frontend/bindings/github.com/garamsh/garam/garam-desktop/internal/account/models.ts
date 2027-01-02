@@ -102,7 +102,7 @@ export interface BotEmail {
     "available": boolean;
 
     /**
-     * Value is allow or ask.
+     * Value is allow or ask, empty where the person may not see it.
      */
     "value": string;
 

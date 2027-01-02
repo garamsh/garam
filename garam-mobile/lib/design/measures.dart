@@ -143,6 +143,8 @@ abstract final class ConversationMeasures {
 }
 
 abstract final class ComposerMeasures {
+  static const double stopSquare = 13;
+  static const double stopRadius = 3;
   static const double side = 12;
   static const double bottom = 4;
   static const double radius = 18;

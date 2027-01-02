@@ -1865,8 +1865,17 @@ developer-mode on|off` under a polkit action of its own, which asks
   the app's data, and the rest in it, each folder closed to other
   accounts. It is told to end by an event of the person's session, and
   every run it starts ends with it, so a holder that is killed holds no
-  Linux. Not built: the app's start of it and its start at sign-in,
-  following the PC's sleep, and removing all of it.
+  Linux. Not built: following the PC's sleep.
+- **The app starts that program, which lies beside its own**, and has it
+  start at sign-in by a value of the account's `Run` key, which it does
+  not turn on again where the person turned it off
+  ([ADR-0509](./adr/0509-on-windows-the-app-starts-the-holder-has-it-start-at-sign-in-by-the-accounts-run-key-and-removes-only-the-distributions-it-can-tell-garam-made.md)).
+  Before a set-up it reads whether the PC can hold the Linux, and says
+  why where it cannot. Removing all of it unregisters the distributions
+  that garam made; one that only has such a name is left and logged.
+  **Not built:** the screens' words for Windows, and a release that
+  carries the holder, without which the app offers no bots on a Windows
+  PC.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as
@@ -1944,8 +1953,8 @@ developer-mode on|off` under a polkit action of its own, which asks
   and an app that is opened meanwhile waits for it to be gone before it
   opens another, showing the Linux as starting. A setup that is cancelled
   or an app that quits while a holder is being opened has that holder end.
-- **On Windows that Linux is made and removed, and nothing runs it
-  yet** (`internal/wsl`, ADR-0477 part 6). It is imported from the
+- **On Windows that Linux is a distribution** (`internal/wsl`,
+  ADR-0477 part 6). It is imported from the
   system's tar as a distribution of garam's own with a mark that only
   root in it writes, and one without the mark of this build and this
   PC's setup is not removed. One too broken to start, whose mark
@@ -1964,8 +1973,7 @@ developer-mode on|off` under a polkit action of its own, which asks
   the account's, and it is read from a file that is held so that no
   program writes it from its check to the end of its import. The image
   of garam's programs (ADR-0507) is kept by root in the distribution
-  and mounted at each start where root finds it whole. **Not built:**
-  the program that holds it, and the app's use of any of it.
+  and mounted at each start where root finds it whole.
 - **One value says where bots work.** The page hides what is of this
   PC's own daemon (its start, its update, the notice of one that went
   back, the isolation switch of an earlier version and the opening of a
@@ -2038,6 +2046,9 @@ account's places and bots are is the platform's.
 - [ADR-0507](./adr/0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md)
   — accepted, not built: on Windows they run from the same image, which
   the app puts into the distribution
+- [ADR-0509](./adr/0509-on-windows-the-app-starts-the-holder-has-it-start-at-sign-in-by-the-accounts-run-key-and-removes-only-the-distributions-it-can-tell-garam-made.md)
+  — accepted, not built: on Windows the app starts the holder, at sign-in
+  too, and removes only what garam made
 
 - [ADR-0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)
   — accepted: the sources of garam's Linux are published beside it

@@ -476,3 +476,28 @@ func TestRemoteHub_TellsTheWorkOfEachChat(t *testing.T) {
 	}
 	assert.Equal(t, map[string]string{"A": "mira", "B": "second"}, chats)
 }
+
+// A Mac whose Linux is not set up has no daemon to answer: the devices
+// are told of no bot, and no name of one is left out of what is
+// withheld.
+func TestRemoteHub_TellsOfNoBotAndAsksNoDaemonWhereThePCHoldsNone(t *testing.T) {
+	h := newRemoteHub(t)
+	h.daemon.err = errorx.New(errorx.KindUnavailable, "away")
+	none := true
+	h.WithoutBots(func() bool { return none })
+
+	told, err := h.Shown(t.Context())
+
+	require.NoError(t, err)
+	assert.Empty(t, told.Bots)
+	assert.Empty(t, told.Chats)
+	assert.Equal(t, []string{"mira", "noah"}, told.All)
+	assert.Equal(t, map[string]string{"mira": "mira", "noah": "noah"}, told.Names)
+
+	// A Linux that is set up and does not answer withdraws nothing.
+	none = false
+	_, err = h.Shown(t.Context())
+	assert.ErrorIs(t, err, h.daemon.err)
+	h.daemon.err = nil
+	assert.Equal(t, []string{"mira online", "noah online"}, h.shown(t))
+}

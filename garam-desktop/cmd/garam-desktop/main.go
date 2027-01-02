@@ -240,8 +240,12 @@ func main() {
 		}
 	}
 	var accountService *app.AccountService
+	var noBots func() bool
+	if runtime.GOOS == "darwin" {
+		noBots = macHoldsNoBot(linux, noLinux)
+	}
 	devices := newRemoteUse(runtime.GOOS, remoteGiven{
-		db: db, hub: hub, daemon: local, signedIn: signedIn, speech: speech, send: botNotes.sendAlways,
+		db: db, hub: hub, daemon: local, signedIn: signedIn, speech: speech, send: botNotes.sendAlways, noBots: noBots,
 		farChanged: func() { wails.Event.Emit(app.RemoteFarChanged) },
 		stopWorkers: func(ctx context.Context, bot, chat string) error {
 			defer wails.Event.Emit(app.WorkersChanged)

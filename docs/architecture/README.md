@@ -3531,8 +3531,8 @@ ADRs:
   decision 6 superseded in part by 0493; accepted, the app not built
 - [0488](./adr/0488-a-release-holds-remote-use-garams-answer-says-who-uses-it-and-no-answer-is-a-no.md)
   — a release holds remote use, on Linux alone; garam's answer says who
-  uses it, and no answer is a no; supersedes 0447 in part; accepted,
-  built
+  uses it, and no answer is a no; supersedes 0447 in part; superseded in
+  part by 0515; accepted, built
 - [0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)
   — the source of every package of garam's Linux is published once by
   name and version under `garam/linux-system/sources/`, held to the
@@ -3633,6 +3633,10 @@ ADRs:
   — a signed-in phone can ask one of the account's PCs to show its
   approval code; the request only opens a window, and the approval's
   cryptography is unchanged; supersedes 0447 in part; accepted, not built
+- [0515](./adr/0515-a-mac-turns-remote-use-on-too-asking-by-touch-id-or-its-login-password.md)
+  — a Mac turns remote use on too, asking by Touch ID or its login
+  password for each step; one that holds no bot connects and tells of
+  none; supersedes 0488 in part; accepted, built
 - [0518](./adr/0518-the-phone-changes-an-organizations-cowork-pages-over-the-version-read-and-keeps-unsaved-words-locked-until-they-are-saved.md)
   — the phone changes the title and words of an organization's Cowork
   pages over the version read, asks where both changed one place, and

@@ -23,6 +23,8 @@ type remoteGiven struct {
 	daemon   *place.Client
 	signedIn *account.Client
 	speech   *app.Speech
+	// noBots says that this PC holds no bot now, nil where it always may.
+	noBots func() bool
 	// stopWorkers stops the workers of a bot's chat.
 	stopWorkers func(ctx context.Context, bot, chat string) error
 	// send raises a notification past the person's settings.
@@ -56,20 +58,35 @@ func (u remoteUse) changed() {
 	}
 }
 
+// confirmerOf is what asks for the person's password on a system of
+// goos, nil where nothing does: polkit on Linux
+// (internal/remote/pkexec) and LocalAuthentication on a Mac (internal/remote/localauth).
+func confirmerOf(goos string, speech *app.Speech) remote.Confirmer {
+	switch goos {
+	case "linux":
+		return pkexec.New()
+	case "darwin":
+		return macConfirmer(speech)
+	}
+	return nil
+}
+
 // newRemoteUse makes this PC's part in remote use on a system of goos,
-// none where it is not Linux: only there can the app ask for the person's
-// password (internal/remote/pkexec). Until remote use is turned on, it
-// asks garam only whether it offers it, as the page asks to know.
+// none where the app cannot ask for the person's password. Until remote
+// use is turned on, it asks garam only whether it offers it, as the
+// page asks to know.
 func newRemoteUse(goos string, g remoteGiven) remoteUse {
-	if goos != "linux" {
+	confirmer := confirmerOf(goos, g.speech)
+	if confirmer == nil {
 		return remoteUse{}
 	}
 	service := app.NewRemoteDevices(g.hub, app.RemoteDevicesParts{
 		Repository:  remotesqlite.New(g.db),
 		Keyring:     remotekeyring.Keyring{},
 		Relay:       account.Remote{Client: g.signedIn, Open: g.open, Finish: g.finish},
-		Confirmer:   pkexec.New(),
+		Confirmer:   confirmer,
 		Daemon:      g.daemon,
+		NoBots:      g.noBots,
 		Speech:      g.speech,
 		StopWorkers: g.stopWorkers,
 		Person:      g.signedIn.Person,

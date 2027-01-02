@@ -150,6 +150,18 @@ func joinLinux(ctx context.Context, hubPath string) (*macLinux, app.NoBots, stri
 	return l, app.NoBotsNotSetUp, version
 }
 
+// macHoldsNoBot says of a Mac whether no bot is on it now: it cannot
+// hold garam's Linux, or none is set up. Where whether it holds one is
+// not known it answers no.
+func macHoldsNoBot(linux *macLinux, why app.NoBots) func() bool {
+	return func() bool {
+		if linux != nil {
+			return linux.gone()
+		}
+		return why == app.NoBotsChip || why == app.NoBotsMemory || why == app.NoBotsOldSystem
+	}
+}
+
 // takesBack has the Linux ended where what was revoked cannot be taken
 // back from it.
 func (l *macLinux) takesBack(ctx context.Context) {

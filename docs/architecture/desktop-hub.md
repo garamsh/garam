@@ -243,15 +243,24 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - `internal/remote/` makes this PC one of its owner's devices
   ([ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)),
   over the format in `lib/remote/`, with its rows in `sqlite/`, its
-  Secret Service code in `keyring/` and garam reached by
-  `internal/account/`. `NewRemoteDevices` in `internal/app/` puts it
-  together over the hub. Where remote use is off it makes no key, and
-  asks garam only whether it offers it.
+  code for the system's keyring in `keyring/` and garam reached by
+  `internal/account/`. The person's password is asked for by `pkexec/`
+  on Linux and by `localauth/` on a Mac, one question at a time and
+  worded by what it confirms
+  ([ADR-0515](./adr/0515-a-mac-turns-remote-use-on-too-asking-by-touch-id-or-its-login-password.md)).
+  A Mac that cannot hold garam's Linux, or has none set up, connects and
+  tells of no bot; one whose Linux is set up and does not answer tells
+  and withdraws nothing, and tries again. Removing all of the bots'
+  things from a Mac leaves its keys for remote use. A Mac that sleeps
+  loses its connection, which the stream's limit on silence ends once it
+  is awake, and it connects again. `NewRemoteDevices` in `internal/app/`
+  puts it together over the hub. Where remote use is off it makes no
+  key, and asks garam only whether it offers it.
   - **garam says who sees it**
     ([ADR-0488](./adr/0488-a-release-holds-remote-use-garams-answer-says-who-uses-it-and-no-answer-is-a-no.md)).
-    Every Linux build holds it, and it is offered to an account for which
-    `GET /v1/me/remote` answers one: a refusal, and no answer within 10
-    seconds, is a no. A PC that has it on for who is signed in shows it
+    Every Linux and Mac build holds it, and it is offered to an account
+    for which `GET /v1/me/remote` answers one: a refusal, and no answer
+    within 10 seconds, is a no. A PC that has it on for who is signed in shows it
     without asking, so that they can turn it off. The page asks once for
     all its screens, as it opens, as who is signed in may be another and
     every 5 minutes; a sign-in that the same person alone could have made

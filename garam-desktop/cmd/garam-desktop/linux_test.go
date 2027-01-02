@@ -266,3 +266,17 @@ func TestMacLinux_SaysThatTheLinuxThatMayHoldWhatWasRevokedDidNotEnd(t *testing.
 		synctest.Wait()
 	})
 }
+
+// Remote use tells of no bot on a Mac that cannot hold the Linux or has
+// none set up, and of no such Mac where that is not known.
+func TestMacHoldsNoBot(t *testing.T) {
+	for _, why := range []app.NoBots{app.NoBotsChip, app.NoBotsMemory, app.NoBotsOldSystem} {
+		assert.True(t, macHoldsNoBot(nil, why)(), why)
+	}
+	assert.False(t, macHoldsNoBot(nil, app.NoBotsNotYet)())
+	l, _, _ := macIn(t)
+	none := macHoldsNoBot(l, app.NoBotsNotSetUp)
+	assert.True(t, none())
+	require.NoError(t, os.WriteFile(l.setup.Files.Work(), nil, 0o600))
+	assert.False(t, none())
+}

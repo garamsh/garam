@@ -52,12 +52,21 @@ type RemoteHub struct {
 	waits waitingReads
 	// workers stops the workers of a bot's chat, set by WithWorkers.
 	workers func(ctx context.Context, bot, chat string) error
+	// noBots says that this PC holds no bot now, set by WithoutBots.
+	noBots func() bool
 }
 
 // WithWorkers has a stop from another device stop the chat's workers too,
 // by stop.
 func (h *RemoteHub) WithWorkers(stop func(ctx context.Context, bot, chat string) error) *RemoteHub {
 	h.workers = stop
+	return h
+}
+
+// WithoutBots has h tell of no bot, and ask the daemon nothing, while
+// none says that this PC holds none.
+func (h *RemoteHub) WithoutBots(none func() bool) *RemoteHub {
+	h.noBots = none
 	return h
 }
 
@@ -89,11 +98,16 @@ func (h *RemoteHub) Shown(ctx context.Context) (remote.Shown, error) {
 	if err != nil {
 		return remote.Shown{}, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, listWait)
-	defer cancel()
-	daemon, err := h.daemon.Daemon(ctx)
-	if err != nil {
-		return remote.Shown{}, err
+	// A PC that holds no bot has no daemon to answer, and none of the
+	// bots it keeps the chats of is one to talk with.
+	none := h.noBots != nil && h.noBots()
+	var daemon place.DaemonStatus
+	if !none {
+		ctx, cancel := context.WithTimeout(ctx, listWait)
+		defer cancel()
+		if daemon, err = h.daemon.Daemon(ctx); err != nil {
+			return remote.Shown{}, err
+		}
 	}
 	shown := remote.Shown{Place: lastPlace, Run: daemon.Run}
 	for _, one := range all {
@@ -105,6 +119,9 @@ func (h *RemoteHub) Shown(ctx context.Context) (remote.Shown, error) {
 			shown.Names = map[string]string{}
 		}
 		shown.Names[one.ID] = one.Name
+		if none {
+			continue
+		}
 		gaps := place.IsolationOf(place.WorkspaceKind(one.WorkspaceKind), daemon, one.ID).Gaps
 		if slices.Contains(gaps, place.GapUnknown) {
 			return remote.Shown{}, errIsolationUnknown

@@ -13,13 +13,66 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as message$0 from "../message/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
+
+/**
+ * DeleteWorkerFiles removes the files kept of the worker, as WorkerLeft
+ * answered them under checked. It fails with worker.files_changed where
+ * they are not so any longer.
+ */
+export function DeleteWorkerFiles(id: string, checked: string): $CancellablePromise<void> {
+    return $Call.ByID(3456270593, id, checked);
+}
+
+/**
+ * KeptWorkers answers the bot's workers whose files are still kept, of
+ * every chat, the oldest first.
+ */
+export function KeptWorkers(bot: string): $CancellablePromise<$models.WorkerView[] | null> {
+    return $Call.ByID(1181122958, bot);
+}
+
+/**
+ * SendAboutWorker sends the owner's words about the worker to its
+ * lead's chat, answering the message as MessageService.SendMessage
+ * does.
+ */
+export function SendAboutWorker(id: string, body: string, repliedTo: string): $CancellablePromise<message$0.Message> {
+    return $Call.ByID(347622464, id, body, repliedTo);
+}
+
+/**
+ * StopWorker ends the worker's turns. Its files stay.
+ */
+export function StopWorker(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1962939009, id);
+}
+
+/**
+ * StopWorkers ends the turns of every worker of the bot's chat. The
+ * lead is not stopped.
+ */
+export function StopWorkers(bot: string, chat: string): $CancellablePromise<void> {
+    return $Call.ByID(555602678, bot, chat);
+}
 
 /**
  * Worker answers the worker id.
  */
 export function Worker(id: string): $CancellablePromise<$models.WorkerDetail> {
     return $Call.ByID(250870521, id);
+}
+
+/**
+ * WorkerLeft answers what the dismissed worker's folder holds, which
+ * the owner is shown before deleting it.
+ */
+export function WorkerLeft(id: string): $CancellablePromise<$models.WorkerLeft> {
+    return $Call.ByID(792631732, id);
 }
 
 /**

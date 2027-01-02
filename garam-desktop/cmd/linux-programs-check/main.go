@@ -34,11 +34,12 @@ func run(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	raw, err := os.ReadFile(filepath.Join(folder, versions.ProgramsName)) //nolint:gosec // the caller names the folder
+	list, signed := versions.ProgramsList(architecture)
+	raw, err := os.ReadFile(filepath.Join(folder, list)) //nolint:gosec // the caller names the folder
 	if err != nil {
 		return err
 	}
-	signatures, err := os.ReadFile(filepath.Join(folder, versions.ProgramsSignatureName)) //nolint:gosec // the caller names the folder
+	signatures, err := os.ReadFile(filepath.Join(folder, signed)) //nolint:gosec // the caller names the folder
 	if err != nil {
 		return err
 	}

@@ -27,6 +27,7 @@ import 'share_sheet.dart';
 import 'task_list_screen.dart' show taskTime;
 import 'task_sheet_rows.dart';
 import 'task_sheets.dart';
+import 'task_start.dart';
 import 'tasks_port.dart';
 
 /// The most documents a task links.
@@ -703,6 +704,7 @@ class _TaskScreenState extends State<TaskScreen> {
       final other => _takenBack ?? other,
     };
     final now = widget.now();
+    final started = startSays(task.stage, task.start, now, words);
     final note = CommentMeasures.note.style(muted);
     final moves =
         task.steps.contains(TaskStep.take) ||
@@ -729,15 +731,19 @@ class _TaskScreenState extends State<TaskScreen> {
         onTap: moves && !_busy ? () => _chooseState(task) : null,
         chevron: moves,
         children: [
-          StageGlyph(task.stage, size: TaskScreenMeasures.glyph),
+          StageGlyph(
+            started?.mark ?? task.stage,
+            size: TaskScreenMeasures.glyph,
+          ),
           value(
-            switch (task.stage) {
-              TaskStage.yours => words.titleYourTurn,
-              TaskStage.delivered => words.stageDelivered,
-              TaskStage.doing => words.stageDoing,
-              TaskStage.waiting => words.stageWaiting,
-              TaskStage.done => words.stageDone,
-            },
+            started?.words ??
+                switch (task.stage) {
+                  TaskStage.yours => words.titleYourTurn,
+                  TaskStage.delivered => words.stageDelivered,
+                  TaskStage.doing => words.stageDoing,
+                  TaskStage.waiting => words.stageWaiting,
+                  TaskStage.done => words.stageDone,
+                },
             task.stage == TaskStage.yours
                 ? TaskScreenMeasures.yours.style(palette.foreground)
                 : null,

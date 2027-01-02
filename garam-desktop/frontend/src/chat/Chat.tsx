@@ -512,6 +512,7 @@ export function Chat({
                     close={() => setPanel(undefined)}
                     said={said}
                     record={record}
+                    workers={core}
                     earlier={
                       onCluster.has(open.id)
                         ? (token) => core.earlierChat(open.id, token)

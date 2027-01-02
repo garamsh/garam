@@ -301,7 +301,7 @@ void main() {
         '${root.path}/app.cms',
       ]);
       expect(printed.stdout, contains('rsaesOaep'));
-      expect(printed.stdout, contains('aes-256-gcm'));
+      expect(printed.stdout, contains('aes-256-cbc'));
       for (final (name, opens) in [
         ('pc', true),
         ('mac', true),

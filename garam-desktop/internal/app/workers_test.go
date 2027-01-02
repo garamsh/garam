@@ -15,6 +15,14 @@ import (
 
 type heldWorkers struct{ detail worker.Detail }
 
+func (h heldWorkers) Turns(context.Context, string) ([]worker.Turn, error) {
+	return h.detail.Turns, nil
+}
+
+func (h heldWorkers) Kept(context.Context, string) ([]worker.Worker, error) {
+	return []worker.Worker{h.detail.Worker}, nil
+}
+
 func (h heldWorkers) Read(context.Context, string) (worker.Detail, error) { return h.detail, nil }
 
 func (h heldWorkers) List(context.Context, string, string) ([]worker.Worker, error) {
@@ -25,7 +33,7 @@ func TestWorkerService(t *testing.T) {
 	at := time.Date(2027, 1, 2, 3, 0, 0, 0, time.UTC)
 	held := heldWorkers{worker.Detail{
 		Worker: worker.Worker{
-			ID: "w-1", Bot: "lead", Chat: "lead", Name: "fixer", Work: "fix it",
+			ID: "w-1", StartedBy: "message-1", Bot: "lead", Chat: "lead", Name: "fixer", Work: "fix it",
 			Status: worker.Status{State: worker.StateWaiting, Why: worker.WhyUsageLimit, Until: at.Add(time.Hour), Since: at},
 			Given:  []worker.Item{{Kind: worker.ItemSecret, ID: "secret-1", Name: "DEPLOY_KEY"}},
 		},
@@ -36,9 +44,9 @@ func TestWorkerService(t *testing.T) {
 		},
 		Questions: []worker.Question{{Text: "which branch?", Asked: at}},
 	}}
-	s := app.NewWorkerService(held, false)
+	s := app.NewWorkerService(held, nil, false)
 	assert.False(t, s.WorkersOn())
-	assert.True(t, app.NewWorkerService(held, true).WorkersOn())
+	assert.True(t, app.NewWorkerService(held, nil, true).WorkersOn())
 
 	d, err := s.Worker(context.Background(), "w-1")
 	require.NoError(t, err)
@@ -51,6 +59,10 @@ func TestWorkerService(t *testing.T) {
 	list, err := s.Workers(context.Background(), "lead", "lead")
 	require.NoError(t, err)
 	require.Len(t, list, 1)
+	assert.Equal(t, held.detail.Worker.StartedBy, list[0].WorkID)
+	assert.NotEmpty(t, list[0].WorkID)
+	assert.Equal(t, int64(123_000), list[0].WorkedMS)
+	assert.Equal(t, at.Add(2*time.Minute), *list[0].RunningSince)
 	// A secret goes to the page by its name alone.
 	said, err := json.Marshal(list)
 	require.NoError(t, err)

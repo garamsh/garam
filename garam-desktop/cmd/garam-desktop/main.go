@@ -171,7 +171,7 @@ func main() {
 	}
 	gate := app.NewNotifyGate(signedIn.Notifications, signedIn.SetNotification)
 	var window *application.WebviewWindow
-	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, participants: hub.Participants, organizations: hub.Organizations, usageTold: organizationsqlite.NewUsageTold(db), speech: speech, open: func(event string, data any) {
+	botNotes := &botNotifications{gate: gate, list: local.Bots, messages: hub.Messages, participants: hub.Participants, given: hub.GivenWork, organizations: hub.Organizations, usageTold: organizationsqlite.NewUsageTold(db), speech: speech, open: func(event string, data any) {
 		window.Show()
 		window.UnMinimise()
 		window.Focus()
@@ -187,6 +187,8 @@ func main() {
 	shareSync := app.NewCoworkShareSync(shares)
 	opens := app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }}
 	chats := app.WithCards(app.WithSecretGrants(app.WithHeldTasks(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn), hub.HeldTasks), hub.Secrets), hub.Cards)
+	// One service of the workers: its Run and every stop share a lock.
+	workers := app.NewWorkerRuns(db, local, hub.Secrets, hub.Messages)
 	// The page's offers, and the ones the owner sends from the Inbox at a
 	// bot's ask, go through one service (ADR-0335).
 	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access)
@@ -227,7 +229,11 @@ func main() {
 	devices := newRemoteUse(runtime.GOOS, remoteGiven{
 		db: db, hub: hub, daemon: local, signedIn: signedIn, speech: speech, send: botNotes.sendAlways,
 		farChanged: func() { wails.Event.Emit(app.RemoteFarChanged) },
-		open:       func(url string) error { return wails.Browser.OpenURL(url) },
+		stopWorkers: func(ctx context.Context, bot, chat string) error {
+			defer wails.Event.Emit(app.WorkersChanged)
+			return workers.StopAll(ctx, bot, chat, worker.WhyByPerson)
+		},
+		open: func(url string) error { return wails.Browser.OpenURL(url) },
 		finish: func(ctx context.Context, person string) error {
 			return app.FinishSignInAs(ctx, accountService, person)
 		},
@@ -388,8 +394,14 @@ func main() {
 			app.Bound(chats),
 			app.Bound(app.NewSettingsService(hub.Permissions)),
 			app.Bound(app.NewWakingService(hub.Messages, hub.WakeBarrier)),
+			app.Bound(app.NewGivenWorkService(hub.GivenWork)),
 			app.Bound(app.NewStopSwitchService(hub.Messages)),
-			app.Bound(app.NewWorkerService(worker.NewReader(workersqlite.New(db)), false)),
+			app.Bound(app.NewWorkerService(worker.NewReader(workersqlite.New(db)),
+				app.NewWorkerActs(workers, chats, func() {
+					if wails != nil {
+						wails.Event.Emit(app.WorkersChanged)
+					}
+				}), false)),
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
 			app.Bound(app.NewSkillService(hub.Skills, app.SkillSources{
@@ -411,7 +423,7 @@ func main() {
 			parts.of(&daemonFollows{daemon}),
 			parts.of(&delivery{messages: hub.Messages, tools: hub.Tools, registered: hub.Registered, access: hub.Access,
 				egress: app.NewEgressNarrower(hub.Registered, hub.Decisions, local), apps: hub.Apps, appsHeld: appsHeld(linux), presence: reporter, errands: hub.Errands,
-				tellRuns: hub.TellRuns, sweep: hub.SweepRequests}),
+				tellRuns: hub.TellRuns, given: hub.GivenWork, sweep: hub.SweepRequests}),
 			parts.of(&repair{participants: hub.Participants}),
 			app.Bound(app.NewAutomationService(hub.Automations, automations)),
 			app.Bound(app.NewAutomationListService(hub)),
@@ -452,6 +464,7 @@ func main() {
 			app.Bound(app.NewOrgMailService(signedIn)),
 			app.Bound(app.NewOrgKeyService(signedIn)),
 			app.Bound(app.NewSlackLinkService(signedIn)),
+			app.Bound(app.NewBotEmailService(signedIn)),
 			app.Bound(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			app.Bound(app.NewShopService(signedIn)),
 			app.Bound(app.NewMakerService(signedIn)),
@@ -459,6 +472,7 @@ func main() {
 			parts.of(&scheduler{automations: hub.Automations}),
 			parts.of(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, hub.WakeBarrier, time.Now, place.ClockSleep)}),
 			parts.of(&githubWaits{waits: hub.GitHubWaits}),
+			parts.of(&workerLoops{runs: workers, teller: worker.NewTeller(workersqlite.New(db), hub.Messages)}),
 			app.Bound(daemonService),
 			parts.of(botNotes),
 			app.Bound(closing),

@@ -50,7 +50,7 @@ const enginesBody = `{"items":[
  {"harness":"opencode","version":"1","downloadBytes":60,"failure":"somethingNew"}]}`
 
 func TestEngineFetchService_SaysWhatThePlaceSays(t *testing.T) {
-	asked := serveEngines(t, "0.66.0", http.StatusOK, enginesBody)
+	asked := serveEngines(t, "0.68.0", http.StatusOK, enginesBody)
 	service := app.NewEngineFetchService(place.New(nil))
 
 	got, err := service.List(t.Context())
@@ -67,7 +67,7 @@ func TestEngineFetchService_SaysWhatThePlaceSays(t *testing.T) {
 }
 
 func TestEngineFetchService_AsksForAFetchAndItsEnd(t *testing.T) {
-	asked := serveEngines(t, "0.66.0", http.StatusOK, `{}`)
+	asked := serveEngines(t, "0.68.0", http.StatusOK, `{}`)
 	service := app.NewEngineFetchService(place.New(nil))
 
 	require.NoError(t, service.Fetch(t.Context(), "codex"))
@@ -80,7 +80,7 @@ func TestEngineFetchService_AsksForAFetchAndItsEnd(t *testing.T) {
 
 // A place that fetches no engine serves no such route (ENGINE-1).
 func TestEngineFetchService_HasNothingWhereThePlaceFetchesNone(t *testing.T) {
-	serveEngines(t, "0.66.0", http.StatusNotFound, `{"error":{"code":"not_found"}}`)
+	serveEngines(t, "0.68.0", http.StatusNotFound, `{"error":{"code":"not_found"}}`)
 
 	got, err := app.NewEngineFetchService(place.New(nil)).List(t.Context())
 
@@ -89,7 +89,7 @@ func TestEngineFetchService_HasNothingWhereThePlaceFetchesNone(t *testing.T) {
 }
 
 func TestEngineFetchService_AsksNothingOfAPCThatInstallsItsOwn(t *testing.T) {
-	asked := serveEngines(t, "0.66.0", http.StatusOK, enginesBody)
+	asked := serveEngines(t, "0.68.0", http.StatusOK, enginesBody)
 	service := app.NewEngineFetchService(nil)
 
 	got, err := service.List(t.Context())
@@ -97,5 +97,16 @@ func TestEngineFetchService_AsksNothingOfAPCThatInstallsItsOwn(t *testing.T) {
 	require.NoError(t, service.Fetch(t.Context(), "codex"))
 
 	assert.Empty(t, got)
+	assert.Empty(t, *asked)
+}
+
+// A place of the release before has other routes or none: it is not
+// asked to fetch.
+func TestEngineFetchService_AsksNothingOfAnEarlierPlace(t *testing.T) {
+	asked := serveEngines(t, "0.67.0", http.StatusOK, enginesBody)
+	service := app.NewEngineFetchService(place.New(nil))
+
+	require.Error(t, service.Fetch(t.Context(), "codex"))
+
 	assert.Empty(t, *asked)
 }

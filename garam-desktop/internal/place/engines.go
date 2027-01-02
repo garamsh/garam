@@ -12,7 +12,7 @@ import (
 
 // enginesSince is the release of a place that fetches engines
 // (ENGINE-1).
-const enginesSince = "0.66.0"
+const enginesSince = "0.68.0"
 
 // FetchableEngines answers the engines the place fetches from their
 // makers, and nil where it fetches none.

@@ -592,6 +592,15 @@ again. It links to no PC, and says so on Home and Chat.
   ID and keeps it while what is sent is the same, so a lost answer is
   asked for again without a second task. What is written is kept
   nowhere, and closing the screen drops it.
+- **Decided, not built: the phone keeps the person's own documents, tasks
+  and skills in step with garam itself**
+  ([ADR-0522](./adr/0522-a-persons-own-documents-tasks-and-skills-are-kept-encrypted-at-garam-and-the-same-on-all-their-devices-which-do-the-merging.md)),
+  with no PC in between. It merges by the rules of `lib/space` in Dart,
+  held to `lib/space/vectors`, and asks where both changed one place. It
+  does not open the space and has no switch to turn it off. A sign-out
+  forgets all of it and first says which words were not sent. A bot is
+  started only where its PC hears of it in an envelope; without one the
+  PC asks there.
 - **A message to a person or a bot is garam's** (`MessagesPort`,
   `lib/messages/`,
   [ADR-0498](./adr/0498-people-and-bots-of-an-organization-send-each-other-messages-one-at-a-time-and-only-the-two-read-them.md)).

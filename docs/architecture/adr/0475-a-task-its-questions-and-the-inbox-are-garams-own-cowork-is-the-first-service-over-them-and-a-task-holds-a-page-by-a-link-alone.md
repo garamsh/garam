@@ -15,7 +15,10 @@
 > (a bot's email is a row of its responsible person's Inbox too);
 > decision 5 qualified by
 > [ADR-0490](./0490-every-member-sees-how-much-the-organizations-bots-finished-and-that-one-waits-for-a-person-and-what-a-task-is-stays-with-who-is-in-it.md)
-> (every member is told that a task of an organization's bot is there)
+> (every member is told that a task of an organization's bot is there);
+> superseded in part by
+> [ADR-0522](./0522-a-persons-own-documents-tasks-and-skills-are-kept-encrypted-at-garam-and-the-same-on-all-their-devices-which-do-the-merging.md)
+> (that a personal task is on one PC alone)
 > Date: 2026-12-28
 
 The owner (sauce) decided on 2026-12-28 that garam is the base, that

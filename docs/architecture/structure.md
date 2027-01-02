@@ -105,6 +105,12 @@ decision, and the same partitioning serves one deployable or many.
     errand, origin and limits. It imports neither `lib/cowork/` nor a
     client, and nothing imports it yet
     ([ADR-0475](./adr/0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md));
+  - `lib/space/`, the rules by which a person's devices keep their own
+    documents, tasks and skills in step: what an item holds, how two
+    changes of one are merged, and which PC's bot works. Its `vectors/`
+    hold the phone's Dart form to the same answers, and nothing imports
+    it yet
+    ([ADR-0522](./adr/0522-a-persons-own-documents-tasks-and-skills-are-kept-encrypted-at-garam-and-the-same-on-all-their-devices-which-do-the-merging.md));
   - `lib/platform-sdk-go/`, the Go client generated from
     `api/openapi.yaml`, with `lib/platform-sdk-go/machine` generated
     from `api/machine.yaml` for a caller of the machine listener;

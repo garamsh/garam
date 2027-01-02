@@ -2,7 +2,9 @@
 
 > Status: accepted, built; amends
 > [ADR-0450](./0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
-> (what wakes, and decision 17, what the hour's limits count)
+> (what wakes, and decision 17, what the hour's limits count); amended by
+> [ADR-0522](./0522-a-persons-own-documents-tasks-and-skills-are-kept-encrypted-at-garam-and-the-same-on-all-their-devices-which-do-the-merging.md)
+> (an act made on another device)
 > Date: 2027-01-02
 
 ## Context

@@ -4,8 +4,8 @@ import "strings"
 
 // Who names a person or a bot in content, the same on every device. A
 // PC's own bot IDs are its own, and two PCs can give one ID to two bots,
-// so a bot is named with its PC. A person a
-// page is shared with is named by their GRN, in the comments they write.
+// so a bot is named with its PC. Someone a page is shared with is named
+// by their GRN, on the comments they write.
 type Who string
 
 // Owner is the person the space is.

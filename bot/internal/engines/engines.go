@@ -57,6 +57,10 @@ type Engine struct {
 	// Programs are the commands the engine gives, each the path of its
 	// file in the version's folder.
 	Programs map[string]string `json:"programs"`
+	// RunsWith names, for a program that is a script, the file in the
+	// version's folder that runs it. That file is no command of the
+	// engine's and is on no PATH.
+	RunsWith map[string]string `json:"runsWith,omitempty"`
 	// Platforms are the files to fetch, by GOARCH, all of them for Linux.
 	Platforms map[string][]Piece `json:"platforms"`
 }
@@ -168,6 +172,11 @@ func (e Engine) check() error {
 	for name, path := range e.Programs {
 		if _, err := pinfetch.Inside(path); err != nil || !namePattern.MatchString(name) {
 			return fmt.Errorf("the program %q at %q", name, path)
+		}
+	}
+	for program, path := range e.RunsWith {
+		if _, err := pinfetch.Inside(path); err != nil || e.Programs[program] == "" {
+			return fmt.Errorf("%q is run with %q", program, path)
 		}
 	}
 	for arch, pieces := range e.Platforms {

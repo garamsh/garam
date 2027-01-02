@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // NewHandler serves svc as interface 12 to the peers whose uids admitted lists at each request, read by
@@ -64,6 +65,10 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/objects/Bot/{name}/folders/remove", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, h.removeBotFolders)})
 	route(p+"/folders", map[string]http.HandlerFunc{http.MethodGet: h.folderOwner(owners, h.leftFolders)})
 	route(p+"/folders/remove", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, h.removeLeftFolders)})
+	route(p+"/objects/Bot/{name}/clones", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, serveWorkFiles(h, WorkFiles.Clone))})
+	route(p+"/objects/Bot/{name}/take", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, serveWorkFiles(h, WorkFiles.Take))})
+	route(p+"/objects/Bot/{name}/unsaved", map[string]http.HandlerFunc{http.MethodGet: h.folderOwner(owners, h.unsaved)})
+	route(p+"/objects/Bot/{name}/unsaved/remove", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, h.removeChecked)})
 	route(p+"/objects/Bot/{name}/memory", map[string]http.HandlerFunc{http.MethodGet: h.memoryOwner(owners, h.getMemory)})
 	route(p+"/objects/Bot/{name}/memory/edit", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.editMemory)})
 	route(p+"/objects/Bot/{name}/memory/forget", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.forgetMemory)})
@@ -109,6 +114,12 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/accounts/{harness}/{id}", map[string]http.HandlerFunc{
 		http.MethodPut: h.ownerOnly(owners, h.putAccountLabel), http.MethodDelete: h.ownerOnly(owners, h.deleteAccount),
 	})
+	// Only a place that fetches engines serves them; another answers 404, as for any path it has not.
+	if h.engines != nil {
+		route(p+"/engines", map[string]http.HandlerFunc{http.MethodGet: h.engineOwner(owners, h.listEngines)})
+		route(p+"/engines/{harness}/download", map[string]http.HandlerFunc{http.MethodPost: h.engineOwner(owners, h.engine(Engines.Download))})
+		route(p+"/engines/{harness}/cancel", map[string]http.HandlerFunc{http.MethodPost: h.engineOwner(owners, h.engine(Engines.Cancel))})
+	}
 	route(p+"/bot-changes", map[string]http.HandlerFunc{http.MethodGet: h.ownerOnly(owners, h.listBotChanges)})
 	route(p+"/credentials/jwks", map[string]http.HandlerFunc{http.MethodGet: h.jwks})
 	route(p+"/state", map[string]http.HandlerFunc{http.MethodGet: h.state})
@@ -167,6 +178,10 @@ type handler struct {
 	folders Folders
 	// records removes what the Bots' workspaces keep of a task, nil where there is no workspace.
 	records RunRecords
+	// engines fetches engines, nil where the place fetches none.
+	engines Engines
+	// workFiles carries the workers' files, nil where there is no workspace.
+	workFiles WorkFiles
 	// screens holds the Bots' screen targets, nil where the daemon runs none.
 	screens *ScreenHub
 }
@@ -294,6 +309,19 @@ var refusals = []refusal{
 	{ErrFoldersForbidden, http.StatusForbidden, v1alpha1.ErrFoldersForbidden},
 	{ErrTrashUnavailable, http.StatusConflict, v1alpha1.ErrTrashUnavailable},
 	{ErrFolderMounted, http.StatusConflict, v1alpha1.ErrFolderMounted},
+	{hostworkspace.ErrNoRepository, http.StatusNotFound, v1alpha1.ErrNoRepository},
+	{hostworkspace.ErrNoBranch, http.StatusNotFound, v1alpha1.ErrNoBranch},
+	{hostworkspace.ErrNoClone, http.StatusNotFound, v1alpha1.ErrNoClone},
+	{hostworkspace.ErrNoFile, http.StatusNotFound, v1alpha1.ErrNoFile},
+	{hostworkspace.ErrCloneExists, http.StatusConflict, v1alpha1.ErrCloneExists},
+	{hostworkspace.ErrCloneTooBig, http.StatusRequestEntityTooLarge, v1alpha1.ErrCloneTooLarge},
+	{hostworkspace.ErrNoRoom, http.StatusConflict, v1alpha1.ErrNoRoom},
+	{hostworkspace.ErrIncomplete, http.StatusConflict, v1alpha1.ErrBadHistory},
+	{hostworkspace.ErrBadObject, http.StatusConflict, v1alpha1.ErrBadHistory},
+	{hostworkspace.ErrCheckedOut, http.StatusConflict, v1alpha1.ErrBranchCheckedOut},
+	{hostworkspace.ErrRewritten, http.StatusConflict, v1alpha1.ErrBranchRewritten},
+	{hostworkspace.ErrChanged, http.StatusConflict, v1alpha1.ErrFolderChanged},
+	{hostworkspace.ErrRunning, http.StatusConflict, v1alpha1.ErrBotBusy},
 }
 
 // fail answers err with its status and code. A body past MaxBody is 413 (T-7), a failure of no
@@ -967,6 +995,37 @@ func WithTurns(t Turns) HandlerOption { return func(h *handler) { h.turns = t } 
 
 // WithRunRecords removes the records of a forgotten message's task through r (MSG-13).
 func WithRunRecords(r RunRecords) HandlerOption { return func(h *handler) { h.records = r } }
+
+// WithEngines serves the engines the place fetches through e. Nil, the place fetches none.
+func WithEngines(e Engines) HandlerOption { return func(h *handler) { h.engines = e } }
+
+// engineOwner serves an engine route to the place's owners alone: what is fetched onto their computer
+// is theirs to ask for.
+func (h *handler) engineOwner(owners []int, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !v1alpha1.Admitted(r.Context(), owners) {
+			answer(w, http.StatusForbidden, v1alpha1.Error{Error: v1alpha1.ErrLoginForbidden, Message: "the engines are the place owner's"})
+			return
+		}
+		next(w, r)
+	}
+}
+
+func (h *handler) listEngines(w http.ResponseWriter, _ *http.Request) {
+	answer(w, http.StatusOK, v1alpha1.List[v1alpha1.Engine]{Items: h.engines.List()})
+}
+
+// engine answers the engine of the path after do.
+func (h *handler) engine(do func(Engines, string) (v1alpha1.Engine, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		e, err := do(h.engines, r.PathValue("harness"))
+		if err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		answer(w, http.StatusOK, e)
+	}
+}
 
 // memoryOwner serves a memory route to the uids that name the place owner alone (MEM-4).
 func (h *handler) memoryOwner(owners []int, next http.HandlerFunc) http.HandlerFunc {

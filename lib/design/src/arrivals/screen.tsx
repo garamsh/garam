@@ -110,7 +110,8 @@ export function InboxScreen({ port }: { port: InboxPort }) {
     };
     return {
       answer: (row, answer) => after(port.answer(row, answer)),
-      reply: (row, words) => after(port.reply(row, words)),
+      reply: (row, words, requestId) =>
+        after(port.reply(row, words, requestId)),
       finish: (row) => after(port.finish(row)),
     };
   };

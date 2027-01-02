@@ -133,6 +133,8 @@ type runnerMade struct {
 	// Turns is set for one whose proxy holds its connections to GitHub to the Bot's turn. A runner of a
 	// program before it drops what it is told of the turn, and says nothing here.
 	Turns bool `json:"turns,omitempty"`
+	// Programs are the fetched files of the engine the run was given (Config.Fetched).
+	Programs map[string]string `json:"programs,omitempty"`
 }
 
 // digest tells one value from another without saying it. A member of a struct that is empty counts as one the

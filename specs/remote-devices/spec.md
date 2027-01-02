@@ -212,7 +212,9 @@ With every device lost, the owner begins a new list on a new device. The relay t
 
 ### 6.1 Common rules
 
-- An approval is begun on a listed device, by the person, in the app's settings. It MUST NOT begin from a link, a notice or a code read outside the app.
+- An approval is begun on a listed device, by the person, in the app's settings, or by a PC that shows its code because a signed-in phone of the account asked it to. It MUST NOT begin from a link, a notice or a code read outside the app.
+- Such a request is only a reason to open a window. A PC MUST take nothing in it as proof of anything, MUST NOT open a window while its screen is locked or while it follows a list the relay no longer holds, opens at most one window at a time and five in an hour, and shows the code only by `qr`.
+- A phone that asked a PC the person chose by name, and reads a code whose offer has another device ID or other keys than the list it was handed gives for that PC, ends the approval.
 - The person first chooses what they add: a phone or a PC. This is the member `adds` of the listed device's offer. A new device of any other kind is refused with `kind`.
 - It has a random ID, which the listed device draws, and ends 2 minutes after it began, by each device's own clock from when that device first took part. It works once: each step of Section 6.3 or 6.4 is taken once and in that order. A step that comes later than the 2 minutes, or a second time, is refused with `ended`, and any refusal ends the approval.
 - After the checks of Section 6.3 or 6.4 the person confirms on both devices. On the listed device that takes the approval key. Its screen names the new device, its kind and its role.

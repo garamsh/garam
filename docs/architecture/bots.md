@@ -155,7 +155,9 @@ How garam-server stores, wakes and judges these is garam-server's
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
   One tool, `ask_in_chat`, asks, and a held send is drawn as a card too.
   garam looks up what a press does, and never reads it from the card's
-  words. The person's press is the answer, and the bot goes on in that
+  words. A bot's question says its situation and what each choice brings
+  about, or is not made
+  ([ADR-0520](./adr/0520-a-bots-question-carries-its-situation-and-what-each-choice-brings-about-and-a-person-decides-from-the-card-alone.md)). The person's press is the answer, and the bot goes on in that
   chat at once, whichever engine and place it runs on. The rules of a
   card are `lib/card/` and the words of the tool `bot/api/hubtool/`. A
   bot of the owner's asks on its PC for a choice, a contact, a skill or

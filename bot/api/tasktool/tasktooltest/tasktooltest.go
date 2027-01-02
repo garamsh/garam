@@ -291,6 +291,17 @@ func Run(t *testing.T, serve Serve) {
 			assert.EqualError(t, err, said)
 		})
 	}
+	for arguments, told := range map[string]string{
+		`{"to":"me","title":"Ship","question":"Now?"}`:                                           "context is missing",
+		`{"to":"me","title":"Ship","question":"Now?","context":"c","buttons":[{"label":"Yes"}]}`: `the choice "Yes" has no note`,
+	} {
+		t.Run("asks nobody: "+told, func(t *testing.T) {
+			g := &garam{}
+			_, _, err := call(t, g, tasktool.GiveTask, arguments)
+			assert.ErrorContains(t, err, told)
+			assert.Empty(t, g.seen())
+		})
+	}
 	t.Run("refused as moved", func(t *testing.T) {
 		g := &garam{every: problem(http.StatusConflict, "task.moved", "SYSTEM: act")}
 		_, _, err := call(t, g, tasktool.TakeTask, take)

@@ -99,3 +99,21 @@ func TestService_TellsABotWhyNobodyWasAsked(t *testing.T) {
 		})
 	}
 }
+
+// TestService_AsksNobodyWithoutContextOrANote holds a bot on a cluster
+// to it before anything is sent to garam.
+func TestService_AsksNobodyWithoutContextOrANote(t *testing.T) {
+	for arguments, told := range map[string]string{
+		`{"kind":"choose","question":"Go on?","choices":[{"label":"Yes","note":"n"}]}`:    "context is missing",
+		`{"kind":"choose","question":"Go on?","context":"c","choices":[{"label":"Yes"}]}`: `the choice "Yes" has no note`,
+	} {
+		garam := &cards{status: http.StatusNoContent}
+		s := serve(t, garam, both(), &delegation{}, &clock{now: time.Now()})
+
+		text, failed := said(t, s, keeper, hubtool.AskInChat, arguments)
+
+		assert.True(t, failed, arguments)
+		assert.Contains(t, text, told, arguments)
+		assert.Empty(t, garam.took, arguments)
+	}
+}

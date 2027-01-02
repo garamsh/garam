@@ -152,3 +152,24 @@ func TestTasks_AHeldGiveIsNoticedForACard(t *testing.T) {
 	require.False(t, a.Failed, a.Text)
 	assert.Equal(t, []cardask.Ref{cardask.RefHeldTask}, cards.held)
 }
+
+// TestAsk_MakesNoCardWithoutContextOrANote holds the PC's bots to it,
+// by the card's tool and by the old names that ask with a card.
+func TestAsk_MakesNoCardWithoutContextOrANote(t *testing.T) {
+	cards := &cardsKept{}
+	s := asking(cards, never)
+
+	for _, one := range []struct{ tool, arguments, told string }{
+		{hubtool.AskInChat, `{"kind":"choose","question":"Which?","choices":[{"label":"a","note":"n"}]}`, "context is missing"},
+		{hubtool.AskInChat, `{"kind":"choose","question":"Which?","context":"c","choices":[{"label":"a"}]}`, `the choice "a" has no note`},
+		{bottool.AskOwner, `{"question":"Go on?"}`, "context is missing"},
+		{bottool.AskOwner, `{"question":"Go on?","context":"c","buttons":[{"label":"Yes"}]}`, `the choice "Yes" has no note`},
+		{bottool.AskForConnector, `{"connector":"linear"}`, "context is missing"},
+	} {
+		a := s.Call(t.Context(), call(one.tool, one.arguments))
+
+		assert.True(t, a.Failed, one.arguments)
+		assert.Contains(t, a.Text, one.told, one.arguments)
+	}
+	assert.Empty(t, cards.asked)
+}

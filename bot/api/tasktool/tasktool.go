@@ -65,7 +65,7 @@ type Answer struct {
 	Picks []int
 	Words string
 	By    Person
-	At     time.Time
+	At    time.Time
 }
 
 // Question is a question sent with a task, as the bot reads it.

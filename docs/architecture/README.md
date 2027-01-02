@@ -3628,3 +3628,7 @@ ADRs:
   — the phone opens no linking screen by itself, Home and Chat have the
   button for it where no PC is to be seen, and the app lock is off until
   turned on; supersedes 0457 in part; accepted, built
+- [0520](./adr/0520-a-bots-question-carries-its-situation-and-what-each-choice-brings-about-and-a-person-decides-from-the-card-alone.md)
+  — a question carries its situation and what each choice brings about,
+  which the bots' tools require; a suggestion and several answers;
+  amends 0432 and 0475; accepted, built in part

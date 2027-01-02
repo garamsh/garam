@@ -59,8 +59,8 @@ func (u remoteUse) changed() {
 }
 
 // confirmerOf is what asks for the person's password on a system of
-// goos, nil where nothing does: polkit on Linux (internal/remote/pkexec)
-// and LocalAuthentication on a Mac (internal/remote/localauth).
+// goos, nil where nothing does: polkit on Linux
+// (internal/remote/pkexec) and LocalAuthentication on a Mac (internal/remote/localauth).
 func confirmerOf(goos string, speech *app.Speech) remote.Confirmer {
 	switch goos {
 	case "linux":
@@ -73,8 +73,8 @@ func confirmerOf(goos string, speech *app.Speech) remote.Confirmer {
 
 // newRemoteUse makes this PC's part in remote use on a system of goos,
 // none where the app cannot ask for the person's password. Until remote
-// use is turned on, it asks garam only whether it offers it, as the page
-// asks to know.
+// use is turned on, it asks garam only whether it offers it, as the
+// page asks to know.
 func newRemoteUse(goos string, g remoteGiven) remoteUse {
 	confirmer := confirmerOf(goos, g.speech)
 	if confirmer == nil {

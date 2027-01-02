@@ -38,7 +38,8 @@ func answering(code int) *standIn {
 	return s
 }
 
-// over is a Confirmer whose every question is q, with what it was asked.
+// over is a Confirmer whose every question is q, with what it was
+// asked.
 func over(q *standIn) (*Confirmer, *[]string) {
 	var reasons []string
 	c := newConfirmer(func(reason string) question {

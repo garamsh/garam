@@ -9,8 +9,8 @@ package localauth
 #import <LocalAuthentication/LocalAuthentication.h>
 #include <stdlib.h>
 
-// GaramAsk is one question. The reply block holds it until macOS answers,
-// also once the caller let it go.
+// GaramAsk is one question. The reply block holds it until macOS
+// answers, also once the caller let it go.
 @interface GaramAsk : NSObject {
 @public
 	LAContext *context;
@@ -93,8 +93,8 @@ var (
 	_ = [1]struct{}{}[C.LAErrorNotInteractive-codeNotInteractive]
 )
 
-// New returns the Confirmer over this Mac's LocalAuthentication. language
-// is "ko" where the question is to be worded in Korean.
+// New returns the Confirmer over this Mac's LocalAuthentication.
+// language is "ko" where the question is to be worded in Korean.
 func New(language func(context.Context) string) *Confirmer {
 	return newConfirmer(ask, language)
 }

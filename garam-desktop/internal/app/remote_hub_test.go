@@ -478,7 +478,8 @@ func TestRemoteHub_TellsTheWorkOfEachChat(t *testing.T) {
 }
 
 // A Mac whose Linux is not set up has no daemon to answer: the devices
-// are told of no bot, and no name of one is left out of what is withheld.
+// are told of no bot, and no name of one is left out of what is
+// withheld.
 func TestRemoteHub_TellsOfNoBotAndAsksNoDaemonWhereThePCHoldsNone(t *testing.T) {
 	h := newRemoteHub(t)
 	h.daemon.err = errorx.New(errorx.KindUnavailable, "away")

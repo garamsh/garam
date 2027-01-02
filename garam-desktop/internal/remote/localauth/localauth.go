@@ -1,6 +1,6 @@
 // Package localauth asks the person at a Mac for Touch ID or the Mac's
-// login password through LocalAuthentication, before a step of remote use
-// that takes the approval key (ADR-0515).
+// login password through LocalAuthentication, before a step of remote
+// use that takes the approval key (ADR-0515).
 package localauth
 
 import (

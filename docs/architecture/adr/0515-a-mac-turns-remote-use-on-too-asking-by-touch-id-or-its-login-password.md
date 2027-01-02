@@ -2,7 +2,8 @@
 
 > Status: accepted; supersedes in part
 > [ADR-0488](./0488-a-release-holds-remote-use-garams-answer-says-who-uses-it-and-no-answer-is-a-no.md)
-> (§Decision, the paragraph "The app turns remote use on on Linux alone")
+> (§Decision, the paragraph "The app turns remote use on on Linux
+> alone")
 > Date: 2027-01-02
 
 ## Context

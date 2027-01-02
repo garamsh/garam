@@ -32,6 +32,7 @@ check:
 	./test/keys.sh
 	./test/list.sh
 	./test/sources.sh
+	./test/record.sh
 	./test/plan.sh
 
 # The image of garam's programs, made twice to see that the same commit makes the same files, signed with
@@ -56,7 +57,9 @@ test-engines:
 	cd ../../bot && GARAM_LINUX_SYSTEM=$(abspath $(OUT)/windows/system.tar.zst) \
 		go test -count=1 -run TestTheSystemHoldsWhatTheEnginesNeed ./internal/engines
 
+# The emulated machine is turned off by its power button, as a Mac's
+# holder does it.
 test-boot: programs
 	GARAM_TEST_BOOT_ONLY=1 ./test/make-disk.sh $(OUT)/boot-disk.img
 	GARAM_PROGRAMS=$(abspath $(OUT)/programs) GARAM_KEY=$$(od -A n -t x1 -v -N 64 /dev/urandom | tr -d ' \n') \
-		GARAM_VM_ACCEL=tcg ./test/boot.sh pass $(OUT)/macos $(OUT)/boot-disk.img
+		GARAM_VM_ACCEL=tcg GARAM_POWER_BUTTON=1 ./test/boot.sh pass $(OUT)/macos $(OUT)/boot-disk.img

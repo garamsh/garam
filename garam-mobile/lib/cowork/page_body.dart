@@ -144,6 +144,9 @@ List<CellAlign>? _alignment(String line) {
   return (BodyTable(rows, align), next);
 }
 
+/// The line after the table that begins at [at], or null where none does.
+int? tableEnd(List<String> lines, int at) => _table(lines, at)?.$2;
+
 /// What one line says, or null where it draws nothing.
 BodyBlock? _line(String line) {
   if (line.trim().isEmpty ||

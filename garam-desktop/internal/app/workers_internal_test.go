@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/botaccess"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/worker"
@@ -115,4 +116,17 @@ func TestWorkerActs_StepsAreThoseOfTheTurnsThatRan(t *testing.T) {
 	got, err = acts.Steps(t.Context(), "w1")
 	require.NoError(t, err)
 	assert.Empty(t, got, "a bot that is gone holds none")
+}
+
+func TestWorkerActs_StepsOfAChatThatWasNotOpenedAreRefused(t *testing.T) {
+	runs := readRuns{detail: worker.Detail{Worker: worker.Worker{Bot: "scout"}}}
+	watched := &MessageService{opens: Opens{Access: struct{ botaccess.Service }{}}}
+	acts := NewWorkerActs(runs, watched, stepsOf{}, func() {})
+
+	_, err := acts.Steps(t.Context(), "w1")
+	assert.ErrorIs(t, err, ErrChatNotOpened)
+
+	watched.chatsOpened.Store("scout", true)
+	_, err = acts.Steps(t.Context(), "w1")
+	assert.NoError(t, err)
 }

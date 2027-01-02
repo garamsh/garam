@@ -60,7 +60,7 @@ import { useClaudeState } from "./useClaudeState";
 import { useChatReads } from "./useChatReads";
 import { useSeveralChats } from "./useSeveralChats";
 import { AllChatsPane } from "./AllChatsPane";
-import { atWorkIn, rowChats } from "./severalChats";
+import { atWorkIn, newChatID, rowChats } from "./severalChats";
 import { useChatRows } from "./useChatRows";
 import { ChatProblems } from "./ChatProblems";
 
@@ -247,6 +247,11 @@ export function Chat({
     changed: chatsRead.refresh,
   });
   const chatId = open && several.chatOf(open.id);
+  const unbegun = !!open && chatId === newChatID(open.id);
+  const [newChats, setNewChats] = useState(false);
+  useEffect(() => {
+    core.newChats().then(setNewChats, () => {});
+  }, [core]);
   // A chat on the screen is not told of in a toast.
   useEffect(() => {
     showingChat(chatId);
@@ -389,6 +394,7 @@ export function Chat({
     // Which chat a work is of is not known until the works are read.
     if (opened.work && !works.data && !works.failure) return;
     acted.current = opened;
+    several.leaveNew();
     setUnchosen(undefined);
     setOpen(other);
     setListingOf(undefined);
@@ -414,6 +420,7 @@ export function Chat({
   };
   // Opens one as the owner chooses, with no message a click named.
   const choose = (one: Participant) => {
+    several.leaveNew();
     setShown(undefined);
     setMissing(undefined);
     setUnchosen(undefined);
@@ -421,6 +428,19 @@ export function Chat({
     setListingOf(undefined);
     setAsks((n) => n + 1);
     setFinding(false);
+  };
+
+  // A bot of this PC has further chats; one on a cluster or another PC
+  // has the one.
+  const takesChats = (one: Participant) =>
+    newChats &&
+    one.kind === "bot" &&
+    !isFar(one.id) &&
+    !onCluster.has(one.id) &&
+    !goneBots.has(one.id);
+  const newChat = (one: Participant) => {
+    choose(one);
+    several.pick(one.id, newChatID(one.id));
   };
 
   // What a bot runs on, in words: as garam answers it for one on a
@@ -473,6 +493,7 @@ export function Chat({
           chats={several.chats.get(open.id) ?? []}
           open={chatId}
           port={several.port}
+          newChat={takesChats(open) ? () => newChat(open) : undefined}
           choose={(chat) => {
             choose(open);
             several.pick(open.id, chat);
@@ -499,6 +520,12 @@ export function Chat({
         <Conversation
           key={chatId}
           chat={chatId}
+          begin={
+            unbegun
+              ? (body, files) => core.beginChat(open.id, body, files)
+              : undefined
+          }
+          began={(chat) => several.began(open.id, chat)}
           core={core}
           other={asShown(open)}
           unisolated={unisolated.has(open.id)}
@@ -506,7 +533,7 @@ export function Chat({
           shown={shown}
           // Unknown where the place did not answer.
           working={
-            open.kind !== "bot" || !placeRead || placed
+            open.kind !== "bot" || !placeRead || placed || unbegun
               ? undefined
               : atWorkIn(
                   working.has(open.id),
@@ -748,6 +775,11 @@ export function Chat({
           chats: several.chats,
           open: chatId,
           port: several.port,
+          newChat: newChats
+            ? (bot) => {
+                if (takesChats(bot)) newChat(bot);
+              }
+            : undefined,
           choose: (bot, chat) => {
             choose(bot);
             several.pick(bot.id, chat);
@@ -804,7 +836,10 @@ export function Chat({
               ])
             }
             close={() => setFinding(false)}
-            choose={choose}
+            // A bot there is a chat with has another begun.
+            choose={(one) =>
+              takesChats(one) && byBot.has(one.id) ? newChat(one) : choose(one)
+            }
           />
         </LooksContext.Provider>
       )}

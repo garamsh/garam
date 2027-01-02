@@ -6,6 +6,9 @@ import { runs } from "./works";
 // what a further one is called by is in chat.
 export const chatID = (one: Conversation) => one.chat || one.with;
 
+// A chat of bot's that has no message yet, which the hub keeps nothing of.
+export const newChatID = (bot: string) => `new:${bot}`;
+
 export function chatsByBot(all: readonly Conversation[]) {
   const bots = new Map<string, Conversation[]>();
   for (const one of all) {

@@ -195,9 +195,6 @@ type HubParts struct {
 	// WorkerTools has each bot served the tools for its workers, and each
 	// worker the tools it has (ADR-0505). Off, no bot is told of any.
 	WorkerTools bool
-	// NewChats has the hub begin further chats of a bot. Off, each bot has
-	// its first chat alone.
-	NewChats bool
 	// WorkersChanged is called when how a worker reads has changed, nil
 	// for nobody.
 	WorkersChanged func()
@@ -455,9 +452,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		message.WithOpenCards(func(ctx context.Context, bot, chat string) (bool, error) {
 			return cardask.HasOpen(ctx, cardRepository, bot, chat)
 		}),
-	}
-	if parts.NewChats {
-		options = append(options, message.WithNewChats())
+		message.WithNewChats(),
 	}
 	messages := message.NewService(kept, participants, permissions, requests, parts.Now, options...)
 	waking.messages = messages

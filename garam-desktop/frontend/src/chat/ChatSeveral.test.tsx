@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { forgetHeld } from "@garam/design/hooks/use-held";
+import { type ComponentProps, useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import {
@@ -75,6 +76,7 @@ function screenOf(
   chats = [kept("ada", "Budget", 11), kept("c2", "Trip", 10)],
   over: Partial<HubCore> = {},
   opened?: OpenedChat,
+  finding = false,
 ) {
   const hub = {
     conversation: vi.fn(async (chat: string) => [
@@ -85,16 +87,27 @@ function screenOf(
     sendInChat: vi.fn(async () => {}),
     workersOn: async () => true,
     workers: vi.fn(async () => []),
+    newChats: async () => true,
+    // The hub lists the chat once it is begun.
+    beginChat: vi.fn(async (_bot: string, body: string) => {
+      chats.push(kept("c9", body, 12));
+      return "c9";
+    }),
   };
   // What a toast would take to be on the screen.
   const Shown = () => <output aria-label="shown">{useShownChat()}</output>;
+  // The dialog a chat is started from closes as the app closes it.
+  const Screen = (
+    props: Omit<ComponentProps<typeof Chat>, "finding" | "setFinding">,
+  ) => {
+    const [open, setOpen] = useState(finding);
+    return <Chat {...props} finding={open} setFinding={setOpen} />;
+  };
   render(
     <KeptNotices>
       <Shown />
-      <Chat
+      <Screen
         opened={opened}
-        finding={false}
-        setFinding={() => {}}
         profile={() => null}
         newBot={() => {}}
         signInToClaude={() => {}}
@@ -196,7 +209,6 @@ test("more chats than the list holds are all listed in the middle, and one opens
   expect(
     await screen.findByRole("searchbox", { name: "Search chats" }),
   ).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
   await user.click(await screen.findByRole("button", { name: /^Gifts/ }));
   expect(await screen.findByText("Said in c5")).toBeTruthy();
 });
@@ -360,4 +372,88 @@ test("a bot is at work in the chat its work is in, and one chat is the bot", () 
   expect(atWorkIn(false, 2, works, "c2")).toBe(false);
   expect(atWorkIn(true, 1, [], "ada")).toBe(true);
   expect(atWorkIn(true, 2, undefined, "ada")).toBe(true);
+});
+
+const newInRow = () =>
+  screen.findByRole("button", { name: "New chat with Ada" });
+
+test("a new chat of a bot is begun by its first message and then shown", async () => {
+  const hub = screenOf();
+  const user = userEvent.setup();
+  await rows();
+  await user.click(await newInRow());
+  await waitFor(() => expect(screen.queryByText("Said in ada")).toBeNull());
+  expect(hub.beginChat).not.toHaveBeenCalled();
+
+  await user.type(await screen.findByRole("textbox"), "Plan a party{Enter}");
+
+  expect(await screen.findByText("Said in c9")).toBeTruthy();
+  expect(hub.beginChat.mock.calls).toEqual([["ada", "Plan a party", []]]);
+  expect(hub.sendInChat).not.toHaveBeenCalled();
+  expect(hub.conversation).not.toHaveBeenCalledWith("new:ada");
+});
+
+test("a new chat left with nothing sent is not come back to", async () => {
+  screenOf();
+  const user = userEvent.setup();
+  await rows();
+  await user.click(await newInRow());
+  await waitFor(() => expect(screen.queryByText("Said in ada")).toBeNull());
+
+  await user.click(screen.getAllByRole("button", { name: /^Ada/ })[0]);
+
+  expect(await screen.findByText("Said in ada")).toBeTruthy();
+});
+
+test("no new chat is offered where the app begins none", async () => {
+  screenOf(undefined, { newChats: async () => false });
+  await rows();
+  expect(
+    screen.queryByRole("button", { name: "New chat with Ada" }),
+  ).toBeNull();
+});
+
+test("a bot picked to chat with has another chat begun where it has one", async () => {
+  const hub = screenOf([kept("ada", "Budget", 11)], {}, undefined, true);
+  const user = userEvent.setup();
+  expect(await screen.findByText("Said in ada")).toBeTruthy();
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("radio", { name: /Ada/ }));
+  await user.click(within(dialog).getByRole("button", { name: "Start chat" }));
+  await waitFor(() => expect(screen.queryByText("Said in ada")).toBeNull());
+
+  await user.type(await screen.findByRole("textbox"), "Again{Enter}");
+
+  await waitFor(() => expect(hub.beginChat).toHaveBeenCalled());
+});
+
+test("the list of all of a bot's chats begins a new one", async () => {
+  const hub = screenOf(
+    ["ada", "c2", "c3", "c4", "c5"].map((id, n) => kept(id, `T${id}`, 11 + n)),
+  );
+  const user = userEvent.setup();
+  await rows();
+  await user.click(screen.getByRole("button", { name: "See all 5 chats" }));
+  await user.click(await screen.findByRole("button", { name: "New chat" }));
+
+  await user.type(await screen.findByRole("textbox"), "More{Enter}");
+
+  await waitFor(() => expect(hub.beginChat).toHaveBeenCalled());
+});
+
+test("a bot picked where the app begins no chat opens the one it has", async () => {
+  const hub = screenOf(
+    [kept("ada", "Budget", 11)],
+    { newChats: async () => false },
+    undefined,
+    true,
+  );
+  const user = userEvent.setup();
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("radio", { name: /Ada/ }));
+  await user.click(within(dialog).getByRole("button", { name: "Start chat" }));
+
+  expect(await screen.findByText("Said in ada")).toBeTruthy();
+  await user.type(await screen.findByRole("textbox"), "Again{Enter}");
+  expect(hub.beginChat).not.toHaveBeenCalled();
 });

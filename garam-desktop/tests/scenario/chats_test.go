@@ -20,7 +20,7 @@ import (
 // The owner begins a second chat with a bot, has both at work at once,
 // stops one, changes the bot, goes on in both and deletes the second.
 func TestStory_TwoChatsOfABotWorkAtOnce(t *testing.T) {
-	s := beginWith(t, func(p *app.HubParts) { p.NewChats = true })
+	s := begin(t)
 	s.hostSandbox(t)
 	local := place.New(nil)
 	_, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: "scout", SOUL: "You help."})

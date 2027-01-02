@@ -250,6 +250,12 @@ export const hubCore = {
       },
       null,
     ),
+  // Whether this app begins further chats of a bot.
+  newChats: async () => await MessageService.NewChats(),
+  // Begins another chat with the bot by its first message, and answers
+  // the new chat's ID.
+  beginChat: async (bot: string, body: string, files: Upload[]) =>
+    (await MessageService.BeginChat(bot, body, files)).chat ?? "",
   // sendWithFiles into a further chat of the bot's.
   sendInChat: async (
     bot: string,

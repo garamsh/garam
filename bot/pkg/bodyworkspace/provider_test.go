@@ -43,15 +43,19 @@ func TestEachContainerHasWhatItsPartNeeds(t *testing.T) {
 	pod := c.pod(t, workspace)
 
 	type part struct {
-		folder, key bool
+		// folders are its mounts of the body's volume: what of it, where, and whether it only reads it.
+		folders []string
+		key     bool
 		// door is the policy of its door, and env the names of its variables.
 		door string
 		env  []string
 	}
+	// The adapter alone writes which conversation is open, and the two that follow it read it.
+	followed := []string{"conversations: /body/conversations", "hold: /body/hold ro"}
 	want := map[string]part{
-		"core":     {folder: true},
-		"launcher": {folder: true},
-		"adapter":  {folder: true, door: "workspace-1.adapter", env: []string{"ADAM_SPEC"}},
+		"core":     {folders: followed},
+		"launcher": {folders: followed},
+		"adapter":  {folders: []string{": /body"}, door: "workspace-1.adapter", env: []string{"ADAM_SPEC"}},
 		"brain":    {key: true, door: "model-anthropic"},
 		"computer": {door: "workspace-1.computer"},
 		"answers":  {},
@@ -71,7 +75,11 @@ func TestEachContainerHasWhatItsPartNeeds(t *testing.T) {
 			mountedBy[m.Name] = append(mountedBy[m.Name], container.Name)
 			switch {
 			case v.PersistentVolumeClaim != nil:
-				has.folder = true
+				mount := m.SubPath + ": " + m.MountPath
+				if m.ReadOnly {
+					mount += " ro"
+				}
+				has.folders = append(has.folders, mount)
 			case v.Secret != nil:
 				assert.Equal(t, "anthropic-key-1", v.Secret.SecretName)
 				has.key = true

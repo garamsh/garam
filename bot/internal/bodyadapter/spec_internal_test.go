@@ -17,7 +17,8 @@ func TestAdapter_PutsTheBotsInstructionsAndModelInThePartThatRemembers(t *testin
 			"models":[{"name":"another-model","window_tokens":1000},{"name":"the-model","window_tokens":2000}]}},
 		{"name":"computer","settings":{"url":"https://node.example"}}]}`)
 	require.NoError(t, err)
-	a := New(Config{Spec: spec})
+	a, err := New(Config{Spec: spec})
+	require.NoError(t, err)
 
 	configured, err := a.spec(v1alpha1.SessionSpec{Model: v1alpha1.Model{Name: "the-model"}, Instructions: "Answer briefly."})
 

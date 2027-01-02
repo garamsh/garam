@@ -37,11 +37,10 @@ const bodiesPlaceName = "bodies"
 // bodiesOptions turn bots on Adam on (bot ADR 0153). All are given together or none is, but for where a
 // body lies: nodeSelector, tolerations and storageClass are each optional.
 type bodiesOptions struct {
-	namespace    string
-	adamImage    string
-	adapterImage string
-	routes       string
-	policyHash   string
+	namespace  string
+	image      string
+	routes     string
+	policyHash string
 
 	nodeSelector string
 	tolerations  string
@@ -52,10 +51,8 @@ func (o *bodiesOptions) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.namespace, "bodies-namespace", "",
 		"The one namespace of the bodies that bots whose harness is adam run on (bot ADR 0153), which holds the "+
 			"model keys' Secrets. Empty, no bot runs on Adam. Set with the other --bodies- options.")
-	fs.StringVar(&o.adamImage, "bodies-adam-image", "",
-		"The image of Adam's programs, <repository>@sha256:<digest>.")
-	fs.StringVar(&o.adapterImage, "bodies-adapter-image", "",
-		"The image of the body's adapter, <repository>@sha256:<digest>.")
+	fs.StringVar(&o.image, "bodies-image", "",
+		"The image of a body's programs, Adam's and ours, <repository>@sha256:<digest>.")
 	fs.StringVar(&o.routes, "bodies-routes", "",
 		"The model routes of the bodies, as a JSON list of {modelProvider, secret, egressPolicy, host, models, "+
 			"maxTaskMicroUSD}.")
@@ -103,7 +100,7 @@ func strictJSON(text string, into any) error {
 
 // on is whether the options turn bodies on.
 func (o bodiesOptions) on() (bool, error) {
-	given := []string{o.namespace, o.adamImage, o.adapterImage, o.routes, o.policyHash}
+	given := []string{o.namespace, o.image, o.routes, o.policyHash}
 	set := 0
 	for _, value := range given {
 		if value != "" {
@@ -111,8 +108,8 @@ func (o bodiesOptions) on() (bool, error) {
 		}
 	}
 	if set != 0 && set != len(given) {
-		return false, errors.New("--bodies-namespace, --bodies-adam-image, --bodies-adapter-image, --bodies-routes " +
-			"and --bodies-policy-hash are given together or not at all")
+		return false, errors.New("--bodies-namespace, --bodies-image, --bodies-routes and " +
+			" --bodies-policy-hash are given together or not at all")
 	}
 	return set != 0, nil
 }
@@ -187,7 +184,7 @@ func bodiesOf(
 	provider, err := bodyworkspace.New(bodyworkspace.Config{
 		Rest: env.rest, Computers: computers, Bodies: what,
 		Namespace: o.bodies.namespace, ComputerNamespace: o.sandboxNamespace,
-		AdamImage: o.bodies.adamImage, AdapterImage: o.bodies.adapterImage, Routes: routes.Places(),
+		Image: o.bodies.image, Routes: routes.Places(),
 		Policy: env.release.Namespace + "." + env.release.Name + "-bodies", PolicyHash: o.bodies.policyHash,
 		NodeSelector: nodeSelector, Tolerations: tolerations, StorageClass: o.bodies.storageClass,
 		Log: env.log,

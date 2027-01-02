@@ -29,10 +29,7 @@ const (
 	nodeAudience     = "sandbox-node-api"
 )
 
-var (
-	adamImage        = "example.com/garam/adam:0123456789ab@sha256:" + strings.Repeat("7", 64)
-	bodyAdapterImage = "example.com/garam/bot/body-adapter:0123456789ab@sha256:" + strings.Repeat("8", 64)
-)
+var bodyAdapterImage = "example.com/garam/bot/body-adapter:0123456789ab@sha256:" + strings.Repeat("8", 64)
 
 // bodiesPlaceValues are everything bots on Adam need but the values that turn them on.
 var bodiesPlaceValues = append(slices.Clone(sandboxWorkspaceValues),
@@ -56,7 +53,6 @@ const routeModels = `"models":[{"name":"model-a","windowTokens":200000,"maxAnswe
 
 // bodiesValues turn bots on Adam on, with two model routes.
 var bodiesValues = append(slices.Clone(bodiesPlaceValues),
-	"--set=images.adam="+adamImage,
 	"--set=images.bodyAdapter="+bodyAdapterImage,
 	"--set=images.agents.adam=example.com/garam/bot/agent:0123456789ab@sha256:"+strings.Repeat("9", 64),
 	"--set=workspaces.agentSandbox.bodies.namespace="+bodiesNamespace,
@@ -109,7 +105,7 @@ func TestChart_RendersTheBodiesPolicyAsRenderPolicyDoes(t *testing.T) {
 		Connector: "system:serviceaccount:" + releaseNamespace + ":" + releaseName + "-connector",
 		Bodies:    bodiesNamespace, Sandboxes: sandboxNamespace,
 		Prefix: release.Prefix(), Audience: nodeAudience,
-		AdamImage: adamImage, AdapterImage: bodyAdapterImage,
+		Image: bodyAdapterImage,
 		Routes: map[string]bodyworkspace.Route{
 			"first.provider": {Secret: "key-first", EgressPolicy: policies["first.provider"], Host: "first.example:443"},
 			"second":         {Secret: "key-second", EgressPolicy: policies["second"], Host: "second.example:8443"},
@@ -215,8 +211,7 @@ func TestChart_RefusesBodiesItCannotRun(t *testing.T) {
 		"the tool proxy's":    {namespace(proxyNamespace), taken, nil},
 		"its credentials'":    {namespace(credentialsNamespace), taken, nil},
 		"no namespace":        {namespace(""), "bodies.namespace is required", nil},
-		"one image":           {"--set=images.adam=", "are set together", nil},
-		"an image by tag":     {"--set=images.adam=example.com/adam:1", "images.adam must be", nil},
+		"an image by tag":     {"--set=images.bodyAdapter=example.com/body:1", "images.bodyAdapter must be", nil},
 		"the connector off":   {connectorOffFlag, "with the connector off", []string{proxyOff}},
 		"no tool proxy":       {proxyOff, "need the chart's tool proxy", []string{proxyURL, podProxyURL}},
 		"no node API": {
@@ -295,8 +290,7 @@ func TestChart_HandsTheConnectorAndTheManagerTheBodiesTheyRead(t *testing.T) {
 
 	assert.Contains(t, arguments("manager"), "--bodies")
 	assert.Equal(t, bodiesNamespace, connector["--bodies-namespace"])
-	assert.Equal(t, adamImage, connector["--bodies-adam-image"])
-	assert.Equal(t, bodyAdapterImage, connector["--bodies-adapter-image"])
+	assert.Equal(t, bodyAdapterImage, connector["--bodies-image"])
 	routes, err := bodyplace.ParseRoutes(connector["--bodies-routes"])
 	require.NoError(t, err)
 	require.Len(t, routes, 2)
@@ -362,9 +356,9 @@ func TestChart_PutsTheBodiesPlacementOnTheConnectorsBodiesAlone(t *testing.T) {
 	assert.Equal(t, others(without), others(with))
 }
 
-func TestChart_RefusesBodiesValuesWithoutTheImages(t *testing.T) {
+func TestChart_RefusesBodiesValuesWithoutTheImage(t *testing.T) {
 	_, err := template(t, append(slices.Clone(bodiesPlaceValues),
 		"--set=workspaces.agentSandbox.bodies.namespace="+bodiesNamespace)...)
 
-	require.ErrorContains(t, err, "is set without images.adam and images.bodyAdapter")
+	require.ErrorContains(t, err, "is set without images.bodyAdapter")
 }

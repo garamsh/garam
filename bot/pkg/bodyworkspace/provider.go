@@ -109,9 +109,9 @@ type Config struct {
 	Bodies Bodies
 	// Namespace is the bodies' own, and ComputerNamespace the Sandboxes'.
 	Namespace, ComputerNamespace string
-	// AdamImage holds Adam's programs, and AdapterImage the adapter at /body-adapter and the file helper at
-	// podguest.HelperPath, each repository@sha256:<digest>.
-	AdamImage, AdapterImage string
+	// Image holds Adam's programs, and ours beside them: the adapter at /body-adapter, /body-hold, and the file
+	// helper at podguest.HelperPath. It is repository@sha256:<digest>.
+	Image string
 	// Routes are the place's model routes, by name.
 	Routes map[string]Route
 	// Policy is the name of the admission policy, and PolicyHash the hash RenderPolicy gives its text.
@@ -182,8 +182,8 @@ func newProvider(cfg Config, kube kubernetes.Interface, dyn dynamic.Interface, a
 		return nil, errors.New("bodyworkspace: the computers' provider and the bodies are required")
 	case cfg.Namespace == "" || cfg.ComputerNamespace == "" || cfg.Namespace == cfg.ComputerNamespace:
 		return nil, fmt.Errorf("bodyworkspace: the bodies' namespace %q and the computers' %q are two", cfg.Namespace, cfg.ComputerNamespace)
-	case !digestPattern.MatchString(cfg.AdamImage) || !digestPattern.MatchString(cfg.AdapterImage):
-		return nil, fmt.Errorf("bodyworkspace: an image of %q and %q is not repository@sha256:<digest>", cfg.AdamImage, cfg.AdapterImage)
+	case !digestPattern.MatchString(cfg.Image):
+		return nil, fmt.Errorf("bodyworkspace: the image %q is not repository@sha256:<digest>", cfg.Image)
 	case cfg.Policy == "" || !hashPattern.MatchString(cfg.PolicyHash):
 		return nil, fmt.Errorf("bodyworkspace: the admission policy's name %q and hash %q are required", cfg.Policy, cfg.PolicyHash)
 	}

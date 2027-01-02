@@ -232,6 +232,8 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 			return seatNoted(a)
 		}
 		return a
+	case limited && hubtool.IsEmail(c.Name) && s.email != nil:
+		return s.callEmail(ctx, c)
 	case limited && isConnection && s.connections != nil:
 		return s.callConnection(ctx, c)
 	case limited && c.Name == hubtool.ReadConnectionCall && s.connections != nil:

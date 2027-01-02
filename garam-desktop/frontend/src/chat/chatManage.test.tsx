@@ -207,7 +207,9 @@ test("asks once before a chat is deleted, and takes it off the list", async () =
 
   await menuOf("Bo", "Delete");
   const dialog = screen.getByRole("alertdialog");
-  expect(dialog.textContent).toContain("The bot’s memory and documents stay.");
+  expect(dialog.textContent).toContain(
+    "The files the bot made while working, its memory and documents stay.",
+  );
   expect(deleteChat).not.toHaveBeenCalled();
   fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
 

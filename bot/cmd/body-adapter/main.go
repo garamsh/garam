@@ -14,7 +14,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"runtime/debug"
 	"syscall"
 	"time"
@@ -51,7 +50,7 @@ func main() {
 
 func run(ctx context.Context, args []string, log *slog.Logger) error {
 	flags := flag.NewFlagSet("body-adapter", flag.ContinueOnError)
-	folder := flags.String("body", "", "the body's folder, which holds the core's socket")
+	folder := flags.String("body", "", "the body's folder, which holds the conversations'")
 	gateway := flags.String("gateway", "", "the socket of this container's gateway")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -72,22 +71,14 @@ func run(ctx context.Context, args []string, log *slog.Logger) error {
 		return fmt.Errorf("%s: %w", specVariable, err)
 	}
 	socket := agentserver.TakeSocket()
-	quick := backoff.DefaultConfig
-	quick.BaseDelay, quick.MaxDelay = 100*time.Millisecond, time.Second
-	conn, err := grpc.NewClient("unix://"+filepath.Join(*folder, "body.sock"),
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithConnectParams(grpc.ConnectParams{Backoff: quick}),
-		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(maxMessage)))
+	hung := make(chan struct{})
+	adapter, err := bodyadapter.New(bodyadapter.Config{
+		Folder: *folder, Connect: connect, Computer: computer, Spec: spec,
+		Version: version(), Hung: func() { close(hung) }, Log: log,
+	})
 	if err != nil {
 		return err
 	}
-	defer func() { _ = conn.Close() }()
-	hung := make(chan struct{})
-	adapter := bodyadapter.New(bodyadapter.Config{
-		Body: bodyv1.NewBodyServiceClient(conn), Computer: computer,
-		Spec: spec, StateFile: filepath.Join(*folder, "adapter.json"),
-		Version: version(), Hung: func() { close(hung) }, Log: log,
-	})
 	go adapter.Watch(ctx)
 	srv := &http.Server{
 		Handler:           agentserver.New(adapter, agentserver.Config{Log: log}),
@@ -116,6 +107,21 @@ func run(ctx context.Context, args []string, log *slog.Logger) error {
 	}
 
 	return nil
+}
+
+// connect returns a client of the core that listens on socket.
+func connect(socket string) (bodyv1.BodyServiceClient, func() error, error) {
+	quick := backoff.DefaultConfig
+	quick.BaseDelay, quick.MaxDelay = 100*time.Millisecond, time.Second
+	conn, err := grpc.NewClient("unix://"+socket,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithConnectParams(grpc.ConnectParams{Backoff: quick}),
+		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(maxMessage)))
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return bodyv1.NewBodyServiceClient(conn), conn.Close, nil
 }
 
 // version is the revision the program was built from.

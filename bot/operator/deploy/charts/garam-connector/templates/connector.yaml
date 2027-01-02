@@ -200,8 +200,7 @@ spec:
             {{- if include "garam-connector.bodiesOn" $ }}
             # Bots on Adam (bot ADR 0153): the connector makes each body beside its Sandbox.
             - --bodies-namespace={{ .bodies.namespace }}
-            - --bodies-adam-image={{ include "garam-connector.image" (dict "name" "adam" "ref" $.Values.images.adam) }}
-            - --bodies-adapter-image={{ include "garam-connector.image" (dict "name" "bodyAdapter" "ref" $.Values.images.bodyAdapter) }}
+            - --bodies-image={{ include "garam-connector.image" (dict "name" "bodyAdapter" "ref" $.Values.images.bodyAdapter) }}
             {{- $routes := list }}
             {{- range .bodies.routes }}
             {{- $routes = append $routes (set (deepCopy .) "egressPolicy" (include "garam-connector.routePolicy" .modelProvider)) }}

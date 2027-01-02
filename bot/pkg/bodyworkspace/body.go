@@ -233,11 +233,11 @@ func (p *Provider) specOf(name v1alpha1.Name, body Body) ([]byte, error) {
 		Host: adamHost{To: containerBrain, TrustedSources: []string{"person", "garam"}, From: containerAnswers},
 		Plugins: []adamPlugin{
 			{
-				Name: containerBrain, Program: adamProgram{Path: programs + "adam-brain-llm"}, Image: p.cfg.AdamImage,
+				Name: containerBrain, Program: adamProgram{Path: programs + "adam-brain-llm"}, Image: p.cfg.Image,
 				Box: adamBox{Hosts: []string{route.Host}}, Key: keyName, Settings: brain, Remembers: true,
 			},
 			{
-				Name: containerComputer, Program: adamProgram{Path: programs + "adam-mica"}, Image: p.cfg.AdamImage,
+				Name: containerComputer, Program: adamProgram{Path: programs + "adam-mica"}, Image: p.cfg.Image,
 				Box: node,
 				Settings: map[string]any{
 					"url": body.Computer.URL, "namespace": body.Computer.Namespace, "sandbox": string(name),
@@ -247,7 +247,7 @@ func (p *Provider) specOf(name v1alpha1.Name, body Body) ([]byte, error) {
 		},
 	}
 	spec.Plugins = append(spec.Plugins, adamPlugin{
-		Name: containerAnswers, Program: adamProgram{Path: programs + "adam-host"}, Image: p.cfg.AdamImage,
+		Name: containerAnswers, Program: adamProgram{Path: programs + "adam-host"}, Image: p.cfg.Image,
 	})
 	for i, tool := range body.Tools {
 		container := toolsContainer(i)
@@ -256,7 +256,7 @@ func (p *Provider) specOf(name v1alpha1.Name, body Body) ([]byte, error) {
 			return nil, fmt.Errorf("the address of the tool server %q: %w", tool.Name, err)
 		}
 		spec.Plugins = append(spec.Plugins, adamPlugin{
-			Name: container, Program: adamProgram{Path: programs + "adam-tools"}, Image: p.cfg.AdamImage,
+			Name: container, Program: adamProgram{Path: programs + "adam-tools"}, Image: p.cfg.Image,
 			Box: box,
 			Settings: map[string]any{"url": tool.URL, "key": map[string]any{"secret": toolConnection},
 				"retry_most_ms": toolRetryMostMillis},

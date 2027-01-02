@@ -27,25 +27,17 @@ func connectWithin(within time.Duration) func(*bodyadapter.Config) {
 	return func(c *bodyadapter.Config) { c.ConnectWithin = within }
 }
 
-func (r *rig) watched() *watched {
-	r.t.Helper()
-	body, ok := r.config.Body.(*watched)
-	require.True(r.t, ok)
-
-	return body
-}
-
 func TestAdapter_TellsTheBodyNothingUntilTheComputerHasJoined(t *testing.T) {
 	for name, change := range map[string]func(*bodyv1.UnitState){"not registered": gone, "away": away} {
 		t.Run(name, func(t *testing.T) {
 			r := newRig(t)
-			r.watched().hide(bodyadapter.ComputerPlugin, change)
+			r.seen.hide(bodyadapter.ComputerPlugin, change)
 			r.session("s")
 
 			r.give("s", "one", chat, "run echo hello")
 
-			assert.Never(t, func() bool { return len(r.watched().told()) > 0 }, time.Second, 50*time.Millisecond)
-			r.watched().hide(bodyadapter.ComputerPlugin, nil)
+			assert.Never(t, func() bool { return len(r.seen.told()) > 0 }, time.Second, 50*time.Millisecond)
+			r.seen.hide(bodyadapter.ComputerPlugin, nil)
 			events, end := r.done("s", "one")
 			assert.Equal(t, v1alpha1.OutcomeCompleted, end.Outcome, end.Reason)
 			assert.Contains(t, messages(events), "exit 0: hello")
@@ -55,7 +47,7 @@ func TestAdapter_TellsTheBodyNothingUntilTheComputerHasJoined(t *testing.T) {
 
 func TestAdapter_FailsTheTurnWhoseComputerDoesNotJoin(t *testing.T) {
 	r := newRig(t, connectWithin(time.Second))
-	r.watched().hide(bodyadapter.ComputerPlugin, gone)
+	r.seen.hide(bodyadapter.ComputerPlugin, gone)
 	r.session("s")
 
 	r.give("s", "one", chat, "run echo hello")
@@ -63,9 +55,9 @@ func TestAdapter_FailsTheTurnWhoseComputerDoesNotJoin(t *testing.T) {
 
 	assert.Equal(t, v1alpha1.OutcomeFailed, end.Outcome)
 	assert.Equal(t, "the body's connection to the computer was not there within 1s, so the turn was not given to the model", end.Reason)
-	assert.Empty(t, r.watched().told())
+	assert.Empty(t, r.seen.told())
 	// The computer is back, and the same task is given as one the body never heard.
-	r.watched().hide(bodyadapter.ComputerPlugin, nil)
+	r.seen.hide(bodyadapter.ComputerPlugin, nil)
 	r.idle("s")
 	r.give("s", "two", chat, "run echo again")
 	_, end = r.done("s", "two")
@@ -100,7 +92,7 @@ func TestAdapter_GivesATurnWithoutTheToolServerThatDoesNotJoin(t *testing.T) {
 	assert.NotContains(t, messages(events), gone)
 
 	// Once it is back, that is said once.
-	r.watched().join("tools-0")
+	r.seen.join("tools-0")
 	back := "The tool server tools-0 is back."
 	r.idle("s")
 	r.give("s", "three", chat, "run echo three")
@@ -110,12 +102,12 @@ func TestAdapter_GivesATurnWithoutTheToolServerThatDoesNotJoin(t *testing.T) {
 	r.give("s", "four", chat, "run echo four")
 	events, _ = r.done("s", "four")
 	assert.NotContains(t, messages(events), back)
-	assert.Len(t, r.watched().told(), 4)
+	assert.Len(t, r.seen.told(), 4)
 }
 
 func TestAdapter_StopsAtOnceATurnThatWaitsForTheComputer(t *testing.T) {
 	r := newRig(t)
-	r.watched().hide(bodyadapter.ComputerPlugin, gone)
+	r.seen.hide(bodyadapter.ComputerPlugin, gone)
 	r.session("s")
 	r.give("s", "one", chat, "run echo hello")
 
@@ -123,7 +115,7 @@ func TestAdapter_StopsAtOnceATurnThatWaitsForTheComputer(t *testing.T) {
 	_, end := r.done("s", "one")
 
 	assert.Equal(t, v1alpha1.OutcomeStopped, end.Outcome, end.Reason)
-	assert.Empty(t, r.watched().told())
+	assert.Empty(t, r.seen.told())
 }
 
 func TestAdapter_FailsTheTurnWhileTheOneBeforeCannotBeEndedBehind(t *testing.T) {
@@ -141,7 +133,7 @@ func TestAdapter_FailsTheTurnWhileTheOneBeforeCannotBeEndedBehind(t *testing.T) 
 		assert.Equal(t, "the clean-up of the turn before did not get through at the computer within 1s, "+
 			"so the turn was not given to the model", end.Reason)
 	}
-	assert.Len(t, r.watched().told(), 1)
+	assert.Len(t, r.seen.told(), 1)
 
 	r.computer.fail(nil)
 	r.idle("s")
@@ -163,7 +155,7 @@ func TestAdapter_StopsAtOnceATurnThatWaitsForTheOneBefore(t *testing.T) {
 	_, end := r.done("s", "two")
 
 	assert.Equal(t, v1alpha1.OutcomeStopped, end.Outcome, end.Reason)
-	assert.Len(t, r.watched().told(), 1)
+	assert.Len(t, r.seen.told(), 1)
 	// The test's end is not to leave the clean-up going on.
 	r.computer.fail(nil)
 	r.idle("s")

@@ -1,5 +1,6 @@
 import { translate } from "../i18n";
 import type { Bot } from "../core/place";
+import type { ChatBot } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
 import type { Word } from "../messages.en";
 
 export type Kind =
@@ -252,4 +253,13 @@ export function age(since: string, now: number, t: Say = english): string {
   return hours < 24
     ? t("age.hours", { count: hours })
     : t("age.days", { count: Math.floor(hours / 24) });
+}
+
+// The bots that work in a further chat of theirs.
+export function atWorkInChats(chatBots: Record<string, ChatBot | undefined>) {
+  return new Set(
+    Object.values(chatBots)
+      .filter((one) => one !== undefined && atWork(one.state))
+      .map((one) => one!.of),
+  );
 }

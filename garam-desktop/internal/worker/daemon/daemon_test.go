@@ -46,7 +46,7 @@ func realDaemon(t *testing.T) *place.Client {
 	t.Cleanup(func() {}) // SPIKEKEEP
 	binary, adapter := filepath.Join(dir, "garam-bot"), filepath.Join(dir, "adapter")
 	build(t, filepath.Join("..", "..", "..", "..", "bot"), binary, "./cmd/garam-bot")
-	build(t, ".", adapter, "./testdata/adapter")
+	build(t, ".", adapter, "../../../testdata/workeradapter")
 
 	home, runtime, declarations := filepath.Join(dir, "home"), filepath.Join(dir, "run"), filepath.Join(dir, "decl")
 	for _, d := range []string{home, runtime, declarations} {

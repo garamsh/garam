@@ -1,14 +1,14 @@
--- A bot has several chats with its owner (ADR-0505): what is kept for the
--- other devices of a chat goes by the chat and no more by its bot. The
--- chats there were are each bot's first, which has the bot's ID.
+-- A bot has several chats with its owner (ADR-0505): what is kept for
+-- the other devices of a chat goes by the chat and no more by its bot.
+-- The chats there were are each bot's first, which has the bot's ID.
 ALTER TABLE remote_chats RENAME COLUMN bot TO chat;
 ALTER TABLE remote_items RENAME COLUMN bot TO chat;
 
 ALTER TABLE remote_said ADD COLUMN chat TEXT NOT NULL DEFAULT '';
 UPDATE remote_said SET chat = bot;
 
--- The random ID the devices know a bot or a chat by. bot is the bot or the
--- chat's bot, and chat is empty for a bot's.
+-- The random ID the devices know a bot or a chat by. bot is the bot or
+-- the chat's bot, and chat is empty for a bot's.
 CREATE TABLE remote_named (
     id   TEXT NOT NULL PRIMARY KEY,
     kind TEXT NOT NULL CHECK (kind IN ('bot', 'chat')),

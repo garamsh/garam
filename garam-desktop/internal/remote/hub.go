@@ -89,8 +89,8 @@ type Message struct {
 	State string
 }
 
-// Conversation is one of the owner's chats with a bot, one that something
-// was said in.
+// Conversation is one of the owner's chats with a bot, one that
+// something was said in.
 type Conversation struct {
 	Chat, Bot string
 	// Name is the chat's own, empty for one that is called by its bot.
@@ -233,8 +233,8 @@ type Hub interface {
 	Changes(ctx context.Context, chat string, after int64, limit int) (changes []MessageChange, through int64, more bool, err error)
 	// Messages are those of ids that the chat has.
 	Messages(ctx context.Context, chat string, ids []string) ([]Message, error)
-	// Write puts the owner's own words into the chat they name, and into no
-	// other. They wake the bot.
+	// Write puts the owner's own words into the chat they name, and into
+	// no other. They wake the bot.
 	Write(ctx context.Context, words Words) error
 	// MarkRead marks read what the bot said up to a place.
 	MarkRead(ctx context.Context, chat string, place int64) error
@@ -311,8 +311,9 @@ func (s *service) serve(ctx context.Context, d device) (served, error) {
 	return served{hub: s.hub, bots: shown.Bots, chats: shown.Chats, names: names, at: now, hidden: hidden, unsaid: unsaid}, nil
 }
 
-// addressed is the chat that a device names by its ID, by its bot's, which
-// means the bot's first, or by both, which then have to belong together.
+// addressed is the chat that a device names by its ID, by its bot's,
+// which means the bot's first, or by both, which then have to belong
+// together.
 func (v served) addressed(bot, chat string) (ChatRef, error) {
 	for _, one := range v.chats {
 		if (bot != "" || chat != "") && v.has(one.Bot) == nil &&

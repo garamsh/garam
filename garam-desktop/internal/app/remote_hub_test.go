@@ -257,8 +257,8 @@ func TestRemoteHub_ToldOfTheWorkOfTheOwnersChatAlone(t *testing.T) {
 	}
 }
 
-// [safety] Words go into the chat they name, and into none where that is
-// not a chat of their bot's.
+// [safety] Words go into the chat they name, and into none where that
+// is not a chat of their bot's.
 func TestRemoteHub_WritesIntoTheChatNamedAlone(t *testing.T) {
 	h := newRemoteHub(t)
 	_, err := h.db.Exec("INSERT INTO chats (id, bot, first, created_at) VALUES ('second', 'mira', 0, 1)")

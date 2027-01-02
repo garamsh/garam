@@ -13,7 +13,8 @@ import (
 )
 
 // another gives Mira a second chat, with something said in each, and
-// answers the IDs a device knows Mira, the first chat and the second by.
+// answers the IDs a device knows Mira, the first chat and the second
+// by.
 func another(t *testing.T, a *pc, v *viewer) (bot, first, second string) {
 	t.Helper()
 	a.hub.set(func() { a.hub.more = []remote.ChatRef{{ID: "aside", Bot: "mira"}} })
@@ -62,17 +63,21 @@ func TestChats_WordsGoIntoTheChatTheyNameAlone(t *testing.T) {
 func TestChats_TakeNothingOfAnother(t *testing.T) {
 	with(t, format.KindPhone, func(t *testing.T, _ *garam, a *pc, v *viewer) {
 		_, first, second := another(t, a, v)
-		v.page(format.ChatGetData{Chat: first})
 
+		// Control: both are taken through the message's own chat.
+		v.page(format.ChatGetData{Chat: first})
+		assert.Len(t, v.asks(format.SayMessageGet, format.MessageGetData{Chat: first, Message: "M0"}), 1)
 		assert.Equal(t, format.ReasonUnknown, v.refused(format.SayMessageGet, format.MessageGetData{Chat: second, Message: "M0"}))
 		reply := format.ChatWriteData{Chat: second, Text: "x", RepliesTo: "M0", WrittenAt: 1}
 		assert.Equal(t, format.ReasonUnknown, v.keeps(format.SayChatWrite, reply).Reason)
 		assert.Empty(t, a.hub.wrote())
+		reply.Chat = first
+		assert.Equal(t, format.OutcomeReceived, v.keeps(format.SayChatWrite, reply).Outcome)
 	})
 }
 
-// A chat that is no more is erased from the devices, and its bot's other
-// chats stay.
+// A chat that is no more is erased from the devices, and its bot's
+// other chats stay.
 func TestChats_OneThatIsGoneIsErasedAlone(t *testing.T) {
 	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
 		bot, first, second := another(t, a, v)

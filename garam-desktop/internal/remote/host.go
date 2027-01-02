@@ -140,8 +140,8 @@ func (s *service) reached(ctx context.Context, h *heard, word format.RandomID, s
 	return len(found) > 0, err
 }
 
-// write takes the owner's words to one of their chats. They are in the receipt's
-// transaction, and go into the chat after it.
+// write takes the owner's words to one of their chats. They are in the
+// receipt's transaction, and go into the chat after it.
 func (s *service) write(ctx context.Context, h *heard, id format.RandomID) (format.ReceiptData, error) {
 	v, err := s.serve(ctx, h.d)
 	if err != nil {

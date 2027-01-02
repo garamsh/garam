@@ -16,8 +16,8 @@ const (
 	gatherFor = 500 * time.Millisecond
 )
 
-// watched is what a device has on its screen: the lists, or one chat, by
-// the hub's ID.
+// watched is what a device has on its screen: the lists, or one chat,
+// by the hub's ID.
 type watched struct {
 	folder string
 	device format.Hash
@@ -198,7 +198,8 @@ func (s *service) sendOne(ctx context.Context, h *heard, of watched, w *watch) (
 	if err != nil {
 		return false, err
 	}
-	// A bot that was hidden and is shown again has another ID for its chat.
+	// A bot that was hidden and is shown again has another ID for its
+	// chat.
 	if v.names.Chat[chat.ID] != w.chat {
 		return false, ErrNoBot
 	}

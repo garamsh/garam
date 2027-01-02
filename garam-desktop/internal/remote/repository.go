@@ -140,11 +140,11 @@ type WordStore interface {
 	// SaidIn are the words from other devices that messages are.
 	SaidIn(ctx context.Context, messages []string) (map[string]Said, error)
 
-	// Name gives each bot and each chat of shown a random ID, once, and has
-	// the bots' spans reach to now. The IDs of every other bot and chat,
-	// and the spans of every other bot, are dropped, are to be deleted on
-	// each device that was told of them, and their words that wait are
-	// undelivered. withdrawn says that there were any.
+	// Name gives each bot and each chat of shown a random ID, once, and
+	// has the bots' spans reach to now. The IDs of every other bot and
+	// chat, and the spans of every other bot, are dropped, are to be
+	// deleted on each device that was told of them, and their words that
+	// wait are undelivered. withdrawn says that there were any.
 	Name(ctx context.Context, shown Shown, now int64) (names Names, withdrawn bool, err error)
 
 	// Chat is how far a device was told of a chat, which is counted from

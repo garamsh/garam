@@ -47,10 +47,10 @@ func (s *Service) ControllerTools(ctx context.Context, bot toolproxy.Bot, tool s
 }
 
 // listed is the tools held is served in the run of the request ctx is of, without those that the automation that
-// began it does not allow, and what was read of its connections. Where garam does not say what it allows, each is
+// began it does not allow, and what was read of its connections and its email. Where garam does not say what it allows, each is
 // listed and none is done: an engine reads its tools as it begins, and would have none for the run.
-func (s *Service) listed(ctx context.Context, bot toolproxy.Bot, held Bot) ([]daemon.Tool, connected) {
-	had := s.connections(ctx, bot, held)
+func (s *Service) listed(ctx context.Context, bot toolproxy.Bot, held Bot) ([]daemon.Tool, runTools) {
+	had := s.runTools(ctx, bot, held)
 	tools := offeredWith(had)
 	if allow, err := s.allow(ctx, bot); err == nil && allow != nil {
 		tools = slices.DeleteFunc(tools, func(t daemon.Tool) bool { return !allow.Permits(t.Name) })
@@ -94,15 +94,11 @@ func (s *Service) ControllerInstructions(ctx context.Context, bot toolproxy.Bot,
 	for _, t := range listed {
 		names = append(names, t.Name)
 	}
-	var notes []string
-	if had.unread {
-		notes = append(notes, unreadNote)
-	}
 	return tasktool.Instructions(tasktool.Identity{
 		Name: held.Name, Role: held.Role, Organization: held.Organization,
 		// A declared bot is its organization's (garam root ADR-0374).
 		Owner: held.Organization, RunsOn: tasktool.BotCluster(held.Cluster),
-	}, names, notes...), nil
+	}, names, had.notes()...), nil
 }
 
 // held is the Bot the token's bot still is: the same object, applied from a declaration held now.
@@ -145,10 +141,17 @@ func (s *Service) CallControllerTool(
 	}
 	run, way := toolproxy.CallRun(ctx)
 	var connection hubtool.ConnectionTool
-	if !own && (name != hubtool.ReadConnectionCall || run == "") {
+	switch {
+	case own, name == hubtool.ReadConnectionCall && run != "":
+	case hubtool.IsEmail(name):
+		served := hubtool.EmailTools(s.email(ctx, bot, held).has)
+		if !slices.ContainsFunc(served, func(t hubtool.Tool) bool { return t.Name == name }) {
+			return daemon.ToolAnswer{}, toolproxy.ErrUnknownTool
+		}
+	default:
 		had := s.connections(ctx, bot, held)
 		found := false
-		switch connection, found = had.tool(name); {
+		switch connection, found = connectionNamed(had.has, name); {
 		case !found && had.unread:
 			return answer(hubtool.Answer{Text: errUnread.Error()}, true)
 		case !found:
@@ -195,10 +198,16 @@ func (s *Service) ExplainUnlisted(ctx context.Context, bot toolproxy.Bot, tool, 
 		said, err := answer(hubtool.Answer{Text: hubtool.NotAllowed(name)}, true)
 		return said, err == nil
 	}
-	if !s.connections(ctx, bot, held).unread {
+	why, unread := errUnread, false
+	if hubtool.IsEmail(name) {
+		why, unread = hubtool.ErrEmailUnread, s.email(ctx, bot, held).unread
+	} else {
+		unread = s.connections(ctx, bot, held).unread
+	}
+	if !unread {
 		return daemon.ToolAnswer{}, false
 	}
-	said, err := answer(hubtool.Answer{Text: errUnread.Error()}, true)
+	said, err := answer(hubtool.Answer{Text: why.Error()}, true)
 	return said, err == nil
 }
 

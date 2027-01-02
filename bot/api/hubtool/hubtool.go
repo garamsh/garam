@@ -27,6 +27,7 @@ type Place struct {
 	Asks     Asks
 	Notices  Notices
 	Finder   SkillFinder
+	Email    Email
 }
 
 // Kind is how a message is sent.
@@ -290,6 +291,8 @@ func Call(ctx context.Context, p Place, name string, arguments json.RawMessage) 
 		return callAsk(ctx, p.Asks, arguments)
 	case IsFind(name) && p.Finder != nil:
 		return callFind(ctx, p.Finder, arguments)
+	case IsEmail(name) && p.Email != nil:
+		return callEmail(ctx, p.Email, name, arguments)
 	case IsMessage(name):
 		return Answer{}, errNoMessages
 	case IsContact(name):
@@ -300,6 +303,8 @@ func Call(ctx context.Context, p Place, name string, arguments json.RawMessage) 
 		return Answer{}, errNoAsks
 	case IsFind(name):
 		return Answer{}, errNoFinding
+	case IsEmail(name):
+		return Answer{}, errNoEmail
 	case Is(name):
 		return Answer{}, ErrNoCowork
 	}

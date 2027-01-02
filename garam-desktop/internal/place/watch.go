@@ -289,6 +289,30 @@ func (c *Client) Bots(ctx context.Context) ([]Bot, error) {
 	return botsOf(objects), nil
 }
 
+// ChatBot is a side Bot that holds a further chat of the owner's Bot Of.
+type ChatBot struct {
+	Of    string `json:"of"`
+	State Bot    `json:"state"`
+}
+
+// BotsAndChats reads the place once, as Bots does, and with them the side
+// Bots that hold further chats, by name.
+func (c *Client) BotsAndChats(ctx context.Context) ([]Bot, map[string]ChatBot, error) {
+	objects, err := c.list(ctx, v1alpha1.KindBot)
+	if err != nil {
+		return nil, nil, err
+	}
+	chats := map[string]ChatBot{}
+	for _, e := range objects {
+		if side, ok := sideOf(e); ok && side.Kind == SideChat {
+			if bot, ok := botOf(e); ok {
+				chats[bot.Name] = ChatBot{Of: side.Of, State: bot}
+			}
+		}
+	}
+	return botsOf(objects), chats, nil
+}
+
 // WorkspaceClasses reads the place's WorkspaceClasses once, after
 // discovery, by name.
 func (c *Client) WorkspaceClasses(ctx context.Context) ([]WorkspaceClass, error) {

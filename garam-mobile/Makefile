@@ -76,12 +76,20 @@ test:
 		-run '^TestOpen_WhatAnotherImplementationSealed$$' -sealed=$(SEALED) \
 		| tee /dev/stderr | grep '^--- PASS: ' >/dev/null
 
-# The colour tokens, from lib/design's stylesheet and the desktop's.
+# The colour tokens, from lib/design's stylesheet and the desktop's, and
+# the icons, from the lucide-react that lib/design pins.
+LUCIDE := pnpm --dir .. install --frozen-lockfile --filter @garam/design
+
 gen:
 	dart run tool/tokens.dart
+	$(LUCIDE)
+	node tool/lucide.mjs
 
 check-gen:
 	dart run tool/tokens.dart --check
+	$(LUCIDE)
+	node --test tool/lucide.test.mjs
+	node tool/lucide.mjs --check
 
 build: install
 	$(FLUTTER_BUILD) apk --profile

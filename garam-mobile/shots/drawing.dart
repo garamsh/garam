@@ -1,13 +1,14 @@
 // What the approved drawing of the chat list (b-chats) measures when laid
 // out 500x900, read from its HTML in a browser: rects as left, top,
 // width and height, null where the drawing's box is as wide as the
-// screen lets it be.
+// screen lets it be. The screens' titles and the menu's labels are as the
+// drawings of 2027-01-02 set them.
 import '../tool/oklch.dart';
 
 typedef Drawn = (String, double?, double?, double?, double?);
 
 const ios = <Drawn>[
-  ('title', 16, 63.5, null, 27),
+  ('title', 20, 63.5, null, 26),
   ('first row', 0, 107, 500, 70),
   ('face', 16, 118, 48, 48),
   ('state dot', 49, 151, 16, 16),
@@ -21,7 +22,7 @@ const ios = <Drawn>[
 ];
 
 const android = <Drawn>[
-  ('title', 16, 56.5, null, 27),
+  ('title', 20, 56.5, null, 26),
   ('first row', 0, 100, 500, 70),
   ('face', 16, 111, 48, 48),
   ('state dot', 49, 144, 16, 16),
@@ -35,12 +36,12 @@ final _muted = argb(0.48, 0.012, 260, 1);
 
 /// The text of the drawing: size, weight and colour in the light theme.
 final texts = <(String, double, int, int)>[
-  ('title', 27, 700, _foreground),
+  ('title', 26, 700, _foreground),
   ('name', 16.5, 600, _foreground),
   ('time', 13, 400, _muted),
   ('preview', 14.5, 400, _muted),
-  ('chat label', 11.5, 650, _foreground),
-  ('home label', 11.5, 500, _muted),
+  ('chat label', 12, 650, _foreground),
+  ('home label', 12, 500, _muted),
 ];
 
 // The chat with a PC that is off (b-chat-off), from the earlier words
@@ -85,7 +86,7 @@ final chatTexts = <(String, double, int, int)>[
 // Home (b-home). The drawing's talk bar and the header's two buttons are
 // not built, and its working part is gone (ADR-0496).
 const homeIos = <Drawn>[
-  ('title', 16, 63.5, null, 27),
+  ('title', 20, 63.5, null, 26),
   ('card', 16, 111, 468, 232.1),
   ('card face', 33, 124, 52, 52),
   ('card name', 97, 126.5, null, 24),
@@ -100,7 +101,7 @@ const homeIos = <Drawn>[
 ];
 
 const homeAndroid = <Drawn>[
-  ('title', 16, 56.5, null, 27),
+  ('title', 20, 56.5, null, 26),
   ('card', 16, 104, 468, 238.1),
   ('card face', 33, 119, 52, 52),
   ('first choice', 33, 277.1, 212, 48),
@@ -1692,7 +1693,7 @@ final differTexts = <(String, double, int, int)>[
 
 // b-cowork, b-cowork-pages, b-cowork-files and b-page.
 const coworkRecentIos = <Drawn>[
-  ('title', 16, 63.5, null, 27),
+  ('title', 20, 63.5, null, 26),
   ('segments', 16, 109, 468, 44),
   ('day head', 0, 153, 500, 43),
   ('row', 0, 196, 500, 64),
@@ -1703,7 +1704,7 @@ const coworkRecentIos = <Drawn>[
   ('second head', 0, 388, 500, 43),
 ];
 const coworkRecentAndroid = <Drawn>[
-  ('title', 16, 56.5, null, 27),
+  ('title', 20, 56.5, null, 26),
   ('segments', 16, 102, 468, 44),
   ('day head', 0, 146, 500, 43),
   ('row', 0, 189, 500, 64),
@@ -1769,7 +1770,7 @@ const coworkPageAndroid = <Drawn>[
 ];
 
 final coworkRecentTexts = <(String, double, int, int)>[
-  ('title', 27, 700, _foreground),
+  ('title', 26, 700, _foreground),
   ('day head', 14, 400, _muted),
   ('row title', 16.5, 550, _foreground),
   ('row time', 13, 400, _muted),

@@ -17,9 +17,9 @@ import { useFormat, useT } from "../i18n";
 import { useNames } from "../lib/names";
 import { HereBanner, SetupBots, SpaceNotice } from "../linux/SetupBots";
 import { useNoBotsLine, usePlatform } from "../lib/platform";
-import type { Bot, Core } from "../core/place";
+import type { Bot, Core, Listing } from "../core/place";
 import { RegistrationState } from "../core/registeredBots";
-import { clock, stateOf, botStateWord } from "./state";
+import { atWorkInChats, clock, stateOf, botStateWord } from "./state";
 import type { Undoable } from "../components/Toast";
 import { usePolled } from "../lib/usePolled";
 import { useDrawWork, useSay, useWorks, listable } from "../chat/works";
@@ -52,7 +52,10 @@ export function BotList({
   skills,
   showConnectors,
   org,
+  chatBots,
 }: {
+  // The Bots that hold the bots' further chats, as the place lists them.
+  chatBots?: Listing["chatBots"];
   core: Core;
   // The organization a bot may ask a seat of, absent for none.
   org?: { id: string; name: string };
@@ -121,8 +124,11 @@ export function BotList({
       </>
     );
   }
+  const inChats = atWorkInChats(chatBots ?? {});
   const rows = bots.map((bot): BotRow & { busy: boolean } => {
-    const { kind } = stateOf(bot, t, (at) => clock(at, format.time));
+    const said = stateOf(bot, t, (at) => clock(at, format.time)).kind;
+    // It is at work where a further chat of its is.
+    const kind = said === "ready" && inChats.has(bot.name) ? "working" : said;
     const all = (works.data ?? [])
       .filter((work) => work.bot === bot.name && listable(work))
       .map((work) => draw(work));

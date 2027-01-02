@@ -173,3 +173,30 @@ test("calls the work in hand by what was asked where its bot gave no name", asyn
   );
   expect(row.textContent).not.toContain("and tell me");
 });
+
+test("a bot that works in a further chat of its stands as working", async () => {
+  const ready = bot("mira", {
+    available: { status: "True", reason: "", since: "2026-12-05T14:02:00" },
+  } as never);
+  render(
+    <BotList
+      core={stubCore()}
+      bots={[ready]}
+      chatBots={{
+        c2: {
+          of: "mira",
+          state: bot("chat-1", { activity: { current: { id: "t" } } } as never),
+        },
+      }}
+      open={() => {}}
+      newBot={() => {}}
+      changed={() => {}}
+      paused={() => {}}
+      chat={() => {}}
+    />,
+  );
+
+  expect(
+    (await screen.findByRole("row", { name: /mira/ })).textContent,
+  ).toContain("Working");
+});

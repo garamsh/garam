@@ -346,7 +346,7 @@ func main() {
 	daemonService := app.NewDaemonService(runner, app.UserDaemonFolders())
 	places := app.NewPlaceService(local, personalBots, func(folder string) error {
 		return wails.Env.OpenFileManager(folder, false)
-	}, hub.Registered, app.WithChats(chats), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets), app.WithStops(stops))
+	}, hub.Registered, app.WithChats(chats), app.WithSideChats(hub.Messages.ChatOfSide), app.WithPauses(hub.Errands), app.WithSpent(hub.Secrets.Spent), app.WithSecrets(hub.Secrets), app.WithStops(stops))
 	platformService := app.NewPlatformService(platform)
 	if noLinux != "" {
 		platformService.SetNoBots(noLinux, system)

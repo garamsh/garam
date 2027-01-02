@@ -566,7 +566,7 @@ class GaramTasks implements TasksPort {
   /// The pages changed last, which a task can link. None where Cowork
   /// cannot be read.
   Future<List<TaskDocument>> _documents(String org) async {
-    final cowork = GaramCowork((method, path) => _call(method, path));
+    final cowork = GaramCowork(_call);
     try {
       final recent = await cowork.recent(CoworkOrg(slug: org, name: org));
       return [

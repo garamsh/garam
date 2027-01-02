@@ -42,6 +42,9 @@ type Task struct {
 	Next        *Person `json:"next,omitempty"`
 	RequestedBy Person  `json:"requestedBy"`
 	Due         string  `json:"due,omitempty"`
+	// Start is how a bot's start on the task stands, where one waits
+	// or runs (ADR-0481).
+	Start *Start `json:"start,omitempty"`
 	// Origin is where the task was made from, as `chat/<message>`.
 	Origin string `json:"origin,omitempty"`
 	// Links are resource links, a page's as the link of its page.
@@ -62,6 +65,16 @@ type Task struct {
 	Last      Move       `json:"last"`
 	CreatedAt time.Time  `json:"createdAt"`
 	DoneAt    *time.Time `json:"doneAt,omitempty"`
+}
+
+// Start is a bot's start on a task. State and Reason are open: a
+// screen draws nothing of a state it does not know, and says of a
+// reason it does not know that the task waits.
+type Start struct {
+	State  string     `json:"state"`
+	Reason string     `json:"reason,omitempty"`
+	Since  *time.Time `json:"since,omitempty"`
+	Until  *time.Time `json:"until,omitempty"`
 }
 
 // Errand is a task a bot does for its assignee, with what the bot last

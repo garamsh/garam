@@ -14,3 +14,12 @@ CREATE TABLE given_work (
   -- Whether the owner was told that work waits while it is off.
   told INTEGER NOT NULL
 );
+
+-- The turn that asked for each call of a connection a person is asked
+-- about, which the turn that goes on with its answer is bound as.
+CREATE TABLE given_calls (
+  bot TEXT NOT NULL,
+  call TEXT NOT NULL,
+  turn TEXT NOT NULL,
+  PRIMARY KEY (bot, call)
+);

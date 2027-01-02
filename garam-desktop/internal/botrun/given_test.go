@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/garamsh/garam/lib/errorx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -110,6 +111,7 @@ func TestBeginGiven_KeepsNothingOfARefusal(t *testing.T) {
 			_, _, err := p.BeginGiven(t.Context(), "mira", []string{"a"})
 
 			require.ErrorIs(t, err, refused)
+			assert.Equal(t, errorx.KindOf(refused), errorx.KindOf(err), "its kind is read off it")
 			assert.Empty(t, p.runs(t))
 			p.garam.refused = nil
 			require.NoError(t, p.Begin(t.Context(), "mira", "m1", message.RunStart{ByPerson: true}),

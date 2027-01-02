@@ -3607,3 +3607,8 @@ ADRs:
   Mac's, made for x86-64, which the app puts into the distribution and
   root there holds to the list at each start; supersedes 0477 in part;
   accepted, not built
+- [0508](./adr/0508-an-organizations-bots-table-holds-the-bots-of-this-pc-that-are-the-organizations-alone.md)
+  — an organization's Bots holds the bots of this PC with a seat or a
+  registration there alone, a seat is asked for from a bot's own page,
+  and the Teams head leads to the table; supersedes 0365 in part;
+  accepted, built

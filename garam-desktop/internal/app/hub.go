@@ -379,11 +379,17 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		// Nothing here tells a lead how a turn ended, which is the
 		// Teller's Run.
 		message.WithWorkers(worker.NewTeller(workersqlite.New(db), nil)),
-		message.WithGivenWaiting(func(bot string) (waits, late bool) {
+		message.WithGivenWaiting(func(bot string) (waits bool, lateSince time.Time) {
 			if given == nil {
-				return false, false
+				return false, time.Time{}
 			}
 			return given.Waiting(bot)
+		}),
+		message.WithGivenStill(func(ctx context.Context, bot, turn string, work message.GivenWork) (bool, error) {
+			if given == nil {
+				return false, nil
+			}
+			return given.Still(ctx, bot, turn, work)
 		}),
 		// Only a bot of this PC that no organization registered and that
 		// runs isolated wakes and is woken (ADR-0450 decisions 6 and 8).
@@ -445,6 +451,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		given = givenwork.NewService(givenworksqlite.New(db),
 			givenBots{registered: registered, ai: orgHub.AI, givenKey: runs.GivenKey, isolated: isolatedBots(parts.Seats)},
 			p, botRuns.service, messages, parts.Now)
+		waking.given = given
 	}
 	// A locked keyring can raise an unlock prompt or wait for one, so the
 	// cleanup runs beside the start and never holds it.
@@ -546,6 +553,12 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		bottool.WithChannels(registrations.channel),
 		bottool.WithContacts(contactsOf(platform2, registered)),
 		bottool.WithOrganizationConnections(connectionsOf(platform2, registered)),
+		bottool.WithCallTurns(func(ctx context.Context, bot, turn, call string) error {
+			if given == nil {
+				return nil
+			}
+			return given.KeepCall(ctx, bot, call, turn)
+		}),
 		bottool.WithSkills(skillsOf(platform2, registered)),
 		bottool.WithOwnSkills(ownSkills{skills: ownKept, orgs: parts.OrgSkills}),
 		bottool.WithSkillFinder(offers),

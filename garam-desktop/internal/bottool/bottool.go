@@ -138,6 +138,8 @@ type Documents interface {
 }
 
 type service struct {
+	// keepCall is WithCallTurns's, nil for none.
+	keepCall   func(ctx context.Context, bot, turn, call string) error
 	leftMemory func(bot string) bool
 	// keptHere is WithKeptHere's; nil keeps nobody.
 	keptHere func(ctx context.Context, bot string) (bool, error)

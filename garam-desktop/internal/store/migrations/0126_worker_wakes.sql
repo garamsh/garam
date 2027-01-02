@@ -12,10 +12,11 @@ ALTER TABLE messages ADD COLUMN about_worker TEXT NOT NULL DEFAULT '';
 -- other event. A quiet one wakes nobody and is told in the next turn.
 ALTER TABLE wake_events ADD COLUMN worker TEXT NOT NULL DEFAULT '';
 
--- The turns of workers a lead was told of, each once.
+-- The turns of workers a lead was told of or read itself, each once.
 CREATE TABLE worker_told (
-    turn TEXT PRIMARY KEY,
-    bot  TEXT NOT NULL
+    bot  TEXT NOT NULL,
+    turn TEXT NOT NULL,
+    PRIMARY KEY (bot, turn)
 );
 
 -- The wakes by workers, which are counted until the owner writes in the

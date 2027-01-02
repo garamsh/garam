@@ -133,7 +133,7 @@ func (t *Teller) Ended(ctx context.Context, id, turn string) (message.EndedWorke
 	}
 	ended.Words = turns[i].Result
 	if turns[i].Failed != "" {
-		ended.How, ended.Words = message.WorkerFailed, strings.TrimSpace("It failed: "+string(turns[i].Failed)+"\n\n"+ended.Words)
+		ended.How, ended.Failed = message.WorkerFailed, string(turns[i].Failed)
 		return ended, nil
 	}
 	questions, err := t.repository.Questions(ctx, id)

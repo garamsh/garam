@@ -1131,6 +1131,13 @@ func (d *Driver) give(ctx context.Context) error {
 		}
 	}
 	if d.cfg.Environments != nil && ValidTaskID(d.current.ID) {
+		// Asking the place what a task begins with begins its turn (interface 12's MSG-20), so it is not asked
+		// while the session runs another.
+		if other, err := d.runsAnother(ctx); err != nil {
+			return err
+		} else if other {
+			return &adapterRefusal{Status: http.StatusConflict, Code: agent.CodeBusy}
+		}
 		env, err := d.cfg.Environments.Environment(ctx, d.current.ID)
 		if errors.Is(err, ErrMessageDone) {
 			// The place ended it, or was asked to forget it, while it waited here.
@@ -1264,6 +1271,16 @@ const (
 // saysEnding is whether the adapter's session reads `ending` (interface 2's LEFT-1).
 func (d *Driver) saysEnding() bool { return releaseAtLeast(d.release, 0, 21) }
 
+// runsAnother reports whether the adapter's session runs a task that is not the current run.
+func (d *Driver) runsAnother(ctx context.Context) (bool, error) {
+	var session agent.Session
+	if _, err := d.client.call(ctx, http.MethodGet, "sessions/"+sessionID, nil, &session); err != nil {
+		return false, err
+	}
+
+	return session.Task != "" && session.Task != d.run, nil
+}
+
 // beginRun gives the current run its own way once nothing of a run before is left, for a process of
 // that one could read its tokens otherwise. It reports whether the message was stopped meanwhile, as one
 // whose run garam says stands no more is, and
@@ -1336,6 +1353,9 @@ func (d *Driver) know(env map[string]string) {
 func (d *Driver) knowEnvironment(ctx context.Context) {
 	if d.cfg.Environments == nil || !ValidTaskID(d.current.ID) {
 		d.know(nil)
+		return
+	}
+	if other, err := d.runsAnother(ctx); err != nil || other {
 		return
 	}
 	env, err := d.cfg.Environments.Environment(ctx, d.current.ID)

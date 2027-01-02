@@ -1,0 +1,147 @@
+package hostworkspace
+
+import (
+	"context"
+	"io"
+	"net"
+	"net/http"
+	"net/netip"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
+	"github.com/garamsh/garam/bot/internal/hostnet"
+)
+
+var githubSpec = v1alpha1.Spec{Labels: map[string]string{LabelBotUID: githubBot}}
+
+// TestProvider_HoldsASandboxToItsBotsTurn holds that the turn reaches the proxy of a real workspace.
+func TestProvider_HoldsASandboxToItsBotsTurn(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	cfg.PublicNetwork = true
+	p := newTestProvider(t, cfg)
+	reaching(p, hostnet.Net{
+		LookupIP: func(context.Context, string) ([]netip.Addr, error) { return []netip.Addr{publicAddr}, nil },
+		DialAddr: func(context.Context, netip.AddrPort) (net.Conn, error) {
+			near, far := net.Pipe()
+			go func() { _, _ = io.Copy(far, far) }()
+			return near, nil
+		},
+	})
+	running(t, p, "one", githubSpec)
+	connect := func() int32 {
+		code, _ := run(t, p, "one", guestHelperPath, "egress-connect", "github.com:443")
+		return code
+	}
+
+	require.NoError(t, p.BeginTurn(t.Context(), githubBot, "kept", true))
+	assert.EqualValues(t, exitRefused, connect())
+
+	require.NoError(t, p.BeginTurn(t.Context(), githubBot, "open", false))
+	reached, err := p.ReachedGitHub(githubBot, "open")
+	require.NoError(t, err)
+	require.False(t, reached, "a runner of this program says it holds turns")
+	assert.Zero(t, connect())
+	reached, err = p.ReachedGitHub(githubBot, "open")
+	require.NoError(t, err)
+	assert.True(t, reached)
+}
+
+// TestProvider_TakesARunnersWordForWhetherItHoldsTurns holds it against a runner of an earlier program, which
+// drops the turn folder it is sent and answers its start without a word of turns.
+func TestProvider_TakesARunnersWordForWhetherItHoldsTurns(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, testConfig(t))
+	gone := make(chan struct{})
+	p.spawn = func(_ []string, dir string) (runnerProcess, error) {
+		listener, err := net.Listen("unix", filepath.Join(dir, runnerSocketName))
+		if err != nil {
+			return runnerProcess{}, err
+		}
+		server := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			switch req.URL.Path {
+			case runnerVersionPath:
+				writeJSON(w, runnerVersion{Protocol: RunnerProtocol})
+			case runnerLeasePath:
+				w.WriteHeader(http.StatusOK)
+			case runnerStartPath:
+				assert.Error(t, p.BeginTurn(req.Context(), githubBot, "kept", true), "before its answer")
+				writeJSON(w, runnerState{PID: 1, Workspace: "one"})
+			default:
+				<-gone
+			}
+		})}
+		go func() { _ = server.Serve(listener) }()
+		var once sync.Once
+
+		return runnerProcess{gone: gone, kill: func() { once.Do(func() { close(gone); _ = server.Close() }) }}, nil
+	}
+	spec := githubSpec
+	spec.Resources = resources
+
+	_, _, err := p.Create(t.Context(), "one", spec)
+
+	require.NoError(t, err)
+	require.Error(t, p.BeginTurn(t.Context(), githubBot, "kept", true))
+}
+
+// earlierBrowserRunner is the "earlier-browser-runner" of the test's binary: a browser's runner of a program
+// before turns, as far as one is asked to start it.
+func earlierBrowserRunner(dir string) int {
+	listener, err := net.Listen("unix", filepath.Join(dir, runnerSocketName))
+	if err != nil {
+		return exitFailed
+	}
+	server := &http.Server{ReadHeaderTimeout: time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		switch req.URL.Path {
+		case runnerVersionPath:
+			writeJSON(w, runnerVersion{Protocol: RunnerProtocol})
+		case runnerLeasePath:
+			w.WriteHeader(http.StatusOK)
+			_ = http.NewResponseController(w).Flush()
+			<-req.Context().Done()
+		case runnerStatePath:
+			writeJSON(w, runnerState{Browser: &runnerBrowser{}})
+		default:
+			w.WriteHeader(http.StatusNoContent)
+		}
+	})}
+	_ = server.Serve(listener)
+
+	return 0
+}
+
+func TestBrowserRunners_StartsNoBrowserInARunnerThatHoldsNoTurns(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	var started *exec.Cmd
+	t.Cleanup(func() {
+		if started != nil {
+			_ = started.Process.Kill()
+		}
+	})
+	r := BrowserRunners{Sandbox: newBrowserSandbox(t), Dir: cfg.RunnersDir, Version: "1.0", Start: func(_ context.Context, id string) error {
+		started = exec.Command(cfg.Helper, "earlier-browser-runner", filepath.Join(cfg.RunnersDir, id)) //nolint:gosec // the test's own binary
+		started.Stderr = os.Stderr
+		if err := started.Start(); err != nil {
+			return err
+		}
+		go func() { _ = started.Wait() }()
+
+		return nil
+	}}
+	spec := browserSpec(t, "allowed.test")
+	spec.Turns = TurnDir(cfg.StateDir, githubBot)
+
+	_, err := r.start(t.Context(), "ada", spec, nil, echoing)
+
+	require.ErrorContains(t, err, "holds no turns")
+}

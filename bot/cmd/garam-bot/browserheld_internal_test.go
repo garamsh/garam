@@ -120,7 +120,7 @@ func TestBrowserLauncher_ABrowserThatIsLeftIsTheNextDaemonsAndHoldsItsBuild(t *t
 	assert.Empty(t, launcherOf(browserConfig{}).Running(t.Context()), "a browser with no runner ends with its daemon")
 }
 
-// One that a program before turns started would reach GitHub unrecorded.
+// One that a program before turns started holds no turn.
 func TestBrowserLauncher_ABrowserThatHoldsNothingToTurnsIsNotTakenOver(t *testing.T) {
 	l, start := heldBrowsers(t)
 	held := start("1.0.0.1", func(spec *hostworkspace.BrowserSpec) { spec.Turns = "" })

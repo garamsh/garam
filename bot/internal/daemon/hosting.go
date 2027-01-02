@@ -292,7 +292,13 @@ func (s *hostingServer) task(w http.ResponseWriter, r *http.Request, session Hos
 	if !assignedBody(w, r, session, name, maxTaskBytes, &body, func() error { return hosting.CheckTask(id, body) }) {
 		return
 	}
-	taken(w, session.Place.ReportTask(session.Instance, name, id, body))
+	err := session.Place.ReportTask(session.Instance, name, id, body)
+	if err == nil && s.turns != nil && body.Outcome != "" && body.Message != "" {
+		if ended := s.turns.End(r.Context(), session.Place, name, body.Message); ended != nil {
+			s.log.Warn("an ended task's turn is not closed", "bot", name, "message", body.Message, "error", ended)
+		}
+	}
+	taken(w, err)
 }
 
 // item takes one report of an item of a Bot's task (ITEM-1).

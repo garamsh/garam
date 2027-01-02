@@ -15156,11 +15156,15 @@ paths:
     put:
       operationId: publishCoworkNode
       tags: [cowork]
-      summary: Publish a page at a public link. Requires what `setCoworkPageScope` requires.
+      summary: Publish a page at a public link. Requires `iam:document.manage`.
       description: >-
         A link is open to anyone, whom no folder holds: the caller manages
         every listed folder above the page, or is refused with 403
-        `cowork.folder_holds` (ADR-0527 decision 7).
+        `cowork.folder_holds`. Management that somebody has for having
+        written the page, or from who has it so, does not publish (403
+        `cowork.link_manager`, ADR-0527 decision 8).
+
+
         Anyone holding the link's token reads the page, signed in or not,
         through `getPublishedCoworkPage`. A page published already answers
         its link as it is (ADR-0299).
@@ -15187,7 +15191,7 @@ paths:
     delete:
       operationId: unpublishCoworkNode
       tags: [cowork]
-      summary: Take a page off its public link. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
+      summary: Take a page off its public link. Requires `iam:document.manage`.
       description: The link stops answering; publishing again draws a new one (ADR-0299).
       parameters:
         - $ref: '#/components/parameters/org'
@@ -16103,7 +16107,10 @@ paths:
         `confirmed` (409 `cowork.unconfirmed` without it). Where its new
         place is open to someone a listed folder above its old one does not
         hold, whatever the page's own scope is, the caller manages that
-        folder (403 `cowork.folder_holds`, ADR-0527 decision 7).
+        folder (403 `cowork.folder_holds`, ADR-0527 decision 8). A listed
+        folder the caller may not read holds nobody here. A page with a scope
+        of its own moves under no page that a rule of the organization's own
+        names, nor from under one (409 `cowork.page_rule`).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkPage'
@@ -16187,8 +16194,9 @@ paths:
         page is in now does not hold, and the caller does not manage that
         folder: a move there is refused with 403 `cowork.folder_holds`. A
         folder the caller may not read is left out and not counted. Where
-        the caller may not read the folder the page is in, every place has
-        `wider` (ADR-0527 decision 11).
+        the caller may not read a listed folder above the page, every place
+        but the one it is in has `wider`, and a move there is refused
+        whomever that folder names (ADR-0527 decision 12).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkPage'
@@ -16248,11 +16256,12 @@ paths:
       security:
         - sessionCookie: []
         - sessionBearer: []
-      summary: Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
+      summary: Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
       description: >-
         Who made a page is its author, or the member who answers for the
-        bot that is its author. What is under the page and has no scope of
-        its own goes with it. A change is made over the `state` its caller
+        bot that is its author. Where the page has a list of its own, only
+        who manages by it changes it (ADR-0527 decision 6). What is under
+        the page and has no scope of its own goes with it. A change is made over the `state` its caller
         read (409 `cowork.scope_changed`).
 
 
@@ -16262,12 +16271,14 @@ paths:
         others than the preview said, 409 `cowork.scope_changed`. Where
         such a one is not held by a listed folder above the page, the caller
         manages that folder too, and so on up to a folder that holds them
-        (403 `cowork.folder_holds`).
+        (403 `cowork.folder_holds`). A listed folder the caller may not read
+        holds nobody here, so the answer tells nothing of its list (ADR-0527
+        decision 11).
 
 
         A list with no person or team that manages is 400
-        `cowork.no_manager`, a recipient who is not of the organization 400
-        `cowork.recipient`, and a page under one that a rule of the
+        `cowork.no_manager`, a recipient who is not of the organization, or
+        whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the
         organization's own names takes no scope of its own (409
         `cowork.page_rule`). The page's public link ends where anybody
         loses the page, and so do the links of what follows it (ADR-0527).
@@ -16312,7 +16323,7 @@ paths:
       description: >-
         Takes what the change takes and refuses what it would refuse, but
         for a missing `confirmed`. It leaves no version, event or audit
-        entry (ADR-0527 decision 9).
+        entry (ADR-0527 decision 10).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkPage'
@@ -16352,10 +16363,13 @@ paths:
       description: >-
         The organization's members, teams and active bots, the members
         first and then the teams, by name, at most 500; `query` narrows them
-        by name. One with `beyond` is not held by a listed folder above the
-        page that the caller does not manage, so adding them is refused.
-        Where the caller may not read such a folder, everyone who does not
-        read the page now has `beyond` (ADR-0527 decision 11).
+        by name. People, teams and bots are each listed to who may see them
+        in the organization, and a suspended member is not. A search is
+        bounded as one of the contacts is. One with `beyond` is not held by
+        a listed folder above the page that the caller does not manage, so
+        adding them is refused. Where the caller may not read such a folder,
+        everyone the page's own list does not name has `beyond` (ADR-0527
+        decision 11).
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/coworkPage'
@@ -16380,6 +16394,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
@@ -37335,6 +37351,14 @@ components:
         pageOnly:
           type: boolean
           description: Whether it reaches this page and none of the pages under it; absent is false.
+        author:
+          type: boolean
+          description: >-
+            True for who wrote the page, or answers for the bot that did,
+            where the page follows and its folder does not name them
+            (ADR-0527 decision 4). It is no entry of the list: `id` is
+            empty, `by` is theirs, and it cannot be taken away but by a
+            list of the page's own. Absent otherwise.
         by:
           type: string
           description: Who shared it.
@@ -38099,11 +38123,12 @@ components:
           minimum: 0
           description: >-
             How many members a list lets read the page, by name or through
-            a team, each once. Absent for `everyone`.
+            a team, each once. Absent for `everyone`, and where the caller
+            may not read the page whose list it is.
         bots:
           type: integer
           minimum: 0
-          description: How many bots a list does. Absent for `everyone`.
+          description: How many bots a list does. Absent as `people` is.
         team:
           type: string
           description: >-
@@ -38114,7 +38139,7 @@ components:
           description: True where the page has a public link. Absent otherwise.
     CoworkScope:
       type: object
-      required: [kind, from, state, shares, everyoneRole, mayChange, mayWiden]
+      required: [kind, from, state, shares, everyoneRole, mayChange, mayWiden, mayPublish]
       properties:
         kind:
           $ref: '#/components/schemas/CoworkScopeKind'
@@ -38144,7 +38169,12 @@ components:
           description: >-
             The list that holds for the page, the one of the page above
             where it follows that. Beside `everyone` it names who has
-            another role than everyone.
+            another role than everyone. Who wrote a page that follows is
+            in it with `author`, and counted in `kind` and `label`, so a
+            page of somebody else's in a folder open to one person is
+            `listed` with two. Where the caller may not read the page it
+            follows, it holds who wrote the page alone, `kind` is `listed`
+            and `label` has no number.
           items:
             $ref: '#/components/schemas/CoworkShare'
         everyoneRole:
@@ -38158,7 +38188,8 @@ components:
           description: >-
             The GRN of the member who may change the scope for having made
             the page, or for answering for the bot that did. Absent where
-            there is none.
+            there is none, and where the page has a list of its own, which
+            its managers change.
         mayChange:
           type: boolean
           description: Whether the caller may change it.
@@ -38168,6 +38199,11 @@ components:
             Whether the caller may open the page past every folder above
             it. False with `mayChange` true is a page that a listed folder
             holds, which the caller does not manage.
+        mayPublish:
+          type: boolean
+          description: >-
+            Whether the caller may turn the page's public link on, which
+            having written the page does not give (ADR-0527 decision 8).
     CoworkScopeShare:
       type: object
       required: [recipient]
@@ -38238,6 +38274,13 @@ components:
             How many pages under it stay as they are by a scope of their
             own, of those the caller may read. What the caller may not read
             is not counted and not said to be there.
+        others:
+          type: integer
+          minimum: 0
+          description: >-
+            How many pages under it that follow and that others wrote would
+            be taken from somebody, of those the caller may read. Who wrote
+            them goes on reading them. Absent where there is none.
         endsLink:
           type: boolean
           description: True where the page's public link would end. Absent otherwise.
@@ -38328,7 +38371,7 @@ components:
             True where the page is under one the caller may not read, of
             which nothing is said. A client lists it among the pages shared
             with the caller and not at the top. Absent otherwise (ADR-0527
-            decision 12).
+            decision 13).
         position:
           type: string
           description: Orders it among its siblings, compared as text.
@@ -38481,8 +38524,9 @@ components:
             `cowork.template`). A file
             page, the bots' memory and the skills' page are refused with 400
             `cowork.template`, and a registered bot with 403 (ADR-0436). A
-            page under a listed folder is saved by who manages that folder
-            (403 `cowork.folder_holds`, ADR-0527 decision 8).
+            page with a list of its own is saved by who manages by it, and
+            one under a listed folder by who manages that folder (403
+            `cowork.folder_holds`, ADR-0527 decision 9).
         copyOf:
           type: string
           maxLength: 64
@@ -38490,8 +38534,11 @@ components:
             The ID of the page this one is a copy of: the new page stands
             beside it, under the same parent, and has the scope it has, as
             its own where that page's is its own. Needs read on that page
-            and no `parent` other than its own (400 `cowork.copy`). The
-            words are the draft's (ADR-0527 decision 8).
+            and no `parent` other than its own (400 `cowork.copy`). Having
+            made the copy gives no right over a list it has (ADR-0527
+            decision 9). One with a scope of its own is not copied under a
+            page that a rule of the organization's own names (409
+            `cowork.page_rule`). The words are the draft's.
         fromTemplate:
           type: string
           maxLength: 64

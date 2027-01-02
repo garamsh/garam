@@ -1100,14 +1100,18 @@ The browser listener's contract is versioned by its paths
   `setCoworkPageScope` gives a page a scope or has it follow,
   `previewCoworkPageScope` counts whom a change would open it to, and a
   change that opens a page names that preview's stamp, as a move does.
-  Who made a page may change its scope; letting in somebody whom a
-  narrowed folder above does not hold is refused to who does not manage
-  that folder (403 `cowork.folder_holds`), by a scope, a move, a public
-  link, a template or a restore alike. `listCoworkPageScopeRecipients`
-  and `listCoworkPageMovePlaces` mark what would be refused, and where
-  the caller cannot read the folder they answer the same whatever it
-  holds. `apart` on a page is one whose folder the caller cannot read.
-  `getCoworkSharing` and `setCoworkShares` are deprecated.
+  Who made a page may change its scope while it has no list of its own;
+  letting in somebody whom a narrowed folder above does not hold is
+  refused to who does not manage that folder (403
+  `cowork.folder_holds`), by a scope, a move, a public link, a template
+  or a restore alike. Who wrote a page that follows goes on reading and
+  editing it when its folder is narrowed, and no public link is turned
+  on for having written the page. `listCoworkPageScopeRecipients` and
+  `listCoworkPageMovePlaces` mark what would be refused, and where the
+  caller cannot read the folder they, and the change itself, answer the
+  same whatever it holds. `apart` on a page is one whose folder the
+  caller cannot read. `getCoworkSharing` and `setCoworkShares` are
+  deprecated.
 - **A page's layout is in its body's lines**
   ([ADR-0437](./adr/0437-a-cowork-pages-columns-notes-and-collection-place-are-lines-of-its-markdown-and-a-broken-mark-loses-no-words.md)):
   `listCoworkPageBlocks` answers a mark line as any line,

@@ -3634,9 +3634,10 @@ ADRs:
   approval code; the request only opens a window, and the approval's
   cryptography is unchanged; supersedes 0447 in part; accepted, not built
 - [0527](./adr/0527-a-cowork-page-is-open-as-the-page-above-it-is-unless-it-has-a-scope-of-its-own-and-only-who-manages-a-narrowed-folder-opens-a-page-past-it.md)
-  — a Cowork page is open as the page above it is unless it has a scope of
-  its own, and the nearest scope decides alone; who made a page changes
-  its scope, only who manages a narrowed folder opens a page past it, by
-  scope, move, link or template, and a change that opens a page is shown
-  and confirmed first; supersedes 0363 and 0436 in part; accepted, not
-  built
+  — a Cowork page is open as the page above it is unless it has a scope
+  of its own, and the nearest scope decides alone; who made a page
+  changes its scope while it has no list of its own and goes on reading
+  it in a folder somebody narrows, only who manages a narrowed folder
+  opens a page past it, by scope, move, link or template, and a change
+  that opens a page is shown and confirmed first; supersedes 0363 and
+  0436 in part; accepted, not built

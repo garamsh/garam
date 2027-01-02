@@ -69,6 +69,8 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/objects/Bot/{name}/take", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, serveWorkFiles(h, WorkFiles.Take))})
 	route(p+"/objects/Bot/{name}/unsaved", map[string]http.HandlerFunc{http.MethodGet: h.folderOwner(owners, h.unsaved)})
 	route(p+"/objects/Bot/{name}/unsaved/remove", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, h.removeChecked)})
+	route(p+"/objects/Bot/{name}/github/fetch", map[string]http.HandlerFunc{http.MethodPost: h.gitHubOwner(owners, serveGitHub(h, GitHub.Fetch))})
+	route(p+"/objects/Bot/{name}/github/push", map[string]http.HandlerFunc{http.MethodPost: h.gitHubOwner(owners, serveGitHub(h, GitHub.Push))})
 	route(p+"/objects/Bot/{name}/memory", map[string]http.HandlerFunc{http.MethodGet: h.memoryOwner(owners, h.getMemory)})
 	route(p+"/objects/Bot/{name}/memory/edit", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.editMemory)})
 	route(p+"/objects/Bot/{name}/memory/forget", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.forgetMemory)})
@@ -182,6 +184,8 @@ type handler struct {
 	engines Engines
 	// workFiles carries the workers' files, nil where there is no workspace.
 	workFiles WorkFiles
+	// gitHub reaches GitHub for the Bots' homes, nil where there is no workspace.
+	gitHub GitHub
 	// screens holds the Bots' screen targets, nil where the daemon runs none.
 	screens *ScreenHub
 }
@@ -322,6 +326,13 @@ var refusals = []refusal{
 	{hostworkspace.ErrRewritten, http.StatusConflict, v1alpha1.ErrBranchRewritten},
 	{hostworkspace.ErrChanged, http.StatusConflict, v1alpha1.ErrFolderChanged},
 	{hostworkspace.ErrRunning, http.StatusConflict, v1alpha1.ErrBotBusy},
+	{ErrGitHubForbidden, http.StatusForbidden, v1alpha1.ErrGitHubForbidden},
+	{hostworkspace.ErrNoSandbox, http.StatusConflict, v1alpha1.ErrGitHubNoSandbox},
+	{hostworkspace.ErrGitHubRefused, http.StatusForbidden, v1alpha1.ErrGitHubRefused},
+	{hostworkspace.ErrGitHubNotFound, http.StatusNotFound, v1alpha1.ErrGitHubNotFound},
+	{hostworkspace.ErrGitHubUnreachable, http.StatusBadGateway, v1alpha1.ErrGitHubUnreachable},
+	{hostworkspace.ErrGitHubDefaultBranch, http.StatusConflict, v1alpha1.ErrGitHubDefaultBranch},
+	{hostworkspace.ErrGitHubPushRejected, http.StatusConflict, v1alpha1.ErrGitHubPushRejected},
 }
 
 // fail answers err with its status and code. A body past MaxBody is 413 (T-7), a failure of no

@@ -102,20 +102,17 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 | 403 | `github_forbidden` | The peer is admitted but is not the place owner, whose sign-in alone these take (GIT-1). Since 0.71.0 |
 | 403 | `github_refused` | GitHub refused the sign-in, or it may not do what was asked (GIT-6). Since 0.71.0 |
 | 404 | `github_not_found` | GitHub answers no such repository to the sign-in (GIT-6). Since 0.71.0 |
-| 404 | `no_repository`, `no_branch` | The folder holds no repository, or the repository asked has no such branch (GIT-6). Since 0.71.0 |
 | 409 | `github_no_sandbox` | The Bot's workspace is not one the daemon runs in a sandbox (GIT-1). Since 0.71.0 |
 | 409 | `github_default_branch` | A push would replace a commit of the default branch (GIT-5). Since 0.71.0 |
 | 409 | `github_push_rejected` | The branch is not where the push expects it, or GitHub's rules keep it (GIT-6). Since 0.71.0 |
-| 409 | `no_room`, `bad_history` | The disk has no room, or an object does not pass its check (GIT-6). Since 0.71.0 |
-| 413 | `clone_too_large` | The repository or branch is too large to pass (GIT-6). Since 0.71.0 |
 | 502 | `github_unreachable` | GitHub did not answer (GIT-6). Since 0.71.0 |
 | 403 | `folders_forbidden` | The peer is admitted but is not the place owner, whose Bots' folders alone these are (DIR-1). Since 0.37.0 |
 | 403 | `steps_forbidden` | The peer is admitted but is not the place owner, who alone reads a message's steps and stops it (STEPS-1, STEPS-4). Since 0.41.0 |
 | 409 | `trash_unavailable` | A folder has no trash it can be moved to (DIR-4). Since 0.37.0 |
 | 409 | `folder_mounted` | Something is mounted inside a folder (DIR-4). Since 0.37.0 |
-| 404 | `no_repository`, `no_branch`, `no_clone`, `no_file` | The folder holds no repository, or it has no such branch, or no such clone was made, or no such file is in it (WFIL-6). Since 0.69.0 |
-| 409 | `clone_exists`, `no_room`, `bad_history`, `branch_checked_out`, `branch_rewritten`, `folder_changed` | A copy or a removal was refused (WFIL-6). Since 0.69.0 |
-| 413 | `clone_too_large` | The branch or files are too large to copy (WFIL-6). Since 0.69.0 |
+| 404 | `no_repository`, `no_branch`, `no_clone`, `no_file` | The folder holds no repository, or it has no such branch, or no such clone was made, or no such file is in it (WFIL-6). Since 0.69.0; GIT-6 since 0.71.0 |
+| 409 | `clone_exists`, `no_room`, `bad_history`, `branch_checked_out`, `branch_rewritten`, `folder_changed` | A copy or a removal was refused (WFIL-6). Since 0.69.0; GIT-6 since 0.71.0 |
+| 413 | `clone_too_large` | The branch or files are too large to copy (WFIL-6). Since 0.69.0; GIT-6 since 0.71.0 |
 | 409 | `tool_not_declared` | The Bot declares no `garam`-mode tool of that name (TOOLS-2). Since 0.6.0 |
 | 410 | `cursor_expired` | The cursor is from another start of the daemon or was purged (WATCH-5) |
 | 412 | `precondition_failed` | `If-Match` names a revision the resource no longer has (OBJ-7) |
@@ -532,7 +529,7 @@ Since 0.71.0. The place owner's client fetches a repository of GitHub's into a B
   - `folder` is a folder below the Bot's home, as a relative path that leaves it at no step, a symbolic link's included.
   - `token` is the sign-in, at most 4096 bytes. The daemon MUST hold it in memory for the request alone: it writes it to no file and no log, puts it in no argument of a process, and answers no part of it.
 - **GIT-3. The sign-in and the Bot's files never meet.** A step the daemon gives the token sees no file of a Bot's. A step that sees the Bot's home has no network and no token. What passes between the two is the git objects and the names of the branches alone, and every object is checked as it is taken in. No step runs a hook, or a command that a configuration of a repository in the home names.
-- **GIT-4. Fetch.** The body is `{"folder": "...", "repository": "...", "branches": ["..."], "token": "..."}`, `branches` optional and at most 100: every branch of the repository where absent. The daemon writes each at `refs/remotes/origin/{branch}` of the repository at `folder`, and moves no local branch and changes no file of its work tree. Where `folder` does not exist or is empty, it makes a clone of the repository there, on the default branch, whose `origin` names no user and no password. It fetches `refs/heads/` alone: no tag, and no ref of a pull request. It answers 200 `{"branches": [{"name": "...", "commit": "..."}], "defaultBranch": "..."}`, the branches it wrote.
+- **GIT-4. Fetch.** The body is `{"folder": "...", "repository": "...", "branches": ["..."], "token": "..."}`, `branches` optional and at most 100: every branch of the repository where absent, and the default branch beside those named. The daemon writes each at `refs/remotes/origin/{branch}` of the repository at `folder`, and moves no local branch and changes no file of its work tree. Where `folder` does not exist or is empty, it makes a clone of the repository there, on the default branch, whose `origin` names no user and no password. It fetches `refs/heads/` alone: no tag, and no ref of a pull request. It answers 200 `{"branches": [{"name": "...", "commit": "..."}], "defaultBranch": "..."}`, the branches it wrote.
 - **GIT-5. Push.** The body is `{"folder": "...", "repository": "...", "branch": "...", "replaces": "...", "token": "..."}`. The daemon pushes the local branch `branch` of the repository at `folder` to the branch of that name of `repository`, and changes no other ref: it pushes no tag and deletes nothing. Without `replaces` the branch is made, or moved forward, and nothing else. With `replaces`, 40 lowercase hexadecimal digits, it is put in place of that commit and of no other, and never on the repository's default branch, which is 409 `github_default_branch`. Which branches a Bot may replace is the client's to decide. It answers 200 `{"commit": "..."}`, the commit the branch now is at.
 - **GIT-6. Refusals.** A refusal answers a code of the table of error codes, and MUST carry no word that git or GitHub printed, whose text another person may have written. A refused fetch leaves the home as it was, and a refused push leaves the repository so. The daemon bounds a request to 30 minutes. A push whose request ended with no answer may or may not have been made.
 

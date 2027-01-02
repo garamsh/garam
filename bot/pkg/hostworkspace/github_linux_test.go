@@ -75,11 +75,11 @@ func TestFetchGitHub_ClonesWhereThereIsNoRepository(t *testing.T) {
 	assert.Equal(t, head, hostGit(t, clone, "rev-parse", "origin/topic"))
 	assert.Equal(t, "https://github.com/o/r.git", hostGit(t, clone, "remote", "get-url", "origin"))
 	assert.FileExists(t, filepath.Join(clone, "file"))
-	assert.Empty(t, holding(t, p, signIn), "the sign-in is in no file of the place's")
+	assert.Empty(t, placeFiles(t, p, signIn), "the sign-in is in no file of the place's")
 }
 
-// holding are the files below the place's folders that hold word.
-func holding(t *testing.T, p *Provider, word string) (found []string) {
+// placeFiles are the files below the place's folders that hold word.
+func placeFiles(t *testing.T, p *Provider, word string) (found []string) {
 	t.Helper()
 	for _, dir := range []string{p.cfg.StateDir, p.cfg.RunnersDir} {
 		require.NoError(t, filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
@@ -196,7 +196,7 @@ func TestPushGitHub_MakesAndMovesABranchForwardAndReplacesOnlyTheCommitNamed(t *
 	require.ErrorIs(t, err, ErrNoBranch)
 	_, err = push(t, p, "work", "HEAD")
 	require.ErrorIs(t, err, v1alpha1.ErrInvalid)
-	assert.Empty(t, holding(t, p, signIn))
+	assert.Empty(t, placeFiles(t, p, signIn))
 }
 
 func TestGitHubEgress_ReachesGitHubAlone(t *testing.T) {

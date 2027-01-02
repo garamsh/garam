@@ -51,9 +51,10 @@ func olderMac(version string) bool {
 	return err == nil && n < oldestMac
 }
 
-// whyNoWindows says why a Windows PC of this processor and memory, of an
-// app that has the holder's program or not, holds none, and is empty where
-// it does. The programs' image is made for x86-64 alone (ADR-0507).
+// whyNoWindows says why a Windows PC of this processor and memory, of
+// an app that has the holder's program or not, holds none, and is empty
+// where it does. The programs' image is made for x86-64 alone
+// (ADR-0507).
 func whyNoWindows(arch string, memory uint64, holder bool) app.NoBots {
 	switch {
 	case !holder:

@@ -52,8 +52,8 @@ func (e Exe) command(ctx context.Context, args []string) *exec.Cmd {
 	return cmd
 }
 
-// pipeDelay is how long the output of a run that ended is waited for. It is
-// a variable for the tests.
+// pipeDelay is how long the output of a run that ended is waited for.
+// It is a variable for the tests.
 var pipeDelay = 10 * time.Second
 
 // saidLimit bounds what one stream puts in the holder's log.

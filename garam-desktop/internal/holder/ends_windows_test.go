@@ -38,8 +38,8 @@ func TestOnWindows_AHolderIsToldToEnd(t *testing.T) {
 	}
 }
 
-// The app of another session of the account ends the holder, and no other
-// account reaches it or knows its name beforehand.
+// The app of another session of the account ends the holder, and no
+// other account reaches it or knows its name beforehand.
 func TestOnWindows_WhatEndsAHolderIsOfEverySessionAndOfTheAccountAlone(t *testing.T) {
 	dir := t.TempDir()
 	ctx, cancel := context.WithCancel(t.Context())

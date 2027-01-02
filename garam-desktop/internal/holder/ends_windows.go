@@ -13,10 +13,10 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// What has a holder end is an event of every session of the PC, so that the
-// app of another session of the account reaches it. Its name is drawn anew by
-// each holder and kept in dir, which is the account's own, as any account can
-// make an event of a name that it knows.
+// What has a holder end is an event of every session of the PC, so that
+// the app of another session of the account reaches it. Its name is
+// drawn anew by each holder and kept in dir, which is the account's
+// own, as any account can make an event of a name that it knows.
 const endPrefix = `Global\garam-linux-holder-end-`
 
 func endFile(dir string, pid int) string { return filepath.Join(dir, fmt.Sprintf("end-%d", pid)) }
@@ -42,7 +42,8 @@ func drawEnd(dir string, pid int) (*uint16, error) {
 	return endEvent(dir, pid)
 }
 
-// accountAlone is the access of what only this account and the system open.
+// accountAlone is the access of what only this account and the system
+// open.
 func accountAlone() (*windows.SecurityAttributes, error) {
 	user, err := windows.GetCurrentProcessToken().GetTokenUser()
 	if err != nil {
@@ -57,8 +58,9 @@ func accountAlone() (*windows.SecurityAttributes, error) {
 	return attributes, nil
 }
 
-// ToldToEnd is closed once TellToEnd was called with dir for this process,
-// pid, or ctx ended: a process of Windows without a window is sent no signal.
+// ToldToEnd is closed once TellToEnd was called with dir for this
+// process, pid, or ctx ended: a process of Windows without a window is
+// sent no signal.
 func ToldToEnd(ctx context.Context, dir string, pid int) (<-chan struct{}, error) {
 	name, err := drawEnd(dir, pid)
 	if err != nil {

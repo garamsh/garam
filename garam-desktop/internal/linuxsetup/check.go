@@ -17,8 +17,8 @@ func (u unready) Error() string {
 	return fmt.Sprintf("this PC cannot set garam's Linux up (%s): %s", u.reason, u.said)
 }
 
-// Checked is what s stands in the way of a set-up with, and nil where WSL
-// is ready. A finding that is not known here stands in the way too.
+// Checked is what s stands in the way of a set-up with, and nil where
+// WSL is ready. A finding that is not known here stands in the way too.
 func Checked(s wsl.State) error {
 	if s.Finding == wsl.Ready {
 		return nil

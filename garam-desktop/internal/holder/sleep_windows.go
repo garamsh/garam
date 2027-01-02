@@ -8,8 +8,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// What Windows says of the PC's sleep (WinUser.h). It says that it woke by
-// itself after every sleep, and once more where the person is there.
+// What Windows says of the PC's sleep (WinUser.h). It says that it woke
+// by itself after every sleep, and once more where the person is there.
 const (
 	apmSuspend         = 0x4
 	apmResumeAutomatic = 0x12
@@ -42,8 +42,8 @@ func said(message uint32, will, woke func()) {
 	}
 }
 
-// Sleeps calls will before the PC sleeps, which waits for it a moment, and
-// woke once it woke, until stop is called. One asks at a time.
+// Sleeps calls will before the PC sleeps, which waits for it a moment,
+// and woke once it woke, until stop is called. One asks at a time.
 func Sleeps(will, woke func()) (stop func(), err error) {
 	power.once.Do(func() {
 		power.callback = windows.NewCallback(func(_, message, _ uintptr) uintptr {

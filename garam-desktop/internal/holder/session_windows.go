@@ -10,10 +10,11 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// A process without a console is told of a sign-out and a shutdown by its
-// window alone (ADR-0477 decision 29). Windows ends one whose window is not
-// seen where it has not answered in 5 seconds, which is the time the Linux
-// has to end in order before the runs that hold it go.
+// A process without a console is told of a sign-out and a shutdown by
+// its window alone (ADR-0477 decision 29). Windows ends one whose
+// window is not seen where it has not answered in 5 seconds, which is
+// the time the Linux has to end in order before the runs that hold it
+// go.
 const (
 	wmDestroy         = 0x0002
 	wmClose           = 0x0010
@@ -101,9 +102,9 @@ func registerSession() {
 	}
 }
 
-// SessionEnds calls ends where the person signs out or the PC shuts down,
-// and has Windows wait until it returns, until stop is called. One asks at a
-// time.
+// SessionEnds calls ends where the person signs out or the PC shuts
+// down, and has Windows wait until it returns, until stop is called.
+// One asks at a time.
 func SessionEnds(ends func()) (stop func(), err error) {
 	session.once.Do(registerSession)
 	if session.err != nil {

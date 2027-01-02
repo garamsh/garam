@@ -11,11 +11,11 @@ import (
 	"strings"
 )
 
-// RemoveAll unregisters every distribution that garam made here, with all
-// that is on its disk. One that only has such a name is left as it is and
-// answered in left. One whose mark cannot be read is left too, and is an
-// error: it may hold the work. So is a disk that an unregistering left, which
-// no later list names.
+// RemoveAll unregisters every distribution that garam made here, with
+// all that is on its disk. One that only has such a name is left as it
+// is and answered in left. One whose mark cannot be read is left too,
+// and is an error: it may hold the work. So is a disk that an
+// unregistering left, which no later list names.
 func (d Distributions) RemoveAll(ctx context.Context) (left []string, err error) {
 	if _, err := d.folder(); err != nil {
 		return nil, err
@@ -38,8 +38,8 @@ func (d Distributions) RemoveAll(ctx context.Context) (left []string, err error)
 	return left, errors.Join(err, d.unnamed(names))
 }
 
-// unnamed is an error for each disk in a folder of a name of this kind of
-// build that Windows has registered none of.
+// unnamed is an error for each disk in a folder of a name of this kind
+// of build that Windows has registered none of.
 func (d Distributions) unnamed(registered []string) error {
 	entries, err := os.ReadDir(d.Folder)
 	if errors.Is(err, fs.ErrNotExist) {

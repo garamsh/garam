@@ -27,8 +27,8 @@ func holderPath() (string, error) {
 	return filepath.Join(filepath.Dir(self), holderName), nil
 }
 
-// HasHolder says whether the holder's program lies beside the app's, which
-// a release that has it not runs no bot by.
+// HasHolder says whether the holder's program lies beside the app's,
+// which a release that has it not runs no bot by.
 func HasHolder() bool {
 	path, err := holderPath()
 	if err != nil {
@@ -63,8 +63,8 @@ func tellEnd(folder bridge.Folder, pid int) error {
 	return nil
 }
 
-// OpenLoginSettings opens the system's settings at the programs that start
-// at sign-in.
+// OpenLoginSettings opens the system's settings at the programs that
+// start at sign-in.
 func OpenLoginSettings() error {
 	verb, err := windows.UTF16PtrFromString("open")
 	if err != nil {

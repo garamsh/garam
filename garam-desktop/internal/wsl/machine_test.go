@@ -332,7 +332,8 @@ func TestMachine_SetsTheClockAgainWhereARunFailedOrWasSlow(t *testing.T) {
 	}
 }
 
-// A sign-out leaves seconds, which a setting of the clock must not take.
+// A sign-out leaves seconds, which a setting of the clock must not
+// take.
 func TestMachine_IsAskedToTurnOffWhileItsClockIsSetAndStoppedAfter(t *testing.T) {
 	m, h := machine(t)
 	require.NoError(t, m.Start(t.Context()))

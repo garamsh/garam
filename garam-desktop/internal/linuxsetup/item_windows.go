@@ -7,8 +7,8 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-// The account's programs that Windows starts at sign-in, and garam's name
-// among them.
+// The account's programs that Windows starts at sign-in, and garam's
+// name among them.
 const (
 	runKey  = `Software\Microsoft\Windows\CurrentVersion\Run`
 	runName = "garam-linux"
@@ -19,11 +19,12 @@ const (
 )
 
 // runItem is the Item of an app that is no package: a value of the
-// account's Run key, which asks no administrator (ADR-0477 decision 27).
+// account's Run key, which asks no administrator (ADR-0477 decision
+// 27).
 type runItem struct{ key, approved, command string }
 
-// LoginItem is the sign-in start of the holder's program that lies in this
-// app.
+// LoginItem is the sign-in start of the holder's program that lies in
+// this app.
 func LoginItem() (Item, error) {
 	path, err := holderPath()
 	if err != nil {
@@ -45,8 +46,8 @@ func (i runItem) Register() (err error) {
 	return nil
 }
 
-// Unregister implements Item. A holder that runs is ended by telling it,
-// not here.
+// Unregister implements Item. A holder that runs is ended by telling
+// it, not here.
 func (i runItem) Unregister() (err error) {
 	key, err := registry.OpenKey(registry.CURRENT_USER, i.key, registry.SET_VALUE)
 	if errors.Is(err, registry.ErrNotExist) {

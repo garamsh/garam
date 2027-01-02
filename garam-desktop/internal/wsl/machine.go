@@ -52,9 +52,9 @@ var bridgeArguments = []string{
 	"--told=/run/garam-pc",
 }
 
-// clockSlack is how old a time the distribution may be set to: the bridge
-// takes nothing from a PC whose clock is 5 seconds apart. It is a variable
-// for the tests.
+// clockSlack is how old a time the distribution may be set to: the
+// bridge takes nothing from a PC whose clock is 5 seconds apart. It is
+// a variable for the tests.
 var clockSlack = 2 * time.Second
 
 // Machine is garam's distribution for one start of it, which a holder runs.
@@ -174,11 +174,11 @@ func (m *Machine) end(ctx context.Context) error {
 	return nil
 }
 
-// SetClock sets the distribution's clock to the PC's, which stood still for
-// neither while the other slept. One that is not held is left alone, as a run
-// would start it. WSL may be slow just after the PC woke, and the time a run
-// was told is as old as the run took, so one that failed or was slow is run
-// again.
+// SetClock sets the distribution's clock to the PC's, which stood still
+// for neither while the other slept. One that is not held is left
+// alone, as a run would start it. WSL may be slow just after the PC
+// woke, and the time a run was told is as old as the run took, so one
+// that failed or was slow is run again.
 func (m *Machine) SetClock(ctx context.Context) error {
 	m.clocking.Lock()
 	defer m.clocking.Unlock()

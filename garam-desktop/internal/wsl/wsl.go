@@ -40,9 +40,9 @@ func (e *Error) Unwrap() error { return e.Err }
 // language.
 const noDistributions = "WSL_E_DEFAULT_DISTRO_NOT_FOUND"
 
-// How long a run of wsl.exe that has work to do is waited for: a WSL that
-// hangs would leave the holder waiting without a word. They are variables for
-// the tests.
+// How long a run of wsl.exe that has work to do is waited for: a WSL
+// that hangs would leave the holder waiting without a word. They are
+// variables for the tests.
 var (
 	listLimit = time.Minute
 	// readLimit covers the start of WSL's virtual machine.

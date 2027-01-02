@@ -12,8 +12,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/wsl"
 )
 
-// thisMac is what this Windows PC gives the app of garam's Linux, or why it
-// holds none. What WSL lets it do is asked at a set-up.
+// thisMac is what this Windows PC gives the app of garam's Linux, or
+// why it holds none. What WSL lets it do is asked at a set-up.
 func thisMac(ctx context.Context) (mac, app.NoBots, string, error) {
 	memory, err := thispc.Memory(ctx)
 	if err != nil {

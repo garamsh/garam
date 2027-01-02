@@ -69,6 +69,21 @@ func TestGivenWork_IsFalseOfTheOwnersTurn(t *testing.T) {
 	assert.True(t, work, "a turn nothing is known of is given no mail")
 }
 
+// TestGivenApart_IsOfWorkThatIsNoneOfTheOwnersChat holds which turns
+// garam has a run of given work for.
+func TestGivenApart_IsOfWorkThatIsNoneOfTheOwnersChat(t *testing.T) {
+	h := newHub(t)
+	m := h.send(t, "hello")
+	h.startGiven(t, "g1", aTask)
+	h.startGiven(t, "g2", message.GivenWork{Calls: []string{"c-1"}, Owners: true})
+
+	for turn, want := range map[string]bool{"g1": true, "g2": false, m.ID: false, "unknown": false} {
+		apart, err := h.GivenApart(t.Context(), turn)
+		require.NoError(t, err)
+		assert.Equal(t, want, apart, turn)
+	}
+}
+
 // TestStartGiven_GoesOnInTheConversationOfItsThing holds that work on one
 // thing is one conversation, which is none of another's nor the owner's.
 func TestStartGiven_GoesOnInTheConversationOfItsThing(t *testing.T) {

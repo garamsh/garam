@@ -67,8 +67,8 @@ func Read(home string) (*Foundry, error) {
 	return &found, nil
 }
 
-// models are the models the settings name, each once, and the one Claude
-// Code starts with first.
+// models are the models the settings name, each once, and the one
+// Claude Code starts with first.
 func (f file) models() []string {
 	model := func(name string) string { return strings.TrimSuffix(f.named(name), longContext) }
 	first := model("ANTHROPIC_MODEL")
@@ -88,23 +88,6 @@ func (f file) models() []string {
 	return all
 }
 
-// Coming answers the clouds that the settings in home have Claude Code run
-// on and that no bot can run on yet: "bedrock", "vertex".
-func Coming(home string) ([]string, error) {
-	set, err := settings(home)
-	if err != nil {
-		return nil, err
-	}
-	var all []string
-	if set.on("CLAUDE_CODE_USE_BEDROCK") {
-		all = append(all, "bedrock")
-	}
-	if set.on("CLAUDE_CODE_USE_VERTEX") {
-		all = append(all, "vertex")
-	}
-	return all, nil
-}
-
 // on reports whether the settings switch name on, by a text or by the
 // bare 1 or true a person may write.
 func (f file) on(name string) bool {
@@ -116,9 +99,10 @@ func (f file) on(name string) bool {
 	return bare == "1" || bare == "true"
 }
 
-// Env answers the environment the settings in home give, as "name=value":
-// every setting of env that is a text, a number or a truth. It may hold
-// credentials: it goes to the owner's own commands alone.
+// Env answers the environment the settings in home give, as
+// "name=value": every setting of env that is a text, a number or a
+// truth. It may hold credentials: it goes to the owner's own commands
+// alone.
 func Env(home string) ([]string, error) {
 	set, err := settings(home)
 	if err != nil {
@@ -171,7 +155,8 @@ func text(raw json.RawMessage) string {
 	return strings.TrimSpace(value)
 }
 
-// settings reads the settings in home, empty where there is no such file.
+// settings reads the settings in home, empty where there is no such
+// file.
 func settings(home string) (file, error) {
 	path := filepath.Join(home, ".claude", "settings.json")
 	info, err := os.Stat(path)

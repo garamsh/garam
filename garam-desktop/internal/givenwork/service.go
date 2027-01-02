@@ -388,7 +388,7 @@ func (s *Service) begin(ctx context.Context, bot Bot, owner string, t thing, lat
 // now. garam says who asked only as the run begins, so one that is not to
 // start ends there, which leaves its rows waiting.
 func (s *Service) beginPart(ctx context.Context, bot Bot, owner string, t thing, late bool) (began bool, tried []string, err error) {
-	turn, held, err := s.runs.BeginGiven(ctx, bot.ID, t.ids())
+	turn, held, err := s.runs.BeginGiven(ctx, bot.ID, t.ids(), t.outside())
 	if limit, ok := errors.AsType[*botrun.LimitError](err); ok {
 		if limit.Asker {
 			s.holdBack(bot.ID, t, limit.After)

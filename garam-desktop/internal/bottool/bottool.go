@@ -104,6 +104,7 @@ type Messages interface {
 	Changes(ctx context.Context) (int64, error)
 	Woken(ctx context.Context, bot, task string) (bool, error)
 	GivenWork(ctx context.Context, bot, task string) (bool, error)
+	GivenApart(ctx context.Context, turn string) (bool, error)
 	// AskersOf answers whose words bot is given of the request ref.
 	AskersOf(ctx context.Context, bot, ref string) ([]string, error)
 	// PressedFor says whether the owner pressed this turn into being for ref.

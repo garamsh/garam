@@ -31,7 +31,6 @@ import {
 import { asked, markAsked, markClaude, settledSwitches } from "./autoSwitch";
 import { EngineInstall, MissingEngine } from "./EngineInstall";
 import { ClaudeLogin } from "./ClaudeLogin";
-import { CloudComing } from "./CloudComing";
 import { useFormat, useT } from "../i18n";
 import { accountsRow } from "../lib/accountsOpener";
 import { codeOf, message } from "../lib/message";
@@ -426,7 +425,6 @@ function Engine({
           </Button>
         ) : null}
       </div>
-      {adds && <CloudComing core={core} className="px-5 pb-4" />}
       {old && (
         <div className="px-5 pb-4">
           <UpdateNeeded />
@@ -517,13 +515,17 @@ function Engine({
           key={cloud.id}
           cloud={cloud}
           busy={clouds.busy}
+          signedOut={cloud.signIn || clouds.signedOut}
           use={clouds.use}
           leave={clouds.leave}
+          signIn={clouds.signIn}
         />
       ))}
-      {clouds.failed && (
+      {clouds.failed !== undefined && (
         <p role="alert" className="px-5 pb-4 text-sm text-destructive">
-          {t("aiAccounts.changeFailed")}
+          {codeOf(clouds.failed)
+            ? message(clouds.failed, t)
+            : t("aiAccounts.changeFailed")}
         </p>
       )}
       {signing[harness]?.account === NEW_ACCOUNT && (
@@ -580,14 +582,22 @@ function Engine({
 }
 
 // The names the clouds' makers give them, by CloudAccount.id.
-const CLOUDS: Record<string, string> = { foundry: "Microsoft Foundry" };
+const CLOUDS: Record<string, string> = {
+  foundry: "Microsoft Foundry",
+  bedrock: "Amazon Bedrock",
+  vertex: "Google Vertex AI",
+};
+
+// The refusals of a cloud the person is signed out of.
+const SIGNED_OUT = ["cloud.sign_in", "secret.no_cloud_key"];
 
 // The clouds of core, read again as the accounts are. One that cannot be
 // read is not shown.
 function useClouds(core: Core | undefined) {
   const clouds = core?.clouds;
   const [all, setAll] = useState<CloudAccount[]>([]);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>();
+  const [signedOut, setSignedOut] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!clouds) return;
@@ -597,13 +607,15 @@ function useClouds(core: Core | undefined) {
     return () => clearInterval(every);
   }, [clouds]);
   const run = async (call: () => Promise<CloudAccount[]>) => {
-    setFailed(false);
+    setFailed(undefined);
     setBusy(true);
     try {
       setAll(await call());
+      setSignedOut(false);
     } catch (error) {
       console.error(error);
-      setFailed(true);
+      if (SIGNED_OUT.includes(codeOf(error)?.code ?? "")) setSignedOut(true);
+      else setFailed(error);
     } finally {
       setBusy(false);
     }
@@ -611,26 +623,37 @@ function useClouds(core: Core | undefined) {
   return {
     all,
     failed,
+    signedOut,
     busy,
     use: () => run(() => clouds!.use()),
     leave: () => run(() => clouds!.leave()),
+    signIn: () => run(() => clouds!.signIn()),
   };
 }
 
-// A cloud Claude Code's settings name, billed as an API key is.
+// A cloud Claude Code's settings name, treated as an API key is.
 function CloudRow({
   cloud,
   busy,
+  signedOut,
   use,
   leave,
+  signIn,
 }: {
   cloud: CloudAccount;
   busy: boolean;
+  signedOut: boolean;
   use: () => unknown;
   leave: () => unknown;
+  signIn: () => unknown;
 }) {
   const t = useT();
   const label = `${CLOUDS[cloud.id] ?? cloud.id} · ${cloud.where}`;
+  const out = signedOut && !cloud.gone && !cloud.unusable;
+  // The one the settings name now is moved to by this press alone.
+  const moves = cloud.inUse && !!cloud.next && cloud.canUse;
+  const button =
+    "h-8.5 min-w-18 rounded-row border-edge text-table font-semibold dark:border-edge dark:bg-transparent";
   return (
     <div
       role="group"
@@ -645,26 +668,71 @@ function CloudRow({
               {t("aiAccounts.cloudRegistered")}
             </span>
           )}
+          {cloud.id !== "foundry" && !cloud.unusable && (
+            <span className="text-xs text-muted-foreground">
+              {t("aiAccounts.cloudEveryModel")}
+            </span>
+          )}
+          {cloud.unusable && (
+            <span className="text-xs text-destructive">
+              {t(`aiAccounts.cloudUnusable.${cloud.unusable}` as Word, {
+                setting: cloud.setting,
+              })}
+            </span>
+          )}
           {cloud.gone && (
             <span className="text-xs text-destructive">
-              {t("aiAccounts.cloudGone")}
+              {cloud.next
+                ? t("aiAccounts.cloudNext", { next: cloud.next })
+                : t("aiAccounts.cloudGone")}
+            </span>
+          )}
+          {out && (
+            <span className="text-xs text-destructive">
+              {t(
+                cloud.refresh
+                  ? "aiAccounts.cloudSignIn"
+                  : "aiAccounts.cloudSignInSelf",
+              )}
             </span>
           )}
         </span>
-        <span className="text-xs text-muted-foreground">
-          {t("aiAccounts.apiKey")}
-        </span>
+        {cloud.id === "foundry" && (
+          <span className="text-xs text-muted-foreground">
+            {t("aiAccounts.apiKey")}
+          </span>
+        )}
         {cloud.inUse && (
           <Badge className="h-5.5 rounded-lg bg-foreground text-caption font-semibold text-background">
             {t("aiAccounts.inUse")}
           </Badge>
         )}
       </div>
+      {out && cloud.refresh && (
+        <Button
+          variant="outline"
+          disabled={busy}
+          className={button}
+          onClick={signIn}
+        >
+          {t("aiAccounts.signInAgain")}
+        </Button>
+      )}
+      {moves && (
+        <Button
+          variant="outline"
+          disabled={busy}
+          className={button}
+          onClick={use}
+        >
+          {t("aiAccounts.use")}
+        </Button>
+      )}
       {(cloud.inUse || cloud.canUse) && (
         <Button
           variant="outline"
           disabled={busy}
-          className="mr-9.5 h-8.5 min-w-18 rounded-row border-edge text-table font-semibold dark:border-edge dark:bg-transparent"
+          className={`mr-9.5 ${button}`}
           onClick={cloud.inUse ? leave : use}
         >
           {t(cloud.inUse ? "aiAccounts.cloudLeave" : "aiAccounts.use")}

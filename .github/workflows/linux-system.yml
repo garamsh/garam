@@ -31,9 +31,12 @@ on:
       - garam-desktop/cmd/garam-linux-bridge/**
       - garam-desktop/cmd/linux-programs-check/**
       - garam-desktop/internal/bridge/**
+      - garam-desktop/internal/wsl/**
       - garam-desktop/go.mod
       - garam-desktop/go.sum
       - lib/versions/**
+      - bot/internal/engines/engines.json
+      - bot/internal/engines/system_test.go
   push:
     branches: [dev]
     paths:
@@ -46,9 +49,12 @@ on:
       - garam-desktop/cmd/garam-linux-bridge/**
       - garam-desktop/cmd/linux-programs-check/**
       - garam-desktop/internal/bridge/**
+      - garam-desktop/internal/wsl/**
       - garam-desktop/go.mod
       - garam-desktop/go.sum
       - lib/versions/**
+      - bot/internal/engines/engines.json
+      - bot/internal/engines/system_test.go
   schedule:
     - cron: "23 3 * * 1"
   workflow_dispatch:
@@ -147,11 +153,14 @@ jobs:
 
       # GitHub's arm64 runners give no KVM, so the x86-64 system is the one the
       # tests run in.
-      - if: matrix.arch == 'amd64' || env.EMULATED == 'true'
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: bot/go.mod
           cache: false
+      # A change's own run alone: the weekly run and a publication build a release, which may be one
+      # from before this check.
+      - if: github.event_name == 'pull_request' || github.event_name == 'push'
+        run: make -C packaging/linux-system test-engines
       - if: matrix.arch == 'amd64' || env.EMULATED == 'true'
         uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6 # v1.7.0
         with:
@@ -190,6 +199,34 @@ jobs:
           retention-days: 7
           compression-level: 0
 
+  # The x86-64 system as Windows takes it: WSL 2 imports it, and what garam
+  # does with its distributions is tried on it (ADR-0477 part 6).
+  windows:
+    needs: [plan, build]
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.publish_snapshot && github.sha || needs.plan.outputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tooling/go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-amd64
+          path: system
+      - name: Test garam's distributions in WSL 2
+        shell: bash
+        working-directory: garam-desktop
+        run: |
+          set -euo pipefail
+          wsl.exe --version | tr -d '\0'
+          GARAM_TEST_WSL_SYSTEM="$(cygpath -w "$GITHUB_WORKSPACE/system/windows/system.tar.zst")" \
+            go test -count=1 -timeout 10m -v -run '^TestOnWindows_' ./internal/wsl/
+
   # Whether this week's packages are the published list's. Where they are
   # not, the run's summary says how the system is signed and published.
   changed:
@@ -212,7 +249,7 @@ jobs:
 
   publish:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_snapshot != '' }}
-    needs: [plan, build]
+    needs: [plan, build, windows]
     runs-on: ubuntu-24.04
     environment: releases
     # One writer of the storage at a time (release.yml, ADR-0376).
@@ -275,10 +312,11 @@ jobs:
   # The one check to require, green where both builds are.
   linux-system-ok:
     name: ${{ github.event.pull_request.draft && 'draft, not checked (linux-system-ok)' || 'linux-system-ok' }}
-    needs: build
+    needs: [build, windows]
     if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     steps:
       - env:
           RESULT: ${{ needs.build.result }}
-        run: test "$RESULT" = success
+          WINDOWS: ${{ needs.windows.result }}
+        run: test "$RESULT" = success && test "$WINDOWS" = success

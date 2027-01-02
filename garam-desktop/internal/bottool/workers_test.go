@@ -41,8 +41,6 @@ var (
 type idle struct {
 	end, follow error
 	unsaved     worker.Unsaved
-	// isolation is how the leads' isolation stands.
-	isolation string
 	// picks are what was taken, and taking runs while it is brought.
 	picks  []worker.Pick
 	taking func()
@@ -50,6 +48,8 @@ type idle struct {
 	commit string
 	// late has a take last as long as its call may.
 	late bool
+	// isolation is how the leads' isolation stands.
+	isolation string
 }
 
 // Clone refuses the names the daemon gives no clone.
@@ -425,11 +425,11 @@ func TestWorkers_EachTurnDoesWithAWorkerWhatItsRowAllows(t *testing.T) {
 				d.Given = row.given
 				d.Clones = []worker.Clone{{Folder: "app", Name: "app", Branch: "main"}}
 				w := l.start(d)
-				l.pc.isolation = row.turn.Isolation
 				// Nothing is taken from a worker with a turn to run.
 				if act == "take" {
 					w = l.end(w, l.begin(w), "done", 0)
 				}
+				l.pc.isolation = row.turn.Isolation
 				if row.marks != 0 {
 					l.mark(row.marks)
 				}

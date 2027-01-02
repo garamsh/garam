@@ -1899,21 +1899,22 @@ answers it. A worker reaches no other tool of the hub, and asks at most
 one question in a turn. The dismissed workers a list names are the latest
 ten. A start names the repositories it copies, by folders below
 `/workspace`, and each copy is named after its folder, as `copy-<name>`
-where a home keeps that name for itself. A take brings a copy's branch as
-`worker/<name>-<part of the ID>`, or named files into a folder of
-`/workspace/from-workers/` of their own. The turn bears the worker's marks
-before anything is brought. Nothing is taken while the worker has a turn
-in hand or to come, and it is given none while something is taken. A take
-that outlasts the call says what may have arrived. A bot registered with an
-organization has them too. Its workers are given connections of the
-organization in place of this PC's connectors, named as the lead's run
-has them and with the switch on, and each call is of the worker's own
-run, after the worker is marked. A worker's call asks nobody: garam is
-told to refuse one a person would be asked about, the worker is told to
-have its lead make it, and a worker has no connection where garam does
-not say it can refuse so. A connection that only what a person asked for
-may use is refused when it is picked. A connection is kept with its
-organization, and one of the same name of another is not it.
+where a home keeps that name for itself. A take brings a copy's branch
+as `worker/<name>-<part of the ID>`, or named files into a folder of
+`/workspace/from-workers/` of their own. The turn bears the worker's
+marks before anything is brought. Nothing is taken while the worker has
+a turn in hand or to come, and it is given none while something is
+taken. A take that outlasts the call says what may have arrived. A bot
+registered with an organization has them too. Its workers are given
+connections of the organization in place of this PC's connectors, named
+as the lead's run has them and with the switch on, and each call is of
+the worker's own run, after the worker is marked. A worker's call asks
+nobody: garam is told to refuse one a person would be asked about, the
+worker is told to have its lead make it, and a worker has no connection
+where garam does not say it can refuse so. A connection that only what a
+person asked for may use is refused when it is picked. A connection is
+kept with its organization, and one of the same name of another is not
+it.
 
 `internal/worker/` keeps how long a worker and its folder last
 (ADR-0505 decisions 12 to 14). It keeps a worker before its clones are

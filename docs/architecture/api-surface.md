@@ -71,6 +71,9 @@ Among them are a person's alone that list garam's public skills, apply
 one to an organization and give a member the applied text for a personal
 bot
 ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
+A skill's target names bots beside teams, and a bot's list says every
+place each skill was given to
+([ADR-0523](./adr/0523-a-skill-is-given-to-a-bot-a-team-all-of-a-persons-bots-or-a-whole-organization-and-what-several-places-give-only-adds.md)).
 
 **Decided, not built:** the runs of an organization's bot, which is
 started by the work given to it. `api/openapi.yaml` describes the

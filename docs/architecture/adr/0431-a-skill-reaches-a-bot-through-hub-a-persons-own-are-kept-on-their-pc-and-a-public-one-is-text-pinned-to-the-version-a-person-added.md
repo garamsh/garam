@@ -1,6 +1,8 @@
 # ADR 0431: A skill reaches a bot through hub, a person's own are kept on their PC, and a public one is text pinned to the version a person added
 
-> Status: accepted, not built; adds to ADR-0429
+> Status: accepted, not built; adds to ADR-0429; superseded in part by
+> [ADR-0523](./0523-a-skill-is-given-to-a-bot-a-team-all-of-a-persons-bots-or-a-whole-organization-and-what-several-places-give-only-adds.md)
+> (decision 5: no place comes before another)
 > Date: 2026-12-26
 
 ## Contents

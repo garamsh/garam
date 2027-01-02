@@ -135,8 +135,10 @@ How garam-server stores, wakes and judges these is garam-server's
   ([ADR-0429](./adr/0429-an-organizations-skill-is-a-cowork-page-whose-text-reaches-its-bots-only-as-an-administrator-applied-it-and-a-seats-bot-only-as-its-owner-accepted-it.md)).
   A skill is a Cowork page. An administrator applies a version of its
   text to every bot or to teams, and bots are given that version and
-  never the page. A bot reads its skills through `hub`, at garam, each
-  time, so nothing is installed and no Pod is replaced. A seat's bot is
+  never the page. **Decided, not built: one bot is named by itself**,
+  beside teams, and a bot's list says every place each skill came from
+  ([ADR-0523](./adr/0523-a-skill-is-given-to-a-bot-a-team-all-of-a-persons-bots-or-a-whole-organization-and-what-several-places-give-only-adds.md)).
+  A bot reads its skills through `hub`, at garam, each time, so nothing is installed and no Pod is replaced. A seat's bot is
   given a version after its owner accepted it, and a personal bot none.
   `hub` serves `list_skills` and `read_skill`, from `bot/api/hubtool`,
   and the instructions of a bot served them say to look. The desktop
@@ -148,8 +150,11 @@ How garam-server stores, wakes and judges these is garam-server's
   two tools**
   ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
   They are kept on the owner's PC, are text alone, and each is answered
-  with who it is from. garam checks none of them. **Decided, not
-  built:** the screens that write and give them and say so, taking one
+  with who it is from. garam checks none of them. **Decided, not built:
+  no place comes before another** and no bot is excepted from a place it
+  is in
+  ([ADR-0523](./adr/0523-a-skill-is-given-to-a-bot-a-team-all-of-a-persons-bots-or-a-whole-organization-and-what-several-places-give-only-adds.md)).
+  **Decided, not built:** the screens that write and give them and say so, taking one
   from a file, from garam's list of public texts or from GitHub.
 - **A bot asks in a chat with a card**
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).

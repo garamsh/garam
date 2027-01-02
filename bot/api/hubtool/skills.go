@@ -20,6 +20,25 @@ type Skill struct {
 	// From is who gave the skill: bot, owner, organization or garam. It
 	// is empty where the answer does not say.
 	From string `json:"from,omitempty"`
+	// Places is every place the skill was given to that the bot is in, and From says whose text it is
+	// wherever it was given (garam ADR-0523). It is empty where the answer does not say.
+	Places []SkillPlace `json:"places,omitempty"`
+}
+
+// The kinds of a SkillPlace: the bot itself, a team it is a member of, all of its owner's bots and the whole of
+// its organization.
+const (
+	SkillPlaceBot          = "bot"
+	SkillPlaceTeam         = "team"
+	SkillPlaceAllBots      = "all_bots"
+	SkillPlaceOrganization = "organization"
+)
+
+// SkillPlace is one place a skill was given to. Name is a team's, and is empty for a team the bot may not read,
+// which is said to be another team.
+type SkillPlace struct {
+	Kind string `json:"kind"`
+	Name string `json:"name,omitempty"`
 }
 
 // SkillText is the text of one skill, as an administrator applied it.
@@ -28,8 +47,8 @@ type SkillText struct {
 	Body string `json:"body"`
 }
 
-// Skills is the skills one bot is given. The server decides which at each call, listed with the one to be
-// followed first where two disagree, and no implementation keeps a text it asks another for.
+// Skills is the skills one bot is given. The server decides which at each call, each listed once however
+// many places give it and none before another, and no implementation keeps a text it asks another for.
 type Skills interface {
 	List(ctx context.Context) ([]Skill, error)
 	// Read answers ErrUnknownSkill for one the bot is not given.

@@ -135,6 +135,9 @@
      refused where that cannot be written.
    - A connection of an earlier turn carries nothing in a later one.
    - A connection goes only to the place it named.
+   - While the owner holds the bot's browser, that browser reaches
+     GitHub for the owner, recorded for no task. A page of GitHub's is
+     shown to the bot only as a connection there would be let through.
    - Once a task has ended, no connection is opened until another
      begins.
    - The daemon says on each tool call and on a message's answer that
@@ -156,7 +159,8 @@
 - A `git fetch` in the shell marks the owner's turn.
 - A connection to a public address named by the address alone counts as
   one to GitHub, `ssh` to such an address among them.
-- Between a bot's tasks its workspaces and its browser reach no GitHub.
+- Between a bot's tasks its workspaces and its browser reach no GitHub,
+  but the browser while its owner holds it.
 
 ## Signs the decision was wrong
 

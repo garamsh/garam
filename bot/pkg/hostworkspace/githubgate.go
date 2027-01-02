@@ -151,15 +151,29 @@ func syncDir(path string) error {
 type passage struct {
 	dir  string
 	turn []byte
+	// hold names the person's hold of the browser it was let through for, in place of a turn.
+	hold string
 }
 
-// enterGitHub lets a connection to host through, held to the turn of dir where it is one to GitHub.
-func enterGitHub(dir, host string) (*passage, error) {
-	if dir == "" || !toGitHub(host) {
+// enterGitHub lets a connection to host through, held as enter holds it where it is one to GitHub.
+func (r egressRules) enterGitHub(host string) (*passage, error) {
+	if r.turns == "" || !toGitHub(host) {
 		return nil, nil //nolint:nilnil // nothing holds it
 	}
 
-	return enterTurn(dir)
+	return r.enter()
+}
+
+// enter lets a connection that may be to GitHub through: for the person who holds the browser it is of, and
+// otherwise for the task's turn (enterTurn).
+func (r egressRules) enter() (*passage, error) {
+	if r.browser {
+		if hold := heldByPerson(r.turns); hold != "" {
+			return &passage{dir: r.turns, hold: hold}, nil
+		}
+	}
+
+	return enterTurn(r.turns)
 }
 
 // enterTurn lets a connection that may be to GitHub through for the turn of dir, once it is on disk that the
@@ -204,10 +218,14 @@ func recordReached(dir, task string) error {
 	return syncDir(dir)
 }
 
-// over reports whether the turn the passage was let through for is no longer the Bot's.
+// over reports whether what the passage was let through for has ended: the turn is no longer the Bot's, or
+// the person holds the browser no more.
 func (p *passage) over() bool {
 	if p == nil {
 		return false
+	}
+	if p.hold != "" {
+		return heldByPerson(p.dir) != p.hold
 	}
 	raw, err := readTurn(p.dir)
 

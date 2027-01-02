@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -318,6 +319,48 @@ func (m *Manager) releaseLocked(kind string) {
 	if r, ok := m.running[kind]; ok {
 		r.refs = map[string]map[string]int64{}
 	}
+	m.handLocked(kind)
+}
+
+// shows fails where the Bot's task may not be answered what a page of host shows.
+func (m *Manager) shows(r *running, host string) error {
+	t, ok := r.target.(Showing)
+	if !ok {
+		return nil
+	}
+	if err := t.Shows(host); err != nil {
+		return refuse(CodeSiteRefused, "what the page of %s shows is not open to this task: %v", host, err)
+	}
+
+	return nil
+}
+
+// showsTab is shows for the page tab is at.
+func (m *Manager) showsTab(ctx context.Context, r *running, tab string) error {
+	if _, ok := r.target.(Showing); !ok {
+		return nil
+	}
+	tabs, err := r.target.Tabs(ctx)
+	if err != nil {
+		return err
+	}
+	for _, t := range tabs {
+		if t.ID == tab {
+			return m.shows(r, hostname(t.URL))
+		}
+	}
+
+	return nil
+}
+
+// hostname is the host of a page's address, empty where it has none.
+func hostname(address string) string {
+	u, err := url.Parse(address)
+	if err != nil {
+		return ""
+	}
+
+	return u.Hostname()
 }
 
 // tab is the tab of a call: the one named, or the one used last, or the first the browser has.

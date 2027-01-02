@@ -42,6 +42,23 @@ func (m *Manager) isHeld(kind string) bool {
 func (m *Manager) renewLocked(kind string) {
 	if _, ok := m.held[kind]; ok {
 		m.held[kind] = time.Now().Add(m.lease)
+		m.handLocked(kind)
+	}
+}
+
+// handLocked tells the running target of kind until when the person holds it, where it is one that is told.
+// m.mu is held.
+func (m *Manager) handLocked(kind string) {
+	r, ok := m.running[kind]
+	if !ok {
+		return
+	}
+	t, ok := r.target.(Handed)
+	if !ok {
+		return
+	}
+	if err := t.HandedTo(m.held[kind]); err != nil {
+		m.log.Warn("a target was not told who holds it", "target", kind, "error", err)
 	}
 }
 
@@ -123,6 +140,10 @@ func (m *Manager) Hold(ctx context.Context, kind string) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+	// Told once the Bot's call has ended, so that none of it passes as the person's.
+	m.mu.Lock()
+	m.handLocked(kind)
+	m.mu.Unlock()
 
 	return nil
 }

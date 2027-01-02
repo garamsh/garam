@@ -36,7 +36,7 @@ type gated struct {
 	dials   atomic.Int32
 }
 
-func newGated(t *testing.T) *gated {
+func newGated(t *testing.T, changes ...func(*egressRules)) *gated {
 	t.Helper()
 	state, err := os.MkdirTemp("/tmp", "gh")
 	require.NoError(t, err)
@@ -46,6 +46,9 @@ func newGated(t *testing.T) *gated {
 		dir: TurnDir(state, githubBot), servers: make(chan net.Conn, 8), reached: make(chan bool, 8),
 	}
 	rules := egressRules{public: true, turns: g.dir}
+	for _, change := range changes {
+		change(&rules)
+	}
 	e, err := startEgress(g.socket, rules, slog.New(slog.DiscardHandler), hostnet.Net{
 		LookupIP: func(context.Context, string) ([]netip.Addr, error) { return []netip.Addr{publicAddr}, nil },
 		DialAddr: func(context.Context, netip.AddrPort) (net.Conn, error) {

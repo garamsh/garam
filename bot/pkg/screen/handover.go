@@ -112,6 +112,7 @@ func (m *Manager) Adopt(ctx context.Context, kind string, t Target, note json.Ra
 	m.running[kind] = r
 	if kept.Held {
 		m.held[kind] = time.Now().Add(m.lease)
+		m.handLocked(kind)
 	}
 	if g, ok := m.src.(Granting); ok && kept.Task != "" {
 		g.Grant(kept.Task)

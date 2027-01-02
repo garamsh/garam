@@ -1,6 +1,9 @@
 package screen
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // Tab is one page of a browser target.
 type Tab struct {
@@ -72,4 +75,17 @@ type Target interface {
 	Scroll(ctx context.Context, tab string, dx, dy float64) error
 	// Close ends the target and all it holds.
 	Close() error
+}
+
+// Handed is a Target that is told while a person holds it.
+type Handed interface {
+	// HandedTo says that the person holds the target until until, unless they renew it, and with a zero until
+	// that they hold it no more.
+	HandedTo(until time.Time) error
+}
+
+// Showing is a Target that holds what its pages show to what the Bot's task may be shown.
+type Showing interface {
+	// Shows is asked before the Bot is answered what a page of host shows, and fails where it is not to be.
+	Shows(host string) error
 }

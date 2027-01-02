@@ -120,6 +120,23 @@ func TestBrowserLauncher_ABrowserThatIsLeftIsTheNextDaemonsAndHoldsItsBuild(t *t
 	assert.Empty(t, launcherOf(browserConfig{}).Running(t.Context()), "a browser with no runner ends with its daemon")
 }
 
+// TestHeldTarget_SaysInTheTurnFolderThatAPersonHoldsItUntilItCloses holds that a browser target is one the
+// person's hold reaches the proxy of.
+func TestHeldTarget_SaysInTheTurnFolderThatAPersonHoldsItUntilItCloses(t *testing.T) {
+	l, start := heldBrowsers(t)
+	held := start("1.0.0.1")
+	client, err := screen.NewBrowser(t.Context(), held, held.Hosts())
+	require.NoError(t, err)
+	target := l.target(held, client, "1.0.0.1")
+	file := filepath.Join(hostworkspace.TurnDir(l.cfg.options.StateDir, "u-1"), "person.json")
+
+	require.NoError(t, target.HandedTo(time.Now().Add(time.Minute)))
+	require.FileExists(t, file)
+	assert.Error(t, target.Shows("github.com"), "no task has a turn")
+	require.NoError(t, target.Close())
+	assert.NoFileExists(t, file)
+}
+
 // One that a program before turns started holds no turn.
 func TestBrowserLauncher_ABrowserThatHoldsNothingToTurnsIsNotTakenOver(t *testing.T) {
 	l, start := heldBrowsers(t)

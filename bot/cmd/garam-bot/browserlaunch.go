@@ -100,12 +100,38 @@ func (l *browserLauncher) runners(sandbox *hostworkspace.Sandbox) *hostworkspace
 // heldTarget is a browser target whose browser runs on without the daemon.
 type heldTarget struct {
 	*screen.Browser
+	turnHeld
 	held *hostworkspace.HeldBrowser
 	// outdated reports whether another build or version of the program would run a browser started now.
 	outdated func() bool
 	// staysOn is asked as the daemon stops whether the next one takes the browser over.
 	staysOn func() bool
 }
+
+// Close ends the browser, and the hold of a person at it with it.
+func (t heldTarget) Close() error {
+	return errors.Join(t.HandedTo(time.Time{}), t.Browser.Close())
+}
+
+// localTarget is a browser target whose browser the daemon runs itself.
+type localTarget struct {
+	*screen.Browser
+	turnHeld
+}
+
+// Close ends the browser, and the hold of a person at it with it.
+func (t localTarget) Close() error {
+	return errors.Join(t.HandedTo(time.Time{}), t.Browser.Close())
+}
+
+// turnHeld holds a browser target to its Bot's turn folder (MSG-20).
+type turnHeld struct{ turns string }
+
+// HandedTo has the browser's proxy let a person who holds it open GitHub.
+func (t turnHeld) HandedTo(until time.Time) error { return hostworkspace.HoldForPerson(t.turns, until) }
+
+// Shows holds what the browser shows the Bot of GitHub to the Bot's task.
+func (t turnHeld) Shows(host string) error { return hostworkspace.ShowBrowser(t.turns, host) }
 
 func (t heldTarget) Keep(note json.RawMessage) error { return t.held.Keep(note) }
 
@@ -120,8 +146,8 @@ func (t heldTarget) Leave() {
 }
 
 // target is the browser held as a target, driven through pipe's client. The build stays until it ended.
-func (l *browserLauncher) target(held *hostworkspace.HeldBrowser, client *screen.Browser, build string) screen.Target {
-	return heldTarget{Browser: client, held: held, staysOn: func() bool { return staysOn(l.cfg.sandbox.daemonUnitFile) }, outdated: func() bool {
+func (l *browserLauncher) target(held *hostworkspace.HeldBrowser, client *screen.Browser, build string) browserTarget {
+	return heldTarget{Browser: client, turnHeld: turnHeld{held.Turns()}, held: held, staysOn: func() bool { return staysOn(l.cfg.sandbox.daemonUnitFile) }, outdated: func() bool {
 		if of, _ := l.runs(); held.Version() != of {
 			return true
 		}
@@ -183,6 +209,17 @@ const takeBrowserWithin = 10 * time.Second
 
 // Launch starts the browser for bot, which reaches hosts and no others.
 func (l *browserLauncher) Launch(ctx context.Context, bot, uid string, hosts []string) (screen.Target, error) {
+	return l.launch(ctx, bot, uid, hosts)
+}
+
+// browserTarget is what every browser this launcher starts is: one held to its Bot's turn.
+type browserTarget interface {
+	screen.Target
+	screen.Handed
+	screen.Showing
+}
+
+func (l *browserLauncher) launch(ctx context.Context, bot, uid string, hosts []string) (browserTarget, error) {
 	pin := l.pin.Load()
 	if pin == nil {
 		return nil, errors.New("the browser target has no browser: no pin is read on this PC")
@@ -215,6 +252,10 @@ func (l *browserLauncher) Launch(ctx context.Context, bot, uid string, hosts []s
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return nil, err
 		}
+	}
+	// A hold of a browser before this one is not one of this.
+	if err := hostworkspace.HoldForPerson(spec.Turns, time.Time{}); err != nil {
+		return nil, err
 	}
 	if err := recordOwner(own, bot, uid); err != nil {
 		return nil, err
@@ -257,7 +298,7 @@ func (l *browserLauncher) Launch(ctx context.Context, bot, uid string, hosts []s
 		return nil, errors.Join(err, browser.Close())
 	}
 
-	return target, nil
+	return localTarget{Browser: target, turnHeld: turnHeld{spec.Turns}}, nil
 }
 
 // ownerFile names, in a browser folder, the Bot it is of. No sandbox is shown it.

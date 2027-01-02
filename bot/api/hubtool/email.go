@@ -11,8 +11,7 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/google/uuid"
+	"uuid"
 
 	"github.com/garamsh/garam/bot/api/tasktool"
 )
@@ -526,7 +525,7 @@ func (b bodyOfEmail) request() (EmailRequest, error) {
 	if strings.TrimSpace(b.Text) == "" {
 		return EmailRequest{}, errEmailText
 	}
-	r := EmailRequest{ID: uuid.NewString(), From: b.From, Text: b.Text}
+	r := EmailRequest{ID: uuid.NewV4().String(), From: b.From, Text: b.Text}
 	for _, page := range b.Attachments {
 		r.Pages = append(r.Pages, tasktool.PageOf(page))
 	}

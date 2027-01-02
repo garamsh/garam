@@ -1163,6 +1163,11 @@ The app around them is [desktop-app.md](./desktop-app.md).
 - **A bot asks its owner with one tool, `ask_in_chat`**
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
   `internal/ask/` keeps each question as a card in the hub's database.
+  - A question says its situation, and what each choice brings about
+    ([ADR-0520](./adr/0520-a-bots-question-carries-its-situation-and-what-each-choice-brings-about-and-a-person-decides-from-the-card-alone.md)):
+    the tools refuse one without either, and the card keeps them with a
+    suggestion and several answers. **Decided, not built:** drawing
+    them.
   - A bot asks only from a task of the owner's chat with it
     (`message.OfOwnersChat`, an automation's firing included), once a
     task. A new card takes back the open one before it, held sends

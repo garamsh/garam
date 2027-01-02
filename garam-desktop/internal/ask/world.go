@@ -129,5 +129,5 @@ type World interface {
 	Asking(ctx context.Context, page, question string) (bool, error)
 	// Answer answers the task's question as the owner, with the button
 	// pick or in words.
-	Answer(ctx context.Context, page, question, pick, words string) error
+	Answer(ctx context.Context, page, question string, picks []string, words string) error
 }

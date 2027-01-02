@@ -52,13 +52,64 @@ func TestQuestionCheck_HoldsItsLimits(t *testing.T) {
 func TestQuestionCheckAnswer_IsAButtonOrWords(t *testing.T) {
 	q := task.Question{Text: "Deploy it?", Buttons: buttons("Yes", "No")}
 	at := func(i int) *int { return &i }
-	assert.NoError(t, q.CheckAnswer(at(0), ""))
-	assert.NoError(t, q.CheckAnswer(at(1), ""))
-	assert.NoError(t, q.CheckAnswer(nil, "After lunch"))
+	assert.NoError(t, q.CheckAnswer(at(0), nil, ""))
+	assert.NoError(t, q.CheckAnswer(at(1), nil, ""))
+	assert.NoError(t, q.CheckAnswer(nil, nil, "After lunch"))
 
-	assert.ErrorIs(t, q.CheckAnswer(at(2), ""), task.ErrAnswer)
-	assert.ErrorIs(t, q.CheckAnswer(at(-1), ""), task.ErrAnswer)
-	assert.ErrorIs(t, q.CheckAnswer(at(0), "and more"), task.ErrAnswer)
-	assert.ErrorIs(t, q.CheckAnswer(nil, " "), task.ErrAnswer)
-	assert.ErrorIs(t, q.CheckAnswer(nil, strings.Repeat("x", task.MaxAnswerRunes+1)), task.ErrAnswer)
+	assert.ErrorIs(t, q.CheckAnswer(at(2), nil, ""), task.ErrAnswer)
+	assert.ErrorIs(t, q.CheckAnswer(at(-1), nil, ""), task.ErrAnswer)
+	assert.ErrorIs(t, q.CheckAnswer(at(0), nil, "and more"), task.ErrAnswer)
+	assert.ErrorIs(t, q.CheckAnswer(nil, nil, " "), task.ErrAnswer)
+	assert.ErrorIs(t, q.CheckAnswer(nil, nil, strings.Repeat("x", task.MaxAnswerRunes+1)), task.ErrAnswer)
+}
+
+func TestQuestionCheck_HoldsContextAndMultiple(t *testing.T) {
+	two := []task.Button{{Label: "A", Kind: task.ButtonPrimary}, {Label: "B", Kind: task.ButtonPrimary}}
+	assert.NoError(t, task.Question{Text: "?", Context: strings.Repeat("가", 400), Buttons: buttons("A")}.Check())
+	assert.NoError(t, task.Question{Text: "?", Buttons: two, Multiple: true}.Check())
+	for name, q := range map[string]task.Question{
+		"too long":                  {Text: "?", Context: strings.Repeat("가", 401)},
+		"blank":                     {Text: "?", Context: " "},
+		"an address":                {Text: "?", Context: "see https://example.com"},
+		"a bare host":               {Text: "?", Context: "see www.example.com"},
+		"a link":                    {Text: "?", Context: "see [it](page)"},
+		"a tag":                     {Text: "?", Context: "<img src=x>"},
+		"a turned direction":        {Text: "?", Context: "a\u202eb"},
+		"several of no button":      {Text: "?", Multiple: true},
+		"two suggested of a single": {Text: "?", Buttons: two},
+	} {
+		assert.ErrorIs(t, q.Check(), task.ErrQuestion, name)
+	}
+}
+
+func TestQuestionCheckAnswer_TakesSeveralOfAMultipleAlone(t *testing.T) {
+	single := task.Question{Text: "?", Buttons: buttons("A", "B")}
+	many := task.Question{Text: "?", Buttons: buttons("A", "B"), Multiple: true}
+	at := func(i int) *int { return &i }
+
+	assert.NoError(t, many.CheckAnswer(nil, []int{1, 0}, ""))
+	assert.NoError(t, many.CheckAnswer(at(1), nil, ""), "an app that knows no multiple")
+	for name, err := range map[string]error{
+		"a single question": single.CheckAnswer(nil, []int{0}, ""),
+		"twice":             many.CheckAnswer(nil, []int{0, 0}, ""),
+		"no such place":     many.CheckAnswer(nil, []int{2}, ""),
+		"an empty list":     many.CheckAnswer(nil, []int{}, ""),
+		"with a button":     many.CheckAnswer(at(0), []int{1}, ""),
+		"with words":        many.CheckAnswer(nil, []int{0}, "and"),
+	} {
+		assert.ErrorIs(t, err, task.ErrAnswer, name)
+	}
+
+	button, picks := many.Picked(nil, []int{1, 0})
+	assert.Nil(t, button)
+	assert.Equal(t, []int{0, 1}, picks)
+	button, picks = many.Picked(at(1), nil)
+	assert.Equal(t, at(1), button)
+	assert.Equal(t, []int{1}, picks)
+	button, picks = many.Picked(nil, nil)
+	assert.Nil(t, button)
+	assert.Nil(t, picks, "words")
+	button, picks = single.Picked(at(1), nil)
+	assert.Equal(t, at(1), button)
+	assert.Nil(t, picks)
 }

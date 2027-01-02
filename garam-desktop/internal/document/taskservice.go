@@ -92,6 +92,10 @@ type TaskButton struct {
 type TaskQuestionDraft struct {
 	Text    string       `json:"text"`
 	Buttons []TaskButton `json:"buttons,omitempty"`
+	// Context and Multiple are kept for a tool's question that waits for
+	// the owner; a question on a Cowork page holds neither.
+	Context  string `json:"context,omitempty"`
+	Multiple bool   `json:"multiple,omitempty"`
 }
 
 // Question is d as lib/cowork checks it, nil for none.

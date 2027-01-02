@@ -320,7 +320,7 @@ func TestHeldTasks_CalledForAgainWaitOnce(t *testing.T) {
 		c.Bot = bot
 		assertHeld(t, s.Call(ctx, c))
 	}
-	const same = `{"to":"noor","title":"Ship","body":"All of it","due":"2027-01-02","question":"When?","buttons":[{"label":"Now"}]}`
+	const same = `{"to":"noor","title":"Ship","body":"All of it","due":"2027-01-02","question":"When?","context":"c","buttons":[{"label":"Now","note":"n"}]}`
 	for range 3 {
 		give("mira", same)
 	}

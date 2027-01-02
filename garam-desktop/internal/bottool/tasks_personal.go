@@ -86,9 +86,9 @@ func (p PersonalTasks) Questions(ctx context.Context, bot, id string) ([]tasktoo
 	return p.questions(ctx, bot, t), nil
 }
 
-// Reply keeps the owner's answer to a question, a button by its label
+// Reply keeps the owner's answer to a question, buttons by their labels
 // or words, over whatever the task's last move is.
-func (p PersonalTasks) Reply(ctx context.Context, id, question, pick, words string) error {
+func (p PersonalTasks) Reply(ctx context.Context, id, question string, picks []string, words string) error {
 	t, err := p.read(ctx, participant.OwnerID, id)
 	if err != nil {
 		return err
@@ -100,12 +100,17 @@ func (p PersonalTasks) Reply(ctx context.Context, id, question, pick, words stri
 				continue
 			}
 			for i, b := range q.Question.Buttons {
-				if b.Label == pick {
+				if !slices.Contains(picks, b.Label) {
+					continue
+				}
+				if q.Question.Multiple {
+					r.Picks = append(r.Picks, i)
+				} else {
 					r.Button = &i
 				}
 			}
 		}
-		if r.Button == nil {
+		if r.Button == nil && len(r.Picks) == 0 {
 			return personaltask.ErrUnknownQuestion
 		}
 	}
@@ -294,7 +299,7 @@ func taskQuestion(a *tasktool.Ask) *task.Question {
 	if a == nil {
 		return nil
 	}
-	out := &task.Question{Text: a.Text}
+	out := &task.Question{Text: a.Text, Context: a.Context, Multiple: a.Multiple}
 	for _, b := range a.Buttons {
 		out.Buttons = append(out.Buttons, task.Button{Label: b.Label, Kind: task.ButtonKind(b.Kind), Note: b.Note})
 	}
@@ -351,7 +356,8 @@ func (p PersonalTasks) questions(ctx context.Context, who string, t personaltask
 	out := make([]tasktool.Question, 0, len(t.Questions))
 	for _, q := range t.Questions {
 		one := tasktool.Question{
-			ID: q.ID, Text: q.Question.Text, By: p.person(ctx, q.By), At: q.At,
+			ID: q.ID, Text: q.Question.Text, Context: q.Question.Context, Multiple: q.Question.Multiple,
+			By: p.person(ctx, q.By), At: q.At,
 			Yours:     q.Answer == nil && q.WithdrawnAt == nil && rules.Answers(who, q.By),
 			Withdrawn: q.WithdrawnAt != nil,
 		}
@@ -359,7 +365,9 @@ func (p PersonalTasks) questions(ctx context.Context, who string, t personaltask
 			one.Buttons = append(one.Buttons, tasktool.Button{Label: b.Label, Kind: string(b.Kind), Note: b.Note})
 		}
 		if a := q.Answer; a != nil {
-			one.Answer = &tasktool.Answer{Button: a.Button, Words: a.Words, By: p.person(ctx, a.By), At: a.At}
+			one.Answer = &tasktool.Answer{
+				Button: a.Button, Picks: a.Picks, Words: a.Words, By: p.person(ctx, a.By), At: a.At,
+			}
 			if a.Button != nil && *a.Button < len(q.Question.Buttons) {
 				one.Answer.Label = q.Question.Buttons[*a.Button].Label
 			}

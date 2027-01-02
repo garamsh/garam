@@ -30,7 +30,7 @@ var own = []tasktool.Tool{
 			"It ends this run: you are started again with their answer.",
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"question":{"type":"string","minLength":1,"maxLength":200,"description":"What you ask them, in a sentence or two"},` +
-			`"buttons":` + tasktool.Buttons + `},"required":["question"],"additionalProperties":false}`),
+			`"context":` + tasktool.ContextSchema + `,"buttons":` + tasktool.Buttons + `},"required":["question","context"],"additionalProperties":false}`),
 	},
 	{
 		Name: handBack,

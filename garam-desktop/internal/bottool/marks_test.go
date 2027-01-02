@@ -610,7 +610,7 @@ func TestCall_AHeldMoveOfAMarkedTurnMarksItsPage(t *testing.T) {
 	require.NoError(t, sent.MarkTurn(ctx, "mira", "bad", message.MarkOutside))
 	sent.hold = true
 
-	assertHeld(t, s.Call(ctx, in("bad", tasktool.AskAboutTask, on(mine, last, `,"question":"Which?","to":"noor"`))))
+	assertHeld(t, s.Call(ctx, in("bad", tasktool.AskAboutTask, on(mine, last, `,"question":"Which?","context":"c","to":"noor"`))))
 
 	marked, err := sent.ItemsMarked(ctx, []string{mine})
 	require.NoError(t, err)

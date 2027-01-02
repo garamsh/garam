@@ -166,8 +166,8 @@ func (w *world) Decide(_ context.Context, _ ask.Ref, id string, d ask.Decision) 
 
 func (w *world) Asking(context.Context, string, string) (bool, error) { return w.asking, nil }
 
-func (w *world) Answer(_ context.Context, _, question, pick, words string) error {
-	return w.press("answered "+question+" "+pick+words, func() { w.asking = false })
+func (w *world) Answer(_ context.Context, _, question string, picks []string, words string) error {
+	return w.press("answered "+question+" "+strings.Join(picks, ", ")+words, func() { w.asking = false })
 }
 
 func (w *world) press(what string, then func()) error {
@@ -691,7 +691,8 @@ func TestOutside_APressThatFailsLeavesTheCardOpenAndOneThatDoesIsDoneOnce(t *tes
 			pick := card.AllowOnce
 			if tc.kind == ask.RefQuestion {
 				h.world.asking, pick = true, "0"
-				require.NoError(t, h.Question(t.Context(), "mira", turn.ID, "page", "q", "Which?", []card.Choice{{Title: "a"}}))
+				require.NoError(t, h.Question(t.Context(), "mira", turn.ID, "page", "q",
+					card.Draft{Message: "Which?", Choices: []card.Choice{{Title: "a"}}}))
 			} else {
 				h.world.held["one"] = ask.Held{To: "Noor", Title: "t", Body: "b", Scope: ask.ScopeRecipient}
 				require.NoError(t, h.Held(t.Context(), "mira", turn.ID, tc.kind, "one"))
@@ -1051,7 +1052,7 @@ func TestAnswerAway_IsRefusedForWhatThePCAloneAnswers(t *testing.T) {
 		"connector": func(t *testing.T, h *hub, turn string) error { return h.Ask(t.Context(), "mira", turn, connector) },
 		"a task's question": func(t *testing.T, h *hub, turn string) error {
 			h.world.asking = true
-			return h.Question(t.Context(), "mira", turn, "page", "q", "Which?", []card.Choice{{Title: "a"}})
+			return h.Question(t.Context(), "mira", turn, "page", "q", card.Draft{Kind: card.KindChoose, Message: "Which?", Choices: []card.Choice{{Title: "a"}}})
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -1229,4 +1230,30 @@ func TestHeld_IsInTheChatOfTheTurnThatWroteTheSend(t *testing.T) {
 	assert.Equal(t, side.ID, card.Task)
 	assert.Equal(t, side.Chat, card.Chat)
 	assert.NotEqual(t, first.ID, card.Task)
+}
+
+// A question's situation, its suggestion and that it takes several
+// answers are kept with the card, and what is taken reaches the task in
+// the card's order.
+func TestQuestion_KeepsItsSituationAndTakesSeveralAnswers(t *testing.T) {
+	h := newHub(t)
+	h.world.asking = true
+	turn := h.turn(t, "ask", true)
+	require.NoError(t, h.Question(t.Context(), "mira", turn.ID, "page", "q", card.Draft{
+		Kind: card.KindChoose, Message: "Which?", Context: "The order leaves at noon.", Multiple: true,
+		Choices: []card.Choice{{Title: "tea", Recommended: true}, {Title: "milk"}, {Title: "salt", Recommended: true}},
+	}))
+	h.end(t, turn)
+
+	shown := h.only(t)
+	assert.Equal(t, "The order leaves at noon.", shown.Context)
+	assert.True(t, shown.Multiple)
+	require.Len(t, shown.Choices, 3)
+	assert.Equal(t, []bool{true, false, true},
+		[]bool{shown.Choices[0].Recommended, shown.Choices[1].Recommended, shown.Choices[2].Recommended})
+
+	_, err := h.Answer(t.Context(), shown.ID, shown.Revision,
+		card.Answer{Action: card.Accept, Picks: []string{"2", "0"}}, "picked")
+	require.NoError(t, err)
+	assert.Contains(t, h.world.done, "answered q tea, salt")
 }

@@ -3633,3 +3633,7 @@ ADRs:
   — a signed-in phone can ask one of the account's PCs to show its
   approval code; the request only opens a window, and the approval's
   cryptography is unchanged; supersedes 0447 in part; accepted, not built
+- [0520](./adr/0520-a-bots-question-carries-its-situation-and-what-each-choice-brings-about-and-a-person-decides-from-the-card-alone.md)
+  — a question carries its situation and what each choice brings about,
+  which the bots' tools require; a suggestion and several answers;
+  amends 0432 and 0475; accepted, built in part

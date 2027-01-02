@@ -94,7 +94,7 @@ func TestTasks_WhatOthersWroteReachesTheBotAsMaterialFromEachTool(t *testing.T) 
 	}
 	cases := map[string]string{
 		tasktool.ListTasks: "", tasktool.ReadTask: "", tasktool.GiveTask: `,"to":"noor"`, tasktool.TakeTask: "",
-		tasktool.UpdateTask: `,"state":"wait","note":"on it"`, tasktool.AskAboutTask: `,"question":"Which?"`,
+		tasktool.UpdateTask: `,"state":"wait","note":"on it"`, tasktool.AskAboutTask: `,"question":"Which?","context":"c"`,
 		tasktool.AnswerTask: `,"question":"%s","button":0`, tasktool.ReturnTask: `,"reason":"not mine"`, tasktool.FinishTask: "",
 		tasktool.CommentOnTask: `,"body":"ok"`,
 	}
@@ -175,8 +175,8 @@ func TestTasks_AWriteOverAMoveThatIsNotTheLastDoesNothing(t *testing.T) {
 
 	for name, more := range map[string]string{
 		tasktool.GiveTask: `,"to":"me"`, tasktool.TakeTask: "", tasktool.UpdateTask: `,"state":"progress","note":"half"`,
-		tasktool.AskAboutTask: `,"question":"Which?"`, tasktool.AnswerTask: `,"question":"` + questions[0].ID + `","words":"now"`,
-		tasktool.ReturnTask: `,"reason":"no"`, tasktool.FinishTask: "", bottool.AskOwner: `,"question":"Which?"`,
+		tasktool.AskAboutTask: `,"question":"Which?","context":"c"`, tasktool.AnswerTask: `,"question":"` + questions[0].ID + `","words":"now"`,
+		tasktool.ReturnTask: `,"reason":"no"`, tasktool.FinishTask: "", bottool.AskOwner: `,"question":"Which?","context":"c"`,
 	} {
 		a := s.Call(ctx, call(name, on(given.Page, given.Last.ID, more)))
 		assert.True(t, a.Failed, name)
@@ -244,15 +244,15 @@ func TestTasks_ToAnotherWaitAsTheyWereWrittenAndAreDoneOnceOnApproval(t *testing
 	assert.Empty(t, sent.reached, "a task of its own reaches nobody")
 
 	assertHeld(t, s.Call(ctx, call(tasktool.GiveTask,
-		`{"to":"noor","title":"Ship","body":"All of it.","due":"2026-12-24","question":"Today?","buttons":[{"label":"Yes"}]}`)))
-	assertHeld(t, s.Call(ctx, call(tasktool.AskAboutTask, on(mine, over, `,"question":"Which?","to":"noor"`))))
+		`{"to":"noor","title":"Ship","body":"All of it.","due":"2026-12-24","question":"Today?","context":"c","buttons":[{"label":"Yes","note":"n"}]}`)))
+	assertHeld(t, s.Call(ctx, call(tasktool.AskAboutTask, on(mine, over, `,"question":"Which?","context":"c","to":"noor"`))))
 	theirs, err := tasks.Tasks(ctx, "noor")
 	require.NoError(t, err)
 	assert.Empty(t, theirs.Tasks)
 
 	held := heldTasks(t, sent)
 	require.Len(t, held, 2)
-	question := &document.TaskQuestionDraft{Text: "Today?", Buttons: []document.TaskButton{{Label: "Yes", Kind: cowork.ButtonDefault}}}
+	question := &document.TaskQuestionDraft{Text: "Today?", Context: "c", Buttons: []document.TaskButton{{Label: "Yes", Note: "n", Kind: cowork.ButtonDefault}}}
 	assert.Equal(t, bottool.HeldTask{
 		ID: held[0].ID, Bot: "mira", To: "noor", Move: cowork.MoveAssign, Title: "Ship", Body: "All of it.",
 		Due: "2026-12-24", Question: question, Scope: bottool.ScopeRecipient, State: bottool.TaskHeld, HeldAt: held[0].HeldAt,
@@ -351,7 +351,7 @@ func TestTasks_ToAnotherTheBotMayNeverReachAreNotKept(t *testing.T) {
 	for _, arguments := range []string{
 		on(mine, "m0", `,"to":"noor"`),
 		`{"to":"noor","title":"a\nb"}`,
-		`{"to":"noor","title":"Ship","question":"` + strings.Repeat("a", 201) + `"}`,
+		`{"to":"noor","title":"Ship","question":"` + strings.Repeat("a", 201) + `","context":"c"}`,
 	} {
 		assert.True(t, s.Call(ctx, call(tasktool.GiveTask, arguments)).Failed, arguments)
 	}
@@ -372,8 +372,8 @@ func TestTasks_AnswerWhomATaskNamesAlreadyWithoutACheck(t *testing.T) {
 	for i, c := range [][2]string{
 		{tasktool.AnswerTask, `,"question":"%s","words":"now"`},
 		{tasktool.UpdateTask, `,"state":"progress","note":"half"`},
-		{tasktool.AskAboutTask, `,"question":"Which?"`},
-		{tasktool.AskAboutTask, `,"question":"Which one?","to":"noor"`},
+		{tasktool.AskAboutTask, `,"question":"Which?","context":"c"`},
+		{tasktool.AskAboutTask, `,"question":"Which one?","context":"c","to":"noor"`},
 		{tasktool.ReturnTask, `,"reason":"not mine"`},
 	} {
 		given, err := tasks.Give(ctx, "noor", document.TaskDraft{
@@ -394,7 +394,7 @@ func TestTasks_AnswerWhomATaskNamesAlreadyWithoutACheck(t *testing.T) {
 func TestTasks_StartNoBotTheyNameOrAreGivenTo(t *testing.T) {
 	s, tasks, _, sent := tasksOfMira(t)
 	id, over := answered(t, s.Call(t.Context(), call(tasktool.GiveTask,
-		`{"to":"noor","title":"Ship","body":"With [@Noor](person:noor).","question":"When?"}`)))
+		`{"to":"noor","title":"Ship","body":"With [@Noor](person:noor).","question":"When?","context":"c"}`)))
 	answered(t, s.Call(t.Context(), call(tasktool.GiveTask, on(id, over, `,"to":"me"`))))
 
 	assert.Empty(t, sent.drafts, "nobody is sent a chat")
@@ -421,7 +421,7 @@ func TestAskOwner_PutsTheQuestionInATaskTheOwnerAnswers(t *testing.T) {
 		ctx := t.Context()
 		sent.owners = chat
 		id, over := answered(t, s.Call(ctx, call(bottool.AskOwner,
-			`{"title":"The build","body":"It failed twice.","question":"Go on?","buttons":[{"label":"Yes","kind":"primary"},{"label":"Stop"}]}`)))
+			`{"title":"The build","body":"It failed twice.","question":"Go on?","context":"c","buttons":[{"label":"Yes","kind":"primary","note":"n"},{"label":"Stop","note":"n"}]}`)))
 		assert.Equal(t, [][2]string{{"mira", participant.OwnerID}}, sent.reached, "it counts as a mail to the owner does")
 
 		task, err := tasks.Task(ctx, participant.OwnerID, id)
@@ -457,7 +457,7 @@ func TestAskOwner_AsksTheSameQuestionOnce(t *testing.T) {
 	s, tasks, _, sent := tasksOfMira(t)
 	sent.pause = 20 * time.Millisecond
 	ctx := t.Context()
-	const same = `{"question":"Go on/stop?\nSay which.","buttons":[{"label":"Yes"}]}`
+	const same = `{"question":"Go on/stop?\nSay which.","context":"c","buttons":[{"label":"Yes","note":"n"}]}`
 	answers := make([]bottool.Answer, 8)
 	var asking sync.WaitGroup
 	for i := range answers {
@@ -474,12 +474,12 @@ func TestAskOwner_AsksTheSameQuestionOnce(t *testing.T) {
 	assert.Equal(t, "Go on stop? Say which.", task.Title, "the question names its task")
 	assert.Equal(t, 1, task.Questions)
 
-	other, _ := answered(t, s.Call(ctx, call(bottool.AskOwner, `{"question":"Go on/stop?\nSay which.","buttons":[{"label":"No"}]}`)))
+	other, _ := answered(t, s.Call(ctx, call(bottool.AskOwner, `{"question":"Go on/stop?\nSay which.","context":"c","buttons":[{"label":"No","note":"n"}]}`)))
 	assert.NotEqual(t, id, other)
 
 	// The same holds in a task the bot names, over the move of before too.
 	named, before := answered(t, s.Call(ctx, call(tasktool.GiveTask, `{"to":"me","title":"Mine"}`)))
-	inTask := on(named, before, `,"question":"Now?"`)
+	inTask := on(named, before, `,"question":"Now?","context":"c"`)
 	_, first := answered(t, s.Call(ctx, call(bottool.AskOwner, inTask)))
 	_, second := answered(t, s.Call(ctx, call(bottool.AskOwner, inTask)))
 	assert.Equal(t, first, second)
@@ -494,7 +494,7 @@ func TestAskOwner_AsksTheSameQuestionOnce(t *testing.T) {
 
 func TestAskOwner_NamesItsTaskByTheStartOfALongQuestion(t *testing.T) {
 	s, tasks, _, _ := tasksOfMira(t)
-	id, _ := answered(t, s.Call(t.Context(), call(bottool.AskOwner, `{"question":"..`+strings.Repeat("ab ", 60)+`"}`)))
+	id, _ := answered(t, s.Call(t.Context(), call(bottool.AskOwner, `{"question":"..`+strings.Repeat("ab ", 60)+`","context":"c"}`)))
 	task, err := tasks.Task(t.Context(), participant.OwnerID, id)
 	require.NoError(t, err)
 	assert.Equal(t, strings.Repeat("ab ", 20)[:59]+"…", task.Title)
@@ -507,7 +507,7 @@ func TestAskOwner_AsksInTheTaskTheBotNames(t *testing.T) {
 	require.NoError(t, err)
 	_, over := answered(t, s.Call(ctx, call(tasktool.TakeTask, on(given.Page, given.Last.ID, ""))))
 
-	id, _ := answered(t, s.Call(ctx, call(bottool.AskOwner, on(given.Page, over, `,"question":"Go on?"`))))
+	id, _ := answered(t, s.Call(ctx, call(bottool.AskOwner, on(given.Page, over, `,"question":"Go on?","context":"c"`))))
 	assert.Equal(t, given.Page, id)
 	task, err := tasks.Task(ctx, participant.OwnerID, id)
 	require.NoError(t, err)
@@ -520,8 +520,8 @@ func TestAskOwner_AsksInTheTaskTheBotNames(t *testing.T) {
 func TestAskOwner_RefusesWhatIsNoQuestion(t *testing.T) {
 	s, tasks, _, _ := tasksOfMira(t)
 	for _, arguments := range []string{
-		`{}`, `{"question":" "}`, `{"question":"Go on?","choices":["retry"]}`, `{"question":"Go on?","id":"x"}`,
-		`{"question":"Go on?","over":"m"}`, `{"question":"Go on?","id":"x","over":"m","title":"Ship"}`,
+		`{}`, `{"question":" "}`, `{"question":"Go on?","context":"c","choices":["retry"]}`, `{"question":"Go on?","context":"c","id":"x"}`,
+		`{"question":"Go on?","context":"c","over":"m"}`, `{"question":"Go on?","context":"c","id":"x","over":"m","title":"Ship"}`,
 	} {
 		assert.True(t, s.Call(t.Context(), call(bottool.AskOwner, arguments)).Failed, arguments)
 	}
@@ -695,7 +695,7 @@ func TestCall_AnOldAskToolOnATaskKeepsItsButtonsNotes(t *testing.T) {
 	require.NoError(t, err)
 
 	a := s.Call(t.Context(), call(bottool.AskOwner, fmt.Sprintf(
-		`{"question":"Which day?","buttons":[{"label":"Monday","note":"before the fair"}],"id":%q,"over":%q}`,
+		`{"question":"Which day?","context":"c","buttons":[{"label":"Monday","note":"before the fair"}],"id":%q,"over":%q}`,
 		given.Page, given.Last.ID)))
 
 	require.False(t, a.Failed, a.Text)

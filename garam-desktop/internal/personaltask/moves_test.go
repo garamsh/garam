@@ -231,3 +231,27 @@ func TestGive_RefusesATaskWithNoTitle(t *testing.T) {
 
 	assert.ErrorIs(t, err, task.ErrTitle)
 }
+
+func TestAnswer_TakesSeveralOfAQuestionThatTakesSeveral(t *testing.T) {
+	f := newFolder(t)
+	given := give(t, f.Store)
+	asked, err := f.Store.Move(t.Context(), "a", "bot", personaltask.Step{
+		Move: task.MoveAsk, Over: given.LastMove().ID, Ask: &task.Question{
+			Text: "Which months?", Context: "The report covers two.", Multiple: true,
+			Buttons: []task.Button{
+				{Label: "May", Kind: task.ButtonDefault}, {Label: "June", Kind: task.ButtonDefault}, {Label: "July", Kind: task.ButtonDefault},
+			},
+		},
+	})
+	require.NoError(t, err)
+	question := asked.Questions[0].ID
+	f.open(t)
+
+	answered, err := f.Store.Answer(t.Context(), "a", "owner", question, personaltask.Response{Picks: []int{2, 0}})
+
+	require.NoError(t, err)
+	kept := answered.Questions[0]
+	assert.Equal(t, "The report covers two.", kept.Question.Context)
+	assert.True(t, kept.Question.Multiple)
+	assert.Equal(t, []int{0, 2}, kept.Answer.Picks)
+}

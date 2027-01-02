@@ -79,7 +79,7 @@ func TestCall_ABotWithNoSandboxWritesNothingOnAnothersTask(t *testing.T) {
 
 	for name, arguments := range map[string]string{
 		tasktool.TakeTask:      on(theirs.Page, over, ""),
-		bottool.AskOwner:       on(theirs.Page, over, `,"question":"which?"`),
+		bottool.AskOwner:       on(theirs.Page, over, `,"question":"which?","context":"c"`),
 		bottool.ChangeDocument: fmt.Sprintf(`{"id":%q,"title":"x"}`, theirs.Page),
 	} {
 		got := s.Call(t.Context(), in("t1", name, arguments))
@@ -99,7 +99,7 @@ func TestCall_ABotWithNoSandboxAskingAgainIsNotReadOutTheTask(t *testing.T) {
 	theirs := given(t, tasks, "noor", "mira", "noor's title")
 	ask := func() bottool.Answer {
 		return s.Call(t.Context(), in("t1", bottool.AskOwner,
-			on(theirs.Page, lastOf(t, tasks, theirs.Page), `,"question":"which?"`)))
+			on(theirs.Page, lastOf(t, tasks, theirs.Page), `,"question":"which?","context":"c"`)))
 	}
 	succeeded(t, ask())
 

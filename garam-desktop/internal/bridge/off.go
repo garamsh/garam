@@ -21,6 +21,30 @@ const lockName = "linux.lock"
 // as it is there.
 const holderName = "holder.lock"
 
+// unendedName is the file in a Folder that is there while a Linux was
+// started and has not been seen to end, for one that no disk tells of.
+const unendedName = "unended"
+
+// Unended has f say that a Linux may run, whatever holds its files, until
+// ended is called, which its holder does once it has seen it end. What a
+// holder that was killed left stays, until the next one ends its Linux.
+func (f Folder) Unended() (ended func() error, err error) {
+	file, err := f.open(unendedName, os.O_CREATE|os.O_WRONLY)
+	if err != nil {
+		return nil, err
+	}
+	if err := file.Close(); err != nil {
+		return nil, err
+	}
+	return func() error {
+		err := os.Remove(filepath.Join(string(f), unendedName))
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return err
+	}, nil
+}
+
 // They are variables for the tests.
 var (
 	// stays is how often a holder looks that its lock is still in its place.
@@ -268,6 +292,9 @@ func machineGone(ctx context.Context, work string) error {
 // for as long as that takes.
 func (f Folder) Off() bool {
 	if Ours(string(f), 0o077) != nil {
+		return false
+	}
+	if _, err := os.Lstat(filepath.Join(string(f), unendedName)); !errors.Is(err, fs.ErrNotExist) {
 		return false
 	}
 	lock, err := f.open(lockName, os.O_RDONLY)

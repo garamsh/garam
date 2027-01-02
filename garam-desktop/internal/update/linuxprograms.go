@@ -61,6 +61,9 @@ func NewLinuxPrograms(address string, key []byte, folder, app string) *LinuxProg
 // LinuxImage is an image that was checked.
 type LinuxImage struct {
 	Path, Version string
+	// Sum is the SHA-256 of the file, as its signed list names it. A
+	// Windows PC's Linux is given the image and holds it to this.
+	Sum string
 	// Words are what the command line of the Linux gets, which opens this
 	// image and no other.
 	Words string
@@ -71,13 +74,18 @@ type LinuxImage struct {
 	Own *LinuxImage
 }
 
+// programsList is the names of the list of a release's programs for this
+// PC, and of its signatures (ADR-0507).
+func programsList() (list, signatures string) { return versions.ProgramsList(runtime.GOARCH) }
+
 // listed reads the list of version in dir and holds it to the keys.
 func (p *LinuxPrograms) listed(dir, version string, keys openpgp.EntityList) (versions.Programs, error) {
-	raw, err := os.ReadFile(filepath.Join(dir, versions.ProgramsName)) //nolint:gosec // in the folder of programs
+	list, signed := programsList()
+	raw, err := os.ReadFile(filepath.Join(dir, list)) //nolint:gosec // in the folder of programs
 	if err != nil {
 		return versions.Programs{}, err
 	}
-	signatures, err := os.ReadFile(filepath.Join(dir, versions.ProgramsSignatureName)) //nolint:gosec // in the folder of programs
+	signatures, err := os.ReadFile(filepath.Join(dir, signed)) //nolint:gosec // in the folder of programs
 	if err != nil {
 		return versions.Programs{}, err
 	}
@@ -106,7 +114,7 @@ func (p *LinuxPrograms) check(version string, keys openpgp.EntityList) (LinuxIma
 	if err := l.CheckImage(f); err != nil {
 		return LinuxImage{}, fmt.Errorf("%w: %w", ErrChanged, err)
 	}
-	return LinuxImage{Path: at, Version: version, Words: l.KernelWords()}, nil
+	return LinuxImage{Path: at, Version: version, Sum: l.Image.SHA256, Words: l.KernelWords()}, nil
 }
 
 // wants is the version of the app, where it is one.
@@ -146,7 +154,8 @@ func (p *LinuxPrograms) Look(ctx context.Context) error {
 	if p.whole(keys) {
 		return nil
 	}
-	raw, signatures, err := p.u.statement(ctx, p.app, versions.ProgramsName, versions.ProgramsSignatureName, keys)
+	list, signed := programsList()
+	raw, signatures, err := p.u.statement(ctx, p.app, list, signed, keys)
 	if err != nil {
 		return err
 	}
@@ -160,8 +169,8 @@ func (p *LinuxPrograms) Look(ctx context.Context) error {
 		return written(err)
 	}
 	return written(errors.Join(
-		put(filepath.Join(p.making(), versions.ProgramsName), raw),
-		put(filepath.Join(p.making(), versions.ProgramsSignatureName), signatures),
+		put(filepath.Join(p.making(), list), raw),
+		put(filepath.Join(p.making(), signed), signatures),
 	))
 }
 

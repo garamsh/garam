@@ -37,7 +37,12 @@ type Work struct {
 	Chat string `json:"chat,omitempty"`
 	// Name is what the bot named it, empty for none, and Done and Total
 	// how many of its parts are done of how many, where the bot said.
-	Name      string     `json:"name"`
+	Name string `json:"name"`
+	// Asked is the start of what the owner's message says, and Woke what
+	// a wake's line counts and names: what a screen of this PC calls a
+	// work its bot did not name. Neither is sent off the PC (ADR-0513).
+	Asked     string     `json:"asked,omitempty"`
+	Woke      *Woke      `json:"woke,omitempty"`
 	Done      *int       `json:"done,omitempty"`
 	Total     *int       `json:"total,omitempty"`
 	State     WorkState  `json:"state"`

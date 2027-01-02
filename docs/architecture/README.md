@@ -3116,7 +3116,8 @@ ADRs:
   supersedes in part 0398 (decision 6: never in words) and 0413
   (decision 7); superseded in part by 0447 (decision 10); accepted, not
   built;
-  superseded in part by 0476
+  superseded in part by 0476;
+  superseded in part by 0513
 - [0418](./adr/0418-a-chat-reply-quotes-the-message-it-names-unless-it-says-the-same-words-again-and-the-bot-is-given-the-quote.md)
   — a person's reply quotes the message it names unless it says the
   same words again; the browser API and a cluster bot's turn carry the
@@ -3623,3 +3624,7 @@ ADRs:
   states the settings Ubuntu's packages gave, and says it is made from
   Debian without taking its name; supersedes 0477 and 0493 in part;
   accepted, built
+- [0513](./adr/0513-a-list-on-the-same-pc-calls-an-unnamed-work-what-the-conversation-does.md)
+  — the chat list and the Bots table of the PC that holds a conversation
+  call an unnamed work what its panel does, which is never sent off the
+  PC; supersedes 0417 in part (decision 1); accepted, built

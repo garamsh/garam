@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
 
 // Task implements message.Repository.
@@ -255,11 +257,15 @@ func (r *Repository) WorksOf(ctx context.Context, messages []string) ([]message.
 	return r.works(ctx, "t.message IN (SELECT value FROM json_each(?))", string(ids))
 }
 
+// askedRunes bounds what of a message a list of works carries.
+const askedRunes = 500
+
 // works answers the works where holds, in the order of their messages.
 func (r *Repository) works(ctx context.Context, where string, args ...any) (all []message.Work, err error) {
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT t.message, t.bot, COALESCE(m.chat, ''), t.state, t.stop, t.started_at, t.ended_at, t.news_at, "+
-			"t.work_name, t.work_done, t.work_total, t.steps_total "+
+			"t.work_name, t.work_done, t.work_total, t.steps_total, "+
+			"m.sender, substr(ltrim(m.body, char(9, 10, 13, 32)), 1, "+strconv.Itoa(askedRunes)+"), m.woke "+
 			"FROM tasks t JOIN messages m ON m.id = t.message WHERE "+where+" ORDER BY m.seq", args...)
 	if err != nil {
 		return nil, fmt.Errorf("list the works: %w", err)
@@ -271,9 +277,24 @@ func (r *Repository) works(ctx context.Context, where string, args ...any) (all 
 		var state message.TaskState
 		var stop bool
 		var started, ended, news sql.NullInt64
+		var sender, body, woke string
 		if err := rows.Scan(&w.Message, &w.Bot, &w.Chat, &state, &stop, &started, &ended, &news,
-			&w.Name, &w.Done, &w.Total, &w.Steps); err != nil {
+			&w.Name, &w.Done, &w.Total, &w.Steps, &sender, &body, &woke); err != nil {
 			return nil, fmt.Errorf("list the works: %w", err)
+		}
+		// The owner's words alone name a work: another's are a letter.
+		if sender == participant.OwnerID {
+			var line *message.Woke
+			if woke != "" {
+				if err := json.Unmarshal([]byte(woke), &line); err != nil {
+					return nil, fmt.Errorf("read what %s woke for: %w", w.Message, err)
+				}
+			}
+			// A given work's line is in no chat and counts nothing, so
+			// there is nothing here to call it by.
+			if line == nil || line.Given == nil || line.Workers != nil {
+				w.Asked, w.Woke = body, line
+			}
 		}
 		w.State = workState(state, stop, started.Valid)
 		w.StartedAt, w.EndedAt, w.NewsAt = moment(started), moment(ended), moment(news)

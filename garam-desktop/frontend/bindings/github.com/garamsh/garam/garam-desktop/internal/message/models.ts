@@ -1024,6 +1024,14 @@ export interface Work {
      * how many of its parts are done of how many, where the bot said.
      */
     "name": string;
+
+    /**
+     * Asked is the start of what the owner's message says, and Woke what
+     * a wake's line counts and names: what a screen of this PC calls a
+     * work its bot did not name. Neither is sent off the PC (ADR-0513).
+     */
+    "asked"?: string;
+    "woke"?: Woke | null;
     "done"?: number | null;
     "total"?: number | null;
     "state": WorkState;

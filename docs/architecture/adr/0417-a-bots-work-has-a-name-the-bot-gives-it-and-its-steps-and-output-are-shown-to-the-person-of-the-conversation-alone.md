@@ -9,7 +9,10 @@
 > (decision 10: a PC with remote use on tells garam no name);
 > superseded in part by
 > [ADR-0476](./0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
-> (decision 10: no name leaves a PC for garam; not built)
+> (decision 10: no name leaves a PC for garam; not built);
+> superseded in part by
+> [ADR-0513](./0513-a-list-on-the-same-pc-calls-an-unnamed-work-what-the-conversation-does.md)
+> (decision 1: what a list of the same PC calls an unnamed work)
 > Date: 2026-12-24
 
 This is the whole decision. The bot's contracts are bot ADR-0117's and

@@ -195,7 +195,7 @@ export function TeamHome({
           ) : ids.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("team.empty")}</p>
           ) : (
-            <ul aria-label={home.t("home.members")} className="-mx-2.5">
+            <ul aria-label={home.t("home.members")} className="-mx-3">
               {ids.map(work.person).map((person) => (
                 <Row
                   key={person.id}
@@ -228,7 +228,7 @@ export function TeamHome({
         {under.length > 0 && (
           <section className="flex flex-col gap-1.5">
             <Heading title={t("team.under")} count={under.length} />
-            <ul aria-label={t("team.under")} className="-mx-2.5">
+            <ul aria-label={t("team.under")} className="-mx-3">
               {under.map((one) => {
                 const held = work.members.get(one.id) ?? [];
                 return (
@@ -241,7 +241,7 @@ export function TeamHome({
                       type="button"
                       data-team={one.id}
                       onClick={() => open(one)}
-                      className="flex min-h-12.5 min-w-0 flex-1 items-center gap-3 rounded-[10px] px-2.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                      className="flex min-h-15 min-w-0 flex-1 items-center gap-3.5 rounded-[10px] px-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                     >
                       <UsersIcon
                         aria-hidden
@@ -251,7 +251,7 @@ export function TeamHome({
                         <span className="truncate text-name font-semibold">
                           {one.name}
                         </span>
-                        <span className="truncate text-xs text-muted-foreground">
+                        <span className="truncate text-sm text-muted-foreground">
                           {held.map((id) => work.person(id).name).join(", ")}
                         </span>
                       </span>

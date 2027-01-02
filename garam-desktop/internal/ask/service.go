@@ -493,6 +493,8 @@ func (s *Service) answer(
 		if said = strings.TrimSpace(said); said == "" {
 			return ErrSaid
 		}
+		// What is kept and told is the answer as the card takes it.
+		a = *answered.Answer
 		r.Card.Card, r.Device, r.Press = answered, from.Device, from.Press
 		w = Writes{Card: id, Answer: a, Away: from, Bot: r.Bot}
 		if asked, err = s.messages.Turn(ctx, r.Task); err != nil {

@@ -1231,3 +1231,29 @@ func TestHeld_IsInTheChatOfTheTurnThatWroteTheSend(t *testing.T) {
 	assert.Equal(t, side.Chat, card.Chat)
 	assert.NotEqual(t, first.ID, card.Task)
 }
+
+// A question's situation, its suggestion and that it takes several
+// answers are kept with the card, and what is taken reaches the task in
+// the card's order.
+func TestQuestion_KeepsItsSituationAndTakesSeveralAnswers(t *testing.T) {
+	h := newHub(t)
+	h.world.asking = true
+	turn := h.turn(t, "ask", true)
+	require.NoError(t, h.Question(t.Context(), "mira", turn.ID, "page", "q", card.Draft{
+		Kind: card.KindChoose, Message: "Which?", Context: "The order leaves at noon.", Multiple: true,
+		Choices: []card.Choice{{Title: "tea", Recommended: true}, {Title: "milk"}, {Title: "salt", Recommended: true}},
+	}))
+	h.end(t, turn)
+
+	shown := h.only(t)
+	assert.Equal(t, "The order leaves at noon.", shown.Context)
+	assert.True(t, shown.Multiple)
+	require.Len(t, shown.Choices, 3)
+	assert.Equal(t, []bool{true, false, true},
+		[]bool{shown.Choices[0].Recommended, shown.Choices[1].Recommended, shown.Choices[2].Recommended})
+
+	_, err := h.Answer(t.Context(), shown.ID, shown.Revision,
+		card.Answer{Action: card.Accept, Picks: []string{"2", "0"}}, "picked")
+	require.NoError(t, err)
+	assert.Contains(t, h.world.done, "answered q tea, salt")
+}

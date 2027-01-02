@@ -2,7 +2,9 @@ package message_test
 
 import (
 	"context"
+	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -22,39 +24,66 @@ func (h *hub) cutOff(t *testing.T) {
 	h.forgetting, h.unforgetting = nil, nil
 }
 
-func TestResumeDeletions_FinishesADeletionTheAppsEndCutOff(t *testing.T) {
+// dropped notes what a resumed deletion dropped, and fails with err.
+type dropped struct {
+	chats []string
+	err   error
+}
+
+func (d *dropped) drop(_ context.Context, bot, chat string, until time.Time) error {
+	if until.IsZero() {
+		return errors.New("no bound")
+	}
+	d.chats = append(d.chats, bot+"/"+chat)
+	return d.err
+}
+
+// bodies is what is said in mira's chat, oldest first.
+func (h *hub) bodies(t *testing.T) []string {
+	t.Helper()
+	all := []string{}
+	for _, m := range h.said(t) {
+		all = append(all, m[1])
+	}
+	return all
+}
+
+func TestResumeDeletions_FinishesADeletionThatWasCutOff(t *testing.T) {
 	h := newHub(t)
 	h.send(t, "one")
 	h.deliver(t)
 	h.cutOff(t)
 	h.close()
 	h.start(t)
+	var d dropped
 
-	finished, err := h.ResumeDeletions(t.Context())
+	require.NoError(t, h.ResumeDeletions(t.Context(), d.drop))
 
-	require.NoError(t, err)
-	assert.Equal(t, []message.Unfinished{{Chat: "mira", Bot: "mira"}}, finished)
+	assert.Equal(t, []string{"mira/mira"}, d.chats)
 	assert.Empty(t, h.said(t))
-	again, err := h.ResumeDeletions(t.Context())
-	require.NoError(t, err)
-	assert.Empty(t, again)
+	require.NoError(t, h.ResumeDeletions(t.Context(), d.drop))
+	assert.Len(t, d.chats, 1)
 }
 
-func TestResumeDeletions_KeepsADeletionItCouldNotFinish(t *testing.T) {
+func TestResumeDeletions_TriesAgainAfterAWaitThatGrows(t *testing.T) {
 	h := newHub(t)
 	h.send(t, "one")
 	h.deliver(t)
 	h.cutOff(t)
+	var d dropped
 	h.unforgetting = message.ErrUnreachable
+	require.ErrorIs(t, h.ResumeDeletions(t.Context(), d.drop), message.ErrUnreachable)
 
-	finished, err := h.ResumeDeletions(t.Context())
-	require.ErrorIs(t, err, message.ErrUnreachable)
-	assert.Empty(t, finished)
-
+	require.NoError(t, h.ResumeDeletions(t.Context(), d.drop), "it is not due yet")
+	h.later += 6 * time.Second
+	require.ErrorIs(t, h.ResumeDeletions(t.Context(), d.drop), message.ErrUnreachable)
+	h.later += 6 * time.Second
+	require.NoError(t, h.ResumeDeletions(t.Context(), d.drop), "the second wait is longer")
 	h.unforgetting = nil
-	finished, err = h.ResumeDeletions(t.Context())
-	require.NoError(t, err)
-	assert.Len(t, finished, 1)
+	h.later += 6 * time.Second
+	require.NoError(t, h.ResumeDeletions(t.Context(), d.drop))
+
+	assert.Len(t, d.chats, 1)
 	assert.Empty(t, h.said(t))
 }
 
@@ -66,27 +95,164 @@ func TestResumeDeletions_LeavesADeletionThatAnsweredWithAFailure(t *testing.T) {
 	_, err := h.DeleteChat(t.Context(), "mira")
 	require.ErrorIs(t, err, message.ErrUnreachable)
 	h.unforgetting = nil
+	var d dropped
 
-	finished, err := h.ResumeDeletions(t.Context())
+	require.NoError(t, h.ResumeDeletions(t.Context(), d.drop))
 
-	require.NoError(t, err)
-	assert.Empty(t, finished)
+	assert.Empty(t, d.chats)
 	assert.Len(t, h.said(t), 1)
 }
 
-func TestResumeDeletions_LeavesAChatTheOwnerWroteInSince(t *testing.T) {
+// said after the asking, by the owner or the bot, and also while the
+// resumed deletion runs.
+func TestResumeDeletions_KeepsWhatWasSaidSinceItWasAskedFor(t *testing.T) {
+	h := newHub(t)
+	first := h.send(t, "one")
+	h.deliver(t)
+	h.cutOff(t)
+	h.send(t, "still here")
+	_, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: "mira", Recipient: participant.OwnerID, Body: "a late answer", Task: first.ID,
+	})
+	require.NoError(t, err)
+	h.forgetting = func() {
+		h.forgetting = nil
+		h.send(t, "while it goes")
+	}
+
+	require.NoError(t, h.ResumeDeletions(t.Context(), (&dropped{}).drop))
+
+	assert.Equal(t, []string{"still here", "a late answer", "while it goes"}, h.bodies(t))
+}
+
+func TestResumeDeletions_KeepsTheDeletionUntilWhatGoesWithTheChatIsDropped(t *testing.T) {
+	h := newHub(t)
+	h.send(t, "one")
+	h.cutOff(t)
+	d := dropped{err: errors.New("the cards stay")}
+	require.ErrorIs(t, h.ResumeDeletions(t.Context(), d.drop), d.err)
+
+	d.err = nil
+	h.later += time.Minute
+	require.NoError(t, h.ResumeDeletions(t.Context(), d.drop))
+
+	assert.Equal(t, []string{"mira/mira", "mira/mira"}, d.chats)
+	require.NoError(t, h.ResumeDeletions(t.Context(), d.drop))
+	assert.Len(t, d.chats, 2)
+}
+
+func TestDeleteChat_IsResumedUntilItIsEnded(t *testing.T) {
+	h := newHub(t)
+	h.send(t, "one")
+	_, err := h.DeleteChat(t.Context(), "mira")
+	require.NoError(t, err)
+	var d dropped
+	require.NoError(t, h.ResumeDeletions(t.Context(), d.drop))
+	assert.Equal(t, []string{"mira/mira"}, d.chats)
+
+	_, err = h.DeleteChat(t.Context(), "mira")
+	require.NoError(t, err)
+	require.NoError(t, h.EndDeletion(t.Context(), "mira"))
+	require.NoError(t, h.ResumeDeletions(t.Context(), d.drop))
+	assert.Len(t, d.chats, 1)
+}
+
+// A deletion read before the owner asked again takes nothing.
+func TestDeleteCut_TakesNothingForADeletionAskedAgainSince(t *testing.T) {
+	h := newHub(t)
+	first := h.send(t, "one")
+	old, err := h.kept.BeginDeletion(t.Context(), "mira", h.now())
+	require.NoError(t, err)
+	h.later += time.Second
+	_, err = h.kept.BeginDeletion(t.Context(), "mira", h.now())
+	require.NoError(t, err)
+
+	err = h.kept.DeleteCut(t.Context(), old, []string{first.ID})
+
+	require.ErrorIs(t, err, message.ErrDeletedAgain)
+	assert.Len(t, h.said(t), 1)
+}
+
+func TestDeleteChat_RemovesTheNameThatCameFromWhatItDeletes(t *testing.T) {
+	for namedBy, kept := range map[bool]string{false: "", true: "Plans"} {
+		h := newHub(t)
+		h.send(t, "one")
+		h.deliver(t)
+		if namedBy {
+			name := "Plans"
+			require.NoError(t, h.SetChat(t.Context(), "mira", message.ChatChange{Name: &name}))
+		}
+		h.forgetting = func() {
+			h.forgetting = nil
+			h.send(t, "meanwhile")
+		}
+
+		_, err := h.DeleteChat(t.Context(), "mira")
+
+		require.NoError(t, err)
+		assert.Equal(t, kept, h.chat(t).Name, "named by the owner: %v", namedBy)
+	}
+}
+
+func TestTakeLeft_SaysOnceWhatAResumedDeletionLeft(t *testing.T) {
 	h := newHub(t)
 	h.send(t, "one")
 	h.deliver(t)
 	h.cutOff(t)
-	_, err := h.Send(t.Context(), message.Draft{
-		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "still here", Own: true,
-	})
-	require.NoError(t, err)
+	h.keptBy = "codex"
+	require.NoError(t, h.ResumeDeletions(t.Context(), (&dropped{}).drop))
 
-	finished, err := h.ResumeDeletions(t.Context())
+	left, err := h.TakeLeft(t.Context(), "mira")
 
 	require.NoError(t, err)
-	assert.Empty(t, finished)
-	assert.Len(t, h.said(t), 2)
+	assert.Equal(t, "codex", left.KeptBy)
+	again, err := h.TakeLeft(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Equal(t, message.Deletion{}, again)
+}
+
+func TestResumeDeletions_LeavesADeletionThatIsUnderWay(t *testing.T) {
+	h := newHub(t)
+	h.send(t, "one")
+	h.deliver(t)
+	var d dropped
+	h.forgetting = func() {
+		h.forgetting = nil
+		require.NoError(t, h.ResumeDeletions(t.Context(), d.drop))
+	}
+
+	_, err := h.DeleteChat(t.Context(), "mira")
+
+	require.NoError(t, err)
+	assert.Empty(t, d.chats)
+}
+
+func TestResumeDeletions_TakesNothingBegunAfterTheOwnerDeletedAgain(t *testing.T) {
+	h := newHub(t)
+	h.send(t, "one")
+	h.deliver(t)
+	h.cutOff(t)
+	_, err := h.DeleteChat(t.Context(), "mira")
+	require.NoError(t, err)
+	require.NoError(t, h.EndDeletion(t.Context(), "mira"))
+	h.send(t, "anew")
+
+	require.NoError(t, h.ResumeDeletions(t.Context(), (&dropped{}).drop))
+
+	assert.Equal(t, []string{"anew"}, h.bodies(t))
+}
+
+func TestResumeDeletions_LeavesWhatStaysToANewRecordAtTheEngine(t *testing.T) {
+	h := newHub(t)
+	h.send(t, "one")
+	h.deliver(t)
+	before, err := h.kept.ChatConversation(t.Context(), "mira", "unused")
+	require.NoError(t, err)
+
+	h.cutOff(t)
+	after, err := h.kept.ChatConversation(t.Context(), "mira", "fresh")
+
+	require.NoError(t, err)
+	assert.NotEqual(t, before, after)
+	assert.Equal(t, "fresh", after)
 }

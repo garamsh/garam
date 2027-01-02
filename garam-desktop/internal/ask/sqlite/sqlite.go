@@ -174,8 +174,9 @@ func (r *Repository) Delete(ctx context.Context, bot string) error {
 }
 
 // DeleteChat implements ask.Repository.
-func (r *Repository) DeleteChat(ctx context.Context, chat string) error {
-	if _, err := r.db.ExecContext(ctx, "DELETE FROM cards WHERE chat = ? AND deferred = 0", chat); err != nil {
+func (r *Repository) DeleteChat(ctx context.Context, chat string, until time.Time) error {
+	if _, err := r.db.ExecContext(ctx, "DELETE FROM cards WHERE chat = ? AND deferred = 0 AND asked_at <= ?",
+		chat, until.UnixMilli()); err != nil {
 		return errorx.Wrap(err, "delete the chat's cards")
 	}
 	return nil

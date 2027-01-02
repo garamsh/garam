@@ -9,35 +9,29 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 )
 
-// deletionWaits are the waits before each try at the deletions the app's
-// end cut off: the daemon a chat is forgotten through may start after the
-// app. One still left is tried again at the next start.
-var deletionWaits = []time.Duration{0, 5 * time.Second, 30 * time.Second, 2 * time.Minute}
+// deletionCheck is how often the app looks for a deletion that was cut
+// off and is due to be tried again.
+const deletionCheck = 5 * time.Second
 
-// finishDeletions finishes by resume the deletions that were cut off, and
-// drops by forget the cards of each chat it finished.
+// finishDeletions finishes by resume the deletions that were cut off, at
+// once and then at every check for as long as the app runs.
 func finishDeletions(
 	ctx context.Context,
-	resume func(context.Context) ([]message.Unfinished, error),
-	forget func(ctx context.Context, bot, chat string) error,
-	waits []time.Duration,
+	resume func(context.Context, message.DropOfChat) error,
+	drop message.DropOfChat,
+	check time.Duration,
 ) {
-	for _, wait := range waits {
+	ticks := time.NewTicker(check)
+	defer ticks.Stop()
+	for {
+		if err := resume(ctx, drop); err != nil && ctx.Err() == nil {
+			slog.WarnContext(ctx, "a chat's deletion is left to finish", "error", err)
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(wait):
+		case <-ticks.C:
 		}
-		finished, err := resume(ctx)
-		for _, d := range finished {
-			if err := forget(ctx, d.Bot, d.Chat); err != nil {
-				slog.WarnContext(ctx, "the cards of a deleted chat are left", "bot", d.Bot, "error", err)
-			}
-		}
-		if err == nil {
-			return
-		}
-		slog.WarnContext(ctx, "a chat's deletion is left to finish", "error", err)
 	}
 }
 
@@ -77,10 +71,11 @@ func (s *MessageService) endFurtherChats(
 			continue
 		}
 		one, err := s.DeleteChat(ctx, c.ID)
+		// Also of one that failed: what it left is said with the rest.
+		left = leftBoth(left, one)
 		if err != nil {
 			return left, err
 		}
-		left = leftBoth(left, one)
 	}
 	return left, nil
 }

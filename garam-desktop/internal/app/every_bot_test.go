@@ -278,3 +278,5 @@ func TestEveryBot_ArchivesEveryChatOfABot(t *testing.T) {
 
 	assert.Subset(t, chats.did, []string{"archive second", "archive third", "archive mira"})
 }
+
+func (e *ended) EndDeletion(context.Context, string) error { return nil }

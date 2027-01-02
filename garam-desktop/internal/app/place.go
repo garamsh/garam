@@ -443,6 +443,8 @@ func (s *PlaceService) DeleteAfterTask(ctx context.Context, name string,
 			return nil
 		}
 		further, err := endFurtherChats(ctx, s.chats, name, removal.Conversations)
+		// Also where it failed: the chats already gone are not asked again.
+		kept = leftBoth(kept, further)
 		if err != nil {
 			return err
 		}
@@ -451,7 +453,7 @@ func (s *PlaceService) DeleteAfterTask(ctx context.Context, name string,
 			return s.chats.SetChat(ctx, name, message.ChatChange{Archived: &archived})
 		}
 		first, err := s.chats.DeleteChat(ctx, name)
-		kept = leftBoth(further, first)
+		kept = leftBoth(kept, first)
 		return err
 	}
 	// What runs once the folders are gone, right before the Bot goes.

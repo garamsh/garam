@@ -23,6 +23,10 @@ type Participants interface {
 	Resolve(ctx context.Context, id string) (participant.Participant, error)
 }
 
+// DropOfChat drops what is kept of a chat of bot's beside its messages,
+// as far as it was there by until.
+type DropOfChat func(ctx context.Context, bot, chat string, until time.Time) error
+
 // Service is what the hub does with messages.
 type Service interface {
 	WorkerTurns
@@ -249,9 +253,17 @@ type Service interface {
 	// DeleteChat deletes the owner's chat with a participant: the words,
 	// their files and the engine's records. The bot and its memory stay.
 	DeleteChat(ctx context.Context, with string) (Deletion, error)
-	// ResumeDeletions finishes the deletions the app's end cut off, and
-	// answers those it finished, with an error where any is left.
-	ResumeDeletions(ctx context.Context) ([]Unfinished, error)
+	// EndDeletion says that the deletion of chat, which DeleteChat
+	// answered, took everything that goes with it. Until then
+	// ResumeDeletions finishes it.
+	EndDeletion(ctx context.Context, chat string) error
+	// ResumeDeletions finishes the deletions that were cut off and are due,
+	// dropping by drop what goes with each chat. One that fails is due
+	// again after a wait that grows.
+	ResumeDeletions(ctx context.Context, drop DropOfChat) error
+	// TakeLeft answers what the deletions ResumeDeletions finished left of
+	// bot's chats, once.
+	TakeLeft(ctx context.Context, bot string) (Deletion, error)
 	// StopAsked says whether a person asked to stop the work of the turn
 	// id.
 	StopAsked(ctx context.Context, id string) (bool, error)

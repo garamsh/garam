@@ -53,6 +53,7 @@ import { showingChat } from "./shownChat";
 import { useWorks } from "./works";
 import { usePolled } from "../lib/usePolled";
 import { useClusterBots } from "./useClusterBots";
+import { useKeptSince } from "./useKeptSince";
 import { useBotPlaces } from "./useBotPlaces";
 import { useClaudeState } from "./useClaudeState";
 import { useChatReads } from "./useChatReads";
@@ -165,6 +166,7 @@ export function Chat({
   const farOpen = far.bots.find((of) => of.id === open?.id);
   const local = open && isFar(open.id) ? undefined : open;
   const looks = useContext(LooksContext);
+  useKeptSince(core, local);
   // The message of the open chat a click asked to show.
   const [shown, setShown] = useState<OpenedChat>();
   // The participant a click named whom the hub does not hold.

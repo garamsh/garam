@@ -78,17 +78,30 @@ type Repository interface {
 	// DeleteMessages deletes the messages ids with their files, tasks and
 	// tool uses, in one step.
 	DeleteMessages(ctx context.Context, ids []string) error
-	// ForgetChat drops the conversation of the chat id, so that the next
-	// message begins another, and the chat itself where nothing is left of
-	// it.
-	ForgetChat(ctx context.Context, id string) error
 	// BeginDeletion keeps that the deletion of the chat id was asked for
-	// at, until EndDeletion.
-	BeginDeletion(ctx context.Context, id string, at time.Time) error
-	// EndDeletion drops what BeginDeletion kept of the chat id.
+	// at, until EndDeletion, drops the chat's conversation, so that what
+	// is said from then on begins another, and answers what it takes.
+	// Asking again moves the bounds to at.
+	BeginDeletion(ctx context.Context, id string, at time.Time) (ChatCut, error)
+	// CutMessages answers the messages cut takes, in order.
+	CutMessages(ctx context.Context, cut ChatCut) ([]ChatMessage, error)
+	// DeleteCut does as DeleteMessages and, in the same step, removes the
+	// name the owner did not give the chat, and the chat where nothing is
+	// left of it. It answers ErrDeletedAgain, and deletes nothing, where
+	// the deletion kept is no longer cut.
+	DeleteCut(ctx context.Context, cut ChatCut, ids []string) error
+	// DeferDeletion keeps that finishing the chat's deletion failed, to be
+	// tried again at next.
+	DeferDeletion(ctx context.Context, id string, next time.Time) error
+	// EndDeletion drops what BeginDeletion kept of the chat id and empties
+	// the log of what was deleted with it.
 	EndDeletion(ctx context.Context, id string) error
 	// Deletions answers the deletions begun and not ended.
-	Deletions(ctx context.Context) ([]Unfinished, error)
+	Deletions(ctx context.Context) ([]ChatCut, error)
+	// KeepLeft keeps what the deletion cut left, until TakeLeft.
+	KeepLeft(ctx context.Context, cut ChatCut, left Deletion) error
+	// TakeLeft answers what the deletions of bot's chats left, once.
+	TakeLeft(ctx context.Context, bot string) (Deletion, error)
 	// ChatConversation answers the name of the conversation the engine
 	// continues for the chat id, which is fresh where it has none yet and
 	// where no message of the chat was given under the one it has.

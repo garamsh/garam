@@ -21,7 +21,8 @@ func TestHub_FinishesAtItsStartAChatDeletionThatWasCutOff(t *testing.T) {
 	require.NoError(t, err)
 	s.chat(t, mira.ID, "one")
 	// As an app that ended while it was deleting left it.
-	require.NoError(t, messagesqlite.New(s.db).BeginDeletion(ctx, mira.ID, s.clock.Now()))
+	_, err = messagesqlite.New(s.db).BeginDeletion(ctx, mira.ID, s.clock.Now())
+	require.NoError(t, err)
 
 	again, err := app.NewHub(ctx, s.db, "Ada", app.HubParts{
 		Daemon: place.New(nil), Keyring: &keys{tokens: map[string]string{}}, Now: s.clock.Now, Sleep: place.ClockSleep,

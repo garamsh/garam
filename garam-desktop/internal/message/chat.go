@@ -11,7 +11,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -114,14 +113,29 @@ type ChatMessage struct {
 	Bot string
 }
 
-// Unfinished is a chat of Bot's whose deletion was cut off.
-type Unfinished struct {
+// ChatCut is a deletion of a chat that was asked for and has not ended. It
+// takes what the chat held when it was asked for, and nothing said later.
+type ChatCut struct {
 	Chat string
 	Bot  string
-	// WrittenSince says the owner wrote in the chat after asking for the
-	// deletion.
-	WrittenSince bool
+	// AskedAt and UpTo are the bounds of what it takes: the messages up to
+	// the sequence UpTo that were sent by AskedAt.
+	AskedAt time.Time
+	UpTo    int64
+	// Tries counts the times finishing it failed, and NextAt is when it is
+	// tried again.
+	Tries  int
+	NextAt time.Time
 }
+
+// ErrDeletedAgain is a deletion another one of the same chat took over.
+var ErrDeletedAgain = errorx.New(errorx.KindAborted, "the chat is being deleted again")
+
+// The waits between the tries at a deletion that keeps failing.
+const (
+	firstRetry   = 5 * time.Second
+	longestRetry = 6 * time.Hour
+)
 
 // Deletion says what a deleted chat left.
 type Deletion struct {
@@ -136,7 +150,13 @@ type Deletion struct {
 	// BotRemoved says a bot of the conversation is gone from the PC's
 	// daemon, so what its engine recorded may still be there.
 	BotRemoved bool `json:"botRemoved"`
+	// AskedAt is when the deletion was asked for, which what goes with the
+	// chat is bounded by.
+	AskedAt time.Time `json:"-"`
 }
+
+// left says whether the deletion left anything to tell.
+func (d Deletion) left() bool { return d.KeptBy != "" || d.BotRemoved }
 
 // SetChat implements Service.
 func (s *service) SetChat(ctx context.Context, with string, change ChatChange) error {
@@ -175,98 +195,128 @@ func (s *service) chatNamed(ctx context.Context, with string) (string, error) {
 	return other.ID, nil
 }
 
-// DeleteChat implements Service. It holds delivery to the chat's bots,
-// so that no task of the chat is given while its records go, and removes
-// the words only after every record is gone, so that deleting again
-// finishes what failed (ADR-0413 decisions 4 and 9). The chat is read
-// again until it holds nothing new, so that what a bot says meanwhile
-// does not bring the chat back. It is kept as asked for until it answers,
-// so that ResumeDeletions finishes one the app's end cut off; one that
-// failed is the owner's to ask again (ADR-0413 errata).
+// DeleteChat implements Service. It takes what the chat held when it was
+// asked for, and what is said meanwhile stays in the chat. It holds
+// delivery to the chat's bots, so that no task of the chat is given while
+// its records go, and removes the words only after every record is gone,
+// so that deleting again finishes what failed (ADR-0413 decisions 4 and
+// 9). It is kept as asked for until EndDeletion, so that ResumeDeletions
+// finishes one that was cut off; one that answered with a failure is the
+// owner's to ask again (ADR-0413 errata).
 func (s *service) DeleteChat(ctx context.Context, with string) (Deletion, error) {
-	if err := s.repository.BeginDeletion(ctx, with, s.now().UTC()); err != nil {
-		return Deletion{}, err
-	}
-	deleted, err := s.deleteChat(ctx, with)
-	// A context that ended is the app closing, or the asker gone.
-	if err != nil && ctx.Err() != nil {
-		return Deletion{}, err
-	}
-	if ended := s.repository.EndDeletion(context.WithoutCancel(ctx), with); ended != nil {
-		err = errors.Join(err, ended)
-	}
+	defer s.hold(deletionOf + with)()
+	cut, err := s.repository.BeginDeletion(ctx, with, s.now().UTC())
 	if err != nil {
 		return Deletion{}, err
 	}
-	return deleted, nil
+	deleted, err := s.deleteCut(ctx, cut)
+	if err == nil {
+		return deleted, nil
+	}
+	// A context that ended is the app closing, or the asker gone.
+	if ctx.Err() != nil {
+		return Deletion{}, err
+	}
+	return Deletion{}, errors.Join(err, s.repository.EndDeletion(context.WithoutCancel(ctx), with))
 }
 
-// ResumeDeletions implements Service. A chat the owner has written in
-// since is left as it is, so that no word written after the deletion was
-// asked for goes with it.
-func (s *service) ResumeDeletions(ctx context.Context) ([]Unfinished, error) {
+// EndDeletion implements Service.
+func (s *service) EndDeletion(ctx context.Context, chat string) error {
+	return s.repository.EndDeletion(ctx, chat)
+}
+
+// ResumeDeletions implements Service.
+func (s *service) ResumeDeletions(ctx context.Context, drop DropOfChat) error {
 	all, err := s.repository.Deletions(ctx)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	var finished []Unfinished
 	var failed []error
-	for _, d := range all {
-		if !d.WrittenSince {
-			if _, err := s.deleteChat(ctx, d.Chat); err != nil {
-				failed = append(failed, err)
-				continue
-			}
-			finished = append(finished, d)
+	for _, cut := range all {
+		if cut.NextAt.After(s.now()) {
+			continue
 		}
-		if err := s.repository.EndDeletion(ctx, d.Chat); err != nil {
+		if err := s.resume(ctx, cut.Chat, drop); err != nil {
 			failed = append(failed, err)
 		}
 	}
-	return finished, errors.Join(failed...)
+	return errors.Join(failed...)
 }
 
-// deleteChat is DeleteChat without what keeps it as asked for.
-func (s *service) deleteChat(ctx context.Context, with string) (Deletion, error) {
-	said, release, err := s.holdChat(ctx, with)
+// resume finishes the deletion of chat, unless one is under way.
+func (s *service) resume(ctx context.Context, chat string, drop DropOfChat) error {
+	mu := s.delivery(deletionOf + chat)
+	if !mu.TryLock() {
+		return nil
+	}
+	defer mu.Unlock()
+	// Read again under the lock: the one listed may have ended or been
+	// asked for again since.
+	all, err := s.repository.Deletions(ctx)
+	if err != nil {
+		return err
+	}
+	at := slices.IndexFunc(all, func(c ChatCut) bool { return c.Chat == chat })
+	if at < 0 {
+		return nil
+	}
+	cut := all[at]
+	deleted, err := s.deleteCut(ctx, cut)
+	if err == nil && drop != nil {
+		err = drop(ctx, cut.Bot, cut.Chat, cut.AskedAt)
+	}
+	// What stays at the engine is said once, also while the rest is tried
+	// again.
+	if deleted.left() {
+		err = errors.Join(err, s.repository.KeepLeft(ctx, cut, deleted))
+	}
+	if err != nil {
+		if ctx.Err() != nil {
+			return err
+		}
+		wait := min(firstRetry<<min(cut.Tries, 20), longestRetry)
+		return errors.Join(err, s.repository.DeferDeletion(ctx, cut.Chat, s.now().Add(wait)))
+	}
+	return s.repository.EndDeletion(ctx, cut.Chat)
+}
+
+// deletionOf names the lock of one chat's deletion among those delivery
+// holds.
+const deletionOf = "deletion of "
+
+// TakeLeft implements Service.
+func (s *service) TakeLeft(ctx context.Context, bot string) (Deletion, error) {
+	return s.repository.TakeLeft(ctx, bot)
+}
+
+// deleteCut deletes what cut takes.
+func (s *service) deleteCut(ctx context.Context, cut ChatCut) (Deletion, error) {
+	said, release, err := s.holdCut(ctx, cut)
 	if err != nil {
 		return Deletion{}, err
 	}
 	defer release()
 
-	var deleted Deletion
-	var ids []string
-	forgotten := map[string]bool{}
-	for {
-		var added []string
-		given := map[string][]string{}
-		for _, m := range said {
-			if forgotten[m.ID] {
-				continue
-			}
-			forgotten[m.ID] = true
-			added = append(added, m.ID)
-			if m.Bot != "" {
-				given[m.Bot] = append(given[m.Bot], m.ID)
-			}
+	deleted := Deletion{AskedAt: cut.AskedAt}
+	ids := make([]string, 0, len(said))
+	given := map[string][]string{}
+	for _, m := range said {
+		ids = append(ids, m.ID)
+		if m.Bot != "" {
+			given[m.Bot] = append(given[m.Bot], m.ID)
 		}
-		if len(added) == 0 {
-			break
-		}
-		ids = append(ids, added...)
-		if err := s.forget(ctx, added, given, &deleted); err != nil {
-			return Deletion{}, err
-		}
-		if said, err = s.repository.ChatMessages(ctx, participant.OwnerID, with); err != nil {
+	}
+	if len(ids) > 0 {
+		if err := s.forget(ctx, ids, given, &deleted); err != nil {
 			return Deletion{}, err
 		}
 	}
-	if err := s.repository.DeleteMessages(ctx, ids); err != nil {
+	if err := s.repository.DeleteCut(ctx, cut, ids); err != nil {
 		return Deletion{}, err
 	}
 	// A suggestion is drawn from the words, so it goes with them.
-	s.suggested.Delete(with)
-	return deleted, s.repository.ForgetChat(ctx, with)
+	s.suggested.Delete(cut.Chat)
+	return deleted, nil
 }
 
 // forget ends the waiting tasks of the messages ids and has the daemon
@@ -293,13 +343,13 @@ func (s *service) forget(ctx context.Context, ids []string, given map[string][]s
 	return nil
 }
 
-// holdChat answers the chat's messages with delivery held to every bot
+// holdCut answers the messages cut takes with delivery held to every bot
 // they gave a task, until release is called.
-func (s *service) holdChat(ctx context.Context, with string) (said []ChatMessage, release func(), err error) {
+func (s *service) holdCut(ctx context.Context, cut ChatCut) (said []ChatMessage, release func(), err error) {
 	var bots []string
 	release = func() {}
 	for {
-		said, err = s.repository.ChatMessages(ctx, participant.OwnerID, with)
+		said, err = s.repository.CutMessages(ctx, cut)
 		if err != nil {
 			release()
 			return nil, nil, err

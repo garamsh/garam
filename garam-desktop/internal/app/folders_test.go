@@ -236,6 +236,8 @@ func TestBotStops_ABotItsOwnerStartsOrStopsIsNoLongerKept(t *testing.T) {
 type manyChats struct {
 	message.Service
 	did []string
+	// fails is the chat whose deletion fails.
+	fails string
 }
 
 func (m *manyChats) Chats(context.Context, string) ([]message.Chat, error) {
@@ -250,6 +252,9 @@ func (m *manyChats) Chat(_ context.Context, id string) (message.Chat, error) {
 
 func (m *manyChats) DeleteChat(_ context.Context, chat string) (message.Deletion, error) {
 	m.did = append(m.did, "delete "+chat)
+	if chat == m.fails {
+		return message.Deletion{}, errors.New("cannot")
+	}
 	return message.Deletion{BotRemoved: chat == "second"}, nil
 }
 
@@ -286,3 +291,28 @@ func TestBotFolders_TheDeleteEndsEveryChatOfTheBot(t *testing.T) {
 		})
 	}
 }
+
+// A delete of the bot that fails part way says what the chats already
+// gone left: they are not there to be asked again.
+func TestBotFolders_ADeleteThatFailsSaysWhatTheChatsGoneLeft(t *testing.T) {
+	for _, fails := range []string{"third", "mira"} {
+		serveFolderDaemon(t, false, v1alpha1.ErrTrashUnavailable)
+		chats := &manyChats{fails: fails}
+		service := app.NewPlaceService(place.New(nil), nil, nil, nil, app.WithChats(app.NewMessageService(chats)))
+		require.NoError(t, service.CreateBot(t.Context(), "mira", place.Settings{
+			Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
+			Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
+		}))
+
+		deleted, err := service.DeleteAfterTask(t.Context(), "mira",
+			place.FolderRemoval{Permanent: true, Conversations: true})
+
+		require.NoError(t, err)
+		assert.NotEmpty(t, deleted.Left)
+		assert.True(t, deleted.Kept.BotRemoved, "failing at %s", fails)
+	}
+}
+
+func (c *endedChats) EndDeletion(context.Context, string) error { return nil }
+
+func (m *manyChats) EndDeletion(context.Context, string) error { return nil }

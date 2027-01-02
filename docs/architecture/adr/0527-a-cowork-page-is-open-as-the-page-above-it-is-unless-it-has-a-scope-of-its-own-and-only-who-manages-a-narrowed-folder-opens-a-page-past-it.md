@@ -76,14 +76,15 @@
    still be able to read it. A bot changes no scope. A rule of the
    organization's own that refuses `document.manage` holds who made the
    page too. Everyone who can read the page can read its scope.
-6. **A narrowed folder holds the pages in it.** A reader is held by a
-   folder with a list where the list names them, or names a team they
-   are in; a team is held only by its own name, and everyone by no list.
-   Where a change would let somebody read who could not before, the
-   page's folders are gone through from the nearest up, to the first
-   listed one that holds them. The caller must manage every listed
-   folder passed on the way (403 `cowork.folder_holds`). Narrowing asks
-   for nothing more than decision 5.
+6. **A narrowed folder holds the pages in it.** A folder with a list
+   holds who the list names and who is in a team it names; a team is
+   held only by its own name, and everyone by no list. A folder set to
+   everyone holds everyone. Where a change would let somebody read who
+   could not before, the page's folders that have a scope are gone
+   through from the nearest up, to the first that holds them. The caller
+   must manage every listed folder passed on the way (403
+   `cowork.folder_holds`). Narrowing asks for nothing more than decision
+   5.
 7. **The same holds for a move and a public link.** A move is judged
    from where the page was: whoever could read it in its new place, by
    its own scope or by the folders it then stands in, is gone through as

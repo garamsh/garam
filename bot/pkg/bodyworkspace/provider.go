@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
@@ -117,6 +118,8 @@ type Config struct {
 	Policy, PolicyHash string
 	// NodeSelector keeps the bodies to the nodes that have the gateway's driver; empty is every node.
 	NodeSelector map[string]string
+	// Tolerations are the taints a body's Pod is admitted to.
+	Tolerations []corev1.Toleration
 	// StorageClass is that of a body's volume, empty for the cluster's default, and VolumeBytes its size,
 	// 1 GiB where zero.
 	StorageClass string

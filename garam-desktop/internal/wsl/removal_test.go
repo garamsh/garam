@@ -26,3 +26,17 @@ func TestDistributions_RemoveAllTakesWhatGaramMadeAndNoOtherOfItsName(t *testing
 	assert.Contains(t, f.distributions, named)
 	assert.Contains(t, f.distributions, "Ubuntu")
 }
+
+func TestDistributions_RemoveAllKeepsAndFailsOnOneWhoseMarkCannotBeRead(t *testing.T) {
+	f := newFake()
+	d := distributions(t, f)
+	made, err := d.Import(t.Context(), snapshot, system(t, "./a"))
+	require.NoError(t, err)
+	f.broken = made
+
+	left, err := d.RemoveAll(t.Context())
+
+	require.Error(t, err)
+	assert.Empty(t, left)
+	assert.Contains(t, f.distributions, made)
+}

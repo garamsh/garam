@@ -215,7 +215,7 @@ func (r *Repository) Conversations(
 		c.Unread = unread[cmp.Or(c.Chat, c.With)]
 		if participant == domain.OwnerID {
 			kept := settings[c.Chat]
-			c.Name, c.NamedAt, c.Archived = kept.Name, kept.NamedAt, kept.Archived
+			c.Name, c.Title, c.NamedAt, c.Archived = kept.Name, kept.Title, kept.NamedAt, kept.Archived
 		}
 		all = append(all, c)
 	}

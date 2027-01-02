@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -94,17 +95,36 @@ func (r *Repository) SetChat(ctx context.Context, id string, change message.Chat
 	return nil
 }
 
-// chatSettings answers what the owner keeps of each chat, by its ID.
-func (r *Repository) chatSettings(ctx context.Context) (map[string]message.Chat, error) {
-	chats, err := r.chats(ctx, "1")
+// chatSettings answers what each chat is listed with, by its ID.
+func (r *Repository) chatSettings(ctx context.Context) (all map[string]message.ChatSettings, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT c.id, c.name, c.named_by, c.archived, "+
+			"COALESCE((SELECT t.work_name FROM messages m JOIN tasks t ON t.message = m.id "+
+			"WHERE m.chat = c.id AND t.work_name <> '' ORDER BY m.seq LIMIT 1), ''), "+
+			"COALESCE((SELECT m.body FROM messages m WHERE m.chat = c.id AND (m.kind = 'chat' OR m.result = 1) "+
+			"AND m.woke = '' AND m.state = 'sent' AND trim(m.body) <> '' ORDER BY m.seq LIMIT 1), '') "+
+			"FROM chats c")
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list the chats: %w", err)
 	}
-	all := make(map[string]message.Chat, len(chats))
-	for _, c := range chats {
-		all[c.ID] = c
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	all = map[string]message.ChatSettings{}
+	for rows.Next() {
+		var id, name, work, body string
+		var by message.ChatNamedBy
+		var kept message.ChatSettings
+		if err := rows.Scan(&id, &name, &by, &kept.Archived, &work, &body); err != nil {
+			return nil, fmt.Errorf("list the chats: %w", err)
+		}
+		if by == message.NamedByOwner {
+			kept.Name = name
+		}
+		// A further chat keeps the name it was given; a first chat keeps
+		// the owner's alone, so the rest is read here.
+		kept.Title = cmp.Or(name, work, message.FirstWords(body))
+		all[id] = kept
 	}
-	return all, nil
+	return all, rows.Err()
 }
 
 // ChatMessages implements message.Repository.

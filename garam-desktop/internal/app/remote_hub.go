@@ -377,12 +377,11 @@ func (h *RemoteHub) Steps(ctx context.Context, id string) ([]remote.WorkStep, er
 // turn can still be stopped.
 func (h *RemoteHub) Stop(ctx context.Context, id string) (err error) {
 	if h.workers != nil {
-		bot, botErr := h.messages.TaskBot(ctx, id)
+		bot, chat, botErr := h.messages.TaskBot(ctx, id)
 		if botErr != nil {
 			return botErr
 		}
-		// The first chat's ID is the bot's, and a bot has one chat.
-		workersErr := h.workers(ctx, bot, bot)
+		workersErr := h.workers(ctx, bot, chat)
 		defer func() {
 			if workersErr != nil {
 				err = errors.Join(workersErr, err)

@@ -433,6 +433,14 @@ func TestRemoteHub_TellsTheWorksOfAChat(t *testing.T) {
 	})
 	assert.ErrorIs(t, h.Stop(t.Context(), "ASK"), remote.ErrWorkEnded)
 	assert.Equal(t, []string{"mira mira"}, stopped)
+	// Of a turn in a further chat, that chat's workers alone are stopped.
+	_, err = h.db.Exec("INSERT INTO chats (id, bot, first, created_at) VALUES ('second', 'mira', 0, 1)")
+	require.NoError(t, err)
+	_, err = h.db.Exec("UPDATE messages SET chat = 'second' WHERE id = 'ASK'")
+	require.NoError(t, err)
+	stopped = nil
+	assert.ErrorIs(t, h.Stop(t.Context(), "ASK"), remote.ErrWorkEnded)
+	assert.Equal(t, []string{"mira second"}, stopped)
 	off := errors.New("the daemon is off")
 	h.WithWorkers(func(context.Context, string, string) error { return off })
 	assert.ErrorIs(t, h.Stop(t.Context(), "ASK"), off, "a worker that was not stopped is said")

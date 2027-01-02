@@ -1862,7 +1862,10 @@ hub keeps each chat as a row of its own, a bot's first under the bot's
 ID, and each message, question and change says its chat. It can begin a
 further chat by the chat's first message, named by that message's first
 words until the bot names its first work, and it puts the answer of an
-organization's call into the chat that asked for it. The app begins none.
+organization's call into the chat that asked for it. The app's service
+begins, sends in, reads, names, archives and deletes one chat of a bot,
+and deleting it drops that chat's questions alone. The page calls none
+of it for a further chat, and the hub refuses to begin one.
 
 The tools for workers are made and switched on for no bot:
 `internal/bottool/` serves a lead `start_worker`, `list_workers`,

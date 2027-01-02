@@ -72,12 +72,3 @@ decides it for macOS alone, and the daemon on Linux fetches none.
   that garam does not choose.
 - **The programs in the system's file system,** which a release of the
   app would then have to wait for, as ADR-0501 rejects.
-
-## Errata
-
-- 2027-01-02 — §Consequences leaves undecided how an engine comes to the
-  Linux of a Windows PC. Its daemon takes the same `--engines-dir` as a
-  Mac's, so engines come by
-  [ADR-0502](./0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md):
-  the daemon fetches one from its maker and checks it after the person
-  asked, and none before.

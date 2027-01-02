@@ -270,7 +270,7 @@ func NewDriver(cfg DriverConfig) (*Driver, error) {
 	if cfg.TracerProvider == nil {
 		cfg.TracerProvider = otel.GetTracerProvider()
 	}
-	return &Driver{
+	d := &Driver{
 		cfg:    cfg,
 		client: newAdapterClient(&redialer{dial: cfg.Place.Dial, sleep: cfg.Sleep, again: cfg.Place.Redialled}, cfg.Place.AdapterTokens),
 		ended:  map[string]agent.Outcome{},
@@ -280,7 +280,11 @@ func NewDriver(cfg DriverConfig) (*Driver, error) {
 		acted:  map[string]bool{},
 		anew:   map[string]bool{},
 		told:   map[string]bool{},
-	}, nil
+	}
+	if source, ok := cfg.Messages.(pollTeller); ok {
+		source.PollAnswered(d.sourceAnswers)
+	}
+	return d, nil
 }
 
 // Status answers the session's status.
@@ -1481,6 +1485,20 @@ type tokenWaiter interface {
 	TokenObtained() <-chan struct{}
 }
 
+// pollTeller is a source that polls again by itself where there is no message, so its Next does not end as
+// the source answers once more.
+type pollTeller interface {
+	// PollAnswered has tell called, within Next, for each poll that was answered, with a message or with
+	// none. It is called before the first Next.
+	PollAnswered(tell func())
+}
+
+// sourceAnswers takes the source for reached, as a message of it does.
+func (d *Driver) sourceAnswers() {
+	d.source.reset()
+	d.setReason("")
+}
+
 // take answers the source's next message, waiting while the drain is set. While the source fails it is polled again after a back-off
 // from 1 second doubling to 60, and while it asks to be polled later, after the time it asks, at most
 // 60 seconds (REN-1). One that has no token is polled again as soon as one is obtained, since that wait has a
@@ -1502,8 +1520,7 @@ func (d *Driver) take(ctx context.Context) (Message, error) {
 			m, err = d.cfg.Drain.next(ctx, d.cfg.Messages, d.unheld)
 		}
 		if err == nil {
-			d.source.reset()
-			d.setReason("")
+			d.sourceAnswers()
 			return m, nil
 		}
 		if ctx.Err() != nil {

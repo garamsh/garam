@@ -7,13 +7,6 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// MIB_IPPROTO_NETMGMT and NlroManual, of a route that was set and not
-// learned.
-const (
-	protocolSet  = 3
-	originManual = 0
-)
-
 func besideRoutes() ([]netip.Prefix, error) {
 	var table *windows.MibIpForwardTable2
 	if err := windows.GetIpForwardTable2(windows.AF_INET6, &table); err != nil {
@@ -29,7 +22,7 @@ func besideRoutes() ([]netip.Prefix, error) {
 		ways = append(ways, way{
 			to:      netip.PrefixFrom(netip.AddrFrom16(to.Addr), int(r.DestinationPrefix.PrefixLength)),
 			gateway: netip.AddrFrom16(next.Addr),
-			added:   r.Protocol == protocolSet && r.Origin == originManual,
+			added:   byHand(r.Protocol, r.Origin),
 		})
 	}
 	return onLink(ways), nil

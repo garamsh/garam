@@ -58,7 +58,7 @@ func TestSandbox_AStopTellsARunningCommandToEnd(t *testing.T) {
 	running(t, p, "one", v1alpha1.Spec{})
 	data := filepath.Join(p.cfg.dir("one"), "data")
 
-	script := "trap 'echo told > " + v1alpha1.DataPath + "/told; exit 0' TERM\n" +
+	script := "trap 'sleep 1; echo told > " + v1alpha1.DataPath + "/told; exit 0' TERM\n" +
 		"echo > " + v1alpha1.DataPath + "/ready\n" +
 		"while :; do sleep 0.1; done"
 	ended := make(chan struct{})

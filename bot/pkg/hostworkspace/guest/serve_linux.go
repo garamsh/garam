@@ -133,10 +133,9 @@ func serve(args []string) error {
 			// The entrypoint alone: no other command serves interface 2.
 			entrypoint.Env = append(entrypoint.Environ(), agent.SocketVariable+"="+cfg.agentSocket)
 		}
-		if err := entrypoint.Start(); err != nil {
+		if err := g.start(entrypoint); err != nil {
 			return fmt.Errorf("serve: start the entrypoint: %w", err)
 		}
-		g.track(entrypoint)
 		go func() { ended <- entrypoint.Wait() }()
 	}
 	server := &http.Server{Handler: g.routes(), ReadHeaderTimeout: 10 * time.Second}
@@ -146,7 +145,11 @@ func serve(args []string) error {
 
 	select {
 	case err := <-ended:
-		return entrypointEnded(err)
+		// An entrypoint a stop ended does not end the helper, which would kill what still has its grace.
+		if !g.isStopping() {
+			return entrypointEnded(err)
+		}
+		<-g.stopped
 	case <-g.stopped:
 	case <-terms:
 		g.end(10 * time.Second)
@@ -183,6 +186,8 @@ type helper struct {
 	processes map[int]*os.Process
 	stopping  bool
 	stopped   chan struct{}
+	// afterStart, set by a test, runs between a process's start and its being noted.
+	afterStart func()
 }
 
 // command is a process the helper starts in its own process group, in the working directory, with
@@ -196,13 +201,36 @@ func (g *helper) command(ctx context.Context, argv []string) *exec.Cmd {
 	return cmd
 }
 
-func (g *helper) track(cmd *exec.Cmd) {
+// errStopping is why nothing is started once a stop has begun.
+var errStopping = errors.New("the workspace is stopping")
+
+// start starts cmd as a process a stop ends. The two are one step: a stop signals every process started
+// before it, and none is started after it.
+func (g *helper) start(cmd *exec.Cmd) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if g.stopping {
+		return errStopping
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	if g.afterStart != nil {
+		g.afterStart()
+	}
 	if g.processes == nil {
 		g.processes = map[int]*os.Process{}
 	}
 	g.processes[cmd.Process.Pid] = cmd.Process
+
+	return nil
+}
+
+func (g *helper) isStopping() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	return g.stopping
 }
 
 func (g *helper) untrack(cmd *exec.Cmd) {

@@ -1526,6 +1526,9 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 		return err
 	}
 	d.cfg.Logger.Info("task done", "task", m.ID, "outcome", outcome)
+	if d.reported {
+		d.cfg.Tasks.TaskSettled()
+	}
 	d.mu.Lock()
 	d.status.LastTask = &TaskStatus{ID: m.ID, Outcome: outcome}
 	switch outcome {

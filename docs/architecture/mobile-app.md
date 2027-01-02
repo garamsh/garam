@@ -7,7 +7,7 @@ is for and what a viewer may do are in
 **Built in part, and released to nobody.** The app opens, shows its
 bottom menu of Home, Chat and Cowork, draws what waits for the owner,
 the list of chats and one chat, takes answers and words written there,
-and has the app lock. It reads the organization's Cowork. It makes an
+and has an app lock. It reads the organization's Cowork. It makes an
 account, signs a person in with Google, Apple or a password, and out
 again. It links to no PC, and says so on Home and Chat.
 
@@ -84,15 +84,16 @@ again. It links to no PC, and says so on Home and Chat.
   answered is ended at garam. While a request that cannot be taken back
   is out, what it was sent from cannot be changed and the code's screen
   offers no way out.
-- **The app lock is on from the first start**
-  ([ADR-0457](./adr/0457-garam-is-trusted-for-who-signed-in-and-a-pc-or-a-phone-says-which-browser-reaches-it.md)
-  §24) and reached through one port, `LockPort` (`lib/auth/`). Nothing
-  of the app is shown until the phone has confirmed the person, as the
-  app opens and after a minute or more away. What cannot be read stays
-  locked, and a phone without a screen lock shows nothing, lock on or
-  off. Turning the lock off asks for the person once more. A clock set
-  back counts as long away. Android backs nothing of the app up and
-  moves nothing of it to another phone.
+- **The app lock is off until the person turns it on**
+  ([ADR-0512](./adr/0512-the-phone-opens-linking-only-where-the-person-asks-for-it-and-its-app-lock-is-off-until-turned-on.md))
+  and reached through one port, `LockPort` (`lib/auth/`). Turned on,
+  nothing of the app is shown until the phone has confirmed the person,
+  as the app opens and after a minute or more away. What cannot be read
+  stays locked, and a phone without a screen lock shows nothing, lock on
+  or off. Turning the lock on or off asks for the person once. The keys
+  ask at each use whatever the lock is. A clock set back counts as long
+  away. Android backs nothing of the app up and moves nothing of it to
+  another phone.
 - **A locked app is not pictured in the system's list of apps.** Where
   the lock is on, the app covers itself as soon as it stops being the
   one in use. Android 13 and later is also told to keep no picture of
@@ -179,13 +180,16 @@ again. It links to no PC, and says so on Home and Chat.
   screen that allows it where one send of the chat can be told, and Home
   otherwise. Where this phone cannot allow it, with the PC off or the
   send answered on the PC alone, the line names the PC instead.
-- **A phone that no PC has approved is led to linking once**
-  (`lib/devices/`): the camera reads the code a PC or another phone
-  shows, the person confirms the device it names, and that one allows it
-  too. Linking goes through one
-  port, `LinkPort`, which only a build with remote use has an
-  implementation of (`PhoneLink`), so a release shows none of these
-  screens.
+- **Linking opens only where the person asks for it**
+  ([ADR-0512](./adr/0512-the-phone-opens-linking-only-where-the-person-asks-for-it-and-its-app-lock-is-off-until-turned-on.md)).
+  Where no PC is to be seen, Home and Chat say why one is connected and
+  have one button for it (`LinkPrompt`, `lib/devices/`), which also says
+  that the approval key is gone or that a new list was not heard to be
+  taken, and why a press opened nothing. To link, the camera reads the
+  code a PC or another phone shows, the person confirms the device it
+  names, and that one allows it too. Linking goes through one port,
+  `LinkPort`, which only a build with remote use has an implementation
+  of (`PhoneLink`), so a release shows none of these screens.
 - **The camera is read by the system's own parts**: AVFoundation on an
   iPhone, CameraX and ZXing core on Android, where neither sends anything
   out. Native code hands Dart the text of a QR code alone and keeps no
@@ -271,11 +275,9 @@ again. It links to no PC, and says so on Home and Chat.
   keys are made. Where an account has a list, the person signs in once
   more first. A phone already in the list is led to adding a PC instead,
   unless the system gave up its approval key, and then it may begin anew.
-- **The linking screen opens by itself only where garam answered** and
-  this phone is in no list, or signs nothing. A list on garam that is not
-  this phone's is said, with a press that leads to joining it, on the
-  home, over the chat list, where a chat's words are written and in the
-  settings' devices, which then show this phone alone
+- **A list on garam that is not this phone's is said**, with a press
+  that leads to joining it, on the home, over the chat list, where a
+  chat's words are written and in the settings' devices, which then show this phone alone
   (`lib/devices/list_differs.dart`, `specs/remote-devices` §5.8).
 - **The devices signed in are listed in the settings**
   (`lib/sign_ins/sessions_screen.dart`), this phone first and with no way
@@ -375,7 +377,7 @@ again. It links to no PC, and says so on Home and Chat.
   as long as was asked, and longer each time up to 5 minutes; a list the
   phone is not served by is looked at again after 15 minutes. Nothing is
   said of the PCs until the list was read, and where garam is not reached
-  the kept list names them, so a connected phone is not led to linking. As
+  the kept list names them, so a connected phone is not offered linking. As
   a stream holds anew it reads which PCs are connected and asks for their
   lists whole. A sign-out takes what was on the screen with it as it is
   pressed, and ends while the screen is empty.
@@ -476,7 +478,10 @@ again. It links to no PC, and says so on Home and Chat.
   Android's own libraries, and BoringSSL and the scanner's in a build
   with remote use.
 - **The icon and the launch screen are drawn in `icon/`**; the two
-  systems' resources are made from those files.
+  systems' resources are made from those files. The app's icon is the
+  same in light and dark, the iPhone's dark image being the light one;
+  the tinted and themed images are drawn only where the person asks the
+  system for them.
 - **A build with no `TasksPort` has no way to the task screens,** and
   one with no `InboxPort` lists no news. A release composes both
   (`lib/main.dart`).

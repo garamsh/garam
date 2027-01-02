@@ -227,10 +227,38 @@ func TestPass_StartsTheBotOnWhatItsOwnerGaveItWhateverIsSet(t *testing.T) {
 	assert.Equal(t, started{
 		rows: []string{"r1"}, outside: true,
 		work: message.GivenWork{
-			Thing: theTask, On: message.GivenTask, Changes: 1, Conversation: "c1", Since: d.now.Add(-time.Minute),
+			Thing: theTask, On: message.GivenTask, Changes: 1, Conversation: "c1", Since: d.now.Add(-time.Minute), OnlyOwner: true,
 		},
 	}, d.started[0])
 	assert.Empty(t, d.told(t), "nobody else's work waits")
+}
+
+// TestPass_SaysTheOwnerAloneAskedOnlyWhereGaramNamedThemAlone holds that
+// a run nobody is named for, or a bot is, is not the owner's alone.
+func TestPass_SaysTheOwnerAloneAskedOnlyWhereGaramNamedThemAlone(t *testing.T) {
+	for name, tc := range map[string]struct {
+		askers []string
+		want   bool
+	}{
+		"the owner":            {[]string{owner}, true},
+		"nobody named":         {nil, false},
+		"another person":       {[]string{kim}, false},
+		"the owner and others": {[]string{owner, kim}, false},
+		"a bot of the owner's": {[]string{owner, "grn:acme/agents/bot/noor"}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newDesk()
+			d.set(t)
+			d.rows = []givenwork.Row{{ID: "a", Link: "grn:acme/iam/toolcall/1", Of: givenwork.OfCall, Call: "1", At: d.now}}
+			d.kinds["a"], d.calls["1"] = botrun.KindOwner, "t1"
+			d.askers["a"] = tc.askers
+
+			d.pass(t)
+
+			require.Len(t, d.started, 1)
+			assert.Equal(t, tc.want, d.started[0].work.OnlyOwner)
+		})
+	}
 }
 
 // TestPass_StartsNobodysWorkUntilTheOwnerTurnsItOn holds decision 11: off
@@ -603,8 +631,8 @@ func TestPass_AnsweredCallsOfMoreRunsBeginOneByOne(t *testing.T) {
 	d.pass(t)
 
 	require.Len(t, d.started, 2)
-	assert.Equal(t, message.GivenWork{Calls: []string{"1"}, Conversation: "c1", Owners: true, Since: at, AskedIn: "t1"}, d.started[0].work)
-	assert.Equal(t, message.GivenWork{Calls: []string{"2"}, Conversation: "c1", Since: at}, d.started[1].work)
+	assert.Equal(t, message.GivenWork{Calls: []string{"1"}, Conversation: "c1", Owners: true, Since: at, AskedIn: "t1", OnlyOwner: true}, d.started[0].work)
+	assert.Equal(t, message.GivenWork{Calls: []string{"2"}, Conversation: "c1", Since: at, OnlyOwner: true}, d.started[1].work)
 }
 
 // TestPass_AnOwnersRunBeginsOnNoTask holds that what garam says of a run

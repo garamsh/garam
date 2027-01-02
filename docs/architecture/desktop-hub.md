@@ -1863,6 +1863,28 @@ What is built gives a bot one task at a time and one chat.
 - **A worker is started, spoken to, stopped and dismissed by its lead
   bot.** Its turn's end, a failure and a question wake the lead in the
   chat that started it. A person speaks to the lead. It starts no worker.
+  - **The wake is built, and nothing starts a worker yet.** garam's line
+    names the worker and says how its turn ended, and the worker's words
+    follow as material. `internal/worker` tells each ended turn once, and
+    `internal/message` holds the one rule of which reaches the lead: one
+    of this very bot, under the isolation it started under. What other
+    bots may wake does not bear on it, so a registered bot is woken too.
+    One the lead read itself wakes it no more, and neither does one that
+    given work started which anyone but the owner asked for.
+  - It is a wake by every rule of one, and bound as the turn that started
+    the worker was: to its automation, or to the work it was given, whose
+    conversation it goes on in and whose answer reaches no chat. Given
+    work goes before it for 30 minutes at most.
+  - One wake joins workers that the same one began. Who began a turn is
+    kept with a wake and with a wait, and a turn that more than one
+    began, as by letters of two bots, is nobody's.
+  - 200 such wakes a chat since the owner last wrote in it, counted in
+    no other limit. What is past them waits, and the owner is told once.
+  - A worker a person stopped wakes nobody, and the next turn of the chat
+    is told. So is a bot with no sandbox of a worker whose words came
+    from outside, without them.
+  - What the owner writes about a worker names it to the lead. A worker
+    of another bot is refused.
 - **Turns wait for room:** a place for each 2 GiB of the limit of all
   bots, one of them left to chats. A chat's turn never waits for one.
 - **A worker has a clone and not a worktree.** One with work that is

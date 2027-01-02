@@ -307,10 +307,28 @@ type Repository interface {
 	Watches(ctx context.Context, now time.Time) ([]Watch, error)
 	Watching(ctx context.Context, id, data string, seen time.Time) error
 	EndWatch(ctx context.Context, id, how string, now time.Time) error
+	// AddWorkerEvent keeps e to wake the worker's lead, once for a turn,
+	// and SeenWorker has those of turns wake it no more: none kept yet, and
+	// none whose wake was not given.
+	AddWorkerEvent(ctx context.Context, e WorkerEvent) error
+	SeenWorker(ctx context.Context, bot string, turns []string) error
+	// WorkerLeads answers the bots an event of a worker waits for.
+	WorkerLeads(ctx context.Context) ([]string, error)
+	// QuietWorker has the event id wake nobody and wait for the bot's
+	// next turn, and QuietWorkers answers those of bot.
+	QuietWorker(ctx context.Context, id int64) error
+	QuietWorkers(ctx context.Context, bot string) ([]WakeEvent, error)
+	// ConversationOf answers the name of the conversation the turn went
+	// on in, empty for none.
+	ConversationOf(ctx context.Context, turn string) (string, error)
+	// WorkerWakes counts the wakes by workers in bot's chat since the
+	// owner last wrote in it.
+	WorkerWakes(ctx context.Context, bot, chat string) (int, error)
 	// DropWakeEvents forgets events that wake nobody.
 	DropWakeEvents(ctx context.Context, ids []int64) error
 	// AddWake keeps the wake m with its task, as the announcement of
-	// events, counted against each of senders.
+	// events, counted against each of senders, and as one of the chat's
+	// where workers made it.
 	AddWake(ctx context.Context, m Message, events []int64, senders []string) error
 	// WakesSince counts the wakes of bot made after since, and
 	// WakesNaming those that named sender.

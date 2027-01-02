@@ -10,4 +10,9 @@ type Repository interface {
 	Put(ctx context.Context, p Pick) error
 	// Delete drops the pick of repository, where there is one.
 	Delete(ctx context.Context, repository string) error
+	// Own answers the commit bot left its own branch of the repository of
+	// GitHub's number id at, empty for a branch that is not its own.
+	Own(ctx context.Context, bot string, id int64, branch string) (string, error)
+	// SetOwn keeps that commit.
+	SetOwn(ctx context.Context, bot string, id int64, branch, commit string) error
 }

@@ -255,6 +255,10 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	switch c.Name {
 	case ReadPullRequest, ReadIssue, ReadChecks, ReadCIRun, ReadRepository:
 		return s.readGitHub(ctx, c)
+	case WritePullRequest, WriteIssue, CommentOnGitHub, ReviewPullRequest, ControlCIRun, PushBranch:
+		return s.writeGitHub(ctx, c)
+	case FetchBranches:
+		return s.fetchBranches(ctx, c)
 	case ListConnectors:
 		value, err = s.listConnectors(ctx, c)
 	case AskOwner:

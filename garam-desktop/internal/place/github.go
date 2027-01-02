@@ -1,0 +1,88 @@
+package place
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+
+	"github.com/garamsh/garam/garam-desktop/internal/githubread"
+	"github.com/garamsh/garam/lib/errorx"
+)
+
+// gitHubSince is the release that fetches and pushes a repository of
+// GitHub's (GIT-1).
+const gitHubSince = "0.71.0"
+
+// What the daemon refuses of a fetch or a push (GIT-6). None is
+// connectors.ErrSignInAgain, so a request is sent once.
+var gitHubRefusals = map[string]string{
+	v1alpha1.ErrGitHubForbidden:     "this computer's daemon does not take the request from this account",
+	v1alpha1.ErrGitHubRefused:       "GitHub refuses that to the owner's sign-in",
+	v1alpha1.ErrGitHubNotFound:      "GitHub does not show that repository to the owner's sign-in",
+	v1alpha1.ErrGitHubNoSandbox:     "a bot with no sandbox does not fetch or push",
+	v1alpha1.ErrGitHubDefaultBranch: "nothing is pushed to the default branch",
+	v1alpha1.ErrGitHubBranchClash:   "a branch in the folder and one that comes cannot both be kept",
+	v1alpha1.ErrGitHubPushRejected:  "the branch is not where the push expects it, or GitHub's rules keep it",
+	v1alpha1.ErrNoRepository:        "the folder holds no repository",
+	v1alpha1.ErrNoBranch:            "there is no such branch",
+	v1alpha1.ErrNoFile:              "there is no such folder",
+	v1alpha1.ErrNoRoom:              "the disk has too little room",
+	v1alpha1.ErrBadHistory:          "the history fails git's checks",
+	v1alpha1.ErrCloneTooLarge:       "the repository or the branch is too large",
+}
+
+// FetchGitHub implements githubread.Transfers.
+func (c *Client) FetchGitHub(
+	ctx context.Context, bot string, r v1alpha1.GitHubFetchRequest,
+) (v1alpha1.GitHubFetched, error) {
+	var fetched v1alpha1.GitHubFetched
+	err := c.gitHub(ctx, bot, "/github/fetch", r, &fetched)
+	// A refused fetch leaves the home as it was.
+	if errors.Is(err, githubread.ErrUnsettled) {
+		err = errorx.New(errorx.KindUnavailable, "the fetch did not end; try again")
+	}
+	return fetched, err
+}
+
+// PushGitHub implements githubread.Transfers.
+func (c *Client) PushGitHub(
+	ctx context.Context, bot string, r v1alpha1.GitHubPushRequest,
+) (v1alpha1.GitHubPushed, error) {
+	var pushed v1alpha1.GitHubPushed
+	err := c.gitHub(ctx, bot, "/github/push", r, &pushed)
+	return pushed, err
+}
+
+// gitHub asks the daemon once. An error that wraps
+// githubread.ErrUnsettled names no code of GIT-6, and the request may
+// have been acted on.
+func (c *Client) gitHub(ctx context.Context, bot, route string, body, into any) error {
+	if err := c.requires(ctx, gitHubSince); err != nil {
+		return err
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return errorx.Wrap(err, "write the request")
+	}
+	path := objectPath(v1alpha1.KindBot, bot) + route
+	a, err := sendBody(ctx, http.MethodPost, path, nil, nil, data)
+	if err != nil {
+		return fmt.Errorf("%w: %w", githubread.ErrUnsettled, err)
+	}
+	if a.status != http.StatusOK {
+		var refused v1alpha1.Error
+		_ = json.Unmarshal(a.body, &refused)
+		if said, ok := gitHubRefusals[refused.Error]; ok {
+			return errorx.New(errorx.KindFailedPrecondition, said)
+		}
+		return fmt.Errorf("%w: %w", githubread.ErrUnsettled, a.failure(http.MethodPost, path))
+	}
+	if err := json.Unmarshal(a.body, into); err != nil {
+		return fmt.Errorf("%w: %w", githubread.ErrUnsettled, err)
+	}
+	return nil
+}

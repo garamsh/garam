@@ -45,6 +45,8 @@ type messages struct {
 	pressed map[string]bool
 	// inboxFails is what reading the inbox answers beside what was read.
 	inboxFails error
+	// handles is the message of the turn in hand, nil for none.
+	handles *message.Message
 	// askers are whose words each request is given with.
 	askers map[string][]string
 	// read holds what was marked read.
@@ -180,6 +182,13 @@ func (m *messages) ItemsMarked(_ context.Context, items []string) (message.Marks
 func (m *messages) NameWork(_ context.Context, bot, task, name string, _, _ *int) error {
 	m.named = append(m.named, [3]string{bot, task, name})
 	return m.nameFails
+}
+
+func (m *messages) InHandOf(context.Context, string) (message.Message, bool, error) {
+	if m.handles == nil {
+		return message.Message{}, false, nil
+	}
+	return *m.handles, true, nil
 }
 
 func (m *messages) UseTool(_ context.Context, bot, tool string) error {

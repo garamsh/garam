@@ -24,5 +24,7 @@ func TestTools_ReachNeitherTheAskersNorThePress(t *testing.T) {
 		"OwnersChat", "ReachInTask", "RecordToolUse", "NameWork", "MarkTurn", "TurnMarked",
 		"MarkItems", "ItemsMarked", "Origin", "Happened", "Seen", "Changes", "Woken",
 		"GivenWork", "AskersOf", "PressedFor",
+		// The message of the turn in hand, which a write of GitHub's is judged by.
+		"InHandOf",
 	}, reached)
 }

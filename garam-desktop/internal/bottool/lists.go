@@ -37,8 +37,10 @@ type Lists struct {
 	connectors map[string][]Tool
 	// limited is the bots served the messaging and board tools alone.
 	limited map[string]bool
-	// reading is the bots listed the hub's GitHub tools.
+	// reading is the bots listed the hub's GitHub tools, and github those
+	// tools.
 	reading map[string]bool
+	github  []Tool
 	// restricted answers the list of one of them as it is when asked.
 	restricted func(bot string) []Tool
 	unlisted   error
@@ -60,7 +62,7 @@ func (l Lists) For(bot string) []Tool {
 	}
 	list := slices.Clone(tools)
 	if l.reading[bot] {
-		list = append(list, githubTools...)
+		list = append(list, l.github...)
 	}
 	list = append(list, l.workers...)
 	for _, id := range l.given[bot] {
@@ -123,6 +125,12 @@ func (s *service) Lists(ctx context.Context) (Lists, error) {
 		l.unlisted = err
 	}
 	if s.reads != nil {
+		l.github = slices.Clone(githubTools)
+	}
+	if s.writes != nil {
+		l.github = append(l.github, githubWriteTools...)
+	}
+	if len(l.github) > 0 {
 		l.reading = map[string]bool{}
 		for _, c := range all {
 			if c.Provider != connectors.GitHub.Key {

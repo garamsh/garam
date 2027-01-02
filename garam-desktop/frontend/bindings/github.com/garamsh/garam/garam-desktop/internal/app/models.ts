@@ -1067,6 +1067,29 @@ export interface OrganizationDecisions {
 }
 
 /**
+ * OtherPCBot is a bot garam holds for another of the person's PCs.
+ */
+export interface OtherPCBot {
+    "grn": string;
+
+    /**
+     * Name is what people read as the bot's name.
+     */
+    "name": string;
+
+    /**
+     * PC is what its PC is called, empty where garam has no name.
+     */
+    "pc": string;
+
+    /**
+     * On says that PC last told garam the bot was there.
+     */
+    "on": boolean;
+    "registered": string;
+}
+
+/**
  * OwnSkill is a skill the person keeps, and the newer version of it.
  */
 export interface OwnSkill {

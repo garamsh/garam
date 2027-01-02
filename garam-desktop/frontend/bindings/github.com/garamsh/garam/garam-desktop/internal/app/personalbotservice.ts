@@ -18,6 +18,23 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * DeleteOtherPC has garam delete its record of another PC's bot. It
+ * answers false where garam did not answer, so that whether the record
+ * is deleted is not known. The bot's folders stay on that PC.
+ */
+export function DeleteOtherPC(grn: string): $CancellablePromise<boolean> {
+    return $Call.ByID(2571313842, grn);
+}
+
+/**
+ * OtherPCs answers the bots of the person's other PCs, none while
+ * nobody is signed in.
+ */
+export function OtherPCs(): $CancellablePromise<$models.OtherPCBot[] | null> {
+    return $Call.ByID(943475860);
+}
+
+/**
  * Retry takes up the deletions that failed and declares every personal
  * bot: one garam holds none for is recorded, and the others' records
  * take the name this session signed in with (ADR-0400). The app calls

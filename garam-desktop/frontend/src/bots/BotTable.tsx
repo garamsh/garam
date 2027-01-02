@@ -108,6 +108,7 @@ export function BotTable({
   core,
   changed,
   above,
+  below,
   more,
   newBot,
   remove,
@@ -130,6 +131,8 @@ export function BotTable({
   changed: () => void;
   // What the screen says above the list.
   above?: ReactNode;
+  // What the screen says under the list.
+  below?: ReactNode;
   // The title row's ⋯, where the screen has one.
   more?: ReactNode;
   // Given where the screen makes bots.
@@ -320,6 +323,7 @@ export function BotTable({
             ))}
           />
         </BotWords>
+        {below}
       </div>
       {children}
     </div>

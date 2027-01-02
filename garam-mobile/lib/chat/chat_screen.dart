@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../auth/lock_gate.dart';
 import '../devices/list_differs.dart';
 import '../design/notice.dart';
 import '../devices/sheet.dart';
@@ -10,6 +13,7 @@ import 'chat_header.dart';
 import 'composer.dart';
 import 'conversation.dart';
 import 'steps_sheet.dart';
+import 'stop_sheet.dart';
 
 /// One chat: whom it is with, what was said, and where to write.
 class ChatScreen extends StatefulWidget {
@@ -23,7 +27,8 @@ class ChatScreen extends StatefulWidget {
     this.onRelink,
   });
 
-  final HostPort host;
+  /// The PC the chat is on, or what reads an organization's chat.
+  final ChatPort host;
   final String chatId;
   final DateTime Function() now;
 
@@ -42,7 +47,10 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   late final _chat = widget.host.watchChat(widget.chatId);
-  late final _home = widget.host.watchHome();
+  late final _home = switch (widget.host) {
+    final HostPort host => host.watchHome(),
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
@@ -54,12 +62,16 @@ class _ChatScreenState extends State<ChatScreen> {
         child: StreamBuilder<Home>(
           stream: _home,
           builder: (context, home) => StreamBuilder<Chat>(
-            stream: _chat,
+            // What garam holds is not kept, nor read, behind the lock.
+            stream: widget.host is! HostPort && LockShut.of(context)
+                ? null
+                : _chat,
             builder: (context, snapshot) {
               // Nothing stays of a chat the phone holds no more.
-              final chat = snapshot.connectionState == ConnectionState.done
-                  ? null
-                  : snapshot.data;
+              final chat = switch (snapshot.connectionState) {
+                ConnectionState.done || ConnectionState.none => null,
+                _ => snapshot.data,
+              };
               return Column(
                 children: [
                   ChatHeader(chat),
@@ -124,9 +136,41 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget _foot(Chat? chat) {
     if (chat == null) return const SizedBox.shrink();
     if (chat.pcLost) return Notice(Words.of(context).pcLostHow);
-    return Composer(
+    final composer = Composer(
       botName: chat.botName,
       onSend: (text) => widget.host.send(widget.chatId, text),
+      onStop: switch (widget.host) {
+        final StopsTurn host when chat.state == BotState.working =>
+          () => unawaited(
+            stopTurn(
+              context,
+              botName: chat.botName,
+              // A bot on a cluster has no workers of a chat.
+              hasWorkers: false,
+              stop: () => host.stop(widget.chatId),
+            ),
+          ),
+        _ => null,
+      },
     );
+    final note = chat.note;
+    if (note == null) return composer;
+    final words = Words.of(context);
+    final said = Notice(switch (note) {
+      ChatNote.unreached => words.orgChatUnreached,
+      ChatNote.refused => words.orgChatRefused,
+      ChatNote.gone => words.orgChatGone,
+      ChatNote.notAllowed => words.orgChatNotAllowed,
+      ChatNote.stopFailed => words.orgStopFailed,
+      ChatNote.botStopped => words.orgBotStopped,
+      ChatNote.botStarting => words.orgBotStarting,
+      ChatNote.botSetupFailed => words.orgBotSetupFailed,
+      ChatNote.botNotResponding => words.orgBotNotResponding,
+      ChatNote.placeOffline => words.orgBotPlaceOffline,
+      ChatNote.noReport => words.orgBotNoReport,
+    });
+    return note.closes
+        ? said
+        : Column(mainAxisSize: MainAxisSize.min, children: [said, composer]);
   }
 }

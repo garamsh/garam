@@ -4,41 +4,17 @@ library;
 
 import 'bot_chat.dart';
 import 'bot_look.dart';
-import 'chat.dart';
+import 'chat_port.dart';
 import 'home.dart';
 
 export 'chat.dart';
+export 'chat_port.dart';
 export 'home.dart';
 
-abstract interface class HostPort {
+abstract interface class HostPort implements ChatPort {
   /// The chats of the owner's bots, the latest first, and again each time
   /// they change.
   Stream<ChatList> watchChats();
-
-  /// The chat [chatId], and again each time it changes, a reply being
-  /// written included.
-  Stream<Chat> watchChat(String chatId);
-
-  /// Reads what was said before the chat's entries. It works only while
-  /// the PC is on; the chat's stream shows how it goes.
-  Future<void> loadOlder(String chatId);
-
-  /// Reads the rest of an entry whose text was cut, likewise.
-  Future<void> loadRest(String chatId, String entryId);
-
-  /// The steps of the work [workId] of a chat that is being read, and
-  /// again as they change. Nothing comes before the PC has told them.
-  Stream<List<WorkStep>> watchSteps(String chatId, String workId);
-
-  /// Takes the owner's words for the chat. It completes once this phone
-  /// holds them; the chat's stream shows how far they get.
-  Future<void> send(String chatId, String text);
-
-  /// Takes back words the PC has not received (ADR-0447 §5).
-  Future<void> takeBack(String chatId, String wordsId);
-
-  /// Sends again words that were not delivered.
-  Future<void> sendAgain(String chatId, String wordsId);
 
   /// What waits and what is being done, and again each time it changes.
   Stream<Home> watchHome();
@@ -105,7 +81,9 @@ final class ChatSummary {
   final BotState state;
   final Space space;
   final Latest latest;
-  final DateTime at;
+
+  /// Null where nothing was said yet.
+  final DateTime? at;
 }
 
 enum BotState { idle, working, off }
@@ -140,6 +118,13 @@ sealed class Latest {
 
 final class LatestMessage extends Latest {
   const LatestMessage(super.text);
+}
+
+/// An answer that is nothing but why the bot's task failed (ADR-0491).
+final class LatestFailure extends Latest {
+  const LatestFailure(super.text, this.reason);
+
+  final String reason;
 }
 
 /// A question of the bot that waits for the owner.

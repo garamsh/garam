@@ -9,6 +9,7 @@ import '../host/bot_chat.dart';
 import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
 import 'chat_mark_view.dart';
+import 'reply.dart';
 import 'space_mark.dart';
 
 /// When a chat last changed: the time today, "Yesterday", else the date.
@@ -38,11 +39,20 @@ class ChatRow extends StatelessWidget {
     final words = Words.of(context);
     final palette = paletteOf(context);
     final muted = palette.mutedForeground;
-    final time = chatTime(chat.at, now(), words);
+    final time = switch (chat.at) {
+      final at? => chatTime(at, now(), words),
+      null => null,
+    };
     final several = chat.several;
     final question = several == null && chat.latest is OpenQuestion;
     final yours = question || several?.mark == ChatMark.yours;
-    final line = several?.name ?? chat.latest.text;
+    final line =
+        several?.name ??
+        switch (chat.latest) {
+          LatestFailure(:final reason, :final text) =>
+            botFailure(reason, words) ?? text,
+          final latest => latest.text,
+        };
     final count = several == null ? null : words.chatsCount(several.count);
     final space = switch (chat.space) {
       Personal() => words.personalSpace,
@@ -67,7 +77,7 @@ class ChatRow extends StatelessWidget {
         name,
         ?space,
         state,
-        time,
+        ?time,
         if (question) words.questionWaiting,
         if (several?.mark == ChatMark.yours) words.chatYours,
         line,
@@ -111,11 +121,13 @@ class ChatRow extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const SizedBox(width: ChatRowMeasures.timeGap),
-                            Text(
-                              time,
-                              style: ChatRowMeasures.time.style(muted),
-                            ),
+                            if (time != null) ...[
+                              const SizedBox(width: ChatRowMeasures.timeGap),
+                              Text(
+                                time,
+                                style: ChatRowMeasures.time.style(muted),
+                              ),
+                            ],
                           ],
                         ),
                       ),

@@ -769,5 +769,22 @@
   "stopBot": "멈추기",
   "stopAsk": "{name}{joiner} 멈출까요?",
   "stopMeans": "{name}{joiner} 시킨 작업자도 함께 멈춥니다.\n만든 파일은 남습니다.",
-  "stopKeep": "계속하기"
+  "stopKeep": "계속하기",
+  "orgChatUnreached": "지금 garam에 닿지 않습니다.",
+  "orgChatRefused": "이 대화를 볼 수 없습니다.",
+  "orgChatGone": "이 봇은 이제 없어 말을 걸 수 없습니다.",
+  "orgStopFailed": "멈추지 못했습니다. 다시 눌러 주세요.",
+  "orgChatNotAllowed": "이 봇과 채팅할 권한이 없습니다.",
+  "orgBotStopped": "봇이 멈춰 있습니다.",
+  "orgBotStarting": "봇이 시작하는 중입니다.",
+  "orgBotSetupFailed": "봇의 설정이 실패했습니다.",
+  "orgBotNotResponding": "봇이 응답하지 않습니다.",
+  "orgBotPlaceOffline": "봇이 있는 곳에 닿지 않습니다.",
+  "orgBotNoReport": "봇의 상태를 아직 알 수 없습니다.",
+  "orgChatsUnread": "{names}의 봇을 읽지 못했습니다.",
+  "botBalanceEmpty": "이 봇이 쓰는 API 크레딧이 부족해 답하지 못했습니다.",
+  "botCredentialRefused": "모델 제공사가 키를 거절해 답하지 못했습니다.",
+  "botUsageLimit": "모델이 지금은 요청을 더 받지 않습니다.",
+  "orgChatsUnreadAll": "조직의 봇을 읽지 못했습니다.",
+  "automationBegan": "자동 실행이 시작했습니다."
 }

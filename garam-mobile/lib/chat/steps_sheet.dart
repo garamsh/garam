@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../auth/lock_gate.dart';
 import '../design/bot_avatar.dart';
 import '../design/icons.dart';
 import '../design/measures.dart';
@@ -18,7 +19,7 @@ class StepsSheet extends StatefulWidget {
     required this.workId,
   });
 
-  final HostPort host;
+  final ChatPort host;
   final String chatId;
   final String workId;
 
@@ -60,22 +61,32 @@ class _StepsSheetState extends State<StepsSheet> {
               ),
               Flexible(
                 child: StreamBuilder<List<WorkStep>>(
-                  stream: _steps,
-                  builder: (context, snapshot) => switch (snapshot.data) {
-                    null => Padding(
-                      padding: const EdgeInsets.only(top: WorkMeasures.stepTop),
-                      child: Text(
-                        words.loading,
-                        style: WorkMeasures.step.style(palette.mutedForeground),
-                      ),
-                    ),
-                    final steps => ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: steps.length,
-                      itemBuilder: (_, i) =>
-                          _StepRow(steps[i], key: ValueKey(steps[i].id)),
-                    ),
-                  },
+                  // What garam holds is not shown behind the lock.
+                  stream: widget.host is! HostPort && LockShut.of(context)
+                      ? null
+                      : _steps,
+                  builder: (context, snapshot) =>
+                      switch (snapshot.connectionState == ConnectionState.none
+                      ? null
+                      : snapshot.data) {
+                        null => Padding(
+                          padding: const EdgeInsets.only(
+                            top: WorkMeasures.stepTop,
+                          ),
+                          child: Text(
+                            words.loading,
+                            style: WorkMeasures.step.style(
+                              palette.mutedForeground,
+                            ),
+                          ),
+                        ),
+                        final steps => ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: steps.length,
+                          itemBuilder: (_, i) =>
+                              _StepRow(steps[i], key: ValueKey(steps[i].id)),
+                        ),
+                      },
                 ),
               ),
             ],

@@ -14,6 +14,7 @@ import '../inbox/company_screen.dart';
 import '../api/gaps.dart';
 import '../chat/chat_list_screen.dart';
 import '../chat/chat_screen.dart';
+import '../chat/org_chats_port.dart';
 import '../comments/comment_screen.dart';
 import '../comments/comments_port.dart';
 import '../cowork/cowork_port.dart';
@@ -77,9 +78,11 @@ class TabShell extends StatefulWidget {
     this.cards,
     this.seats,
     this.messages,
+    this.orgChats,
   });
 
   final HostPort host;
+  final OrgChatsPort? orgChats;
   final LockPort lock;
   final WaysPort session;
   final LinkPort? link;
@@ -108,6 +111,10 @@ class _TabShellState extends State<TabShell> {
       .watchChats()
       .asBroadcastStream();
   ChatList? _latest;
+  late final Stream<OrgChatList>? _orgChats = widget.orgChats
+      ?.watchChats()
+      .asBroadcastStream();
+  OrgChatList? _orgChatList;
   late final Stream<Home> _homes = widget.host.watchHome().asBroadcastStream();
   Home? _home;
   late final Stream<TaskList>? _tasks = widget.tasks
@@ -286,6 +293,7 @@ class _TabShellState extends State<TabShell> {
   void _readAgain() {
     unawaited(widget.tasks?.refresh());
     unawaited(widget.inbox?.refresh());
+    unawaited(widget.orgChats?.refresh());
     unawaited(_readOrgs());
     unawaited(_readMessages());
   }
@@ -458,6 +466,8 @@ class _TabShellState extends State<TabShell> {
     if (tab == AppTab.home) {
       _problem = null;
       _readAgain();
+    } else if (tab == AppTab.chat) {
+      unawaited(widget.orgChats?.refresh());
     }
     if (tab != _tab) {
       HapticFeedback.selectionClick();
@@ -482,6 +492,16 @@ class _TabShellState extends State<TabShell> {
       onOpenSend: _openSend,
       onHome: _toHome,
       onRelink: _relink,
+    ),
+  );
+
+  void _openOrganization(OrgChatsPort port, String chatId) => _push(
+    ChatScreen(
+      host: port,
+      chatId: chatId,
+      now: widget.now,
+      onOpenSend: _openSend,
+      onHome: _toHome,
     ),
   );
 
@@ -825,13 +845,22 @@ class _TabShellState extends State<TabShell> {
                         onOpenLine: _openLine,
                         onMoreNews: () => unawaited(widget.inbox?.more()),
                       ),
-                      ChatListScreen(
-                        chats: chats,
-                        now: widget.now,
-                        scroll: _scrolls[AppTab.chat]!,
-                        onOpen: _open,
-                        differs: home is OtherListHome,
-                        onRelink: _relink,
+                      StreamBuilder<OrgChatList>(
+                        stream: _orgChats,
+                        initialData: _orgChatList,
+                        builder: (context, theirs) => ChatListScreen(
+                          chats: chats,
+                          now: widget.now,
+                          scroll: _scrolls[AppTab.chat]!,
+                          onOpen: _open,
+                          organizations: _orgChatList = theirs.data,
+                          onOpenOrganization: switch (widget.orgChats) {
+                            final port? => (id) => _openOrganization(port, id),
+                            null => null,
+                          },
+                          differs: home is OtherListHome,
+                          onRelink: _relink,
+                        ),
                       ),
                       CoworkScreen(
                         port: widget.cowork,

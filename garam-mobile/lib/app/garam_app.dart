@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../auth/lock_gate.dart';
+import '../chat/org_chats_port.dart';
 import '../cards/cards_port.dart';
 import '../comments/comments_port.dart';
 import '../cowork/cowork_port.dart';
@@ -34,6 +35,7 @@ class GaramApp extends StatelessWidget {
     this.comments,
     this.cards,
     this.messages,
+    this.orgChats,
     this.startTab = AppTab.home,
     required this.cowork,
     this.now = DateTime.now,
@@ -64,6 +66,9 @@ class GaramApp extends StatelessWidget {
   final SeatsPort? seats;
   final CommentsPort? comments;
   final CardsPort? cards;
+
+  /// Null where this build has no chats with organizations' bots.
+  final OrgChatsPort? orgChats;
 
   /// Null where this build has no messages.
   final MessagesPort? messages;
@@ -106,6 +111,7 @@ class GaramApp extends StatelessWidget {
         comments: comments,
         cards: cards,
         messages: messages,
+        orgChats: orgChats,
         startTab: startTab,
         cowork: cowork,
         now: now,

@@ -667,7 +667,7 @@ class HostViews {
     final rows = [
       for (final MapEntry(key: id, value: host) in _hosts.entries)
         ...host.rows(id),
-    ]..sort((a, b) => b.at.compareTo(a.at));
+    ]..sort((a, b) => b.at!.compareTo(a.at!));
     return HostChats(rows);
   }
 

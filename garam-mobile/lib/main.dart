@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app/garam_app.dart';
 import 'auth/account.dart';
 import 'cards/garam_cards.dart';
+import 'chat/garam_org_chats.dart';
 import 'comments/garam_comments.dart';
 import 'cowork/garam_cowork.dart';
 import 'inbox/garam_inbox.dart';
@@ -40,6 +41,7 @@ void main() {
   final push = remoteBuilt ? phonePush(account) : null;
   final pcs = remoteBuilt ? phoneHost(account, push: push) : null;
   unawaited(pcs?.run());
+  final tasks = GaramTasks(account.callApi);
   runApp(
     GaramApp(
       host: pcs ?? const UnlinkedHost(),
@@ -56,12 +58,23 @@ void main() {
       devices: remoteBuilt ? phoneDevices(account.callApi) : null,
       cowork: GaramCowork((method, path) => account.callApi(method, path)),
       notices: push,
-      tasks: GaramTasks(account.callApi),
+      tasks: tasks,
       inbox: GaramInbox(account.callApi),
       seats: GaramSeats(account.callApi),
       comments: GaramComments(account.callApi),
       cards: GaramCards(account.callApi),
       messages: GaramMessages(account.callApi),
+      orgChats: GaramOrgChats(
+        account.callApi,
+        orgs: () async => {
+          for (final org in await tasks.orgs()) org.slug: org.name,
+        },
+        session: () => account.session,
+        front: () => switch (WidgetsBinding.instance.lifecycleState) {
+          null || AppLifecycleState.resumed => true,
+          _ => false,
+        },
+      ),
     ),
   );
 }

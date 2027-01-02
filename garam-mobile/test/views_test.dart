@@ -246,7 +246,7 @@ void main() {
     final [row] = await rows();
     expect(row.latest, isA<OpenQuestion>());
     expect(row.latest.text, 'text of 2');
-    expect(row.at.millisecondsSinceEpoch, 50);
+    expect(row.at!.millisecondsSinceEpoch, 50);
     expect(row.botName, 'chat c');
   });
 
@@ -416,7 +416,7 @@ void main() {
       ),
     );
 
-    expect((await rows()).single.at.millisecondsSinceEpoch, 300);
+    expect((await rows()).single.at!.millisecondsSinceEpoch, 300);
     final pc = (await home()).pcs.single;
     expect(pc.entries, isEmpty);
     expect(pc.works, isEmpty);

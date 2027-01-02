@@ -30,6 +30,7 @@ class OwnerWordsView extends StatelessWidget {
     final palette = paletteOf(context);
     final (status, action, run) = switch (words.delivery) {
       Delivery.sending => (said.sending, said.takeBack, onTakeBack),
+      Delivery.posting => (said.sending, null, null),
       Delivery.held => (said.held, said.takeBack, onTakeBack),
       Delivery.notDelivered => (said.notDelivered, said.sendAgain, onSendAgain),
       Delivery.takenBack => (said.takenBack, null, null),

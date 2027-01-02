@@ -142,3 +142,7 @@ done
 kubectl -n garam-bodies wait --for=condition=Ready pods --all --timeout=300s
 "$here/keyscan.sh"
 echo "body.sh: the body was made anew, with the key in its brain alone"
+
+reply=$(ask 600 "Say that you are still here.")
+echo "body.sh: $reply"
+grep -q 'fake: done' <<<"$reply" || fail "the body made anew does not answer"

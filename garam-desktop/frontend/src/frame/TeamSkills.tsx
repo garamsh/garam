@@ -7,13 +7,10 @@ import type { Head } from "./Head";
 export function TeamSkills({
   head,
   ...skills
-}: { head: Head } & ComponentProps<typeof Skills>) {
+}: { head: Head } & Omit<ComponentProps<typeof Skills>, "head">) {
   return (
-    <>
-      {head()}
-      <div className="flex min-h-0 flex-1 flex-col">
-        <Skills {...skills} />
-      </div>
-    </>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <Skills {...skills} head={head} />
+    </div>
   );
 }

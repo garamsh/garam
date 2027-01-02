@@ -3,7 +3,7 @@
 // the screens draw no control for it.
 
 import type { BotLook } from "../lib/bot-look";
-import type { Named, SkillTarget, SkillText } from "./port";
+import type { Named, Skill, SkillTarget, SkillText } from "./port";
 
 export const CATEGORIES = [
   "docs",
@@ -32,8 +32,10 @@ export interface Origin {
   commit?: string;
   version?: number;
   license?: License;
-  // The organization's name, for "org".
+  // The organization's name, its ID and the skill's, for "org".
   org?: string;
+  orgID?: string;
+  skill?: string;
 }
 
 // An entry of the public list, in the person's language.
@@ -127,6 +129,15 @@ export interface LibraryOrg {
   teams: Named[];
 }
 
+// An organization the person is in, with its skills.
+export interface OrgShelf {
+  id: string;
+  name: string;
+  skills: Skill[];
+  // Absent where they could not be read.
+  teams?: Named[];
+}
+
 export type AddTo = { bots: Bots } | { org: string; target: SkillTarget };
 
 export interface LibraryPort {
@@ -165,4 +176,6 @@ export interface LibraryPort {
   // The person's own bots.
   bots?: () => Promise<LibraryBot[]>;
   orgs?: () => Promise<LibraryOrg[]>;
+  // Each organization's skills as any member reads them.
+  held?: () => Promise<OrgShelf[]>;
 }

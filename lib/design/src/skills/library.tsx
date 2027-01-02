@@ -38,6 +38,7 @@ import {
   type SkillRef,
 } from "./library-port";
 import { NewMenu } from "./new-menu";
+import { SkillShelf } from "./shelf";
 import { SkillView } from "./skill-view";
 import { WriteDialog } from "./write-dialog";
 
@@ -174,6 +175,8 @@ export function SkillLibrary({
   at,
   go,
   download,
+  head,
+  openOrg,
 }: {
   port: LibraryPort;
   // The app's menu button, on a narrow screen.
@@ -184,6 +187,11 @@ export function SkillLibrary({
   // Opens where the desktop app is had, from an app that keeps none of
   // the person's own skills.
   download?: () => void;
+  // Where the app draws its own head, the skills are one screen under
+  // it in place of the two tabs.
+  head?: (action: ReactNode) => ReactNode;
+  // Opens an organization's skill from that screen.
+  openOrg?: (org: string, skill: string) => void;
 }) {
   const env = useEnv();
   const { t, why, stale, when } = env;
@@ -224,11 +232,19 @@ export function SkillLibrary({
     undefined,
     { org: "", screen: "skill-library", id: "orgs" },
   );
+  const framed = !!head;
+  const held = useRead(
+    useCallback(
+      async () => (framed ? await port.held?.() : undefined),
+      [port, framed],
+    ),
+  );
   const used = useUsedWords(bots.data);
 
   const reload = () => {
     list.reload();
     mine.reload();
+    held.reload();
   };
   const [rereading, setRereading] = useState(false);
   const reread = () => {
@@ -636,153 +652,209 @@ export function SkillLibrary({
     );
   };
 
-  return (
-    <div className="@container flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-4 pb-16 md:px-10 md:pt-7">
-      {here.view ? (
-        viewed()
-      ) : (
-        <>
-          <ScreenHead title={t("library.title")} lead={lead}>
-            <NewMenu
-              write={port.save ? () => setOpen({ of: "write" }) : undefined}
-              file={port.preview ? () => read({ kind: "file" }) : undefined}
-              github={
-                port.preview ? () => setOpen({ of: "github" }) : undefined
-              }
-            />
-          </ScreenHead>
-          {notices}
-        </>
-      )}
-      {failure !== undefined && (
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <SettingsFailure>{said(failure)}</SettingsFailure>
-          <SettingsButton onClick={reload}>{t("skills.retry")}</SettingsButton>
+  const make = (
+    <NewMenu
+      write={port.save ? () => setOpen({ of: "write" }) : undefined}
+      file={port.preview ? () => read({ kind: "file" }) : undefined}
+      github={port.preview ? () => setOpen({ of: "github" }) : undefined}
+    />
+  );
+
+  // Every skill on one screen. A public skill is given from its row,
+  // and where the list is too old for that, its page says so.
+  const shelf = () => (
+    <>
+      {notices}
+      <SkillShelf
+        mine={mine.data}
+        bots={bots.data}
+        orgs={held.data}
+        open={list.data?.public}
+        openOwn={(id) => show({ of: "own", id })}
+        openOrg={(org, skill) => openOrg?.(org, skill)}
+        openPublic={(id) => show({ of: "public", id })}
+        give={(skill) => {
+          if (list.data?.old) return show({ of: "public", id: skill.id });
+          setMoved(false);
+          setOpen({
+            of: "add",
+            source: {
+              kind: "public",
+              id: skill.id,
+              version: skill.version,
+            },
+            sha256: skill.sha256,
+            unchecked: true,
+          });
+        }}
+      />
+      {unread && (
+        <div className="mt-6 flex flex-wrap items-center gap-2">
+          <p role="status" className="text-sm text-muted-foreground">
+            {t("library.unread")}
+          </p>
+          <SettingsButton onClick={reread} disabled={rereading}>
+            {t("library.reread")}
+          </SettingsButton>
         </div>
       )}
-      {!here.view && (
-        <Tabs
-          value={here.tab}
-          onValueChange={(tab) => move({ tab: tab as LibraryAt["tab"] })}
-          className="mt-5 gap-0 max-md:mt-3"
-        >
-          <TabsList
-            variant="line"
-            className="w-full justify-start gap-6 border-b p-0 group-data-horizontal/tabs:h-10 max-md:group-data-horizontal/tabs:h-12"
+    </>
+  );
+
+  return (
+    <>
+      {!here.view && head?.(make)}
+      <div
+        className={cn(
+          "@container flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto px-4 pb-16",
+          framed && !here.view ? "md:px-6" : "md:px-10 md:pt-7",
+        )}
+      >
+        {here.view ? (
+          viewed()
+        ) : framed ? null : (
+          <>
+            <ScreenHead title={t("library.title")} lead={lead}>
+              {make}
+            </ScreenHead>
+            {notices}
+          </>
+        )}
+        {failure !== undefined && (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <SettingsFailure>{said(failure)}</SettingsFailure>
+            <SettingsButton onClick={reload}>
+              {t("skills.retry")}
+            </SettingsButton>
+          </div>
+        )}
+        {!here.view && framed && shelf()}
+        {!here.view && !framed && (
+          <Tabs
+            value={here.tab}
+            onValueChange={(tab) => move({ tab: tab as LibraryAt["tab"] })}
+            className="mt-5 gap-0 max-md:mt-3"
           >
-            {(["browse", "mine"] as const).map((tab) => (
-              <TabsTrigger
-                key={tab}
-                value={tab}
-                className="h-full flex-none rounded-none border-0 px-0 text-name font-normal data-active:font-semibold group-data-horizontal/tabs:after:-bottom-px max-md:text-base"
-              >
-                {t(`library.${tab}`)}
-                {tab === "mine" && mine.data && " "}
-                {tab === "mine" && mine.data && (
-                  <span className="tabular-nums">{mine.data.length}</span>
-                )}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          <TabsContent value="browse">{browse()}</TabsContent>
-          <TabsContent value="mine" className="mt-4">
-            {!port.mine ? (
-              <div className="flex flex-col items-start gap-2 *:first:self-stretch">
-                <SettingsEmpty>{t("library.mine.desktop")}</SettingsEmpty>
-                {download && (
-                  <SettingsButton onClick={download}>
-                    {t("library.mine.download")}
-                  </SettingsButton>
-                )}
-              </div>
-            ) : mine.data ? (
-              <InUse
-                skills={mine.data}
-                bots={bots.data}
-                show={(id) => show({ of: "own", id })}
-              />
-            ) : (
-              mine.failure === undefined && (
-                <Rows label={t("skills.reading")} avatar={false} />
-              )
-            )}
-          </TabsContent>
-        </Tabs>
-      )}
-      {open?.of === "write" && port.save && (
-        <WriteDialog
-          own={open.own}
-          save={port.save}
-          close={(done) => {
-            setOpen(undefined);
-            if (done) reload();
-          }}
-          late={reload}
-        />
-      )}
-      {open?.of === "github" && port.preview && (
-        <GithubDialog
-          preview={port.preview}
-          shown={(preview) => show({ of: "preview", preview })}
-          close={() => setOpen(undefined)}
-        />
-      )}
-      {open?.of === "add" && (
-        <AddDialog
-          bots={port.bots ? (bots.data ?? []) : undefined}
-          orgs={open.source.kind === "public" ? (orgs.data ?? []) : []}
-          action={t("library.add")}
-          unchecked={open.unchecked}
-          failure={unread === undefined ? undefined : said(unread)}
-          run={(to) =>
-            port.add({ source: open.source, sha256: open.sha256, to })
-          }
-          close={(done) => {
-            setOpen(undefined);
-            if (!done) return;
-            reload();
-            if (done === "added") return;
-            setMoved(true);
-            if (here.view?.of === "preview") again(here.view.preview);
-          }}
-          late={reload}
-        />
-      )}
-      {open?.of === "retarget" && port.retarget && (
-        <AddDialog
-          bots={bots.data}
-          orgs={[]}
-          now={open.own.bots}
-          action={t("library.save")}
-          run={(to) => port.retarget!(open.own.id, "bots" in to ? to.bots : [])}
-          close={(done) => {
-            setOpen(undefined);
-            if (done) reload();
-          }}
-          late={reload}
-        />
-      )}
-      {open?.of === "remove" && port.remove && (
-        <SkillDialog
-          narrow
-          destroys
-          title={t("library.remove.title", { name: open.own.name })}
-          action={t("library.remove")}
-          complete
-          run={() => port.remove!(open.own.id)}
-          close={(done) => {
-            setOpen(undefined);
-            if (!done) return;
-            reload();
-            show(undefined);
-          }}
-          late={reload}
-        >
-          <p className="text-sm text-muted-foreground">
-            {t("library.remove.about")}
-          </p>
-        </SkillDialog>
-      )}
-    </div>
+            <TabsList
+              variant="line"
+              className="w-full justify-start gap-6 border-b p-0 group-data-horizontal/tabs:h-10 max-md:group-data-horizontal/tabs:h-12"
+            >
+              {(["browse", "mine"] as const).map((tab) => (
+                <TabsTrigger
+                  key={tab}
+                  value={tab}
+                  className="h-full flex-none rounded-none border-0 px-0 text-name font-normal data-active:font-semibold group-data-horizontal/tabs:after:-bottom-px max-md:text-base"
+                >
+                  {t(`library.${tab}`)}
+                  {tab === "mine" && mine.data && " "}
+                  {tab === "mine" && mine.data && (
+                    <span className="tabular-nums">{mine.data.length}</span>
+                  )}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <TabsContent value="browse">{browse()}</TabsContent>
+            <TabsContent value="mine" className="mt-4">
+              {!port.mine ? (
+                <div className="flex flex-col items-start gap-2 *:first:self-stretch">
+                  <SettingsEmpty>{t("library.mine.desktop")}</SettingsEmpty>
+                  {download && (
+                    <SettingsButton onClick={download}>
+                      {t("library.mine.download")}
+                    </SettingsButton>
+                  )}
+                </div>
+              ) : mine.data ? (
+                <InUse
+                  skills={mine.data}
+                  bots={bots.data}
+                  show={(id) => show({ of: "own", id })}
+                />
+              ) : (
+                mine.failure === undefined && (
+                  <Rows label={t("skills.reading")} avatar={false} />
+                )
+              )}
+            </TabsContent>
+          </Tabs>
+        )}
+        {open?.of === "write" && port.save && (
+          <WriteDialog
+            own={open.own}
+            save={port.save}
+            close={(done) => {
+              setOpen(undefined);
+              if (done) reload();
+            }}
+            late={reload}
+          />
+        )}
+        {open?.of === "github" && port.preview && (
+          <GithubDialog
+            preview={port.preview}
+            shown={(preview) => show({ of: "preview", preview })}
+            close={() => setOpen(undefined)}
+          />
+        )}
+        {open?.of === "add" && (
+          <AddDialog
+            bots={port.bots ? (bots.data ?? []) : undefined}
+            orgs={open.source.kind === "public" ? (orgs.data ?? []) : []}
+            action={t("library.add")}
+            unchecked={open.unchecked}
+            failure={unread === undefined ? undefined : said(unread)}
+            run={(to) =>
+              port.add({ source: open.source, sha256: open.sha256, to })
+            }
+            close={(done) => {
+              setOpen(undefined);
+              if (!done) return;
+              reload();
+              if (done === "added") return;
+              setMoved(true);
+              if (here.view?.of === "preview") again(here.view.preview);
+            }}
+            late={reload}
+          />
+        )}
+        {open?.of === "retarget" && port.retarget && (
+          <AddDialog
+            bots={bots.data}
+            orgs={[]}
+            now={open.own.bots}
+            action={t("library.save")}
+            run={(to) =>
+              port.retarget!(open.own.id, "bots" in to ? to.bots : [])
+            }
+            close={(done) => {
+              setOpen(undefined);
+              if (done) reload();
+            }}
+            late={reload}
+          />
+        )}
+        {open?.of === "remove" && port.remove && (
+          <SkillDialog
+            narrow
+            destroys
+            title={t("library.remove.title", { name: open.own.name })}
+            action={t("library.remove")}
+            complete
+            run={() => port.remove!(open.own.id)}
+            close={(done) => {
+              setOpen(undefined);
+              if (!done) return;
+              reload();
+              show(undefined);
+            }}
+            late={reload}
+          >
+            <p className="text-sm text-muted-foreground">
+              {t("library.remove.about")}
+            </p>
+          </SkillDialog>
+        )}
+      </div>
+    </>
   );
 }

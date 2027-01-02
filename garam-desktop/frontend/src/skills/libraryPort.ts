@@ -4,6 +4,7 @@ import type {
   LibraryOrg,
   LibraryPort,
   OrgLibrarySkill,
+  OrgShelf,
   Origin,
   OwnSkill,
   SkillRef,
@@ -14,6 +15,7 @@ import { State } from "../../bindings/github.com/garamsh/garam/garam-desktop/int
 import { Kind as ParticipantKind } from "../core/hub";
 import type { SkillCalls } from "../core/skillAdmin";
 import type { LibraryCalls } from "../core/skillLibrary";
+import { skillsPort } from "./skillsPort";
 import { answeredInTime } from "../core/tasks";
 
 type Kept = Awaited<ReturnType<LibraryCalls["skills"]>>[number];
@@ -101,6 +103,8 @@ const referred = (one: Referred, orgName: string): OwnSkill => ({
   origin: {
     kind: "org",
     org: orgName,
+    orgID: one.org,
+    skill: one.skill,
     version: one.state ? undefined : one.version,
   },
   bots: one.allBots ? "all" : (one.bots ?? []),
@@ -225,7 +229,31 @@ export function libraryPort(
     return each.flat();
   };
 
+  // The skills of every organization the account is in. One unread
+  // leaves the others listed.
+  const held = async (): Promise<OrgShelf[]> => {
+    if (!account || !skills) return [];
+    const joined = await answeredInTime(calls.organizations());
+    const answers = skillsPort(skills, account);
+    const each = await Promise.all(
+      joined.map(async (org): Promise<OrgShelf[]> => {
+        try {
+          const [list, teams] = await Promise.all([
+            answers.skills(org.id),
+            answers.teams(org.id).catch(() => undefined),
+          ]);
+          return [{ id: org.id, name: org.name, skills: list.items, teams }];
+        } catch (error) {
+          console.error(error);
+          return [];
+        }
+      }),
+    );
+    return each.flat();
+  };
+
   return {
+    held,
     browse: async () => {
       const [list, organization] = await Promise.all([
         answeredInTime(calls.public()),

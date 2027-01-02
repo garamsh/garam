@@ -1,6 +1,14 @@
 // The words the skills' screens draw. Each app answers every one of
 // them from its own messages files.
 export type Word =
+  | "shelf.mine"
+  | "shelf.org"
+  | "shelf.public"
+  | "shelf.allMine"
+  | "shelf.nobody"
+  | "shelf.off"
+  | "shelf.search"
+  | "shelf.give"
   | "library.title"
   | "library.new"
   | "library.new.write"

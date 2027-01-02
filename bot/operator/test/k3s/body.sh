@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # body.sh holds a running body to what bot ADR 0153 says of it: which addresses its brain and its computer
 # reach, where the key is after the brain crashed and after the model refused it, and that a key of another
-# name makes the body anew. It runs after change.sh, as the last script, since it changes the chart's route.
+# name makes the body anew. It prints the most memory each container of the body has held. It runs after change.sh, as the last script, since it changes the chart's route.
 # Run as root on the node.
 #
 #   body.sh <helm>
@@ -33,6 +33,20 @@ brain_id() {
 brain_pid() {
   { grep -lF "$(brain_id)" /proc/[0-9]*/cgroup 2>/dev/null || true; } | sed -n '1s|^/proc/\([0-9]*\)/.*|\1|p'
 }
+
+# peaks prints, for each container of the body's Pod, the most memory its control group has held beside its
+# limit, and fails where the kernel killed one of them for memory.
+peaks() {
+  local name id group killed
+  while read -r name id; do
+    group=$(find /sys/fs/cgroup -type d -name "*$id*" | head -n 1)
+    [ -n "$group" ] || fail "the container $name has no control group"
+    killed=$(awk '$1 == "oom_kill" { print $2 }' "$group/memory.events")
+    echo "body.sh: $name held at most $(<"$group/memory.peak") bytes of $(<"$group/memory.max"), killed $killed times"
+    [ "$killed" = 0 ] || fail "the container $name was killed for memory"
+  done < <(body_pod | jq -r '.status.containerStatuses[] | "\(.name) \(.containerID | sub("^containerd://"; ""))"')
+}
+peaks
 
 pid=$(brain_pid)
 [ -n "$pid" ] || fail "the brain has no process"
@@ -119,6 +133,7 @@ echo "body.sh: $reply"
 curl --fail --silent --request DELETE "$fake/refuse"
 seen | jq -e --argjson before "$calls" '.calls | length > $before' >/dev/null
 "$here/keyscan.sh"
+peaks
 
 echo "body.sh: a key of another name"
 head -n 1 /var/lib/k3s-test/keys | tr -d '\n' |
@@ -146,3 +161,4 @@ echo "body.sh: the body was made anew, with the key in its brain alone"
 reply=$(ask 600 "Say that you are still here.")
 echo "body.sh: $reply"
 grep -q 'fake: done' <<<"$reply" || fail "the body made anew does not answer"
+peaks

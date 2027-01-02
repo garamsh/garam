@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1beta1"
+	bodyv1 "github.com/garamsh/adam/sdk/go/contract/adam/body/v1beta1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
@@ -73,15 +73,14 @@ func TestAdapter_FailsTheTurnWhoseComputerDoesNotJoin(t *testing.T) {
 }
 
 func TestAdapter_GivesATurnWithoutTheToolServerThatDoesNotJoin(t *testing.T) {
-	// A second connection, the computer's program under a tool server's name, whose unit is hidden.
+	// A second connection, the computer's program under a tool server's name. Without a command box it ends as
+	// it starts, so its unit never joins the body.
 	r := newRig(t, connectWithin(time.Second), func(c *bodyadapter.Config) {
 		c.Spec = proto.CloneOf(c.Spec)
 		tools := proto.CloneOf(c.Spec.Plugins[1])
-		tools.Name = "tools-0"
+		tools.Name, tools.CommandBox = "tools-0", nil
 		c.Spec.Plugins = append(c.Spec.Plugins, tools)
-		c.Spec.Routes = append(c.Spec.Routes, &bodyv1.Route{Connection: "tools-0", Brain: "mind"})
 	})
-	r.watched().hide("tools-0", gone)
 	r.session("s")
 
 	r.give("s", "one", chat, "run echo hello")
@@ -101,7 +100,7 @@ func TestAdapter_GivesATurnWithoutTheToolServerThatDoesNotJoin(t *testing.T) {
 	assert.NotContains(t, messages(events), gone)
 
 	// Once it is back, that is said once.
-	r.watched().hide("tools-0", nil)
+	r.watched().join("tools-0")
 	back := "The tool server tools-0 is back."
 	r.idle("s")
 	r.give("s", "three", chat, "run echo three")

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1beta1"
+	bodyv1 "github.com/garamsh/adam/sdk/go/contract/adam/body/v1beta1"
 )
 
 // ComputerPlugin is the name the body's spec gives the plugin that works on the computer.
@@ -50,19 +50,23 @@ func (s *session) connect(ctx context.Context) (refused, notice string, err erro
 		if err != nil {
 			return "", "", err
 		}
-		computer, tools := s.adapter.missing(status)
+		computer, answers, tools := s.adapter.missing(status)
 		waited := slices.DeleteFunc(slices.Clone(tools), func(t toolServer) bool {
 			_, ok := s.without[t.plugin]
 			return ok
 		})
-		if !computer && len(waited) == 0 {
+		if !computer && !answers && len(waited) == 0 {
 			return "", s.notice(tools, nil), nil
 		}
 		if time.Now().After(deadline) {
-			s.adapter.cfg.Log.Warn("connections did not join the body", "computer", computer, "tools", names(waited),
+			s.adapter.cfg.Log.Warn("connections did not join the body", "computer", computer, "answers", answers, "tools", names(waited),
 				"within", within, "plugins", status.GetPlugins(), "units", unjoined(status))
-			if computer {
+			switch {
+			case computer:
 				return fmt.Sprintf("the body's connection to the computer was not there within %s, so the turn was "+
+					"not given to the model", within), "", nil
+			case answers:
+				return fmt.Sprintf("the body's part that takes the answers was not there within %s, so the turn was "+
 					"not given to the model", within), "", nil
 			}
 
@@ -116,12 +120,13 @@ func names(servers []toolServer) []string {
 	return out
 }
 
-// missing is which of the spec's connections status does not have: whether the computer is one, and the
-// tool servers. A connection is there once a unit of its name is registered. The computer
-// also has to be reachable, since its unit stays registered while it is away.
-func (a *Adapter) missing(status *bodyv1.Status) (computer bool, tools []toolServer) {
+// missing is which of the spec's connections status does not have: whether the computer is one,
+// whether the part that takes the answers (the spec's host.from) is one, and the tool servers. A
+// connection is a part that does not remember. It is there once a unit of its name is registered.
+// The computer also has to be reachable, since its unit stays registered while it is away.
+func (a *Adapter) missing(status *bodyv1.Status) (computer, answers bool, tools []toolServer) {
 	for _, plugin := range a.cfg.Spec.GetPlugins() {
-		if plugin.GetConnection() == nil {
+		if plugin.GetRemembers() {
 			continue
 		}
 		name := plugin.GetName()
@@ -144,6 +149,8 @@ func (a *Adapter) missing(status *bodyv1.Status) (computer bool, tools []toolSer
 		case there:
 		case name == ComputerPlugin:
 			computer = true
+		case name == a.cfg.Spec.GetHost().GetFrom():
+			answers = true
 		default:
 			// A tool server's name ends its address (the place's spec).
 			if url := plugin.GetSettings().GetFields()["url"].GetStringValue(); url != "" {
@@ -153,13 +160,13 @@ func (a *Adapter) missing(status *bodyv1.Status) (computer bool, tools []toolSer
 		}
 	}
 
-	return computer, tools
+	return computer, answers, tools
 }
 
-// unitOf is whether unit is one of the connection plugin, which names its units after itself, as
-// "<plugin>" or "<plugin>.<unit>".
+// unitOf is whether unit is one of the part plugin, whose units the core names "<plugin>" or
+// "<plugin>/<unit>".
 func unitOf(unit, plugin string) bool {
-	return unit == plugin || strings.HasPrefix(unit, plugin+".")
+	return unit == plugin || strings.HasPrefix(unit, plugin+"/")
 }
 
 // unjoined is why the core says units are not registered.

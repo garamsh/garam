@@ -15,23 +15,19 @@ import (
 // instructions, and the computer with the placeholder of the node API's token.
 const placed = `{
   "name": "bot-1",
+  "host": {"to": "brain", "trustedSources": ["person"]},
   "plugins": [
     {"name": "brain", "program": {"path": "/usr/libexec/adam/adam-brain-llm"}, "image": "adam@sha256:00",
-     "box": {"hosts": ["api.anthropic.com:443"]},
-     "brain": {"key": "model", "settings": {
-       "models": [{"provider": "anthropic", "name": "a-model", "windowTokens": 1000, "maxAnswerTokens": 100,
-         "price": {"input": "1", "cacheWrite": "2", "cacheRead": "3", "output": "4"}}],
-       "limits": {"maxCostMicrousd": "5"}}}},
+     "box": {"hosts": ["api.anthropic.com:443"]}, "key": "model", "remembers": true, "settings": {
+       "base_url": "https://api.anthropic.com",
+       "models": [{"provider": "anthropic", "name": "a-model", "window_tokens": 1000, "max_answer_tokens": 100,
+         "price": {"input": 1, "cache_write": 2, "cache_read": 3, "output": 4}}],
+       "limits": {"max_cost_microusd": 5}}},
     {"name": "computer", "program": {"path": "/usr/libexec/adam/adam-mica"}, "image": "adam@sha256:00",
      "box": {"hosts": ["node.example:443"], "privateHosts": ["node.example:443"], "secrets": [
        {"name": "node-api", "hosts": ["node.example:443"], "placeholder": "{sandbox-route:node-api}"}]},
      "settings": {"url": "https://node.example", "namespace": "computers", "sandbox": "bot-1",
-       "secret": "node-api", "folder": "/data"},
-     "connection": {}}
-  ],
-  "routes": [
-    {"connection": "host", "brain": "brain", "trustedSources": ["person"]},
-    {"connection": "computer", "brain": "brain"}
+       "secret": "node-api", "folder": "/data"}}
   ]
 }`
 

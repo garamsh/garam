@@ -8,7 +8,7 @@ import (
 )
 
 func TestRun_DoesNotStartWithoutASpecThatSaysWhereTheComputerIs(t *testing.T) {
-	brain := `{"name":"brain","brain":{"settings":{}}}`
+	brain := `{"name":"brain","remembers":true}`
 	for name, tt := range map[string]struct{ spec, says string }{
 		"not set":            {"", "ADAM_SPEC is not set"},
 		"unreadable":         {"{", "ADAM_SPEC: the body's spec"},

@@ -27,6 +27,7 @@ type Service interface {
 	CI
 	Repositories
 	Writes
+	Heavy
 }
 
 var (

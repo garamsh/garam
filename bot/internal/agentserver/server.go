@@ -36,6 +36,12 @@ type Harness interface {
 	Start(spec v1alpha1.SessionSpec) (Session, error)
 }
 
+// TaskChecker is a Harness that refuses, with 400 invalid, a task that passes TaskRequest.Check but
+// that it cannot take.
+type TaskChecker interface {
+	CheckTask(task v1alpha1.TaskRequest) error
+}
+
 // Session is one session of a harness.
 type Session interface {
 	// Run gives the harness one task and returns how it ended, reporting what the harness does
@@ -298,6 +304,12 @@ func (a *Server) postTask(w http.ResponseWriter, r *http.Request, id string) {
 	if err := task.Check(); err != nil {
 		refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, err.Error())
 		return
+	}
+	if checker, ok := a.harness.(TaskChecker); ok {
+		if err := checker.CheckTask(task); err != nil {
+			refuse(w, http.StatusBadRequest, v1alpha1.CodeInvalid, err.Error())
+			return
+		}
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()

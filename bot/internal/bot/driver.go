@@ -1186,6 +1186,10 @@ func (d *Driver) give(ctx context.Context) error {
 			task.Input = append(slices.Clone(task.Input), agent.Input{Text: filesNote(put)})
 		}
 	}
+	// A body takes what is said to it by who said it (ORIGIN-1), and is given only a person's own turns.
+	if d.info.Harness == bodyHarness && releaseAtLeast(d.release, 0, 24) {
+		task.Input = asPersons(task.Input)
+	}
 	// Read once the place has answered all it is asked for: what the message's client had it forget
 	// meanwhile is in the record no more.
 	record, err := d.record()
@@ -1708,6 +1712,17 @@ func (d *Driver) kept(ctx context.Context, m Message) (attempt int, done bool, e
 		d.cfg.Logger.Error("message not acknowledged", "task", m.ID, "error", err)
 	}
 	return 0, true, nil
+}
+
+// asPersons is inputs as the one input of a person: the message with what the place noted beside it,
+// worded as one text, which is what a body was given of them before it was told who speaks.
+func asPersons(inputs []agent.Input) []agent.Input {
+	one := inputs[0]
+	for _, in := range inputs[1:] {
+		one.Text += "\n\n" + in.Text
+	}
+	one.Origin = agent.OriginPerson
+	return []agent.Input{one}
 }
 
 // releaseAtLeast answers whether release, a SpecRelease of the form major.minor.patch, is

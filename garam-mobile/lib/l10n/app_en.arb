@@ -3,6 +3,8 @@
   "tabHome": "Home",
   "tabChat": "Chat",
   "tabCowork": "Cowork",
+  "tabInbox": "Inbox",
+  "tabTeam": "Team",
   "titleYourTurn": "Your turn",
   "titleChats": "Chats",
   "noHost": "No PC is connected.",

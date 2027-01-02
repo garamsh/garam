@@ -110,6 +110,20 @@ abstract final class MenuMeasures {
   static const double stroke = 1.7;
   static const double labelGap = 3;
 
+  /// The floating menu of the new frame.
+  static const double floatingIcon = 23;
+  static const double floatingSide = 10;
+
+  /// What it stands over a system's bar by, where that is taller than its
+  /// drawn place.
+  static const double overInset = 2;
+  static const floatingLabel = TextSpec(size: 12, height: 1.25);
+  static const floatingSelectedLabel = TextSpec(
+    size: 12,
+    weight: 700,
+    height: 1.25,
+  );
+
   /// As the system's own bars, the labels grow only so far.
   static const double maxTextScale = 1.3;
 

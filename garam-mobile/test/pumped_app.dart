@@ -38,6 +38,7 @@ Future<void> pumpApp(
   AppTab startTab = AppTab.home,
   Locale locale = const Locale('ko'),
   CoworkPort? cowork,
+  bool newFrame = false,
 }) async {
   await tester.pumpWidget(
     GaramApp(
@@ -48,6 +49,7 @@ Future<void> pumpApp(
       cowork: cowork ?? FakeCowork(),
       locale: locale,
       now: now ?? () => demoNow,
+      newFrame: newFrame,
     ),
   );
   await tester.pump(const Duration(milliseconds: 300));

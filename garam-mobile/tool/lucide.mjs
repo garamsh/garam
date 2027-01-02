@@ -12,6 +12,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 // uses for the same meaning.
 export const icons = {
   home: "house",
+  inbox: "inbox",
+  team: "users",
   chat: "message-circle",
   cowork: "notebook-text",
   question: "circle-dot",
@@ -73,6 +75,11 @@ const elements = {
 // painter does not draw is refused, so no part of an icon is dropped
 // unseen.
 export function shape(name, [tag, attributes]) {
+  // A polyline is the path that moves to its first point and draws on.
+  if (tag === "polyline") {
+    const { points, ...rest } = attributes;
+    return shape(name, ["path", { ...rest, d: `M${points}` }]);
+  }
   const element = elements[tag];
   if (!element) throw new Error(`lucide: ${name} draws a <${tag}>`);
   const filled = element.fills && attributes.fill === "currentColor";

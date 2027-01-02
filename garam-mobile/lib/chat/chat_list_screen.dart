@@ -55,8 +55,10 @@ class ChatListScreen extends StatelessWidget {
             HostChats(chats: []) => Notice(words.noChats),
             HostChats(:final chats) => ListView.builder(
               controller: scroll,
-              padding: const EdgeInsets.only(
-                bottom: ChatRowMeasures.listBottom,
+              padding: EdgeInsets.only(
+                bottom:
+                    ChatRowMeasures.listBottom +
+                    MediaQuery.paddingOf(context).bottom,
               ),
               itemCount: chats.length,
               itemBuilder: (context, index) => ChatRow(

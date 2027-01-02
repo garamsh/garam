@@ -1,9 +1,11 @@
 package hostworkspace
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -111,4 +113,31 @@ func TestForgetRuns_RemovesAConversationsRecordsAndLeavesItsFolderAndTheOthers(t
 	for _, file := range kept {
 		assert.FileExists(t, file)
 	}
+}
+
+// git's own lock of the packed refs is the one every writer of them takes, and a workspace that shares the
+// repository may hold it meanwhile.
+func TestForgetRuns_WaitsForGitsLockOfThePackedRefs(t *testing.T) {
+	data := t.TempDir()
+	packed := filepath.Join(data, "repo/.git/packed-refs")
+	const refs = "aaa refs/heads/task/m1\nccc refs/heads/main\n"
+	write(t, packed, refs)
+	write(t, packed+".lock", "another's")
+	held, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+
+	require.ErrorContains(t, forgetRuns(held, data, nil, []string{"m1"}, nil), "is locked")
+
+	for file, want := range map[string]string{packed: refs, packed + ".lock": "another's"} {
+		got, err := os.ReadFile(file)
+		require.NoError(t, err)
+		assert.Equal(t, want, string(got))
+	}
+	release := time.AfterFunc(300*time.Millisecond, func() { _ = os.Remove(packed + ".lock") })
+	defer release.Stop()
+	require.NoError(t, forgetRuns(t.Context(), data, nil, []string{"m1"}, nil))
+	got, err := os.ReadFile(packed)
+	require.NoError(t, err)
+	assert.Equal(t, "ccc refs/heads/main\n", string(got))
+	assert.NoFileExists(t, packed+".lock")
 }

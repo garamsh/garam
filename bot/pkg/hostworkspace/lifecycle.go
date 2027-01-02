@@ -172,9 +172,8 @@ func (p *Provider) retireLocked(run *process) {
 	})
 }
 
-// record records the workspace of spec, new or in place of another. It answers whether the workspace is
-// new, and the run of a spec that was replaced, now or by an earlier call, which ends without its caller:
-// whatever becomes of that caller, no start is on the replaced spec.
+// recordHeld is record, which for a sharer holds off the removal of its home's
+// data and refuses a home that is not there.
 func (p *Provider) recordHeld(name v1alpha1.Name, spec v1alpha1.Spec) (bool, *process, error) {
 	if spec.HomeOf == "" {
 		return p.record(name, spec)
@@ -189,6 +188,9 @@ func (p *Provider) recordHeld(name v1alpha1.Name, spec v1alpha1.Spec) (bool, *pr
 	return p.record(name, spec)
 }
 
+// record records the workspace of spec, new or in place of another. It answers whether the workspace is
+// new, and the run of a spec that was replaced, now or by an earlier call, which ends without its caller:
+// whatever becomes of that caller, no start is on the replaced spec.
 func (p *Provider) record(name v1alpha1.Name, spec v1alpha1.Spec) (bool, *process, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -310,13 +312,19 @@ func (p *Provider) run(name v1alpha1.Name, want bool) error {
 		return err
 	}
 	p.mu.Lock()
-	shared := p.cfg.homeOf(name)
+	shared, err := p.cfg.homeOf(name)
 	p.mu.Unlock()
+	if err != nil {
+		return err
+	}
 	if shared != "" {
+		// Nothing is recorded as to run on a home that is not there; runOn
+		// looks again under the lock the start keeps.
 		home := p.homes.of(string(shared))
 		home.RLock()
-		defer home.RUnlock()
-		if err := p.homeThere(shared); err != nil {
+		err := p.homeThere(shared)
+		home.RUnlock()
+		if err != nil {
 			return err
 		}
 	}
@@ -325,12 +333,7 @@ func (p *Provider) run(name v1alpha1.Name, want bool) error {
 		if err != nil || !ok {
 			return err
 		}
-		if shared != "" {
-			if err := p.sharerStarts(shared, spec); err != nil {
-				return err
-			}
-		}
-		done, err := p.runOn(name, spec, want)
+		done, err := p.runOn(name, shared, spec, want)
 		if err != nil || done {
 			return err
 		}
@@ -367,11 +370,28 @@ func (p *Provider) toRun(name v1alpha1.Name, want bool) (v1alpha1.Spec, bool, er
 }
 
 // runOn starts the workspace of spec, and answers false where its record is no longer of spec. No
-// sign-in changes the account's login folder meanwhile.
-func (p *Provider) runOn(name v1alpha1.Name, spec v1alpha1.Spec, want bool) (bool, error) {
+// sign-in changes the account's login folder meanwhile, and for a sharer of
+// shared nothing removes that home's data.
+func (p *Provider) runOn(name, shared v1alpha1.Name, spec v1alpha1.Spec, want bool) (bool, error) {
 	account := p.accounts.of(harnessOf(spec) + "/" + spec.Labels[LabelAccount])
 	account.RLock()
 	defer account.RUnlock()
+	if shared != "" {
+		if !p.unsandboxed(spec) {
+			if err := p.readyHome(shared); err != nil {
+				return false, err
+			}
+		}
+		home := p.homes.of(string(shared))
+		home.RLock()
+		defer home.RUnlock()
+		if err := p.homeThere(shared); err != nil {
+			return false, err
+		}
+		if err := p.sharerStarts(shared, spec); err != nil {
+			return false, err
+		}
+	}
 	p.mu.Lock()
 	rec, err := p.cfg.load(name)
 	if err == nil && want && !rec.Running {

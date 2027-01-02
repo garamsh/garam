@@ -38,7 +38,15 @@ func (p *Provider) Take(ctx context.Context, from v1alpha1.Provider, was, name v
 		}
 	}
 	if _, err := src.cfg.load(was); errors.Is(err, v1alpha1.ErrNotFound) {
-		return false, nil
+		// A move a daemon did not live to finish left the sharers naming the
+		// folder it moved from.
+		if _, err := p.cfg.load(name); errors.Is(err, v1alpha1.ErrNotFound) {
+			return false, nil
+		} else if err != nil {
+			return false, err
+		}
+
+		return false, errors.Join(src.renameHome(was, name), p.renameHome(was, name))
 	} else if err != nil {
 		return false, err
 	}

@@ -30,6 +30,9 @@ func removeFolder(dir string) error { return guest.TakeOut(dir) }
 func (p *Provider) layOut(name v1alpha1.Name, spec v1alpha1.Spec) (func(), error) {
 	unused := func() {}
 	l := p.layout(name, p.sendsOut(spec))
+	if l.err != nil {
+		return unused, l.err
+	}
 	dir := p.cfg.dir(name)
 	// What cannot be removed of the last run's stays: a workspace one folder
 	// kept from starting would never start again.
@@ -47,7 +50,7 @@ func (p *Provider) layOut(name v1alpha1.Name, spec v1alpha1.Spec) (func(), error
 	if err := emptyEntries(l.empty); err != nil {
 		return unused, err
 	}
-	// A sharer's repository is its home's, whose runs may have it in hand.
+	// A sharer's repository is its home's, which readyHome saw to.
 	if l.shares == "" {
 		if err := p.readyWork(name, spec, l); err != nil {
 			return unused, err

@@ -3,6 +3,8 @@ package hostworkspace
 import (
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -279,7 +281,7 @@ func TestSharedHome_AChatNamesItsBotsFolderByTheNameItMovedTo(t *testing.T) {
 
 	require.NoError(t, err)
 	for _, p := range []*Provider{public, isolated} {
-		assert.Equal(t, v1alpha1.Name("gi-lead"), p.cfg.homeOf("chat"))
+		assert.Equal(t, v1alpha1.Name("gi-lead"), homeOfChat(t, p))
 	}
 }
 
@@ -335,4 +337,264 @@ func TestSharedHome_AChatOfAFolderThatIsGoneRunsNoneOpen(t *testing.T) {
 	spec.HomeOf = "gone"
 
 	assert.False(t, p.opened(spec))
+}
+
+// homeOfChat is the home the record of the workspace "chat" names.
+func homeOfChat(t *testing.T, p *Provider) v1alpha1.Name {
+	t.Helper()
+	home, err := p.cfg.homeOf("chat")
+	require.NoError(t, err)
+
+	return home
+}
+
+// named is the spec of a Bot's workspace, whose runs make its repository ready.
+func named(uid string) v1alpha1.Spec {
+	return v1alpha1.Spec{Resources: resources, Labels: map[string]string{LabelBotName: "bot", LabelBotUID: uid}}
+}
+
+// keptFromTheChat fails where the chat can write what its Bot's git runs.
+func keptFromTheChat(t *testing.T, p *Provider) {
+	t.Helper()
+	inside(t, p, "chat", "! { echo '[x]' >> /workspace/repo/.git/config; } 2>/dev/null && "+
+		"! { touch /workspace/repo/.git/hooks/post-checkout; } 2>/dev/null")
+}
+
+func TestSharedHome_AChatStartingFirstAfterARunWithNoSandboxWritesNoConfiguration(t *testing.T) {
+	requireSandbox(t)
+	cfg := loginsConfig(t, anOwner(t))
+	on := opening(&cfg)
+	p := newTestProvider(t, cfg)
+	lead := named(openBot)
+	running(t, p, "lead", lead)
+	stop(t, p, "lead")
+	open := named(openBot)
+	open.Labels[LabelUnisolated] = "true"
+	_, _, err := p.Create(t.Context(), "lead", open)
+	require.NoError(t, err)
+	startAndStop(t, p, "lead")
+	on.Store(false)
+	require.NoFileExists(t, filepath.Join(p.cfg.dir("lead"), workReadyFile), "control")
+
+	running(t, p, "chat", v1alpha1.Spec{HomeOf: "lead"})
+	_, _, err = p.Create(t.Context(), "lead", lead)
+	require.NoError(t, err)
+	_, err = p.Start(t.Context(), "lead")
+	require.NoError(t, err)
+	waitPhase(t, p, "lead", v1alpha1.PhaseRunning)
+
+	keptFromTheChat(t, p)
+}
+
+func TestSharedHome_AChatStartingWhereThereIsNoRepositoryWritesNoConfiguration(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
+	running(t, p, "lead", named("uid"))
+	stop(t, p, "lead")
+	require.NoError(t, os.RemoveAll(filepath.Join(p.layout("lead", false).data, workFolder)))
+	require.NoError(t, os.Remove(filepath.Join(p.cfg.dir("lead"), workReadyFile)))
+
+	running(t, p, "chat", v1alpha1.Spec{HomeOf: "lead"})
+
+	keptFromTheChat(t, p)
+	_, err := p.Start(t.Context(), "lead")
+	require.NoError(t, err)
+	waitPhase(t, p, "lead", v1alpha1.PhaseRunning)
+	keptFromTheChat(t, p)
+}
+
+// What a chat began beside a configuration that was not the provider's may write the next one too.
+func TestSharedHome_NoConfigurationIsTakenAsKeptWhileAChatRunsThatBeganBeforeIt(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
+	running(t, p, "lead", named("uid"))
+	running(t, p, "chat", v1alpha1.Spec{HomeOf: "lead"})
+	stop(t, p, "lead")
+	marker := filepath.Join(p.cfg.dir("lead"), workReadyFile)
+	require.NoError(t, os.Remove(marker))
+
+	_, err := p.Start(t.Context(), "lead")
+	require.NoError(t, err)
+	waitPhase(t, p, "lead", v1alpha1.PhaseRunning)
+
+	assert.NoFileExists(t, marker)
+	stop(t, p, "chat")
+	stop(t, p, "lead")
+	startAndStop(t, p, "lead")
+	assert.FileExists(t, marker, "control: nothing runs")
+}
+
+// A chat that starts while its Bot runs leaves the repository in that run's hands.
+func TestSharedHome_AChatReadiesNoRepositoryThatARunHasInHand(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
+	running(t, p, "lead", named("uid"))
+	require.NoError(t, os.Remove(filepath.Join(p.cfg.dir("lead"), workReadyFile)))
+	config := filepath.Join(p.layout("lead", false).data, gitFolder, "config")
+	before, err := os.Stat(config)
+	require.NoError(t, err)
+
+	running(t, p, "chat", v1alpha1.Spec{HomeOf: "lead", Labels: map[string]string{LabelBotName: "bot"}})
+
+	after, err := os.Stat(config)
+	require.NoError(t, err)
+	assert.True(t, os.SameFile(before, after))
+}
+
+// The Bot's start holds its account and takes its home's lock, a sign-in waits for the account, and a
+// chat's start reads both: in another order the three hold one another.
+func TestSharedHome_ABotsStartASignInAndAChatsStartAllEnd(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, loginsConfig(t, anOwner(t)))
+	running(t, p, "lead", named("uid"))
+	running(t, p, "chat", v1alpha1.Spec{HomeOf: "lead"})
+	stop(t, p, "chat")
+	stop(t, p, "lead")
+	starting, resume := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	spawn := p.spawn
+	p.spawn = func(args []string, dir string) (runnerProcess, error) {
+		if dir == p.cfg.runnerDir("lead") {
+			once.Do(func() {
+				close(starting)
+				<-resume
+			})
+		}
+
+		return spawn(args, dir)
+	}
+	account := p.accounts.of(harnessOf(named("uid")) + "/")
+	done := make(chan error, 3)
+	go func() {
+		_, err := p.Start(t.Context(), "lead")
+		done <- err
+	}()
+	<-starting
+	go func() {
+		account.Lock()
+		defer account.Unlock()
+		done <- nil
+	}()
+	require.Eventually(t, func() bool {
+		if !account.TryRLock() {
+			return true
+		}
+		account.RUnlock()
+
+		return false
+	}, 5*time.Second, time.Millisecond, "the sign-in waits")
+	go func() {
+		_, err := p.Start(t.Context(), "chat")
+		done <- err
+	}()
+	// The chat's start gets as far as it can.
+	time.Sleep(200 * time.Millisecond)
+	close(resume)
+
+	for range 3 {
+		select {
+		case err := <-done:
+			require.NoError(t, err)
+		case <-time.After(15 * time.Second):
+			// No cleanup ends either: their locks are among these.
+			panic("the Bot's start, the sign-in and the chat's start hold one another")
+		}
+	}
+}
+
+// A daemon that ended between the move and the renaming asks again, and the folder is no longer under
+// the old name.
+func TestSharedHome_AMoveCutShortStillTellsTheChatsTheNewName(t *testing.T) {
+	public, isolated := twoPlaces(t)
+	workedIn(t, isolated, "gi-lead", "data/work.txt", time.Now())
+	require.NoError(t, os.MkdirAll(public.cfg.dir("chat"), 0o700))
+	require.NoError(t, public.cfg.save("chat", record{Spec: v1alpha1.Spec{HomeOf: "gb-lead"}}))
+
+	_, err := isolated.Take(t.Context(), public, "gb-lead", "gi-lead")
+
+	require.NoError(t, err)
+	assert.Equal(t, v1alpha1.Name("gi-lead"), homeOfChat(t, public))
+}
+
+// A chat whose record cannot be read is not one with data of its own.
+func TestSharedHome_AWorkspaceWhoseRecordCannotBeReadStartsOnNoLayout(t *testing.T) {
+	p := newTestProvider(t, testConfig(t))
+	require.NoError(t, os.MkdirAll(p.cfg.dir("chat"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(p.cfg.dir("chat"), recordFile), []byte("{"), 0o600))
+
+	_, err := p.cfg.homeOf("chat")
+
+	assert.Error(t, err)
+	assert.Error(t, p.layout("chat", false).err)
+	_, err = p.layOut("chat", v1alpha1.Spec{})
+	assert.Error(t, err)
+}
+
+func TestSharedHome_AChatsFolderIsListedAsItsOwnAndNotItsBots(t *testing.T) {
+	p := newTestProvider(t, testConfig(t))
+	for name, spec := range map[v1alpha1.Name]v1alpha1.Spec{"lead": {}, "chat": {HomeOf: "lead"}} {
+		require.NoError(t, os.MkdirAll(p.cfg.dir(name), 0o700))
+		require.NoError(t, p.cfg.save(name, record{Spec: spec}))
+	}
+
+	folders, err := p.Folders(t.Context())
+
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []Folder{
+		{Name: "lead", Path: filepath.Join(p.cfg.dir("lead"), "data")},
+		{Name: "chat", Path: p.cfg.dir("chat")},
+	}, folders)
+}
+
+func TestSharedHome_AChatStartsUnderTheLockThatKeepsItsBotsData(t *testing.T) {
+	p := familyOf(t)
+	stop(t, p, "chat")
+	home := p.homes.of("lead")
+	var held atomic.Bool
+	spawn := p.spawn
+	p.spawn = func(args []string, dir string) (runnerProcess, error) {
+		if dir == p.cfg.runnerDir("chat") {
+			free := home.TryLock()
+			if free {
+				home.Unlock()
+			}
+			held.Store(!free)
+		}
+
+		return spawn(args, dir)
+	}
+
+	_, err := p.Start(t.Context(), "chat")
+
+	require.NoError(t, err)
+	assert.True(t, held.Load())
+}
+
+// A removal cut short leaves parts of the Bot's folder where they were to go from.
+func TestSharedHome_NoChatStartsWhileItsBotsFolderIsNotWhole(t *testing.T) {
+	p := familyOf(t)
+	stop(t, p, "chat")
+	stop(t, p, "lead")
+	require.NoError(t, os.Mkdir(stagedIn(p.cfg.dir("lead"), ""), 0o700))
+
+	_, err := p.Start(t.Context(), "chat")
+
+	assert.ErrorContains(t, err, "not whole")
+}
+
+func TestSharedHome_AChatsRunTakenOverIsOneOfItsBots(t *testing.T) {
+	requireSandbox(t)
+	cfg := loginsConfig(t, anOwner(t))
+	cfg.Entrypoint, cfg.RunnerVersion = []string{cfg.Helper, "adapter"}, "1.0"
+	u, started := &units{}, cfg
+	cfg.StartRunner = u.start(t, &started)
+	before := newTestProvider(t, cfg)
+	running(t, before, "lead", v1alpha1.Spec{Labels: map[string]string{LabelBotUID: "the-bot"}})
+	running(t, before, "chat", v1alpha1.Spec{HomeOf: "lead", Labels: map[string]string{LabelBotUID: "the-chat"}})
+	require.NoError(t, before.Close())
+
+	p := newTestProvider(t, cfg)
+
+	require.NotNil(t, runOf(p, "chat"))
+	assert.Equal(t, "the-bot", runOf(p, "chat").bot)
 }

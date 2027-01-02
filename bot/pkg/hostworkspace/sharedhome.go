@@ -28,14 +28,18 @@ var sharedMounts = []struct{ inData, own string }{
 	{".claude-adapter", "claude-adapter"},
 }
 
-// homeOf is the home of the workspace name, and "" for one with its own data.
-func (c Config) homeOf(name v1alpha1.Name) v1alpha1.Name {
+// homeOf is the home of the workspace name, and "" for one with its own data
+// or with no record.
+func (c Config) homeOf(name v1alpha1.Name) (v1alpha1.Name, error) {
 	rec, err := c.load(name)
+	if errors.Is(err, v1alpha1.ErrNotFound) {
+		return "", nil
+	}
 	if err != nil {
-		return ""
+		return "", err
 	}
 
-	return rec.Spec.HomeOf
+	return rec.Spec.HomeOf, nil
 }
 
 // principal is the identity of the Bot whose isolation, and whose own login, a
@@ -172,6 +176,33 @@ func (p *Provider) renameHome(was, name v1alpha1.Name) error {
 	return errors.Join(failed...)
 }
 
+// runsIn reports whether a sandbox, or a run with none, of the workspace home
+// or of one that shares its data volume goes on.
+func (p *Provider) runsIn(home v1alpha1.Name) (bool, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for name, proc := range p.live {
+		if !proc.alive() {
+			continue
+		}
+		if name == home {
+			return true, nil
+		}
+		rec, err := p.cfg.load(name)
+		if errors.Is(err, v1alpha1.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		if rec.Spec.HomeOf == home {
+			return true, nil
+		}
+	}
+
+	return false, nil
+}
+
 // unshared is an ErrConflict while a workspace that shares name's data volume
 // runs. The caller holds name's lock of p.homes.
 func (p *Provider) unshared(name v1alpha1.Name) error {
@@ -188,7 +219,11 @@ func (p *Provider) unshared(name v1alpha1.Name) error {
 func (p *Provider) ownData(name v1alpha1.Name) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if home := p.cfg.homeOf(name); home != "" {
+	home, err := p.cfg.homeOf(name)
+	if err != nil {
+		return err
+	}
+	if home != "" {
 		return fmt.Errorf("%w: workspace %s shares the data volume of %s", v1alpha1.ErrUnsupported, name, home)
 	}
 

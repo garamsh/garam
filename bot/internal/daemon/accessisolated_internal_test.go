@@ -20,6 +20,28 @@ import (
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1/workspacefake"
 )
 
+// A daemon that ended between the move of a folder and the renaming of those that share it finds no
+// workspace under the old name, and the next acquire finishes the move all the same.
+func TestAcquire_FinishesAMoveWhoseFolderIsAlreadyUnderTheNewName(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	place := &onePlace{key: key, uid: "first"}
+	caps := workspace.Capabilities{Labels: true, SharedHome: true}
+	public := &takingProvider{Provider: workspacefake.New(caps)}
+	isolated := &takingProvider{Provider: workspacefake.New(caps)}
+	image := "registry.example/claude-code@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+	server, err := NewAccessServer(AccessOptions{
+		Places: place, Origin: testOrigin, Logger: slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)),
+		Workspaces: []WorkspaceProvider{{Name: "container", Provider: public, Isolated: isolated, Images: map[string]string{"claude-code": image}}},
+	})
+	require.NoError(t, err)
+
+	send(t, server.(*accessServer), place, key, http.MethodPut, access.WorkspacesPath+"main")
+
+	was := workspaceName("pc", "ada", "first", "main", false)
+	assert.Equal(t, []workspace.Name{was, workspaceName("pc", "ada", "first", "main", true)}, isolated.taken)
+}
+
 // takingProvider is workspacefake that records what it is asked to take, and answers it with err. With
 // moves it moves the workspace as hostworkspace.Provider.Take moves a folder.
 type takingProvider struct {
@@ -35,6 +57,9 @@ func (p *takingProvider) Take(ctx context.Context, from workspace.Provider, was,
 		return false, p.err
 	}
 	held, err := from.Get(ctx, was)
+	if errors.Is(err, workspace.ErrNotFound) {
+		return false, nil // as hostworkspace's Take of a folder that is gone
+	}
 	if err != nil {
 		return false, err
 	}

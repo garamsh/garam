@@ -1,0 +1,84 @@
+package githubread
+
+import (
+	"context"
+	"time"
+)
+
+// Repositories reads a picked repository's own branches and tags: what
+// stands in them, their history, and its releases and labels.
+type Repositories interface {
+	Read(ctx context.Context, bot string, q RepositoryQuery) (RepositoryAnswer, error)
+}
+
+// RepositoryPart is what of a repository is read.
+type RepositoryPart string
+
+// The parts.
+const (
+	PartFile     RepositoryPart = "file"
+	PartHistory  RepositoryPart = "history"
+	PartCompare  RepositoryPart = "compare"
+	PartBranches RepositoryPart = "branches"
+	PartTags     RepositoryPart = "tags"
+	PartReleases RepositoryPart = "releases"
+	PartLabels   RepositoryPart = "labels"
+)
+
+// RepositoryQuery is one read. Ref and Base name a branch or a tag of
+// the repository, never a commit: GitHub serves a fork's commits by the
+// same address. Ref left out is the default branch.
+type RepositoryQuery struct {
+	Repository string
+	Part       RepositoryPart
+	Ref, Base  string
+	// Path is the file or folder of PartFile, the root if left out.
+	Path  string
+	After string
+}
+
+// Entry is one thing in a folder.
+type Entry struct {
+	Path string `json:"path"`
+	Type string `json:"type"`
+	Size int    `json:"size,omitempty"`
+}
+
+// Named is a branch or a tag with its commit.
+type Named struct {
+	Name string `json:"name"`
+	SHA  string `json:"sha"`
+}
+
+// Release is a release. Its words and files' names are empty where its
+// author may not write.
+type Release struct {
+	Tag        string    `json:"tag"`
+	Name       string    `json:"name,omitempty"`
+	Author     string    `json:"author,omitempty"`
+	Body       string    `json:"body,omitempty"`
+	Draft      bool      `json:"draft,omitempty"`
+	Prerelease bool      `json:"prerelease,omitempty"`
+	Published  time.Time `json:"published"`
+	Assets     []Asset   `json:"assets,omitempty"`
+}
+
+// Asset is a file of a release.
+type Asset struct {
+	Name string `json:"name"`
+	Size int    `json:"size"`
+}
+
+// RepositoryAnswer is what a read of a repository is answered.
+type RepositoryAnswer struct {
+	Default  string    `json:"defaultBranch,omitempty"`
+	Entries  []Entry   `json:"entries,omitempty"`
+	Content  string    `json:"content,omitempty"`
+	Diff     string    `json:"diff,omitempty"`
+	Commits  []Post    `json:"commits,omitempty"`
+	Names    []Named   `json:"names,omitempty"`
+	Releases []Release `json:"releases,omitempty"`
+	Labels   []string  `json:"labels,omitempty"`
+	Next     string    `json:"next,omitempty"`
+	Hidden   []Hidden  `json:"hidden,omitempty"`
+}

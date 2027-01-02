@@ -85,6 +85,12 @@ export interface Engine {
     "fetched": boolean;
 
     /**
+     * Unfetchable reports a fetched engine that the place, of an earlier
+     * release, cannot fetch.
+     */
+    "unfetchable": boolean;
+
+    /**
      * Hosts are the hosts the engine reaches its model at, which a bot
      * on it may reach when it is given none. Empty is an engine whose
      * hosts depend on the provider its owner signs in with.

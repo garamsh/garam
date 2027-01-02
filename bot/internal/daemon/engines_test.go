@@ -186,7 +186,7 @@ func TestWhyAnEngineDownloadFailed(t *testing.T) {
 	m := newEngineMaker(t)
 	full := ""
 	d, _ := downloads(t, m.manager(t.TempDir(), "1.0"), func() string { return full })
-	for answers, want := range map[string]string{"gone": engines.ReasonNetwork, "other": engines.ReasonUnverified} {
+	for answers, want := range map[string]string{"gone": engines.ReasonRefused, "other": engines.ReasonUnverified} {
 		m.answer(answers)
 		_, err := d.Download("claude-code")
 		require.NoError(t, err)

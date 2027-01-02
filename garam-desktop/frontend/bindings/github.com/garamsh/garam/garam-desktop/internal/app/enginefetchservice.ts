@@ -24,7 +24,8 @@ export function Fetch(harness: string): $CancellablePromise<void> {
 }
 
 /**
- * List answers the engines to fetch, empty where there are none.
+ * List answers the engines to fetch, empty where the place fetches
+ * none.
  */
 export function List(): $CancellablePromise<$models.EngineFetch[] | null> {
     return $Call.ByID(1415997231);

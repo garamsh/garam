@@ -1720,6 +1720,9 @@ test("has a Mac fetch the engine it lacks, and signs in to it after", async () =
           fetching: false,
           done: 0,
           failure: "",
+          maker: "Anthropic",
+          license: "Their terms",
+          terms: "https://example.com/terms",
         },
       ],
       fetchEngine: async () => {

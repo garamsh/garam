@@ -55,6 +55,9 @@ export function NewBotEngine({
             (none && (each.id === "codex" || each.id === "opencode")) ||
             (each.id === "opencode" && (each.elsewhere || each.advice))),
       );
+  // The place that holds the bots is of an earlier release, which
+  // fetches none.
+  const old = toGet.length > 0 && toGet.every((each) => each.unfetchable);
   return (
     <>
       {engine && (
@@ -63,20 +66,22 @@ export function NewBotEngine({
       {none && toGet.length > 0 && (
         <p role="status" className="text-sm">
           {t(
-            kept === "fetching"
-              ? "getEngine.thenSignIn"
-              : kept
-                ? "getEngine.nameKept"
-                : "getEngine.one",
+            old
+              ? "getEngine.update"
+              : kept === "fetching"
+                ? "getEngine.thenSignIn"
+                : kept
+                  ? "getEngine.nameKept"
+                  : "getEngine.one",
           )}
         </p>
       )}
-      {toGet.map((each) => (
+      {(old && none ? [] : toGet).map((each) => (
         <GetEngine
           key={each.id}
           port={port}
           engine={each}
-          onInstalled={() => void onCheck()}
+          onInstalled={onCheck}
           onFetching={onFetching}
           frame={engineCard}
         />
@@ -86,7 +91,13 @@ export function NewBotEngine({
           key={each.id}
           engine={each}
           openLink={openLink}
-          onCheck={onCheck}
+          onCheck={async () => {
+            try {
+              await onCheck();
+            } catch (error) {
+              console.error("read the engines again", error);
+            }
+          }}
         />
       ))}
     </>

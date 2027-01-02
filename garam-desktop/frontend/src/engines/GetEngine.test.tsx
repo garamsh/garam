@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -9,8 +10,11 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { EngineFetch } from "../core/place";
 import { LanguageProvider } from "../i18n";
+import { DaemonAnsweredContext } from "../lib/useDaemonRead";
 import { stubCore } from "../testing/stubCore";
+import { catalog } from "../testing/stubSettings";
 import { type FetchPort, GetEngine } from "./GetEngine";
+import { InstallOrGet } from "./InstallOrGet";
 
 beforeEach(() => localStorage.clear());
 afterEach(cleanup);
@@ -24,6 +28,9 @@ const stands = (over: Partial<EngineFetch> = {}): EngineFetch => ({
   fetching: false,
   done: 0,
   failure: "",
+  maker: "Anthropic",
+  license: "Their terms",
+  terms: "https://example.com/terms",
   ...over,
 });
 
@@ -71,6 +78,7 @@ test.each([
   ["network", /no internet connection/],
   ["noSpace", /doesn’t have enough free room/],
   ["unverified", /couldn’t verify/],
+  ["refused", /couldn’t be downloaded from where it’s kept/],
   ["failed", "Claude Code didn’t finish downloading. Try again."],
 ])("says why a fetch failed: %s", async (failure, words) => {
   const p = port(() => [stands({ failure })]);
@@ -80,18 +88,79 @@ test.each([
   expect(p.fetchEngine).toHaveBeenCalled();
 });
 
-test("links both terms of Codex", async () => {
-  const p = port(() => [stands({ harness: "codex" })]);
+test("draws the maker, the license and the terms the place gives", async () => {
+  const p = port(() => [
+    stands({
+      harness: "codex",
+      maker: "OpenAI (Codex), OpenJS Foundation (Node.js)",
+      license: "Apache-2.0 (Codex), MIT (Node.js)",
+      terms: "https://example.com/codex",
+    }),
+  ]);
   draw(<GetEngine port={p} engine={{ id: "codex", name: "Codex" }} />);
   await screen.findByText(/^200\sMB for Codex and its companion program\.$/);
-  fireEvent.click(screen.getByRole("button", { name: "OpenAI terms" }));
-  fireEvent.click(
-    screen.getByRole("button", { name: "Companion program license" }),
+  expect(
+    screen.getByText(
+      "OpenAI (Codex), OpenJS Foundation (Node.js) · Apache-2.0 (Codex), MIT (Node.js)",
+    ),
+  ).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Terms" }));
+  expect(p.openLink.mock.calls).toEqual([["https://example.com/codex"]]);
+});
+
+test("says a press that the place did not take", async () => {
+  const p = port(() => [stands()]);
+  p.fetchEngine.mockRejectedValueOnce(new Error("no answer"));
+  draw(<GetEngine port={p} engine={claude} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Download" }));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Claude Code didn’t finish downloading. Try again.",
   );
-  expect(p.openLink.mock.calls.flat()).toEqual([
-    "https://openai.com/policies/",
-    "https://github.com/agentclientprotocol/codex-acp/blob/main/LICENSE",
-  ]);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+});
+
+test("says a stop that the place did not take", async () => {
+  const p = port(() => [stands({ fetching: true, done: 78_000_000 })]);
+  p.stopFetchingEngine.mockRejectedValueOnce(new Error("no answer"));
+  draw(<GetEngine port={p} engine={claude} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
+  await screen.findByRole("alert");
+});
+
+test("says to update where the place fetches none", async () => {
+  const p = port(() => []);
+  draw(<GetEngine port={p} engine={claude} />);
+  await screen.findByText("Update garam to the latest version to download it.");
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+test("is cancelled while nothing is being fetched", async () => {
+  const cancel = vi.fn();
+  const p = port(() => [stands()]);
+  draw(<GetEngine port={p} engine={claude} cancel={cancel} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+  expect(cancel).toHaveBeenCalled();
+});
+
+test("tells of an engine that is there on the first answer, once", async () => {
+  const p = port(() => [stands({ installed: true })]);
+  const installed = vi.fn();
+  draw(<GetEngine port={p} engine={claude} onInstalled={installed} />);
+  await waitFor(() => expect(p.engineFetches).toHaveBeenCalledTimes(2), {
+    timeout: 3000,
+  });
+  expect(installed).toHaveBeenCalledTimes(1);
+});
+
+test("tells again where what the engine changed could not be read", async () => {
+  const p = port(() => [stands({ installed: true })]);
+  const installed = vi.fn(async () => {});
+  installed.mockRejectedValueOnce(new Error("no answer"));
+  draw(<GetEngine port={p} engine={claude} onInstalled={installed} />);
+  await waitFor(() => expect(installed).toHaveBeenCalledTimes(2), {
+    timeout: 3000,
+  });
 });
 
 test("goes on to what comes after once the engine is there", async () => {
@@ -111,7 +180,7 @@ test("goes on to what comes after once the engine is there", async () => {
   answer = stands({ installed: true });
   fireEvent.click(screen.getByRole("button", { name: "Download" }));
   await waitFor(() => expect(installed).toHaveBeenCalledTimes(1));
-  expect(screen.queryByRole("button", { name: /terms/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Terms" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
   expect(press).toHaveBeenCalled();
 });
@@ -121,4 +190,36 @@ test("goes away where nothing comes after", async () => {
   draw(<GetEngine port={p} engine={claude} />);
   await waitFor(() => expect(p.engineFetches).toHaveBeenCalled());
   expect(screen.queryByRole("group")).toBeNull();
+});
+
+// Neither the command nor the row stands until the place says which.
+test("asks again which of the two stands where the place did not answer", async () => {
+  const p = port(() => [stands()]);
+  let up = false;
+  const engines = async () => {
+    if (!up) throw new Error("no answer");
+    return catalog.slice(0, 1).map((each) => ({ ...each, fetched: true }));
+  };
+  const both = { ...p, engines };
+  const at = (answered: number) => (
+    <LanguageProvider core={stubCore({})}>
+      <DaemonAnsweredContext.Provider value={answered}>
+        <InstallOrGet
+          port={both}
+          harness="claude-code"
+          onInstalled={() => {}}
+          frame={(row) => row}
+          install={<p>by hand</p>}
+        />
+      </DaemonAnsweredContext.Provider>
+    </LanguageProvider>
+  );
+  const drawn = render(at(1));
+  await act(async () => {});
+  expect(screen.queryByText("by hand")).toBeNull();
+
+  up = true;
+  drawn.rerender(at(2));
+
+  await screen.findByRole("button", { name: "Download" });
 });

@@ -58,7 +58,8 @@ import {
   useAccounts,
   type Switches,
 } from "./accounts";
-import { SIGN_IN, SignInButton, SignInStep, UpdateNeeded } from "./SignIns";
+import { SIGN_IN } from "../components/signIn";
+import { SignInButton, SignInStep, UpdateNeeded } from "./SignIns";
 
 // The codes of a daemon this account cannot use at all.
 const PLACE_REFUSED = ["place.unreachable", "place.not_admitted"];

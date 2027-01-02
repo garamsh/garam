@@ -462,6 +462,14 @@ export interface EngineFetch {
     "done": number;
 
     /**
+     * Maker, License and Terms say whose the engine is and under what: a
+     * name, a license and the address of its terms.
+     */
+    "maker": string;
+    "license": string;
+    "terms": string;
+
+    /**
      * Failure is why the last fetch failed, one of v1alpha1's
      * EngineFailure constants, empty where it did not.
      */

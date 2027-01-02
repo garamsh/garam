@@ -45,9 +45,10 @@ func serveEngines(t *testing.T, release string, status int, body string) *[]stri
 }
 
 const enginesBody = `{"items":[
- {"harness":"claude-code","version":"2","installed":"1","downloadBytes":200},
+ {"harness":"claude-code","version":"2","installed":"1","downloadBytes":200,"maker":"Anthropic","license":"theirs","terms":"https://example.com/terms"},
  {"harness":"codex","version":"1","downloadBytes":120,"download":{"bytes":47}},
- {"harness":"opencode","version":"1","downloadBytes":60,"failure":"somethingNew"}]}`
+ {"harness":"opencode","version":"1","downloadBytes":60,"failure":"somethingNew"},
+ {"harness":"other","version":"1","downloadBytes":1,"failure":"refused"}]}`
 
 func TestEngineFetchService_SaysWhatThePlaceSays(t *testing.T) {
 	asked := serveEngines(t, "0.68.0", http.StatusOK, enginesBody)
@@ -57,13 +58,15 @@ func TestEngineFetchService_SaysWhatThePlaceSays(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, []app.EngineFetch{
-		{Harness: "claude-code", Installed: true, Size: 200},
+		{Harness: "claude-code", Installed: true, Size: 200, Maker: "Anthropic", License: "theirs", Terms: "https://example.com/terms"},
 		{Harness: "codex", Size: 120, Fetching: true, Done: 47},
 		{Harness: "opencode", Size: 60, Failure: v1alpha1.EngineFailureFailed},
+		{Harness: "other", Size: 1, Failure: v1alpha1.EngineFailureRefused},
 	}, got)
 	assert.Empty(t, *asked, "a list starts no fetch")
-	assert.Equal(t, map[string]bool{"claude-code": true, "codex": false, "opencode": false},
-		app.HeldEngines(place.New(nil))(t.Context()))
+	held, err := app.HeldEngines(place.New(nil))(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, map[string]bool{"claude-code": true, "codex": false, "opencode": false, "other": false}, held)
 }
 
 func TestEngineFetchService_AsksForAFetchAndItsEnd(t *testing.T) {
@@ -109,4 +112,22 @@ func TestEngineFetchService_AsksNothingOfAnEarlierPlace(t *testing.T) {
 	require.Error(t, service.Fetch(t.Context(), "codex"))
 
 	assert.Empty(t, *asked)
+}
+
+func TestHeldEngines_FailsWhereThePlaceDoesNotAnswer(t *testing.T) {
+	serveEngines(t, "0.68.0", http.StatusInternalServerError, `{}`)
+
+	_, err := app.HeldEngines(place.New(nil))(t.Context())
+
+	require.Error(t, err)
+}
+
+// An earlier place holds none that it can fetch, which is an answer.
+func TestHeldEngines_HasNoneOfAnEarlierPlace(t *testing.T) {
+	serveEngines(t, "0.67.0", http.StatusOK, enginesBody)
+
+	held, err := app.HeldEngines(place.New(nil))(t.Context())
+
+	require.NoError(t, err)
+	assert.Empty(t, held)
 }

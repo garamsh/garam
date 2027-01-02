@@ -7,9 +7,7 @@ export const enginesEn = {
   "getEngine.one": "Download an AI for your bot to use.",
   "getEngine.from": "{size} from {maker}.",
   "getEngine.codex": "{size} for Codex and its companion program.",
-  "getEngine.terms": "{maker} terms",
-  "getEngine.license": "{maker} license",
-  "getEngine.linkLicense": "Companion program license",
+  "getEngine.terms": "Terms",
   "getEngine.getting": "Downloading {engine}",
   "getEngine.got": "{done} of {all}",
   "getEngine.stop": "Stop",
@@ -21,6 +19,10 @@ export const enginesEn = {
   "getEngine.unverified":
     "We couldn’t verify the download, so we deleted it. Try again.",
   "getEngine.failed": "{engine} didn’t finish downloading. Try again.",
+  "getEngine.refused":
+    "The file couldn’t be downloaded from where it’s kept. Try again in a while.",
+  "getEngine.update": "Update garam to the latest version to download it.",
+  "getEngine.cancel": "Cancel",
   "getEngine.again": "Try again",
   "getEngine.done": "Downloaded. Sign in so your bots can use it.",
   "getEngine.doneSwitch": "Downloaded. You can now switch this bot to it.",

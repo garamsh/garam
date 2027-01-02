@@ -10,8 +10,8 @@ import (
 type Service interface {
 	// List answers every engine, in the catalog's order, each with
 	// whether it is installed, and opencode with the models it says need
-	// no key.
-	List(ctx context.Context) []Engine
+	// no key. It fails where the place that holds them does not say.
+	List(ctx context.Context) ([]Engine, error)
 }
 
 type service struct {
@@ -25,7 +25,7 @@ func NewService(finder Finder, models KeylessModels) Service {
 	return &service{finder: finder, keyless: &keyless{models: models}}
 }
 
-func (s *service) List(ctx context.Context) []Engine {
+func (s *service) List(ctx context.Context) ([]Engine, error) {
 	all := make([]Engine, 0, len(catalog))
 	for _, e := range catalog {
 		e = clone(e)
@@ -47,27 +47,35 @@ func (s *service) List(ctx context.Context) []Engine {
 		}
 		all = append(all, e)
 	}
-	return all
+	return all, nil
 }
 
+// Held says of each engine the place can fetch, by id, whether it holds
+// it.
+type Held func(ctx context.Context) (map[string]bool, error)
+
 type fetched struct {
-	installed func(ctx context.Context) map[string]bool
+	held Held
 }
 
 // NewFetchedService returns the Service of a place that fetches the
-// engines, where installed answers the ids of those it holds. Nothing
-// of this PC's own programs is looked for.
-func NewFetchedService(installed func(ctx context.Context) map[string]bool) Service {
-	return &fetched{installed: installed}
+// engines, as held says. Nothing of this PC's own programs is looked
+// for.
+func NewFetchedService(held Held) Service {
+	return &fetched{held: held}
 }
 
-func (s *fetched) List(ctx context.Context) []Engine {
-	held := s.installed(ctx)
+func (s *fetched) List(ctx context.Context) ([]Engine, error) {
+	held, err := s.held(ctx)
+	if err != nil {
+		return nil, err
+	}
 	all := make([]Engine, 0, len(catalog))
 	for _, e := range catalog {
 		e = clone(e)
-		e.Fetched, e.Installed = true, held[e.ID]
+		installed, known := held[e.ID]
+		e.Fetched, e.Installed, e.Unfetchable = true, installed, !known
 		all = append(all, e)
 	}
-	return all
+	return all, nil
 }

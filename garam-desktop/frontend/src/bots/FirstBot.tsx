@@ -21,6 +21,7 @@ import type { Participant } from "../core/hub";
 import { useT } from "../i18n";
 import { NewBotEngine, noEngine } from "./NewBotEngine";
 import { message } from "../lib/message";
+import { useDaemonRead } from "../lib/useDaemonRead";
 import {
   type Core,
   type Engine,
@@ -69,30 +70,34 @@ export function FirstBot({
   const [apart, setApart] = useState(false);
   const readCatalog = useCallback(
     () =>
-      core.engines().then(
-        (all) => {
-          setCatalog(all);
-          return all;
-        },
-        () => [] as Engine[],
-      ),
+      core.engines().then((all) => {
+        setCatalog(all);
+        return all;
+      }),
     [core],
   );
-  // What the bot is made on and where it works by default, read once
-  // and waited for when Enter is pressed.
+  // Read again once the daemon answers, where it did not.
+  useDaemonRead(
+    useCallback(
+      (current: () => boolean) =>
+        core.engines().then((all) => {
+          if (current()) setCatalog(all);
+        }),
+      [core],
+    ),
+  );
+  // Where the bot works by default, read once and waited for when Enter
+  // is pressed.
   const setup = useMemo(
     () =>
-      Promise.all([
-        readCatalog(),
-        core.workspaceDefault().then(
-          (kind) => {
-            setApart(worksApart(kind));
-            return kind;
-          },
-          () => undefined,
-        ),
-      ]),
-    [core, readCatalog],
+      core.workspaceDefault().then(
+        (kind) => {
+          setApart(worksApart(kind));
+          return kind;
+        },
+        () => undefined,
+      ),
+    [core],
   );
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -205,9 +210,10 @@ export function FirstBot({
         }
         started = true;
       }
-      const [first, workspace] = await setup;
-      // The catalog as of the last "Check again".
-      const all = catalog.length ? catalog : first;
+      const workspace = await setup;
+      // The catalog as of the last "Check again", asked for where none
+      // came: no bot is made without one.
+      const all = catalog.length ? catalog : await readCatalog();
       // The card shows what to install.
       if (noEngine(all) && !worksApart(workspace)) return;
       const engine = offered(all);

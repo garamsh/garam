@@ -23,7 +23,7 @@ import { stubHub } from "../testing/stubHub";
 import { stubOrganization } from "../testing/stubOrganization";
 import { stubRegisteredBots } from "../testing/stubRegisteredBots";
 import { stubLogin } from "../testing/stubLogin";
-import { stubSettings } from "../testing/stubSettings";
+import { catalog, stubSettings } from "../testing/stubSettings";
 
 afterEach(() => {
   cleanup();
@@ -394,3 +394,48 @@ test("a screen opened after a sign-in expired does not say it", async () => {
   expect(await screen.findByText("Not signed in.")).toBeTruthy();
   expect(screen.queryByText(EXPIRED)).toBeNull();
 });
+
+test("fetches Claude Code where the person's Mac lacks it, then offers the sign-in", async () => {
+  let installed = false;
+  const core = coreOf({
+    ...macLacking(() => installed),
+    fetchEngine: async () => {
+      installed = true;
+    },
+    login: async () => (installed ? missing : read({ state: "notInstalled" })),
+  });
+  render(<ClaudeLogin core={core} always />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Download" }));
+
+  await screen.findByRole(
+    "button",
+    { name: "Sign in to Claude" },
+    { timeout: 3000 },
+  );
+  expect(screen.queryByText(/install\.sh/)).toBeNull();
+});
+
+function macLacking(installed: () => boolean): Partial<Core> {
+  return {
+    engines: async () =>
+      catalog.slice(0, 1).map((each) => ({
+        ...each,
+        fetched: true,
+        installed: installed(),
+      })),
+    engineFetches: async () => [
+      {
+        harness: "claude-code",
+        installed: installed(),
+        size: 200_000_000,
+        fetching: false,
+        done: 0,
+        failure: "",
+        maker: "Anthropic",
+        license: "Their terms",
+        terms: "https://example.com/terms",
+      },
+    ],
+  };
+}

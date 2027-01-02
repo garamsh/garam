@@ -655,3 +655,39 @@ test("leads someone signed out with no key to where one is made", async () => {
 
   expect(connectors).toHaveBeenCalledOnce();
 });
+
+test("fetches the engine of a Mac from the card and then can make the bot", async () => {
+  let installed = false;
+  codexCard(
+    stubCore({
+      engines: async () =>
+        catalog.slice(0, 1).map((each) => ({
+          ...each,
+          fetched: true,
+          installed,
+        })),
+      engineFetches: async () => [
+        {
+          harness: "claude-code",
+          installed,
+          size: 200_000_000,
+          fetching: false,
+          done: 0,
+          failure: "",
+          maker: "Anthropic",
+          license: "Their terms",
+          terms: "https://example.com/terms",
+        },
+      ],
+      fetchEngine: async () => {
+        installed = true;
+      },
+    }),
+  );
+  await screen.findByText("Download an AI for your bot to use.");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Download" }));
+
+  await screen.findByText("AI: Claude Code", undefined, { timeout: 3000 });
+  expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+});

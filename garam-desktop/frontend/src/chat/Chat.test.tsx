@@ -423,6 +423,7 @@ test("sends the draft as a chat, with no other way, and names the AI it runs on"
             models: [{ id: "claude-opus-5-5", name: "Opus 5.5" }],
             keylessKnown: false,
             fetched: false,
+            unfetchable: false,
             missing: [],
             elsewhere: false,
             advice: Advice.AdviceNone,
@@ -1653,6 +1654,40 @@ test("says in a bot's chat that Claude Code is not installed, how to install it,
   state = "missing";
   fireEvent.click(screen.getByRole("button", { name: "Check again" }));
   await screen.findByRole("region", { name: signInLine });
+});
+
+test("fetches Claude Code from a bot's chat on a Mac that lacks it", async () => {
+  let installed = false;
+  signedOut(unsigned({ signIn: "needed", waitingBots: ["ada"] }), {
+    login: async () => claudeLogin(installed ? "missing" : "notInstalled")(),
+    engines: async () =>
+      catalog.slice(0, 1).map((each) => ({
+        ...each,
+        fetched: true,
+        installed,
+      })),
+    engineFetches: async () => [
+      {
+        harness: "claude-code",
+        installed,
+        size: 200_000_000,
+        fetching: false,
+        done: 0,
+        failure: "",
+        maker: "Anthropic",
+        license: "Their terms",
+        terms: "https://example.com/terms",
+      },
+    ],
+    fetchEngine: async () => {
+      installed = true;
+    },
+  });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Download" }));
+
+  await screen.findByRole("region", { name: signInLine }, { timeout: 3000 });
+  expect(screen.queryByText(/install\.sh/)).toBeNull();
 });
 
 test("says why an automation's message was not run on a login", async () => {

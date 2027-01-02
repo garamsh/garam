@@ -8,9 +8,7 @@ export const enginesKo: Record<keyof typeof enginesEn, string> = {
   "getEngine.one": "봇이 쓸 AI를 하나 받아 주세요.",
   "getEngine.from": "{maker}에서 {size}를 받습니다.",
   "getEngine.codex": "Codex와 연결 프로그램 {size}를 받습니다.",
-  "getEngine.terms": "{maker} 약관",
-  "getEngine.license": "{maker} 라이선스",
-  "getEngine.linkLicense": "연결 프로그램 라이선스",
+  "getEngine.terms": "약관",
   "getEngine.getting": "{engine} 받는 중",
   "getEngine.got": "{done} / {all}",
   "getEngine.stop": "그만두기",
@@ -22,6 +20,10 @@ export const enginesKo: Record<keyof typeof enginesEn, string> = {
   "getEngine.unverified":
     "받은 파일을 확인하지 못해 지웠습니다. 다시 시도해 주세요.",
   "getEngine.failed": "{engine} 받기를 마치지 못했습니다. 다시 시도해 주세요.",
+  "getEngine.refused":
+    "받는 곳에서 파일을 받지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+  "getEngine.update": "garam을 새 버전으로 업데이트하면 받을 수 있습니다.",
+  "getEngine.cancel": "취소",
   "getEngine.again": "다시 시도",
   "getEngine.done": "다 받았습니다. 로그인하면 봇이 쓸 수 있습니다.",
   "getEngine.doneSwitch":

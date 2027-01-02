@@ -5,6 +5,7 @@ import {
   render,
   screen,
   within,
+  waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -342,6 +343,9 @@ test("fetches an engine of a Mac before the bot is changed to it", async () => {
         fetching: false,
         done: 0,
         failure: "",
+        maker: "Anthropic",
+        license: "Their terms",
+        terms: "https://example.com/terms",
       },
     ],
     fetchEngine: async () => {
@@ -360,4 +364,37 @@ test("fetches an engine of a Mac before the bot is changed to it", async () => {
 
   await press("Change engine");
   expect(dialog()).toBeDefined();
+});
+
+test("takes back an engine of a Mac chosen and not fetched", async () => {
+  const fetching = fake(botSettings(), {
+    engines: async () =>
+      catalog.slice(0, 2).map((each) => ({
+        ...each,
+        fetched: true,
+        installed: each.id === "claude-code",
+      })),
+    engineFetches: async () => [
+      {
+        harness: "codex",
+        installed: false,
+        size: 120_000_000,
+        fetching: false,
+        done: 0,
+        failure: "",
+        maker: "OpenAI",
+        license: "Their terms",
+        terms: "https://example.com/terms",
+      },
+    ],
+  });
+  await open(fetching.core, idle);
+  await pick("codex");
+
+  await press("Cancel");
+
+  await waitFor(() =>
+    expect(screen.queryByRole("group", { name: "Codex" })).toBeNull(),
+  );
+  expect(fetching.setEngine).not.toHaveBeenCalled();
 });

@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { FirstBot } from "./FirstBot";
 import { LoginState } from "../core/place";
+import { DaemonAnsweredContext } from "../lib/useDaemonRead";
 import { stubCore } from "../testing/stubCore";
 import { catalog } from "../testing/stubSettings";
 
@@ -132,6 +133,9 @@ function lacking() {
         fetching: mac.fetching,
         done: 0,
         failure: "",
+        maker: "Anthropic",
+        license: "Their terms",
+        terms: "https://example.com/terms",
       },
     ],
     fetchEngine,
@@ -182,4 +186,66 @@ test("makes no bot by itself where Enter was never pressed", async () => {
 
   await screen.findByText("AI: Claude Code", undefined, { timeout: 3000 });
   expect(createBot).not.toHaveBeenCalled();
+});
+
+// The place did not answer as the screen opened.
+test("reads the engines again once the daemon answers, and makes no bot until then", async () => {
+  const { mac, createBot, core } = lacking();
+  mac.installed = true;
+  const read = core.engines;
+  let up = false;
+  core.engines = async () => {
+    if (!up) throw new Error("no answer");
+    return read();
+  };
+  const screenAt = (answered: number) => (
+    <DaemonAnsweredContext.Provider value={answered}>
+      <FirstBot core={core} created={() => {}} />
+    </DaemonAnsweredContext.Provider>
+  );
+  const drawn = render(screenAt(1));
+
+  enter("Sol");
+  await screen.findByText(/no answer/);
+  expect(createBot).not.toHaveBeenCalled();
+
+  up = true;
+  drawn.rerender(screenAt(2));
+  await screen.findByText("AI: Claude Code");
+  enter("Sol");
+  await waitFor(() => expect(createBot).toHaveBeenCalledOnce());
+});
+
+// The list said the engine was lacked, and the row's first answer says
+// it is there.
+test("makes the kept bot where the row finds the engine there at once", async () => {
+  const { mac, createBot, core } = lacking();
+  let answer!: () => void;
+  const held = new Promise<void>((done) => (answer = done));
+  const fetches = core.engineFetches;
+  core.engineFetches = async () => {
+    await held;
+    return fetches();
+  };
+  render(<FirstBot core={core} created={() => {}} />);
+  await screen.findByText("Download an AI for your bot to use.");
+  enter("Sol");
+  await screen.findByText(/name is kept/);
+
+  mac.installed = true;
+  await act(async () => answer());
+
+  await waitFor(() => expect(createBot).toHaveBeenCalledOnce());
+});
+
+test("says to update on a Mac whose place fetches no engine", async () => {
+  const { core } = lacking();
+  const read = core.engines;
+  core.engines = async () =>
+    (await read()).map((each) => ({ ...each, unfetchable: true }));
+  render(<FirstBot core={core} created={() => {}} />);
+
+  await screen.findByText("Update garam to the latest version to download it.");
+  expect(screen.queryByText("Download an AI for your bot to use.")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
 });

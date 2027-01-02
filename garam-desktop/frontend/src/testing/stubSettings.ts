@@ -67,6 +67,7 @@ const engine = (
   models,
   keylessKnown: false,
   fetched: false,
+  unfetchable: false,
 });
 
 // What the core's catalog holds on a PC with Claude Code and Codex.

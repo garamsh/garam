@@ -151,6 +151,7 @@ export function EngineSetting({
             elsewhere: false,
             advice: Advice.AdviceNone,
             fetched: false,
+            unfetchable: false,
             signIn: { kind: SignInKind.$zero, command: "" },
             hosts: null,
             models: [],
@@ -260,6 +261,14 @@ export function EngineSetting({
                   word: "getEngine.doneSwitch",
                   label: t("engine.change"),
                   press: () => setGot(undefined),
+                }
+          }
+          cancel={
+            toGet.id === current
+              ? undefined
+              : () => {
+                  setPicked(undefined);
+                  setGot(undefined);
                 }
           }
           frame={engineCard}

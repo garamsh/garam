@@ -223,7 +223,8 @@ func (s *service) GivenTasks(ctx context.Context) (int, error) {
 }
 
 // TaskBot implements Service.
-func (s *service) TaskBot(ctx context.Context, id string) (string, error) {
+func (s *service) TaskBot(ctx context.Context, id string) (string, string, error) {
 	task, err := s.repository.Task(ctx, id)
-	return task.Bot, err
+	// The first chat's ID is the bot's, which a task in no chat counts as.
+	return task.Bot, cmp.Or(task.Message.Chat, task.Bot), err
 }

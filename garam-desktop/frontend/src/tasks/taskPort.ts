@@ -76,6 +76,12 @@ export function taskPort(
     const said = id === here?.id && there ? there : { id, name };
     return { id: said.id, name: said.name, bot, look: looks.get(id) };
   };
+  // Whether the person is the one named, on whichever side.
+  const isMe = (id?: string) => !!id && (id === here?.id || id === there?.id);
+  const holder = (one: worktask.Person) => ({
+    ...sender(one),
+    you: isMe(one.id),
+  });
   const summary = (task: worktask.Task): TaskSummary => {
     read.set(task.id, { over: task.last.id, version: task.version });
     spaces.set(task.id, task.org);
@@ -84,7 +90,7 @@ export function taskPort(
       personal: !task.org,
       title: task.title,
       stage: task.stage as TaskSummary["stage"],
-      assignee: sender(task.assignee),
+      assignee: holder(task.assignee),
       requestedBy: sender(task.requestedBy),
       due: task.due || undefined,
       changed: task.last.at,
@@ -123,8 +129,6 @@ export function taskPort(
       };
     return withdrawnAt ? { at: withdrawnAt, takenBack: true } : undefined;
   };
-  // Whether the person is the one named, on whichever side.
-  const isMe = (id?: string) => !!id && (id === here?.id || id === there?.id);
   // What taking an open question of theirs back would do.
   const withdrawal = (task: worktask.Task, question: worktask.Question) => {
     if (question.answer || question.withdrawnAt || !isMe(question.by.id))

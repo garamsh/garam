@@ -219,7 +219,11 @@ export function SpaceMenu({
   inside,
   account,
   settings,
+  plain = false,
 }: {
+  // One group with no names over it, the search a row above it: `mine`
+  // holds every row and `organization` none.
+  plain?: boolean;
   // The organization chosen; absent in none.
   org?: { id: string; name: string };
   orgs: readonly MenuOrg[];
@@ -439,7 +443,18 @@ export function SpaceMenu({
           {inside.action}
         </div>
       )}
-      {(!inside || inside.find) && (
+      {plain && !inside && (
+        <div className="px-2 pt-2">
+          <button type="button" onClick={search} className={FOOT_ROW}>
+            <SearchIcon
+              aria-hidden
+              className="size-4 shrink-0 text-muted-foreground"
+            />
+            <span className="flex-1 truncate">{t("shell.search")}</span>
+          </button>
+        </div>
+      )}
+      {(inside ? inside.find : !plain) && (
         <div className="px-2 pt-2">
           <button
             type="button"
@@ -471,6 +486,15 @@ export function SpaceMenu({
       >
         {inside ? (
           inside.content
+        ) : plain ? (
+          <>
+            <ul aria-label={t("shell.menu")} className="flex flex-col gap-0.5">
+              {mine.map((row) => (
+                <Row key={row.key} row={row} />
+              ))}
+            </ul>
+            {after}
+          </>
         ) : (
           <>
             {group(t("shell.mine"), mine)}

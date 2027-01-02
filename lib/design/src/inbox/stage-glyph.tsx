@@ -6,7 +6,8 @@ import { cn } from "../lib/class-names";
 // Each stage is a ring with what tells it apart inside.
 const INSIDE: Record<Stage, ReactNode> = {
   yours: <circle cx="8" cy="8" r="2.4" fill="currentColor" stroke="none" />,
-  delivered: <path d="M5 8h6m-2.4-2.4L11 8l-2.4 2.4" />,
+  // Not started: the ring alone.
+  delivered: null,
   doing: (
     <path d="M8 4.4a3.6 3.6 0 0 1 0 7.2z" fill="currentColor" stroke="none" />
   ),

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"net/http/httptest"
 	"net/url"
@@ -36,6 +37,8 @@ type workAPI struct {
 	endless bool
 	// assignee, where given, is the assignee of task "a" in the list.
 	assignee string
+	// start, where given, is the start of task "a" in the list.
+	start map[string]any
 	// unshared answers a new task with a page its assignee cannot read.
 	unshared bool
 	// closed adds to the list of tasks, and to the Inbox, cove and dune
@@ -116,6 +119,9 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if a.assignee != "" {
 				one["assignee"] = map[string]any{"id": a.assignee, "name": "Me", "bot": false}
 			}
+			if a.start != nil {
+				one["start"] = a.start
+			}
 			out["tasks"], out["nextPageToken"] = []any{one}, "a"
 		}
 		// acme answers the first page and not the second.
@@ -179,6 +185,9 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			one := workTask("a")
 			if a.assignee != "" {
 				one["assignee"] = map[string]any{"id": a.assignee, "name": "Me", "bot": false}
+			}
+			if a.start != nil {
+				one["start"] = a.start
 			}
 			out["tasks"], out["nextPageToken"] = []any{one}, "a"
 		}
@@ -244,6 +253,19 @@ func TestOrgWorkList_MarksTheTasksThePersonIsTheAssigneeOf(t *testing.T) {
 	require.Len(t, got.Tasks, 2)
 	assert.True(t, got.Tasks[0].Mine)
 	assert.False(t, got.Tasks[1].Mine)
+}
+
+func TestOrgWorkList_KeepsHowABotsStartStands(t *testing.T) {
+	api := &workAPI{start: map[string]any{"state": "waiting", "reason": "limit",
+		"since": "2027-01-02T05:00:00Z", "until": "2027-01-02T07:00:00Z"}}
+
+	got, err := api.client(t).OrgWorkList(t.Context(), "", false)
+
+	require.NoError(t, err)
+	require.Len(t, got.Tasks, 2)
+	since, until := time.Date(2027, 1, 2, 5, 0, 0, 0, time.UTC), time.Date(2027, 1, 2, 7, 0, 0, 0, time.UTC)
+	assert.Equal(t, &worktask.Start{State: "waiting", Reason: "limit", Since: &since, Until: &until}, got.Tasks[0].Start)
+	assert.Nil(t, got.Tasks[1].Start)
 }
 
 func TestOrgWorkSetDue_SendsTheDayOverTheVersionRead(t *testing.T) {

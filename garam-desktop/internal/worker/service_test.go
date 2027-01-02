@@ -36,6 +36,8 @@ type bots struct {
 	// from now, the next being 1.
 	noFollow   bool
 	failFollow int
+	// noEnd has every End fail.
+	noEnd bool
 }
 
 func newBots(t *testing.T) *bots {
@@ -53,6 +55,9 @@ func newBots(t *testing.T) *bots {
 func (b *bots) clock() time.Time { return b.now }
 
 func (b *bots) End(_ context.Context, side string, ids []string) error {
+	if b.noEnd {
+		return errors.New("the daemon is off")
+	}
 	delete(b.running, side)
 	b.stopped = append(b.stopped, side)
 	b.ended = append(b.ended, ids...)

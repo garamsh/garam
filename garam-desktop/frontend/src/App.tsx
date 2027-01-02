@@ -1400,6 +1400,7 @@ function Screens({ core }: { core: Core }) {
                       admitAsked={admitAsked}
                       chat={chatWith}
                       skills={skillsFrom}
+                      org={org}
                       showConnectors={
                         connectorsOf === open ? connectorsShown : undefined
                       }

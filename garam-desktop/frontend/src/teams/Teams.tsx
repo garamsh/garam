@@ -4,6 +4,7 @@ import type { Team, TeamsPort } from "@garam/design/teams/port";
 import { SkillsProvider, useRead } from "@garam/design/skills/env";
 import { TeamSkillsTab } from "@garam/design/skills/team-skills";
 import { TeamsScreen, type TeamsPart } from "@garam/design/teams/teams";
+import { BotIcon } from "lucide-react";
 import {
   type ComponentType,
   createContext,
@@ -21,6 +22,7 @@ import { libraryPort } from "../skills/libraryPort";
 import { whyAway } from "../bots/placedState";
 import { message } from "../lib/message";
 import type { Core } from "../core/place";
+import { useBotsHere } from "../lib/platform";
 import { seatsPort, useSeatsEnv } from "./seatsPort";
 import { skillsPort, useSkills, useSkillsEnv } from "../skills/skillsPort";
 import { answeredInTime } from "../core/tasks";
@@ -230,6 +232,7 @@ export function Teams({
   openSkill?: (page: string) => void;
 }) {
   const t = useT();
+  const botsHere = useBotsHere();
   const skills = useTeamSkills(core, screen.org, orgName, account, openSkill);
   const looks = useContext(LooksContext);
   // The screen reads again where this changes, and env does with every
@@ -261,7 +264,21 @@ export function Teams({
   return (
     <TeamsProvider env={env}>
       <SeatList.Provider value={{ list, more, reread }}>
-        <TeamsScreen port={port} {...screen} />
+        <TeamsScreen
+          port={port}
+          {...screen}
+          actions={
+            botsHere
+              ? [
+                  {
+                    label: t("orgBots.command"),
+                    icon: BotIcon,
+                    run: () => screen.show("bots"),
+                  },
+                ]
+              : undefined
+          }
+        />
       </SeatList.Provider>
       {dialog}
     </TeamsProvider>

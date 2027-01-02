@@ -257,13 +257,15 @@ func TestRemoteHub_ToldOfTheWorkOfTheOwnersChatAlone(t *testing.T) {
 	}
 }
 
-// The record holds each bot's first chat, which has the bot's ID, and
-// words for another one are put into none.
-func TestRemoteHub_WritesIntoNoOtherChat(t *testing.T) {
+// [safety] Words go into the chat they name, and into none where that is
+// not a chat of their bot's.
+func TestRemoteHub_WritesIntoTheChatNamedAlone(t *testing.T) {
 	h := newRemoteHub(t)
+	_, err := h.db.Exec("INSERT INTO chats (id, bot, first, created_at) VALUES ('second', 'mira', 0, 1)")
+	require.NoError(t, err)
 	shown, err := h.Shown(t.Context())
 	require.NoError(t, err)
-	assert.Contains(t, shown.Chats, remote.ChatRef{ID: "mira", Bot: "mira"})
+	assert.Subset(t, shown.Chats, []remote.ChatRef{{ID: "mira", Bot: "mira"}, {ID: "second", Bot: "mira"}})
 	for _, chat := range []string{"another", "noah", ""} {
 		err := h.Write(t.Context(), remote.Words{Message: "W-" + chat, Chat: chat, Bot: "mira", Text: "hello"})
 		assert.ErrorIs(t, err, remote.ErrNoBot, "%q", chat)
@@ -271,7 +273,24 @@ func TestRemoteHub_WritesIntoNoOtherChat(t *testing.T) {
 	var sent int
 	require.NoError(t, h.db.QueryRow("SELECT count(*) FROM messages").Scan(&sent))
 	assert.Zero(t, sent)
-	require.NoError(t, h.Write(t.Context(), remote.Words{Message: "W", Chat: "mira", Bot: "mira", Text: "hello"}))
+
+	require.NoError(t, h.Write(t.Context(), remote.Words{Message: "W", Chat: "second", Bot: "mira", Text: "hello"}))
+
+	in := func(chat string) []string {
+		found, err := h.Messages(t.Context(), chat, []string{"W"})
+		require.NoError(t, err)
+		var ids []string
+		for _, one := range found {
+			ids = append(ids, one.ID)
+		}
+		return ids
+	}
+	assert.Equal(t, []string{"W"}, in("second"))
+	assert.Empty(t, in("mira"))
+	chats, err := h.Conversations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, chats, 1)
+	assert.Equal(t, []string{"second", "mira"}, []string{chats[0].Chat, chats[0].Bot})
 }
 
 // Words from another device are marked, and a bot the devices are not shown

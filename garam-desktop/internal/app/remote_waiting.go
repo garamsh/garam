@@ -502,7 +502,7 @@ const cardKey = "card:"
 // offers is told by name, as whom a held send is to.
 func waitingCard(c cardask.Card, of tells) remote.Waiting {
 	one := remote.Waiting{
-		Key: cardKey + c.ID, Kind: string(c.Kind), Bot: c.Bot, Chat: chatOf(c.Bot), Turn: c.Task,
+		Key: cardKey + c.ID, Kind: string(c.Kind), Bot: c.Bot, Chat: c.Bot, Turn: c.Task,
 		Also: slices.Concat(of.also, c.Contacts), Made: of.at(c.Bot, c.AskedAt),
 		Text: c.Message, At: c.AskedAt, Digest: c.Revision, State: string(c.State), Press: c.Press,
 	}

@@ -116,18 +116,24 @@ func (h *RemoteHub) Shown(ctx context.Context) (remote.Shown, error) {
 		if working && m.Kind == message.KindChat && m.Sender == participant.OwnerID {
 			// Other work is none of the owner's chat, and may be of a bot that
 			// no device knows of.
-			bot.Works = []remote.ChatMessage{{Chat: chatOf(one.ID), Message: m.ID}}
+			bot.Works = []remote.ChatMessage{{Chat: cmp.Or(m.Chat, one.ID), Message: m.ID}}
 		}
 		shown.Bots = append(shown.Bots, bot)
-		shown.Chats = append(shown.Chats, remote.ChatRef{ID: chatOf(one.ID), Bot: one.ID})
+		chats, err := h.messages.Chats(ctx, one.ID)
+		if err != nil {
+			return remote.Shown{}, err
+		}
+		// The first chat has the bot's ID, and is one before anything is
+		// said in it.
+		shown.Chats = append(shown.Chats, remote.ChatRef{ID: one.ID, Bot: one.ID})
+		for _, chat := range chats {
+			if !chat.First {
+				shown.Chats = append(shown.Chats, remote.ChatRef{ID: chat.ID, Bot: one.ID})
+			}
+		}
 	}
 	return shown, nil
 }
-
-// chatOf is the ID of the owner's chat with a bot. The record holds one
-// chat per bot, its first, which has the bot's ID: what is asked of a chat
-// here is asked of the record by that ID.
-func chatOf(bot string) string { return bot }
 
 // runOf names what has had bot shown without a break, and since when: a
 // run of the daemon, and the seats at organizations the bot has left.
@@ -164,11 +170,12 @@ func (h *RemoteHub) Conversations(ctx context.Context) ([]remote.Conversation, e
 	}
 	chats := make([]remote.Conversation, len(all))
 	for i, one := range all {
-		chats[i] = remote.Conversation{Chat: chatOf(one.With), Bot: one.With, Name: one.Name, Archived: one.Archived}
+		chat := cmp.Or(one.Chat, one.With)
+		chats[i] = remote.Conversation{Chat: chat, Bot: one.With, Name: one.Name, Archived: one.Archived}
 		if one.Unread == 0 {
 			continue
 		}
-		if chats[i].Unread, err = h.record.UnreadIn(ctx, participant.OwnerID, one.With); err != nil {
+		if chats[i].Unread, err = h.record.UnreadIn(ctx, participant.OwnerID, chat); err != nil {
 			return nil, err
 		}
 	}
@@ -271,8 +278,8 @@ func (h *RemoteHub) Messages(ctx context.Context, chat string, ids []string) ([]
 // Write implements remote.Hub. The words are the owner's own, as those
 // written in the app: nothing has them start by itself.
 func (h *RemoteHub) Write(ctx context.Context, words remote.Words) error {
-	// Words for a chat that is not held here go to no other one.
-	if words.Chat != chatOf(words.Bot) {
+	// A draft that names no chat goes to the bot's first one.
+	if words.Chat == "" {
 		return remote.ErrNoBot
 	}
 	_, err := h.messages.Turn(ctx, words.Message)
@@ -283,8 +290,12 @@ func (h *RemoteHub) Write(ctx context.Context, words remote.Words) error {
 	}
 	_, err = h.messages.Send(ctx, message.Draft{
 		ID: words.Message, Kind: message.KindChat, Sender: participant.OwnerID, Own: true,
-		Recipient: words.Bot, Body: words.Text, RepliedTo: words.RepliesTo, Marks: message.MarkAway,
+		Recipient: words.Bot, Chat: words.Chat, Body: words.Text, RepliedTo: words.RepliesTo, Marks: message.MarkAway,
 	})
+	// A chat that was deleted since, or is another bot's.
+	if errors.Is(err, message.ErrUnknownChat) {
+		return remote.ErrNoBot
+	}
 	return err
 }
 
@@ -314,7 +325,7 @@ func worksOf(all []message.Work) []remote.Work {
 	works := make([]remote.Work, len(all))
 	for i, one := range all {
 		works[i] = remote.Work{
-			Message: one.Message, Chat: chatOf(one.Bot), Bot: one.Bot, Name: one.Name, Done: one.Done, Total: one.Total,
+			Message: one.Message, Chat: cmp.Or(one.Chat, one.Bot), Bot: one.Bot, Name: one.Name, Done: one.Done, Total: one.Total,
 			State: string(one.State), StartedAt: timeOf(one.StartedAt), EndedAt: timeOf(one.EndedAt), Steps: one.Steps,
 		}
 	}

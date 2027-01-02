@@ -1,5 +1,5 @@
 import { Button } from "@garam/design/ui/button";
-import { hides } from "@garam/design/lib/hidden-marks";
+import { hides, written } from "@garam/design/lib/hidden-marks";
 import { useId, useState } from "react";
 
 import type {
@@ -159,6 +159,15 @@ export function EmailAsk({
         )}
       </div>
       <div id={`${id}why`} className="text-xs text-muted-foreground">
+        {send.state === "waiting" && send.askedBy.length > 0 && (
+          <p>
+            {t("email.askedBy", {
+              names: send.askedBy
+                .map((name) => written(name) || t("botEmail.unnamed"))
+                .join(", "),
+            })}
+          </p>
+        )}
         {(send.state === "waiting"
           ? whysOf(send)
           : (["email.state.unclear"] as const)

@@ -34,6 +34,7 @@ export const emailKo: Record<keyof typeof emailEn, string> = {
   "email.to": "받는 사람",
   "email.truncated": "너무 길어 끝부분은 없습니다.",
   "email.virus": "바이러스가 있어 지웠습니다",
+  "email.askedBy": "부탁한 사람: {names}",
   "email.why.always_ask": "“항상 물어보기”로 두었습니다",
   "email.why.attachment": "첨부 파일이 있습니다",
   "email.why.not_sender": "받은 메일의 보낸 사람이 아닙니다",

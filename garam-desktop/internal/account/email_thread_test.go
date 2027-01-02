@@ -83,6 +83,7 @@ func TestEmailThread_IsWholeAndInTheOrderOfTime(t *testing.T) {
 			"from": map[string]any{"id": "a1", "address": "painter@agents.seum.kr"},
 			"to":   []any{map[string]any{"address": "kim@한국.kr", "ascii": "kim@xn--3e0b707e.kr", "returned": true}}, "replyTo": "other@seum.kr",
 			"subject": "Re: An order", "text": "An answer.", "why": []any{"reply_to_differs", "a later reason"},
+			"askedBy": []any{map[string]any{"grn": "grn:root/iam/user/u1", "name": "Seoyeon"}, map[string]any{"grn": "grn:root/iam/user/u2"}},
 		}}},
 	}
 	got, err := s.client(t).EmailThread(t.Context(), "acme", "painter", "t1")
@@ -102,7 +103,7 @@ func TestEmailThread_IsWholeAndInTheOrderOfTime(t *testing.T) {
 		Sends: []account.EmailSend{{
 			ID: "s1", At: last, State: "waiting", Revision: 3, From: account.Mailbox{Name: "Painter of Acme", Address: "painter@agents.seum.kr"},
 			To: []account.EmailSentTo{{Address: kim.Address, ASCII: kim.ASCII, Returned: true}}, ReplyTo: "other@seum.kr", Subject: "Re: An order", Text: "An answer.",
-			Attachments: []account.EmailAttachment{}, Why: []string{"reply_to_differs", "a later reason"},
+			Attachments: []account.EmailAttachment{}, Why: []string{"reply_to_differs", "a later reason"}, AskedBy: []string{"Seoyeon", ""},
 		}},
 	}, got)
 }

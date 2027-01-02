@@ -317,6 +317,12 @@ export interface EmailSend {
     "why": string[] | null;
 
     /**
+     * AskedBy are the names of who asked the bot in that run, empty for
+     * one garam gives no name of.
+     */
+    "askedBy": string[] | null;
+
+    /**
      * Deleted says that what it said was deleted for its age.
      */
     "deleted": boolean;

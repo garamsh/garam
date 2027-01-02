@@ -26,11 +26,12 @@ export type Email = Omit<account.Email, "to" | "cc" | "attachments"> & {
 };
 export type EmailSend = Omit<
   account.EmailSend,
-  "to" | "attachments" | "why"
+  "to" | "attachments" | "why" | "askedBy"
 > & {
   to: account.EmailSentTo[];
   attachments: EmailAttachment[];
   why: string[];
+  askedBy: string[];
 };
 export interface EmailThread {
   known: boolean;
@@ -81,6 +82,7 @@ export const botEmailCore = {
         to: one.to ?? [],
         attachments: one.attachments ?? [],
         why: one.why ?? [],
+        askedBy: one.askedBy ?? [],
       })),
     };
   },

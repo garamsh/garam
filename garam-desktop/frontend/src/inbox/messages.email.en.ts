@@ -33,6 +33,7 @@ export const emailEn = {
   "email.to": "To",
   "email.truncated": "It was too long, so its end is not here.",
   "email.virus": "It had a virus, so it was deleted.",
+  "email.askedBy": "Asked for by {names}",
   "email.why.always_ask": "Set to “Always ask”",
   "email.why.attachment": "It has an attachment",
   "email.why.not_sender": "Not the sender of the email",

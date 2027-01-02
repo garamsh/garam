@@ -41,6 +41,7 @@ func (s *service) Run(ctx context.Context) {
 	defer looking.Wait()
 	looking.Go(func() { s.keepLooking(ctx) })
 	looking.Go(func() { s.keepSending(ctx) })
+	looking.Go(func() { s.keepAsked(ctx) })
 	failed := 0
 	for ctx.Err() == nil {
 		// Set before connect reads whether remote use is on, so that
@@ -119,13 +120,14 @@ func pause(err error, failed int) time.Duration {
 }
 
 // look has Run begin again by what is stored now, and ends the
-// connection there is.
+// connections there are.
 func (s *service) look() {
 	s.mu.Lock()
 	if s.hangUp != nil {
 		s.hangUp()
 	}
 	s.mu.Unlock()
+	s.lookAsks()
 	s.Wake()
 }
 
@@ -214,6 +216,8 @@ func (s *service) connect(ctx context.Context) (held time.Duration, err error) {
 			return s.receiveEnded(ctx, *e.Ended)
 		case e.Present != nil:
 			return s.present(ctx, *e.Present)
+		case e.Asked != nil:
+			return s.asked(ctx, *e.Asked)
 		case e.Ready != nil && ready.IsZero():
 			if err := s.arrived(ctx, *e.Ready); err != nil {
 				return err

@@ -154,7 +154,7 @@ func TestRemote_CarriesAnApproval(t *testing.T) {
 	})
 	ctx := t.Context()
 
-	require.NoError(t, r.BeginApproval(ctx, id, format.KindPhone, format.WayNumbers))
+	require.NoError(t, r.BeginApproval(ctx, id, format.KindPhone, format.WayNumbers, ""))
 	assert.JSONEq(t, `{"approval":"`+string(text)+`","way":"numbers","adds":"phone"}`, api.sent["POST /v1/me/remote/approvals"])
 	got, err := r.OpenApproval(ctx)
 	require.NoError(t, err)
@@ -376,4 +376,37 @@ func TestRemote_LeavesASilentStream(t *testing.T) {
 			t.Error("garam's comment lines are no silence")
 		}
 	}
+}
+
+// The stream for requests gives requests alone, and the PC sends nothing
+// on it or with its answer but what it did (ADR-0514).
+func TestRemote_FollowsRequestsAndSendsOnlyTheAnswer(t *testing.T) {
+	stream, answer := "GET /v1/me/remote/requests/stream", "POST /v1/me/remote/asks/AAAAAAAAAAAAAAAAAAAAAA/answer"
+	r, api := newRemote(t, map[string]remoteAnswer{
+		stream: {200, "event: keys\ndata: {}\n\n" +
+			"event: ask\ndata: {\"ask\":\"BBBBBBBBBBBBBBBBBBBBBB\",\"way\":\"later\",\"session\":\"s\"}\n\n" +
+			"event: ask\ndata: {\"ask\":\"AAAAAAAAAAAAAAAAAAAAAA\",\"way\":\"qr\",\"session\":\"s\",\"name\":\"phone\"}\n\n"},
+		answer: {204, ""},
+	})
+
+	var got []remote.Asked
+	require.NoError(t, r.FollowAsks(t.Context(), func(a remote.Asked) error {
+		got = append(got, a)
+		return nil
+	}))
+	require.NoError(t, r.Answer(t.Context(), "AAAAAAAAAAAAAAAAAAAAAA", remote.AnswerOpened))
+
+	assert.Equal(t, []remote.Asked{{ID: "AAAAAAAAAAAAAAAAAAAAAA", Session: "s", Name: "phone"}}, got)
+	assert.Empty(t, api.sent[stream])
+	assert.JSONEq(t, `{"answer":"opened"}`, api.sent[answer])
+	assert.Len(t, api.sent, 2)
+}
+
+func TestRemote_BeginsAnApprovalForTheSessionThatAsked(t *testing.T) {
+	r, api := newRemote(t, map[string]remoteAnswer{"POST /v1/me/remote/approvals": {201, `{}`}})
+	id := format.NewRandomID()
+
+	require.NoError(t, r.BeginApproval(t.Context(), id, format.KindPhone, format.WayQR, "session of the phone"))
+
+	assert.Contains(t, api.sent["POST /v1/me/remote/approvals"], `"for":"session of the phone"`)
 }

@@ -165,6 +165,8 @@ type pc struct {
 	stop   func()
 	// ahead is how far the PC's clock is from the test's.
 	ahead atomic.Int64
+	// screenLocked says that its screen is locked.
+	screenLocked atomic.Bool
 	// who is signed in, the account where nil.
 	who atomic.Pointer[string]
 }
@@ -199,6 +201,7 @@ func (p *pc) start() {
 		},
 		Now:     func() time.Time { return time.Now().Add(time.Duration(p.ahead.Load())) },
 		Changed: p.changed,
+		Locked:  func(context.Context) bool { return p.screenLocked.Load() },
 		// A test that lasts weeks looks thousands of times else.
 		LookEvery: time.Hour,
 		Log:       slog.New(slog.NewTextHandler(&locked{to: p.log}, nil)),
@@ -605,7 +608,7 @@ func TestApproval_ByACodeThatThisPCShows(t *testing.T) {
 		defer b.close()
 
 		scan := format.AsListed{List: g.list, Device: phone.Device, Identity: phone.identity, Adds: format.KindPC}.BeginScan(time.Now())
-		require.NoError(t, b.relay.BeginApproval(t.Context(), scan.ApprovalID(), format.KindPC, format.WayQR))
+		require.NoError(t, b.relay.BeginApproval(t.Context(), scan.ApprovalID(), format.KindPC, format.WayQR, ""))
 		shown, err := b.Join(t.Context(), "Laptop", format.RoleHost)
 		require.NoError(t, err)
 		later(2 * time.Second)
@@ -648,7 +651,7 @@ func TestApproval_AddedByAnotherDeviceIsNotJoined(t *testing.T) {
 		defer b.close()
 
 		scan := format.AsListed{List: g.list, Device: phone.Device, Identity: phone.identity, Adds: format.KindPC}.BeginScan(time.Now())
-		require.NoError(t, b.relay.BeginApproval(t.Context(), scan.ApprovalID(), format.KindPC, format.WayQR))
+		require.NoError(t, b.relay.BeginApproval(t.Context(), scan.ApprovalID(), format.KindPC, format.WayQR, ""))
 		shown, err := b.Join(t.Context(), "Laptop", format.RoleHost)
 		require.NoError(t, err)
 		scanned, err := scan.Scan(shown.Code, time.Now())
@@ -708,7 +711,7 @@ func TestApproval_OfAnotherKindIsNotTheNewPCs(t *testing.T) {
 			a.turnOn(t)
 			b := newPC(t, g, "Laptop")
 			defer b.close()
-			require.NoError(t, b.relay.BeginApproval(t.Context(), format.NewRandomID(), adds, format.WayNumbers))
+			require.NoError(t, b.relay.BeginApproval(t.Context(), format.NewRandomID(), adds, format.WayNumbers, ""))
 
 			open, err := b.Approvable(t.Context())
 			require.NoError(t, err)

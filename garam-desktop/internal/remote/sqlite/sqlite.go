@@ -103,6 +103,22 @@ func (r *Repository) Go(ctx context.Context, from remote.Use) error {
 	return errorx.Wrap(err, "keep that remote use goes on")
 }
 
+// TakesRequests implements remote.Repository.
+func (r *Repository) TakesRequests(ctx context.Context) (bool, error) {
+	var no bool
+	err := r.db.QueryRowContext(ctx, "SELECT no_requests FROM remote_use").Scan(&no)
+	if errors.Is(err, sql.ErrNoRows) {
+		return true, nil
+	}
+	return !no, errorx.Wrap(err, "read whether this PC takes requests")
+}
+
+// TakeRequests implements remote.Repository.
+func (r *Repository) TakeRequests(ctx context.Context, take bool) error {
+	_, err := r.db.ExecContext(ctx, "INSERT INTO remote_use (id, no_requests) VALUES (1, ?) ON CONFLICT (id) DO UPDATE SET no_requests = excluded.no_requests", !take)
+	return errorx.Wrap(err, "keep whether this PC takes requests")
+}
+
 // Tries implements remote.Repository.
 func (r *Repository) Tries(ctx context.Context) (format.Tries, error) {
 	var kept string

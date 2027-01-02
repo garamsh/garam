@@ -26,6 +26,9 @@ type Service interface {
 	// and answers the bot. A model its engine lacks is
 	// engine.ErrUnknownModel, and a person is ErrNotBot.
 	SetModel(ctx context.Context, id, model string) (Participant, error)
+	// OffersModel is why the bot id may not be given model: one its engine
+	// lacks is engine.ErrUnknownModel, and a person is ErrNotBot.
+	OffersModel(ctx context.Context, id, model string) error
 	// WorkspaceKinds says, for each kind, whether this PC can run it.
 	WorkspaceKinds(ctx context.Context) ([]KindStatus, error)
 	// WorkspaceDefault answers where a bot that names no kind works.

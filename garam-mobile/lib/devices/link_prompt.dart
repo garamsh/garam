@@ -29,8 +29,8 @@ class LinkPrompt extends StatefulWidget {
   /// once it is left.
   final Future<void> Function(StartAsk ask) onOpen;
 
-  /// Opens the camera for the code of a PC that was asked to show it, and
-  /// completes once it is left.
+  /// Opens the camera for the code of a PC that was asked to show it,
+  /// and completes once it is left.
   final Future<void> Function(MyPc pc) onScan;
 
   @override

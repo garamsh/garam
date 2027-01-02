@@ -148,8 +148,9 @@ class Relay {
     ];
   }
 
-  /// Asks one PC, by [device] or by [session], to show its approval code,
-  /// under the ID [ask]. garam waits a few seconds for the PC's answer.
+  /// Asks one PC, by [device] or by [session], to show its approval
+  /// code, under the ID [ask]. garam waits a few seconds for the PC's
+  /// answer.
   Future<AskAnswer> ask(String ask, {String? device, String? session}) async {
     final (status, body) = await _call('POST', '$_root/asks', {
       'ask': ask,

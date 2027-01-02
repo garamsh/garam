@@ -1,5 +1,5 @@
-/// The account's PCs on a phone that is linked to none, each with a way to
-/// have it show its code (ADR-0514).
+/// The account's PCs on a phone that is linked to none, each with a way
+/// to have it show its code (ADR-0514).
 library;
 
 import 'dart:async';
@@ -32,7 +32,8 @@ class MyPcs extends StatefulWidget {
   /// They are read again each time it changes.
   final int looks;
 
-  /// Opens the camera for the code of [pc], and completes once it is left.
+  /// Opens the camera for the code of [pc], and completes once it is
+  /// left.
   final Future<void> Function(MyPc pc) onScan;
 
   @override
@@ -122,7 +123,8 @@ class _MyPcsState extends State<MyPcs> {
     final muted = NoticeMeasures.text.style(palette.mutedForeground);
     final pcs = _pcs;
     if (_read && !_failed && pcs == null) return const SizedBox.shrink();
-    // As tall as a row, so that nothing moves as the usual one PC comes.
+    // As tall as a row, so that nothing moves as the usual one PC
+    // comes.
     Widget line(String text, [Widget? after]) => ConstrainedBox(
       constraints: const BoxConstraints(minHeight: ChatRowMeasures.minHeight),
       child: Row(

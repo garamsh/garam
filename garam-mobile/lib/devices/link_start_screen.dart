@@ -35,8 +35,8 @@ class LinkStartScreen extends StatefulWidget {
 
   final LinkPort link;
 
-  /// The PC that was asked to show its code, which the camera opens for at
-  /// once. Null where the person finds the code themselves.
+  /// The PC that was asked to show its code, which the camera opens for
+  /// at once. Null where the person finds the code themselves.
   final MyPc? chosen;
 
   /// Signing in again, which a new list in the place of another takes.

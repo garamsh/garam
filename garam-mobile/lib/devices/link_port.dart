@@ -11,14 +11,14 @@ abstract interface class LinkPort {
   Widget scanner(ValueChanged<String> onCode);
 
   /// What the PC behind [code] asks. It fails where the code is none of
-  /// garam's, is another account's or has run out. Where [chosen] is the PC
-  /// the person picked by name and the list gives its keys, a code of
-  /// another throws [NotTheChosenPc] and ends that approval.
+  /// garam's, is another account's or has run out. Where [chosen] is
+  /// the PC the person picked by name and the list gives its keys, a
+  /// code of another throws [NotTheChosenPc] and ends that approval.
   Future<LinkAsk> read(String code, {MyPc? chosen});
 
-  /// The account's PCs, or null where this phone asks none of them: it is
-  /// in the list already, or garam takes no requests. It throws [RemoteOff]
-  /// as [startAsk] does.
+  /// The account's PCs, or null where this phone asks none of them: it
+  /// is in the list already, or garam takes no requests. It throws
+  /// [RemoteOff] as [startAsk] does.
   Future<List<MyPc>?> pcs();
 
   /// Asks [pc] to show its code (ADR-0514), and answers what it did.
@@ -46,9 +46,9 @@ abstract interface class LinkPort {
   Future<void> giveUp();
 }
 
-/// One of the account's PCs, as garam and the list it hands out name it.
-/// None of it is taken on garam's word for a chat or a key: it is shown,
-/// and asked to show its code.
+/// One of the account's PCs, as garam and the list it hands out name
+/// it. None of it is taken on garam's word for a chat or a key: it is
+/// shown, and asked to show its code.
 class MyPc {
   const MyPc({
     required this.name,
@@ -165,8 +165,8 @@ abstract interface class LinkAsk {
   /// Whether that device is a phone, and no PC.
   bool get onPhone;
 
-  /// Whether the device is the PC the person chose by name, so that it is
-  /// not asked which one it is again.
+  /// Whether the device is the PC the person chose by name, so that it
+  /// is not asked which one it is again.
   bool get chosen;
 
   /// Whether connecting deletes another account's connection that is left

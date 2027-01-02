@@ -29,16 +29,13 @@ var _ hubtool.Asks = asks{}
 type cardDraft struct {
 	Kind     string       `json:"kind"`
 	Message  string       `json:"message"`
-	Context  string       `json:"context,omitempty"`
-	Multiple bool         `json:"multiple,omitempty"`
 	Choices  []cardChoice `json:"choices,omitempty"`
 	Contacts []string     `json:"contacts,omitempty"`
 }
 
 type cardChoice struct {
-	Label       string `json:"label"`
-	Note        string `json:"note,omitempty"`
-	Recommended bool   `json:"recommended,omitempty"`
+	Label string `json:"label"`
+	Note  string `json:"note,omitempty"`
 }
 
 // Ask implements hubtool.Asks.
@@ -46,11 +43,9 @@ func (a asks) Ask(ctx context.Context, d hubtool.AskDraft) (bool, error) {
 	if d.Kind != hubtool.AskChoose && d.Kind != hubtool.AskContact {
 		return false, errAskKind
 	}
-	draft := cardDraft{
-		Kind: d.Kind, Message: d.Question, Context: d.Context, Multiple: d.Multiple, Contacts: d.Contacts,
-	}
+	draft := cardDraft{Kind: d.Kind, Message: d.Question, Contacts: d.Contacts}
 	for _, one := range d.Choices {
-		draft.Choices = append(draft.Choices, cardChoice{Label: one.Label, Note: one.Note, Recommended: one.Recommended})
+		draft.Choices = append(draft.Choices, cardChoice{Label: one.Label, Note: one.Note})
 	}
 	err := a.as.send(ctx, call{
 		method: http.MethodPost, path: "/v1/orgs/" + a.as.org + "/bot-cards", scope: []string{scopeSend}, body: draft,

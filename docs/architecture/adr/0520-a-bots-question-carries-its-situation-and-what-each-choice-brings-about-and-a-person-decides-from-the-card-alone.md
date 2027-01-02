@@ -1,7 +1,6 @@
 # ADR 0520: A bot's question carries its situation and what each choice brings about, and a person decides from the card alone
 
-> Status: accepted, built in part (the values and what the bots' tools
-> refuse); amends
+> Status: accepted, built in part (the values and their rules); amends
 > [ADR-0432](./0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)
 > decision 1 (what a card holds and takes) and
 > [ADR-0475](./0475-a-task-its-questions-and-the-inbox-are-garams-own-cowork-is-the-first-service-over-them-and-a-task-holds-a-page-by-a-link-alone.md)

@@ -312,11 +312,7 @@ func taskAskOf(a *tasktool.Ask) *platformsdk.TaskQuestionDraft {
 			Label: b.Label, Kind: platformsdk.TaskButtonKind(b.Kind), Note: optional(b.Note),
 		})
 	}
-	out := &platformsdk.TaskQuestionDraft{Text: a.Text, Context: optional(a.Context), Buttons: &buttons}
-	if a.Multiple {
-		out.Multiple = &a.Multiple
-	}
-	return out
+	return &platformsdk.TaskQuestionDraft{Text: a.Text, Buttons: &buttons}
 }
 
 func questionsOf(ctx context.Context, api *platformsdk.ClientWithResponses, org, id string, w *taskWords) ([]tasktool.Question, error) {

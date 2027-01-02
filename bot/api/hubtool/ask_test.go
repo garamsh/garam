@@ -41,7 +41,7 @@ func TestAskInChat_PutsWhatTheBotGaveAndTellsItToEndItsTurn(t *testing.T) {
 }
 
 func TestAskInChat_SaysWhenNobodyWasAsked(t *testing.T) {
-	const arguments = `{"kind":"choose","question":"Which?","context":"c","choices":[{"label":"A","note":"n"}]}`
+	const arguments = `{"kind":"choose","question":"Which?","choices":[{"label":"A"}]}`
 	_, err := ask(t, hubtool.Place{Asks: &asking{}}, arguments)
 	assert.EqualError(t, err, "nobody was asked: ask in your reply")
 
@@ -77,22 +77,21 @@ func TestAskTool_TakesOnlyWhatItsKindsDo(t *testing.T) {
 	}
 	enum, arguments := schema(hubtool.AskChoose, hubtool.AskContact)
 	assert.Equal(t, []string{"choose", "contact"}, enum)
-	assert.Equal(t, []string{"choices", "contacts", "context", "kind", "multiple", "question"}, arguments)
+	assert.Equal(t, []string{"choices", "contacts", "kind", "question"}, arguments)
 
 	enum, arguments = schema(hubtool.AskChoose, hubtool.AskContact, hubtool.AskSkill, hubtool.AskConnector)
 	assert.Equal(t, []string{"choose", "contact", "skill", "connector"}, enum)
-	assert.Equal(t, []string{"choices", "connector", "contacts", "context", "kind", "multiple", "question", "skills"}, arguments)
+	assert.Equal(t, []string{"choices", "connector", "contacts", "kind", "question", "skills"}, arguments)
 }
 
 func TestAskInChat_RefusesAnotherKindsArgument(t *testing.T) {
 	for _, arguments := range []string{
-		`{"kind":"choose","question":"?","context":"c","contacts":["x"]}`,
-		`{"kind":"contact","question":"?","context":"c","contacts":["x"],"multiple":true}`,
-		`{"kind":"contact","question":"?","context":"c","contacts":["x"],"skills":["y"]}`,
-		`{"kind":"contact","question":"?","context":"c","contacts":["x"],"choices":[{"label":"A","note":"n"}]}`,
-		`{"kind":"choose","question":"?","context":"c","task":{"id":"t","over":"1"}}`,
-		`{"kind":"skill","question":"?","context":"c","connector":"c"}`,
-		`{"kind":"connector","question":"?","context":"c","connector":"c","choices":[{"label":"A","note":"n"}]}`,
+		`{"kind":"choose","question":"?","contacts":["x"]}`,
+		`{"kind":"contact","question":"?","contacts":["x"],"skills":["y"]}`,
+		`{"kind":"contact","question":"?","contacts":["x"],"choices":[{"label":"A"}]}`,
+		`{"kind":"choose","question":"?","task":{"id":"t","over":"1"}}`,
+		`{"kind":"skill","question":"?","connector":"c"}`,
+		`{"kind":"connector","question":"?","connector":"c","choices":[{"label":"A"}]}`,
 	} {
 		a := &asking{asked: true}
 		_, err := ask(t, hubtool.Place{Asks: a}, arguments)
@@ -105,21 +104,5 @@ func TestAskInChat_RefusesAnotherKindsArgument(t *testing.T) {
 func TestTools_HoldNoneThatAsks(t *testing.T) {
 	for _, tool := range hubtool.Tools() {
 		assert.False(t, hubtool.IsAsk(tool.Name), tool.Name)
-	}
-}
-
-// TestAskInChat_AsksNobodyWithoutContextOrANote holds that a card the
-// person could not decide from alone is not made, and that the bot is
-// told what is missing and how to write it.
-func TestAskInChat_AsksNobodyWithoutContextOrANote(t *testing.T) {
-	for arguments, told := range map[string]string{
-		`{"kind":"choose","question":"Which?","choices":[{"label":"A","note":"n"}]}`:                             "context is missing, so nobody was asked: give context",
-		`{"kind":"contact","question":"Who?","context":" ","contacts":["x"]}`:                                    "context is missing, so nobody was asked: give context",
-		`{"kind":"choose","question":"Which?","context":"c","choices":[{"label":"A","note":"n"},{"label":"B"}]}`: `the choice "B" has no note, so nobody was asked`,
-	} {
-		a := &asking{asked: true}
-		_, err := ask(t, hubtool.Place{Asks: a}, arguments)
-		assert.ErrorContains(t, err, told, arguments)
-		assert.Empty(t, a.drafts, arguments)
 	}
 }

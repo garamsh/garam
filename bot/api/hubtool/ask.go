@@ -28,19 +28,16 @@ const Asked = "Asked. End your turn now: their answer comes to you as a new mess
 type AskDraft struct {
 	Kind      string      `json:"kind"`
 	Question  string      `json:"question"`
-	Context   string      `json:"context"`
-	Multiple  bool        `json:"multiple"`
 	Choices   []AskChoice `json:"choices"`
 	Contacts  []string    `json:"contacts"`
 	Skills    []string    `json:"skills"`
 	Connector string      `json:"connector"`
 }
 
-// AskChoice is one label of a choose card, the line on it and whether the bot suggests it.
+// AskChoice is one label of a choose card and the line on it.
 type AskChoice struct {
-	Label       string `json:"label"`
-	Note        string `json:"note"`
-	Recommended bool   `json:"recommended"`
+	Label string `json:"label"`
+	Note  string `json:"note"`
 }
 
 // Asks is the asking one bot does of the person it works for.
@@ -66,10 +63,8 @@ var askArguments = map[string]struct{ name, schema string }{
 		`you offer, in order; they can always answer in their own words instead",` +
 		`"items":{"type":"object","properties":{` +
 		`"label":{"type":"string","minLength":1,"maxLength":40,"description":"What the button says, unlike every other"},` +
-		`"note":{"type":"string","minLength":1,"maxLength":100,"description":"A line on what choosing it brings about"},` +
-		`"recommended":{"type":"boolean","description":"Set on the one you suggest, at most one unless multiple; ` +
-		`it is shown as your suggestion"}},` +
-		`"required":["label","note"],"additionalProperties":false}}`},
+		`"note":{"type":"string","maxLength":100,"description":"A line on what choosing it means"}},` +
+		`"required":["label"],"additionalProperties":false}}`},
 	AskContact: {"contacts", `{"type":"array","minItems":1,"maxItems":6,"items":{"type":"string"},` +
 		`"description":"For contact: the ids of those to choose between, from ` + ListContacts + ` or ` + FindContacts +
 		`. garam shows their names itself. What they pick says who is meant and allows nothing"}`},
@@ -88,15 +83,10 @@ func AskTool(kinds ...string) Tool {
 	properties := []string{
 		`"kind":{"type":"string","enum":` + string(enum) + `}`,
 		`"question":{"type":"string","minLength":1,"maxLength":200,"description":"What you ask them, in a sentence or two"}`,
-		`"context":` + tasktool.ContextSchema,
 	}
 	for _, kind := range kinds {
 		if a, ok := askArguments[kind]; ok {
 			properties = append(properties, `"`+a.name+`":`+a.schema)
-		}
-		if kind == AskChoose {
-			properties = append(properties, `"multiple":{"type":"boolean","description":"For choose: whether they `+
-				`may choose more than one"}`)
 		}
 	}
 	return Tool{
@@ -104,9 +94,9 @@ func AskTool(kinds ...string) Tool {
 		Description: "Ask the person you work for, as a card in your chat with them. Ask only when you cannot go on " +
 			"and the answer is theirs to give, one question at a time. Where you know the likely answers, offer them to " +
 			"choose from. Then end your turn: the answer comes to you as a new message. Never ask for a password, a key " +
-			"or a token." + tasktool.AloneRule,
+			"or a token.",
 		Schema: json.RawMessage(`{"type":"object","properties":{` + strings.Join(properties, ",") +
-			`},"required":["kind","question","context"],"additionalProperties":false}`),
+			`},"required":["kind","question"],"additionalProperties":false}`),
 	}
 }
 
@@ -118,9 +108,6 @@ func callAsk(ctx context.Context, asks Asks, arguments json.RawMessage) (Answer,
 	if !d.takesItsOwn() {
 		return Answer{}, errAskKind
 	}
-	if err := d.explains(); err != nil {
-		return Answer{}, err
-	}
 	asked, err := asks.Ask(ctx, d)
 	if err != nil {
 		return Answer{}, err
@@ -131,24 +118,11 @@ func callAsk(ctx context.Context, asks Asks, arguments json.RawMessage) (Answer,
 	return Answer{Text: Asked}, nil
 }
 
-// explains refuses a draft the person could not answer from its card alone.
-func (d AskDraft) explains() error {
-	if err := tasktool.CheckContext(d.Context); err != nil {
-		return err
-	}
-	for _, one := range d.Choices {
-		if err := tasktool.CheckNote(one.Label, one.Note); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // takesItsOwn says whether d holds no argument of a kind other than its
 // own, which a place would otherwise drop without saying.
 func (d AskDraft) takesItsOwn() bool {
 	given := map[string]bool{
-		AskChoose:    d.Choices != nil || d.Multiple,
+		AskChoose:    d.Choices != nil,
 		AskContact:   d.Contacts != nil,
 		AskSkill:     d.Skills != nil,
 		AskConnector: d.Connector != "",

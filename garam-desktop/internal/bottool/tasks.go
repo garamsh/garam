@@ -360,26 +360,11 @@ func (t checkedTasks) reaches(ctx context.Context, to string) (held bool, reache
 
 type askOwnerArguments struct {
 	Question string            `json:"question"`
-	Context  string            `json:"context"`
 	Buttons  []tasktool.Button `json:"buttons"`
 	ID       string            `json:"id"`
 	Over     *string           `json:"over"`
 	Title    string            `json:"title"`
 	Body     string            `json:"body"`
-}
-
-// explains refuses a question the owner could not answer from its card
-// alone.
-func (a askOwnerArguments) explains() error {
-	if err := tasktool.CheckContext(a.Context); err != nil {
-		return err
-	}
-	for _, b := range a.Buttons {
-		if err := tasktool.CheckNote(b.Label, b.Note); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // askedTitleRunes is how much of a question names the task made for it.
@@ -418,7 +403,7 @@ func (s *service) askOwner(ctx context.Context, c Call) (any, error) {
 // new one.
 func (s *service) askInTask(ctx context.Context, c Call, a askOwnerArguments) (tasktool.Task, error) {
 	var none tasktool.Task
-	ask, err := tasktool.NewAsk(a.Question, a.Context, false, a.Buttons)
+	ask, err := tasktool.NewAsk(a.Question, a.Buttons)
 	if err != nil {
 		return none, err
 	}

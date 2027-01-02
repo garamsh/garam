@@ -69,7 +69,7 @@ func newWordy() *wordy {
 		preview: fields{"link": "grn:acme/iam/document/words-of-a-link", "state": "read"},
 	}
 	w.question = fields{
-		"id": "q", "text": "words of a question", "context": "words of a situation", "by": kim, "at": at, "yours": true, "outside": false, "answer": w.answer,
+		"id": "q", "text": "words of a question", "by": kim, "at": at, "yours": true, "outside": false, "answer": w.answer,
 		"buttons": []fields{{"label": "words of a button", "kind": "primary", "note": "words of a button's note"}},
 	}
 	w.task = fields{
@@ -138,7 +138,7 @@ var coveredBy = map[string]string{
 	"Task.ID": garams, "Task.Title": byTask, "Task.Status": garams, "Task.Stage": garams, "Task.Due": byTask,
 	"Task.Moves": garams, "Task.Unshared": byTask, "Detail.Text": byTask,
 	"Move.ID": garams, "Move.Move": garams, "Move.Status": garams, "Move.Note": byTask, "Move.Question": garams,
-	"Question.ID": garams, "Question.Text": byQuestion, "Question.Context": byQuestion,
+	"Question.ID": garams, "Question.Text": byQuestion,
 	"Button.Label": byQuestion, "Button.Kind": garams, "Button.Note": byQuestion,
 	"Answer.Label": byAnswer, "Answer.Words": byAnswer,
 	"Comment.ID": garams, "Comment.Body": byComment,
@@ -452,7 +452,7 @@ func TestBotTasks_AQuestionInATaskOfTheOrganizationsOwnBearsNoMark(t *testing.T)
 			require.NoError(t, call(tasktool.ListTasks, `{}`))
 			assert.Equal(t, mark != "false", marked())
 			require.NoError(t, call(tasktool.ReadTask, `{"id":"t"}`))
-			require.NoError(t, call(tasktool.AskAboutTask, `{"id":"t","over":"m2","question":"Which?","context":"c"}`))
+			require.NoError(t, call(tasktool.AskAboutTask, `{"id":"t","over":"m2","question":"Which?"}`))
 
 			assert.Equal(t, mark != "false", marked())
 		})

@@ -148,10 +148,8 @@ const (
 // Question is what a bot asks its owner. Page goes with KindRead, and
 // Length and Skill with KindCopy: the copied words stay on this PC.
 type Question struct {
-	Kind Kind
-	Text string
-	// Context is set with KindQuestion alone.
-	Context string
+	Kind    Kind
+	Text    string
 	Buttons []tasktool.Button
 	Page    string
 	Length  int

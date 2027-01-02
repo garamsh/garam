@@ -35,8 +35,8 @@ func TestService_AsksWithACardAsTheBot(t *testing.T) {
 	// What the route is sent for each of the shared examples; an empty
 	// one is a kind a bot on a cluster does not ask.
 	sent := []string{
-		`{"kind":"choose","message":"Which day?","context":"c","choices":[{"label":"Monday","note":"early"},{"label":"Friday","note":"late"}]}`,
-		`{"kind":"contact","message":"Which Kim?","context":"c","contacts":["grn:acme/iam/user/kim","grn:acme/iam/user/lee"]}`,
+		`{"kind":"choose","message":"Which day?","choices":[{"label":"Monday","note":"early"},{"label":"Friday"}]}`,
+		`{"kind":"contact","message":"Which Kim?","contacts":["grn:acme/iam/user/kim","grn:acme/iam/user/lee"]}`,
 		"",
 		"",
 	}
@@ -68,7 +68,7 @@ func TestService_AsksWithACardAsTheBot(t *testing.T) {
 }
 
 func TestService_TellsABotWhyNobodyWasAsked(t *testing.T) {
-	const arguments = `{"kind":"choose","question":"Go on?","context":"c","choices":[{"label":"Yes","note":"n"}]}`
+	const arguments = `{"kind":"choose","question":"Go on?","choices":[{"label":"Yes"}]}`
 	problem := func(kind, reason, detail string) string {
 		return `{"kind":"` + kind + `","reason":"` + reason + `","detail":"` + detail + `"}`
 	}
@@ -97,23 +97,5 @@ func TestService_TellsABotWhyNobodyWasAsked(t *testing.T) {
 			assert.True(t, failed)
 			assert.Contains(t, text, c.told)
 		})
-	}
-}
-
-// TestService_AsksNobodyWithoutContextOrANote holds a bot on a cluster
-// to it before anything is sent to garam.
-func TestService_AsksNobodyWithoutContextOrANote(t *testing.T) {
-	for arguments, told := range map[string]string{
-		`{"kind":"choose","question":"Go on?","choices":[{"label":"Yes","note":"n"}]}`:    "context is missing",
-		`{"kind":"choose","question":"Go on?","context":"c","choices":[{"label":"Yes"}]}`: `the choice "Yes" has no note`,
-	} {
-		garam := &cards{status: http.StatusNoContent}
-		s := serve(t, garam, both(), &delegation{}, &clock{now: time.Now()})
-
-		text, failed := said(t, s, keeper, hubtool.AskInChat, arguments)
-
-		assert.True(t, failed, arguments)
-		assert.Contains(t, text, told, arguments)
-		assert.Empty(t, garam.took, arguments)
 	}
 }

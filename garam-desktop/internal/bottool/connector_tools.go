@@ -39,8 +39,6 @@ func (s *service) listConnectors(ctx context.Context, c Call) (any, error) {
 
 type askArguments struct {
 	Connector string `json:"connector"`
-	// Context is required where the call asks with a card.
-	Context string `json:"context"`
 }
 
 // given is what asking for a connector the bot is given answers.

@@ -339,7 +339,7 @@ func TestService_CountsAQuestionToSomeoneNewAlone(t *testing.T) {
 		_, _ = io.WriteString(w, `{"page":"p","assignee":{"id":"`+kim+`"},"last":{"id":"m2"}}`)
 	}), both(), &delegation{}, &clock{now: time.Now()})
 	ask := func(to string) bool {
-		_, failed := said(t, s, keeper, tasktool.AskAboutTask, `{"id":"p","over":"m2","question":"Now?","context":"c","to":"`+to+`"}`)
+		_, failed := said(t, s, keeper, tasktool.AskAboutTask, `{"id":"p","over":"m2","question":"Now?","to":"`+to+`"}`)
 		return failed
 	}
 

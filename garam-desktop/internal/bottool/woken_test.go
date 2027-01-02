@@ -81,7 +81,7 @@ func TestTasks_TellWhomAWriteWaitsOn(t *testing.T) {
 	assert.Empty(t, sent.happened)
 
 	_, over = answered(t, s.Call(t.Context(), call(tasktool.AskAboutTask,
-		on(given.Page, over, `,"question":"Which?","context":"c","to":"noor"`))))
+		on(given.Page, over, `,"question":"Which?","to":"noor"`))))
 	require.Equal(t, []string{"mira noor " + given.Page}, sent.happened)
 
 	sent.happened = nil

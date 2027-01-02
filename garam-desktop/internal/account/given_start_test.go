@@ -183,7 +183,7 @@ func TestGivenWork_GoesOnWithTheAnswerToWhatItAsked(t *testing.T) {
 			for _, call := range []struct{ tool, arguments, says string }{
 				{bottool.ListInbox, `{}`, "words of a title"},
 				{tasktool.ReadTask, `{"id":"t"}`, "the title of a page"},
-				{tasktool.AskAboutTask, `{"id":"t","over":"m2","question":"Which?","context":"c"}`, ""},
+				{tasktool.AskAboutTask, `{"id":"t","over":"m2","question":"Which?"}`, ""},
 			} {
 				answer := tools.Call(ctx, bottool.Call{
 					Bot: bot.id, Task: turn, Name: call.tool, Arguments: json.RawMessage(call.arguments),

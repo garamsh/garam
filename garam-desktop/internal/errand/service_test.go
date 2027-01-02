@@ -584,27 +584,12 @@ func TestRun_ATurnThatEndsWithNoWordFailedAndIsToldUntilGaramAnswers(t *testing.
 	})
 }
 
-// TestRun_AsksNobodyWithoutContext holds an errand's question to what
-// every question of a bot carries.
-func TestRun_AsksNobodyWithoutContext(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		g, p := newGaram(waiting()), newPlace()
-		r := drive(t, g, p, newMemory(), `ask_about_task {"question":"Which?"}`)
-		defer r.stop()
-
-		after(time.Minute)
-
-		require.Greater(t, len(g.words()), 1)
-		assert.Contains(t, g.words()[1], "context is missing")
-	})
-}
-
 func TestRun_WhatEndsARun(t *testing.T) {
 	for call, want := range map[string]string{
-		`return_task {"id":"p","over":"m1","reason":"not mine"}`:                                  "return not mine",
-		`ask_about_task {"question":"Which?","context":"c","buttons":[{"label":"A","note":"n"}]}`: "ask question Which?",
-		`ask_to_read_page {"page":"x","why":"the plan"}`:                                          "ask read the plan",
-		`hand_back {"done":"","left":"build it","why":"no program runs here"}`:                    "hand back build it",
+		`return_task {"id":"p","over":"m1","reason":"not mine"}`:               "return not mine",
+		`ask_about_task {"question":"Which?","buttons":[{"label":"A"}]}`:       "ask question Which?",
+		`ask_to_read_page {"page":"x","why":"the plan"}`:                       "ask read the plan",
+		`hand_back {"done":"","left":"build it","why":"no program runs here"}`: "hand back build it",
 	} {
 		t.Run(want, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -940,8 +925,8 @@ func TestCall_HoldsEveryTextToTheOwnersWords(t *testing.T) {
 		"edit_page " + string(edit),
 		`update_task {"id":"p","over":"m1","state":"progress","note":"` + owned + `"}`,
 		`return_task {"id":"p","over":"m1","reason":"` + owned + `"}`,
-		`ask_about_task {"question":"` + owned + `","context":"c"}`,
-		`ask_about_task {"question":"Which?","context":"c","buttons":[{"label":"A","note":"` + line(0, 100) + `"}]}`,
+		`ask_about_task {"question":"` + owned + `"}`,
+		`ask_about_task {"question":"Which?","buttons":[{"label":"A","note":"` + line(0, 100) + `"}]}`,
 		`hand_back {"done":"` + owned + `","left":"x","why":"y"}`,
 		`ask_to_read_page {"page":"x","why":"` + owned + `"}`,
 	} {

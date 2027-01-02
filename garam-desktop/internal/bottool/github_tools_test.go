@@ -18,6 +18,12 @@ type reading struct {
 	pulls, issues []githubread.Query
 	checks        []githubread.CheckQuery
 	runs          []githubread.RunQuery
+	repositories  []githubread.RepositoryQuery
+}
+
+func (r *reading) Read(_ context.Context, _ string, q githubread.RepositoryQuery) (githubread.RepositoryAnswer, error) {
+	r.repositories = append(r.repositories, q)
+	return githubread.RepositoryAnswer{}, nil
 }
 
 func (r *reading) Checks(_ context.Context, _ string, q githubread.CheckQuery) (githubread.CIAnswer, error) {
@@ -59,7 +65,7 @@ func TestGitHubTools_AreListedToABotGivenGitHubWhereTheyAreServed(t *testing.T) 
 	require.NoError(t, err)
 
 	assert.Subset(t, names(with.For("mira")), []string{
-		bottool.ReadPullRequest, bottool.ReadIssue, bottool.ReadChecks, bottool.ReadCIRun,
+		bottool.ReadPullRequest, bottool.ReadIssue, bottool.ReadChecks, bottool.ReadCIRun, bottool.ReadRepository,
 	})
 	assert.NotContains(t, names(with.For("noor")), bottool.ReadPullRequest, "not given GitHub")
 	assert.NotContains(t, names(without.For("mira")), bottool.ReadPullRequest, "not served")
@@ -94,6 +100,13 @@ func TestCall_AGitHubReadOfCIAsksWhatTheBotChose(t *testing.T) {
 	checks := s.Call(t.Context(), call(bottool.ReadChecks, `{"repository":"o/r","sha":"abc","check":3,"after":"2"}`))
 	run := s.Call(t.Context(), call(bottool.ReadCIRun, `{"repository":"o/r","run":1,"job":2,"branch":"b"}`))
 
+	files := s.Call(t.Context(), call(bottool.ReadRepository,
+		`{"repository":"o/r","part":"file","ref":"dev","base":"main","path":"a.go"}`))
+
+	succeeded(t, files)
+	assert.Equal(t, []githubread.RepositoryQuery{{
+		Repository: "o/r", Part: githubread.PartFile, Ref: "dev", Base: "main", Path: "a.go",
+	}}, github.repositories)
 	succeeded(t, checks)
 	succeeded(t, run)
 	assert.Contains(t, run.Text, "the log")

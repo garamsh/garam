@@ -24,6 +24,7 @@ type Service interface {
 	PullRequest(ctx context.Context, bot string, q Query) (Answer, error)
 	Issue(ctx context.Context, bot string, q Query) (Answer, error)
 	CI
+	Repositories
 }
 
 var (

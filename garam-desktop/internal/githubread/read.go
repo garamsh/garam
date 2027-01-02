@@ -369,32 +369,38 @@ func (j *judge) commits(ctx context.Context, q Query) (Answer, error) {
 	}
 	a := Answer{Next: commits.PageInfo.next()}
 	for _, c := range commits.Nodes {
-		var author, committer *actor
-		if c.Commit.Author != nil {
-			author = c.Commit.Author.User
+		if post, ok := j.commit(ctx, c); ok {
+			a.Posts = append(a.Posts, post)
 		}
-		if c.Commit.Committer != nil {
-			committer = c.Commit.Committer.User
-		}
-		actors := []*actor{author}
-		// GitHub commits for a person in its own name, and signs what it
-		// commits so.
-		sig := c.Commit.Signature
-		ofGitHub := sig != nil && sig.IsValid && sig.WasSignedByGitHub &&
-			(committer == nil || committer.Login == "web-flow")
-		if !ofGitHub {
-			actors = append(actors, committer)
-		}
-		if why := j.every(ctx, actors...); why != "" {
-			j.hide(why)
-			continue
-		}
-		a.Posts = append(a.Posts, Post{
-			Author: author.Login, At: c.Commit.CommittedDate, Body: c.Commit.Message, Commit: c.Commit.Oid,
-		})
 	}
 	a.Hidden = j.counted()
 	return a, nil
+}
+
+// commit answers c's message where its author and committer may both
+// write, and else counts it as hidden.
+func (j *judge) commit(ctx context.Context, c commit) (Post, bool) {
+	var author, committer *actor
+	if c.Commit.Author != nil {
+		author = c.Commit.Author.User
+	}
+	if c.Commit.Committer != nil {
+		committer = c.Commit.Committer.User
+	}
+	actors := []*actor{author}
+	// GitHub commits for a person in its own name, and signs what it
+	// commits so.
+	sig := c.Commit.Signature
+	ofGitHub := sig != nil && sig.IsValid && sig.WasSignedByGitHub &&
+		(committer == nil || committer.Login == "web-flow")
+	if !ofGitHub {
+		actors = append(actors, committer)
+	}
+	if why := j.every(ctx, actors...); why != "" {
+		j.hide(why)
+		return Post{}, false
+	}
+	return Post{Author: author.Login, At: c.Commit.CommittedDate, Body: c.Commit.Message, Commit: c.Commit.Oid}, true
 }
 
 func (j *judge) files(ctx context.Context, q Query) (Answer, error) {

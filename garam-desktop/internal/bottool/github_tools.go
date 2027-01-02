@@ -14,6 +14,7 @@ const (
 	ReadIssue       = "read_issue"
 	ReadChecks      = "read_checks"
 	ReadCIRun       = "read_ci_run"
+	ReadRepository  = "read_repository"
 )
 
 // GitHubReads reads the picked repositories for a bot.
@@ -21,6 +22,7 @@ type GitHubReads interface {
 	PullRequest(ctx context.Context, bot string, q githubread.Query) (githubread.Answer, error)
 	Issue(ctx context.Context, bot string, q githubread.Query) (githubread.Answer, error)
 	githubread.CI
+	githubread.Repositories
 }
 
 // readGitHub answers a read of a picked repository. What it gives was
@@ -40,6 +42,9 @@ func (s *service) readGitHub(ctx context.Context, c Call) Answer {
 		Check      int64            `json:"check"`
 		Run        int64            `json:"run"`
 		Job        int64            `json:"job"`
+		Ref        string           `json:"ref"`
+		Base       string           `json:"base"`
+		Path       string           `json:"path"`
 	}
 	if err := arguments(c, &a); err != nil {
 		return failed(err.Error())
@@ -64,6 +69,11 @@ func (s *service) readGitHub(ctx context.Context, c Call) Answer {
 	case ReadCIRun:
 		answer, err = s.reads.Runs(ctx, c.Bot, githubread.RunQuery{
 			Repository: a.Repository, Run: a.Run, Job: a.Job, Branch: a.Branch, SHA: a.SHA, After: a.After,
+		})
+	case ReadRepository:
+		answer, err = s.reads.Read(ctx, c.Bot, githubread.RepositoryQuery{
+			Repository: a.Repository, Part: githubread.RepositoryPart(a.Part),
+			Ref: a.Ref, Base: a.Base, Path: a.Path, After: a.After,
 		})
 	}
 	if err != nil {
@@ -137,5 +147,20 @@ var githubTools = []Tool{
 			`"sha":{"type":"string","description":"Of a list of runs: the head commit"},` +
 			`"after":{"type":"string","description":"next of the answer before"}},` +
 			`"required":["repository"],"additionalProperties":false}`),
+	},
+	{
+		Name: ReadRepository,
+		Description: "Read a repository your owner picked. part is file (a file's content or a folder's entries, at path), " +
+			"history (commits, newest first), compare (the diff from base to ref), branches, tags, releases or labels. " +
+			"ref and base are names of branches or tags, not commits; ref left out is the default branch. " +
+			"A commit's message is given where its author and committer may write, and a release's words where its author may.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` +
+			`"repository":{"type":"string","description":"A GitHub repository as owner/name"},` +
+			`"part":{"type":"string","enum":["file","history","compare","branches","tags","releases","labels"]},` +
+			`"ref":{"type":"string","description":"A branch or tag"},` +
+			`"base":{"type":"string","description":"Of compare: the branch or tag to compare from"},` +
+			`"path":{"type":"string","description":"Of file: the file or folder, the root if left out"},` +
+			`"after":{"type":"string","description":"next of the answer before"}},` +
+			`"required":["repository","part"],"additionalProperties":false}`),
 	},
 }

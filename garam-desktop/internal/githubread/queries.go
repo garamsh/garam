@@ -49,6 +49,10 @@ const (
 	pullCommits = inPull + branches + ` list: commits(first: 100, after: $after) { totalCount` + paging +
 		` nodes { commit { oid message committedDate author` + person + ` committer` + person +
 		` committedViaWeb signature { isValid wasSignedByGitHub } } } }` + closing
+	historyQuery = `query($owner: String!, $name: String!, $oid: GitObjectID!, $after: String) {` +
+		home + ` list: object(oid: $oid) { ... on Commit { history(first: 50, after: $after) {` + paging +
+		` nodes { oid message committedDate author` + person + ` committer` + person +
+		` signature { isValid wasSignedByGitHub } } } } } } }`
 	pullFiles = inPull + branches + ` list: files(first: 100, after: $after) {` + paging +
 		` nodes { path changeType additions deletions } }` + closing
 	pullBranches = `query($owner: String!, $name: String!, $number: Int!) {` +

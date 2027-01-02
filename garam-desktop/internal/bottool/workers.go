@@ -68,6 +68,7 @@ type WorkerSecrets interface {
 type WorkerConnectors interface {
 	Connectors
 	GrantedToWorkers(ctx context.Context, bot string) ([]connectors.Connector, error)
+	ConnectionsKeptFromWorkers(ctx context.Context, bot string) ([]string, error)
 }
 
 // AutomationAllows says what an automation, by its ID, allows.
@@ -502,7 +503,7 @@ func (s *service) startWorker(ctx context.Context, c Call, t markedTurn) (any, e
 		if err := mayUse(t, nil, actGiveConnector); err != nil {
 			return nil, err
 		}
-		picked, err := s.pickConnectors(ctx, c.Bot, t.Beginner, a.Connectors)
+		picked, err := s.pickFor(ctx, c.Bot, t.Beginner, a.Connectors)
 		if err != nil {
 			return nil, err
 		}
@@ -516,6 +517,19 @@ func (s *service) startWorker(ctx context.Context, c Call, t markedTurn) (any, e
 		return nil, err
 	}
 	return summary(w), nil
+}
+
+// pickFor picks what bot names for a worker: connectors of this PC's, or
+// connections of its organization for a registered bot.
+func (s *service) pickFor(ctx context.Context, bot string, by worker.Beginner, names []string) ([]worker.Item, error) {
+	limited, err := s.isRestricted(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	if limited {
+		return s.pickConnections(ctx, bot, by, names)
+	}
+	return s.pickConnectors(ctx, bot, by, names)
 }
 
 // pickConnectors answers the connectors bot names for a worker: ones it

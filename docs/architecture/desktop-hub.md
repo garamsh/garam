@@ -1860,9 +1860,14 @@ passes it what keeps and runs workers. One function there answers who may
 do what with a worker, at every call, from the turn as `internal/message/`
 answers it. A worker reaches no other tool of the hub, and asks at most
 one question in a turn. The dismissed workers a list names are the latest
-ten. **Not built:** the app passing what keeps and runs workers, copies of a repository
-and taking from a worker, connections of an organization, and workers of
-a registered bot's own tools.
+ten. A bot registered with an
+organization has them too. Its workers are given connections of the
+organization in place of this PC's connectors, named as the lead's run
+has them and with the switch on, and each call is of the worker's own
+run, after the worker is marked; a worker is told of a call a person is
+asked about that no turn of its follows it. **Not built:** the app passing
+what keeps and runs workers, and copies of a repository and taking from a
+worker.
 
 - **A piece of work is a chat or a worker, each with a hidden Bot of its
   own at the daemon.** A bot's first chat stays in the Bot there is, with

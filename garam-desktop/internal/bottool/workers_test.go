@@ -121,6 +121,12 @@ type grants struct {
 	granted []connectors.Connector
 	// listing runs while a connector's list is read.
 	listing func()
+	// kept are the organization's connections kept from workers.
+	kept []string
+}
+
+func (g *grants) ConnectionsKeptFromWorkers(context.Context, string) ([]string, error) {
+	return slices.Clone(g.kept), nil
 }
 
 func (g *grants) Tools(ctx context.Context, id string) ([]connectors.Tool, error) {
@@ -706,7 +712,7 @@ func TestWorkers_AreListedAndToldOfOnlyWhereTheHubHasThem(t *testing.T) {
 	}{
 		"with workers":                 {service: l.service, has: true},
 		"without workers":              {service: without},
-		"to a bot of the organization": {service: limited},
+		"to a bot of the organization": {service: limited, has: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			lists, err := c.service.Lists(t.Context())

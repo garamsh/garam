@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/worker"
@@ -28,11 +29,20 @@ type WorkerSide struct {
 	records     WorkerRecords
 	connectors  WorkerConnectors
 	automations AutomationAllows
+	// organization and in are WithWorkerConnections's, nil for none.
+	organization OrganizationConnections
+	in           WorkerRun
 }
 
 // NewWorkerSide returns the tools of workers over their records.
-func NewWorkerSide(records WorkerRecords, c WorkerConnectors, automations AutomationAllows) *WorkerSide {
-	return &WorkerSide{records: records, connectors: c, automations: automations}
+func NewWorkerSide(
+	records WorkerRecords, c WorkerConnectors, automations AutomationAllows, options ...WorkerSideOption,
+) *WorkerSide {
+	s := &WorkerSide{records: records, connectors: c, automations: automations}
+	for _, o := range options {
+		o(s)
+	}
+	return s
 }
 
 var askLeadTool = Tool{
@@ -84,7 +94,11 @@ func (s *WorkerSide) Tools(ctx context.Context, sideBot, turn string) ([]Tool, e
 			}
 		}
 	}
-	return list, errors.Join(failed...)
+	of, err := s.connectionsListed(ctx, w, turn)
+	if err != nil {
+		failed = append(failed, err)
+	}
+	return append(list, of...), errors.Join(failed...)
 }
 
 // granted is the connectors w was picked that its lead may give now.
@@ -118,6 +132,13 @@ func (s *WorkerSide) Call(ctx context.Context, sideBot, task, name string, argum
 	}
 	if name == AskLead {
 		return s.ask(ctx, sideBot, task, arguments)
+	}
+	runCtx, connected, err := s.connected(ctx, w, task)
+	if err != nil {
+		return failed(told(ctx, sideBot, err).Error())
+	}
+	if i := slices.IndexFunc(connected, func(t hubtool.ConnectionTool) bool { return t.Name == name }); i >= 0 {
+		return s.callConnection(runCtx, w, connected[i], arguments)
 	}
 	id, tool, ok := connectorTool(name)
 	if !ok {

@@ -122,6 +122,9 @@ var readOnly = json.RawMessage(`{"readOnlyHint":true}`)
 // restrictedList is the list of a bot registered with an organization.
 func (s *service) restrictedList(bot string) []Tool {
 	list := restrictedTools()
+	if s.workers != nil {
+		list = append(list, workerTools...)
+	}
 	had := s.connectionTools.of(bot)
 	if had.inRun {
 		said := hubtool.ConnectionCallTool()
@@ -229,7 +232,7 @@ func (s *service) callConnection(ctx context.Context, c Call) Answer {
 	if !isObject(given) {
 		return failed(connectors.ErrArguments.Error())
 	}
-	made, err := s.settled(ctx, c.Bot, t, ConnectionRequest{
+	made, err := settled(ctx, s.connections, c.Bot, t, ConnectionRequest{
 		Request: uuid.New(), Connection: t.Connection, Tool: t.Tool, Arguments: given,
 	})
 	if err != nil {
@@ -304,8 +307,8 @@ const (
 // settled sends call of t until garam says how it ended, which nobody can
 // tell where it does not in time. It is made once however often it is
 // sent, since each names the same request.
-func (s *service) settled(
-	ctx context.Context, bot string, t hubtool.ConnectionTool, call ConnectionRequest,
+func settled(
+	ctx context.Context, connections OrganizationConnections, bot string, t hubtool.ConnectionTool, call ConnectionRequest,
 ) (hubtool.ConnectionCall, error) {
 	end := time.Now().Add(connectionWithin)
 	if by, ok := ctx.Deadline(); ok && by.Add(-connectionSpare).Before(end) {
@@ -317,7 +320,7 @@ func (s *service) settled(
 	// open is set once the call may have been made.
 	open := false
 	for wait := connectionAgain; ; wait = min(2*wait, connectionSeldom) {
-		made, err := s.connections.Call(ctx, bot, call)
+		made, err := connections.Call(ctx, bot, call)
 		switch {
 		case err == nil && !made.Handing():
 			return made, nil

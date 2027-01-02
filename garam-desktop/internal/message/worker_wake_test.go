@@ -199,6 +199,7 @@ func TestDeliver_AWorkerThatReachesNoTurnWakesNobody(t *testing.T) {
 
 			h.idle(t)
 
+			assert.Empty(t, h.wakes(t, "mira"), "none is made that is not given")
 			said := h.turn(t, "mira", "and now?", "ok").Content
 			assert.NotContains(t, said, "I wrote docs")
 			if tc.told == "" {

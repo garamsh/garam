@@ -127,8 +127,8 @@
    - A workflow starts only where the owner allowed it, on the default
      branch.
    - A forced push goes only to a branch of the bot's own and names the
-     commit it replaces. No push goes to the default or a protected
-     branch by force.
+     commit it replaces. No push goes to the default branch, forward or
+     forced, and none to a protected branch by force.
 
 ### The shell
 
@@ -166,6 +166,10 @@
 - A build that downloads from GitHub by itself is refused in a turn the
   owner did not ask for.
 - A `git fetch` in the shell marks the owner's turn.
+- The history a fetch brings holds its commits' messages whole, those
+  of a pull request from a fork once merged among them; decision 2's
+  withholding is of what the tools answer, and a turn that fetched bears
+  at least the narrow mark.
 - A connection to a public address named by the address alone counts as
   one to GitHub, `ssh` to such an address among them.
 - Between a bot's tasks its workspaces reach no GitHub. Its browser

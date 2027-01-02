@@ -1934,6 +1934,11 @@ export interface Update {
  * WorkerDetail is a worker with what it asked and answered.
  */
 export interface WorkerDetail {
+    /**
+     * WorkID is the message of the lead's turn that started it, which
+     * message.Work names that turn's work by.
+     */
+    "workId": string;
     "id": string;
     "bot": string;
     "chat": string;
@@ -2012,6 +2017,11 @@ export interface WorkerQuestion {
  * WorkerView is one worker of a chat.
  */
 export interface WorkerView {
+    /**
+     * WorkID is the message of the lead's turn that started it, which
+     * message.Work names that turn's work by.
+     */
+    "workId": string;
     "id": string;
     "bot": string;
     "chat": string;

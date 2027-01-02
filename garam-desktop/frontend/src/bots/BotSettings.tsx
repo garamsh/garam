@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { AccountSetting } from "./AccountSetting";
 import { BotConnectors } from "./BotConnectors";
+import { BotEmail, useBotEmail } from "./BotEmail";
 import { BotInstructions } from "./BotInstructions";
 import { BotIsolationSetting } from "./BotIsolationSetting";
 import { BotIsolationStatus } from "./BotIsolationStatus";
@@ -59,6 +60,7 @@ export function BotSettings({
 }) {
   const t = useT();
   const { name } = bot;
+  const email = useBotEmail(core, name);
   const personal = useMemo(() => core.coworkSpace(""), [core]);
   return (
     <div className="flex flex-col">
@@ -110,6 +112,11 @@ export function BotSettings({
       <Section title={t("settings.connectors")} show={showConnectors}>
         <BotConnectors core={core} bot={name} />
       </Section>
+      {email && (
+        <Section title={t("settings.email")} keep>
+          <BotEmail key={`email-${name}`} core={core} {...email} />
+        </Section>
+      )}
       {workersOn && (
         <Section title={t("botSecrets.title")}>
           <BotSecrets core={core} bot={name} called={called} />

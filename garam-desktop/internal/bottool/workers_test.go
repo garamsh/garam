@@ -61,6 +61,7 @@ func (*idle) Suspend(context.Context, string) error         { return nil }
 func (i *idle) End(context.Context, string, []string) error { return i.end }
 func (i *idle) Follow(context.Context) error                { return i.follow }
 func (*idle) InHand(context.Context) (int, error)           { return 0, nil }
+func (*idle) Gone(context.Context, string) (bool, error)    { return false, nil }
 func (*idle) Held(context.Context, string) (worker.Why, time.Time, error) {
 	return "", time.Time{}, nil
 }

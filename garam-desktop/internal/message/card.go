@@ -85,7 +85,11 @@ func (s *service) Following(asked Message, body, card, note string, pressed bool
 	m.Own, m.Automation, m.ForOrganization = asked.Own, asked.Automation, asked.ForOrganization
 	m.Card, m.CardNote, m.Pressed = card, note, pressed
 	// A card's press lifts nothing (ADR-0450 decision 15).
-	m.Marks, m.Wake = asked.Marks, asked.Wake
+	m.Marks, m.Wake, m.Beginner = asked.Marks, asked.Wake, asked.Beginner
+	if asked.given() != nil {
+		// The run of given work has ended. The owner begins this one.
+		m.Own, m.Wake, m.Beginner = true, false, Beginner{}
+	}
 	return m, nil
 }
 

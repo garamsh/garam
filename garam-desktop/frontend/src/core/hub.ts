@@ -6,6 +6,7 @@ import {
   ChangeService,
   ConnectorService,
   DocumentService,
+  GivenWorkService,
   MaterialService,
   MessageService,
   OrgKeyService,
@@ -25,6 +26,7 @@ import type * as ask from "../../bindings/github.com/garamsh/garam/garam-desktop
 import type * as automation from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/automation";
 import type * as connectors from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/connectors";
 import type * as document from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/document";
+import type * as givenwork from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/givenwork";
 import type * as material from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/material";
 import type * as message from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import type * as participant from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
@@ -91,6 +93,9 @@ export type Automation = automation.Resource;
 export type AutomationRow = app.AutomationRow;
 export type AutomationTool = app.AutomationTool;
 export type BotWait = message.Wait;
+export type GivenWork = givenwork.Setting;
+export type Chosen = givenwork.Chosen;
+export { Kind as ChosenKind } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/givenwork";
 export type AutomationSpec = automation.Spec;
 export type AutomationAllow = automation.Allow;
 // The organization one mail belongs to, as the bots that handled it
@@ -357,6 +362,12 @@ export const hubCore = {
   botWaking: async (bot: string) => await WakingService.Waking(bot),
   setBotWaking: async (bot: string, on: boolean) => {
     await WakingService.SetWaking(bot, on);
+  },
+  // Whose work starts the registered bot by itself, off until its owner
+  // turns it on (ADR-0481 decision 11).
+  givenWork: async (bot: string) => await GivenWorkService.Setting(bot),
+  setGivenWork: async (bot: string, to: GivenWork) => {
+    await GivenWorkService.Set(bot, to);
   },
   settings: async () => await SettingsService.Settings(),
   setSettings: async (settings: Settings) => {

@@ -47,20 +47,28 @@ func (r isolationsRead) of(_ context.Context, bot string) (string, error) {
 	return read.now, read.err
 }
 
-// readIsolations asks of each bot that holds a wait, once. After one
+// readIsolations asks of each bot that holds a wait or is to be told of
+// a worker, once. After one
 // the daemon did not answer for, none is asked until the next pass.
 func (s *service) readIsolations(ctx context.Context) (isolationsRead, error) {
 	waits, err := s.repository.HeldWaits(ctx)
 	if err != nil {
 		return nil, err
 	}
-	read := isolationsRead{}
+	bots, err := s.repository.WorkerLeads(ctx)
+	if err != nil {
+		return nil, err
+	}
 	for _, w := range waits {
-		if _, ok := read[w.Bot]; ok {
+		bots = append(bots, w.Bot)
+	}
+	read := isolationsRead{}
+	for _, bot := range bots {
+		if _, ok := read[bot]; ok {
 			continue
 		}
-		now, err := s.isolationOf(ctx, w.Bot)
-		read[w.Bot] = isolationRead{now, err}
+		now, err := s.isolationOf(ctx, bot)
+		read[bot] = isolationRead{now, err}
 		if err != nil && !errors.Is(err, ErrIsolationUnstated) {
 			break
 		}

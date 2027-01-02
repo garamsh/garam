@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/garamsh/garam/bot/api/hubtool"
 )
 
 const (
@@ -22,6 +24,9 @@ const (
 	// lookEvery is how often the runs left and those of a token held are looked at, and so how often a stop that
 	// failed is tried again.
 	lookEvery = 5 * time.Second
+	// unsaidKept is how long garam having said nothing of a run is taken for what it allows, so that not each call
+	// waits for it.
+	unsaidKept = 5 * time.Second
 	// stopWithin bounds stopping the workspaces of one Bot, which is tried again after.
 	stopWithin = 30 * time.Second
 	// stoppedKept is how long the processes of stopped workspaces may take to end.
@@ -35,10 +40,24 @@ type Bot struct {
 	GRN string
 }
 
-// Garam answers whether a run of a bot stands. Its error is garam answering nothing that says so.
-type Garam interface {
-	Stands(ctx context.Context, bot, run string) (bool, error)
+// State is what garam says of a run.
+type State struct {
+	Stands bool
+	// Allow is what a run that an automation began may use of garam's tools, and nil for any other run, which it
+	// does not bound.
+	Allow *hubtool.Allow
 }
+
+// Garam answers how a run of a bot stands. Its error is garam answering nothing that says so.
+type Garam interface {
+	State(ctx context.Context, bot, run string) (State, error)
+}
+
+// ErrOver is garam saying that a run stands no more, and ErrUnsaid garam saying nothing of it in time.
+var (
+	ErrOver   = errors.New("the run stands no more")
+	ErrUnsaid = errors.New("garam says nothing of the run")
+)
 
 // Config is what a Runs is made from.
 type Config struct {
@@ -59,7 +78,7 @@ type Runs struct {
 	cfg Config
 
 	mu sync.Mutex
-	// Each is by the Bot's uid: the run garam last said stands, the last it said does not, the question on its way,
+	// Each is by the Bot's uid: the run garam last said stands or said nothing of, the last it said does not, the question on its way,
 	// the run whose way was ended here and that the Bot's process has not ended, and the run a token is held of.
 	stood  map[string]standing
 	over   map[string]string
@@ -68,16 +87,23 @@ type Runs struct {
 	held   map[string]heldRun
 }
 
+// standing is what is taken of run until until: garam's word that it stands, or where unsaid that it says nothing.
 type standing struct {
-	run   string
-	until time.Time
+	run    string
+	until  time.Time
+	allow  *hubtool.Allow
+	unsaid bool
 }
 
 // question is one asking of garam, whose answer every use meanwhile waits for.
 type question struct {
-	run    string
-	done   chan struct{}
-	stands bool
+	run  string
+	done chan struct{}
+	// ends is whether the run is ended where garam says nothing: a use waits for the answer that needs the run
+	// to stand.
+	ends  bool
+	state State
+	err   error
 }
 
 // leftRun is a run whose processes are stopped at due, and forgotten once they were and forget has passed.
@@ -115,27 +141,54 @@ func New(cfg Config) (*Runs, error) {
 // anything else, or nothing in time, the way is ended, and then its processes where the Bot's own process does not
 // end them. Where ctx ends first it answers false, and ends nothing for that.
 func (r *Runs) Stands(ctx context.Context, bot Bot, run string) bool {
+	state, err := r.state(ctx, bot, run, true)
+
+	return err == nil && state.Stands
+}
+
+// Allow is what run of bot may use of garam's tools, by the word that Stands goes by, and nil where nothing bounds
+// it. It is ErrOver of a run that does not stand, and ErrUnsaid where garam says nothing, for which alone it ends no
+// run.
+func (r *Runs) Allow(ctx context.Context, bot Bot, run string) (*hubtool.Allow, error) {
+	state, err := r.state(ctx, bot, run, false)
+	if err == nil && !state.Stands {
+		err = ErrOver
+	}
+
+	return state.Allow, err
+}
+
+// state is garam's word on run of bot of at most answerKept ago. ends is that the run is ended where garam says
+// nothing.
+func (r *Runs) state(ctx context.Context, bot Bot, run string, ends bool) (State, error) {
 	for {
 		r.mu.Lock()
 		stood, q := r.stood[bot.UID], r.asking[bot.UID]
+		kept := stood.run == run && time.Now().Before(stood.until)
 		switch {
 		case r.over[bot.UID] == run:
 			r.mu.Unlock()
-			return false
-		case stood.run == run && time.Now().Before(stood.until):
+			return State{}, nil
+		case kept && !stood.unsaid:
 			r.mu.Unlock()
-			return true
+			return State{Stands: true, Allow: stood.allow}, nil
+		case kept && !ends:
+			r.mu.Unlock()
+			return State{}, ErrUnsaid
 		case q == nil:
 			q = r.question(ctx, bot, run)
+		}
+		if q.run == run {
+			q.ends = q.ends || ends
 		}
 		r.mu.Unlock()
 		select {
 		case <-ctx.Done():
-			return false
+			return State{}, ErrUnsaid
 		case <-q.done:
 		}
 		if q.run == run {
-			return q.stands
+			return q.state, q.err
 		}
 	}
 }
@@ -152,15 +205,19 @@ func (r *Runs) question(ctx context.Context, bot Bot, run string) *question {
 
 // settle asks garam q and keeps what it says.
 func (r *Runs) settle(ctx context.Context, bot Bot, q *question) {
-	asked, stands, err := r.word(ctx, bot.GRN, q.run)
+	asked, state, err := r.word(ctx, bot.GRN, q.run)
 	r.mu.Lock()
 	delete(r.asking, bot.UID)
-	q.stands = err == nil && stands
+	q.state = state
 	ended := false
 	switch {
-	case q.stands:
-		r.stood[bot.UID] = standing{run: q.run, until: asked.Add(answerKept)}
+	case err == nil && state.Stands:
+		r.stood[bot.UID] = standing{run: q.run, until: asked.Add(answerKept), allow: state.Allow}
+	case err != nil && !q.ends:
+		q.err = ErrUnsaid
+		r.stood[bot.UID] = standing{run: q.run, until: time.Now().Add(unsaidKept), unsaid: true}
 	default:
+		q.state = State{}
 		if err == nil {
 			r.over[bot.UID] = q.run
 		}
@@ -180,20 +237,20 @@ func (r *Runs) settle(ctx context.Context, bot Bot, q *question) {
 
 // word is garam's word on run of the bot grn, and when it was asked for. Its error is garam saying nothing of it in
 // askWithin.
-func (r *Runs) word(ctx context.Context, grn, run string) (asked time.Time, stands bool, err error) {
+func (r *Runs) word(ctx context.Context, grn, run string) (asked time.Time, state State, err error) {
 	ctx, cancel := context.WithTimeout(ctx, askWithin)
 	defer cancel()
 	for wait := firstWait; ; wait *= 2 {
 		asked = time.Now()
 		attempt, end := context.WithTimeout(ctx, attemptWithin)
-		stands, err = r.cfg.Garam.Stands(attempt, grn, run)
+		state, err = r.cfg.Garam.State(attempt, grn, run)
 		end()
 		if err == nil {
-			return asked, stands, nil
+			return asked, state, nil
 		}
 		select {
 		case <-ctx.Done():
-			return asked, false, err
+			return asked, State{}, err
 		case <-time.After(wait):
 		}
 	}
@@ -279,7 +336,7 @@ func (r *Runs) askHeld(ctx context.Context) {
 		case !now.Before(held.until) || r.over[uid] == held.run:
 			delete(r.held, uid)
 		case r.asking[uid] == nil && (stood.run != held.run || !now.Add(lookEvery).Before(stood.until)):
-			r.question(ctx, held.bot, held.run)
+			r.question(ctx, held.bot, held.run).ends = true
 		}
 	}
 }

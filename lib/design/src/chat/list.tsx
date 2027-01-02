@@ -14,6 +14,13 @@ import { UnreadDot } from "../components/unread-dot";
 import { OrgFilter, OrgMark } from "../inbox/org-filter";
 import { Button } from "../ui/button";
 import {
+  type BotChat,
+  BotChats,
+  type BotChatsProps,
+  BotFold,
+  liveChats,
+} from "./bot-chats";
+import {
   ArchiveFilter,
   ChatSelectionBar,
   DeleteChatDialog,
@@ -60,6 +67,9 @@ export interface ListedChat {
   own: string;
   // What its bot works on, as rows that open under it.
   works?: readonly Work[];
+  // The chats of its bot. Only with two or more does the row open on
+  // them; with fewer it is the bot's one chat.
+  chats?: readonly BotChat[];
 }
 
 export interface ChatListWords {
@@ -136,6 +146,7 @@ export function ChatList<C extends ListedChat>({
   reading = false,
   hideEmpty = false,
   works,
+  botChats,
   notices,
   orgNone,
   more,
@@ -177,6 +188,8 @@ export function ChatList<C extends ListedChat>({
     open?: (chat: C, id: string) => void;
     label: (name: string, count: number, open: boolean) => string;
   };
+  // The chats under a bot that has two or more.
+  botChats?: BotChatsProps<C>;
   // Lines over the rows, such as an organization that was not read.
   notices?: ReactNode;
   // Said where the chosen organization has no chat.
@@ -200,6 +213,17 @@ export function ChatList<C extends ListedChat>({
   // The chats whose works are open as rows under them.
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const [chosen, setChosen] = useState<string>();
+  // One bot's chats are open at a time, at first those of the chat on
+  // screen.
+  const holder = chats.find((chat) =>
+    chat.chats?.some((one) => one.id === botChats?.open),
+  )?.id;
+  const [held, setHeld] = useState(holder);
+  const [openBot, setOpenBot] = useState(holder);
+  if (holder !== held) {
+    setHeld(holder);
+    if (holder !== undefined) setOpenBot(holder);
+  }
   // A chat that opens, or is asked for, outside the chosen organization
   // brings every organization back, so its row is listed.
   const [seen, setSeen] = useState({ open, asks });
@@ -288,16 +312,23 @@ export function ChatList<C extends ListedChat>({
   const list = (label: string, rows: readonly C[]) => (
     <ul aria-label={label} className="flex flex-col">
       {rows.map((chat) => {
-        const current = chat.id === open;
-        const count = current ? 0 : chat.unread;
+        const own = liveChats(chat.chats);
+        const several = !!botChats && !draw && !archive && own.length >= 2;
+        const unfoldedBot = several && openBot === chat.id;
+        const count = chat.id === open ? 0 : chat.unread;
+        // With its chats open, the one on screen is marked among them.
+        const current =
+          chat.id === open && !(unfoldedBot && holder === chat.id);
         const listedOf = listedWorks(chat.works ?? [], now);
-        const beside = picked || draw ? 0 : rowCount(listedOf);
+        const beside = picked || draw || several ? 0 : rowCount(listedOf);
         // Picking takes the count away and leaves open rows open, so
         // that nothing under them moves.
-        const spread = !draw && unfolded.has(chat.id) && listedOf.length > 0;
+        const spread =
+          !draw && !several && unfolded.has(chat.id) && listedOf.length > 0;
         const inHand =
           !chat.off && listedOf.find((work) => work.state === "running");
-        const Row = chat.fixed ? FixedRow : ManagedChatRow;
+        // What is done to several chats is done to each of them.
+        const Row = chat.fixed || several ? FixedRow : ManagedChatRow;
         return (
           <Fragment key={chat.id}>
             <Row
@@ -355,26 +386,42 @@ export function ChatList<C extends ListedChat>({
                               <UnreadDot label={words.unread(count)} />
                             )}
                             {/* The time gives its place to the row's menu. */}
-                            {chat.when && (
+                            {chat.when && !unfoldedBot && (
                               <span className="shrink-0 text-caption leading-5 text-muted-foreground group-hover/chat:invisible group-has-[[aria-haspopup]:focus-visible]/chat:invisible group-has-[[data-state=open]]/chat:invisible touch:visible!">
                                 {chat.when}
                               </span>
                             )}
                           </span>
                           <span
-                            className={`flex min-w-0 items-center gap-1 text-caption leading-5 text-muted-foreground ${beside > 0 ? "pr-8 max-md:pr-12" : ""}`}
+                            className={`flex min-w-0 items-center gap-1 text-caption leading-5 text-muted-foreground ${several && !unfoldedBot ? "pr-12 max-md:pr-20" : beside > 0 ? "pr-8 max-md:pr-12" : ""}`}
                           >
                             {/* With its rows open, they say what it does. */}
                             {chat.under(
-                              inHand && !spread
-                                ? inHand.name || works?.say("work.working")
-                                : undefined,
+                              several
+                                ? unfoldedBot
+                                  ? undefined
+                                  : botChats.words.count(own.length)
+                                : inHand && !spread
+                                  ? inHand.name || works?.say("work.working")
+                                  : undefined,
                             )}
                           </span>
                         </span>
                       </>
                     ),
                   })}
+                  {several && !picked && (
+                    <BotFold
+                      bot={chat.name}
+                      chats={own}
+                      open={unfoldedBot}
+                      toggle={() =>
+                        setOpenBot(unfoldedBot ? undefined : chat.id)
+                      }
+                      newChat={() => botChats.newChat(chat)}
+                      words={botChats.words}
+                    />
+                  )}
                   {works && (
                     <WorkCount
                       count={beside}
@@ -395,6 +442,20 @@ export function ChatList<C extends ListedChat>({
                 </div>
               )}
             </Row>
+            {unfoldedBot && (
+              <li inert={!!picked}>
+                <BotChats
+                  bot={chat}
+                  chats={own}
+                  open={botChats.open}
+                  row={botChats.row}
+                  port={botChats.port}
+                  all={botChats.all}
+                  words={botChats.words}
+                  menu={words}
+                />
+              </li>
+            )}
             {spread && works && (
               <li inert={!!picked} className="pr-2 pb-1 pl-11">
                 <WorkRows

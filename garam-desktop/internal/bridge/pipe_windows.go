@@ -22,13 +22,16 @@ func pipe(toUs, both bool) (ours, theirs *os.File, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	way, access := uint32(windows.PIPE_ACCESS_OUTBOUND), uint32(windows.GENERIC_READ)
+	access := uint32(windows.GENERIC_READ)
 	if toUs {
-		way, access = windows.PIPE_ACCESS_INBOUND, windows.GENERIC_WRITE
+		access = windows.GENERIC_WRITE
 	}
 	// One instance, of this name alone and for this PC alone: whoever
 	// came to it first would leave none for the open below, which fails.
-	server, err := windows.CreateNamedPipe(path, way|windows.FILE_FLAG_OVERLAPPED|windows.FILE_FLAG_FIRST_PIPE_INSTANCE,
+	// Ours is duplex in either direction: Go waits only on a handle whose
+	// attributes it may read, which an outbound end alone may not.
+	server, err := windows.CreateNamedPipe(path,
+		windows.PIPE_ACCESS_DUPLEX|windows.FILE_FLAG_OVERLAPPED|windows.FILE_FLAG_FIRST_PIPE_INSTANCE,
 		windows.PIPE_TYPE_BYTE|windows.PIPE_WAIT|windows.PIPE_REJECT_REMOTE_CLIENTS, 1, 64<<10, 64<<10, 0, nil)
 	if err != nil {
 		return nil, nil, fmt.Errorf("make a pipe: %w", err)

@@ -2126,6 +2126,12 @@ export interface WorkerDetail {
     "runningSince"?: string | null;
 
     /**
+     * Removes is when a kept folder that holds only files outside its
+     * repositories is removed, absent where no such file was found.
+     */
+    "removes"?: string | null;
+
+    /**
      * Result is what its last ended turn said.
      */
     "result"?: string;
@@ -2245,4 +2251,10 @@ export interface WorkerView {
      */
     "workedMs": number;
     "runningSince"?: string | null;
+
+    /**
+     * Removes is when a kept folder that holds only files outside its
+     * repositories is removed, absent where no such file was found.
+     */
+    "removes"?: string | null;
 }

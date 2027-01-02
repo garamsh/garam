@@ -33,7 +33,7 @@ func TestStory_TheOwnerActsOnWorkers(t *testing.T) {
 	local := place.New(nil)
 	runs := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages, s.hub.Runs, func() int { return 0 }, nil, nil, time.Now)
 	changed := 0
-	acts := app.NewWorkerActs(runs, app.NewMessageService(s.hub.Messages), messagedaemon.New(local), func() { changed++ })
+	acts := app.NewWorkerActs(runs, app.NewMessageService(s.hub.Messages), messagedaemon.New(local), func() { changed++ }, nil)
 	start := func(bot, name string) worker.Worker {
 		t.Helper()
 		w, err := runs.Start(t.Context(), worker.Draft{

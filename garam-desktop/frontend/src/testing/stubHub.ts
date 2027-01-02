@@ -162,6 +162,7 @@ export const stubHub: HubCore = {
   stopWorkers: async () => {},
   sendAboutWorker: async () => {},
   deleteWorkerFiles: async () => {},
+  openWorkerFolder: async () => {},
   workerLeft: async () => ({
     unknown: false,
     bytes: 0,

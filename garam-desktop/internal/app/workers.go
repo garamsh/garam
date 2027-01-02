@@ -38,6 +38,8 @@ type WorkerActs interface {
 	// SendAbout sends the owner's words about the worker id to its
 	// lead's chat.
 	SendAbout(ctx context.Context, id, body, repliedTo string) (message.Message, error)
+	// OpenFolder opens the folder kept of the dismissed worker id.
+	OpenFolder(ctx context.Context, id string) error
 	// Left answers what the dismissed worker id left.
 	Left(ctx context.Context, id string) (WorkerLeft, error)
 	// Steps answers the steps of the worker id's turns, in the order
@@ -133,9 +135,13 @@ func (n narrowedWorkers) Declare(ctx context.Context, w worker.Worker) error {
 }
 
 // NewWorkerActs returns the WorkerActs over runs, sending by chats, and
-// calling changed after each change. Steps are read of steps.
-func NewWorkerActs(runs WorkerRuns, chats *MessageService, steps workerSteps, changed func()) WorkerActs {
-	return workerActs{runs: runs, chats: chats, steps: steps, changed: changed}
+// calling changed after each change. Steps are read of steps, and open
+// opens the folders of the Bot named.
+func NewWorkerActs(
+	runs WorkerRuns, chats *MessageService, steps workerSteps, changed func(),
+	open func(ctx context.Context, bot string) error,
+) WorkerActs {
+	return workerActs{runs: runs, chats: chats, steps: steps, changed: changed, open: open}
 }
 
 type workerActs struct {
@@ -143,6 +149,20 @@ type workerActs struct {
 	chats   *MessageService
 	steps   workerSteps
 	changed func()
+	open    func(ctx context.Context, bot string) error
+}
+
+// OpenFolder implements WorkerActs. Only a dismissed worker's folder is
+// kept, and the page names no folder.
+func (a workerActs) OpenFolder(ctx context.Context, id string) error {
+	d, err := a.runs.Read(ctx, id)
+	if err != nil {
+		return err
+	}
+	if d.Kept == nil {
+		return errorx.Wrap(worker.ErrState, "no files are kept of the worker")
+	}
+	return a.open(ctx, d.SideBot)
 }
 
 // Steps implements WorkerActs. The daemon holds them while it holds the
@@ -278,6 +298,9 @@ type WorkerView struct {
 	// RunningSince when the one that runs began.
 	WorkedMS     int64      `json:"workedMs"`
 	RunningSince *time.Time `json:"runningSince,omitempty"`
+	// Removes is when a kept folder that holds only files outside its
+	// repositories is removed, absent where no such file was found.
+	Removes *time.Time `json:"removes,omitempty"`
 }
 
 // WorkerGiven is a secret, a connector or a connection a worker was
@@ -401,6 +424,11 @@ func (s *WorkerService) WorkerLeft(ctx context.Context, id string) (WorkerLeft, 
 	return s.acts.Left(ctx, id)
 }
 
+// OpenWorkerFolder opens the folder kept of the dismissed worker.
+func (s *WorkerService) OpenWorkerFolder(ctx context.Context, id string) error {
+	return s.acts.OpenFolder(ctx, id)
+}
+
 // DeleteWorkerFiles removes the files kept of the worker, as WorkerLeft
 // answered them under checked. It fails with worker.files_changed where
 // they are not so any longer.
@@ -428,6 +456,9 @@ func workerView(w worker.Worker, turns []worker.Turn) WorkerView {
 	}
 	if !w.Until.IsZero() {
 		v.Until = &w.Until
+	}
+	if until := w.LooseUntil(); !until.IsZero() {
+		v.Removes = &until
 	}
 	for _, i := range w.Given {
 		v.Given = append(v.Given, WorkerGiven{Kind: i.Kind, Name: i.Name})

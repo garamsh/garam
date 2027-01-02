@@ -27,6 +27,9 @@ export function useLeftWork(
           id: worker.id,
           worker: worker.name,
           bytes: worker.unread ? undefined : (worker.keptBytes ?? undefined),
+          since: worker.since,
+          removes: worker.removes ?? undefined,
+          unread: worker.unread ?? false,
         })),
     };
   }, [core, bot, workersOn]);
@@ -34,7 +37,14 @@ export function useLeftWork(
   return {
     // Another bot's answer is not shown while this one's is read.
     items: data?.bot === bot ? data.items : [],
-    look: (id) => core.workerLeft(id),
+    look: async (id) => {
+      const seen = await core.workerLeft(id);
+      const unsaved = (seen.clones ?? []).filter(
+        (clone) => clone.unreadable || clone.reasons?.length,
+      ).length;
+      return { ...seen, unsaved };
+    },
+    open: (id) => core.openWorkerFolder(id),
     remove: (id, checked) =>
       core.deleteWorkerFiles(id, checked).finally(refresh),
   };

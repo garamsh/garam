@@ -52,8 +52,8 @@ export const skillLibraryCore = {
   remove: async (id: string) => {
     await SkillService.Delete(id);
   },
-  switch: async (id: string, bot: string, on: boolean) => {
-    await SkillService.Switch(id, bot, on);
+  addTo: async (id: string, bot: string) => {
+    await SkillService.AddTo(id, bot);
   },
   switchAll: async (id: string, on: boolean) => {
     await SkillService.SwitchAll(id, on);

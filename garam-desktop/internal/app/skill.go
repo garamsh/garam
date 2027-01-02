@@ -94,6 +94,12 @@ func (s *SkillService) Give(ctx context.Context, id string, t skill.Target) (ski
 	return s.skills.Give(ctx, id, t)
 }
 
+// AddTo gives the skill id to the bot too, taking none of who it
+// reaches away.
+func (s *SkillService) AddTo(ctx context.Context, id, bot string) (skill.Skill, error) {
+	return s.skills.AddTo(ctx, id, bot)
+}
+
 // SwitchAll turns the giving of the skill id to all bots off or on.
 func (s *SkillService) SwitchAll(ctx context.Context, id string, on bool) (skill.Skill, error) {
 	return s.skills.SwitchAll(ctx, id, on)

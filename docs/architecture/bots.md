@@ -151,9 +151,9 @@ How garam-server stores, wakes and judges these is garam-server's
   two tools**
   ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
   They are kept on the owner's PC, are text alone, and each is answered
-  with who it is from. garam checks none of them. **Decided, not built:
-  no place comes before another** and no bot is excepted from a place it
-  is in
+  with who it is from and the places it was given to. garam checks none of
+  them. No place comes before another and no bot is excepted from a
+  place it is in
   ([ADR-0523](./adr/0523-a-skill-is-given-to-a-bot-a-team-all-of-a-persons-bots-or-a-whole-organization-and-what-several-places-give-only-adds.md)).
   **Decided, not built:** the screens that write and give them and say
   so, taking one from a file, from garam's list of public texts or from

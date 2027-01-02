@@ -154,7 +154,7 @@ void main() {
     expect(find.byType(CommentScreen), findsOneWidget);
     expect(comments.reads.single.task, true);
     expect(find.text('문서 열기'), findsNothing);
-    await tester.tap(find.text('태스크 열기'));
+    await tester.tap(find.text('할 일 열기'));
     await _turned(tester);
     expect(find.byType(TaskScreen), findsOneWidget);
   });

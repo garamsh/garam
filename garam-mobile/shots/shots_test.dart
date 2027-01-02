@@ -319,7 +319,7 @@ Future<void> _showTasks(
     tab: AppTab.home,
     tasks: FakeTasks(null, question),
   );
-  await tester.tap(find.byTooltip('태스크'));
+  await tester.tap(find.byTooltip('할 일'));
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
 }
@@ -608,7 +608,7 @@ Future<void> _showNewTask(
     theme: theme,
     textScale: textScale,
   );
-  await tester.tap(find.byTooltip('새 태스크'));
+  await tester.tap(find.byTooltip('새 할 일'));
   await tester.pumpAndSettle();
   Future<void> tap(Finder finder) async {
     await tester.ensureVisible(finder);
@@ -618,7 +618,7 @@ Future<void> _showNewTask(
   }
 
   Finder field(String hint) => find.widgetWithText(TextField, hint);
-  await tester.enterText(field('태스크 제목'), '연말 휴무 안내 문구 쓰기');
+  await tester.enterText(field('할 일 제목'), '연말 휴무 안내 문구 쓰기');
   await tester.enterText(
     field('내용'),
     '12월 31일부터 1월 2일까지 쉽니다. 매장과 온라인 문의가 언제 다시 '
@@ -710,13 +710,13 @@ Map<String, Finder> _taskParts() {
       .first;
   final first = row('결제 재시도 간격 정하기');
   Finder inFirst(Finder finder) => _within(first, finder);
-  final chosen = find.text('열린 태스크 9');
+  final chosen = find.text('열린 할 일 9');
   return {
     'header': find
         .ancestor(of: find.byType(BackArrow), matching: find.byType(Container))
         .first,
     'back': find.byType(BackArrow),
-    'title': find.text('태스크'),
+    'title': find.text('할 일'),
     'segments': find
         .ancestor(of: chosen, matching: find.byType(DecoratedBox))
         .at(1),
@@ -1772,7 +1772,7 @@ Map<String, Finder> _newsParts() {
     'second kind': _within(second, find.text('권한 요청')),
     'second mark': _within(second, find.byType(SpaceMark)),
     'task row': task,
-    'task kind': _within(task, find.text('새 태스크')),
+    'task kind': _within(task, find.text('새 할 일')),
     'section title': find.text('소식'),
     'section count': _within(
       find.ancestor(of: find.text('소식'), matching: find.byType(Row)).first,

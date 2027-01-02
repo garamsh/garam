@@ -47,6 +47,7 @@ function show(
   rows: readonly InboxRow[],
   over: Partial<InboxPort> = {},
   done: Partial<InboxRead> = {},
+  drawn: Partial<ArrivalsEnv> = {},
 ) {
   const port: InboxPort = {
     read: vi.fn(async (query) =>
@@ -60,7 +61,7 @@ function show(
     ...over,
   };
   render(
-    <ArrivalsProvider env={env}>
+    <ArrivalsProvider env={{ ...env, ...drawn }}>
       <InboxScreen port={port} />
     </ArrivalsProvider>,
   );
@@ -72,6 +73,35 @@ const pane = () =>
   within(screen.getByRole("region", { name: "arrivals.opened" }));
 
 describe("InboxScreen", () => {
+  it("leaves what the app draws of a row to it alone", async () => {
+    const email = row({
+      id: "e",
+      link: "thread",
+      kind: "mail",
+      what: "email",
+      title: "An order",
+      line: "its first line",
+      from: { ...sender("Kim"), outside: true },
+    });
+    const body = vi.fn((of: InboxRow) =>
+      of.what === "email" ? <p>the whole thread</p> : undefined,
+    );
+    const thread = vi.fn(async () => []);
+    const port = show([email, question], { thread }, {}, { body });
+    const user = userEvent.setup();
+    await user.click(await line(/An order.*Kim.*arrivals.outside/));
+    expect(pane().getByText("the whole thread")).toBeTruthy();
+    expect(pane().getByText("arrivals.outside")).toBeTruthy();
+    expect(pane().queryByText("its first line")).toBeNull();
+    expect(pane().queryByRole("heading")).toBeNull();
+    expect(thread).not.toHaveBeenCalled();
+    expect(port.documents).not.toHaveBeenCalled();
+    // Of any other row the screen draws all.
+    await user.click(await line(/Two minutes\?/));
+    expect(pane().getByRole("heading").textContent).toBe("Two minutes?");
+    expect(pane().queryByText("arrivals.outside")).toBeNull();
+  });
+
   it("opens a message as the exchange it is one of", async () => {
     const mail = row({
       id: "m",

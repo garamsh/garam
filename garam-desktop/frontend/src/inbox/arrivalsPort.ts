@@ -80,6 +80,10 @@ const TASK = /^(?:task:|grn:[^/]+\/iam\/task\/)([^#]+)/;
 const COMMENT = /(?:^page\/|\/iam\/document\/)([^#]+)#comment=(.+)$/;
 const MOVES: readonly string[] = ["assign", "return", "reopen"];
 
+// Whether a row is of a bot's email or an organization's.
+const ofEmail = ({ of }: inbox.Row) =>
+  of.type.startsWith("email") || !!of.company?.startsWith("email_");
+
 function whatOf(row: inbox.Row): RowWhat {
   const { type, move, event, mentioned } = row.of;
   if (row.of.source?.startsWith("seat")) return "seat";
@@ -96,8 +100,7 @@ function whatOf(row: inbox.Row): RowWhat {
   if (type === "email") return "email";
   if (type === "email_send") return "send";
   // An organization's email is no data of it to open.
-  if (type === "email_notice" || row.of.company?.startsWith("email_"))
-    return "email_notice";
+  if (ofEmail(row)) return "email_notice";
   if (type === "company") return "company";
   if (type === "announcement") return "announcement";
   if (type === "request") return "permission";
@@ -107,7 +110,7 @@ function whatOf(row: inbox.Row): RowWhat {
 function opensOf(row: inbox.Row): InboxRow["opens"] {
   // A thread of email is read in the pane, and what is told of a bot's
   // email is in no chat of it.
-  if (row.of.type.startsWith("email")) return undefined;
+  if (ofEmail(row)) return undefined;
   if (TASK.test(row.link)) return "task";
   if (row.link.startsWith("page/") || row.link.includes("/iam/document/"))
     return "page";

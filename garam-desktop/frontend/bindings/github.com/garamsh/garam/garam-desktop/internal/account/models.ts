@@ -332,13 +332,7 @@ export interface EmailSend {
  * back from it.
  */
 export interface EmailSentTo {
-    "name": string;
     "address": string;
-
-    /**
-     * ASCII is the address in its ASCII form, empty where that is the
-     * same.
-     */
     "ascii": string;
     "returned": boolean;
 }

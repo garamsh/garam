@@ -94,9 +94,9 @@ type EmailSend struct {
 // EmailSentTo is an address a send goes to. Returned says an email came
 // back from it.
 type EmailSentTo struct {
-	Mailbox
-
-	Returned bool `json:"returned"`
+	Address  string `json:"address"`
+	ASCII    string `json:"ascii"`
+	Returned bool   `json:"returned"`
 }
 
 // EmailAnswer is a press on a send: send or refuse one that waits,
@@ -263,7 +263,7 @@ func sendOf(s platformsdk.EmailSend) EmailSend {
 		Deleted: s.ContentDeletedAt != nil, Again: s.Again != nil,
 	}
 	for _, to := range held(s.To) {
-		out.To = append(out.To, EmailSentTo{Mailbox: Mailbox{Address: to.Address, ASCII: text(to.Ascii)}, Returned: held(to.Returned)})
+		out.To = append(out.To, EmailSentTo{Address: to.Address, ASCII: text(to.Ascii), Returned: held(to.Returned)})
 	}
 	for _, why := range held(s.Why) {
 		out.Why = append(out.Why, string(why))

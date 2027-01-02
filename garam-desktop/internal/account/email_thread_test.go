@@ -101,7 +101,7 @@ func TestEmailThread_IsWholeAndInTheOrderOfTime(t *testing.T) {
 		}},
 		Sends: []account.EmailSend{{
 			ID: "s1", At: last, State: "waiting", Revision: 3, From: account.Mailbox{Name: "Painter of Acme", Address: "painter@agents.seum.kr"},
-			To: []account.EmailSentTo{{Mailbox: kim, Returned: true}}, ReplyTo: "other@seum.kr", Subject: "Re: An order", Text: "An answer.",
+			To: []account.EmailSentTo{{Address: kim.Address, ASCII: kim.ASCII, Returned: true}}, ReplyTo: "other@seum.kr", Subject: "Re: An order", Text: "An answer.",
 			Attachments: []account.EmailAttachment{}, Why: []string{"reply_to_differs", "a later reason"},
 		}},
 	}, got)

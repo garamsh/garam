@@ -376,31 +376,33 @@ func (s *service) wakeBot(
 		return nil
 	}
 	now := s.now()
-	failed, last, err := s.repository.WakeFailures(ctx, bot)
+	inRow, last, err := s.repository.WakeFailures(ctx, bot)
 	if err != nil {
 		return err
 	}
-	if err := s.repository.Limit(ctx, bot, LimitFailing, failed >= failuresTold, now); err != nil {
+	if err := s.repository.Limit(ctx, bot, LimitFailing, inRow >= failuresTold, now); err != nil {
 		return err
 	}
-	if failed > 0 && now.Before(last.Add(backoff(failed))) {
+	if inRow > 0 && now.Before(last.Add(backoff(inRow))) {
 		return nil
 	}
-	// What waits longest goes first, and where nothing of its kind may go
-	// the other does.
-	first := byWorkersFirst(events)
-	if first {
-		made, err := s.wakeByWorkers(ctx, bot, events, stands)
-		if made || err != nil && !errors.Is(err, ErrUnreachable) {
-			return err
+	// What waits longest goes first, and where nothing of its kind may go,
+	// or it cannot be judged, the other does.
+	kinds := []func(context.Context, string, []WakeEvent, isolationAnswer) (bool, error){s.wakeByOthers, s.wakeByWorkers}
+	if byWorkersFirst(events) {
+		slices.Reverse(kinds)
+	}
+	var failed []error
+	for _, wake := range kinds {
+		made, err := wake(ctx, bot, events, stands)
+		if err != nil && !errors.Is(err, ErrUnreachable) {
+			failed = append(failed, err)
+		}
+		if made {
+			break
 		}
 	}
-	made, err := s.wakeByOthers(ctx, bot, events, stands)
-	if first || made || err != nil && !errors.Is(err, ErrUnreachable) {
-		return err
-	}
-	_, err = s.wakeByWorkers(ctx, bot, events, stands)
-	return err
+	return errors.Join(failed...)
 }
 
 // wakeByOthers wakes bot by what is not its workers', and says whether

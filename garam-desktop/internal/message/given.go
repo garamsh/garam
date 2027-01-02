@@ -39,6 +39,9 @@ type GivenWork struct {
 	// Late says it waited so long that it goes before the owner's own
 	// words that came after it.
 	Late bool `json:"late,omitempty"`
+	// OnlyOwner says that garam answered that the bot's owner alone asked
+	// for it, and no other person or bot.
+	OnlyOwner bool `json:"onlyOwner,omitempty"`
 	// Since is since when the oldest of it waited.
 	Since time.Time `json:"since,omitzero"`
 	// From are the GRNs of who asked for it but the owner, none where it
@@ -178,6 +181,11 @@ func (s *service) StartGiven(ctx context.Context, bot, turn string, work GivenWo
 		}
 		m.Automation, m.ForOrganization = asked.Automation, asked.ForOrganization
 		m.Marks |= asked.Marks
+		m.Beginner = asked.beginner()
+		// The answer is no more the owner's alone than the work was.
+		if from := asked.given(); m.Beginner.Kind == BeginnerGiven {
+			work.OnlyOwner = work.OnlyOwner && from != nil && from.OnlyOwner
+		}
 	}
 	if err := s.maySelfStart(ctx, m); err != nil {
 		return err

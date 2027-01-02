@@ -413,7 +413,7 @@ func (s *Service) beginPart(ctx context.Context, bot Bot, owner string, t thing,
 	if err == nil && how == "" {
 		work := t.work(held.Conversation)
 		work.Owners, work.Late, work.Since = held.Kind == botrun.KindOwner, late, t.rows[0].At
-		work.From = others(held, owner)
+		work.From, work.OnlyOwner = others(held, owner), onlyOwner(held, owner)
 		if work.Owners && t.calls() {
 			work.AskedIn, err = s.askedIn(ctx, bot.ID, work.Calls)
 		}
@@ -465,6 +465,13 @@ func others(held botrun.Held, owner string) []string {
 		}
 	}
 	return ids
+}
+
+// onlyOwner says that garam named the owner, and nobody else, as who
+// asked for held. Naming nobody is not that.
+func onlyOwner(held botrun.Held, owner string) bool {
+	return owner != "" && len(held.Askers) > 0 &&
+		!slices.ContainsFunc(held.Askers, func(a botrun.Asker) bool { return a.ID != owner })
 }
 
 // holdBack has the work of who did t's rows wait for after.

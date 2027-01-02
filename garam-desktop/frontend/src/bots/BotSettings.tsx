@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 
 import { AccountSetting } from "./AccountSetting";
 import { BotConnectors } from "./BotConnectors";
+import { BotEmail, useBotEmail } from "./BotEmail";
 import { BotInstructions } from "./BotInstructions";
 import { BotIsolationSetting } from "./BotIsolationSetting";
 import { BotIsolationStatus } from "./BotIsolationStatus";
@@ -17,6 +18,7 @@ import { BotPermissions } from "./BotPermissions";
 import { EngineSetting } from "./EngineSetting";
 import { GivenWorkSetting } from "./GivenWorkSetting";
 import { KeySetting } from "./KeySetting";
+import { LeftWork, type LeftWorkPort } from "./LeftWork";
 import { SuggestionSetting, suggests } from "./SuggestionSetting";
 import { useT } from "../i18n";
 import type { Bot, Core } from "../core/place";
@@ -36,6 +38,7 @@ export function BotSettings({
   pause,
   showConnectors,
   workersOn,
+  leftWork,
 }: {
   core: Core;
   bot: Bot;
@@ -53,9 +56,12 @@ export function BotSettings({
   // Workers are turned on in this app (ADR-0505); nothing of them shows
   // until it says so.
   workersOn?: boolean;
+  // What workers of deleted chats had not saved.
+  leftWork?: LeftWorkPort;
 }) {
   const t = useT();
   const { name } = bot;
+  const email = useBotEmail(core, name);
   const personal = useMemo(() => core.coworkSpace(""), [core]);
   return (
     <div className="flex flex-col">
@@ -107,9 +113,19 @@ export function BotSettings({
       <Section title={t("settings.connectors")} show={showConnectors}>
         <BotConnectors core={core} bot={name} />
       </Section>
+      {email && (
+        <Section title={t("settings.email")} keep>
+          <BotEmail key={`email-${name}`} core={core} {...email} />
+        </Section>
+      )}
       {workersOn && (
         <Section title={t("botSecrets.title")}>
           <BotSecrets core={core} bot={name} called={called} />
+        </Section>
+      )}
+      {workersOn && leftWork && leftWork.items.length > 0 && (
+        <Section title={t("leftWork.title")}>
+          <LeftWork {...leftWork} />
         </Section>
       )}
       <Section title={t("settings.access")}>

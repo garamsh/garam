@@ -432,6 +432,12 @@ export interface GivenWork {
     "late"?: boolean;
 
     /**
+     * OnlyOwner says that garam answered that the bot's owner alone asked
+     * for it, and no other person or bot.
+     */
+    "onlyOwner"?: boolean;
+
+    /**
      * Since is since when the oldest of it waited.
      */
     "since"?: string;

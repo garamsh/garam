@@ -156,7 +156,7 @@ the bot. The daemon's part is bot ADR 0158.
 
      | Who began the turn | |
      |---|---|
-     | the owner | a turn of their chat |
+     | the owner | a turn of their chat, or what they did on the bot's task (ADR-0504 decision 2) |
      | an automation | where its list names the tool |
      | another bot of the owner's on this PC | by a message or a task |
      | the owner, in their organization | given work that the owner alone asked for (decision 22) |

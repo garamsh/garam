@@ -172,8 +172,9 @@ type Message struct {
 	// Woke is what a wake's line counts and names, for a screen to say
 	// in the app's words; nil on every other message.
 	Woke *Woke `json:"woke,omitempty"`
-	// Beginner is who began what a wake is for, and empty on every other
-	// message, which says it itself (TurnStands).
+	// Beginner is who began what a wake is for, or the turn that asked for
+	// the calls it goes on with. It is empty on every other message, which
+	// says it itself (TurnStands).
 	Beginner Beginner `json:"-"`
 	// AboutWorker is the worker of the bot that the owner's chat is about,
 	// empty for none (ADR-0505 decision 9).

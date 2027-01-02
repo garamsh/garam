@@ -24,8 +24,8 @@ const (
 
 // Beginner is a beginner. ID is the automation, the bot or the given
 // work's conversation, and empty for the owner. The zero Beginner is of a
-// turn that no one of them began, or more than one: it starts no worker
-// and uses none.
+// turn that no one of them began, or more than one: it starts no worker,
+// and of each it sees what any turn sees and may stop it (decision 8).
 type Beginner struct {
 	Kind BeginnerKind
 	ID   string
@@ -45,7 +45,8 @@ type WorkerTurns interface {
 	// before adds nothing.
 	WorkerEnded(ctx context.Context, e WorkerEvent) error
 	// WorkerRead keeps that bot was given how those turns of its workers
-	// ended, so that none of them is yet to wake it.
+	// ended, so that none of them is yet to wake it, also where
+	// WorkerEnded comes after it.
 	WorkerRead(ctx context.Context, bot string, turns []string) error
 	// WorkerWakesMade answers how many of WorkerWakes bot's chat had.
 	WorkerWakesMade(ctx context.Context, bot, chat string) (int, error)
@@ -88,7 +89,7 @@ func (s *service) TurnStands(ctx context.Context, bot, task string) (TurnStands,
 		Isolation: running.Under, IsolationKnown: running.UnderKept,
 	}
 	if work := m.given(); work != nil {
-		stands.OnlyOwner = len(work.From) == 0
+		stands.OnlyOwner = work.OnlyOwner
 	}
 	if by := m.byWorkers(); by != nil {
 		for _, w := range by.Ended {
@@ -159,7 +160,8 @@ func (m Message) beginner() Beginner {
 	switch {
 	case m.Outside != "":
 		return Beginner{}
-	case m.byWorkers() != nil:
+	// An answered call is begun as the turn that asked for it was.
+	case m.byWorkers() != nil, work != nil && work.Owners:
 		return m.Beginner
 	case m.Automation != "":
 		return Beginner{Kind: BeginnerAutomation, ID: m.Automation}
@@ -169,9 +171,6 @@ func (m Message) beginner() Beginner {
 			id = m.ID
 		}
 		return Beginner{Kind: BeginnerGiven, ID: id}
-	// The answer of a call the bot asked for in the chat with its owner.
-	case work != nil:
-		return Beginner{Kind: BeginnerOwner}
 	case m.Wake:
 		return m.Beginner
 	case m.turnOfChat() && m.Own:

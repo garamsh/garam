@@ -55,9 +55,15 @@ test("a wake counts task changes with messages", () => {
 
   expect(
     screen.getByText(
-      "Ada, Nova의 메시지 1개와 작업 변화 3개를 보고 시작했습니다",
+      "Ada, Nova의 메시지 1개와 태스크 변화 3개를 보고 시작했습니다",
     ),
   ).toBeTruthy();
+});
+
+test("a wake whose sender has no name to show names nobody", () => {
+  korean({ messages: 0, tasks: 1, names: [] });
+
+  expect(screen.getByText("태스크 변화 1개를 보고 시작했습니다")).toBeTruthy();
 });
 
 test("a meeting's wake says which meeting started", () => {

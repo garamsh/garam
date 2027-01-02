@@ -13,6 +13,10 @@ export interface TaskPagesEnv {
   // The app's language as a locale, such as "ko".
   language: string;
   why: (error: unknown) => string;
+  // A comment's words as the app draws what is written, which loads
+  // nothing from outside and opens a link only as the app opens one.
+  // Absent, they are shown as they were typed.
+  words?: (text: string) => ReactNode;
   // Opens a linked page.
   openLink: (link: string) => void;
   // Asks the reader for a page to link. Absent where no service keeps

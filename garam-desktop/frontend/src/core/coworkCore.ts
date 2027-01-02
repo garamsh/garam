@@ -1,3 +1,4 @@
+import { type BotLook, parseBotLook } from "@garam/design/lib/bot-look";
 import type { FilePort } from "@garam/design/cowork/files/port";
 import type { Managers } from "@garam/design/cowork/port/model";
 
@@ -355,14 +356,25 @@ const pinsOf = (space: string) => ({
   unpin: async (id: string) => await CoworkService.UnpinCoworkNode(space, id),
 });
 
-// On this PC the owner is the one person, and every bot is theirs.
+// On this PC the owner is the one person, and every bot is theirs. A
+// bot carries the look it was saved with, as the chat draws it.
 const participants = async () =>
   ((await ParticipantService.Participants()) ?? []).map((p) => ({
     id: p.id,
     name: p.name,
     bot: p.kind !== Kind.KindPerson,
     you: p.kind === Kind.KindPerson,
+    look: p.look ? answered(parseBotLook(p.look, p.id)) : undefined,
   }));
+
+// A saved look in the shape the people of an organization carry theirs,
+// where an empty slot is left out.
+const answered = ({ color, head, face, tool }: BotLook) => ({
+  color,
+  head: head ?? undefined,
+  face: face ?? undefined,
+  tool: tool ?? undefined,
+});
 
 const personal: CoworkSpace = {
   storage: "pc",

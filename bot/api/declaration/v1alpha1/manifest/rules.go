@@ -10,6 +10,7 @@ import (
 
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/kube-openapi/pkg/validation/spec"
+	"k8s.io/utils/ptr"
 
 	"github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 )
@@ -155,15 +156,23 @@ var errNoRule = errors.New("the rule has no implementation in this reader")
 // of, so no one object breaks them. CheckChange has the same rules.
 var transitions = map[string]bool{
 	"(has(self.agent.confined) && self.agent.confined) == (has(oldSelf.agent.confined) && oldSelf.agent.confined)": true,
+	"has(self.worksFor) == has(oldSelf.worksFor) && (!has(self.worksFor) || self.worksFor == oldSelf.worksFor)":    true,
 }
 
 // CheckChange refuses next as what becomes of the object old: a Bot is confined from its first
-// declaration to its last, since what a workspace holds from before would run in it (CONF-1).
+// declaration to its last, since what a workspace holds from before would run in it (CONF-1), and works for
+// the same Bot all along, or for none (WORK-1).
 func CheckChange(old, next Object) error {
 	was, wasBot := old.(*v1alpha1.Bot)
 	is, isBot := next.(*v1alpha1.Bot)
-	if wasBot && isBot && was.Spec.Agent.Confined != is.Spec.Agent.Confined {
+	if !wasBot || !isBot {
+		return nil
+	}
+	if was.Spec.Agent.Confined != is.Spec.Agent.Confined {
 		return errors.New("spec: whether a bot is confined does not change: make another bot")
+	}
+	if !ptr.Equal(was.Spec.WorksFor, is.Spec.WorksFor) {
+		return errors.New("spec: which bot a bot works for does not change: make another bot")
 	}
 
 	return nil

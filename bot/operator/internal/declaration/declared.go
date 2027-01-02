@@ -72,6 +72,10 @@ func declare(record string, c change) declared {
 		}
 		d.grn = c.GRN
 	}
+	if bot, ok := parsed.(*botv1.Bot); ok && bot.Spec.WorksFor != nil {
+		d.invalid = "spec.worksFor: a cluster takes no Bot that works for another (WORK-1)"
+		return d
+	}
 	if d.ref.Namespace == "" {
 		d.invalid = "the object carries no metadata.namespace (DECL-7)"
 		return d

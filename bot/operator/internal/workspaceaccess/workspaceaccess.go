@@ -147,6 +147,7 @@ var codes = []struct {
 	{errTooLarge, 413, access.CodeInvalid},
 	{errNotRunning, 409, access.CodeNotRunning},
 	{errDeleting, 409, access.CodeDeleting},
+	{ErrRunOver, 409, access.CodeRunOver},
 	{errUnsupported, 422, access.CodeUnsupported},
 	{errMachineLimit, 429, access.CodeMachineLimit},
 	{errWaitingForGateway, 503, access.CodeWaitingForGateway},

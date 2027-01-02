@@ -47,6 +47,7 @@ import (
 	pinskube "github.com/garamsh/garam/bot/operator/internal/keypins/kube"
 	"github.com/garamsh/garam/bot/operator/internal/livechannel"
 	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
+	"github.com/garamsh/garam/bot/operator/internal/runstate"
 	"github.com/garamsh/garam/bot/operator/internal/tokenbroker"
 	"github.com/garamsh/garam/bot/operator/internal/usage"
 	"github.com/garamsh/garam/bot/operator/internal/workspaceaccess"
@@ -349,7 +350,8 @@ func run(ctx context.Context, o options, log *slog.Logger) error {
 	if garam != nil {
 		env := garamEnv{link: garam, kube: kube, objects: objects, namespaces: namespaces, rest: restConfig,
 			release: release, log: log, keys: botkube.Keys{Kube: kube}, principals: principals, announced: announced, gate: gate,
-			serviceAudiences: env.serviceAudiences, bots: env.bots, tasks: tasks, bodies: onBodies}
+			serviceAudiences: env.serviceAudiences, bots: env.bots, tasks: tasks, bodies: onBodies,
+			stopRuns: stopRuns(workspaces)}
 		if err := connectGaram(ctx, o, env, &tokenConfig, group); err != nil {
 			return err
 		}
@@ -470,6 +472,8 @@ type garamEnv struct {
 	// bots reads the cluster's Bots, and tasks is bound to them and garam where the tools are served.
 	bots  workspaceaccess.Bots
 	tasks *taskTools
+	// stopRuns stops every process a Bot's run has in its workspaces.
+	stopRuns func(ctx context.Context, bot runstate.Bot, still func() bool) error
 	// bodies are the bodies' place, nil where bodies are off.
 	bodies *bodies
 }
@@ -554,10 +558,13 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		err = env.tasks.bind(bottasks.Config{
 			Bots:       hubBots{record: string(link.Cluster()), declarations: declarations, bots: env.bots},
 			Delegation: delegation, Garam: o.garamAudience, HTTP: client, Log: env.log,
+		}, runstate.Config{
+			Garam: runstate.HTTPGaram{BaseURL: o.garamURL, Client: link.Client()}, Stop: env.stopRuns,
 		}, env.log)
 		if err != nil {
 			return fmt.Errorf("build the task tools: %w", err)
 		}
+		group.Go(func() error { return env.tasks.runs.Run(ctx) })
 	}
 	brokerSenders, err := tokenBrokerSenders(o, true)
 	if err != nil {
@@ -588,8 +595,8 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		broker := tokenBroker(o, o.workspaces, brokerEnv{
 			kube: env.kube, dynamic: dynamicClient, release: env.release, declarations: declarations,
 			garamURL: o.garamURL, garam: link.Client(), log: env.log, record: string(link.Cluster()),
-			delegation:  delegation,
-			run:         env.tasks.RunOf,
+			delegation: delegation,
+			run:        env.tasks.RunOf, stands: env.tasks.Stands, held: env.tasks.Held,
 			ownAudience: ownAudiences(env.serviceAudiences, env.keys), bodies: env.bodies,
 		}, brokerSenders)
 		tokens.Beside = besideWith(tokens.Beside, tokenbroker.PathPrefix, broker)

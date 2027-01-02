@@ -114,6 +114,9 @@ func (s *Service) CallControllerTool(
 			return daemon.ToolAnswer{}, toolproxy.ErrUnknownTool
 		}
 	}
+	if !own && run != "" && !s.cfg.Stands(ctx, bot.UID, run) {
+		return answer(hubtool.Answer{Text: hubtool.ErrRunOver.Error()}, true)
+	}
 	s.called(ctx, bot, held.GRN)
 	tasks, err := s.as(held.GRN, run, way)
 	if err != nil {

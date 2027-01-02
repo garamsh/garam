@@ -645,10 +645,22 @@ export interface OrgCard {
     "Kind": card$0.Kind;
 
     /**
-     * Message and the choices' titles and notes are the bot's words.
+     * Message, Context and the choices' titles, notes and
+     * recommendations are the bot's words.
      */
     "Message": string;
+
+    /**
+     * Context is what the person needs to know to answer from the card
+     * alone, empty on a card made without one.
+     */
+    "Context": string;
     "Choices": card$0.Choice[] | null;
+
+    /**
+     * Multiple says that a press may take more than one choice.
+     */
+    "Multiple": boolean;
 
     /**
      * Facts are what garam filled in, never the bot.

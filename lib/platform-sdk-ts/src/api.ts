@@ -17057,7 +17057,7 @@ export interface components {
             due?: string;
             /** @description What it was made from, as `TaskDraft` has it; the reader may not be able to open it. */
             origin?: string;
-            /** @description The page it was made in, whose readers see its line; absent where it was made in none. */
+            /** @description The page it was made in, whose readers see its line; absent where it was made in none and from a caller who cannot read that page. */
             madeIn?: string;
             links: components["schemas"]["ResourceLink"][];
             /** @description The previews of `links`, answered to an errand's token alone. */

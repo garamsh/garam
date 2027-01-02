@@ -38517,7 +38517,8 @@ components:
           type: string
           description: >-
             The page it was made in, whose readers see its line; absent
-            where it was made in none.
+            where it was made in none and from a caller who cannot read
+            that page.
         links:
           type: array
           maxItems: 20

@@ -15500,7 +15500,7 @@ type Task struct {
 	Last  TaskMove       `json:"last"`
 	Links []ResourceLink `json:"links"`
 
-	// MadeIn The page it was made in, whose readers see its line; absent where it was made in none.
+	// MadeIn The page it was made in, whose readers see its line; absent where it was made in none and from a caller who cannot read that page.
 	MadeIn *string `json:"madeIn,omitempty"`
 
 	// MayErrand Whether the caller may have a bot of theirs do the task, and why not. Where several hold the first of `not_assignee`, `off` and `forbidden` is answered.

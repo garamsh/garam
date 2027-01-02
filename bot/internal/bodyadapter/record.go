@@ -10,11 +10,13 @@ import (
 )
 
 // record is what the adapter keeps on the body's volume: the name of the conversation the body talks
-// in, and the input it last gave, so a task given again says the same.
+// in, empty once it was forgotten, the input it last gave, so a task given again says the same, and
+// the keys under which the body still has something of a conversation to delete.
 type record struct {
-	Conversation string `json:"conversation"`
-	Task         string `json:"task"`
-	Heard        string `json:"heard"`
+	Conversation string   `json:"conversation"`
+	Task         string   `json:"task"`
+	Heard        string   `json:"heard"`
+	Forgets      []string `json:"forgets,omitempty"`
 }
 
 // readRecord returns the record at path, nil where there is none. One that cannot be read as a record

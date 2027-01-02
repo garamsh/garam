@@ -17,7 +17,9 @@ import (
 	"sync"
 	"time"
 
-	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1alpha1"
+	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1beta1"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
@@ -101,11 +103,17 @@ func New(cfg Config) *Adapter {
 // and to the running task.
 func (a *Adapter) Watch(ctx context.Context) {
 	limit, answered := a.cfg.StartWithin, time.Now()
+	unknown := false
 	for {
 		call, cancel := context.WithTimeout(ctx, a.cfg.HungAfter)
 		_, err := a.cfg.Body.GetStatus(call, &bodyv1.GetStatusRequest{})
 		cancel()
-		if err == nil {
+		// A core of another release answers, so it is not hung: a task says what it does not serve.
+		if err == nil || status.Code(err) == codes.Unimplemented {
+			if err != nil && !unknown {
+				unknown = true
+				a.cfg.Log.Error("the body's core is of another release", "error", explain(err, "GetStatus"))
+			}
 			limit, answered = a.cfg.HungAfter, time.Now()
 		} else if ctx.Err() == nil && time.Since(answered) >= limit {
 			a.once.Do(func() {

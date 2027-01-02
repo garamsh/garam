@@ -6,7 +6,7 @@ import {
   PanelHead,
   PanelPage,
 } from "@garam/design/chat/panel";
-import { stepText } from "@garam/design/chat/work";
+import { stepText, workTitle } from "@garam/design/chat/work";
 import { WorkCard } from "@garam/design/chat/work-card";
 import { WorkRecord } from "@garam/design/chat/work-rows";
 import { WorkStepView } from "@garam/design/chat/work-step";
@@ -375,7 +375,9 @@ function WorkView({
         title={
           chosen
             ? stepText(chosen, say).title
-            : (viewed?.work.name ?? t("work.working"))
+            : viewed
+              ? workTitle(viewed.work, say)
+              : t("work.working")
         }
         close={close}
         closeLabel={t("chatPanel.close")}

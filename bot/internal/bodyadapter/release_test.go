@@ -11,7 +11,7 @@ import (
 
 // The adapter speaks the Body contract of the module it is built with, so the fake core CI tests it
 // against is of that release.
-func TestRelease_TheFakeCoreOfCIIsOfTheModulesRelease(t *testing.T) {
+func TestRelease_TheCoresOfCIAreOfTheModulesRelease(t *testing.T) {
 	first := func(path, pattern string) string {
 		content, err := os.ReadFile(path)
 		require.NoError(t, err)
@@ -25,4 +25,8 @@ func TestRelease_TheFakeCoreOfCIIsOfTheModulesRelease(t *testing.T) {
 	fake := first("../../../.github/workflows/bot-ci.yml", `ADAM_VERSION: (\S+)`)
 
 	assert.Equal(t, module, fake)
+	// The real core, which the tests of pkg/bodyworkspace give a turn, comes out of the same release.
+	versions := "../../operator/test/k3s/versions.env"
+	assert.Equal(t, module, first(versions, `(?m)^ADAM_RELEASE=(\S+)$`))
+	assert.Equal(t, module, first(versions, `(?m)^ADAM_IMAGE=[^:\s]+:([^@\s]+)@sha256:[0-9a-f]{64}$`))
 }

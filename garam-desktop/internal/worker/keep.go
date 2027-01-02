@@ -225,7 +225,7 @@ func (s *Service) settle(ctx context.Context, id string, asNew bool) (*Unsaved, 
 	if err := s.found(keep, w, u); err != nil {
 		return nil, err
 	}
-	until := w.FilesSeen.Add(idleFor)
+	until := w.LooseUntil()
 	if u.saved() && (!u.loose() || !s.now().Before(until)) {
 		// A deletion that fails is checked anew from the start.
 		if s.removeChecked(ctx, w, u.Checked) != nil {
@@ -239,6 +239,15 @@ func (s *Service) settle(ctx context.Context, id string, asNew bool) (*Unsaved, 
 	}
 	s.setDue(id, next)
 	return &u, nil
+}
+
+// LooseUntil is when a folder that holds only files outside its
+// repositories is removed, zero where no such file has been found.
+func (w Worker) LooseUntil() time.Time {
+	if w.FilesSeen.IsZero() {
+		return time.Time{}
+	}
+	return w.FilesSeen.Add(idleFor)
 }
 
 // found keeps what a check that answered says of w's folder, which is

@@ -116,6 +116,7 @@ func daemonCommand(cfg *daemonConfig) *cobra.Command {
 	flags.StringVar(&cfg.sandbox.bwrap, "sandbox-bwrap", "", "the bubblewrap program the host sandbox runs, such as /usr/lib/garam/bwrap, the copy the .deb's AppArmor profile is attached to (garam ADR 0361); empty, bwrap is looked up on PATH")
 	flags.StringSliceVar(&cfg.sandbox.readOnly, "sandbox-read-only", nil, "a host path each host sandbox workspace sees read-only at the same path beside the system's, such as the folder claude is installed in, repeated for each")
 	flags.StringVar(&cfg.botsSlice, "bots-slice", "", "a slice of your own service manager that the Bots' units stand under, as work.slice, their own limit staying theirs (garam ADR-0469); garam sets nothing of that slice; empty, or not a slice's name, is garam-bots.slice")
+	flags.StringVar(&cfg.sandbox.enginesDir, "engines-dir", "", "the folder the engines are fetched to from their makers when the place's owner asks, and the only one they are looked for in, as on macOS, whose Linux has none (garam ADR-0502); empty, none is fetched and a Bot runs the PC's own")
 	flags.StringVar(&cfg.sandbox.runtimeDir, "sandbox-runtime-dir", filepath.Join(paths.runtime, "sandbox"), "the folder of the host sandbox's sockets, the daemon's account's alone, short enough for a socket's path")
 	flags.StringVar(&cfg.sandbox.runnerUnit, "sandbox-runner-unit", "", "the template unit of the person's service manager, such as garam-bot-runner@.service, that runs \"garam-bot workspace-runner\" on the folder of --sandbox-runners-dir its instance names: each host sandbox workspace then outlives the daemon, which takes it over at its next start (garam ADR-0395); empty, each ends with the daemon")
 	flags.StringVar(&cfg.sandbox.runnersDir, "sandbox-runners-dir", "", "the folder of the host sandbox's runners, given with --sandbox-runner-unit: the daemon's account's alone, short enough for a socket's path, and none that ends with the daemon, as its runtime folder does")
@@ -183,6 +184,22 @@ func containerSet(cfg daemonConfig) int {
 }
 
 // workspacesOf links the providers cfg's flags name for the place: the host sandbox at a PC unless
+
+// programsInUse are the fetched files the runs of workspaces that go on were given, and false while one of
+// them cannot tell its own.
+func programsInUse(workspaces []daemon.WorkspaceProvider) ([]string, bool) {
+	var files []string
+	told := true
+	for _, w := range workspaces {
+		for _, p := range []workspace.Provider{w.Provider, w.Isolated} {
+			if held, ok := p.(interface{ ProgramsInUse() ([]string, bool) }); ok {
+				given, all := held.ProgramsInUse()
+				files, told = append(files, given...), told && all
+			}
+		}
+	}
+	return files, told
+}
 
 // isolationRound is how often the daemon looks for a Bot whose isolation was turned on again.
 const isolationRound = 2 * time.Second
@@ -332,6 +349,8 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 		// The entries are of a person's account at their own PC (garam ADR-0451).
 		if cfg.sandbox.personHome != "" {
 			opts.Unisolates, opts.HostProvider = isolation.New(os.Getuid()).Off, hostProvider
+			// The choices are still read, so that a Bot turned off before says why it does not work.
+			opts.IsolationRefused = cfg.sandbox.enginesDir != ""
 		}
 	}
 	// A login is the place owner's, and the connector that reaches everything else is refused it
@@ -401,8 +420,28 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 		return fmt.Errorf("start the place: %w", err)
 	}
 	cfg.sandbox.chosen = daemon.ChosenResources(svc)
+	cfg.sandbox.engines, err = enginesOf(cfg)
+	if err != nil {
+		return err
+	}
+	var downloads *daemon.EngineDownloads
+	// The providers are linked below, before anything asks.
+	var linked []daemon.WorkspaceProvider
+	hold := svc.SetNoRoom
+	if cfg.sandbox.engines != nil {
+		fetching, stopFetching := context.WithCancel(ctx)
+		downloads = daemon.NewEngineDownloads(fetching, cfg.sandbox.engines, diskRefuses(pcdisk.FromEnvironment()), svc.EngineFetched, func() ([]string, bool) { return programsInUse(linked) }, cfg.options.Logger)
+		defer func() {
+			stopFetching()
+			downloads.Wait()
+		}()
+		hold = func(full bool) {
+			svc.SetNoRoom(full)
+			downloads.NoRoom(full)
+		}
+	}
 	// Before the host child runs, so that it is assigned no Bot where there is no room.
-	followDisk(ctx, pcdisk.FromEnvironment(), diskLook, svc.SetNoRoom)
+	followDisk(ctx, pcdisk.FromEnvironment(), diskLook, hold)
 	cfg.progress()
 	// Before the socket, through which a Bot could be made: only the Bots the place already holds
 	// take the browser folders named after theirs.
@@ -429,6 +468,10 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	workspaces, closeProvider, unlinked, err := workspacesOf(ctx, cfg, svc.Place().ID)
 	if err != nil {
 		return errors.Join(err, listener.Close())
+	}
+	linked = workspaces
+	if downloads != nil {
+		downloads.Resume()
 	}
 	cfg.progress()
 	serving := make(chan daemon.HostRunner, 1)
@@ -521,10 +564,15 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	go manager.follow(ctx, cfg.apiSocket)
 	records := daemon.NewRunRecords(svc, workspaces)
 	go retryForgetting(ctx, records, forgetRound, cfg.options.Logger)
-	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger,
+	served := []daemon.HandlerOption{
 		daemon.WithMemory(daemon.NewMemory(svc, workspaces)),
 		daemon.WithRunRecords(records), daemon.WithScreens(screens),
-		daemon.WithFolders(daemon.NewFolders(svc, workspaces, launcher, screens))))
+		daemon.WithFolders(daemon.NewFolders(svc, workspaces, launcher, screens)),
+	}
+	if downloads != nil {
+		served = append(served, daemon.WithEngines(downloads))
+	}
+	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger, served...))
 }
 
 // forgetRound is how often the daemon removes what a forgetting left queued: at its start, and after.

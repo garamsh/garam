@@ -51,6 +51,18 @@ func (s *service) keptOffLocked(bot *declaration.Bot) bool {
 // unisolatableLocked reports whether the Bot would run with no sandbox of its own where its owner turned
 // its isolation off. s.mu is held.
 func (s *service) unisolatableLocked(bot *declaration.Bot) bool {
+	return !s.opts.IsolationRefused && s.mayUnisolateLocked(bot)
+}
+
+// refusedLocked reports whether the Bot does not work because its owner turned its isolation off at a
+// place that now takes that of no Bot. s.mu is held.
+func (s *service) refusedLocked(bot *declaration.Bot) bool {
+	return s.opts.IsolationRefused && s.mayUnisolateLocked(bot) && s.keptOffLocked(bot)
+}
+
+// mayUnisolateLocked reports whether the Bot is one that a place which turns isolation off would run with
+// none. s.mu is held.
+func (s *service) mayUnisolateLocked(bot *declaration.Bot) bool {
 	if s.opts.Unisolates == nil {
 		return false
 	}

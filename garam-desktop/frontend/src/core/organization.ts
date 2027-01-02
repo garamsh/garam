@@ -1,5 +1,6 @@
 import { OrganizationService } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { administrationCore } from "./administration";
+import { botEmailCore } from "./botEmail";
 import { seatAdminCore } from "./seatAdmin";
 import { shopCore } from "./shop";
 import { teamCore } from "./teamCore";
@@ -17,6 +18,7 @@ export type Member = organization.Member;
 // keeps.
 export const organizationCore = {
   ...administrationCore,
+  ...botEmailCore,
   ...shopCore,
   ...teamCore,
   ...seatAdminCore,

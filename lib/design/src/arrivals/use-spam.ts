@@ -16,14 +16,15 @@ export function useSpam({ spam }: InboxPort, ready: boolean) {
   // The newest read asked for; an older one that answers late is
   // dropped.
   const asked = useRef(0);
-  const reload = useCallback(async () => {
+  const reload = useCallback(() => {
     const mine = ++asked.current;
-    try {
-      const read = await spam?.();
-      if (read && mine === asked.current) setRows(read);
-    } catch {
+    return spam?.().then(
+      (read) => {
+        if (mine === asked.current) setRows(read);
+      },
       // It is read again in a while.
-    }
+      () => {},
+    );
   }, [spam]);
   useEffect(() => {
     if (!ready) return;

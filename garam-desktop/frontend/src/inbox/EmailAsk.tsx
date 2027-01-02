@@ -80,9 +80,7 @@ export function EmailAsk({
       revision: send.revision,
       toReplyTo: pressed === "send" && !!choice && toReplyTo,
     })
-      .catch((error: unknown) =>
-        setFailure(emailWhy(error, t)),
-      )
+      .catch((error: unknown) => setFailure(emailWhy(error, t)))
       .finally(() => {
         setOld(shown.current);
         setPressing(false);

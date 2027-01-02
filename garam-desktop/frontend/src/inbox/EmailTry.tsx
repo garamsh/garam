@@ -38,7 +38,10 @@ export function EmailTry({
         {t(word)}
       </Button>
       {failure && (
-        <p role="alert" className="text-xs whitespace-pre-line text-destructive">
+        <p
+          role="alert"
+          className="text-xs whitespace-pre-line text-destructive"
+        >
           {failure}
         </p>
       )}

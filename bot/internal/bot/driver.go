@@ -698,9 +698,8 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 			d.cfg.Logger.Warn("message is no task; rejected", "task", m.ID)
 			return d.finish(ctx, OutcomeRejected)
 		}
-		// A body's brain takes what it is given as a person's own words (ADR 0153).
-		if turn, ok := m.Content.(Chat); ok && d.info.Harness == bodyHarness && !turn.personal() {
-			d.cfg.Logger.Warn("turn is not a person's own words; not given to the body", "task", m.ID,
+		if turn, ok := m.Content.(Chat); ok && !d.bodyTakes(turn) {
+			d.cfg.Logger.Warn("turn is not one the body takes; not given to it", "task", m.ID,
 				"kind", turn.Kind, "outside", turn.Outside)
 			d.said[d.run] = []string{NoticeNotAPersons}
 			return d.finish(ctx, OutcomeRejected)
@@ -1171,6 +1170,7 @@ func (d *Driver) give(ctx context.Context) error {
 	} else {
 		d.know(nil)
 	}
+	var files string
 	if d.cfg.Files != nil && ValidTaskID(d.current.ID) {
 		put, err := d.cfg.Files.Files(ctx, d.current.ID)
 		if errors.Is(err, ErrNoHome) {
@@ -1183,13 +1183,10 @@ func (d *Driver) give(ctx context.Context) error {
 		}
 		if len(put) > 0 {
 			// The names are single components without a control character, so the note is lines.
-			task.Input = append(slices.Clone(task.Input), agent.Input{Text: filesNote(put)})
+			files = filesNote(put)
 		}
 	}
-	// A body takes what is said to it by who said it (ORIGIN-1), and is given only a person's own turns.
-	if d.info.Harness == bodyHarness && releaseAtLeast(d.release, 0, 24) {
-		task.Input = asPersons(task.Input)
-	}
+	task.Input = d.inputs(task.Input, files)
 	// Read once the place has answered all it is asked for: what the message's client had it forget
 	// meanwhile is in the record no more.
 	record, err := d.record()
@@ -1714,15 +1711,52 @@ func (d *Driver) kept(ctx context.Context, m Message) (attempt int, done bool, e
 	return 0, true, nil
 }
 
-// asPersons is inputs as the one input of a person: the message with what the place noted beside it,
-// worded as one text, which is what a body was given of them before it was told who speaks.
-func asPersons(inputs []agent.Input) []agent.Input {
-	one := inputs[0]
-	for _, in := range inputs[1:] {
-		one.Text += "\n\n" + in.Text
+// inputs is what the task of the current message says: its content's inputs, with files, the note of its
+// files, beside them, empty for none. A body of an adapter of 0.24.0 or later is told who speaks
+// (ORIGIN-1). A person's files are noted in their own text, and beside a line nobody typed the names of
+// files are material, for others chose them.
+func (d *Driver) inputs(content []agent.Input, files string) []agent.Input {
+	origins := d.namesOrigins()
+	turn, chat := d.current.Content.(Chat)
+	if origins && chat {
+		content = turn.heard()
 	}
-	one.Origin = agent.OriginPerson
-	return []agent.Input{one}
+	inputs := slices.Clone(content)
+	if origins && inputs[0].Origin == "" {
+		// What is no chat turn is its owner's own instruction.
+		inputs[0].Origin = agent.OriginPerson
+	}
+	if files == "" {
+		return inputs
+	}
+	note := agent.Input{Text: files}
+	if origins {
+		if inputs[0].Origin == agent.OriginPerson {
+			inputs[0].Text += "\n\n" + files
+			return inputs
+		}
+		note.Origin = agent.OriginMaterial
+	}
+	return append(inputs, note)
+}
+
+// namesOrigins is whether the adapter is a body's that is told who speaks. Another harness is given its
+// task as before, and an adapter before 0.24.0 refuses the member (WIRE-1).
+func (d *Driver) namesOrigins() bool {
+	return d.info.Harness == bodyHarness && releaseAtLeast(d.release, 0, 24)
+}
+
+// bodyTakes is whether the harness is given turn: every turn where it is no body, a person's own words at
+// an adapter that cannot be told who speaks, and every turn of a known kind otherwise.
+func (d *Driver) bodyTakes(turn Chat) bool {
+	if d.info.Harness != bodyHarness {
+		return true
+	}
+	if !d.namesOrigins() {
+		return turn.personal()
+	}
+	_, known := turn.speaks()
+	return known
 }
 
 // releaseAtLeast answers whether release, a SpecRelease of the form major.minor.patch, is

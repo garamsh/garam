@@ -2,6 +2,17 @@ package thispc
 
 import "net/netip"
 
+// Who added a route, as NL_ROUTE_PROTOCOL and NL_ROUTE_ORIGIN say it.
+const (
+	protocolSet  = 3 // MIB_IPPROTO_NETMGMT
+	originManual = 0 // NlroManual
+)
+
+// byHand says whether a person or a program added a route.
+func byHand(protocol, origin uint32) bool {
+	return protocol == protocolSet && origin == originManual
+}
+
 // way is what is read of a route of IPv6 on Windows.
 type way struct {
 	to      netip.Prefix

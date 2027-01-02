@@ -13,6 +13,7 @@ import { BotMemory } from "./BotMemory";
 import { BotMemoryPages } from "./BotMemoryPages";
 import { BotSwitch } from "./BotSwitch";
 import { BotScreenSetting } from "./BotScreenSetting";
+import { BotSecrets } from "./BotSecrets";
 import { BotPermissions } from "./BotPermissions";
 import { EngineSetting } from "./EngineSetting";
 import { KeySetting } from "./KeySetting";
@@ -34,6 +35,7 @@ export function BotSettings({
   remove,
   pause,
   showConnectors,
+  workersOn,
 }: {
   core: Core;
   bot: Bot;
@@ -48,6 +50,9 @@ export function BotSettings({
   pause?: ReactNode;
   // Opens the connectors' section, and is called once it is open.
   showConnectors?: () => void;
+  // Workers are turned on in this app (ADR-0505); nothing of them shows
+  // until it says so.
+  workersOn?: boolean;
 }) {
   const t = useT();
   const { name } = bot;
@@ -106,6 +111,11 @@ export function BotSettings({
       {email && (
         <Section title={t("settings.email")} keep>
           <BotEmail key={`email-${name}`} core={core} {...email} />
+        </Section>
+      )}
+      {workersOn && (
+        <Section title={t("botSecrets.title")}>
+          <BotSecrets core={core} bot={name} called={called} />
         </Section>
       )}
       <Section title={t("settings.access")}>

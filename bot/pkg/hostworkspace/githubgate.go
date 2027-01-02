@@ -184,6 +184,9 @@ func (r egressRules) enter() (*passage, error) {
 	if err != nil {
 		return nil, err
 	}
+	if dir == "" {
+		dir = r.turns // the chat's turn is over, and its connections are the Bot's again
+	}
 	var p *passage
 	if raw, err := readTurn(r.turns); dir == r.turns && err == nil && betweenTasks(raw) {
 		p = &passage{dir: r.turns, turn: raw}

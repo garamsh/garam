@@ -64,7 +64,8 @@ func readScreen(dir string) ([]byte, error) {
 }
 
 // drivenBy is the turn folder that the browser of dir goes by now, and the screen file that says so: a chat's
-// while the task it drove the browser for runs, and else dir.
+// while the task it drove the browser for runs, dir where no chat drove it, and empty where the chat's turn that
+// drove it is over.
 func drivenBy(dir string) (string, []byte, error) {
 	screen, err := readScreen(dir)
 	if err != nil {
@@ -87,7 +88,7 @@ func drivenBy(dir string) (string, []byte, error) {
 			return "", nil, fmt.Errorf("%w: the task's turn cannot be read: %w", errRefused, err)
 		}
 		if turn.Ended || turn.Task != driver.Task {
-			return dir, screen, nil
+			return "", screen, nil
 		}
 	}
 

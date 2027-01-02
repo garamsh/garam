@@ -1,9 +1,13 @@
 package daemon
 
 import (
+	"context"
 	"log/slog"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -153,4 +157,50 @@ func TestAccessBot_AWorkerHasNoScreen(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, ok)
 	assert.Empty(t, worker.ScreenTargets)
+}
+
+// A turn that is cut short while its call is still in hand lets the browser go: the call is cancelled, and
+// the next turn has the screen once it has ended.
+func TestScreenSocket_ACallLeftByATurnThatIsOverLetsTheBrowserGo(t *testing.T) {
+	c := newChatScreen(t)
+	c.launcher.target.entered = make(chan struct{}, 1)
+	c.confirm("ada", "task-a")
+	c.confirm("chat", "task-c")
+	require.Empty(t, c.open(c.chat))
+
+	c.launcher.target.hang.Store(true)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"browser_navigate","arguments":{"target":"browser","tab":"t1","url":"https://allowed.test/"}}}`
+		client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", c.chat)
+		}}}
+		req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "http://screen/", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		if res, err := client.Do(req); err == nil {
+			_ = res.Body.Close()
+		}
+	}()
+	<-c.launcher.target.entered
+	assert.Contains(t, c.open(c.ada), "in-use", "while its turn runs, the call keeps the screen")
+	c.task("chat", "")
+
+	assert.Empty(t, c.open(c.ada))
+	<-done
+}
+
+// A turn whose call starts no browser holds none.
+func TestScreenSocket_ACallThatStartsNoBrowserTakesNoHold(t *testing.T) {
+	c := newChatScreen(t)
+	c.confirm("ada", "task-a")
+	c.confirm("chat", "task-c")
+	c.launcher.fails.Store(true)
+	require.NotEmpty(t, c.open(c.chat))
+	c.launcher.fails.Store(false)
+
+	assert.Empty(t, c.open(c.ada))
 }

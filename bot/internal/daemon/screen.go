@@ -151,7 +151,6 @@ type screenSource struct {
 // again finds the screen free.
 type screenHolder struct {
 	mu   sync.Mutex
-	name string
 	turn screen.Turn
 }
 
@@ -170,37 +169,46 @@ func (s screenSource) caller(ctx context.Context) (AccessBot, string, bool) {
 }
 
 // runs reports whether the task of turn is still in hand of the Bot name.
-func (s screenSource) runs(name string, turn screen.Turn) bool {
-	bot, ok, err := s.place.AccessBot(name)
+func (s screenSource) runs(turn screen.Turn) bool {
+	bot, ok, err := s.place.AccessBot(turn.Bot)
 
 	return err != nil || ok && bot.UID == turn.UID && taskOf(bot) == turn.Task
 }
 
 // Take has the turn of the call hold the screen, unless another Bot's turn holds it (screen.Shared).
-func (s screenSource) Take(ctx context.Context, inHand bool) (screen.Turn, bool) {
+func (s screenSource) Take(ctx context.Context, inHand bool) (screen.Turn, func(), bool) {
 	bot, name, ok := s.caller(ctx)
 	if !ok || taskOf(bot) == "" {
-		return screen.Turn{}, false
+		return screen.Turn{}, nil, false
 	}
-	turn := screen.Turn{UID: bot.UID, Task: taskOf(bot)}
+	turn := screen.Turn{Bot: name, UID: bot.UID, Task: taskOf(bot)}
 	s.holder.mu.Lock()
 	defer s.holder.mu.Unlock()
 	held := s.holder.turn
 	// A Bot has one task at a time, so its own earlier turn is over.
-	if held != (screen.Turn{}) && held.UID != turn.UID && (inHand || s.runs(s.holder.name, held)) {
-		return screen.Turn{}, false
+	if held != (screen.Turn{}) && held.UID != turn.UID && (inHand || s.runs(held)) {
+		return screen.Turn{}, nil, false
 	}
-	s.holder.name, s.holder.turn = name, turn
+	s.holder.turn = turn
 
-	return turn, true
+	return turn, func() {
+		s.holder.mu.Lock()
+		defer s.holder.mu.Unlock()
+		if held != turn && s.holder.turn == turn {
+			s.holder.turn = screen.Turn{}
+		}
+	}, true
 }
+
+// Over reports whether turn has ended (screen.Shared).
+func (s screenSource) Over(turn screen.Turn) bool { return !s.runs(turn) }
 
 // held reports whether a turn that runs holds the screen.
 func (s screenSource) held() bool {
 	s.holder.mu.Lock()
 	defer s.holder.mu.Unlock()
 
-	return s.holder.turn != (screen.Turn{}) && s.runs(s.holder.name, s.holder.turn)
+	return s.holder.turn != (screen.Turn{}) && s.runs(s.holder.turn)
 }
 
 // permitted reports whether the Bot's tool-call decision allows its connector: the declaration's

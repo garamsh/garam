@@ -85,6 +85,7 @@ type running struct {
 	target  Target
 	current string // the tab a call without a tab means
 	driver  Turn   // the turn whose calls came last
+	foreign bool   // another Bot's turn came before, whose tab a call does not go on in unnamed
 	refs    map[string]map[string]int64
 	// calls are the Bot's calls in hand, which a take over cancels.
 	calls map[*inflight]struct{}
@@ -104,6 +105,8 @@ func newRunning(t Target) *running {
 type inflight struct {
 	cancel context.CancelFunc
 	record *record
+	turn   Turn
+	done   chan struct{} // closed once the call is no more in hand
 }
 
 // record is what a tool call keeps of how it ended, which the middleware answers by: a call that a
@@ -143,6 +146,7 @@ func (m *Manager) Log(log *slog.Logger) *Manager {
 // Sweep closes each running target that the Bot no longer declares on, or that permit now refuses.
 // It is what ends a session within a round of an organization's forbid.
 func (m *Manager) Sweep(ctx context.Context) {
+	m.cancelOver()
 	on := map[string]bool{}
 	for _, info := range m.src.Targets(ctx) {
 		on[info.Kind] = m.permit(ctx, ConnectorOf(info.Kind))
@@ -210,9 +214,9 @@ func (m *Manager) handler(caller *Caller) http.Handler {
 }
 
 // pick is the target of a call, started where it is not running, and its record.
-func (m *Manager) pick(ctx context.Context, kind string) (*running, error) {
+func (m *Manager) pick(ctx context.Context, kind string) (*running, Turn, error) {
 	if kind == "" {
-		return nil, refuse(CodeTargetRequired, "name the target; screen_targets lists them, and none means this desktop")
+		return nil, Turn{}, refuse(CodeTargetRequired, "name the target; screen_targets lists them, and none means this desktop")
 	}
 	var info *Info
 	for _, i := range m.src.Targets(ctx) {
@@ -221,12 +225,12 @@ func (m *Manager) pick(ctx context.Context, kind string) (*running, error) {
 		}
 	}
 	if info == nil {
-		return nil, refuse(CodeTargetRequired, "the bot has no target %q on; screen_targets lists them", kind)
+		return nil, Turn{}, refuse(CodeTargetRequired, "the bot has no target %q on; screen_targets lists them", kind)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.heldLocked(kind) {
-		return nil, refuse(CodeTakenOver, "the person has taken over the target %q and has not handed it back", kind)
+		return nil, Turn{}, refuse(CodeTakenOver, "the person has taken over the target %q and has not handed it back", kind)
 	}
 	if !m.permit(ctx, ConnectorOf(kind)) {
 		// One refused to this caller alone leaves the target to the others.
@@ -234,40 +238,47 @@ func (m *Manager) pick(ctx context.Context, kind string) (*running, error) {
 			_ = r.target.Close()
 			delete(m.running, kind)
 		}
-		return nil, refuse(CodeStopped, "the target %q is stopped", kind)
+		return nil, Turn{}, refuse(CodeStopped, "the target %q is stopped", kind)
 	}
 	if c, ok := m.src.(Confirming); ok && !c.Confirmed(ctx) {
-		return nil, refuse(CodeNotConfirmed, "this task may not use the screen: it is not confirmed as one the owner wrote in this bot's chat in the "+
+		return nil, Turn{}, refuse(CodeNotConfirmed, "this task may not use the screen: it is not confirmed as one the owner wrote in this bot's chat in the "+
 			"garam app on this computer. Ask the owner to write it there as a new message; if it is still refused, "+
 			"to update the app.")
 	}
-	turn, shared, err := m.take(ctx)
+	turn, giveUp, err := m.take(ctx)
 	if err != nil {
-		return nil, err
+		return nil, Turn{}, err
 	}
 	r, ok := m.running[kind]
 	if !ok {
 		t, err := m.src.Start(ctx, *info)
 		if err != nil {
-			return nil, err
+			giveUp()
+
+			return nil, Turn{}, err
 		}
 		r = newRunning(t)
 		m.running[kind] = r
 	}
-	if shared {
+	if turn != (Turn{}) {
 		if err := r.drive(turn); err != nil {
-			return nil, err
+			giveUp()
+
+			return nil, Turn{}, err
 		}
 	}
 
-	return r, nil
+	return r, turn, nil
 }
 
 // pickLocked is pick, and then the target's one call: it waits its turn behind a call in hand, and
 // answers what ends the call. The context it answers is the call's own, which a take over cancels.
 func (m *Manager) pickLocked(ctx context.Context, kind string) (*running, context.Context, func(), error) {
 	for {
-		r, err := m.pick(ctx, kind)
+		if err := m.reclaim(ctx); err != nil {
+			return nil, nil, nil, err
+		}
+		r, _, err := m.pick(ctx, kind)
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -278,7 +289,7 @@ func (m *Manager) pickLocked(ctx context.Context, kind string) (*running, contex
 		}
 		// What was decided while the call waited holds for it: a target closed meanwhile is not the one
 		// to work, and a target the owner or an organization stopped is refused.
-		again, err := m.pick(ctx, kind)
+		again, turn, err := m.pick(ctx, kind)
 		if err != nil {
 			<-r.sem
 
@@ -289,7 +300,7 @@ func (m *Manager) pickLocked(ctx context.Context, kind string) (*running, contex
 
 			continue
 		}
-		if call, cctx, ok := m.begin(ctx, r, kind); ok {
+		if call, cctx, ok := m.begin(ctx, r, kind, turn); ok {
 			return r, cctx, func() {
 				m.end(r, call)
 				m.keep(context.WithoutCancel(ctx), kind, r)
@@ -300,15 +311,16 @@ func (m *Manager) pickLocked(ctx context.Context, kind string) (*running, contex
 	}
 }
 
-// begin records the call as in hand of r, where the person has not taken the target over meanwhile.
-func (m *Manager) begin(ctx context.Context, r *running, kind string) (*inflight, context.Context, bool) {
+// begin records the call as in hand of r, where the person has not taken the target over meanwhile, and no
+// other turn has come to drive it.
+func (m *Manager) begin(ctx context.Context, r *running, kind string, turn Turn) (*inflight, context.Context, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.heldLocked(kind) {
+	if m.heldLocked(kind) || r.driver != turn {
 		return nil, nil, false
 	}
 	cctx, cancel := context.WithCancel(ctx)
-	call := &inflight{cancel: cancel, record: recordOf(ctx)}
+	call := &inflight{cancel: cancel, record: recordOf(ctx), turn: turn, done: make(chan struct{})}
 	r.calls[call] = struct{}{}
 
 	return call, cctx, true
@@ -319,6 +331,7 @@ func (m *Manager) end(r *running, call *inflight) {
 	delete(r.calls, call)
 	m.mu.Unlock()
 	call.cancel()
+	close(call.done)
 }
 
 // heldLocked reports whether the person holds the target, and ends a take over whose lease ran out. The
@@ -398,6 +411,9 @@ func (m *Manager) tab(ctx context.Context, r *running, named string) (string, er
 	}
 	if r.current != "" {
 		return r.current, nil
+	}
+	if r.foreign {
+		return "", refuse(CodeTargetRequired, "name the tab; another chat used this screen last, and browser_tabs lists its tabs")
 	}
 	tabs, err := r.target.Tabs(ctx)
 	if err != nil {
@@ -504,7 +520,8 @@ func (m *Manager) logCalls(next mcp.MethodHandler) mcp.MethodHandler {
 		if r, ok := res.(*mcp.CallToolResult); ok && r != nil && r.IsError {
 			failed = true
 		}
-		m.log.Info("screen call", "tool", tool, "target", target, "failed", failed, "took", time.Since(started).Round(time.Millisecond))
+		caller, _ := CallerOf(ctx)
+		m.log.Info("screen call", "bot", caller.Bot, "tool", tool, "target", target, "failed", failed, "took", time.Since(started).Round(time.Millisecond))
 
 		return res, err
 	}

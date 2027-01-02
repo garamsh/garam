@@ -51,3 +51,18 @@ func TestBrowserGate_AnEndedTurnLetsTheBrowserGo(t *testing.T) {
 	_, err = rules.enterGitHub("github.com")
 	require.NoError(t, err, "nobody's, as between tasks")
 }
+
+// A chat's turn that has ended leaves what the browser shows to nobody until another turn drives it.
+func TestShowBrowser_AnEndedChatTurnIsNotJudgedByTheBots(t *testing.T) {
+	own, chat := t.TempDir(), t.TempDir()
+	require.NoError(t, writeTurn(own, botTurn{Task: "a"}))
+	require.NoError(t, writeTurn(chat, botTurn{Task: "c", Refuse: true}))
+	require.NoError(t, DriveBrowser(own, chat, "c"))
+	require.ErrorIs(t, ShowBrowser(own, "github.com"), errRefused, "control")
+
+	require.NoError(t, writeTurn(chat, botTurn{Task: "c", Refuse: true, Ended: true}))
+	require.ErrorIs(t, ShowBrowser(own, "github.com"), errRefused)
+	require.NoError(t, writeTurn(chat, botTurn{Task: "later"}))
+	require.ErrorIs(t, ShowBrowser(own, "github.com"), errRefused)
+	assert.NoFileExists(t, own+"/"+reachedFolder+"/"+digestName("a"))
+}

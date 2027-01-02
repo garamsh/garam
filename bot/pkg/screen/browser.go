@@ -32,6 +32,7 @@ type Browser struct {
 	going   map[string]*navigation   // session -> the navigation that waits
 	refused map[string]string        // session -> the last document the browser was refused
 	frames  map[string]string        // session of a frame of its own process -> the session it is in
+	within  time.Duration            // how long a navigation is waited for
 }
 
 // navigation is what a tab told since it was sent to an address. Another document's news may be among it:
@@ -60,6 +61,7 @@ func NewBrowser(ctx context.Context, pipe io.ReadWriteCloser, hosts []string) (*
 	b := &Browser{
 		hosts: lowered(hosts), pages: map[string]string{}, ready: map[string]chan struct{}{},
 		going: map[string]*navigation{}, refused: map[string]string{}, frames: map[string]string{},
+		within: loadWithin,
 	}
 	b.c = newCDP(pipe, b.onEvent)
 	go b.c.read() // a browser that ran on speaks at once
@@ -355,12 +357,15 @@ func (b *Browser) Navigate(ctx context.Context, tab, address string) error {
 		LoaderID  string `json:"loaderId"`
 		ErrorText string `json:"errorText"`
 	}
-	err = b.c.call(ctx, session, "Page.navigate", map[string]any{"url": address}, &nav)
+	// A site that takes the connection and answers nothing holds this answer back without end.
+	asked, cancel := context.WithTimeout(ctx, b.within)
+	err = b.c.call(asked, session, "Page.navigate", map[string]any{"url": address}, &nav)
+	cancel()
 	if err == nil && nav.ErrorText == "" {
 		err = b.waitLoaded(ctx, n, nav.LoaderID)
 	}
 	if err != nil {
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) {
 			b.stop(ctx, session)
 		}
 		return err

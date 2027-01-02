@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -73,6 +74,7 @@ type screenLauncher struct {
 	cleared atomic.Value // the Bot of the last clear
 	hosts   atomic.Value // []string of the last start
 	bot     atomic.Value // the Bot of the last start
+	fails   atomic.Bool  // whether a start fails
 }
 
 func (l *screenLauncher) Clear(_ context.Context, bot, _ string) error {
@@ -83,6 +85,9 @@ func (l *screenLauncher) Clear(_ context.Context, bot, _ string) error {
 func (l *screenLauncher) Launch(_ context.Context, bot, _ string, hosts []string) (screen.Target, error) {
 	l.bot.Store(bot)
 	l.hosts.Store(hosts)
+	if l.fails.Load() {
+		return nil, errors.New("no browser")
+	}
 	return l.target, nil
 }
 

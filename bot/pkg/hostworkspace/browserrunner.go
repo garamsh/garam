@@ -93,7 +93,9 @@ func (r BrowserRunners) start(ctx context.Context, name string, spec BrowserSpec
 	}
 	err = runner.ask(ctx, http.MethodPost, runnerBrowserPath, nil, b.launch, nil)
 	if err == nil && b.launch.Turns != "" {
-		err = runner.holdsTurns(ctx)
+		// What the runner says it kept is believed over what it was given: one of an earlier program drops what it
+		// does not know, and its browser does not follow (Follows).
+		b.launch.Screen, err = runner.holdsTurns(ctx)
 	}
 	if err == nil {
 		err = b.attach(ctx)
@@ -110,17 +112,17 @@ func (r BrowserRunners) start(ctx context.Context, name string, spec BrowserSpec
 var ErrBrowserUpdating = errors.New("the browser still runs as the version before the update: wait about 10 minutes after the update and try again")
 
 // holdsTurns fails unless the runner says that its browser is held to a turn folder. One of an earlier program
-// drops the folder it does not know.
-func (c *runnerClient) holdsTurns(ctx context.Context) error {
+// drops the folder it does not know. It answers too whether the runner's browser goes by the screen file.
+func (c *runnerClient) holdsTurns(ctx context.Context) (bool, error) {
 	state, err := c.state(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if state.Browser == nil || state.Browser.Turns == "" {
-		return ErrBrowserUpdating
+		return false, ErrBrowserUpdating
 	}
 
-	return nil
+	return state.Browser.Screen, nil
 }
 
 // Running takes the lease of each browser whose runner runs on since a place before. One that cannot be held

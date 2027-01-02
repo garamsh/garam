@@ -20,14 +20,21 @@ func CallerOf(ctx context.Context) (Caller, bool) {
 	return c, ok
 }
 
-// Turn is the turn that holds the targets: the Bot whose it is, and the name of its task.
-type Turn struct{ UID, Task string }
+// Turn is the turn that holds the targets: the Bot whose it is, by name and identity, and the name of its task.
+type Turn struct {
+	Bot  string `json:"bot,omitempty"`
+	UID  string `json:"uid,omitempty"`
+	Task string `json:"task,omitempty"`
+}
 
 // Shared is a Source whose targets one turn holds at a time.
 type Shared interface {
 	// Take has the turn of the call of ctx hold the targets, and answers false where another's holds them.
-	// A turn holds them until it ends, and past that while inHand says that a call of theirs is.
-	Take(ctx context.Context, inHand bool) (Turn, bool)
+	// A turn holds them until it ends, and past that while inHand says that a call of theirs is. release gives up
+	// a hold that this call took, for a call that goes on to use none of them.
+	Take(ctx context.Context, inHand bool) (turn Turn, release func(), ok bool)
+	// Over reports whether turn has ended.
+	Over(turn Turn) bool
 }
 
 // Driven is a Target that is told whose turn drives it, before that turn's call reaches it.
@@ -39,26 +46,61 @@ type Driven interface {
 func (m *Manager) HandlerFor(caller Caller) http.Handler { return m.handler(&caller) }
 
 // take has the turn of the call hold the targets, where the source has several share them. m.mu is held.
-func (m *Manager) take(ctx context.Context) (Turn, bool, error) {
+func (m *Manager) take(ctx context.Context) (Turn, func(), error) {
 	s, ok := m.src.(Shared)
 	if !ok {
-		return Turn{}, false, nil
+		return Turn{}, func() {}, nil
 	}
 	inHand := false
 	for _, r := range m.running {
 		inHand = inHand || len(r.calls) > 0
 	}
-	turn, ok := s.Take(ctx, inHand)
+	turn, release, ok := s.Take(ctx, inHand)
 	if !ok {
-		return Turn{}, false, refuse(CodeInUse, "another chat of this bot is using the screen, and holds it until its turn ends. "+
+		return Turn{}, nil, refuse(CodeInUse, "another chat of this bot is using the screen, and holds it until its turn ends. "+
 			"Go on with what needs no screen, or say so to the owner.")
 	}
 
-	return turn, true, nil
+	return turn, release, nil
+}
+
+// cancelOver cancels the calls in hand whose turn is over, which a call cut short can be long after it, and
+// answers what is closed as each ends.
+func (m *Manager) cancelOver() []<-chan struct{} {
+	s, ok := m.src.(Shared)
+	if !ok {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var ending []<-chan struct{}
+	for _, r := range m.running {
+		for call := range r.calls {
+			if s.Over(call.turn) {
+				call.cancel()
+				ending = append(ending, call.done)
+			}
+		}
+	}
+
+	return ending
+}
+
+// reclaim is cancelOver, and returns once those calls have ended.
+func (m *Manager) reclaim(ctx context.Context) error {
+	for _, done := range m.cancelOver() {
+		select {
+		case <-done:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+
+	return nil
 }
 
 // drive tells the running target whose turn's call comes. What another turn read of its pages is void for this
-// one. m.mu is held.
+// one, and another Bot's names its tab before it goes on in one. m.mu is held.
 func (r *running) drive(turn Turn) error {
 	if d, ok := r.target.(Driven); ok {
 		if err := d.DrivenBy(turn); err != nil {
@@ -66,7 +108,10 @@ func (r *running) drive(turn Turn) error {
 		}
 	}
 	if r.driver != (Turn{}) && r.driver != turn {
-		r.refs, r.current = map[string]map[string]int64{}, ""
+		r.refs = map[string]map[string]int64{}
+		if r.driver.UID != turn.UID {
+			r.current, r.foreign = "", true
+		}
 	}
 	r.driver = turn
 

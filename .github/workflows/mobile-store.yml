@@ -1,0 +1,280 @@
+name: mobile-store
+
+# A release tag of garam takes the phone app to TestFlight and to Google
+# Play's internal testing (ADR-0524, docs/architecture/mobile-app.md).
+# It starts on a tag push alone, and nothing here names another track or
+# an external group, submits for review or publishes.
+#
+# Each store is two jobs. The first signs, in the environment
+# `mobile-testing`, and leaves the app as an artifact locked to the
+# certificate in GARAM_STORE_LOCK_CERT (tool/lock.sh). The second, in
+# the environment `mobile-store`, opens it and uploads it, and builds
+# nothing: no build code of the app runs where an upload credential is.
+# Each store runs only where its repository variable, GARAM_STORE_IOS or
+# GARAM_STORE_ANDROID, is `on`, and neither waits for the other.
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-dev.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-store-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # The tag is a release whose commit the whole set passed on (ci.md),
+  # and the build number is taken as mobile-testing.yml takes it: the
+  # minutes since 2026 began.
+  gate:
+    if: vars.GARAM_STORE_IOS == 'on' || vars.GARAM_STORE_ANDROID == 'on'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      number: ${{ steps.release.outputs.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: the whole set passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tooling/ci/passed.mjs whole "$GITHUB_SHA" ci.yml bot-ci.yml
+      - id: release
+        name: the version and the build number
+        shell: bash
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version=$(tooling/release-version.sh "$REF_NAME")
+          version=${version%%-*}
+          built=$(garam-mobile/tool/version.sh)
+          test "$built" = "$version" \
+            || { echo "the app would be built as $built, not as the tag's $version" >&2; exit 1; }
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "number=$(( ($(date -u +%s) - $(date -u -d 2026-01-01 +%s)) / 60 ))" >>"$GITHUB_OUTPUT"
+
+  android-sign:
+    needs: gate
+    if: vars.GARAM_STORE_ANDROID == 'on'
+    runs-on: ubuntu-24.04
+    environment: mobile-testing
+    timeout-minutes: 45
+    outputs:
+      sum: ${{ steps.build.outputs.sum }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: the secrets are there
+        env:
+          GARAM_UPLOAD_KEYSTORE_BASE64: ${{ secrets.GARAM_UPLOAD_KEYSTORE_BASE64 }}
+          GARAM_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.GARAM_UPLOAD_KEYSTORE_PASSWORD }}
+          GARAM_UPLOAD_KEY_ALIAS: ${{ secrets.GARAM_UPLOAD_KEY_ALIAS }}
+          GARAM_UPLOAD_KEY_PASSWORD: ${{ secrets.GARAM_UPLOAD_KEY_PASSWORD }}
+          GARAM_UPLOAD_CERT_SHA256: ${{ secrets.GARAM_UPLOAD_CERT_SHA256 }}
+          GARAM_FIREBASE_CONFIG_JSON: ${{ secrets.GARAM_FIREBASE_CONFIG_JSON }}
+          GARAM_STORE_LOCK_CERT: ${{ vars.GARAM_STORE_LOCK_CERT }}
+        run: >-
+          garam-mobile/tool/require-env.sh GARAM_UPLOAD_KEYSTORE_BASE64
+          GARAM_UPLOAD_KEYSTORE_PASSWORD GARAM_UPLOAD_KEY_ALIAS
+          GARAM_UPLOAD_KEY_PASSWORD GARAM_UPLOAD_CERT_SHA256
+          GARAM_FIREBASE_CONFIG_JSON GARAM_STORE_LOCK_CERT
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version-file: garam-mobile/pubspec.yaml
+      - run: make -C garam-mobile install
+      - id: build
+        name: build, sign and lock
+        shell: bash
+        env:
+          NUMBER: ${{ needs.gate.outputs.number }}
+          GARAM_UPLOAD_KEYSTORE_BASE64: ${{ secrets.GARAM_UPLOAD_KEYSTORE_BASE64 }}
+          GARAM_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.GARAM_UPLOAD_KEYSTORE_PASSWORD }}
+          GARAM_UPLOAD_KEY_ALIAS: ${{ secrets.GARAM_UPLOAD_KEY_ALIAS }}
+          GARAM_UPLOAD_KEY_PASSWORD: ${{ secrets.GARAM_UPLOAD_KEY_PASSWORD }}
+          GARAM_UPLOAD_CERT_SHA256: ${{ secrets.GARAM_UPLOAD_CERT_SHA256 }}
+          GARAM_FIREBASE_CONFIG_JSON: ${{ secrets.GARAM_FIREBASE_CONFIG_JSON }}
+          GARAM_LOCK_DIR: ${{ runner.temp }}/locked
+          GARAM_LOCK_CERTS: ${{ vars.GARAM_STORE_LOCK_CERT }}
+          # A daemon would outlive the step, holding the upload key's
+          # password for the actions after it to read.
+          GRADLE_OPTS: -Dorg.gradle.daemon=false
+        run: |
+          make -C garam-mobile testing-android | tee "$RUNNER_TEMP/build.log"
+          sum=$(sed -n 's/^lock: .* holds a file of SHA-256 //p' "$RUNNER_TEMP/build.log")
+          rm "$RUNNER_TEMP/build.log"
+          test -n "$sum" || { echo 'nothing was locked' >&2; exit 1; }
+          echo "sum=$sum" >>"$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-store-android
+          path: ${{ runner.temp }}/locked/*.cms
+          retention-days: 1
+          if-no-files-found: error
+
+  android-upload:
+    needs: [gate, android-sign]
+    runs-on: ubuntu-24.04
+    environment: mobile-store
+    timeout-minutes: 15
+    # id-token: write lets this job, and no other, ask for the token
+    # Google takes in place of a key.
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the settings are there
+        env:
+          GARAM_STORE_LOCK_KEY: ${{ secrets.GARAM_STORE_LOCK_KEY }}
+          GARAM_GCP_WIF_PROVIDER: ${{ vars.GARAM_GCP_WIF_PROVIDER }}
+          GARAM_PLAY_SERVICE_ACCOUNT: ${{ vars.GARAM_PLAY_SERVICE_ACCOUNT }}
+        run: >-
+          garam-mobile/tool/require-env.sh GARAM_STORE_LOCK_KEY
+          GARAM_GCP_WIF_PROVIDER GARAM_PLAY_SERVICE_ACCOUNT
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mobile-store-android
+          path: ${{ runner.temp }}/locked
+      - name: open the bundle
+        env:
+          GARAM_STORE_LOCK_KEY: ${{ secrets.GARAM_STORE_LOCK_KEY }}
+          VERSION: ${{ needs.gate.outputs.version }}
+          NUMBER: ${{ needs.gate.outputs.number }}
+          SUM: ${{ needs.android-sign.outputs.sum }}
+        run: >-
+          garam-mobile/tool/unlock.sh
+          "$RUNNER_TEMP/locked/garam-$VERSION-$NUMBER.aab.cms"
+          "$RUNNER_TEMP/garam.aab" "$SUM"
+      - id: google
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GARAM_GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GARAM_PLAY_SERVICE_ACCOUNT }}
+      # The Play Developer API through a maintained action. While the
+      # app is a draft in Play Console, the API takes only a draft
+      # release, which a person rolls out there.
+      - uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJson: ${{ steps.google.outputs.credentials_file_path }}
+          packageName: sh.garam.mobile
+          releaseFiles: ${{ runner.temp }}/garam.aab
+          tracks: internal
+          status: ${{ vars.GARAM_PLAY_APP_IS_DRAFT == 'true' && 'draft' || 'completed' }}
+          releaseName: ${{ github.ref_name }} (${{ needs.gate.outputs.number }})
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/garam.aab"
+
+  ios-sign:
+    needs: gate
+    if: vars.GARAM_STORE_IOS == 'on'
+    runs-on: macos-26
+    environment: mobile-testing
+    timeout-minutes: 60
+    outputs:
+      sum: ${{ steps.build.outputs.sum }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: the secrets are there
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_DIST_CERT_P12_BASE64: ${{ secrets.APPLE_DIST_CERT_P12_BASE64 }}
+          APPLE_DIST_CERT_PASSWORD: ${{ secrets.APPLE_DIST_CERT_PASSWORD }}
+          APPLE_PROFILE_BASE64: ${{ secrets.APPLE_PROFILE_BASE64 }}
+          GARAM_STORE_LOCK_CERT: ${{ vars.GARAM_STORE_LOCK_CERT }}
+        run: >-
+          garam-mobile/tool/require-env.sh APPLE_TEAM_ID
+          APPLE_DIST_CERT_P12_BASE64 APPLE_DIST_CERT_PASSWORD
+          APPLE_PROFILE_BASE64 GARAM_STORE_LOCK_CERT
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version-file: garam-mobile/pubspec.yaml
+      - run: make -C garam-mobile install
+      - id: build
+        name: build, sign and lock
+        shell: bash
+        env:
+          NUMBER: ${{ needs.gate.outputs.number }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_DIST_CERT_P12_BASE64: ${{ secrets.APPLE_DIST_CERT_P12_BASE64 }}
+          APPLE_DIST_CERT_PASSWORD: ${{ secrets.APPLE_DIST_CERT_PASSWORD }}
+          APPLE_PROFILE_BASE64: ${{ secrets.APPLE_PROFILE_BASE64 }}
+          GARAM_LOCK_DIR: ${{ runner.temp }}/locked
+          GARAM_LOCK_CERTS: ${{ vars.GARAM_STORE_LOCK_CERT }}
+        run: |
+          # Homebrew's openssl, which the lock is tested with.
+          OPENSSL="$(brew --prefix openssl@3)/bin/openssl" \
+            make -C garam-mobile testing-ios | tee "$RUNNER_TEMP/build.log"
+          sum=$(sed -n 's/^lock: .* holds a file of SHA-256 //p' "$RUNNER_TEMP/build.log")
+          rm "$RUNNER_TEMP/build.log"
+          test -n "$sum" || { echo 'nothing was locked' >&2; exit 1; }
+          echo "sum=$sum" >>"$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobile-store-ios
+          path: ${{ runner.temp }}/locked/*.cms
+          retention-days: 1
+          if-no-files-found: error
+
+  # altool, which uploads, runs on a Mac alone. It sends the build to
+  # App Store Connect, where the internal group takes it; no step names
+  # a group, so none reaches an external one.
+  ios-upload:
+    needs: [gate, ios-sign]
+    runs-on: macos-26
+    environment: mobile-store
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the secrets are there
+        env:
+          GARAM_STORE_LOCK_KEY: ${{ secrets.GARAM_STORE_LOCK_KEY }}
+          APPSTORE_UPLOAD_KEY_P8: ${{ secrets.APPSTORE_UPLOAD_KEY_P8 }}
+          APPSTORE_UPLOAD_KEY_ID: ${{ secrets.APPSTORE_UPLOAD_KEY_ID }}
+          APPSTORE_UPLOAD_ISSUER_ID: ${{ secrets.APPSTORE_UPLOAD_ISSUER_ID }}
+        run: >-
+          garam-mobile/tool/require-env.sh GARAM_STORE_LOCK_KEY
+          APPSTORE_UPLOAD_KEY_P8 APPSTORE_UPLOAD_KEY_ID
+          APPSTORE_UPLOAD_ISSUER_ID
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mobile-store-ios
+          path: ${{ runner.temp }}/locked
+      - name: open the app
+        env:
+          GARAM_STORE_LOCK_KEY: ${{ secrets.GARAM_STORE_LOCK_KEY }}
+          VERSION: ${{ needs.gate.outputs.version }}
+          NUMBER: ${{ needs.gate.outputs.number }}
+          SUM: ${{ needs.ios-sign.outputs.sum }}
+        run: |
+          # Homebrew's openssl, as the app was locked with.
+          OPENSSL="$(brew --prefix openssl@3)/bin/openssl" \
+            garam-mobile/tool/unlock.sh \
+            "$RUNNER_TEMP/locked/garam-$VERSION-$NUMBER.ipa.cms" \
+            "$RUNNER_TEMP/garam.ipa" "$SUM"
+      - name: upload to TestFlight
+        env:
+          APPSTORE_UPLOAD_KEY_P8: ${{ secrets.APPSTORE_UPLOAD_KEY_P8 }}
+          APPSTORE_UPLOAD_KEY_ID: ${{ secrets.APPSTORE_UPLOAD_KEY_ID }}
+          APPSTORE_UPLOAD_ISSUER_ID: ${{ secrets.APPSTORE_UPLOAD_ISSUER_ID }}
+        run: garam-mobile/tool/store-upload-ios.sh "$RUNNER_TEMP/garam.ipa"
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/garam.ipa"

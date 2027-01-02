@@ -1995,6 +1995,9 @@ waits while any worker's secrets cannot be taken back.
   owner's for a write or for a worker (ADR-0505 decision 22).
 - **A CI run is run again** only where a pull request began it, or a push
   to a branch other than the default one. Any run is cancelled.
+- **A turn the daemon says reached GitHub is marked** with the mark of
+  outside words, before its call of a hub tool acts and as its state is
+  read (ADR-0506 decision 7). A narrow mark becomes that one.
 - **A read or a fetch marks its turn** with the narrow mark of that
   repository. A turn whose only outside words are of one repository makes
   the ordinary writes to it: an issue, a comment, a review, a pull

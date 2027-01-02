@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"strings"
+	"time"
 )
 
 // ErrPrograms is a distribution that does not hold the image of garam's
@@ -19,6 +21,10 @@ const (
 	programsMount = "/usr/lib/garam/programs"
 	// differs is the exit of a script that found no such image.
 	differs = 3
+	// systemPath keeps a script to the system's programs, whatever the PC hands in.
+	systemPath = "PATH=/usr/sbin:/usr/bin:/sbin:/bin; "
+	// startLimit is how long a start waits for the distribution.
+	startLimit = 2 * time.Minute
 	// alone has one script at a time keep or mount the images: its lock
 	// goes with the shell, however that ends.
 	alone = "exec 9>/run/garam-programs.lock; flock 9; "
@@ -28,10 +34,11 @@ const (
 
 var sha256Form = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// asRoot runs script in name as root. The script holds no quotation mark,
-// which wsl.exe would read for itself.
+// asRoot runs script in name as root, with the system's own programs and no
+// other. The script holds no quotation mark, which wsl.exe would read for
+// itself.
 func (d Distributions) asRoot(ctx context.Context, name, script string, stdin io.Reader) error {
-	_, err := d.WSL.Run(ctx, stdin, "--distribution", name, "--user", "root", "--exec", "/bin/sh", "-c", script)
+	_, err := d.WSL.Run(ctx, stdin, "--distribution", name, "--user", "root", "--exec", "/bin/sh", "-c", systemPath+script)
 	var exit interface{ ExitCode() int }
 	if errors.As(err, &exit) && exit.ExitCode() == differs {
 		return fmt.Errorf("%w: %w", ErrPrograms, err)
@@ -102,15 +109,21 @@ func (d Distributions) PutPrograms(ctx context.Context, name string, image io.Re
 
 // AttachPrograms mounts the image of sum that name keeps, read-only, once
 // root there finds it whole. What it hashes is the read-only device that it
-// then mounts, so that no other file takes its place between. It is for each
-// start of the distribution, and does nothing where that image is what is
-// mounted already.
+// then mounts, so that no other file takes its place between.
+//
+// It is the gate of each start of the distribution: one run of one shell
+// reads the walls and then mounts, and the mount goes when the distribution
+// stops, without which nothing of garam's starts. Where the walls do not
+// read as closed, or were not read, it answers [ErrOpen]. It does nothing
+// where that image is what is mounted already.
 func (d Distributions) AttachPrograms(ctx context.Context, name, sum string) error {
 	if err := d.keeper(ctx, name, sum); err != nil {
 		return err
 	}
+	ctx, cancel := context.WithTimeout(ctx, startLimit)
+	defer cancel()
 	file := programsFolder + "/" + sum + ".img"
-	script := "set -eu; " + alone +
+	script := "set -eu; " + walls + alone +
 		"if mountpoint -q " + programsMount + "; then " +
 		"case " + mounted + " in " + file + ") exit 0 ;; esac; " +
 		"while mountpoint -q " + programsMount + "; do umount " + programsMount + "; done; fi; " +
@@ -124,7 +137,17 @@ func (d Distributions) AttachPrograms(ctx context.Context, name, sum string) err
 		"test $(sha256sum $dev | cut -c 1-64) = " + sum + " || exit 3; " +
 		"mount -t squashfs -o ro,nosuid,nodev $dev " + programsMount
 	if err := d.asRoot(ctx, name, script, nil); err != nil {
+		if !read(err) {
+			err = fmt.Errorf("%w: %w", ErrOpen, err)
+		}
 		return fmt.Errorf("mount garam's programs in %s: %w", name, err)
 	}
 	return nil
+}
+
+// read says whether the script that failed with err had found the walls
+// closed before it did.
+func read(err error) bool {
+	var said *Error
+	return errors.As(err, &said) && strings.Contains(said.Said, closed)
 }

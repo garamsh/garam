@@ -35,12 +35,17 @@ func (s shell) Run(ctx context.Context, stdin io.Reader, args ...string) ([]byte
 		return s.fake.Run(ctx, stdin, args...)
 	}
 	assert.NotContains(s.t, script, `"`, "wsl.exe would read it")
+	const path = "PATH=/usr/sbin:/usr/bin:/sbin:/bin; "
+	assert.True(s.t, strings.HasPrefix(script, path), "the system's programs and no other")
+	script = strings.TrimPrefix(script, path)
+	script = strings.ReplaceAll(script, "/proc/1/mounts", s.root+"/walls")
 	script = strings.ReplaceAll(script, "/var/lib/garam-programs", s.root+"/programs")
 	script = strings.ReplaceAll(script, "/usr/lib/garam/programs", s.root+"/mount")
 	script = strings.ReplaceAll(script, "/run/garam-programs.lock", s.root+"/lock")
 	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", script) //nolint:gosec // the package's own script
 	cmd.Stdin = stdin
-	cmd.Env = []string{"PATH=" + s.root + "/bin:/usr/bin:/bin", "ROOT=" + s.root}
+	interop, _ := os.ReadFile(filepath.Join(s.root, "interop")) //nolint:gosec // in the test's folder
+	cmd.Env = []string{"PATH=" + s.root + "/bin:/usr/bin:/bin", "ROOT=" + s.root, "WSL_INTEROP=" + string(interop)}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return nil, &wsl.Error{Args: args, Said: string(out), Err: err}
@@ -57,6 +62,8 @@ func programs(t *testing.T) (wsl.Distributions, string, string) {
 	// A device is a copy of its file, and dev.back the file's name. mounted
 	// holds a line of device and file for each mount, the top one last.
 	for name, body := range map[string]string{
+		"id":         `case $1 in -u) echo 1000 ;; -G) echo 1000 ;; esac`,
+		"uname":      "echo 6.18.58.1-microsoft-standard-WSL2",
 		"mountpoint": `test -s "$ROOT/mounted"`,
 		"findmnt":    `cut -d " " -f 1 "$ROOT/mounted"`,
 		"mount": `test "$4" = "ro,nosuid,nodev" || exit 1; test ! -e "$ROOT/slow" || sleep 0.5
@@ -73,6 +80,7 @@ esac`,
 	} {
 		require.NoError(t, os.WriteFile(filepath.Join(root, "bin", name), []byte("#!/bin/sh\n"+body+"\n"), 0o700)) //nolint:gosec // a stand-in that has to run
 	}
+	require.NoError(t, os.WriteFile(filepath.Join(root, "walls"), []byte("/dev/sdd / ext4 rw 0 0\n"), 0o600))
 	f := newFake()
 	d := distributions(t, f)
 	name, err := d.Import(t.Context(), snapshot, system(t, "./a"))

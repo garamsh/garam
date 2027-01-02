@@ -4,9 +4,9 @@ package wsl_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -17,69 +17,118 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/wsl"
 )
 
-// inside runs what is run in a distribution by this system's sh, with what
-// a distribution has that the test chooses.
-type inside struct {
-	*fake
-	root    string
-	interop string
+// observed is /proc/1/mounts of a distribution of garam's as WSL 2 had it
+// on a Windows runner, with the programs where MOUNT is.
+const observed = `none /usr/lib/modules/6.18.58.1-microsoft-standard-WSL2 overlay rw 0 0
+/dev/sdb /usr/src/linux-headers-6.18.58.1-microsoft-standard-WSL2 ext4 ro 0 0
+none /mnt/wsl tmpfs rw 0 0
+/dev/sdd / ext4 rw 0 0
+none /mnt/wslg tmpfs rw 0 0
+/dev/sdd /mnt/wslg/distro ext4 ro 0 0
+rootfs /init rootfs ro 0 0
+none /dev devtmpfs rw 0 0
+sysfs /sys sysfs rw 0 0
+proc /proc proc rw 0 0
+devpts /dev/pts devpts rw 0 0
+binfmt_misc /proc/sys/fs/binfmt_misc binfmt_misc rw 0 0
+cgroup2 /sys/fs/cgroup cgroup2 rw 0 0
+none /mnt/wslg/versions.txt overlay rw 0 0
+none /mnt/wslg/doc overlay rw 0 0
+mqueue /dev/mqueue mqueue rw 0 0
+tracefs /sys/kernel/tracing tracefs rw 0 0
+debugfs /sys/kernel/debug debugfs rw 0 0
+hugetlbfs /dev/hugepages hugetlbfs rw 0 0
+fusectl /sys/fs/fuse/connections fusectl rw 0 0
+configfs /sys/kernel/config configfs rw 0 0
+/dev/loop0 MOUNT squashfs ro 0 0
+`
+
+// with puts another stand-in in the place of one.
+func with(t *testing.T, root, name, body string) {
+	t.Helper()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "bin", name), []byte("#!/bin/sh\n"+body+"\n"), 0o700)) //nolint:gosec // a stand-in that has to run
 }
 
-func (s inside) Run(ctx context.Context, stdin io.Reader, args ...string) ([]byte, error) {
-	script := args[len(args)-1]
-	if args[0] != "--distribution" || strings.Contains(script, "mark.json") {
+func TestPrograms_AreNotMountedWhereThePCIsLetIn(t *testing.T) {
+	plus := func(line string) func(*testing.T, string) {
+		return func(t *testing.T, root string) {
+			t.Helper()
+			mounts := strings.ReplaceAll(observed, "MOUNT", filepath.Join(root, "mount"))
+			if line != "" {
+				mounts += line + "\n"
+			}
+			require.NoError(t, os.WriteFile(filepath.Join(root, "walls"), []byte(mounts), 0o600))
+		}
+	}
+	stand := func(name, body string) func(*testing.T, string) {
+		return func(t *testing.T, root string) { with(t, root, name, body) }
+	}
+	file := func(name, content string) func(*testing.T, string) {
+		return func(t *testing.T, root string) {
+			t.Helper()
+			require.NoError(t, os.WriteFile(filepath.Join(root, name), []byte(content), 0o600))
+		}
+	}
+	for name, let := range map[string]func(*testing.T, string){
+		"root":                stand("id", "case $1 in -u) echo 0 ;; -G) echo 1000 ;; esac"),
+		"a second group":      stand("id", "case $1 in -u) echo 1000 ;; -G) echo 1000 27 ;; esac"),
+		"no account":          stand("id", "exit 1"),
+		"another kernel":      stand("uname", "echo 6.18.0-custom"),
+		"Windows programs":    file("interop", "/run/WSL/9_interop"),
+		"a drive":             plus(`C:\134 /mnt/c 9p rw 0 0`),
+		"a drive, drvfs":      plus("drvfs /home/garam/c drvfs rw 0 0"),
+		"a drive, virtiofs":   plus("c /mnt/c virtiofs rw 0 0"),
+		"a share":             plus("//pc/c$ /mnt/share cifs rw 0 0"),
+		"a network folder":    plus("pc:/c /mnt/share nfs rw 0 0"),
+		"a fuse folder":       plus("sshfs /mnt/share fuse.sshfs rw 0 0"),
+		"another disk":        plus("/dev/sde /mnt/wsl/Ubuntu ext4 rw 0 0"),
+		"another image":       plus("/dev/loop1 /mnt/x squashfs ro 0 0"),
+		"another overlay":     plus("none /mnt/x overlay rw 0 0"),
+		"a line that is none": plus("garbage"),
+		"no mounts":           file("walls", ""),
+		"mounts not there": func(t *testing.T, root string) {
+			require.NoError(t, os.Remove(filepath.Join(root, "walls")))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d, distribution, root := programs(t)
+			first := sum("first")
+			require.NoError(t, d.PutPrograms(t.Context(), distribution, strings.NewReader("first"), first))
+			plus("")(t, root)
+			require.NoError(t, d.AttachPrograms(t.Context(), distribution, first), "as it was seen")
+
+			let(t, root)
+
+			// Also where the image is mounted already, and where not.
+			require.ErrorIs(t, d.AttachPrograms(t.Context(), distribution, first), wsl.ErrOpen)
+			require.NoError(t, os.Remove(filepath.Join(root, "mounted")))
+			require.ErrorIs(t, d.AttachPrograms(t.Context(), distribution, first), wsl.ErrOpen)
+			assert.NoFileExists(t, filepath.Join(root, "mounted"))
+		})
+	}
+}
+
+// silent is a wsl.exe that says nothing of what it was to run.
+type silent struct {
+	*fake
+	t *testing.T
+}
+
+func (s silent) Run(ctx context.Context, stdin io.Reader, args ...string) ([]byte, error) {
+	if script := args[len(args)-1]; args[0] != "--distribution" || strings.Contains(script, "mark.json") {
 		return s.fake.Run(ctx, stdin, args...)
 	}
-	if strings.Contains(script, `"`) {
-		return nil, &wsl.Error{Args: args, Said: "wsl.exe would read the quotation mark"}
-	}
-	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", strings.ReplaceAll(script, "/proc/1/mounts", s.root+"/mounts")) //nolint:gosec // the package's own script
-	cmd.Env = []string{"PATH=" + s.root + "/bin:/usr/bin:/bin", "ROOT=" + s.root, "WSL_INTEROP=" + s.interop}
-	return cmd.Output()
+	_, bounded := ctx.Deadline()
+	assert.True(s.t, bounded, "a start waits only so long")
+	return nil, errors.New("no answer")
 }
 
-func TestWalls_StartsNoBotWhereThePCIsLetIn(t *testing.T) {
-	const ext4, kernel = "/dev/sdd / ext4 rw 0 0\n", "6.18.58.1-microsoft-standard-WSL2"
-	for _, tt := range []struct {
-		name, user, groups, kernel, interop, mounts string
-		open                                        bool
-	}{
-		{"closed", "1000", "1000", kernel, "", ext4, false},
-		{"root", "0", "0", kernel, "", ext4, true},
-		{"a second group", "1000", "1000 27", kernel, "", ext4, true},
-		{"another kernel", "1000", "1000", "6.18.0-custom", "", ext4, true},
-		{"Windows programs", "1000", "1000", kernel, "/run/WSL/9_interop", ext4, true},
-		{"a drive", "1000", "1000", kernel, "", ext4 + `C:\134 /mnt/c 9p rw 0 0` + "\n", true},
-		{"a drive the new way", "1000", "1000", kernel, "", ext4 + "drvfs /home/garam/c drvfs rw 0 0\n", true},
-		{"mounts that cannot be read", "1000", "1000", kernel, "", "garbage\n", true},
-		{"no mounts", "1000", "1000", kernel, "", "", true},
-	} {
-		root := t.TempDir()
-		require.NoError(t, os.MkdirAll(filepath.Join(root, "bin"), 0o700))
-		for name, body := range map[string]string{
-			"id":    "case $1 in -u) echo " + tt.user + " ;; -G) echo " + tt.groups + " ;; esac",
-			"uname": "echo " + tt.kernel,
-		} {
-			require.NoError(t, os.WriteFile(filepath.Join(root, "bin", name), []byte("#!/bin/sh\n"+body+"\n"), 0o700)) //nolint:gosec // a stand-in that has to run
-		}
-		require.NoError(t, os.WriteFile(filepath.Join(root, "mounts"), []byte(tt.mounts), 0o600))
-		f := newFake()
-		d := distributions(t, f)
-		name, err := d.Import(t.Context(), snapshot, system(t, "./a"))
-		require.NoError(t, err)
-		d.WSL = inside{fake: f, root: root, interop: tt.interop}
-
-		err = d.Walls(t.Context(), name)
-
-		if tt.open {
-			require.ErrorIs(t, err, wsl.ErrOpen, tt.name)
-		} else {
-			require.NoError(t, err, tt.name)
-		}
-	}
-}
-
-func TestWalls_ChecksNoDistributionOfAnother(t *testing.T) {
+func TestPrograms_AreNotMountedWhereTheWallsWereNotRead(t *testing.T) {
 	f := newFake()
-	assert.ErrorIs(t, distributions(t, f).Walls(t.Context(), "Ubuntu"), wsl.ErrNotOurs)
+	d := distributions(t, f)
+	name, err := d.Import(t.Context(), snapshot, system(t, "./a"))
+	require.NoError(t, err)
+	d.WSL = silent{fake: f, t: t}
+
+	require.ErrorIs(t, d.AttachPrograms(t.Context(), name, sum("")), wsl.ErrOpen)
 }

@@ -1773,11 +1773,14 @@ developer-mode on|off` under a polkit action of its own, which asks
   made for x86-64 and listed in `linux-programs-amd64.json`. The release
   builds and checks it and does not publish it.
 - **The walls of the Windows distribution are read at each start**
-  (ADR-0477 decision 13). Root reads that the account of the bots is the
-  one expected and in no other group, that the kernel is WSL 2's, that no
-  drive of the PC is mounted and that the start was handed no way to run
-  a program of Windows. A distribution that does not read so, or cannot
-  be read, is not started. Not built: the start that asks.
+  (ADR-0477 decision 13), by the run that then mounts garam's programs,
+  without which nothing of garam's starts and whose mount ends with the
+  distribution. Root reads that the account of the bots is the one
+  expected and in no other group, that the kernel is named as WSL 2's,
+  that the start was handed no way to run a program of Windows and that
+  nothing is mounted but what garam's Linux has under WSL 2. A
+  distribution that does not read so, or is not read, is not started.
+  Not built: the start that asks.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as

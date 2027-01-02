@@ -289,7 +289,6 @@ func TestConversations_KeepsAChatAndRemovesWorkOfThirtyDaysAgo(t *testing.T) {
 
 		return events, end
 	}
-	// The body's spec of this rig trusts a person alone, and hears garam all the same.
 	_, end := give("two")
 	require.Equal(t, v1alpha1.OutcomeCompleted, end.Outcome, end.Reason)
 	age := func(conversation string, days int) {

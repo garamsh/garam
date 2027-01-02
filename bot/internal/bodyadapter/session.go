@@ -55,8 +55,9 @@ const (
 // need no lock, but for what LeftReason reads.
 type session struct {
 	adapter *Adapter
-	// home is whether a task names its conversation.
+	// home is whether a task names its conversation, and id names that of a session without.
 	home bool
+	id   string
 	// spec is the body's spec, serialized.
 	spec []byte
 	// opened is the conversation of the last task or of the last forget, and cursor the last event of its
@@ -128,7 +129,8 @@ func (s *session) say(ctx context.Context, task v1alpha1.TaskRequest) (told, err
 	defer a.changing.Unlock()
 	folder := s.conversation(task.Conversation, task.ID)
 	kind := kindWork
-	if saidOf(task).source == sourcePerson {
+	// A conversation without a name is no chat, since no person can go on with it or forget it.
+	if task.Conversation != "" && saidOf(task).source == sourcePerson {
 		kind = kindChat
 	}
 	held, err := a.take(ctx, folder, kind)
@@ -218,8 +220,8 @@ func (s *session) finishLeft(ctx context.Context) (last uint64, err error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, endWithin)
 	defer cancel()
-	if err := s.adapter.cfg.Computer.EndProcesses(ctx); err != nil {
-		return 0, fmt.Errorf("end the computer's processes: %w", err)
+	if err := s.adapter.endAtComputer(ctx); err != nil {
+		return 0, err
 	}
 	if _, err := s.opened.body.Resume(ctx, &bodyv1.ResumeRequest{Number: halt.GetNumber()}); err != nil {
 		return 0, fmt.Errorf("let the body go on: %w", err)
@@ -381,10 +383,10 @@ func (s *session) EndLeft() error {
 		s.halt = halted.GetNumber()
 	}
 	if !s.ended {
-		err := s.adapter.cfg.Computer.EndProcesses(ctx)
+		err := s.adapter.endAtComputer(ctx)
 		s.atComputer.Store(err != nil)
 		if err != nil {
-			return fmt.Errorf("end the computer's processes: %w", err)
+			return err
 		}
 		s.ended = true
 	}

@@ -510,12 +510,9 @@ that holds anything else.
 {{- $w := .Values.workspaces -}}
 {{- $sandbox := $w.agentSandbox -}}
 {{- $bodies := $sandbox.bodies -}}
-{{- if or .Values.images.adam .Values.images.bodyAdapter -}}
-{{- if not (and .Values.images.adam .Values.images.bodyAdapter) -}}
-{{- fail "images.adam and images.bodyAdapter are set together" -}}
-{{- end -}}
+{{- if .Values.images.bodyAdapter -}}
 {{- if not .Values.connector.enabled -}}
-{{- fail "images.adam and images.bodyAdapter are set with the connector off" -}}
+{{- fail "images.bodyAdapter is set with the connector off" -}}
 {{- end -}}
 {{- if not (include "garam-connector.garamOn" .) -}}
 {{- fail "bots on Adam need garam: set connector.garamURL and connector.garamRoot.configMap" -}}
@@ -594,7 +591,7 @@ that holds anything else.
 {{- end -}}
 true
 {{- else if or $bodies.namespace $bodies.routes -}}
-{{- fail "workspaces.agentSandbox.bodies is set without images.adam and images.bodyAdapter" -}}
+{{- fail "workspaces.agentSandbox.bodies is set without images.bodyAdapter" -}}
 {{- end -}}
 {{- end -}}
 
@@ -625,8 +622,7 @@ to the one text, pkg/bodyworkspace's.
   "$(SANDBOXES)" $sandbox.namespace
   "$(PREFIX)" (printf "w%s-" (printf "%s/%s" .Release.Namespace .Release.Name | sha256sum | trunc 12))
   "$(AUDIENCE)" (required "workspaces.agentSandbox.nodeAPI.audience is required where the node API is on" $sandbox.nodeAPI.audience)
-  "$(ADAM_IMAGE)" (include "garam-connector.image" (dict "name" "adam" "ref" .Values.images.adam))
-  "$(ADAPTER_IMAGE)" (include "garam-connector.image" (dict "name" "bodyAdapter" "ref" .Values.images.bodyAdapter)) -}}
+  "$(IMAGE)" (include "garam-connector.image" (dict "name" "bodyAdapter" "ref" .Values.images.bodyAdapter)) -}}
 {{- range $token, $value := $values -}}
 {{- if not (regexMatch "^[A-Za-z0-9][-A-Za-z0-9._:/@]*$" $value) -}}
 {{- fail (printf "the bodies' admission policy's %s is %q" $token $value) -}}

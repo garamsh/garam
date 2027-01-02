@@ -37,8 +37,8 @@ type PolicySettings struct {
 	Prefix string
 	// Audience is the node API's, the one a body's token is for.
 	Audience string
-	// AdamImage and AdapterImage are the body's images, by digest.
-	AdamImage, AdapterImage string
+	// Image is the body's image, by digest.
+	Image string
 	// Routes are the model routes.
 	Routes map[string]Route
 }
@@ -54,7 +54,7 @@ func RenderPolicy(s PolicySettings) (text, hash string, err error) {
 	values := map[string]string{
 		"$(NAME)": s.Name, "$(CONNECTOR)": s.Connector, "$(BODIES)": s.Bodies, "$(SANDBOXES)": s.Sandboxes,
 		"$(PREFIX)": s.Prefix, "$(AUDIENCE)": s.Audience,
-		"$(ADAM_IMAGE)": s.AdamImage, "$(ADAPTER_IMAGE)": s.AdapterImage,
+		"$(IMAGE)": s.Image,
 	}
 	for token, value := range values {
 		if !plainValue.MatchString(value) {

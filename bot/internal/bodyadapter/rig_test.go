@@ -216,13 +216,18 @@ func (h *watched) Configure(ctx context.Context, in *bodyv1.ConfigureRequest, op
 }
 
 func (h *watched) Say(ctx context.Context, in *bodyv1.SayRequest, opts ...grpc.CallOption) (*bodyv1.SayResponse, error) {
-	in.Heard.Text = strings.ReplaceAll(in.Heard.Text, conformance.HoldInput, "run sleep 60")
 	h.mu.Lock()
 	h.said = append(h.said, in.GetHeard().GetText())
 	h.says = append(h.says, proto.CloneOf(in))
 	h.mu.Unlock()
+	given := proto.CloneOf(in)
+	given.Heard.Text = strings.ReplaceAll(in.GetHeard().GetText(), conformance.HoldInput, "run sleep 60")
+	// The fake brain names the input it answers for a text of more than one line alone.
+	if !strings.Contains(given.Heard.Text, "\n") {
+		given.Heard.Text = "One line:\n" + given.Heard.Text
+	}
 
-	return h.BodyServiceClient.Say(ctx, in, opts...)
+	return h.BodyServiceClient.Say(ctx, given, opts...)
 }
 
 // rig is an adapter over Adam's body with no box, served over HTTP.
@@ -377,7 +382,7 @@ func (r *rig) bodySpec() []byte {
 	raw, err := protojson.Marshal(&bodyv1.Spec{
 		Name:  "example",
 		Kinds: brought,
-		Host:  &bodyv1.Host{To: "mind", From: "answers", TrustedSources: []string{"person"}},
+		Host:  &bodyv1.Host{To: "mind", From: "answers", TrustedSources: []string{"person", "garam"}},
 		Plugins: []*bodyv1.Plugin{
 			{Name: "mind", Program: &corev1.Program{Path: r.programs.conformance, Arguments: []string{"fake", "brain"}},
 				Remembers: true, Settings: brain},

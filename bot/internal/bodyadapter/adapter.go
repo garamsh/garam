@@ -9,6 +9,7 @@ package bodyadapter
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -219,7 +220,7 @@ func (a *Adapter) Start(spec v1alpha1.SessionSpec) (agentserver.Session, error) 
 		return nil, fmt.Errorf("encode the body's spec: %w", err)
 	}
 
-	return &session{adapter: a, home: spec.Home != nil, spec: raw}, nil
+	return &session{adapter: a, home: spec.Home != nil, id: rand.Text(), spec: raw}, nil
 }
 
 // ReadSpec reads a body's spec in protobuf's JSON form, which has to name a brain: a part that

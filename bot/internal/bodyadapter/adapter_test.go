@@ -220,5 +220,5 @@ func TestAdapter_TakesNoModelAndNoVariablesForOneTask(t *testing.T) {
 		assert.NotContains(t, end.Reason, "value", id)
 		r.idle("s")
 	}
-	assert.Empty(t, r.heard())
+	assert.Empty(t, r.seen.told())
 }

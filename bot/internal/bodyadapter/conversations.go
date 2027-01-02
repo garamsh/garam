@@ -46,14 +46,17 @@ type opened struct {
 	leaving atomic.Bool
 }
 
-// conversation is the folder's name for task's conversation. A session without a home has one of its own,
-// and a task that names none one of its own, which no name of garam's leads to.
+// conversation is the folder's name for the conversation name. A task that names none has one of its own, and
+// so has a session without a home, over its tasks. No name of garam's leads to these.
 func (s *session) conversation(name, task string) string {
-	if name == "" && s.home {
-		name = "task\x00" + task
+	switch {
+	case name != "":
+		return conversationfolder.Of(name)
+	case s.home:
+		return conversationfolder.Of("task\x00" + task)
+	default:
+		return conversationfolder.Of("session\x00" + s.id)
 	}
-
-	return conversationfolder.Of(name)
 }
 
 // take returns the record of folder, which is made where there is none, where what is there does not check
@@ -163,14 +166,23 @@ func (a *Adapter) leave(ctx context.Context) error {
 	if !settled {
 		one, cancel := context.WithTimeout(ctx, endWithin)
 		defer cancel()
-		if err := a.cfg.Computer.EndProcesses(one); err != nil {
-			return fmt.Errorf("end the computer's processes: %w", err)
+		if err := a.endAtComputer(one); err != nil {
+			return err
 		}
 		a.settled.Store(true)
 	}
 	a.now.Store(nil)
 	if err := now.close(); err != nil {
 		a.cfg.Log.Warn("the connection to a body's core did not close", "error", err)
+	}
+
+	return nil
+}
+
+// endAtComputer ends what a run may have left at the computer, which is every process there.
+func (a *Adapter) endAtComputer(ctx context.Context) error {
+	if err := a.cfg.Computer.EndProcesses(ctx); err != nil {
+		return fmt.Errorf("end the computer's processes: %w", err)
 	}
 
 	return nil

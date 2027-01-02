@@ -700,7 +700,13 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 		counted = []string{bot}
 	}
 	senders = counted
-	return s.repository.AddWake(ctx, m, ids, senders)
+	err = s.repository.AddWake(ctx, m, ids, senders)
+	if errors.Is(err, ErrUnknownChat) {
+		// The chat was deleted as the event was made. It wakes nobody, and
+		// left it would stay ahead of the bot's other events.
+		return s.repository.DropWakeEvents(ctx, ids)
+	}
+	return err
 }
 
 // namesOf are the names of senders as a wake's line tells them to a

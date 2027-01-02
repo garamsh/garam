@@ -21,9 +21,37 @@ class FakeCowork implements CoworkPort {
 
   @override
   Future<CoworkPage> page(CoworkOrg org, String id) async => CoworkPage(
-    entry: _entry(id, '신제품 출시', const Duration(minutes: 5), editor: '박서연'),
-    body: _body,
+    entry: _entry(
+      id,
+      _titles[id] ?? '신제품 출시',
+      const Duration(minutes: 5),
+      editor: '박서연',
+    ),
+    body: _bodies[id] ?? _body,
+    version: _versions[id] ?? 1,
+    canEdit: true,
   );
+
+  @override
+  Future<CoworkPage> change(
+    CoworkOrg org,
+    String id, {
+    required int version,
+    String? title,
+    String? body,
+  }) async {
+    if (version != (_versions[id] ?? 1)) {
+      throw const CoworkRefused(CoworkWhy.changed);
+    }
+    _versions[id] = version + 1;
+    if (title != null) _titles[id] = title;
+    if (body != null) _bodies[id] = body;
+    return page(org, id);
+  }
+
+  final _bodies = <String, String>{};
+  final _titles = <String, String>{};
+  final _versions = <String, int>{};
 }
 
 CoworkEntry _entry(

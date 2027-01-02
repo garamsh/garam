@@ -162,6 +162,12 @@ func (s *service) ChatSides(ctx context.Context) (map[string][]string, error) {
 	return s.repository.ChatSides(ctx)
 }
 
+// ChatOfSide implements Service.
+func (s *service) ChatOfSide(ctx context.Context, side string) (string, bool, error) {
+	chat, found, err := s.repository.ChatOfSide(ctx, side)
+	return chat.ID, found, err
+}
+
 // Caller implements Service.
 func (s *service) Caller(ctx context.Context, name, task string) (string, error) {
 	chat, found, err := s.repository.ChatOfSide(ctx, name)

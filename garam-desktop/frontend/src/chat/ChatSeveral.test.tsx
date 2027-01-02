@@ -15,12 +15,16 @@ import {
   Kind as MessageKind,
   State,
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
-import { ListingState, Fault, type OpenedChat } from "../core/place";
+import {
+  type Bot as PlaceBot,
+  ListingState,
+  Fault,
+  type OpenedChat,
+} from "../core/place";
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
 import {
   type Entry,
   type HubCard,
-  type HubCore,
   type HubWork,
   Kind,
   type Participant,
@@ -74,7 +78,7 @@ const kept = (chat: string, title: string, hour: number) => ({
 
 function screenOf(
   chats = [kept("ada", "Budget", 11), kept("c2", "Trip", 10)],
-  over: Partial<HubCore> = {},
+  over: Partial<ReturnType<typeof stubCore>> = {},
   opened?: OpenedChat,
   finding = false,
 ) {
@@ -364,14 +368,132 @@ test("what a toast is held back for is the chat on the screen", async () => {
   );
 });
 
-test("a bot is at work in the chat its work is in, and one chat is the bot", () => {
-  const works = [{ bot: "ada", chat: "c2", state: "running" } as HubWork];
+const placed = (over: Partial<PlaceBot> = {}, working = false): PlaceBot => ({
+  name: "ada",
+  owner: "",
+  origin: Origin.OriginFile,
+  revision: "1",
+  role: "",
+  harness: "claude-code",
+  model: "",
+  stopped: false,
+  stopping: false,
+  activity: {
+    finished: [],
+    current: working ? ({ id: "t" } as never) : undefined,
+  },
+  fault: Fault.NoFault,
+  available: { status: "True", reason: "", since: "2026-12-11T10:00:00Z" },
+  ...over,
+});
 
-  expect(atWorkIn(true, 2, works, "c2")).toBe(true);
-  expect(atWorkIn(true, 2, works, "ada")).toBe(false);
-  expect(atWorkIn(false, 2, works, "c2")).toBe(false);
-  expect(atWorkIn(true, 1, [], "ada")).toBe(true);
-  expect(atWorkIn(true, 2, undefined, "ada")).toBe(true);
+const running = (chat: string) =>
+  ({
+    message: `m-${chat}`,
+    bot: "ada",
+    chat,
+    name: `Wait for ${chat}`,
+    state: "running",
+    startedAt: "2026-12-11T12:00:00Z",
+    steps: 0,
+  }) as HubWork;
+
+test("the first chat is the bot's to say, a further one its own Bot's", () => {
+  const works = [running("c2")];
+  const at = (
+    chat: string,
+    here: PlaceBot | undefined,
+    side: PlaceBot | undefined,
+    listed: HubWork[] | null = works,
+    chats = 2,
+  ) =>
+    atWorkIn({
+      bot: "ada",
+      chat,
+      chats,
+      works: listed ?? undefined,
+      here,
+      side,
+    });
+  const idle = placed();
+  const busy = placed({}, true);
+
+  expect(at("c2", idle, busy)).toBe(true);
+  expect(at("c2", busy, idle)).toBe(false);
+  expect(at("c2", idle, placed({ stopped: true }, true))).toBe(false);
+  expect(at("c2", idle, placed({ fault: Fault.Unresponsive }, true))).toBe(
+    false,
+  );
+  // A chat that takes turns as its bot has no Bot of its own.
+  expect(at("c2", idle, undefined)).toBe(true);
+  expect(at("c2", placed({ stopped: true }), undefined)).toBe(false);
+  expect(at("c2", idle, undefined, [])).toBe(false);
+  expect(at("ada", busy, undefined)).toBe(false);
+  expect(at("ada", busy, undefined, [], 1)).toBe(true);
+  expect(at("ada", busy, undefined, null)).toBe(true);
+  expect(at("ada", idle, busy, [running("ada")])).toBe(false);
+});
+
+// The chats of a bot of which the one named works, as the place and the
+// hub's works say it.
+function workingIn(chat: "ada" | "c2") {
+  let works = [running(chat)];
+  const stopWork = vi.fn(async () => {
+    works = [{ ...works[0], state: "stopped" } as HubWork];
+  });
+  screenOf(undefined, {
+    stopWork,
+    works: async () => works,
+    chatWorks: async (of: string) => works.filter((one) => one.chat === of),
+    workSteps: async () => [],
+    listBots: async () => ({
+      state: ListingState.ListingRead,
+      bots: [placed({}, chat === "ada")],
+      chatBots: {
+        c2: { of: "ada", state: placed({ name: "chat-1" }, chat === "c2") },
+      },
+      detail: "",
+      user: "",
+      daemonOlder: false,
+    }),
+  });
+  return stopWork;
+}
+
+const openTrip = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(
+    within(await rows()).getByRole("button", { name: /^(Working)?Trip/ }),
+  );
+  await screen.findByText("Said in c2");
+};
+
+const stopButton = { name: "Stop this work" };
+
+test("work in a further chat alone is shown there and stopped there", async () => {
+  const stopWork = workingIn("c2");
+  const user = userEvent.setup();
+  await openTrip(user);
+  // The face at the chat's head says the bot is at work.
+  expect(
+    document.querySelector('header [aria-label="Working"]'),
+  ).not.toBeNull();
+
+  await user.click(await screen.findByRole("button", stopButton));
+
+  expect(stopWork).toHaveBeenCalledWith("m-c2");
+  await waitFor(() =>
+    expect(screen.queryByRole("button", stopButton)).toBeNull(),
+  );
+});
+
+test("work in the first chat alone is not shown in a further one", async () => {
+  workingIn("ada");
+  const user = userEvent.setup();
+  expect(await screen.findByRole("button", stopButton)).toBeTruthy();
+
+  await openTrip(user);
+
+  expect(screen.queryByRole("button", stopButton)).toBeNull();
 });
 
 const newInRow = () =>

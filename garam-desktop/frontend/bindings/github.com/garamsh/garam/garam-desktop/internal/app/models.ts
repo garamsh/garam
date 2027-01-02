@@ -717,6 +717,12 @@ export interface Listing {
     "bots": place$0.Bot[] | null;
 
     /**
+     * ChatBots are the side Bots that hold further chats, by the chat's
+     * ID: such a chat is worked on by that Bot, which Bots does not list.
+     */
+    "chatBots"?: { [_ in string]?: place$0.ChatBot } | null;
+
+    /**
      * Detail is the core's error, where State is not read.
      */
     "detail": string;

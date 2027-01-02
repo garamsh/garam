@@ -95,6 +95,8 @@ type Service struct {
 	shown map[string]writers
 	// connected is the tools of the organization's connections each bot had when it last asked.
 	connected map[string]connected
+	// emails is whether each bot had email when it last asked.
+	emails map[string]known[hubtool.EmailBox]
 	// swept is when what is kept of bots that are gone was last dropped.
 	swept time.Time
 }
@@ -140,6 +142,7 @@ func (s *Service) called(ctx context.Context, bot toolproxy.Bot, grn string) {
 			delete(s.shown, of)
 			delete(s.given, of)
 			delete(s.connected, of)
+			delete(s.emails, of)
 		}
 		s.mu.Unlock()
 	}
@@ -226,6 +229,7 @@ func NewService(cfg Config) (*Service, error) {
 	return &Service{
 		cfg: cfg, key: key, firstWait: firstWait, callWithin: callWithin,
 		given: map[string][]time.Time{}, shown: map[string]writers{}, connected: map[string]connected{},
+		emails: map[string]known[hubtool.EmailBox]{},
 	}, nil
 }
 

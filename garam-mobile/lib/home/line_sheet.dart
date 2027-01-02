@@ -21,9 +21,9 @@ String actionLabel(LineAction action, Words words) => switch (action) {
 };
 
 LineIcon _icon(LineAction action) => switch (action) {
-  LineAction.tomorrow => LineIcon.sunrise,
-  LineAction.nextWeek => LineIcon.calendar,
-  LineAction.now => LineIcon.undo,
+  LineAction.tomorrow => LineIcon.clock,
+  LineAction.nextWeek => LineIcon.clock,
+  LineAction.now => LineIcon.sunrise,
   LineAction.done => LineIcon.check,
   LineAction.unread => LineIcon.mail,
 };

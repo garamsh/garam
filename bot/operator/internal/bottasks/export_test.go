@@ -22,6 +22,9 @@ func (s *Service) Kept() []string {
 	for bot := range s.connected {
 		kept[bot] = nil
 	}
+	for bot := range s.emails {
+		kept[bot] = nil
+	}
 	return slices.Sorted(maps.Keys(kept))
 }
 

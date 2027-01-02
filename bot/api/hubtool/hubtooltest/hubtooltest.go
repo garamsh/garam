@@ -384,9 +384,7 @@ func Run(t *testing.T, serve Serve) {
 			text, err := subject.Call(e.tool, e.arguments)
 			require.NoError(t, err)
 
-			want, err := answers.ReadFile("testdata/" + e.name + ".txt")
-			require.NoError(t, err)
-			assert.Equal(t, strings.TrimSuffix(string(want), "\n"), strings.TrimSuffix(text, "\n"))
+			told(t, e.name, text)
 			took, scopes := g.seen(), subject.Scopes()
 			require.Len(t, took, len(e.requests))
 			require.Len(t, scopes, len(e.requests))
@@ -402,6 +400,14 @@ func Run(t *testing.T, serve Serve) {
 		})
 	}
 	t.Run("refusals", func(t *testing.T) { runRefusals(t, serve) })
+}
+
+// told holds text, what a bot was told, to testdata/<name>.txt.
+func told(t *testing.T, name, text string) {
+	t.Helper()
+	want, err := answers.ReadFile("testdata/" + name + ".txt")
+	require.NoError(t, err)
+	assert.Equal(t, strings.TrimSuffix(string(want), "\n"), strings.TrimSuffix(text, "\n"))
 }
 
 func runRefusals(t *testing.T, serve Serve) {

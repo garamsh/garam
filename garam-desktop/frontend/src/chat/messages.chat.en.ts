@@ -38,15 +38,15 @@ export const chatEn = {
   "chat.deletedTitle": "Chat deleted",
   "chat.deletedTitleMany": "{count} chats deleted",
   "chat.deleteLine":
-    "The messages and files are deleted for good. The bot’s memory and documents stay.",
+    "The messages and attached files are deleted for good. The files the bot made while working, its memory and documents stay.",
   "chat.deleteFailed": "Couldn’t delete everything: {reason} Try again.",
   "chat.deleteSomeFailed": "Couldn’t delete {count} chats. Try again.",
   "chat.deleteKept":
-    "The messages and files are deleted. {engine} still keeps its record of the conversation.",
+    "The messages and attached files are deleted. {engine} still keeps its record of the conversation.",
   "chat.deleteKeptRetried":
-    "The messages and files are deleted. {engine} still keeps its record of the conversation. This PC tries to remove it again.",
+    "The messages and attached files are deleted. {engine} still keeps its record of the conversation. This PC tries to remove it again.",
   "chat.deleteKeptMissing":
-    "The messages and files are deleted. {engine} still keeps its record of the conversation: this computer has no {program} program to remove it. Once it is installed, this PC tries again.",
+    "The messages and attached files are deleted. {engine} still keeps its record of the conversation: this computer has no {program} program to remove it. Once it is installed, this PC tries again.",
   "chat.deleteKeptRemoved":
     "A removed bot’s engine may still keep its record of the conversation on this PC.",
   "chat.ok": "OK",

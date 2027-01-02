@@ -26,7 +26,11 @@ class WayMark extends StatelessWidget {
             painter: _Apple(color),
           ),
           _ => Line(
-            kind == 'email' ? LineIcon.mail : LineIcon.lock,
+            switch (kind) {
+              'email' => LineIcon.mail,
+              'username' => LineIcon.username,
+              _ => LineIcon.key,
+            },
             size: WaysMeasures.mark,
             color: color,
           ),

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
 
 // pairOf holds for a message m between ?1 and ?2 that is in no chat, or
@@ -222,6 +223,46 @@ func (r *Repository) ForgetChat(ctx context.Context, id string) error {
 		return fmt.Errorf("drop the chat: %w", err)
 	}
 	return nil
+}
+
+// BeginDeletion implements message.Repository.
+func (r *Repository) BeginDeletion(ctx context.Context, id string, at time.Time) error {
+	_, err := r.db.ExecContext(ctx,
+		"INSERT INTO chat_deletions (chat, bot, asked_at) "+
+			"VALUES (?1, COALESCE((SELECT bot FROM chats WHERE id = ?1), ?1), ?2) "+
+			"ON CONFLICT (chat) DO UPDATE SET asked_at = excluded.asked_at", id, at.UnixMilli())
+	if err != nil {
+		return fmt.Errorf("keep that the chat is being deleted: %w", err)
+	}
+	return nil
+}
+
+// EndDeletion implements message.Repository.
+func (r *Repository) EndDeletion(ctx context.Context, id string) error {
+	if _, err := r.db.ExecContext(ctx, "DELETE FROM chat_deletions WHERE chat = ?", id); err != nil {
+		return fmt.Errorf("keep that the chat's deletion ended: %w", err)
+	}
+	return nil
+}
+
+// Deletions implements message.Repository.
+func (r *Repository) Deletions(ctx context.Context) (all []message.Unfinished, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT d.chat, d.bot, EXISTS (SELECT 1 FROM messages m "+
+			"WHERE m.chat = d.chat AND m.sender = ? AND m.sent_at > d.asked_at) "+
+			"FROM chat_deletions d ORDER BY d.asked_at", participant.OwnerID)
+	if err != nil {
+		return nil, fmt.Errorf("list the deletions that were cut off: %w", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var d message.Unfinished
+		if err := rows.Scan(&d.Chat, &d.Bot, &d.WrittenSince); err != nil {
+			return nil, fmt.Errorf("list the deletions that were cut off: %w", err)
+		}
+		all = append(all, d)
+	}
+	return all, rows.Err()
 }
 
 // SetSuggestions implements message.Repository.

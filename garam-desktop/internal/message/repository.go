@@ -82,6 +82,13 @@ type Repository interface {
 	// message begins another, and the chat itself where nothing is left of
 	// it.
 	ForgetChat(ctx context.Context, id string) error
+	// BeginDeletion keeps that the deletion of the chat id was asked for
+	// at, until EndDeletion.
+	BeginDeletion(ctx context.Context, id string, at time.Time) error
+	// EndDeletion drops what BeginDeletion kept of the chat id.
+	EndDeletion(ctx context.Context, id string) error
+	// Deletions answers the deletions begun and not ended.
+	Deletions(ctx context.Context) ([]Unfinished, error)
 	// ChatConversation answers the name of the conversation the engine
 	// continues for the chat id, which is fresh where it has none yet and
 	// where no message of the chat was given under the one it has.

@@ -114,6 +114,15 @@ type ChatMessage struct {
 	Bot string
 }
 
+// Unfinished is a chat of Bot's whose deletion was cut off.
+type Unfinished struct {
+	Chat string
+	Bot  string
+	// WrittenSince says the owner wrote in the chat after asking for the
+	// deletion.
+	WrittenSince bool
+}
+
 // Deletion says what a deleted chat left.
 type Deletion struct {
 	// KeptBy is the engine that keeps a record of the conversation which
@@ -171,8 +180,54 @@ func (s *service) chatNamed(ctx context.Context, with string) (string, error) {
 // the words only after every record is gone, so that deleting again
 // finishes what failed (ADR-0413 decisions 4 and 9). The chat is read
 // again until it holds nothing new, so that what a bot says meanwhile
-// does not bring the chat back.
+// does not bring the chat back. It is kept as asked for until it answers,
+// so that ResumeDeletions finishes one the app's end cut off; one that
+// failed is the owner's to ask again (ADR-0413 errata).
 func (s *service) DeleteChat(ctx context.Context, with string) (Deletion, error) {
+	if err := s.repository.BeginDeletion(ctx, with, s.now().UTC()); err != nil {
+		return Deletion{}, err
+	}
+	deleted, err := s.deleteChat(ctx, with)
+	// A context that ended is the app closing, or the asker gone.
+	if err != nil && ctx.Err() != nil {
+		return Deletion{}, err
+	}
+	if ended := s.repository.EndDeletion(context.WithoutCancel(ctx), with); ended != nil {
+		err = errors.Join(err, ended)
+	}
+	if err != nil {
+		return Deletion{}, err
+	}
+	return deleted, nil
+}
+
+// ResumeDeletions implements Service. A chat the owner has written in
+// since is left as it is, so that no word written after the deletion was
+// asked for goes with it.
+func (s *service) ResumeDeletions(ctx context.Context) ([]Unfinished, error) {
+	all, err := s.repository.Deletions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var finished []Unfinished
+	var failed []error
+	for _, d := range all {
+		if !d.WrittenSince {
+			if _, err := s.deleteChat(ctx, d.Chat); err != nil {
+				failed = append(failed, err)
+				continue
+			}
+			finished = append(finished, d)
+		}
+		if err := s.repository.EndDeletion(ctx, d.Chat); err != nil {
+			failed = append(failed, err)
+		}
+	}
+	return finished, errors.Join(failed...)
+}
+
+// deleteChat is DeleteChat without what keeps it as asked for.
+func (s *service) deleteChat(ctx context.Context, with string) (Deletion, error) {
 	said, release, err := s.holdChat(ctx, with)
 	if err != nil {
 		return Deletion{}, err

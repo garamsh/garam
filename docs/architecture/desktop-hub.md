@@ -1856,6 +1856,12 @@ begins, sends in, reads, names, archives and deletes one chat of a bot,
 and deleting it drops that chat's questions alone. The page calls none
 of it for a further chat, and the hub refuses to begin one.
 
+Deleting a bot with its conversations deletes every chat of it, and
+keeping them archives every one. The hub keeps a deletion as asked for
+until it answers, and finishes at its next start one the app's end cut
+off, unless the owner has written in that chat since. A deletion that
+answered with a failure is the owner's to ask again (ADR-0413 §Errata).
+
 - **A piece of work is a chat or a worker, each with a hidden Bot of its
   own at the daemon.** A bot's first chat stays in the Bot there is, with
   its tasks, automations and the messages of other bots. Processes, a

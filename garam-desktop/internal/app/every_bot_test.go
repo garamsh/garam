@@ -262,3 +262,19 @@ func TestEveryBot_DeletesGaramsRecordsOnceItIsReachedAgain(t *testing.T) {
 
 	assert.Equal(t, map[string]string{"noor": "grn:root/iam/bot/noor-2"}, garam.held)
 }
+
+func TestEveryBot_ArchivesEveryChatOfABot(t *testing.T) {
+	serveReference(t)
+	org := &orgBots{}
+	chats := &manyChats{}
+	personal := app.NewPersonalBotService(place.New(nil), noNames{}, org, &garamBots{held: map[string]string{}}, nil)
+	places := app.NewPlaceService(place.New(nil), personal, nil, nil, app.WithChats(app.NewMessageService(chats)))
+	require.NoError(t, places.CreateBot(t.Context(), "mira", place.Settings{
+		Definition:  place.Definition{Role: "Game Lead", Harness: "claude-code"},
+		Environment: place.Environment{Files: "Bot", Size: place.StandardClass},
+	}))
+
+	require.NoError(t, removeAll(t, app.EveryBotOf(places, personal, org, hubNames{})))
+
+	assert.Subset(t, chats.did, []string{"archive second", "archive third", "archive mira"})
+}

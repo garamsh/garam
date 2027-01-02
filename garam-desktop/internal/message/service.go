@@ -249,6 +249,9 @@ type Service interface {
 	// DeleteChat deletes the owner's chat with a participant: the words,
 	// their files and the engine's records. The bot and its memory stay.
 	DeleteChat(ctx context.Context, with string) (Deletion, error)
+	// ResumeDeletions finishes the deletions the app's end cut off, and
+	// answers those it finished, with an error where any is left.
+	ResumeDeletions(ctx context.Context) ([]Unfinished, error)
 	// StopAsked says whether a person asked to stop the work of the turn
 	// id.
 	StopAsked(ctx context.Context, id string) (bool, error)

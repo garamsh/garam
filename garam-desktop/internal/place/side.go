@@ -79,13 +79,22 @@ func (d Described) sideKind() SideKind {
 
 // SidesOf answers the side Bots of the owner's Bot bot, by name.
 func (c *Client) SidesOf(ctx context.Context, bot string) ([]Side, error) {
+	all, err := c.Sides(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(all, func(s Side) bool { return s.Of != bot }), nil
+}
+
+// Sides answers the side Bots of every Bot, by name.
+func (c *Client) Sides(ctx context.Context) ([]Side, error) {
 	objects, err := c.list(ctx, v1alpha1.KindBot)
 	if err != nil {
 		return nil, err
 	}
 	sides := []Side{}
 	for _, e := range objects {
-		if side, ok := sideOf(e); ok && side.Of == bot {
+		if side, ok := sideOf(e); ok {
 			sides = append(sides, side)
 		}
 	}
@@ -243,6 +252,26 @@ func (c *Client) removeWorkerFolders(ctx context.Context, bot string, r FolderRe
 		}
 	}
 	return nil
+}
+
+// DeleteSideWith is DeleteSide for a side Bot whose folders may hold
+// what its owner wants: they go as removal says. One that is gone is
+// deleted.
+func (c *Client) DeleteSideWith(ctx context.Context, name string, removal FolderRemoval) error {
+	bot, err := c.Describe(ctx, name)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if bot.sideKind() == "" {
+		return ErrOwnerConflict
+	}
+	if err := c.requires(ctx, foldersSince); err != nil {
+		return err
+	}
+	return c.deleteNow(ctx, name, &removal)
 }
 
 func (c *Client) deleteSide(ctx context.Context, name string, may func(SideKind) bool) error {

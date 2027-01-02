@@ -52,6 +52,23 @@ type Reader struct{ repository Repository }
 // NewReader returns the Reader of what repository keeps.
 func NewReader(repository Repository) *Reader { return &Reader{repository: repository} }
 
+// SideBots answers the names of the side Bots the workers' records have,
+// of dismissed workers and of those still being made too.
+func (s *Reader) SideBots(ctx context.Context) ([]string, error) {
+	names, err := s.repository.Unmade(ctx)
+	if err != nil {
+		return nil, err
+	}
+	all, err := s.repository.Workers(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	for _, w := range all {
+		names = append(names, w.SideBot)
+	}
+	return names, nil
+}
+
 // Read answers the worker with its turns and questions.
 func (s *Reader) Read(ctx context.Context, id string) (Detail, error) {
 	w, err := s.repository.Worker(ctx, id)

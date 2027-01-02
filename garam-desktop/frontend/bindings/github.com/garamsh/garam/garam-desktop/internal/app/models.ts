@@ -1878,6 +1878,20 @@ export enum SwitchOutcome {
 };
 
 /**
+ * UnknownSide is a Bot of the place that works for one of the owner's
+ * and that no record of the app has.
+ */
+export interface UnknownSide {
+    "name": string;
+
+    /**
+     * Bot is the one it works for.
+     */
+    "bot": string;
+    "running": boolean;
+}
+
+/**
  * Update is what a check found.
  */
 export interface Update {

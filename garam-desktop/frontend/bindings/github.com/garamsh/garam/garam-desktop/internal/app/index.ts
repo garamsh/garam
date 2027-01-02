@@ -59,6 +59,7 @@ import * as SkillService from "./skillservice.js";
 import * as SlackLinkService from "./slacklinkservice.js";
 import * as StopSwitchService from "./stopswitchservice.js";
 import * as TeamService from "./teamservice.js";
+import * as UnknownSideService from "./unknownsideservice.js";
 import * as UpdateService from "./updateservice.js";
 import * as WakingService from "./wakingservice.js";
 import * as WorkTaskService from "./worktaskservice.js";
@@ -122,6 +123,7 @@ export {
     SlackLinkService,
     StopSwitchService,
     TeamService,
+    UnknownSideService,
     UpdateService,
     WakingService,
     WorkTaskService,
@@ -213,6 +215,7 @@ export type {
     StartAnswer,
     StopAnswer,
     StopSwitchState,
+    UnknownSide,
     Update,
     WorkerDetail,
     WorkerGiven,

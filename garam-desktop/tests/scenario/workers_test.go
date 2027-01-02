@@ -190,3 +190,33 @@ func TestStory_ALeadStaysWhereItsDeletionCannotBeKept(t *testing.T) {
 	_, err = local.Describe(t.Context(), own.ID)
 	assert.NoError(t, err)
 }
+
+// A side Bot left without a record, as a database put back leaves one, is
+// shown to the owner, who deletes it. Those of the records are not.
+func TestStory_ASideBotWithoutARecordIsTheOwnersToDelete(t *testing.T) {
+	s := begin(t)
+	own, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: "scout", SOUL: "You help."})
+	require.NoError(t, err)
+	local, runs := s.worked()
+	kept := started(t, runs, own.ID, "one")
+	require.NoError(t, local.DeclareWorker(t.Context(), "lost", own.ID, "work", ""))
+	// One a start is still making is known.
+	require.NoError(t, workersqlite.New(s.db).Making(t.Context(), "making"))
+	require.NoError(t, local.DeclareWorker(t.Context(), "making", own.ID, "work", ""))
+	sides := app.NewUnknownSideService(local, worker.NewReader(workersqlite.New(s.db)).SideBots)
+
+	unknown, err := sides.UnknownSides(t.Context())
+	require.NoError(t, err)
+	require.Len(t, unknown, 1)
+	assert.Equal(t, "lost", unknown[0].Name)
+	assert.Equal(t, own.ID, unknown[0].Bot)
+	assert.ErrorIs(t, sides.StopUnknownSide(t.Context(), kept.SideBot), app.ErrSideKnown)
+
+	require.NoError(t, sides.StopUnknownSide(t.Context(), "lost"))
+	answer, err := sides.DeleteUnknownSide(t.Context(), "lost", false)
+	require.NoError(t, err)
+	assert.Equal(t, app.LeftAnswer{}, answer)
+	_, err = local.Describe(t.Context(), "lost")
+	assert.ErrorIs(t, err, place.ErrNotFound)
+	assert.Contains(t, s.daemon.removals, "folders lost")
+}

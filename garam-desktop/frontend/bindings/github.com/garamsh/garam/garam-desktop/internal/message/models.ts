@@ -201,6 +201,12 @@ export interface Entry {
     "woke"?: Woke | null;
 
     /**
+     * AboutWorker is the worker of the bot that the owner's chat is about,
+     * empty for none (ADR-0505 decision 9).
+     */
+    "aboutWorker"?: string;
+
+    /**
      * Standing is where the sender stands to the recipient's
      * organization, as the message server marked mail it carried here:
      * one of the Standing values, and empty for a message no server
@@ -385,6 +391,54 @@ export interface FileInfo {
 }
 
 /**
+ * GivenWork is what waited in a bot's Inbox at its organization and
+ * began a turn (ADR-0481).
+ */
+export interface GivenWork {
+    /**
+     * Thing is the link of what the work is about, and On what that is,
+     * one of [GivenTask] and [GivenPage].
+     */
+    "thing"?: string;
+    "on"?: string;
+
+    /**
+     * Changes and Comments count what happened to it.
+     */
+    "changes"?: number;
+    "comments"?: number;
+
+    /**
+     * Calls are garam's IDs of the answered calls of a tool of the
+     * organization.
+     */
+    "calls"?: string[] | null;
+
+    /**
+     * Conversation is garam's name for the conversation it goes on in.
+     */
+    "conversation"?: string;
+
+    /**
+     * Owners says it is what the bot asked for in the chat with its
+     * owner, so that it is a turn of that chat.
+     */
+    "owners"?: boolean;
+
+    /**
+     * Late says it waited so long that it goes before the owner's own
+     * words.
+     */
+    "late"?: boolean;
+
+    /**
+     * OnlyOwner says that garam answered that the bot's owner alone asked
+     * for it, and no other person or bot.
+     */
+    "onlyOwner"?: boolean;
+}
+
+/**
  * Kind says whether a message wakes its recipient.
  */
 export enum Kind {
@@ -456,6 +510,12 @@ export interface Mail {
      * in the app's words; nil on every other message.
      */
     "woke"?: Woke | null;
+
+    /**
+     * AboutWorker is the worker of the bot that the owner's chat is about,
+     * empty for none (ADR-0505 decision 9).
+     */
+    "aboutWorker"?: string;
 
     /**
      * Standing is where the sender stands to the recipient's
@@ -537,6 +597,12 @@ export interface Message {
      * in the app's words; nil on every other message.
      */
     "woke"?: Woke | null;
+
+    /**
+     * AboutWorker is the worker of the bot that the owner's chat is about,
+     * empty for none (ADR-0505 decision 9).
+     */
+    "aboutWorker"?: string;
 
     /**
      * Standing is where the sender stands to the recipient's
@@ -828,10 +894,50 @@ export interface Woke {
     "switched"?: SwitchedWait[] | null;
 
     /**
+     * Given is the given work the line is of, where it is of one: the rest
+     * is empty then.
+     */
+    "given"?: GivenWork | null;
+
+    /**
+     * Workers is what a wake by the bot's own workers is for. Given is
+     * beside it where given work started them.
+     */
+    "workers"?: WokeWorkers | null;
+
+    /**
      * Stopped says the bot started on none of it, as the owner's stop
      * switch is on. No kept line says it.
      */
     "stopped"?: boolean;
+}
+
+/**
+ * WokeWorker is one worker of such a wake, by its ID and its name as it
+ * was, with the turn of it that ended and how.
+ */
+export interface WokeWorker {
+    "id": string;
+    "name": string;
+    "turn": string;
+    "how": WorkerEnd;
+}
+
+/**
+ * WokeWorkers is what a wake by workers was for.
+ */
+export interface WokeWorkers {
+    "ended": WokeWorker[] | null;
+
+    /**
+     * TheirMark says that its outside mark is its one worker's.
+     */
+    "theirMark"?: boolean;
+
+    /**
+     * From is the turn whose conversation it goes on in.
+     */
+    "from": string;
 }
 
 /**
@@ -902,4 +1008,21 @@ export enum WorkState {
      * WorkStopped is one the owner stopped.
      */
     WorkStopped = "stopped",
+};
+
+/**
+ * WorkerEnd is how a turn of a worker ended.
+ */
+export enum WorkerEnd {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * How a turn of a worker ends.
+     */
+    WorkerDone = "done",
+    WorkerAsked = "asked",
+    WorkerFailed = "failed",
 };

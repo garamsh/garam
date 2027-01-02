@@ -2,11 +2,15 @@ package app
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/garam-desktop/internal/worker"
-	"github.com/garamsh/garam/lib/errorx"
+	workerdaemon "github.com/garamsh/garam/garam-desktop/internal/worker/daemon"
+	workersqlite "github.com/garamsh/garam/garam-desktop/internal/worker/sqlite"
 )
 
 // WorkersChanged is the event that says to read the workers again.
@@ -34,29 +38,74 @@ type WorkerActs interface {
 	DeleteFiles(ctx context.Context, id string) error
 }
 
-// ErrWorkersOff is something asked of the workers in an app that does
-// not let bots start them.
-var ErrWorkersOff = errorx.New(errorx.KindFailedPrecondition, "this app does not let bots start workers")
-
-// WorkerService is the workers of the owner's bots, as the page shows
-// them (ADR-0505 decision 23). No value of a secret is in any of it.
-type WorkerService struct {
-	workers Workers
-	acts    WorkerActs
+// WorkerRuns is what WorkerActs does through, as worker.Service does.
+type WorkerRuns interface {
+	Read(ctx context.Context, id string) (worker.Detail, error)
+	Stop(ctx context.Context, id string, by worker.Why) (worker.Worker, error)
+	StopAll(ctx context.Context, bot, chat string, by worker.Why) error
+	DeleteFiles(ctx context.Context, id string) error
 }
 
-// NewWorkerService returns the service over workers. acts is nil where
-// this app does not let bots start workers.
-func NewWorkerService(workers Workers, acts WorkerActs) *WorkerService {
-	return &WorkerService{workers: workers, acts: acts}
+// NewWorkerRuns returns the workers' service over what db keeps, their
+// side Bots in daemon with what secrets gives them. It only stops and
+// deletes: it has nothing to give a turn by, and its Run is not called.
+func NewWorkerRuns(db *sql.DB, daemon *place.Client, secrets secret.Service) *worker.Service {
+	return worker.NewService(workersqlite.New(db), workerdaemon.New(daemon, ""), errandKeys{secrets: secrets},
+		nil, nil, time.Now)
+}
+
+// NewWorkerActs returns the WorkerActs over runs, sending by chats, and
+// calling changed after each change.
+func NewWorkerActs(runs WorkerRuns, chats *MessageService, changed func()) WorkerActs {
+	return workerActs{runs: runs, chats: chats, changed: changed}
+}
+
+type workerActs struct {
+	runs    WorkerRuns
+	chats   *MessageService
+	changed func()
+}
+
+// Stop implements WorkerActs.
+func (a workerActs) Stop(ctx context.Context, id string) error {
+	defer a.changed()
+	_, err := a.runs.Stop(ctx, id, worker.WhyByPerson)
+	return err
+}
+
+// StopAll implements WorkerActs.
+func (a workerActs) StopAll(ctx context.Context, bot, chat string) error {
+	// Some may have stopped where others failed.
+	defer a.changed()
+	return a.runs.StopAll(ctx, bot, chat, worker.WhyByPerson)
+}
+
+// SendAbout implements WorkerActs.
+func (a workerActs) SendAbout(ctx context.Context, id, body, repliedTo string) (message.Message, error) {
+	d, err := a.runs.Read(ctx, id)
+	if err != nil {
+		return message.Message{}, err
+	}
+	return a.chats.chat(ctx, message.Draft{
+		Recipient: d.Bot, Body: body, RepliedTo: repliedTo, AboutWorker: id, Here: true,
+	})
+}
+
+// DeleteFiles implements WorkerActs.
+func (a workerActs) DeleteFiles(ctx context.Context, id string) error {
+	defer a.changed()
+	return a.runs.DeleteFiles(ctx, id)
 }
 
 // WorkerView is one worker of a chat.
 type WorkerView struct {
-	ID   string `json:"id"`
-	Bot  string `json:"bot"`
-	Chat string `json:"chat"`
-	Name string `json:"name"`
+	// WorkID is the message of the lead's turn that started it, which
+	// message.Work names that turn's work by.
+	WorkID string `json:"workId"`
+	ID     string `json:"id"`
+	Bot    string `json:"bot"`
+	Chat   string `json:"chat"`
+	Name   string `json:"name"`
 	// Work is the work as it was given.
 	Work  string       `json:"work"`
 	Model string       `json:"model,omitempty"`
@@ -104,9 +153,23 @@ type WorkerQuestion struct {
 	Answered *time.Time `json:"answered,omitempty"`
 }
 
+// WorkerService is the workers of the owner's bots, as the page shows
+// them (ADR-0505 decision 23). No value of a secret is in any of it.
+type WorkerService struct {
+	workers Workers
+	acts    WorkerActs
+	on      bool
+}
+
+// NewWorkerService returns the service over workers and what is done
+// about them. on says that this app lets bots start workers.
+func NewWorkerService(workers Workers, acts WorkerActs, on bool) *WorkerService {
+	return &WorkerService{workers: workers, acts: acts, on: on}
+}
+
 // WorkersOn says whether this app lets bots start workers, which the
 // page shows nothing of workers without.
-func (s *WorkerService) WorkersOn() bool { return s.acts != nil }
+func (s *WorkerService) WorkersOn() bool { return s.on }
 
 // Workers answers the workers of the bot's chat, the oldest first. The
 // first chat's ID is the bot's.
@@ -153,18 +216,12 @@ func (s *WorkerService) Worker(ctx context.Context, id string) (WorkerDetail, er
 
 // StopWorker ends the worker's turns. Its files stay.
 func (s *WorkerService) StopWorker(ctx context.Context, id string) error {
-	if s.acts == nil {
-		return ErrWorkersOff
-	}
 	return s.acts.Stop(ctx, id)
 }
 
 // StopWorkers ends the turns of every worker of the bot's chat. The
 // lead is not stopped.
 func (s *WorkerService) StopWorkers(ctx context.Context, bot, chat string) error {
-	if s.acts == nil {
-		return ErrWorkersOff
-	}
 	return s.acts.StopAll(ctx, bot, chat)
 }
 
@@ -172,17 +229,11 @@ func (s *WorkerService) StopWorkers(ctx context.Context, bot, chat string) error
 // lead's chat, answering the message as MessageService.SendMessage
 // does.
 func (s *WorkerService) SendAboutWorker(ctx context.Context, id, body, repliedTo string) (message.Message, error) {
-	if s.acts == nil {
-		return message.Message{}, ErrWorkersOff
-	}
 	return s.acts.SendAbout(ctx, id, body, repliedTo)
 }
 
 // DeleteWorkerFiles removes the files kept of the worker.
 func (s *WorkerService) DeleteWorkerFiles(ctx context.Context, id string) error {
-	if s.acts == nil {
-		return ErrWorkersOff
-	}
 	return s.acts.DeleteFiles(ctx, id)
 }
 
@@ -200,7 +251,7 @@ func (s *WorkerService) views(ctx context.Context, held []worker.Worker) ([]Work
 
 func workerView(w worker.Worker, turns []worker.Turn) WorkerView {
 	v := WorkerView{
-		ID: w.ID, Bot: w.Bot, Chat: w.Chat, Name: w.Name, Work: w.Work, Model: w.Model,
+		ID: w.ID, Bot: w.Bot, Chat: w.Chat, Name: w.Name, Work: w.Work, Model: w.Model, WorkID: w.StartedBy,
 		State: w.State, Why: w.Why, Since: w.Since, Created: w.Created,
 		Given: make([]WorkerGiven, 0, len(w.Given)), KeptBytes: w.Kept,
 	}

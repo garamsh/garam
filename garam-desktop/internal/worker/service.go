@@ -206,6 +206,29 @@ func (s *Service) Dismiss(ctx context.Context, id string, by Why) (Worker, error
 	return s.end(ctx, id, Event{Kind: EventDismissed, Why: by})
 }
 
+// ErrNoFiles is a worker of which no files are kept.
+var ErrNoFiles = errorx.New(errorx.KindFailedPrecondition, "the worker keeps no files to delete")
+
+// DeleteFiles removes the files kept of the worker, with its side Bot.
+// Only one of which files are kept has its Bot removed.
+func (s *Service) DeleteFiles(ctx context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	w, err := s.repository.Worker(ctx, id)
+	if err != nil {
+		return err
+	}
+	if w.Kept == nil {
+		return ErrNoFiles
+	}
+	if err := s.daemon.Delete(ctx, w.SideBot); err != nil {
+		return errorx.Wrap(err, "delete a worker's files")
+	}
+	ctx, cancel := detached(ctx)
+	defer cancel()
+	return s.repository.SetKept(ctx, id, nil)
+}
+
 // end has the daemon end the worker's turns before it keeps e, so that
 // no worker reads as ended while a process of it runs.
 func (s *Service) end(ctx context.Context, id string, e Event) (Worker, error) {

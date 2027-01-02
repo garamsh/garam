@@ -3473,7 +3473,7 @@ ADRs:
   it on, on a cluster it is on for whoever may chat with the bot; a
   cluster's bot has automations and waits for a time; stops, limits and
   the mark at garam-server; amends 0320, 0450, 0475 and 0480; amended
-  by 0483 and 0485; accepted, not built
+  by 0483 and 0485; accepted, built in part
 - [0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)
   — an organization connects a domain of its own by a value drawn for
   it, looked at every hour, and garam lends none; a bot may have an
@@ -3588,6 +3588,9 @@ ADRs:
   — on macOS the daemon fetches each engine from its maker when the
   person asks, by a list built into garam-bot; supersedes 0477 in part;
   accepted, not built
+- [0503](./adr/0503-a-daemon-that-fetches-the-engines-turns-no-bots-isolation-off.md)
+  — a daemon that fetches the engines turns no bot's isolation off;
+  supersedes 0451 in part; accepted, not built
 - [0504](./adr/0504-what-the-owner-does-on-a-personal-task-wakes-their-bot-outside-the-hours-limits-and-is-told-again-at-the-start-where-the-app-died.md)
   — what the owner does on a personal task wakes the bot it reaches, by
   no switch of what others wake, at depth 0 and outside the hour's

@@ -162,6 +162,7 @@ func (*post) AddWait(context.Context, string, string, message.When) (message.Wai
 func (*post) Waits(context.Context, string, string) ([]message.Wait, error) { return nil, nil }
 func (*post) CancelWait(context.Context, string, string, string) error      { return nil }
 func (*post) Woken(context.Context, string, string) (bool, error)           { return false, nil }
+func (*post) GivenWork(context.Context, string, string) (bool, error)       { return false, nil }
 
 func (*post) OwnersChat(context.Context, string, string) (bool, error) { return false, nil }
 

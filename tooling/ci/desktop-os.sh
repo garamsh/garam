@@ -18,7 +18,7 @@
 set -eu
 
 # The packages whose tests are each system's own, apart by a space.
-packages='./internal/secretservice/ ./internal/folders/ ./internal/instance/ ./internal/store/ ./internal/account/ ./internal/tokenbroker/ ./internal/document/disk/ ./internal/bridge/ ./internal/egress/ ./internal/thispc/ ./internal/holder/ ./internal/linuxsetup/'
+packages='./internal/secretservice/ ./internal/folders/ ./internal/instance/ ./internal/store/ ./internal/account/ ./internal/tokenbroker/ ./internal/document/disk/ ./internal/bridge/ ./internal/egress/ ./internal/thispc/ ./internal/holder/ ./internal/linuxsetup/ ./internal/wsl/'
 
 fail() { echo "desktop-os: $*" >&2; exit 1; }
 
@@ -60,13 +60,15 @@ if test "$os" = darwin; then
 	codesign -s - -f --entitlements packaging/garam-linux-holder.entitlements "$out/holder.test"
 	GARAM_TEST_ENTITLED=1 "$out/holder.test" -test.count=1 -test.timeout 1m -test.v -test.run '^TestNewVM_IsOneThatMacOSTakes$'
 	# What a Mac brings of that Linux, whose files it opens in a way of its own.
-	go test -count=1 -timeout 1m -run '^Test(LinuxSystems|Look|Bring_(Takes|Leaves|Names|Keeps|Removes)|System|Before|Answered)_' ./internal/update/
+	go test -count=1 -timeout 1m -run '^Test(LinuxSystems|Look|Bring_(Takes|Leaves|Names|Keeps|Removes)|System|Before|Answered|LinuxPrograms|Linux)_' ./internal/update/
 	# What the signing reads of a profile and of a signature, by the tools of
 	# a Mac. The rest of it is tested on Linux against tools that are not.
 	go test -count=1 -timeout 2m -run '^TestOnAMac_' ./packaging/macos/
 fi
 
 if test "$os" = windows; then
+	# How the folder of garam's Linux is locked, measured and read there.
+	go test -count=1 -timeout 1m -run '^TestOnWindows_' ./internal/update/
 	GOARCH=amd64 CGO_ENABLED=0 go build -tags production -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui $stamp" \
 		-o "$out/garam-desktop.exe" ./cmd/garam-desktop
 	echo "desktop-os: built $out/garam-desktop.exe"

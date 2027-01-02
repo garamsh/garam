@@ -2,14 +2,10 @@ import type { Status } from "../core/linux";
 import { useT } from "../i18n";
 import type { Word } from "../messages.en";
 
+export { sizeOf } from "../lib/size";
+
 // A no-break space, so that a figure and its unit stay on one line.
 const NBSP = "\u00a0";
-
-// A size as macOS counts it: whole megabytes, and gigabytes to one place.
-export function sizeOf(bytes: number): string {
-  if (bytes < 1e9) return `${Math.round(bytes / 1e6)}${NBSP}MB`;
-  return `${(bytes / 1e9).toFixed(1)}${NBSP}GB`;
-}
 
 // Room that is to be had, which is never said smaller than it is.
 export function roomOf(bytes: number): string {

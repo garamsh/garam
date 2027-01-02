@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/botrun"
@@ -21,7 +22,7 @@ var _ botrun.Repository = (*Repository)(nil)
 // New returns the repository over db, which store opened.
 func New(db *sql.DB) *Repository { return &Repository{db: db} }
 
-const columns = "turn, apart, bot, organization, slug, request, after_run, run, by_person, outside, stopping, renewed_at"
+const columns = "turn, apart, bot, organization, slug, request, after_run, run, by_person, outside, stopping, renewed_at, rows"
 
 // Keep implements botrun.Repository.
 func (r *Repository) Keep(ctx context.Context, run botrun.Run) error {
@@ -29,11 +30,11 @@ func (r *Repository) Keep(ctx context.Context, run botrun.Run) error {
 	if !run.Renewed.IsZero() {
 		renewed = run.Renewed.UnixMilli()
 	}
-	_, err := r.db.ExecContext(ctx, "INSERT INTO bot_runs ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "+
+	_, err := r.db.ExecContext(ctx, "INSERT INTO bot_runs ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "+
 		"ON CONFLICT (turn) DO UPDATE SET request = excluded.request, after_run = excluded.after_run, run = excluded.run, "+
 		"outside = excluded.outside, stopping = excluded.stopping, renewed_at = excluded.renewed_at",
 		run.Turn, run.Apart, run.Bot, run.Organization, run.Slug, run.Request, run.After, run.ID, run.ByPerson, run.Outside,
-		run.Stopping, renewed)
+		run.Stopping, renewed, strings.Join(run.Rows, " "))
 	return errorx.Wrap(err, "keep the bot's run", errorx.KindInternal)
 }
 
@@ -67,12 +68,16 @@ func (r *Repository) list(ctx context.Context, where string, args ...any) (all [
 	for rows.Next() {
 		var run botrun.Run
 		var renewed int64
+		var of string
 		if err := rows.Scan(&run.Turn, &run.Apart, &run.Bot, &run.Organization, &run.Slug, &run.Request, &run.After, &run.ID,
-			&run.ByPerson, &run.Outside, &run.Stopping, &renewed); err != nil {
+			&run.ByPerson, &run.Outside, &run.Stopping, &renewed, &of); err != nil {
 			return nil, err
 		}
 		if renewed != 0 {
 			run.Renewed = time.UnixMilli(renewed).UTC()
+		}
+		if of != "" {
+			run.Rows = strings.Fields(of)
 		}
 		all = append(all, run)
 	}

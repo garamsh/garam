@@ -172,6 +172,12 @@ type Message struct {
 	// Woke is what a wake's line counts and names, for a screen to say
 	// in the app's words; nil on every other message.
 	Woke *Woke `json:"woke,omitempty"`
+	// Beginner is who began what a wake is for, and empty on every other
+	// message, which says it itself (TurnStands).
+	Beginner Beginner `json:"-"`
+	// AboutWorker is the worker of the bot that the owner's chat is about,
+	// empty for none (ADR-0505 decision 9).
+	AboutWorker string `json:"aboutWorker,omitempty"`
 	// StatusOnly says a bot's letter only tells where things stand, so it
 	// wakes nobody (ADR-0450 decision 4).
 	StatusOnly bool `json:"-"`
@@ -264,6 +270,9 @@ type Draft struct {
 	Recipient string
 	Body      string
 	RepliedTo string
+	// AboutWorker is Message.AboutWorker. Only the owner's own chat has
+	// one, and a worker of another bot is refused.
+	AboutWorker string
 	// Files are the files the message carries; only the owner's chat to
 	// a bot carries any.
 	Files []Upload
@@ -299,6 +308,8 @@ type Draft struct {
 	// Wake is that of the message sent again: what was asked in a woken
 	// turn is run again as one.
 	Wake bool `json:"-"`
+	// Beginner is Message.Beginner, of the message sent again.
+	Beginner Beginner `json:"-"`
 	// Woke is what a wake that no event made, a meeting's start, was for.
 	Woke *Woke `json:"-"`
 	// Again is the owner's chat to Recipient this one sends again: the

@@ -74,6 +74,13 @@ export const stubHub: HubCore = {
   }),
   botWaking: async () => ({ barrier: "", on: true }),
   setBotWaking: async () => {},
+  givenWork: async () => ({
+    on: false,
+    everybody: false,
+    chosen: null,
+    isolated: true,
+  }),
+  setGivenWork: async () => {},
   organizationDecisions: async () => ({ labels: {}, organizations: [] }),
   allowSender: async () => {},
   takeBackSender: async () => {},
@@ -199,6 +206,9 @@ export const stubHub: HubCore = {
     throw new Error("no hub");
   },
   takeBackSecret: async () => {
+    throw new Error("no hub");
+  },
+  setSecretForWorkers: async () => {
     throw new Error("no hub");
   },
   orgKeys: async () => [],

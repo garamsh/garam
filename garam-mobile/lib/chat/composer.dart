@@ -8,10 +8,19 @@ import '../l10n/app_localizations.dart';
 /// Where the owner writes. It stays in sight above the keyboard, and
 /// keeps the keyboard up after sending.
 class Composer extends StatefulWidget {
-  const Composer({super.key, required this.botName, required this.onSend});
+  const Composer({
+    super.key,
+    required this.botName,
+    required this.onSend,
+    this.onStop,
+  });
 
   final String botName;
   final Future<void> Function(String text) onSend;
+
+  /// Set while a turn runs that can be stopped from here. An empty field
+  /// then offers the stop in the place of the send.
+  final VoidCallback? onStop;
 
   @override
   State<Composer> createState() => _ComposerState();
@@ -102,6 +111,7 @@ class _ComposerState extends State<Composer> {
               valueListenable: _draft,
               builder: (context, draft, _) {
                 final ready = draft.text.trim().isNotEmpty;
+                if (!ready && widget.onStop != null) return _stop(context);
                 return Semantics(
                   container: true,
                   button: true,
@@ -134,6 +144,36 @@ class _ComposerState extends State<Composer> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _stop(BuildContext context) {
+    final palette = paletteOf(context);
+    return Semantics(
+      container: true,
+      button: true,
+      label: Words.of(context).stopBot,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onStop,
+        child: Container(
+          width: ComposerMeasures.send,
+          height: ComposerMeasures.send,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: palette.primary,
+            borderRadius: BorderRadius.circular(ComposerMeasures.sendRadius),
+          ),
+          child: Container(
+            width: ComposerMeasures.stopSquare,
+            height: ComposerMeasures.stopSquare,
+            decoration: BoxDecoration(
+              color: palette.primaryForeground,
+              borderRadius: BorderRadius.circular(ComposerMeasures.stopRadius),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -31,7 +31,14 @@ type lateRuns struct {
 type putting struct {
 	turn string
 	done chan struct{}
+	// failed says that they came to nothing.
+	failed bool
 }
+
+// missingTools tells a bot that it may miss tools it has, as a cluster's
+// bot is told.
+const missingTools = "garam could not say which tools of your organization's connections you have now, so some may be " +
+	"missing. Where your work needs one that you do not have, say so, and do not reach that service another way."
 
 const (
 	// readyWithin is how long a turn waits for the bot's tools in its run.
@@ -89,10 +96,29 @@ func (l *lateRuns) put(ctx context.Context, bot, turn string) <-chan struct{} {
 			err = l.ready(ctx, bot)
 		}
 		if err != nil {
+			p.failed = true
 			slog.WarnContext(ctx, "the bot's tools in its run were not put on it", "bot", bot, "error", err)
 		}
 	}(context.WithoutCancel(ctx))
 	return p.done
+}
+
+// told is what bot is told as turn begins: that it may miss tools, where
+// they were not put on it.
+func (l *lateRuns) told(bot, turn string) string {
+	last, ok := l.puttings.Load(bot)
+	if !ok || last.(*putting).turn != turn {
+		return ""
+	}
+	p := last.(*putting)
+	select {
+	case <-p.done:
+		if p.failed {
+			return missingTools
+		}
+	default:
+	}
+	return ""
 }
 
 // Outside implements message.Runs.

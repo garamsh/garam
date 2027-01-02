@@ -10,7 +10,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
-	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/worker"
 )
 
@@ -24,28 +23,6 @@ func (h heldWorkers) Kept(context.Context, string) ([]worker.Worker, error) {
 	return []worker.Worker{h.detail.Worker}, nil
 }
 
-type acted struct{ done []string }
-
-func (a *acted) Stop(_ context.Context, id string) error {
-	a.done = append(a.done, "stop "+id)
-	return nil
-}
-
-func (a *acted) StopAll(_ context.Context, bot, chat string) error {
-	a.done = append(a.done, "stop all "+bot+" "+chat)
-	return nil
-}
-
-func (a *acted) SendAbout(_ context.Context, id, body, _ string) (message.Message, error) {
-	a.done = append(a.done, "tell "+id+" "+body)
-	return message.Message{}, nil
-}
-
-func (a *acted) DeleteFiles(_ context.Context, id string) error {
-	a.done = append(a.done, "delete "+id)
-	return nil
-}
-
 func (h heldWorkers) Read(context.Context, string) (worker.Detail, error) { return h.detail, nil }
 
 func (h heldWorkers) List(context.Context, string, string) ([]worker.Worker, error) {
@@ -56,7 +33,7 @@ func TestWorkerService(t *testing.T) {
 	at := time.Date(2027, 1, 2, 3, 0, 0, 0, time.UTC)
 	held := heldWorkers{worker.Detail{
 		Worker: worker.Worker{
-			ID: "w-1", Bot: "lead", Chat: "lead", Name: "fixer", Work: "fix it",
+			ID: "w-1", StartedBy: "message-1", Bot: "lead", Chat: "lead", Name: "fixer", Work: "fix it",
 			Status: worker.Status{State: worker.StateWaiting, Why: worker.WhyUsageLimit, Until: at.Add(time.Hour), Since: at},
 			Given:  []worker.Item{{Kind: worker.ItemSecret, ID: "secret-1", Name: "DEPLOY_KEY"}},
 		},
@@ -67,8 +44,9 @@ func TestWorkerService(t *testing.T) {
 		},
 		Questions: []worker.Question{{Text: "which branch?", Asked: at}},
 	}}
-	s := app.NewWorkerService(held, nil)
+	s := app.NewWorkerService(held, nil, false)
 	assert.False(t, s.WorkersOn())
+	assert.True(t, app.NewWorkerService(held, nil, true).WorkersOn())
 
 	d, err := s.Worker(context.Background(), "w-1")
 	require.NoError(t, err)
@@ -81,6 +59,8 @@ func TestWorkerService(t *testing.T) {
 	list, err := s.Workers(context.Background(), "lead", "lead")
 	require.NoError(t, err)
 	require.Len(t, list, 1)
+	assert.Equal(t, held.detail.Worker.StartedBy, list[0].WorkID)
+	assert.NotEmpty(t, list[0].WorkID)
 	assert.Equal(t, int64(123_000), list[0].WorkedMS)
 	assert.Equal(t, at.Add(2*time.Minute), *list[0].RunningSince)
 	// A secret goes to the page by its name alone.
@@ -88,24 +68,4 @@ func TestWorkerService(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(said), "DEPLOY_KEY")
 	assert.NotContains(t, string(said), "secret-1")
-}
-
-// Nothing is done about workers where the app lets bots start none.
-func TestWorkerService_Acts(t *testing.T) {
-	ctx := context.Background()
-	acts := func(s *app.WorkerService) []error {
-		stopped, all := s.StopWorker(ctx, "w-1"), s.StopWorkers(ctx, "lead", "chat-1")
-		_, told := s.SendAboutWorker(ctx, "w-1", "how far", "")
-		return []error{stopped, all, told, s.DeleteWorkerFiles(ctx, "w-1")}
-	}
-	for _, err := range acts(app.NewWorkerService(heldWorkers{}, nil)) {
-		assert.ErrorIs(t, err, app.ErrWorkersOff)
-	}
-	done := &acted{}
-	on := app.NewWorkerService(heldWorkers{}, done)
-	assert.True(t, on.WorkersOn())
-	for _, err := range acts(on) {
-		assert.NoError(t, err)
-	}
-	assert.Equal(t, []string{"stop w-1", "stop all lead chat-1", "tell w-1 how far", "delete w-1"}, done.done)
 }

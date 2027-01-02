@@ -78,6 +78,83 @@ type chatFake struct {
 	// delay holds a turn's answer back that long, and polls counts the polls.
 	delay time.Duration
 	polls int
+	// watches is each request held on a turn, and states what a person did to one.
+	watches []watchAsked
+	states  map[string]watchState
+	// watchStatuses are what the next requests held on a turn are answered, and changed is closed as
+	// states change.
+	watchStatuses []int
+	changed       chan struct{}
+}
+
+// watchAsked is one request held on a turn.
+type watchAsked struct {
+	turn, claim, watched string
+}
+
+// watchState is what a person did to a turn: opened its work, stopped it or deleted its chat.
+type watchState struct {
+	watched, stop, gone bool
+}
+
+// chatSet has the turn id stand as state, which answers a request held on it.
+func (g *garam) chatSet(id string, state watchState) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.chat.states == nil {
+		g.chat.states = map[string]watchState{}
+	}
+	g.chat.states[id] = state
+	if g.chat.changed != nil {
+		close(g.chat.changed)
+		g.chat.changed = nil
+	}
+}
+
+// chatWatches answers the requests held on turns so far.
+func (g *garam) chatWatches() []watchAsked {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return slices.Clone(g.chat.watches)
+}
+
+// chatWatch answers watchBotChatTurn: a scripted status where one is queued, and otherwise the turn's
+// state once it is to be stopped, is gone or is watched other than the request says.
+func (g *garam) chatWatch(w http.ResponseWriter, r *http.Request) {
+	if !g.authorized(r) {
+		http.Error(w, `{"kind":"unauthenticated","message":"refused"}`, http.StatusUnauthorized)
+		return
+	}
+	id, query := r.PathValue("turn"), r.URL.Query()
+	g.mu.Lock()
+	g.chat.watches = append(g.chat.watches, watchAsked{turn: id, claim: query.Get("claim_id"), watched: query.Get("watched")})
+	if len(g.chat.watchStatuses) > 0 {
+		status := g.chat.watchStatuses[0]
+		g.chat.watchStatuses = g.chat.watchStatuses[1:]
+		g.mu.Unlock()
+		g.scripted(w, status)
+		return
+	}
+	for {
+		state := g.chat.states[id]
+		if state.stop || state.gone || state.watched != (query.Get("watched") == "true") {
+			g.mu.Unlock()
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"watched":%t,"stop":%t,"gone":%t}`, state.watched, state.stop, state.gone)
+			return
+		}
+		if g.chat.changed == nil {
+			g.chat.changed = make(chan struct{})
+		}
+		changed := g.chat.changed
+		g.mu.Unlock()
+		select {
+		case <-changed:
+		case <-r.Context().Done():
+			return
+		}
+		g.mu.Lock()
+	}
 }
 
 // chatPost queues turns.

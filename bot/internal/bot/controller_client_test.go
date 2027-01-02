@@ -61,6 +61,7 @@ func startGaram(t *testing.T) *garam {
 	mux.HandleFunc("POST /bots/{bot}/chat", g.chatPoll)
 	mux.HandleFunc("POST /bots/{bot}/chat/turns/{turn}/reply", g.chatReply)
 	mux.HandleFunc("POST /bots/{bot}/chat/turns/{turn}/begin", g.chatBegin)
+	mux.HandleFunc("GET /bots/{bot}/chat/turns/{turn}/watch", g.chatWatch)
 	mux.HandleFunc("GET /bots/{bot}/chat/forgets", g.chatForgets)
 	mux.HandleFunc("DELETE /bots/{bot}/chat/forgets/{conversation}", g.chatForgotten)
 	mux.HandleFunc("/elsewhere", func(w http.ResponseWriter, r *http.Request) {

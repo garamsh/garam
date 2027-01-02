@@ -3,16 +3,94 @@ package message
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"maps"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
 )
+
+// Chat is one chat of the owner with a bot (ADR-0505 decisions 1 to 7).
+// A bot's first chat has the bot's ID, so what names a bot's one chat
+// names it still; another has an ID of its own and runs as a Bot of its
+// own at the daemon.
+type Chat struct {
+	ID  string `json:"id"`
+	Bot string `json:"bot"`
+	// First says it is the bot's first chat.
+	First bool `json:"first"`
+	// Name is empty for a chat nothing has named.
+	Name     string      `json:"name"`
+	NamedBy  ChatNamedBy `json:"namedBy,omitempty"`
+	Archived bool        `json:"archived"`
+	// SideBot is the name of the Bot at the daemon that runs the chat,
+	// empty for a first chat, which the bot itself runs.
+	SideBot   string    `json:"-"`
+	CreatedAt time.Time `json:"createdAt"`
+	// TurnedAt is when the last turn of it ended, zero for none.
+	TurnedAt time.Time `json:"turnedAt,omitzero"`
+}
+
+// Lane is what the chat's tasks run in (Task.Lane).
+func (c Chat) Lane() string { return cmp.Or(c.SideBot, c.Bot) }
+
+// ChatNamedBy says who gave a chat its name.
+type ChatNamedBy string
+
+// Who names a chat. The owner's name stays; a bot's replaces what the
+// first message gave.
+const (
+	NamedByMessage ChatNamedBy = "message"
+	NamedByBot     ChatNamedBy = "bot"
+	NamedByOwner   ChatNamedBy = "owner"
+)
+
+// ErrUnknownChat is an ID that is no chat of the bot it is used for.
+var ErrUnknownChat = errorx.New(errorx.KindNotFound, "there is no such chat")
+
+// ErrNoNewChats is a new chat asked of a hub that makes none.
+var ErrNoNewChats = errorx.New(errorx.KindFailedPrecondition, "a bot has one chat here")
+
+// WithNewChats lets the owner begin further chats with a bot.
+func WithNewChats() Option {
+	return func(s *service) { s.newChats = true }
+}
+
+// sideBot draws the name of a further chat's Bot at the daemon.
+func sideBot() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return "chat-" + hex.EncodeToString(b)
+}
+
+// firstWords names a chat by what began it: its first line, cut short.
+func firstWords(body string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(body), "\n")
+	line = strings.TrimSpace(line)
+	if utf8.RuneCountInString(line) <= firstWordsMax {
+		return line
+	}
+	return strings.TrimSpace(string([]rune(line)[:firstWordsMax])) + "…"
+}
+
+const firstWordsMax = 40
+
+// Chats implements Service.
+func (s *service) Chats(ctx context.Context, bot string) ([]Chat, error) {
+	return s.repository.Chats(ctx, bot)
+}
+
+// Chat implements Service.
+func (s *service) Chat(ctx context.Context, id string) (Chat, error) {
+	return s.repository.Chat(ctx, id)
+}
 
 // MaxChatName is the most characters of a name the owner gives a chat.
 const MaxChatName = 80
@@ -58,15 +136,32 @@ func (s *service) SetChat(ctx context.Context, with string, change ChatChange) e
 		}
 		change.Name = &name
 	}
-	other, err := s.participants.Resolve(ctx, with)
+	id, err := s.chatNamed(ctx, with)
 	if err != nil {
-		return errorx.Wrap(err, "find the chat")
+		return err
 	}
 	// An archived chat is read and not written, as a deleted Bot's is.
 	if change.Archived != nil && *change.Archived {
-		s.suggested.Delete(other.ID)
+		s.suggested.Delete(id)
 	}
-	return s.repository.SetChat(ctx, other.ID, change)
+	return s.repository.SetChat(ctx, id, change)
+}
+
+// chatNamed answers the ID of the chat with names: a chat's own ID, or
+// a participant, whose first chat it is.
+func (s *service) chatNamed(ctx context.Context, with string) (string, error) {
+	chat, err := s.repository.Chat(ctx, with)
+	if err == nil {
+		return chat.ID, nil
+	}
+	if !errors.Is(err, ErrUnknownChat) {
+		return "", err
+	}
+	other, err := s.participants.Resolve(ctx, with)
+	if err != nil {
+		return "", errorx.Wrap(err, "find the chat")
+	}
+	return other.ID, nil
 }
 
 // DeleteChat implements Service. It holds delivery to the chat's bots,
@@ -109,12 +204,12 @@ func (s *service) DeleteChat(ctx context.Context, with string) (Deletion, error)
 			return Deletion{}, err
 		}
 	}
-	if err := s.repository.DeleteMessages(ctx, ids); err != nil {
+	if err := s.repository.DeleteMessages(ctx, ids, with); err != nil {
 		return Deletion{}, err
 	}
 	// A suggestion is drawn from the words, so it goes with them.
 	s.suggested.Delete(with)
-	return deleted, s.repository.ForgetChat(ctx, with)
+	return deleted, nil
 }
 
 // forget ends the waiting tasks of the messages ids and has the daemon

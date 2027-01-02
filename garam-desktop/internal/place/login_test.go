@@ -322,21 +322,21 @@ func TestLogin_CodexIsAskedToComeBackFromTheBrowserOfADaemonThatCan(t *testing.T
 }
 
 // A daemon before 0.49.0 has a bot ask for the model it declares, whatever
-// its key is for (WS-4).
+// its key is for (WS-4), and one before 0.70.0 ask no cloud (WS-5).
 func TestRunsKeyModels_OfAnOlderDaemonIsUnsupported(t *testing.T) {
-	for release, runs := range map[string]bool{"0.45.0": false, "0.48.0": false, "0.49.0": true, "0.50.0": true} {
+	for release, runs := range map[string]struct{ models, clouds bool }{"0.45.0": {}, "0.48.0": {}, "0.49.0": {models: true}, "0.69.0": {models: true}, "0.70.0": {true, true}} {
 		t.Run(release, func(t *testing.T) {
 			serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				_, _ = w.Write([]byte(`{"versions":[{"version":"v1alpha1","specRelease":"` + release + `"}]}`))
 			}))
 
-			err := place.New(nil).RunsKeyModels(t.Context())
+			models, clouds := place.New(nil).RunsKeyModels(t.Context()), place.New(nil).RunsCloudKeys(t.Context())
 
-			if runs {
-				require.NoError(t, err)
-			} else {
-				require.ErrorIs(t, err, place.ErrDaemonOlder)
+			assert.Equal(t, runs.models, models == nil)
+			assert.Equal(t, runs.clouds, clouds == nil)
+			if !runs.clouds {
+				require.ErrorIs(t, clouds, place.ErrDaemonOlder)
 			}
 		})
 	}

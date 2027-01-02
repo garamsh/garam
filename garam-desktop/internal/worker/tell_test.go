@@ -159,9 +159,9 @@ func TestTeller_KnowsNoOther(t *testing.T) {
 	require.ErrorIs(t, err, worker.ErrUnknown)
 	_, err = teller.Ended(t.Context(), "w1", turn)
 	require.ErrorIs(t, err, worker.ErrUnknown, "a turn that has not ended")
-	_, _, err = teller.Lead(t.Context(), "w2")
+	_, _, _, err = teller.Lead(t.Context(), "w2")
 	require.ErrorIs(t, err, worker.ErrUnknown)
-	bot, name, err := teller.Lead(t.Context(), "w1")
+	bot, _, name, err := teller.Lead(t.Context(), "w1")
 	require.NoError(t, err)
 	assert.Equal(t, []string{"scout", "docs"}, []string{bot, name})
 }

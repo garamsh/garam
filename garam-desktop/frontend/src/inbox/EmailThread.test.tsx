@@ -505,6 +505,12 @@ describe("what may be done to a thread", () => {
     await waitFor(() => expect(core.emailThread).toHaveBeenCalledTimes(2));
   });
 
+  it("deletes one whose emails are not all spam", async () => {
+    draw({ emails: [came({ spam: true }), came({ id: "b" })] });
+    expect(await screen.findByRole("button", { name: "Delete" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Not spam" })).toBeNull();
+  });
+
   it("says why it stays in the spam folder", async () => {
     const { user } = draw(
       { emails: [came({ spam: true })] },
@@ -535,6 +541,28 @@ describe("what may be done to a thread", () => {
     await user.click(within(second).getByRole("button", { name: "Delete" }));
     expect(core.deleteEmailThread).toHaveBeenCalledWith("seum", "roa", "t1");
     await waitFor(() => expect(answered).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  it("holds the dialog until it is deleted", async () => {
+    let end = () => {};
+    const { user } = draw(
+      { sends: [asked({ state: "sent" })] },
+      {
+        deleteEmailThread: () =>
+          new Promise<void>((done) => {
+            end = done;
+          }),
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    const open = await screen.findByRole("alertdialog");
+    await user.click(within(open).getByRole("button", { name: "Delete" }));
+    for (const one of within(open).getAllByRole<HTMLButtonElement>("button"))
+      expect(one.disabled).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog")).toBe(open);
+    end();
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
 

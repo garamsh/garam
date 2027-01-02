@@ -72,6 +72,46 @@ it("names a person whom its asks go to, and no team", async () => {
   await waitFor(() => expect(core.unownedEmail).toHaveBeenCalledTimes(2));
 });
 
+it("is chosen for once at a time, and read again only once it is done", async () => {
+  const ends: (() => void)[] = [];
+  const wait = () => new Promise<void>((done) => ends.push(done));
+  const { core, user } = draw([roa], {
+    answerForEmail: wait,
+    deleteUnownedEmail: wait,
+  });
+  const button = await screen.findByRole<HTMLButtonElement>("button", {
+    name: "Choose who its asks go to",
+  });
+  await user.click(button);
+  await user.click(await screen.findByRole("menuitem", { name: "Mina" }));
+  expect(button.disabled).toBe(true);
+  ends[0]!();
+  await waitFor(() => expect(button.disabled).toBe(false));
+  expect(core.unownedEmail).toHaveBeenCalledTimes(2);
+
+  await user.click(screen.getByRole("button", { name: "Delete" }));
+  const asked = await screen.findByRole("alertdialog");
+  await user.click(within(asked).getByRole("button", { name: "Delete" }));
+  expect(ends).toHaveLength(2);
+  expect(core.unownedEmail).toHaveBeenCalledTimes(2);
+  ends[1]!();
+  await waitFor(() => expect(core.unownedEmail).toHaveBeenCalledTimes(3));
+});
+
+it("says that it reads until it has read", async () => {
+  let end: (left: UnownedEmail[]) => void = () => {};
+  draw([], {
+    unownedEmail: () =>
+      new Promise<UnownedEmail[]>((done) => {
+        end = done;
+      }),
+  });
+  expect(screen.getByLabelText("Loading…")).toBeTruthy();
+  end([roa]);
+  await screen.findByRole("listitem");
+  expect(screen.queryByLabelText("Loading…")).toBeNull();
+});
+
 it("says why nobody could be named", async () => {
   const { user } = draw([roa], {
     answerForEmail: async () => {

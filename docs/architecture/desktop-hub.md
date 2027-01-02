@@ -1797,7 +1797,10 @@ refuse such a bot when they are built (decision 16).
   it came from, which personal bots are given it and where it is
   switched off. At each call a bot is answered what is switched on for
   it, those given to it by name before those given to all of the
-  owner's bots. A registered bot, an errand's Bot and an outside
+  owner's bots. **Decided, not built: neither that order nor the switch
+  for one bot is kept**, and each skill is answered with every place it
+  was given to ([ADR-0523](./adr/0523-a-skill-is-given-to-a-bot-a-team-all-of-a-persons-bots-or-a-whole-organization-and-what-several-places-give-only-adds.md)).
+  A registered bot, an errand's Bot and an outside
   request's are answered none of them. An owner keeps at most 200 and
   a bot is given at most 50 by name. The person keeps them on the
   Skills screen of their own space, the screen `lib/design` draws,

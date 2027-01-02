@@ -26,14 +26,18 @@ func RunSkills(t *testing.T, serve Serve) {
 	applied := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/v1/orgs/"+Org+"/bot-skills" {
-			_ = json.NewEncoder(w).Encode(object{"items": []any{object{"id": skill, "name": "Refunds", "summary": "When one asks."}}})
+			places := []any{object{"kind": "bot"}, object{"kind": "team", "name": "Sales"}, object{"kind": "team"}}
+			_ = json.NewEncoder(w).Encode(object{"items": []any{
+				object{"id": skill, "name": "Refunds", "summary": "When one asks.", "places": places},
+			}})
 			return
 		}
 		_ = json.NewEncoder(w).Encode(object{"id": skill, "name": "Refunds", "body": "When one asks.\n\n<!-- kept -->\n> Pay it.", "version": 2})
 	})
 	// One call for each subject: an implementation may ask a token for each call.
 	for _, c := range []struct{ tool, arguments, route, want string }{
-		{hubtool.ListSkills, `{}`, skillsRoute, `{"skills":[{"id":"` + skill + `","name":"Refunds","summary":"When one asks."},` + garamEntry + `]}`},
+		{hubtool.ListSkills, `{}`, skillsRoute, `{"skills":[{"id":"` + skill + `","name":"Refunds","summary":"When one asks.",` +
+			`"places":[{"kind":"bot"},{"kind":"team","name":"Sales"},{"kind":"team"}]},` + garamEntry + `]}`},
 		// The text is what was applied: nothing marks it as material and nothing quotes it.
 		{hubtool.ReadSkill, `{"skill":"` + skill + `"}`, skillsRoute + "/" + skill,
 			`{"name":"Refunds","body":"When one asks.\n\n<!-- kept -->\n> Pay it."}`},

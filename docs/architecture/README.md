@@ -3641,3 +3641,8 @@ ADRs:
   takes skills, gives the note of a card apart from the person's words,
   and gives a bot what was said before once; supersedes 0445 in part;
   accepted, not built
+- [0523](./adr/0523-a-skill-is-given-to-a-bot-a-team-all-of-a-persons-bots-or-a-whole-organization-and-what-several-places-give-only-adds.md)
+  — a skill is given to chosen bots, to teams, to all of a person's bots
+  or to a whole organization; what several places give only adds, with no
+  order among them and no bot excepted, and a bot's list says every place;
+  supersedes 0429 and 0431 in part; accepted, not built

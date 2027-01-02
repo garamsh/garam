@@ -7,7 +7,10 @@
 > decided, and an administrator may apply a public skill);
 > superseded in part by
 > [ADR-0480](./0480-a-bot-manages-its-organization-as-a-person-does-by-permission-alone-and-never-past-what-it-and-its-owner-hold.md)
-> (decisions 3 and 5: a bot with the right applies and switches one)
+> (decisions 3 and 5: a bot with the right applies and switches one) and
+> by
+> [ADR-0523](./0523-a-skill-is-given-to-a-bot-a-team-all-of-a-persons-bots-or-a-whole-organization-and-what-several-places-give-only-adds.md)
+> (decision 4: one bot is named by itself, and the count of places)
 > Date: 2026-12-26
 
 This is the whole decision, garam-server's part included.

@@ -13619,13 +13619,15 @@ export interface components {
             /** @description Every applied version, the newest first. Answered by `getOrgSkill` alone, to a caller who may apply skills. */
             versions?: components["schemas"]["OrgSkillApplied"][];
         };
-        /** @description Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them. A body sends `all: true` or `teams`, and one that sends both or neither is 400. */
+        /** @description Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them, and the bots named. A body sends `all: true`, or `teams`, `bots` or both. One that sends `all: true` with either, or none of the three, is 400. A list a body leaves out names none, and the two together name at most 50. Both may be empty, at the first application too: the skill then goes to no bot of the organization's, stays on, and what members added to their own bots goes on (ADR-0523). */
         OrgSkillTarget: {
-            /** @description Every bot of the organization. */
+            /** @description Every bot declared on a cluster of the organization or in one of its seats. */
             all?: boolean;
-            /** @description The teams' GRNs. A body sends none only where teams the caller may not read stay, and is 400 where none would be left. An answer leaves out those the caller may not read and those deleted, so it may be empty. */
+            /** @description The teams' GRNs. An answer leaves out those the caller may not read and those deleted, so it may be empty. */
             teams?: string[];
-            /** @description `true` where there are teams the caller may not read, which a change the caller makes leaves as they are. A body's `others` is ignored. */
+            /** @description The GRNs of bots named by themselves. Each is one the organization declared on a cluster or one in a seat of it, and one in a seat is still given only what its owner accepted. A bot is taken out when its declaration is deleted or it leaves its seat, and is not put back. An answer leaves out those the caller may not read. */
+            bots?: string[];
+            /** @description `true` where there are teams or bots the caller may not read, which a change the caller makes leaves as they are. A body's `others` is ignored. */
             readonly others?: boolean;
         };
         /** @description What the bots would be given if the page were applied now. */
@@ -13797,6 +13799,15 @@ export interface components {
             name: string;
             /** @description When to use it, cut at its 200th character; empty where the page has no first paragraph. */
             summary: string;
+            /** @description Every place the skill was given to that the calling bot is in (ADR-0523). `organization` alone where it goes to the whole of it. Otherwise `bot` where it names the bot itself, and one `team` for each team named that the bot is a member of. Absent from a server older than this. */
+            places?: components["schemas"]["BotSkillPlace"][];
+        };
+        /** @description One place a skill was given to. */
+        BotSkillPlace: {
+            /** @enum {string} */
+            kind: "bot" | "team" | "organization";
+            /** @description The team's name, for a `team` the calling bot may read; absent otherwise. */
+            name?: string;
         };
         BotSkillText: {
             id: string;

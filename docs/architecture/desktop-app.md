@@ -1753,7 +1753,9 @@ developer-mode on|off` under a polkit action of its own, which asks
   its key twice and end for want of a system. A last job deletes the
   unsigned artifacts, and the run keeps nothing unless `keep_locked` is
   chosen.
-  Then a person opens the locked image and sends it to Apple's notary
+  Then a person opens the locked image, compares its SHA-256 with the one
+  the run said, as the lock itself does not show a changed file, and
+  sends it to Apple's notary
   with `garam-desktop/packaging/notarize`, whose API key never reaches
   GitHub, while the job waits, staples the ticket and requires that
   Gatekeeper is on and reads the image and the app as notarized.

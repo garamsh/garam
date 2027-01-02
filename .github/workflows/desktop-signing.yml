@@ -141,7 +141,7 @@ jobs:
           GARAM_LOCK_CERTS: ${{ vars.GARAM_LOCK_CERTS }}
         run: |
           mkdir "$RUNNER_TEMP/locked"
-          # The system's openssl writes no AES-GCM; Homebrew's does.
+          # Homebrew's openssl, which the lock is tested with.
           OPENSSL="$(brew --prefix openssl@3)/bin/openssl" garam-mobile/tool/lock.sh \
             "$RUNNER_TEMP/garam.dmg" "$RUNNER_TEMP/locked/garam-signed.dmg.cms"
       - if: inputs.keep_locked

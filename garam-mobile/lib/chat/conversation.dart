@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../design/measures.dart';
 import '../design/theme.dart';
 import '../host/host_port.dart';
+import 'card_line.dart';
 import '../l10n/app_localizations.dart';
 import 'more_row.dart';
 import 'owner_words.dart';
@@ -21,16 +22,24 @@ class Conversation extends StatefulWidget {
     required this.now,
     required this.onTakeBack,
     required this.onSendAgain,
+    required this.onEdit,
     required this.onOlder,
     required this.onRest,
     required this.onSteps,
     required this.onAllow,
+    this.onCard,
+    this.onStop,
   });
 
   final Chat chat;
   final DateTime Function() now;
   final void Function(String wordsId) onTakeBack;
   final void Function(String wordsId) onSendAgain;
+  final void Function(OwnerWords words) onEdit;
+
+  /// Stops the work of a line; null where none can be stopped from
+  /// here.
+  final void Function(String workId)? onStop;
   final VoidCallback onOlder;
   final void Function(String entryId) onRest;
   final void Function(String workId) onSteps;
@@ -38,6 +47,9 @@ class Conversation extends StatefulWidget {
   /// Leads to where a waiting send is allowed, null where this phone
   /// cannot allow it.
   final VoidCallback? onAllow;
+
+  /// Opens a bot's card, null where this build reads none.
+  final void Function(CardLine card)? onCard;
 
   @override
   State<Conversation> createState() => _ConversationState();
@@ -131,9 +143,10 @@ class _ConversationState extends State<Conversation> {
                 gapBelow: !_isLine(next),
                 onTakeBack: () => widget.onTakeBack(entry.id),
                 onSendAgain: () => widget.onSendAgain(entry.id),
+                onEdit: () => widget.onEdit(entry),
               ),
             ),
-            StaysOnHost() => Padding(
+            StaysOnHost() || AutomationBegan() => Padding(
               padding: const EdgeInsets.only(bottom: ConversationMeasures.gap),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
@@ -141,7 +154,9 @@ class _ConversationState extends State<Conversation> {
                 ),
                 child: Center(
                   child: Text(
-                    Words.of(context).staysOnHost,
+                    entry is AutomationBegan
+                        ? Words.of(context).automationBegan
+                        : Words.of(context).staysOnHost,
                     textAlign: TextAlign.center,
                     style: ConversationMeasures.time.style(
                       paletteOf(context).mutedForeground,
@@ -161,14 +176,31 @@ class _ConversationState extends State<Conversation> {
               child: WorkLineView(
                 entry,
                 now: widget.now,
+                onStop: switch ((widget.onStop, entry.state)) {
+                  (final stop?, WorkState.running || WorkState.waiting) =>
+                    () => stop(entry.work),
+                  _ => null,
+                },
                 onOpen: widget.chat.pcOn && entry.steps > 0
                     ? () => widget.onSteps(entry.work)
                     : null,
               ),
             ),
+            CardLine() => CardLineView(
+              entry,
+              onOpen: switch (widget.onCard) {
+                final open? => () => open(entry),
+                null => null,
+              },
+            ),
             SendLine() => SendLineView(
               pc: widget.chat.pc,
               onOpen: widget.onAllow,
+              // Where it is pressed to allow, it leaves the line of a
+              // work above all of its reach.
+              lift: previous is WorkLine && widget.onAllow != null
+                  ? WorkMeasures.reachBelow
+                  : 0,
               gapAbove: switch (previous) {
                 // A reply and the line of a work hold their own room.
                 WorkLine() when widget.onAllow == null =>

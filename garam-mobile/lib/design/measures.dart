@@ -853,8 +853,9 @@ abstract final class SendLineMeasures {
 abstract final class WorkMeasures {
   static const double height = 26;
 
-  /// With the gap above, what makes the line 44 to press.
-  static const double reachBelow = 2;
+  /// With the gap above, what makes the line 48 to press: Android's
+  /// least target. The reply under it is drawn over this room.
+  static const double reachBelow = 6;
   static const double gap = 7;
   static const double icon = 16;
   static const double chevron = 15;

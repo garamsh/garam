@@ -14,6 +14,7 @@ import 'fake_seats.dart';
 import 'fake_link.dart';
 import 'fake_lock.dart';
 import 'fake_messages.dart';
+import 'fake_org_chats.dart';
 import 'fake_session.dart';
 import 'fake_tasks.dart';
 
@@ -33,6 +34,7 @@ void main() => runApp(
     comments: _link ? null : FakeComments(),
     cards: _link ? null : FakeCards(),
     messages: _link ? null : FakeMessages(),
+    orgChats: _link ? null : FakeOrgChats(),
     startTab: AppTab.values.byName(_tab),
     now: () => demoNow,
   ),

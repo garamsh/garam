@@ -192,7 +192,7 @@ void main() {
     expect(text('결제사 공지 확인').top - output.bottom, 16);
   });
 
-  testWidgets('the line of a work is 44 to press and 26 to see', (
+  testWidgets('the line of a work is 48 to press and 26 to see', (
     tester,
   ) async {
     usePhone(tester);
@@ -215,16 +215,23 @@ void main() {
     ];
 
     expect(line.height, 26);
-    expect(target.height, greaterThanOrEqualTo(44));
+    expect(target.height, greaterThanOrEqualTo(48));
     expect(line.top - said.bottom, 16);
     // The reply starts where the line ends, as if it took no more room.
     expect(replies, contains(line.bottom));
 
-    // The top of the room is part of the button.
-    await tester.tapAt(Offset(line.center.dx, line.top - 15));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.text('작업 기록'), findsOneWidget);
+    // The top and the bottom of the room are part of the button, the
+    // bottom also under the reply drawn over it.
+    for (final dy in [line.top - 15, line.bottom + 5]) {
+      await tester.tapAt(Offset(line.center.dx, dy));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('작업 기록'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('작업 기록'), findsNothing);
+    }
   });
 
   testWidgets('the steps are not offered while the PC is off', (tester) async {
@@ -552,10 +559,13 @@ void main() {
       final next = tester.getRect(find.byType(OwnerWordsView));
 
       expect(asked.left, 43);
-      // The work's line reaches 2 under what is seen of it.
-      expect(line.top - work.bottom, here ? -2 : 8);
+      // The work's line reaches 6 under what is seen of it, and keeps
+      // all of that over a line that is pressed, which is drawn where
+      // it was all the same.
+      expect(line.top - work.bottom, here ? 0 : 4);
       expect(line.height, here ? 44 : closeTo(46.8, 0.5));
-      expect(next.top - line.bottom, 16);
+      expect(next.top - line.bottom, here ? 10 : 16);
+      if (here) expect(asked.center.dy - (work.bottom - 6), 22);
     }
   });
 

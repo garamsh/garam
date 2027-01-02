@@ -1,37 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:garam_mobile/chat/composer.dart';
 import 'package:garam_mobile/chat/stop_sheet.dart';
 
 import 'pumped_app.dart';
 
 void main() {
-  testWidgets('a running turn offers a stop until words are typed', (
-    tester,
-  ) async {
-    usePhone(tester);
-    final semantics = tester.ensureSemantics();
-    var stops = 0;
-    await tester.pumpWidget(
-      appOn(
-        Scaffold(
-          body: Composer(
-            botName: '로아',
-            onSend: (_) async {},
-            onStop: () => stops++,
-          ),
-        ),
-      ),
-    );
-
-    await tester.tap(find.bySemanticsLabel('멈추기'));
-    expect(stops, 1);
-    await tester.enterText(find.byType(TextField), '잠깐');
-    await tester.pump();
-    expect(find.bySemanticsLabel('멈추기'), findsNothing);
-    semantics.dispose();
-  });
-
   group('stopping', () {
     Future<List<String>> press(
       WidgetTester tester, {

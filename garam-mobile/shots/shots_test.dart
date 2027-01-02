@@ -2606,9 +2606,8 @@ Map<String, Finder> _chatParts() {
     'last bubble': bubble('내일 아침에 실패한 건수 알려 줘'),
     'status': find.text('PC가 켜지면 보냅니다'),
     'composer': _within(composer, find.byType(DecoratedBox)),
-    'send': find
-        .descendant(of: composer, matching: find.byType(GestureDetector))
-        .last,
+    // The send as it looks: what takes a finger is wider on Android.
+    'send': _within(composer, find.byType(Ink)),
   };
 }
 

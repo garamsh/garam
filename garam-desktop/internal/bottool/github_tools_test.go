@@ -16,6 +16,18 @@ import (
 // reading is what the GitHub tools asked.
 type reading struct {
 	pulls, issues []githubread.Query
+	checks        []githubread.CheckQuery
+	runs          []githubread.RunQuery
+}
+
+func (r *reading) Checks(_ context.Context, _ string, q githubread.CheckQuery) (githubread.CIAnswer, error) {
+	r.checks = append(r.checks, q)
+	return githubread.CIAnswer{}, nil
+}
+
+func (r *reading) Runs(_ context.Context, _ string, q githubread.RunQuery) (githubread.CIAnswer, error) {
+	r.runs = append(r.runs, q)
+	return githubread.CIAnswer{Log: "the log"}, nil
 }
 
 func (r *reading) PullRequest(_ context.Context, _ string, q githubread.Query) (githubread.Answer, error) {
@@ -46,7 +58,9 @@ func TestGitHubTools_AreListedToABotGivenGitHubWhereTheyAreServed(t *testing.T) 
 	without, err := unserved.Lists(t.Context())
 	require.NoError(t, err)
 
-	assert.Subset(t, names(with.For("mira")), []string{bottool.ReadPullRequest, bottool.ReadIssue})
+	assert.Subset(t, names(with.For("mira")), []string{
+		bottool.ReadPullRequest, bottool.ReadIssue, bottool.ReadChecks, bottool.ReadCIRun,
+	})
 	assert.NotContains(t, names(with.For("noor")), bottool.ReadPullRequest, "not given GitHub")
 	assert.NotContains(t, names(without.For("mira")), bottool.ReadPullRequest, "not served")
 	assert.True(t, unserved.Call(t.Context(), call(bottool.ReadIssue, `{"repository":"o/r"}`)).Failed)
@@ -70,6 +84,22 @@ func TestCall_AGitHubReadMarksItsTurnBeforeItIsAnswered(t *testing.T) {
 	kept.turnFails = assert.AnError
 	assert.True(t, s.Call(t.Context(), call(bottool.ReadIssue, `{"repository":"o/r"}`)).Failed)
 	assert.Len(t, github.issues, 1, "nothing is read for a turn that cannot be marked")
+}
+
+func TestCall_AGitHubReadOfCIAsksWhatTheBotChose(t *testing.T) {
+	kept, github := &messages{}, &reading{}
+	s := bottool.NewService(kept, participants{}, newDocuments(), newBoard(), bottool.Coworks{}, githubOwned(), nil,
+		never, bottool.WithGitHubReads(github))
+
+	checks := s.Call(t.Context(), call(bottool.ReadChecks, `{"repository":"o/r","sha":"abc","check":3,"after":"2"}`))
+	run := s.Call(t.Context(), call(bottool.ReadCIRun, `{"repository":"o/r","run":1,"job":2,"branch":"b"}`))
+
+	succeeded(t, checks)
+	succeeded(t, run)
+	assert.Contains(t, run.Text, "the log")
+	assert.Equal(t, []githubread.CheckQuery{{Repository: "o/r", SHA: "abc", Check: 3, After: "2"}}, github.checks)
+	assert.Equal(t, []githubread.RunQuery{{Repository: "o/r", Run: 1, Job: 2, Branch: "b"}}, github.runs)
+	assert.Equal(t, message.MarkOutside, kept.turns["mira/t1"])
 }
 
 // A bot with no sandbox, and a turn that garam started, are given none of it.

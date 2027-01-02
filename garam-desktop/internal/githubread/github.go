@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
@@ -26,6 +25,7 @@ const (
 
 	jsonAnswer = "application/vnd.github+json"
 	diffAnswer = "application/vnd.github.diff"
+	rawAnswer  = "application/vnd.github.raw+json"
 )
 
 var (
@@ -46,14 +46,17 @@ type session struct {
 
 // ask makes one request and answers its body, cut where it is longer
 // than answerLimit and said so.
-func (s session) ask(ctx context.Context, method string, path []string, accept string, body []byte) (
-	got []byte, cut bool, err error,
-) {
+func (s session) ask(
+	ctx context.Context, method string, path []string, accept string, body []byte, params ...url.Values,
+) (got []byte, cut bool, err error) {
 	at, err := url.Parse(s.api)
 	if err != nil {
 		return nil, false, errorx.Wrap(err, "read GitHub's address")
 	}
 	at = at.JoinPath(path...)
+	for _, p := range params {
+		at.RawQuery = p.Encode()
+	}
 	err = s.connectors.WithToken(ctx, s.connector, func(token connectors.Token) error {
 		request, err := http.NewRequestWithContext(ctx, method, at.String(), bytes.NewReader(body))
 		if err != nil {
@@ -66,27 +69,33 @@ func (s session) ask(ctx context.Context, method string, path []string, accept s
 			return errLater
 		}
 		defer func() { _ = answer.Body.Close() }()
-		switch {
-		case answer.StatusCode == http.StatusOK:
-			if got, err = io.ReadAll(io.LimitReader(answer.Body, answerLimit+1)); err != nil {
-				return errLater
-			}
-			if cut = len(got) > answerLimit; cut {
-				got = got[:answerLimit]
-			}
-			return nil
-		case answer.StatusCode == http.StatusUnauthorized:
-			return connectors.ErrSignInAgain
-		case limited(answer):
-			return s.rateLimited(answer.Header)
-		case answer.StatusCode >= http.StatusInternalServerError:
-			return errLater
-		case answer.StatusCode == http.StatusForbidden:
-			return errForbidden
+		if answer.StatusCode != http.StatusOK {
+			return s.refusal(answer)
 		}
-		return errUnshown
+		if got, err = io.ReadAll(io.LimitReader(answer.Body, answerLimit+1)); err != nil {
+			return errLater
+		}
+		if cut = len(got) > answerLimit; cut {
+			got = got[:answerLimit]
+		}
+		return nil
 	})
 	return got, cut, err
+}
+
+// refusal is why answer is not one to read.
+func (s session) refusal(answer *http.Response) error {
+	switch {
+	case answer.StatusCode == http.StatusUnauthorized:
+		return connectors.ErrSignInAgain
+	case limited(answer):
+		return s.rateLimited(answer.Header)
+	case answer.StatusCode >= http.StatusInternalServerError:
+		return errLater
+	case answer.StatusCode == http.StatusForbidden:
+		return errForbidden
+	}
+	return errUnshown
 }
 
 // errForbidden is a refusal of this sign-in, which a question of who
@@ -110,24 +119,27 @@ func (s session) rateLimited(answer http.Header) error {
 		errorx.New(errorx.KindUnavailable, fmt.Sprintf(": try again%s", until)))
 }
 
-// find answers the name and number GitHub has for repository now.
-func (s session) find(ctx context.Context, repository string) (string, int64, error) {
-	owner, name, _ := strings.Cut(repository, "/")
-	got, _, err := s.ask(ctx, http.MethodGet, []string{"repos", owner, name}, jsonAnswer, nil)
+// repository is what GitHub has of a repository now.
+type repository struct {
+	ID      int64  `json:"id"`
+	Name    string `json:"full_name"`
+	Default string `json:"default_branch"`
+}
+
+// find answers what GitHub has for name now.
+func (s session) find(ctx context.Context, name string) (repository, error) {
+	var found repository
+	err := s.read(ctx, &found, of(name), nil)
 	if errors.Is(err, errForbidden) {
 		err = errUnshown
 	}
 	if err != nil {
-		return "", 0, err
+		return repository{}, err
 	}
-	var answer struct {
-		ID   int64  `json:"id"`
-		Name string `json:"full_name"`
+	if found.ID == 0 || checkRepository(found.Name) != nil {
+		return repository{}, errLater
 	}
-	if err := json.Unmarshal(got, &answer); err != nil || answer.ID == 0 || checkRepository(answer.Name) != nil {
-		return "", 0, errLater
-	}
-	return answer.Name, answer.ID, nil
+	return found, nil
 }
 
 // query asks one of the fixed queries and reads its data into into. An

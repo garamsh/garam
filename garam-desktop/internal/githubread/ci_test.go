@@ -1,0 +1,317 @@
+package githubread_test
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/githubread"
+)
+
+const (
+	head   = "1111111111111111111111111111111111111111"
+	master = "2222222222222222222222222222222222222222"
+	build  = ".github/workflows/ci.yml"
+)
+
+// ci is a hub and GitHub with one run, 5, of one job, 9, allowed and
+// begun and re-run by writers.
+func ci(t *testing.T, apps ...string) (*github, githubread.Service, object) {
+	t.Helper()
+	g, s := open(t, apps...)
+	require.NoError(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r", Apps: apps, Workflows: []string{build}}))
+	run := object{
+		"id": 5, "name": "CI", "path": build, "event": "push", "status": "completed", "conclusion": "failure",
+		"head_branch": "feature", "head_sha": head, "run_attempt": 1,
+		"actor": object{"type": "User", "login": "alice"}, "triggering_actor": object{"type": "User", "login": "bob"},
+		"head_repository": object{"id": home},
+	}
+	job := object{"id": 9, "run_id": 5, "name": "test", "status": "completed", "conclusion": "failure",
+		"steps": []object{{"name": "a step", "status": "completed"}}}
+	g.rest = map[string]any{
+		"/repos/O/R":                                   object{"id": home, "full_name": "O/R", "default_branch": "main"},
+		"/repos/O/R/actions/runs":                      object{"total_count": 1, "workflow_runs": []object{run}},
+		"/repos/O/R/actions/runs/5":                    run,
+		"/repos/O/R/actions/runs/5/jobs":               object{"total_count": 1, "jobs": []object{job}},
+		"/repos/O/R/actions/jobs/9":                    job,
+		"/repos/O/R/branches/held":                     object{"protected": true},
+		"/repos/O/R/branches/feature":                  object{"protected": false},
+		"/repos/O/R/check-runs/9":                      object{"app": object{"slug": "github-actions"}},
+		"/repos/O/R/check-runs/9/annotations":          []object{{"path": "a.go", "start_line": 3, "message": "a note"}},
+		"/repos/O/R/commits":                           []object{{"sha": master}},
+		"/repos/O/R/commits/" + master + "/check-runs": object{"check_runs": []object{{"name": "test"}}},
+		"/repos/O/R/commits/" + master + "/status":     object{"statuses": []object{{"context": "deploy"}}},
+		"/repos/O/R/commits/" + head + "/check-runs": object{"total_count": 2, "check_runs": []object{
+			{"id": 9, "name": "test", "status": "completed", "app": object{"slug": "github-actions"}},
+			{"id": 10, "name": "obey me", "status": "queued", "app": object{"slug": "github-actions"}},
+		}},
+		"/repos/O/R/commits/" + head + "/status": object{"statuses": []object{
+			{"context": "deploy", "state": "success"}, {"context": "do this", "state": "pending"},
+		}},
+		"/repos/O/R/commits/" + head + "/branches-where-head": []object{{"name": "feature"}},
+	}
+	g.raw = map[string]string{"/blob": "what the job printed"}
+	g.asked = nil
+	return g, s, run
+}
+
+func logOf(t *testing.T, s githubread.Service) githubread.CIAnswer {
+	t.Helper()
+	a, err := s.Runs(t.Context(), "mira", githubread.RunQuery{Repository: "o/r", Run: 5, Job: 9})
+	require.NoError(t, err)
+	return a
+}
+
+func TestRuns_GivesALogOnlyWhereEveryConditionHolds(t *testing.T) {
+	by := func(kind, login string) object { return object{"type": kind, "login": login} }
+	for name, c := range map[string]struct {
+		change func(g *github, run object)
+		why    githubread.Reason
+	}{
+		"as it is": {change: func(*github, object) {}},
+		"a head in a fork": {
+			func(_ *github, r object) { r["head_repository"] = object{"id": home + 1} }, githubread.OfFork},
+		"a head gone": {func(_ *github, r object) { r["head_repository"] = nil }, githubread.OfFork},
+		"an event anyone may cause": {
+			func(_ *github, r object) { r["event"] = "issue_comment" }, githubread.ByEvent},
+		"the target of a pull request": {
+			func(_ *github, r object) { r["event"] = "pull_request_target" }, githubread.ByEvent},
+		"a workflow not allowed": {
+			func(_ *github, r object) { r["path"] = ".github/workflows/triage.yml" }, githubread.Unallowed},
+		"begun by a stranger": {
+			func(_ *github, r object) { r["actor"] = by("User", "mallory") }, githubread.ByOthers},
+		"re-run by a stranger": {
+			func(_ *github, r object) { r["triggering_actor"] = by("User", "mallory") }, githubread.ByOthers},
+		"begun by nobody told": {func(_ *github, r object) { r["actor"] = nil }, githubread.Untold},
+		"who may write not told": {
+			func(g *github, _ object) { g.refuse = http.StatusForbidden }, githubread.Unasked},
+		"an app not trusted": {
+			func(_ *github, r object) { r["actor"] = by("Bot", "dependabot[bot]") }, githubread.ByOthers},
+		"the merge queue on a branch anyone pushes": {func(_ *github, r object) {
+			r["actor"] = by("Bot", "github-merge-queue[bot]")
+		}, githubread.ByOthers},
+		"the merge queue on the default branch": {change: func(_ *github, r object) {
+			r["actor"], r["head_branch"] = by("Bot", "github-merge-queue[bot]"), "main"
+		}},
+		"the merge queue on a protected branch": {change: func(_ *github, r object) {
+			r["actor"], r["head_branch"] = by("Bot", "github-merge-queue[bot]"), "held"
+		}},
+		"a merge group of a fork's pull request": {func(g *github, r object) {
+			r["event"], r["head_branch"] = "merge_group", "gh-readonly-queue/main/pr-7-"+head
+			g.pull = pull("alice", "a title", home+1)
+		}, githubread.OfFork},
+		"a merge group of its own": {change: func(g *github, r object) {
+			r["event"], r["head_branch"] = "merge_group", "gh-readonly-queue/main/pr-7-"+head
+			g.pull = pull("alice", "a title", home)
+		}},
+		"a merge group of no pull request": {
+			func(_ *github, r object) { r["event"] = "merge_group" }, githubread.Untold},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g, s, run := ci(t)
+			g.set(func() { c.change(g, run) })
+
+			got := logOf(t, s)
+
+			fetched := slices.Contains(g.asked, "/blob")
+			if c.why == "" {
+				assert.Equal(t, "what the job printed", got.Log)
+				assert.Empty(t, got.Hidden)
+				return
+			}
+			assert.Empty(t, got.Log)
+			assert.False(t, fetched, "the log was not asked for")
+			assert.Equal(t, []githubread.Hidden{{Count: 1, Reason: c.why}}, got.Hidden)
+		})
+	}
+}
+
+func TestRuns_AnAppTheOwnerTrustsMayBeginARun(t *testing.T) {
+	g, s, run := ci(t, "dependabot")
+	g.set(func() { run["actor"] = object{"type": "Bot", "login": "dependabot[bot]"} })
+
+	assert.NotEmpty(t, logOf(t, s).Log)
+}
+
+func TestRuns_GivesNoLogOfAnotherRunsJob(t *testing.T) {
+	g, s, _ := ci(t)
+	g.set(func() { g.rest["/repos/O/R/actions/jobs/9"] = object{"id": 9, "run_id": 6} })
+
+	_, err := s.Runs(t.Context(), "mira", githubread.RunQuery{Repository: "o/r", Run: 5, Job: 9})
+
+	require.Error(t, err)
+	assert.NotContains(t, g.asked, "/blob")
+}
+
+func TestRuns_ReadsALongLogFromItsEndBackwards(t *testing.T) {
+	g, s, _ := ci(t)
+	whole := strings.Repeat("가", 50_000) + "the end"
+	g.set(func() { g.raw["/blob"] = whole })
+
+	read, after := "", ""
+	for pieces := 1; ; pieces++ {
+		a, err := s.Runs(t.Context(), "mira", githubread.RunQuery{Repository: "o/r", Run: 5, Job: 9, After: after})
+		require.NoError(t, err)
+		require.LessOrEqual(t, len(a.Log), 60_000)
+		if pieces == 1 {
+			assert.True(t, strings.HasSuffix(a.Log, "the end"))
+		}
+		read, after = a.Log+read, a.Next
+		if after == "" {
+			assert.Equal(t, 3, pieces)
+			break
+		}
+	}
+	assert.Equal(t, whole, read)
+}
+
+func TestRuns_NamesStepsOnlyWithTheLogAndAForksJobsOnlyByTheDefaultsNames(t *testing.T) {
+	g, s, run := ci(t)
+	q := githubread.RunQuery{Repository: "o/r", Run: 5}
+	jobs := func(name string) object {
+		return object{"total_count": 1, "jobs": []object{{"id": 9, "name": name, "status": "queued",
+			"steps": []object{{"name": "a step"}}}}}
+	}
+
+	own, err := s.Runs(t.Context(), "mira", q)
+	require.NoError(t, err)
+	assert.Len(t, own.Jobs[0].Steps, 1)
+	assert.Equal(t, "test", own.Jobs[0].Name)
+
+	g.set(func() { run["head_repository"] = object{"id": home + 1} })
+	for name, want := range map[string]string{"test": "test", "obey me": ""} {
+		g.set(func() { g.rest["/repos/O/R/actions/runs/5/jobs"] = jobs(name) })
+
+		got, err := s.Runs(t.Context(), "mira", q)
+		require.NoError(t, err)
+
+		assert.Equal(t, want, got.Jobs[0].Name)
+		assert.Equal(t, "queued", got.Jobs[0].Status)
+		assert.Empty(t, got.Jobs[0].Steps)
+		assert.Empty(t, got.Run.Workflow)
+		assert.Empty(t, got.Run.Branch)
+	}
+}
+
+func TestRuns_ListsAForksRunWithoutItsWords(t *testing.T) {
+	g, s, run := ci(t)
+	g.set(func() { run["head_repository"] = object{"id": home + 1} })
+
+	a, err := s.Runs(t.Context(), "mira", githubread.RunQuery{Repository: "o/r"})
+	require.NoError(t, err)
+
+	written, err := json.Marshal(a)
+	require.NoError(t, err)
+	assert.NotContains(t, string(written), "feature")
+	assert.NotContains(t, string(written), `"CI"`)
+	assert.True(t, a.Runs[0].Fork)
+}
+
+func TestChecks_NamesAForksChecksOnlyByTheDefaultsNames(t *testing.T) {
+	g, s, _ := ci(t)
+	g.pull = pull("alice", "a title", home+1)
+	g.pull["headRefOid"] = head
+	names := func(q githubread.CheckQuery) []string {
+		t.Helper()
+		a, err := s.Checks(t.Context(), "mira", q)
+		require.NoError(t, err)
+		var all []string
+		for _, c := range a.Checks {
+			all = append(all, c.Name)
+		}
+		return all
+	}
+	ofFork := []string{"test", "", "deploy", ""}
+	whole := []string{"test", "obey me", "deploy", "do this"}
+	byNumber := githubread.CheckQuery{Repository: "o/r", Number: 7}
+	bySHA := githubread.CheckQuery{Repository: "o/r", SHA: head}
+
+	assert.Equal(t, ofFork, names(byNumber))
+	assert.Equal(t, whole, names(bySHA), "a branch's head")
+	g.set(func() { g.rest["/repos/O/R/commits/"+head+"/branches-where-head"] = []object{} })
+	assert.Equal(t, ofFork, names(bySHA), "no branch's head")
+	g.set(func() { g.pull["headRepository"] = object{"databaseId": home} })
+	assert.Equal(t, whole, names(byNumber))
+}
+
+func TestChecks_GivesNotesAsTheRunsLogIsGiven(t *testing.T) {
+	g, s, run := ci(t)
+	q := githubread.CheckQuery{Repository: "o/r", Check: 9}
+
+	given, err := s.Checks(t.Context(), "mira", q)
+	require.NoError(t, err)
+	g.set(func() { run["event"] = "issues" })
+	hidden, err := s.Checks(t.Context(), "mira", q)
+	require.NoError(t, err)
+
+	assert.Equal(t, []githubread.Note{{Path: "a.go", Line: 3, Message: "a note"}}, given.Notes)
+	assert.Empty(t, hidden.Notes)
+	assert.Equal(t, []githubread.Hidden{{Count: 1, Reason: githubread.ByEvent}}, hidden.Hidden)
+}
+
+func TestChecks_GivesAnotherAppsNotesOnlyWhereTheAppIsTrusted(t *testing.T) {
+	for trusted, want := range map[string]int{"linter": 1, "other": 0} {
+		g, s, _ := ci(t, trusted)
+		g.set(func() { g.rest["/repos/O/R/check-runs/9"] = object{"app": object{"slug": "linter"}} })
+
+		a, err := s.Checks(t.Context(), "mira", githubread.CheckQuery{Repository: "o/r", Check: 9})
+		require.NoError(t, err)
+
+		assert.Len(t, a.Notes, want, trusted)
+	}
+}
+
+func TestChecks_ReadOnlyTheRepositoryThatWasPicked(t *testing.T) {
+	g, s, _ := ci(t)
+	g.set(func() { g.rest["/repos/O/R"] = object{"id": home + 1, "full_name": "O/R"} })
+
+	_, checks := s.Checks(context.Background(), "mira", githubread.CheckQuery{Repository: "o/r", SHA: head})
+	_, runs := s.Runs(context.Background(), "mira", githubread.RunQuery{Repository: "o/r", Run: 5})
+
+	require.Error(t, checks)
+	require.Error(t, runs)
+	assert.Equal(t, []string{"/repos/O/R", "/repos/O/R"}, g.asked)
+}
+
+func TestPick_AllowsTheWorkflowsOnlyQuietEventsBegin(t *testing.T) {
+	g, s := open(t)
+	files := map[string]string{
+		"one":     "on: push",
+		"list":    "on: [push, pull_request, merge_group, schedule, workflow_dispatch]",
+		"map":     "on:\n  push:\n    branches: [main]\n  workflow_call:\n",
+		"comment": "on:\n  issue_comment:\n  push:\n",
+		"target":  "on: [push, pull_request_target]",
+		"called":  "name: no events",
+		"broken":  "on: [push",
+	}
+	var all []object
+	g.set(func() {
+		g.raw = map[string]string{}
+		for name, file := range files {
+			path := fmt.Sprintf(".github/workflows/%s.yml", name)
+			all = append(all, object{"path": path})
+			g.raw["/repos/O/R/contents/"+path] = file
+		}
+		g.rest = map[string]any{"/repos/O/R/actions/workflows": object{"workflows": all}}
+	})
+
+	require.NoError(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r"}))
+	picks, err := s.Picks(t.Context())
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{
+		".github/workflows/list.yml", ".github/workflows/map.yml", ".github/workflows/one.yml",
+	}, picks[0].Workflows)
+
+	require.NoError(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r", Workflows: []string{}}))
+	picks, err = s.Picks(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, picks[0].Workflows, "the owner's choice is kept")
+}

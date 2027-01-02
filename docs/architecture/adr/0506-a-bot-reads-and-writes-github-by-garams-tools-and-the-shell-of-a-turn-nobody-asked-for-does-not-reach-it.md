@@ -52,7 +52,10 @@
      nor the names.
    - A diff and commit messages are given where the branch is in the
      repository itself.
-   - The state of a check and the names of jobs are always given.
+   - The state of a check or a job is always given, and its name where
+     the commit is the repository's own. A fork may write its own
+     workflow, so for its commit or run a name is given only where a
+     check of the default branch has that name.
 3. **A CI log or a file a run left is given only where all of these are
    read and hold,** and else the state and job names alone:
    - the run's head is in the repository itself;

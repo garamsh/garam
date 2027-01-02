@@ -6,8 +6,8 @@ import (
 )
 
 // CI reads the checks of a commit and the runs of GitHub Actions. A
-// check's state and a job's name are always given. What a run printed
-// is given only where every condition of ADR-0506 decision 3 is read
+// state is always given, and of a fork's commit a name only where the
+// default branch knows it. What a run printed is given only where every condition of ADR-0506 decision 3 is read
 // and holds.
 type CI interface {
 	Checks(ctx context.Context, bot string, q CheckQuery) (CIAnswer, error)
@@ -38,8 +38,10 @@ type RunQuery struct {
 // Check is one check of a commit, or one status set on it.
 type Check struct {
 	// ID is empty for a status, which has no notes.
-	ID         int64  `json:"id,omitempty"`
-	Name       string `json:"name"`
+	ID int64 `json:"id,omitempty"`
+	// Name is empty for a fork's commit where the default branch has no
+	// check of that name.
+	Name       string `json:"name,omitempty"`
 	App        string `json:"app,omitempty"`
 	Status     string `json:"status"`
 	Conclusion string `json:"conclusion,omitempty"`
@@ -71,8 +73,9 @@ type Run struct {
 // Job is one job of a run. Its steps are named only where the run's
 // log may be read.
 type Job struct {
-	ID         int64  `json:"id"`
-	Name       string `json:"name"`
+	ID int64 `json:"id"`
+	// Name is empty as a Check's is.
+	Name       string `json:"name,omitempty"`
 	Status     string `json:"status"`
 	Conclusion string `json:"conclusion,omitempty"`
 	Steps      []Step `json:"steps,omitempty"`

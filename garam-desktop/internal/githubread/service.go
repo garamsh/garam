@@ -23,6 +23,7 @@ type Service interface {
 	// connector and asks of a picked repository.
 	PullRequest(ctx context.Context, bot string, q Query) (Answer, error)
 	Issue(ctx context.Context, bot string, q Query) (Answer, error)
+	CI
 }
 
 var (
@@ -73,8 +74,16 @@ func (s *service) Pick(ctx context.Context, p Pick) error {
 	if err != nil {
 		return err
 	}
-	if p.Repository, p.ID, err = (session{s, connector}).find(ctx, p.Repository); err != nil {
+	asking := session{s, connector}
+	found, err := asking.find(ctx, p.Repository)
+	if err != nil {
 		return err
+	}
+	p.Repository, p.ID = found.Name, found.ID
+	if p.Workflows == nil {
+		if p.Workflows, err = asking.quiet(ctx, p.Repository); err != nil {
+			return err
+		}
 	}
 	return s.repository.Put(ctx, p)
 }

@@ -39,6 +39,9 @@ type github struct {
 	limited bool
 	diff    string
 	asked   []string
+	// rest is what a path answers, and raw what a file of it holds.
+	rest map[string]any
+	raw  map[string]string
 }
 
 func (g *github) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -46,7 +49,22 @@ func (g *github) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer g.mu.Unlock()
 	g.asked = append(g.asked, r.URL.Path)
 	path := r.URL.Path
+	if answer, ok := g.rest[path]; ok {
+		_ = json.NewEncoder(w).Encode(answer)
+		return
+	}
+	if file, ok := g.raw[path]; ok {
+		if path == "/blob" && r.Header.Get("Authorization") != "" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		_, _ = io.WriteString(w, file)
+		return
+	}
 	switch {
+	case strings.HasSuffix(path, "/logs"):
+		w.Header().Set("Location", "/blob")
+		w.WriteHeader(http.StatusFound)
 	case path == "/graphql":
 		pull := object{}
 		for k, v := range g.pull {
@@ -275,6 +293,7 @@ func TestPullRequest_OfAForkGivesNoWordsTheForkChose(t *testing.T) {
 			}
 		})
 	}
+	g.set(func() { g.list = nodes(file) })
 	files, _ := read(t, s, githubread.Files)
 	assert.Equal(t, &githubread.Totals{Files: 2, Additions: 5, Deletions: 1}, files.Totals)
 }
@@ -333,12 +352,12 @@ func TestPick_KeepsTheNameAndNumberGitHubAnswers(t *testing.T) {
 
 	picks, err := s.Picks(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []githubread.Pick{{Repository: "O/R", ID: home, Apps: []string{"dependabot"}}}, picks)
+	assert.Equal(t, []githubread.Pick{{Repository: "O/R", ID: home, Apps: []string{"dependabot"}, Workflows: []string{}}}, picks)
 
 	require.NoError(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r"}))
 	picks, err = s.Picks(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []githubread.Pick{{Repository: "O/R", ID: home}}, picks)
+	assert.Equal(t, []githubread.Pick{{Repository: "O/R", ID: home, Workflows: []string{}}}, picks)
 
 	require.NoError(t, s.Drop(t.Context(), "o/r"))
 	picks, err = s.Picks(t.Context())

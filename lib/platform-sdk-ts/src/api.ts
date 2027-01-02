@@ -6992,7 +6992,7 @@ export interface paths {
         put?: never;
         /**
          * Bring a page back from the trash. Requires `iam:document.write`.
-         * @description Clears the page's trashed mark, so it returns with its children under the parent it kept, at its place (ADR-0356, ADR-0363). A page whose parent is still in the trash comes back at the top, open to those it was open to and nobody else. Where it was under a listed folder, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 10).
+         * @description Clears the page's trashed mark, so it returns with its children under the parent it kept, at its place (ADR-0356, ADR-0363). A page whose parent is still in the trash comes back at the top, open to those it was open to and nobody else. Where it was under a listed folder, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 11).
          */
         post: operations["restoreCoworkPage"];
         delete?: never;
@@ -7079,7 +7079,7 @@ export interface paths {
          * Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
          * @description Who made a page is its author, or the member who answers for the bot that is its author. Where the page has a list of its own, only who manages by it changes it (ADR-0527 decision 6). What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
          *
-         *     One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 11).
+         *     One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 12).
          *
          *     A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization, or whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
          */
@@ -7120,7 +7120,7 @@ export interface paths {
         };
         /**
          * Whom a page's list may name. Requires what `setCoworkPageScope` requires.
-         * @description The organization's members, teams and active bots, the members first and then the teams, by name, at most 500; `query` narrows them by name. People, teams and bots are each listed to who may see them in the organization, and a suspended member is not. A search is bounded as one of the contacts is. One with `beyond` is not held by a listed folder above the page that the caller does not manage, so adding them is refused. Where the caller may not read such a folder, everyone the page's own list does not name has `beyond` (ADR-0527 decision 11).
+         * @description The organization's members, teams and active bots, the members first and then the teams, by name, at most 500; `query` narrows them by name. People, teams and bots are each listed to who may see them in the organization, and a suspended member is not. A search is bounded as one of the contacts is. One with `beyond` is not held by a listed folder above the page that the caller does not manage, so adding them is refused. Where the caller may not read such a folder, everyone the page's own list does not name has `beyond` (ADR-0527 decision 12).
          */
         get: operations["listCoworkPageScopeRecipients"];
         put?: never;

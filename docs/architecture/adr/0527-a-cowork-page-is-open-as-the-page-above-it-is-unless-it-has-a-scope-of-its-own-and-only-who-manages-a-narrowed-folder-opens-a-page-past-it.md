@@ -203,9 +203,12 @@
     somebody was added to with more than everyone's role. Any other
     follows. The list of a narrowed page within a narrowed one becomes
     those whom both let read it, each by the lesser role. Who wrote a
-    page that follows is let in by decision 4 only where they could
-    already edit it. Where they could not, they are once a scope or a
-    move lets them, and keep the page from then on.
+    page that follows has the right of decision 4 from the start only
+    where they could already edit it. Who could read it and not edit has
+    it from the first change of scope or move that reaches the page, so
+    that none takes their own page from them, and can edit it from then
+    on. Who could not read it is let in by nothing here until a scope or
+    a move does.
 17. **A rule the organization wrote that names a page** holds for that
     page and the pages that follow it. A page under it is given no scope
     of its own, because that would take the page out of the rule: not by

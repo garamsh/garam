@@ -30,6 +30,8 @@ var gitHubRefusals = map[string]string{
 	v1alpha1.ErrNoRepository:        "the folder holds no repository",
 	v1alpha1.ErrNoBranch:            "there is no such branch",
 	v1alpha1.ErrNoFile:              "there is no such folder",
+	v1alpha1.ErrBranchCheckedOut:    "a branch that would move is checked out in the folder",
+	v1alpha1.ErrFolderChanged:       "the folder changed while the request was made",
 	v1alpha1.ErrNoRoom:              "the disk has too little room",
 	v1alpha1.ErrBadHistory:          "the history fails git's checks",
 	v1alpha1.ErrCloneTooLarge:       "the repository or the branch is too large",
@@ -67,8 +69,8 @@ func (c *Client) PushGitHub(
 }
 
 // gitHub asks the daemon once. An error that wraps
-// githubread.ErrUnsettled names no code of GIT-6, and the request may
-// have been acted on.
+// githubread.ErrUnsettled names no refusal, and the request may have been
+// acted on.
 func (c *Client) gitHub(ctx context.Context, bot, route string, body, into any) error {
 	if err := c.requires(ctx, gitHubSince); err != nil {
 		return err
@@ -87,6 +89,13 @@ func (c *Client) gitHub(ctx context.Context, bot, route string, body, into any) 
 		_ = json.Unmarshal(a.body, &refused)
 		if said, ok := gitHubRefusals[refused.Error]; ok {
 			return errorx.New(errorx.KindFailedPrecondition, said)
+		}
+		// Any other refusal the daemon names is of a request it did not
+		// take up.
+		if refused.Error != "" && refused.Error != v1alpha1.ErrGitHubUnreachable &&
+			a.status < http.StatusInternalServerError {
+			return errorx.New(errorx.KindFailedPrecondition,
+				"this computer's daemon did not take the request: "+refused.Error)
 		}
 		return fmt.Errorf("%w: %w", githubread.ErrUnsettled, a.failure(http.MethodPost, path))
 	}

@@ -102,7 +102,7 @@ func TestCall_AGitHubWriteByWhoTheTurnWorksFor(t *testing.T) {
 		}), made: true},
 		"another bot of the owner's": {handles: from(func(m *message.Message) {
 			m.Own, m.Sender = false, "noor"
-		}), made: true},
+		})},
 		"a wake": {handles: from(func(m *message.Message) { m.Wake, m.Own = true, false })},
 		"a task's result": {handles: from(func(m *message.Message) {
 			m.Own, m.Sender, m.Result = false, "noor", true
@@ -133,7 +133,8 @@ func TestCall_AGitHubWriteByWhoTheTurnWorksFor(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			github := &writing{}
-			s := writingService(&messages{handles: c.handles, woken: c.woken, work: c.work}, github)
+			s := writingService(&messages{handles: c.handles, woken: c.woken, work: c.work}, github,
+				bottool.WithAutomations(allowList{tools: []string{bottool.CommentOnGitHub}}))
 
 			got := s.Call(t.Context(), call(bottool.CommentOnGitHub, aComment))
 
@@ -141,6 +142,43 @@ func TestCall_AGitHubWriteByWhoTheTurnWorksFor(t *testing.T) {
 			assert.Equal(t, c.made, len(github.made) == 1)
 		})
 	}
+}
+
+// allowingAll is an automation that allows every tool and names none.
+type allowingAll struct{}
+
+func (allowingAll) Permits(context.Context, string, string) (bool, error) { return true, nil }
+func (allowingAll) Names(context.Context, string, string) (bool, error)   { return false, nil }
+
+func TestCall_AnAutomationWritesGitHubOnlyByAToolItNames(t *testing.T) {
+	given := ownersWords()
+	given.Own, given.Automation = false, "a1"
+	for name, opts := range map[string][]bottool.Option{
+		"that allows every tool": {bottool.WithAutomations(allowingAll{})},
+		"that is not read":       nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			github := &writing{}
+
+			got := writingService(&messages{handles: given}, github, opts...).
+				Call(t.Context(), call(bottool.CommentOnGitHub, aComment))
+
+			assert.True(t, got.Failed, got.Text)
+			assert.Contains(t, got.Text, "does not name the tool")
+			assert.Empty(t, github.made)
+		})
+	}
+}
+
+// A call of a turn that is over is not told it is no chat of the owner's.
+func TestCall_AGitHubWriteOfATurnThatIsOverSaysSo(t *testing.T) {
+	later := ownersWords()
+	later.ID = "t2"
+
+	got := writingService(&messages{handles: later}, &writing{}).
+		Call(t.Context(), call(bottool.CommentOnGitHub, aComment))
+
+	assert.Contains(t, got.Text, "is over")
 }
 
 // Each reason alone keeps the owner's own turn from writing.

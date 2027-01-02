@@ -115,22 +115,22 @@ func (r *Repository) Delete(ctx context.Context, repository string) error {
 }
 
 // Own implements githubread.Repository.
-func (r *Repository) Own(ctx context.Context, bot string, id int64, branch string) (string, error) {
-	var commit string
-	err := r.db.QueryRowContext(ctx,
-		"SELECT left_at FROM github_own_branches WHERE bot = ? AND repository_id = ? AND branch = ?",
-		bot, id, branch).Scan(&commit)
+func (r *Repository) Own(ctx context.Context, bot string, id int64, branch string) (left, pushing string, err error) {
+	err = r.db.QueryRowContext(ctx,
+		"SELECT left_at, pushing FROM github_own_branches WHERE bot = ? AND repository_id = ? AND branch = ?",
+		bot, id, branch).Scan(&left, &pushing)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", nil
+		return "", "", nil
 	}
-	return commit, errorx.Wrap(err, "read whose branch it is")
+	return left, pushing, errorx.Wrap(err, "read whose branch it is")
 }
 
 // SetOwn implements githubread.Repository.
-func (r *Repository) SetOwn(ctx context.Context, bot string, id int64, branch, commit string) error {
+func (r *Repository) SetOwn(ctx context.Context, bot string, id int64, branch, left, pushing string) error {
 	_, err := r.db.ExecContext(ctx,
-		"INSERT INTO github_own_branches (bot, repository_id, branch, left_at) VALUES (?, ?, ?, ?) "+
-			"ON CONFLICT (bot, repository_id, branch) DO UPDATE SET left_at = excluded.left_at",
-		bot, id, branch, commit)
+		"INSERT INTO github_own_branches (bot, repository_id, branch, left_at, pushing) VALUES (?, ?, ?, ?, ?) "+
+			"ON CONFLICT (bot, repository_id, branch) DO UPDATE SET left_at = excluded.left_at, "+
+			"pushing = excluded.pushing",
+		bot, id, branch, left, pushing)
 	return errorx.Wrap(err, "keep whose branch it is")
 }

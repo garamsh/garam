@@ -146,7 +146,11 @@ func TestPush_ForcesNoProtectedBranch(t *testing.T) {
 			g.rest["/repos/O/R/rules/branches/mine"] = []object{{"type": "non_fast_forward"}}
 		},
 		"not said to be protected or not": func(g *github) { g.rest["/repos/O/R/branches/mine"] = object{} },
-		"with rules that are not read":    func(g *github) { delete(g.rest, "/repos/O/R/rules/branches/mine") },
+		"with rules that are not read": func(g *github) {
+			g.answers["/repos/O/R/rules/branches/mine"] = func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusBadGateway)
+			}
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			g, s, d := writable(t)
@@ -170,16 +174,145 @@ func TestPush_ChangesNeitherTheDefaultBranchNorAQueues(t *testing.T) {
 	assert.Empty(t, d.pushes)
 }
 
-// A push that may not have been made makes no branch the bot's own.
-func TestPush_KeepsNoBranchOfAPushThatWasNotSaid(t *testing.T) {
+// A push whose end was not heard of may have been made, so the branch is
+// the bot's own where it is at the commit of that push, and else not.
+func TestPush_KeepsTheBranchOfAPushThatWasNotSaid(t *testing.T) {
+	for name, c := range map[string]struct {
+		at   string
+		owns bool
+	}{"made": {at: first, owns: true}, "another's is there": {at: third}} {
+		t.Run(name, func(t *testing.T) {
+			g, s, d := writable(t)
+			d.err = githubread.ErrUnsettled
+			require.ErrorIs(t, push(s, t, "mine", first, ""), githubread.ErrUnsettled)
+			g.at("mine", c.at)
+			d.err = nil
+
+			assert.Equal(t, c.owns, push(s, t, "mine", second, c.at) == nil)
+		})
+	}
+}
+
+// refuses has GitHub refuse the question of path, as a plan with no rules
+// does.
+func (g *github) refuses(path string) {
+	g.set(func() {
+		g.answers[path] = func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) }
+	})
+}
+
+func TestPush_ForwardPassesNoProtection(t *testing.T) {
+	const branch, rules = "/repos/O/R/branches/release", "/repos/O/R/rules/branches/release"
+	ruleSet := object{"protected": true, "protection": object{"enabled": false}}
+	kept := []object{{"type": "deletion"}, {"type": "non_fast_forward"}}
+	for name, c := range map[string]struct {
+		change func(g *github)
+		goes   bool
+	}{
+		"protected": {change: func(g *github) { g.rest[branch] = object{"protected": true} }},
+		"protected itself, beside a rule": {change: func(g *github) {
+			g.rest[branch], g.rest[rules] = object{"protected": true, "protection": object{"enabled": true}}, kept
+		}},
+		"under a rule set that a push passes": {goes: true, change: func(g *github) {
+			g.rest[branch], g.rest[rules] = ruleSet, kept
+		}},
+		"under a rule set that shows no rule": {change: func(g *github) { g.rest[branch] = ruleSet }},
+		"under another rule": {change: func(g *github) {
+			g.rest[branch], g.rest[rules] = ruleSet, []object{{"type": "deletion"}, {"type": "pull_request"}}
+		}},
+		"under a rule, said not to be protected": {change: func(g *github) {
+			g.rest[rules] = []object{{"type": "required_status_checks"}}
+		}},
+		"with rules in more than one page": {change: func(g *github) {
+			g.answers[rules] = func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Link", `<https://api.github.com/x?page=2>; rel="next"`)
+				_, _ = io.WriteString(w, "[]")
+			}
+		}},
+		"with rules that are not shown": {goes: true, change: func(g *github) {
+			g.answers[rules] = func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) }
+		}},
+		"protected, with rules that are not shown": {change: func(g *github) {
+			g.rest[branch] = object{"protected": true, "protection": object{"enabled": false}}
+			g.answers[rules] = func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) }
+		}},
+		"with rules that are not read": {change: func(g *github) {
+			g.answers[rules] = func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadGateway) }
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g, s, d := writable(t)
+			g.at("release", first)
+			g.set(func() { c.change(g) })
+
+			assert.Equal(t, c.goes, push(s, t, "release", second, "") == nil)
+			assert.Equal(t, c.goes, len(d.pushes) == 1)
+		})
+	}
+}
+
+func TestPush_MakesNoBranchThatARuleKeeps(t *testing.T) {
 	g, s, d := writable(t)
-	d.err = githubread.ErrUnsettled
+	g.set(func() { g.rest["/repos/O/R/rules/branches/new"] = []object{{"type": "creation"}} })
 
-	require.ErrorIs(t, push(s, t, "mine", first, ""), githubread.ErrUnsettled)
-	g.at("mine", first)
-	d.err = nil
+	assert.Error(t, push(s, t, "new", first, ""))
+	assert.Empty(t, d.pushes)
 
-	assert.Error(t, push(s, t, "mine", second, first))
+	g.refuses("/repos/O/R/rules/branches/other")
+	assert.NoError(t, push(s, t, "other", first, ""), "a plan with no rules keeps none")
+}
+
+func TestPush_SaysWhyARepositoryWithoutRulesIsNotForced(t *testing.T) {
+	g, s, _ := writable(t)
+	require.NoError(t, push(s, t, "mine", first, ""))
+	g.refuses("/repos/O/R/rules/branches/mine")
+
+	assert.ErrorContains(t, push(s, t, "mine", second, first), "rules of that branch")
+}
+
+func TestControlRun_RunsAgainOnlyWhatReleasesNothing(t *testing.T) {
+	const run = "/repos/O/R/actions/runs/9"
+	for name, c := range map[string]struct {
+		event, branch string
+		tagged, goes  bool
+	}{
+		"of a pull request":               {event: "pull_request", branch: "topic", goes: true},
+		"of a push to a branch":           {event: "push", branch: "topic", goes: true},
+		"of a push to the default branch": {event: "push", branch: "main"},
+		"of a push of a tag":              {event: "push", branch: "v1.0"},
+		"of a name that a tag has too":    {event: "push", branch: "topic", tagged: true},
+		"of a release":                    {event: "release", branch: "topic"},
+		"of a start by hand":              {event: "workflow_dispatch", branch: "topic"},
+		"of a schedule":                   {event: "schedule", branch: "topic"},
+		"of an event that is not said":    {branch: "topic"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g, s, _ := writable(t)
+			var got []sent
+			g.takes(&got, run+"/rerun", http.StatusCreated)
+			g.takes(&got, run+"/rerun-failed-jobs", http.StatusCreated)
+			g.takes(&got, run+"/cancel", http.StatusAccepted)
+			g.at("topic", first)
+			g.at("main", first)
+			g.set(func() {
+				g.rest[run] = object{"event": c.event, "head_branch": c.branch}
+				if c.tagged {
+					g.rest["/repos/O/R/git/ref/tags/topic"] = object{"ref": "refs/tags/topic"}
+				}
+			})
+
+			for _, action := range []string{githubread.RerunAll, githubread.RerunFailed} {
+				_, err := s.ControlRun(t.Context(), "mira", githubread.RunControl{Repository: "o/r", Run: 9, Action: action})
+				assert.Equal(t, c.goes, err == nil, err)
+			}
+			assert.Equal(t, c.goes, len(got) == 2)
+
+			_, err := s.ControlRun(t.Context(), "mira", githubread.RunControl{
+				Repository: "o/r", Run: 9, Action: githubread.CancelRun,
+			})
+			assert.NoError(t, err, "any run is cancelled")
+		})
+	}
 }
 
 func TestFetch_BringsOnlyBranchesThatMayBeRead(t *testing.T) {
@@ -231,6 +364,7 @@ func TestWrites_SendWhatWasAskedAndAnswerNoWordOfGitHubs(t *testing.T) {
 	} {
 		g.takes(&got, path, http.StatusCreated)
 	}
+	g.set(func() { g.rest["/repos/O/R/actions/runs/9"] = object{"event": "pull_request"} })
 	title := "T"
 
 	made, err := s.WritePull(t.Context(), "mira", githubread.PullWrite{

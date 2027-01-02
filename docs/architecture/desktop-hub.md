@@ -1976,18 +1976,27 @@ waits while any worker's secrets cannot be taken back.
   releasing. Each repository has a switch for merging and approving, one
   for workflows and one for releases, off at first. Off, the owner is
   asked and a worker is refused.
-- **A write is judged by one table of who the turn works for**
-  (`internal/bottool`). The owner's chat, an automation and another bot of
-  the owner's write. Work given to the bot is refused. The first version
-  also refuses every write from a wake, until a wait keeps what kind of
-  turn made it; of a worker, until a worker's connection to the hub
-  opens that cell; and every one that needs the owner's confirmation,
-  until a card asks them for one of garam's own writes. An approval and
-  the other heavy writes are not made at all.
+- **A write by these tools is judged by one table of who the turn works
+  for** (`internal/bottool`). The owner's chat writes, and an automation
+  that names the tool. Work given to the bot is refused. The first version
+  also refuses with these tools every write from a wake, until a wait
+  keeps what kind of turn made it; of another bot's turn, until the turn it
+  starts takes the kind of the one that sent it; of a worker, until a
+  worker's connection to the hub opens that cell; and every one that needs
+  the owner's confirmation, until a card asks them for one of garam's own
+  writes. An approval and the other heavy writes are not made at all.
+- **A CI run is run again** only where a pull request began it, or a push
+  to a branch other than the default one. Any run is cancelled.
 - **A fetch marks its turn** with the mark of outside words, until the
   narrow mark is built.
+- **A push passes no protection.** To a branch that is there it goes only
+  where GitHub shows no protection of the branch and no rule but one that
+  keeps it from deletion or a forced push; a new branch only where no such
+  other rule holds its name. Where GitHub shows the sign-in no rules, an
+  unprotected branch is pushed to without force.
 - **A forced push goes only over a branch the bot made by a push,** still
-  at the commit it left it at, with no protection and no rule.
+  at the commit it left it at or last set out to push, with no protection
+  and no rule.
 - **The shell of a turn the owner did not ask for reaches no GitHub,** a
   worker's among them. The owner's own turn reaches it and bears the mark
   from then on.

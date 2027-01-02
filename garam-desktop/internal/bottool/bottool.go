@@ -212,6 +212,9 @@ type Automations interface {
 	// handles, may call the tool named tool: true for a task no
 	// automation's firing gave, and else what that automation allows.
 	Permits(ctx context.Context, task, tool string) (bool, error)
+	// Names says whether an automation's firing gave the task and that
+	// automation names the tool, which allowing every tool does not.
+	Names(ctx context.Context, task, tool string) (bool, error)
 }
 
 // Option sets what NewService is given besides its parts.

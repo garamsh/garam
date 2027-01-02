@@ -6,11 +6,11 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// No call of a worker's reaches the hub yet, so its cell is held here.
+// No call of a worker's reaches these tools yet, so its cell is held here.
 func TestWriteRights_NameEveryKindOfTurn(t *testing.T) {
 	may := map[turnKind]bool{
-		ownersTurn: true, automationTurn: true, ownBotsTurn: true,
-		wokenTurn: false, workerTurn: false, otherTurn: false,
+		ownersTurn: true, automationTurn: true, ownBotsTurn: false,
+		wokenTurn: false, workerTurn: false, otherTurn: false, overTurn: false,
 	}
 
 	assert.Len(t, writeRights, len(may))

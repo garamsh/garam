@@ -3,7 +3,8 @@
 #
 #   <out>/garam-<version>-linux-<architecture>-programs.img  a read-only squashfs of the daemon, its
 #                                            adapters, sluice and the bridge, its dm-verity hashes after it
-#   <out>/linux-programs.json                the list that names it, which the release signs
+#   <out>/linux-programs.json                the list that names it, which the release signs; of amd64 it
+#                                            is linux-programs-amd64.json (ADR-0507)
 #
 # The same commit and version make the same files with the same versions of Go, squashfs-tools and
 # cryptsetup. It needs those three, cryptsetup as cryptsetup-bin has it, and no root.
@@ -16,7 +17,8 @@ case $version in
 '' | *[!0-9A-Za-z.-]*) echo "programs.sh: $version is no version" >&2; exit 2 ;;
 esac
 case $arch in
-amd64 | arm64) ;;
+arm64) list=linux-programs.json ;;
+amd64) list=linux-programs-amd64.json ;;
 *) echo "programs.sh: no architecture $arch" >&2; exit 2 ;;
 esac
 umask 022
@@ -60,6 +62,6 @@ veritysetup verify --hash-offset="$offset" "$image" "$image" "$hash"
 
 printf '{"product":"garam-linux-programs","architecture":"%s","version":"%s","image":{"name":"%s","size":%s,"sha256":"%s"},"rootHash":"%s","hashOffset":%s}\n' \
 	"$arch" "$version" "$name" "$(stat -c %s "$image")" "$(sha256sum "$image" | cut -d ' ' -f 1)" "$hash" "$offset" \
-	>"$work/linux-programs.json"
-install -m 644 "$image" "$work/linux-programs.json" "$out/"
+	>"$work/$list"
+install -m 644 "$image" "$work/$list" "$out/"
 echo "programs.sh: made $name, $(stat -c %s "$image") bytes"

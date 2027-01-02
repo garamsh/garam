@@ -198,9 +198,10 @@ func namesTheMark(text string, all map[string]string, seen map[string]bool) bool
 }
 
 // garam alone keeps the mark of outside words (ADR-0481 decision 17).
-// Four requests name it, each a desktop's for its owner's bot: three may
-// raise it, and takeMyErrand may say the PC holds none, which takes back
-// nothing garam knows of. No other names it: neither in its body, inline
+// Five requests name it. Four are a desktop's for its owner's bot: three
+// may raise it, and takeMyErrand may say the PC holds none, which takes
+// back nothing garam knows of. writeMySpace raises the mark of an item of
+// the person's own (ADR-0522 decision 9). No other names it: neither in its body, inline
 // or by a schema of any depth, nor as a parameter.
 func TestNoRequestLowersTheMarkOfOutsideWords(t *testing.T) {
 	all := components(t)
@@ -213,7 +214,8 @@ func TestNoRequestLowersTheMarkOfOutsideWords(t *testing.T) {
 			naming[id] = true
 		}
 	}
-	want := map[string]bool{"beginBotRun": true, "renewBotRun": true, "takeMyErrand": true, "keepMyErrandRun": true}
+	want := map[string]bool{"beginBotRun": true, "renewBotRun": true, "takeMyErrand": true, "keepMyErrandRun": true,
+		"writeMySpace": true}
 	if !maps.Equal(naming, want) {
 		t.Errorf("the operations whose request names outside words are %v, want %v", naming, want)
 	}
@@ -706,6 +708,66 @@ func TestASlackLinkNamesNobodyElse(t *testing.T) {
 		}
 		if strings.Join(got, " ") != want {
 			t.Errorf("%s has %q, want %q", name, got, want)
+		}
+	}
+}
+
+// Every operation of a person's own space says here how it takes the
+// account, so that one added later fails until somebody decides it. Each
+// names the account the device's items are of, in its query or its body,
+// and none takes a bot's token (ADR-0522 decisions 3 and 13).
+func TestEveryOperationOfASpaceNamesItsAccount(t *testing.T) {
+	const query = "parameters/spaceAccount'"
+	want := map[string]string{
+		"getMySpace": query, "listMySpaceChanges": query, "getMySpaceFile": query, "putMySpaceFilePart": query,
+		"finishMySpaceFile": query, "listMySpaceShares": query,
+		"openMySpace": "MySpaceOpening", "closeMySpace": "MySpaceClosing", "writeMySpace": "MySpaceWrites",
+		"beginMySpaceFile": "MySpaceFileDraft", "leaseMySpacePC": "MySpaceLeaseDraft", "setMySpaceShares": "MySpaceShareList",
+	}
+	parts := components(t)
+	found := 0
+	for id, op := range operations(t, api.OpenAPI) {
+		if !strings.Contains(op.text, "      tags: [space]\n") {
+			continue
+		}
+		found++
+		by, ok := want[id]
+		switch {
+		case !ok:
+			t.Errorf("%s is an operation of a space that this table does not place", id)
+		case by == query && !strings.Contains(op.text, query):
+			t.Errorf("%s names no account in its query", id)
+		case by != query && (!strings.Contains(op.text, "schemas/"+by+"'") ||
+			!regexp.MustCompile(`required: \[account\b`).MatchString(parts["schemas/"+by])):
+			t.Errorf("%s does not take a %s that names the account", id, by)
+		}
+		if strings.Contains(op.text, "      security:\n") {
+			t.Errorf("%s states its own security, want a person's sessions alone", id)
+		}
+	}
+	if found != len(want) {
+		t.Errorf("the space has %d operations, want %d", found, len(want))
+	}
+}
+
+// Nothing garam says of an organization names a person's own space: no
+// operation and no schema outside it has one of its, those of the access
+// log, the organization's data and garam's staff among them (ADR-0522
+// decision 4).
+func TestNoOrganizationIsToldOfASpace(t *testing.T) {
+	of := regexp.MustCompile(`schemas/MySpace|parameters/space[A-Z]`)
+	all := operations(t, api.OpenAPI)
+	if !of.MatchString(all["getMySpace"].text) {
+		t.Error("control: getMySpace is not seen to be of a space")
+	}
+	for id, op := range all {
+		if !strings.Contains(op.text, "      tags: [space]\n") && of.MatchString(op.text) {
+			t.Errorf("%s names a person's own space", id)
+		}
+	}
+	for name, text := range components(t) {
+		if !strings.HasPrefix(name, "schemas/MySpace") && !strings.HasPrefix(name, "parameters/space") && of.MatchString(text) {
+			t.Errorf("%s names a person's own space", name)
 		}
 	}
 }

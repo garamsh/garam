@@ -447,6 +447,10 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * `id_token_rejected`, `invalid_dpop_proof` and `use_dpop_nonce` answer
  * garam's own app's sign-in, which no web screen calls.
  *
+ * The `space.` ones answer the apps alone, which hold the person's own
+ * documents and say them in their own words; no web screen calls those
+ * routes (ADR-0522).
+ *
  * `undo_changed` and `undo_none` refuse undoing a line of the access log,
  * which no screen offers yet; the screen that offers it writes their
  * sentences.
@@ -487,6 +491,25 @@ export const UNMAPPED_REASONS: readonly string[] = [
   "remote.push",
   "remote.reader",
   "remote.sequence",
+  "space.epoch",
+  "space.file_digest",
+  "space.file_incomplete",
+  "space.file_missing",
+  "space.file_part",
+  "space.file_size",
+  "space.file_used",
+  "space.files_full",
+  "space.files_unconfigured",
+  "space.full",
+  "space.item_size",
+  "space.items",
+  "space.kind",
+  "space.not_open",
+  "space.not_whole",
+  "space.other_account",
+  "space.pc_taken",
+  "space.under",
+  "space.write_used",
   "task.id",
   "task.message",
   "task.note",

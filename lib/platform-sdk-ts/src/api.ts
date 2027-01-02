@@ -3594,6 +3594,226 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/space": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read where the caller's own space stands.
+         * @description What a device reads before it sends or takes anything of the person's own documents, tasks and skills (ADR-0522): whether garam keeps them, in which `epoch`, up to which change, how much room they take and the limits.
+         *
+         *     Every route of this tag is for the session of an app the person signed in to on a computer or a phone, which is bound to a key. A browser's and a CLI's session answer 403, and a bot's or a delegated token names no session and answers 401. Nobody else is answered anything of a space, and no organization, its administrators among them, is told that one is there. Each route names the `account` the device holds these items for, and answers 409 `space.other_account` where the session is another's. A garam of before, and one where this is not turned on for the account, answers 404 at each of them, which a device never reads as a deletion.
+         */
+        get: operations["getMySpace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/space/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Have garam keep the caller's own documents, tasks and skills.
+         * @description Sent once the person said yes to the question that says they are kept encrypted on garam's server. Before it, garam takes nothing but a page that is shared. Asked again, it answers the space as it is. Only a session on a computer opens one: a phone's answers 403.
+         */
+        post: operations["openMySpace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/space/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete what garam keeps of the caller's own space.
+         * @description Turns it off for the account: garam deletes every item and file, and every share of a page ends. The devices then find the space closed; each computer keeps what it has, and a phone shows none of it any more.
+         *
+         *     It is taken from a computer alone that holds its lease and has everything: `epoch`, `head` and `whole` are compared with garam's own in the transaction that deletes, and where one differs nothing is deleted, 409 `space.not_whole`. `whole` is the digest `Whole` of `lib/space` answers. A phone's session answers 403. An account that is deleted takes its space with it and needs none of this.
+         */
+        post: operations["closeMySpace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/space/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what changed in the space after a change the device has.
+         * @description The items whose last change comes after `after`, each once and as it is now, in the order of their changes, as many as fit in 100 items and 4 MiB. A device keeps the `next` of a page once it has kept the page's items, and asks from there again while `more` is true. An item that is deleted stays in the list with `gone` and no content, so that a device that was away for long learns of it.
+         *
+         *     It is paged by the change and not by a `pageToken`, since a device asks from the same place again days later. An `epoch` that is not garam's own is 409 `space.epoch`: garam was brought back from a backup, and the device asks again from 0.
+         */
+        get: operations["listMySpaceChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/space/writes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write items of the space.
+         * @description Each write is taken or refused by itself, in the order given, and names the version it was made `over`: 0 for an item garam does not have. Where garam has another version the write is `stale` and answers the item as it is, and the device merges and writes again. garam never merges.
+         *
+         *     A write is known by its `write`, which the device draws: the same one sent again within 30 days answers what the first did and writes nothing, and one with other content is refused with `space.write_used`. Writes to one item are done one after another. `outside` only raises the item's mark of outside words: a write that leaves it out leaves the mark.
+         *
+         *     A write is `refused` with a reason where the item is too large (`space.item_size`), the space has no room (`space.full`, `space.items`), its file is not finished (`space.file_missing`), its kind is not the item's (`space.kind`), the item it is under is not there (`space.under`), or the space is not open and the page not shared (`space.not_open`). Deleting is taken however full the space is.
+         */
+        post: operations["writeMySpace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/space/files/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the bytes of a finished file.
+         * @description Answers a file an item of the space names, whole or a single `Range` of it. One that no item has named for seven days is deleted, and is 404 `space.file_missing`.
+         */
+        get: operations["getMySpaceFile"];
+        /**
+         * Begin or go on with sending a file.
+         * @description The device draws the file's ID. garam reserves room for the whole file and answers the size of its parts and which are kept, so the same call is what an interrupted device goes on from. What is not finished lapses 24 hours after its last part. An ID already used for another size or digest is 409 `space.file_used`.
+         *
+         *     Refused with 409 `space.files_unconfigured` where garam has no file store, 413 `space.file_size` with `limit` for a file past the most one holds, and 429 `space.files_full` with `left` where the person's files have no room.
+         */
+        put: operations["beginMySpaceFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/space/files/{file}/parts/{part}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Send one part of a file.
+         * @description The body is the part's bytes: `partSize` of them, and in the last part what is left of the file. Parts are numbered from 0, and sending a part again replaces it. A number the file does not have, or a body of another length, is 400 `space.file_part`. Parts share their places with the parts of an organization's files and wait as those do (429 or 503 with `Retry-After`).
+         */
+        put: operations["putMySpaceFilePart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/space/files/{file}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a file, so that an item can name it.
+         * @description Once every part is there, garam reads them through and compares their SHA-256 with the `digest` the file was begun with. A part that is missing is 409 `space.file_incomplete`. Another digest is 409 `space.file_digest`, and the file begins again. Asked again, it answers the same file.
+         */
+        post: operations["finishMySpaceFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/space/pcs/{pc}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hold the lease of a PC.
+         * @description A bot lives on one PC, and where a disk was copied two computers hold one PC's ID. Only the computer that holds the lease starts a bot for what it read from garam. The app draws `run` at each start and asks again every 30 seconds; a lease ends 90 seconds after it was last asked for, or when its session ends. While another `run` holds it, it is 409 `space.pc_taken`, and the app tells the person, who can make this computer one of its own, with a new ID.
+         */
+        put: operations["leaseMySpacePC"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/space/items/{item}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List who a page of the space is shared with.
+         * @description Told to the page's owner alone.
+         */
+        get: operations["listMySpaceShares"];
+        /**
+         * Set who a page of the space is shared with.
+         * @description The list replaces who the page is shared with, each a member or an active registered bot of an organization the caller is in, at most 50. `listedOnly` and the role `manage` are refused. Those it is shared with read its title, its body and the comments under it by the `/v1/me/cowork/shared` routes, and nothing else of its content, of the space or of the pages above and under it. What one of them writes raises the mark of outside words. A page that was `sharedOnly` and is shared with nobody any more is `withdrawn` from garam.
+         */
+        put: operations["setMySpaceShares"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/chats": {
         parameters: {
             query?: never;
@@ -14703,7 +14923,7 @@ export interface components {
             instance?: string;
             /** @description errorx kind, e.g. `not_found`, `permission_denied`. */
             kind: string;
-            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in, beginning a new list of remote devices in place of one, preparing or downloading a company's data, or allowing or changing what garam's staff read, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Changing an organization: `org.busy`, on the 409 that any operation changing who is in it or what they may do answers where others went on changing what the operation was decided by; nothing was done, and the same request may be sent again in a moment (garam-server ADR-0473 decision 7). Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin`, `task.owner_question` and `task.org` on 400s; `task.party`, `task.message` and `task.comment_author` on 403s; `task.unknown`, `task.unknown_question`, `task.unknown_comment` and `task.reference`, for a link or an origin the caller may not read, on 404s; `task.changed`, `task.moved`, `task.id`, `task.answered`, `task.question_withdrawn` and `task.unreadable`, for a write to what does not open, on 409s; `task.comments` on the 429 past the comments a task holds; and `cowork.bot_writes` on the 429 past a bot's writes in a minute. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Company data and staff (ADR-0484): `org_export_unconfigured`, on the 409 that says this garam keeps no files to make one of; `org_export_preparing`, on the 409 that says one is being prepared; `org_export_limit`, on the 429 past the 3 begun in 24 hours; `org_export_busy`, on the 409 that says the deployment has no room for another now; `org_export_state`, on the 409 of an operation a download's state does not allow; `staff_grant_over`, on the 409 that refuses changing a grant that has ended. Email (ADR-0482): `email_unconfigured`, on the 409 that says this garam has no email; `email.domain_name`, on the 400 for a name that cannot be connected; `email.domain_in_use`, on the 409 for one whose email goes elsewhere; `email.domain_limit`, on the 409 past the domains allowed; `email.domain_state`, on the 409 of a domain or address that cannot be used as it stands; `email.looked_recently`, on the 429 of a second look within a minute; `email.address_used`, on the 409 for an address given before; `email.address_reserved`, on the 400 for a reserved name; `email.responsible` and `email.reader`, on the 400 for who cannot be one; `email.has_responsible`, on the 409 of an operation for email nobody is responsible for; `email.send_reused` and `email.settings_changed`, on their 409s; `email.registration_ended`, on the 409 where a bot's registration ended; `email.attachment`, on the 400 where an attachment is no page or file of the organization; `email.off`, on the 409 where the bot's email is off; `email.too_large`, on the 400 for too many addresses or too much; `email.sending_stopped`, on the 409 of an organization garam stopped; `email.recipient_returned`, `email.recipient_reported` and `email.recipient_self`, on the 409 for an address that cannot be written to; `email.send_limit` and `email.confirmation_limit`, on the 429 past a limit of 24 hours; `email.send_state` and `email.send_changed`, on the 409 that refuses an answer to a send. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Runs of a bot (ADR-0481): `bot.run_over`, on the 403 that refuses a token of a run that ended, and the 409 that refuses renewing one; `bot.run_restricted`, on the 403 that refuses an operation a run of its kind may not call, a write of memory in a run of the kind `slack` among them, and on the 403 that refuses a run of a call from Slack to a place that has not said that it deletes the conversation; `bot.no_run`, on the 403 that refuses a token that names no run from a place that names them; `bot.outside_words`, on the 403 that says a thing came from outside and is read in a chat with a person alone; `bot.no_asker`, on the 403 where garam cannot say who asked, or whoever confirms may not chat with the bot; `bot.too_deep`, on the 403 past the depth of a chain; `bot.started`, on the 409 that says a row has started a run; `bot.limit` and `bot.asker_limit`, on the 429 past a limit of the bot, or of who asked; `bot.run_state`, on the 409 that refuses starting a run again, or going on in its place, that was not broken off or was started again before, and beginning another by the same `id`; `bot.subscription`, on the 403 that refuses turning a bot on to anyone but whose subscription it runs on; `bot.work_changed` and `bot.work_by_hand`, on the 409s that refuse choosing who may give a bot work. Connectors (ADR-0483): `connection.no_value`, on the 409 that refuses `ask` where garam cannot ask first; `connection.not_allowed`, on the 409 where a connection's list has not the bot; `connection.same_service`, on the 409 where the bot has the service another way; `connection.not_given`, `connection.blocked`, `connection.person_only` and `connection.no_token`, on the 403 that refuses a call of a connection or its token; `connection.reconnect_needed`, `connection.request_reused`, `connection.nobody_answers`, `connection.too_many_asks`, `connection.asked_first` and `connection.call_changed`, on their 409s; `connection.arguments_too_large`, on a 400; `connection.call_limit`, on a 429; `chat.call_card`, on the 409 where a call's card is answered as a chat's; `bot.answerer`, on the 400 where the named one cannot answer for the bot. Slack (ADR-0485): `slack_not_connected`, on the 409 where the organization connected no workspace; `slack_connected`, on the 409 that refuses a second; `slack_linked`, on the 409 that refuses starting a link where the caller has one; `slack_channel_not_found`, on the 404 for a channel that is not there for the caller; `slack_channel_shared`, on the 409 for one shared with another company; `slack_not_given`, on the 409 for a bot without the connection or the channel; `slack_bot_on_computer`, on the 409 for a bot on its owner's computer. As the `result` or `reason` a sign-in at Slack ends in, and on no refusal: `slack_other_workspace`, `slack_denied`, `slack_account_taken`, `slack_link_expired` and `slack_no_answer`, and of connecting `slack_workspace_taken` and `slack_enterprise`. None of them names another organization or member. Automations on new email: `automation.trigger`, on a 400; `automation.email_off` and `automation.email_on`, on their 409s. Automations and waits: `automation.schedule` and `wait.time` on 400s, `automation.maker` on the 403 that refuses one that is not its maker's to change or to make, and `automation.changed`, `automation.too_many` and `wait.too_many` on 409s. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Access log: `undo_none`, on the 409 that refuses undoing a line that has no reverse, that was already undone (with `changedBy` and `changedAt`), that undid another, or that was written without the values its reverse needs, and `undo_changed`, on the 409 that says its thing was changed since, with `changedBy` and `changedAt`. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
+            /** @description A stable code naming the rule that refused, present only where the kind alone does not say which refusal it was. A client branches on this rather than on `detail`, which may be reworded at any release; a client that does not know a code reads the kind as before, and new codes may be added. Invitations: `invitation_accepted`, `invitation_expired`; `invitation_other_account`, on the 403 that refuses an invitation mailed to an address to an account whose verified sign-in email is another; `mail_unconfigured`, on the 409 that refuses an `email` where this garam sends no mail; `mail_suppressed`, on the 409 that refuses an address that bounced or reported garam's mail as spam, for a code to sign in with as well; `mail_rate_limited`, on the 429 that refuses an organization's mail past its hourly bound; `mail_failed`, on the 503 that says the mail service refused the mail or could not be reached. Accounts: `age_unconfirmed`, on the 400 that refuses making an account for a person who did not confirm their age; `email_required`, on the 409 that refuses making an account with a username where this garam mails codes; `code_rejected`, on the 401 that refuses a mailed code, whatever is wrong with it; `account_exists` and `account_absent`, on the 409s that say an address has an account already or has none, to who gave its code; `account_elsewhere`, on the 409 that says accounts of another kind have the proven address, with `accounts`; `way_elsewhere`, `way_exists` and `last_way`, on the 409s that refuse adding a way to sign in that leads to another account or that the account has, and taking off its only one (ADR-0462); `sign_in_other_way`, on the 403 that refuses taking off the way the sign-in came by, and `way_added_recently`, on the 403s that refuse, for seven days after a way was added, taking off an older one on a sign-in by it, and replacing the password of an older username by its address; `sign_in_again`, on the 403 that refuses deleting an account, changing its ways to sign in, beginning a new list of remote devices in place of one, preparing or downloading a company's data, or allowing or changing what garam's staff read, to a sign-in older than ten minutes; `account_closing`, on the 403 that refuses everything but `/v1/me/deletion` and signing out to an account whose deletion was asked for; `account_erasing`, on the 409 that refuses signing in to one whose erasing has begun, or keeping it (ADR-0420, ADR-0421). App sign-in: `use_dpop_nonce` and `invalid_dpop_proof`, on the 400s that refuse a proof; `id_token_rejected`, on the 401 that refuses a provider's token (garam-server ADR-0452). Members: `last_owner`, on the 409 that refuses leaving, removing, demoting or suspending the organization's last owner who is not suspended, and on the one that refuses deleting the account of one, with `organizations`; `suspend_self`, on the 409 that refuses suspending the caller. Deleting an organization: `org.changed`, on the 409 that refuses it because its members, the organizations its apps are installed in or the clusters that cannot be reached are not those of the `confirmation`; `org.clusters_busy`, on the 409 that says a cluster still takes its bots away, so the same request may be sent again; `org.deleting`, on the 409 that refuses joining an organization while it is deleted, and every other operation of it once its erasing has begun; `org.services_busy`, on the 409 that says a service has not erased it yet, so the same request may be sent again. Changing an organization: `org.busy`, on the 409 that any operation changing who is in it or what they may do answers where others went on changing what the operation was decided by; nothing was done, and the same request may be sent again in a moment (garam-server ADR-0473 decision 7). Orders: `order.maker_deleted`, on the 409 that refuses writing to the maker of an order, or asking them for changes, once the maker organization was deleted. Names: `name.unseen`, on the 400 that refuses the nickname of a person or the name of a bot, a group or a project for a character nobody sees: a control, zero-width or direction character, a line or paragraph separator or a Hangul filler (garam-server ADR-0394 decision 6). Tasks (ADR-0475), by the rules of `lib/task`: `task.move`, `task.to`, `task.note`, `task.no_assignee`, `task.question`, `task.answer`, `task.title`, `task.text`, `task.text_long`, `task.due`, `task.links`, `task.readers`, `task.comment`, `task.mention`, `task.origin`, `task.owner_question` and `task.org` on 400s; `task.party`, `task.message` and `task.comment_author` on 403s; `task.unknown`, `task.unknown_question`, `task.unknown_comment` and `task.reference`, for a link or an origin the caller may not read, on 404s; `task.changed`, `task.moved`, `task.id`, `task.answered`, `task.question_withdrawn` and `task.unreadable`, for a write to what does not open, on 409s; `task.comments` on the 429 past the comments a task holds; and `cowork.bot_writes` on the 429 past a bot's writes in a minute. `task.no_person`, on the 400 that refuses a task no person would be in; `task.errand_off` and `task.errand_forbidden` on 403s, and `task.errand_bot_off` and `task.errand_live` on 409s, from `giveTaskToMyBot`; `cowork.tasks_moving`, on the 503 while an organization's tasks are moved, with the time to ask again. Inbox: `inbox.your_turn`, on the 409 that refuses putting away a row with a question or a request still open. Services: `service.off`, on the 403 that every Cowork operation of an organization answers while Cowork is off, but those the `cowork` tag excepts; `org.tasks_not_moved`, on the 409 that refuses turning a service on or off before the organization's tasks are moved. Skills (ADR-0429): `skill.text`, on the 400 that refuses applying a text that is empty, too long, or holds a character nobody sees or one that turns the text's direction, with `line` for the character; `skill.changed`, on the 409 that says the page or the version in use is not the one the caller saw; `skill.too_many`, on the 409 that refuses switching on a 51st skill; `skill.page_exists`, on the 409 that refuses deleting a skill whose page is not deleted for good; `skill.exists`, on the 409 that refuses adding a public skill the organization has already. Company data and staff (ADR-0484): `org_export_unconfigured`, on the 409 that says this garam keeps no files to make one of; `org_export_preparing`, on the 409 that says one is being prepared; `org_export_limit`, on the 429 past the 3 begun in 24 hours; `org_export_busy`, on the 409 that says the deployment has no room for another now; `org_export_state`, on the 409 of an operation a download's state does not allow; `staff_grant_over`, on the 409 that refuses changing a grant that has ended. Email (ADR-0482): `email_unconfigured`, on the 409 that says this garam has no email; `email.domain_name`, on the 400 for a name that cannot be connected; `email.domain_in_use`, on the 409 for one whose email goes elsewhere; `email.domain_limit`, on the 409 past the domains allowed; `email.domain_state`, on the 409 of a domain or address that cannot be used as it stands; `email.looked_recently`, on the 429 of a second look within a minute; `email.address_used`, on the 409 for an address given before; `email.address_reserved`, on the 400 for a reserved name; `email.responsible` and `email.reader`, on the 400 for who cannot be one; `email.has_responsible`, on the 409 of an operation for email nobody is responsible for; `email.send_reused` and `email.settings_changed`, on their 409s; `email.registration_ended`, on the 409 where a bot's registration ended; `email.attachment`, on the 400 where an attachment is no page or file of the organization; `email.off`, on the 409 where the bot's email is off; `email.too_large`, on the 400 for too many addresses or too much; `email.sending_stopped`, on the 409 of an organization garam stopped; `email.recipient_returned`, `email.recipient_reported` and `email.recipient_self`, on the 409 for an address that cannot be written to; `email.send_limit` and `email.confirmation_limit`, on the 429 past a limit of 24 hours; `email.send_state` and `email.send_changed`, on the 409 that refuses an answer to a send. Cards (ADR-0432): `chat.no_turn`, on the 409 that refuses a bot's card outside a chat turn; `chat.asked`, on the 409 that refuses a turn's second card; `chat.answered`, on the 409 that refuses answering a card again; `chat.card_changed`, on the 409 that refuses an answer to a card that changed; `chat.card_withdrawn`, on the 409 that refuses an answer to a card the bot took back. The last three carry the card in `card`. Runs of a bot (ADR-0481): `bot.run_over`, on the 403 that refuses a token of a run that ended, and the 409 that refuses renewing one; `bot.run_restricted`, on the 403 that refuses an operation a run of its kind may not call, a write of memory in a run of the kind `slack` among them, and on the 403 that refuses a run of a call from Slack to a place that has not said that it deletes the conversation; `bot.no_run`, on the 403 that refuses a token that names no run from a place that names them; `bot.outside_words`, on the 403 that says a thing came from outside and is read in a chat with a person alone; `bot.no_asker`, on the 403 where garam cannot say who asked, or whoever confirms may not chat with the bot; `bot.too_deep`, on the 403 past the depth of a chain; `bot.started`, on the 409 that says a row has started a run; `bot.limit` and `bot.asker_limit`, on the 429 past a limit of the bot, or of who asked; `bot.run_state`, on the 409 that refuses starting a run again, or going on in its place, that was not broken off or was started again before, and beginning another by the same `id`; `bot.subscription`, on the 403 that refuses turning a bot on to anyone but whose subscription it runs on; `bot.work_changed` and `bot.work_by_hand`, on the 409s that refuse choosing who may give a bot work. Connectors (ADR-0483): `connection.no_value`, on the 409 that refuses `ask` where garam cannot ask first; `connection.not_allowed`, on the 409 where a connection's list has not the bot; `connection.same_service`, on the 409 where the bot has the service another way; `connection.not_given`, `connection.blocked`, `connection.person_only` and `connection.no_token`, on the 403 that refuses a call of a connection or its token; `connection.reconnect_needed`, `connection.request_reused`, `connection.nobody_answers`, `connection.too_many_asks`, `connection.asked_first` and `connection.call_changed`, on their 409s; `connection.arguments_too_large`, on a 400; `connection.call_limit`, on a 429; `chat.call_card`, on the 409 where a call's card is answered as a chat's; `bot.answerer`, on the 400 where the named one cannot answer for the bot. Slack (ADR-0485): `slack_not_connected`, on the 409 where the organization connected no workspace; `slack_connected`, on the 409 that refuses a second; `slack_linked`, on the 409 that refuses starting a link where the caller has one; `slack_channel_not_found`, on the 404 for a channel that is not there for the caller; `slack_channel_shared`, on the 409 for one shared with another company; `slack_not_given`, on the 409 for a bot without the connection or the channel; `slack_bot_on_computer`, on the 409 for a bot on its owner's computer. As the `result` or `reason` a sign-in at Slack ends in, and on no refusal: `slack_other_workspace`, `slack_denied`, `slack_account_taken`, `slack_link_expired` and `slack_no_answer`, and of connecting `slack_workspace_taken` and `slack_enterprise`. None of them names another organization or member. Automations on new email: `automation.trigger`, on a 400; `automation.email_off` and `automation.email_on`, on their 409s. Automations and waits: `automation.schedule` and `wait.time` on 400s, `automation.maker` on the 403 that refuses one that is not its maker's to change or to make, and `automation.changed`, `automation.too_many` and `wait.too_many` on 409s. Operator keys: `key_issuance_unconfigured`, on the 409 that refuses issuing one where this garam has no token endpoint configured. Bots: `no_model_route`, on the 409 that refuses making a bot that reaches its model by a key and names no route, on an instance whose latest report carries no model route its harness calls: a screen says to register a model route and its key on the cluster first. `cluster_subscription`, on the 400 that refuses writing the declaration of a bot that runs on a cluster and signs in with a `subscription`. `plugins_unsupported`, on the 409 that refuses writing a bot's plugins or a restart of its workspaces where its place is not known to carry interface 1 release 0.15.0 (`BotPlugins.pluginsSupported`). `cluster_update_needed`, on the 409 that refuses writing a bot, its plugins, or a start or restart of its workspaces where its place is not known to carry interface 1 release 0.18.0: a screen says to update the cluster's connector. `bot_not_connected`, on the 503 that answers a call on a bot's workspace (its ports and their preview) where the cluster the bot is placed on holds no live channel now (root ADR-0338): the cluster opens one again by itself, so a client may try again later. `preview_unconfigured`, on the 409 that refuses a preview where this garam serves none. Role links: `change_not_applied`, on the 503 that answers a request which changed what the policy service decides from (an organization, its membership, a group or project and its members, a registration, an operator) when the policy service has not applied the change within five seconds. The change is stored and stays so; the service decides by the roles it last held until it applies them, so a member added is not yet allowed and a member removed is not yet denied. The answer names the organization in `resource`; do not repeat the request. A registration has signed the person in, and its session cookie is set on this answer. `change_refused`, on the same 503 when the policy service refused the member's role link for good: the change is stored, but delivery does not go on, and the service holds no role for the member until the membership is written again or an operator restarts the feed, so the member is denied meanwhile. There is nothing to wait for: do not repeat the request and do not poll; an operator reads the set-aside link. It names the organization in `resource` as the answer above does. Remote devices (ADR-0459): `remote.list_moved`, on the 409 that refuses an entry that does not name the last one; `remote.other_list`, on the 404 of a list that is not the account's present one; `remote.entry`, `remote.claim` and `remote.leaving`, on the 400s of a document that breaks a rule or whose signature does not hold; `remote.envelope`, on the 400 of an envelope garam does not take; `remote.push`, on the 400 of a push token for a device that is no phone; `remote.reader`, on the 400 of a reader token for a device that is no phone; `remote.unlisted`, on the 404 of a device that is not listed; `remote.other_device`, on the 403 of a session that is not that device; `remote.sequence`, on the 409 of an older key document; `remote.box_full`, on the 409 that says no more can wait; `remote.no_approval`, on the 404 where none is open; `remote.approval_over`, `remote.part_given` and `remote.part_order`, on the 409s of an approval's part. Of a person's own space (ADR-0522): `space.other_account`, on the 409 of a session that is another account's; `space.not_open`, `space.epoch`, `space.not_whole` and `space.pc_taken`, on the 409s of a space that is closed, was brought back from a backup, is not all on the computer that closes it, or is another copy's of the same PC; `space.item_size`, `space.full`, `space.items`, `space.kind`, `space.under`, `space.write_used` and `space.file_missing`, of a refused write, the last on a 404 too; `space.files_unconfigured`, `space.file_used`, `space.file_incomplete` and `space.file_digest`, on 409s of a file; `space.file_size`, on its 413; `space.files_full`, on its 429; and `space.file_part`, on the 400 of a part. Access log: `undo_none`, on the 409 that refuses undoing a line that has no reverse, that was already undone (with `changedBy` and `changedAt`), that undid another, or that was written without the values its reverse needs, and `undo_changed`, on the 409 that says its thing was changed since, with `changedBy` and `changedAt`. Writes: `other_site`, on the 403 that refuses a write authenticated by the session cookie and made from another origin. */
             reason?: string;
             /** @description Who changed the thing last, its name only where the caller may read it. Present with `undo_changed`, and with `undo_none` for a line already undone, where it is who undid it. */
             changedBy?: components["schemas"]["AccessLogName"];
@@ -14855,6 +15075,215 @@ export interface components {
              * @description The `sequence` of the last entry.
              */
             sequence: number;
+        };
+        /** @description An ID a device drew. */
+        MySpaceID: string;
+        MySpace: {
+            /** @description Whether garam keeps the person's own space. */
+            open: boolean;
+            /** Format: date-time */
+            openedAt?: string;
+            /** @description Drawn anew each time garam is brought back from a backup and each time the space is closed. Versions compare within one. */
+            epoch: string;
+            /**
+             * Format: int64
+             * @description The last change of the space, and 0 in one with none.
+             */
+            head: number;
+            /**
+             * Format: int64
+             * @description How many items it holds, those that are gone left out.
+             */
+            items: number;
+            /**
+             * Format: int64
+             * @description What their contents take.
+             */
+            textBytes: number;
+            /**
+             * Format: int64
+             * @description What its files take, those being sent included.
+             */
+            fileBytes: number;
+            limits: components["schemas"]["MySpaceLimits"];
+        };
+        MySpaceLimits: {
+            /**
+             * Format: int64
+             * @description The most the content of one item takes.
+             */
+            itemBytes: number;
+            /**
+             * Format: int64
+             * @description The most items.
+             */
+            items: number;
+            /**
+             * Format: int64
+             * @description The most all contents take.
+             */
+            textBytes: number;
+            /**
+             * Format: int64
+             * @description The most one file takes.
+             */
+            oneFileBytes: number;
+            /**
+             * Format: int64
+             * @description The most all files take.
+             */
+            fileBytes: number;
+        };
+        MySpaceOpening: {
+            /** @description The GRN of the person whose items the device holds. */
+            account: string;
+        };
+        MySpaceClosing: {
+            /** @description The GRN of the person whose items the device holds. */
+            account: string;
+            pc: components["schemas"]["PCID"];
+            /** @description The one that holds the PC's lease. */
+            run: string;
+            epoch: string;
+            /**
+             * Format: int64
+             * @description The last change the computer has.
+             */
+            head: number;
+            /** @description The digest of every item and file it has. */
+            whole: string;
+        };
+        /** @enum {string} */
+        MySpaceItemKind: "page" | "task" | "comment" | "skill";
+        /**
+         * @description `deleted` takes the item from every device. `withdrawn` says that garam keeps it no longer, and a computer that has it keeps it.
+         * @enum {string}
+         */
+        MySpaceGone: "deleted" | "withdrawn";
+        MySpaceItem: {
+            id: components["schemas"]["MySpaceID"];
+            kind: components["schemas"]["MySpaceItemKind"];
+            /**
+             * Format: int64
+             * @description Counts the writes of the item, from 1.
+             */
+            version: number;
+            /** @description The epoch it was last written in. */
+            epoch: string;
+            /**
+             * Format: int64
+             * @description Its last change's place among the space's changes.
+             */
+            seq: number;
+            under?: components["schemas"]["MySpaceID"];
+            /** @description The JSON object `lib/space` describes for the kind. Absent from an item that is gone. */
+            content?: string;
+            file?: components["schemas"]["MySpaceID"];
+            /** @description Whether outside words are in it. Never taken back. */
+            outside: boolean;
+            gone?: components["schemas"]["MySpaceGone"];
+            /**
+             * Format: date-time
+             * @description When garam took its last write, by garam's clock.
+             */
+            changedAt: string;
+        };
+        MySpaceChanges: {
+            epoch: string;
+            items: components["schemas"]["MySpaceItem"][];
+            /**
+             * Format: int64
+             * @description What the device sends as `after` next.
+             */
+            next: number;
+            more: boolean;
+        };
+        /** @description Carries either `content` or `gone`. */
+        MySpaceWrite: {
+            write: components["schemas"]["MySpaceID"];
+            item: components["schemas"]["MySpaceID"];
+            kind: components["schemas"]["MySpaceItemKind"];
+            /**
+             * Format: int64
+             * @description The version it was made over.
+             */
+            over: number;
+            /** @description The page or task a comment is on, and only a comment's. */
+            under?: components["schemas"]["MySpaceID"];
+            content?: string;
+            /** @description The finished file the content names. */
+            file?: components["schemas"]["MySpaceID"];
+            /** @description True raises the item's mark of outside words. False says nothing of it. */
+            outside?: boolean;
+            gone?: components["schemas"]["MySpaceGone"];
+            /** @description The page is sent to be shared and for nothing else, from a computer whose owner did not say yes to the rest. No other device of theirs is told of it. */
+            sharedOnly?: boolean;
+        };
+        MySpaceWrites: {
+            /** @description The GRN of the person whose items the device holds. */
+            account: string;
+            epoch: string;
+            writes: components["schemas"]["MySpaceWrite"][];
+        };
+        /** @enum {string} */
+        MySpaceWriteState: "taken" | "stale" | "refused";
+        MySpaceWriteResult: {
+            write: components["schemas"]["MySpaceID"];
+            state: components["schemas"]["MySpaceWriteState"];
+            /** @description The item as it is: without its content where the write was taken, and absent where it was refused or garam has no such item. */
+            item?: components["schemas"]["MySpaceItem"];
+            /** @description Why it was refused. */
+            reason?: string;
+        };
+        MySpaceWritten: {
+            results: components["schemas"]["MySpaceWriteResult"][];
+        };
+        MySpaceFileDraft: {
+            /** @description The GRN of the person whose items the device holds. */
+            account: string;
+            /**
+             * Format: int64
+             * @description The file's exact size in bytes.
+             */
+            size: number;
+            /** @description The SHA-256 of its bytes. */
+            digest: string;
+        };
+        MySpaceFile: {
+            id: components["schemas"]["MySpaceID"];
+            /**
+             * Format: int64
+             * @description The file's size in bytes.
+             */
+            size: number;
+            /** @description The bytes of each part but the last. */
+            partSize: number;
+            /** @description The numbers of the parts kept, in order. Empty once it is finished. */
+            parts: number[];
+            finished: boolean;
+            /**
+             * Format: date-time
+             * @description When it lapses unless another part is sent. Absent once it is finished.
+             */
+            expiresAt?: string;
+        };
+        MySpaceLeaseDraft: {
+            /** @description The GRN of the person whose items the device holds. */
+            account: string;
+            /** @description Drawn at random at each start of the app. */
+            run: string;
+        };
+        MySpaceLease: {
+            /** @description How long it lasts from this answer, which needs no clock to agree. */
+            seconds: number;
+        };
+        MySpaceShareList: {
+            /** @description The GRN of the person whose items the device holds. */
+            account: string;
+            shares: components["schemas"]["CoworkShareDraft"][];
+        };
+        MySpaceShares: {
+            shares: components["schemas"]["CoworkShare"][];
         };
         /** @description What a device needs before it signs anything. */
         RemoteState: {
@@ -18825,6 +19254,18 @@ export interface components {
         permissionResourceType: components["schemas"]["PermissionResourceType"];
         /** @description The last segment of the resource's identifier, given with `resourceType`. */
         permissionResourceId: string;
+        /** @description The GRN of the person whose items the device holds. */
+        spaceAccount: string;
+        /** @description The `epoch` the device read last. */
+        spaceEpoch: string;
+        /** @description The `next` the device kept last, and 0 for all of it. */
+        spaceAfter: number;
+        /** @description An item's ID. */
+        spaceItem: components["schemas"]["MySpaceID"];
+        /** @description A file's ID. */
+        spaceFile: components["schemas"]["MySpaceID"];
+        /** @description The PC's ID. */
+        spacePC: components["schemas"]["PCID"];
         /** @description The list's ID, the hash of its first entry. */
         remoteList: string;
         /** @description The device's ID, the hash of its identity key. */
@@ -25221,6 +25662,391 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    getMySpace: {
+        parameters: {
+            query: {
+                /** @description The GRN of the person whose items the device holds. */
+                account: components["parameters"]["spaceAccount"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The space. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySpace"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    openMySpace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MySpaceOpening"];
+            };
+        };
+        responses: {
+            /** @description The space, open. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySpace"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    closeMySpace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MySpaceClosing"];
+            };
+        };
+        responses: {
+            /** @description Nothing of it is kept. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listMySpaceChanges: {
+        parameters: {
+            query: {
+                /** @description The GRN of the person whose items the device holds. */
+                account: components["parameters"]["spaceAccount"];
+                /** @description The `epoch` the device read last. */
+                epoch: components["parameters"]["spaceEpoch"];
+                /** @description The `next` the device kept last, and 0 for all of it. */
+                after: components["parameters"]["spaceAfter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySpaceChanges"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    writeMySpace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MySpaceWrites"];
+            };
+        };
+        responses: {
+            /** @description What became of each write, in their order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySpaceWritten"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    getMySpaceFile: {
+        parameters: {
+            query: {
+                /** @description The GRN of the person whose items the device holds. */
+                account: components["parameters"]["spaceAccount"];
+            };
+            header?: {
+                /** @description A single range of bytes. */
+                Range?: string;
+            };
+            path: {
+                /** @description A file's ID. */
+                file: components["parameters"]["spaceFile"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The whole file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description The range asked for. */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            416: components["responses"]["Error"];
+        };
+    };
+    beginMySpaceFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A file's ID. */
+                file: components["parameters"]["spaceFile"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MySpaceFileDraft"];
+            };
+        };
+        responses: {
+            /** @description The file, with the parts kept so far. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySpaceFile"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    putMySpaceFilePart: {
+        parameters: {
+            query: {
+                /** @description The GRN of the person whose items the device holds. */
+                account: components["parameters"]["spaceAccount"];
+            };
+            header?: never;
+            path: {
+                /** @description A file's ID. */
+                file: components["parameters"]["spaceFile"];
+                /** @description The part's number, from 0. */
+                part: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The part is kept. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    finishMySpaceFile: {
+        parameters: {
+            query: {
+                /** @description The GRN of the person whose items the device holds. */
+                account: components["parameters"]["spaceAccount"];
+            };
+            header?: never;
+            path: {
+                /** @description A file's ID. */
+                file: components["parameters"]["spaceFile"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The finished file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySpaceFile"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    leaseMySpacePC: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The PC's ID. */
+                pc: components["parameters"]["spacePC"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MySpaceLeaseDraft"];
+            };
+        };
+        responses: {
+            /** @description The lease. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySpaceLease"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listMySpaceShares: {
+        parameters: {
+            query: {
+                /** @description The GRN of the person whose items the device holds. */
+                account: components["parameters"]["spaceAccount"];
+            };
+            header?: never;
+            path: {
+                /** @description An item's ID. */
+                item: components["parameters"]["spaceItem"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The shares. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySpaceShares"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    setMySpaceShares: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description An item's ID. */
+                item: components["parameters"]["spaceItem"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MySpaceShareList"];
+            };
+        };
+        responses: {
+            /** @description The shares. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySpaceShares"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     listMyChats: {

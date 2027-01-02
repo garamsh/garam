@@ -216,6 +216,7 @@ func (r *Repository) Conversations(
 		if participant == domain.OwnerID {
 			kept := settings[c.Chat]
 			c.Name, c.Title, c.Archived = kept.Name, kept.Title, kept.Archived
+			c.Given, c.NamedAt = kept.Given, kept.NamedAt
 		}
 		all = append(all, c)
 	}

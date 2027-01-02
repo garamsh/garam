@@ -9,6 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/lib/errorx"
+
 	"github.com/garamsh/garam/garam-desktop/internal/worker"
 )
 
@@ -43,8 +45,12 @@ type disk struct {
 	// unbounded are the calls that had no deadline.
 	unbounded []string
 	failTell  error
-	// onClone is called as a clone is made.
+	// untilEnded has a clone run until its call ends.
+	untilEnded bool
+	// onClone is called as a clone is made, and cloned are those asked
+	// for one at a time.
 	onClone func()
+	cloned  []string
 }
 
 // called notes a call about a folder, and holds it where it is blocked.
@@ -61,16 +67,22 @@ func (d *disk) called(ctx context.Context, name string) bool {
 	return true
 }
 
-func (p *pc) Clone(_ context.Context, _ worker.Worker, c worker.Clone) (string, error) {
+func (p *pc) Clone(ctx context.Context, _ worker.Worker, c worker.Clone) (string, error) {
 	if block := p.disk.blocked["clone"]; block != nil {
 		p.disk.entered <- "clone"
 		<-block
 	}
+	if p.disk.untilEnded {
+		p.disk.entered <- "clone"
+		<-ctx.Done()
+		return "", ctx.Err()
+	}
 	if p.disk.onClone != nil {
+		p.disk.cloned = append(p.disk.cloned, c.Name)
 		p.disk.onClone()
 	}
 	if c.Name == p.disk.failClone {
-		return "", errors.New("no such branch")
+		return "", errorx.New(errorx.KindFailedPrecondition, "no such branch")
 	}
 	return "base-" + c.Name, nil
 }
@@ -115,6 +127,8 @@ func (p *pc) RemoveChecked(ctx context.Context, side, checked string) error {
 	return p.Remove(ctx, side)
 }
 
+func (p *pc) Said(_ context.Context, id string) (bool, error) { return !p.unsaid[id], nil }
+
 func (p *pc) Dismissed(_ context.Context, w worker.Worker) error {
 	if p.disk.failTell != nil {
 		return p.disk.failTell
@@ -131,7 +145,21 @@ func working(t *testing.T) (*pc, *worker.Service, worker.Worker) {
 	d.Clones = []worker.Clone{{Folder: "repo", Name: "repo", Branch: "main"}}
 	w, err := service.Start(t.Context(), d)
 	require.NoError(t, err)
-	p.begin(t, w)
+	p.round(t)
+	return p, service, w
+}
+
+// returned is a worker with the clone repo that ended a turn.
+func returned(t *testing.T) (*pc, *worker.Service, worker.Worker) {
+	t.Helper()
+	p, service := newService(t)
+	d := draft("scout", "a")
+	d.Clones = []worker.Clone{{Folder: "repo", Name: "repo", Branch: "main"}}
+	w, err := service.Start(t.Context(), d)
+	require.NoError(t, err)
+	p.round(t)
+	p.end(t, w, "done")
+	p.round(t)
 	return p, service, w
 }
 
@@ -355,23 +383,8 @@ func TestDeleteFiles_IsWhatDeletesUnsavedWork(t *testing.T) {
 	assert.ErrorIs(t, err, worker.ErrState)
 }
 
-func TestStart_MakesEveryCloneOrNoWorker(t *testing.T) {
-	p, service := newService(t)
-	p.disk.failClone = "two"
-	d := draft("scout", "a")
-	d.Clones = []worker.Clone{{Name: "one"}, {Name: "two"}}
-
-	_, err := service.Start(t.Context(), d)
-
-	require.Error(t, err)
-	assert.Len(t, p.disk.removed, 1)
-	all, err := service.List(t.Context(), "scout", "scout")
-	require.NoError(t, err)
-	assert.Empty(t, all)
-}
-
 func TestTake_KeepsTheCommitTaken(t *testing.T) {
-	_, service, w := working(t)
+	_, service, w := returned(t)
 
 	_, err := service.Take(t.Context(), w.ID, worker.Pick{Clone: "repo", As: "a"})
 	require.NoError(t, err)
@@ -425,4 +438,34 @@ func TestRound_TellsTheChatThoughTheSecretsAreNotYetTakenBack(t *testing.T) {
 	require.Error(t, service.Round(t.Context()))
 
 	assert.Equal(t, []string{"a"}, p.disk.lines)
+}
+
+func TestTake_BringsNothingWhileATurnIsToCome(t *testing.T) {
+	p, service, w := waitingWorker(t, worker.Clone{Folder: "repo", Name: "repo", Branch: "main"})
+
+	_, err := service.Take(t.Context(), w.ID, worker.Pick{Clone: "repo", As: "a"})
+
+	require.ErrorIs(t, err, worker.ErrWorking)
+	assert.NotContains(t, p.disk.did, "take")
+}
+
+func TestTake_NoTurnIsGivenWhileItBrings(t *testing.T) {
+	p, _ := newService(t)
+	w := finished(t, p, "a")
+	block, done := make(chan struct{}), make(chan error, 1)
+	p.disk.blocked, p.disk.entered = map[string]chan struct{}{"take": block}, make(chan string, 1)
+	go func() {
+		_, err := p.service.Take(context.Background(), w.ID, worker.Pick{})
+		done <- err
+	}()
+	<-p.disk.entered
+
+	p.tell(t, w, "more")
+	meanwhile := p.state(t, w)
+	close(block)
+	require.NoError(t, <-done)
+	p.round(t)
+
+	assert.Equal(t, worker.StateWaiting, meanwhile)
+	assert.Equal(t, worker.StateWorking, p.state(t, w))
 }

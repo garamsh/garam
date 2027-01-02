@@ -42,12 +42,28 @@ type Repository interface {
 	// ToldDismissed keeps that the chat was told the worker was
 	// dismissed.
 	ToldDismissed(ctx context.Context, id string) error
-	// Making keeps that a side Bot is being made, and Made that it is
-	// no longer: Create does so for its worker's. Unmade answers those
-	// still being made.
-	Making(ctx context.Context, sideBot string) error
-	Made(ctx context.Context, sideBot string) error
-	Unmade(ctx context.Context) ([]string, error)
+	// Uncopied answers the side Bots whose copies are still to be made,
+	// each of a worker kept: the worker_making rows,
+	// and Copied keeps that one's are made, or never will be. Create
+	// keeps its worker's as owed where Worker.Uncopied says so.
+	Uncopied(ctx context.Context) ([]string, error)
+	Copied(ctx context.Context, sideBot string) error
+	// FailTurn ends the queued turn, which was never given, as failed
+	// with why, and drops the worker's other queued turns.
+	FailTurn(ctx context.Context, turn string, why Why, at time.Time) (Worker, error)
+	// Leaving keeps that the lead bot is being deleted, Departing
+	// answers those, and Forget removes all that is kept of the bot's
+	// workers, the mark among it.
+	Leaving(ctx context.Context, bot string) error
+	Departing(ctx context.Context) ([]string, error)
+	// Stayed takes back Leaving.
+	Stayed(ctx context.Context, bot string) error
+	// Leads answers each bot and identity that workers were started
+	// for, and ForgetOthers removes what is kept of the bot's workers
+	// that were started for another identity than this one.
+	Leads(ctx context.Context) ([]LeadRecord, error)
+	ForgetOthers(ctx context.Context, bot, identity string) error
+	Forget(ctx context.Context, bot string) error
 	// KeepClone keeps c in place of the worker's clone of its name.
 	KeepClone(ctx context.Context, id string, c Clone) error
 

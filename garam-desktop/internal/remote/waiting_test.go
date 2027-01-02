@@ -23,7 +23,7 @@ func TestView_GivesWhatWaits(t *testing.T) {
 		// Long enough that no random ID holds it by chance.
 		const message = "message-that-no-entry-is-named-by"
 		one := waits("message:"+message, "mira", "the report")
-		one.InChat = true
+		one.Chat = one.Bot
 		one.Buttons = []format.Button{{Const: "0", Title: "Yes"}}
 		a.hub.waiting = []remote.Waiting{one}
 		a.hub.say("mira", "M0", "hello", true)
@@ -50,7 +50,7 @@ func TestView_GivesWhatWaits(t *testing.T) {
 func TestView_NamesNoChatThatIsNotListed(t *testing.T) {
 	with(t, format.KindPhone, func(t *testing.T, _ *garam, a *pc, v *viewer) {
 		one := waits("message:M1", "mira", "the report")
-		one.InChat = true
+		one.Chat = one.Bot
 		a.hub.waiting = []remote.Waiting{one}
 
 		seen := v.views()

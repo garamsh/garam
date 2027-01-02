@@ -18,6 +18,8 @@ func TestFarPCOf_GivesEachBotTheChatOfItAlone(t *testing.T) {
 		Bots: []format.Bot{{ID: "haru", Name: "Haru"}, {ID: "mina", Name: "Mina"}},
 		Chats: []format.Chat{
 			{ID: "both", Bots: []string{"haru", "mina"}},
+			{ID: "a1", Bots: []string{"haru"}, Further: true, Unread: 7},
+			{ID: "a2", Bots: []string{"mina"}, Further: true},
 			{ID: "c1", Bots: []string{"haru"}, Unread: 2, Last: &format.Preview{At: 9}},
 		},
 		Works: []format.Work{

@@ -100,6 +100,7 @@ const _chat = ObjectOf(
   },
   optional: {
     'bots': ListOf(textShape),
+    'further': _flag,
     'archived': _flag,
     'last': ObjectOf({'text': textShape, 'at': integerShape}),
   },

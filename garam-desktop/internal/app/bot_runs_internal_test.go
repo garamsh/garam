@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -12,6 +13,9 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/botrun"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
+	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
 
 // begunRuns begins the run of each turn under the turn's own ID, or
@@ -120,4 +124,17 @@ func TestLateRunsReadTurns_ReachesRunsMadeBeforeAndAfter(t *testing.T) {
 	runs.service = wrapped{n: &n}
 	runs.ReadTurns(func(others botrun.Turns) botrun.Turns { return others })
 	assert.Equal(t, 1, n)
+}
+
+// The app's workers are told to garam, and their turns are read as the
+// bots' own are: a run of one whose turn the runs cannot find is ended.
+func TestNewWorkerRuns_HasTheRunsReadTheWorkersTurns(t *testing.T) {
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "garam.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, db.Close()) })
+	runs := &lateRuns{}
+
+	NewWorkerRuns(db, &place.Client{}, struct{ secret.Service }{}, struct{ message.Service }{}, runs, func() int { return 0 }, nil, nil, time.Now)
+
+	assert.Len(t, runs.wraps, 1)
 }

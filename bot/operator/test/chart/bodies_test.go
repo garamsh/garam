@@ -305,6 +305,63 @@ func TestChart_HandsTheConnectorAndTheManagerTheBodiesTheyRead(t *testing.T) {
 	assert.Contains(t, policy[0], "(policy "+connector["--bodies-policy-hash"]+")")
 }
 
+var bodiesPlacement = []string{
+	`--set-json=workspaces.agentSandbox.bodies.nodeSelector={"kubernetes.io/hostname":"node-b"}`,
+	"--set-json=workspaces.agentSandbox.bodies.tolerations=" +
+		`[{"key":"example.com/bot","operator":"Exists","effect":"NoSchedule"}]`,
+	"--set=workspaces.agentSandbox.bodies.storageClass=local",
+}
+
+func TestChart_RendersTheSameWhereBodiesAreGivenNoPlacement(t *testing.T) {
+	without, err := template(t, bodiesValues...)
+	require.NoError(t, err)
+	empty, err := template(t, append(slices.Clone(bodiesValues),
+		"--set-json=workspaces.agentSandbox.bodies.nodeSelector={}",
+		"--set-json=workspaces.agentSandbox.bodies.tolerations=[]",
+		"--set=workspaces.agentSandbox.bodies.storageClass=")...)
+	require.NoError(t, err)
+
+	assert.Equal(t, string(without), string(empty))
+	for _, flag := range []string{"--bodies-node-selector", "--bodies-tolerations", "--bodies-storage-class"} {
+		assert.NotContains(t, string(without), flag)
+	}
+}
+
+func TestChart_PutsTheBodiesPlacementOnTheConnectorsBodiesAlone(t *testing.T) {
+	without := render(t, bodiesValues...)
+	with := render(t, append(slices.Clone(bodiesValues), bodiesPlacement...)...)
+	require.Len(t, with, len(without))
+
+	var added []string
+	connector := named[appsv1.Deployment](t, with, "Deployment", releaseNamespace, releaseName+"-connector")
+	container := &connector.Spec.Template.Spec.Containers[0]
+	container.Args = slices.DeleteFunc(container.Args, func(argument string) bool {
+		for _, flag := range []string{"--bodies-node-selector=", "--bodies-tolerations=", "--bodies-storage-class="} {
+			if strings.HasPrefix(argument, flag) {
+				added = append(added, argument)
+
+				return true
+			}
+		}
+
+		return false
+	})
+	assert.Equal(t, []string{
+		`--bodies-node-selector={"kubernetes.io/hostname":"node-b"}`,
+		`--bodies-tolerations=[{"effect":"NoSchedule","key":"example.com/bot","operator":"Exists"}]`,
+		"--bodies-storage-class=local",
+	}, added)
+	// Nothing else differs: the connector without them, and every other object, the policy among them.
+	assert.Equal(t, named[appsv1.Deployment](t, without, "Deployment", releaseNamespace, releaseName+"-connector"),
+		connector)
+	others := func(objects []unstructured.Unstructured) []unstructured.Unstructured {
+		return slices.DeleteFunc(slices.Clone(objects), func(object unstructured.Unstructured) bool {
+			return object.GetKind() == "Deployment" && object.GetName() == releaseName+"-connector"
+		})
+	}
+	assert.Equal(t, others(without), others(with))
+}
+
 func TestChart_RefusesBodiesValuesWithoutTheImages(t *testing.T) {
 	_, err := template(t, append(slices.Clone(bodiesPlaceValues),
 		"--set=workspaces.agentSandbox.bodies.namespace="+bodiesNamespace)...)

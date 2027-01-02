@@ -29,6 +29,8 @@ const (
 type Chats interface {
 	// Dismissed says that w was dismissed as nobody spoke to it.
 	Dismissed(ctx context.Context, w Worker) error
+	// Said says whether the message id is still held.
+	Said(ctx context.Context, id string) (bool, error)
 }
 
 // errNotIdle keeps a worker that stopped being idle from being
@@ -134,38 +136,6 @@ func (s *Service) tidy(ctx context.Context) error {
 		failed = append(failed, err)
 	}
 	return errors.Join(failed...)
-}
-
-// sweep removes the side Bots that were being made for a worker that
-// was never kept.
-func (s *Service) sweep(ctx context.Context) error {
-	names, err := s.repository.Unmade(ctx)
-	if err != nil {
-		return err
-	}
-	var failed []error
-	for _, name := range names {
-		abandoned, err := s.abandoned(ctx, name)
-		if abandoned {
-			err = s.discard(ctx, name)
-		}
-		failed = append(failed, err)
-	}
-	return errors.Join(failed...)
-}
-
-// abandoned says whether no start is making name and no worker has it.
-func (s *Service) abandoned(ctx context.Context, name string) (bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.making[name] {
-		return false, nil
-	}
-	_, kept, err := s.repository.BySideBot(ctx, name)
-	if err != nil || !kept {
-		return err == nil, err
-	}
-	return false, s.repository.Made(ctx, name)
 }
 
 // lock holds the folder of the worker id until unlock, and gives up
@@ -305,6 +275,9 @@ func (s *Service) remove(ctx context.Context, w Worker) error {
 	if err := s.folders.Remove(call, w.SideBot); err != nil {
 		return err
 	}
+	if err := s.repository.Copied(call, w.SideBot); err != nil {
+		return err
+	}
 	return s.gone(ctx, w.ID)
 }
 
@@ -344,14 +317,18 @@ func (s *Service) stopTurns(ctx context.Context, w Worker) error {
 }
 
 // unused says whether no turn of the worker id ever began and no clone
-// was asked for it, as read once nothing of it holds or runs. A turn is
-// kept as given before the daemon has it, and one taken back has run. A
-// clone is kept with its worker only once it is made, so each one asked
-// for a worker that is kept is among its clones.
+// was asked for it, or its copies were not all made, which gives it no
+// turn; as read once nothing of it holds or runs. A turn is kept as given
+// before the daemon has it, and one taken back has run. A clone asked for
+// a worker is kept with it from its start.
 func (s *Service) unused(ctx context.Context, id string) (bool, error) {
 	w, err := s.repository.Worker(ctx, id)
 	if err != nil {
 		return false, err
+	}
+	owed, err := s.repository.Uncopied(ctx)
+	if err != nil || slices.Contains(owed, w.SideBot) {
+		return err == nil, err
 	}
 	turns, err := s.repository.Turns(ctx, id)
 	if err != nil {

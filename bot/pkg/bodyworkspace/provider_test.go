@@ -641,6 +641,50 @@ func TestTheBrainCallsTheAddressOfItsRoute(t *testing.T) {
 	}
 }
 
+func TestABodyLiesWhereItsPlaceSays(t *testing.T) {
+	selector := map[string]string{"kubernetes.io/hostname": "node-b"}
+	tolerations := []corev1.Toleration{{Key: "example.com/bot", Operator: corev1.TolerationOpExists,
+		Effect: corev1.TaintEffectNoSchedule}}
+	c := newCluster(t)
+	c.configure(t, func(config *bodyworkspace.Config) {
+		config.NodeSelector, config.Tolerations, config.StorageClass = selector, tolerations, "local"
+	})
+
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+
+	assert.Equal(t, selector, c.pod(t, workspace).Spec.NodeSelector)
+	assert.Equal(t, tolerations, c.pod(t, workspace).Spec.Tolerations)
+	claim, err := c.kube.CoreV1().PersistentVolumeClaims(bodies).Get(t.Context(), string(workspace), metav1.GetOptions{})
+	require.NoError(t, err)
+	require.NotNil(t, claim.Spec.StorageClassName)
+	assert.Equal(t, "local", *claim.Spec.StorageClassName)
+}
+
+func TestAVolumeIsKeptWhenTheStorageClassChanges(t *testing.T) {
+	c := newCluster(t)
+	c.configure(t, func(config *bodyworkspace.Config) { config.StorageClass = "first" })
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	claims := c.kube.CoreV1().PersistentVolumeClaims(bodies)
+	claim, err := claims.Get(t.Context(), string(workspace), metav1.GetOptions{})
+	require.NoError(t, err)
+	first := c.pod(t, workspace)
+
+	// A changed toleration has the body made anew, which is when its volume is looked at.
+	c.configure(t, func(config *bodyworkspace.Config) {
+		config.StorageClass = "second"
+		config.Tolerations = []corev1.Toleration{{Operator: corev1.TolerationOpExists}}
+	})
+	_, _, err = c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+
+	require.NotEqual(t, first.UID, c.pod(t, workspace).UID)
+	kept, err := claims.Get(t.Context(), string(workspace), metav1.GetOptions{})
+	require.NoError(t, err)
+	assert.Equal(t, claim, kept)
+}
+
 func TestARouteWhosePathChangesHasAnotherForm(t *testing.T) {
 	route := bodyworkspace.Route{Secret: "anthropic-key-1", EgressPolicy: "model-anthropic", Host: "models.example.com:443"}
 	form := func(path string) string {

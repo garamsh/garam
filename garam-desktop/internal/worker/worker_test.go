@@ -56,7 +56,7 @@ func TestNext_RefusesAReasonOfAnotherKind(t *testing.T) {
 		{Kind: worker.EventHeld, Why: worker.WhyMemory},
 		{Kind: worker.EventFailed},
 		{Kind: worker.EventStopped, Why: worker.WhyIdle},
-		{Kind: worker.EventDismissed, Why: worker.WhyByPerson},
+		{Kind: worker.EventDismissed, Why: worker.WhyStopSwitch},
 		{Kind: "merged"},
 	} {
 		_, err := worker.Next(worker.Status{State: worker.StateWorking}, e, time.Unix(1, 0))

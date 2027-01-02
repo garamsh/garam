@@ -22,6 +22,7 @@ export type WorkerWhy =
   | "sign_in"
   | "stop_switch"
   | "lead_stopped"
+  | "copying"
   | "memory"
   | "too_long"
   | "engine"

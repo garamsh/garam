@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -19,8 +21,9 @@ import (
 // what it was asked about a chat and the drafts it was asked to send.
 type twoChats struct {
 	message.Service
-	asked  []string
-	drafts []message.Draft
+	asked   []string
+	drafts  []message.Draft
+	askedAt time.Time
 }
 
 const further = "reg-trip"
@@ -49,7 +52,12 @@ func (t *twoChats) SetChat(_ context.Context, chat string, _ message.ChatChange)
 
 func (t *twoChats) DeleteChat(_ context.Context, chat string) (message.Deletion, error) {
 	t.asked = append(t.asked, "delete "+chat)
-	return message.Deletion{}, nil
+	return message.Deletion{AskedAt: t.askedAt}, nil
+}
+
+func (t *twoChats) EndDeletion(_ context.Context, chat string) error {
+	t.asked = append(t.asked, "end "+chat)
+	return nil
 }
 
 func (t *twoChats) Send(_ context.Context, draft message.Draft) (message.Message, error) {
@@ -76,7 +84,11 @@ func TestMessageService_AFurtherChatIsOpenedAsItsBots(t *testing.T) {
 			assert.Equal(t, []botaccess.Request{
 				{Actor: participant.OwnerID, Bot: "reg", Target: botaccess.TargetChat},
 			}, access.requests)
-			assert.Equal(t, []string{name + " " + further}, messages.asked)
+			want := []string{name + " " + further}
+			if name == "delete" {
+				want = append(want, "end "+further)
+			}
+			assert.Equal(t, want, messages.asked)
 		})
 	}
 }
@@ -122,6 +134,8 @@ type chatCards struct {
 	cardask.Repository
 	refused []string
 	dropped []string
+	askedAt time.Time
+	fails   error
 }
 
 func (c *chatCards) rows() []cardask.Row {
@@ -129,7 +143,7 @@ func (c *chatCards) rows() []cardask.Row {
 	for _, chat := range []string{"reg", further} {
 		all = append(all, cardask.Row{
 			Card: cardask.Card{
-				Card: card.Card{ID: "card of " + chat, Kind: card.KindChoose, State: card.StateOpen},
+				Card: card.Card{ID: "card of " + chat, Kind: card.KindChoose, State: card.StateOpen, AskedAt: c.askedAt},
 				Bot:  "reg", Chat: chat, Ref: chat, RefKind: cardask.RefHeldMessage,
 			},
 			Effect: []byte("{}"),
@@ -141,9 +155,9 @@ func (c *chatCards) rows() []cardask.Row {
 func (c *chatCards) Of(context.Context, string) ([]cardask.Row, error) { return c.rows(), nil }
 func (c *chatCards) Open(context.Context) ([]cardask.Row, error)       { return c.rows(), nil }
 func (c *chatCards) Deferred(context.Context) ([]cardask.Row, error)   { return nil, nil }
-func (c *chatCards) DeleteChat(_ context.Context, chat string) error {
+func (c *chatCards) DeleteChat(_ context.Context, chat string, _ time.Time) error {
 	c.dropped = append(c.dropped, chat)
-	return nil
+	return c.fails
 }
 func (c *chatCards) Commit(_ context.Context, w cardask.Writes) (bool, error) {
 	c.refused = append(c.refused, w.Refuse)
@@ -161,4 +175,33 @@ func TestDeleteChat_EndsTheCardsOfTheDeletedChatAlone(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{further}, kept.refused)
 	assert.Equal(t, []string{further}, kept.dropped)
+}
+
+// [safety] A deleted chat takes the cards it held when it was asked for,
+// and none asked since.
+func TestDeleteChat_KeepsTheCardsAskedSinceItWasAskedFor(t *testing.T) {
+	asked := time.Now()
+	kept := &chatCards{askedAt: asked.Add(time.Second)}
+	s := WithCards(NewMessageService(&twoChats{askedAt: asked}),
+		cardask.NewService(kept, undecided{}, nil, nil, time.Now))
+
+	_, err := s.DeleteChat(t.Context(), further)
+
+	require.NoError(t, err)
+	assert.Empty(t, kept.refused)
+}
+
+// [safety] A deletion is ended once its cards are dropped and no sooner,
+// so that one whose cards stayed is finished later.
+func TestDeleteChat_IsEndedOnceItsCardsAreDropped(t *testing.T) {
+	for _, fails := range []error{nil, errors.New("cannot")} {
+		messages := &twoChats{}
+		s := WithCards(NewMessageService(messages),
+			cardask.NewService(&chatCards{fails: fails}, undecided{}, nil, nil, time.Now))
+
+		_, err := s.DeleteChat(t.Context(), further)
+
+		require.ErrorIs(t, err, fails)
+		assert.Equal(t, fails == nil, slices.Contains(messages.asked, "end "+further), "%v", messages.asked)
+	}
 }

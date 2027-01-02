@@ -15,8 +15,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
-
 	"github.com/garamsh/garam/garam-desktop/internal/githubread"
 	"github.com/garamsh/garam/garam-desktop/internal/githubread/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
@@ -32,27 +30,28 @@ var (
 // branch of the fake as a push does.
 type daemon struct {
 	g       *github
-	fetches []v1alpha1.GitHubFetchRequest
-	pushes  []v1alpha1.GitHubPushRequest
+	fetches []githubread.Fetch
+	pushes  []githubread.Push
+	tokens  []string
 	err     error
 }
 
 func (d *daemon) FetchGitHub(
-	_ context.Context, _ string, r v1alpha1.GitHubFetchRequest,
-) (v1alpha1.GitHubFetched, error) {
-	d.fetches = append(d.fetches, r)
-	return v1alpha1.GitHubFetched{DefaultBranch: "main"}, d.err
+	_ context.Context, _ string, f githubread.Fetch, token string,
+) (githubread.Fetched, error) {
+	d.fetches, d.tokens = append(d.fetches, f), append(d.tokens, token)
+	return githubread.Fetched{DefaultBranch: "main"}, d.err
 }
 
 func (d *daemon) PushGitHub(
-	_ context.Context, _ string, r v1alpha1.GitHubPushRequest,
-) (v1alpha1.GitHubPushed, error) {
-	d.pushes = append(d.pushes, r)
+	_ context.Context, _ string, p githubread.Push, token string,
+) (githubread.Pushed, error) {
+	d.pushes, d.tokens = append(d.pushes, p), append(d.tokens, token)
 	if d.err != nil {
-		return v1alpha1.GitHubPushed{}, d.err
+		return githubread.Pushed{}, d.err
 	}
-	d.g.at(r.Branch, r.Commit)
-	return v1alpha1.GitHubPushed{Commit: r.Commit}, nil
+	d.g.at(p.Branch, p.Commit)
+	return githubread.Pushed{Branch: p.Branch, Commit: p.Commit}, nil
 }
 
 // at puts GitHub's branch at commit, unprotected and under no rule.
@@ -126,7 +125,7 @@ func TestPush_ForcesOnlyABranchTheBotMadeAndNobodyMoved(t *testing.T) {
 	require.NoError(t, push(s, t, "mine", first, ""), "makes it")
 	require.NoError(t, push(s, t, "mine", second, first), "forces its own")
 	assert.Equal(t, first, d.pushes[1].Replaces)
-	assert.Equal(t, "token", d.pushes[1].Token)
+	assert.Equal(t, "token", d.tokens[1])
 
 	assert.Error(t, push(s, t, "mine", third, first), "not the commit it is at")
 	g.at("mine", third)

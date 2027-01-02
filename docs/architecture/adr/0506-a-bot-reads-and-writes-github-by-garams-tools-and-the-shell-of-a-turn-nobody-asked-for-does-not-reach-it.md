@@ -130,6 +130,15 @@
      commit it replaces. No push goes to the default branch, forward or
      forced, and none to a protected branch by force.
 
+   The first version of the writes refuses three that decision 5's table
+   lets on, each with a reason the bot can give its owner:
+   - every write from a wake, until a wait keeps what kind of turn made
+     it;
+   - every write of a worker, until a worker's connection to the hub
+     opens that cell;
+   - every write that needs the owner's confirmation, until a card asks
+     them for one of garam's own writes.
+
 ### The shell
 
 7. **The shell of a turn that the owner did not ask for reaches no

@@ -21,14 +21,14 @@ func TestGitHub_FetchesAndPushesForTheBot(t *testing.T) {
 	const at = "POST /daemon/v1alpha1/objects/Bot/fix/github/"
 
 	daemon.status, daemon.answer = http.StatusOK, `{"defaultBranch":"main","commit":"c1"}`
-	fetched, err := client.FetchGitHub(t.Context(), "fix", v1alpha1.GitHubFetchRequest{
-		Folder: "r", Repository: "o/r", Branches: []string{"dev"}, Token: "t",
-	})
+	fetched, err := client.FetchGitHub(t.Context(), "fix", githubread.Fetch{
+		Folder: "r", Repository: "o/r", Branches: []string{"dev"},
+	}, "t")
 	require.NoError(t, err)
 	assert.Equal(t, "main", fetched.DefaultBranch)
-	pushed, err := client.PushGitHub(t.Context(), "fix", v1alpha1.GitHubPushRequest{
-		Folder: "r", Repository: "o/r", Branch: "h", Commit: "c1", Token: "t",
-	})
+	pushed, err := client.PushGitHub(t.Context(), "fix", githubread.Push{
+		Folder: "r", Repository: "o/r", Branch: "h", Commit: "c1",
+	}, "t")
 	require.NoError(t, err)
 	assert.Equal(t, "c1", pushed.Commit)
 
@@ -56,8 +56,8 @@ func TestGitHub_TellsARefusedPushFromOneThatMayHaveBeenMade(t *testing.T) {
 	} {
 		daemon.status, daemon.answer = c.status, `{"error":"`+c.code+`"}`
 
-		_, pushing := client.PushGitHub(t.Context(), "fix", v1alpha1.GitHubPushRequest{})
-		_, fetching := client.FetchGitHub(t.Context(), "fix", v1alpha1.GitHubFetchRequest{})
+		_, pushing := client.PushGitHub(t.Context(), "fix", githubread.Push{}, "t")
+		_, fetching := client.FetchGitHub(t.Context(), "fix", githubread.Fetch{}, "t")
 
 		require.Error(t, pushing, c.code)
 		require.Error(t, fetching, c.code)

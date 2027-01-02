@@ -1962,7 +1962,7 @@ waits while any worker's secrets cannot be taken back.
 
 ## GitHub
 
-**Decided, not built**, for a personal bot on a PC
+**Decided, and the tools built and not yet served,** for a personal bot on a PC
 ([ADR-0506](./adr/0506-a-bot-reads-and-writes-github-by-garams-tools-and-the-shell-of-a-turn-nobody-asked-for-does-not-reach-it.md)).
 
 - **garam has its own tools for GitHub,** on the repositories the owner
@@ -1976,6 +1976,15 @@ waits while any worker's secrets cannot be taken back.
   releasing. Each repository has a switch for merging and approving, one
   for workflows and one for releases, off at first. Off, the owner is
   asked and a worker is refused.
+- **A write is judged by one table of who the turn works for**
+  (`internal/bottool`). The owner's chat, an automation and another bot of
+  the owner's write. The first version refuses a wake, a worker, work
+  given to the bot, and every write the owner would have to confirm. An
+  approval and the other heavy writes are not made at all.
+- **A fetch marks its turn** with the mark of outside words, until the
+  narrow mark is built.
+- **A forced push goes only over a branch the bot made by a push,** still
+  at the commit it left it at, with no protection and no rule.
 - **The shell of a turn the owner did not ask for reaches no GitHub,** a
   worker's among them. The owner's own turn reaches it and bears the mark
   from then on.

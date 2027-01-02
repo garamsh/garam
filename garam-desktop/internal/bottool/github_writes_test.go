@@ -260,3 +260,22 @@ func TestGitHubWriteTools_AreListedWhereTheyAreServed(t *testing.T) {
 	assert.NotContains(t, names(lists.For("mira")), bottool.ReadPullRequest, "reads are served by themselves")
 	assert.NotContains(t, names(lists.For("noor")), bottool.PushBranch, "not given GitHub")
 }
+
+// A fetch is a read of GitHub, so it is given to the turns a read is.
+func TestCall_AFetchIsRefused(t *testing.T) {
+	for name, kept := range map[string]*messages{
+		"in a turn garam started": {woken: true},
+		"in a turn of given work": {work: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			kept.handles = ownersWords()
+			github := &writing{}
+
+			got := writingService(kept, github).Call(t.Context(),
+				call(bottool.FetchBranches, `{"repository":"o/r","folder":"r","branches":["dev"]}`))
+
+			assert.True(t, got.Failed, got.Text)
+			assert.Empty(t, github.made)
+		})
+	}
+}

@@ -37,24 +37,33 @@ var gitHubRefusals = map[string]string{
 
 // FetchGitHub implements githubread.Transfers.
 func (c *Client) FetchGitHub(
-	ctx context.Context, bot string, r v1alpha1.GitHubFetchRequest,
-) (v1alpha1.GitHubFetched, error) {
-	var fetched v1alpha1.GitHubFetched
-	err := c.gitHub(ctx, bot, "/github/fetch", r, &fetched)
+	ctx context.Context, bot string, f githubread.Fetch, token string,
+) (githubread.Fetched, error) {
+	var got v1alpha1.GitHubFetched
+	err := c.gitHub(ctx, bot, "/github/fetch", v1alpha1.GitHubFetchRequest{
+		Folder: f.Folder, Repository: f.Repository, Branches: f.Branches, Token: token,
+	}, &got)
 	// A refused fetch leaves the home as it was.
 	if errors.Is(err, githubread.ErrUnsettled) {
 		err = errorx.New(errorx.KindUnavailable, "the fetch did not end; try again")
+	}
+	fetched := githubread.Fetched{DefaultBranch: got.DefaultBranch}
+	for _, b := range got.Branches {
+		fetched.Branches = append(fetched.Branches, githubread.Branch{Name: b.Name, Commit: b.Commit})
 	}
 	return fetched, err
 }
 
 // PushGitHub implements githubread.Transfers.
 func (c *Client) PushGitHub(
-	ctx context.Context, bot string, r v1alpha1.GitHubPushRequest,
-) (v1alpha1.GitHubPushed, error) {
-	var pushed v1alpha1.GitHubPushed
-	err := c.gitHub(ctx, bot, "/github/push", r, &pushed)
-	return pushed, err
+	ctx context.Context, bot string, p githubread.Push, token string,
+) (githubread.Pushed, error) {
+	var got v1alpha1.GitHubPushed
+	err := c.gitHub(ctx, bot, "/github/push", v1alpha1.GitHubPushRequest{
+		Folder: p.Folder, Repository: p.Repository, Branch: p.Branch,
+		Commit: p.Commit, Replaces: p.Replaces, Token: token,
+	}, &got)
+	return githubread.Pushed{Branch: p.Branch, Commit: got.Commit}, err
 }
 
 // gitHub asks the daemon once. An error that wraps

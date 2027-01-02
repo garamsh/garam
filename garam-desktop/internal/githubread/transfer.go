@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
-
 	"github.com/garamsh/garam/garam-desktop/internal/connectors"
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -16,8 +14,9 @@ import (
 // GitHub (GIT-4, GIT-5). A push's error wraps ErrUnsettled where it may
 // have been made.
 type Transfers interface {
-	FetchGitHub(ctx context.Context, bot string, r v1alpha1.GitHubFetchRequest) (v1alpha1.GitHubFetched, error)
-	PushGitHub(ctx context.Context, bot string, r v1alpha1.GitHubPushRequest) (v1alpha1.GitHubPushed, error)
+	// FetchGitHub and PushGitHub take the sign-in for the one request.
+	FetchGitHub(ctx context.Context, bot string, f Fetch, token string) (Fetched, error)
+	PushGitHub(ctx context.Context, bot string, p Push, token string) (Pushed, error)
 }
 
 // Fetch asks for branches of a repository in a folder of the bot's home.
@@ -28,8 +27,14 @@ type Fetch struct {
 
 // Fetched is the branches a fetch wrote.
 type Fetched struct {
-	Branches      []v1alpha1.GitHubBranch `json:"branches"`
-	DefaultBranch string                  `json:"defaultBranch"`
+	Branches      []Branch `json:"branches"`
+	DefaultBranch string   `json:"defaultBranch"`
+}
+
+// Branch is one branch and the commit it is at.
+type Branch struct {
+	Name   string `json:"name"`
+	Commit string `json:"commit"`
 }
 
 // Push asks for the branch of a folder to be pushed at Commit. With
@@ -83,17 +88,16 @@ func (s *service) Fetch(ctx context.Context, bot string, f Fetch) (Fetched, erro
 			}
 		}
 	}
-	var got v1alpha1.GitHubFetched
+	f.Repository = j.pick.Repository
+	var got Fetched
 	err = s.connectors.WithToken(ctx, j.connector, func(token connectors.Token) error {
-		got, err = s.transfers.FetchGitHub(ctx, bot, v1alpha1.GitHubFetchRequest{
-			Folder: f.Folder, Repository: j.pick.Repository, Branches: f.Branches, Token: string(token),
-		})
+		got, err = s.transfers.FetchGitHub(ctx, bot, f, string(token))
 		return err
 	})
 	if err != nil {
 		return Fetched{}, err
 	}
-	return Fetched{Branches: got.Branches, DefaultBranch: got.DefaultBranch}, nil
+	return got, nil
 }
 
 // checkBranch answers the parts of a branch's name in an address. A branch
@@ -146,12 +150,10 @@ func (s *service) Push(ctx context.Context, bot string, p Push) (Pushed, error) 
 			return Pushed{}, err
 		}
 	}
-	var got v1alpha1.GitHubPushed
+	p.Repository = j.pick.Repository
+	var got Pushed
 	err = s.connectors.WithToken(ctx, j.connector, func(token connectors.Token) error {
-		got, err = s.transfers.PushGitHub(ctx, bot, v1alpha1.GitHubPushRequest{
-			Folder: p.Folder, Repository: j.pick.Repository,
-			Branch: p.Branch, Commit: p.Commit, Replaces: p.Replaces, Token: string(token),
-		})
+		got, err = s.transfers.PushGitHub(ctx, bot, p, string(token))
 		return err
 	})
 	if err != nil {

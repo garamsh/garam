@@ -370,6 +370,12 @@ func main() {
 			linux: linux.follower}
 		keeper = linuxKept
 	}
+	// The bots of a Mac run in its Linux, whose daemon fetches the engines
+	// and says which it holds.
+	engines, fetcher := engine.NewService(lookpath.Finder{}, opencode.Models{Program: lookpath.Opencode}), app.EngineFetcher(nil)
+	if linux != nil {
+		engines, fetcher = engine.NewFetchedService(app.HeldEngines(local)), local
+	}
 	options := application.Options{
 		Name: "garam",
 		// Wails logs a bound call's arguments at debug, and the Claude
@@ -398,7 +404,8 @@ func main() {
 			})),
 			app.Bound(accountService),
 			app.Bound(app.NewParticipantService(hub.Participants, personalBots, hub.Registered)),
-			app.Bound(app.NewEngineService(engine.NewService(lookpath.Finder{}, opencode.Models{Program: lookpath.Opencode}))),
+			app.Bound(app.NewEngineService(engines)),
+			app.Bound(app.NewEngineFetchService(fetcher)),
 			app.Bound(chats),
 			app.Bound(app.NewSettingsService(hub.Permissions)),
 			app.Bound(app.NewWakingService(hub.Messages, hub.WakeBarrier)),

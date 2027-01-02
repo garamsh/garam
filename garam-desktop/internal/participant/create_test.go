@@ -284,7 +284,7 @@ func TestCreateBot_RefusesABotOnAnEngineWithNoHostsWhenGivenNone(t *testing.T) {
 func TestCreateBot_EveryEngineMakesABotWithNoHostsNamed(t *testing.T) {
 	// An engine with no hosts is one the app offers no bot on, by the
 	// same fact.
-	for _, one := range engine.NewService(noCommands{}, nil).List(t.Context()) {
+	for _, one := range listedEngines(t) {
 		t.Run(one.ID, func(t *testing.T) {
 			daemon := &bots{held: map[string]bool{}}
 			s := serviceOver(t, daemon)
@@ -307,7 +307,7 @@ func TestCreateBot_EveryEngineMakesABotWithNoHostsNamed(t *testing.T) {
 // keyring no workspace sees (garam#2635).
 func TestEngines_OnlyPiAndAntigravityNameNoHosts(t *testing.T) {
 	var none []string
-	for _, one := range engine.NewService(noCommands{}, nil).List(t.Context()) {
+	for _, one := range listedEngines(t) {
 		if len(one.Hosts) == 0 {
 			none = append(none, one.ID)
 		}
@@ -384,4 +384,11 @@ func TestCreateBot_DeclaresWhetherTheBotRequiresASandbox(t *testing.T) {
 	require.Len(t, daemon.declared, 2)
 	assert.True(t, daemon.declared[0].Sandboxed)
 	assert.False(t, daemon.declared[1].Sandboxed)
+}
+
+func listedEngines(t *testing.T) []engine.Engine {
+	t.Helper()
+	all, err := engine.NewService(noCommands{}, nil).List(t.Context())
+	require.NoError(t, err)
+	return all
 }

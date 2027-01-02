@@ -28,6 +28,7 @@ import { skillsPort, useSkills, useSkillsEnv } from "../skills/skillsPort";
 import { answeredInTime } from "../core/tasks";
 import { workTaskCalls } from "../core/workTasks";
 import { NewTaskHere } from "../tasks/NewTaskHere";
+import { inHand } from "../lib/inHand";
 
 export type { TeamsPart };
 
@@ -75,14 +76,13 @@ function teamsPort(core: Core, t: ReturnType<typeof useT>): TeamsPort {
     doing:
       tasks &&
       (async (org) => {
-        const doing = new Map<string, string>();
         const list = await answeredInTime(workTaskCalls.list(false));
-        for (const task of list.tasks ?? []) {
-          if (task.org !== org || task.stage !== "doing") continue;
-          if (!task.assignee.bot && !doing.has(task.assignee.id))
-            doing.set(task.assignee.id, task.title);
-        }
-        return doing;
+        return inHand(
+          list.tasks ?? [],
+          (task) => task.org === org,
+          (title, count) =>
+            t("frame.doingMore", { title, count: String(count) }),
+        );
       }),
     denied: async (org, teams) => {
       const asked: [key: string, action: string, team?: string][] = [
@@ -255,6 +255,8 @@ export function Teams({
       t,
       why,
       looks,
+      // A bot of another PC is picked from its ID on that PC.
+      seed: (bot: { id: string }) => bot.id.replace(/^far:[^:]+:/, ""),
       giveTask,
       skills,
     }),

@@ -1883,10 +1883,9 @@ begins, sends in, reads, names, archives and deletes one chat of a bot,
 and deleting it drops that chat's questions alone. The page calls none
 of it for a further chat, and the hub refuses to begin one.
 
-The tools for workers are wired and switched on for no bot:
-`internal/app/` passes them what keeps and runs workers only where its
-`HubParts.WorkerTools` is set, which no app sets. With it,
-`internal/bottool/` serves a lead `start_worker`, `list_workers`,
+`internal/app/` passes the tools for workers what keeps and runs them
+where its `HubParts.WorkerTools` is set, as the desktop app sets it.
+With it, `internal/bottool/` serves a lead `start_worker`, `list_workers`,
 `read_worker`, `tell_worker`, `stop_worker`, `take_from_worker` and
 `dismiss_worker`, and a
 worker `ask_lead` and the connectors it was given. A worker's list is put
@@ -1957,8 +1956,7 @@ is nowhere else, who can stop or delete it
 (`internal/app/unknown_sides.go`). It may be another garam's of the PC,
 over another data folder.
 
-**Not built:** the app switching these tools on, telling the lead the
-names of what is unsaved, showing a deleted chat's kept folders in the
+**Not built:** telling the lead the names of what is unsaved, showing a deleted chat's kept folders in the
 bot's settings, and workers of a registered bot's own tools. The
 automatic deletion of a kept folder waits while any worker's secrets
 cannot be taken back.

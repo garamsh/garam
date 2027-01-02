@@ -407,7 +407,7 @@ func main() {
 					if wails != nil {
 						wails.Event.Emit(app.WorkersChanged)
 					}
-				}), false)),
+				}), true)),
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
 			app.Bound(app.NewSkillService(hub.Skills, app.SkillSources{
@@ -713,6 +713,7 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		EgressDir: egressDir, TokenServices: services,
 		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),
 		PublicSkills:     skills.PublicSkills, Tongue: skills.Tongue, OrgSkills: skills.OrgSkills,
+		WorkerTools: true,
 	})
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err

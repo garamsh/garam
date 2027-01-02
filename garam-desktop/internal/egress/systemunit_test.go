@@ -13,9 +13,12 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/bridge"
 )
 
-// macFiles is what the system of garam's Linux on macOS adds to the shared
-// one.
-const macFiles = "../../../packaging/linux-system/files/macos/"
+// sharedFiles are those of garam's Linux on both systems, and macFiles what
+// it adds to them on macOS.
+const (
+	sharedFiles = "../../../packaging/linux-system/files/both/"
+	macFiles    = "../../../packaging/linux-system/files/macos/"
+)
 
 func directives(t *testing.T, file string) []string {
 	t.Helper()
@@ -44,7 +47,7 @@ func directive(t *testing.T, file, name string) string {
 // The gateway of garam's Linux runs as the app runs one on a Linux PC: with
 // the same arguments, and confined by the settings of that unit alone.
 func TestTheGatewayOfGaramsLinuxRunsAsOnALinuxPC(t *testing.T) {
-	const unit = macFiles + "usr/lib/systemd/user/garam-egress.service"
+	const unit = sharedFiles + "usr/lib/systemd/user/garam-egress.service"
 	// egresssocket names the files of LinuxDir with this system's separator.
 	sock := path.Join(LinuxDir, "sock")
 
@@ -93,7 +96,7 @@ func TestGaramsLinuxNamesOneFolderForTheGateway(t *testing.T) {
 	assert.Contains(t, bridged, "--lists="+sock)
 
 	flags, named := strings.CutPrefix(strings.Trim(
-		directive(t, macFiles+"usr/lib/systemd/user/garam-bot-daemon.service.d/garam-egress.conf", "Environment"), `"`),
+		directive(t, sharedFiles+"usr/lib/systemd/user/garam-bot-daemon.service.d/garam-egress.conf", "Environment"), `"`),
 		"DAEMON_SANDBOX_FLAGS=")
 	require.True(t, named)
 	assert.Contains(t, strings.Fields(flags), "--egress-gateway-dir="+LinuxDir)

@@ -22,6 +22,21 @@ class TaskPerson {
 typedef TaskKey = ({String org, String id});
 
 /// One row of the task list.
+/// How a bot's start on a task stands (ADR-0481). [state] and [reason]
+/// are open: nothing is drawn of a state not known here.
+class TaskStart {
+  const TaskStart(this.state, {this.reason, this.since, this.until});
+
+  final String state;
+
+  /// Of `waiting`, what holds it, where the reader may be told.
+  final String? reason;
+
+  /// Since when the state holds, and when a held one is to start, both
+  /// in the phone's time.
+  final DateTime? since, until;
+}
+
 class TaskSummary {
   const TaskSummary({
     required this.org,
@@ -34,6 +49,7 @@ class TaskSummary {
     required this.requester,
     required this.orgName,
     this.inTurn = false,
+    this.start,
   });
 
   final String org;
@@ -59,6 +75,7 @@ class TaskSummary {
   /// Whether the person's turn lists it: they are its assignee, it is not
   /// done, and it is not in review on another (ADR-0496).
   final bool inTurn;
+  final TaskStart? start;
 }
 
 /// The open tasks and the finished ones, in the order to show. A count is
@@ -296,6 +313,7 @@ class OpenTask {
     this.writes = false,
     this.deletes = false,
     this.documents = const [],
+    this.start,
     this.question,
     this.asked = false,
     this.people = const [],
@@ -342,6 +360,7 @@ class OpenTask {
   /// The first question the person may answer, or where there is none
   /// the one answered last, or one taken back.
   final TaskQuestion? question;
+  final TaskStart? start;
 }
 
 /// The task is not there, or no longer the person's to read.

@@ -76,7 +76,7 @@ func (s *service) begins(ctx context.Context, task Task) (bool, error) {
 	err := s.runs.Begin(ctx, task.Bot, m.ID, RunStart{
 		ByPerson: m.turnOfChat() && m.Own && !m.Pressed,
 		Outside:  task.Sends().Outside() || m.Outside != "",
-		Given:    m.given() != nil,
+		Given:    m.given() != nil && m.byWorkers() == nil,
 	})
 	switch {
 	case err == nil:

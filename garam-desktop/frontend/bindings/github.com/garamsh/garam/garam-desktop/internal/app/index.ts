@@ -219,6 +219,8 @@ export type {
     Update,
     WorkerDetail,
     WorkerGiven,
+    WorkerLeft,
+    WorkerLeftClone,
     WorkerQuestion,
     WorkerView
 } from "./models.js";

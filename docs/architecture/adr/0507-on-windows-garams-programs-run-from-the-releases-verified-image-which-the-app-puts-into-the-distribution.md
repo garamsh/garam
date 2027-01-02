@@ -23,6 +23,8 @@ administrator.
    `linux-programs-amd64.json`; that of arm64 keeps its name. The image
    holds garam's own programs alone, and no engine
    ([ADR-0502](./0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md)).
+   The image of x86-64 is compressed with gzip: the kernel of WSL, which
+   mounts it, reads no zstd from a squashfs.
 2. **The app puts in the bytes that it checked.** It holds the list to
    the packages key and the image to the list, and gives those same
    bytes to root in the distribution, over the standard input of

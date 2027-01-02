@@ -222,6 +222,18 @@ export interface Question {
 }
 
 /**
+ * Start is a bot's start on a task. State and Reason are open: a
+ * screen draws nothing of a state it does not know, and says of a
+ * reason it does not know that the task waits.
+ */
+export interface Start {
+    "state": string;
+    "reason"?: string;
+    "since"?: string | null;
+    "until"?: string | null;
+}
+
+/**
  * Task is one task. Space is the organization's slug, empty for the
  * personal space.
  */
@@ -244,6 +256,12 @@ export interface Task {
     "next"?: Person | null;
     "requestedBy": Person;
     "due"?: string;
+
+    /**
+     * Start is how a bot's start on the task stands, where one waits
+     * or runs (ADR-0481).
+     */
+    "start"?: Start | null;
 
     /**
      * Origin is where the task was made from, as `chat/<message>`.

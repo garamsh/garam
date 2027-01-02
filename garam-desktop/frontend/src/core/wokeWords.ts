@@ -24,8 +24,16 @@ export function wokeWords(
     );
     return t("transcript.woke.switched", { waits: waits.join(", ") });
   }
+  if (woke.idle) {
+    return t("transcript.woke.idle", { name: woke.idle });
+  }
   if (woke.meeting) {
     return t("transcript.woke.meeting", { title: woke.meeting });
+  }
+  if (woke.workers) {
+    return t("transcript.woke.workers", {
+      names: (woke.workers.ended ?? []).map((one) => one.name).join(", "),
+    });
   }
   if (woke.waits && !woke.messages && !woke.tasks) {
     return t("transcript.woke.wait");

@@ -37,6 +37,26 @@ func TestCall_GivenWorkIsNotGivenMailFromOutside(t *testing.T) {
 	assert.Contains(t, read.Text, "hi", "the owner's turn reads it")
 }
 
+// TestCall_AWorkersWakeInGivenWorkIsNotGivenMailFromOutside holds that a
+// wake by a worker of given work, which is both, is as closed as the work.
+func TestCall_AWorkersWakeInGivenWorkIsNotGivenMailFromOutside(t *testing.T) {
+	sent := &messages{work: true, woken: true, inbox: []message.Mail{
+		{Message: message.Message{ID: "m1", Sender: "noor", Body: "hi", Marks: message.MarkOutside}},
+	}}
+	s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(), bottool.Coworks{}, &servers{}, nil, always,
+		bottool.WithContacts(teams{}))
+
+	listed := s.Call(t.Context(), in("t1", bottool.ListInbox, `{}`))
+	read := s.Call(t.Context(), in("t1", bottool.ReadMail, `{"id":"m1"}`))
+
+	succeeded(t, listed)
+	assert.NotContains(t, listed.Text, `"hi"`)
+	assert.NotContains(t, listed.Text, `"help"`)
+	require.True(t, read.Failed, read.Text)
+	assert.NotContains(t, read.Text, `"hi"`)
+	assert.False(t, markedTurn(t, sent, "t1"))
+}
+
 // TestCall_GivenWorkIsNotGivenATeamsMail holds the same of the mail of a
 // team, which garam keeps and gives no mark.
 func TestCall_GivenWorkIsNotGivenATeamsMail(t *testing.T) {

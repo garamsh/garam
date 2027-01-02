@@ -1972,6 +1972,11 @@ export interface Update {
  * WorkerDetail is a worker with what it asked and answered.
  */
 export interface WorkerDetail {
+    /**
+     * WorkID is the message of the lead's turn that started it, which
+     * message.Work names that turn's work by.
+     */
+    "workId": string;
     "id": string;
     "bot": string;
     "chat": string;
@@ -2011,6 +2016,12 @@ export interface WorkerDetail {
      * it left none.
      */
     "keptBytes"?: number | null;
+
+    /**
+     * Unread says that KeptBytes is not the size of anything: no check of
+     * the files has answered.
+     */
+    "unread"?: boolean;
 
     /**
      * WorkedMS is how long its turns ran that run no more, and
@@ -2036,6 +2047,38 @@ export interface WorkerGiven {
 }
 
 /**
+ * WorkerLeft is what a dismissed worker's folder holds that is nowhere
+ * else.
+ */
+export interface WorkerLeft {
+    /**
+     * Unknown says that not all of it could be looked at, so that Bytes
+     * and the names may fall short.
+     */
+    "unknown": boolean;
+    "bytes": number;
+    "files": string[] | null;
+    "moreFiles": boolean;
+    "clones": WorkerLeftClone[] | null;
+
+    /**
+     * Checked is given back to delete the folder, and empty where its
+     * contents could not be checked.
+     */
+    "checked": string;
+}
+
+/**
+ * WorkerLeftClone is one repository of the folder, and why it is not
+ * proved to be saved.
+ */
+export interface WorkerLeftClone {
+    "path": string;
+    "reasons": string[] | null;
+    "unreadable": boolean;
+}
+
+/**
  * WorkerQuestion is what a worker asked its lead, with the answer once
  * there is one.
  */
@@ -2050,6 +2093,11 @@ export interface WorkerQuestion {
  * WorkerView is one worker of a chat.
  */
 export interface WorkerView {
+    /**
+     * WorkID is the message of the lead's turn that started it, which
+     * message.Work names that turn's work by.
+     */
+    "workId": string;
     "id": string;
     "bot": string;
     "chat": string;
@@ -2089,4 +2137,17 @@ export interface WorkerView {
      * it left none.
      */
     "keptBytes"?: number | null;
+
+    /**
+     * Unread says that KeptBytes is not the size of anything: no check of
+     * the files has answered.
+     */
+    "unread"?: boolean;
+
+    /**
+     * WorkedMS is how long its turns ran that run no more, and
+     * RunningSince when the one that runs began.
+     */
+    "workedMs": number;
+    "runningSince"?: string | null;
 }

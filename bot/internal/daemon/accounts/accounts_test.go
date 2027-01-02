@@ -211,7 +211,9 @@ func TestList_OpensNoLogin(t *testing.T) {
 // 0109), and that package's TestLogins_OpensNoLoginFile is their twin. Its list of secrets names
 // the login files to remove them before a workspace goes to the trash (bot ADR 0116), and that
 // package's TestKeep_OpensNoLoginFileItRemoves is its twin. The question of whose a Console login is names
-// the file it makes in its sandbox's own /tmp, that path alone (bot ADR 0137 decision 4).
+// the file it makes in its sandbox's own /tmp, that path alone (bot ADR 0137 decision 4). The check
+// of what a HOME holds that is no work lists the names engines keep there, to leave their entries
+// off the files it names: it sees a name and a size and opens none. That one line alone.
 func TestNoDaemonPackageNamesACredentialFile(t *testing.T) {
 	roots := []string{"../../../internal/daemon", "../../../internal/claudeadapter", "../../../pkg/hostworkspace", "../../../pkg/containerworkspace", "../../../cmd/garam-bot"}
 	banned := []string{"oauth-token", ".credentials.json", "CLAUDE_CODE_OAUTH_TOKEN", ".claude.json"}
@@ -228,6 +230,9 @@ func TestNoDaemonPackageNamesACredentialFile(t *testing.T) {
 			checked++
 			if filepath.Base(root) == "daemon" && strings.HasSuffix(path, "/loginrun/engines.go") {
 				raw = bytes.ReplaceAll(raw, []byte(" >/tmp/asked/.credentials.json\n"), nil)
+			}
+			if filepath.Base(root) == "hostworkspace" && strings.HasSuffix(path, "/guest/unsaved_linux.go") {
+				raw = bytes.Replace(raw, []byte(`engineNames  = []string{".cache", ".claude", ".claude.json", ".codex", ".config", ".local", ".npm", ".pki"}`), nil, 1)
 			}
 			for _, name := range banned {
 				host := filepath.Base(root) == "hostworkspace"

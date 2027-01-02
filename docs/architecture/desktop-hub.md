@@ -648,7 +648,8 @@ The app around them is [desktop-app.md](./desktop-app.md).
   is used again, so a secret added later is not the one picked. It is lent
   no model key: as long as it is there it reaches its bot's model by its
   bot's LLM socket, as an errand does, and its use counts as the bot's.
-  **Not built:** workers, so the hub is told of none and lends nothing.
+  **Not built:** what runs a worker's turns, so the hub is told of none
+  and lends nothing.
 - The bots given a connector are the `tool.call` grants on its
   identifier, which `internal/permission/` now also takes back.
   Removing a connector deletes its keyring entry, then closes every
@@ -1849,7 +1850,46 @@ refuse such a bot when they are built (decision 16).
 ([ADR-0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md);
 the daemon's part is
 [bot ADR 0158](../../bot/docs/architecture/adr/0158-a-bot-may-work-for-another-bot-of-its-place-in-a-workspace-of-its-own-and-a-chats-shares-that-bots-home.md)).
-What is built gives a bot one task at a time and one chat.
+Switched on, a bot has one task at a time and one chat.
+
+The tools for workers are made and switched on for no bot:
+`internal/bottool/` serves a lead `start_worker`, `list_workers`,
+`read_worker`, `tell_worker`, `stop_worker` and `dismiss_worker`, and a
+worker `ask_lead` and the connectors it was given, only where the app
+passes it what keeps and runs workers. One function there answers who may
+do what with a worker, at every call, from the turn as `internal/message/`
+answers it. A worker reaches no other tool of the hub, and asks at most
+one question in a turn. The dismissed workers a list names are the latest
+ten.
+
+`internal/worker/` keeps how long a worker and its folder last
+(ADR-0505 decisions 12 to 14). It asks for a worker's clones before the
+worker starts and starts none where one fails. It dismisses a worker
+nobody has spoken to for seven days, counted from when its last turn
+ended where that is later; one with a turn still to run, or whose lead
+is stopped or held by the stop switch, is not idle, and the seven days
+begin once it is let go. The lead's chat is told until the telling
+succeeds.
+
+A dismissal stops the worker's Bot, takes its secrets back and then asks
+what in its folder is nowhere else: the folder is deleted, as it was
+looked at, only where that is proved, and with files outside its clones
+only seven days after they were first found. Any other answer keeps it,
+looked at again later, until the owner deletes it. A worker no turn of
+which began and that has no clone is deleted without asking. The owner
+deletes what they were shown, or, where the folder cannot be read,
+deletes it as one whose contents are unknown. A side Bot that a start
+was making when the app ended is removed by the next. `dismiss_worker`
+tells the lead how much of a kept folder is unsaved, and names none of
+it. Folders are looked after apart from the turns, so that a check holds
+up no stop.
+
+**Not built:** what runs a worker's turns, what carries those calls to
+the daemon, the tool that takes from a worker, telling the lead the
+names of what is unsaved, showing a deleted chat's kept folders in the
+bot's settings, connections of an organization, and workers of a
+registered bot's own tools. The automatic deletion of a kept folder
+waits while any worker's secrets cannot be taken back.
 
 - **A piece of work is a chat or a worker, each with a hidden Bot of its
   own at the daemon.** A bot's first chat stays in the Bot there is, with
@@ -1863,6 +1903,28 @@ What is built gives a bot one task at a time and one chat.
 - **A worker is started, spoken to, stopped and dismissed by its lead
   bot.** Its turn's end, a failure and a question wake the lead in the
   chat that started it. A person speaks to the lead. It starts no worker.
+  - **The wake is built, and nothing starts a worker yet.** garam's line
+    names the worker and says how its turn ended, and the worker's words
+    follow as material. `internal/worker` tells each ended turn once, and
+    `internal/message` holds the one rule of which reaches the lead: one
+    of this very bot, under the isolation it started under. What other
+    bots may wake does not bear on it, so a registered bot is woken too.
+    One the lead read itself wakes it no more, and neither does one that
+    given work started which anyone but the owner asked for.
+  - It is a wake by every rule of one, and bound as the turn that started
+    the worker was: to its automation, or to the work it was given, whose
+    conversation it goes on in and whose answer reaches no chat. Given
+    work goes before it for 30 minutes at most.
+  - One wake joins workers that the same one began. Who began a turn is
+    kept with a wake and with a wait, and a turn that more than one
+    began, as by letters of two bots, is nobody's.
+  - 200 such wakes a chat since the owner last wrote in it, counted in
+    no other limit. What is past them waits, and the owner is told once.
+  - A worker a person stopped wakes nobody, and the next turn of the chat
+    is told. So is a bot with no sandbox of a worker whose words came
+    from outside, without them.
+  - What the owner writes about a worker names it to the lead. A worker
+    of another bot is refused.
 - **Turns wait for room:** a place for each 2 GiB of the limit of all
   bots, one of them left to chats. A chat's turn never waits for one.
 - **A worker has a clone and not a worktree.** One with work that is
@@ -2721,7 +2783,8 @@ bot's Inbox at its organization and asks garam for a run of them
   asked for there. That one is bound as the turn that asked was: an
   automation's limits, the organization it acts for and its marks
   (`given_calls`). Where this PC does not know which turn asked, none
-  begins.
+  begins. The answered calls that one turn asked for begin one run, and
+  those garam takes not yet wait and hold up no others.
 - Such a turn is given no mail, and nothing else that bears the mark of
   outside content, by any tool; what the organization keeps at garam is
   judged there, by the run. The tool says that it came from outside, for

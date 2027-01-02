@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../design/measures.dart';
 import '../design/theme.dart';
 import '../host/host_port.dart';
+import 'card_line.dart';
 import '../l10n/app_localizations.dart';
 import 'more_row.dart';
 import 'owner_words.dart';
@@ -25,6 +26,7 @@ class Conversation extends StatefulWidget {
     required this.onRest,
     required this.onSteps,
     required this.onAllow,
+    this.onCard,
   });
 
   final Chat chat;
@@ -38,6 +40,9 @@ class Conversation extends StatefulWidget {
   /// Leads to where a waiting send is allowed, null where this phone
   /// cannot allow it.
   final VoidCallback? onAllow;
+
+  /// Opens a bot's card, null where this build reads none.
+  final void Function(CardLine card)? onCard;
 
   @override
   State<Conversation> createState() => _ConversationState();
@@ -167,6 +172,13 @@ class _ConversationState extends State<Conversation> {
                     ? () => widget.onSteps(entry.work)
                     : null,
               ),
+            ),
+            CardLine() => CardLineView(
+              entry,
+              onOpen: switch (widget.onCard) {
+                final open? => () => open(entry),
+                null => null,
+              },
             ),
             SendLine() => SendLineView(
               pc: widget.chat.pc,

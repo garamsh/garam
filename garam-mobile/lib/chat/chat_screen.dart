@@ -24,6 +24,7 @@ class ChatScreen extends StatefulWidget {
     required this.now,
     required this.onOpenSend,
     required this.onHome,
+    this.onOpenCard,
     this.onRelink,
   });
 
@@ -37,6 +38,9 @@ class ChatScreen extends StatefulWidget {
 
   /// Goes back to Home, where what waits is listed.
   final VoidCallback onHome;
+
+  /// Opens a card of the chat shown, null where this build reads none.
+  final void Function(Chat chat, CardLine card)? onOpenCard;
 
   /// Joins the account's list, where this phone is in another.
   final VoidCallback? onRelink;
@@ -97,6 +101,10 @@ class _ChatScreenState extends State<ChatScreen> {
                               ),
                             ),
                             onAllow: _allowing(chat, home.data),
+                            onCard: switch (widget.onOpenCard) {
+                              final open? => (card) => open(chat, card),
+                              null => null,
+                            },
                           ),
                   ),
                   home.data is OtherListHome

@@ -141,9 +141,60 @@ void main() {
 
     expect(chats.stops, 1);
   });
+
+  testWidgets('a bot\'s question opens its card from the chat', (tester) async {
+    usePhone(tester);
+    const line = CardLine(
+      'card:c1',
+      org: 'daehan',
+      bot: 'grn:daehan/iam/bot/release',
+      card: 'c1',
+      text: '지금 배포할까요?',
+      waits: true,
+    );
+    CardLine? opened;
+    await tester.pumpWidget(
+      appOn(
+        ChatScreen(
+          host: _Asking(line),
+          chatId: 'org:grn:daehan/iam/bot/release',
+          now: () => demoNow,
+          onOpenSend: (_) {},
+          onHome: () {},
+          onOpenCard: (_, card) => opened = card,
+        ),
+      ),
+    );
+    await _pump(tester);
+
+    await tester.tap(find.text('지금 배포할까요?'));
+
+    expect(opened, same(line));
+  });
 }
 
 final _orgChats = FakeOrgChats();
+
+class _Asking extends FakeOrgChats {
+  _Asking(this.line);
+
+  final CardLine line;
+
+  @override
+  Stream<Chat> watchChat(String chatId) => super
+      .watchChat(chatId)
+      .map(
+        (chat) => Chat(
+          botName: chat.botName,
+          look: chat.look,
+          state: chat.state,
+          space: chat.space,
+          pc: '',
+          pcOn: true,
+          entries: [...chat.entries, line],
+        ),
+      );
+}
 
 class _Working extends FakeOrgChats {
   var stops = 0;

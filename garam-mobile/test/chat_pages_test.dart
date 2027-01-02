@@ -131,6 +131,7 @@ void main() {
         BotReply(:final text) => text,
         StaysOnHost() => 'stays',
         AutomationBegan() => 'automation',
+        CardLine() => 'card',
         SendLine() => 'send waits',
         WorkLine(:final state, :final steps) => 'work ${state.name} $steps',
       },

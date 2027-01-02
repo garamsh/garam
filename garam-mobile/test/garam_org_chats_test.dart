@@ -483,4 +483,43 @@ void main() {
       });
     });
   });
+
+  group('cards', () {
+    test('stand under the message whose turn asked', () {
+      fakeAsync((time) {
+        final server = _Server()
+          ..messages = [
+            _said('m1', 'Ship it', sender: 'grn:acme/iam/user/u'),
+            _said('m2', 'Asked'),
+          ];
+        server.api.answer('GET /v1/orgs/acme/chat/cards', {
+          'cards': [
+            {'id': 'c2', 'turn': 'm1', 'message': 'Now?', 'state': 'open'},
+            {
+              'id': 'c1',
+              'turn': 'm1',
+              'message': 'Where?',
+              'state': 'answered',
+            },
+            {'id': 'c0', 'turn': 'gone', 'message': 'Old', 'state': 'open'},
+          ],
+        });
+
+        final chat = _open(server, time).seen.last;
+
+        expect(
+          [
+            for (final entry in chat.entries)
+              switch (entry) {
+                CardLine(:final card, :final waits) => '$card $waits',
+                _ => entry.id,
+              },
+          ],
+          ['m1', 'c1 false', 'c2 true', 'm2'],
+        );
+        final card = chat.entries[1] as CardLine;
+        expect((card.org, card.bot), ('acme', _bot));
+      });
+    });
+  });
 }

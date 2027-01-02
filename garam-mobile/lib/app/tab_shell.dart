@@ -502,6 +502,25 @@ class _TabShellState extends State<TabShell> {
       now: widget.now,
       onOpenSend: _openSend,
       onHome: _toHome,
+      onOpenCard: switch (widget.cards) {
+        final cards? => (chat, card) => unawaited(
+          _push(
+            _botCard(
+              cards,
+              org: card.org,
+              orgName: switch (chat.space) {
+                Organization(:final name) => name,
+                _ => card.org,
+              },
+              bot: card.bot,
+              card: card.card,
+              name: chat.botName,
+              look: chat.look,
+            ),
+          ),
+        ),
+        null => null,
+      },
     ),
   );
 
@@ -627,19 +646,37 @@ class _TabShellState extends State<TabShell> {
     InboxLine line,
     ({String org, String orgName, String bot, String card}) card,
     CardsPort cards,
-  ) => CardScreen(
-    cards: cards,
+  ) => _botCard(
+    cards,
     org: card.org,
     orgName: card.orgName,
     bot: card.bot,
     card: card.card,
     name: line.head.from?.name ?? '',
     look: line.head.from?.look ?? const BotLook(BotColor.indigo),
+  );
+
+  Widget _botCard(
+    CardsPort cards, {
+    required String org,
+    required String orgName,
+    required String bot,
+    required String card,
+    required String name,
+    required BotLook look,
+  }) => CardScreen(
+    cards: cards,
+    org: org,
+    orgName: orgName,
+    bot: bot,
+    card: card,
+    name: name,
+    look: look,
     now: widget.now,
     onOpenTask: switch (widget.tasks) {
       final tasks? => (context, task) => Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => _taskScreen(tasks, (org: card.org, id: task)),
+          builder: (_) => _taskScreen(tasks, (org: org, id: task)),
         ),
       ),
       null => null,

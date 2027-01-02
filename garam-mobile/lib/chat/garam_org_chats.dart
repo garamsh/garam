@@ -66,6 +66,9 @@ class _Open {
   var works = <String, Map<String, Object?>>{};
   var stopFailed = false;
 
+  /// The chat's latest cards, the oldest first.
+  var cards = <Map<String, Object?>>[];
+
   /// How the last read failed.
   ChatNote? note;
   String? marked;
@@ -130,6 +133,7 @@ class GaramOrgChats implements OrgChatsPort {
       ..older = null
       ..olderState = More.none
       ..works = {}
+      ..cards = []
       ..stopFailed = false
       ..marked = null;
   }
@@ -389,6 +393,7 @@ class GaramOrgChats implements OrgChatsPort {
       if (chat.ticks++ % every == 0) await _readBot(chat);
       await _readLatest(chat, session);
       await _readWorks(chat, session);
+      await _readCards(chat, session);
     }
     if (turn != chat.turn && session == this.session()) return;
     if (!_open.contains(chat)) return;
@@ -447,7 +452,8 @@ class GaramOrgChats implements OrgChatsPort {
           ..held = []
           ..older = null
           ..olderState = More.none
-          ..works = {};
+          ..works = {}
+          ..cards = [];
         _out.remove(chat.id);
       }
       _show(chat);
@@ -502,6 +508,46 @@ class GaramOrgChats implements OrgChatsPort {
     _bots[chat.id]?.working = works.values.any(_inHand);
     if (!works.values.any(_inHand)) chat.stopFailed = false;
     _show(chat);
+  }
+
+  /// The latest cards of the chat; each is drawn under the message
+  /// whose turn asked it.
+  Future<void> _readCards(_Open chat, int session) async {
+    final turn = chat.turn;
+    if (chat.note?.closes ?? false) return;
+    var cards = <Map<String, Object?>>[];
+    try {
+      final body = await ask(
+        _call,
+        'GET',
+        apiPath(
+          ['orgs', _org(chat.id), 'chat', 'cards'],
+          {'with': _grn(chat.id)},
+        ),
+      );
+      cards = objects(body['cards']).toList().reversed.toList();
+    } on ApiRefused catch (refused) {
+      // A chat with no message yet, or a garam with no cards.
+      if (refused.status != 404) return;
+    } on ApiUnanswered {
+      return;
+    }
+    if (turn != chat.turn || session != this.session()) return;
+    chat.cards = cards;
+    _show(chat);
+  }
+
+  static CardLine? _card(Map<String, Object?> card, String bot) {
+    final id = text(card['id']);
+    if (id == null) return null;
+    return CardLine(
+      'card:$id',
+      org: bot.substring('grn:'.length, bot.indexOf('/')),
+      bot: bot,
+      card: id,
+      text: text(card['message']) ?? '',
+      waits: card['state'] == 'open',
+    );
   }
 
   @override
@@ -603,6 +649,8 @@ class GaramOrgChats implements OrgChatsPort {
           for (final message in chat.held) ...[
             ?_entry(message, grn),
             ?_work(chat.works[message['id']]),
+            for (final card in chat.cards)
+              if (card['turn'] == message['id']) ?_card(card, grn),
           ],
           if (!(note?.closes ?? false))
             for (final words in waiting)

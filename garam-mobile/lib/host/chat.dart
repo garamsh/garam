@@ -94,6 +94,26 @@ final class AutomationBegan extends ChatEntry {
   const AutomationBegan(super.id);
 }
 
+/// A question the bot put to the owner while it worked on the message
+/// above (ADR-0432). Its words are the bot's, drawn as plain words.
+final class CardLine extends ChatEntry {
+  const CardLine(
+    super.id, {
+    required this.org,
+    required this.bot,
+    required this.card,
+    required this.text,
+    required this.waits,
+  });
+
+  /// The organization's slug, the bot's GRN and the card's ID.
+  final String org, bot, card;
+  final String text;
+
+  /// Whether nobody answered it yet.
+  final bool waits;
+}
+
 /// What the owner wrote.
 final class OwnerWords extends ChatEntry {
   const OwnerWords(

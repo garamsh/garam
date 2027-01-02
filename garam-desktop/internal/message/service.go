@@ -54,9 +54,11 @@ type Service interface {
 	StopSwitch(ctx context.Context) (StopSwitch, error)
 	// SayIdle keeps one line in the lead's chat that says the worker
 	// name was dismissed as nobody spoke to it.
-	SayIdle(ctx context.Context, chat, name string) error
+	SayIdle(ctx context.Context, chat, worker, name string) error
 	// GivenTasks counts the turns of chats and errands in hand.
 	GivenTasks(ctx context.Context) (int, error)
+	// TaskBot answers the bot whose turn the task id is.
+	TaskBot(ctx context.Context, id string) (string, error)
 	// SetStopSwitch turns that switch on or off, which the owner alone
 	// does, on the PC's screen. Turned on, it stops the tasks that had
 	// started by themselves and leaves the owner's own.

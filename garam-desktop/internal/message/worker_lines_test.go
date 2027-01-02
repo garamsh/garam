@@ -13,7 +13,8 @@ func TestSayIdle_KeepsALineThatGivesNoTask(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, before, "the turn in hand of "+start.ID)
 
-	require.NoError(t, h.SayIdle(t.Context(), "mira", "Notes"))
+	require.NoError(t, h.SayIdle(t.Context(), "mira", "w1", "Notes"))
+	require.NoError(t, h.SayIdle(t.Context(), "mira", "w1", "Notes"), "said again")
 	h.deliver(t)
 
 	lines := h.wakes(t, "mira")

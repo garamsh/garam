@@ -58,5 +58,5 @@ type workerChats struct{ messages message.Service }
 
 // Dismissed implements worker.Chats.
 func (c workerChats) Dismissed(ctx context.Context, w worker.Worker) error {
-	return c.messages.SayIdle(ctx, w.Chat, w.Name)
+	return c.messages.SayIdle(ctx, w.Chat, w.ID, w.Name)
 }

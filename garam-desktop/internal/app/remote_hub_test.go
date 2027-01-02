@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -348,4 +349,16 @@ func TestRemoteHub_TellsTheWorksOfAChat(t *testing.T) {
 	require.Len(t, works, 1)
 	assert.False(t, works[0].InHand())
 	assert.ErrorIs(t, h.Stop(t.Context(), "ASK"), remote.ErrWorkEnded)
+
+	// The chat's workers are stopped though the turn has ended.
+	var stopped []string
+	h.WithWorkers(func(_ context.Context, bot, chat string) error {
+		stopped = append(stopped, bot+" "+chat)
+		return nil
+	})
+	assert.ErrorIs(t, h.Stop(t.Context(), "ASK"), remote.ErrWorkEnded)
+	assert.Equal(t, []string{"mira mira"}, stopped)
+	off := errors.New("the daemon is off")
+	h.WithWorkers(func(context.Context, string, string) error { return off })
+	assert.ErrorIs(t, h.Stop(t.Context(), "ASK"), off, "a worker that was not stopped is said")
 }

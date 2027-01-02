@@ -20,10 +20,12 @@ import * as message$0 from "../message/models.js";
 import * as $models from "./models.js";
 
 /**
- * DeleteWorkerFiles removes the files kept of the worker.
+ * DeleteWorkerFiles removes the files kept of the worker, as WorkerLeft
+ * answered them under checked. It fails with worker.files_changed where
+ * they are not so any longer.
  */
-export function DeleteWorkerFiles(id: string): $CancellablePromise<void> {
-    return $Call.ByID(3456270593, id);
+export function DeleteWorkerFiles(id: string, checked: string): $CancellablePromise<void> {
+    return $Call.ByID(3456270593, id, checked);
 }
 
 /**
@@ -63,6 +65,14 @@ export function StopWorkers(bot: string, chat: string): $CancellablePromise<void
  */
 export function Worker(id: string): $CancellablePromise<$models.WorkerDetail> {
     return $Call.ByID(250870521, id);
+}
+
+/**
+ * WorkerLeft answers what the dismissed worker's folder holds, which
+ * the owner is shown before deleting it.
+ */
+export function WorkerLeft(id: string): $CancellablePromise<$models.WorkerLeft> {
+    return $Call.ByID(792631732, id);
 }
 
 /**

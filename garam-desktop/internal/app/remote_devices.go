@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"log/slog"
 	"time"
 
@@ -23,7 +24,10 @@ type RemoteDevicesParts struct {
 	// Daemon says how the bots' daemon runs the bots.
 	Daemon daemonStatus
 	// Speech picks the language this PC words things in.
-	Speech *Speech
+	// StopWorkers stops the workers of a bot's chat, nil where this PC
+	// keeps none.
+	StopWorkers func(ctx context.Context, bot, chat string) error
+	Speech      *Speech
 	// Person says who is signed in, without reaching garam.
 	Person func() (string, error)
 	// Now is the clock, nil for the system's.
@@ -41,7 +45,7 @@ type RemoteDevicesParts struct {
 // nothing until the person turns remote use on.
 func NewRemoteDevices(hub Hub, p RemoteDevicesParts) remote.Service {
 	served := NewRemoteHub(hub.Participants, hub.Registered, p.Daemon, hub.Messages, hub.record).
-		WithWaiting(waitsOf(hub, p.Speech))
+		WithWaiting(waitsOf(hub, p.Speech)).WithWorkers(p.StopWorkers)
 	return remote.NewService(remote.Config{
 		Repository: p.Repository,
 		Keyring:    p.Keyring,

@@ -218,3 +218,28 @@ func TestGitHubEgress_ReachesGitHubAlone(t *testing.T) {
 		_ = conn.Close()
 	}
 }
+
+func TestGitHub_RefusesABotWithNoSandboxOfItsOwnAndLeavesNothingBehind(t *testing.T) {
+	requireSandbox(t)
+	cfg := testConfig(t)
+	opening(&cfg)
+	p := newTestProvider(t, cfg)
+	running(t, p, "lead", unisolatedSpec(openBot))
+
+	_, err := fetch(t, p, "code/r")
+	require.ErrorIs(t, err, ErrNoSandbox)
+	_, err = push(t, p, "work", "")
+	require.ErrorIs(t, err, ErrNoSandbox)
+	assert.NoDirExists(t, p.passDir("lead"))
+}
+
+func TestFetchGitHub_LeavesNothingOfWhatPassedBetweenItsSteps(t *testing.T) {
+	p, _, _, _ := onGitHub(t)
+
+	_, err := fetch(t, p, "code/r")
+
+	require.NoError(t, err)
+	left, err := os.ReadDir(p.passDir("lead"))
+	require.NoError(t, err)
+	assert.Empty(t, left)
+}

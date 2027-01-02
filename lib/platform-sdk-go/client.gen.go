@@ -11061,7 +11061,10 @@ type EmailReturnRemoval struct {
 // EmailSend defines model for EmailSend.
 type EmailSend struct {
 	// Again Of an `ended` one that was sent again, the ID of the new send.
-	Again       *string            `json:"again,omitempty"`
+	Again *string `json:"again,omitempty"`
+
+	// AskedBy Who asked in the run that asked for it, as it was asked, for the card to show beside why it waits. Absent where nobody is named, as of a send made with the bot's own credential.
+	AskedBy     *[]EmailParty      `json:"askedBy,omitempty"`
 	Attachments *[]EmailAttachment `json:"attachments,omitempty"`
 
 	// ContentDeletedAt When what the send said was deleted for its age, which is only of one that did not go. Where it is there, `to`, `replyTo`, `subject`, `text` and `attachments` are absent. Where it is absent, nothing was deleted.

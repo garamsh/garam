@@ -27828,6 +27828,14 @@ components:
           description: Why it waits; absent where it never did.
           items:
             $ref: '#/components/schemas/EmailWaitReason'
+        askedBy:
+          type: array
+          description: >-
+            Who asked in the run that asked for it, as it was asked, for
+            the card to show beside why it waits. Absent where nobody is
+            named, as of a send made with the bot's own credential.
+          items:
+            $ref: '#/components/schemas/EmailParty'
         createdAt:
           type: string
           format: date-time

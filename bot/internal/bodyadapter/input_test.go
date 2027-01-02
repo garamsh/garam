@@ -115,6 +115,10 @@ func TestAdapter_RefusesATaskThatNamesNoOrigin(t *testing.T) {
 	assert.Equal(t, v1alpha1.CodeInvalid, answer.Error)
 	assert.Contains(t, answer.Message, "origin")
 	assert.Empty(t, r.config.Body.(*watched).requests())
+	// The same words with their origin named are taken.
+	r.give("s", "two", chat, "say hello")
+	_, end := r.done("s", "two")
+	assert.Equal(t, v1alpha1.OutcomeCompleted, end.Outcome, end.Reason)
 }
 
 func TestAdapter_RefusesMoreInputsThanABodyHolds(t *testing.T) {
@@ -126,4 +130,7 @@ func TestAdapter_RefusesMoreInputsThanABodyHolds(t *testing.T) {
 	}
 
 	assert.Equal(t, http.StatusBadRequest, r.call(http.MethodPost, "sessions/s/tasks", task, nil))
+	// One input fewer is as many as a body holds.
+	task.Input = task.Input[:64]
+	r.post(task)
 }

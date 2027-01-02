@@ -14,7 +14,9 @@
 > (the form of what is signed, and a third kind of envelope); superseded
 > in part by
 > [ADR-0488](./0488-a-release-holds-remote-use-garams-answer-says-who-uses-it-and-no-answer-is-a-no.md)
-> (a release holds remote use)
+> (a release holds remote use); superseded in part by
+> [ADR-0518](./0518-the-phone-changes-an-organizations-cowork-pages-over-the-version-read-and-keeps-unsaved-words-locked-until-they-are-saved.md)
+> (an organization's Cowork on the phone is no longer read only)
 > Date: 2026-12-27
 
 §What was settled with the draft holds the choices the owner made. Facts

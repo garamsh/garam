@@ -1,5 +1,5 @@
-/// Cowork read from garam's API as the person signed in. No PC takes
-/// part, and nothing is written.
+/// Cowork read and changed through garam's API as the person signed in.
+/// No PC takes part.
 library;
 
 import 'dart:async';
@@ -13,8 +13,9 @@ import 'cowork_port.dart';
 /// answers it.
 typedef CoworkCall = Future<(int, Map<String, Object?>)> Function(
   String method,
-  String path,
-);
+  String path, [
+  Object? body,
+]);
 
 /// The most pages garam answers as one tree. A tree this long may not be
 /// all of them.
@@ -95,15 +96,66 @@ class GaramCowork implements CoworkPort {
   Future<CoworkPage> page(CoworkOrg org, String id) async {
     final names = _names(org);
     final body = await _get(_of(org, ['pages', id]));
+    return _page(body, await names);
+  }
+
+  @override
+  Future<CoworkPage> change(
+    CoworkOrg org,
+    String id, {
+    required int version,
+    String? title,
+    String? body,
+  }) async {
+    final (status, answer) = await _send('PATCH', _of(org, ['pages', id]), {
+      'version': version,
+      'title': ?title,
+      'body': ?body,
+    });
+    if (status == HttpStatus.ok) return _page(answer, await _names(org));
+    throw CoworkRefused(switch (status) {
+      // Only a stale version is someone else's change; another 409 says
+      // the page cannot take this.
+      HttpStatus.conflict when answer['reason'] == 'cowork.stale' =>
+        CoworkWhy.changed,
+      HttpStatus.conflict ||
+      HttpStatus.badRequest ||
+      HttpStatus.requestEntityTooLarge => CoworkWhy.refused,
+      HttpStatus.forbidden when answer['reason'] == 'service.off' =>
+        CoworkWhy.off,
+      HttpStatus.forbidden => CoworkWhy.denied,
+      HttpStatus.notFound => CoworkWhy.gone,
+      _ => CoworkWhy.failed,
+    });
+  }
+
+  static CoworkPage _page(
+    Map<String, Object?> body,
+    Map<String, String> names,
+  ) {
     if (body['trashedAt'] != null) throw const CoworkRefused(CoworkWhy.gone);
-    final entry = _entry(body, await names);
+    final entry = _entry(body, names);
     if (entry == null) throw const CoworkRefused(CoworkWhy.failed);
+    final version = switch (body['version']) {
+      final int version => version,
+      _ => 0,
+    };
+    final mayWrite = switch (body['access']) {
+      {'role': 'edit' || 'manage'} => true,
+      _ => false,
+    };
     return CoworkPage(
       entry: entry,
       body: switch (body['body']) {
         final String text => text,
         _ => '',
       },
+      version: version,
+      canEdit:
+          mayWrite &&
+          version > 0 &&
+          entry.kind == CoworkKind.page &&
+          body['reserved'] == null,
     );
   }
 
@@ -114,19 +166,7 @@ class GaramCowork implements CoworkPort {
       );
 
   Future<Map<String, Object?>> _get(Uri path) async {
-    final int status;
-    final Map<String, Object?> body;
-    try {
-      (status, body) = await _call('GET', '$path');
-    } on Exception catch (error) {
-      // The type alone: an error's words may hold what was asked for.
-      debugPrint('cowork unread: ${error.runtimeType}');
-      throw CoworkRefused(
-        error is IOException || error is TimeoutException
-            ? CoworkWhy.offline
-            : CoworkWhy.failed,
-      );
-    }
+    final (status, body) = await _send('GET', path);
     if (status == HttpStatus.ok) return body;
     throw CoworkRefused(switch (status) {
       HttpStatus.forbidden when body['reason'] == 'service.off' =>
@@ -134,6 +174,24 @@ class GaramCowork implements CoworkPort {
       HttpStatus.forbidden || HttpStatus.notFound => CoworkWhy.gone,
       _ => CoworkWhy.failed,
     });
+  }
+
+  Future<(int, Map<String, Object?>)> _send(
+    String method,
+    Uri path, [
+    Object? body,
+  ]) async {
+    try {
+      return await _call(method, '$path', body);
+    } on Exception catch (error) {
+      // The type alone: an error's words may hold what was asked for.
+      debugPrint('cowork unanswered: ${error.runtimeType}');
+      throw CoworkRefused(
+        error is IOException || error is TimeoutException
+            ? CoworkWhy.offline
+            : CoworkWhy.failed,
+      );
+    }
   }
 
   /// The names by GRN of the members and bots. A name that cannot be read

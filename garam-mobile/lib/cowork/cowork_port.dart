@@ -1,5 +1,5 @@
 /// The organization's Cowork, as garam keeps it and the person signed in
-/// may read it. Nothing read here is kept on the phone.
+/// may read and change it. Nothing read here is kept on the phone.
 library;
 
 /// What a page is. A folder holds others and has no words of its own.
@@ -54,12 +54,24 @@ class CoworkEntry {
 
 /// One page with its words.
 class CoworkPage {
-  const CoworkPage({required this.entry, required this.body});
+  const CoworkPage({
+    required this.entry,
+    required this.body,
+    this.version = 0,
+    this.canEdit = false,
+  });
 
   final CoworkEntry entry;
 
   /// Markdown, as garam keeps it.
   final String body;
+
+  /// What a change is written over.
+  final int version;
+
+  /// Whether the person may change its title and words. garam decides
+  /// again at each change.
+  final bool canEdit;
 }
 
 /// The pages that changed last. [partial] says there may be others.
@@ -94,7 +106,7 @@ class CoworkFiles {
   final String? next;
 }
 
-/// Why something of Cowork is not shown.
+/// Why something of Cowork is not shown or not saved.
 enum CoworkWhy {
   /// garam was not reached.
   offline,
@@ -110,9 +122,19 @@ enum CoworkWhy {
 
   /// The person is in no organization.
   noOrg,
+
+  /// Someone else changed the same place since the version a change was
+  /// written over.
+  changed,
+
+  /// The person may no longer change the page.
+  denied,
+
+  /// garam does not take what was written, as a page that is too long.
+  refused,
 }
 
-/// What a read throws. It carries no title and no words of a page.
+/// What a read or a change throws. It carries no title and no words of a page.
 class CoworkRefused implements Exception {
   const CoworkRefused(this.why);
 
@@ -122,7 +144,8 @@ class CoworkRefused implements Exception {
   String toString() => 'CoworkRefused(${why.name})';
 }
 
-/// Where the screens read Cowork from. Every read throws [CoworkRefused].
+/// Where the screens read and change Cowork. Every call throws
+/// [CoworkRefused].
 abstract interface class CoworkPort {
   /// The organization that is read: the first by name of the person's.
   Future<CoworkOrg> org();
@@ -134,4 +157,15 @@ abstract interface class CoworkPort {
   Future<CoworkFiles> files(CoworkOrg org, {String? after});
 
   Future<CoworkPage> page(CoworkOrg org, String id);
+
+  /// Changes a page over its [version], and answers the page as it then
+  /// stands, with what others wrote elsewhere in it. A field left out is
+  /// not changed.
+  Future<CoworkPage> change(
+    CoworkOrg org,
+    String id, {
+    required int version,
+    String? title,
+    String? body,
+  });
 }

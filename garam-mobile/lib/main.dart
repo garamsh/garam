@@ -54,7 +54,7 @@ void main() {
             )
           : null,
       devices: remoteBuilt ? phoneDevices(account.callApi) : null,
-      cowork: GaramCowork((method, path) => account.callApi(method, path)),
+      cowork: GaramCowork(account.callApi),
       notices: push,
       tasks: GaramTasks(account.callApi),
       inbox: GaramInbox(account.callApi),

@@ -81,6 +81,26 @@ The chart and every image are published to `registry.garam.sh` under the operato
   - **Move the bots on Adam to another engine first** before you turn bodies off, change `bodies.namespace` or uninstall: the connector's rights over their Pods go with the change.
   - **`bodies.routes`** lists each model route: `modelProvider`, `secret`, the name of the Secret with the key in the bodies' namespace, and `host`, the API's `<host>:<port>`. `basePath` is optional, the path on the host below which the API is, as the `ModelProvider`'s `basePath`: for `host: models.example.com:443` with `basePath: /api` the brain calls `https://models.example.com/api/v1/messages`, so write no `/v1` in it. It starts with `/`, does not end with one, and is left on the connector's command line and in the body's Pod, so put no secret in it. The chart makes one `EgressPolicy` for each, which opens that host alone. `models` lists what the brain may call there, each with `name`, as the `ModelProvider` allows it, and `windowTokens` and `maxAnswerTokens`; a Bot whose model is not listed gets no body. `price` (`input`, `cacheWrite`, `cacheRead`, `output`, each in millionths of a US dollar for a million tokens) is optional, and `maxTaskMicroUSD`, which ends a task that costs more, in millionths of a US dollar, needs it.
   - **Where a body lies** is `bodies.nodeSelector`, `bodies.tolerations` and `bodies.storageClass`, each optional. The first two go on the body's Pod alone, not on the Sandbox's or the programs', and a changed one makes the body anew. The nodes they leave need the gateway's CSI driver and a driver that serves the volume. `storageClass` is of a new body's volume: a volume that exists is kept as it is.
+  - **The nodes bodies lie on have to allow user namespaces**, as a body's Pod runs in one (`hostUsers: false`).
+    - `user.max_user_namespaces` is above 0. Talos sets it to 0 by default, and a body's Pod then stops with `failed to start noop process for unshare: no space left on device`.
+    - Talos turns it on in the machine configuration ([Talos, User Namespaces](https://docs.siderolabs.com/kubernetes-guides/security/usernamespace)); `11255` is the value of its example. From v1.14:
+
+      ```yaml
+      apiVersion: v1alpha1
+      kind: SysctlConfig
+      params:
+        user.max_user_namespaces: "11255"
+      ```
+
+      Before v1.14:
+
+      ```yaml
+      machine:
+        sysctls:
+          user.max_user_namespaces: "11255"
+      ```
+    - The kernel is Linux 6.3 or later and the filesystems under the Pod's volumes support idmap mounts. The runtime is containerd 2.0 or CRI-O 1.25 or later, with runc 1.2 or crun 1.9 or later ([Kubernetes, User Namespaces](https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/)).
+    - The kubelet needs no newer version than the chart's `kubeVersion`: the feature gate `UserNamespacesSupport` is on by default from Kubernetes 1.33 and locked on from 1.36 ([its stages](https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/)).
   - **It needs** a node gateway that gives each container a socket of its own, by the CSI driver `gateway-socket.sandbox.garam.sh` (MICA from v0.5.0-dev.2, with its `gateway.containerSockets.enabled`), `images.agents.adam`, `connector.readModelProviders`, garam on, the tool proxy, the agent-sandbox place with `nodeAPI`, `connector.tokenBroker.senders`, and `connector.tokenBroker.caNamespaces` naming the gateway's namespace: a body's tool token is put in at the gateway, so the connector writes the tool proxy's roots there too, as `tool-proxy-ca.crt` beside `ca.crt` in `<release>-token-broker`, and keeps them in step. The gateway is to verify `garam-tool-proxy.<tool proxy namespace>.svc:443` by them: name that ConfigMap and key in MICA's `gateway.destinationCAs`, and the host in its `node.egressInternal`. Where the node API asks a decision server, leave bodies off unless that server keeps the Role's limit to one Sandbox (ADR 0153 decision 6).
   - **Whoever installs needs the right to make a `ValidatingAdmissionPolicy` and its binding,** which are cluster-wide. The policy is what holds the connector to the Pods, claims, identities and Roles a body has.
   - **`images.adam`** is an image `garamsh/adam` releases, by digest. A body needs a release from `v0.1.0-dev.5`: its core takes a program whose digest it is not given, and it holds `adam-mica`.

@@ -134,8 +134,8 @@ export interface OwnTask {
   // Who asked for it.
   from: Sender;
   title: string;
-  // Where the work stands once begun: absent on one not yet begun.
-  begun?: "doing" | "waiting";
+  // Where the work stands: absent on a new one, not yet begun.
+  stands?: "doing" | "waiting" | "reopened";
 }
 
 export interface InboxRead {

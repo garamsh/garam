@@ -85,10 +85,10 @@ export function InboxLines({
 }) {
   const { t } = useEnv();
   const { yours, news } = sections;
-  const line = (group: Group, putAway = false, begun?: OwnTask["begun"]) => (
+  const line = (group: Group, putAway = false, stands?: OwnTask["stands"]) => (
     <Line
       group={group}
-      begun={begun}
+      stands={stands}
       actions={marksOf(group, putAway, t, mark)}
       current={current === group.key}
       select={() => select(group)}
@@ -124,7 +124,7 @@ export function InboxLines({
         {yours.map(({ key, group, task }) => (
           <li key={key}>
             {group ? (
-              line(group, false, task?.begun)
+              line(group, false, task?.stands)
             ) : (
               <TaskLine task={task!} open={() => openTask(task!)} />
             )}
@@ -198,19 +198,19 @@ function More({ load }: { load: () => void }) {
   );
 }
 
-// A move's word gives way to "in progress" once the reader has begun
-// the task; a question or a comment still says what came.
+// A move's word gives way to where the reader's task stands since; a
+// question or a comment still says what came.
 const MOVES = new Set(["assign", "return", "reopen", "change"]);
 
 function Line({
   group,
-  begun,
+  stands,
   current,
   select,
   actions,
 }: {
   group: Group;
-  begun: OwnTask["begun"];
+  stands: OwnTask["stands"];
   actions: readonly RowAction[];
   current: boolean;
   select: () => void;
@@ -249,8 +249,8 @@ function Line({
       reason={
         off
           ? t("arrivals.why.later", { when: when(off) })
-          : begun && MOVES.has(head.what) && !open(head)
-            ? t(BEGUN[begun])
+          : stands && MOVES.has(head.what) && !open(head)
+            ? t(STANDS[stands])
             : whyOf(t, head, group.rows.length)
       }
     />
@@ -273,11 +273,12 @@ export function RowFace({ row }: { row: InboxRow }) {
   return <Face sender={row.from} />;
 }
 
-// What a line says of the reader's own begun task, in the task screens'
-// words.
-const BEGUN = {
+// What a line says of the reader's own task that is no longer new, in
+// the task screens' words.
+const STANDS = {
   doing: "arrivals.why.doing",
   waiting: "arrivals.why.wait",
+  reopened: "arrivals.why.reopen",
 } as const;
 
 function TaskLine({ task, open }: { task: OwnTask; open: () => void }) {
@@ -293,7 +294,7 @@ function TaskLine({ task, open }: { task: OwnTask; open: () => void }) {
       time={when(task.at)}
       sender={task.from.name}
       affiliation={task.space && <SpaceBadge space={task.space} />}
-      reason={t(task.begun ? BEGUN[task.begun] : "arrivals.why.assign")}
+      reason={t(task.stands ? STANDS[task.stands] : "arrivals.why.assign")}
     />
   );
 }

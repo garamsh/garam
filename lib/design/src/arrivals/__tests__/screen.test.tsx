@@ -853,7 +853,7 @@ describe("InboxScreen", () => {
     at: "2026-12-28T13:05:00Z",
     from: sender("Hana"),
     title: "Check the totals",
-    begun: "doing" as const,
+    stands: "doing" as const,
   };
   const listing = (over: Partial<InboxRead>): Partial<InboxPort> => ({
     read: vi.fn(async (query) => (query.done ? read() : read(over))),
@@ -878,16 +878,28 @@ describe("InboxScreen", () => {
   });
 
   it("says a task not yet begun is a new one", async () => {
-    show([], listing({ mine: [{ ...own, begun: undefined }] }));
+    show([], listing({ mine: [{ ...own, stands: undefined }] }));
     expect(await line(/Check the totals/)).toHaveTextContent(
       "arrivals.why.assign",
     );
   });
 
   it("says a task waiting on something outside is waiting", async () => {
-    show([], listing({ mine: [{ ...own, begun: "waiting" }] }));
+    show([], listing({ mine: [{ ...own, stands: "waiting" }] }));
     expect(await line(/Check the totals/)).toHaveTextContent(
       "arrivals.why.wait",
+    );
+  });
+
+  // The row that gave the task is still in the reader's turn.
+  it.each([
+    ["alone", []],
+    ["with the row that gave it", [row({ link: "task", what: "assign" })]],
+  ])("says a task is opened again %s", async (_, rows) => {
+    const again = { ...own, title: rows[0]?.title ?? own.title };
+    show([], listing({ rows, mine: [{ ...again, stands: "reopened" }] }));
+    expect(await line(new RegExp(again.title))).toHaveTextContent(
+      "arrivals.why.reopen",
     );
   });
 

@@ -118,6 +118,15 @@ function opensOf(row: inbox.Row): InboxRow["opens"] {
   return undefined;
 }
 
+// Where the reader's own task stands. One opened again is planned anew,
+// so its last move says that it was done before.
+function standsOf({ status, last }: worktask.Task): OwnTask["stands"] {
+  if (status === "doing" || status === "waiting") return status;
+  return status === "planned" && last.move === "reopen"
+    ? "reopened"
+    : undefined;
+}
+
 const sender = (from: inbox.Sender): Sender => ({
   id: from.id,
   name: from.name,
@@ -345,10 +354,7 @@ export function arrivalsPort(
           at: task.last.at,
           from: sender(task.requestedBy as inbox.Sender),
           title: task.title,
-          begun:
-            task.status === "doing" || task.status === "waiting"
-              ? task.status
-              : undefined,
+          stands: standsOf(task),
         }));
       const open = all.filter((row) => !row.done);
       const of = (id: string) => ({

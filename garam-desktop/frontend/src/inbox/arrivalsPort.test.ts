@@ -319,17 +319,20 @@ describe("arrivalsPort", () => {
       orgName: "Acme",
       title: id,
       mine: true,
-      status: "todo",
+      status: "planned",
       stage: "yours",
       requestedBy: { id: "hana", name: "Hana", bot: false },
       createdAt: "2026-12-01T00:00:00Z",
-      last: { id: "m", at: "2026-12-28T00:00:00Z" },
+      last: { id: "m", move: "assign", at: "2026-12-28T00:00:00Z" },
       ...over,
     });
     const { port: p, calls } = port([]);
     calls.tasks.list.mockResolvedValue({
       tasks: [
         task("new"),
+        task("again", {
+          last: { id: "m", move: "reopen", at: "2026-12-28T00:00:00Z" },
+        }),
         task("begun", { status: "doing", stage: "doing" }),
         task("outside", { status: "waiting", stage: "waiting" }),
         task("review", { status: "review", stage: "waiting" }),
@@ -340,15 +343,16 @@ describe("arrivalsPort", () => {
       ],
     } as never);
     const { mine } = await p.read({ done: false });
-    expect(mine.map((one) => [one.link, one.begun])).toEqual([
+    expect(mine.map((one) => [one.link, one.stands])).toEqual([
       ["grn:acme/iam/task/new", undefined],
+      ["grn:acme/iam/task/again", "reopened"],
       ["grn:acme/iam/task/begun", "doing"],
       ["grn:acme/iam/task/outside", "waiting"],
       ["grn:acme/iam/task/checked", undefined],
       ["task:own", undefined],
     ]);
     expect(mine[0]!.from.name).toBe("Hana");
-    expect((await p.read({ org: "acme", done: false })).mine).toHaveLength(4);
+    expect((await p.read({ org: "acme", done: false })).mine).toHaveLength(5);
   });
 
   const thread = "grn:acme/iam/bot/rex/email-thread/t1";

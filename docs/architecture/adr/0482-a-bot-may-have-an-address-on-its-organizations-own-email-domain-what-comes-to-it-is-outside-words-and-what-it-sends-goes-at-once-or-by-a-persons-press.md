@@ -565,3 +565,9 @@ itself.
   run answers as one that may go at once. That did not reckon with a run
   that was also given email of somebody else, whom that sender could ask
   the bot to tell of. Such an answer waits for a press.
+- 2027-01-02 — decision 16 says that what decisions 8 and 17 ask is
+  asked again as a waiting send is pressed. That was wrong of who asked
+  in the run, whom decision 17 names beside the bot and its owner: the
+  responsible person reads the whole email and decides, so the press asks
+  the policy of the bot and its owner, and not of them. The card says who
+  asked.

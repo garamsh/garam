@@ -5,6 +5,7 @@ import * as AccountService from "./accountservice.js";
 import * as AdministrationService from "./administrationservice.js";
 import * as AutomationListService from "./automationlistservice.js";
 import * as AutomationService from "./automationservice.js";
+import * as BotEmailService from "./botemailservice.js";
 import * as BotPermissionService from "./botpermissionservice.js";
 import * as BotStatusService from "./botstatusservice.js";
 import * as ChangeService from "./changeservice.js";
@@ -19,6 +20,7 @@ import * as CoworkService from "./coworkservice.js";
 import * as CoworkShareService from "./coworkshareservice.js";
 import * as CoworkUnsentService from "./coworkunsentservice.js";
 import * as DaemonService from "./daemonservice.js";
+import * as DirectMessageService from "./directmessageservice.js";
 import * as DocumentAskService from "./documentaskservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
@@ -66,6 +68,7 @@ export {
     AdministrationService,
     AutomationListService,
     AutomationService,
+    BotEmailService,
     BotPermissionService,
     BotStatusService,
     ChangeService,
@@ -80,6 +83,7 @@ export {
     CoworkShareService,
     CoworkUnsentService,
     DaemonService,
+    DirectMessageService,
     DocumentAskService,
     DocumentService,
     EngineAccountService,

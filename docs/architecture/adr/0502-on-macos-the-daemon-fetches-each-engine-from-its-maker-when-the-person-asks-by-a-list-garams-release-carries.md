@@ -83,3 +83,22 @@ fetches nothing.
   use.
 - A maker publishes a way to sign or verify that the list does not use,
   or asks that its engine not be fetched this way.
+
+## Errata
+
+- **2027-01-01, decision 7.** It expected codex-acp's dependencies to be
+  fetched as packages of their own. The published codex-acp carries them
+  inside its one package, so the list names for Codex's engine Codex,
+  `codex-code-mode-host`, codex-acp and Node. Codex runs most models'
+  tools in the second, which it looks for beside itself and whose
+  release file is its own. Its dependency `@openai/codex`, npm's copy of Codex, is
+  not fetched: codex-acp is told where the listed Codex is (`CODEX_PATH`)
+  and does not start without being told.
+- **2027-01-01, decision 4.** Two signatures exist that the decision does
+  not name. The npm registry signs each package's name, version and
+  SHA-512 with its own key, and the tool that writes the list checks it
+  for codex-acp against that key, kept in the tool. OpenAI publishes a
+  sigstore signature beside each of Codex's release files, which the tool
+  does not check: verifying one needs sigstore's libraries, a large set
+  of dependencies for this module. Codex's digests are the ones GitHub
+  computed of the uploads.

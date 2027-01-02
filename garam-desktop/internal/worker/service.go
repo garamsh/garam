@@ -78,6 +78,21 @@ func (s *Reader) List(ctx context.Context, bot, chat string) ([]Worker, error) {
 	return of, nil
 }
 
+// Turns answers the worker's turns, the first queued first.
+func (s *Reader) Turns(ctx context.Context, id string) ([]Turn, error) {
+	return s.repository.Turns(ctx, id)
+}
+
+// Kept answers the bot's workers whose files are still kept, the oldest
+// first.
+func (s *Reader) Kept(ctx context.Context, bot string) ([]Worker, error) {
+	all, err := s.repository.Workers(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(all, func(w Worker) bool { return w.Kept == nil }), nil
+}
+
 // Service starts, speaks to, stops and dismisses workers, and gives
 // their turns as there is room. Who may do which is not asked here.
 type Service struct {
@@ -189,6 +204,29 @@ func (s *Service) Dismiss(ctx context.Context, id string, by Why) (Worker, error
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.end(ctx, id, Event{Kind: EventDismissed, Why: by})
+}
+
+// ErrNoFiles is a worker of which no files are kept.
+var ErrNoFiles = errorx.New(errorx.KindFailedPrecondition, "the worker keeps no files to delete")
+
+// DeleteFiles removes the files kept of the worker, with its side Bot.
+// Only one of which files are kept has its Bot removed.
+func (s *Service) DeleteFiles(ctx context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	w, err := s.repository.Worker(ctx, id)
+	if err != nil {
+		return err
+	}
+	if w.Kept == nil {
+		return ErrNoFiles
+	}
+	if err := s.daemon.Delete(ctx, w.SideBot); err != nil {
+		return errorx.Wrap(err, "delete a worker's files")
+	}
+	ctx, cancel := detached(ctx)
+	defer cancel()
+	return s.repository.SetKept(ctx, id, nil)
 }
 
 // end has the daemon end the worker's turns before it keeps e, so that

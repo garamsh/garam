@@ -8,7 +8,9 @@
 > device, takes no errand and is asked by nothing that began away from
 > the PC), and by
 > [ADR-0477](./0477-on-macos-and-windows-garams-bots-work-in-a-linux-of-garams-own-on-the-pc-which-runs-the-linux-daemon-as-it-is.md)
-> on macOS and Windows, where isolation cannot be turned off
+> on macOS and Windows, where isolation cannot be turned off, and by
+> [ADR-0503](./0503-a-daemon-that-fetches-the-engines-turns-no-bots-isolation-off.md)
+> where the daemon fetches the engines
 > Date: 2026-12-27
 
 ## Contents

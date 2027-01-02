@@ -17,6 +17,7 @@ make build          # on Ubuntu, with mmdebstrap, squashfs-tools, cryptsetup-bin
 make reproducible   # a second build, compared with the first
 make programs       # the image of garam's programs of this commit, which the boot tests run
 make test           # boots the x86-64 system on KVM
+make test-engines   # holds the system to what the fetched engines need; needs Go, and fetches every engine
 make test-boot      # starts the system once without KVM, by emulating its processor
 ```
 
@@ -58,6 +59,12 @@ command line. The initial RAM disk opens it by that hash alone and mounts it at
 the disk, or where the hash does not match, the machine turns off. The app holds
 the list and the image with `lib/versions`, which `linux-programs-check` runs for
 the release and for the boot tests.
+
+The app brings the image in the set-up that brings the system, into
+`programs/<version>/` beside the disks. The holder reads it whole against its
+list at each start. It starts the image of its own release, and the one whose
+daemon answered last while that one is not there or does not start, and no other
+older one. A release's holder that finds neither starts no Linux.
 
 On macOS the account's manager runs `sluice` from that image
 (`garam-egress.service`), with the arguments and the settings of the unit a
@@ -140,8 +147,8 @@ not removed while a system that holds its package can be had.
 run. A change that raises the form of a disk of garam's Linux raises `oldest` to its system: an older
 one leaves the disk as it is and brings no daemon up. `oldestApp` is in `oldest-app`, and a change raises it where the units of a system need a newer
 daemon than an older app brings. A system from here does not start without the two words of garam's
-programs: the change that has the holder pass them raises `oldest-app` to its release, and no list of a
-system is published before. A list is published only where its `number` is above the published one's,
+programs: `oldest-app` is not below the first release whose holder passes them, and no list of a
+system is published before that release. A list is published only where its `number` is above the published one's,
 its `snapshot`, `oldest` and `release` are not before, and its `snapshot` is not after it was made. A
 development build or a candidate publishes only until a release has.
 

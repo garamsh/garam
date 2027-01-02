@@ -1,5 +1,6 @@
 import type { Core } from "../core/place";
 import { stubAdministration } from "./stubAdministration";
+import { stubBotEmail } from "./stubBotEmail";
 import { stubSeatAdmin } from "./stubSeatAdmin";
 import { stubShop } from "./stubShop";
 import { stubTeams } from "./stubTeams";
@@ -9,6 +10,7 @@ import { stubTeams } from "./stubTeams";
 export const stubOrganization: Pick<
   Core,
   | keyof typeof stubAdministration
+  | keyof typeof stubBotEmail
   | keyof typeof stubSeatAdmin
   | keyof typeof stubShop
   | keyof typeof stubTeams
@@ -21,6 +23,7 @@ export const stubOrganization: Pick<
   | "members"
 > = {
   ...stubAdministration,
+  ...stubBotEmail,
   ...stubSeatAdmin,
   ...stubShop,
   ...stubTeams,

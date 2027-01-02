@@ -26,7 +26,8 @@ type bots struct {
 	running map[string]bool
 	stopped []string
 	// ended are the messages the daemon was told to run no more.
-	ended []string
+	ended   []string
+	deleted []string
 	// onEnd is called as the daemon has ended a worker's turns.
 	onEnd func()
 	// followed is the turns in hand at the last Follow, by their
@@ -59,6 +60,11 @@ func (b *bots) End(_ context.Context, side string, ids []string) error {
 	if b.onEnd != nil {
 		b.onEnd()
 	}
+	return nil
+}
+
+func (b *bots) Delete(_ context.Context, side string) error {
+	b.deleted = append(b.deleted, side)
 	return nil
 }
 
@@ -196,4 +202,23 @@ func TestService_FinishesAStopItsCallerNoLongerWaitsFor(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, worker.StateStopped, got.State)
 	assert.Empty(t, b.followed, "the stopped bot holds nothing")
+}
+
+// Only a worker of which files are kept has its bot deleted.
+func TestService_DeletesOnlyKeptFiles(t *testing.T) {
+	b, service := newService(t)
+	w, err := service.Start(t.Context(), draft("scout", "a"))
+	require.NoError(t, err)
+
+	assert.ErrorIs(t, service.DeleteFiles(t.Context(), w.ID), worker.ErrNoFiles)
+	assert.Empty(t, b.deleted)
+
+	size := int64(12)
+	require.NoError(t, b.repository.SetKept(t.Context(), w.ID, &size))
+	require.NoError(t, service.DeleteFiles(t.Context(), w.ID))
+
+	assert.Equal(t, []string{w.SideBot}, b.deleted)
+	kept, err := service.Kept(t.Context(), "scout")
+	require.NoError(t, err)
+	assert.Empty(t, kept)
 }

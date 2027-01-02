@@ -44,6 +44,7 @@ var writersInto = map[string]string{
 	"internal/launched/launched.go OpenFile":                                  "makes a mark in the launcher's folder",
 	"internal/update/disk_unix.go OpenFile":                                   "opens a lock in the folder of versions, which stays empty",
 	"internal/update/linuxsystem.go OpenFile":                                 "makes a copy of a kernel, which it then removes the name of",
+	"internal/update/disk_windows.go OpenFile":                                "opens a lock in the folder of versions, which stays empty",
 	"internal/update/download.go OpenFile":                                    "goes on with a download in the folder of versions, from where it was cut short",
 	"internal/update/package.go OpenFile":                                     "makes a file in the folder of versions, which it then renames",
 	"internal/egress/generation.go WriteFile":                                 "writes into the gateway's folder, which the launcher does not copy",

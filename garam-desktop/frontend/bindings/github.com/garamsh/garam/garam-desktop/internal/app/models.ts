@@ -1934,6 +1934,11 @@ export interface Update {
  * WorkerDetail is a worker with what it asked and answered.
  */
 export interface WorkerDetail {
+    /**
+     * WorkID is the message of the lead's turn that started it, which
+     * message.Work names that turn's work by.
+     */
+    "workId": string;
     "id": string;
     "bot": string;
     "chat": string;
@@ -2012,6 +2017,11 @@ export interface WorkerQuestion {
  * WorkerView is one worker of a chat.
  */
 export interface WorkerView {
+    /**
+     * WorkID is the message of the lead's turn that started it, which
+     * message.Work names that turn's work by.
+     */
+    "workId": string;
     "id": string;
     "bot": string;
     "chat": string;
@@ -2051,4 +2061,11 @@ export interface WorkerView {
      * it left none.
      */
     "keptBytes"?: number | null;
+
+    /**
+     * WorkedMS is how long its turns ran that run no more, and
+     * RunningSince when the one that runs began.
+     */
+    "workedMs": number;
+    "runningSince"?: string | null;
 }

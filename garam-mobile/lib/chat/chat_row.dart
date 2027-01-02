@@ -5,8 +5,10 @@ import '../design/bot_avatar.dart';
 import '../design/icons.dart';
 import '../design/theme.dart';
 import '../design/measures.dart';
+import '../host/bot_chat.dart';
 import '../host/host_port.dart';
 import '../l10n/app_localizations.dart';
+import 'chat_mark_view.dart';
 import 'space_mark.dart';
 
 /// When a chat last changed: the time today, "Yesterday", else the date.
@@ -37,7 +39,11 @@ class ChatRow extends StatelessWidget {
     final palette = paletteOf(context);
     final muted = palette.mutedForeground;
     final time = chatTime(chat.at, now(), words);
-    final question = chat.latest is OpenQuestion;
+    final several = chat.several;
+    final question = several == null && chat.latest is OpenQuestion;
+    final yours = question || several?.mark == ChatMark.yours;
+    final line = several?.name ?? chat.latest.text;
+    final count = several == null ? null : words.chatsCount(several.count);
     final space = switch (chat.space) {
       Personal() => words.personalSpace,
       Organization(:final name) => name,
@@ -59,7 +65,9 @@ class ChatRow extends StatelessWidget {
         state,
         time,
         if (question) words.questionWaiting,
-        chat.latest.text,
+        if (several?.mark == ChatMark.yours) words.chatYours,
+        line,
+        ?count,
       ].join(', '),
       child: InkWell(
         onTap: onOpen,
@@ -127,16 +135,36 @@ class ChatRow extends StatelessWidget {
                                 width: ChatRowMeasures.questionGap,
                               ),
                             ],
+                            if (several != null &&
+                                several.mark != ChatMark.none) ...[
+                              ChatMarkView(
+                                several.mark,
+                                size: SeveralChatsMeasures.mark,
+                              ),
+                              const SizedBox(width: SeveralChatsMeasures.gap),
+                            ],
                             Expanded(
                               child: Text(
-                                chat.latest.text,
+                                line,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: ChatRowMeasures.preview.style(
-                                  question ? palette.foreground : muted,
+                                  yours ? palette.foreground : muted,
                                 ),
                               ),
                             ),
+                            if (count != null) ...[
+                              const SizedBox(width: ChatRowMeasures.timeGap),
+                              Text(
+                                count,
+                                style: SeveralChatsMeasures.count.style(muted),
+                              ),
+                              Line(
+                                LineIcon.chevronForward,
+                                size: SeveralChatsMeasures.chevron,
+                                color: muted,
+                              ),
+                            ],
                           ],
                         ),
                       ),

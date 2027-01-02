@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -9,13 +10,15 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Email, EmailSend, EmailThread as Thread } from "../core/botEmail";
-import { LanguageProvider } from "../i18n";
+import { LanguageProvider, translate } from "../i18n";
 import { type EmailCore, EmailThread, threadOf } from "./EmailThread";
 
 Element.prototype.scrollIntoView = () => {};
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   localStorage.clear();
 });
 
@@ -39,6 +42,8 @@ const came = (over: Partial<Email> = {}): Email => ({
   send: "",
   ...over,
 });
+
+const seoyeon = { grn: "grn:user:seoyeon", name: "박서연", you: true };
 
 const asked = (over: Partial<EmailSend> = {}): EmailSend => ({
   id: "s1",
@@ -73,14 +78,18 @@ function draw(
     ...over,
     emailThread: vi.fn(
       over.emailThread ??
-        (async () => ({
-          known: true,
-          gone: false,
-          subject: "An order",
-          emails: [],
-          sends: [],
-          ...thread,
-        })),
+        // Each read answers objects of its own, as the core does.
+        (async () =>
+          structuredClone({
+            known: true,
+            gone: false,
+            subject: "An order",
+            emails: [],
+            sends: [],
+            sendsUnread: false,
+            responsible: seoyeon,
+            ...thread,
+          })),
     ),
   };
   const answered = vi.fn();
@@ -162,6 +171,101 @@ describe("what a thread shows", () => {
     expect(screen.getByRole("article").textContent).toContain("Kim[U+200B]");
   });
 
+  it("draws a run of what is not seen as one mark", async () => {
+    const { container } = draw({
+      emails: [came({ text: `a${"\u200b".repeat(300)}\u202e\u200bb` })],
+    });
+    const body = await screen.findByText(/^a/);
+    expect(body.textContent).toBe("a[U+200B]×300[U+202E][U+200B]b");
+    expect(container.querySelectorAll("[data-hidden-mark]")).toHaveLength(1);
+  });
+
+  it("folds a very long email, and never what is to go", async () => {
+    const lines = Array.from({ length: 80 }, (_, at) => `line ${at}`);
+    const wide = `${"가".repeat(3_999)}😀 the end`;
+    const { user } = draw({
+      emails: [
+        came({ text: lines.join("\n") }),
+        came({ id: "w", text: wide }),
+        came({ id: "s", text: lines.slice(0, 60).join("\n") }),
+      ],
+      sends: [asked({ text: lines.join("\n") })],
+    });
+    const [long, broad, short, reply] = await screen.findAllByRole("article");
+    expect(long!.textContent).toContain("line 59");
+    expect(long!.textContent).not.toContain("line 60");
+    // No half of a letter is left at the cut.
+    expect(broad!.textContent).toMatch(/가Show all$/);
+    expect(within(short!).queryByRole("button")).toBeNull();
+    expect(reply!.textContent).toContain("line 79");
+    expect(within(reply!).queryByText("Show all")).toBeNull();
+
+    await user.click(within(long!).getByRole("button", { name: "Show all" }));
+    expect(long!.textContent).toContain("line 79");
+    await user.click(within(long!).getByRole("button", { name: "Show less" }));
+    expect(long!.textContent).not.toContain("line 79");
+  });
+
+  it("names the address an answer would go to where that is another", async () => {
+    const to = (address: string, ascii = "") => ({ name: "", address, ascii });
+    draw({
+      emails: [
+        came({ id: "a", replyTo: to("help@hanbit.kr") }),
+        came({ id: "b", replyTo: to("MinJun@hanbit.kr") }),
+        came({
+          id: "c",
+          from: to("kim@한빛.kr", "kim@xn--bj0bm14b.kr"),
+          replyTo: to("kim@xn--bj0bm14b.kr"),
+        }),
+        came({ id: "d", out: true, from: roa, replyTo: to("x@seum.kr") }),
+      ],
+    });
+    const all = await screen.findAllByRole("article");
+    expect(all[0]!.textContent).toContain("Reply addresshelp@hanbit.kr");
+    // Nobody else's address comes with it.
+    expect(all[0]!.textContent).not.toContain(roa.address);
+    for (const one of all.slice(1))
+      expect(one.textContent).not.toContain("Reply address");
+  });
+
+  it("shows what came where what is to go could not be read", async () => {
+    draw({ emails: [came()], sendsUnread: true });
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Couldn’t read what the bot asked to send.",
+    );
+    expect(screen.getByText("When does it arrive?")).toBeTruthy();
+    cleanup();
+    draw({ emails: [came()] });
+    await screen.findByText("When does it arrive?");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("opens at its end, or where the first that waits begins", async () => {
+    const shown: [string, unknown][] = [];
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (
+      this: Element,
+      how,
+    ) {
+      shown.push([this.textContent ?? "", how]);
+    });
+    draw({ emails: [came()], sends: [asked({ state: "sent" })] });
+    await waitFor(() => expect(shown).toEqual([["", { block: "end" }]]));
+    cleanup();
+    shown.length = 0;
+    draw({
+      emails: [came()],
+      sends: [
+        asked({ id: "a", state: "sent", text: "Gone." }),
+        asked({ id: "b", state: "unclear", text: "The first." }),
+        asked({ id: "c", text: "The second." }),
+      ],
+    });
+    await waitFor(() => expect(shown).toHaveLength(1));
+    expect(shown[0]![0]).toContain("The first.");
+    expect(shown[0]![0]).not.toContain("The second.");
+    expect(shown[0]![1]).toEqual({ block: "start" });
+  });
+
   it("says what is not there, and who is not confirmed", async () => {
     draw({
       emails: [
@@ -226,6 +330,37 @@ describe("what a thread shows", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Couldn’t read the emails: no connection",
     );
+  });
+
+  it("keeps what was read where a later read fails, and says why", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const whole = {
+      known: true,
+      gone: false,
+      subject: "An order",
+      emails: [came()],
+      sends: [],
+      sendsUnread: false,
+      responsible: null,
+    };
+    const emailThread = vi
+      .fn<EmailCore["emailThread"]>()
+      .mockResolvedValueOnce(whole)
+      .mockRejectedValueOnce(
+        new Error('Get "https://api.garam.sh/v1/x": dial tcp: timeout'),
+      )
+      .mockResolvedValue(whole);
+    draw({}, { language: "ko", emailThread });
+    await screen.findByText("When does it arrive?");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    // The reason is in the reader's language too.
+    expect(screen.getByRole("alert").textContent).toBe(
+      `메일을 읽지 못했습니다: ${translate("ko", "error.unreached.garam")}`,
+    );
+    expect(screen.getByText("When does it arrive?")).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("saves an attachment that was kept, and says why it could not", async () => {
@@ -373,6 +508,192 @@ describe("what waits for a press", () => {
       revision: 3,
       toReplyTo: false,
     });
+  });
+
+  it.each([
+    ["a From that it does not go to", ["other@hanbit.kr"], [minjun]],
+    [
+      "two that ask for answers at one address",
+      [minjun.address],
+      [minjun, { name: "", address: "two@hanbit.kr", ascii: "" }],
+    ],
+    ["an email that is not there", [minjun.address], []],
+  ])("offers no choice of address for %s", async (_, to, froms) => {
+    const { core, user } = draw({
+      emails: froms.map((from, at) =>
+        came({
+          id: `e${at}`,
+          from,
+          replyTo: { name: "", address: "help@hanbit.kr", ascii: "" },
+        }),
+      ),
+      sends: [
+        asked({
+          to: to.map((address) => ({ address, ascii: "", returned: false })),
+          replyTo: "help@hanbit.kr",
+        }),
+      ],
+    });
+    const allow = await screen.findByRole("button", { name: "Allow" });
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.getAllByRole("article").at(-1)!.textContent).toContain(
+      `To${to[0]}`,
+    );
+    await user.click(allow);
+    expect(core.answerEmailSend).toHaveBeenCalledWith("seum", "roa", "s1", {
+      answer: "send",
+      revision: 3,
+      toReplyTo: false,
+    });
+  });
+
+  it("takes an address for the same in any letters and either form", async () => {
+    const party = (address: string, ascii = "") => ({
+      name: "",
+      address,
+      ascii,
+    });
+    const from = party("kim@한빛.kr", "kim@xn--bj0bm14b.kr");
+    draw({
+      emails: [
+        came({ from, replyTo: party("Help@Hanbit.kr") }),
+        // Another from the same person, and one the bot sent.
+        came({
+          id: "e2",
+          from: party("KIM@한빛.kr", "KIM@xn--bj0bm14b.kr"),
+          replyTo: party("help@hanbit.kr"),
+        }),
+        came({
+          id: "e3",
+          out: true,
+          from: roa,
+          replyTo: party("help@hanbit.kr"),
+        }),
+      ],
+      sends: [
+        asked({
+          to: [
+            { address: "Kim@xn--bj0bm14b.kr", ascii: "", returned: false },
+            { address: "copied@hanbit.kr", ascii: "", returned: false },
+          ],
+          replyTo: "help@hanbit.KR",
+        }),
+      ],
+    });
+    const [own, other] = await screen.findAllByRole("radio");
+    expect(own!.closest("label")!.textContent).toBe("Kim@xn--bj0bm14b.kr");
+    expect(other!.closest("label")!.textContent).toBe("Help@Hanbit.kr");
+  });
+
+  it("forgets the address picked of what has changed since", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const replyTo = { name: "", address: "help@hanbit.kr", ascii: "" };
+    let revision = 3;
+    const { user } = draw(
+      {},
+      {
+        emailThread: async () => ({
+          known: true,
+          gone: false,
+          subject: "An order",
+          emails: [came({ replyTo })],
+          sends: [asked({ replyTo: replyTo.address, revision })],
+          sendsUnread: false,
+          responsible: seoyeon,
+        }),
+      },
+    );
+    const checked = () =>
+      screen
+        .getAllByRole("radio")
+        .map((one) => (one as HTMLInputElement).checked);
+    await user.click((await screen.findAllByRole("radio"))[1]!);
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(checked()).toEqual([false, true]);
+    revision = 4;
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(checked()).toEqual([true, false]);
+  });
+
+  it("takes one press, and no other until it is read again", async () => {
+    let finish = () => {};
+    let read = () => {};
+    let reads = 0;
+    const sends = () => [asked({ text: `Read ${reads}.` })];
+    const { core, user } = draw(
+      {},
+      {
+        answerEmailSend: vi.fn(
+          () => new Promise<void>((done) => (finish = done)),
+        ),
+        emailThread: async () => {
+          reads += 1;
+          if (reads > 1) await new Promise<void>((done) => (read = done));
+          return {
+            known: true,
+            gone: false,
+            subject: "An order",
+            emails: [],
+            sends: sends(),
+            sendsUnread: false,
+            responsible: seoyeon,
+          };
+        },
+      },
+    );
+    const locked = () =>
+      screen
+        .getAllByRole("button")
+        .map((one) => (one as HTMLButtonElement).disabled);
+    await user.click(await screen.findByRole("button", { name: "Allow" }));
+    expect(locked()).toEqual([true, true]);
+    await act(async () => finish());
+    await waitFor(() => expect(reads).toBe(2));
+    expect(locked()).toEqual([true, true]);
+    await user.click(screen.getByRole("button", { name: "Allow" }));
+    expect(core.answerEmailSend).toHaveBeenCalledTimes(1);
+    await act(async () => read());
+    await screen.findByText("Read 2.");
+    expect(locked()).toEqual([false, false]);
+  });
+
+  it("offers nothing to press to who does not answer for it", async () => {
+    const replyTo = { name: "", address: "help@hanbit.kr", ascii: "" };
+    const emails = [came({ replyTo })];
+    const sends = [asked({ replyTo: replyTo.address })];
+    draw({
+      emails,
+      sends,
+      responsible: { ...seoyeon, name: "민수\u200b", you: false },
+    });
+    expect(await screen.findByText("민수[U+200B] answers this.")).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.getAllByRole("article")[1]!.textContent).toContain(
+      `To${minjun.address}`,
+    );
+    cleanup();
+    draw({ emails, sends, responsible: null });
+    await screen.findByText("Nobody is named to answer this.");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("says that it cannot tell of a press that got no answer", async () => {
+    const lost = Object.assign(new Error("timeout"), {
+      cause: { code: "email.answer_unknown" },
+    });
+    const { user } = draw(
+      { sends: [asked()] },
+      {
+        answerEmailSend: async () => {
+          throw lost;
+        },
+      },
+    );
+    await user.click(await screen.findByRole("button", { name: "Allow" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The connection was lost, so it isn’t known whether that was done. Read it again before you answer.",
+    );
   });
 
   it("says that a reason it does not know waits for a press", async () => {

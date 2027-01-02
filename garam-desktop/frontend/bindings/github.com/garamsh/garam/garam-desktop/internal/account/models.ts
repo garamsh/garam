@@ -369,6 +369,17 @@ export interface EmailThread {
      * that went is an email too.
      */
     "sends": EmailSend[] | null;
+
+    /**
+     * SendsUnread says that what the bot asked to send could not be read.
+     */
+    "sendsUnread": boolean;
+
+    /**
+     * Responsible answers a send that takes a press. It is read only where
+     * there is one, and nil where nobody is named.
+     */
+    "responsible": EmailParty | null;
 }
 
 /**

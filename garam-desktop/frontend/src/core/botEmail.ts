@@ -39,6 +39,9 @@ export interface EmailThread {
   subject: string;
   emails: Email[];
   sends: EmailSend[];
+  sendsUnread: boolean;
+  // Of a thread where a send takes a press alone.
+  responsible: EmailParty | null;
 }
 
 // An email with the lists a Go slice may leave null.

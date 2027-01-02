@@ -36,10 +36,26 @@ func TestBotEmailService_SavesAnAttachmentWhereThePersonChooses(t *testing.T) {
 		offered = append(offered, name)
 		return chosen, nil
 	})
-	for _, name := range []string{"order.pdf", "../../.profile", "invoice\u202efdp.exe", "", "/"} {
+	long := strings.Repeat("가", 100)
+	for name, want := range map[string]string{
+		"order.pdf":                  "order.pdf",
+		"../../.profile":             "profile",
+		`..\..\run.exe`:              "_.._run.exe",
+		"C:run.exe":                  "C_run.exe",
+		"invoice\u202efdp.exe":       "invoicefdp.exe",
+		"bill\u3164\u115f\ufe0f.pdf": "bill.pdf",
+		" a \t\u2028  b.pdf. . ":     "a b.pdf",
+		long + ".pdf":                strings.Repeat("가", 65) + ".pdf",
+		long + "." + long:            strings.Repeat("가", 66),
+		"":                           "attachment",
+		"/":                          "attachment",
+		"..":                         "attachment",
+		"\u200b":                     "attachment",
+	} {
+		offered = nil
 		require.NoError(t, s.SaveAttachment(t.Context(), "acme", "painter", account.EmailFile{Email: "e1", Attachment: "f1", Name: name}))
+		assert.Equal(t, []string{want}, offered, "%q", name)
 	}
-	assert.Equal(t, []string{"order.pdf", ".profile", "invoicefdp.exe", "attachment", "attachment"}, offered)
 	kept, err := os.ReadFile(chosen)
 	require.NoError(t, err)
 	assert.Equal(t, "what came", string(kept))

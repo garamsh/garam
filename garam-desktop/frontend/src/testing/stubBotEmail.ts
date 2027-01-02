@@ -39,6 +39,8 @@ export const stubBotEmail: Pick<
     subject: "",
     emails: [],
     sends: [],
+    sendsUnread: false,
+    responsible: null,
   }),
   answerEmailSend: async () => {},
   saveEmailAttachment: async () => {},

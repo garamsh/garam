@@ -8,6 +8,7 @@ import type {
   Email,
   EmailAnswer,
   EmailFile,
+  EmailParty,
   EmailSend,
 } from "../core/botEmail";
 import type { Core } from "../core/place";
@@ -15,7 +16,14 @@ import { useT } from "../i18n";
 import { usePolled } from "../lib/usePolled";
 import type { Word } from "../messages.en";
 import { EmailAsk } from "./EmailAsk";
-import { Address, Attachments, Fact, Words } from "./EmailParts";
+import {
+  Address,
+  Attachments,
+  Fact,
+  keyOf,
+  LongWords,
+  Words,
+} from "./EmailParts";
 
 export type EmailCore = Pick<
   Core,
@@ -52,6 +60,10 @@ const STATES: Record<string, Word> = {
   ended: "email.state.ended",
 };
 
+// Whether a send takes a press.
+const pressed = ({ state }: EmailSend) =>
+  state === "waiting" || state === "unclear";
+
 /**
  * One thread of a bot's email (ADR-0482), in the order it came and went:
  * text alone, with nothing in it drawn as a page or fetched, and what
@@ -76,10 +88,14 @@ export function EmailThread({
   );
   const { data, failure, refresh } = usePolled(read, EVERY);
   const end = useRef<HTMLDivElement>(null);
+  const first = useRef<HTMLDivElement>(null);
   const shown = data !== undefined;
-  // A long thread is opened at its end.
+  // A long thread is opened at its end, or where what takes a press
+  // begins, so that whom it goes to is seen.
   useEffect(() => {
-    if (shown) end.current?.scrollIntoView?.({ block: "end" });
+    if (!shown) return;
+    if (first.current) first.current.scrollIntoView?.({ block: "start" });
+    else end.current?.scrollIntoView?.({ block: "end" });
   }, [shown]);
   const answer = (send: string) => async (pressed: EmailAnswer) => {
     try {
@@ -111,6 +127,7 @@ export function EmailThread({
       .filter((one) => !became.has(one.id))
       .map((send) => ({ at: send.at, email: undefined, send })),
   ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const waits = items.find(({ send }) => send && pressed(send))?.send;
   return (
     <div className="flex flex-col gap-6">
       <h2 className="text-xl leading-7.5 font-title wrap-anywhere">
@@ -124,7 +141,7 @@ export function EmailThread({
         </p>
       )}
       {items.map(({ email, send }) =>
-        email ? (
+        !send ? (
           <Came
             key={email.id}
             email={email}
@@ -134,16 +151,27 @@ export function EmailThread({
             save={save}
           />
         ) : (
-          <Asked
-            key={send!.id}
-            send={send!}
-            bot={bot}
-            emails={data.emails}
-            when={when}
-            answer={answer(send!.id)}
-            save={save}
-          />
+          <div
+            key={send.id}
+            ref={send === waits ? first : undefined}
+            className="scroll-mt-4"
+          >
+            <Asked
+              send={send}
+              bot={bot}
+              emails={data.emails}
+              responsible={data.responsible}
+              when={when}
+              answer={answer(send.id)}
+              save={save}
+            />
+          </div>
         ),
+      )}
+      {data.sendsUnread && (
+        <p role="alert" className="text-sm text-destructive">
+          {t("email.sendsUnread")}
+        </p>
       )}
       <div ref={end} />
     </div>
@@ -205,6 +233,12 @@ function Came({
 }) {
   const t = useT();
   const { from, out } = email;
+  const toAll = out || email.to.length > 1 || email.cc.length > 0;
+  // Where an answer would go, of one that came, if that is elsewhere.
+  const replyTo =
+    !out && email.replyTo && keyOf(email.replyTo) !== keyOf(from)
+      ? email.replyTo
+      : undefined;
   const list = (word: Word, boxes: Email["to"]) =>
     boxes.length > 0 && (
       <Fact name={t(word)}>
@@ -236,16 +270,17 @@ function Came({
       {!out && !email.senderKnown && !email.virus && (
         <p className="text-xs text-warn">{t("email.senderUnconfirmed")}</p>
       )}
-      {(out || email.to.length > 1 || email.cc.length > 0) && (
+      {(toAll || replyTo) && (
         <dl className="flex flex-col gap-1 text-xs">
-          {list("email.to", email.to)}
+          {toAll && list("email.to", email.to)}
           {list("email.cc", email.cc)}
+          {replyTo && list("email.replyTo", [replyTo])}
         </dl>
       )}
       {email.virus ? (
         <p className="text-muted-foreground">{t("email.virus")}</p>
       ) : (
-        <Words text={email.text} />
+        <LongWords text={email.text} />
       )}
       {email.truncated && (
         <p className="text-xs text-muted-foreground">{t("email.truncated")}</p>
@@ -280,6 +315,7 @@ function Asked({
   send,
   bot,
   emails,
+  responsible,
   when,
   answer,
   save,
@@ -287,6 +323,7 @@ function Asked({
   send: EmailSend;
   bot: string;
   emails: readonly Email[];
+  responsible: EmailParty | null;
   when: (at: string) => string;
   answer: (answer: EmailAnswer) => Promise<void>;
   save: (file: EmailFile) => Promise<void>;
@@ -299,12 +336,11 @@ function Asked({
       <p className="font-semibold">
         {t(reply ? "email.wroteReply" : "email.wrote", { name: written(name) })}
       </p>
-      {send.state === "waiting" || send.state === "unclear" ? (
+      {pressed(send) ? (
         <EmailAsk
-          // What was picked is of what was shown.
-          key={send.revision}
           send={send}
           emails={emails}
+          responsible={responsible}
           answer={answer}
           save={save}
         />

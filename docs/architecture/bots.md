@@ -221,7 +221,8 @@ How garam-server stores, wakes and judges these is garam-server's
     "Outside" and their whole address, with its ASCII form. What the bot
     asks to send is shown whole, as it goes, with why it waits. Who
     answers for the email allows or denies it, and picks the address
-    where the sender's reply address differs. An attachment is saved
+    where the sender's reply address differs; anybody else who reads it
+    is told who that is and presses nothing. An attachment is saved
     where the person chooses, and is never opened.
 - **A bot of an organization uses the organization's connections as
   tools, on a PC and on a cluster alike**

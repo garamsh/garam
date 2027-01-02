@@ -3,6 +3,7 @@ package account
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"slices"
@@ -25,6 +26,11 @@ type EmailThread struct {
 	// Sends are what the bot asked to send in it, the oldest first. One
 	// that went is an email too.
 	Sends []EmailSend `json:"sends"`
+	// SendsUnread says that what the bot asked to send could not be read.
+	SendsUnread bool `json:"sendsUnread"`
+	// Responsible answers a send that takes a press. It is read only where
+	// there is one, and nil where nobody is named.
+	Responsible *EmailParty `json:"responsible"`
 }
 
 // Mailbox is who an email is from or to. Name is their own claim.
@@ -104,6 +110,16 @@ type EmailSentTo struct {
 	Returned bool   `json:"returned"`
 }
 
+// The states of a send that takes a press.
+const (
+	emailSendWaiting = "waiting"
+	emailSendUnclear = "unclear"
+)
+
+// codeEmailAnswerUnknown is a press of which the app cannot tell whether
+// garam took it.
+const codeEmailAnswerUnknown = "email.answer_unknown"
+
 // EmailAnswer is a press on a send: send or refuse one that waits,
 // send_again or end one of which it is not known whether it went.
 type EmailAnswer struct {
@@ -143,8 +159,17 @@ func (c *Client) EmailThread(ctx context.Context, org, bot, thread string) (Emai
 			break
 		}
 	}
-	if out.Sends, err = emailSends(ctx, api, org, bot, thread); err != nil {
-		return EmailThread{}, err
+	if sends, err := emailSends(ctx, api, org, bot, thread); err != nil {
+		out.SendsUnread = true
+	} else {
+		out.Sends = sends
+	}
+	if slices.ContainsFunc(out.Sends, func(s EmailSend) bool { return s.State == emailSendWaiting || s.State == emailSendUnclear }) {
+		email, err := c.BotEmail(ctx, org, bot)
+		if err != nil {
+			return EmailThread{}, err
+		}
+		out.Responsible = email.Responsible
 	}
 	slices.SortStableFunc(out.Emails, func(a, b Email) int { return a.At.Compare(b.At) })
 	slices.SortStableFunc(out.Sends, func(a, b EmailSend) int { return a.At.Compare(b.At) })
@@ -182,12 +207,17 @@ func (c *Client) AnswerEmailSend(ctx context.Context, org, bot, send string, a E
 		Answer: platformsdk.EmailSendAnswerAnswer(a.Answer), Revision: a.Revision, ToReplyTo: &a.ToReplyTo,
 	})
 	if err != nil {
-		return errorx.Wrap(err, "answer what waits to be sent", errorx.KindUnavailable)
+		return errorx.WrapWithCode(err, codeEmailAnswerUnknown, "answer what waits to be sent", nil, errorx.KindUnavailable)
 	}
-	if resp.JSON200 == nil {
-		return emailRefusal(resp.HTTPResponse, resp.Body)
+	if resp.JSON200 != nil {
+		return nil
 	}
-	return nil
+	err = emailRefusal(resp.HTTPResponse, resp.Body)
+	var r refused
+	if resp.StatusCode() >= http.StatusInternalServerError && errors.As(err, &r) && r.code == "" {
+		return errorx.WrapWithCode(err, codeEmailAnswerUnknown, "answer what waits to be sent", nil, errorx.KindUnavailable)
+	}
+	return err
 }
 
 // EmailFile names an attachment: of the email, or else of the send.

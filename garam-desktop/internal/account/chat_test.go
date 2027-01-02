@@ -30,8 +30,9 @@ func chatPlatform(f *fake) *[]map[string]any {
 			}}})
 		case path == "/v1/orgs/acme/chat/messages" && r.Method == http.MethodPost:
 			var draft struct {
-				To   string `json:"to"`
-				Body string `json:"body"`
+				To        string `json:"to"`
+				Body      string `json:"body"`
+				RequestID string `json:"requestId"`
 			}
 			if json.NewDecoder(r.Body).Decode(&draft) != nil || draft.To != helperBot {
 				w.Header().Set("Content-Type", "application/json")
@@ -41,7 +42,7 @@ func chatPlatform(f *fake) *[]map[string]any {
 			}
 			m := map[string]any{
 				"id": "m-1", "kind": "chat", "sender": "grn:user:u-1", "recipient": draft.To,
-				"toGroup": false, "body": draft.Body, "sentAt": at,
+				"toGroup": false, "body": draft.Body, "sentAt": at, "requestId": draft.RequestID,
 			}
 			*kept = append(*kept, m)
 			w.Header().Set("Content-Type", "application/json")
@@ -80,10 +81,11 @@ func TestPostChat_SaysItToTheBotAndChatMessagesReadsItBack(t *testing.T) {
 	chatPlatform(f)
 	c := signedIn(t, f)
 
-	sent, err := c.PostChat(t.Context(), "acme", helperBot, "summarize the release", "")
+	sent, err := c.PostChat(t.Context(), "acme", helperBot, "summarize the release", "", "r-1")
 	require.NoError(t, err)
 	assert.Equal(t, helperBot, sent.Recipient)
 	assert.Equal(t, "summarize the release", sent.Body)
+	assert.Equal(t, "r-1", sent.RequestID)
 
 	got, _, _, err := c.ChatMessages(t.Context(), "acme", helperBot, "")
 	require.NoError(t, err)
@@ -112,7 +114,7 @@ func TestPostChat_PassesOnTheRefusalOfABotThePersonMayNotChatWith(t *testing.T) 
 	chatPlatform(f)
 	c := signedIn(t, f)
 
-	_, err := c.PostChat(t.Context(), "acme", "grn:acme/iam/bot/decl-payroll", "pay them", "")
+	_, err := c.PostChat(t.Context(), "acme", "grn:acme/iam/bot/decl-payroll", "pay them", "", "r-1")
 
 	assert.True(t, errorx.IsKind(err, errorx.KindPermissionDenied), "%v", err)
 }

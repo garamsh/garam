@@ -58,6 +58,9 @@ type ChatMessage struct {
 	// ContentFrom names the services whose content the message holds.
 	ContentFrom []message.ContentSource
 	SentAt      time.Time
+	// RequestID is the name a message of the person's was sent with,
+	// empty where it had none.
+	RequestID string
 	// Failure is what the task a bot's answer ends failed for, nil where it
 	// did not or the platform does not say.
 	Failure *ChatFailure
@@ -99,6 +102,9 @@ func chatMessage(m platformsdk.ChatMessage) ChatMessage {
 		if said := q.Quoted; said != nil {
 			out.Quoted.Quoted = &ChatSaid{Sender: said.Sender, Body: said.Body}
 		}
+	}
+	if m.RequestId != nil {
+		out.RequestID = *m.RequestId
 	}
 	if f := m.Failure; f != nil {
 		out.Failure = &ChatFailure{Reason: f.Reason, Alone: f.Alone}
@@ -144,12 +150,13 @@ func (c *Client) ChatBots(ctx context.Context, org string) ([]ChatBot, error) {
 
 // PostChat says body to the member or bot to in org's chat, as the
 // signed-in person, answering the message repliedTo where that is one.
-func (c *Client) PostChat(ctx context.Context, org, to, body, repliedTo string) (ChatMessage, error) {
+// requestID names this message: said again under it, it is kept once.
+func (c *Client) PostChat(ctx context.Context, org, to, body, repliedTo, requestID string) (ChatMessage, error) {
 	api, err := c.session.SignedIn(ctx)
 	if err != nil {
 		return ChatMessage{}, err
 	}
-	draft := platformsdk.ChatDraft{To: to, Body: body}
+	draft := platformsdk.ChatDraft{To: to, Body: body, RequestId: &requestID}
 	if repliedTo != "" {
 		draft.RepliedTo = &repliedTo
 	}

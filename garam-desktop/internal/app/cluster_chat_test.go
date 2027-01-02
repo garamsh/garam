@@ -42,6 +42,9 @@ type platformChat struct {
 	suggestion string
 	// unsuggested holds the bots the person turned suggestions off for.
 	unsuggested map[string]bool
+	// lost loses the answer to a send that was kept, and cut what is
+	// read meanwhile.
+	lost, cut bool
 }
 
 func (p *platformChat) Suggestions(_ context.Context, org, with string) (bool, error) {
@@ -103,24 +106,36 @@ func (p *platformChat) ChatBots(_ context.Context, org string) ([]account.ChatBo
 }
 
 func (p *platformChat) PostChat(
-	_ context.Context, org, to, body, repliedTo string,
+	_ context.Context, org, to, body, repliedTo, requestID string,
 ) (account.ChatMessage, error) {
 	if org != "acme" || to != clusterHelper {
 		return account.ChatMessage{}, errors.New("refused")
 	}
+	for _, kept := range p.said {
+		if kept.RequestID == requestID {
+			return kept, nil
+		}
+	}
 	m := account.ChatMessage{
-		ID: "m-1", Sender: "grn:root/iam/user/u-1", Recipient: to, Body: body,
+		RequestID: requestID,
+		ID:        "m-1", Sender: "grn:root/iam/user/u-1", Recipient: to, Body: body,
 		SentAt: time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC), RepliedTo: repliedTo,
 	}
 	p.said = append(p.said, m, account.ChatMessage{
 		ID: "m-2", Sender: to, Recipient: m.Sender, Body: "on it", SentAt: m.SentAt.Add(time.Minute),
 	})
+	if p.lost {
+		return account.ChatMessage{}, errors.New("no answer")
+	}
 	return m, nil
 }
 
 func (p *platformChat) ChatMessages(
 	_ context.Context, _, _, pageToken string,
 ) ([]account.ChatMessage, string, string, error) {
+	if p.cut {
+		return nil, "", "", errors.New("no answer")
+	}
 	if pageToken != "" {
 		return p.earlier[pageToken], "", "", nil
 	}
@@ -343,4 +358,55 @@ func TestOrgCards_NoneWithNoOneSignedIn(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Empty(t, got)
+}
+
+// bodies counts the messages p keeps that say body.
+func (p *platformChat) bodies(body string) (n int) {
+	for _, m := range p.said {
+		if m.Body == body {
+			n++
+		}
+	}
+	return n
+}
+
+func TestSendMessage_SentAgainAfterALostAnswerKeepsOneMessage(t *testing.T) {
+	platform := &platformChat{lost: true, cut: true}
+	messages := app.NewMessageService(noHub{t: t})
+	app.WithClusterChat(messages, platform)
+	_, err := messages.SendMessage(t.Context(), clusterHelper, "ship it", "")
+	require.Error(t, err)
+	platform.lost, platform.cut = false, false
+
+	_, err = messages.SendMessage(t.Context(), clusterHelper, "ship it", "")
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, platform.bodies("ship it"))
+}
+
+func TestSendMessage_ALostAnswerToAKeptMessageIsSent(t *testing.T) {
+	platform := &platformChat{lost: true}
+	messages := app.NewMessageService(noHub{t: t})
+	app.WithClusterChat(messages, platform)
+
+	sent, err := messages.SendMessage(t.Context(), clusterHelper, "ship it", "")
+
+	require.NoError(t, err)
+	assert.Equal(t, "ship it", sent.Body)
+}
+
+func TestSendMessage_TheSameWordsAfterTheBotAnsweredAreANewMessage(t *testing.T) {
+	platform := &platformChat{lost: true, cut: true}
+	messages := app.NewMessageService(noHub{t: t})
+	app.WithClusterChat(messages, platform)
+	_, err := messages.SendMessage(t.Context(), clusterHelper, "go on", "")
+	require.Error(t, err)
+	platform.lost, platform.cut = false, false
+	_, err = messages.Conversation(t.Context(), clusterHelper)
+	require.NoError(t, err)
+
+	_, err = messages.SendMessage(t.Context(), clusterHelper, "go on", "")
+
+	require.NoError(t, err)
+	assert.Equal(t, 2, platform.bodies("go on"))
 }

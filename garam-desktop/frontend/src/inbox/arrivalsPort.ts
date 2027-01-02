@@ -7,6 +7,7 @@ import type {
   Sender,
 } from "@garam/design/arrivals/model";
 import type { InboxPort } from "@garam/design/arrivals/port";
+import { written } from "@garam/design/lib/hidden-marks";
 
 import { MyInboxService } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 import { Kind } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
@@ -58,6 +59,20 @@ const COMPANY: readonly string[] = [
   "export_asked",
   "export_downloaded",
   "export_failed",
+  "email_domain_asked",
+  "email_domain_stopped",
+  "email_domain_ended",
+  "email_domain_mx_gone",
+  "email_stopped",
+  "email_reported",
+  "email_unowned",
+];
+
+// What is told of a bot's email. garam may name more of them too.
+const EMAIL_NOTICES: readonly string[] = [
+  "responsible_changed",
+  "reader_added",
+  "unreadable",
 ];
 
 const TASK = /^(?:task:|grn:[^/]+\/iam\/task\/)([^#]+)/;
@@ -78,6 +93,11 @@ function whatOf(row: inbox.Row): RowWhat {
     return event as RowWhat;
   }
   if (type === "mail") return "mail";
+  if (type === "email") return "email";
+  if (type === "email_send") return "send";
+  // An organization's email is no data of it to open.
+  if (type === "email_notice" || row.of.company?.startsWith("email_"))
+    return "email_notice";
   if (type === "company") return "company";
   if (type === "announcement") return "announcement";
   if (type === "request") return "permission";
@@ -85,6 +105,9 @@ function whatOf(row: inbox.Row): RowWhat {
 }
 
 function opensOf(row: inbox.Row): InboxRow["opens"] {
+  // A thread of email is read in the pane, and what is told of a bot's
+  // email is in no chat of it.
+  if (row.of.type.startsWith("email")) return undefined;
   if (TASK.test(row.link)) return "task";
   if (row.link.startsWith("page/") || row.link.includes("/iam/document/"))
     return "page";
@@ -96,6 +119,15 @@ const sender = (from: inbox.Sender): Sender => ({
   id: from.id,
   name: from.name,
   bot: from.bot,
+});
+
+// Who wrote an email. One from outside has no ID of garam's, and what
+// they call themselves may hold characters that are not seen.
+const writer = (from: inbox.Sender): Sender => ({
+  ...sender(from),
+  id: from.id || from.address || "",
+  name: written(from.name || from.address || ""),
+  outside: !from.id,
 });
 
 // The words of the mark on a sender from outside the organization, or
@@ -124,6 +156,15 @@ export function arrivalsPort(
     const { type, source, event, company = "" } = of;
     if (type === "company")
       return word(`inbox.row.${COMPANY.includes(company) ? company : type}`);
+    if (type === "email_notice") {
+      const notice = of.emailNotice ?? "";
+      return word(
+        `inbox.row.email_${EMAIL_NOTICES.includes(notice) ? notice : "notice"}`,
+      );
+    }
+    // A subject is its writer's.
+    if (type === "email" || type === "email_send")
+      return written(title ?? "") || word("email.noSubject");
     if (event === "offer") return `${word("inbox.row.seat_offer")}: ${title}`;
     return title || (source ? word(`inbox.row.${source}`) : "");
   };
@@ -147,7 +188,11 @@ export function arrivalsPort(
       kind: row.kind as InboxRow["kind"],
       link: row.link,
       what: whatOf(row),
-      from: row.from ? sender(row.from) : undefined,
+      from: !row.from
+        ? undefined
+        : row.of.type === "email"
+          ? writer(row.from)
+          : sender(row.from),
       title: titleOf(row),
       line: row.line || undefined,
       turn: row.turn === "yours",

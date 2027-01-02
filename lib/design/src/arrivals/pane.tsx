@@ -7,7 +7,7 @@ import type { InboxRow } from "./model";
 import type { Answering, InboxPort } from "./port";
 import { newsOf, senderOf, titleOf } from "./words-of";
 import { AnswerArea } from "./answer";
-import { SpaceBadge } from "./badge";
+import { Affiliation } from "./badge";
 import { Documents } from "./documents";
 import { type Group, headOf } from "./group";
 import { RowFace } from "./list";
@@ -31,10 +31,11 @@ export function InboxPane({
   answering: Answering;
   answered: () => void;
 }) {
-  const { t, when, open, headActions, answer } = useEnv();
+  const { t, when, open, headActions, answer, body } = useEnv();
   // Counts what was sent here, for the exchange to be read again.
   const [sent, setSent] = useState(0);
   const head = headOf(group);
+  const own = body?.(head, answered);
   const exchange = head.kind === "mail" && port.thread;
   const several = group.rows.length > 1;
   const name = senderOf(t, head, group.rows) ?? head.space?.name ?? "";
@@ -49,7 +50,13 @@ export function InboxPane({
         name={name}
         time={several && !exchange ? undefined : when(head.at)}
         affiliation={
-          head.space && <SpaceBadge space={head.space} team={head.from?.team} />
+          <span className="flex min-w-0 items-center gap-2">
+            <Affiliation
+              from={head.from}
+              space={head.space}
+              team={head.from?.team}
+            />
+          </span>
         }
       >
         {headActions?.(head)}
@@ -65,7 +72,9 @@ export function InboxPane({
       </InboxDetailHead>
       <div className="min-h-0 flex-1 overflow-y-auto px-8 py-9">
         <div className="flex max-w-170 flex-col">
-          {exchange ? (
+          {own ? (
+            own
+          ) : exchange ? (
             <>
               <Thread
                 row={head}
@@ -122,7 +131,7 @@ export function InboxPane({
               )}
             </>
           )}
-          <Links key={`links-${head.id}`} row={head} port={port} />
+          {!own && <Links key={`links-${head.id}`} row={head} port={port} />}
         </div>
       </div>
     </>

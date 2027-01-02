@@ -28,6 +28,9 @@ export interface ArrivalsEnv {
   // goes to whom is read. `answered` reads the lists again. Nothing
   // leaves the place to the row's own buttons.
   answer?: (row: InboxRow, answered: () => void) => ReactNode;
+  // What the app draws of a row in place of everything under its head,
+  // such as a thread of email. Nothing leaves it to the screen.
+  body?: (row: InboxRow, answered: () => void) => ReactNode;
   // The button that opens the app's menu, where the app has no bar of its
   // own over a narrow screen.
   menu?: ReactNode;

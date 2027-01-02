@@ -38,6 +38,7 @@ export type Word =
   | "arrivals.orgMoving"
   | "arrivals.ownSpace"
   | "arrivals.everyone"
+  | "arrivals.outside"
   | "arrivals.andOthers"
   | "arrivals.news.count"
   | `arrivals.why.${RowWhat}`

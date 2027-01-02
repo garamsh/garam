@@ -15,6 +15,30 @@ export type BotEmail = Omit<
   domains: account.EmailDomain[];
 };
 
+export type Mailbox = account.Mailbox;
+export type EmailFile = account.EmailFile;
+export type EmailAttachment = account.EmailAttachment;
+export type EmailAnswer = account.EmailAnswer;
+export type Email = Omit<account.Email, "to" | "cc" | "attachments"> & {
+  to: Mailbox[];
+  cc: Mailbox[];
+  attachments: EmailAttachment[];
+};
+export type EmailSend = Omit<
+  account.EmailSend,
+  "to" | "attachments" | "why"
+> & {
+  to: account.EmailSentTo[];
+  attachments: EmailAttachment[];
+  why: string[];
+};
+export interface EmailThread {
+  known: boolean;
+  subject: string;
+  emails: Email[];
+  sends: EmailSend[];
+}
+
 // An email with the lists a Go slice may leave null.
 const whole = (email: account.BotEmail): BotEmail => ({
   ...email,
@@ -36,4 +60,37 @@ export const botEmailCore = {
   // False where the server does not know the request.
   askForEmailDomain: async (org: string) =>
     await BotEmailService.AskForDomain(org),
+  // A thread of its email, the oldest first.
+  emailThread: async (
+    org: string,
+    bot: string,
+    thread: string,
+  ): Promise<EmailThread> => {
+    const read = await BotEmailService.Thread(org, bot, thread);
+    return {
+      ...read,
+      emails: (read.emails ?? []).map((one) => ({
+        ...one,
+        to: one.to ?? [],
+        cc: one.cc ?? [],
+        attachments: one.attachments ?? [],
+      })),
+      sends: (read.sends ?? []).map((one) => ({
+        ...one,
+        to: one.to ?? [],
+        attachments: one.attachments ?? [],
+        why: one.why ?? [],
+      })),
+    };
+  },
+  // Presses on what the bot asked to send.
+  answerEmailSend: async (
+    org: string,
+    bot: string,
+    send: string,
+    answer: EmailAnswer,
+  ) => await BotEmailService.Answer(org, bot, send, answer),
+  // Saves an attachment where the person chooses, or nowhere.
+  saveEmailAttachment: async (org: string, bot: string, file: EmailFile) =>
+    await BotEmailService.SaveAttachment(org, bot, file),
 };

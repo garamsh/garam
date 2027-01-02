@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -75,6 +76,21 @@ func (s *Reader) List(ctx context.Context, bot, chat string) ([]Worker, error) {
 		}
 	}
 	return of, nil
+}
+
+// Turns answers the worker's turns, the first queued first.
+func (s *Reader) Turns(ctx context.Context, id string) ([]Turn, error) {
+	return s.repository.Turns(ctx, id)
+}
+
+// Kept answers the bot's workers whose files are still kept, the oldest
+// first.
+func (s *Reader) Kept(ctx context.Context, bot string) ([]Worker, error) {
+	all, err := s.repository.Workers(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(all, func(w Worker) bool { return w.Kept == nil }), nil
 }
 
 // Service starts, speaks to, stops and dismisses workers, and gives

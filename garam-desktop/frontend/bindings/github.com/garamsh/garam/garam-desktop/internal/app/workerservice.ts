@@ -13,7 +13,50 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as message$0 from "../message/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
+
+/**
+ * DeleteWorkerFiles removes the files kept of the worker.
+ */
+export function DeleteWorkerFiles(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3456270593, id);
+}
+
+/**
+ * KeptWorkers answers the bot's workers whose files are still kept, of
+ * every chat, the oldest first.
+ */
+export function KeptWorkers(bot: string): $CancellablePromise<$models.WorkerView[] | null> {
+    return $Call.ByID(1181122958, bot);
+}
+
+/**
+ * SendAboutWorker sends the owner's words about the worker to its
+ * lead's chat, answering the message as MessageService.SendMessage
+ * does.
+ */
+export function SendAboutWorker(id: string, body: string, repliedTo: string): $CancellablePromise<message$0.Message> {
+    return $Call.ByID(347622464, id, body, repliedTo);
+}
+
+/**
+ * StopWorker ends the worker's turns. Its files stay.
+ */
+export function StopWorker(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1962939009, id);
+}
+
+/**
+ * StopWorkers ends the turns of every worker of the bot's chat. The
+ * lead is not stopped.
+ */
+export function StopWorkers(bot: string, chat: string): $CancellablePromise<void> {
+    return $Call.ByID(555602678, bot, chat);
+}
 
 /**
  * Worker answers the worker id.

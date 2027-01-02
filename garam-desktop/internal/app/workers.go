@@ -4,7 +4,9 @@ import (
 	"context"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/worker"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // WorkersChanged is the event that says to read the workers again.
@@ -14,19 +16,39 @@ const WorkersChanged = "workers-changed"
 type Workers interface {
 	Read(ctx context.Context, id string) (worker.Detail, error)
 	List(ctx context.Context, bot, chat string) ([]worker.Worker, error)
+	Turns(ctx context.Context, id string) ([]worker.Turn, error)
+	Kept(ctx context.Context, bot string) ([]worker.Worker, error)
 }
+
+// WorkerActs is what the owner does about workers.
+type WorkerActs interface {
+	// Stop ends the turns of the worker id for the owner, and StopAll
+	// those of every worker of the bot's chat. Their files stay, and
+	// the lead is not stopped.
+	Stop(ctx context.Context, id string) error
+	StopAll(ctx context.Context, bot, chat string) error
+	// SendAbout sends the owner's words about the worker id to its
+	// lead's chat.
+	SendAbout(ctx context.Context, id, body, repliedTo string) (message.Message, error)
+	// DeleteFiles removes the files kept of the worker id.
+	DeleteFiles(ctx context.Context, id string) error
+}
+
+// ErrWorkersOff is something asked of the workers in an app that does
+// not let bots start them.
+var ErrWorkersOff = errorx.New(errorx.KindFailedPrecondition, "this app does not let bots start workers")
 
 // WorkerService is the workers of the owner's bots, as the page shows
 // them (ADR-0505 decision 23). No value of a secret is in any of it.
 type WorkerService struct {
 	workers Workers
-	on      bool
+	acts    WorkerActs
 }
 
-// NewWorkerService returns the service over workers. on says that this
-// app lets bots start workers.
-func NewWorkerService(workers Workers, on bool) *WorkerService {
-	return &WorkerService{workers: workers, on: on}
+// NewWorkerService returns the service over workers. acts is nil where
+// this app does not let bots start workers.
+func NewWorkerService(workers Workers, acts WorkerActs) *WorkerService {
+	return &WorkerService{workers: workers, acts: acts}
 }
 
 // WorkerView is one worker of a chat.
@@ -52,6 +74,10 @@ type WorkerView struct {
 	// KeptBytes is the size of the files its dismissal left, absent where
 	// it left none.
 	KeptBytes *int64 `json:"keptBytes,omitempty"`
+	// WorkedMS is how long its turns ran that run no more, and
+	// RunningSince when the one that runs began.
+	WorkedMS     int64      `json:"workedMs"`
+	RunningSince *time.Time `json:"runningSince,omitempty"`
 }
 
 // WorkerGiven is a secret, a connector or a connection a worker was
@@ -64,10 +90,6 @@ type WorkerGiven struct {
 // WorkerDetail is a worker with what it asked and answered.
 type WorkerDetail struct {
 	WorkerView
-	// WorkedMS is how long its turns ran that run no more, and
-	// RunningSince when the one that runs began.
-	WorkedMS     int64      `json:"workedMs"`
-	RunningSince *time.Time `json:"runningSince,omitempty"`
 	// Result is what its last ended turn said.
 	Result    string           `json:"result,omitempty"`
 	Questions []WorkerQuestion `json:"questions"`
@@ -84,7 +106,7 @@ type WorkerQuestion struct {
 
 // WorkersOn says whether this app lets bots start workers, which the
 // page shows nothing of workers without.
-func (s *WorkerService) WorkersOn() bool { return s.on }
+func (s *WorkerService) WorkersOn() bool { return s.acts != nil }
 
 // Workers answers the workers of the bot's chat, the oldest first. The
 // first chat's ID is the bot's.
@@ -93,11 +115,17 @@ func (s *WorkerService) Workers(ctx context.Context, bot, chat string) ([]Worker
 	if err != nil {
 		return nil, err
 	}
-	views := make([]WorkerView, 0, len(held))
-	for _, w := range held {
-		views = append(views, workerView(w))
+	return s.views(ctx, held)
+}
+
+// KeptWorkers answers the bot's workers whose files are still kept, of
+// every chat, the oldest first.
+func (s *WorkerService) KeptWorkers(ctx context.Context, bot string) ([]WorkerView, error) {
+	held, err := s.workers.Kept(ctx, bot)
+	if err != nil {
+		return nil, err
 	}
-	return views, nil
+	return s.views(ctx, held)
 }
 
 // Worker answers the worker id.
@@ -106,22 +134,13 @@ func (s *WorkerService) Worker(ctx context.Context, id string) (WorkerDetail, er
 	if err != nil {
 		return WorkerDetail{}, err
 	}
-	out := WorkerDetail{WorkerView: workerView(d.Worker), Questions: make([]WorkerQuestion, 0, len(d.Questions))}
-	var worked time.Duration
+	out := WorkerDetail{WorkerView: workerView(d.Worker, d.Turns), Questions: make([]WorkerQuestion, 0, len(d.Questions))}
 	// The turns are the first queued first, so the last result stays.
 	for _, t := range d.Turns {
-		worked += t.Ran
-		switch {
-		case t.State == worker.TurnGiven && !t.Began.IsZero():
-			out.RunningSince = &t.Began
-		case t.State == worker.TurnEnded:
-			if !t.Began.IsZero() {
-				worked += t.Ended.Sub(t.Began)
-			}
+		if t.State == worker.TurnEnded {
 			out.Result = t.Result
 		}
 	}
-	out.WorkedMS = worked.Milliseconds()
 	for _, q := range d.Questions {
 		view := WorkerQuestion{Text: q.Text, Asked: q.Asked, Answer: q.Answer}
 		if !q.Answered.IsZero() {
@@ -132,7 +151,54 @@ func (s *WorkerService) Worker(ctx context.Context, id string) (WorkerDetail, er
 	return out, nil
 }
 
-func workerView(w worker.Worker) WorkerView {
+// StopWorker ends the worker's turns. Its files stay.
+func (s *WorkerService) StopWorker(ctx context.Context, id string) error {
+	if s.acts == nil {
+		return ErrWorkersOff
+	}
+	return s.acts.Stop(ctx, id)
+}
+
+// StopWorkers ends the turns of every worker of the bot's chat. The
+// lead is not stopped.
+func (s *WorkerService) StopWorkers(ctx context.Context, bot, chat string) error {
+	if s.acts == nil {
+		return ErrWorkersOff
+	}
+	return s.acts.StopAll(ctx, bot, chat)
+}
+
+// SendAboutWorker sends the owner's words about the worker to its
+// lead's chat, answering the message as MessageService.SendMessage
+// does.
+func (s *WorkerService) SendAboutWorker(ctx context.Context, id, body, repliedTo string) (message.Message, error) {
+	if s.acts == nil {
+		return message.Message{}, ErrWorkersOff
+	}
+	return s.acts.SendAbout(ctx, id, body, repliedTo)
+}
+
+// DeleteWorkerFiles removes the files kept of the worker.
+func (s *WorkerService) DeleteWorkerFiles(ctx context.Context, id string) error {
+	if s.acts == nil {
+		return ErrWorkersOff
+	}
+	return s.acts.DeleteFiles(ctx, id)
+}
+
+func (s *WorkerService) views(ctx context.Context, held []worker.Worker) ([]WorkerView, error) {
+	views := make([]WorkerView, 0, len(held))
+	for _, w := range held {
+		turns, err := s.workers.Turns(ctx, w.ID)
+		if err != nil {
+			return nil, err
+		}
+		views = append(views, workerView(w, turns))
+	}
+	return views, nil
+}
+
+func workerView(w worker.Worker, turns []worker.Turn) WorkerView {
 	v := WorkerView{
 		ID: w.ID, Bot: w.Bot, Chat: w.Chat, Name: w.Name, Work: w.Work, Model: w.Model,
 		State: w.State, Why: w.Why, Since: w.Since, Created: w.Created,
@@ -144,5 +210,16 @@ func workerView(w worker.Worker) WorkerView {
 	for _, i := range w.Given {
 		v.Given = append(v.Given, WorkerGiven{Kind: i.Kind, Name: i.Name})
 	}
+	var worked time.Duration
+	for _, t := range turns {
+		worked += t.Ran
+		switch {
+		case t.State == worker.TurnGiven && !t.Began.IsZero():
+			v.RunningSince = &t.Began
+		case t.State == worker.TurnEnded && !t.Began.IsZero():
+			worked += t.Ended.Sub(t.Began)
+		}
+	}
+	v.WorkedMS = worked.Milliseconds()
 	return v
 }

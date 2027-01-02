@@ -2028,4 +2028,11 @@ export interface WorkerView {
      * it left none.
      */
     "keptBytes"?: number | null;
+
+    /**
+     * WorkedMS is how long its turns ran that run no more, and
+     * RunningSince when the one that runs began.
+     */
+    "workedMs": number;
+    "runningSince"?: string | null;
 }

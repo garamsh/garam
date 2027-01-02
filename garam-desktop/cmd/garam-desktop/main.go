@@ -389,7 +389,7 @@ func main() {
 			app.Bound(app.NewSettingsService(hub.Permissions)),
 			app.Bound(app.NewWakingService(hub.Messages, hub.WakeBarrier)),
 			app.Bound(app.NewStopSwitchService(hub.Messages)),
-			app.Bound(app.NewWorkerService(worker.NewReader(workersqlite.New(db)), false)),
+			app.Bound(app.NewWorkerService(worker.NewReader(workersqlite.New(db)), nil)),
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
 			app.Bound(app.NewSkillService(hub.Skills, app.SkillSources{

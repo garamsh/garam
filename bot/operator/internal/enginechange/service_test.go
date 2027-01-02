@@ -22,7 +22,8 @@ const (
 	// endsWays is what a place notes as the ways of its bot end.
 	endsWays = "end ways"
 	// halts is what it notes as its engine is ended.
-	halts = "halt"
+	halts  = "halt"
+	renews = "renews"
 )
 
 var mira = enginechange.Bot{Namespace: "team-a", Name: "mira", UID: "mira-uid"}
@@ -99,6 +100,12 @@ func (p *place) Halt(context.Context, string) (bool, error) {
 
 func (p *place) DeleteBody(context.Context, string) error {
 	p.body = false
+
+	return nil
+}
+
+func (p *place) Renew(context.Context, string) error {
+	p.did = append(p.did, renews)
 
 	return nil
 }
@@ -297,6 +304,23 @@ func TestSettle_LeavesAnEngineThatWasGivenNoRunAtOnce(t *testing.T) {
 
 	assert.Equal(t, []string{adam, "", claude}, p.said)
 	require.ErrorIs(t, p.service.Open(t.Context(), p.by("three", adam), "way-of-c", "c"), enginechange.ErrWait)
+}
+
+func TestSettle_LooksAtARunningBodyBetweenTwoRunsAlone(t *testing.T) {
+	p := settled(t, adam)
+	require.NoError(t, p.service.Open(t.Context(), p.by("one", adam), "way-of-c", "c"))
+	p.did = nil
+	p.settle()
+	assert.NotContains(t, p.did, renews, "a run is in hand")
+
+	require.NoError(t, p.service.Ended(t.Context(), p.by("one", adam), "way-of-c"))
+	p.settle()
+	assert.Contains(t, p.did, renews)
+
+	p.did = nil
+	p.declare(claude, false)
+	p.settle()
+	assert.NotContains(t, p.did, renews, "the Bot leaves its body")
 }
 
 func TestSettle_KeepsAnEngineThatMayHaveHadARunThatOpensNoWay(t *testing.T) {

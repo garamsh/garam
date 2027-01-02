@@ -221,6 +221,16 @@ How garam-server stores, wakes and judges these is garam-server's
     from by an ID garam gave it, and an answer goes to the address the
     email came from. Where a send waits, the bot is told who is asked
     and why, and ends its turn.
+  - **Built: a thread of a bot's email in the desktop app's Inbox**, one
+    row and one pane, read by the person's own session. Emails stand in
+    the order of time as text alone: no HTML, nothing fetched, and a mark
+    for each character that is not seen. A sender from outside says
+    "Outside" and their whole address, with its ASCII form. What the bot
+    asks to send is shown whole, as it goes, with why it waits. Who
+    answers for the email allows or denies it, and picks the address
+    where the sender's reply address differs; anybody else who reads it
+    is told who that is and presses nothing. An attachment is saved
+    where the person chooses, and is never opened.
   - **Decided, not built: work that begins on new email.**
 - **A bot of an organization uses the organization's connections as
   tools, on a PC and on a cluster alike**

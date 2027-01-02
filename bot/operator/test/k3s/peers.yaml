@@ -1,0 +1,54 @@
+# The stand-ins, built from the commit under test. garam is the cluster-connection reference server, whose
+# certificate names its Service, which the connector dials. fake is the chat and the model (fakes/main.go).
+apiVersion: v1
+kind: Service
+metadata: {name: garam, namespace: peers}
+spec:
+  selector: {app: garam}
+  ports: [{port: 443}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: garam, namespace: peers}
+spec:
+  selector: {matchLabels: {app: garam}}
+  template:
+    metadata: {labels: {app: garam}}
+    spec:
+      containers:
+        - name: garam
+          image: PEERS_IMAGE
+          command:
+            - sh
+            - -c
+            - mkdir -p /data && exec cluster-connection-reference --dir /data serve --listen 0.0.0.0:443 --host garam.peers.svc
+          readinessProbe:
+            exec: {command: [test, -s, /data/ca.pem]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: fake, namespace: peers}
+spec:
+  selector: {app: fake}
+  ports: [{port: 443}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: fake, namespace: peers}
+spec:
+  selector: {matchLabels: {app: fake}}
+  template:
+    metadata: {labels: {app: fake}}
+    spec:
+      containers:
+        - name: fake
+          image: FAKES_IMAGE
+          env:
+            - name: MODEL_KEY
+              valueFrom: {secretKeyRef: {name: model-key, key: key}}
+          readinessProbe:
+            tcpSocket: {port: 443}
+          volumeMounts: [{name: tls, mountPath: /tls, readOnly: true}]
+      volumes:
+        - name: tls
+          secret: {secretName: fake-tls}

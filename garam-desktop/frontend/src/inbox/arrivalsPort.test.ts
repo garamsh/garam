@@ -1,6 +1,8 @@
+import { sectionsOf } from "@garam/design/arrivals/group";
 import { describe, expect, it, vi } from "vitest";
 
 import { type ArrivalsCalls, arrivalsPort } from "./arrivalsPort";
+import { inboxEn } from "./messages.inbox.en";
 
 const row = (over: object = {}) => ({
   id: "r1",
@@ -348,6 +350,121 @@ describe("arrivalsPort", () => {
     expect(mine[0]!.from.name).toBe("Hana");
     expect((await p.read({ org: "acme", done: false })).mine).toHaveLength(4);
   });
+
+  const thread = "grn:acme/iam/bot/rex/email-thread/t1";
+  const email = (over: object = {}) =>
+    row({
+      id: "e1",
+      kind: "mail",
+      link: `${thread}#email=e1`,
+      of: { type: "email", id: "e1" },
+      title: "An order",
+      reply: "none",
+      turn: "none",
+      from: {
+        id: "",
+        name: "Kim",
+        bot: false,
+        standing: "unknown",
+        address: "kim@hanbit.kr",
+      },
+      ...over,
+    });
+
+  it("says who wrote an email from outside, and opens no chat of its bot", async () => {
+    const { port: p } = port([
+      email(),
+      email({
+        id: "e2",
+        title: "Pay\u202e",
+        from: { id: "", name: "", bot: false, address: "a\u200b@hanbit.kr" },
+      }),
+      email({ id: "e3", title: "", from: { id: "ada", name: "Ada" } }),
+    ]);
+    const { rows } = await p.read({ done: false });
+    expect(rows[0]).toMatchObject({
+      what: "email",
+      title: "An order",
+      from: { id: "kim@hanbit.kr", name: "Kim", outside: true },
+      reply: "none",
+    });
+    expect(rows.map((one) => one.opens)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(rows[1]).toMatchObject({
+      title: "Pay[U+202E]",
+      from: { name: "a[U+200B]@hanbit.kr" },
+    });
+    expect(rows[2]).toMatchObject({
+      title: "email.noSubject",
+      from: { outside: false },
+    });
+  });
+
+  it("puts what a bot asks to send on the line of its thread, in the reader's turn", async () => {
+    const { port: p } = port([
+      email(),
+      email({
+        id: "s1",
+        kind: "request",
+        link: `${thread}#send=s1`,
+        of: { type: "email_send", id: "s1" },
+        turn: "yours",
+        from: { id: "rex", name: "Rex", bot: true },
+      }),
+    ]);
+    const { rows, mine } = await p.read({ done: false });
+    expect(rows[1]).toMatchObject({ what: "send", turn: true });
+    expect(rows[1]!.from).toEqual({ id: "rex", name: "Rex", bot: true });
+    const { yours, news } = sectionsOf({ rows, mine });
+    expect(yours.map((one) => one.group?.rows.length)).toEqual([2]);
+    expect(news).toEqual([]);
+  });
+
+  it.each([
+    [
+      { type: "email_notice", emailNotice: "reader_added" },
+      "inbox.row.email_reader_added",
+    ],
+    [
+      { type: "email_notice", emailNotice: "a_later_one" },
+      "inbox.row.email_notice",
+    ],
+    [
+      { type: "company", company: "email_reported" },
+      "inbox.row.email_reported",
+    ],
+  ])("tells of email what it knows: %o", async (of, title) => {
+    const { port: p } = port([
+      email({
+        kind: "event",
+        link: "grn:acme/iam/bot/rex",
+        of: { id: "n1", ...of },
+      }),
+    ]);
+    const { rows } = await p.read({ done: false });
+    expect(rows[0]).toMatchObject({ what: "email_notice", title });
+    expect(rows[0]!.opens).toBeUndefined();
+  });
+
+  it("holds words for everything it is told of email", () => {
+    for (const notice of [
+      "domain_asked",
+      "domain_stopped",
+      "domain_ended",
+      "domain_mx_gone",
+      "stopped",
+      "reported",
+      "unowned",
+      "responsible_changed",
+      "reader_added",
+      "unreadable",
+      "notice",
+    ])
+      expect(inboxEn).toHaveProperty([`inbox.row.email_${notice}`]);
+  });
 });
 
 const person = (id: string, name: string, over: object = {}) => ({
@@ -390,10 +507,6 @@ const talk = (messages: object[], over: object = {}) => ({
 describe("messages to people", () => {
   it("offers the server's people and this PC's own bots", async () => {
     const { port: p, calls } = port([]);
-    calls.participants.mockResolvedValue([
-      { id: "rex", name: "Rex", kind: "bot" },
-      { id: "seat", name: "Seated", kind: "bot" },
-    ]);
     calls.direct.recipients.mockResolvedValue({
       offered: true,
       recipients: [
@@ -408,21 +521,45 @@ describe("messages to people", () => {
       ],
       truncated: false,
     });
+    const read = await p.compose!.recipients("");
+    expect(read.list.map((one) => one.name)).toEqual(["Zed", "Rex", "Ann"]);
+    expect(read.unread).toEqual(["Cove"]);
+    expect(read.partial).toBe(true);
+  });
+
+  // A bot of this PC that sits in a seat of an organization.
+  const seated = async (listed: object[]) => {
+    const { calls } = port([]);
+    calls.direct.recipients.mockResolvedValue({
+      offered: true,
+      recipients: listed,
+      orgs: [{ org: "acme", name: "Acme", state: "read" }],
+      truncated: false,
+    });
     const of = arrivalsPort(
       {
         ...(calls as unknown as ArrivalsCalls),
         registrations: async () =>
-          [{ bot: "seat", state: "active", organization: "acme" }] as never,
+          [
+            { bot: "rex", state: "active", organization: "acme", seat: "s1" },
+          ] as never,
       },
       (key) => key,
     );
-    const read = await of.compose!.recipients("");
-    expect(read.list.map((one) => one.name)).toEqual(["Zed", "Rex", "Ann"]);
-    expect(read.unread).toEqual(["Cove"]);
-    expect(read.partial).toBe(true);
+    return (await of.compose!.recipients("")).list.map((one) => one.id);
+  };
+
+  it("keeps a bot of this PC where the server lists people only", async () => {
+    expect(await seated([person("grn:root/iam/user/u-3", "Ann")])).toEqual([
+      "rex",
+      "grn:root/iam/user/u-3",
+    ]);
+  });
+
+  it("offers a bot of this PC once where the server lists its seat", async () => {
     expect(
-      (await p.compose!.recipients("se")).list.map((one) => one.id),
-    ).toContain("seat");
+      await seated([person("grn:acme/iam/seat/s1", "Rex", { bot: true })]),
+    ).toEqual(["grn:acme/iam/seat/s1"]);
   });
 
   it("offers every bot of this PC where the server has no messages", async () => {

@@ -15,7 +15,7 @@ import { useEnv } from "./env";
 import { Face } from "./face";
 import type { InboxRow, OwnTask } from "./model";
 import { senderOf, titleOf, whyOf } from "./words-of";
-import { SpaceBadge } from "./badge";
+import { Affiliation, SpaceBadge } from "./badge";
 import { type Group, headOf, open, putOff, type Sections } from "./group";
 import { marksOf } from "./marks";
 import type { Marks } from "./port";
@@ -243,7 +243,7 @@ function Line({
             {t("arrivals.everyone")}
           </span>
         ) : (
-          head.space && <SpaceBadge space={head.space} />
+          <Affiliation from={head.from} space={head.space} />
         )
       }
       reason={

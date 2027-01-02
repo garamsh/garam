@@ -41,6 +41,11 @@ export type Word =
   | "taskPages.orgOld"
   | "taskPages.orgMoving"
   | "taskPages.untitled"
+  | "taskPages.you"
+  | "taskPages.source.chat"
+  // `{name}` of the one chatted with and `{wa}` after it (`josa.ts`).
+  | "taskPages.source.chatWith"
+  | "taskPages.assignTo"
   | "taskPages.move.take"
   | "taskPages.move.return"
   | "taskPages.move.finish"

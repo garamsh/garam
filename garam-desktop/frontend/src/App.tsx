@@ -1304,6 +1304,7 @@ function Screens({ core }: { core: Core }) {
                       openPage={openCowork}
                       opened={openedTask}
                       seen={() => setOpenedTask(undefined)}
+                      bots={state.read?.bots}
                       leftOut={state.read?.bots.some(
                         (bot) =>
                           !!bot.harness &&

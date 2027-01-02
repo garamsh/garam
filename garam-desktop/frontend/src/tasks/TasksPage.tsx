@@ -6,7 +6,9 @@ import {
 import { TasksScreen } from "@garam/design/task-pages/screen";
 import { useEffect, useMemo } from "react";
 
+import { SeatBotBlocked, type SeatBotCore } from "../bots/SeatBotBlocked";
 import type { CoworkCore } from "../core/coworkCore";
+import type { Bot } from "../core/place";
 import { type WorkTaskCalls, workTaskCalls } from "../core/workTasks";
 import { useT } from "../i18n";
 import { ownPeople } from "./ownPeople";
@@ -26,8 +28,9 @@ export function TasksPage({
   seen,
   calls = workTaskCalls,
   leftOut,
+  bots,
 }: {
-  core: CoworkCore;
+  core: CoworkCore & Partial<SeatBotCore>;
   org: string;
   name: string;
   openPage: (org: string, page: string) => void;
@@ -38,6 +41,9 @@ export function TasksPage({
   calls?: WorkTaskCalls;
   // This PC has a bot of an engine no task of an organization goes to.
   leftOut?: boolean;
+  // The bots of this PC. An organization's among them says on its task
+  // why it is not ready.
+  bots?: Bot[];
 }) {
   const t = useT();
   const cowork = useMemo(() => core.coworkSpace(org), [core, org]);
@@ -70,21 +76,37 @@ export function TasksPage({
       leftOut: org && leftOut ? t("assign.leftOut") : undefined,
       errand: (task, changed) => {
         const read = port.errandTask(task.id);
+        if (!read?.org) return null;
+        const { registrations, seats } = core;
         return (
-          !!read?.org &&
-          core.tasks && (
-            <TaskErrand
-              core={core}
-              calls={core.tasks}
-              task={read}
-              changed={changed}
-              openPage={openPage}
-            />
-          )
+          <>
+            {registrations &&
+              seats &&
+              bots &&
+              read.assignee.bot &&
+              read.status !== "done" && (
+                <SeatBotBlocked
+                  core={core as SeatBotCore}
+                  org={read.org}
+                  grn={read.assignee.id}
+                  bots={bots}
+                  className="pt-4"
+                />
+              )}
+            {core.tasks && (
+              <TaskErrand
+                core={core}
+                calls={core.tasks}
+                task={read}
+                changed={changed}
+                openPage={openPage}
+              />
+            )}
+          </>
         );
       },
     }),
-    [env, core, port, openPage, org, leftOut, t],
+    [env, core, port, openPage, org, leftOut, bots, t],
   );
   return (
     <TaskPagesProvider env={withErrand}>

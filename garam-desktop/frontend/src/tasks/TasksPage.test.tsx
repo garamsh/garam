@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -10,9 +11,11 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import type * as worktask from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/worktask";
 import type { CoworkCore } from "../core/coworkCore";
+import type { Bot } from "../core/place";
 import { TASK_CHANGED } from "../core/tasks";
 import type { WorkTaskCalls } from "../core/workTasks";
 import type { TaskDetail } from "@garam/design/task-pages/model";
+import { AccountsOpener } from "../lib/accountsOpener";
 import { taskPort } from "./taskPort";
 import { TasksPage } from "./TasksPage";
 
@@ -577,4 +580,99 @@ test("hands on how a bot's start on a task stands", async () => {
 
   expect(held?.start).toEqual(start);
   expect(plain?.start).toBeUndefined();
+});
+
+const signedOut = {
+  name: "jin-1a2b",
+  harness: "claude-code",
+  stopped: false,
+  stopping: false,
+  fault: "",
+  activity: { finished: [] },
+  available: {
+    status: "False",
+    reason: "WaitingForWorkspace",
+    message: "the place holds no usable account of this engine",
+    since: "2026-12-20T09:00:00Z",
+  },
+} as unknown as Bot;
+
+// A task given to Jin, on a PC that holds these of its organizations'
+// bots. What answers is the accounts' opener.
+const given = (
+  held: { registrations?: object[]; seats?: object[] },
+  over: Partial<worktask.Task> = {},
+) => {
+  const open = vi.fn();
+  const one = task("a", "acme", over);
+  render(
+    <AccountsOpener.Provider value={open}>
+      <TasksPage
+        core={
+          {
+            ...core,
+            registrations: async () => held.registrations ?? [],
+            seats: async () => held.seats ?? [],
+          } as unknown as CoworkCore
+        }
+        org="acme"
+        name="Acme"
+        openPage={() => {}}
+        opened="a"
+        bots={[signedOut]}
+        calls={calls({
+          list: vi.fn(async (done: boolean) => ({
+            tasks: done ? [] : [one],
+            orgs: [],
+            orgsUnread: false,
+          })) as unknown as WorkTaskCalls["list"],
+          task: vi.fn(async () => ({
+            task: one,
+          })) as unknown as WorkTaskCalls["task"],
+        })}
+      />
+    </AccountsOpener.Provider>,
+  );
+  return open;
+};
+
+const needsSignIn = "Sign in to this bot’s AI to get it started.";
+const registered = { organization: "acme", slug: "jin", bot: signedOut.name };
+
+test.each([
+  ["registration", { registrations: [registered] }, jin.id],
+  [
+    "seat",
+    { seats: [{ ...registered, id: "s1", slug: "" }] },
+    "grn:acme/iam/bot/reg-s1",
+  ],
+])(
+  "tells the owner why an organization's bot does not start its task, by its %s",
+  async (_, held, id) => {
+    const open = given(held, { assignee: { ...jin, id } });
+
+    expect(await screen.findByText(needsSignIn)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(open).toHaveBeenCalledWith("claude-code");
+  },
+);
+
+test.each([
+  ["another's bot", { registrations: [{ ...registered, slug: "rei" }] }, {}],
+  [
+    "a bot of another organization",
+    { registrations: [{ ...registered, organization: "bolt" }] },
+    {},
+  ],
+  [
+    "a task that is done",
+    { registrations: [registered] },
+    { status: "done", stage: "done" } as Partial<worktask.Task>,
+  ],
+])("says nothing of why for %s", async (_, held, over) => {
+  given(held, over);
+
+  expect(await screen.findByRole("heading", { name: "Task a" })).toBeTruthy();
+  await act(async () => {});
+  expect(screen.queryByText(needsSignIn)).toBeNull();
 });

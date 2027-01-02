@@ -1,4 +1,5 @@
 import { Button } from "@garam/design/ui/button";
+import { cn } from "@garam/design/lib/class-names";
 import { useContext } from "react";
 
 import { useT } from "../i18n";
@@ -10,15 +11,19 @@ import type { BotState } from "./state";
 export function BotBlocked({
   state,
   harness,
+  className,
 }: {
   state: BotState;
   harness: string;
+  className?: string;
 }) {
   const t = useT();
   const open = useContext(AccountsOpener);
   if (state.kind !== "notReady") return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-5 py-2">
+    <div
+      className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)}
+    >
       <p className="min-w-0 text-sm text-muted-foreground wrap-anywhere">
         {state.signIn ? t("botWait.signIn") : state.sentence}
       </p>

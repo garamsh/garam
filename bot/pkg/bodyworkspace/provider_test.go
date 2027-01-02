@@ -53,6 +53,7 @@ func TestEachContainerHasWhatItsPartNeeds(t *testing.T) {
 		"adapter":  {folder: true, door: "workspace-1.adapter", env: []string{"ADAM_SPEC"}},
 		"brain":    {key: true, door: "model-anthropic"},
 		"computer": {door: "workspace-1.computer"},
+		"answers":  {},
 		"tools-0":  {door: "workspace-1.tools-0"},
 		"tools-1":  {door: "workspace-1.tools-1"},
 	}
@@ -83,7 +84,7 @@ func TestEachContainerHasWhatItsPartNeeds(t *testing.T) {
 		got[container.Name] = has
 	}
 	assert.Equal(t, want, got)
-	for _, name := range []string{"brain", "computer", "tools-0", "tools-1"} {
+	for _, name := range []string{"brain", "computer", "answers", "tools-0", "tools-1"} {
 		assert.Equal(t, []string{"launcher", name}, mountedBy[name+"-wrapper"])
 		assert.Equal(t, []string{name}, mountedBy[name+"-tmp"])
 	}
@@ -108,27 +109,45 @@ func TestTheAdapterIsGivenAdamsSpec(t *testing.T) {
 	}
 	var spec struct {
 		Plugins []struct {
-			Name     string
-			Settings map[string]any
-			Box      struct {
+			Name      string
+			Key       string
+			Remembers bool
+			Settings  map[string]any
+			Box       struct {
 				Hosts   []string
 				Secrets []struct{ Name, Placeholder string }
 			}
 		}
-		Routes []struct{ Connection, Brain string }
+		Host struct {
+			To             string
+			TrustedSources []string
+			From           string
+		}
 	}
 	require.NoError(t, json.Unmarshal([]byte(raw), &spec))
-	require.Len(t, spec.Plugins, 4)
+	require.Len(t, spec.Plugins, 5)
+	assert.Equal(t, spec.Plugins[2].Name, spec.Host.From, "the part the brain says its answers by")
+	assert.Empty(t, spec.Plugins[2].Box.Hosts)
 	assert.Equal(t, []string{"api.anthropic.com:443"}, spec.Plugins[0].Box.Hosts)
 	assert.Empty(t, spec.Plugins[0].Box.Secrets, "the brain has its key as a file and no placeholder")
-	assert.Equal(t, map[string]any{"base_url": "https://api.anthropic.com"}, spec.Plugins[0].Settings)
+	brain := spec.Plugins[0]
+	assert.True(t, brain.Remembers)
+	assert.Equal(t, "model", brain.Key)
+	assert.Equal(t, "https://api.anthropic.com", brain.Settings["base_url"])
+	models, ok := brain.Settings["models"].([]any)
+	require.True(t, ok)
+	require.NotEmpty(t, models)
+	// The brain refuses a name it does not know, so these are the names it takes.
+	assert.Subset(t, []string{"provider", "name", "window_tokens", "max_answer_tokens", "price"},
+		slices.Collect(maps.Keys(models[0].(map[string]any))))
 	assert.Equal(t, map[string]any{
 		"url": "https://node.example:9443", "namespace": sandboxes, "sandbox": "workspace-1",
 		"secret": "node-api", "folder": "/workspace",
 	}, spec.Plugins[1].Settings)
 	assert.Equal(t, "{sandbox-route:node-api}", spec.Plugins[1].Box.Secrets[0].Placeholder)
-	assert.Equal(t, toolProxy+"docs", spec.Plugins[3].Settings["url"])
-	assert.Len(t, spec.Routes, 4)
+	assert.Equal(t, toolProxy+"docs", spec.Plugins[4].Settings["url"])
+	assert.Equal(t, brain.Name, spec.Host.To)
+	assert.Equal(t, []string{"person"}, spec.Host.TrustedSources)
 }
 
 // TestNoBodyIsMadeWhereThePolicyIsNotFound answers the dry run as an API server does in each state.
@@ -635,7 +654,7 @@ func TestTheBrainCallsTheAddressOfItsRoute(t *testing.T) {
 			require.NoError(t, err)
 
 			settings, hosts := specBrain(t, c)
-			assert.Equal(t, map[string]any{"base_url": address}, settings)
+			assert.Equal(t, address, settings["base_url"])
 			assert.Equal(t, []string{route.Host}, hosts, "the box opens the route's host and no other")
 		})
 	}

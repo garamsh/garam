@@ -221,8 +221,8 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           echo "ADAM_CONFORMANCE=$RUNNER_TEMP/$name/adam-conformance" >>"$GITHUB_ENV"
           echo "GARAM_BOT_REQUIRE_ADAM=1" >>"$GITHUB_ENV"
-      # The real core, out of the release's image by digest, which checks a body's spec as the
-      # fake one does not. Its name and version are the k3s test's. The registry answers its
+      # The real core and the launcher it starts the parts by, out of the release's image by digest.
+      # The core checks a body's spec as the fake one does not. Its name and version are the k3s test's. The registry answers its
       # root with a challenge that Docker's own store takes to ask for a login, and containerd's
       # store pulls from it with none, as on the k3s test's machine.
       - name: Fetch Adam's real core
@@ -235,8 +235,10 @@ jobs:
           sudo systemctl restart docker
           container=$(docker create "$ADAM_IMAGE")
           docker cp --follow-link "$container:/usr/libexec/adam/adam-core" "$RUNNER_TEMP/adam-core"
+          docker cp --follow-link "$container:/usr/libexec/adam/adam-launcher" "$RUNNER_TEMP/adam-launcher"
           docker rm "$container" >/dev/null
           echo "ADAM_CORE=$RUNNER_TEMP/adam-core" >>"$GITHUB_ENV"
+          echo "ADAM_LAUNCHER=$RUNNER_TEMP/adam-launcher" >>"$GITHUB_ENV"
       # The runner is not root, so the user-namespace cases in `make ci`
       # take the unprivileged NoNetwork path (ADR 0010), and on a contributor's
       # host that refuses the clone they skip. Here a refusal would leave the

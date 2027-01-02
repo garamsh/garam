@@ -82,8 +82,8 @@ const (
 	anotherVolume    = "a body's Pod has another volume"
 	anotherDoor      = "a door is not a read-only volume of the gateway's driver with the name of a policy alone"
 	anothersPolicy   = "a door names the policy of another route, container or body"
-	anotherContainer = "a body's Pod has the containers core, launcher, adapter, brain, computer and one for each " +
-		"tool server"
+	anotherContainer = "a body's Pod has the containers core, launcher, adapter, brain, computer, answers and one for " +
+		"each tool server"
 	anotherName = "the name is not one of a body's"
 	anotherAct  = "the connector does not do this here"
 )
@@ -118,7 +118,15 @@ func TestThePolicyTakesABodysPodAndRefusesEachOther(t *testing.T) {
 		"the adapter's image in the brain": {func(b *corev1.Pod) { containerOf(b, "brain").Image = adapterImage },
 			"a container of a body runs another image"},
 		"another mount": {func(b *corev1.Pod) { mountOf(b, "brain", "brain-tmp").MountPath = "/elsewhere" }, anotherMount},
-		"args":          {func(b *corev1.Pod) { containerOf(b, "core").Args = []string{"--more"} }, containerField},
+		"the key in the part for the host": {func(b *corev1.Pod) {
+			c := containerOf(b, "answers")
+			c.VolumeMounts = append(c.VolumeMounts, *mountOf(b, "brain", "brain-key"))
+		}, anotherMount},
+		"a gateway told to the part for the host": {func(b *corev1.Pod) {
+			c := containerOf(b, "answers")
+			c.Command = append(c.Command, "--gateway=/run/sandbox/gateway/gateway.sock")
+		}, anotherCommand},
+		"args": {func(b *corev1.Pod) { containerOf(b, "core").Args = []string{"--more"} }, containerField},
 		"an exec probe": {func(b *corev1.Pod) {
 			containerOf(b, "brain").LivenessProbe = &corev1.Probe{Exec: runs}
 		}, containerField},

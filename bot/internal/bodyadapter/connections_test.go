@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1beta1"
+	bodyv1 "github.com/garamsh/adam/sdk/go/contract/adam/body/v1beta1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
@@ -79,7 +79,6 @@ func TestAdapter_GivesATurnWithoutTheToolServerThatDoesNotJoin(t *testing.T) {
 		tools := proto.CloneOf(c.Spec.Plugins[1])
 		tools.Name = "tools-0"
 		c.Spec.Plugins = append(c.Spec.Plugins, tools)
-		c.Spec.Routes = append(c.Spec.Routes, &bodyv1.Route{Connection: "tools-0", Brain: "mind"})
 	})
 	r.watched().hide("tools-0", gone)
 	r.session("s")

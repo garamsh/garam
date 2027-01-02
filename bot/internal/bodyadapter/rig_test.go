@@ -18,9 +18,8 @@ import (
 	"testing"
 	"time"
 
-	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1beta1"
-	corev1 "github.com/garamsh/adam/pkg/sdk/contract/adam/core/v1beta1"
-	pluginv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/plugin/v1beta1"
+	bodyv1 "github.com/garamsh/adam/sdk/go/contract/adam/body/v1beta1"
+	corev1 "github.com/garamsh/adam/sdk/go/contract/adam/core/v1beta1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -268,18 +267,17 @@ func (r *rig) bodySpec() []byte {
 	plugin := func(role string) *corev1.Program {
 		return &corev1.Program{Path: r.program, Digest: digest[:], Arguments: []string{"fake", "plugin", role}}
 	}
+	brain, err := structpb.NewStruct(map[string]any{"models": []any{
+		map[string]any{"provider": "anthropic", "name": "another-model", "window_tokens": 1000, "max_answer_tokens": 100},
+		map[string]any{"provider": "anthropic", "name": "the-model", "window_tokens": 1000, "max_answer_tokens": 100},
+	}})
+	require.NoError(r.t, err)
 	raw, err := protojson.Marshal(&bodyv1.Spec{
 		Name: "example",
 		Plugins: []*bodyv1.Plugin{
-			{Name: "mind", Program: plugin("brain"), Role: &bodyv1.Plugin_Brain{Brain: &bodyv1.Brain{Settings: &pluginv1.BrainSettings{
-				Models: []*pluginv1.Model{
-					{Provider: "anthropic", Name: "another-model", WindowTokens: 1000, MaxAnswerTokens: 100},
-					{Provider: "anthropic", Name: "the-model", WindowTokens: 1000, MaxAnswerTokens: 100},
-				},
-			}}}},
-			{Name: "computer", Program: plugin("computer"), Settings: settings, Role: &bodyv1.Plugin_Connection{Connection: &bodyv1.Connection{}}},
+			{Name: "mind", Program: plugin("brain"), Remembers: true, Settings: brain},
+			{Name: "computer", Program: plugin("computer"), Settings: settings},
 		},
-		Routes: []*bodyv1.Route{{Connection: "computer", Brain: "mind"}},
 	})
 	require.NoError(r.t, err)
 

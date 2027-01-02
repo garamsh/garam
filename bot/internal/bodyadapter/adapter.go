@@ -17,11 +17,12 @@ import (
 	"sync"
 	"time"
 
-	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1beta1"
+	bodyv1 "github.com/garamsh/adam/sdk/go/contract/adam/body/v1beta1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/agentserver"
@@ -169,14 +170,15 @@ func (a *Adapter) Start(spec v1alpha1.SessionSpec) (agentserver.Session, error) 
 	return &session{adapter: a, home: spec.Home != nil, spec: raw}, nil
 }
 
-// ReadSpec reads a body's spec in protobuf's JSON form, which has to name a brain.
+// ReadSpec reads a body's spec in protobuf's JSON form, which has to name a brain: a part that
+// remembers.
 func ReadSpec(text string) (*bodyv1.Spec, error) {
 	spec := &bodyv1.Spec{}
 	if err := protojson.Unmarshal([]byte(text), spec); err != nil {
 		return nil, fmt.Errorf("the body's spec: %w", err)
 	}
 	for _, plugin := range spec.GetPlugins() {
-		if plugin.GetBrain().GetSettings() != nil {
+		if plugin.GetRemembers() {
 			return spec, nil
 		}
 	}
@@ -188,28 +190,36 @@ func ReadSpec(text string) (*bodyv1.Spec, error) {
 func (a *Adapter) spec(spec v1alpha1.SessionSpec) (*bodyv1.Spec, error) {
 	body := proto.CloneOf(a.cfg.Spec)
 	for _, plugin := range body.GetPlugins() {
-		settings := plugin.GetBrain().GetSettings()
-		if settings == nil {
+		if !plugin.GetRemembers() {
 			continue
 		}
+		if plugin.Settings == nil {
+			plugin.Settings = &structpb.Struct{}
+		}
+		settings := plugin.Settings
+		if settings.Fields == nil {
+			settings.Fields = map[string]*structpb.Value{}
+		}
 		if text := instructions(spec); text != "" {
-			settings.Instructions = text
+			settings.Fields["instructions"] = structpb.NewStringValue(text)
 		}
 		if spec.Model.Name == "" {
 			continue
 		}
 		// The brain calls its first model.
+		models := settings.Fields["models"].GetListValue().GetValues()
 		at := -1
-		for i, model := range settings.GetModels() {
-			if model.GetName() == spec.Model.Name {
+		for i, model := range models {
+			if model.GetStructValue().GetFields()["name"].GetStringValue() == spec.Model.Name {
 				at = i
 			}
 		}
 		if at < 0 {
 			return nil, fmt.Errorf("model.name: %q is not one of the body's models", spec.Model.Name)
 		}
-		chosen := settings.Models[at]
-		settings.Models = slices.Insert(slices.Delete(settings.Models, at, at+1), 0, chosen)
+		list := settings.Fields["models"].GetListValue()
+		chosen := list.Values[at]
+		list.Values = slices.Insert(slices.Delete(list.Values, at, at+1), 0, chosen)
 	}
 	return body, nil
 }

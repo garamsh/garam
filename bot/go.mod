@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/ProtonMail/go-crypto v1.5.2
 	github.com/containerd/errdefs v1.0.0
-	github.com/garamsh/adam v0.1.0
+	github.com/garamsh/adam v0.1.1-0.20270102093710-ce1ed45214bb
 	github.com/garamsh/garam/bot/api v0.0.0-00010101000000-000000000000
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/go-viper/mapstructure/v2 v2.6.0

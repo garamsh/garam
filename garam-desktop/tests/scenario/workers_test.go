@@ -3,11 +3,14 @@ package scenario_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
@@ -219,4 +222,225 @@ func TestStory_ASideBotWithoutARecordIsTheOwnersToDelete(t *testing.T) {
 	_, err = local.Describe(t.Context(), "lost")
 	assert.ErrorIs(t, err, place.ErrNotFound)
 	assert.Contains(t, s.daemon.removals, "folders lost")
+}
+
+// table is a lead in hand of a turn, with the workers it starts in it.
+type table struct {
+	*story
+	t     *testing.T
+	local *place.Client
+	runs  *worker.Service
+	// turn is the lead's.
+	turn given
+}
+
+// laid is a story in which scout's turn is in hand.
+func laid(t *testing.T) *table {
+	t.Helper()
+	// An isolated bot, which alone is woken by itself.
+	unisolated := false
+	s := beginWith(t, func(p *app.HubParts) { p.Seats = developing{SeatPlace: p.Daemon, on: &unisolated} })
+	_, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: "scout", SOUL: "You help."})
+	require.NoError(t, err)
+	s.chat(t, "scout", "go")
+	local, runs := s.worked()
+	return &table{story: s, t: t, local: local, runs: runs, turn: s.wake(t, "scout")}
+}
+
+func (l *table) start(name string) worker.Worker {
+	l.t.Helper()
+	w, err := l.runs.Start(l.t.Context(), worker.Draft{
+		Bot: "scout", Chat: "scout", Name: name, Work: "work " + name, StartedBy: l.turn.id,
+		Beginner: worker.Beginner{Kind: worker.BeginnerOwner},
+	})
+	require.NoError(l.t, err)
+	l.round()
+	return w
+}
+
+func (l *table) round() {
+	l.t.Helper()
+	require.NoError(l.t, l.runs.Round(l.t.Context()))
+}
+
+// stands is the worker's state and why.
+func (l *table) stands(w worker.Worker) (worker.State, worker.Why) {
+	l.t.Helper()
+	d, err := l.runs.Read(l.t.Context(), w.ID)
+	require.NoError(l.t, err)
+	return d.State, d.Why
+}
+
+func (l *table) working(w worker.Worker) {
+	l.t.Helper()
+	state, why := l.stands(w)
+	assert.Equal(l.t, worker.StateWorking, state, "%s: %s", w.Name, why)
+}
+
+// woken is the turn scout is given for a wake, which one pass of the
+// courier makes and the next delivers.
+func (l *table) woken() given {
+	l.t.Helper()
+	l.deliver(l.t)
+	return l.wake(l.t, "scout")
+}
+
+// quiet says that no wake of scout's is made or delivered.
+func (l *table) quiet() {
+	l.t.Helper()
+	l.deliver(l.t)
+	l.idle(l.t, "scout")
+}
+
+// finishes is the worker's engine ending the turn it was given.
+func (l *table) finishes(w worker.Worker) {
+	l.t.Helper()
+	fresh := l.daemon.fresh(w.SideBot)
+	require.Len(l.t, fresh, 1)
+	l.daemon.take(fresh[0])
+	require.NoError(l.t, l.daemon.FinishMessage(w.SideBot, fresh[0].id, v1alpha1.OutcomeDone, "did "+w.Name))
+}
+
+// tells is one pass of the app's teller.
+func (l *table) tells() {
+	l.t.Helper()
+	require.NoError(l.t, worker.NewTeller(workersqlite.New(l.db), l.hub.Messages).Tell(l.t.Context()))
+}
+
+// The lead's turn ending, the app closing and the daemon starting again
+// leave its workers at work, and the app that starts again wakes the lead
+// once for all that ended meanwhile (ADR-0505 decision 12).
+func TestStory_AWorkerOutlivesItsLeadsTurnAndTheApp(t *testing.T) {
+	l := laid(t)
+	one, two, three := l.start("one"), l.start("two"), l.start("three")
+
+	l.end(t, "scout", l.turn.id, "started them")
+	l.round()
+	l.working(one)
+
+	l.daemon.Restart()
+	l.round()
+	l.working(three)
+
+	// The app is closed, and two turns end at the daemon.
+	l.finishes(one)
+	l.finishes(two)
+	_, l.runs = l.worked()
+	l.round()
+	l.working(three)
+	require.Len(t, l.daemon.fresh(three.SideBot), 1, "its turn was given once")
+	l.tells()
+	woken := l.woken()
+	assert.Contains(t, woken.content, "one")
+	assert.Contains(t, woken.content, "two")
+	l.end(t, "scout", woken.id, "read them")
+	l.tells()
+	l.quiet()
+}
+
+// A lead stopped stops its workers, which wait, and they go on as it is
+// started.
+func TestStory_AStoppedLeadsWorkersWait(t *testing.T) {
+	l := laid(t)
+	one := l.start("one")
+	l.end(t, "scout", l.turn.id, "started it")
+
+	_, err := l.local.Stop(t.Context(), "scout", place.StopNow)
+	require.NoError(t, err)
+	l.round()
+	state, why := l.stands(one)
+	assert.Equal(t, worker.StateWaiting, state)
+	assert.Equal(t, worker.WhyLeadStopped, why)
+	side, err := l.local.Describe(t.Context(), one.SideBot)
+	require.NoError(t, err)
+	assert.True(t, side.Stopped || side.Stopping)
+	two := l.start("two")
+	assert.Empty(t, l.daemon.fresh(two.SideBot))
+
+	_, err = l.local.Start(t.Context(), "scout")
+	require.NoError(t, err)
+	l.round()
+	l.working(one)
+}
+
+// The stop switch stops workers and begins no turn of theirs, and once it
+// is off again the lead is told once of what ended.
+func TestStory_TheStopSwitchHoldsWorkers(t *testing.T) {
+	l := laid(t)
+	one, two := l.start("one"), l.start("two")
+	l.end(t, "scout", l.turn.id, "started them")
+	l.finishes(one)
+	l.round()
+
+	require.NoError(t, l.hub.Messages.SetStopSwitch(t.Context(), true))
+	l.round()
+	state, why := l.stands(two)
+	assert.Equal(t, worker.StateWaiting, state)
+	assert.Equal(t, worker.WhyStopSwitch, why)
+	three := l.start("three")
+	assert.Empty(t, l.daemon.fresh(three.SideBot))
+	l.tells()
+	l.quiet()
+
+	require.NoError(t, l.hub.Messages.SetStopSwitch(t.Context(), false))
+	woken := l.woken()
+	l.end(t, "scout", woken.id, "read it")
+	l.tells()
+	l.quiet()
+	l.round()
+	l.working(two)
+}
+
+// A worker nobody spoke to for seven days is dismissed, and its lead's
+// chat says so.
+func TestStory_AnIdleWorkerIsDismissed(t *testing.T) {
+	l := laid(t)
+	one := l.start("one")
+	l.finishes(one)
+	l.round()
+	week := int64(8 * 24 * time.Hour)
+	_, err := l.db.ExecContext(t.Context(), "UPDATE workers SET spoken_at = spoken_at - ?, since = since - ?", week, week)
+	require.NoError(t, err)
+
+	l.round()
+
+	state, why := l.stands(one)
+	assert.Equal(t, worker.StateDismissed, state)
+	assert.Equal(t, worker.WhyIdle, why)
+	all, err := l.hub.Messages.Conversation(t.Context(), participant.OwnerID, "scout")
+	require.NoError(t, err)
+	assert.True(t, slices.ContainsFunc(all, func(m message.Entry) bool {
+		return m.Woke != nil && m.Woke.Idle == "one"
+	}), "the chat says so")
+}
+
+// The owner stopping the lead's turn at the PC leaves its workers at
+// work, stopping every worker of the chat leaves the lead at work, and a
+// Stop on a worker leaves its files.
+func TestStory_ALeadAndItsWorkersAreStoppedApart(t *testing.T) {
+	l := laid(t)
+	one, two := l.start("one"), l.start("two")
+
+	_, err := l.runs.Stop(t.Context(), one.ID, worker.WhyByPerson)
+	require.NoError(t, err)
+	l.round()
+	state, _ := l.stands(one)
+	assert.Equal(t, worker.StateStopped, state)
+	l.working(two)
+	side, err := l.local.Describe(t.Context(), one.SideBot)
+	require.NoError(t, err, "what it holds stays")
+	assert.True(t, side.Stopped || side.Stopping, "its turn ends with its bot")
+
+	require.NoError(t, l.runs.StopAll(t.Context(), "scout", "scout", worker.WhyByPerson))
+	state, _ = l.stands(two)
+	assert.Equal(t, worker.StateStopped, state)
+	inHand, err := l.hub.Messages.GivenTasks(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, 1, inHand, "the lead's turn goes on")
+
+	three := l.start("three")
+	require.NoError(t, l.hub.Messages.StopWork(t.Context(), l.turn.id))
+	l.deliver(t)
+	l.round()
+	l.working(three)
 }

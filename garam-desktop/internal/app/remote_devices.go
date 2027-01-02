@@ -44,8 +44,7 @@ type RemoteDevicesParts struct {
 // devices reach hub. It does nothing until it is run, and asks garam
 // nothing until the person turns remote use on.
 func NewRemoteDevices(hub Hub, p RemoteDevicesParts) remote.Service {
-	served := NewRemoteHub(hub.Participants, hub.Registered, p.Daemon, hub.Messages, hub.record).
-		WithWaiting(waitsOf(hub, p.Speech)).WithWorkers(p.StopWorkers)
+	served := servedHub(hub, p)
 	return remote.NewService(remote.Config{
 		Repository: p.Repository,
 		Keyring:    p.Keyring,
@@ -58,6 +57,12 @@ func NewRemoteDevices(hub Hub, p RemoteDevicesParts) remote.Service {
 		Changed:    p.Changed,
 		Log:        p.Log,
 	})
+}
+
+// servedHub is hub as the owner's other devices reach it.
+func servedHub(hub Hub, p RemoteDevicesParts) *RemoteHub {
+	return NewRemoteHub(hub.Participants, hub.Registered, p.Daemon, hub.Messages, hub.record).
+		WithWaiting(waitsOf(hub, p.Speech)).WithWorkers(p.StopWorkers)
 }
 
 // waitsOf is what waits for the owner in hub. A part the hub has none of

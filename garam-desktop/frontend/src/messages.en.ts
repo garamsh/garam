@@ -3,6 +3,7 @@ import { coworkWordsEn } from "./cowork/messages.coworkUi.en";
 import { canvasEn } from "./cowork/messages.canvas.en";
 import { coworkEn } from "./cowork/messages.cowork.en";
 import { inboxEn } from "./inbox/messages.inbox.en";
+import { emailEn } from "./inbox/messages.email.en";
 import { tasksEn } from "./tasks/messages.tasks.en";
 import { arrivalsEn } from "./inbox/messages.arrivals.en";
 import { enginesEn } from "./engines/messages.engines.en";
@@ -441,6 +442,7 @@ export const en = {
   ...canvasEn,
   ...storeEn,
   ...inboxEn,
+  ...emailEn,
   ...tasksEn,
   ...arrivalsEn,
   ...shellEn,

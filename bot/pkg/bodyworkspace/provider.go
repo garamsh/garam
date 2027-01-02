@@ -140,6 +140,8 @@ type Provider struct {
 	mu sync.Mutex
 	// held says why a workspace's body is not made, where the policy was not found.
 	held map[v1alpha1.Name]string
+	// remaking are the workspaces whose body Renew set out to make anew and has not yet.
+	remaking map[v1alpha1.Name]bool
 	// busy are the workspaces a call changes now, each until its channel is closed.
 	busy map[v1alpha1.Name]chan struct{}
 }
@@ -204,7 +206,7 @@ func newProvider(cfg Config, kube kubernetes.Interface, dyn dynamic.Interface, a
 	return &Provider{
 		cfg: cfg, kube: kube, dynamic: dyn, adapter: adapter,
 		pollEvery: 250 * time.Millisecond, held: map[v1alpha1.Name]string{},
-		busy: map[v1alpha1.Name]chan struct{}{},
+		busy: map[v1alpha1.Name]chan struct{}{}, remaking: map[v1alpha1.Name]bool{},
 	}, nil
 }
 

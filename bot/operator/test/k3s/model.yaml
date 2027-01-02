@@ -1,0 +1,10 @@
+# The cluster's one model API: the fake, below a basePath, with its key in the egress gateway's namespace.
+apiVersion: sandbox.garam.sh/v1alpha1
+kind: ModelProvider
+metadata: {name: fake}
+spec:
+  provider: anthropic
+  host: fake.peers.svc
+  basePath: /api
+  secretRef: {name: model-key, key: key}
+  allowedModels: [claude-test-1, claude-test-2]

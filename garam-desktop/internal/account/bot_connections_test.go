@@ -197,6 +197,35 @@ func TestBotConnections_TellsARefusedCallFromOneThatMayHaveBeenMade(t *testing.T
 	}
 }
 
+func TestBotConnections_ReadsInTheRunHowACallEnded(t *testing.T) {
+	connections, garam := connectionsOver(t, func(w http.ResponseWriter, _ *http.Request, _ string) {
+		_, _ = io.WriteString(w, `{"id":"c1","bot":"b","connection":"slack","tool":"post","service":"Slack","revision":1,`+
+			`"state":"done","answer":"a","cut":true}`)
+	})
+
+	got, err := connections.Read(botrun.WithID(t.Context(), aRun), "keeper", "c1")
+
+	require.NoError(t, err)
+	assert.Equal(t, hubtool.ConnectionCall{ID: "c1", Service: "Slack", State: "done", Answer: "a", Cut: true}, got)
+	assertScopes(t, garam, map[string]string{"GET " + callsRoute + "/c1": "iam:bot.tool-call"})
+	assert.Equal(t, aRun, garam.issuer.Exchanges[0].Run)
+}
+
+func TestBotConnections_ReadsNoCallGaramKeepsFromTheRun(t *testing.T) {
+	connections, garam := connectionsOver(t, refuses(http.StatusNotFound, "connection.call_not_found"))
+	ctx := botrun.WithID(t.Context(), aRun)
+
+	_, err := connections.Read(ctx, "keeper", "c1")
+	assert.ErrorContains(t, err, "there is no such call that you may read here")
+	require.Len(t, garam.seen(), 1)
+
+	for _, id := range []string{"", ".", ".."} {
+		_, err := connections.Read(ctx, "keeper", id)
+		assert.ErrorContains(t, err, "no identifier garam gave", id)
+	}
+	assert.Len(t, garam.seen(), 1, "no other route is asked")
+}
+
 func TestBotConnections_ACallOfARunThatIsOverIsNotMade(t *testing.T) {
 	connections, garam := connectionsOver(t, refuses(http.StatusTeapot, ""))
 	garam.issuer.Over = func(run string) bool { return run == aRun }

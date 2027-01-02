@@ -119,6 +119,9 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 			return nil, err
 		}
 	}
+	if err := s.endGiven(ctx, task, result); err != nil {
+		return nil, err
+	}
 	if result.Restarted && !task.Restarted {
 		if err := s.repository.Restarted(ctx, id); err != nil {
 			return nil, err
@@ -190,7 +193,9 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		state = TaskFailed
 	}
 	var reply *Message
-	if result.Text != "" || result.Failed && result.Reason != "" {
+	// Nobody waits for the last words of given work: the bot answers where
+	// it was given.
+	if !task.Message.givenApart() && (result.Text != "" || result.Failed && result.Reason != "") {
 		m, err := s.reply(ctx, task, result)
 		if err != nil {
 			return nil, err
@@ -260,15 +265,18 @@ func (s *service) give(ctx context.Context, task Task) error {
 	if _, held := s.switching.Load(task.Bot); held {
 		return nil
 	}
-	if task.Message.Woke != nil {
+	if task.Message.Woke != nil && task.Message.given() == nil {
 		may, err := s.stillWakes(ctx, task)
 		if err != nil || !may {
 			return err
 		}
 	}
-	unread, err := s.repository.Unread(ctx, task.Bot)
-	if err != nil {
-		return err
+	unread := 0
+	if !task.Message.givenApart() {
+		var err error
+		if unread, err = s.repository.Unread(ctx, task.Bot); err != nil {
+			return err
+		}
 	}
 	content, err := s.content(ctx, task.Message, unread)
 	if err != nil {
@@ -312,10 +320,20 @@ func (s *service) give(ctx context.Context, task Task) error {
 	case !errors.Is(err, ErrIsolationUnstated):
 		return err
 	}
+	if work := task.Message.given(); work != nil && s.givenStill != nil {
+		may, err := s.givenStill(ctx, task.Bot, id, *work)
+		if err != nil {
+			return err
+		}
+		if !may {
+			return s.notRun(ctx, id, ReasonNotBegun)
+		}
+	}
 	// Last of all: garam counts the turn as at work from here on.
 	if begins, err := s.begins(ctx, task); err != nil || !begins {
 		return err
 	}
+	given.Content = s.telling(task.Bot, id, given.Content)
 	err = s.bots.Give(ctx, task.Bot, id, given)
 	switch {
 	// A given identifier is one an earlier run gave and did not
@@ -408,14 +426,15 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 	return content, nil
 }
 
-// mayBegin says whether the task must wait to begin. One that started
-// by itself waits while the stop switch is on, as one whose stop the
-// daemon refused is not asked to stop any more. An automation's waits
-// where its bot was given a model key its engine has not started on,
-// as it would run on the login the key was given in place of. One the
-// owner runs again is the owner's press, and does not, as one that
-// answers a card does not. A request from outside is not asked about
-// here: the Bot that does it is another, and Bots decides for it.
+// mayBegin says whether the task must wait to begin. behindGiven may
+// have it wait. One that started by itself waits while the stop switch
+// is on, as one whose stop the daemon refused is not asked to stop any
+// more. An automation's and given work wait where their bot was given a
+// model key its engine has not started on, as they would run on the
+// login the key was given in place of. One the owner runs again is the
+// owner's press, and does not, as one that answers a card does not. A
+// request from outside is not asked about here: the Bot that does it is
+// another, and Bots decides for it.
 func (s *service) mayBegin(ctx context.Context, task Task) (waits bool, err error) {
 	if err := s.maySelfStart(ctx, task.Message); err != nil {
 		if errors.Is(err, ErrStopped) {
@@ -423,14 +442,29 @@ func (s *service) mayBegin(ctx context.Context, task Task) (waits bool, err erro
 		}
 		return false, err
 	}
-	if s.engines == nil || task.Message.Automation == "" || task.Message.RepliedTo != "" || task.Message.Card != "" || task.Message.Outside != "" {
+	if behind, err := s.behindGiven(ctx, task); err != nil || behind {
+		return behind, err
+	}
+	if task.Message.given() != nil {
+		return s.keyWaits(ctx, task.Bot)
+	}
+	if task.Message.Automation == "" || task.Message.RepliedTo != "" || task.Message.Card != "" || task.Message.Outside != "" {
 		return false, nil
 	}
-	runs, err := s.engines.RunsUnattended(ctx, task.Bot)
+	return s.keyWaits(ctx, task.Bot)
+}
+
+// keyWaits says whether bot was given a model key its engine has not
+// started on.
+func (s *service) keyWaits(ctx context.Context, bot string) (bool, error) {
+	if s.engines == nil {
+		return false, nil
+	}
+	runs, err := s.engines.RunsUnattended(ctx, bot)
 	if err != nil || runs {
 		return false, err
 	}
-	return s.engines.GivenKey(ctx, task.Bot)
+	return s.engines.GivenKey(ctx, bot)
 }
 
 // notRun ends the task id, which was given to nobody, for reason.

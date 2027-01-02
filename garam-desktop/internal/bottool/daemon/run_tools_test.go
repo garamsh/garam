@@ -111,6 +111,10 @@ func (p posting) Call(ctx context.Context, _ string, _ bottool.ConnectionRequest
 	return hubtool.ConnectionCall{}, bottool.ErrUnsure
 }
 
+func (posting) Read(context.Context, string, string) (hubtool.ConnectionCall, error) {
+	return hubtool.ConnectionCall{}, nil
+}
+
 // organizationHub is the server of the bot mira, which an organization
 // registered and which is in the run inHand as the app begins, "" of
 // none, over client.

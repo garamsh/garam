@@ -110,6 +110,9 @@ func onWindows(env Env) (Linux, error) {
 	if err != nil {
 		return Linux{}, err
 	}
+	if !filepath.IsAbs(home) {
+		return Linux{}, fmt.Errorf("the home folder %q is not a whole path", home)
+	}
 	local, err := localAppData(env)()
 	if err != nil {
 		return Linux{}, err

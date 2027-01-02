@@ -247,7 +247,7 @@ jobs:
           programs=$(ls "$GITHUB_WORKSPACE"/programs/*-programs.img)
           GARAM_TEST_WSL_PROGRAMS="$(cygpath -w "$programs")" \
           GARAM_TEST_WSL_SYSTEM="$(cygpath -w "$GITHUB_WORKSPACE/system/windows/system.tar.zst")" \
-            go test -count=1 -timeout 10m -v -run '^TestOnWindows_' ./internal/wsl/ ./internal/thispc/ ./internal/holder/ ./internal/linuxsetup/
+            go test -count=1 -timeout 10m -v -run '^TestOnWindows_' ./internal/wsl/ ./internal/thispc/ ./internal/holder/ ./internal/linuxsetup/ ./cmd/garam-linux-holder/
 
   # Whether this week's packages are the published list's. Where they are
   # not, the run's summary says how the system is signed and published.

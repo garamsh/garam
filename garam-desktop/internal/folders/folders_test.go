@@ -147,3 +147,9 @@ func TestGaramsLinux_KeepsTheDisksOfAWindowsPCOutsideTheAppsData(t *testing.T) {
 	_, err = garamsLinux("windows", env(home, nil))
 	require.Error(t, err)
 }
+
+func TestGaramsLinux_OfAWindowsPCHasNoDisksUnderAHomeThatIsNoWholePath(t *testing.T) {
+	_, err := garamsLinux("windows", env("home", map[string]string{"LocalAppData": at(t, "local")}))
+
+	assert.Error(t, err)
+}

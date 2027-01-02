@@ -317,6 +317,9 @@ func NewAccessServer(opts AccessOptions) (AccessServer, error) {
 	})
 	if own, ok := opts.Places.(hostWorkspaces); ok {
 		s.place, s.keeps, s.own = own.svc.SetProvider, own.svc.KeepsWorkspace, own.svc
+		// A stopped Bot's engine works on in its workspace until that ends, and the Bot started again would
+		// wait behind it: it ends with the stop, not at the next look for strays.
+		own.svc.OnStop(func() { s.stopStrays(context.Background(), false) })
 	}
 	s.handler = s.recovering(mux)
 	return s, nil

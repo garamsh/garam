@@ -240,6 +240,8 @@ type Service interface {
 	// BotUID is the identity the Bot name holds, assigned now or not, and false for one that holds none.
 	BotUID(name string) (string, bool)
 	StoppedBot(name string) (AccessBot, bool)
+	// OnStop has halt run at each stop of a Bot, before the stop is answered.
+	OnStop(halt func())
 	// Identities is the identity of each Bot the place holds one for, by name.
 	Identities() map[string]string
 	// EgressRules resolves the egress hosts the Bot name declares to interface 3 rules, keeping only
@@ -284,6 +286,8 @@ type Service interface {
 	// SetNoRoom holds every Bot stopped while held is set, as the disk that the place writes to is almost
 	// full, and leaves the stops that their owner set as they are (garam ADR-0477 decision 35).
 	SetNoRoom(held bool)
+	// EngineFetched has the harness's engine asked again about its sign-ins, as it has just been fetched.
+	EngineFetched(harness string)
 	// SetHost records the host child's state and, while one runs, its instance (PLACE-1).
 	SetHost(state, instance, message string)
 	// HostTerminated records a host child that ended on its own, as failed. reason is its termination
@@ -318,6 +322,8 @@ type service struct {
 	host    v1alpha1.Host
 	objects map[string]*object
 	stops   map[string]stop
+	// halt is what OnStop was given, nil where nothing holds the Bots' workspaces.
+	halt func()
 	// awaited is the message of the task in hand each pending stop waits for, which a restart goes on with
 	// (STOP-10), and startedAt when this start of the daemon began.
 	awaited   map[string]string

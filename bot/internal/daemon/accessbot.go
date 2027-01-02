@@ -61,6 +61,8 @@ type AccessBot struct {
 	WorkspaceStart time.Time
 	// Unisolated is set where its owner turned its isolation off at this PC and it may run so.
 	Unisolated bool
+	// IsolationRefused is set for a Bot that does not work until its owner turns its isolation on.
+	IsolationRefused bool
 	// ScreenConfirmed is set where the task in hand is of a message that confirms the screen's use
 	// (MSG-19).
 	ScreenConfirmed bool
@@ -106,7 +108,7 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 		Attachments: slices.Clone(bot.Spec.Workspaces),
 		Egress:      len(bot.Spec.Permissions.Egress) > 0, AuthKind: s.authKindLocked(bot),
 		Subscription: bot.Spec.Agent.Auth == declaration.AuthSubscription, APIKey: bot.Spec.Agent.Auth == declaration.AuthAPIKey,
-		SandboxRequired: sandboxRequired(bot), Confined: bot.Spec.Agent.Confined, Unisolated: unisolated,
+		SandboxRequired: sandboxRequired(bot), Confined: bot.Spec.Agent.Confined, Unisolated: unisolated, IsolationRefused: s.refusedLocked(bot),
 		Worker:      bot.Spec.WorksFor != nil && bot.Spec.WorksFor.As == declaration.WorksAsWorker,
 		EgressHosts: slices.Compact(slices.Sorted(slices.Values(egressHosts(bot.Spec.Permissions.Egress)))),
 	}

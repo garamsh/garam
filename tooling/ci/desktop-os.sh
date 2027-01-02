@@ -18,7 +18,7 @@
 set -eu
 
 # The packages whose tests are each system's own, apart by a space.
-packages='./internal/secretservice/ ./internal/folders/ ./internal/instance/ ./internal/store/ ./internal/account/ ./internal/tokenbroker/ ./internal/document/disk/ ./internal/bridge/ ./internal/egress/ ./internal/thispc/ ./internal/holder/ ./internal/linuxsetup/'
+packages='./internal/secretservice/ ./internal/folders/ ./internal/instance/ ./internal/store/ ./internal/account/ ./internal/tokenbroker/ ./internal/document/disk/ ./internal/bridge/ ./internal/egress/ ./internal/thispc/ ./internal/holder/ ./internal/linuxsetup/ ./internal/wsl/'
 
 fail() { echo "desktop-os: $*" >&2; exit 1; }
 
@@ -67,6 +67,8 @@ if test "$os" = darwin; then
 fi
 
 if test "$os" = windows; then
+	# How the folder of garam's Linux is locked, measured and read there.
+	go test -count=1 -timeout 1m -run '^TestOnWindows_' ./internal/update/
 	GOARCH=amd64 CGO_ENABLED=0 go build -tags production -trimpath -buildvcs=false -ldflags="-w -s -H windowsgui $stamp" \
 		-o "$out/garam-desktop.exe" ./cmd/garam-desktop
 	echo "desktop-os: built $out/garam-desktop.exe"

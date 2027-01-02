@@ -25,6 +25,33 @@ export const botsEn = {
   "usage.diskFull": "{bot}’s workspace stopped: it filled its disk",
   "usage.readFailed": "Couldn’t read the bot stops: {reason}",
 
+  "botEmail.allow": "Always allow",
+  "botEmail.ask": "Always ask",
+  "botEmail.askAdministrator": "Ask an administrator",
+  "botEmail.asked": "Asked",
+  "botEmail.add": "Add",
+  "botEmail.address": "Address",
+  "botEmail.badName":
+    "Use up to 40 lowercase letters, digits, dots and hyphens.",
+  "botEmail.changeFailed": "Couldn’t change it: {reason}",
+  "botEmail.domain": "Domain",
+  "botEmail.name": "Name before the @",
+  "botEmail.noDomain":
+    "It can be turned on once an administrator connects a company domain.",
+  "botEmail.off": "Email is off.",
+  "botEmail.on": "Use email",
+  "botEmail.onlyNamed": "Only {name} can read it",
+  "botEmail.onlyYou": "Only you can read it",
+  "botEmail.readFailed": "Couldn’t read the bot’s email: {reason}",
+  "botEmail.readers": "Who else can read this mail",
+  "botEmail.remove": "Remove {name}",
+  "botEmail.rule":
+    "Work started by an outside email always asks before it writes to anyone else, answers a different reply address or sends an attachment.",
+  "botEmail.sending": "Sending",
+  "botEmail.stopped":
+    "Email has stopped. An administrator has to check the domain again.",
+  "botEmail.turnOn": "Turn on",
+  "botEmail.unnamed": "Someone unnamed",
   "botConnectors.add": "Add",
   "botConnectors.blocked":
     "Your organization blocks this, so this bot cannot use it.",
@@ -34,6 +61,17 @@ export const botsEn = {
     "This bot is not isolated, so it uses this without asking. Turn on isolation to make it ask.",
   "botConnectors.signInAgain": "Sign in again to use it.",
   "botConnectors.takeBack": "Take back",
+  "leftWork.title": "Work left from deleted chats",
+  "leftWork.means":
+    "Work that workers had not saved is still here. Deleting it cannot be undone.",
+  "leftWork.worker": "Worker",
+  "leftWork.size": "Size",
+  "leftWork.remove": "Delete",
+  "leftWork.removeNamed": "Delete what {name} left",
+  "leftWork.ask": "Delete the work {name} left?",
+  "leftWork.warn":
+    "{size} of unsaved work will be deleted. This cannot be undone.",
+  "leftWork.failed": "Not deleted: {reason}",
   "botSecrets.title": "Secrets",
   "botSecrets.means":
     "Even when on, a worker gets only what {bot} picks for its job. When off, only {bot} uses it.",
@@ -419,6 +457,7 @@ export const botsEn = {
   "waking.registeredWhy":
     "Takes messages through the organization alone. It cannot be changed here",
   "waking.notIsolatedWhy": "No message wakes it. It cannot be changed here",
+  "settings.email": "Email",
   "settings.access": "Access",
   "settings.stop": "Pause or remove",
   "botSwitch.on": "On",

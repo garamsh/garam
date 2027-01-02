@@ -113,6 +113,8 @@ func (p *Provider) takeOver(name v1alpha1.Name) *process {
 	}
 	run := &process{done: make(chan struct{}), runner: runner, guest: newGuestClient(p.cfg.controlSocket(name)), bot: bot}
 	run.made.Unsandboxed = open
+	// Until the runner says what it was made from, which one of another protocol never does.
+	run.untold = true
 	p.mu.Lock()
 	p.live[name] = run
 	p.mu.Unlock()
@@ -145,7 +147,7 @@ func (p *Provider) takeOver(name v1alpha1.Name) *process {
 	// What a runner that does not say was made from stays as it was taken to be.
 	if err == nil {
 		p.mu.Lock()
-		run.made = state.runnerMade
+		run.made, run.untold = state.runnerMade, false
 		p.mu.Unlock()
 	}
 	go p.follow(run, p.leftovers(name))
@@ -271,10 +273,26 @@ func (p *Provider) finishes(name v1alpha1.Name) bool {
 	return run != nil && run.finishing && run.alive()
 }
 
-// outdated reports whether the run is of another version of the program, or of a place that decided its
-// sandbox otherwise.
+// outdated reports whether the run is of another version of the program, of a place that decided its
+// sandbox otherwise, or of an engine the place has since fetched anew.
 func (p *Provider) outdated(run *process) bool {
-	return run.runner != nil && run.alive() && (run.made.Version != p.release().version || run.made.Settings != p.settings)
+	return run.runner != nil && run.alive() && (run.made.Version != p.release().version || run.made.Settings != p.settings ||
+		p.refetched(run.made.Programs))
+}
+
+// refetched reports whether the place has another file than was of any of programs.
+func (p *Provider) refetched(programs map[string]string) bool {
+	for program, file := range programs {
+		if p.cfg.Fetched == nil {
+			return true
+		}
+		// A script's runner is in the script's folder, so it changes with it.
+		if now, _ := p.cfg.Fetched(program); now != file {
+			return true
+		}
+	}
+
+	return false
 }
 
 // Replaces reports whether a Create of spec would end a run of the workspace that goes on: the workspace is

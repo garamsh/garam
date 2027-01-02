@@ -31,7 +31,7 @@ const chat = (id: string, over: Partial<BotChat> = {}): BotChat => ({
   ...over,
 });
 
-function list(chats: BotChat[]) {
+function list(chats: BotChat[], over: Partial<SeveralChats> = {}) {
   const several: SeveralChats = {
     chats: new Map([["ada", chats]]),
     port: {
@@ -43,6 +43,7 @@ function list(chats: BotChat[]) {
     choose: vi.fn(),
     newChat: vi.fn(),
     all: vi.fn(),
+    ...over,
   };
   const choose = vi.fn();
   render(
@@ -92,4 +93,16 @@ test("a bot with two opens on them, and each and a new one is asked for by its b
   expect(several.choose).toHaveBeenCalledWith(ada, "Trip");
   expect(several.newChat).toHaveBeenCalledWith(ada);
   expect(choose).not.toHaveBeenCalled();
+});
+
+test("no new chat is offered where none can be begun", () => {
+  list([chat("Budget"), chat("Trip")], { newChat: undefined });
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Show the chats of Ada" }),
+  );
+
+  expect(
+    screen.queryByRole("button", { name: "New chat with Ada" }),
+  ).toBeNull();
 });

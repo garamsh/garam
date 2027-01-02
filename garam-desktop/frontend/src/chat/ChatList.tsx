@@ -50,7 +50,8 @@ export interface SeveralChats {
   open?: string;
   port: BotChatsPort;
   choose: (bot: Participant, chat: string) => void;
-  newChat: (bot: Participant) => void;
+  // Absent while further chats are not begun here.
+  newChat?: (bot: Participant) => void;
   // Lists every chat of the bot.
   all: (bot: Participant) => void;
 }
@@ -297,7 +298,7 @@ export function ChatList({
           several && {
             open: several.open,
             port: several.port,
-            newChat: (chat) => several.newChat(own(chat)),
+            newChat: several.newChat && ((chat) => several.newChat!(own(chat))),
             all: (chat) => several.all(own(chat)),
             row: (bot, chat, { className, current, children }) => (
               <button

@@ -418,7 +418,9 @@ export function ChatList<C extends ListedChat>({
                       toggle={() =>
                         setOpenBot(unfoldedBot ? undefined : chat.id)
                       }
-                      newChat={() => botChats.newChat(chat)}
+                      newChat={
+                        botChats.newChat && (() => botChats.newChat!(chat))
+                      }
                       words={botChats.words}
                     />
                   )}

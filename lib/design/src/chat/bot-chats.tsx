@@ -57,7 +57,8 @@ export interface BotChatsProps<C> {
   ) => ReactNode;
   port: BotChatsPort;
   words: BotChatsWords;
-  newChat: (bot: C) => void;
+  // Absent where the app begins no further chat, and then not offered.
+  newChat?: (bot: C) => void;
   // Lists every chat of the bot in the middle of the window.
   all: (bot: C) => void;
 }
@@ -102,7 +103,7 @@ export function BotFold({
   chats: readonly BotChat[];
   open: boolean;
   toggle: () => void;
-  newChat: () => void;
+  newChat?: () => void;
   words: BotChatsWords;
 }) {
   const waiting = !open && liveChats(chats).some((c) => c.state === "yours");
@@ -117,7 +118,7 @@ export function BotFold({
         open ? "top-0.5" : "bottom-1",
       )}
     >
-      {open && (
+      {open && newChat && (
         <button
           type="button"
           aria-label={words.newChat(bot)}

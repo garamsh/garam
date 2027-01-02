@@ -86,6 +86,9 @@ type Sender struct {
 	Bot  bool   `json:"bot"`
 	// Standing is `in_org`, `out_of_org` or `unknown`.
 	Standing string `json:"standing"`
+	// Address is the From address of an email's sender, whole. One from
+	// outside has no ID, and Name is their own claim.
+	Address string `json:"address,omitempty"`
 }
 
 // What of this PC's waits for the owner, as Subject.Source names it.
@@ -121,6 +124,8 @@ type Subject struct {
 	Event     string `json:"event,omitempty"`
 	Company   string `json:"company,omitempty"`
 	Mentioned bool   `json:"mentioned,omitempty"`
+	// EmailNotice is what an `email_notice` row tells of a bot's email.
+	EmailNotice string `json:"emailNotice,omitempty"`
 	// Source says which of this PC's waiting things ID names, empty on
 	// any other row. The app draws what the thing says before it takes an
 	// answer: the row holds no button.

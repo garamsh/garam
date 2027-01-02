@@ -148,6 +148,11 @@ func main() {
 		egressDir, linuxEgress = linuxGatewayDir(hubPath), &linux.egress
 	}
 	var wails *application.App
+	// Asks the person where to save a file of this name, and answers
+	// nothing where they chose no place.
+	saveAs := func(name string) (string, error) {
+		return wails.Dialog.SaveFile().SetFilename(name).PromptForSingleSelection()
+	}
 	speech := app.NewSpeech(signedIn.Language, systemLocale())
 	db, hub, cowork, automations, err := openHub(context.Background(), local, signedIn, egressDir, app.HubParts{
 		PublicSkills: publicSkills, Tongue: speech.Tongue, OrgSkills: account.SkillAdmin{Client: signedIn},
@@ -416,9 +421,7 @@ func main() {
 			app.Bound(coworkNodes),
 			app.Bound(app.NewCoworkFileService(cowork,
 				func(org string) app.FileSpace { return signedIn.OrgFiles(org) }, files, coworkNodes,
-				func(name string) (string, error) {
-					return wails.Dialog.SaveFile().SetFilename(name).PromptForSingleSelection()
-				})),
+				saveAs)),
 			app.Bound(pages),
 			app.Bound(app.NewErrandService(signedIn, app.WithErrands(hub.Errands, pc))),
 			app.Bound(app.NewWorkTaskService(worktask.Personal{
@@ -448,7 +451,7 @@ func main() {
 			app.Bound(app.NewOrgMailService(signedIn)),
 			app.Bound(app.NewOrgKeyService(signedIn)),
 			app.Bound(app.NewSlackLinkService(signedIn)),
-			app.Bound(app.NewBotEmailService(signedIn)),
+			app.Bound(app.NewBotEmailService(signedIn, saveAs)),
 			app.Bound(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			app.Bound(app.NewShopService(signedIn)),
 			app.Bound(app.NewMakerService(signedIn)),

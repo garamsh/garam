@@ -8,9 +8,9 @@ export const RELEASED_EVERY = 500;
 const cursorInLine = () =>
   !!document.activeElement?.closest('[contenteditable="true"]');
 
-// Says to `tell` whether writing is held (`holds`, and `onHolding` as it
-// comes to be), the cursor is where it is typed, or a pointer or a drag
-// is at work, which changes a page with no cursor on it.
+// Says to `tell` whether writing is held (`holds`, and `onHolding` as
+// it comes to be), the cursor is where it is typed, or a pointer or a
+// drag is at work, which changes a page with no cursor on it.
 export function reportUnwritten(
   holds: () => boolean,
   onHolding: (hears: () => void) => () => void,
@@ -27,8 +27,8 @@ export function reportUnwritten(
     said = now;
     tell(++seq, now);
   };
-  // What a press or a drag changes is written by handlers that run after
-  // these, so the release waits for them.
+  // What a press or a drag changes is written by handlers that run
+  // after these, so the release waits for them.
   const later = (release: () => void) =>
     setTimeout(() => {
       release();

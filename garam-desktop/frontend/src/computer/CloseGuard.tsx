@@ -37,8 +37,8 @@ export const stranded = async (core: Core) =>
 
 // Closing the app writes what Cowork still holds, and asks only where
 // that cannot be kept. A signalled quit asks nothing. On a Mac the core
-// is also kept told whether there is anything to write, so that it holds
-// no quit that would lose nothing.
+// is also kept told whether there is anything to write, so that it
+// holds no quit that would lose nothing.
 export function CloseGuard({ core }: { core: Core }) {
   const [asking, setAsking] = useState<Written[]>();
   const ask = async (quiet: boolean) => {

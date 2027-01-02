@@ -128,3 +128,44 @@ test("asks a person who has made nothing for a first page or task", async () => 
   fireEvent.click(screen.getByRole("button", { name: "Give a task" }));
   expect(giveTask).toHaveBeenCalled();
 });
+
+test("lists every page and file without the tasks, narrowed to files", async () => {
+  const pages = [
+    page("p1", "Zebra"),
+    page("p2", "Apple", { file: {} as never }),
+  ];
+  const core = {
+    coworkSpace: () => ({
+      pages: { list: async () => ({ pages }) },
+      taskPeople: async () => [],
+    }),
+  } as unknown as CoworkCore;
+  const calls = {
+    list: async () => ({ tasks: [task("Alone", { org: "" })] }),
+  } as unknown as WorkTaskCalls;
+
+  render(
+    <CoworkRecent
+      core={core}
+      spaces={[{ id: "", name: "My documents" }]}
+      openPage={() => {}}
+      openTask={() => {}}
+      newDocument={() => {}}
+      all
+      calls={calls}
+    />,
+  );
+
+  // jsdom lays nothing out, and the list of a select scrolls to its choice.
+  Element.prototype.scrollIntoView = () => {};
+  await waitFor(() => expect(screen.getByText("Zebra")).toBeDefined());
+  expect(screen.queryByText("Alone")).toBeNull();
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Kind" }), {
+    key: "ArrowDown",
+  });
+  fireEvent.keyDown(await screen.findByRole("option", { name: "Files" }), {
+    key: "Enter",
+  });
+  await waitFor(() => expect(screen.queryByText("Zebra")).toBeNull());
+  expect(screen.getByText("Apple")).toBeDefined();
+});

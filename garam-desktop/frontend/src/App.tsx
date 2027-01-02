@@ -800,8 +800,11 @@ function Screens({ core }: { core: Core }) {
       ? {
           head: coworkHead(newMenu()),
           list:
-            shown === "cowork" ? (
+            shown === "cowork" || shown === "documents" ? (
               <CoworkRecent
+                // The Documents tab lists everything there is.
+                key={shown}
+                all={shown === "documents"}
                 core={core}
                 spaces={[
                   ...(orgId ? [{ id: orgId, name: orgName(orgId) }] : []),

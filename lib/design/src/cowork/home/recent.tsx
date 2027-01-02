@@ -8,6 +8,13 @@ import { Rows } from "../../components/rows-loading";
 import { lookOfAnswer } from "../../lib/bot-look";
 import { Avatar, AvatarFallback } from "../../ui/avatar";
 import { Button } from "../../ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../ui/select";
 import { edited } from "./edited";
 
 /** Someone a row shows the face of. */
@@ -27,6 +34,8 @@ export interface RecentRow {
   line: string;
   faces: RecentFace[];
   at: string | number;
+  /** A file, not a page written here. */
+  file?: boolean;
   open: () => void;
 }
 
@@ -170,6 +179,58 @@ export function FirstUse({
           </Button>
         )}
       </div>
+    </div>
+  );
+}
+
+export type ListKind = "all" | "pages" | "files";
+export type ListOrder = "changed" | "title";
+
+export interface ListBarWords {
+  kind: string;
+  all: string;
+  pages: string;
+  files: string;
+  order: string;
+  changed: string;
+  title: string;
+}
+
+/** Which kind the whole list shows, and in what order. */
+export function ListBar({
+  words,
+  kind,
+  onKind,
+  order,
+  onOrder,
+}: {
+  words: ListBarWords;
+  kind: ListKind;
+  onKind: (kind: ListKind) => void;
+  order: ListOrder;
+  onOrder: (order: ListOrder) => void;
+}) {
+  return (
+    <div className="flex flex-wrap justify-end gap-2 py-1">
+      <Select value={kind} onValueChange={(to) => onKind(to as ListKind)}>
+        <SelectTrigger size="sm" aria-label={words.kind}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">{words.all}</SelectItem>
+          <SelectItem value="pages">{words.pages}</SelectItem>
+          <SelectItem value="files">{words.files}</SelectItem>
+        </SelectContent>
+      </Select>
+      <Select value={order} onValueChange={(to) => onOrder(to as ListOrder)}>
+        <SelectTrigger size="sm" aria-label={words.order}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="changed">{words.changed}</SelectItem>
+          <SelectItem value="title">{words.title}</SelectItem>
+        </SelectContent>
+      </Select>
     </div>
   );
 }

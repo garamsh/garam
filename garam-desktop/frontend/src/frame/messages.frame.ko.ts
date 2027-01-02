@@ -19,6 +19,13 @@ export const frameKo: Record<Word, string> = {
   "frame.makeIn": "{name}에 만들기",
   "frame.progress": "할 일 {total}개 가운데 {done}개 완료",
   "frame.fromChat": "{name} 채팅에서 맡김",
+  "frame.kind": "종류",
+  "frame.kindAll": "모든 종류",
+  "frame.kindPages": "문서",
+  "frame.kindFiles": "파일",
+  "frame.order": "정렬",
+  "frame.orderChanged": "최근에 바뀐 순",
+  "frame.orderTitle": "이름 순",
   "frame.firstTitle": "계획을 쓰고, 할 일로 나눠 맡기세요",
   "frame.firstAbout":
     "문서에 적은 할 일을 봇과 팀 사람에게 바로 맡길 수 있습니다.",

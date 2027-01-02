@@ -1,10 +1,13 @@
 import {
   FirstUse,
+  ListBar,
+  type ListKind,
+  type ListOrder,
   RecentList,
   type RecentRow,
 } from "@garam/design/cowork/home/recent";
 import { CircleCheckIcon, CircleIcon, ContrastIcon } from "lucide-react";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import type { CoworkCore, Person, StoredPage } from "../core/coworkCore";
 import { type WorkTaskCalls, workTaskCalls } from "../core/workTasks";
@@ -28,6 +31,7 @@ const linkOf = (space: string, page: string) =>
 
 // What changed last across the person's documents and the
 // organization's: pages, files, and the tasks that stand on no page.
+// With `all`, every page and file instead, to narrow and order.
 export function CoworkRecent({
   core,
   spaces,
@@ -35,6 +39,7 @@ export function CoworkRecent({
   openTask,
   newDocument,
   giveTask,
+  all,
   calls = workTaskCalls,
 }: {
   core: CoworkCore;
@@ -44,10 +49,13 @@ export function CoworkRecent({
   /** Makes a page among the person's own documents. */
   newDocument: () => void;
   giveTask?: () => void;
+  all?: boolean;
   calls?: WorkTaskCalls;
 }) {
   const t = useT();
   const locale = useLocale();
+  const [kind, setKind] = useState<ListKind>("all");
+  const [order, setOrder] = useState<ListOrder>("changed");
   // The spaces as one value, so a read keeps its identity.
   const ids = spaces.map((one) => one.id).join("\n");
   const read = useCallback(async () => {
@@ -84,7 +92,17 @@ export function CoworkRecent({
     [spaces],
   );
 
-  const rows = data && rowsOf();
+  const every = data && rowsOf();
+  const rows =
+    every &&
+    (all
+      ? every
+          .filter((row) => row.key.startsWith("page:"))
+          .filter((row) => kind === "all" || (kind === "files") === !!row.file)
+          .sort((a, b) =>
+            order === "title" ? a.title.localeCompare(b.title, locale) : 0,
+          )
+      : every.slice(0, LATEST));
 
   function rowsOf(): RecentRow[] {
     const { pages, people, tasks } = data!;
@@ -116,6 +134,7 @@ export function CoworkRecent({
             key: `page:${space}:${page.id}`,
             icon: page.file ? kindIcon("file") : kindIcon(page.kind),
             title: page.title,
+            file: !!page.file,
             line: its.length
               ? t("frame.progress", {
                   total: its.length,
@@ -153,9 +172,9 @@ export function CoworkRecent({
         at: task.last.at,
         open: () => openTask(task.org, task.id),
       }));
-    return [...listed, ...alone]
-      .sort((a, b) => Date.parse(String(b.at)) - Date.parse(String(a.at)))
-      .slice(0, LATEST);
+    return [...listed, ...alone].sort(
+      (a, b) => Date.parse(String(b.at)) - Date.parse(String(a.at)),
+    );
   }
 
   return (
@@ -164,6 +183,23 @@ export function CoworkRecent({
         <p role="alert" className="text-xs text-danger">
           {t("cowork.readFailed", { reason: failure })}
         </p>
+      )}
+      {all && every && every.length > 0 && (
+        <ListBar
+          words={{
+            kind: t("frame.kind"),
+            all: t("frame.kindAll"),
+            pages: t("frame.kindPages"),
+            files: t("frame.kindFiles"),
+            order: t("frame.order"),
+            changed: t("frame.orderChanged"),
+            title: t("frame.orderTitle"),
+          }}
+          kind={kind}
+          onKind={setKind}
+          order={order}
+          onOrder={setOrder}
+        />
       )}
       <RecentList
         words={{

@@ -120,13 +120,17 @@ func chatCard(c platformsdk.ChatCard) cardask.Card {
 	out := cardask.Card{
 		Card: card.Card{
 			ID: c.Id, Kind: card.Kind(c.Kind), Message: c.Message, Revision: c.Revision,
+			Context: text(c.Context), Multiple: c.Multiple != nil && *c.Multiple,
 			State: card.State(c.State), AskedAt: c.AskedAt,
 		},
 		Bot: c.Bot, Task: c.Turn,
 		ContentFrom: contentFrom(c.ContentFrom),
 	}
 	for _, one := range c.Choices {
-		out.Choices = append(out.Choices, card.Choice{Const: one.Const, Title: one.Title, Note: text(one.Note)})
+		out.Choices = append(out.Choices, card.Choice{
+			Const: one.Const, Title: one.Title, Note: text(one.Note),
+			Recommended: one.Recommended != nil && *one.Recommended,
+		})
 	}
 	for _, one := range c.Facts {
 		out.Facts = append(out.Facts, card.Fact{Name: one.Name, Value: one.Value, Of: text(one.Of)})
@@ -134,6 +138,9 @@ func chatCard(c platformsdk.ChatCard) cardask.Card {
 	if a := c.Answer; a != nil {
 		out.Answer = &card.Answer{
 			Action: card.Action(a.Action), Pick: text(a.Pick), Words: text(a.Words), By: a.By, At: a.At,
+		}
+		if a.Picks != nil {
+			out.Answer.Picks = *a.Picks
 		}
 	}
 	if t := c.Task; t != nil {

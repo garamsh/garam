@@ -1963,7 +1963,11 @@ answers it. A worker reaches no other tool of the hub, and asks at most
 one question in a turn. The dismissed workers a list names are the latest
 ten. A start names the repositories it copies, by folders below
 `/workspace`, and each copy is named after its folder, as `copy-<name>`
-where a home keeps that name for itself. A take brings a copy's branch
+where a home keeps that name for itself. The start answers the path of
+each copy in the worker's home, and the worker is told at every turn where
+each is and which branch a take brings; a branch of the lead's is named
+there only where it is a plain name. A take that brings nothing new says
+to have the worker commit in that copy. A take brings a copy's branch
 as `worker/<name>-<part of the ID>`, or named files into a folder of
 `/workspace/from-workers/` of their own. The turn bears the worker's
 marks before anything is brought. Nothing is taken while the worker has

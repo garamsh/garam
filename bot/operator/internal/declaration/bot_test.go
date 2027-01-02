@@ -24,7 +24,7 @@ const hubServer = "https://hub.example"
 // bot is a Bot object in namespace, as a declaration carries it.
 func bot(namespace, name string) map[string]any {
 	return declaredObject(declaration.APIVersion, kindBot, namespace, name, map[string]any{
-		"persona": map[string]any{"role": "Game Lead"}, "agent": map[string]any{"harness": "claude-code"},
+		"persona": map[string]any{"role": "Game Lead"}, "agent": map[string]any{"harness": claudeCode},
 	})
 }
 

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/pkg/bodyworkspace"
@@ -145,21 +146,7 @@ func (b *Bodies) models(ctx context.Context, declared workspaceaccess.Declared) 
 			if provider.Name != account || provider.LLM == nil {
 				continue
 			}
-			var models []bodyworkspace.Model
-			for _, m := range route.Models {
-				if !slices.Contains(provider.LLM.AllowedModels, m.Name) {
-					continue
-				}
-				model := bodyworkspace.Model{
-					Provider: provider.LLM.Provider, Name: m.Name,
-					WindowTokens: m.WindowTokens, MaxAnswerTokens: m.MaxAnswerTokens,
-				}
-				if m.Price != nil {
-					price := bodyworkspace.Price(*m.Price)
-					model.Price = &price
-				}
-				models = append(models, model)
-			}
+			models := modelsOf(route, *provider.LLM)
 			switch {
 			case len(models) == 0:
 				return Route{}, nil, unmet("the model route lists no model its ModelProvider allows")
@@ -174,6 +161,61 @@ func (b *Bodies) models(ctx context.Context, declared workspaceaccess.Declared) 
 	}
 
 	return Route{}, nil, unmet("the Bot has no account with a model route")
+}
+
+// modelsOf are the models of route that a body may call: those its ModelProvider allows.
+func modelsOf(route Route, llm connection.RouteLLM) []bodyworkspace.Model {
+	var models []bodyworkspace.Model
+	for _, m := range route.Models {
+		if !slices.Contains(llm.AllowedModels, m.Name) {
+			continue
+		}
+		model := bodyworkspace.Model{
+			Provider: llm.Provider, Name: m.Name,
+			WindowTokens: m.WindowTokens, MaxAnswerTokens: m.MaxAnswerTokens,
+		}
+		if m.Price != nil {
+			price := bodyworkspace.Price(*m.Price)
+			model.Price = &price
+		}
+		models = append(models, model)
+	}
+
+	return models
+}
+
+// Served are the routes a body can be made on, each with the models it may call (REP-18), and what one such
+// body is made of but for its computer and tools. There is no route where no body can be made on any.
+func (b *Bodies) Served(ctx context.Context) ([]connection.EngineRoute, bodyworkspace.Body, error) {
+	var sample bodyworkspace.Body
+	providers, err := b.cfg.Providers.Routes(ctx)
+	if err != nil {
+		return nil, sample, fmt.Errorf("read the ModelProviders: %w", err)
+	}
+	var served []connection.EngineRoute
+	for _, provider := range providers {
+		route, ok := b.cfg.Routes[provider.Name]
+		if !ok || provider.LLM == nil {
+			continue
+		}
+		models := modelsOf(route, *provider.LLM)
+		if len(models) == 0 {
+			continue
+		}
+		entry := connection.EngineRoute{Name: provider.Name}
+		for _, model := range models {
+			entry.Models = append(entry.Models, model.Name)
+		}
+		if served == nil {
+			sample = bodyworkspace.Body{
+				Route: route.ModelProvider, Models: models, MaxTaskMicroUSD: route.MaxTaskMicroUSD,
+				Computer: bodyworkspace.Computer{Namespace: b.cfg.ComputerNamespace},
+			}
+		}
+		served = append(served, entry)
+	}
+
+	return served, sample, nil
 }
 
 func unmet(why string) error { return &bodyworkspace.UnmetError{Why: why} }

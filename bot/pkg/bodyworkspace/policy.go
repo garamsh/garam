@@ -145,6 +145,47 @@ func (p *Provider) findPolicy(ctx context.Context, pod *corev1.Pod) error {
 	return &noPolicyError{why: fmt.Sprintf("a Pod it refuses was refused for another reason (%s)", answer.Reason), err: err}
 }
 
+// Makes answers whether the place would make a body of body: it writes the Pod and finds the policy over it,
+// as before a body is made, and makes nothing. body's computer needs no address. An error is an API server
+// that did not say.
+func (p *Provider) Makes(ctx context.Context, body Body) (bool, error) {
+	// No workspace has this name, and no host of a node API is under .invalid.
+	const name = "engines-probe"
+	body.Computer.URL = "https://node.invalid"
+	if err := body.check(); err != nil {
+		return false, err
+	}
+	pod, err := p.podOf(name, body)
+	if err != nil {
+		return false, err
+	}
+	err = p.findPolicy(ctx, pod)
+	var missing *noPolicyError
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.As(err, &missing) && answered(missing.err):
+		return false, nil
+	default:
+		return false, err
+	}
+}
+
+// answered is whether what findPolicy met tells that the policy does not hold: a Pod let through, where err
+// is nil, or a refusal for another reason, rather than an API server that failed to judge.
+func answered(err error) bool {
+	if err == nil {
+		return true
+	}
+	var status apierrors.APIStatus
+	if !errors.As(err, &status) {
+		return false
+	}
+	code := status.Status().Code
+
+	return code < http.StatusInternalServerError && code != http.StatusTooManyRequests
+}
+
 // heldStatus is the status of a workspace whose body is not made.
 func heldStatus(reason string) v1alpha1.Status {
 	return v1alpha1.Status{Phase: v1alpha1.PhaseUnknown, Reason: reason}

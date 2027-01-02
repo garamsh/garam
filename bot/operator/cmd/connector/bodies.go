@@ -16,6 +16,7 @@ import (
 	"k8s.io/client-go/dynamic"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	connection "github.com/garamsh/garam/bot/api/cluster-connection/v1alpha1"
 	botv1 "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
@@ -123,6 +124,8 @@ type bodies struct {
 	place  workspaceaccess.Place
 	tokens *bodytoken.Service
 	change *enginechange.Service
+	// engine answers adam's entry of a report, and false where no body can be made.
+	engine func(context.Context) (connection.Engine, bool, error)
 
 	// service is the workspace access, once it is made.
 	service workspaceaccess.Service
@@ -216,6 +219,7 @@ func bodiesOf(
 	if err != nil {
 		return nil, err
 	}
+	b.engine = adamOf(what.Served, provider.Makes)
 	b.place = sandbox
 	b.place.Provider, b.place.Boxes = provider, b.tokens
 	b.place.Model, b.place.Providers = nil, nil

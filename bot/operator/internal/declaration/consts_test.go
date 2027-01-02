@@ -14,3 +14,6 @@ const opDelete = "delete"
 
 // botGroup is the API group of interface 1's kinds.
 const botGroup = "bot.garam.sh"
+
+// claudeCode is the harness most tests' Bots name.
+const claudeCode = "claude-code"

@@ -1884,6 +1884,14 @@ tells the lead how much of a kept folder is unsaved, and names none of
 it. Folders are looked after apart from the turns, so that a check holds
 up no stop.
 
+Deleting a bot takes its workers along: their Bots and folders go as the
+bot's folders do, and the records and secrets go only once the daemon no
+longer holds the bot. A deletion the app did not finish is finished at
+its next start. The isolation switch stops every worker of the bot first
+and begins none while it changes it. A side Bot that no record of the
+app names is shown to the owner, who can stop or delete it
+(`internal/app/unknown_sides.go`).
+
 **Not built:** what runs a worker's turns, what carries those calls to
 the daemon, the tool that takes from a worker, telling the lead the
 names of what is unsaved, showing a deleted chat's kept folders in the

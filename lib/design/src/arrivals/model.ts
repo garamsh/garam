@@ -12,6 +12,8 @@ export interface Sender {
   status?: BotStatus | null;
   // The team the sender is said to be of, under an open row's head.
   team?: string;
+  // One from outside, whose name is their own claim.
+  outside?: boolean;
 }
 
 // The organization a row or a task is in. `own` is the reader's space,
@@ -61,6 +63,9 @@ export type RowWhat =
   | "gone"
   | "mail"
   | "announcement"
+  // An email a bot got from outside, and what is told of its email.
+  | "email"
+  | "email_notice"
   | "permission"
   | "send"
   | "seat"

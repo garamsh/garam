@@ -1464,6 +1464,21 @@ refuse such a bot when they are built (decision 16).
     a page's shared copy, an organization's skill, a registered bot's
     contacts and what a site answered a request with a secret. All the
     turn then sends and its result carry the mark.
+  - An organization's tasks mark the turn by what garam-server says of
+    them ([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)
+    decision 17): a task, a question, an answer or a comment that it
+    does not say holds no outside words marks it, and in a list one
+    does. So does a row of the bot's Inbox with a title, a line or a
+    sender. What this PC marked itself counts beside that. What a link's
+    preview says marks it too, as its mark is not answered, but in a turn
+    of given work that is none of the owner's chat: garam-server names
+    nothing marked in the run of one. A person is named as the list of
+    the organization's members has them, read by the owner's session at
+    most once a minute, and anybody not on it, or where it cannot be
+    read, by the app's own words in place of a name. `account.taskWords`
+    holds all of this, and its tests name what covers each field a bot
+    reads. A bot with no sandbox is given neither its organization's
+    tasks nor those rows, marked or not.
   - A list or a search of what is on this PC (the Inbox, tasks,
     documents, the Cowork's pages, memory and notices) does not give a
     marked item's words: it answers the item's ID, says that it is
@@ -1864,7 +1879,10 @@ hub keeps each chat as a row of its own, a bot's first under the bot's
 ID, and each message, question and change says its chat. It can begin a
 further chat by the chat's first message, named by that message's first
 words until the bot names its first work, and it puts the answer of an
-organization's call into the chat that asked for it. The app begins none.
+organization's call into the chat that asked for it. The app's service
+begins, sends in, reads, names, archives and deletes one chat of a bot,
+and deleting it drops that chat's questions alone. The page calls none
+of it for a further chat, and the hub refuses to begin one.
 
 The tools for workers are made and switched on for no bot:
 `internal/bottool/` serves a lead `start_worker`, `list_workers`,
@@ -2801,7 +2819,9 @@ bot's Inbox at its organization and asks garam for a run of them
   opened again; a comment on a task of its, and one on a page that
   mentions it; the answer to a call of a tool of the organization. A row
   with outside words starts nothing, and neither does a message, an
-  automation's or a wait's.
+  automation's or a wait's. The answer to a question of a task is asked
+  of garam for all that, which refuses it where the task itself holds
+  outside words, and the run and the turn it starts bear the mark.
 - It is off until the bot's owner turns it on in the bot's settings,
   under Access, for everybody who may write to the bot or for the
   people, teams and bots they choose (`given_work`). Of a bot's work the

@@ -60,6 +60,8 @@ type Words interface {
 type Bodies interface {
 	// DeleteBody deletes what a bot's body is made of, and leaves its workspace.
 	DeleteBody(ctx context.Context, workspace string) error
+	// Renew makes a body that runs anew where what it is wanted as has changed. It starts none that does not run.
+	Renew(ctx context.Context, workspace string) error
 	// Halt ends the workspace and the body of it, keeps the data of both, and answers whether every Pod of the
 	// two is known to be gone. It waits for none.
 	Halt(ctx context.Context, workspace string) (gone bool, err error)
@@ -268,8 +270,17 @@ func (s *Service) Settle(ctx context.Context, pass Pass) error {
 	case pass.Word:
 		err = s.takeBack(ctx, pass.Bot)
 	}
-	if err != nil || held.Next != "" || !held.Body || held.Engine == Body {
+	if err != nil || held.Next != "" || !held.Body {
 		return err
+	}
+	if held.Engine == Body {
+		// A change of a route is the chart's, which no call of the bot's process follows, so its body is looked at
+		// here, and between two runs alone (bot ADR 0153 decision 7).
+		if held.Way != "" || held.End != "" || pass.Declared != Body {
+			return nil
+		}
+
+		return s.cfg.Bodies.Renew(ctx, pass.Workspace)
 	}
 	if err := s.cfg.Bodies.DeleteBody(ctx, pass.Workspace); err != nil {
 		return err

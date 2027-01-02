@@ -74,6 +74,9 @@ type plan struct {
 	// and to which the Pods of an engine that is ended are still there, as on a node that does not answer.
 	marked  int
 	lingers [2]int
+	// reformed is the second from which the body is wanted in another form, as after a change of its route, 0 for
+	// none.
+	reformed int
 }
 
 // world is a bot with its process, the connector and its manager, each of which does one step at a time, over the
@@ -115,6 +118,8 @@ type world struct {
 	// done counts how often each turn was done, and cut names the work that a change cut off.
 	done map[string]int
 	cut  []string
+	// remade counts how often a running body was made anew.
+	remade int
 	// runs is whether a Pod of the engine is there, ways the open ways with the engine of each, and ended the
 	// turns that were not answered as the engine was ended at once.
 	runs  bool
@@ -283,6 +288,19 @@ func (w *world) DeleteBody(context.Context, string) error {
 	w.step(func() {
 		require.NotEqual(w.t, adam, w.process.engine, "a body went whose bot runs on it")
 		w.body = false
+	})
+
+	return nil
+}
+
+// Renew implements enginechange.Bodies.
+func (w *world) Renew(context.Context, string) error {
+	w.step(func() {
+		if !w.body || w.remade > 0 || w.plan.reformed == 0 || w.now.Before(w.start(w.plan.reformed)) {
+			return
+		}
+		assert.Empty(w.t, w.ways, "a body was made anew while a way was open")
+		w.remade++
 	})
 
 	return nil

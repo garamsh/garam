@@ -16,6 +16,7 @@ import type { Word as AppWord } from "../messages.en";
 import { type ArrivalsCalls, arrivalsPort, EVERY } from "./arrivalsPort";
 import type { SeatCore } from "./InboxSeat";
 import { CompanyData } from "./CompanyData";
+import { EmailThread, threadOf } from "./EmailThread";
 import { useArrivalsCalls } from "./useArrivalsCalls";
 import { WaitingAnswer } from "./WaitingAnswer";
 
@@ -24,7 +25,7 @@ import { WaitingAnswer } from "./WaitingAnswer";
 const TASK = /^(?:task:|grn:([^/]+)\/iam\/task\/)([^#]+)/;
 const PAGE =
   /^(?:page\/|grn:([^/]+)\/iam\/document\/)([^#]+)(?:#comment=(.+))?$/;
-const BOT = /\/iam\/bot\/([^#/]+)/;
+const BOT = /\/iam\/bot\/([^#/]+)(?!.*\/email-thread\/)/;
 
 // The Inbox of ADR-0475, the screen the phone draws too.
 export function ArrivalsPage({
@@ -114,9 +115,10 @@ export function ArrivalsPage({
       if (bot) return openChat(bot[1]!);
       openLink(link);
     };
+    const when = arrivalsWhen(format, spoken);
     return {
       t: (word: Word, values?: Record<string, string>) => t(word, values),
-      when: arrivalsWhen(format, spoken),
+      when,
       why: (error: unknown) => message(error, t),
       open: (row: InboxRow) =>
         row.held ? openChat(row.from!.id) : follow(row.link),
@@ -145,6 +147,12 @@ export function ArrivalsPage({
             answered={answered}
           />
         ) : undefined,
+      body: (row: InboxRow, answered: () => void) => {
+        const at = threadOf(row.link);
+        return at && keeper ? (
+          <EmailThread core={keeper} at={at} when={when} answered={answered} />
+        ) : undefined;
+      },
     };
   }, [
     t,

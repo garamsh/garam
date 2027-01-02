@@ -31,7 +31,7 @@ export interface MessagingCalls {
   participants: HubCore["participants"];
   exchanged: HubCore["exchanged"];
   // This PC's bots of organizations, which are offered as their
-  // organization's and not as the person's own.
+  // organization's where the server lists them.
   registrations?: () => Promise<Registration[]>;
   // What the person is called.
   ownName?: () => Promise<string>;
@@ -76,8 +76,8 @@ export function directMessages(
     await call(calls.direct.send(draft));
   };
 
-  // The bots of this PC whose name holds query, and whether each is an
-  // organization's too.
+  // The bots of this PC whose name holds query, and the addresses each
+  // is written to at as an organization's.
   const ownBots = async (query: string) => {
     if (!botsHere) return [];
     const [participants, registered, mails] = await Promise.all([
@@ -86,10 +86,11 @@ export function directMessages(
       // Only their order rests on the mail.
       calls.exchanged(OWNER).catch(() => []),
     ]);
-    const theirs = new Map<string, string[]>();
+    const seats = new Map<string, string[]>();
     for (const one of registered) {
-      if (one.state !== RegistrationState.StateActive) continue;
-      theirs.set(one.bot, [...(theirs.get(one.bot) ?? []), one.organization]);
+      if (one.state !== RegistrationState.StateActive || !one.seat) continue;
+      const address = `grn:${one.organization}/iam/seat/${one.seat}`;
+      seats.set(one.bot, [...(seats.get(one.bot) ?? []), address]);
     }
     const last = new Map<string, string>();
     for (const mail of mails) {
@@ -106,7 +107,7 @@ export function directMessages(
       .map((one) => ({
         id: one.id,
         name: one.name,
-        organizations: theirs.get(one.id),
+        seats: seats.get(one.id),
         lastAt: last.get(one.id),
       }));
   };
@@ -162,15 +163,11 @@ export function directMessages(
       const space = offered
         ? { id: "", name: word("inbox.row.own_bots"), own: true }
         : undefined;
-      const read = new Set(
-        (there?.orgs ?? [])
-          .filter((one) => one.state === "read")
-          .map((one) => one.org),
-      );
-      // One of an organization that was read is listed by the server as
-      // theirs.
+      // One the server lists as an organization's is offered once, as
+      // that.
+      const listed = new Set((there?.recipients ?? []).map((one) => one.id));
       const mine = mineOf(
-        own.filter((one) => !one.organizations?.some((org) => read.has(org))),
+        own.filter((one) => !one.seats?.some((seat) => listed.has(seat))),
         space,
       );
       const others = (there?.recipients ?? []).map((one) => ({

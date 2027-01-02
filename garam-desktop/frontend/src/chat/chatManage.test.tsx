@@ -44,6 +44,7 @@ const chatWith = (
   with: id,
   unread: 0,
   name: "",
+  title: "",
   archived: false,
   ...over,
   last: {
@@ -395,6 +396,8 @@ const signedOut: Partial<Core> = {
       hosts: null,
       models: [],
       keylessKnown: false,
+      fetched: false,
+      unfetchable: false,
       missing: [],
       elsewhere: false,
       advice: Advice.AdviceNone,

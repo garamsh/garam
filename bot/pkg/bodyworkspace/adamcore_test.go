@@ -26,6 +26,9 @@ import (
 func TestAdamsCoreTakesTheSpecOfABodysPod(t *testing.T) {
 	core := os.Getenv("ADAM_CORE")
 	if core == "" {
+		if os.Getenv("GARAM_BOT_REQUIRE_ADAM") != "" {
+			t.Fatal("GARAM_BOT_REQUIRE_ADAM is set and ADAM_CORE names no program")
+		}
 		t.Skip("ADAM_CORE names no adam-core program")
 	}
 	for name, tc := range map[string]struct {

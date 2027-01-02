@@ -85,9 +85,10 @@ it("is chosen for once at a time, and read again only once it is done", async ()
   await user.click(button);
   await user.click(await screen.findByRole("menuitem", { name: "Mina" }));
   expect(button.disabled).toBe(true);
+  expect(core.unownedEmail).toHaveBeenCalledTimes(1);
   ends[0]!();
   await waitFor(() => expect(button.disabled).toBe(false));
-  expect(core.unownedEmail).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(core.unownedEmail).toHaveBeenCalledTimes(2));
 
   await user.click(screen.getByRole("button", { name: "Delete" }));
   const asked = await screen.findByRole("alertdialog");

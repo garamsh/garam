@@ -26,6 +26,7 @@ func TestRepository_KeepsOneRunOfATurnOverARestart(t *testing.T) {
 	}
 	second := first
 	second.Turn, second.Request, second.ByPerson = "t1", "q2", false
+	second.Rows = []string{"row-1", "row-2"}
 	require.NoError(t, r.Keep(t.Context(), first))
 	require.NoError(t, r.Keep(t.Context(), second))
 	first.Request, first.After, first.ID, first.Outside, first.Stopping = "q3", "r0", "r1", true, true

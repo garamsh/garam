@@ -43,7 +43,6 @@ func realDaemon(t *testing.T) *place.Client {
 	// A socket's path is bounded near 100 bytes.
 	dir, err := os.MkdirTemp("", "wd")
 	require.NoError(t, err)
-	t.Cleanup(func() {}) // SPIKEKEEP
 	binary, adapter := filepath.Join(dir, "garam-bot"), filepath.Join(dir, "adapter")
 	build(t, filepath.Join("..", "..", "..", "..", "bot"), binary, "./cmd/garam-bot")
 	build(t, ".", adapter, "../../../testdata/workeradapter")

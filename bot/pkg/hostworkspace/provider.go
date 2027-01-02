@@ -79,7 +79,8 @@ type Config struct {
 	// it has not. An engine's programs are then taken from there alone, whatever the system holds: a
 	// workspace is given the file read-only and does not start without it, and ClaudeCommand is not
 	// read (garam ADR-0502).
-	Fetched func(program string) string
+	// For one that is a script it answers the file that runs it too.
+	Fetched func(program string) (file, runner string)
 	// OpencodeCommand is where the person's own opencode is on the host, such as
 	// ~/.opencode/bin/opencode, which an opencode workspace is given where the system's paths hold none it
 	// sees (bot ADR 0157). Empty gives none.

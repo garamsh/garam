@@ -138,6 +138,9 @@ const record = ".engine.json"
 type held struct {
 	Engine
 	Sizes map[string]int64 `json:"sizes"`
+	// RunnerSizes are those of the files its scripts are run with, by the
+	// program run.
+	RunnerSizes map[string]int64 `json:"runnerSizes,omitempty"`
 }
 
 // Installed is a version of an engine that is on the disk.
@@ -147,6 +150,9 @@ type Installed struct {
 	Dir string
 	// Programs are its commands, each the file it is.
 	Programs map[string]string
+	// RunsWith are the files that run those of its commands that are
+	// scripts.
+	RunsWith map[string]string
 }
 
 // Installed answers the version of the engine that runs: the listed one
@@ -203,21 +209,35 @@ func (m *Manager) version(name, folder string) (Installed, bool) {
 	if err := json.Unmarshal(data, &h); err != nil || h.Name != name || !folderOf(folder, h.Version) || len(h.Programs) == 0 {
 		return Installed{}, false
 	}
-	found := Installed{Version: h.Version, Dir: dir, Programs: map[string]string{}}
-	for program, path := range h.Programs {
+	programs, ok := files(dir, h.Programs, h.Sizes)
+	if !ok {
+		return Installed{}, false
+	}
+	runners, ok := files(dir, h.RunsWith, h.RunnerSizes)
+	if !ok {
+		return Installed{}, false
+	}
+	return Installed{Version: h.Version, Dir: dir, Programs: programs, RunsWith: runners}, true
+}
+
+// files answers the file in dir of each of paths, and whether all are
+// there at the sizes told.
+func files(dir string, paths map[string]string, sizes map[string]int64) (map[string]string, bool) {
+	found := map[string]string{}
+	for program, path := range paths {
 		inside, err := pinfetch.Inside(path)
 		if err != nil {
-			return Installed{}, false
+			return nil, false
 		}
 		file := filepath.Join(dir, filepath.FromSlash(inside))
 		info, err := os.Lstat(file)
 		if err != nil || !info.Mode().IsRegular() {
-			return Installed{}, false
+			return nil, false
 		}
-		if size, told := h.Sizes[program]; told && info.Size() != size {
-			return Installed{}, false
+		if size, told := sizes[program]; told && info.Size() != size {
+			return nil, false
 		}
-		found.Programs[program] = file
+		found[program] = file
 	}
 	return found, true
 }
@@ -305,19 +325,16 @@ func sweep(dir string) error {
 	return nil
 }
 
-// seal makes each program of e executable and writes the folder's record.
+// seal makes each program of e and each file one is run with executable,
+// and writes the folder's record.
 func seal(staging string, e Engine) error {
-	h := held{Engine: e, Sizes: map[string]int64{}}
-	for program, path := range e.Programs {
-		file := filepath.Join(staging, filepath.FromSlash(path))
-		info, err := os.Lstat(file)
-		if err != nil || !info.Mode().IsRegular() {
-			return fmt.Errorf("%w: the files hold no %s", pinfetch.ErrUnverified, program)
-		}
-		h.Sizes[program] = info.Size()
-		if err := os.Chmod(file, 0o700); err != nil {
-			return err
-		}
+	h := held{Engine: e}
+	var err error
+	if h.Sizes, err = executable(staging, e.Programs); err != nil {
+		return err
+	}
+	if h.RunnerSizes, err = executable(staging, e.RunsWith); err != nil {
+		return err
 	}
 	data, err := json.Marshal(h)
 	if err != nil {
@@ -326,10 +343,28 @@ func seal(staging string, e Engine) error {
 	return os.WriteFile(filepath.Join(staging, record), data, 0o600)
 }
 
+// executable makes each file of paths executable and answers their sizes.
+func executable(staging string, paths map[string]string) (map[string]int64, error) {
+	sizes := map[string]int64{}
+	for program, path := range paths {
+		file := filepath.Join(staging, filepath.FromSlash(path))
+		info, err := os.Lstat(file)
+		if err != nil || !info.Mode().IsRegular() {
+			return nil, fmt.Errorf("%w: the files hold no %s", pinfetch.ErrUnverified, path)
+		}
+		sizes[program] = info.Size()
+		if err := os.Chmod(file, 0o700); err != nil {
+			return nil, err
+		}
+	}
+	return sizes, nil
+}
+
 // Program answers the file of the program of that name among the engines
-// there are, empty where there is none, and marks its folder as handed out,
-// which Prune leaves for the Manager's Grace.
-func (m *Manager) Program(program string) string {
+// there are, and for one that is a script the file that runs it. Both are
+// empty where there is none. It marks the folder as handed out, which Prune
+// leaves for the Manager's Grace.
+func (m *Manager) Program(program string) (file, runner string) {
 	m.handing.Lock()
 	defer m.handing.Unlock()
 	for _, e := range m.Engines() {
@@ -338,10 +373,10 @@ func (m *Manager) Program(program string) string {
 		}
 		if found, ok := m.Installed(e.Name); ok {
 			m.handed[found.Dir] = time.Now()
-			return found.Programs[program]
+			return found.Programs[program], found.RunsWith[program]
 		}
 	}
-	return ""
+	return "", ""
 }
 
 // Outdated are the engines that have on the disk other files than those

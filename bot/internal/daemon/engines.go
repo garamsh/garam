@@ -38,7 +38,7 @@ type EngineDownloads struct {
 	// fetched is told of each engine a download has just brought.
 	fetched func(harness string)
 	// used are the fetched files the runs that go on were given.
-	used func() []string
+	used func() ([]string, bool)
 	log  *slog.Logger
 	// every is how often old versions are looked for, and the first wait before a version that could not
 	// be had is asked for again, which doubles up to most.
@@ -65,8 +65,9 @@ var _ Engines = (*EngineDownloads)(nil)
 
 // NewEngineDownloads fetches through manager. refuses answers why the disk has no room, empty where it
 // has; nil never refuses. fetched is told of each engine a download brings; nil tells nobody. used answers
-// the fetched files the runs that go on were given; nil, none. It starts nothing: Resume and Download do.
-func NewEngineDownloads(ctx context.Context, manager *engines.Manager, refuses func() string, fetched func(harness string), used func() []string, log *slog.Logger) *EngineDownloads {
+// the fetched files the runs that go on were given, and false while it cannot tell them all, when nothing
+// is removed; nil, none. It starts nothing: Resume and Download do.
+func NewEngineDownloads(ctx context.Context, manager *engines.Manager, refuses func() string, fetched func(harness string), used func() ([]string, bool), log *slog.Logger) *EngineDownloads {
 	if refuses == nil {
 		refuses = func() string { return "" }
 	}
@@ -75,7 +76,7 @@ func NewEngineDownloads(ctx context.Context, manager *engines.Manager, refuses f
 	}
 
 	if used == nil {
-		used = func() []string { return nil }
+		used = func() ([]string, bool) { return nil, true }
 	}
 
 	return &EngineDownloads{
@@ -236,7 +237,12 @@ func (d *EngineDownloads) fetch(ctx context.Context, name string, job *engineDow
 }
 
 func (d *EngineDownloads) prune(name string) {
-	if err := d.manager.Prune(d.ctx, name, d.used()); err != nil && d.ctx.Err() == nil {
+	used, told := d.used()
+	if !told {
+		// A run that did not say what it was given may be on any version; a later round looks again.
+		return
+	}
+	if err := d.manager.Prune(d.ctx, name, used); err != nil && d.ctx.Err() == nil {
 		d.log.Warn("old versions of an engine were not removed", "harness", name, "error", err)
 	}
 }

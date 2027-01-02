@@ -370,7 +370,7 @@ func hostSandboxConfig(cfg daemonConfig, place string, network bool) hostworkspa
 	}
 
 	hidden := append(personsEngineFolders(), garamFolders()...)
-	var fetched func(program string) string
+	var fetched func(program string) (string, string)
 	if sb.engines != nil {
 		hidden, fetched = append(hidden, sb.enginesDir), sb.engines.Program
 	}

@@ -1251,8 +1251,10 @@ for the PC, and draws no choice while one kind is all there is.
   engines, fetches one when the place's owner asks and runs its bots on
   what is there, and turns no bot's isolation off
   ([ADR-0503](./adr/0503-a-daemon-that-fetches-the-engines-turns-no-bots-isolation-off.md));
-  the unit in the Linux of a Mac names one, on its work disk, and the
-  app has no screen for it yet. A Linux PC keeps the engines the
+  Codex is one engine of four files, with the program it runs tools in,
+  codex-acp and the Node that runs it. The unit in the Linux of a Mac
+  names the folder, on its work disk, and the app offers an engine from
+  where one is lacked. A Linux PC keeps the engines the
   person installs.
 
 ## Where a bot lives

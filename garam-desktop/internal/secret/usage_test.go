@@ -133,7 +133,7 @@ func TestList_ShowsEachBotsModelUsageOfAModelKey(t *testing.T) {
 		{Bot: "ann", Spent: true, Usage: []secret.ModelUsage{{Model: "claude-opus", Requests: 1, InputTokens: 500, OutputTokens: 500, Since: noon}}},
 		{Bot: "bob", Usage: []secret.ModelUsage{}},
 	}, byID[h.key.ID].Uses)
-	assert.Equal(t, []secret.Use{{Bot: "ann"}}, byID[http.ID].Uses, "an HTTP secret carries no model usage")
+	assert.Equal(t, []secret.Use{{Bot: "ann", ForWorkers: &onForWorkers}}, byID[http.ID].Uses, "an HTTP secret carries no model usage")
 }
 
 func TestHoldLimits_PausesTheKeyOfABotThatUsedUpItsDay(t *testing.T) {

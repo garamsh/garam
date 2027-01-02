@@ -77,9 +77,9 @@ func (m *engineMaker) manager(dir, version string) *engines.Manager {
 }
 
 // downloads are those of manager, with what they tell of.
-func downloads(t *testing.T, manager *engines.Manager, refuses func() string, used ...func() []string) (*daemon.EngineDownloads, func() []string) {
+func downloads(t *testing.T, manager *engines.Manager, refuses func() string, used ...func() ([]string, bool)) (*daemon.EngineDownloads, func() []string) {
 	t.Helper()
-	var inUse func() []string
+	var inUse func() ([]string, bool)
 	if len(used) > 0 {
 		inUse = used[0]
 	}
@@ -280,11 +280,11 @@ func TestAnOldVersionGoesWhenTheRunOnItEnds(t *testing.T) {
 	require.True(t, ok)
 	var running atomic.Bool
 	running.Store(true)
-	d, told := downloads(t, m.manager(dir, "2.0"), nil, func() []string {
+	d, told := downloads(t, m.manager(dir, "2.0"), nil, func() ([]string, bool) {
 		if running.Load() {
-			return []string{found.Programs["claude"]}
+			return []string{found.Programs["claude"]}, true
 		}
-		return nil
+		return nil, true
 	})
 	daemon.SetEngineRounds(d, time.Millisecond, time.Millisecond)
 	d.Resume()
@@ -293,5 +293,23 @@ func TestAnOldVersionGoesWhenTheRunOnItEnds(t *testing.T) {
 	assert.Equal(t, 2, versions(t, dir))
 
 	running.Store(false)
+	require.Eventually(t, func() bool { return versions(t, dir) == 1 }, 10*time.Second, time.Millisecond)
+}
+
+// While a run cannot say which files it was given, such as one taken over from another version of
+// garam-bot, no version is removed.
+func TestNoVersionGoesWhileARunDoesNotSayWhatItUses(t *testing.T) {
+	m := newEngineMaker(t)
+	dir := t.TempDir()
+	require.NoError(t, m.manager(dir, "1.0").Install(t.Context(), "claude-code", nil))
+	var told atomic.Bool
+	d, fetched := downloads(t, m.manager(dir, "2.0"), nil, func() ([]string, bool) { return nil, told.Load() })
+	daemon.SetEngineRounds(d, time.Millisecond, time.Millisecond)
+	d.Resume()
+	require.Eventually(t, func() bool { return len(fetched()) == 1 }, 10*time.Second, time.Millisecond)
+	time.Sleep(20 * time.Millisecond)
+	assert.Equal(t, 2, versions(t, dir))
+
+	told.Store(true)
 	require.Eventually(t, func() bool { return versions(t, dir) == 1 }, 10*time.Second, time.Millisecond)
 }

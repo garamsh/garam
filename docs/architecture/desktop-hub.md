@@ -624,6 +624,18 @@ The app around them is [desktop-app.md](./desktop-app.md).
   and nothing falls back to a file. A token goes only to an `https`
   server, and a URL holding a user, a password, a query or a fragment
   is refused.
+- Each HTTP secret and connector a bot is given, and each connection of
+  its organization, has a switch, "Give to workers too" (ADR-0505
+  decision 15): whether the bot may pick it for a worker of its own. It
+  is on at first, and `hub.db` keeps only those turned off
+  (`bot_worker_items`). The database drops that row with the grant, so a
+  secret or connector given again starts on. A connection has no grant
+  on this PC, so its switch stays as it was set. A model key has no
+  switch. `internal/app/` binds reading and setting it; no screen sets it
+  yet. What the permission check refuses the bot is not listed for its
+  workers. A connection's switch is read only for a bot registered with
+  an organization, and set only for a name its organization has a
+  connection of, which takes garam answering.
 - The bots given a connector are the `tool.call` grants on its
   identifier, which `internal/permission/` now also takes back.
   Removing a connector deletes its keyring entry, then closes every
@@ -1014,7 +1026,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `answer_task`, `return_task`, `finish_task` and
   `comment_on_task`; the list is
   [bots.md](./bots.md)'s). The sender is the Bot the call came
-  from and the task the daemon names, never an argument, and each send
+  from and the task the daemon names, never an argument. A call from a
+  Bot that is no errand's, no confined Bot and no bot of the hub's is
+  served no tool, and neither is it while the participants cannot be
+  read. Each send
   goes through the same `Send` as the owner's, so a bot reads why one
   was refused or that it is held for the owner. A document a bot
   creates or changes, suggests to or writes a copy of names that Bot,

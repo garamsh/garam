@@ -185,17 +185,20 @@ func containerSet(cfg daemonConfig) int {
 
 // workspacesOf links the providers cfg's flags name for the place: the host sandbox at a PC unless
 
-// programsInUse are the fetched files the runs of workspaces that go on were given.
-func programsInUse(workspaces []daemon.WorkspaceProvider) []string {
+// programsInUse are the fetched files the runs of workspaces that go on were given, and false while one of
+// them cannot tell its own.
+func programsInUse(workspaces []daemon.WorkspaceProvider) ([]string, bool) {
 	var files []string
+	told := true
 	for _, w := range workspaces {
 		for _, p := range []workspace.Provider{w.Provider, w.Isolated} {
-			if held, ok := p.(interface{ ProgramsInUse() []string }); ok {
-				files = append(files, held.ProgramsInUse()...)
+			if held, ok := p.(interface{ ProgramsInUse() ([]string, bool) }); ok {
+				given, all := held.ProgramsInUse()
+				files, told = append(files, given...), told && all
 			}
 		}
 	}
-	return files
+	return files, told
 }
 
 // isolationRound is how often the daemon looks for a Bot whose isolation was turned on again.
@@ -427,7 +430,7 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	hold := svc.SetNoRoom
 	if cfg.sandbox.engines != nil {
 		fetching, stopFetching := context.WithCancel(ctx)
-		downloads = daemon.NewEngineDownloads(fetching, cfg.sandbox.engines, diskRefuses(pcdisk.FromEnvironment()), svc.EngineFetched, func() []string { return programsInUse(linked) }, cfg.options.Logger)
+		downloads = daemon.NewEngineDownloads(fetching, cfg.sandbox.engines, diskRefuses(pcdisk.FromEnvironment()), svc.EngineFetched, func() ([]string, bool) { return programsInUse(linked) }, cfg.options.Logger)
 		defer func() {
 			stopFetching()
 			downloads.Wait()

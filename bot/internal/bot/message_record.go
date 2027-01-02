@@ -48,6 +48,10 @@ type MessageRecord struct {
 	// ScreenConfirmed is set where the owner gave the message at this computer, so its task may use the
 	// screen (MSG-19).
 	ScreenConfirmed bool `json:"screenConfirmed,omitempty"`
+	// GitHubRefused is set where the message's task is kept from GitHub (MSG-20), and GitHubNotHeld where it
+	// ended for a workspace that cannot keep it.
+	GitHubRefused bool `json:"githubRefused,omitempty"`
+	GitHubNotHeld bool `json:"githubNotHeld,omitempty"`
 	// NoSandbox is set where the message ended for SandboxOnly.
 	NoSandbox bool `json:"noSandbox,omitempty"`
 	// LoginEnded is set where the end of its engine's login cut the task short after it called a tool.
@@ -132,6 +136,11 @@ func (r *MessageRecords) ForSandboxAlone(id string) error {
 // ConfirmsScreen records that the task of the message id may use the screen.
 func (r *MessageRecords) ConfirmsScreen(id string) error {
 	return r.change(id, func(record *MessageRecord) { record.ScreenConfirmed = true })
+}
+
+// RefusesGitHub records that the task of the message id is kept from GitHub.
+func (r *MessageRecords) RefusesGitHub(id string) error {
+	return r.change(id, func(record *MessageRecord) { record.GitHubRefused = true })
 }
 
 // TurnOf records that the message id is a turn of conversation, before which earlier was said.
@@ -244,6 +253,14 @@ func (r *MessageRecords) Finish(id string, outcome agent.Outcome, result string,
 // FinishNoSandbox is Finish of a message for a sandbox alone whose Bot's workspace has none.
 func (r *MessageRecords) FinishNoSandbox(id string, doneAt time.Time) error {
 	return r.finish(id, agent.OutcomeFailed, "", doneAt, true)
+}
+
+// FinishGitHubNotHeld is Finish of a message to be kept from GitHub whose Bot's workspace cannot keep it.
+func (r *MessageRecords) FinishGitHubNotHeld(id string, doneAt time.Time) error {
+	if err := r.change(id, func(record *MessageRecord) { record.GitHubNotHeld = true }); err != nil {
+		return err
+	}
+	return r.finish(id, agent.OutcomeFailed, "", doneAt, false)
 }
 
 func (r *MessageRecords) finish(id string, outcome agent.Outcome, result string, doneAt time.Time, noSandbox bool) error {

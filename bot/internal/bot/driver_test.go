@@ -664,6 +664,34 @@ func TestDriver_WaitsBeforeDiallingAgainAnAdapterThatAnswersNoHTTP(t *testing.T)
 		"each dial is answered, so each wait starts from a second")
 }
 
+// Asking the place what a task begins with begins its turn (interface 12's MSG-20), so a task still running is
+// not left under another's turn.
+func TestDriver_AsksNothingOfAMessageWhileTheSessionRunsAnotherTask_MSG20(t *testing.T) {
+	p := startAdapter(t)
+	spec := agent.SessionSpec{
+		Bot:   agent.Bot{Name: "mira"},
+		Home:  &agent.Home{Instructions: "Keep the release notes short."},
+		Model: agent.Model{BaseURL: "https://gateway.place.test/v1", KeyFile: bot.ModelKeyPath},
+		Tools: []agent.Tool{{Name: tool, URL: "https://tools.place.test/" + tool, TokenFile: bot.ToolTokenPath(tool)}},
+	}
+	status, body := p.call(http.MethodPut, "sessions/bot", spec)
+	require.Equal(t, http.StatusCreated, status, string(body))
+	status, body = p.call(http.MethodPost, "sessions/bot/tasks", agent.TaskRequest{ID: "002", Input: []agent.Input{{Text: agentfake.HoldText}}})
+	require.Equal(t, http.StatusAccepted, status, string(body))
+	inbox := t.TempDir()
+	writeFile(t, filepath.Join(inbox, "001"), "write the release notes")
+	env := &environments{}
+	driver := runDriverWith(t, p, inbox, env, &logs{})
+
+	p.awaitHeldRead()
+	assert.Zero(t, env.asked.Load(), "001 was asked for while 002 ran")
+
+	status, body = p.call(http.MethodPost, "sessions/bot/tasks/002/stop", nil)
+	require.Equal(t, http.StatusAccepted, status, string(body))
+	require.Eventually(t, func() bool { return driver.Status().Completed == 1 }, 5*time.Second, time.Millisecond)
+	assert.Positive(t, env.asked.Load())
+}
+
 // The regression of the #1299 review's F1: an earlier process gave 002 and ended; a new message 001
 // sorts before it.
 func TestDriver_SeesATaskEndedWhileAnotherWasRefusedBusyAndWaitsOnTheRunningOne(t *testing.T) {

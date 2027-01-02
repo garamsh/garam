@@ -121,17 +121,9 @@ func (b *botFolders) all(ctx context.Context) ([]keptFolder, error) {
 	if err != nil {
 		return nil, err
 	}
-	var names []string
-	for _, e := range entries {
-		var object struct {
-			Metadata struct {
-				Name string `json:"name"`
-			} `json:"metadata"`
-		}
-		if err := json.Unmarshal(e.Object, &object); err != nil {
-			return nil, err
-		}
-		names = append(names, object.Metadata.Name)
+	names, err := entryNames(entries)
+	if err != nil {
+		return nil, err
 	}
 	for _, f := range folders {
 		names = append(names, f.Bot)
@@ -500,4 +492,21 @@ func (h *handler) removeLeftFolders(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// entryNames are the names of the objects of entries.
+func entryNames(entries []v1alpha1.Entry) ([]string, error) {
+	var names []string
+	for _, e := range entries {
+		var object struct {
+			Metadata struct {
+				Name string `json:"name"`
+			} `json:"metadata"`
+		}
+		if err := json.Unmarshal(e.Object, &object); err != nil {
+			return nil, err
+		}
+		names = append(names, object.Metadata.Name)
+	}
+	return names, nil
 }

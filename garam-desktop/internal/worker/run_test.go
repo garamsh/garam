@@ -692,3 +692,24 @@ func TestUnfinished_CountsAWorkerThatAsks(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, unfinished)
 }
+
+// Between turns a worker has no process, and its next turn starts its
+// bot again (ADR-0505 decision 12).
+func TestRound_StopsAWorkersBotOnceItsTurnEnded(t *testing.T) {
+	p := newPC(t, 4)
+	w := p.start(t, "scout", "a")
+	p.round(t)
+	require.True(t, p.running[w.SideBot])
+
+	p.stops = make(chan string, 1)
+	p.messages[p.turn(t, w).ID].done = true
+	p.round(t)
+
+	require.Len(t, p.stops, 1)
+	assert.Equal(t, w.SideBot, <-p.stops)
+	p.stops = nil
+	_, err := p.service.Tell(t.Context(), w.ID, "again")
+	require.NoError(t, err)
+	p.round(t)
+	assert.True(t, p.running[w.SideBot])
+}

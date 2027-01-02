@@ -180,9 +180,13 @@ func (s *Service) leave(ctx context.Context, bot, turn string) error {
 }
 
 // finish ends the turn at the daemon, so that nothing of it runs on or
-// again, and keeps how it ended.
+// again, stops the side Bot, so that nothing it started is left between
+// turns (ADR-0505 decision 12), and keeps how it ended.
 func (s *Service) finish(ctx context.Context, w Worker, t Turn, result string, failed Why) error {
 	if err := s.daemon.End(ctx, w.SideBot, []string{t.ID}); err != nil {
+		return errorx.Wrap(err, "stop a worker's bot")
+	}
+	if err := s.daemon.Suspend(ctx, w.SideBot); err != nil {
 		return errorx.Wrap(err, "stop a worker's bot")
 	}
 	ctx, cancel := detached(ctx)

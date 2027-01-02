@@ -191,7 +191,7 @@ func main() {
 	opens := app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }}
 	chats := app.WithCards(app.WithSecretGrants(app.WithHeldTasks(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn), hub.HeldTasks), hub.Secrets), hub.Cards)
 	// One service of the workers: its Run and every stop share a lock.
-	workers := app.NewWorkerRuns(db, local, hub.Secrets, hub.Messages, hub.Runs)
+	workers := hub.Workers
 	local.OnDelete(workers.BotLeaving, workers.BotGone, workers.BotStayed)
 	// The page's offers, and the ones the owner sends from the Inbox at a
 	// bot's ask, go through one service (ADR-0335).

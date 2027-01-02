@@ -90,6 +90,10 @@ type Hub struct {
 	// Runs are the runs the workers' turns are told to garam in, and read
 	// from (NewWorkerRuns).
 	Runs worker.Runs
+	// Workers is the workers' service the tools use, nil where there is no
+	// daemon. The app holds no other, since its Run and a stop share one
+	// lock.
+	Workers *worker.Service
 	// WakeBarrier says why a bot can neither wake nor be woken.
 	WakeBarrier WakeBarrier
 	// GitHubWaits ends bots' waits for GitHub while the app runs it.
@@ -185,6 +189,9 @@ type HubParts struct {
 	PersonalRemovals *PersonalRemovals
 	// Daemon is the place's daemon, which the bots are reached through.
 	Daemon *place.Client
+	// WorkerTools has each bot served the tools for its workers, and each
+	// worker the tools it has (ADR-0505). Off, no bot is told of any.
+	WorkerTools bool
 	// Keyring keeps the connectors' tokens.
 	Keyring connectors.Keyring
 	// Values keeps the secrets' values.
@@ -529,6 +536,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			}),
 			secret.WithErrands(errandBots(workspaces, requestBots)),
 			secret.WithCloud(parts.Cloud),
+			secret.WithSides(workerSides{workersqlite.New(db)}),
 			secret.WithClock(parts.Now))...)
 	cloud.secrets = secrets
 	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, runs, parts.Now,
@@ -645,6 +653,22 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		served = append(served, bottooldaemon.WithErrands(errands))
 	}
 	served = append(served, bottooldaemon.WithOutside(requests))
+	var workers *worker.Service
+	if parts.Daemon != nil {
+		workers = NewWorkerRuns(db, parts.Daemon, secrets, messages, botRuns)
+		if parts.WorkerTools {
+			toolOptions = append(toolOptions, bottool.WithWorkers(bottool.WorkerParts{
+				Workers: workers, Turns: messages, Secrets: secrets, Models: participants,
+				Connectors: connected, Automations: automations, Origins: botRuns,
+			}))
+			var over []bottool.WorkerSideOption
+			if c := connectionsOf(platform2, registered); c != nil {
+				over = append(over, bottool.WithWorkerConnections(c, botRuns.In))
+			}
+			served = append(served, bottooldaemon.WithWorkers(
+				bottool.NewWorkerSide(workers, connected, automations, over...)))
+		}
+	}
 	requests.Fill(outside.Parts{
 		Owners: requestOwners{engines: runs, bots: registeredBots{registered}, errands: errands,
 			unisolated: unisolatedBots(parts.Seats)},
@@ -664,6 +688,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		GivenWork:        given,
 		Apart:            botRuns.Apart,
 		Runs:             botRuns,
+		Workers:          workers,
 		taskRecords:      parts.TaskRecords,
 		tasksMoved:       parts.TasksMoved,
 		record:           kept,

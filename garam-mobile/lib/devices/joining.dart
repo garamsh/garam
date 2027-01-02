@@ -144,7 +144,7 @@ class Joining {
   /// What the question before a new list has to say.
   Future<StartAsk> startAsk() async {
     final state = await relay.state();
-    if (state == null) throw const JoinRefused('off');
+    if (state == null) throw RemoteOff();
     final account = state.account;
     final kept = await store.read();
     final pending = await store.pending();

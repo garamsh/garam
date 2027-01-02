@@ -17,6 +17,7 @@ class ChatListScreen extends StatelessWidget {
     required this.onOpen,
     this.differs = false,
     this.onRelink,
+    this.linkPrompt,
   });
 
   /// Null until the port has answered.
@@ -28,6 +29,9 @@ class ChatListScreen extends StatelessWidget {
   /// The account's list is not this phone's.
   final bool differs;
   final VoidCallback? onRelink;
+
+  /// The way to link a PC, shown where there is none.
+  final Widget? linkPrompt;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +46,12 @@ class ChatListScreen extends StatelessWidget {
             null => const SizedBox.shrink(),
             // Why there is no chat is said above.
             NoHost() when differs => const SizedBox.shrink(),
-            NoHost() => Notice(words.noHost),
+            NoHost() => switch (linkPrompt) {
+              final prompt? => Center(
+                child: SingleChildScrollView(child: prompt),
+              ),
+              null => Notice(words.noHost),
+            },
             HostChats(chats: []) => Notice(words.noChats),
             HostChats(:final chats) => ListView.builder(
               controller: scroll,

@@ -51,6 +51,9 @@ class FakeLink implements LinkPort {
   /// Set, nothing is answered of where the phone stands.
   bool deaf = false;
 
+  /// Set, garam offers the account no use of a PC.
+  bool off = false;
+
   /// Set, a new list not heard of was settled before the next look.
   bool settled = false;
 
@@ -59,6 +62,7 @@ class FakeLink implements LinkPort {
 
   @override
   Future<StartAsk> startAsk() async {
+    if (off) throw RemoteOff();
     if (deaf) throw const FormatException('not answered');
     return (
       hasList: hasList,

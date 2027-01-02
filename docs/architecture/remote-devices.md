@@ -69,8 +69,9 @@ format names no browser.
   An iPhone's notification extension reads with a token that gives the
   sealed envelopes it was woken for and nothing else, since it has a few
   seconds and never spends the session's refresh token.
-- **The phone's app lock is on from the first start.** A phone without a
-  screen lock cannot be approved.
+- **The phone's app lock is off until turned on**
+  ([ADR-0512](./adr/0512-the-phone-opens-linking-only-where-the-person-asks-for-it-and-its-app-lock-is-off-until-turned-on.md)).
+  A phone without a screen lock cannot be approved.
 - **A bot without isolation is known at its PC alone.** The host tells
   no device of it, answers a request that names it as one for a bot that
   never was, and withdraws its chats from the devices as isolation is

@@ -144,6 +144,10 @@ type Service interface {
 	// GivenWork reports whether bot's task in hand is work that was given
 	// to it at its organization and began by itself.
 	GivenWork(ctx context.Context, bot, task string) (bool, error)
+	// GivenApart reports whether turn is given work that is none of the
+	// owner's chat, which garam knows by a run of that kind. A turn
+	// nothing is known of is none.
+	GivenApart(ctx context.Context, turn string) (bool, error)
 	// WakesFromBots answers whether the owner's other bots wake bot,
 	// which they do until the owner turns it off with SetWakesFromBots.
 	WakesFromBots(ctx context.Context, bot string) (bool, error)

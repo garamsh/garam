@@ -39,7 +39,9 @@ class ChatHeader extends StatelessWidget {
             if (chat != null) ...[
               BotAvatar(
                 look: chat.look,
-                state: chat.pcOn ? chat.state : BotState.off,
+                state: chat.pcOn && !(chat.note?.botAway ?? false)
+                    ? chat.state
+                    : BotState.off,
                 size: ChatHeaderMeasures.face,
               ),
               const SizedBox(width: ChatHeaderMeasures.faceGap),
@@ -82,6 +84,7 @@ class _Names extends StatelessWidget {
           );
     final state = switch (chat.state) {
       _ when !chat.pcOn => null,
+      _ when chat.note?.botAway ?? false => words.botOff,
       BotState.idle => words.botIdle,
       BotState.working => words.botWorking,
       BotState.off => words.botOff,

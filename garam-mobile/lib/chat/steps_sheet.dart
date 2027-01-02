@@ -18,7 +18,7 @@ class StepsSheet extends StatefulWidget {
     required this.workId,
   });
 
-  final HostPort host;
+  final ChatPort host;
   final String chatId;
   final String workId;
 

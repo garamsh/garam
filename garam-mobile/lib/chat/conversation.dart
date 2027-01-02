@@ -133,7 +133,7 @@ class _ConversationState extends State<Conversation> {
                 onSendAgain: () => widget.onSendAgain(entry.id),
               ),
             ),
-            StaysOnHost() => Padding(
+            StaysOnHost() || AutomationBegan() => Padding(
               padding: const EdgeInsets.only(bottom: ConversationMeasures.gap),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
@@ -141,7 +141,9 @@ class _ConversationState extends State<Conversation> {
                 ),
                 child: Center(
                   child: Text(
-                    Words.of(context).staysOnHost,
+                    entry is AutomationBegan
+                        ? Words.of(context).automationBegan
+                        : Words.of(context).staysOnHost,
                     textAlign: TextAlign.center,
                     style: ConversationMeasures.time.style(
                       paletteOf(context).mutedForeground,

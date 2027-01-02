@@ -7,7 +7,8 @@ is for and what a viewer may do are in
 **Built in part, and released to nobody.** The app opens, shows its
 bottom menu of Home, Chat and Cowork, draws what waits for the owner,
 the list of chats and one chat, takes answers and words written there,
-and has the app lock. It reads the organization's Cowork. It makes an
+and has the app lock. It reads and writes the chats with an
+organization's cluster bots. It reads the organization's Cowork. It makes an
 account, signs a person in with Google, Apple or a password, and out
 again. It links to no PC, and says so on Home and Chat.
 
@@ -25,6 +26,23 @@ again. It links to no PC, and says so on Home and Chat.
   gives it the implementation of a phone that no PC has approved, or in
   a build with remote use `PhoneHost` (`lib/host/link/phone_host.dart`).
   `demo/main.dart` gives it made-up data, for development and pictures.
+  What one chat reads and does is `ChatPort`, which a `HostPort` is one
+  of, so that the same screen draws a chat of either kind.
+- **A chat with an organization's cluster bot is read from garam by the
+  phone's own session**
+  ([ADR-0447](./adr/0447-remote-devices-reach-a-pc-through-a-blind-relay-with-end-to-end-encryption.md)
+  §8), over the routes the desktop app uses, through `OrgChatsPort`
+  (`lib/chat/`). garam keeps it and it is not sealed between devices, so
+  it shares no store, notification or memory with a PC's chats: its words
+  are held in memory only, while watched; what is still being sent is
+  dropped before anything is read in another session. Each organization is asked on its own, and a
+  row or a message of one is never taken from another's answer. The list
+  is read again every 30 seconds and the open chat every 2, only while
+  the app is in front, and nothing is marked read behind it. The app lock
+  drops an open chat's content. A chat the person may no longer read
+  keeps nothing on screen. Words are sent under one `requestId`, sent
+  again under the same. The phone does not yet show or stop such a bot's
+  work, answer its cards, or rename, archive or delete its chat.
 - **A person signs in on the app's own screens** (ADR-0452 of
   garam-server), and nothing of the app is shown before. The password is
   sent once and kept nowhere. The session is bound to a P-256 key that

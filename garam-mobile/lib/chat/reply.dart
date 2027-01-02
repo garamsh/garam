@@ -10,6 +10,15 @@ import '../l10n/app_localizations.dart';
 import 'chat_row.dart';
 import 'selectable_lines.dart';
 
+/// Why a task failed in the reader's language, null for a reason this
+/// app has no words for.
+String? botFailure(String reason, Words words) => switch (reason) {
+  'balanceEmpty' => words.botBalanceEmpty,
+  'credentialRefused' => words.botCredentialRefused,
+  'usageLimit' => words.botUsageLimit,
+  _ => null,
+};
+
 /// A reply of the bot, and under a finished one its time and copy.
 class ReplyView extends StatelessWidget {
   const ReplyView(
@@ -27,14 +36,23 @@ class ReplyView extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = Words.of(context);
     final palette = paletteOf(context);
+    final text = switch (reply.failure) {
+      final reason? => botFailure(reason, words) ?? reply.text,
+      null => reply.text,
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
           container: true,
           label: botName,
-          child: SelectableLines(child: _Text(reply.text)),
+          child: SelectableLines(child: _Text(text)),
         ),
+        if (reply.from.isNotEmpty)
+          Text(
+            '${words.cardFrom}: ${reply.from.join(', ')}',
+            style: ConversationMeasures.time.style(palette.mutedForeground),
+          ),
         if (!reply.writing)
           // The row hangs into the gap under it.
           Align(
@@ -56,7 +74,7 @@ class ReplyView extends StatelessWidget {
                   child: InkResponse(
                     onTap: () {
                       HapticFeedback.selectionClick();
-                      Clipboard.setData(ClipboardData(text: reply.text));
+                      Clipboard.setData(ClipboardData(text: text));
                     },
                     child: SizedBox.square(
                       dimension: ConversationMeasures.actions,

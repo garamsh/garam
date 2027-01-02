@@ -101,6 +101,10 @@ func (r BrowserRunners) start(ctx context.Context, name string, spec BrowserSpec
 	return b, nil
 }
 
+// ErrBrowserUpdating is a browser that an earlier version of the app left running, which cannot be held to a
+// task's turn. It ends by itself once it is left alone.
+var ErrBrowserUpdating = errors.New("the browser still runs as the version before the update: wait about 10 minutes after the update and try again")
+
 // holdsTurns fails unless the runner says that its browser is held to a turn folder. One of an earlier program
 // drops the folder it does not know.
 func (c *runnerClient) holdsTurns(ctx context.Context) error {
@@ -109,7 +113,7 @@ func (c *runnerClient) holdsTurns(ctx context.Context) error {
 		return err
 	}
 	if state.Browser == nil || state.Browser.Turns == "" {
-		return errors.New("its runner is of an earlier program, which holds no turns")
+		return ErrBrowserUpdating
 	}
 
 	return nil

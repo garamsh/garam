@@ -126,7 +126,7 @@ func hostOf(raw string) (string, error) {
 }
 
 // The parts of Adam's adam.body.v1beta1.Spec that a body sets, in its JSON form (garamsh/adam at
-// a63583d9adaf98ba643da79e973c25d6d9d967fd).
+// 8dfde242eef863de3fb7e4ad0be010f40b368a50).
 type (
 	adamSpec struct {
 		Name    string       `json:"name"`

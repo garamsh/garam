@@ -92,6 +92,9 @@ func (c *Client) AnswerChatCard(
 	if a.Pick != "" {
 		draft.Pick = &a.Pick
 	}
+	if len(a.Picks) > 0 {
+		draft.Picks = &a.Picks
+	}
 	if a.Words != "" {
 		draft.Words = &a.Words
 	}

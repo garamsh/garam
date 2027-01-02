@@ -101,13 +101,13 @@ const hubOf = (over: Partial<HubCore>) =>
 // A hub whose one card is answered once, for the chat and the Inbox.
 function answering() {
   let now = card();
-  const answerCard = vi.fn(async (...args: string[]) => {
+  const answerCard = vi.fn(async (...args: unknown[]) => {
     now = card({
       State: "answered" as never,
       Answer: {
         Action: args[2],
         Pick: args[3],
-        Words: args[4],
+        Words: args[5],
         By: "owner",
         At: "2026-12-11T10:01:00Z",
       } as HubCard["Answer"],
@@ -151,12 +151,13 @@ test("answers a card in the chat, which takes it out of the Inbox", async () => 
   const { core, answerCard } = answering();
   const view = render(chat(core));
   fireEvent.click(await screen.findByRole("button", { name: /Friday/ }));
-  expect(await screen.findByText("You chose: Friday")).toBeDefined();
+  expect(await screen.findByText("Friday", { selector: "bdi" })).toBeDefined();
   expect(answerCard).toHaveBeenCalledWith(
     "c1",
     "r1",
     "accept",
     "1",
+    [],
     "",
     "Friday",
   );
@@ -172,7 +173,7 @@ test("answers a card in the Inbox, which the chat then shows as chosen", async (
 
   view.unmount();
   render(chat(core));
-  expect(await screen.findByText("You chose: Monday")).toBeDefined();
+  expect(await screen.findByText("Monday", { selector: "bdi" })).toBeDefined();
 });
 
 test("says that a card was answered on another device", async () => {
@@ -189,6 +190,34 @@ test("says that a card was answered on another device", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe(
     "This was already answered.",
   );
+});
+
+test("answers the chat's open question with what the message box holds", async () => {
+  const { core, answerCard } = answering();
+  const send = vi.fn(async () => {});
+  render(
+    <Conversation
+      core={{ ...core, send }}
+      other={ada}
+      draft=" Saturday "
+      setDraft={() => {}}
+      sent={() => {}}
+    />,
+  );
+  const box = await screen.findByPlaceholderText("Answer something else");
+  fireEvent.submit(box.closest("form")!);
+  await waitFor(() =>
+    expect(answerCard).toHaveBeenCalledWith(
+      "c1",
+      "r1",
+      "accept",
+      "",
+      [],
+      "Saturday",
+      "Saturday",
+    ),
+  );
+  expect(send).not.toHaveBeenCalled();
 });
 
 test("lists a cluster bot's card and answers it on the platform", async () => {
@@ -208,6 +237,7 @@ test("lists a cluster bot's card and answers it on the platform", async () => {
       "r1",
       "cancel",
       "",
+      [],
       "",
     ),
   );

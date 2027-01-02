@@ -87,6 +87,20 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-ask-card: var(--ask-card);
+  --color-ask-text: var(--ask-text);
+  --color-ask-note: var(--ask-note);
+  --color-ask-mark: var(--ask-mark);
+  --color-ask-choice: var(--ask-choice);
+  --color-ask-choice-hover: var(--ask-choice-hover);
+  --color-ask-picked: var(--ask-picked);
+  --color-ask-picked-hover: var(--ask-picked-hover);
+  --color-ask-picked-name: var(--ask-picked-name);
+  --color-ask-picked-mark: var(--ask-picked-mark);
+  --color-ask-box: var(--ask-box);
+  --color-ask-go: var(--ask-go);
+  --color-ask-go-text: var(--ask-go-text);
+  --shadow-ask: var(--ask-shadow);
   --color-org-blue: var(--org-blue);
   --color-org-amber: var(--org-amber);
   --color-org-sky: var(--org-sky);
@@ -180,6 +194,21 @@
 
 :root {
   color-scheme: light;
+  /* A question's card (ADR-0520). */
+  --ask-card: #ffffff;
+  --ask-text: #4b4f57;
+  --ask-note: #565a62;
+  --ask-mark: #8a8d93;
+  --ask-choice: #f5f6f8;
+  --ask-choice-hover: #eceef1;
+  --ask-picked: #eaf0fe;
+  --ask-picked-hover: #dfe8fd;
+  --ask-picked-name: #2450bd;
+  --ask-picked-mark: #2f5fd6;
+  --ask-box: #87898d;
+  --ask-go: #17181b;
+  --ask-go-text: #ffffff;
+  --ask-shadow: 0 0 0 1px #141c2b12, 0 1px 2px #141c2b0a, 0 14px 36px #141c2b14;
   --background: oklch(1 0 0);
   --foreground: oklch(0.21 0.006 260);
   --card: oklch(1 0 0);
@@ -245,6 +274,21 @@
 }
 
 .dark {
+  /* A question's card (ADR-0520). */
+  --ask-card: #191b1e;
+  --ask-text: #b9bcc2;
+  --ask-note: #a9acb2;
+  --ask-mark: #85888e;
+  --ask-choice: #25272b;
+  --ask-choice-hover: #2e3035;
+  --ask-picked: #1d2b4b;
+  --ask-picked-hover: #24355b;
+  --ask-picked-name: #a3bfff;
+  --ask-picked-mark: #7ba3ff;
+  --ask-box: #7d8086;
+  --ask-go: #edeef0;
+  --ask-go-text: #0f1012;
+  --ask-shadow: 0 0 0 1px #ffffff1c;
   color-scheme: dark;
   /* A black family: the page is near black and the column beside it a
      step darker, so the work is the brightest plane. Each raised

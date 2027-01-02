@@ -41,10 +41,13 @@ export function drawnCard(card: HubCard | OrgCard): AppCard {
     id: card.ID,
     kind: card.Kind,
     message: card.Message,
+    context: card.Context || undefined,
+    multiple: card.Multiple || undefined,
     choices: (card.Choices ?? []).map((choice) => ({
       const: choice.Const,
       title: choice.Title,
       note: choice.Note || undefined,
+      recommended: choice.Recommended || undefined,
     })),
     facts: (card.Facts ?? []).map((fact) => ({
       name: fact.Name,
@@ -65,6 +68,7 @@ export function drawnCard(card: HubCard | OrgCard): AppCard {
       ? {
           action: card.Answer.Action,
           pick: card.Answer.Pick || undefined,
+          picks: card.Answer.Picks?.length ? card.Answer.Picks : undefined,
           words: card.Answer.Words || undefined,
           at: card.Answer.At,
         }
@@ -137,6 +141,7 @@ export function useCardPort(
         const action = answer.action;
         const pick = answer.pick ?? "";
         const words = answer.words ?? "";
+        const picks = [...(answer.picks ?? [])];
         try {
           if (CLUSTER_BOT.test(bot)) {
             await core.answerOrgCard(
@@ -145,6 +150,7 @@ export function useCardPort(
               revision,
               action,
               pick,
+              picks,
               words,
             );
           } else {
@@ -154,7 +160,15 @@ export function useCardPort(
               { ...card, answer: { ...answer, at: "" } },
               (word, values) => t(word, values),
             );
-            await core.answerCard(card.id, revision, action, pick, words, said);
+            await core.answerCard(
+              card.id,
+              revision,
+              action,
+              pick,
+              picks,
+              words,
+              said,
+            );
           }
         } finally {
           dispatchEvent(new Event(TASK_CHANGED));

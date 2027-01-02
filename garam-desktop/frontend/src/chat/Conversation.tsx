@@ -368,30 +368,40 @@ export function Conversation({
     const told = about;
     const repliedTo = quoting?.id;
     let started: string | undefined;
+    // While the bot's question is open, words alone answer it.
+    const words = draft.trim();
+    const answers =
+      open && !begin && !spoken && !going.length && !repliedTo
+        ? words.length <= 2000
+          ? open
+          : undefined
+        : undefined;
     act(
       () =>
-        (begin
-          ? Promise.all(going.map(upload))
-              .then((all) => begin(draft, all))
-              .then((id) => {
-                started = id;
-              })
-          : spoken
-            ? core.sendAboutWorker(spoken.id, draft, repliedTo)
-            : // A further chat is sent to by its own call.
-              chat !== other.id
-              ? Promise.all(going.map(upload)).then((all) =>
-                  core.sendInChat(other.id, chat, draft, all, repliedTo),
-                )
-              : going.length
+        (answers
+          ? port.answer(answers, answers.revision, { action: "accept", words })
+          : begin
+            ? Promise.all(going.map(upload))
+                .then((all) => begin(draft, all))
+                .then((id) => {
+                  started = id;
+                })
+            : spoken
+              ? core.sendAboutWorker(spoken.id, draft, repliedTo)
+              : // A further chat is sent to by its own call.
+                chat !== other.id
                 ? Promise.all(going.map(upload)).then((all) =>
-                    repliedTo
-                      ? core.sendWithFiles(other.id, draft, all, repliedTo)
-                      : core.sendWithFiles(other.id, draft, all),
+                    core.sendInChat(other.id, chat, draft, all, repliedTo),
                   )
-                : repliedTo
-                  ? core.send(other.id, draft, repliedTo)
-                  : core.send(other.id, draft)
+                : going.length
+                  ? Promise.all(going.map(upload)).then((all) =>
+                      repliedTo
+                        ? core.sendWithFiles(other.id, draft, all, repliedTo)
+                        : core.sendWithFiles(other.id, draft, all),
+                    )
+                  : repliedTo
+                    ? core.send(other.id, draft, repliedTo)
+                    : core.send(other.id, draft)
         ).then(() => {
           // What was typed meanwhile stays.
           setDraft((now) => (now === draft ? "" : now));
@@ -492,6 +502,10 @@ export function Conversation({
     );
   };
   const asked = placeCards(cards ?? [], entries ?? [], other.id);
+  // The question the message box answers.
+  const open = [...asked.values()]
+    .flat()
+    .findLast((card) => card.state === "open" && card.kind === "choose");
   // Cards come after their message, and a view at the end follows them.
   const askedCount = [...asked.values()].flat().length;
   useEffect(() => {
@@ -538,6 +552,7 @@ export function Conversation({
               card={card}
               asker={other.name}
               port={port}
+              composer={card === open}
             />
           ))
       }
@@ -731,9 +746,11 @@ export function Conversation({
                 <MessageBox
                   autoFocus
                   aria-label={t("conversation.messageTo", { name: other.name })}
-                  placeholder={t("conversation.messageTo", {
-                    name: other.name,
-                  })}
+                  placeholder={
+                    open
+                      ? t("card.otherwise")
+                      : t("conversation.messageTo", { name: other.name })
+                  }
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
                   send={{

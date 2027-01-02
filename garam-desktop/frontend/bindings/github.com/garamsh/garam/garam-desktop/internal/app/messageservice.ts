@@ -31,20 +31,21 @@ import * as $models from "./models.js";
 
 /**
  * AnswerCard answers the card id as the screen showed it at revision:
- * action is accept, decline or cancel, pick the button pressed or words
+ * action is accept, decline or cancel, pick the button pressed, picks
+ * those of a card that takes several, or words
  * the owner's own, and said what the chat says of it. It answers the
  * card as it then stands.
  */
-export function AnswerCard(id: string, revision: string, action: string, pick: string, words: string, said: string): $CancellablePromise<ask$0.Card> {
-    return $Call.ByID(2195510506, id, revision, action, pick, words, said);
+export function AnswerCard(id: string, revision: string, action: string, pick: string, picks: string[] | null, words: string, said: string): $CancellablePromise<ask$0.Card> {
+    return $Call.ByID(2195510506, id, revision, action, pick, picks, words, said);
 }
 
 /**
  * AnswerOrgCard answers the card id of the chat with bot, one on a
  * cluster, as AnswerCard does a card of this PC's.
  */
-export function AnswerOrgCard(bot: string, id: string, revision: string, action: string, pick: string, words: string): $CancellablePromise<ask$0.Card> {
-    return $Call.ByID(2482915232, bot, id, revision, action, pick, words);
+export function AnswerOrgCard(bot: string, id: string, revision: string, action: string, pick: string, picks: string[] | null, words: string): $CancellablePromise<ask$0.Card> {
+    return $Call.ByID(2482915232, bot, id, revision, action, pick, picks, words);
 }
 
 /**

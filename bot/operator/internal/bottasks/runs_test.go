@@ -91,10 +91,13 @@ func TestService_AsksEachTokenForTheRunOfTheCallsWay(t *testing.T) {
 	calledIn(t, s, "run-1")
 	calledIn(t, s, "")
 
-	// The tools of connections are listed in a run, and asked for before the call.
+	// The tools of connections and of email are listed in a run, and asked for before the call.
 	took := d.exchanges()
-	require.Len(t, took, 3)
-	assert.Equal(t, []string{"run-1", "run-1", ""}, []string{took[0].run, took[1].run, took[2].run})
+	require.Len(t, took, 4)
+	for _, one := range took[:3] {
+		assert.Equal(t, "run-1", one.run)
+	}
+	assert.Empty(t, took[3].run)
 }
 
 func TestService_SaysThatTheRunHasEndedOrIsNotKnown(t *testing.T) {

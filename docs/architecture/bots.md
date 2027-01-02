@@ -174,7 +174,7 @@ How garam-server stores, wakes and judges these is garam-server's
   last under the ID `garam` and reads it with `read_skill`, which asks
   no store or server. **Decided, not built: the measurement that says
   whether it is kept** (decision 6).
-- **Decided, not built: a bot of an organization may have an email
+- **Decided, built in part: a bot of an organization may have an email
   address on a domain the organization connected**
   ([ADR-0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)),
   off until a person who may configure the bot turns it on.
@@ -214,6 +214,18 @@ How garam-server stores, wakes and judges these is garam-server's
     values and names who else reads it, by their own session. Anybody
     else sees what is set. The line is not there for a bot with no
     active registration or on a server that has no email.
+  - **Built: the bot's tools**, the same on a PC and on a cluster: it
+    lists its threads, reads one, reads an attachment that is text,
+    sends and answers. A bot whose email is off has none of them. Work
+    that began by itself reads no email: on a PC each of the tools is
+    refused there, and on a cluster garam-server gives it none of the
+    email and has what it sends wait for a person. A bot of a PC with no
+    sandbox is refused the reads alone. It names the address it sends
+    from by an ID garam gave it, and an answer goes to the address the
+    email came from. Where a send waits, the bot is told who is asked
+    and why, and ends its turn. garam-server does not yet answer
+    a bot's token an attachment that came, nor take a send that answers
+    an email: both are needed before the first bot's email is turned on.
   - **Built: a thread of a bot's email in the desktop app's Inbox**, one
     row and one pane, read by the person's own session. Emails stand in
     the order of time as text alone: no HTML, nothing fetched, and a mark
@@ -224,6 +236,7 @@ How garam-server stores, wakes and judges these is garam-server's
     where the sender's reply address differs; anybody else who reads it
     is told who that is and presses nothing. An attachment is saved
     where the person chooses, and is never opened.
+  - **Decided, not built: work that begins on new email.**
 - **A bot of an organization uses the organization's connections as
   tools, on a PC and on a cluster alike**
   ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).

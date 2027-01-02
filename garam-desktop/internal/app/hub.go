@@ -603,6 +603,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		bottool.WithChannels(registrations.channel),
 		bottool.WithContacts(contactsOf(platform2, registered)),
 		bottool.WithOrganizationConnections(connectionsOf(platform2, registered)),
+		bottool.WithOrganizationEmail(emailOf(platform2, registered)),
 		bottool.WithCallTurns(func(ctx context.Context, bot, turn, call string) error {
 			if given == nil {
 				return nil

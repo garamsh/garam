@@ -14,6 +14,7 @@ export type {
     Availability,
     Bot,
     BotChange,
+    ChatBot,
     DaemonStatus,
     Definition,
     Described,

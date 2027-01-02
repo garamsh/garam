@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"sync"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -175,7 +176,10 @@ type service struct {
 	// connections is the organizations' connections that garam calls; nil
 	// has none.
 	connections     OrganizationConnections
-	connectionTools connectionTools
+	connectionTools perBot[connected]
+	// email is the registered bots' email; nil has none.
+	email      OrganizationEmail
+	emailBoxes perBot[hubtool.EmailBox]
 	// channels answers whom a registered bot's mail goes to; nil answers
 	// nobody.
 	channels Channels

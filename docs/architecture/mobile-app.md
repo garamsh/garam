@@ -423,7 +423,14 @@ again. It links to no PC, and says so on Home and Chat.
   `check-gen` keeps it current. Bot characters are copied from
   `lib/design` at build time. The text sizes and spacing are those of
   the approved drawings, which `lib/design`'s scale does not hold, each
-  named in `lib/design/measures.dart`.
+  named in `lib/design/measures.dart`. The colours and places the
+  stylesheet does not hold are in `lib/design/drawn.dart`.
+- **One part draws every see-through surface**,
+  `lib/design/glass.dart`, for what floats over a list and for nothing in
+  one. It is solid with no blur while the iPhone's Reduce Transparency or
+  the phone's high contrast is on, and from the moment the phone has drawn
+  late often enough behind one until the app starts again
+  (`lib/design/translucency.dart` holds the counts).
   The font is Pretendard.
 - **The test build holds remote use and is handed to nobody.**
   `.github/workflows/mobile-testing.yml` starts by hand, on `dev` alone,
@@ -472,11 +479,17 @@ again. It links to no PC, and says so on Home and Chat.
   says so, over what the PC holds.
 - **What it encrypts with is listed in
   [mobile-cryptography.md](./mobile-cryptography.md).**
+- **The line icons are Lucide's own elements,** each the one the
+  desktop uses for the same meaning, at a stroke of 2 on its 24px grid.
+  `tool/lucide.mjs` writes `lib/design/lucide.g.dart` and Lucide's
+  licence from the `lucide-react` that `lib/design` pins, and
+  `check-gen` fails where either differs. `path_parsing` reads the path
+  data, and `lib/design/svg_shapes.dart` draws it.
 - **Licences are read from Flutter's `LicenseRegistry`.** Settings lists
   what each system's build links, and what the registry does not collect
-  is added in `lib/settings/licences.dart`: the font, the iPhone's and
-  Android's own libraries, and BoringSSL and the scanner's in a build
-  with remote use.
+  is added in `lib/settings/licences.dart`: the font, Lucide, the
+  iPhone's and Android's own libraries, and BoringSSL and the scanner's
+  in a build with remote use.
 - **The icon and the launch screen are drawn in `icon/`**; the two
   systems' resources are made from those files. The app's icon is the
   same in light and dark, the iPhone's dark image being the light one;

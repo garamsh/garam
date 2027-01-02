@@ -3,8 +3,11 @@ import { FileTextIcon, MessageCircleIcon } from "lucide-react";
 import { Face } from "../arrivals/face";
 import { particles } from "../cowork/errand/josa";
 import { StageGlyph } from "../inbox/stage-glyph";
+import { cn } from "../lib/class-names";
 import { useEnv } from "./env";
 import type { TaskSource, TaskSummary } from "./model";
+import { holders as of } from "./rows";
+import { started } from "./stage";
 
 /**
  * A task as a line of a list: how it stands, its title, where it came
@@ -15,12 +18,19 @@ import type { TaskSource, TaskSummary } from "./model";
 export function TaskRow({
   task,
   open,
+  badge,
+  className,
 }: {
+  className?: string;
   task: TaskSummary;
   open: (id: string) => void;
+  // A word beside the title, such as that the task is the reader's own.
+  badge?: string;
 }) {
-  const { t, due } = useEnv();
-  const holders = [task.assignee, ...(task.helpers ?? [])];
+  const env = useEnv();
+  const { t, due } = env;
+  const holders = of(task);
+  const start = started(task.stage, task.start, env);
   const names = holders
     .map((one) => (one.you ? t("taskPages.you") : one.name))
     .join(", ");
@@ -30,12 +40,27 @@ export function TaskRow({
       data-row={task.id}
       data-share-at={task.id}
       onClick={() => open(task.id)}
-      className="flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded-row px-3 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 data-asked:bg-muted"
+      className={cn(
+        "flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded-row px-3 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 data-asked:bg-muted",
+        className,
+      )}
     >
-      <StageGlyph stage={task.stage} />
+      <StageGlyph stage={start?.ring ?? task.stage} />
       <span className="sr-only">{t(`taskPages.stage.${task.stage}`)}</span>
-      <span className="min-w-0 flex-1 truncate text-name font-medium">
-        {task.title || t("taskPages.untitled")}
+      <span className="flex min-w-0 flex-1 items-center gap-2">
+        <span className="truncate text-name font-medium">
+          {task.title || t("taskPages.untitled")}
+        </span>
+        {badge && (
+          <span className="shrink-0 rounded-md bg-muted px-2 text-caption leading-5 font-medium text-muted-foreground">
+            {badge}
+          </span>
+        )}
+        {start && (
+          <span className="truncate text-sm text-muted-foreground">
+            {start.words}
+          </span>
+        )}
       </span>
       <span className="hidden w-45 shrink-0 items-center gap-2 text-sm text-muted-foreground @2xl:flex">
         {task.source && <Source source={task.source} />}

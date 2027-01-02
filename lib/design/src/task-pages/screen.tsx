@@ -11,6 +11,7 @@ import { Button } from "../ui/button";
 import { TaskPage } from "./detail";
 import { useEnv } from "./env";
 import { TaskTable } from "./list";
+import { TaskOverview } from "./overview";
 import type { MoveKind, TaskSummary, Unshared } from "./model";
 import { NewTask } from "./new-task";
 import type { TaskPort } from "./port";
@@ -33,10 +34,20 @@ export function TasksScreen({
   port,
   task,
   choose,
+  board,
+  write,
+  written,
 }: {
   port: TaskPort;
   task?: string;
   choose: (id: string | undefined) => void;
+  // The list as the tab of a screen that has its own name and head:
+  // grouped by how each task stands.
+  board?: boolean;
+  // Asks for the window a new task is written in; `written` hears that
+  // it closed.
+  write?: boolean;
+  written?: () => void;
 }) {
   const { t, why, menu } = useEnv();
   const [stamp, setStamp] = useState(0);
@@ -108,6 +119,7 @@ export function TasksScreen({
     </p>
   );
 
+  const List = board ? TaskOverview : TaskTable;
   const tasks = read.data?.tasks;
   const none = tasks?.length === 0;
   // Part was not read: what is not here may yet exist.
@@ -125,25 +137,35 @@ export function TasksScreen({
     >
       <NewTask
         port={port}
-        open={writing}
+        open={writing || !!write}
         personal={narrow.kind === "personal"}
-        close={() => setWriting(false)}
+        close={() => {
+          setWriting(false);
+          written?.();
+        }}
         made={(id, unshared) => {
           share.ask(id, unshared);
           changed();
         }}
       />
-      <ScreenHead title={t("taskPages.title")} lead={menu}>
-        {!none && (
-          <Button
-            className="h-9 rounded-row px-3 text-sm font-semibold"
-            onClick={() => setWriting(true)}
-          >
-            {t("taskPages.new")}
-          </Button>
+      {!board && (
+        <ScreenHead title={t("taskPages.title")} lead={menu}>
+          {!none && (
+            <Button
+              className="h-9 rounded-row px-3 text-sm font-semibold"
+              onClick={() => setWriting(true)}
+            >
+              {t("taskPages.new")}
+            </Button>
+          )}
+        </ScreenHead>
+      )}
+      <div
+        className={cn(
+          "mt-2 flex flex-1 flex-col pb-6",
+          board && "mx-auto mt-0 w-full max-w-200",
         )}
-      </ScreenHead>
-      <div className="mt-2 flex flex-1 flex-col pb-6">
+      >
         {read.data?.unread.map((one) => (
           <OrgUnread
             key={one.id}
@@ -182,7 +204,7 @@ export function TasksScreen({
           </div>
         )}
         {tasks && !none && (
-          <TaskTable
+          <List
             tasks={tasks}
             beside={port.beside}
             partial={partial}

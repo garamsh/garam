@@ -104,30 +104,45 @@ func TestReachInTask_WaitsAndCountsAsTheBotsMailWould(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, h.permissions.SetSettings(t.Context(), permission.Settings{MailsPerHour: 4, WakeDepth: 8, Wakes: 32}))
 
-	held, err := h.ReachInTask(t.Context(), "mira", "noor")
+	held, err := h.ReachInTask(t.Context(), "mira", start.ID, "noor")
 	require.NoError(t, err)
 	assert.True(t, held)
 	requests, err := h.Requests(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, requests, "the draft waits, and no lasting grant is asked for")
 	h.grant(t, "mira", permission.ActionMailSend, "noor")
-	held, err = h.ReachInTask(t.Context(), "mira", "noor")
+	held, err = h.ReachInTask(t.Context(), "mira", start.ID, "noor")
 	require.NoError(t, err)
 	assert.False(t, held)
-	held, err = h.ReachInTask(t.Context(), "mira", participant.OwnerID)
+	held, err = h.ReachInTask(t.Context(), "mira", start.ID, participant.OwnerID)
 	require.NoError(t, err)
 	assert.False(t, held, "nothing holds a bot's word to its owner")
-	_, err = h.ReachInTask(t.Context(), "mira", "nobody")
+	_, err = h.ReachInTask(t.Context(), "mira", start.ID, "nobody")
 	require.Error(t, err)
 
 	_, err = h.act(t, start, message.KindMail, participant.OwnerID, "the fourth", "")
 	require.NoError(t, err)
 	_, err = h.act(t, start, message.KindMail, participant.OwnerID, "one too many", "")
 	require.ErrorIs(t, err, message.ErrDenied, "tasks count to the mail's limit")
-	_, err = h.ReachInTask(t.Context(), "mira", "noor")
+	_, err = h.ReachInTask(t.Context(), "mira", start.ID, "noor")
 	require.ErrorIs(t, err, message.ErrDenied, "and the mail to the tasks'")
-	_, err = h.ReachInTask(t.Context(), "noor", participant.OwnerID)
+	theirs, err := h.ask(t, "noor", "start")
+	require.NoError(t, err)
+	_, err = h.ReachInTask(t.Context(), "noor", theirs.ID, participant.OwnerID)
 	assert.NoError(t, err, "each bot has its own")
+}
+
+// [safety] A call that names no turn the bot has in hand reaches nobody:
+// its marks would not be known.
+func TestReachInTask_IsRefusedFromNoTurnInHand(t *testing.T) {
+	h := team(t)
+	_, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
+
+	for _, task := range []string{"", "another"} {
+		_, err = h.ReachInTask(t.Context(), "mira", task, participant.OwnerID)
+		assert.ErrorIs(t, err, message.ErrNoTask)
+	}
 }
 
 // TestOwnersChat_IsOnlyWhatTheOwnerWroteThemselves holds that a chat

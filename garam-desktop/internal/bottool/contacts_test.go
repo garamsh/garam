@@ -162,7 +162,7 @@ func (d *desk) Inbox(context.Context, string) ([]message.Mail, error) { return d
 
 func (d *desk) OwnersChat(context.Context, string, string) (bool, error) { return d.owners, nil }
 
-func (d *desk) ReachInTask(_ context.Context, _, to string) (bool, error) {
+func (d *desk) ReachInTask(_ context.Context, _, _, to string) (bool, error) {
 	d.reached = append(d.reached, to)
 	return d.held, nil
 }

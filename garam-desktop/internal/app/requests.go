@@ -44,15 +44,15 @@ type requestedTasks struct{ messages message.Repository }
 
 // Requested implements automation.Tasks.
 func (t requestedTasks) Requested(ctx context.Context, bot string) (bool, error) {
-	running, ok, err := t.messages.Running(ctx, bot)
-	if err != nil || ok && running.Message.Outside != "" {
-		return err == nil, err
+	running, err := t.messages.InHand(ctx, bot)
+	if err != nil {
+		return false, err
 	}
 	waiting, err := t.messages.Waiting(ctx, bot)
 	if err != nil {
 		return false, err
 	}
-	for _, task := range waiting {
+	for _, task := range append(running, waiting...) {
 		if task.Message.Outside != "" {
 			return true, nil
 		}

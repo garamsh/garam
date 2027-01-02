@@ -115,7 +115,7 @@ func TestTurnStands_AWakeIsOfWhoBeganWhatItIsFor(t *testing.T) {
 		})
 		require.NoError(t, err)
 		h.deliver(t)
-		fired, ok, err := h.InHandOf(t.Context(), "mira")
+		fired, ok, err := h.turnIn(t, "mira")
 		require.NoError(t, err)
 		require.True(t, ok)
 		_, err = h.AddWait(t.Context(), "mira", fired.ID, after(3*time.Hour))
@@ -127,7 +127,7 @@ func TestTurnStands_AWakeIsOfWhoBeganWhatItIsFor(t *testing.T) {
 			h.later = later
 			h.deliver(t)
 			h.deliver(t)
-			turn, ok, err := h.InHandOf(t.Context(), "mira")
+			turn, ok, err := h.turnIn(t, "mira")
 			require.NoError(t, err)
 			require.True(t, ok)
 			defer h.end(t, "mira", turn.ID, v1alpha1.OutcomeDone)

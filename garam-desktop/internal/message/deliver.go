@@ -36,7 +36,7 @@ func (s *service) Deliver(ctx context.Context) ([]Message, error) {
 		}
 	}
 	for _, task := range heads {
-		reply, err := s.stepHeld(ctx, task.Bot)
+		reply, err := s.stepHeld(ctx, task)
 		if reply != nil {
 			replies = append(replies, *reply)
 		}
@@ -55,21 +55,22 @@ func (s *service) Deliver(ctx context.Context) ([]Message, error) {
 	return replies, errors.Join(failed...)
 }
 
-// stepHeld steps the bot's head task, read with its delivery held, since
-// a chat deleted meanwhile takes its tasks with it. A bot held already is
-// left to the next pass, so that it holds up no other.
-func (s *service) stepHeld(ctx context.Context, bot string) (*Message, error) {
-	mu := s.delivery(bot)
-	if !mu.TryLock() {
+// stepHeld steps the head task of of's lane, read with the lane's
+// delivery held, since a chat deleted meanwhile takes its tasks with it.
+// A lane held already is left to the next pass, so that it holds up no
+// other.
+func (s *service) stepHeld(ctx context.Context, of Task) (*Message, error) {
+	release, held := s.tryHoldLane(of)
+	if !held {
 		return nil, nil
 	}
-	defer mu.Unlock()
+	defer release()
 	heads, err := s.repository.Heads(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, task := range heads {
-		if task.Bot == bot {
+		if task.Lane == of.Lane {
 			return s.step(ctx, task)
 		}
 	}
@@ -92,7 +93,7 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		waits, err := s.mayBegin(ctx, task)
 		if waits {
 			// It holds up none of the owner's words behind it.
-			return nil, s.giveNext(ctx, task.Bot)
+			return nil, s.giveNext(ctx, task)
 		}
 		if err != nil {
 			return nil, err
@@ -234,13 +235,17 @@ func (s *service) asks(ctx context.Context, task Task) (bool, error) {
 	return s.repository.Suggestions(ctx, task.Bot)
 }
 
-// giveNext gives bot its oldest pending task that waits for no key.
-func (s *service) giveNext(ctx context.Context, bot string) error {
-	pending, err := s.repository.Waiting(ctx, bot)
+// giveNext gives the oldest pending task of held's lane that waits for
+// no key.
+func (s *service) giveNext(ctx context.Context, held Task) error {
+	pending, err := s.repository.Waiting(ctx, held.Bot)
 	if err != nil {
 		return err
 	}
 	for _, task := range pending {
+		if task.Lane != held.Lane {
+			continue
+		}
 		waits, err := s.mayBegin(ctx, task)
 		if waits {
 			continue
@@ -353,13 +358,15 @@ func (s *service) Turns(ctx context.Context, bot string) ([]string, error) {
 		return nil, err
 	}
 	var turns []string
-	running, ok, err := s.repository.Running(ctx, bot)
+	running, err := s.repository.InHand(ctx, bot)
 	if err != nil {
 		return nil, err
 	}
-	// The one in hand, where it is given, is not among those that wait.
-	if ok && running.State == TaskGiven {
-		turns = append(turns, running.Message.ID)
+	// One in hand, where it is given, is not among those that wait.
+	for _, task := range running {
+		if task.State == TaskGiven {
+			turns = append(turns, task.Message.ID)
+		}
 	}
 	for _, task := range waiting {
 		turns = append(turns, task.Message.ID)

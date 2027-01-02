@@ -109,10 +109,13 @@ type Repository interface {
 	// Refuse refuses the held message id. It reports false for one that
 	// is not held.
 	Refuse(ctx context.Context, id string) (bool, error)
-	// Running answers bot's task in hand: the given one, or else the
-	// oldest pending one, which a tool call can come from before it is
-	// recorded as given. It reports false for a bot with none.
-	Running(ctx context.Context, bot string) (Task, bool, error)
+	// Running answers the task in hand of the lane: the given one, or
+	// else the oldest pending one, which a tool call can come from before
+	// it is recorded as given. It reports false for a lane with none. The
+	// lane of a bot's first chat is the bot's ID.
+	Running(ctx context.Context, lane string) (Task, bool, error)
+	// InHand answers the task in hand of each lane of bot's.
+	InHand(ctx context.Context, bot string) ([]Task, error)
 	// Wakes counts the wakes of chain.
 	Wakes(ctx context.Context, chain string) (int, error)
 	// MarkTurn adds marks to the turn of bot that is task. TurnMarks

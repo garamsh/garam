@@ -98,9 +98,10 @@ func TestAnswer_ThroughTheCardsOfTheApp(t *testing.T) {
 		require.Len(t, all, 1)
 		assert.Equal(t, card.StateAnswered, all[0].State)
 		deliver()
-		next, ok, err := messages.InHandOf(t.Context(), "mira")
+		all2, err := messages.InHandMessages(t.Context(), "mira")
 		require.NoError(t, err)
-		require.True(t, ok)
+		require.Len(t, all2, 1)
+		next := all2[0]
 		assert.Equal(t, "Blue", next.Body)
 		assert.Equal(t, all[0].ID, next.Card)
 		assert.True(t, next.Marks.Away())

@@ -272,15 +272,51 @@ func (s *service) holdChat(ctx context.Context, with string) (said []ChatMessage
 	}
 }
 
-// hold holds delivery to bot until release is called.
+// hold holds delivery to every lane of bot until release is called.
 func (s *service) hold(bot string) (release func()) {
 	mu := s.delivery(bot)
 	mu.Lock()
 	return mu.Unlock
 }
 
-// delivery is what holds delivery to bot.
-func (s *service) delivery(bot string) *sync.Mutex {
-	held, _ := s.delivering.LoadOrStore(bot, &sync.Mutex{})
+// holdLane holds delivery to the lane of task until release is called,
+// and leaves the bot's other lanes going.
+func (s *service) holdLane(task Task) (release func()) {
+	bot, lane := s.delivery(task.Bot), s.laneDelivery(task.Lane)
+	bot.RLock()
+	lane.Lock()
+	return func() {
+		lane.Unlock()
+		bot.RUnlock()
+	}
+}
+
+// tryHoldLane is holdLane where nothing holds the lane, and else reports
+// false.
+func (s *service) tryHoldLane(task Task) (release func(), held bool) {
+	bot, lane := s.delivery(task.Bot), s.laneDelivery(task.Lane)
+	if !bot.TryRLock() {
+		return nil, false
+	}
+	if !lane.TryLock() {
+		bot.RUnlock()
+		return nil, false
+	}
+	return func() {
+		lane.Unlock()
+		bot.RUnlock()
+	}, true
+}
+
+// delivery is what holds delivery to bot: to write for all of its lanes,
+// and to read for one of them.
+func (s *service) delivery(bot string) *sync.RWMutex {
+	held, _ := s.delivering.LoadOrStore(bot, &sync.RWMutex{})
+	return held.(*sync.RWMutex)
+}
+
+// laneDelivery is what holds delivery to one lane.
+func (s *service) laneDelivery(lane string) *sync.Mutex {
+	held, _ := s.lanes.LoadOrStore(lane, &sync.Mutex{})
 	return held.(*sync.Mutex)
 }

@@ -109,14 +109,16 @@ func (h *RemoteHub) Shown(ctx context.Context) (remote.Shown, error) {
 		// is in the owner's own space.
 		bot := remote.Bot{ID: one.ID, Name: one.Name, Look: one.Look, State: "online", Space: &format.Space{Kind: format.SpacePersonal}}
 		bot.Run, bot.Since = runOf(one.ID, daemon, registrations)
-		m, working, err := h.messages.InHandOf(ctx, one.ID)
+		working, err := h.messages.InHandMessages(ctx, one.ID)
 		if err != nil {
 			return remote.Shown{}, err
 		}
-		if working && m.Kind == message.KindChat && m.Sender == participant.OwnerID {
-			// Other work is none of the owner's chat, and may be of a bot that
-			// no device knows of.
-			bot.Work = m.ID
+		// Other work is none of the owner's chat, and may be of a bot that
+		// no device knows of.
+		if i := slices.IndexFunc(working, func(m message.Message) bool {
+			return m.Kind == message.KindChat && m.Sender == participant.OwnerID
+		}); i >= 0 {
+			bot.Work = working[i].ID
 		}
 		shown.Bots = append(shown.Bots, bot)
 	}

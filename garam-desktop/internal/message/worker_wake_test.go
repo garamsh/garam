@@ -36,12 +36,23 @@ func (h *hub) ended(t *testing.T, w message.EndedWorker) message.WorkerEvent {
 	return e
 }
 
+// turnIn is bot's turn in hand, of its one lane.
+func (h *hub) turnIn(t *testing.T, bot string) (message.Message, bool, error) {
+	t.Helper()
+	all, err := h.InHandMessages(t.Context(), bot)
+	if err != nil || len(all) == 0 {
+		return message.Message{}, false, err
+	}
+	require.Len(t, all, 1)
+	return all[0], true, nil
+}
+
 // woken is mira's turn in hand once every wake was made and given.
 func (h *hub) woken(t *testing.T) (message.Message, message.Given) {
 	t.Helper()
 	h.deliver(t)
 	h.deliver(t)
-	turn, ok, err := h.InHandOf(t.Context(), "mira")
+	turn, ok, err := h.turnIn(t, "mira")
 	require.NoError(t, err)
 	require.True(t, ok, "a turn began")
 	given, ok := h.given(turn.ID)
@@ -54,7 +65,7 @@ func (h *hub) idle(t *testing.T) {
 	t.Helper()
 	h.deliver(t)
 	h.deliver(t)
-	_, ok, err := h.InHandOf(t.Context(), "mira")
+	_, ok, err := h.turnIn(t, "mira")
 	require.NoError(t, err)
 	assert.False(t, ok, "nothing woke the bot")
 }

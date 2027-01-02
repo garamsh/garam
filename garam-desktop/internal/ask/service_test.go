@@ -255,6 +255,7 @@ func (h *hub) start() {
 	bots := daemonBots{Bots: messagedaemon.New(place.New(nil)), given: &h.given, login: &h.login}
 	cards := asksqlite.New(h.db)
 	h.messages = message.NewService(kept, h.people, h.granted, bots, time.Now, message.WithEngines(bots),
+		message.WithNewChats(),
 		message.WithWaking(func(context.Context, string) (bool, error) { return h.wakes.Load(), nil }),
 		message.WithUntold(func(ctx context.Context, bot, body string) (message.Untold, error) {
 			return h.Untold(ctx, bot, body)
@@ -294,9 +295,12 @@ func (h *hub) end(t *testing.T, turn message.Message) {
 // it gave none.
 func (h *hub) next(t *testing.T) (message.Message, bool) {
 	t.Helper()
-	m, ok, err := h.messages.InHandOf(t.Context(), "mira")
+	all, err := h.messages.InHandMessages(t.Context(), "mira")
 	require.NoError(t, err)
-	return m, ok && m.Card != ""
+	if len(all) == 0 {
+		return message.Message{}, false
+	}
+	return all[0], all[0].Card != ""
 }
 
 func (h *hub) input(id string) string {
@@ -450,7 +454,7 @@ func TestAnswer_BearsTheMarksOfEveryTurnItTellsOf(t *testing.T) {
 	marked := h.turn(t, "send and ask", true)
 	require.NoError(t, h.messages.MarkTurn(t.Context(), "mira", marked.ID, message.MarkAway))
 	held := h.mail(t, marked, "rumour")
-	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+	require.NoError(t, h.Held(t.Context(), "mira", marked.ID, ask.RefHeldMessage, held.ID))
 	send := h.only(t)
 	require.NoError(t, h.Ask(t.Context(), "mira", marked.ID, choose("Which?", "a")))
 	h.end(t, marked)
@@ -531,7 +535,7 @@ func TestContact_APickApprovesNoSend(t *testing.T) {
 	require.True(t, ok)
 
 	held := h.mail(t, next, "the whole text")
-	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+	require.NoError(t, h.Held(t.Context(), "mira", next.ID, ask.RefHeldMessage, held.ID))
 
 	send := h.only(t)
 	assert.Equal(t, card.KindSend, send.Kind)
@@ -546,7 +550,7 @@ func TestSend_ALetterApprovedOnItsCardWakesTheRecipientOnce(t *testing.T) {
 		h.wakes.Store(true)
 		turn := h.turn(t, "send it", true)
 		held := h.mail(t, turn, "hello")
-		require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+		require.NoError(t, h.Held(t.Context(), "mira", turn.ID, ask.RefHeldMessage, held.ID))
 		h.end(t, turn)
 		wakes := func() (all []message.Entry) {
 			chat, err := h.messages.Conversation(t.Context(), participant.OwnerID, "noor")
@@ -593,7 +597,7 @@ func TestSend_PressingDoesWhatApprovingElsewhereDoes(t *testing.T) {
 			h := newHub(t)
 			turn := h.turn(t, "send it", true)
 			held := h.mail(t, turn, "hello")
-			require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+			require.NoError(t, h.Held(t.Context(), "mira", turn.ID, ask.RefHeldMessage, held.ID))
 
 			require.NoError(t, h.press(t, h.only(t), tc.pick))
 
@@ -613,7 +617,7 @@ func TestSend_OneDecidedElsewhereIsWithdrawn(t *testing.T) {
 	h := newHub(t)
 	turn := h.turn(t, "send it", true)
 	held := h.mail(t, turn, "hello")
-	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+	require.NoError(t, h.Held(t.Context(), "mira", turn.ID, ask.RefHeldMessage, held.ID))
 	shown := h.only(t)
 	require.NoError(t, h.messages.Refuse(t.Context(), held.ID))
 
@@ -624,7 +628,7 @@ func TestAnswer_GoesOnOnceWhenTheLastCardOfTheTaskIsAnswered(t *testing.T) {
 	h := newHub(t)
 	turn := h.turn(t, "send and ask", true)
 	held := h.mail(t, turn, "hello")
-	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+	require.NoError(t, h.Held(t.Context(), "mira", turn.ID, ask.RefHeldMessage, held.ID))
 	send := h.only(t)
 	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a")))
 	h.end(t, turn)
@@ -679,7 +683,7 @@ func TestOutside_APressThatFailsLeavesTheCardOpenAndOneThatDoesIsDoneOnce(t *tes
 				require.NoError(t, h.Question(t.Context(), "mira", turn.ID, "page", "q", "Which?", []card.Choice{{Title: "a"}}))
 			} else {
 				h.world.held["one"] = ask.Held{To: "Noor", Title: "t", Body: "b", Scope: ask.ScopeRecipient}
-				require.NoError(t, h.Held(t.Context(), "mira", tc.kind, "one"))
+				require.NoError(t, h.Held(t.Context(), "mira", turn.ID, tc.kind, "one"))
 			}
 			h.end(t, turn)
 			h.world.fails = errors.New("cut off")
@@ -702,8 +706,8 @@ func TestForget_RefusesWhatAnOpenCardPointsAtAndDropsTheCards(t *testing.T) {
 	h.world.held["one"] = ask.Held{To: "Noor"}
 	turn := h.turn(t, "send and ask", true)
 	held := h.mail(t, turn, "hello")
-	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
-	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldTask, "one"))
+	require.NoError(t, h.Held(t.Context(), "mira", turn.ID, ask.RefHeldMessage, held.ID))
+	require.NoError(t, h.Held(t.Context(), "mira", turn.ID, ask.RefHeldTask, "one"))
 	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, connector))
 
 	require.NoError(t, h.Forget(t.Context(), "mira"))
@@ -750,7 +754,7 @@ func TestAsk_ARequestFromOutsideAsksWithNoCard(t *testing.T) {
 	assert.ErrorIs(t, h.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a")), ask.ErrOwnersChat)
 
 	held := h.mail(t, turn, "hello")
-	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+	require.NoError(t, h.Held(t.Context(), "mira", turn.ID, ask.RefHeldMessage, held.ID))
 	all, err := h.OpenCards(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, all)
@@ -761,7 +765,7 @@ func (h *hub) heldTask(t *testing.T, held ask.Held) (message.Message, ask.Card) 
 	t.Helper()
 	h.world.held["one"] = held
 	turn := h.turn(t, "do it", true)
-	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldTask, "one"))
+	require.NoError(t, h.Held(t.Context(), "mira", turn.ID, ask.RefHeldTask, "one"))
 	return turn, h.only(t)
 }
 
@@ -851,7 +855,7 @@ func TestHeld_AMessageToOneWithNoNameIsOnlyRefused(t *testing.T) {
 	h.world.contacts["noor"] = ""
 	turn := h.turn(t, "send it", true)
 	held := h.mail(t, turn, "hello")
-	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+	require.NoError(t, h.Held(t.Context(), "mira", turn.ID, ask.RefHeldMessage, held.ID))
 
 	assert.Equal(t, []string{card.RejectOnce}, picks(h.only(t)))
 }
@@ -873,7 +877,7 @@ func TestHeld_NothingThatCanWaitIsReadUnderTheMessagesLock(t *testing.T) {
 	turn := h.turn(t, "ask me", true)
 	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, contact("noor")))
 	h.world.held["one"] = orgTask()
-	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldTask, "one"))
+	require.NoError(t, h.Held(t.Context(), "mira", turn.ID, ask.RefHeldTask, "one"))
 	for _, read := range []func(){
 		func() { h.world.seen = map[string]bool{}; _, _ = h.OpenCards(t.Context()) },
 		func() {
@@ -1060,7 +1064,7 @@ func TestAnswerAway_IsToldOfByALaterTurnOfThePC(t *testing.T) {
 	h := newHub(t)
 	turn := h.turn(t, "send and ask", true)
 	held := h.mail(t, turn, "rumour")
-	require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+	require.NoError(t, h.Held(t.Context(), "mira", turn.ID, ask.RefHeldMessage, held.ID))
 	send := h.only(t)
 	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, choose("Which?", "a")))
 	h.end(t, turn)
@@ -1090,7 +1094,7 @@ func TestAnswerAway_LetsASendGoForTheMoment(t *testing.T) {
 		h := newHub(t)
 		turn := h.turn(t, "send", true)
 		held := h.mail(t, turn, "rumour")
-		require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, held.ID))
+		require.NoError(t, h.Held(t.Context(), "mira", turn.ID, ask.RefHeldMessage, held.ID))
 		for _, refused := range []card.Answer{{Action: card.Accept, Pick: card.AllowAlways}, {Action: card.Decline, Pick: card.AllowOnce}, {Action: card.Cancel}} {
 			_, err := h.pressAway(t, h.only(t), refused)
 			require.ErrorIs(t, err, ask.ErrHere)
@@ -1106,7 +1110,7 @@ func TestAnswerAway_LetsASendGoForTheMoment(t *testing.T) {
 		assert.Equal(t, pick == card.AllowOnce, after.Marks.Away())
 		again := h.mail(t, turn, "again")
 		assert.False(t, again.Marks.Away())
-		require.NoError(t, h.Held(t.Context(), "mira", ask.RefHeldMessage, again.ID))
+		require.NoError(t, h.Held(t.Context(), "mira", turn.ID, ask.RefHeldMessage, again.ID))
 		require.NoError(t, h.press(t, h.only(t), card.AllowOnce))
 		after, err = h.messages.Turn(t.Context(), again.ID)
 		require.NoError(t, err)
@@ -1188,4 +1192,29 @@ func TestCards_SayWhomAContactCardOffers(t *testing.T) {
 	require.NoError(t, h.Ask(t.Context(), "mira", turn.ID, contact("noor")))
 	assert.Equal(t, []string{"noor"}, h.only(t).Contacts)
 	assert.Equal(t, []string{"noor"}, h.card(t, h.only(t).ID).Contacts)
+}
+
+// [safety] With a turn at work in each of two chats, the card of a send
+// that is held is in the chat whose turn wrote it.
+func TestHeld_IsInTheChatOfTheTurnThatWroteTheSend(t *testing.T) {
+	h := newHub(t)
+	first := h.turn(t, "send and ask", true)
+	side, err := h.messages.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "beside",
+		NewChat: true, Own: true,
+	})
+	require.NoError(t, err)
+	_, err = h.db.ExecContext(t.Context(), "UPDATE chats SET side_bot = 'mira-2' WHERE id = ?", side.Chat)
+	require.NoError(t, err)
+	_, err = h.db.ExecContext(t.Context(), "UPDATE tasks SET lane = 'mira-2' WHERE message = ?", side.ID)
+	require.NoError(t, err)
+	h.deliver(t)
+
+	held := h.mail(t, side, "from beside")
+	require.NoError(t, h.Held(t.Context(), "mira", side.ID, ask.RefHeldMessage, held.ID))
+
+	card := h.only(t)
+	assert.Equal(t, side.ID, card.Task)
+	assert.Equal(t, side.Chat, card.Chat)
+	assert.NotEqual(t, first.ID, card.Task)
 }

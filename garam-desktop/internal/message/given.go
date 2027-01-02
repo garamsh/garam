@@ -88,7 +88,11 @@ func (s *service) MayBeginGiven(ctx context.Context, bot string, late bool) (boo
 	if err != nil {
 		return false, err
 	}
+	// Given work is the first chat's, whose lane is the bot's ID.
 	for _, task := range pending {
+		if task.Lane != bot {
+			continue
+		}
 		if task.Message.given() != nil || !task.Message.ByItself && !late || s.workersOverdue(task.Message) {
 			return false, nil
 		}
@@ -195,7 +199,7 @@ func (s *service) converseGiven(ctx context.Context, task Task, given *Given) er
 // 15): before what began by itself, and before the owner's words where it
 // is late.
 func (s *service) behindGiven(ctx context.Context, task Task) (bool, error) {
-	if task.Message.given() != nil || s.workersOverdue(task.Message) {
+	if task.Lane != task.Bot || task.Message.given() != nil || s.workersOverdue(task.Message) {
 		return false, nil
 	}
 	pending, err := s.repository.Waiting(ctx, task.Bot)

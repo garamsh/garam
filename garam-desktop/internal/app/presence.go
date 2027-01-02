@@ -137,12 +137,20 @@ func NewPresenceWork(messages message.Service, held *bottool.HeldTasks) presence
 // where the hub holds something of the bot's, asked since the task was
 // sent, for the owner to decide.
 func (w presenceWork) InHand(ctx context.Context, bot string) (presence.Task, error) {
-	m, ok, err := w.messages.InHandOf(ctx, bot)
-	if err != nil || !ok {
+	all, err := w.messages.InHandMessages(ctx, bot)
+	if err != nil || len(all) == 0 {
 		return presence.Task{Owners: true}, err
 	}
-	waiting, err := w.waiting(ctx, bot, m.SentAt.Truncate(time.Millisecond))
-	return presence.Task{Owners: !m.ForOrganization, Waiting: waiting}, err
+	// One task of an organization's makes what the bot does its work.
+	owners, since := true, all[0].SentAt
+	for _, m := range all {
+		owners = owners && !m.ForOrganization
+		if m.SentAt.Before(since) {
+			since = m.SentAt
+		}
+	}
+	waiting, err := w.waiting(ctx, bot, since.Truncate(time.Millisecond))
+	return presence.Task{Owners: owners, Waiting: waiting}, err
 }
 
 // waiting says whether something of bot's from since on waits for the

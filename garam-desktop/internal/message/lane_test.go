@@ -1,0 +1,140 @@
+package message_test
+
+import (
+	"testing"
+
+	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/store"
+)
+
+// sideLane begins another chat with mira by body and gives it a lane of
+// its own, as a chat with a side Bot has. Nothing is delivered yet.
+func (h *hub) sideLane(t *testing.T, body string) message.Message {
+	t.Helper()
+	m := h.beginChat(t, body)
+	db, err := store.Open(t.Context(), h.path)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, db.Close()) }()
+	_, err = db.ExecContext(t.Context(), "UPDATE chats SET side_bot = 'mira-2' WHERE id = ?", m.Chat)
+	require.NoError(t, err)
+	_, err = db.ExecContext(t.Context(), "UPDATE tasks SET lane = 'mira-2' WHERE message = ?", m.ID)
+	require.NoError(t, err)
+	return m
+}
+
+// twoLanes is a hub whose bot has a chat with a lane beside its first.
+func twoLanes(t *testing.T) *hub {
+	t.Helper()
+	h := team(t)
+	h.isolated = true
+	h.makeChats(t)
+	return h
+}
+
+func (h *hub) givenIDs(ms ...message.Message) []bool {
+	all := make([]bool, len(ms))
+	for i, m := range ms {
+		_, all[i] = h.given(m.ID)
+	}
+	return all
+}
+
+func TestDeliver_EachLaneHasItsOwnTurn(t *testing.T) {
+	h := twoLanes(t)
+	first := h.send(t, "one")
+	side := h.sideLane(t, "beside")
+	later := h.send(t, "two")
+
+	h.deliver(t)
+
+	assert.Equal(t, []bool{true, true, false}, h.givenIDs(first, side, later), "one chat's words go in order")
+	turns, err := h.Turns(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{first.ID, side.ID, later.ID}, turns)
+
+	require.NoError(t, h.api.FinishMessage("mira", side.ID, v1alpha1.OutcomeDone, "done beside"))
+	replies := h.deliver(t)
+
+	require.Len(t, replies, 1, "the side chat answers while the first still works")
+	assert.Equal(t, side.ID, replies[0].RepliedTo)
+	assert.Equal(t, []bool{false}, h.givenIDs(later))
+
+	require.NoError(t, h.api.FinishMessage("mira", first.ID, v1alpha1.OutcomeDone, ""))
+	h.deliver(t)
+	h.deliver(t)
+
+	assert.Equal(t, []bool{true}, h.givenIDs(later))
+}
+
+// [safety] What one chat's turn does is recorded as that turn's alone,
+// and its marks stay with it.
+func TestSend_IsOfTheTurnItCameFrom(t *testing.T) {
+	h := twoLanes(t)
+	first := h.send(t, "one")
+	side := h.sideLane(t, "beside")
+	behind := h.send(t, "two")
+	h.deliver(t)
+	require.NoError(t, h.MarkTurn(t.Context(), "mira", first.ID, message.MarkAway))
+
+	marked, err := h.act(t, first, message.KindMail, participant.OwnerID, "from the first", "")
+	require.NoError(t, err)
+	clean, err := h.act(t, side, message.KindMail, participant.OwnerID, "from beside", "")
+	require.NoError(t, err)
+
+	assert.Equal(t, first.ID, marked.Turn)
+	assert.True(t, marked.Marks.Away())
+	assert.Equal(t, side.ID, clean.Turn)
+	assert.False(t, clean.Marks.Away())
+	_, ok, err := h.InHandIn(t.Context(), "mira", behind.ID)
+	require.NoError(t, err)
+	assert.False(t, ok, "one that waits behind its lane's turn is not in hand")
+	_, err = h.ReachInTask(t.Context(), "mira", behind.ID, participant.OwnerID)
+	assert.ErrorIs(t, err, message.ErrNoTask)
+	_, err = h.ReachInTask(t.Context(), "mira", side.ID, participant.OwnerID)
+	assert.NoError(t, err)
+}
+
+// [safety] No lane is given a task while the bot's isolation is switched.
+func TestHoldTurns_HoldsEveryLane(t *testing.T) {
+	h := twoLanes(t)
+	first := h.send(t, "one")
+	side := h.sideLane(t, "beside")
+	release := h.HoldTurns([]string{"mira"})
+
+	h.deliver(t)
+	h.deliver(t)
+
+	assert.Equal(t, []bool{false, false}, h.givenIDs(first, side))
+
+	release()
+	h.deliver(t)
+
+	assert.Equal(t, []bool{true, true}, h.givenIDs(first, side))
+}
+
+// Given work is the first chat's, so another lane's turn and words hold
+// none of it up.
+func TestMayBeginGiven_LooksAtTheFirstChatAlone(t *testing.T) {
+	h := twoLanes(t)
+	h.sideLane(t, "beside")
+
+	may, err := h.MayBeginGiven(t.Context(), "mira", false)
+	require.NoError(t, err)
+	assert.True(t, may, "while another lane waits")
+
+	h.deliver(t)
+	may, err = h.MayBeginGiven(t.Context(), "mira", false)
+	require.NoError(t, err)
+	assert.True(t, may, "while another lane works")
+
+	h.send(t, "one")
+	h.deliver(t)
+	may, err = h.MayBeginGiven(t.Context(), "mira", false)
+	require.NoError(t, err)
+	assert.False(t, may, "while the first works")
+}

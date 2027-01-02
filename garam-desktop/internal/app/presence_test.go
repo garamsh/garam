@@ -25,8 +25,11 @@ type inHand struct {
 	requests []message.Request
 }
 
-func (h inHand) InHandOf(context.Context, string) (message.Message, bool, error) {
-	return h.task, !h.none, nil
+func (h inHand) InHandMessages(context.Context, string) ([]message.Message, error) {
+	if h.none {
+		return nil, nil
+	}
+	return []message.Message{h.task}, nil
 }
 
 func (h inHand) Held(context.Context) ([]message.Message, error)     { return nil, nil }

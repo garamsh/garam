@@ -45,11 +45,11 @@ func NewService(
 // turn answers the turn task of bot's, which is of the owner's chat and
 // has asked nothing yet.
 func (s *Service) turn(ctx context.Context, bot, task string) error {
-	m, ok, err := s.messages.InHandOf(ctx, bot)
+	m, ok, err := s.messages.InHandIn(ctx, bot, task)
 	if err != nil {
 		return err
 	}
-	if !ok || task == "" || m.ID != task || !message.OfOwnersChat(m, bot) {
+	if !ok || !message.OfOwnersChat(m, bot) {
 		return ErrOwnersChat
 	}
 	all, err := s.repository.Of(ctx, bot)
@@ -188,15 +188,15 @@ func (s *Service) Question(
 }
 
 // Held makes the card of a send of bot's that waits for the owner,
-// where the turn in hand is of the owner's chat. One held outside a
+// where the turn task is of the owner's chat. One held outside a
 // chat waits in the inbox alone.
-func (s *Service) Held(ctx context.Context, bot string, ref Ref, id string) error {
+func (s *Service) Held(ctx context.Context, bot, task string, ref Ref, id string) error {
 	world := s.memo()
 	if ref != RefHeldMessage {
 		_, _, _ = world.Held(ctx, ref, id)
 	}
 	return s.locked(func() error {
-		m, ok, err := s.messages.InHandOf(ctx, bot)
+		m, ok, err := s.messages.InHandIn(ctx, bot, task)
 		if err != nil || !ok || !message.OfOwnersChat(m, bot) {
 			return err
 		}

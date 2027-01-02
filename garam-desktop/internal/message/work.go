@@ -234,7 +234,7 @@ func (s *service) StopWork(ctx context.Context, id string) (err error) {
 	if err != nil {
 		return err
 	}
-	defer s.hold(task.Bot)()
+	defer s.holdLane(task)()
 	if task, err = s.repository.Task(ctx, id); err != nil {
 		return err
 	}
@@ -278,14 +278,14 @@ func (s *service) sendStop(ctx context.Context, task Task) error {
 	return s.repository.StopSent(ctx, id)
 }
 
-// stopOwed sends the stop of a task that the daemon has not heard. A bot
+// stopOwed sends the stop of a task that the daemon has not heard. A lane
 // held already is left to the next pass.
 func (s *service) stopOwed(ctx context.Context, owed Task) error {
-	mu := s.delivery(owed.Bot)
-	if !mu.TryLock() {
+	release, held := s.tryHoldLane(owed)
+	if !held {
 		return nil
 	}
-	defer mu.Unlock()
+	defer release()
 	still, err := s.repository.StopsOwed(ctx)
 	if err != nil {
 		return err

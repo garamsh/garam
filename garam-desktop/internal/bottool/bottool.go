@@ -89,7 +89,7 @@ type Messages interface {
 	MarkRead(ctx context.Context, participant, id string) error
 	UseTool(ctx context.Context, bot, tool string) error
 	OwnersChat(ctx context.Context, bot, task string) (bool, error)
-	ReachInTask(ctx context.Context, bot, to string) (held bool, err error)
+	ReachInTask(ctx context.Context, bot, task, to string) (held bool, err error)
 	RecordToolUse(ctx context.Context, bot, task, tool string) error
 	NameWork(ctx context.Context, bot, task, name string, done, total *int) error
 	MarkTurn(ctx context.Context, bot, task string, marks message.Marks) error

@@ -138,7 +138,7 @@ func (m messagesAs) Send(ctx context.Context, d hubtool.Message) (hubtool.Sent, 
 		out.Note = "kept: you have sent your owner's other bots as many messages as an hour takes, " +
 			"and it goes when the hour allows, so do not send it again"
 	} else if made.State == message.StateHeld {
-		m.service.heldCard(ctx, m.call.Bot, ask.RefHeldMessage, made.ID)
+		m.service.heldCard(ctx, m.call.Bot, m.call.Task, ask.RefHeldMessage, made.ID)
 		out.Note = "held for the owner's approval: it goes when the owner approves it, and not if they refuse it"
 	}
 	return out, nil

@@ -47,7 +47,7 @@ func (c *cardsKept) AskCall(context.Context, string, string, cardask.CallDraft) 
 	return c.refused
 }
 
-func (c *cardsKept) Held(_ context.Context, _ string, ref cardask.Ref, _ string) error {
+func (c *cardsKept) Held(_ context.Context, _, _ string, ref cardask.Ref, _ string) error {
 	c.held = append(c.held, ref)
 	return nil
 }

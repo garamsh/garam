@@ -10,6 +10,7 @@ import {
 import { afterEach, expect, test, vi } from "vitest";
 
 import type * as worktask from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/worktask";
+import { SeatBotBlocked, type SeatBotCore } from "../bots/SeatBotBlocked";
 import type { CoworkCore } from "../core/coworkCore";
 import type { Bot } from "../core/place";
 import { TASK_CHANGED } from "../core/tasks";
@@ -605,21 +606,22 @@ const given = (
 ) => {
   const open = vi.fn();
   const one = task("a", "acme", over);
+  const seats = {
+    registrations: async () => held.registrations ?? [],
+    seats: async () => held.seats ?? [],
+  } as unknown as SeatBotCore;
+  const wait = (org: string, bot: string) => (
+    <SeatBotBlocked core={seats} org={org} grn={bot} bots={[signedOut]} />
+  );
   render(
     <AccountsOpener.Provider value={open}>
       <TasksPage
-        core={
-          {
-            ...core,
-            registrations: async () => held.registrations ?? [],
-            seats: async () => held.seats ?? [],
-          } as unknown as CoworkCore
-        }
+        core={core}
         org="acme"
         name="Acme"
         openPage={() => {}}
         opened="a"
-        bots={[signedOut]}
+        botWait={wait}
         calls={calls({
           list: vi.fn(async (done: boolean) => ({
             tasks: done ? [] : [one],

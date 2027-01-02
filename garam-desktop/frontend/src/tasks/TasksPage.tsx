@@ -4,11 +4,9 @@ import {
   TaskPagesProvider,
 } from "@garam/design/task-pages/env";
 import { TasksScreen } from "@garam/design/task-pages/screen";
-import { useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 
-import { SeatBotBlocked, type SeatBotCore } from "../bots/SeatBotBlocked";
 import type { CoworkCore } from "../core/coworkCore";
-import type { Bot } from "../core/place";
 import { type WorkTaskCalls, workTaskCalls } from "../core/workTasks";
 import { useT } from "../i18n";
 import { ownPeople } from "./ownPeople";
@@ -28,9 +26,9 @@ export function TasksPage({
   seen,
   calls = workTaskCalls,
   leftOut,
-  bots,
+  botWait,
 }: {
-  core: CoworkCore & Partial<SeatBotCore>;
+  core: CoworkCore;
   org: string;
   name: string;
   openPage: (org: string, page: string) => void;
@@ -41,9 +39,9 @@ export function TasksPage({
   calls?: WorkTaskCalls;
   // This PC has a bot of an engine no task of an organization goes to.
   leftOut?: boolean;
-  // The bots of this PC. An organization's among them says on its task
-  // why it is not ready.
-  bots?: Bot[];
+  // Why an organization's bot is not ready, drawn on a task given to it.
+  // It must keep its identity between renders.
+  botWait?: (org: string, bot: string) => ReactNode;
 }) {
   const t = useT();
   const cowork = useMemo(() => core.coworkSpace(org), [core, org]);
@@ -77,22 +75,11 @@ export function TasksPage({
       errand: (task, changed) => {
         const read = port.errandTask(task.id);
         if (!read?.org) return null;
-        const { registrations, seats } = core;
         return (
           <>
-            {registrations &&
-              seats &&
-              bots &&
-              read.assignee.bot &&
-              read.status !== "done" && (
-                <SeatBotBlocked
-                  core={core as SeatBotCore}
-                  org={read.org}
-                  grn={read.assignee.id}
-                  bots={bots}
-                  className="pt-4"
-                />
-              )}
+            {read.assignee.bot &&
+              read.status !== "done" &&
+              botWait?.(read.org, read.assignee.id)}
             {core.tasks && (
               <TaskErrand
                 core={core}
@@ -106,7 +93,7 @@ export function TasksPage({
         );
       },
     }),
-    [env, core, port, openPage, org, leftOut, bots, t],
+    [env, core, port, openPage, org, leftOut, botWait, t],
   );
   return (
     <TaskPagesProvider env={withErrand}>

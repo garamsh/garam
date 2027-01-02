@@ -426,6 +426,10 @@ describe("arrivalsPort", () => {
       { type: "company", company: "email_reported" },
       "inbox.row.email_reported",
     ],
+    [
+      { type: "company", company: "email_domain_stopped" },
+      "inbox.row.email_domain_stopped",
+    ],
   ])("tells of email what it knows: %o", async (of, title) => {
     const { port: p } = port([
       email({
@@ -437,6 +441,67 @@ describe("arrivalsPort", () => {
     const { rows } = await p.read({ done: false });
     expect(rows[0]).toMatchObject({ what: "email_notice", title });
     expect(rows[0]!.opens).toBeUndefined();
+  });
+
+  it("tells apart email that nobody can read, to be answered for", async () => {
+    const { port: p } = port([
+      email({ of: { type: "company", id: "n1", company: "email_unowned" } }),
+    ]);
+    const { rows } = await p.read({ done: false });
+    expect(rows[0]).toMatchObject({
+      what: "email_unowned",
+      title: "inbox.row.email_unowned",
+    });
+  });
+
+  it("lists spam apart, by who wrote it, and marks none of it", async () => {
+    const spam = vi.fn(async () => [
+      {
+        org: "acme",
+        bot: "rex",
+        thread: {
+          id: "t9",
+          subject: "You\u200b won",
+          with: [{ name: "", address: "win@x.example", ascii: "" }],
+          lastAt: "2027-01-02T09:00:00Z",
+        },
+      },
+      {
+        org: "hanbit",
+        bot: "rex",
+        thread: {
+          id: "t8",
+          subject: "",
+          with: [],
+          lastAt: "2027-01-02T08:00:00Z",
+        },
+      },
+    ]);
+    const { port: plain } = port([]);
+    expect(plain.spam).toBeUndefined();
+    const { calls } = port([email()]);
+    const p = arrivalsPort(
+      { ...calls, spam } as unknown as ArrivalsCalls,
+      (key) => key,
+    );
+    await p.read({ done: false });
+    const rows = await p.spam!();
+    expect(spam).toHaveBeenCalledWith([`${thread}#email=e1`]);
+    expect(rows).toMatchObject([
+      {
+        space: { id: "acme", name: "Acme" },
+        link: "grn:acme/iam/bot/rex/email-thread/t9",
+        title: "You[U+200B] won",
+        from: { name: "win@x.example", outside: true },
+        what: "email",
+        turn: false,
+        read: true,
+      },
+      {
+        space: { id: "hanbit", name: "hanbit" },
+        title: "email.noSubject",
+      },
+    ]);
   });
 
   it("holds words for everything it is told of email", () => {

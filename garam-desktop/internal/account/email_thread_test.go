@@ -120,6 +120,14 @@ func TestEmailThread_OfAServerThatHasNoEmailIsNothing(t *testing.T) {
 	}
 }
 
+// One that was deleted and one that is another's are answered alike.
+func TestEmailThread_ThatIsNotThereIsGone(t *testing.T) {
+	s := &threadServer{status: http.StatusNotFound, refusal: map[string]any{"detail": "no", "reason": "not_found"}}
+	got, err := s.client(t).EmailThread(t.Context(), "acme", "painter", "t1")
+	require.NoError(t, err)
+	assert.Equal(t, account.EmailThread{Known: true, Gone: true, Emails: []account.Email{}, Sends: []account.EmailSend{}}, got)
+}
+
 func TestAnswerEmailSend_SaysWhatWasPressed(t *testing.T) {
 	s := &threadServer{}
 	c := s.client(t)

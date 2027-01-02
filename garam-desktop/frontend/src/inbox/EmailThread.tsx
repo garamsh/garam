@@ -122,7 +122,10 @@ export function EmailThread({
       <Rows label={t("arrivals.loading")} rows={3} />
     );
   if (!data.known) return null;
-  const spam = data.emails.some((one) => one.spam);
+  if (data.gone)
+    return <p className="text-sm text-muted-foreground">{t("email.gone")}</p>;
+  // What came from the spam folder is taken out of it, and no more.
+  const spam = data.emails.length > 0 && data.emails.every((one) => one.spam);
   // One that went is there as the email it became.
   const went = new Map(data.sends.map((one) => [one.id, one]));
   const became = new Set(data.emails.map((one) => one.send));

@@ -223,6 +223,11 @@ How garam-server stores, wakes and judges these is garam-server's
     answers for the email allows or denies it, and picks the address
     where the sender's reply address differs. An attachment is saved
     where the person chooses, and is never opened.
+    Spam is at the list's very end, closed, and wakes nobody. Who
+    answers for the email takes one out of it, or deletes a thread for
+    good. An administrator lets bots write again to an address that an
+    email came back from, and names who the asks of email that nobody
+    can read go to, or deletes it.
 - **A bot of an organization uses the organization's connections as
   tools, on a PC and on a cluster alike**
   ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).

@@ -73,6 +73,57 @@ const pane = () =>
   within(screen.getByRole("region", { name: "arrivals.opened" }));
 
 describe("InboxScreen", () => {
+  it("keeps spam at the very end, closed, and no news of anybody", async () => {
+    const one = row({
+      id: "s1",
+      link: "spam1",
+      kind: "mail",
+      what: "email",
+      title: "You won",
+      from: { ...sender("Win"), outside: true },
+    });
+    const spam = vi.fn(async () => [one]);
+    const port = show(
+      [question],
+      { spam },
+      { rows: [row({ id: "d", link: "d", title: "Was done", done: true })] },
+    );
+    const fold = await line(/arrivals.spam.*arrivals.showSpam 1/);
+    expect(fold.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByText("You won")).toBeNull();
+    const buttons = screen.getAllByRole("button");
+    expect(buttons[buttons.length - 1]).toBe(fold);
+    const user = userEvent.setup();
+    await user.click(fold);
+    expect(fold.textContent).toContain("arrivals.hideSpam");
+    const listed = screen.getByRole("list", { name: "arrivals.spam" });
+    // It is opened, and neither marked nor put away.
+    expect(within(listed).getAllByRole("button")).toHaveLength(1);
+    await user.click(within(listed).getByRole("button"));
+    expect(pane().getByRole("heading").textContent).toBe("You won");
+    expect(port.mark).not.toHaveBeenCalled();
+    await user.click(fold);
+    expect(screen.queryByRole("list", { name: "arrivals.spam" })).toBeNull();
+  });
+
+  it("lists spam where nothing else came", async () => {
+    show([], {
+      spam: async () => [row({ id: "s", link: "s", title: "You won" })],
+    });
+    expect(await line(/arrivals.showSpam 1/)).toBeTruthy();
+    expect(screen.queryByText("arrivals.empty")).toBeNull();
+  });
+
+  it("is as it was where the spam folder is not read", async () => {
+    const spam = vi.fn(async () => {
+      throw new Error("no connection");
+    });
+    show([], { spam });
+    expect(await screen.findByText("arrivals.empty")).toBeTruthy();
+    expect(spam).toHaveBeenCalled();
+    expect(screen.queryByText("no connection")).toBeNull();
+  });
+
   it("leaves what the app draws of a row to it alone", async () => {
     const email = row({
       id: "e",

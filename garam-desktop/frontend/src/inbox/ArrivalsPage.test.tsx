@@ -179,6 +179,7 @@ describe("ArrivalsPage", () => {
     const openChat = vi.fn();
     const emailThread = vi.fn(async () => ({
       known: true,
+      gone: false,
       subject: "An order",
       emails: [],
       sends: [],
@@ -228,6 +229,50 @@ describe("ArrivalsPage", () => {
     ).toBeTruthy();
     expect(emailThread).toHaveBeenCalledWith("acme", "rex", "t1");
     expect(screen.queryByRole("button", { name: "Open chat" })).toBeNull();
+  });
+
+  it("opens whose email is left behind", async () => {
+    const unownedEmail = vi.fn(async () => []);
+    render(
+      <ArrivalsPage
+        core={core}
+        cowork={{} as CoworkCore}
+        keeper={{ unownedEmail } as unknown as Core}
+        openTask={() => {}}
+        openPage={() => {}}
+        openChat={() => {}}
+        openLink={() => {}}
+        calls={
+          {
+            ...calls,
+            list: async () => ({
+              rows: [
+                row({
+                  id: "n1",
+                  kind: "company",
+                  link: "grn:acme/iam/bot/rex",
+                  turn: "none",
+                  org: "acme",
+                  orgName: "Acme",
+                  of: { type: "company", id: "n1", company: "email_unowned" },
+                }),
+              ],
+              yours: 0,
+              orgs: [],
+            }),
+          } as unknown as ArrivalsCalls
+        }
+      />,
+    );
+    await userEvent
+      .setup()
+      .click(
+        await screen.findByText("A bot’s email is left with nobody to read it"),
+      );
+    expect(
+      await screen.findByText("No bot’s email is left behind anymore."),
+    ).toBeTruthy();
+    expect(unownedEmail).toHaveBeenCalledWith("acme");
   });
 
   it("holds a title for every kind of thing that waits", () => {

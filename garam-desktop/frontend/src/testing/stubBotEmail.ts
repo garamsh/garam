@@ -42,6 +42,7 @@ export const stubBotEmail: Pick<
   askForEmailDomain: async () => true,
   emailThread: async () => ({
     known: false,
+    gone: false,
     subject: "",
     emails: [],
     sends: [],

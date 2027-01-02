@@ -151,18 +151,21 @@ func TestDriver_EndsAFailedTaskTheDaemonWillNotRunAgain(t *testing.T) {
 	p.failFirst(1)
 	runUntilCleanup(t, driver)
 
-	awaitFinished(t, driver)
+	awaitFinished(t, driver, starts)
 	record, err := records.Get("001-nope")
 	require.NoError(t, err)
 	assert.Equal(t, agent.OutcomeFailed, record.Outcome)
 	assert.Equal(t, []string{"started", "failed", "settled"}, starts.seen(), "the failure is reported once")
 }
 
-// awaitFinished waits until driver has finished a task. Its record holds the outcome before the Tasks are
-// told the last of it, so a test that reads what they were told waits for this and not for the record.
-func awaitFinished(t *testing.T, driver *bot.Driver) {
+// awaitFinished waits until driver has finished a task and told starts its end. An end the Tasks have had
+// is told again before the driver's status names the task, and one they have not had only after.
+func awaitFinished(t *testing.T, driver *bot.Driver, starts *taskLog) {
 	t.Helper()
-	require.Eventually(t, func() bool { return driver.Status().LastTask != nil }, 5*time.Second, time.Millisecond)
+	require.Eventually(t, func() bool {
+		told := starts.seen()
+		return driver.Status().LastTask != nil && len(told) > 0 && told[len(told)-1] != "started"
+	}, 5*time.Second, time.Millisecond)
 }
 
 // taskLog is a TaskReporter that notes what it was told.
@@ -248,7 +251,7 @@ func runFailingOn(t *testing.T, records *bot.MessageRecords, text string, n int3
 	require.NoError(t, err)
 	p.failFirst(n)
 	runUntilCleanup(t, driver)
-	awaitFinished(t, driver)
+	awaitFinished(t, driver, starts)
 	record, err := records.Get("001-m")
 	require.NoError(t, err)
 	return starts.seen(), record

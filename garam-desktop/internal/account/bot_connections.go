@@ -156,9 +156,8 @@ func (b BotConnections) Call(ctx context.Context, bot string, c bottool.Connecti
 
 // Read implements bottool.OrganizationConnections.
 func (b BotConnections) Read(ctx context.Context, bot, id string) (hubtool.ConnectionCall, error) {
-	// Each of these would name another route.
-	if id == "" || id == "." || id == ".." {
-		return hubtool.ConnectionCall{}, errorx.New(errorx.KindInvalidArgument, "that is no identifier garam gave")
+	if err := named(id); err != nil {
+		return hubtool.ConnectionCall{}, err
 	}
 	api, a, _, err := BotBoard(b).as(ctx, bot, actionToolCall)
 	if err != nil {
@@ -176,6 +175,14 @@ func (b BotConnections) Read(ctx context.Context, bot, id string) (hubtool.Conne
 		return hubtool.ConnectionCall{}, errorx.Wrap(err, "read the connection's call")
 	}
 	return made, nil
+}
+
+// named refuses an identifier a bot gave that would name another route.
+func named(id string) error {
+	if id == "" || id == "." || id == ".." {
+		return errorx.New(errorx.KindInvalidArgument, "that is no identifier garam gave")
+	}
+	return nil
 }
 
 // refusedAs is garamRefused of the refusal's kind.

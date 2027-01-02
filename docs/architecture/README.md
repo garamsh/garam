@@ -3473,7 +3473,7 @@ ADRs:
   it on, on a cluster it is on for whoever may chat with the bot; a
   cluster's bot has automations and waits for a time; stops, limits and
   the mark at garam-server; amends 0320, 0450, 0475 and 0480; amended
-  by 0483 and 0485; accepted, not built
+  by 0483 and 0485; accepted, built in part
 - [0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)
   — an organization connects a domain of its own by a value drawn for
   it, looked at every hour, and garam lends none; a bot may have an
@@ -3607,3 +3607,8 @@ ADRs:
   Mac's, made for x86-64, which the app puts into the distribution and
   root there holds to the list at each start; supersedes 0477 in part;
   accepted, not built
+- [0508](./adr/0508-an-organizations-bots-table-holds-the-bots-of-this-pc-that-are-the-organizations-alone.md)
+  — an organization's Bots holds the bots of this PC with a seat or a
+  registration there alone, a seat is asked for from a bot's own page,
+  and the Teams head leads to the table; supersedes 0365 in part;
+  accepted, built

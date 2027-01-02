@@ -286,10 +286,17 @@ func (r *Repository) Unended(ctx context.Context, automation string) (bool, erro
 	return n > 0, err
 }
 
-// Wakes implements message.Repository.
+// GivenTasks implements message.Repository.
+func (r *Repository) GivenTasks(ctx context.Context) (int, error) {
+	return r.count(ctx, "SELECT COUNT(*) FROM tasks WHERE state = 'given'")
+}
+
+// Wakes implements message.Repository. The wakes by workers are counted
+// apart (WorkerWakes).
 func (r *Repository) Wakes(ctx context.Context, chain string) (int, error) {
 	return r.count(ctx,
-		"SELECT COUNT(*) FROM tasks t JOIN messages m ON m.id = t.message WHERE m.chain = ?", chain)
+		"SELECT COUNT(*) FROM tasks t JOIN messages m ON m.id = t.message WHERE m.chain = ? "+
+			"AND m.id NOT IN (SELECT wake FROM worker_wakes)", chain)
 }
 
 func (r *Repository) count(ctx context.Context, query string, args ...any) (int, error) {

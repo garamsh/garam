@@ -23,6 +23,8 @@ type remoteGiven struct {
 	daemon   *place.Client
 	signedIn *account.Client
 	speech   *app.Speech
+	// stopWorkers stops the workers of a bot's chat.
+	stopWorkers func(ctx context.Context, bot, chat string) error
 	// send raises a notification past the person's settings.
 	send func(app.Notification) error
 	// farChanged tells the page that what another PC said changed.
@@ -63,15 +65,16 @@ func newRemoteUse(goos string, g remoteGiven) remoteUse {
 		return remoteUse{}
 	}
 	service := app.NewRemoteDevices(g.hub, app.RemoteDevicesParts{
-		Repository: remotesqlite.New(g.db),
-		Keyring:    remotekeyring.Keyring{},
-		Relay:      account.Remote{Client: g.signedIn, Open: g.open, Finish: g.finish},
-		Confirmer:  pkexec.New(),
-		Daemon:     g.daemon,
-		Speech:     g.speech,
-		Person:     g.signedIn.Person,
-		Changed:    g.farChanged,
-		Log:        slog.Default(),
+		Repository:  remotesqlite.New(g.db),
+		Keyring:     remotekeyring.Keyring{},
+		Relay:       account.Remote{Client: g.signedIn, Open: g.open, Finish: g.finish},
+		Confirmer:   pkexec.New(),
+		Daemon:      g.daemon,
+		Speech:      g.speech,
+		StopWorkers: g.stopWorkers,
+		Person:      g.signedIn.Person,
+		Changed:     g.farChanged,
+		Log:         slog.Default(),
 	})
 	return remoteUseOf(service)
 }

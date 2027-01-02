@@ -1,6 +1,7 @@
 package botrun_test
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -49,6 +50,10 @@ type garam struct {
 	// renewal of a run.
 	stops  map[string]bool
 	unheld map[string]error
+	// takes are the rows it says it took into a run of given work, and
+	// kind what it says started that.
+	takes []string
+	kind  string
 }
 
 func newGaram() *garam {
@@ -76,6 +81,9 @@ func (g *garam) BeginRun(_ context.Context, r botrun.Run) (botrun.Held, error) {
 		return botrun.Held{}, errUnreached
 	}
 	id := g.begun[i].ID
+	if len(g.begun[i].Rows) > 0 {
+		return botrun.Held{ID: id, Kind: cmp.Or(g.kind, botrun.KindGiven), Stop: g.stops[id], Rows: g.takes}, nil
+	}
 	return botrun.Held{ID: id, Kind: botrun.KindOwner, Stop: g.stops[id]}, nil
 }
 

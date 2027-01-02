@@ -39,6 +39,8 @@ type github struct {
 	limited bool
 	diff    string
 	asked   []string
+	// opened is the pull requests from each branch.
+	opened map[string][]object
 	// rest is what a path answers, and raw what a file of it holds.
 	rest map[string]any
 	raw  map[string]string

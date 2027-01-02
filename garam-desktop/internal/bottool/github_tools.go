@@ -155,7 +155,8 @@ var githubTools = []Tool{
 		Description: "Read a repository your owner picked. part is file (a file's content or a folder's entries, at path), " +
 			"history (commits, newest first), compare (the diff from base to ref), branches, tags, releases or labels. " +
 			"ref and base are names of branches or tags, not commits; ref left out is the default branch. " +
-			"Of a binary file, a link or a submodule only the kind is given. truncated says there is more than garam reads. " +
+			"A branch of a merge queue is not read, nor one with a pull request by someone who may not write. " +
+			"Of a binary file, a link, a submodule or anything else that is no file only the kind is given. truncated says there is more than garam reads. " +
 			"A commit's message is given where the authors it names and its committer may write, and never for a merge. " +
 			"A release's name and files' names are given where its author may write; its text is not given.",
 		Schema: json.RawMessage(`{"type":"object","properties":{` +

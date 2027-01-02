@@ -97,6 +97,9 @@ func (s session) refusal(answer *http.Response) error {
 		return errForbidden
 	case answer.StatusCode == http.StatusNotFound || answer.StatusCode == http.StatusGone:
 		return errUnshown
+	case answer.StatusCode == http.StatusConflict:
+		// GitHub answers so of the commits of a repository that has none.
+		return errEmpty
 	case answer.StatusCode == http.StatusNotAcceptable:
 		return errTooBig
 	case answer.StatusCode >= http.StatusMultipleChoices && answer.StatusCode < http.StatusBadRequest:

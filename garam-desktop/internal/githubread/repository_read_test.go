@@ -15,9 +15,9 @@ import (
 
 // repo is a hub and GitHub with a branch main, a branch side and an
 // annotated tag v1.
-func repo(t *testing.T) (*github, githubread.Service) {
+func repo(t *testing.T, apps ...string) (*github, githubread.Service) {
 	t.Helper()
-	g, s := open(t)
+	g, s := open(t, apps...)
 	at := func(ref, kind, sha string) object {
 		return object{"ref": ref, "object": object{"type": kind, "sha": sha}}
 	}
@@ -63,6 +63,19 @@ func (g *github) objects(paths map[string]object) http.HandlerFunc {
 		}
 		_ = json.NewDecoder(r.Body).Decode(&asked)
 		list := g.list
+		switch {
+		case strings.Contains(asked.Query, "ref(qualifiedName"):
+			ref, _ := asked.Variables["ref"].(string)
+			list = object{"associatedPullRequests": nodes(g.opened[strings.TrimPrefix(ref, "refs/heads/")]...)}
+		case strings.Contains(asked.Query, "refs(refPrefix"):
+			var all []object
+			for _, b := range g.rest["/repos/O/R/branches"].([]object) {
+				name := b["name"].(string)
+				all = append(all, object{"name": name, "target": object{"oid": b["commit"].(object)["sha"]},
+					"associatedPullRequests": nodes(g.opened[name]...)})
+			}
+			list = nodes(all...)
+		}
 		if strings.Contains(asked.Query, "tree {") || strings.Contains(asked.Query, "file(path:") {
 			at, _ := asked.Variables["path"].(string)
 			list = paths[at]
@@ -234,7 +247,9 @@ func TestRead_GivesAReleasesNamesWhereItsAuthorMayWriteAndNeverItsText(t *testin
 	g, s := repo(t)
 	release := func(tag, who string) object {
 		return object{"tag_name": tag, "name": "name by " + who, "body": "notes of " + who,
-			"author": object{"type": "User", "login": who}, "assets": []object{{"name": "file by " + who, "size": 1}}}
+			"author": object{"type": "User", "login": who}, "assets": []object{
+				{"name": "file by " + who, "size": 1, "uploader": object{"type": "User", "login": who}},
+			}}
 	}
 	g.set(func() { g.rest["/repos/O/R/releases"] = []object{release("v2", "alice"), release("v1", "mallory")} })
 
@@ -270,4 +285,226 @@ func TestRead_ReadsALongFileInPieces(t *testing.T) {
 
 	assert.Equal(t, whole, first.Content+second.Content)
 	assert.Empty(t, second.Next)
+}
+
+// from is a pull request of author's from a branch of the repository.
+func from(author object) object {
+	return object{"author": author, "headRepository": object{"databaseId": home}}
+}
+
+const queued = "gh-readonly-queue/main/pr-7-" + master
+
+func TestRead_GivesNothingOfABranchOfTheMergeQueue(t *testing.T) {
+	g, s := repo(t)
+	g.set(func() {
+		g.rest["/repos/O/R/git/ref/heads/"+queued] = object{
+			"ref": "refs/heads/" + queued, "object": object{"type": "commit", "sha": head},
+		}
+		g.rest["/repos/O/R/branches"] = []object{
+			{"name": "main", "commit": object{"sha": master}}, {"name": queued, "commit": object{"sha": head}},
+		}
+	})
+
+	for _, q := range []githubread.RepositoryQuery{
+		{Part: githubread.PartFile, Ref: queued}, {Part: githubread.PartHistory, Ref: queued},
+		{Part: githubread.PartCompare, Base: "main", Ref: queued},
+		{Part: githubread.PartCompare, Base: queued, Ref: "main"},
+	} {
+		q.Repository = "o/r"
+		_, err := s.Read(t.Context(), "mira", q)
+		require.Error(t, err, q)
+	}
+	branches, written := readRepo(t, s, githubread.RepositoryQuery{Part: githubread.PartBranches})
+
+	assert.Equal(t, []githubread.Named{{Name: "main", SHA: master}}, branches.Names)
+	assert.Equal(t, []githubread.Hidden{{Count: 1, Reason: githubread.OfQueue}}, branches.Hidden)
+	assert.NotContains(t, written, "gh-readonly")
+}
+
+func TestRead_GivesNothingOfABranchAPullRequestIsFromThatMayNotBeGiven(t *testing.T) {
+	for _, q := range []githubread.RepositoryQuery{
+		{Part: githubread.PartFile, Ref: "side"}, {Part: githubread.PartHistory, Ref: "side"},
+		{Part: githubread.PartCompare, Base: "main", Ref: "side"},
+		{Part: githubread.PartCompare, Base: "side", Ref: "main"},
+	} {
+		g, s := repo(t)
+		g.set(func() {
+			g.opened = map[string][]object{"side": {from(user("alice")), from(bot("stray"))}}
+		})
+		q.Repository = "o/r"
+
+		_, err := s.Read(t.Context(), "mira", q)
+
+		require.ErrorContains(t, err, "that branch is not read", q)
+		for _, path := range g.asked {
+			assert.NotContains(t, path, "/contents", q)
+			assert.NotContains(t, path, "/compare", q)
+		}
+	}
+
+	g, s := repo(t)
+	g.set(func() {
+		g.rest["/repos/O/R/branches"] = []object{
+			{"name": "main", "commit": object{"sha": master}}, {"name": "side", "commit": object{"sha": head}},
+		}
+		g.opened = map[string][]object{"main": {from(bot("stray"))}, "side": {from(bot("stray"))}}
+	})
+	branches, written := readRepo(t, s, githubread.RepositoryQuery{Part: githubread.PartBranches})
+
+	assert.Equal(t, []githubread.Named{{Name: "main", SHA: master}}, branches.Names)
+	assert.Equal(t, []githubread.Hidden{{Count: 1, Reason: githubread.ByOthers}}, branches.Hidden)
+	assert.NotContains(t, written, "side")
+}
+
+func TestRead_GivesABranchWhoseWritersOpenedItsPullRequests(t *testing.T) {
+	g, s := repo(t)
+	g.set(func() { g.opened = map[string][]object{"side": {from(user("alice"))}} })
+
+	a, _ := readRepo(t, s, githubread.RepositoryQuery{Part: githubread.PartCompare, Base: "main", Ref: "side"})
+
+	assert.Equal(t, "the diff", a.Diff)
+}
+
+func TestRead_TakesAModeItDoesNotKnowAsNoFile(t *testing.T) {
+	g, s := repo(t)
+	g.set(func() {
+		g.answers["/graphql"] = g.objects(map[string]object{"a.go": {"file": object{"mode": 120000, "size": 4}}})
+	})
+
+	a, _ := readRepo(t, s, githubread.RepositoryQuery{Part: githubread.PartFile, Path: "a.go"})
+
+	assert.Equal(t, []githubread.Entry{{Path: "a.go", Type: "other"}}, a.Entries)
+	assert.NotContains(t, g.asked, "/repos/O/R/contents/a.go")
+}
+
+func TestRead_RefusesTheNextPieceOfWhatMoved(t *testing.T) {
+	g, s := repo(t)
+	whole := strings.Repeat("a", 70_000)
+	g.set(func() {
+		g.raw["/repos/O/R/contents/a.go"] = whole
+		g.raw["/repos/O/R/compare/"+master+"..."+head] = whole
+	})
+	of := []githubread.RepositoryQuery{
+		{Repository: "o/r", Part: githubread.PartFile, Path: "a.go"},
+		{Repository: "o/r", Part: githubread.PartCompare, Base: "main", Ref: "side"},
+	}
+	for i := range of {
+		first, err := s.Read(t.Context(), "mira", of[i])
+		require.NoError(t, err)
+		require.NotEmpty(t, first.Next)
+		of[i].After = first.Next
+	}
+	g.set(func() {
+		g.raw["/repos/O/R/compare/"+tagged+"..."+tagged] = whole
+		for _, name := range []string{"main", "side"} {
+			g.rest["/repos/O/R/git/ref/heads/"+name] = object{
+				"ref": "refs/heads/" + name, "object": object{"type": "commit", "sha": tagged},
+			}
+		}
+	})
+
+	for _, q := range of {
+		_, err := s.Read(t.Context(), "mira", q)
+
+		require.ErrorContains(t, err, "changed since", q)
+	}
+}
+
+func TestRead_RefusesAFileLargerThanItReads(t *testing.T) {
+	g, s := repo(t)
+	g.set(func() {
+		g.answers["/graphql"] = g.objects(map[string]object{
+			"a.go": {"file": object{"mode": 0o100644, "size": 4<<20 + 1}},
+		})
+	})
+
+	_, err := s.Read(t.Context(), "mira", githubread.RepositoryQuery{Repository: "o/r", Part: githubread.PartFile, Path: "a.go"})
+
+	require.ErrorContains(t, err, "larger than garam reads")
+	assert.NotContains(t, g.asked, "/repos/O/R/contents/a.go")
+
+	// The size the tree told may be old.
+	g.set(func() {
+		g.answers["/graphql"] = g.objects(map[string]object{"a.go": {"file": object{"mode": 0o100644, "size": 1}}})
+		g.raw["/repos/O/R/contents/a.go"] = strings.Repeat("a", 4<<20+1)
+	})
+	_, err = s.Read(t.Context(), "mira", githubread.RepositoryQuery{Repository: "o/r", Part: githubread.PartFile, Path: "a.go"})
+
+	require.ErrorContains(t, err, "larger than garam reads")
+}
+
+func TestRead_NamesAReleaseByWhoMayWrite(t *testing.T) {
+	g, s := repo(t, "stray")
+	by := func(kind, login string, id int) object { return object{"type": kind, "login": login, "id": id} }
+	g.set(func() {
+		g.rest["/repos/O/R/releases"] = []object{{
+			"tag_name": "v1", "name": "an app's", "draft": true, "published_at": nil,
+			"author": by("Bot", "stray[bot]", 5),
+			"assets": []object{
+				{"name": "of a writer", "uploader": by("User", "alice", 1)},
+				{"name": "of a stranger", "uploader": by("User", "mallory", 2)},
+				{"name": "of nobody told"},
+			},
+		}}
+	})
+
+	a, written := readRepo(t, s, githubread.RepositoryQuery{Part: githubread.PartReleases})
+
+	require.Len(t, a.Releases, 1)
+	assert.Equal(t, "an app's", a.Releases[0].Name)
+	assert.Equal(t, []githubread.Asset{{Name: "of a writer"}}, a.Releases[0].Assets)
+	assert.Nil(t, a.Releases[0].Published)
+	assert.NotContains(t, written, "0001-01-01")
+}
+
+func TestRead_SaysWhenAPageIsFullThatMoreFollows(t *testing.T) {
+	g, s := repo(t)
+	full := func(n int) []object {
+		var all []object
+		for i := range n {
+			all = append(all, object{"name": strconv.Itoa(i), "tag_name": strconv.Itoa(i)})
+		}
+		return all
+	}
+	g.set(func() {
+		g.rest["/repos/O/R/labels"] = full(100)
+		g.rest["/repos/O/R/releases"] = full(10)
+		g.rest["/repos/O/R/tags"] = full(100)
+	})
+	tags, _ := readRepo(t, s, githubread.RepositoryQuery{Part: githubread.PartTags})
+	assert.Equal(t, "2", tags.Next)
+
+	labels, _ := readRepo(t, s, githubread.RepositoryQuery{Part: githubread.PartLabels})
+	releases, _ := readRepo(t, s, githubread.RepositoryQuery{Part: githubread.PartReleases})
+	g.set(func() {
+		g.rest["/repos/O/R/labels"] = full(99)
+		g.rest["/repos/O/R/releases"] = full(9)
+		g.rest["/repos/O/R/tags"] = full(99)
+	})
+	fewer, _ := readRepo(t, s, githubread.RepositoryQuery{Part: githubread.PartTags})
+	assert.Empty(t, fewer.Next)
+	last, _ := readRepo(t, s, githubread.RepositoryQuery{Part: githubread.PartLabels})
+	ended, _ := readRepo(t, s, githubread.RepositoryQuery{Part: githubread.PartReleases})
+
+	assert.Equal(t, "2", labels.Next)
+	assert.Equal(t, "2", releases.Next)
+	assert.Empty(t, last.Next)
+	assert.Empty(t, ended.Next)
+}
+
+func TestRead_SaysWhyThereIsNoCommitToRead(t *testing.T) {
+	g, s := repo(t)
+	g.set(func() { g.answers["/repos/O/R/git/ref/heads/main"] = status(http.StatusConflict) })
+
+	_, err := s.Read(t.Context(), "mira", githubread.RepositoryQuery{Repository: "o/r", Part: githubread.PartFile})
+
+	require.ErrorContains(t, err, "no commit yet")
+
+	g.set(func() {
+		delete(g.answers, "/repos/O/R/git/ref/heads/main")
+		g.rest["/repos/O/R/git/tags/"+tagged] = object{"object": object{"type": "tag", "sha": tagged}}
+	})
+	_, err = s.Read(t.Context(), "mira", githubread.RepositoryQuery{Repository: "o/r", Part: githubread.PartFile, Ref: "v1"})
+
+	require.ErrorContains(t, err, "more tags than garam follows")
 }

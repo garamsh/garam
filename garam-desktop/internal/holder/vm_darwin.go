@@ -56,7 +56,7 @@ func configure(s Spec) (*vz.VirtualMachineConfiguration, error) {
 	for _, d := range []struct {
 		path, name string
 		only       bool
-	}{{s.System, "", true}, {s.Work, workDisk, false}, {s.Logins, loginsDisk, false}} {
+	}{{s.System, "", true}, {s.Programs, programsDisk, true}, {s.Work, workDisk, false}, {s.Logins, loginsDisk, false}} {
 		disk, err := diskOf(d.path, d.name, d.only)
 		if err != nil {
 			return nil, fmt.Errorf("open the disk %s: %w", d.path, err)

@@ -97,6 +97,11 @@ type Service interface {
 	// WorkingFor are the Bots that work for the Bot name (interface 1's WORK-1): the identity each holds, empty
 	// where it was given none, by its name.
 	WorkingFor(name string) map[string]string
+	// LeadOf is the Bot that the Bot name works for as a worker, and false where it works for none or the
+	// place holds that one no longer.
+	LeadOf(name string) (string, bool)
+	// DeclaredBot is the identity, attachments and egress of a held Bot, assigned now or not.
+	DeclaredBot(name string) (AccessBot, error)
 	// EndForgottenMessages ends the messages whose records are to be removed and answers what is to be
 	// removed of them (MSG-13).
 	EndForgottenMessages(name string, ids []string) (Forgotten, error)
@@ -284,6 +289,8 @@ type Service interface {
 	// SetNoRoom holds every Bot stopped while held is set, as the disk that the place writes to is almost
 	// full, and leaves the stops that their owner set as they are (garam ADR-0477 decision 35).
 	SetNoRoom(held bool)
+	// EngineFetched has the harness's engine asked again about its sign-ins, as it has just been fetched.
+	EngineFetched(harness string)
 	// SetHost records the host child's state and, while one runs, its instance (PLACE-1).
 	SetHost(state, instance, message string)
 	// HostTerminated records a host child that ended on its own, as failed. reason is its termination

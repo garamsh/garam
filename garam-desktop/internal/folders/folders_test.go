@@ -119,6 +119,7 @@ func TestGaramsLinux_LiesInTheHomeOfAMac(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, filepath.Join(home, "Library", "Application Support", "garam", "desktop", "linux"), l.Disks)
 	assert.Equal(t, filepath.Join(l.Disks, "systems"), l.Systems)
+	assert.Equal(t, filepath.Join(l.Disks, "programs"), l.Programs)
 	// The longest name of a socket, and the number it is made beside by.
 	under, err := filepath.Rel(home, l.Bridge)
 	require.NoError(t, err)

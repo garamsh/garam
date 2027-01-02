@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
+
+	"github.com/garamsh/garam/bot/api/engineprograms"
 )
 
 // Profile is how the bridge runs one harness's ACP agent (ADR 0048 decision 2): its command, and
@@ -80,6 +82,25 @@ var Profiles = map[string]Profile{
 	"codex":       codex,
 	"opencode":    opencode,
 	"antigravity": antigravity,
+}
+
+// command is the profile's Command, and for Codex in a sandbox that names a fetched codex-acp, that
+// script under the Node fetched with it.
+func (p Profile) command() []string {
+	script := os.Getenv(engineprograms.CodexACPScriptVariable)
+	if p.Harness == codex.Harness && script != "" {
+		return []string{os.Getenv(engineprograms.CodexACPRunnerVariable), script}
+	}
+	return p.Command
+}
+
+// fetchedEnv are the variables the profile's agent needs where it was fetched: codex-acp then has no
+// Codex beside it and is named one. Fenced, which comes after, names its own starter of it.
+func (p Profile) fetchedEnv() []string {
+	if fetched := os.Getenv(engineprograms.CodexVariable); p.Harness == codex.Harness && fetched != "" {
+		return []string{"CODEX_PATH=" + fetched}
+	}
+	return nil
 }
 
 // codexHome is the CODEX_HOME of a session through the gateway.

@@ -240,3 +240,23 @@ func TestFetchBranch_MovesNoBranchThatARebaseOrABisectHolds(t *testing.T) {
 		})
 	}
 }
+
+// Only the two steps that fetch from the bundle may use a transport.
+func TestGitCommand_FetchesInTheStepsThatFetchAlone(t *testing.T) {
+	allowed := func(args ...string) string {
+		var last string
+		for _, v := range gitCommand(t.TempDir(), args...).Env {
+			if s, ok := strings.CutPrefix(v, "GIT_ALLOW_PROTOCOL="); ok {
+				last = s
+			}
+		}
+
+		return last
+	}
+
+	for _, step := range []string{"rev-parse", "bundle", "rev-list", "ls-tree", "config", "checkout"} {
+		assert.Equal(t, "none", allowed(step), step)
+	}
+	assert.Equal(t, "file", allowed("clone"))
+	assert.Equal(t, "file", allowed("fetch"))
+}

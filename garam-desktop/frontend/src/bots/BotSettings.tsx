@@ -12,9 +12,11 @@ import { BotMemory } from "./BotMemory";
 import { BotMemoryPages } from "./BotMemoryPages";
 import { BotSwitch } from "./BotSwitch";
 import { BotScreenSetting } from "./BotScreenSetting";
+import { BotSecrets } from "./BotSecrets";
 import { BotPermissions } from "./BotPermissions";
 import { EngineSetting } from "./EngineSetting";
 import { KeySetting } from "./KeySetting";
+import { LeftWork, type LeftWorkPort } from "./LeftWork";
 import { SuggestionSetting, suggests } from "./SuggestionSetting";
 import { useT } from "../i18n";
 import type { Bot, Core } from "../core/place";
@@ -33,6 +35,8 @@ export function BotSettings({
   remove,
   pause,
   showConnectors,
+  workersOn,
+  leftWork,
 }: {
   core: Core;
   bot: Bot;
@@ -47,6 +51,11 @@ export function BotSettings({
   pause?: ReactNode;
   // Opens the connectors' section, and is called once it is open.
   showConnectors?: () => void;
+  // Workers are turned on in this app (ADR-0505); nothing of them shows
+  // until it says so.
+  workersOn?: boolean;
+  // What workers of deleted chats had not saved.
+  leftWork?: LeftWorkPort;
 }) {
   const t = useT();
   const { name } = bot;
@@ -101,6 +110,16 @@ export function BotSettings({
       <Section title={t("settings.connectors")} show={showConnectors}>
         <BotConnectors core={core} bot={name} />
       </Section>
+      {workersOn && (
+        <Section title={t("botSecrets.title")}>
+          <BotSecrets core={core} bot={name} called={called} />
+        </Section>
+      )}
+      {workersOn && leftWork && leftWork.items.length > 0 && (
+        <Section title={t("leftWork.title")}>
+          <LeftWork {...leftWork} />
+        </Section>
+      )}
       <Section title={t("settings.access")}>
         <BotPermissions
           core={core}

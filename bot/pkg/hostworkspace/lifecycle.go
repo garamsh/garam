@@ -33,6 +33,9 @@ type process struct {
 	// finishing is set for a run whose runner speaks a newer protocol: it ends by itself once its Bot's task
 	// has, and until then nothing takes its place.
 	finishing bool
+	// untold is set for a run taken over whose runner did not say what it was made from, so that made names
+	// none of the fetched files it may use.
+	untold bool
 	// hurried is set once the run is to end whatever its engine does.
 	hurried atomic.Bool
 	// asked is when its end was first asked for, written once under the provider's lock (ends).

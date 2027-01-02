@@ -126,7 +126,7 @@ func (p *Provider) launch(name v1alpha1.Name, spec v1alpha1.Spec, limits Limits,
 	}
 	launch := runnerLaunch{
 		Workspace:        name,
-		runnerMade:       runnerMade{Spec: digest(spec), Settings: p.settings, Version: release.version, Unsandboxed: sb.unsandboxed},
+		runnerMade:       runnerMade{Spec: digest(spec), Settings: p.settings, Version: release.version, Unsandboxed: sb.unsandboxed, Programs: sb.programs},
 		Guest:            hostText(l.control),
 		Log:              hostText(filepath.Join(dir, "log")),
 		Placeholders:     sb.placeholders,

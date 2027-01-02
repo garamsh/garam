@@ -48,7 +48,7 @@ func run() (told bool, err error) {
 	if !holder.Stays(os.Args[1:], at.Removing(), at.LoginOff()) {
 		return false, nil
 	}
-	for _, dir := range []string{at.Disks, at.Systems, at.Bridge, filepath.Dir(at.Log)} {
+	for _, dir := range []string{at.Disks, at.Systems, at.Programs, at.Bridge, filepath.Dir(at.Log)} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return false, err
 		}
@@ -95,9 +95,11 @@ func run() (told bool, err error) {
 			Sleeps: holder.Sleeps,
 			Log:    log,
 		},
-		Logins:  filepath.Join(at.Disks, "logins.img"),
-		Keys:    holder.Keychain{},
-		Systems: update.NewLinuxSystems("", update.PackagesKey(), at.Systems, version),
+		Logins:    filepath.Join(at.Disks, "logins.img"),
+		Keys:      holder.Keychain{},
+		Systems:   update.NewLinuxSystems("", update.PackagesKey(), at.Systems, version),
+		Programs:  update.NewLinuxPrograms("", update.PackagesKey(), at.Programs, version),
+		OlderMark: at.Older(),
 		Machine: func(s holder.Spec) (holder.Machine, error) {
 			m, err := holder.NewVM(s)
 			if err != nil {

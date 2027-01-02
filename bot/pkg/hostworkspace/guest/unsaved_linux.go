@@ -53,7 +53,7 @@ func unsaved(req UnsavedRequest) (UnsavedAnswer, error) {
 		scan.check(scan.queue[i])
 	}
 	a := &scan.answer
-	a.Proved = !a.Unreadable && len(a.Files) == 0 && !a.More &&
+	a.Proved = !a.Unreadable &&
 		!slices.ContainsFunc(a.Repositories, func(r UnsavedRepository) bool { return r.Unreadable || len(r.Reasons) > 0 })
 
 	return *a, nil

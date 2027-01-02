@@ -129,9 +129,6 @@ func TestUnsaved_WhatIsOnlyHere(t *testing.T) {
 			botGit(t, own, "init", "--quiet")
 			botGit(t, own, "commit", "--quiet", "--allow-empty", "-m", "mine")
 		}},
-		{"a file outside every repository", func(t *testing.T, home, _ string) {
-			put(t, filepath.Join(home, "notes"), "x")
-		}},
 		{"a lock left", func(t *testing.T, _, copied string) {
 			put(t, filepath.Join(copied, ".git", "index.lock"), "")
 		}},
@@ -148,14 +145,8 @@ func TestUnsaved_WhatIsOnlyHere(t *testing.T) {
 			botGit(t, copied, "remote", "add", "origin", remote)
 			botGit(t, copied, "push", "--quiet", "origin", "main")
 		}},
-		{"a file in the HOME that no engine names", func(t *testing.T, home, _ string) {
-			put(t, filepath.Join(home, ".home", "report.md"), "x")
-		}},
 		{"a .git that is none inside a repository", func(t *testing.T, home, copied string) {
 			require.NoError(t, os.MkdirAll(filepath.Join(copied, "inner", ".git"), 0o700))
-		}},
-		{"a removed .git", func(t *testing.T, _, copied string) {
-			require.NoError(t, os.RemoveAll(filepath.Join(copied, ".git")))
 		}},
 		{"a folder that cannot be read", func(t *testing.T, home, _ string) {
 			dir := filepath.Join(home, "shut")
@@ -173,6 +164,21 @@ func TestUnsaved_WhatIsOnlyHere(t *testing.T) {
 			assert.False(t, got.Proved, "%+v", got)
 		})
 	}
+}
+
+// Proved is of the repositories, so what lies outside them has to be named.
+func TestUnsaved_NamesWhatIsOutsideEveryRepository(t *testing.T) {
+	home, copied, base := cleanHome(t)
+	put(t, filepath.Join(home, "notes"), "x")
+	put(t, filepath.Join(home, ".home", "report.md"), "x")
+
+	got := ask(t, home, base)
+
+	assert.Equal(t, []string{".home/report.md", "notes"}, got.Files)
+	assert.True(t, got.Proved, "%+v", got)
+
+	require.NoError(t, os.RemoveAll(filepath.Join(copied, ".git")))
+	assert.Contains(t, ask(t, home, base).Files, "copy/file", "what a removed .git leaves")
 }
 
 func TestUnsaved_ACommitOnlyInASubmodule(t *testing.T) {
@@ -326,7 +332,9 @@ func TestUnsaved_WhatAnAdapterWritesIsNoWork(t *testing.T) {
 	assert.True(t, got.Proved, "%+v", got)
 
 	put(t, filepath.Join(root, "conversations", "notes.json"), "{}")
-	assert.False(t, ask(t, root).Proved, "a file beside the records")
+	got = ask(t, root)
+	assert.Equal(t, []string{"conversations/notes.json"}, got.Files, "a file beside the records")
+	assert.True(t, got.Proved, "proved is of the repositories")
 }
 
 func TestElsewhere(t *testing.T) {

@@ -69,7 +69,8 @@ func (p *Provider) CloneRepository(ctx context.Context, from v1alpha1.Provider, 
 		return Cloned{}, err
 	}
 	defer done()
-	if _, err := src.cfg.load(source); err != nil {
+	lead, err := src.cfg.load(source)
+	if err != nil {
 		return Cloned{}, err
 	}
 	rec, err := p.cfg.load(worker)
@@ -118,7 +119,9 @@ func (p *Provider) CloneRepository(ctx context.Context, from v1alpha1.Provider, 
 	}
 	// The record is kept outside the home, where the worker cannot write
 	// it, and takes its name once the clone is there.
-	record, err := p.writeRecord(worker, c.Name, cloneRecord{Source: source, Folder: c.Folder, Base: bundled.Base})
+	record, err := p.writeRecord(worker, c.Name, cloneRecord{
+		Source: source, SourceBot: lead.Spec.Labels[LabelBotUID], Folder: c.Folder, Base: bundled.Base,
+	})
 	if err != nil {
 		return Cloned{}, err
 	}
@@ -142,8 +145,11 @@ func (p *Provider) CloneRepository(ctx context.Context, from v1alpha1.Provider, 
 // cloneRecord is what a clone was made of.
 type cloneRecord struct {
 	Source v1alpha1.Name `json:"source"`
-	Folder string        `json:"folder"`
-	Base   string        `json:"base"`
+	// SourceBot is the LabelBotUID of the source, whose workspace takes
+	// another name where its Bot's network setting changes.
+	SourceBot string `json:"sourceBot,omitempty"`
+	Folder    string `json:"folder"`
+	Base      string `json:"base"`
 	// Brought are the commits brought back since.
 	Brought []string `json:"brought,omitempty"`
 }
@@ -189,7 +195,8 @@ func (p *Provider) BringBack(ctx context.Context, from v1alpha1.Provider, source
 		return Brought{}, err
 	}
 	defer done()
-	if _, err := src.cfg.load(source); err != nil {
+	of, err := src.cfg.load(source)
+	if err != nil {
 		return Brought{}, err
 	}
 	if err := src.touch(source); err != nil {
@@ -203,8 +210,9 @@ func (p *Provider) BringBack(ctx context.Context, from v1alpha1.Provider, source
 	if err := cmp.Or(err, json.Unmarshal(raw, &made)); err != nil {
 		return Brought{}, err
 	}
-	// Another Bot's clone, by a name that was given again.
-	if made.Source != source {
+	// Another Bot's clone, by a name that was given again. A workspace of
+	// no Bot is told by its name alone.
+	if bot := of.Spec.Labels[LabelBotUID]; made.SourceBot != bot || bot == "" && made.Source != source {
 		return Brought{}, ErrNoClone
 	}
 	passes := p.passDir(worker)
@@ -339,6 +347,10 @@ func (p *Provider) DeleteChecked(ctx context.Context, name v1alpha1.Name, seen G
 		now, err := p.checking(name)
 		if err == nil && (seen == "" || now != seen) {
 			err = ErrChanged
+		}
+		// A removal would reach into what is mounted there.
+		if err == nil {
+			err = Mounted(p.cfg.dir(name))
 		}
 
 		return err

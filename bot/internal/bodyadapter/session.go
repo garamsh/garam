@@ -13,16 +13,12 @@ import (
 	"time"
 
 	bodyv1 "github.com/garamsh/adam/sdk/go/contract/adam/body/v1beta1"
-	textv1 "github.com/garamsh/adam/sdk/go/contract/adam/text/v1beta1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/agentserver"
 )
-
-// source is who a task's input comes from, in the words the body's spec trusts: a turn is a person's.
-const source = "person"
 
 // maxKey is the most bytes a key of the Body contract has.
 const maxKey = 128
@@ -142,10 +138,13 @@ func (s *session) say(ctx context.Context, task v1alpha1.TaskRequest) (number ui
 	case held.Conversation != "" && held.Conversation != task.Conversation:
 		return 0, reasonConversation, "", nil
 	}
-	text := heardText(task)
+	input := saidOf(task)
 	// A task given again is the same input, also where the caller now says more of what came before.
 	if held != nil && held.Task == task.ID {
-		text = held.Heard
+		input = said{source: held.Source, text: held.Heard, attachments: held.Attachments}
+		if input.source == "" {
+			input.source = sourcePerson
+		}
 	} else {
 		// A task given again may be one the body already hears, which it goes on with either way.
 		refused, notice, err = s.connect(ctx)
@@ -156,7 +155,10 @@ func (s *session) say(ctx context.Context, task v1alpha1.TaskRequest) (number ui
 	if err := s.finishLeft(ctx); err != nil {
 		return 0, "", "", fmt.Errorf("end behind the turn before: %w", err)
 	}
-	next := record{Conversation: task.Conversation, Task: task.ID, Heard: text}
+	next := record{
+		Conversation: task.Conversation, Task: task.ID, Heard: input.text,
+		Source: input.source, Attachments: input.attachments,
+	}
 	if held != nil {
 		next.Forgets = held.Forgets
 	}
@@ -164,7 +166,7 @@ func (s *session) say(ctx context.Context, task v1alpha1.TaskRequest) (number ui
 		return 0, "", "", err
 	}
 	s.said, s.halt, s.ended, s.resumed = true, 0, false, false
-	request := &bodyv1.SayRequest{Key: sayKey(task.ID), Source: source, Heard: &textv1.Heard{Text: text}}
+	request := &bodyv1.SayRequest{Key: sayKey(task.ID), Source: input.source, Heard: input.heard()}
 	err = s.retry(ctx, configureWithin, func(ctx context.Context) error {
 		answer, err := s.adapter.cfg.Body.Say(ctx, request)
 		number = answer.GetInput()
@@ -458,7 +460,7 @@ func (s *session) Forget(ctx context.Context, conversation string) error {
 	// is on the disk before the body hears it, so a call that is made again is the same one.
 	if held.Task != "" {
 		held.Forgets = append(held.Forgets, rand.Text())
-		held.Task, held.Heard = "", ""
+		held.Task, held.Heard, held.Source, held.Attachments = "", "", "", nil
 		if err := writeRecord(s.adapter.cfg.StateFile, *held); err != nil {
 			return err
 		}
@@ -508,20 +510,6 @@ func explain(err error, method string) error {
 
 // Close releases nothing: the body goes on without a session.
 func (s *session) Close() {}
-
-// heardText is the task's input as the brain hears it.
-func heardText(task v1alpha1.TaskRequest) string {
-	var parts []string
-	for _, in := range task.Opening() {
-		text := in.Text
-		if in.From != "" {
-			text = "From " + in.From + ":\n" + in.Text
-		}
-		parts = append(parts, text)
-	}
-
-	return strings.Join(parts, "\n\n")
-}
 
 // sayKey is the task's name, or its digest where the name is longer than a key may be.
 func sayKey(task string) string {

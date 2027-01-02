@@ -203,6 +203,8 @@ type Driver struct {
 	// items are the workers and subagents the current run's harness runs, oldest first (interface 9's
 	// ITEM-2).
 	items []*runItem
+	// hearing is the wait for a person's stop of the current message, nil where none is under way.
+	hearing *hearing
 	// steps are the current run's, and stopped says that the adapter was asked to end it.
 	steps   runSteps
 	stopped bool
@@ -302,6 +304,7 @@ var errNotReady = errors.New("the workspace is not ready")
 // A task still in hand when ctx ends is not reported ended: the workspace may run it on, and the Bot's next
 // Driver reads its events from the first and tells the end.
 func (d *Driver) Run(ctx context.Context) {
+	defer d.deafen()
 	retry := backoff{}
 	for ctx.Err() == nil {
 		err := d.serve(ctx, retry.reset)
@@ -716,7 +719,8 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 			}
 		}
 	}
-	stops, over := d.cfg.Stops.next(), d.cfg.Place.RunOver()
+	d.hear(ctx)
+	stops, over, halt := d.cfg.Stops.next(), d.cfg.Place.RunOver(), d.halt()
 	if d.steps.redactor == nil && (d.found || d.given) {
 		d.knowEnvironment(ctx)
 	}
@@ -745,7 +749,7 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		return d.settle(ctx, outcome)
 	}
 	// A stopped message is never begun (STEPS-4), nor is a run that stands no more given again.
-	stop := d.runOver() || d.cfg.Stops.has(d.current.ID)
+	stop := d.runOver() || d.cfg.Stops.has(d.current.ID) || d.halted()
 	if stop && !d.given {
 		return d.finish(ctx, agent.OutcomeStopped)
 	}
@@ -780,9 +784,9 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		d.stopped = true
 	}
 	if d.stopped {
-		stops, over = nil, nil
+		stops, over, halt = nil, nil, nil
 	}
-	if err := d.readUntilStopped(ctx, stops, over, d.eventsWait()); err != nil {
+	if err := d.readUntilStopped(ctx, stops, over, halt, d.eventsWait()); err != nil {
 		return err
 	}
 	if d.next > before {
@@ -1182,6 +1186,10 @@ func (d *Driver) give(ctx context.Context) error {
 			task.Input = append(slices.Clone(task.Input), agent.Input{Text: filesNote(put)})
 		}
 	}
+	// A body takes what is said to it by who said it (ORIGIN-1), and is given only a person's own turns.
+	if d.info.Harness == bodyHarness && releaseAtLeast(d.release, 0, 24) {
+		task.Input = asPersons(task.Input)
+	}
 	// Read once the place has answered all it is asked for: what the message's client had it forget
 	// meanwhile is in the record no more.
 	record, err := d.record()
@@ -1308,7 +1316,7 @@ func (d *Driver) beginRun(ctx context.Context) (stopped bool, err error) {
 		if session.State != agent.SessionEnding {
 			break
 		}
-		if d.cfg.Stops.has(d.current.ID) {
+		if d.cfg.Stops.has(d.current.ID) || d.halted() {
 			if session.Task != "" {
 				// A process before this one gave it, and it waits at the adapter.
 				_, err = d.stopTask(ctx)
@@ -1554,7 +1562,7 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	d.status.State = agent.SessionIdle
 	d.mu.Unlock()
 	if answerer, ok := d.cfg.Messages.(Answerer); ok {
-		m.renewed, m.stopped = d.anew[d.run], d.workStopped || d.ranOver || d.cfg.Stops.has(m.ID)
+		m.renewed, m.stopped = d.anew[d.run], d.workStopped || d.ranOver || d.cfg.Stops.has(m.ID) || d.halted()
 		if err := answerer.Answer(ctx, m, Ended{
 			Outcome: outcome, Cause: d.causes[d.run],
 			Said: strings.Join(d.said[d.run], "\n\n"), Words: strings.Join(d.words[d.run], "\n\n"),
@@ -1571,6 +1579,7 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 
 // letGo has no message current any more.
 func (d *Driver) letGo(outcome agent.Outcome) {
+	d.deafen()
 	d.cfg.Drain.finished(d.current.ID)
 	if !d.reported {
 		d.endItems()
@@ -1703,6 +1712,17 @@ func (d *Driver) kept(ctx context.Context, m Message) (attempt int, done bool, e
 		d.cfg.Logger.Error("message not acknowledged", "task", m.ID, "error", err)
 	}
 	return 0, true, nil
+}
+
+// asPersons is inputs as the one input of a person: the message with what the place noted beside it,
+// worded as one text, which is what a body was given of them before it was told who speaks.
+func asPersons(inputs []agent.Input) []agent.Input {
+	one := inputs[0]
+	for _, in := range inputs[1:] {
+		one.Text += "\n\n" + in.Text
+	}
+	one.Origin = agent.OriginPerson
+	return []agent.Input{one}
 }
 
 // releaseAtLeast answers whether release, a SpecRelease of the form major.minor.patch, is

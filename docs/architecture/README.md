@@ -3263,7 +3263,8 @@ ADRs:
   — a bot's engine is what its declaration names, and `claude-code`
   for good where it names none; a new bot's default is one setting of
   the server, written into the declaration and read from the model
-  routes; engine names are open; accepted, not built
+  routes; engine names are open; superseded in part by 0526; accepted,
+  not built
 - [0446](./adr/0446-the-owners-chat-with-a-bot-on-their-pc-is-one-conversation-and-goes-on-from-the-chats-latest-messages-where-the-engine-cannot.md)
   — the owner's own words in a chat with a bot on their PC are turns of
   one conversation, under a random name, and nothing from outside is;
@@ -3275,7 +3276,8 @@ ADRs:
   the phone app; the devices sign their own list, seal every word for
   each other and garam carries it unread; the phone's Home is a view of
   the PC's Inbox and states; supersedes 0417 in part (decision
-  10); superseded in part by 0457, 0459 and 0488; accepted, built in part
+  10); superseded in part by 0457, 0459, 0488 and 0514; accepted, built
+  in part
 - [0449](./adr/0449-a-name-a-bots-secret-or-service-goes-to-is-reached-inside-a-network-only-at-the-addresses-the-owner-confirmed.md)
   — on a PC, a name a bot's HTTP secret or service goes to is reached at
   a public address or at one inside a network that the owner confirmed
@@ -3335,7 +3337,8 @@ ADRs:
   no other device and not to garam; the phone's app lock is on from the
   start; supersedes 0398, 0447 and 0451 in part; superseded in part by
   0459 and 0468; accepted, not built;
-  superseded in part by 0476; amended by an erratum (§Errata)
+  superseded in part by 0476; amended by an erratum (§Errata);
+  superseded in part by 0512
 - [0458](./adr/0458-the-phone-app-is-a-flutter-app-in-garam-mobile.md)
   — the phone app is a Flutter app in `garam-mobile/`, for iOS 17 and
   Android 11, as `sh.garam.mobile`; made-up data stays outside `lib/`;
@@ -3623,3 +3626,18 @@ ADRs:
   states the settings Ubuntu's packages gave, and says it is made from
   Debian without taking its name; supersedes 0477 and 0493 in part;
   accepted, built
+- [0512](./adr/0512-the-phone-opens-linking-only-where-the-person-asks-for-it-and-its-app-lock-is-off-until-turned-on.md)
+  — the phone opens no linking screen by itself, Home and Chat have the
+  button for it where no PC is to be seen, and the app lock is off until
+  turned on; supersedes 0457 in part; accepted, built
+- [0514](./adr/0514-a-signed-in-phone-can-ask-one-of-the-owners-pcs-to-show-its-approval-code.md)
+  — a signed-in phone can ask one of the account's PCs to show its
+  approval code; the request only opens a window, and the approval's
+  cryptography is unchanged; supersedes 0447 in part; accepted, not built
+- [0526](./adr/0526-a-new-clusters-bot-takes-the-default-engine-only-where-its-cluster-runs-it-and-garam-says-which-engine-takes-skills.md)
+  — a new cluster's bot takes the server's default engine only where its
+  cluster reports that it runs it for the bot's account and model, and
+  `claude-code` with the reason shown where not; garam says which bot
+  takes skills, gives the note of a card apart from the person's words,
+  and gives a bot what was said before once; supersedes 0445 in part;
+  accepted, not built

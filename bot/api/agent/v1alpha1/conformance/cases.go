@@ -61,6 +61,8 @@ func Cases() []Case {
 		{Requirement: "WMODEL-1", Name: "a task whose model is malformed is refused", run: taskModelRefused},
 		{Requirement: "CONV-1", Name: "a task that names a conversation is refused without a home, and one whose name is malformed is refused", run: conversationRefused},
 		{Requirement: "CONV-3", Name: "forgetting a conversation the workspace does not hold answers 204, and 409 while a task runs", run: conversationForgotten},
+		{Requirement: "ORIGIN-1", Name: "a task whose origins break a rule is refused", run: originsRefused},
+		{Requirement: "ORIGIN-1", Name: "a task of material beside one instruction is taken, and given again with another origin is the same task", run: originsTaken},
 		{Requirement: "ENV-2", Name: "no answer or event holds a value of a task's environment", run: environmentKept},
 	}
 }
@@ -84,7 +86,7 @@ func environmentRefused(t *testing.T, s *Subject) {
 	}
 	cases["more variables than the bound"] = many
 	for name, env := range cases {
-		body := task("bad", "Reply with the word ready.")
+		body := s.request("bad", "Reply with the word ready.")
 		body.Environment = env
 		r := s.call(t, http.MethodPost, "sessions/envrefused/tasks", body)
 		r.want(t, "POST a task with "+name, http.StatusBadRequest, v1alpha1.CodeInvalid)
@@ -94,10 +96,53 @@ func environmentRefused(t *testing.T, s *Subject) {
 	}
 }
 
+// origins skips an adapter of a release before 0.24.0, which takes no origin.
+func origins(t *testing.T, s *Subject, session string) {
+	t.Helper()
+	var info v1alpha1.Info
+	s.call(t, http.MethodGet, "info", nil).decode(t, "GET info", &info)
+	if before(info.SpecRelease, 0, 24) {
+		t.Skipf("the adapter is of release %s, which takes no origin", info.SpecRelease)
+	}
+	s.session(t, session)
+}
+
+func originsRefused(t *testing.T, s *Subject) {
+	origins(t, s, "originrefused")
+	input := func(origin v1alpha1.Origin) v1alpha1.Input {
+		return v1alpha1.Input{Text: "Reply with the word ready.", Origin: origin}
+	}
+	for name, inputs := range map[string][]v1alpha1.Input{
+		"two that speak":             {input(v1alpha1.OriginPerson), input(v1alpha1.OriginController)},
+		"none that speaks":           {input(v1alpha1.OriginMaterial)},
+		"an origin of no release":    {input("system")},
+		"one named and one not":      {input(v1alpha1.OriginPerson), input("")},
+		"material and one not named": {input(v1alpha1.OriginMaterial), input("")},
+	} {
+		body := v1alpha1.TaskRequest{ID: "bad", Input: inputs}
+		s.call(t, http.MethodPost, "sessions/originrefused/tasks", body).want(t, "POST a task of "+name, http.StatusBadRequest, v1alpha1.CodeInvalid)
+	}
+}
+
+func originsTaken(t *testing.T, s *Subject) {
+	origins(t, s, "origintaken")
+	body := v1alpha1.TaskRequest{ID: "one", Input: []v1alpha1.Input{
+		{Text: "Reply with the word waiting.", From: "somebody", Origin: v1alpha1.OriginMaterial},
+		{Text: "Reply with the word ready.", Origin: v1alpha1.OriginController},
+	}}
+	s.call(t, http.MethodPost, "sessions/origintaken/tasks", body).want(t, "POST task one", http.StatusAccepted, "")
+	body.Input[1].Origin = v1alpha1.OriginPerson
+	s.call(t, http.MethodPost, "sessions/origintaken/tasks", body).want(t, "POST task one with another origin", http.StatusAccepted, "")
+	read := s.until(t, "origintaken", 0, doneOf("one"))
+	if n := count(read, doneOf("one")); n != 1 {
+		t.Fatalf("task one, posted twice, ended %d times, want once", n)
+	}
+}
+
 func taskModelRefused(t *testing.T, s *Subject) {
 	s.session(t, "modelrefused")
 	for _, model := range []string{"claude haiku", "-claude", strings.Repeat("m", 129)} {
-		body := task("bad", "Reply with the word ready.")
+		body := s.request("bad", "Reply with the word ready.")
 		body.Model = model
 		s.call(t, http.MethodPost, "sessions/modelrefused/tasks", body).want(t, "POST a task with the model "+model, http.StatusBadRequest, v1alpha1.CodeInvalid)
 	}
@@ -106,11 +151,11 @@ func taskModelRefused(t *testing.T, s *Subject) {
 func conversationRefused(t *testing.T, s *Subject) {
 	s.session(t, "convrefused")
 	for _, name := range []string{"conformance-conversation-1", "short", "../../../../etc/passwd", strings.Repeat("c", 129)} {
-		body := task("bad", "Reply with the word ready.")
+		body := s.request("bad", "Reply with the word ready.")
 		body.Conversation = name
 		s.call(t, http.MethodPost, "sessions/convrefused/tasks", body).want(t, "POST a task of the conversation "+name, http.StatusBadRequest, v1alpha1.CodeInvalid)
 	}
-	body := task("bad", "Reply with the word ready.")
+	body := s.request("bad", "Reply with the word ready.")
 	body.Earlier = "The word was plum."
 	s.call(t, http.MethodPost, "sessions/convrefused/tasks", body).want(t, "POST a task with earlier and no conversation", http.StatusBadRequest, v1alpha1.CodeInvalid)
 }
@@ -128,7 +173,7 @@ func conversationForgotten(t *testing.T, s *Subject) {
 
 func environmentSameTask(t *testing.T, s *Subject) {
 	s.session(t, "envsame")
-	body := task("one", "Reply with the word ready.")
+	body := s.request("one", "Reply with the word ready.")
 	body.Environment = map[string]string{"CONFORMANCE_KEY": envValue}
 	s.call(t, http.MethodPost, "sessions/envsame/tasks", body).want(t, "POST task one with an environment", http.StatusAccepted, "")
 	body.Environment = nil
@@ -141,7 +186,7 @@ func environmentSameTask(t *testing.T, s *Subject) {
 
 func environmentKept(t *testing.T, s *Subject) {
 	s.session(t, "envkept")
-	body := task("one", "Reply with the word ready.")
+	body := s.request("one", "Reply with the word ready.")
 	body.Environment = map[string]string{"CONFORMANCE_KEY": envValue}
 	r := s.call(t, http.MethodPost, "sessions/envkept/tasks", body)
 	r.want(t, "POST task one with an environment", http.StatusAccepted, "")
@@ -522,11 +567,11 @@ func taskIdempotent(t *testing.T, s *Subject) {
 	s.session(t, "tasks")
 	s.task(t, "tasks", "one", "Reply with the word ready.")
 	s.task(t, "tasks", "one", "Reply with the word ready.")
-	s.call(t, http.MethodPost, "sessions/tasks/tasks", task("one", "Another input.")).
+	s.call(t, http.MethodPost, "sessions/tasks/tasks", s.request("one", "Another input.")).
 		want(t, "POST task one with another body", http.StatusConflict, v1alpha1.CodeConflict)
 	read := s.until(t, "tasks", 0, doneOf("one"))
 	s.task(t, "tasks", "hold", HoldInput)
-	s.call(t, http.MethodPost, "sessions/tasks/tasks", task("two", "Reply with the word ready.")).
+	s.call(t, http.MethodPost, "sessions/tasks/tasks", s.request("two", "Reply with the word ready.")).
 		want(t, "POST task two while hold runs", http.StatusConflict, v1alpha1.CodeBusy)
 	s.call(t, http.MethodPost, "sessions/tasks/tasks/hold/stop", nil).want(t, "stop hold", http.StatusAccepted, "")
 	read = append(read, s.until(t, "tasks", read[len(read)-1].Seq, doneOf("hold"))...)
@@ -652,7 +697,8 @@ func suggested(t *testing.T, s *Subject) {
 	if count(read, suggestion) != 0 {
 		t.Fatalf("task plain asked for no suggestion, and its events are %+v", read)
 	}
-	body := v1alpha1.TaskRequest{ID: "asking", Input: []v1alpha1.Input{{Text: "Reply with the word ready."}}, Suggest: true}
+	body := s.request("asking", "Reply with the word ready.")
+	body.Suggest = true
 	s.call(t, http.MethodPost, "sessions/suggest/tasks", body).
 		want(t, "POST a task asking for a suggestion", http.StatusAccepted, "")
 	read = s.until(t, "suggest", read[len(read)-1].Seq, doneOf("asking"))

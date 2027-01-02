@@ -93,6 +93,8 @@ export function Conversation({
   core,
   other,
   chat = other.id,
+  begin,
+  began,
   shown,
   working,
   draft,
@@ -128,6 +130,10 @@ export function Conversation({
   other: Participant;
   // Which of the chats with the other this is; the first has its ID.
   chat?: string;
+  // Given where this chat has no message yet: the first begins it, and
+  // answers what the chat is then called by, which began is told.
+  begin?: (body: string, files: Upload[]) => Promise<string>;
+  began?: (chat: string) => void;
   // The other is a bot of this PC that runs without isolation.
   unisolated?: boolean;
   shown?: { message: string };
@@ -208,10 +214,15 @@ export function Conversation({
     !gone &&
     signIn !== "none" &&
     (accounts.waiting.has(other.id) || !!elsewhere || old);
-  const read = useCallback(() => core.conversation(chat), [core, chat]);
+  // The hub keeps nothing to read of a chat not begun.
+  const unbegun = !!begin;
+  const read = useCallback(
+    async () => (unbegun ? [] : core.conversation(chat)),
+    [core, chat, unbegun],
+  );
   const readEvents = useCallback(
-    () => core.conversationEvents(chat),
-    [core, chat],
+    async () => (unbegun ? [] : core.conversationEvents(chat)),
+    [core, chat, unbegun],
   );
   const { data: events } = usePolled(readEvents);
   // The bot's cards are of all its chats; one that names none is in the
@@ -356,24 +367,31 @@ export function Conversation({
     const replied = chosen;
     const told = about;
     const repliedTo = quoting?.id;
+    let started: string | undefined;
     act(
       () =>
-        (spoken
-          ? core.sendAboutWorker(spoken.id, draft, repliedTo)
-          : // A further chat is sent to by its own call.
-            chat !== other.id
-            ? Promise.all(going.map(upload)).then((all) =>
-                core.sendInChat(other.id, chat, draft, all, repliedTo),
-              )
-            : going.length
+        (begin
+          ? Promise.all(going.map(upload))
+              .then((all) => begin(draft, all))
+              .then((id) => {
+                started = id;
+              })
+          : spoken
+            ? core.sendAboutWorker(spoken.id, draft, repliedTo)
+            : // A further chat is sent to by its own call.
+              chat !== other.id
               ? Promise.all(going.map(upload)).then((all) =>
-                  repliedTo
-                    ? core.sendWithFiles(other.id, draft, all, repliedTo)
-                    : core.sendWithFiles(other.id, draft, all),
+                  core.sendInChat(other.id, chat, draft, all, repliedTo),
                 )
-              : repliedTo
-                ? core.send(other.id, draft, repliedTo)
-                : core.send(other.id, draft)
+              : going.length
+                ? Promise.all(going.map(upload)).then((all) =>
+                    repliedTo
+                      ? core.sendWithFiles(other.id, draft, all, repliedTo)
+                      : core.sendWithFiles(other.id, draft, all),
+                  )
+                : repliedTo
+                  ? core.send(other.id, draft, repliedTo)
+                  : core.send(other.id, draft)
         ).then(() => {
           // What was typed meanwhile stays.
           setDraft((now) => (now === draft ? "" : now));
@@ -385,6 +403,7 @@ export function Conversation({
           tasksOf.refresh();
           sent();
           onWrote?.();
+          if (started) began?.(started);
         }),
       (error) => t("conversation.sendFailed", { reason: message(error) }),
     );

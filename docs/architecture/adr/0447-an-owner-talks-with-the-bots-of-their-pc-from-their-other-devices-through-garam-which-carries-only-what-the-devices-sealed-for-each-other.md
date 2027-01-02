@@ -14,7 +14,9 @@
 > (the form of what is signed, and a third kind of envelope); superseded
 > in part by
 > [ADR-0488](./0488-a-release-holds-remote-use-garams-answer-says-who-uses-it-and-no-answer-is-a-no.md)
-> (a release holds remote use)
+> (a release holds remote use) and by
+> [ADR-0514](./0514-a-signed-in-phone-can-ask-one-of-the-owners-pcs-to-show-its-approval-code.md)
+> (a signed-in phone can ask a PC to show its code)
 > Date: 2026-12-27
 
 §What was settled with the draft holds the choices the owner made. Facts

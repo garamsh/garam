@@ -10,6 +10,7 @@ import {
   holdsAny,
   keepAll,
   lose,
+  onHolding,
   stranded,
   usePage,
 } from "../use-page";
@@ -150,6 +151,42 @@ describe("a title written with spaces around it", () => {
 });
 
 describe("writing a page through the port", () => {
+  it("tells that writing is held as it is typed, before anything is sent", async () => {
+    const { port, changePage } = portFor();
+    const { result } = await open(port);
+    const heard: [boolean, number][] = [];
+    const off = onHolding(() =>
+      heard.push([holdsAny(port), changePage.mock.calls.length]),
+    );
+    act(() =>
+      result.current.setBlocks([
+        { id: "b", type: "p" as const, text: "hi", by: "me" },
+      ]),
+    );
+    off();
+    expect(heard[0]).toEqual([true, 0]);
+  });
+
+  it("tells that writing is held while a write of the app's own is out", async () => {
+    const { port } = portFor();
+    const { result } = await open(port);
+    const heard: boolean[] = [];
+    const off = onHolding(() => heard.push(holdsAny(port)));
+    let done!: (page: Page) => void;
+    let wrote!: Promise<void>;
+    await act(async () => {
+      wrote = result.current.afterSaves(
+        () => new Promise<Page>((answer) => (done = answer)),
+      );
+    });
+    expect(heard).toEqual([true]);
+    await act(async () => {
+      done(first);
+      await wrote;
+    });
+    off();
+  });
+
   it("shows the title at once and keeps it over the page's version", async () => {
     const { port, changePage } = portFor();
     const { result } = await open(port);

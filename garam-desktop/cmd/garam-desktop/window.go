@@ -52,6 +52,17 @@ func macMenu(wails *application.App) *application.Menu {
 	return menu
 }
 
+// closingOptions are how the system's quit is answered. On macOS a quit
+// held up is answered as refused, which stops a logout, so one with
+// nothing unwritten is let through (the window's close there puts it
+// away and asks nothing).
+func closingOptions(goos string) []app.ClosingOption {
+	if goos != "darwin" {
+		return nil
+	}
+	return []app.ClosingOption{app.WithCleanQuit()}
+}
+
 // mayQuit says whether a quit goes on. One the page holds up shows the
 // window, which may be put away on macOS, for the page asks in it.
 func mayQuit(hold func() bool, show func()) bool {

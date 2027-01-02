@@ -27,6 +27,9 @@ type Repository interface {
 	// ChatWaits reports whether a task of the chat waits or is given in
 	// lane.
 	ChatWaits(ctx context.Context, chat, lane string) (bool, error)
+	// RestingChats answers the further chats that had no turn since before
+	// and that nothing of theirs waits on.
+	RestingChats(ctx context.Context, before time.Time) ([]RestingChat, error)
 	// AddToNewChat is Add of the first message of another chat of its
 	// recipient, made with it under the name given, by m.Chat.
 	AddToNewChat(ctx context.Context, name, sideBot string, m Message, bot string) error

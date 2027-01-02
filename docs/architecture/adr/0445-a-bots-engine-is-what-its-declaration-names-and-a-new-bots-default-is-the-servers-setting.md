@@ -1,6 +1,9 @@
 # ADR 0445: A bot's engine is what its declaration names, and a new bot's default is the server's setting
 
-> Status: accepted, not built
+> Status: accepted, not built; superseded in part by
+> [ADR-0526](./0526-a-new-clusters-bot-takes-the-default-engine-only-where-its-cluster-runs-it-and-garam-says-which-engine-takes-skills.md)
+> (decisions 2 and 3: where the setting is applied, and what a client
+> reads)
 > Date: 2026-12-27
 
 ## Context

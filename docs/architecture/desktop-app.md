@@ -237,13 +237,13 @@ on the platform, up to its latest message. The mark is what a cluster
 bot last reported to its organization, and for this PC's bots what the
 place says of them; nothing is drawn where neither is known. The + on
 the row opens a dialog that finds a bot by name or place to start a
-chat with. There is
-one chat for each bot (the default thread), and the page offers no
-topics to open, rename or close. A conversation has a header with the
-status and where the bot runs, and the bot's name as a button that opens
-its profile beside the chat (ADR-0365). A button there opens the chat's
-panel: the pages and files the bot made in the chat, read from its
-messages, and the way to that profile, each opening in the panel's place
+chat with. A bot has
+one chat, and a bot of this PC may have more (ADR-0505), which the list
+shows under its row; there are no topics. A conversation has a header
+with the status and where the bot runs, and the bot's name as a button
+that opens its profile beside the chat (ADR-0365). A button there opens
+the chat's panel: the pages and files the bot made in the chat, read
+from its messages, and the way to that profile, each opening in the panel's place
 at the width its edge was dragged to (ADR-0422).
 A bot's message carries its
 face, name and time, the owner's its time under the bubble, and each day
@@ -474,7 +474,14 @@ back and the Cowork home lists
 ([ADR-0455](./adr/0455-the-desktop-app-keeps-unsaved-writing-on-a-cowork-page-in-its-core-sealed-with-the-coworks-other-files-and-closes-on-what-it-has-kept.md)).
 Closing the window or quitting is held while the page writes what is
 left, and the person is asked only where that cannot be written or
-kept. Signing
+kept. On macOS a held quit is answered as a refused one, which stops
+a logout, so the page also tells the core as it changes whether there
+is anything to write: writing not kept, the cursor in a page's line or
+title, or a pointer or drag at work. Where the page last said none of
+these, a quit goes through at once. A quit that overtakes that word
+loses what it was about to say, and a logout with the cursor left in a
+line is still held
+(`garam-desktop/frontend/src/computer/unwritten.ts`). Signing
 out asks the same of the organizations' writing and then forgets it; the
 personal space's is this PC's and stays. An app ended by a signal asks
 nothing, writes for at most five seconds and ends; one that is killed is

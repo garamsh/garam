@@ -30,6 +30,9 @@ type Subject struct {
 	// Session is a spec the adapter can run: its model and tools reach what the adapter's harness
 	// needs. The suite changes only Bot.Name in it.
 	Session v1alpha1.SessionSpec
+	// Origin is the origin the suite's inputs name, none where empty. An adapter that refuses a task
+	// naming none, as ORIGIN-1 has adam's, gives one.
+	Origin v1alpha1.Origin
 	// Timeout bounds each wait for an event. Zero is 3 minutes.
 	Timeout time.Duration
 	// Listener, where set, is the egress gateway's LLM listener Session's model.baseUrl reaches:
@@ -195,12 +198,13 @@ func (s *Subject) spec(id string) v1alpha1.SessionSpec {
 // task posts a task of input under id to session.
 func (s *Subject) task(t *testing.T, session, id, input string) {
 	t.Helper()
-	s.call(t, http.MethodPost, "sessions/"+session+"/tasks", task(id, input)).
+	s.call(t, http.MethodPost, "sessions/"+session+"/tasks", s.request(id, input)).
 		want(t, "POST task "+id, http.StatusAccepted, "")
 }
 
-func task(id, input string) v1alpha1.TaskRequest {
-	return v1alpha1.TaskRequest{ID: id, Input: []v1alpha1.Input{{Text: input, From: "conformance"}}}
+// request is a task of the one input, naming the subject's origin.
+func (s *Subject) request(id, input string) v1alpha1.TaskRequest {
+	return v1alpha1.TaskRequest{ID: id, Input: []v1alpha1.Input{{Text: input, From: "conformance", Origin: s.Origin}}}
 }
 
 // until reads the session's events from after until one satisfies done, and returns every event

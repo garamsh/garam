@@ -470,6 +470,34 @@ func (r *Repository) ChatWaits(ctx context.Context, chat, lane string) (bool, er
 	return waits, nil
 }
 
+// RestingChats implements message.Repository.
+func (r *Repository) RestingChats(ctx context.Context, before time.Time) (all []message.RestingChat, err error) {
+	rows, err := r.db.QueryContext(ctx,
+		"SELECT c.bot, c.side_bot, max(c.turned_at, c.created_at) FROM chats c "+
+			"WHERE c.side_bot <> '' AND max(c.turned_at, c.created_at) <= ? "+
+			// A turn of the chat to come, in its side Bot or as its bot.
+			"AND NOT EXISTS (SELECT 1 FROM tasks t JOIN messages m ON m.id = t.message "+
+			"WHERE m.chat = c.id AND t.state IN ('pending', 'given')) "+
+			"AND NOT EXISTS (SELECT 1 FROM cards WHERE chat = c.id AND state = 'open') "+
+			// A wait, and what is yet to wake the chat.
+			"AND NOT EXISTS (SELECT 1 FROM wake_events WHERE chat = c.id AND wake = '') "+
+			"ORDER BY c.side_bot", before.UnixMilli())
+	if err != nil {
+		return nil, fmt.Errorf("list the resting chats: %w", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var chat message.RestingChat
+		var since int64
+		if err := rows.Scan(&chat.Bot, &chat.Side, &since); err != nil {
+			return nil, fmt.Errorf("list the resting chats: %w", err)
+		}
+		chat.Since = time.UnixMilli(since).UTC()
+		all = append(all, chat)
+	}
+	return all, rows.Err()
+}
+
 // JoinLane implements message.Repository.
 func (r *Repository) JoinLane(ctx context.Context, lane, into string) error {
 	_, err := r.db.ExecContext(ctx, "UPDATE tasks SET lane = ? WHERE lane = ? AND state = 'pending'", into, lane)

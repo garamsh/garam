@@ -1,6 +1,6 @@
 # ADR 0153: A bot whose harness is `adam` runs on Adam's body behind interface 2, and changes engine between two runs
 
-> Status: accepted
+> Status: accepted; decisions 3, 8, 10 and 13 amended by ADR 0160, not built
 > Date: 2027-01-01
 
 Decided for garamsh/garam#4072. Built and off by default; §How it is built says what has passed.

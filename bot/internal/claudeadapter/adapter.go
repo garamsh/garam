@@ -587,11 +587,7 @@ func hasUserHome() bool {
 func prompt(task v1alpha1.TaskRequest) string {
 	parts := make([]string, 0, len(task.Input))
 	for _, in := range task.Input {
-		if in.From != "" {
-			parts = append(parts, "From "+in.From+":\n"+in.Text)
-		} else {
-			parts = append(parts, in.Text)
-		}
+		parts = append(parts, agentserver.PromptText(in))
 	}
 
 	return strings.Join(parts, "\n\n")

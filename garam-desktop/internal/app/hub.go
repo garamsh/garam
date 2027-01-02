@@ -397,7 +397,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	// Made further down, and read by a deletion of a chat, which nothing
 	// asks for before this returns.
 	var workers *worker.Service
-	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
+	options := []message.Option{
 		message.WithChatCloses(func(ctx context.Context, bot, chat string, until time.Time) (func(), error) {
 			if workers == nil {
 				return nil, nil
@@ -405,7 +405,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			release := workers.HoldChat(chat)
 			return release, workers.DismissChat(ctx, bot, chat, until)
 		}),
-		message.WithChatBots(chats.apart), message.WithChatGone(chats.gone), message.WithChatSweep(chats.sweep),
+		message.WithChatBots(chats.apart), message.WithChatGone(chats.gone), message.WithChatSweep(chats.sweep), message.WithChatRest(chats.rest),
 		message.WithOwnerName(ownerName),
 		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone), message.WithRuns(botRuns),
 		message.WithTold(botRuns.told),
@@ -451,7 +451,10 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		message.WithStopped(func(ctx context.Context, id string) error { return asking.stopped(ctx, id) }),
 		message.WithOpenCards(func(ctx context.Context, bot, chat string) (bool, error) {
 			return cardask.HasOpen(ctx, cardRepository, bot, chat)
-		}))
+		}),
+		message.WithNewChats(),
+	}
+	messages := message.NewService(kept, participants, permissions, requests, parts.Now, options...)
 	waking.messages = messages
 	chats.rows = messages.ChatSides
 	chats.bots = func(ctx context.Context) ([]string, error) {

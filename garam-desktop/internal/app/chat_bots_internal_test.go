@@ -54,6 +54,10 @@ func (d *chatPlaces) SidesOf(_ context.Context, bot string) ([]place.Side, error
 	return of, nil
 }
 
+func (d *chatPlaces) RestSide(_ context.Context, name string) (bool, error) {
+	return true, d.err
+}
+
 func (d *chatPlaces) DeleteSide(_ context.Context, name string) error {
 	d.deleted = append(d.deleted, name)
 	return nil

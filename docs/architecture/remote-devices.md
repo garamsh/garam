@@ -37,6 +37,10 @@ format names no browser.
 - **An approval has a key of its own** that asks for the person at each
   use on a phone. A PC's keyring does not ask by itself, so an approval
   made on a PC proves less.
+- **A signed-in phone is to ask a PC to show its code**
+  ([ADR-0514](./adr/0514-a-signed-in-phone-can-ask-one-of-the-owners-pcs-to-show-its-approval-code.md),
+  not built). The request opens a window there and does
+  nothing else; the approval is the one above.
 - **A receiving key is vouched for by its device's signature** and
   changes weekly. A phone's is X25519, for suite 1; a host has a
   P-256 key besides, for suite 2, which was the browser's
@@ -69,8 +73,9 @@ format names no browser.
   An iPhone's notification extension reads with a token that gives the
   sealed envelopes it was woken for and nothing else, since it has a few
   seconds and never spends the session's refresh token.
-- **The phone's app lock is on from the first start.** A phone without a
-  screen lock cannot be approved.
+- **The phone's app lock is off until turned on**
+  ([ADR-0512](./adr/0512-the-phone-opens-linking-only-where-the-person-asks-for-it-and-its-app-lock-is-off-until-turned-on.md)).
+  A phone without a screen lock cannot be approved.
 - **A bot without isolation is known at its PC alone.** The host tells
   no device of it, answers a request that names it as one for a bot that
   never was, and withdraws its chats from the devices as isolation is

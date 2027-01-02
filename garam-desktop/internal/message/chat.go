@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"slices"
@@ -79,6 +80,65 @@ func WithChatBots(bots ChatBots) Option {
 // ErrKeysUnread is a chat whose side Bot cannot be given its secrets
 // while the keyring is locked.
 var ErrKeysUnread = errorx.New(errorx.KindUnavailable, "the keys cannot be read now")
+
+// chatRests is how long a further chat has had no turn before its side
+// Bot is stopped (ADR-0505 decision 4).
+const chatRests = 10 * time.Minute
+
+// RestingChat is a further chat that had no turn for a while and that
+// nothing waits on: no turn to come, no open card and no wait.
+type RestingChat struct {
+	Bot, Side string
+	// Since is when its last turn ended, or when the chat was made.
+	Since time.Time
+}
+
+// ChatRest stops the side Bot side, and answers false where something
+// still runs there.
+type ChatRest func(ctx context.Context, side string) (rested bool, err error)
+
+// WithChatRest has the side Bot of a chat that rests stopped. The chat's
+// next turn starts it again.
+func WithChatRest(rest ChatRest) Option {
+	return func(s *service) { s.chatRest = rest }
+}
+
+// restChats stops the side Bots of the chats that rest.
+func (s *service) restChats(ctx context.Context) error {
+	if s.chatRest == nil {
+		return nil
+	}
+	resting, err := s.repository.RestingChats(ctx, s.now().Add(-chatRests))
+	if err != nil {
+		return err
+	}
+	var failed []error
+	for _, chat := range resting {
+		// Asked of the daemon once for one rest.
+		if since, done := s.rested.Load(chat.Side); done && chat.Since.Equal(since.(time.Time)) {
+			continue
+		}
+		if err := s.restChat(ctx, chat); err != nil && !errors.Is(err, ErrUnreachable) {
+			failed = append(failed, fmt.Errorf("stop a resting chat of %s: %w", chat.Bot, err))
+		}
+	}
+	return errors.Join(failed...)
+}
+
+// restChat stops chat's side Bot with its lane held, so that no turn is
+// given to it meanwhile.
+func (s *service) restChat(ctx context.Context, chat RestingChat) error {
+	release, held := s.tryHoldLane(Task{Bot: chat.Bot, Lane: chat.Side})
+	if !held {
+		return nil
+	}
+	defer release()
+	rested, err := s.chatRest(ctx, chat.Side)
+	if rested {
+		s.rested.Store(chat.Side, chat.Since)
+	}
+	return err
+}
 
 // ChatGone removes the side Bot of a deleted chat and what it was given.
 type ChatGone func(ctx context.Context, side string) error
@@ -389,8 +449,10 @@ func (s *service) deleteCut(ctx context.Context, cut ChatCut) (Deletion, error) 
 			beside[m.Lane] = m.Lane != m.Bot
 		}
 	}
+	// kept is what the daemon says stays of each lane's messages.
+	kept := map[string]Kept{}
 	if len(ids) > 0 {
-		if err := s.forget(ctx, ids, given, beside, &deleted); err != nil {
+		if err := s.forget(ctx, ids, given, beside, kept, &deleted); err != nil {
 			return Deletion{}, err
 		}
 	}
@@ -403,15 +465,27 @@ func (s *service) deleteCut(ctx context.Context, cut ChatCut) (Deletion, error) 
 	}
 	// A further chat's side Bot goes with it, and stays with a chat that
 	// was written in since.
+	removed := ""
 	if chat.SideBot != "" && s.chatGone != nil {
 		switch _, err := s.repository.Chat(ctx, cut.Chat); {
 		case errors.Is(err, ErrUnknownChat):
 			if err := s.chatGone(ctx, chat.SideBot); err != nil {
 				// The chat is deleted; the sweep of the next run takes it.
 				slog.WarnContext(ctx, "what a deleted chat left was not removed", "bot", chat.Bot, "error", err)
+				break
 			}
+			removed = chat.SideBot
 		case err != nil:
 			slog.WarnContext(ctx, "what a deleted chat left was not removed", "bot", chat.Bot, "error", err)
+		}
+	}
+	// What an engine keeps of a side Bot's tasks is in that Bot's own
+	// folders, so it went with the Bot, whatever the daemon said before.
+	for _, lane := range slices.Sorted(maps.Keys(kept)) {
+		if k := kept[lane]; lane != removed {
+			deleted.KeptBy = k.By
+			deleted.Missing = cmp.Or(k.Missing, deleted.Missing)
+			deleted.Retries = deleted.Retries || k.Retries
 		}
 	}
 	// A suggestion is drawn from the words, so it goes with them.
@@ -422,13 +496,14 @@ func (s *service) deleteCut(ctx context.Context, cut ChatCut) (Deletion, error) 
 // forget ends the waiting tasks of the messages ids and has the daemon
 // forget those given to each bot, saying in deleted what stays.
 func (s *service) forget(
-	ctx context.Context, ids []string, given map[string][]string, beside map[string]bool, deleted *Deletion,
+	ctx context.Context, ids []string, given map[string][]string, beside map[string]bool,
+	kept map[string]Kept, deleted *Deletion,
 ) error {
 	if err := s.repository.EndChatTasks(ctx, ids); err != nil {
 		return err
 	}
 	for _, bot := range slices.Sorted(maps.Keys(given)) {
-		kept, err := s.bots.Forget(ctx, bot, given[bot])
+		k, err := s.bots.Forget(ctx, bot, given[bot])
 		if errors.Is(err, ErrGone) {
 			// A side Bot that is not there was not yet made, or went with
 			// its chat, and left nothing.
@@ -438,10 +513,8 @@ func (s *service) forget(
 		if err != nil {
 			return errorx.Wrap(err, "forget the conversation at the daemon")
 		}
-		if kept.By != "" {
-			deleted.KeptBy = kept.By
-			deleted.Missing = cmp.Or(kept.Missing, deleted.Missing)
-			deleted.Retries = deleted.Retries || kept.Retries
+		if k.By != "" {
+			kept[bot] = k
 		}
 	}
 	return nil

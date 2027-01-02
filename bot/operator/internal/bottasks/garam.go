@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -86,6 +87,8 @@ type call struct {
 	within  time.Duration
 	// told answers what a refusal of a status is told as instead, and false for one told as any other.
 	told func(status int) (error, bool)
+	// leftOut is given how many entries of a page garam left out for the mark alone, nil where nobody asks.
+	leftOut *int
 }
 
 // tokens are the delegated tokens of one tool call of run, by their scope. A tool call that reads many pages
@@ -96,6 +99,9 @@ type tokens struct {
 	way bool
 	of  map[string]string
 }
+
+// content is an answer that is no JSON, its first maxAnswerBytes.
+type content []byte
 
 // send makes c as bot with a token of held, and reads a success's answer into out, nil for an answer of no
 // body. A call that writes and may have reached garam answers c.unsure where no answer settles it.
@@ -170,7 +176,15 @@ func (s *Service) send(ctx context.Context, bot string, held tokens, c call, out
 	read, err := io.ReadAll(io.LimitReader(response.Body, maxAnswerBytes))
 	switch {
 	case response.StatusCode >= http.StatusOK && response.StatusCode < http.StatusMultipleChoices:
+		if c.leftOut != nil {
+			// The header is absent where there are none.
+			*c.leftOut, _ = strconv.Atoi(response.Header.Get("Garam-Outside-Left-Out"))
+		}
 		if out == nil {
+			return nil
+		}
+		if raw, ok := out.(*content); ok && err == nil {
+			*raw = read
 			return nil
 		}
 		if err != nil || json.Unmarshal(read, out) != nil {

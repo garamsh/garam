@@ -155,6 +155,9 @@ func (s *service) turnKind(ctx context.Context, c Call) (turnKind, error) {
 		return overTurn, nil
 	}
 	switch {
+	// Pressed again over given work, it asks what others asked.
+	case m.OfGiven:
+		return otherTurn, nil
 	// A task's result is a worker's or another bot's coming back.
 	case woken || m.Wake || m.Result:
 		return wokenTurn, nil

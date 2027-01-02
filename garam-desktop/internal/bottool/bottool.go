@@ -74,6 +74,11 @@ type Service interface {
 	// Call answers c. What it cannot do is a failed answer, never an
 	// error: the call ends, and not the task.
 	Call(ctx context.Context, c Call) Answer
+	// EndTransfers stops the fetches and pushes of the turn task, which
+	// has ended or is being stopped, and answers once they came back.
+	EndTransfers(task string)
+	// Close stops every fetch and push, and none begins after it.
+	Close()
 }
 
 // Messages is what the tools do with messages, and the check of a
@@ -82,6 +87,7 @@ type Messages interface {
 	AddWait(ctx context.Context, bot, task string, when message.When) (message.Wait, error)
 	Waits(ctx context.Context, bot, task string) ([]message.Wait, error)
 	CancelWait(ctx context.Context, bot, task, id string) error
+	StopAsked(ctx context.Context, id string) (bool, error)
 	Send(ctx context.Context, d message.Draft) (message.Message, error)
 	Inbox(ctx context.Context, participant string) ([]message.Mail, error)
 	Exchanged(ctx context.Context, participant string) ([]message.Mail, error)
@@ -141,6 +147,8 @@ type Documents interface {
 }
 
 type service struct {
+	// transfers are the fetches and pushes on their way.
+	transfers transfers
 	// keepCall is WithCallTurns's, nil for none.
 	keepCall   func(ctx context.Context, bot, turn, call string) error
 	leftMemory func(bot string) bool

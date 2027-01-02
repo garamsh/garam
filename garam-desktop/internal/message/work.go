@@ -243,7 +243,7 @@ func (s *service) StopWork(ctx context.Context, id string) (err error) {
 	}
 	s.refused.Delete(id)
 	// Recorded first: the task may end before the daemon has answered.
-	if err := s.repository.AskStop(ctx, id, true); err != nil {
+	if err := s.askStop(ctx, id); err != nil {
 		return err
 	}
 	err = s.sendStop(ctx, task)
@@ -263,7 +263,7 @@ func (s *service) sendStop(ctx context.Context, task Task) error {
 	if task.State == TaskPending {
 		switch {
 		case errors.Is(err, ErrGone), errors.Is(err, ErrNoStop):
-			if err := s.repository.Ended(ctx, id, s.now()); err != nil {
+			if err := s.ended(ctx, id); err != nil {
 				return err
 			}
 			_, err = s.repository.Finish(ctx, id, TaskDone, "", nil)

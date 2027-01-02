@@ -50,6 +50,36 @@ func WithStopped(told func(ctx context.Context, id string) error) Option {
 	return func(s *service) { s.stopped = told }
 }
 
+// WithOver has told called with the ID of each turn once it is recorded
+// as ended or as asked to stop, before the bot is given another.
+func WithOver(told func(id string)) Option {
+	return func(s *service) { s.over = told }
+}
+
+func (s *service) tellOver(id string) {
+	if s.over != nil {
+		s.over(id)
+	}
+}
+
+// askStop records that the turn id is asked to stop.
+func (s *service) askStop(ctx context.Context, id string) error {
+	if err := s.repository.AskStop(ctx, id, true); err != nil {
+		return err
+	}
+	s.tellOver(id)
+	return nil
+}
+
+// ended records that the task id ended now.
+func (s *service) ended(ctx context.Context, id string) error {
+	if err := s.repository.Ended(ctx, id, s.now()); err != nil {
+		return err
+	}
+	s.tellOver(id)
+	return nil
+}
+
 // Deciding implements Service.
 func (s *service) Deciding(f func() error) error {
 	s.deciding.Lock()
@@ -87,10 +117,10 @@ func (s *service) Following(asked Message, body, card, note string, pressed bool
 	m.Card, m.CardNote, m.Pressed = card, note, pressed
 	m.Chat = asked.Chat
 	// A card's press lifts nothing (ADR-0450 decision 15).
-	m.Marks, m.Wake, m.Beginner = asked.Marks, asked.Wake, asked.Beginner
+	m.Marks, m.Wake, m.Beginner, m.OfGiven = asked.Marks, asked.Wake, asked.Beginner, asked.OfGiven
 	if asked.given() != nil {
 		// The run of given work has ended. The owner begins this one.
-		m.Own, m.Wake, m.Beginner = true, false, Beginner{}
+		m.Own, m.Wake, m.Beginner, m.OfGiven = true, false, Beginner{}, true
 	}
 	return m, nil
 }

@@ -73,6 +73,15 @@ func (s *service) writeGitHub(ctx context.Context, c Call) Answer {
 	if narrow != 0 {
 		ctx = githubread.Of(ctx, narrow)
 	}
+	if c.Name == PushBranch {
+		push := githubread.Push{
+			Repository: a.Repository, Folder: a.Folder, Branch: a.Branch,
+			Commit: a.Commit, Replaces: a.Replaces, OwnOnly: narrow != 0,
+		}
+		return s.carried(ctx, c, func(ctx context.Context) Answer {
+			return githubAnswer(s.writes.Push(ctx, c.Bot, push))
+		})
+	}
 	var made any
 	switch c.Name {
 	case WritePullRequest:
@@ -98,11 +107,6 @@ func (s *service) writeGitHub(ctx context.Context, c Call) Answer {
 		made, err = s.writes.ControlRun(ctx, c.Bot, githubread.RunControl{
 			Repository: a.Repository, Run: a.Run, Action: a.Action,
 		})
-	case PushBranch:
-		made, err = s.writes.Push(ctx, c.Bot, githubread.Push{
-			Repository: a.Repository, Folder: a.Folder, Branch: a.Branch,
-			Commit: a.Commit, Replaces: a.Replaces, OwnOnly: narrow != 0,
-		})
 	}
 	return githubAnswer(made, err)
 }
@@ -125,9 +129,10 @@ func (s *service) fetchBranches(ctx context.Context, c Call) Answer {
 		return failed(err.Error())
 	}
 	ctx = githubread.Of(ctx, repository)
-	return githubAnswer(s.writes.Fetch(ctx, c.Bot, githubread.Fetch{
-		Repository: a.Repository, Folder: a.Folder, Branches: a.Branches,
-	}))
+	fetch := githubread.Fetch{Repository: a.Repository, Folder: a.Folder, Branches: a.Branches}
+	return s.carried(ctx, c, func(ctx context.Context) Answer {
+		return githubAnswer(s.writes.Fetch(ctx, c.Bot, fetch))
+	})
 }
 
 func githubAnswer(made any, err error) Answer {

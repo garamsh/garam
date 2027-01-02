@@ -350,6 +350,7 @@ type service struct {
 	// untold is WithUntold's; nil adds nothing.
 	untold func(ctx context.Context, bot, body string) (Untold, error)
 	// stopped is WithStopped's; nil tells nobody.
+	over    func(id string)
 	stopped func(ctx context.Context, id string) error
 	// keySpent says whether the bot used up a model key's tokens of the
 	// day; nil says that none did.
@@ -507,7 +508,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	}
 	m.Chat = d.Chat
 	m.Uploads, m.Automation = uploads, d.Automation
-	m.Card, m.CardNote, m.Pressed = d.Card, d.CardNote, d.Pressed
+	m.Card, m.CardNote, m.Pressed, m.OfGiven = d.Card, d.CardNote, d.Pressed, d.OfGiven
 	m.Outside, m.OutsideCut = d.Outside, d.Outside != "" && d.OutsideCut
 	m.ByItself = d.Again == "" && (d.ByItself || d.Automation != "")
 	m.Marks, m.StatusOnly = d.Marks, d.StatusOnly
@@ -608,11 +609,13 @@ func (s *service) again(ctx context.Context, d Draft) (Draft, error) {
 		Automation: first.Automation, Own: first.Own, Here: first.Here, Again: d.Again,
 		ForOrganization: first.ForOrganization, Card: first.Card, CardNote: first.CardNote, Pressed: first.Pressed,
 		Marks: first.Marks, Wake: first.Wake, Beginner: first.Beginner, AboutWorker: first.AboutWorker, Chat: first.Chat,
+		OfGiven: first.OfGiven,
 	}
 	if first.given() != nil {
 		// The run of given work has ended. The owner begins this one by a
 		// press, which lifts no mark.
 		next.Own, next.Pressed, next.Wake, next.Beginner = true, true, false, Beginner{}
+		next.OfGiven = true
 	}
 	return next, nil
 }

@@ -29,5 +29,7 @@ func TestTools_ReachNeitherTheAskersNorThePress(t *testing.T) {
 		// The mark of what a repository's writers wrote, which is put on
 		// and read by the reads and writes of GitHub.
 		"MarkWriters", "TurnBearing",
+		// Whether a fetch or a push may go on.
+		"StopAsked",
 	}, reached)
 }

@@ -63,6 +63,9 @@ type TurnStands struct {
 	// OnlyOwner says that garam answered that the bot's owner alone asked
 	// for the given work it is of. It is false for any other turn.
 	OnlyOwner bool
+	// OfGiven says it is the owner's press over given work, which asks
+	// what others asked (ADR-0505 decision 22).
+	OfGiven bool
 	// Marks are all it bears, those it began with among them.
 	Marks Marks
 	// Workers are the workers it is a wake by, empty for any other turn.
@@ -88,6 +91,7 @@ func (s *service) TurnStands(ctx context.Context, bot, task string) (TurnStands,
 	m := running.Message
 	stands := TurnStands{
 		Chat: cmp.Or(m.Chat, bot), Beginner: m.beginner(), Marks: running.Sends(), Restricted: m.Outside != "",
+		OfGiven:   m.OfGiven,
 		Isolation: running.Under, IsolationKnown: running.UnderKept,
 	}
 	if work := m.given(); work != nil {
@@ -160,7 +164,8 @@ func (m Message) byWorkers() *WokeWorkers {
 func (m Message) beginner() Beginner {
 	work := m.given()
 	switch {
-	case m.Outside != "":
+	// A press over given work asks what others asked.
+	case m.Outside != "", m.OfGiven:
 		return Beginner{}
 	// An answered call is begun as the turn that asked for it was.
 	case m.byWorkers() != nil, work != nil && work.Owners:

@@ -314,5 +314,5 @@ func (s *service) endGiven(ctx context.Context, task Task, result Result) error 
 	if !long && !result.Restarted {
 		return nil
 	}
-	return s.repository.AskStop(ctx, task.Message.ID, true)
+	return s.askStop(ctx, task.Message.ID)
 }

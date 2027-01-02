@@ -35,6 +35,11 @@ class ReplyView extends StatelessWidget {
           label: botName,
           child: SelectableLines(child: _Text(reply.text)),
         ),
+        if (reply.from.isNotEmpty)
+          Text(
+            '${words.cardFrom}: ${reply.from.join(', ')}',
+            style: ConversationMeasures.time.style(palette.mutedForeground),
+          ),
         if (!reply.writing)
           // The row hangs into the gap under it.
           Align(

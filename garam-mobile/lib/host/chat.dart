@@ -15,6 +15,7 @@ final class Chat {
     this.pcLost = false,
     required this.entries,
     this.older = More.none,
+    this.note,
   });
 
   final String botName;
@@ -34,6 +35,41 @@ final class Chat {
 
   /// Whether the PC has what was said before [entries].
   final More older;
+
+  /// What stands in the way of the chat, null where nothing does. Only
+  /// an organization's chat has one.
+  final ChatNote? note;
+}
+
+/// Why an organization's chat cannot be read or written, or its bot does
+/// not answer.
+enum ChatNote {
+  /// The last read had no answer.
+  unreached,
+
+  /// The person may not read this chat any more, as one suspended in the
+  /// organization.
+  refused(closes: true),
+
+  /// The bot is no longer there to be written to.
+  gone(closes: true),
+
+  /// The person may not chat with this bot.
+  notAllowed(closes: true),
+  botStopped,
+  botStarting,
+  botSetupFailed,
+  botNotResponding,
+  placeOffline,
+  noReport;
+
+  const ChatNote({this.closes = false});
+
+  /// Whether nothing can be written.
+  final bool closes;
+
+  /// Whether the bot cannot take a turn now.
+  bool get botAway => index >= botStopped.index;
 }
 
 /// Whether there is more to read from the PC, and how reading it goes.
@@ -71,6 +107,9 @@ enum Delivery {
   /// This phone alone has them.
   sending,
 
+  /// They are on their way to garam and cannot be taken back.
+  posting,
+
   /// garam holds them for a PC that is off.
   held,
 
@@ -92,6 +131,7 @@ final class BotReply extends ChatEntry {
     required this.at,
     this.writing = false,
     this.rest = More.none,
+    this.from = const [],
   });
 
   final String text;
@@ -102,6 +142,10 @@ final class BotReply extends ChatEntry {
 
   /// More of it is still to come.
   final bool writing;
+
+  /// The names of the services whose content the bot read, which their
+  /// providers ask to have named wherever it is shown.
+  final List<String> from;
 }
 
 /// What the bot did for the words above it.

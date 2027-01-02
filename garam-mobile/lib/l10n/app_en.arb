@@ -1133,5 +1133,20 @@
       }
     }
   },
-  "stopKeep": "Keep going"
+  "stopKeep": "Keep going",
+  "orgChatUnreached": "Can't reach garam right now.",
+  "orgChatRefused": "You can't read this chat.",
+  "orgChatGone": "This bot is no longer here to write to.",
+  "orgChatNotAllowed": "You don't have permission to chat with this bot.",
+  "orgBotStopped": "The bot is stopped.",
+  "orgBotStarting": "The bot is starting.",
+  "orgBotSetupFailed": "The bot's setup failed.",
+  "orgBotNotResponding": "The bot isn't responding.",
+  "orgBotPlaceOffline": "The place the bot runs can't be reached.",
+  "orgBotNoReport": "The bot's state isn't known yet.",
+  "orgChatsUnread": "Couldn't read the bots of {names}.",
+  "@orgChatsUnread": {"placeholders": {"names": {"type": "String"}}},
+  "botBalanceEmpty": "The credit this bot's model is paid from is spent, so it couldn't answer.",
+  "botCredentialRefused": "The model's provider refused the key, so the bot couldn't answer.",
+  "botUsageLimit": "The model takes no more requests for now."
 }

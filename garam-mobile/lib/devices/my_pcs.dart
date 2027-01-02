@@ -78,6 +78,7 @@ class _MyPcsState extends State<MyPcs> {
         setState(() {
           _pcs = null;
           _read = true;
+          _failed = false;
         });
       }
     } on Exception catch (error) {
@@ -134,27 +135,32 @@ class _MyPcsState extends State<MyPcs> {
         ],
       ),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(header: true, child: Text(words.myPcs, style: muted)),
-        if (_failed)
-          line(
-            words.myPcsFailed,
-            _button(words.retry, () => unawaited(_load())),
-          )
-        else if (pcs == null)
-          line(words.myPcsLooking)
-        else if (pcs.isEmpty)
-          line(words.myPcsNone)
-        else
-          for (final pc in pcs) _row(context, pc),
-        if (_said case (final pc, final answer))
-          Semantics(
-            liveRegion: true,
-            child: Text(_words(words, pc, answer), style: muted),
-          ),
-      ],
+    // With the prompt's own gap, as far from the button as groups are
+    // from one another.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2 * HomeMeasures.emptyGap),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(header: true, child: Text(words.myPcs, style: muted)),
+          if (_failed)
+            line(
+              words.myPcsFailed,
+              _button(words.retry, () => unawaited(_load())),
+            )
+          else if (pcs == null)
+            line(words.myPcsLooking)
+          else if (pcs.isEmpty)
+            line(words.myPcsNone)
+          else
+            for (final pc in pcs) _row(context, pc),
+          if (_said case (final pc, final answer))
+            Semantics(
+              liveRegion: true,
+              child: Text(_words(words, pc, answer), style: muted),
+            ),
+        ],
+      ),
     );
   }
 

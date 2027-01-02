@@ -322,7 +322,7 @@ void main() {
   for (final (answer, says) in [
     (AskAnswer.locked, 'PC 화면이 잠겨 있습니다. 잠금을 풀고 다시 눌러 주세요.'),
     (AskAnswer.refused, 'PC가 지금은 받지 않습니다. PC 설정의 기기에서 QR을 띄워 주세요.'),
-    (AskAnswer.off, 'PC가 꺼져 있거나 garam 앱이 안 켜져 있습니다.'),
+    (AskAnswer.off, 'PC가 꺼져 있거나 garam 앱이 안 켜져 있습니다. 켠 뒤 다시 눌러 주세요.'),
     (AskAnswer.limit, '한 시간에 다섯 번까지 부를 수 있습니다. PC 설정에서 QR을 띄워 주세요.'),
   ]) {
     testWidgets('a PC that answers ${answer.name} is said, with no camera', (

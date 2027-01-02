@@ -186,12 +186,27 @@ func (s *MessageService) DeleteChat(ctx context.Context, chat string) (message.D
 		return message.Deletion{}, err
 	}
 	deleted, err := s.messages.DeleteChat(ctx, chat)
-	if err != nil || s.cards == nil {
+	if err != nil {
 		return deleted, err
 	}
 	// After, so that what is held while the bot is being stopped is
 	// refused too, and a delete that fails refuses nothing.
-	return deleted, s.cards.ForgetChat(ctx, bot, chat)
+	if s.cards != nil {
+		if err := s.cards.ForgetChat(ctx, bot, chat, deleted.AskedAt); err != nil {
+			return deleted, err
+		}
+	}
+	// Last, so that a deletion cut off before this is finished later.
+	return deleted, s.messages.EndDeletion(context.WithoutCancel(ctx), chat)
+}
+
+// TakeKept answers what deletions finished with nobody waiting left of
+// bot's chats, once, which the chat with bot says.
+func (s *MessageService) TakeKept(ctx context.Context, bot string) (message.Deletion, error) {
+	if _, ok := clusterBot(bot); ok {
+		return message.Deletion{}, nil
+	}
+	return s.messages.TakeLeft(ctx, bot)
 }
 
 // NewChats says whether BeginChat begins further chats here, which the

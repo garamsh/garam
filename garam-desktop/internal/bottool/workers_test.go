@@ -1,6 +1,7 @@
 package bottool_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,6 +25,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/worker"
 	"github.com/garamsh/garam/garam-desktop/internal/worker/sqlite"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 var (
@@ -39,11 +41,37 @@ var (
 type idle struct {
 	end, follow error
 	unsaved     worker.Unsaved
+	// picks are what was taken, and taking runs while it is brought.
+	picks  []worker.Pick
+	taking func()
+	// commit is what is taken, "taken-commit" where empty.
+	commit string
+	// late has a take last as long as its call may.
+	late bool
+	// isolation is how the leads' isolation stands.
+	isolation string
 }
 
-func (*idle) Clone(context.Context, worker.Worker, worker.Clone) (string, error) { return "", nil }
-func (*idle) Take(context.Context, worker.Worker, worker.Pick) (worker.Taking, error) {
-	return worker.Taking{}, nil
+// Clone refuses the names the daemon gives no clone.
+func (*idle) Clone(_ context.Context, _ worker.Worker, c worker.Clone) (string, error) {
+	if slices.Contains([]string{"repo", "tasks", "memory", "from-workers"}, c.Name) {
+		return "", errors.New("no name of a clone: " + c.Name)
+	}
+	if c.Folder == "gone" {
+		return "", errorx.New(errorx.KindFailedPrecondition, "the folder holds no repository")
+	}
+	return "base-" + c.Name, nil
+}
+func (i *idle) Take(ctx context.Context, _ worker.Worker, p worker.Pick) (worker.Taking, error) {
+	i.picks = append(i.picks, p)
+	if i.taking != nil {
+		i.taking()
+	}
+	if i.late {
+		<-ctx.Done()
+		return worker.Taking{}, ctx.Err()
+	}
+	return worker.Taking{Base: "base-commit", Commit: cmp.Or(i.commit, "taken-commit")}, nil
 }
 func (i *idle) Unsaved(context.Context, worker.Worker) (worker.Unsaved, error) {
 	return i.unsaved, nil
@@ -51,6 +79,7 @@ func (i *idle) Unsaved(context.Context, worker.Worker) (worker.Unsaved, error) {
 func (*idle) Remove(context.Context, string) error                { return nil }
 func (*idle) RemoveChecked(context.Context, string, string) error { return nil }
 func (*idle) Dismissed(context.Context, worker.Worker) error      { return nil }
+func (*idle) Said(context.Context, string) (bool, error)          { return true, nil }
 func (*idle) Memory(context.Context) (uint64, error)              { return 8 << 30, nil }
 func (*idle) Declare(context.Context, worker.Worker) error        { return nil }
 func (*idle) Give(context.Context, string, string, string) error  { return nil }
@@ -61,6 +90,10 @@ func (*idle) Suspend(context.Context, string) error         { return nil }
 func (i *idle) End(context.Context, string, []string) error { return i.end }
 func (i *idle) Follow(context.Context) error                { return i.follow }
 func (*idle) InHand(context.Context) (int, error)           { return 0, nil }
+func (*idle) Identities(context.Context) (map[string]string, error) {
+	return map[string]string{"scout": "", "mira": "", "noor": ""}, nil
+}
+func (i *idle) Isolation(context.Context, string) (string, error) { return i.isolation, nil }
 func (*idle) Held(context.Context, string) (worker.Why, time.Time, error) {
 	return "", time.Time{}, nil
 }
@@ -89,6 +122,11 @@ func turnBy(by worker.Beginner) message.TurnStands {
 	}
 }
 
+// origins answers the run a worker of given work is split from.
+type origins struct{ run string }
+
+func (o *origins) SplitOf(context.Context, string, string) (string, error) { return o.run, nil }
+
 // models refuses every model with refused.
 type models struct{ refused error }
 
@@ -98,6 +136,8 @@ func (m *models) OffersModel(context.Context, string, string) error { return m.r
 type failing struct {
 	*worker.Service
 	list, mark error
+	// onMark runs once a worker is marked.
+	onMark func()
 }
 
 func (f *failing) List(ctx context.Context, bot, chat string) ([]worker.Worker, error) {
@@ -111,7 +151,11 @@ func (f *failing) Mark(ctx context.Context, id string, marks message.Marks) erro
 	if f.mark != nil {
 		return f.mark
 	}
-	return f.Service.Mark(ctx, id, marks)
+	err := f.Service.Mark(ctx, id, marks)
+	if f.onMark != nil {
+		f.onMark()
+	}
+	return err
 }
 
 type picks struct {
@@ -134,6 +178,12 @@ type grants struct {
 	granted []connectors.Connector
 	// listing runs while a connector's list is read.
 	listing func()
+	// kept are the organization's connections kept from workers.
+	kept []string
+}
+
+func (g *grants) ConnectionsKeptFromWorkers(context.Context, string) ([]string, error) {
+	return slices.Clone(g.kept), nil
 }
 
 func (g *grants) Tools(ctx context.Context, id string) ([]connectors.Tool, error) {
@@ -199,6 +249,7 @@ type lead struct {
 	models     *models
 	pc         *idle
 	flaky      *failing
+	origins    *origins
 	parts      bottool.WorkerParts
 }
 
@@ -214,15 +265,15 @@ func newLead(t *testing.T, options ...bottool.Option) *lead {
 	s := owned()
 	l := &lead{
 		t: t, repository: sqlite.New(db), messages: &messages{},
-		turns: &turns{turn: turnBy(byOwner)}, models: &models{}, pc: &idle{},
+		turns: &turns{turn: turnBy(byOwner)}, models: &models{}, pc: &idle{isolation: "sandbox"},
 		grants: &grants{servers: s, granted: s.connectors[:1]},
-		allows: allowLists{"a1": {"github"}}, picks: &picks{},
+		allows: allowLists{"a1": {"github"}}, picks: &picks{}, origins: &origins{run: "lead-run"},
 	}
 	l.workers = worker.NewService(l.repository, l.pc, l.pc, l.pc, l.pc, l.pc, l.pc, time.Now)
 	l.flaky = &failing{Service: l.workers}
 	l.parts = bottool.WorkerParts{
 		Workers: l.flaky, Turns: l.turns, Secrets: l.picks, Models: l.models, Connectors: l.grants,
-		Automations: l.allows,
+		Automations: l.allows, Origins: l.origins,
 	}
 	l.service = bottool.NewService(l.messages, participants{}, newDocuments(), newBoard(), bottool.Coworks{},
 		s, nil, never, append(options, bottool.WithWorkers(l.parts))...)
@@ -252,15 +303,24 @@ func (l *lead) start(d worker.Draft) worker.Worker {
 	l.t.Helper()
 	w, err := l.workers.Start(l.t.Context(), d)
 	require.NoError(l.t, err)
+	if len(d.Clones) > 0 {
+		// Its copies are made after the start answers, and its turn is
+		// given once they are.
+		require.NoError(l.t, l.workers.Round(l.t.Context()))
+		w = l.detail(w).Worker
+	}
 	return w
 }
 
-// begin has w's queued turn given and answers its ID.
+// begin has w's queued turn given, unless it is, and answers its ID.
 func (l *lead) begin(w worker.Worker) string {
 	l.t.Helper()
 	all, err := l.repository.Turns(l.t.Context(), w.ID)
 	require.NoError(l.t, err)
 	turn := all[len(all)-1].ID
+	if all[len(all)-1].State == worker.TurnGiven {
+		return turn
+	}
 	_, err = l.repository.BeginTurn(l.t.Context(), turn, time.Now())
 	require.NoError(l.t, err)
 	return turn
@@ -305,13 +365,14 @@ var workerActs = map[string]func(l *lead, w worker.Worker) bottool.Answer{
 	},
 	"stop":    func(l *lead, w worker.Worker) bottool.Answer { return l.call("stop_worker", byID(w.ID)) },
 	"dismiss": func(l *lead, w worker.Worker) bottool.Answer { return l.call("dismiss_worker", byID(w.ID)) },
+	"take":    func(l *lead, w worker.Worker) bottool.Answer { return l.call("take_from_worker", takeApp(w.ID)) },
 }
 
 func TestWorkers_EachTurnDoesWithAWorkerWhatItsRowAllows(t *testing.T) {
-	all := []string{"start", "give a secret", "give a connector", "read", "tell", "stop", "dismiss"}
-	noSecret := []string{"start", "give a connector", "read", "tell", "stop", "dismiss"}
+	all := []string{"start", "give a secret", "give a connector", "read", "tell", "stop", "dismiss", "take"}
+	noSecret := []string{"start", "give a connector", "read", "tell", "stop", "dismiss", "take"}
 	anothers := []string{"start", "give a secret", "give a connector", "stop"}
-	holdsNothing := []string{"start", "read", "tell", "stop", "dismiss"}
+	holdsNothing := []string{"start", "read", "tell", "stop", "dismiss", "take"}
 	othersAutomation := []string{"start", "give a connector", "stop"}
 	isolationChanged := []string{"start", "give a secret", "give a connector", "stop", "dismiss"}
 	outsideHolding := []string{"start", "stop"}
@@ -363,7 +424,13 @@ func TestWorkers_EachTurnDoesWithAWorkerWhatItsRowAllows(t *testing.T) {
 				l.turns.turn = row.turn
 				d := leadDraft(row.by)
 				d.Given = row.given
+				d.Clones = []worker.Clone{{Folder: "app", Name: "app", Branch: "main"}}
 				w := l.start(d)
+				// Nothing is taken from a worker with a turn to run.
+				if act == "take" {
+					w = l.end(w, l.begin(w), "done", 0)
+				}
+				l.pc.isolation = row.turn.Isolation
 				if row.marks != 0 {
 					l.mark(row.marks)
 				}
@@ -371,6 +438,9 @@ func TestWorkers_EachTurnDoesWithAWorkerWhatItsRowAllows(t *testing.T) {
 				answer := try(l, w)
 
 				assert.Equal(t, slices.Contains(row.may, act), !answer.Failed, answer.Text)
+				if act == "take" && answer.Failed {
+					assert.Empty(t, l.pc.picks, "a refused take brings nothing")
+				}
 				if answer.Failed {
 					after, err := l.workers.List(t.Context(), "mira", "mira")
 					require.NoError(t, err)
@@ -381,6 +451,22 @@ func TestWorkers_EachTurnDoesWithAWorkerWhatItsRowAllows(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestWorkers_AWorkerOfGivenWorkIsSplitFromItsLeadsFirstRunOrNotStarted(t *testing.T) {
+	l := newLead(t)
+	l.turns.turn = turnBy(byGiven)
+
+	require.False(t, l.call("start_worker", `{"name":"a","work":"w"}`).Failed)
+	l.origins.run = ""
+	refused := l.call("start_worker", `{"name":"b","work":"w"}`)
+
+	assert.True(t, refused.Failed)
+	assert.Contains(t, refused.Text, "no run of this given work")
+	all, err := l.workers.List(t.Context(), "mira", "mira")
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	assert.Equal(t, "lead-run", all[0].SplitFrom)
 }
 
 func TestWorkers_SaysWhyWorkGivenWithOthersUsesNone(t *testing.T) {
@@ -719,7 +805,7 @@ func TestWorkers_AreListedAndToldOfOnlyWhereTheHubHasThem(t *testing.T) {
 	}{
 		"with workers":                 {service: l.service, has: true},
 		"without workers":              {service: without},
-		"to a bot of the organization": {service: limited},
+		"to a bot of the organization": {service: limited, has: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			lists, err := c.service.Lists(t.Context())
@@ -1068,6 +1154,21 @@ func TestWorkerSide_CallsNothingTakenBackWhileTheConnectorListed(t *testing.T) {
 	assert.Empty(t, l.grants.calls)
 }
 
+func TestWorkerSide_CallsNoConnectorOnceStoppedWhileItWasMarked(t *testing.T) {
+	l := newLead(t)
+	_, w, turn := l.side(byOwner)
+	side := bottool.NewWorkerSide(l.flaky, l.grants, l.allows)
+	l.flaky.onMark = func() {
+		_, err := l.workers.Stop(context.Background(), w.ID, worker.WhyByPerson)
+		assert.NoError(t, err)
+	}
+
+	answer := side.Call(t.Context(), w.SideBot, turn, "github__search", json.RawMessage(`{}`))
+
+	assert.True(t, answer.Failed)
+	assert.Empty(t, l.grants.calls)
+}
+
 func TestWorkers_AnswerNoQuestionOfATurnStillInHandWithWhatIsSaidMeanwhile(t *testing.T) {
 	l := newLead(t)
 	w := l.start(leadDraft(byOwner))
@@ -1086,4 +1187,18 @@ func TestWorkers_AnswerNoQuestionOfATurnStillInHandWithWhatIsSaidMeanwhile(t *te
 	tell("src")
 
 	assert.Equal(t, "src", l.detail(w).Questions[0].Answer)
+}
+
+// A server that does not answer takes nothing from what this PC holds:
+// ask_lead is listed, and so is what was read before the listing's end.
+func TestWorkerSide_ListsAskLeadPastTheListingsEnd(t *testing.T) {
+	l := newLead(t)
+	side, w, turn := l.side(byOwner)
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	tools, err := side.Tools(ended, w.SideBot, turn)
+
+	require.NoError(t, err)
+	assert.Contains(t, names(tools), "ask_lead")
 }

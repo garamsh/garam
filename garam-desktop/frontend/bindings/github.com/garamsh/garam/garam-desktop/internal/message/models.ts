@@ -996,6 +996,12 @@ export interface WokeWorkers {
      * From is the turn whose conversation it goes on in.
      */
     "from": string;
+
+    /**
+     * SplitFrom is the run of given work its workers' runs are split
+     * from, which its own is split from too.
+     */
+    "splitFrom"?: string;
 }
 
 /**

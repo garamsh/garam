@@ -1,6 +1,7 @@
 # ADR 0505: Each piece of a bot's work has processes and rights of its own, so a bot has several chats and workers at once
 
-> Status: accepted, not built; supersedes
+> Status: accepted, built in part (workers, in an app that switches them on,
+> which none does yet; no further chat of a bot); supersedes
 > [ADR-0265](./0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
 > (decision 1, that a bot has one chat) and in part
 > [ADR-0219](./0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)

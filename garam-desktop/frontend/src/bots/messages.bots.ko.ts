@@ -595,6 +595,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "unisolate.onFailed": "격리를 켜지 못했습니다. {reason}",
   "unisolate.loginLeft":
     "격리를 켰습니다. {name}의 자기 로그인은 지우지 못했고, 다음에 격리를 켤 때 지웁니다.",
+  "unisolate.workersLeft":
+    "격리를 켰습니다. {name}의 작업자 일부는 멈추지 못했고, 격리된 채로 계속 일합니다.",
   "unisolate.unknown":
     "이 PC의 서비스가 답하지 않아 격리 상태를 알 수 없습니다.",
   "unisolate.kept": "끄기 설정이 남아 있음",

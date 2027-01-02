@@ -9,6 +9,9 @@ import (
 
 // RunStart is what a turn is as it begins.
 type RunStart struct {
+	// Lane is the side Bot whose turn it is, which works beside the bot's
+	// own turn, and empty for a turn of the bot itself.
+	Lane string
 	// ByPerson says the owner themselves sent its words in the chat.
 	ByPerson bool
 	// Outside says it holds outside words.
@@ -16,6 +19,9 @@ type RunStart struct {
 	// Given says it is of given work, whose run began before the turn was
 	// made and is never begun for it.
 	Given bool
+	// SplitFrom is garam's run of given work that this turn's run is split
+	// from, empty for none (ADR-0505 decision 22).
+	SplitFrom string
 }
 
 // Runs tells garam of the turns of a bot that acts in an organization
@@ -31,6 +37,13 @@ type Runs interface {
 	// Outside tells garam that outside words are about to come into the
 	// turn. Where it fails they may not.
 	Outside(ctx context.Context, bot, turn string) error
+}
+
+// RunTurns says how turns stand and stops them, as the runs of this PC's
+// bots are read and stopped by.
+type RunTurns interface {
+	WorksOf(ctx context.Context, turns []string) ([]Work, error)
+	StopWork(ctx context.Context, turn string) error
 }
 
 // WithRuns has each turn begin with garam's word, asked of r.
@@ -74,9 +87,10 @@ func (s *service) begins(ctx context.Context, task Task) (bool, error) {
 	}
 	m := task.Message
 	err := s.runs.Begin(ctx, task.Bot, m.ID, RunStart{
-		ByPerson: m.turnOfChat() && m.Own && !m.Pressed,
-		Outside:  task.Sends().Outside() || m.Outside != "",
-		Given:    m.given() != nil && m.byWorkers() == nil,
+		ByPerson:  m.turnOfChat() && m.Own && !m.Pressed,
+		Outside:   task.Sends().Outside() || m.Outside != "",
+		Given:     m.given() != nil && m.byWorkers() == nil,
+		SplitFrom: m.splitFrom(),
 	})
 	switch {
 	case err == nil:

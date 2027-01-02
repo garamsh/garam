@@ -597,6 +597,8 @@ export const botsEn = {
   "unisolate.onFailed": "Isolation wasn't turned on. {reason}",
   "unisolate.loginLeft":
     "Isolation is on. {name}'s own sign-in couldn't be removed; it is removed the next time isolation is turned on.",
+  "unisolate.workersLeft":
+    "Isolation is on. Some of {name}'s workers couldn't be stopped and go on working, isolated.",
   "unisolate.unknown":
     "This PC's service doesn't answer, so the isolation isn't known.",
   "unisolate.kept": "Off setting kept",

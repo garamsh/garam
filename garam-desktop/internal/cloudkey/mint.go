@@ -26,9 +26,9 @@ import (
 // bedrockLife is the longest a short-term key of Bedrock lives.
 const bedrockLife = 12 * time.Hour
 
-// mint makes a key of c with what the owner's sign-in to the cloud left in
-// home, and says until when it is good. The errors of the makers' libraries
-// may name an account, so none is answered.
+// mint makes a key of c with what the owner's sign-in to the cloud left
+// in home, and says until when it is good. The errors of the makers'
+// libraries may name an account, so none is answered.
 func (k *Keys) mint(ctx context.Context, home string, c claudesettings.Cloud, now time.Time) (string, time.Time, error) {
 	if c.Kind == claudesettings.Vertex {
 		return vertexKey(ctx, k.googleFile(home, c.Credentials))
@@ -39,8 +39,8 @@ func (k *Keys) mint(ctx context.Context, home string, c claudesettings.Cloud, no
 // bedrockKey is a short-term key of Bedrock for the credentials of c's
 // profile.
 func (k *Keys) bedrockKey(ctx context.Context, home string, c claudesettings.Cloud, now time.Time) (string, time.Time, error) {
-	// A profile named here comes before the credentials of the app's own
-	// environment.
+	// A profile named here comes before the credentials of the app's
+	// own environment.
 	configs := []string{filepath.Join(home, ".aws", "config")}
 	keys := []string{filepath.Join(home, ".aws", "credentials")}
 	cfg, err := config.LoadDefaultConfig(ctx,
@@ -80,8 +80,9 @@ func (k *Keys) bedrockKey(ctx context.Context, home string, c claudesettings.Clo
 }
 
 // presigned is the short-term key AWS's own token generators make: the
-// address of a call that says who calls, signed and good for bedrockLife,
-// or for as long as the credentials are where that is less.
+// address of a call that says who calls, signed and good for
+// bedrockLife, or for as long as the credentials are where that is
+// less.
 func presigned(ctx context.Context, credentials aws.Credentials, region string, now time.Time) (string, error) {
 	query := url.Values{"Action": {"CallWithBearerToken"}, "X-Amz-Expires": {strconv.Itoa(int(bedrockLife / time.Second))}}
 	call, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://bedrock.amazonaws.com/?"+query.Encode(), nil)

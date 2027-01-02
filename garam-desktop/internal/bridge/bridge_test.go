@@ -33,9 +33,11 @@ func (p twoPipes) Close() error                { return errors.Join(p.ReadCloser
 
 func pipes(t *testing.T) (pc, linux io.ReadWriteCloser) {
 	t.Helper()
-	in, toLinux, err := os.Pipe()
+	// Both ends are this program's, which closes either as a program
+	// that holds one does.
+	fromLinux, out, err := bridge.Pipe(true, true)
 	require.NoError(t, err)
-	fromLinux, out, err := os.Pipe()
+	toLinux, in, err := bridge.Pipe(false, true)
 	require.NoError(t, err)
 	return twoPipes{fromLinux, toLinux}, twoPipes{in, out}
 }

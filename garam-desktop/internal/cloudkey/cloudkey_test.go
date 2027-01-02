@@ -24,8 +24,8 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/cloudkey"
 )
 
-// place is a home of files made for one test, which is HOME too, and the
-// clock the keys are made by.
+// place is a home of files made for one test, which is HOME too, and
+// the clock the keys are made by.
 type place struct {
 	*cloudkey.Keys
 	home string
@@ -66,9 +66,9 @@ const settings = ".claude/settings.json"
 
 const bedrock = `{"env": {"CLAUDE_CODE_USE_BEDROCK": "1", "AWS_REGION": "eu-west-1", "AWS_PROFILE": "work", "ANTHROPIC_MODEL": "m"}}`
 
-// The signatures are what botocore 2.37.9's SigV4QueryAuth makes, as AWS's
-// own token generator for Python does, of the same credentials, address
-// and time.
+// The signatures are what botocore 2.37.9's SigV4QueryAuth makes, as
+// AWS's own token generator for Python does, of the same credentials,
+// address and time.
 func TestRenew_MakesTheShortTermKeyAWSsOwnGeneratorsDo(t *testing.T) {
 	for name, c := range map[string]struct{ session, signature string }{
 		"lasting credentials": {signature: "5b101f829bb9eaffa75d36ed9e61512dd65c29553fbe9fbcea0b7dafff267633"},
@@ -144,9 +144,9 @@ const vertex = `{"env": {"CLAUDE_CODE_USE_VERTEX": "1", "CLOUD_ML_REGION": "glob
 
 const authorized = `{"type": "authorized_user", "client_id": "c", "client_secret": "s", "refresh_token": "made-up-refresh"}`
 
-// google serves Google's token endpoint to the made-up credentials, which
-// are those `gcloud auth application-default login` writes: the library
-// asks its one address, whatever the file holds.
+// google serves Google's token endpoint to the made-up credentials,
+// which are those `gcloud auth application-default login` writes: the
+// library asks its one address, whatever the file holds.
 type google struct {
 	// asking is run while a token is asked for.
 	asking  func()
@@ -203,7 +203,8 @@ func TestRenew_AsksGoogleWithTheOwnersCredentials(t *testing.T) {
 	require.ErrorIs(t, p.Renew(t.Context()), cloudkey.ErrSignIn)
 }
 
-// The command is the settings', as they have it, and only a sign-in runs it.
+// The command is the settings', as they have it, and only a sign-in
+// runs it.
 func TestSignIn_RunsTheCommandOfTheSettingsAndNothingElseDoes(t *testing.T) {
 	refresh := `printf '[work]\naws_access_key_id = A\naws_secret_access_key = b\n' > \"$HOME/.aws/credentials\"; echo ran >> \"$HOME/ran\"`
 	p := placeOf(t, map[string]string{
@@ -333,8 +334,8 @@ func vertexPlace(t *testing.T, refresh string) *place {
 	return p
 }
 
-// A sign-in may be as another account, in the same profile or file, so a
-// key is made anew however good the one before.
+// A sign-in may be as another account, in the same profile or file, so
+// a key is made anew however good the one before.
 func TestSignIn_MakesAKeyAnew(t *testing.T) {
 	p := vertexPlace(t, "true")
 	g := &tokens{}
@@ -507,8 +508,8 @@ func TestRead_TakesNoCredentialsThatAskAnotherThanGoogle(t *testing.T) {
 // work is a credentials file of the profile the settings name.
 const work = "[work]\naws_access_key_id = AKIDMADEUP\naws_secret_access_key = made-up-secret\n"
 
-// ends is a credential_process that answers credentials ending at end, and
-// says what it was run with.
+// ends is a credential_process that answers credentials ending at end,
+// and says what it was run with.
 func ends(id string, end time.Time) string {
 	return `env > "$HOME/env"; echo a-secret >&2; echo '{"Version": 1, "AccessKeyId": "` + id +
 		`", "SecretAccessKey": "s", "SessionToken": "t", "Expiration": "` + end.UTC().Format(time.RFC3339) + `"}'`
@@ -623,8 +624,8 @@ func TestRenew_AsksNoInstanceMetadata(t *testing.T) {
 	assert.Zero(t, asked.Load())
 }
 
-// A time with a monotonic reading is compared by that clock, which stands
-// still while the PC sleeps.
+// A time with a monotonic reading is compared by that clock, which
+// stands still while the PC sleeps.
 func TestRenew_KeepsTheEndByTheWallClock(t *testing.T) {
 	p := placeOf(t, map[string]string{settings: bedrock, ".aws/credentials": work})
 	p.now = time.Now()

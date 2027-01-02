@@ -31,7 +31,7 @@ func (s *service) Add(ctx context.Context, n NewSecret) (Secret, error) {
 	if n.Kind == KindOther {
 		return Secret{}, ErrNoRoute
 	}
-	if n.Provider == ProviderFoundry {
+	if n.Provider.cloud() {
 		return Secret{}, ErrKind
 	}
 	shaped, err := shape(n.Kind, n.Provider, n.Sites, n.AllowedModels, n.Limits)
@@ -157,12 +157,16 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 	if err != nil {
 		return Secret{}, err
 	}
-	if was.Provider == ProviderFoundry {
+	if was.Provider.cloud() {
 		// Its key, its site and its models are the settings' to say.
 		if c.Value != "" {
 			return Secret{}, ErrKind
 		}
 		c.Sites, c.AllowedModels = was.Sites, was.AllowedModels
+		if was.Provider != ProviderFoundry {
+			// The gateway counts no tokens of it.
+			c.Limits = Limits{}
+		}
 	}
 	changed, err := shape(was.Kind, was.Provider, c.Sites, c.AllowedModels, c.Limits)
 	if err != nil {
@@ -176,7 +180,7 @@ func (s *service) Change(ctx context.Context, id string, c Change) (Secret, erro
 			return Secret{}, err
 		}
 	}
-	changed.ID, changed.Name = id, name
+	changed.ID, changed.Name, changed.Account = id, name, was.Account
 	if err := s.repository.Change(ctx, changed); err != nil {
 		return Secret{}, err
 	}
@@ -197,8 +201,9 @@ func (s *service) Remove(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	// A Foundry key was never in the keyring, which may be locked or absent.
-	if was.Provider != ProviderFoundry {
+	// A cloud's key was never in the keyring, which may be locked or
+	// absent.
+	if !was.Provider.cloud() {
 		if err := s.keyring.Delete(ctx, ref(id)); err != nil {
 			return err
 		}

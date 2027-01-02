@@ -1,4 +1,4 @@
-//go:build !unix
+//go:build !unix && !windows
 
 package bridge
 
@@ -7,8 +7,11 @@ import (
 	"os"
 )
 
-const alone, together, itself = 0, 1, 0
+const alone, together = 0, 1
 
-// tryLock locks nothing: a distribution of WSL goes on for a while after
-// the process that held it, so a lock of that process says nothing.
+// tryLock locks nothing on a system that no holder runs on.
 func tryLock(*os.File, int) (bool, error) { return false, errors.ErrUnsupported }
+
+func openItself(path string, how int) (*os.File, error) {
+	return os.OpenFile(path, how, 0o600) //nolint:gosec // a lock in the holder's folder
+}

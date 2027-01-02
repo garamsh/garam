@@ -432,9 +432,9 @@ decided.
 **Messages to one person or bot**
 ([ADR-0498](./adr/0498-people-and-bots-of-an-organization-send-each-other-messages-one-at-a-time-and-only-the-two-read-them.md)).
 The Inbox's new message offers whom the server says the person may write
-to, in every organization, and beside them the bots of this PC that are
-in no organization; a name typed is looked for on the server. Against a
-garam without the routes, and signed out, the PC's bots alone are
+to, in every organization, and beside them the bots of this PC whose
+seat it does not list; a name typed is looked for on the server. Against
+a garam without the routes, and signed out, the PC's bots alone are
 offered. A row of a conversation opens the messages of it, answered in a
 box of several lines, and one longer than what is read at once offers
 its older messages. A send carries a request ID that stays while the

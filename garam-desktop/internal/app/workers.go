@@ -96,11 +96,40 @@ type WorkerLeftClone struct {
 // NewWorkerRuns returns the workers' service over what db keeps, their
 // side Bots and folders in daemon, with what secrets gives them, what
 // messages says of their leads, and their turns told to garam by runs.
+// now is the clock messages keeps time by: a chat's deletion dismisses
+// the workers started by when it was asked for. narrow takes from a side Bot, once declared, what its lead's
+// organization refuses; nil narrows none.
 // The app holds one, since its Run and a stop share one lock.
-func NewWorkerRuns(db *sql.DB, daemon *place.Client, secrets secret.Service, messages message.Service, runs worker.Runs) *worker.Service {
-	leads := workerLeads{bots: daemon.Bots, isolation: daemon.Isolation, switched: messages.StopSwitch, spent: secrets.Spent, now: time.Now}
-	return worker.NewService(workersqlite.New(db), workerdaemon.New(daemon, ""), errandKeys{secrets: secrets},
-		workerBusy{messages: messages}, leads, workerdaemon.NewFolders(daemon), workerChats{messages: messages}, time.Now, worker.WithRuns(runs))
+func NewWorkerRuns(
+	db *sql.DB, daemon *place.Client, secrets secret.Service, messages message.Service, runs worker.Runs,
+	errands func() int, changed func(), narrow func(ctx context.Context, bot, side string) error, now func() time.Time,
+) *worker.Service {
+	leads := workerLeads{bots: daemon.Bots, isolation: daemon.Isolation, switched: messages.StopSwitch, spent: secrets.Spent, now: now}
+	var kept worker.Repository = workersqlite.New(db)
+	if changed != nil {
+		kept = changingWorkers{Repository: kept, changed: changed}
+	}
+	var sides worker.Daemon = workerdaemon.New(daemon, "")
+	if narrow != nil {
+		sides = narrowedWorkers{Daemon: sides, narrow: narrow}
+	}
+	return worker.NewService(kept, sides, errandKeys{secrets: secrets},
+		workerBusy{messages: messages, errands: errands}, leads, workerdaemon.NewFolders(daemon), workerChats{messages: messages}, now, worker.WithRuns(runs))
+}
+
+// narrowedWorkers narrows each side Bot as it is declared. One that
+// cannot be narrowed is given no turn.
+type narrowedWorkers struct {
+	worker.Daemon
+	narrow func(ctx context.Context, bot, side string) error
+}
+
+// Declare implements worker.Daemon.
+func (n narrowedWorkers) Declare(ctx context.Context, w worker.Worker) error {
+	if err := n.Daemon.Declare(ctx, w); err != nil {
+		return err
+	}
+	return errorx.Wrap(n.narrow(ctx, w.Bot, w.SideBot), "narrow a worker's egress")
 }
 
 // NewWorkerActs returns the WorkerActs over runs, sending by chats, and

@@ -27,6 +27,17 @@ type Participants interface {
 // as far as it was there by until.
 type DropOfChat func(ctx context.Context, bot, chat string, until time.Time) error
 
+// ChatCloses dismisses what works for a chat of bot's beside its
+// messages, as far as it was there by until, and has no more of it start
+// until release.
+type ChatCloses func(ctx context.Context, bot, chat string, until time.Time) (release func(), err error)
+
+// WithChatCloses has every deletion of a chat call closes before it takes
+// anything.
+func WithChatCloses(closes ChatCloses) Option {
+	return func(s *service) { s.closes = closes }
+}
+
 // Service is what the hub does with messages.
 type Service interface {
 	WorkerTurns
@@ -389,6 +400,8 @@ type service struct {
 	// ownerName is WithOwnerName's; nil names the owner in no woke line.
 	ownerName func(ctx context.Context) string
 	now       func() time.Time
+	// closes is WithChatCloses's, nil for none.
+	closes ChatCloses
 }
 
 // Option sets what a service is given beyond NewService's arguments.

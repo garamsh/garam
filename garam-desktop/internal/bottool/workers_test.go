@@ -79,6 +79,7 @@ func (i *idle) Unsaved(context.Context, worker.Worker) (worker.Unsaved, error) {
 func (*idle) Remove(context.Context, string) error                { return nil }
 func (*idle) RemoveChecked(context.Context, string, string) error { return nil }
 func (*idle) Dismissed(context.Context, worker.Worker) error      { return nil }
+func (*idle) Said(context.Context, string) (bool, error)          { return true, nil }
 func (*idle) Memory(context.Context) (uint64, error)              { return 8 << 30, nil }
 func (*idle) Declare(context.Context, worker.Worker) error        { return nil }
 func (*idle) Give(context.Context, string, string, string) error  { return nil }
@@ -1186,4 +1187,18 @@ func TestWorkers_AnswerNoQuestionOfATurnStillInHandWithWhatIsSaidMeanwhile(t *te
 	tell("src")
 
 	assert.Equal(t, "src", l.detail(w).Questions[0].Answer)
+}
+
+// A server that does not answer takes nothing from what this PC holds:
+// ask_lead is listed, and so is what was read before the listing's end.
+func TestWorkerSide_ListsAskLeadPastTheListingsEnd(t *testing.T) {
+	l := newLead(t)
+	side, w, turn := l.side(byOwner)
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	tools, err := side.Tools(ended, w.SideBot, turn)
+
+	require.NoError(t, err)
+	assert.Contains(t, names(tools), "ask_lead")
 }

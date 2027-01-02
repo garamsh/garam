@@ -29,6 +29,8 @@ const (
 type Chats interface {
 	// Dismissed says that w was dismissed as nobody spoke to it.
 	Dismissed(ctx context.Context, w Worker) error
+	// Said says whether the message id is still held.
+	Said(ctx context.Context, id string) (bool, error)
 }
 
 // errNotIdle keeps a worker that stopped being idle from being

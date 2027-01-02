@@ -295,6 +295,17 @@ func (s *service) TakeLeft(ctx context.Context, bot string) (Deletion, error) {
 
 // deleteCut deletes what cut takes.
 func (s *service) deleteCut(ctx context.Context, cut ChatCut) (Deletion, error) {
+	// First, and before delivery is held: the chat's workers go before
+	// anything of the chat does.
+	if s.closes != nil {
+		release, err := s.closes(ctx, cut.Bot, cut.Chat, cut.AskedAt)
+		if release != nil {
+			defer release()
+		}
+		if err != nil {
+			return Deletion{}, errorx.Wrap(err, "dismiss the chat's workers")
+		}
+	}
 	said, release, err := s.holdCut(ctx, cut)
 	if err != nil {
 		return Deletion{}, err

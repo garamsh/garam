@@ -69,14 +69,17 @@ func (s *WorkerSide) Holds(ctx context.Context, bot string) (bool, error) {
 // Tools answers the list of the worker whose Bot is sideBot, in the turn
 // turn: what it was given and may call now.
 func (s *WorkerSide) Tools(ctx context.Context, sideBot, turn string) ([]Tool, error) {
-	w, err := s.records.InTurn(ctx, sideBot, turn)
+	// ctx bounds the listing of the connectors' tools alone: what is read
+	// of this PC is read, and ask_lead is listed, whatever a server takes.
+	here := context.WithoutCancel(ctx)
+	w, err := s.records.InTurn(here, sideBot, turn)
 	if err != nil {
 		return nil, err
 	}
 	list := []Tool{askLeadTool}
-	granted, err := s.granted(ctx, w)
+	granted, err := s.granted(here, w)
 	if err != nil {
-		return nil, err
+		return list, err
 	}
 	var failed []error
 	for _, k := range granted {
@@ -86,9 +89,10 @@ func (s *WorkerSide) Tools(ctx context.Context, sideBot, turn string) ([]Tool, e
 			continue
 		}
 		for _, t := range named(k, offered) {
-			allowed, err := s.allows(ctx, w, t.Name)
+			allowed, err := s.allows(here, w, t.Name)
 			if err != nil {
-				return nil, err
+				failed = append(failed, err)
+				continue
 			}
 			if allowed {
 				list = append(list, t)

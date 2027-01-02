@@ -17,6 +17,9 @@ const (
 	// retryHeld is how long a turn taken back for a usage limit or a
 	// sign-in is left, where nothing says when that is over.
 	retryHeld = 5 * time.Minute
+	// listWithin bounds the listing of all the tools of one round, so that
+	// a connector's server that is slow to answer holds up no other worker.
+	listWithin = 10 * time.Second
 )
 
 // Run gives and reads the workers' turns, and apart from that looks
@@ -111,12 +114,14 @@ func (s *Service) turns(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	listing, cancel := context.WithTimeout(ctx, listWithin)
+	defer cancel()
 	for _, t := range given {
-		if err := s.follow(ctx, t); err != nil {
+		if err := s.follow(ctx, listing, t); err != nil {
 			failed = append(failed, err)
 		}
 	}
-	return errors.Join(append(failed, s.give(ctx))...)
+	return errors.Join(append(failed, s.give(ctx, listing))...)
 }
 
 // refollow has the side Bots hold what they may now. Where it fails,
@@ -128,7 +133,11 @@ func (s *Service) refollow(ctx context.Context) error {
 }
 
 // follow reads the turn in hand t and keeps how it stands.
-func (s *Service) follow(ctx context.Context, t Turn) error {
+func (s *Service) follow(ctx, listing context.Context, t Turn) error {
+	// It may have ended while another's tools were listed.
+	if kept, found, err := s.repository.Turn(ctx, t.ID); err != nil || !found || kept.State != TurnGiven {
+		return err
+	}
 	w, err := s.repository.Worker(ctx, t.Worker)
 	if err != nil {
 		return err
@@ -163,7 +172,7 @@ func (s *Service) follow(ctx context.Context, t Turn) error {
 		if err := s.refollow(ctx); err != nil {
 			return err
 		}
-		return errorx.Wrap(s.daemon.Give(ctx, w.SideBot, t.ID, t.Words), "give a worker's turn")
+		return s.hand(ctx, listing, w, t)
 	case w.State == StateWaiting:
 		_, err = s.repository.Apply(ctx, w.ID, Event{Kind: EventBegan}, now)
 		return err
@@ -302,7 +311,7 @@ func (s *Service) inHand(ctx context.Context, id string) (bool, error) {
 
 // give begins the waiting turns there is room for. One that cannot
 // begin waits for the next round and keeps no other from beginning.
-func (s *Service) give(ctx context.Context) error {
+func (s *Service) give(ctx, listing context.Context) error {
 	ready, err := s.waiting(ctx)
 	if err != nil || len(ready) == 0 {
 		return err
@@ -311,31 +320,35 @@ func (s *Service) give(ctx context.Context) error {
 	if err != nil {
 		return errorx.Wrap(err, "read the memory of the PC's bots")
 	}
-	others, err := s.busy.InHand(ctx)
-	if err != nil {
-		return errorx.Wrap(err, "count the turns in hand")
-	}
-	given, err := s.repository.TurnsIn(ctx, TurnGiven)
-	if err != nil {
-		return err
-	}
 	var failed []error
 	// asked are the bots garam did not answer in this round: their other
 	// turns wait for the next.
 	asked := map[string]bool{}
-	for workers := len(given); len(ready) > 0 && room(memory, others, workers); {
+	for len(ready) > 0 {
+		// Counted before each: mu is left while a worker's tools are
+		// listed, and other turns begin meanwhile.
+		others, err := s.busy.InHand(ctx)
+		if err != nil {
+			return errors.Join(append(failed, errorx.Wrap(err, "count the turns in hand"))...)
+		}
+		given, err := s.repository.TurnsIn(ctx, TurnGiven)
+		if err != nil {
+			return errors.Join(append(failed, err)...)
+		}
+		if !room(memory, others, len(given)) {
+			break
+		}
 		i := next(ready, s.served)
 		q := ready[i]
 		ready = slices.Delete(ready, i, i+1)
 		if asked[q.worker.Bot] {
 			continue
 		}
-		begun, err := s.begin(ctx, q)
+		begun, err := s.begin(ctx, listing, q)
 		if errors.Is(err, message.ErrRunAsked) {
 			asked[q.worker.Bot], err = true, nil
 		}
 		if begun {
-			workers++
 			s.begun++
 			s.served[q.worker.Bot] = s.begun
 		}
@@ -347,7 +360,12 @@ func (s *Service) give(ctx context.Context) error {
 }
 
 // begin gives q's turn, and reports whether the turn is kept as given.
-func (s *Service) begin(ctx context.Context, q queued) (bool, error) {
+func (s *Service) begin(ctx, listing context.Context, q queued) (bool, error) {
+	// Asked before its Bot is declared: a worker that was dismissed since
+	// the round began would have its Bot made again.
+	if may, err := s.mayBegin(ctx, q); !may {
+		return false, err
+	}
 	if err := s.daemon.Declare(ctx, q.worker); err != nil {
 		return false, errorx.Wrap(err, "make a worker's bot")
 	}
@@ -366,25 +384,48 @@ func (s *Service) begin(ctx context.Context, q queued) (bool, error) {
 	if err := s.refollow(ctx); err != nil {
 		return true, err
 	}
-	listed := s.list(ctx, q)
-	// The worker may have been stopped while its tools were listed.
-	t, _, err := s.repository.Turn(ctx, q.turn.ID)
-	if err != nil || t.State != TurnGiven {
-		return true, errors.Join(listed, err)
-	}
-	return true, errors.Join(listed,
-		errorx.Wrap(s.daemon.Give(ctx, q.worker.SideBot, q.turn.ID, q.turn.Words), "give a worker's turn"))
+	return true, s.hand(ctx, listing, q.worker, q.turn)
 }
 
-// list has the tools of q's worker put for its turn. A list that is short
-// of some, or that cannot be put, keeps no turn from being given. The
-// caller holds mu, which it leaves meanwhile, as a connector's server
-// says what tools it has.
-func (s *Service) list(ctx context.Context, q queued) error {
+// mayBegin says whether q's turn still waits and nothing holds it.
+func (s *Service) mayBegin(ctx context.Context, q queued) (bool, error) {
+	t, found, err := s.repository.Turn(ctx, q.turn.ID)
+	if err != nil || !found || t.State != TurnQueued || s.holds[q.worker.Bot] > 0 || s.taking[q.worker.ID] {
+		return false, err
+	}
+	why, _, err := s.leads.Held(ctx, q.worker.Bot)
+	if err != nil {
+		return false, errorx.Wrap(err, "read whether a lead's workers are held")
+	}
+	return why == "", nil
+}
+
+// hand lists w's tools and gives its Bot the turn t, which is kept as
+// given. A turn that something holds by then is left to the next round.
+func (s *Service) hand(ctx, listing context.Context, w Worker, t Turn) error {
+	listed := s.list(listing, w.SideBot, t.ID)
+	// The worker may have been stopped, and its lead held, while its
+	// tools were listed.
+	kept, found, err := s.repository.Turn(ctx, t.ID)
+	if err != nil || !found || kept.State != TurnGiven || s.holds[w.Bot] > 0 {
+		return errors.Join(listed, err)
+	}
+	why, _, err := s.leads.Held(ctx, w.Bot)
+	if err != nil || why == WhyLeadStopped || why == WhyStopSwitch {
+		return errors.Join(listed, err)
+	}
+	return errors.Join(listed, errorx.Wrap(s.daemon.Give(ctx, w.SideBot, t.ID, t.Words), "give a worker's turn"))
+}
+
+// list has the tools of a worker put for its turn, as far as they are
+// listed by ctx's end. A list that is short of some, or that cannot be
+// put, keeps no turn from being given. The caller holds mu, which it
+// leaves meanwhile, as a connector's server says what tools it has.
+func (s *Service) list(ctx context.Context, sideBot, turn string) error {
 	if s.ready == nil {
 		return nil
 	}
 	s.mu.Unlock()
 	defer s.mu.Lock()
-	return errorx.Wrap(s.ready(ctx, q.worker.SideBot, q.turn.ID), "list a worker's tools")
+	return errorx.Wrap(s.ready(ctx, sideBot, turn), "list a worker's tools")
 }

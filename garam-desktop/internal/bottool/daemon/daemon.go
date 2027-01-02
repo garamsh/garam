@@ -337,7 +337,8 @@ func (s *Server) ReadyWorker(ctx context.Context, bot, turn string) error {
 	if len(left) > 0 {
 		unlisted = errors.Join(unlisted, fmt.Errorf("the worker's list leaves out %d tools: %q", len(left), left))
 	}
-	putting, cancel := context.WithTimeout(ctx, putWithin)
+	// ctx may have ended by the listing, and what was listed is put.
+	putting, cancel := context.WithTimeout(context.WithoutCancel(ctx), putWithin)
 	defer cancel()
 	return errors.Join(unlisted, s.put(putting, bot, list))
 }

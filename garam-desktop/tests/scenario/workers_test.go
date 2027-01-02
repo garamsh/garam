@@ -16,6 +16,7 @@ import (
 	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
+	"github.com/garamsh/garam/garam-desktop/internal/secret"
 	"github.com/garamsh/garam/garam-desktop/internal/worker"
 	workerdaemon "github.com/garamsh/garam/garam-desktop/internal/worker/daemon"
 	workersqlite "github.com/garamsh/garam/garam-desktop/internal/worker/sqlite"
@@ -30,13 +31,13 @@ func TestStory_TheOwnerActsOnWorkers(t *testing.T) {
 		require.NoError(t, err)
 	}
 	local := place.New(nil)
-	runs := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages, s.hub.Runs)
+	runs := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages, s.hub.Runs, func() int { return 0 }, nil, nil, time.Now)
 	changed := 0
 	acts := app.NewWorkerActs(runs, app.NewMessageService(s.hub.Messages), messagedaemon.New(local), func() { changed++ })
 	start := func(bot, name string) worker.Worker {
 		t.Helper()
 		w, err := runs.Start(t.Context(), worker.Draft{
-			Bot: bot, Chat: bot, Name: name, Work: "work", StartedBy: "task",
+			Bot: bot, Chat: bot, Name: name, Work: "work", StartedBy: s.asked(t, bot),
 			Beginner: worker.Beginner{Kind: worker.BeginnerOwner},
 		})
 		require.NoError(t, err)
@@ -104,16 +105,27 @@ func TestStory_TheOwnerActsOnWorkers(t *testing.T) {
 // wires it: told of each Bot its client deletes.
 func (s *story) worked() (*place.Client, *worker.Service) {
 	local := place.New(nil)
-	runs := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages, s.hub.Runs)
+	runs := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages, s.hub.Runs, func() int { return 0 }, nil, nil, time.Now)
 	local.OnDelete(runs.BotLeaving, runs.BotGone, runs.BotStayed)
 	return local, runs
 }
 
+// asked is a message of the owner's to the bot, which a worker is
+// started from.
+func (s *story) asked(t *testing.T, bot string) string {
+	t.Helper()
+	m, err := s.hub.Messages.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Own: true, Recipient: bot, Body: "do it",
+	})
+	require.NoError(t, err)
+	return m.ID
+}
+
 // started is a worker of the bot's whose first turn is given.
-func started(t *testing.T, runs *worker.Service, bot, name string) worker.Worker {
+func (s *story) started(t *testing.T, runs *worker.Service, bot, name string) worker.Worker {
 	t.Helper()
 	w, err := runs.Start(t.Context(), worker.Draft{
-		Bot: bot, Chat: bot, Name: name, Work: "work", StartedBy: "task",
+		Bot: bot, Chat: bot, Name: name, Work: "work", StartedBy: s.asked(t, bot),
 		Beginner: worker.Beginner{Kind: worker.BeginnerOwner},
 	})
 	require.NoError(t, err)
@@ -130,7 +142,7 @@ func TestStory_ADeletedLeadLeavesNothingOfItsWorkers(t *testing.T) {
 	own, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: "scout", SOUL: "You help."})
 	require.NoError(t, err)
 	local, runs := s.worked()
-	w := started(t, runs, own.ID, "one")
+	w := s.started(t, runs, own.ID, "one")
 	sides, err := local.SidesOf(t.Context(), own.ID)
 	require.NoError(t, err)
 	require.Len(t, sides, 1)
@@ -156,7 +168,7 @@ func TestStory_ALeadsWorkersFoldersGoAsItsOwnDo(t *testing.T) {
 	own, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: "scout", SOUL: "You help."})
 	require.NoError(t, err)
 	local, runs := s.worked()
-	w := started(t, runs, own.ID, "one")
+	w := s.started(t, runs, own.ID, "one")
 	places := app.NewPlaceService(local, nil, nil, nil, app.WithSecrets(s.hub.Secrets))
 	s.daemon.refuse("check "+w.SideBot, v1alpha1.Error{Error: v1alpha1.ErrTrashUnavailable})
 
@@ -196,7 +208,7 @@ func TestStory_TheNextStartFinishesALeadsDeletion(t *testing.T) {
 		require.NoError(t, err)
 	}
 	local, runs := s.worked()
-	gone, stays := started(t, runs, "scout", "one"), started(t, runs, "mira", "one")
+	gone, stays := s.started(t, runs, "scout", "one"), s.started(t, runs, "mira", "one")
 	require.NoError(t, runs.BotLeaving(t.Context(), "scout"))
 	require.NoError(t, runs.BotLeaving(t.Context(), "mira"))
 	assert.ErrorIs(t, runs.BotGone(t.Context(), "mira"), worker.ErrState)
@@ -205,7 +217,7 @@ func TestStory_TheNextStartFinishesALeadsDeletion(t *testing.T) {
 	_, err := runs.Read(t.Context(), gone.ID)
 	require.NoError(t, err)
 
-	again := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages, s.hub.Runs)
+	again := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages, s.hub.Runs, func() int { return 0 }, nil, nil, time.Now)
 	require.NoError(t, again.Round(t.Context()))
 
 	_, err = again.Read(t.Context(), gone.ID)
@@ -240,7 +252,7 @@ func TestStory_ASideBotWithoutARecordIsTheOwnersToDelete(t *testing.T) {
 	own, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: "scout", SOUL: "You help."})
 	require.NoError(t, err)
 	local, runs := s.worked()
-	kept := started(t, runs, own.ID, "one")
+	kept := s.started(t, runs, own.ID, "one")
 	require.NoError(t, local.DeclareWorker(t.Context(), "lost", own.ID, "work", ""))
 	sides := app.NewUnknownSideService(local, worker.NewReader(workersqlite.New(s.db)).SideBots,
 		app.ChatSides(local.Bots, s.hub.Messages.Chats))
@@ -480,4 +492,64 @@ func TestStory_ALeadAndItsWorkersAreStoppedApart(t *testing.T) {
 	l.deliver(t)
 	l.round()
 	l.working(three)
+}
+
+// A chat deleted takes its workers with it: each is dismissed and its Bot
+// stopped, and none is started from it again.
+func TestStory_DeletingAChatDismissesItsWorkers(t *testing.T) {
+	s := begin(t)
+	own, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: "scout", SOUL: "You help."})
+	require.NoError(t, err)
+	s.serve(t)
+	w := s.started(t, s.hub.Workers, own.ID, "one")
+
+	_, err = s.hub.Messages.DeleteChat(t.Context(), own.ID)
+	require.NoError(t, err)
+
+	d, err := s.hub.Workers.Read(t.Context(), w.ID)
+	require.NoError(t, err)
+	assert.Equal(t, worker.StateDismissed, d.State)
+	assert.True(t, s.suspended(t, w.SideBot))
+}
+
+// A worker with a turn in hand is lent the secret picked for it, at the
+// gateway that holds its lead's.
+func TestStory_AWorkerIsLentTheSecretPickedForIt(t *testing.T) {
+	var gateway *control
+	s := beginWith(t, func(p *app.HubParts) {
+		p.Values = &keyring{values: map[string]secret.Value{}}
+		gateway = newControl(t)
+		p.EgressDir = gateway.dir
+	})
+	own, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: "scout", SOUL: "You help."})
+	require.NoError(t, err)
+	key, err := s.hub.Secrets.Add(t.Context(), secret.NewSecret{Name: "Key", Value: "v4lue", Sites: []string{"example.com"}})
+	require.NoError(t, err)
+	require.NoError(t, s.hub.Secrets.Give(t.Context(), key.ID, own.ID))
+	require.NoError(t, s.hub.Secrets.SyncGateway(t.Context()))
+	w, err := s.hub.Workers.Start(t.Context(), worker.Draft{
+		Bot: own.ID, Chat: own.ID, Name: "one", Work: "work", StartedBy: s.asked(t, own.ID),
+		Beginner: worker.Beginner{Kind: worker.BeginnerOwner},
+		Given:    []worker.Item{{Kind: worker.ItemSecret, ID: key.ID, Name: "Key"}},
+	})
+	require.NoError(t, err)
+
+	require.Len(t, bound(gateway), 1, "control: the lead's alone")
+
+	require.NoError(t, s.hub.Workers.Round(t.Context()))
+
+	assert.Len(t, bound(gateway), 2, "the lead's and %s's", w.SideBot)
+}
+
+// bound answers the workspaces of the gateway that hold a secret.
+func bound(gateway *control) []string {
+	gateway.mu.Lock()
+	defer gateway.mu.Unlock()
+	var ids []string
+	for _, w := range gateway.table.Workspaces {
+		if len(w.Bindings) > 0 {
+			ids = append(ids, w.ID)
+		}
+	}
+	return ids
 }

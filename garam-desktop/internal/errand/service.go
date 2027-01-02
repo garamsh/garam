@@ -500,6 +500,13 @@ func (s *Service) remove(ctx context.Context, name string) error {
 // runs says whether the errand Bot name has a run at work.
 func (s *Service) runs(name string) bool { return s.at(name) != nil }
 
+// AtWork answers how many errands are at work.
+func (s *Service) AtWork() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.live)
+}
+
 func (s *Service) at(name string) *run {
 	s.mu.Lock()
 	defer s.mu.Unlock()

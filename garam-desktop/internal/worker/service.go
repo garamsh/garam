@@ -163,6 +163,8 @@ type Service struct {
 
 	// holds counts, by lead, the HoldBots not yet released.
 	holds map[string]int
+	// heldChats counts, by chat, the HoldChat not yet released.
+	heldChats map[string]int
 
 	// copying are the workers whose copies this process is to make. One
 	// that is owed copies and is not here was left by an earlier process.
@@ -192,7 +194,7 @@ func NewService(repository Repository, daemon Daemon, sides Sides, busy Busy, le
 		chats: chats, now: now,
 		touch: make(chan struct{}, 1), served: map[string]int{}, signedOut: map[string]time.Time{},
 		due: map[string]time.Time{}, copying: map[string]*copying{}, copyTouch: make(chan struct{}, 1),
-		taking: map[string]bool{}, holds: map[string]int{}, files: map[string]chan struct{}{},
+		taking: map[string]bool{}, holds: map[string]int{}, heldChats: map[string]int{}, files: map[string]chan struct{}{},
 	}
 	for _, o := range opts {
 		o(s)
@@ -240,8 +242,19 @@ func (s *Service) Start(ctx context.Context, d Draft) (Worker, error) {
 	w.LeadIdentity = identity
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.heldChats[d.Chat] > 0 {
+		return Worker{}, ErrHeld
+	}
 	if err := s.mayStartNow(ctx, d.Bot); err != nil {
 		return Worker{}, err
+	}
+	// A call may arrive after the chat it was made in was deleted.
+	said, err := s.chats.Said(ctx, d.StartedBy)
+	if err != nil {
+		return Worker{}, errorx.Wrap(err, "read what a worker is started from")
+	}
+	if !said {
+		return Worker{}, errorx.Wrap(ErrState, "what the worker is started from was deleted")
 	}
 	// A switch or a deletion may have begun and ended since the bot was
 	// read, which no hold says any more.

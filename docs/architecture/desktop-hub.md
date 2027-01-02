@@ -1876,11 +1876,12 @@ refuse such a bot when they are built (decision 16).
 
 ## Several chats and workers
 
-**Decided, not built**
+**Decided, and built in part**
 ([ADR-0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md);
 the daemon's part is
 [bot ADR 0158](../../bot/docs/architecture/adr/0158-a-bot-may-work-for-another-bot-of-its-place-in-a-workspace-of-its-own-and-a-chats-shares-that-bots-home.md)).
-What is built gives a bot one task at a time and shows it one chat. The
+The app as it ships gives a bot one task at a time and shows it one chat:
+the workers below are switched on by none. The
 hub keeps each chat as a row of its own, a bot's first under the bot's
 ID, and each message, question and change says its chat. It can begin a
 further chat by the chat's first message, named by that message's first
@@ -1894,7 +1895,9 @@ Deleting a bot with its conversations deletes every chat of it, and
 keeping them archives every one. A deletion takes what the chat held
 when it was asked for, and what bots write in the turns of those
 messages, however late. What else is said in it after that stays and
-begins a new record at the engine. The hub keeps the deletion until
+begins a new record at the engine. Before anything of the chat goes, its
+workers are dismissed and none is started from it; a folder not proved
+saved stays, as with any dismissal. The hub keeps the deletion until
 the chat's messages, cards and held sends are gone. One that was cut off
 is always finished, within the same bounds, and one that then fails is
 tried again after waits that grow. What the finished one left at the
@@ -1909,9 +1912,15 @@ The tools for workers are wired and switched on for no bot:
 `dismiss_worker`, and a
 worker `ask_lead` and the connectors it was given. A worker's list is put
 for each turn once the turn is kept as in hand and before its Bot is given
-it, and one that cannot be put keeps no turn from being given. The side
+it, and one that cannot be put keeps no turn from being given. The
+listings of one round have ten seconds between them, and what holds the
+turn is asked again after them. The side
 Bot is stopped once its turn ends, so nothing it started is left between
-turns. One function there answers who may
+turns. Where an organization refuses a registered bot a host, its workers
+that declare it are stopped and narrowed at once, before the bot's own
+narrowing waits for its task, and one is narrowed as it is declared. A
+worker started by an unmarked turn keeps the secrets picked for it after
+it reads outside words (ADR-0505 decisions 16 and 17). One function there answers who may
 do what with a worker, at every call, from the turn as `internal/message/`
 answers it. A worker reaches no other tool of the hub, and asks at most
 one question in a turn. The dismissed workers a list names are the latest
@@ -1978,7 +1987,8 @@ over another data folder.
 
 **Not built:** the app switching these tools on, telling the lead the
 names of what is unsaved, showing a deleted chat's kept folders in the
-bot's settings, and workers of a registered bot's own tools. The
+bot's settings, and a registered bot's workers reaching that bot's own
+tools. The
 automatic deletion of a kept folder waits while any worker's secrets
 cannot be taken back.
 

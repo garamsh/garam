@@ -58,6 +58,8 @@ type pc struct {
 	// failDeclare has every Declare fail, and noRead every Read.
 	failDeclare, noRead bool
 	declared            int
+	// unsaid are the messages that were deleted.
+	unsaid map[string]bool
 }
 
 func (p *pc) Memory(context.Context) (uint64, error) { return p.memory, nil }
@@ -749,4 +751,91 @@ func TestRound_GivesATurnWhoseToolsCouldNotBeListed(t *testing.T) {
 	assert.ErrorIs(t, p.service.Round(t.Context()), off)
 
 	assert.NotEmpty(t, p.messages)
+}
+
+// The tools of a turn are listed with the Service left to others, who may
+// change what the round read before it (ADR-0505 decision 12).
+func TestRound_DeclaresNoDismissedWorker(t *testing.T) {
+	p := newPC(t, 8)
+	first, second := p.start(t, "scout", "a"), p.start(t, "scout", "b")
+	p.service.ReadyBy(func(ctx context.Context, side, _ string) error {
+		if side != first.SideBot {
+			return nil
+		}
+		_, err := p.service.Dismiss(ctx, second.ID, worker.WhyByPerson)
+		return err
+	})
+
+	p.round(t)
+
+	assert.Equal(t, 1, p.declared, "a dismissed worker's bot is not made again")
+}
+
+func TestRound_GivesNoTurnOnceHeldWhileListing(t *testing.T) {
+	p := newPC(t, 8)
+	p.start(t, "scout", "a")
+	p.service.ReadyBy(func(context.Context, string, string) error {
+		p.switched.Store(true)
+		return nil
+	})
+
+	p.round(t)
+
+	assert.Empty(t, p.messages)
+}
+
+func TestRound_GivesNoTurnStoppedWhileListing(t *testing.T) {
+	p := newPC(t, 8)
+	w := p.start(t, "scout", "a")
+	p.service.ReadyBy(func(ctx context.Context, _, _ string) error {
+		_, err := p.service.Stop(ctx, w.ID, worker.WhyByPerson)
+		return err
+	})
+
+	p.round(t)
+
+	assert.Empty(t, p.messages)
+}
+
+func TestRound_ListsToolsForATurnKeptAsGiven(t *testing.T) {
+	p := newPC(t, 8)
+	w := p.start(t, "scout", "a")
+	p.round(t)
+	delete(p.messages, p.turn(t, w).ID)
+	p.off[w.SideBot] = true
+	p.restart()
+	var listed []string
+	p.service.ReadyBy(func(_ context.Context, side, _ string) error {
+		listed = append(listed, side)
+		return nil
+	})
+
+	p.round(t)
+
+	assert.Equal(t, []string{w.SideBot}, listed)
+}
+
+func TestStart_StartsNoneOfAChatBeingDeletedOrWordsTakenAway(t *testing.T) {
+	p := newPC(t, 8)
+	release := p.service.HoldChat("scout")
+	_, err := p.service.Start(t.Context(), draft("scout", "a"))
+	require.ErrorIs(t, err, worker.ErrHeld)
+	release()
+	p.unsaid = map[string]bool{"task": true}
+	_, err = p.service.Start(t.Context(), draft("scout", "a"))
+	require.ErrorIs(t, err, worker.ErrState)
+	p.unsaid = nil
+	_, err = p.service.Start(t.Context(), draft("scout", "a"))
+	require.NoError(t, err)
+}
+
+func TestDismissChat_LeavesAWorkerStartedAfterTheDeletionWasAsked(t *testing.T) {
+	p := newPC(t, 8)
+	p.start(t, "scout", "before")
+	asked := p.now
+	p.start(t, "scout", "after")
+
+	require.NoError(t, p.service.DismissChat(t.Context(), "scout", "scout", asked))
+
+	assert.Equal(t, map[string]worker.State{"before": worker.StateDismissed, "after": worker.StateWaiting}, p.states(t))
 }

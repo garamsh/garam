@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/design/back_arrow.dart';
 import 'package:garam_mobile/design/small_button.dart';
@@ -73,6 +74,20 @@ const _title = '쓰던 PC나 휴대폰에서\nQR을 띄우고 찍어 주세요';
 const _connect = 'PC 연결하기';
 
 void main() {
+  testWidgets('the status bar shows again after the camera', (tester) async {
+    final link = FakeLink();
+    await open(tester, link);
+    await tester.tap(find.text('QR 찍기'));
+    await tester.pumpAndSettle();
+    expect(SystemChrome.latestStyle?.statusBarBrightness, Brightness.dark);
+
+    link.see!('RD1.code');
+    await tester.pumpAndSettle();
+
+    expect(SystemChrome.latestStyle?.statusBarBrightness, Brightness.light);
+    expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
+  });
+
   testWidgets('a build that cannot link shows none of it', (tester) async {
     await open(tester, null);
     expect(find.text('QR 찍기'), findsNothing);

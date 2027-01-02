@@ -3275,7 +3275,8 @@ ADRs:
   the phone app; the devices sign their own list, seal every word for
   each other and garam carries it unread; the phone's Home is a view of
   the PC's Inbox and states; supersedes 0417 in part (decision
-  10); superseded in part by 0457, 0459 and 0488; accepted, built in part
+  10); superseded in part by 0457, 0459, 0488 and 0514; accepted, built
+  in part
 - [0449](./adr/0449-a-name-a-bots-secret-or-service-goes-to-is-reached-inside-a-network-only-at-the-addresses-the-owner-confirmed.md)
   — on a PC, a name a bot's HTTP secret or service goes to is reached at
   a public address or at one inside a network that the owner confirmed
@@ -3628,3 +3629,7 @@ ADRs:
   — the phone opens no linking screen by itself, Home and Chat have the
   button for it where no PC is to be seen, and the app lock is off until
   turned on; supersedes 0457 in part; accepted, built
+- [0514](./adr/0514-a-signed-in-phone-can-ask-one-of-the-owners-pcs-to-show-its-approval-code.md)
+  — a signed-in phone can ask one of the account's PCs to show its
+  approval code; the request only opens a window, and the approval's
+  cryptography is unchanged; supersedes 0447 in part; proposed

@@ -351,7 +351,11 @@ export function BotProfile({
   );
   const notices = (
     <>
-      <BotBlocked state={state} harness={bot.harness} />
+      <BotBlocked
+        state={state}
+        harness={bot.harness}
+        className="border-b px-5 py-2"
+      />
       {bot.garam && (
         <ClusterState core={core} org={bot.garam.org} id={bot.garam.id} />
       )}

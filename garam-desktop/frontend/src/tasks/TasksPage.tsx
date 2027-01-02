@@ -4,7 +4,7 @@ import {
   TaskPagesProvider,
 } from "@garam/design/task-pages/env";
 import { TasksScreen } from "@garam/design/task-pages/screen";
-import { useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 
 import type { CoworkCore } from "../core/coworkCore";
 import { type WorkTaskCalls, workTaskCalls } from "../core/workTasks";
@@ -26,6 +26,7 @@ export function TasksPage({
   seen,
   calls = workTaskCalls,
   leftOut,
+  botWait,
 }: {
   core: CoworkCore;
   org: string;
@@ -38,6 +39,9 @@ export function TasksPage({
   calls?: WorkTaskCalls;
   // This PC has a bot of an engine no task of an organization goes to.
   leftOut?: boolean;
+  // Why an organization's bot is not ready, drawn on a task given to it.
+  // It must keep its identity between renders.
+  botWait?: (org: string, bot: string) => ReactNode;
 }) {
   const t = useT();
   const cowork = useMemo(() => core.coworkSpace(org), [core, org]);
@@ -70,21 +74,26 @@ export function TasksPage({
       leftOut: org && leftOut ? t("assign.leftOut") : undefined,
       errand: (task, changed) => {
         const read = port.errandTask(task.id);
+        if (!read?.org) return null;
         return (
-          !!read?.org &&
-          core.tasks && (
-            <TaskErrand
-              core={core}
-              calls={core.tasks}
-              task={read}
-              changed={changed}
-              openPage={openPage}
-            />
-          )
+          <>
+            {read.assignee.bot &&
+              read.status !== "done" &&
+              botWait?.(read.org, read.assignee.id)}
+            {core.tasks && (
+              <TaskErrand
+                core={core}
+                calls={core.tasks}
+                task={read}
+                changed={changed}
+                openPage={openPage}
+              />
+            )}
+          </>
         );
       },
     }),
-    [env, core, port, openPage, org, leftOut, t],
+    [env, core, port, openPage, org, leftOut, botWait, t],
   );
   return (
     <TaskPagesProvider env={withErrand}>

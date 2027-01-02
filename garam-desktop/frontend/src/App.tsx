@@ -100,6 +100,7 @@ import {
 } from "./settings/Settings";
 import { useRemoteOffered } from "./lib/useRemoteOffered";
 import { ScreenIndicator } from "./bots/ScreenIndicator";
+import { SeatBotBlocked } from "./bots/SeatBotBlocked";
 import { Shell } from "./menu/Shell";
 import { MENU_WORDS, type MenuKey, menuOf, NESTS, YOU } from "./menu/shellMenu";
 import { canvasImagesOf } from "./cowork/canvasImages";
@@ -443,6 +444,20 @@ function Screens({ core }: { core: Core }) {
   // What a card's "Open settings" asks for: the bot's connector settings.
   const [connectorsOf, setConnectorsOf] = useState<string>();
   // One function for good: the page acts when it first appears.
+  const botsRead = state.read?.bots;
+  const botWait = useCallback(
+    (orgId: string, bot: string) =>
+      botsRead && (
+        <SeatBotBlocked
+          core={core}
+          org={orgId}
+          grn={bot}
+          bots={botsRead}
+          className="pt-4"
+        />
+      ),
+    [core, botsRead],
+  );
   const connectorsShown = useCallback(() => setConnectorsOf(undefined), []);
   useEffect(() => {
     const show = (event: Event) => {
@@ -1304,6 +1319,7 @@ function Screens({ core }: { core: Core }) {
                       openPage={openCowork}
                       opened={openedTask}
                       seen={() => setOpenedTask(undefined)}
+                      botWait={botWait}
                       leftOut={state.read?.bots.some(
                         (bot) =>
                           !!bot.harness &&

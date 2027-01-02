@@ -132,6 +132,7 @@ export const shellEn = {
   "signIn.notNow": "Not now",
 
   "error.sign_in.not_started": "No sign-in has been started. Start it again.",
+  "error.account.signed_out": "This PC is signed out. Sign in again.",
   "error.organization.signed_out": "Sign in to read the organization.",
   "error.secret.name_required":
     "A secret needs a name of at most 200 characters.",

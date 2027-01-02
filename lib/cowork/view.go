@@ -39,15 +39,6 @@ type SortKey struct {
 	Direction Direction  `json:"direction"`
 }
 
-// The facts of a page a query may sort by beside its properties
-// (ADR-0388). No property's ID holds a dot. A filter, a write and a
-// sheet's view that name one are refused.
-const (
-	SortChanged PropertyID = ".changed"
-	SortSize    PropertyID = ".size"
-	SortType    PropertyID = ".type"
-)
-
 // facts are the sort names as definitions, which order as their kinds
 // do. They are in no [Defined], so nothing else reads them.
 var facts = Defined{

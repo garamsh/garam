@@ -116,7 +116,7 @@ export function InboxPane({
               <h2 className="mb-1.5 text-xl leading-7.5 font-title wrap-anywhere">
                 {titleOf(t, head)}
               </h2>
-              {(!several || head.ask) && head.line && (
+              {(!several || head.ask) && head.line && !head.ask?.text && (
                 <p className="text-read whitespace-pre-wrap wrap-anywhere">
                   <Mentions text={head.line} />
                 </p>

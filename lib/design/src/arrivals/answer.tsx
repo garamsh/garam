@@ -1,5 +1,6 @@
 import { Answers, Ended } from "./answers";
 import { useEnv } from "./env";
+import { Mentions } from "./said";
 import type { InboxRow } from "./model";
 import type { Answering } from "./port";
 
@@ -43,8 +44,30 @@ export function AnswerArea({
   // A question takes no line once it has ended, and a line is offered
   // only where the row says what it becomes.
   const box = row.reply !== "none" && (row.reply !== "answer" || !!row.ask);
+  const asked = row.ask?.text;
   return (
     <Answers
+      card={
+        asked
+          ? {
+              question: <Mentions text={asked} />,
+              context: row.ask!.context,
+              multiple: row.ask!.multiple,
+              words: {
+                recommended: t("arrivals.answer.recommended"),
+                answer: t("arrivals.answer.press"),
+                answerWith: (count) =>
+                  t("arrivals.answer.with", { n: String(count) }),
+                send: t("arrivals.reply.send"),
+              },
+              press: (places) =>
+                port.answer(
+                  row,
+                  row.ask!.multiple ? { picks: places } : { button: places[0] },
+                ),
+            }
+          : undefined
+      }
       about={about ?? row.id}
       written={written}
       buttons={row.ask?.buttons.map((button, place) => ({

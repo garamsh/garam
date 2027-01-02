@@ -32,8 +32,8 @@ export function AskWords({
   question,
   context,
 }: {
-  id: string;
-  question: string;
+  id?: string;
+  question: ReactNode;
   context?: string;
 }) {
   return (
@@ -67,7 +67,7 @@ export function AskEnded({
   children,
 }: {
   id: string;
-  question?: string;
+  question?: ReactNode;
   lines: readonly string[];
   when?: ReactNode;
   // Said in place of lines where nothing was chosen.

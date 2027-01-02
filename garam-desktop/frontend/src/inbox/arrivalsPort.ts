@@ -208,7 +208,11 @@ export function arrivalsPort(
       turn: row.turn === "yours",
       ask: row.ask
         ? {
+            text: row.ask.question ? row.ask.text : undefined,
+            context: row.ask.context || undefined,
+            multiple: row.ask.multiple || undefined,
             buttons: (row.ask.buttons ?? []).map((button) => ({
+              note: button.note || undefined,
               label: button.label,
               kind: button.kind as "primary" | "default" | "danger",
             })),

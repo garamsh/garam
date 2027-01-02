@@ -119,6 +119,9 @@ export function taskPort(
         at: answer.at,
         takenBack: false,
         label: answer.label || undefined,
+        picked: answer.picks?.flatMap(
+          (place) => question.buttons?.[place]?.label ?? [],
+        ),
         words: answer.words || undefined,
       };
     return withdrawnAt ? { at: withdrawnAt, takenBack: true } : undefined;
@@ -146,6 +149,8 @@ export function taskPort(
       questions: (from.questions ?? []).map((question) => ({
         id: question.id,
         text: question.text,
+        context: question.context || undefined,
+        multiple: question.multiple || undefined,
         buttons: (question.buttons ??
           []) as TaskDetail["questions"][number]["buttons"],
         by: sender(question.by),

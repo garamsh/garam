@@ -2,7 +2,6 @@ import { CheckIcon, ChevronRightIcon, LoaderCircleIcon } from "lucide-react";
 import { useId, useState } from "react";
 
 import { cn } from "../../lib/class-names";
-import type { CardSay } from "../words";
 import type { CardChoice, PartProps } from "./port";
 
 // One choice's face, which is the whole button.
@@ -16,7 +15,11 @@ export function ChoosePart({ card, port, busy, press }: PartProps) {
     <Choices
       choices={card.choices}
       multiple={card.multiple}
-      say={port.say}
+      words={{
+        recommended: port.say("card.recommended"),
+        answer: port.say("card.answer"),
+        answerWith: (count) => port.say("card.answerWith", { count }),
+      }}
       busy={busy}
       press={(picks) =>
         press(
@@ -29,6 +32,19 @@ export function ChoosePart({ card, port, busy, press }: PartProps) {
   );
 }
 
+// A choice as it is drawn; `danger` is one of a task that undoes
+// something.
+export type Choice = CardChoice & { danger?: boolean };
+
+export interface ChoiceWords {
+  // Read into the name of a choice the bot suggests.
+  recommended: string;
+  // The button of a question that takes several, with nothing ticked
+  // and with so many.
+  answer: string;
+  answerWith: (count: number) => string;
+}
+
 /**
  * A question's choices, one over another. A press of one answers, and of
  * a question that takes several the button under them does, with what is
@@ -37,13 +53,13 @@ export function ChoosePart({ card, port, busy, press }: PartProps) {
 export function Choices({
   choices,
   multiple = false,
-  say,
+  words,
   busy,
   press,
 }: {
-  choices: readonly CardChoice[];
+  choices: readonly Choice[];
   multiple?: boolean;
-  say: CardSay;
+  words: ChoiceWords;
   busy: boolean;
   press: (picks: string[]) => void;
 }) {
@@ -97,6 +113,7 @@ export function Choices({
                     className={cn(
                       "block text-lead leading-[1.4] font-[650] tracking-tight wrap-anywhere",
                       on && "text-ask-picked-name",
+                      choice.danger && "text-danger",
                     )}
                   >
                     {choice.title}
@@ -143,7 +160,7 @@ export function Choices({
       </ul>
       {/* Read into the name of the choice it is said of. */}
       <span id={`${id}r`} hidden>
-        {say("card.recommended")}
+        {words.recommended}
       </span>
       {multiple && (
         <button
@@ -158,7 +175,7 @@ export function Choices({
             )
           }
         >
-          {count > 0 ? say("card.answerWith", { count }) : say("card.answer")}
+          {count > 0 ? words.answerWith(count) : words.answer}
         </button>
       )}
     </>

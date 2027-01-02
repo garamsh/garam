@@ -176,14 +176,19 @@ export function Line({
   send,
   busy,
   press,
+  held,
 }: {
   label: string;
   // What its button is named.
   send: string;
   busy: boolean;
   press: (words: string) => void;
+  // What is written, where the caller holds it.
+  held?: { words: string; write: (words: string) => void };
 }) {
-  const [draft, setDraft] = useState("");
+  const [own, setOwn] = useState("");
+  const draft = held?.words ?? own;
+  const setDraft = held?.write ?? setOwn;
   const words = draft.trim();
   return (
     <form

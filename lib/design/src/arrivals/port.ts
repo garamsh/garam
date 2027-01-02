@@ -3,8 +3,10 @@
 import type { InboxRead, InboxRow, LinkPreview, Sender, Space } from "./model";
 
 export interface Answer {
-  // The button's place from 0, or words, and not both.
+  // The button's place from 0, the places of several, or words, and one
+  // of the three.
   button?: number;
+  picks?: number[];
   words?: string;
 }
 

@@ -12,6 +12,8 @@ export interface Ask {
     "question"?: string;
     "text": string;
     "buttons": worktask$0.Button[] | null;
+    "context"?: string;
+    "multiple"?: boolean;
 }
 
 /**

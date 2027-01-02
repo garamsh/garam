@@ -219,7 +219,7 @@ func (p Personal) DeleteComment(ctx context.Context, id, comment string) error {
 
 // Answer keeps the owner's answer to a question of the task id.
 func (p Personal) Answer(ctx context.Context, id, question string, d AnswerDraft) (Task, error) {
-	t, err := p.Store.Answer(ctx, id, me, question, personaltask.Response{Button: d.Button, Words: d.Words})
+	t, err := p.Store.Answer(ctx, id, me, question, personaltask.Response{Button: d.Button, Picks: d.Picks, Words: d.Words})
 	if err != nil {
 		return Task{}, err
 	}
@@ -307,6 +307,7 @@ func (p Personal) move(ctx context.Context, m personaltask.Move) Move {
 func (p Personal) question(ctx context.Context, rules task.Task, q personaltask.Question) Question {
 	out := Question{
 		ID: q.ID, Text: q.Question.Text, Buttons: []Button{}, By: p.person(ctx, q.By), At: q.At,
+		Context: q.Question.Context, Multiple: q.Question.Multiple,
 		Yours:       q.Answer == nil && q.WithdrawnAt == nil && rules.Answers(me, q.By),
 		WithdrawnAt: q.WithdrawnAt,
 	}
@@ -314,7 +315,7 @@ func (p Personal) question(ctx context.Context, rules task.Task, q personaltask.
 		out.Buttons = append(out.Buttons, Button{Label: b.Label, Kind: string(b.Kind), Note: b.Note})
 	}
 	if a := q.Answer; a != nil {
-		out.Answer = &Answer{Button: a.Button, Words: a.Words, By: p.person(ctx, a.By), At: a.At}
+		out.Answer = &Answer{Button: a.Button, Picks: a.Picks, Words: a.Words, By: p.person(ctx, a.By), At: a.At}
 		if a.Button != nil && *a.Button < len(q.Question.Buttons) {
 			out.Answer.Label = q.Question.Buttons[*a.Button].Label
 		}
@@ -372,7 +373,7 @@ func question(a *Ask) *task.Question {
 	if a == nil {
 		return nil
 	}
-	out := &task.Question{Text: a.Text}
+	out := &task.Question{Text: a.Text, Context: a.Context, Multiple: a.Multiple}
 	for _, b := range a.Buttons {
 		out.Buttons = append(out.Buttons, task.Button{Label: b.Label, Kind: task.ButtonKind(b.Kind), Note: b.Note})
 	}

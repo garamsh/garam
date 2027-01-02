@@ -112,11 +112,15 @@ type Button struct {
 
 // Question is a question as it was sent and what became of it.
 type Question struct {
-	ID      string    `json:"id"`
-	Text    string    `json:"text"`
-	Buttons []Button  `json:"buttons"`
-	By      Person    `json:"by"`
-	At      time.Time `json:"at"`
+	ID      string   `json:"id"`
+	Text    string   `json:"text"`
+	Buttons []Button `json:"buttons"`
+	// Context is what to answer from, empty on a question sent without,
+	// and Multiple says that it takes several buttons (ADR-0520).
+	Context  string    `json:"context,omitempty"`
+	Multiple bool      `json:"multiple,omitempty"`
+	By       Person    `json:"by"`
+	At       time.Time `json:"at"`
 	// Yours says it is open and the person's to answer.
 	Yours bool `json:"yours"`
 	// Outside says outside words are in it (ADR-0481 decision 17). A
@@ -128,11 +132,13 @@ type Question struct {
 
 // Answer is the one answer to a question.
 type Answer struct {
-	Button *int      `json:"button,omitempty"`
-	Label  string    `json:"label,omitempty"`
-	Words  string    `json:"words,omitempty"`
-	By     Person    `json:"by"`
-	At     time.Time `json:"at"`
+	Button *int   `json:"button,omitempty"`
+	Label  string `json:"label,omitempty"`
+	// Picks are the buttons taken of a question that takes several.
+	Picks []int     `json:"picks,omitempty"`
+	Words string    `json:"words,omitempty"`
+	By    Person    `json:"by"`
+	At    time.Time `json:"at"`
 }
 
 // Comment is one comment on a task, in Markdown.
@@ -202,8 +208,10 @@ type List struct {
 
 // Ask is a question to send with a task or a move.
 type Ask struct {
-	Text    string   `json:"text"`
-	Buttons []Button `json:"buttons"`
+	Text     string   `json:"text"`
+	Buttons  []Button `json:"buttons"`
+	Context  string   `json:"context,omitempty"`
+	Multiple bool     `json:"multiple,omitempty"`
 }
 
 // Draft is a new task. The same ID sent again makes it once.
@@ -229,8 +237,10 @@ type MoveDraft struct {
 	Ask  *Ask   `json:"ask,omitempty"`
 }
 
-// AnswerDraft answers a question by a button's place or in words.
+// AnswerDraft answers a question by a button's place, by the places of
+// several, or in words.
 type AnswerDraft struct {
 	Button *int   `json:"button,omitempty"`
+	Picks  []int  `json:"picks,omitempty"`
 	Words  string `json:"words,omitempty"`
 }

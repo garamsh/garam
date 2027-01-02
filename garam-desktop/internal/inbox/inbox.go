@@ -139,6 +139,8 @@ type Ask struct {
 	Question string            `json:"question,omitempty"`
 	Text     string            `json:"text"`
 	Buttons  []worktask.Button `json:"buttons"`
+	Context  string            `json:"context,omitempty"`
+	Multiple bool              `json:"multiple,omitempty"`
 }
 
 // Outcome is how what a row asked ended.

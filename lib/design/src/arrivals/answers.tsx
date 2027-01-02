@@ -1,6 +1,9 @@
 import { CheckIcon, XIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
+import { Line } from "../chat/card/card";
+import { type ChoiceWords, Choices } from "../chat/card/choose";
+import { AskEnded, AskShell, AskWords } from "../chat/card/shell";
 import { useHeld } from "../hooks/use-held";
 import { cn } from "../lib/class-names";
 import { Button } from "../ui/button";
@@ -68,6 +71,53 @@ interface Sending {
 
 const IDLE: Sending = {};
 
+// A task's question drawn as a card (ADR-0520): its words, and what a
+// press of a choice, or of the button under several, answers with.
+export interface AskedCard {
+  question: ReactNode;
+  context?: string;
+  multiple?: boolean;
+  words: ChoiceWords & { send: string };
+  press: (places: number[]) => Promise<void>;
+}
+
+// An ended question's card: the question and what was chosen.
+export function EndedAsk({
+  question,
+  outcome,
+  takenBack,
+  when,
+}: {
+  question: ReactNode;
+  outcome: Outcome;
+  takenBack: string;
+  when: (at: string) => string;
+}) {
+  const id = useId();
+  const chosen = outcome.picked ?? [outcome.label ?? outcome.words ?? ""];
+  return (
+    <AskEnded
+      id={id}
+      question={question}
+      lines={outcome.takenBack ? [] : chosen.filter(Boolean)}
+      when={
+        !outcome.takenBack && (
+          <small className="mt-1 text-stamp text-ask-note">
+            {outcome.by
+              ? `${outcome.by.name}, ${when(outcome.at)}`
+              : when(outcome.at)}
+          </small>
+        )
+      }
+    >
+      {outcome.takenBack && (
+        <p className="mt-1.5 text-sm text-ask-note">{takenBack}</p>
+      )}
+      {outcome.note && <Note>{outcome.note}</Note>}
+    </AskEnded>
+  );
+}
+
 // Buttons, a finish and one line, answered once: while an answer is on
 // its way, and after it has gone, nothing else can be pressed.
 export function Answers({
@@ -80,8 +130,14 @@ export function Answers({
   low,
   about,
   written,
+  card,
 }: {
-  buttons?: readonly (AskButton & { press: () => Promise<void> })[];
+  // Set, the question is drawn with its buttons and the line under it.
+  card?: AskedCard;
+  buttons?: readonly (AskButton & {
+    note?: string;
+    press: () => Promise<void>;
+  })[];
   finish?: { label: string; press: () => Promise<void> };
   // `long` makes the line a box of several lines with a button named
   // `send`, which stays open for the next one once it has gone.
@@ -155,6 +211,47 @@ export function Answers({
     drop();
     rest();
   }, [arrived, drop, rest]);
+  const alert = failed && (
+    <p role="alert" className="mt-3 text-sm text-danger">
+      {failed}
+    </p>
+  );
+  if (card)
+    return (
+      <div className="flex w-full flex-col items-start gap-3.5">
+        <AskShell>
+          <AskWords question={card.question} context={card.context} />
+          {!!buttons?.length && (
+            <Choices
+              choices={buttons.map((button, place) => ({
+                const: String(place),
+                title: button.label,
+                note: button.note,
+                recommended: button.kind === "primary",
+                danger: button.kind === "danger",
+              }))}
+              multiple={card.multiple}
+              words={card.words}
+              busy={busy}
+              press={(picks) =>
+                void send(0, () => card.press(picks.map(Number)))
+              }
+            />
+          )}
+        </AskShell>
+        {line && (
+          <Line
+            label={line.label}
+            send={card.words.send}
+            busy={busy}
+            press={submit}
+            held={{ words, write: setWords }}
+          />
+        )}
+        {note && <Note>{note}</Note>}
+        {alert}
+      </div>
+    );
   if (!buttons && !finish && !line) return null;
   return (
     <>
@@ -260,11 +357,7 @@ export function Answers({
         )}
       </div>
       {note && <Note>{note}</Note>}
-      {failed && (
-        <p role="alert" className="mt-3 text-sm text-danger">
-          {failed}
-        </p>
-      )}
+      {alert}
     </>
   );
 }

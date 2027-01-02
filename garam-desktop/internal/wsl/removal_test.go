@@ -1,0 +1,28 @@
+package wsl_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestDistributions_RemoveAllTakesWhatGaramMadeAndNoOtherOfItsName(t *testing.T) {
+	f := newFake()
+	d := distributions(t, f)
+	made, err := d.Import(t.Context(), snapshot, system(t, "./a"))
+	require.NoError(t, err)
+	named := strings.Replace(made, snapshot, "20200101T000000Z", 1)
+	require.NotEqual(t, made, named)
+	f.distributions[named] = map[string]file{}
+	f.distributions["Ubuntu"] = map[string]file{}
+
+	left, err := d.RemoveAll(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{named}, left)
+	assert.NotContains(t, f.distributions, made)
+	assert.Contains(t, f.distributions, named)
+	assert.Contains(t, f.distributions, "Ubuntu")
+}

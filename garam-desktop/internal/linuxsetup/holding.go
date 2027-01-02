@@ -5,8 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"syscall"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bridge"
@@ -142,11 +140,7 @@ func (p *Program) end(pid int) error {
 	if err := p.Folder.Ends(pid); err != nil {
 		return fmt.Errorf("end the holder of garam's Linux: %w", err)
 	}
-	process, err := os.FindProcess(pid)
-	if err == nil {
-		err = process.Signal(syscall.SIGTERM)
-	}
-	if err != nil && !errors.Is(err, os.ErrProcessDone) {
+	if err := tellEnd(pid); err != nil {
 		return fmt.Errorf("end the holder of garam's Linux: %w", err)
 	}
 	return nil

@@ -2,6 +2,7 @@ package linuxsetup
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -40,6 +41,28 @@ func OpenHolder(ctx context.Context) error {
 		return fmt.Errorf("run the holder of garam's Linux: %w", err)
 	}
 	return cmd.Process.Release()
+}
+
+// tellEnd asks pid to end, which one that is gone needs not.
+func tellEnd(pid int) error {
+	if err := holder.TellToEnd(pid); !errors.Is(err, windows.ERROR_FILE_NOT_FOUND) {
+		return err
+	}
+	return nil
+}
+
+// OpenLoginSettings opens the system's settings at the programs that start
+// at sign-in.
+func OpenLoginSettings() error {
+	verb, err := windows.UTF16PtrFromString("open")
+	if err != nil {
+		return err
+	}
+	page, err := windows.UTF16PtrFromString("ms-settings:startupapps")
+	if err != nil {
+		return err
+	}
+	return windows.ShellExecute(0, verb, page, nil, nil, windows.SW_SHOWNORMAL)
 }
 
 // IsHolder says whether the process pid runs the program that holds

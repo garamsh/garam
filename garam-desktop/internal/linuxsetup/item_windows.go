@@ -12,11 +12,15 @@ import (
 const (
 	runKey  = `Software\Microsoft\Windows\CurrentVersion\Run`
 	runName = "garam-linux"
+	// approvedKey is where Windows keeps what the person turned off among
+	// them, in Task Manager or in Settings: a value of the same name whose
+	// first byte is odd for off.
+	approvedKey = `Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run`
 )
 
 // runItem is the Item of an app that is no package: a value of the
 // account's Run key, which asks no administrator (ADR-0477 decision 27).
-type runItem struct{ key, command string }
+type runItem struct{ key, approved, command string }
 
 // LoginItem is the sign-in start of the holder's program that lies in this
 // app.
@@ -25,7 +29,7 @@ func LoginItem() (Item, error) {
 	if err != nil {
 		return nil, err
 	}
-	return runItem{key: runKey, command: `"` + path + `"`}, nil
+	return runItem{key: runKey, approved: approvedKey, command: `"` + path + `"`}, nil
 }
 
 // Register implements Item.
@@ -70,5 +74,14 @@ func (i runItem) Registered() bool {
 	return err == nil && command == i.command
 }
 
-// Blocked implements Item. Windows asks no leave for it.
-func (i runItem) Blocked() bool { return false }
+// Blocked implements Item: the person turned it off in Windows, which
+// Register does not undo. One that is not read is not taken for off.
+func (i runItem) Blocked() bool {
+	key, err := registry.OpenKey(registry.CURRENT_USER, i.approved, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = key.Close() }()
+	said, _, err := key.GetBinaryValue(runName)
+	return err == nil && len(said) > 0 && said[0]&1 == 1
+}

@@ -243,6 +243,7 @@ export const NOT_WRITES: Uncounted<Calls> = {
   changePending: true,
   readBot: true,
   engines: true,
+  engineFetches: true,
   login: true,
   accountLogin: true,
   listAccounts: true,

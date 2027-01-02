@@ -57,8 +57,12 @@ String titleOf(String title, Words words) =>
 
 String whyNot(CoworkWhy why, Words words) => switch (why) {
   CoworkWhy.offline => words.coworkOffline,
-  CoworkWhy.failed => words.coworkFailed,
-  CoworkWhy.gone => words.coworkGone,
+  // The last three are answers to a change, which no list or page is read
+  // with.
+  CoworkWhy.failed ||
+  CoworkWhy.changed ||
+  CoworkWhy.refused => words.coworkFailed,
+  CoworkWhy.gone || CoworkWhy.denied => words.coworkGone,
   CoworkWhy.off => words.coworkOff,
   CoworkWhy.noOrg => words.coworkNoOrg,
 };

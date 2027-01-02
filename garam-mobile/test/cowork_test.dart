@@ -81,8 +81,15 @@ class _Garam {
   final Map<String, (int, Map<String, Object?>)> answers;
   final asked = <String>[];
 
-  Future<(int, Map<String, Object?>)> call(String method, String path) async {
+  final bodies = <Object?>[];
+
+  Future<(int, Map<String, Object?>)> call(
+    String method,
+    String path, [
+    Object? body,
+  ]) async {
     asked.add('$method $path');
+    bodies.add(body);
     return answers[path] ?? (404, <String, Object?>{});
   }
 }
@@ -235,9 +242,97 @@ void main() {
         expect(await _why(GaramCowork(garam.call).page(_org, 'p')), why);
       }
       final unreached = GaramCowork(
-        (_, _) async => throw const SocketException('down'),
+        (_, _, [_]) async => throw const SocketException('down'),
       );
       expect(await _why(unreached.page(_org, 'p')), CoworkWhy.offline);
+    });
+
+    test('a change sends what changed, over its version', () async {
+      final garam = _Garam({
+        '/v1/orgs/shop/cowork/pages/p': (
+          200,
+          _wire(
+            'p',
+            more: {
+              'body': '남과 나',
+              'version': 5,
+              'access': {'role': 'edit'},
+            },
+          ),
+        ),
+      });
+      final page = await GaramCowork(garam.call)
+          .change(_org, 'p', version: 3, body: '나');
+      expect(garam.asked.first, 'PATCH /v1/orgs/shop/cowork/pages/p');
+      expect(garam.bodies.first, {'version': 3, 'body': '나'});
+      expect((page.body, page.version, page.canEdit), ('남과 나', 5, true));
+    });
+
+    test('a refused change says why', () async {
+      const path = '/v1/orgs/shop/cowork/pages/p';
+      for (final (status, body, why) in [
+        (409, {'reason': 'document.conflict'}, CoworkWhy.changed),
+        (400, {'reason': 'document.no_change'}, CoworkWhy.changed),
+        (409, <String, Object?>{}, CoworkWhy.refused),
+        (400, <String, Object?>{}, CoworkWhy.refused),
+        (403, <String, Object?>{}, CoworkWhy.denied),
+        (403, {'reason': 'service.off'}, CoworkWhy.off),
+        (404, <String, Object?>{}, CoworkWhy.gone),
+        (503, <String, Object?>{}, CoworkWhy.failed),
+      ]) {
+        final garam = _Garam({path: (status, body)});
+        expect(
+          await _why(
+            GaramCowork(garam.call).change(_org, 'p', version: 1, body: 'x'),
+          ),
+          why,
+          reason: '$status $body',
+        );
+      }
+    });
+
+    test('a page is changed only where its access says so', () async {
+      Future<bool> canEdit(Map<String, Object?> more) async {
+        final garam = _Garam({
+          '/v1/orgs/shop/cowork/pages/p': (
+            200,
+            _wire(
+              'p',
+              more: {
+                'version': 1,
+                'access': {'role': 'edit'},
+                ...more,
+              },
+            ),
+          ),
+        });
+        return (await GaramCowork(garam.call).page(_org, 'p')).canEdit;
+      }
+
+      expect(await canEdit({}), isTrue);
+      expect(
+        await canEdit({
+          'access': {'role': 'manage'},
+        }),
+        isTrue,
+      );
+      for (final not in [
+        {
+          'access': {'role': 'view'},
+        },
+        {
+          'access': {'role': 'comment'},
+        },
+        {'access': null},
+        {'kind': 'canvas'},
+        {'kind': 'file'},
+        {'reserved': 'memory'},
+        {
+          'sheet': {'folder': true},
+        },
+      ]) {
+        expect(await canEdit(not), isFalse, reason: '$not');
+      }
     });
 
     test('nothing of a page is in a log or an error', () async {
@@ -246,7 +341,7 @@ void main() {
       debugPrint = (message, {wrapWidth}) => logged.add(message);
       addTearDown(() => debugPrint = before);
       final cowork = GaramCowork(
-        (_, _) async => throw const FormatException('secret title'),
+        (_, _, [_]) async => throw const FormatException('secret title'),
       );
       Object? thrown;
       try {

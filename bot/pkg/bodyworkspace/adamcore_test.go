@@ -99,7 +99,8 @@ func TestAdamsCoreTakesASayAndAForgetOfTheAdapter(t *testing.T) {
 		case <-time.After(50 * time.Millisecond):
 		}
 		status, err := body.GetStatus(t.Context(), &bodyv1.GetStatusRequest{})
-		if err == nil && status.GetStatus().GetLastEvent() > 0 {
+		// The first event may come before the input is on the record.
+		if err == nil && status.GetStatus().GetLastEvent() > 0 && slices.Contains(heard(t, body), "hello") {
 			break
 		}
 	}

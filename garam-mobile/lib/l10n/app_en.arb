@@ -212,6 +212,7 @@
   "locked": "Locked",
   "unlock": "Unlock",
   "unlockReason": "Unlock the app",
+  "turnOnReason": "Turn the app lock on",
   "turnOffReason": "Turn the app lock off",
   "needScreenLock": "Set a screen lock on this phone",
   "needScreenLockHow": "Turn on a passcode or fingerprint in the phone's settings, then open the app again.",

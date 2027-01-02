@@ -97,6 +97,7 @@
   "locked": "잠겨 있습니다",
   "unlock": "잠금 해제",
   "unlockReason": "앱 잠금을 풉니다",
+  "turnOnReason": "앱 잠금을 켭니다",
   "turnOffReason": "앱 잠금을 끕니다",
   "needScreenLock": "휴대폰에 화면 잠금을 설정해 주세요",
   "needScreenLockHow": "휴대폰 설정에서 암호나 지문을 켠 뒤 다시 열어 주세요.",

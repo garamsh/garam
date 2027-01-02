@@ -36,7 +36,7 @@ class DeviceLock with ChangeNotifier implements LockPort {
 
   @override
   Future<bool> isOn() async {
-    _on = await _preferences.getBool(_key) ?? true;
+    _on = await _preferences.getBool(_key) ?? false;
     await _picture();
     return _on;
   }

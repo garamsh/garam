@@ -129,13 +129,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) await _readMethods();
   }
 
-  /// Turning the lock off asks for the person once more.
+  /// Turning the lock either way asks for the person once.
   Future<void> _toggle(bool on) async {
     if (_busy) return;
     _busy = true;
     try {
       final words = Words.of(context);
-      if (!on && !await widget.lock.unlock(words.turnOffReason)) return;
+      final reason = on ? words.turnOnReason : words.turnOffReason;
+      if (!await widget.lock.unlock(reason)) return;
       await widget.lock.setOn(on);
       if (mounted) setState(() => _on = on);
     } finally {

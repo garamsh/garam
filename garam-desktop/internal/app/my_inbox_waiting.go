@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
@@ -121,6 +122,10 @@ func (s *MyInboxService) waitingRows(ctx context.Context) ([]inbox.Row, bool, er
 		row.Outcome = &inbox.Outcome{At: w.Ended}
 		if w.Bot != "" {
 			row.From = s.waiting.sender(ctx, w.Bot)
+		}
+		// What a seat's row is of starts with its organization.
+		if w.Source == inbox.SourceSeat || w.Source == inbox.SourceSeatSkills {
+			row.Org, _, _ = strings.Cut(w.Of, "/")
 		}
 		rows = append(rows, row)
 	}

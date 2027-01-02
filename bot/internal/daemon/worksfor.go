@@ -76,6 +76,19 @@ func (s *service) leadLocked(name string) (lead string, held bool) {
 	return lead, there && uid != "" && s.botUIDs[lead] == uid && o.owner == s.objects[v1alpha1.KindBot+"/"+name].owner
 }
 
+// LeadOf implements Service.
+func (s *service) LeadOf(name string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	bot, ok := s.botLocked(name)
+	if !ok || bot.Spec.WorksFor == nil || bot.Spec.WorksFor.As != declaration.WorksAsWorker {
+		return "", false
+	}
+	lead, held := s.leadLocked(name)
+
+	return lead, held
+}
+
 // workingForLocked are the Bots that work for the Bot name, in name order. s.mu is held.
 func (s *service) workingForLocked(name string) []*object {
 	var sides []*object

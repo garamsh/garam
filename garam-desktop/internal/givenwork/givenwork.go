@@ -89,15 +89,16 @@ func (r Row) starts() bool {
 const rowsAtOnce = 100
 
 // thing is the rows of one piece of work, oldest first: of one task or
-// page, or the calls that were answered together.
+// page, or the answered calls that one turn asked for.
 type thing struct {
 	key  string
 	rows []Row
 }
 
 // things are the pieces of work among rows that may start a bot, the one
-// that waited longest first.
-func things(rows []Row) []thing {
+// that waited longest first. turns are the turns that asked for the calls
+// among them, by call.
+func things(rows []Row, turns map[string]string) []thing {
 	rows = slices.Clone(rows)
 	slices.SortStableFunc(rows, func(a, b Row) int { return cmp.Or(a.At.Compare(b.At), cmp.Compare(a.ID, b.ID)) })
 	var all []thing
@@ -107,9 +108,14 @@ func things(rows []Row) []thing {
 		}
 		key := r.Link
 		if r.Of == OfCall {
-			// garam makes the rows of a run's calls at once, when the last
-			// was answered.
-			key = "calls " + r.At.UTC().Format(time.RFC3339Nano)
+			// garam takes every waiting row of the one run that asked, and
+			// no other row with them.
+			key = "calls of " + turns[r.Call]
+			if turns[r.Call] == "" {
+				// It mostly makes the rows of a run's calls at once, when
+				// the last was answered.
+				key = "calls at " + r.At.UTC().Format(time.RFC3339Nano)
+			}
 		}
 		i := slices.IndexFunc(all, func(t thing) bool { return t.key == key })
 		if i < 0 {

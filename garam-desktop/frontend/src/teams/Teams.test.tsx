@@ -93,6 +93,31 @@ const unassigned = () => screen.findByRole("region", { name: "In no team" });
 const card = async (name: string) =>
   (await screen.findByRole("heading", { level: 2, name })).closest("li")!;
 
+test("leads to the organization's bots from the head's ⋯", async () => {
+  const chosen = vi.fn();
+  render(
+    <Teams
+      core={acme([team("dev")], { dev: [] })}
+      org="o1"
+      part="teams"
+      show={chosen}
+      showMember={() => {}}
+    >
+      {null}
+    </Teams>,
+  );
+
+  fireEvent.keyDown(
+    await screen.findByRole("button", { name: "Actions for Teams" }),
+    { key: "Enter" },
+  );
+  fireEvent.click(
+    await screen.findByRole("menuitem", { name: "Organization bots" }),
+  );
+
+  expect(chosen).toHaveBeenCalledWith("bots");
+});
+
 test("opens a team’s ⋯ menu on a right click on its card", async () => {
   show(acme([team("dev")], { dev: [] }));
   const dev = await card("dev");

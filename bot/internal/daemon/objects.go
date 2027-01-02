@@ -298,7 +298,28 @@ func (s *service) DeleteObject(kind, name, owner string, pre Precondition, by ..
 	return nil
 }
 
+// SetStopped sets or clears the Bot's stop (STOP-1). A stop answers once what OnStop was given has run, so
+// that a start that follows it finds nothing of before running.
 func (s *service) SetStopped(name string, stopped bool) (v1alpha1.Entry, error) {
+	entry, err := s.setStopped(name, stopped)
+	s.mu.Lock()
+	halt := s.halt
+	s.mu.Unlock()
+	// Outside mu, which halt takes to ask which workspaces are to stand.
+	if err == nil && stopped && halt != nil {
+		halt()
+	}
+	return entry, err
+}
+
+// OnStop has halt run at each stop of a Bot, once the stop is kept.
+func (s *service) OnStop(halt func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.halt = halt
+}
+
+func (s *service) setStopped(name string, stopped bool) (v1alpha1.Entry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	o, ok := s.objects[v1alpha1.KindBot+"/"+name]

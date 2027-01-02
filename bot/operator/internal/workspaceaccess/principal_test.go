@@ -2,6 +2,7 @@ package workspaceaccess_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"sync"
@@ -83,4 +84,17 @@ func TestAcquire_AWorkspaceItCouldNotNameIsNotAcquired(t *testing.T) {
 	h.principals.failing = nil
 	h.principals.mu.Unlock()
 	assert.Equal(t, http.StatusOK, p.acquire().status)
+}
+
+// The workspace answers what garam calls the Bot and its owner, as the service is told them (WS-1).
+func TestAcquire_AnswersWhatGaramCallsTheBotAndItsOwner(t *testing.T) {
+	named := &access.Identity{Name: "mira", Owner: "Acme"}
+	h := newHarness(t, options{identity: named})
+
+	answered := h.instance(h.bot()).acquire()
+
+	require.Equal(t, http.StatusOK, answered.status, answered.raw)
+	var space access.Workspace
+	require.NoError(t, json.Unmarshal([]byte(answered.raw), &space))
+	assert.Equal(t, named, space.Identity)
 }

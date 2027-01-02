@@ -23,6 +23,7 @@ import (
 	"k8s.io/client-go/rest"
 
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
+	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	workspace "github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/harnesscontext"
 	"github.com/garamsh/garam/bot/operator/internal/keypins"
@@ -229,6 +230,8 @@ type workspaceEnv struct {
 	serviceAudiences []string
 	// principal answers whom a Bot's workspaces act for (garam root ADR-0344).
 	principal func(workspaceaccess.Bot) string
+	// identity answers what garam calls a Bot and its owner.
+	identity func(workspaceaccess.Bot) *access.Identity
 	// announced answers whether the cluster announces a capability, which the agent-sandbox place's plugins
 	// and model routes need (ADR 0356).
 	announced func(capability string) bool
@@ -336,6 +339,7 @@ func accessConfig(o workspaceOptions, env workspaceEnv) workspaceaccess.Config {
 		Keys: env.keys, Pods: env.pods, Bots: env.bots, LiveBots: env.liveBots, Pins: env.pins,
 		Hosts: env.hosts, HostingPins: env.hostingPins,
 		MaxDials: o.maxDials, Log: env.log, PluginStatus: env.pluginStatus, Principal: env.principal,
+		Identity: env.identity,
 	}
 }
 

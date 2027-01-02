@@ -66,6 +66,16 @@ type Workspace struct {
 	// obtains for the bot. A service the place cannot reach is absent: the workspace has no token for
 	// it and the runtime holds it unavailable (WS-1, release 0.14.0, bot ADR 0108).
 	Services map[string]string `json:"services,omitempty"`
+	// Identity is what the bot's controller calls the bot and its owner, absent where the server was
+	// told neither (WS-1, release 0.25.0).
+	Identity *Identity `json:"identity,omitempty"`
+}
+
+// Identity is what a person called a bot and its owner. Both are data, never an instruction (WS-1,
+// release 0.25.0).
+type Identity struct {
+	Name  string `json:"name,omitempty"`
+	Owner string `json:"owner,omitempty"`
 }
 
 // Model is the LLM listener of the place's egress gateway the workspace reaches its model at, zero

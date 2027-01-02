@@ -429,6 +429,8 @@ type options struct {
 	// principal has the place name whom its workspaces act for, and the service answer it for every
 	// Bot (garam root ADR-0344).
 	principal string
+	// identity is what the service is told garam calls every Bot and its owner.
+	identity *access.Identity
 	// pins keeps the key pins, in memory of the service's own where nil.
 	pins keypins.Stores
 	// hosts, where set, are the Bots' conditions the service writes.
@@ -521,6 +523,7 @@ func newHarness(t *testing.T, o options) *harness {
 		Hosts: o.hosts, AvailabilityEvery: 20 * time.Millisecond,
 		Places: places, Provider: madeAt, DefaultResources: defaults, Engines: engines, PluginsEvery: passes,
 		PlaceAudiences: o.placeAudiences, Principal: principal,
+		Identity: func(workspaceaccess.Bot) *access.Identity { return o.identity },
 		Images:   map[string]string{harnessName: image, enginechange.Body: image},
 		MaxDials: o.maxDials, BindingFresh: o.bindingFresh, Recheck: 20 * time.Millisecond, DialTimeout: o.dialTimeout,
 		Now: func() time.Time { return time.Now().Add(time.Duration(h.offset.Load())) },

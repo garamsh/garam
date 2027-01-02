@@ -23,6 +23,7 @@ func TestOpenAPI_MatchesTheGoTypes(t *testing.T) {
 	c.Struct("Input", v1alpha1.Input{})
 	c.Struct("Event", v1alpha1.Event{})
 	c.Struct("Usage", v1alpha1.Usage{})
+	c.Struct("Identity", v1alpha1.Identity{})
 	c.Struct("UsageLimit", v1alpha1.UsageLimit{})
 	c.Struct("ToolCall", v1alpha1.ToolCall{})
 	c.Struct("ToolResult", v1alpha1.ToolResult{})

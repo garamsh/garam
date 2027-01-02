@@ -496,6 +496,11 @@ func (d *Driver) spec(space access.Workspace, info agent.Info) agent.SessionSpec
 		}
 		spec.Tools = append(spec.Tools, named)
 	}
+	// An adapter of 0.25.0 or later takes what the controller calls the bot, which a body's alone shows its
+	// harness: every other harness is told by its tool servers (IDENT-1).
+	if id := space.Identity; id != nil && info.Harness == bodyHarness && releaseAtLeast(info.SpecRelease, 0, 25) {
+		spec.Identity = &agent.Identity{Name: id.Name, Owner: id.Owner}
+	}
 	// A service is named without a token file from release 0.12.0 on (SVC-1); an earlier adapter
 	// would refuse the session or wait for a file, so its harness goes without the service.
 	if releaseAtLeast(info.SpecRelease, 0, 12) {

@@ -81,7 +81,7 @@ const ThisPC = "this PC"
 
 // BotCluster is Identity.RunsOn of a bot on the cluster named name, empty where no name is known.
 func BotCluster(name string) string {
-	if name = value(name); name == "" {
+	if name = Value(name); name == "" {
 		return "a bot cluster"
 	}
 	return "the bot cluster " + name
@@ -93,9 +93,9 @@ func BotCluster(name string) string {
 // instructions. A value that reads as an address or an email is left out. It is at most 8 KiB: where
 // the tools' names would pass that, as many as fit are given and the rest are counted.
 func Instructions(who Identity, tools []string, notes ...string) string {
-	who.Name, who.Role = value(who.Name), value(who.Role)
-	who.Organization, who.Owner = value(who.Organization), value(who.Owner)
-	who.RunsOn = value(who.RunsOn)
+	who.Name, who.Role = Value(who.Name), Value(who.Role)
+	who.Organization, who.Owner = Value(who.Organization), Value(who.Owner)
+	who.RunsOn = Value(who.RunsOn)
 	var data bytes.Buffer
 	encoder := json.NewEncoder(&data)
 	// The text is no HTML, and an escaped < would take six bytes of the bound.
@@ -132,9 +132,9 @@ func toolLine(tools []string, room int) string {
 	return ""
 }
 
-// value is s as one value of an Identity: on one line, cut to maxValue, and empty where it reads as an
+// Value is s as one value of an Identity: on one line, cut to maxValue, and empty where it reads as an
 // address or an email.
-func value(s string) string {
+func Value(s string) string {
 	s = strings.TrimSpace(strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) || unicode.In(r, unicode.Zl, unicode.Zp, unicode.Cf) {
 			return ' '

@@ -408,6 +408,11 @@ func TestSend_GivenWorkSentAgainIsStillOfGivenWork(t *testing.T) {
 	work.Owners = true
 	h.startGiven(t, "g1", work)
 	h.end(t, "mira", "g1", v1alpha1.OutcomeDone)
+	asked, err := h.Turn(t.Context(), "g1")
+	require.NoError(t, err)
+	answer, err := h.Following(asked, "yes", "c1", "", true)
+	require.NoError(t, err)
+	assert.True(t, answer.OfGiven, "a card's press over the given turn itself")
 
 	again, err := h.Send(t.Context(), message.Draft{
 		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Again: "g1",

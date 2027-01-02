@@ -111,7 +111,7 @@ export function BotSettings({
         <BotIsolationStatus key={`isolation-${name}`} core={core} bot={name} />
       </Section>
       <Section title={t("settings.connectors")} show={showConnectors}>
-        <BotConnectors core={core} bot={name} />
+        <BotConnectors core={core} bot={name} workersOn={workersOn} />
       </Section>
       {email && (
         <Section title={t("settings.email")} keep>

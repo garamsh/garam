@@ -442,6 +442,10 @@ export const hubCore = {
   takeBackConnector: async (id: string, bot: string) => {
     await ConnectorService.TakeBack(id, bot);
   },
+  // Whether a bot's workers are given a connector the bot has too.
+  setConnectorForWorkers: async (id: string, bot: string, on: boolean) => {
+    await ConnectorService.SetForWorkers(id, bot, on);
+  },
   // Starts signing in to a service, such as "github", for its connector.
   startConnectorSignIn: async (provider: string) =>
     await ConnectorService.StartSignIn(provider),

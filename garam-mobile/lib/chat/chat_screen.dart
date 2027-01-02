@@ -25,6 +25,7 @@ class ChatScreen extends StatefulWidget {
     required this.onOpenSend,
     required this.onHome,
     this.onOpenCard,
+    this.drafts,
     this.onRelink,
   });
 
@@ -38,6 +39,10 @@ class ChatScreen extends StatefulWidget {
 
   /// Goes back to Home, where what waits is listed.
   final VoidCallback onHome;
+
+  /// Words written and not sent, by chat, so that they are there again
+  /// on coming back. Held by the caller no longer than the session.
+  final Map<String, String>? drafts;
 
   /// Opens a card of the chat shown, null where this build reads none.
   final void Function(Chat chat, CardLine card)? onOpenCard;
@@ -81,7 +86,11 @@ class _ChatScreenState extends State<ChatScreen> {
                   ChatHeader(chat),
                   Expanded(
                     child: chat == null
-                        ? const SizedBox.shrink()
+                        // A PC's chat is held by the phone; garam's is
+                        // waited for.
+                        ? widget.host is HostPort || LockShut.of(context)
+                              ? const SizedBox.shrink()
+                              : Notice(Words.of(context).loading)
                         : Conversation(
                             chat: chat,
                             now: widget.now,
@@ -119,9 +128,9 @@ class _ChatScreenState extends State<ChatScreen> {
     ),
   );
 
-  /// The way to allow a send of this chat: its own screen where one send
-  /// can be told, else Home. Null where this phone cannot allow it: the
-  /// PC cannot be reached, or takes the answer on itself alone.
+  /// The way to allow a send of this chat: its own screen where one
+  /// send can be told, else Home. Null where this phone cannot allow
+  /// it: the PC cannot be reached, or takes the answer on itself alone.
   VoidCallback? _allowing(Chat chat, Home? home) {
     if (!chat.pcOn) return null;
     final sends = [
@@ -141,11 +150,19 @@ class _ChatScreenState extends State<ChatScreen> {
         : widget.onHome;
   }
 
+  /// One shape with a notice and without, so that the composer stays.
+  static Widget _column(List<Widget> children) =>
+      Column(mainAxisSize: MainAxisSize.min, children: children);
+
   Widget _foot(Chat? chat) {
     if (chat == null) return const SizedBox.shrink();
     if (chat.pcLost) return Notice(Words.of(context).pcLostHow);
     final composer = Composer(
       botName: chat.botName,
+      draft: widget.drafts?[widget.chatId],
+      onDraft: (words) => words.isEmpty
+          ? widget.drafts?.remove(widget.chatId)
+          : widget.drafts?[widget.chatId] = words,
       onSend: (text) => widget.host.send(widget.chatId, text),
       onStop: switch (widget.host) {
         final StopsTurn host when chat.state == BotState.working =>
@@ -162,7 +179,7 @@ class _ChatScreenState extends State<ChatScreen> {
       },
     );
     final note = chat.note;
-    if (note == null) return composer;
+    if (note == null) return _column([composer]);
     final words = Words.of(context);
     final said = Notice(switch (note) {
       ChatNote.unreached => words.orgChatUnreached,
@@ -177,8 +194,6 @@ class _ChatScreenState extends State<ChatScreen> {
       ChatNote.placeOffline => words.orgBotPlaceOffline,
       ChatNote.noReport => words.orgBotNoReport,
     });
-    return note.closes
-        ? said
-        : Column(mainAxisSize: MainAxisSize.min, children: [said, composer]);
+    return note.closes ? said : _column([said, composer]);
   }
 }

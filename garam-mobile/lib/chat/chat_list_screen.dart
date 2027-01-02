@@ -66,17 +66,20 @@ class ChatListScreen extends StatelessWidget {
       children: [
         ScreenHeader(words.titleChats),
         if (differs) ListDiffers(onRelink: onRelink),
-        if (gap != null) Notice(gap),
         Expanded(
+          // What was not read scrolls with the rows, however long its
+          // names are.
           child: rows.isNotEmpty
               ? ListView.builder(
                   controller: scroll,
                   padding: const EdgeInsets.only(
                     bottom: ChatRowMeasures.listBottom,
                   ),
-                  itemCount: rows.length,
+                  itemCount: rows.length + (gap == null ? 0 : 1),
                   itemBuilder: (context, index) {
-                    final (chat, organization) = rows[index];
+                    if (gap != null && index == 0) return Notice(gap);
+                    final (chat, organization) =
+                        rows[gap == null ? index : index - 1];
                     return ChatRow(
                       chat,
                       key: ValueKey((organization, chat.id)),
@@ -87,13 +90,16 @@ class ChatListScreen extends StatelessWidget {
                     );
                   },
                 )
+              : gap != null
+              ? SingleChildScrollView(child: Notice(gap))
               : switch (chats) {
                   null => const SizedBox.shrink(),
+                  // Not said to be empty while garam is still asked.
+                  _ when onOpenOrganization != null && organizations == null =>
+                    Notice(words.loading),
                   // Why there is no chat is said above.
-                  NoHost() when differs || gap != null =>
-                    const SizedBox.shrink(),
+                  NoHost() when differs => const SizedBox.shrink(),
                   NoHost() => Notice(words.noHost),
-                  HostChats() when gap != null => const SizedBox.shrink(),
                   HostChats() => Notice(words.noChats),
                 },
         ),

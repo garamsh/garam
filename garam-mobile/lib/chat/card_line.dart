@@ -30,7 +30,8 @@ class CardLineView extends StatelessWidget {
           onTap: onOpen,
           child: ConstrainedBox(
             constraints: const BoxConstraints(
-              minHeight: SendLineMeasures.height,
+              // Android's least target, above the iPhone's 44.
+              minHeight: kMinInteractiveDimension,
             ),
             child: Row(
               spacing: SendLineMeasures.gap,

@@ -115,6 +115,9 @@ class _TabShellState extends State<TabShell> {
       ?.watchChats()
       .asBroadcastStream();
   OrgChatList? _orgChatList;
+
+  /// Unsent words by chat; gone with the session's shell.
+  final _drafts = <String, String>{};
   late final Stream<Home> _homes = widget.host.watchHome().asBroadcastStream();
   Home? _home;
   late final Stream<TaskList>? _tasks = widget.tasks
@@ -155,14 +158,14 @@ class _TabShellState extends State<TabShell> {
   /// The changes of the ways still to be told of, the newest first.
   var _changes = const <SignInChange>[];
 
-  /// Asked once in a run, so that a person who left it open is not asked
-  /// again until the next.
+  /// Asked once in a run, so that a person who left it open is not
+  /// asked again until the next.
   var _asked = false;
   var _shown = false;
 
-  /// A phone that no PC has approved is led to linking once, and the way
-  /// back leads home. The first word of the PCs decides, which comes once
-  /// it is known whether there are any.
+  /// A phone that no PC has approved is led to linking once, and the
+  /// way back leads home. The first word of the PCs decides, which
+  /// comes once it is known whether there are any.
   @override
   void initState() {
     super.initState();
@@ -488,6 +491,7 @@ class _TabShellState extends State<TabShell> {
     ChatScreen(
       host: widget.host,
       chatId: chatId,
+      drafts: _drafts,
       now: widget.now,
       onOpenSend: _openSend,
       onHome: _toHome,
@@ -499,6 +503,7 @@ class _TabShellState extends State<TabShell> {
     ChatScreen(
       host: port,
       chatId: chatId,
+      drafts: _drafts,
       now: widget.now,
       onOpenSend: _openSend,
       onHome: _toHome,

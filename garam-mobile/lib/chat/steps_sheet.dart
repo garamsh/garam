@@ -65,28 +65,25 @@ class _StepsSheetState extends State<StepsSheet> {
                   stream: widget.host is! HostPort && LockShut.of(context)
                       ? null
                       : _steps,
-                  builder: (context, snapshot) =>
-                      switch (snapshot.connectionState == ConnectionState.none
+                  builder: (context, snapshot) => switch (snapshot
+                              .connectionState ==
+                          ConnectionState.none
                       ? null
                       : snapshot.data) {
-                        null => Padding(
-                          padding: const EdgeInsets.only(
-                            top: WorkMeasures.stepTop,
-                          ),
-                          child: Text(
-                            words.loading,
-                            style: WorkMeasures.step.style(
-                              palette.mutedForeground,
-                            ),
-                          ),
-                        ),
-                        final steps => ListView.builder(
-                          shrinkWrap: true,
-                          itemCount: steps.length,
-                          itemBuilder: (_, i) =>
-                              _StepRow(steps[i], key: ValueKey(steps[i].id)),
-                        ),
-                      },
+                    null => Padding(
+                      padding: const EdgeInsets.only(top: WorkMeasures.stepTop),
+                      child: Text(
+                        snapshot.hasError ? words.loadFailed : words.loading,
+                        style: WorkMeasures.step.style(palette.mutedForeground),
+                      ),
+                    ),
+                    final steps => ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: steps.length,
+                      itemBuilder: (_, i) =>
+                          _StepRow(steps[i], key: ValueKey(steps[i].id)),
+                    ),
+                  },
                 ),
               ),
             ],

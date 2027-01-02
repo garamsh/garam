@@ -837,8 +837,9 @@ class GaramOrgChats implements OrgChatsPort {
           // Nothing of it may be read.
           if (out.hasListener) out.add(const []);
           ended = true;
-        } on ApiUnanswered {
-          // Asked again.
+        } on ApiUnanswered catch (unanswered) {
+          // Said, and asked again; what was read stands.
+          if (out.hasListener) out.addError(unanswered);
         }
       }
       if (ended || session != this.session() || !out.hasListener) return;

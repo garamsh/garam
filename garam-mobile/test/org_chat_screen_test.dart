@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/app/garam_app.dart';
@@ -5,9 +8,12 @@ import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/auth/lock_gate.dart';
 import 'package:garam_mobile/chat/chat_list_screen.dart';
 import 'package:garam_mobile/chat/chat_row.dart';
+import 'package:garam_mobile/chat/card_line.dart';
 import 'package:garam_mobile/chat/chat_screen.dart';
+import 'package:garam_mobile/chat/reply.dart';
 import 'package:garam_mobile/chat/org_chats_port.dart';
 import 'package:garam_mobile/chat/steps_sheet.dart';
+import 'package:garam_mobile/host/bot_look.dart';
 import 'package:garam_mobile/host/host_port.dart';
 
 import '../demo/fake_cowork.dart';
@@ -47,11 +53,58 @@ void main() {
 
     await tester.enterText(find.byType(TextField), '고마워');
     await _pump(tester);
-    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.tap(find.bySemanticsLabel('보내기'));
+    await _pump(tester);
     await _pump(tester);
 
-    expect(find.text('고마워'), findsWidgets);
+    expect(find.text('고마워'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '',
+    );
   });
+
+  testWidgets('a swipe or the system goes back from an organization\'s chat', (
+    tester,
+  ) async {
+    usePhone(tester);
+    await tester.pumpWidget(
+      GaramApp(
+        host: FakeHost(),
+        lock: FakeLock(on: false),
+        session: FakeSession(),
+        cowork: FakeCowork(),
+        orgChats: FakeOrgChats(),
+        startTab: AppTab.chat,
+        locale: const Locale('ko'),
+        now: () => demoNow,
+      ),
+    );
+    await _pump(tester);
+    await tester.tap(find.text('배포 봇'));
+    await _pump(tester);
+    await _pump(tester);
+    // The iPhone's page is in only after half a second.
+    await _pump(tester);
+    expect(find.byType(ChatScreen), findsOneWidget);
+
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      final swipe = await tester.startGesture(const Offset(5, 400));
+      for (var i = 0; i < 10; i++) {
+        await swipe.moveBy(const Offset(35, 0));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await swipe.up();
+    } else {
+      await tester.binding.handlePopRoute();
+    }
+    for (var i = 0; i < 4; i++) {
+      await _pump(tester);
+    }
+
+    expect(find.byType(ChatScreen), findsNothing);
+    expect(find.text('배포 봇'), findsOneWidget);
+  }, variant: TargetPlatformVariant.mobile());
 
   testWidgets('what could not be read is said over an empty list', (
     tester,
@@ -167,13 +220,235 @@ void main() {
     );
     await _pump(tester);
 
+    // Its mark begins where the bot's words do.
+    expect(
+      tester.getTopLeft(find.byType(CardLineView)).dx,
+      tester.getTopLeft(find.byType(ReplyView)).dx,
+    );
     await tester.tap(find.text('지금 배포할까요?'));
 
     expect(opened, same(line));
   });
+
+  testWidgets('words stay as a notice comes and over going back', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final chats = _Noting();
+    final drafts = <String, String>{};
+    Widget screen(Key key) => appOn(
+      ChatScreen(
+        key: key,
+        host: chats,
+        chatId: 'org:grn:daehan/iam/bot/release',
+        drafts: drafts,
+        now: () => demoNow,
+        onOpenSend: (_) {},
+        onHome: () {},
+      ),
+    );
+    await tester.pumpWidget(screen(const ValueKey(1)));
+    await _pump(tester);
+    await tester.enterText(find.byType(TextField), '쓰던 글');
+
+    chats.note(ChatNote.unreached);
+    await _pump(tester);
+
+    expect(find.text('쓰던 글'), findsOneWidget);
+    // The same field, still typed in.
+    final field = tester.state<EditableTextState>(find.byType(EditableText));
+    expect(field.widget.focusNode.hasFocus, isTrue);
+
+    await tester.pumpWidget(screen(const ValueKey(2)));
+    await _pump(tester);
+    expect(find.text('쓰던 글'), findsOneWidget);
+  });
+
+  testWidgets('the keyboard hides neither the field nor send', (tester) async {
+    usePhone(tester, textScale: 2);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600);
+    final chats = _Noting();
+    await tester.pumpWidget(
+      appOn(
+        ChatScreen(
+          host: chats,
+          chatId: 'org:grn:daehan/iam/bot/release',
+          now: () => demoNow,
+          onOpenSend: (_) {},
+          onHome: () {},
+        ),
+      ),
+    );
+    await _pump(tester);
+    chats.note(ChatNote.botNotResponding);
+    await _pump(tester);
+
+    // 844 high, with the keyboard over the lower 300.
+    expect(
+      tester.getRect(find.byType(TextField)).bottom,
+      lessThanOrEqualTo(544),
+    );
+    expect(
+      tester.getRect(find.bySemanticsLabel('보내기')).bottom,
+      lessThanOrEqualTo(544),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('long names and many rows break no line', (tester) async {
+    usePhone(tester, textScale: 2);
+    final name = '아주 긴 이름의 배포 담당 봇 ' * 6;
+    await tester.pumpWidget(
+      appOn(
+        Scaffold(
+          body: ChatListScreen(
+            chats: const HostChats([]),
+            organizations: OrgChatList(
+              [
+                for (var i = 0; i < 300; i++)
+                  ChatSummary(
+                    id: 'org:$i',
+                    botName: name,
+                    chatName: name,
+                    look: const BotLook(BotColor.teal),
+                    state: BotState.idle,
+                    space: Organization(name),
+                    latest: LatestMessage(name),
+                    at: demoNow,
+                  ),
+              ],
+              unread: [name, name],
+            ),
+            scroll: ScrollController(),
+            now: () => demoNow,
+            onOpen: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ChatRow).evaluate().length, lessThan(30));
+
+    // With no row at all, what was not read still fits.
+    await tester.pumpWidget(
+      appOn(
+        Scaffold(
+          body: ChatListScreen(
+            chats: const HostChats([]),
+            organizations: OrgChatList(
+              const [],
+              unread: [for (var i = 0; i < 9; i++) name],
+            ),
+            scroll: ScrollController(),
+            now: () => demoNow,
+            onOpen: (_) {},
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byType(Scrollable), findsOneWidget);
+  });
+
+  testWidgets('a chat and a list garam is asked for say they load', (
+    tester,
+  ) async {
+    usePhone(tester);
+    await tester.pumpWidget(
+      appOn(
+        Scaffold(
+          body: ChatListScreen(
+            chats: const NoHost(),
+            scroll: ScrollController(),
+            now: () => demoNow,
+            onOpen: (_) {},
+            onOpenOrganization: (_) {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('불러오는 중'), findsOneWidget);
+
+    await tester.pumpWidget(
+      appOn(
+        ChatScreen(
+          host: _Silent(),
+          chatId: 'org:grn:daehan/iam/bot/release',
+          now: () => demoNow,
+          onOpenSend: (_) {},
+          onHome: () {},
+        ),
+      ),
+    );
+    await _pump(tester);
+    expect(find.text('불러오는 중'), findsOneWidget);
+  });
+
+  testWidgets('send and stop are pressed over each platform\'s least', (
+    tester,
+  ) async {
+    usePhone(tester);
+    await tester.pumpWidget(
+      appOn(
+        ChatScreen(
+          host: _Working(),
+          chatId: 'org:grn:daehan/iam/bot/release',
+          now: () => demoNow,
+          onOpenSend: (_) {},
+          onHome: () {},
+        ),
+      ),
+    );
+    await _pump(tester);
+
+    final size = tester.getSize(find.bySemanticsLabel('멈추기'));
+    expect(
+      size.shortestSide,
+      defaultTargetPlatform == TargetPlatform.android ? 48 : 44,
+    );
+  }, variant: TargetPlatformVariant.mobile());
 }
 
 final _orgChats = FakeOrgChats();
+
+class _Silent extends FakeOrgChats {
+  @override
+  Stream<Chat> watchChat(String chatId) => StreamController<Chat>().stream;
+}
+
+class _Noting extends FakeOrgChats {
+  final _out = StreamController<Chat>.broadcast();
+  Chat? _chat;
+
+  @override
+  Stream<Chat> watchChat(String chatId) => Stream.multi((out) {
+    final first = super.watchChat(chatId).listen((chat) {
+      out.add(_chat = chat);
+    });
+    final later = _out.stream.listen(out.add);
+    out.onCancel = () {
+      first.cancel();
+      later.cancel();
+    };
+  });
+
+  void note(ChatNote note) {
+    final chat = _chat!;
+    _out.add(
+      Chat(
+        botName: chat.botName,
+        look: chat.look,
+        state: chat.state,
+        space: chat.space,
+        pc: '',
+        pcOn: true,
+        entries: chat.entries,
+        note: note,
+      ),
+    );
+  }
+}
 
 class _Asking extends FakeOrgChats {
   _Asking(this.line);

@@ -13,21 +13,33 @@ class Composer extends StatefulWidget {
     required this.botName,
     required this.onSend,
     this.onStop,
+    this.draft,
+    this.onDraft,
   });
 
   final String botName;
   final Future<void> Function(String text) onSend;
 
-  /// Set while a turn runs that can be stopped from here. An empty field
-  /// then offers the stop in the place of the send.
+  /// Set while a turn runs that can be stopped from here. An empty
+  /// field then offers the stop in the place of the send.
   final VoidCallback? onStop;
+
+  /// What the field opens with, and each change to it.
+  final String? draft;
+  final void Function(String words)? onDraft;
 
   @override
   State<Composer> createState() => _ComposerState();
 }
 
 class _ComposerState extends State<Composer> {
-  final _draft = TextEditingController();
+  late final _draft = TextEditingController(text: widget.draft);
+
+  @override
+  void initState() {
+    super.initState();
+    _draft.addListener(() => widget.onDraft?.call(_draft.text));
+  }
 
   @override
   void dispose() {
@@ -112,32 +124,17 @@ class _ComposerState extends State<Composer> {
               builder: (context, draft, _) {
                 final ready = draft.text.trim().isNotEmpty;
                 if (!ready && widget.onStop != null) return _stop(context);
-                return Semantics(
-                  container: true,
-                  button: true,
-                  enabled: ready,
+                return _button(
+                  context,
                   label: words.sendMessage,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: ready ? _send : null,
-                    child: Container(
-                      width: ComposerMeasures.send,
-                      height: ComposerMeasures.send,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: ready ? palette.primary : palette.muted,
-                        borderRadius: BorderRadius.circular(
-                          ComposerMeasures.sendRadius,
-                        ),
-                      ),
-                      child: Line(
-                        LineIcon.arrowUp,
-                        size: ComposerMeasures.sendIcon,
-                        color: ready
-                            ? palette.primaryForeground
-                            : palette.mutedForeground,
-                      ),
-                    ),
+                  onTap: ready ? _send : null,
+                  fill: ready ? palette.primary : palette.muted,
+                  mark: Line(
+                    LineIcon.arrowUp,
+                    size: ComposerMeasures.sendIcon,
+                    color: ready
+                        ? palette.primaryForeground
+                        : palette.mutedForeground,
                   ),
                 );
               },
@@ -150,27 +147,57 @@ class _ComposerState extends State<Composer> {
 
   Widget _stop(BuildContext context) {
     final palette = paletteOf(context);
+    return _button(
+      context,
+      label: Words.of(context).stopBot,
+      onTap: widget.onStop,
+      fill: palette.primary,
+      mark: Container(
+        width: ComposerMeasures.stopSquare,
+        height: ComposerMeasures.stopSquare,
+        decoration: BoxDecoration(
+          color: palette.primaryForeground,
+          borderRadius: BorderRadius.circular(ComposerMeasures.stopRadius),
+        ),
+      ),
+    );
+  }
+
+  /// Send or stop: it shows that it is pressed, and takes a finger over
+  /// the platform's least target, which on Android is wider than it
+  /// looks.
+  Widget _button(
+    BuildContext context, {
+    required String label,
+    required VoidCallback? onTap,
+    required Color fill,
+    required Widget mark,
+  }) {
+    final target = Theme.of(context).platform == TargetPlatform.android
+        ? kMinInteractiveDimension
+        : ComposerMeasures.send;
+    final round = BorderRadius.circular(ComposerMeasures.sendRadius);
     return Semantics(
       container: true,
       button: true,
-      label: Words.of(context).stopBot,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onStop,
-        child: Container(
-          width: ComposerMeasures.send,
-          height: ComposerMeasures.send,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: palette.primary,
-            borderRadius: BorderRadius.circular(ComposerMeasures.sendRadius),
-          ),
-          child: Container(
-            width: ComposerMeasures.stopSquare,
-            height: ComposerMeasures.stopSquare,
-            decoration: BoxDecoration(
-              color: palette.primaryForeground,
-              borderRadius: BorderRadius.circular(ComposerMeasures.stopRadius),
+      enabled: onTap != null,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: round,
+          child: SizedBox.square(
+            dimension: target,
+            child: Center(
+              child: Ink(
+                width: ComposerMeasures.send,
+                height: ComposerMeasures.send,
+                decoration: BoxDecoration(color: fill, borderRadius: round),
+                child: Center(child: mark),
+              ),
             ),
           ),
         ),

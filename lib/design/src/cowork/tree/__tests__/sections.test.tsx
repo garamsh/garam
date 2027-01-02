@@ -30,6 +30,7 @@ function tree(
     mayCreate?: boolean;
     role?: "view" | "edit";
     files?: FilePort;
+    heading?: string;
   } = {},
 ) {
   const calls = {
@@ -56,6 +57,7 @@ function tree(
         mayCreate: over.mayCreate ?? true,
         onNewTop: calls.onNewTop,
         onNewFolder: calls.onNewFolder,
+        heading: over.heading,
       }}
     />,
     { files: over.files },
@@ -187,5 +189,47 @@ describe("placing a part", () => {
   it("puts it before the one named, last where none is", () => {
     expect(placeSection(["a", "b", "c"], "c", "a")).toEqual(["c", "a", "b"]);
     expect(placeSection(["a", "b", "c"], "a", null)).toEqual(["b", "c", "a"]);
+  });
+});
+
+describe("the tree under one title", () => {
+  const under = (over: Parameters<typeof tree>[0] = {}) =>
+    tree({ heading: "Mine", ...over });
+
+  it("stands the folders as rows of it, in the person's order", () => {
+    under({ menu: menu({ order: ["two"] }) });
+    expect(rows()).toEqual(["", "two", "in", "one", "loose"]);
+    expect(screen.getByRole("treeitem", { name: "Mine" })).toBeTruthy();
+  });
+
+  it("folds a folder as the person left it, and keeps the fold", () => {
+    const calls = under({ menu: menu({ collapsed: ["two"] }) });
+    expect(rows()).toEqual(["", "one", "two", "loose"]);
+    fireEvent.keyDown(head("Two"), { key: "ArrowRight" });
+    expect(calls.onMenu).toHaveBeenCalledWith({ collapsed: [] });
+  });
+
+  it("reorders a folder in the person's menu, moving no page", () => {
+    const calls = under();
+    fireEvent.keyDown(head("Two"), { key: "ArrowUp", altKey: true });
+    expect(calls.onMenu).toHaveBeenCalledWith({ order: ["two", "one"] });
+    expect(calls.onMove).not.toHaveBeenCalled();
+  });
+
+  it("puts a folder away from its menu, and brings it back", async () => {
+    const calls = under({ role: "view" });
+    fireEvent.contextMenu(head("Two"));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "section.hide" }),
+    );
+    expect(calls.onMenu).toHaveBeenCalledWith({ hidden: ["two"] });
+  });
+
+  it("leaves a hidden folder out, with the way to it", () => {
+    under({ menu: menu({ hidden: ["two"] }) });
+    expect(rows()).toEqual(["", "one", "loose"]);
+    expect(
+      screen.getByRole("button", { name: "section.hidden count=1" }),
+    ).toBeTruthy();
   });
 });

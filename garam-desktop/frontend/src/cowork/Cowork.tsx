@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useT } from "../i18n";
 import { RowsLoading } from "../components/Loading";
+import { InColumn } from "../menu/ListColumn";
 import type { Word } from "../messages.en";
 import { codeOf, message } from "../lib/message";
 import { useRead } from "../lib/useRead";
@@ -16,6 +17,24 @@ type CoworkProps = Omit<Parameters<typeof SpaceCowork>[0], "owner"> & {
   readAccount?: () => void;
 };
 
+// What stands until a space's Cowork is drawn: where the list alone is
+// asked for, in the list's place, and otherwise under the frame's head,
+// so its tabs answer meanwhile.
+const standIn = (
+  { away, home }: Pick<CoworkProps, "away" | "home">,
+  shown: React.ReactNode,
+) =>
+  away ? (
+    <InColumn>{shown}</InColumn>
+  ) : home ? (
+    <>
+      {home.head}
+      {shown}
+    </>
+  ) : (
+    shown
+  );
+
 // A space's Cowork. An organization's waits until it is known whose it
 // is, so that nothing one account left is shown to another.
 export function Cowork({
@@ -26,15 +45,18 @@ export function Cowork({
 }: CoworkProps) {
   const t = useT();
   if (props.space && !account)
-    return accountFailure ? (
-      <div className="flex flex-col items-start gap-3 p-6">
-        <p role="alert" className="text-sm text-muted-foreground">
-          {accountFailure}
-        </p>
-        <Button onClick={readAccount}>{t("shell.tryAgain")}</Button>
-      </div>
-    ) : (
-      <RowsLoading />
+    return standIn(
+      props,
+      accountFailure ? (
+        <div className="flex flex-col items-start gap-3 p-6">
+          <p role="alert" className="text-sm text-muted-foreground">
+            {accountFailure}
+          </p>
+          <Button onClick={readAccount}>{t("shell.tryAgain")}</Button>
+        </div>
+      ) : (
+        <RowsLoading />
+      ),
     );
   const owner = props.space ? account! : "";
   if (!props.space) return <OwnCowork {...props} />;
@@ -81,9 +103,10 @@ function OwnCowork(props: Parameters<typeof SpaceCowork>[0]) {
     refresh();
     return stop;
   }, [cowork, locked, refresh]);
-  if (!notices.data && !notices.failure) return <RowsLoading />;
+  if (!notices.data && !notices.failure) return standIn(props, <RowsLoading />);
   if (!locked) return <SpaceCowork {...props} />;
-  return (
+  return standIn(
+    props,
     <div className="flex flex-col items-start gap-3 p-6">
       <p role="alert" className="text-sm text-muted-foreground">
         {failure ?? t(`error.${locked}` as Word)}
@@ -91,6 +114,6 @@ function OwnCowork(props: Parameters<typeof SpaceCowork>[0]) {
       <Button disabled={asking} onClick={unlock}>
         {t("cowork.unlock")}
       </Button>
-    </div>
+    </div>,
   );
 }

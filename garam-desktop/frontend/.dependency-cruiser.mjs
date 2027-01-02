@@ -23,6 +23,7 @@ const ORDER = [
   "inbox",
   "store",
   "settings",
+  "frame",
   "testing",
 ];
 // Everything in these is there for the others to import.
@@ -32,7 +33,7 @@ const DOORS = {
   menu: "AppNotices|Commands|ListColumn|Shell|SpaceMenu|messages.shell.en|messages.shell.ko|places|shellMenu|shortcuts|useLinkOpening|useSearchFinds|useWayBack",
   skills: "Skills|botSkills|libraryPort|skillsPort",
   cowork:
-    "Cowork|CoworkItem|CoworkPageScreen|PagePicker|canvasImages|coworkDrafts|coworkFiles|liveEditor|messages.canvas.en|messages.canvas.ko|messages.comments.en|messages.comments.ko|messages.cowork.en|messages.cowork.ko|messages.coworkUi.en|messages.coworkUi.ko|messages.tasks.en|messages.tasks.ko|coworkKept|coworkRefusal|taskFrame|useOwnLock|useTaskScreenEnv",
+    "Cowork|CoworkItem|CoworkPageScreen|CoworkPicker|PagePicker|canvasImages|coworkDrafts|coworkFiles|liveEditor|messages.canvas.en|messages.canvas.ko|messages.comments.en|messages.comments.ko|messages.cowork.en|messages.cowork.ko|messages.coworkUi.en|messages.coworkUi.ko|messages.tasks.en|messages.tasks.ko|coworkKept|coworkRefusal|taskFrame|useOwnLock|useTaskScreenEnv",
   tasks:
     "NewTaskHere|PageTasksFrame|TasksPage|messages.tasks.en|messages.tasks.ko|taskPort",
   linux:
@@ -53,6 +54,8 @@ const DOORS = {
   store: "OProducts|Store|messages.store.en|messages.store.ko",
   settings:
     "InSettings|Settings|consoleScreens|messages.settings.en|messages.settings.ko|theme",
+  frame:
+    "CoworkColumn|CoworkRecent|CoworkTasks|Head|TeamPeople|TeamSkills|flag|messages.frame.en|messages.frame.ko",
   testing: "",
 };
 // What opens the app, and the words every folder draws from.

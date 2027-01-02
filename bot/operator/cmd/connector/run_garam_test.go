@@ -239,7 +239,7 @@ func TestRun_TheTokenBrokerAsksGaramForNoAudienceOfTheClustersOwn(t *testing.T) 
 		object, err := json.Marshal(botv1.Bot{
 			APIVersion: botv1.GroupVersion.String(), Kind: "Bot", Namespace: offWatched, Name: name,
 			Spec: botv1.BotSpec{
-				Persona: botv1.Persona{Role: "Game Lead"}, Agent: botv1.Agent{Harness: "claude-code"},
+				Persona: botv1.Persona{Role: "Game Lead"}, Agent: botv1.Agent{Harness: harnessClaudeCode},
 				Permissions: botv1.Permissions{Services: []botv1.ServicePermission{{
 					Name: botv1.ServiceCodehub, Server: hubAudience, Audience: audience, Scope: []string{repoRead},
 				}}},

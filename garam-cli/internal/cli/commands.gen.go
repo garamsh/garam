@@ -2334,7 +2334,7 @@ var apiOperations = []apiOperation{
 		ID: "listInstanceDeclarations", Method: "GET", Path: "/v1/orgs/{org}/installations/{installation}/instances/{instance}/declarations",
 		Words: []string{"installations", "instances", "declarations"}, Verb: "list", Short: "List the declarations placed on an instance. Requires the `member` role.",
 		Args: []string{"installation", "instance"}, FromOrg: true,
-		Columns: []string{"id", "instance", "generation", "createdAt", "updatedAt"},
+		Columns: []string{"id", "instance", "generation", "skillSupport.state", "skillSupport.reason", "createdAt", "updatedAt"},
 		Rows:    "declarations",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewListInstanceDeclarationsRequest(server, path[0], path[1], path[2])
@@ -2348,7 +2348,7 @@ var apiOperations = []apiOperation{
 			{Name: "object", In: "body", Kind: "json", Required: true, Help: "An object of a kind cluster-connection v1alpha1 declares (DECL-7): `apiVersion`, `kind`, `metadata.namespace`, `metadata.name`, optional `metadata.labels` and `metadata.annotations`, and `spec`."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "instance", "generation", "createdAt", "updatedAt"},
+		Columns:  []string{"id", "instance", "generation", "skillSupport.state", "skillSupport.reason", "createdAt", "updatedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewCreateInstanceDeclarationRequestWithBody(server, path[0], path[1], path[2], contentType, body)
 		},
@@ -2357,7 +2357,7 @@ var apiOperations = []apiOperation{
 		ID: "getInstanceDeclaration", Method: "GET", Path: "/v1/orgs/{org}/installations/{installation}/instances/{instance}/declarations/{declaration}",
 		Words: []string{"installations", "instances", "declarations"}, Verb: "get", Short: "Read one live declaration placed on an instance. Requires the `member` role.",
 		Args: []string{"installation", "instance", "declaration"}, FromOrg: true,
-		Columns: []string{"id", "instance", "generation", "createdAt", "updatedAt"},
+		Columns: []string{"id", "instance", "generation", "skillSupport.state", "skillSupport.reason", "createdAt", "updatedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetInstanceDeclarationRequest(server, path[0], path[1], path[2], path[3])
 		},
@@ -2370,7 +2370,7 @@ var apiOperations = []apiOperation{
 			{Name: "object", In: "body", Kind: "json", Required: true, Help: "An object of a kind cluster-connection v1alpha1 declares (DECL-7): `apiVersion`, `kind`, `metadata.namespace`, `metadata.name`, optional `metadata.labels` and `metadata.annotations`, and `spec`."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "instance", "generation", "createdAt", "updatedAt"},
+		Columns:  []string{"id", "instance", "generation", "skillSupport.state", "skillSupport.reason", "createdAt", "updatedAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewPutInstanceDeclarationRequestWithBody(server, path[0], path[1], path[2], path[3], contentType, body)
 		},

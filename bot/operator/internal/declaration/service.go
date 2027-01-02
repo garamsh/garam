@@ -56,6 +56,9 @@ type Config struct {
 	// RuntimeClass is the RuntimeClass the connector's workspaces run on, whose announced capabilities
 	// every report carries (REP-16). Empty is none: the report names none.
 	RuntimeClass string
+	// Engines answers the engines the connector's place runs (REP-18), nil where it cannot tell. Where unset,
+	// no report names any.
+	Engines func(ctx context.Context) ([]connection.Engine, error)
 	// Usage, where set, hands each report the egress gateway's events the connector took (REP-14).
 	Usage   Usage
 	Objects Objects
@@ -333,6 +336,7 @@ func (s *service) pass(ctx context.Context) error {
 	trustPolicy := s.trustPolicyOf(ctx)
 	routes := s.routesOf(ctx)
 	capabilities := s.capabilitiesOf(ctx)
+	engines := s.enginesOf(ctx)
 	decided := decide(s.cfg.Record, s.cfg.ReportOnly, s.watched, held, tombstones, seen)
 	var failed []error
 	for _, w := range decided.writes {
@@ -352,7 +356,8 @@ func (s *service) pass(ctx context.Context) error {
 	s.status = &Status{ObservedAt: observed, ReportOnly: s.cfg.ReportOnly, Namespaces: decided.claimed,
 		ClaimedElsewhere: decided.elsewhere, Declarations: results, Orphans: decided.orphans,
 		Objects: decided.objects, DefinitionsRelease: release, TrustPolicyAccess: s.cfg.TrustPolicyAccess,
-		TrustPolicy: trustPolicy, Routes: routes, Capabilities: capabilities}
+		TrustPolicy: trustPolicy, Routes: routes, Capabilities: capabilities,
+		Engines: engines}
 	s.mu.Unlock()
 	s.passed()
 	return errors.Join(failed...)
@@ -498,6 +503,20 @@ func (s *service) capabilitiesOf(ctx context.Context) []string {
 		return nil
 	}
 	return capabilities
+}
+
+// enginesOf reads the place's engines for the report (REP-18). Where it cannot tell, the report names none,
+// and the next pass asks again.
+func (s *service) enginesOf(ctx context.Context) []connection.Engine {
+	if s.cfg.Engines == nil {
+		return nil
+	}
+	engines, err := s.cfg.Engines(ctx)
+	if err != nil {
+		s.cfg.Log.Warn("the place's engines could not be told; the report names none", "error", err)
+		return nil
+	}
+	return engines
 }
 
 // sameTrustPolicy is whether a and b trust the same signers and require the same, as their JSON says: an

@@ -252,7 +252,7 @@ func TestRun_TakesOverAnObjectOfAnotherRecordOnceItsMarkerNamesThisDeclaration(t
 
 func TestRun_RefusesAnInvalidDeclarationAndAppliesNothingOfIt(t *testing.T) {
 	bot := map[string]any{
-		"persona": map[string]any{"role": "r"}, "agent": map[string]any{"harness": "claude-code"},
+		"persona": map[string]any{"role": "r"}, "agent": map[string]any{"harness": claudeCode},
 		"permissions": map[string]any{"secrets": []any{"sk-live-not-a-reference"}},
 	}
 	worker := maps.Clone(bot)

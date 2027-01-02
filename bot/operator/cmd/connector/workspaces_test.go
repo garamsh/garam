@@ -55,7 +55,7 @@ const (
 func TestAgentImages_TakesEachHarnessOnceAndEachImageByDigest(t *testing.T) {
 	images, err := agentImages([]string{"claude-code=registry.invalid/agent@sha256:" + digest})
 	require.NoError(t, err)
-	assert.Equal(t, map[string]string{"claude-code": "registry.invalid/agent@sha256:" + digest}, images)
+	assert.Equal(t, map[string]string{harnessClaudeCode: "registry.invalid/agent@sha256:" + digest}, images)
 
 	for _, refused := range [][]string{
 		{"registry.invalid/agent@sha256:" + digest},

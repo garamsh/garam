@@ -23,6 +23,7 @@ import (
 	"github.com/garamsh/garam/bot/operator/internal/bottoken"
 	botkube "github.com/garamsh/garam/bot/operator/internal/bottoken/kube"
 	"github.com/garamsh/garam/bot/operator/internal/declaration"
+	"github.com/garamsh/garam/bot/operator/internal/enginechange"
 	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
 	servingkube "github.com/garamsh/garam/bot/operator/internal/replicaserving/kube"
 	"github.com/garamsh/garam/bot/operator/internal/tokenbroker"
@@ -212,7 +213,7 @@ func TestToolProxyRoots_AreCopiedOnlyWhereBodiesAreOn(t *testing.T) {
 	assert.Empty(t, data())
 
 	o.bodies = bodiesOptions{
-		namespace: "bodies", adamImage: "adam", adapterImage: "adapter", routes: "[]", policyHash: "hash",
+		namespace: "bodies", adamImage: enginechange.Body, adapterImage: "adapter", routes: "[]", policyHash: "hash",
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error)

@@ -518,6 +518,14 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		buffer = usage.NewBuffer()
 		reported = buffer
 	}
+	var adam func(context.Context) (connection.Engine, bool, error)
+	if env.bodies != nil {
+		adam = env.bodies.engine
+	}
+	images, err := placedImages(o.workspaces)
+	if err != nil {
+		return err
+	}
 	declarations := declaration.NewService(declaration.Config{
 		BaseURL:           o.garamURL,
 		HTTP:              link.Client(),
@@ -529,6 +537,7 @@ func connectGaram(ctx context.Context, o options, env garamEnv, tokens *bottoken
 		ServesHub:         o.toolRelayAddress != "",
 		RuntimeClass:      o.workspaces.announcedRuntimeClass(),
 		Version:           version,
+		Engines:           enginesOf(images, adam),
 		Objects:           env.objects,
 		Usage:             reported,
 		Log:               env.log,

@@ -31,6 +31,9 @@ const (
 	uid         = "uid-mira"
 	garam       = "garam"
 	providerAPI = "anthropic"
+	// routed is the ModelProvider the chart gives a route, and unlisted a model no route lists.
+	routed   = "second"
+	unlisted = "model-c"
 )
 
 type fake struct {
@@ -61,7 +64,7 @@ func served(t *testing.T) (*fake, workspace.Name, *bodyplace.Bodies) {
 	}
 	f := &fake{
 		declared:  workspaceaccess.Declared{UID: uid, PaidKeys: true},
-		providers: []connection.Route{llm("first", "model-a"), llm("second", "model-b", "model-a", "model-c")},
+		providers: []connection.Route{llm("first", "model-a"), llm(routed, "model-b", "model-a", unlisted)},
 		endpoint:  "https://node.example:8443",
 		labels:    labels,
 	}
@@ -87,7 +90,7 @@ func TestBodies_SaysTheBodyOfABot(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, bodyworkspace.Body{
-		Route: "second", MaxTaskMicroUSD: 3000000,
+		Route: routed, MaxTaskMicroUSD: 3000000,
 		Models: []bodyworkspace.Model{
 			{Provider: providerAPI, Name: "model-a", WindowTokens: 200000, MaxAnswerTokens: 8000,
 				Price: &bodyworkspace.Price{Input: 3000000, Output: 15000000}},
@@ -107,9 +110,9 @@ func TestBodies_MakesNoBodyItWouldGuessAt(t *testing.T) {
 		"no paid key":       {func(f *fake) { f.declared.PaidKeys = false }, "paid key"},
 		"no account routed": {func(f *fake) { f.declared.Accounts = []string{"first"} }, "no account with a model route"},
 		"a model the route lists not": {
-			func(f *fake) { f.declared.Model = "model-c" }, "not one the model route lists"},
+			func(f *fake) { f.declared.Model = unlisted }, "not one the model route lists"},
 		"no model allowed": {
-			func(f *fake) { f.providers[1].LLM.AllowedModels = []string{"model-c"} }, "lists no model"},
+			func(f *fake) { f.providers[1].LLM.AllowedModels = []string{unlisted} }, "lists no model"},
 		"no node API":          {func(f *fake) { f.endpoint = "" }, "no node API yet"},
 		"another Bot's by now": {func(f *fake) { f.declared.UID = "uid-other" }, "gone or is not garam's"},
 		"not garam's":          {func(f *fake) { f.declared.NotFromGaram = true }, "gone or is not garam's"},
@@ -168,4 +171,30 @@ func TestBodies_SaysWhetherABotLeavesItsBody(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, leaving, got, harness)
 	}
+}
+
+func TestServedListsTheRoutesABodyIsMadeOnAndNoOther(t *testing.T) {
+	f, name, bodies := served(t)
+	// A ModelProvider without an LLM, and one the chart gives no route.
+	f.providers = append(f.providers, connection.Route{Name: "api"})
+
+	routes, sample, err := bodies.Served(t.Context())
+
+	require.NoError(t, err)
+	assert.Equal(t, []connection.EngineRoute{{Name: routed, Models: []string{"model-a", "model-b"}}}, routes)
+	assert.Equal(t, routed, sample.Route)
+	// What is listed is what a Bot's body is given, and what is not listed is refused.
+	f.declared.Accounts = []string{routed}
+	body, err := bodies.Body(t.Context(), name)
+	require.NoError(t, err)
+	assert.Equal(t, sample.Models, body.Models)
+	f.declared.Accounts = []string{"first"}
+	_, err = bodies.Body(t.Context(), name)
+	assert.Error(t, err)
+
+	// A route whose models its ModelProvider does not allow is not listed.
+	f.providers[1].LLM.AllowedModels = []string{unlisted}
+	routes, _, err = bodies.Served(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, routes)
 }

@@ -118,4 +118,6 @@ type Status struct {
 	// Capabilities are the capabilities the cluster's RuntimeClass announces as the pass read them
 	// (REP-16), valid entries as announced, and nil where the pass could not read them.
 	Capabilities []string
+	// Engines are what the place runs as the pass asked it (REP-18), and nil where it could not tell.
+	Engines []connection.Engine
 }

@@ -161,7 +161,8 @@ The client is its cluster's token broker: the egress gateway (garamsh/sluice) as
   - `objects`, every own object (see Terms) of a declared kind in the namespaces whose claim names its release;
   - where the client takes its cluster's egress gateway's events, `usage`, the events no accepted report carried yet (REP-14);
   - where the client can list them, `routes`, every model and API route of its cluster, by name (REP-15);
-  - where the client can read them, `capabilities`, what its cluster's sandbox implementation announces (REP-16).
+  - where the client can read them, `capabilities`, what its cluster's sandbox implementation announces (REP-16);
+  - where the client can tell them, `engines`, the engines its place runs (REP-18).
 - **REP-2.** Each object carries `apiVersion`, `kind`, `namespace`, `name`, `uid`, `owner`, `generation` and `status`. A garam-owned object also carries its `declarationId` and `orphaned`. A cluster-owned object also carries its `spec`.
 - **REP-3.** A report MUST NOT carry a Secret, a ConfigMap, or any object of a kind that is not declared. A secret is named only as DECL-8 names it.
 - **REP-4.** The client MUST send a report within 10 seconds of a change it observed, and at least every 5 minutes. It MUST NOT send a report while an earlier one is unanswered, unless it has given that request up.
@@ -171,7 +172,11 @@ The client is its cluster's token broker: the egress gateway (garamsh/sluice) as
 - **REP-8.** The server MUST ignore an outcome or an object that names a declaration identifier not placed on the reporting record. It records nothing of either.
 - **REP-9.** The server MUST treat a cluster-owned object's `spec` and every `status` and `message` as display data. It never acts on them as a declaration, and it renders them only as text. REP-10 and REP-15 are the exceptions.
 
-REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, REP-14 of release 0.12.0, REP-15 of release 0.13.0, DECL-18 of release 0.14.0, CTOK-1 to CTOK-6 of release 0.15.0, REP-16 of release 0.16.0, and REG-9 and WID-1 to WID-5 of release 0.17.0, CTOK-7, CTOK-8 and DECL-19 of release 0.18.0, and DECL-20 and REP-17 of release 0.19.0. Releases 0.20.0 and 0.21.0 add none.
+REP-10 and REP-11 are the requirements of release 0.2.0 (garam-bot ADR 0046), REP-12 of release 0.10.0, REP-13 of release 0.11.0, REP-14 of release 0.12.0, REP-15 of release 0.13.0, DECL-18 of release 0.14.0, CTOK-1 to CTOK-6 of release 0.15.0, REP-16 of release 0.16.0, and REG-9 and WID-1 to WID-5 of release 0.17.0, CTOK-7, CTOK-8 and DECL-19 of release 0.18.0, and DECL-20 and REP-17 of release 0.19.0, and REP-18 of release 0.22.0. Releases 0.20.0 and 0.21.0 add none.
+
+Release 0.22.0 (bot ADR 0160, garam ADR-0526):
+
+- **REP-18, an added member.** A report may carry `engines`. A server of 0.21.0 or earlier ignores it (T-4), and a server of 0.22.0 reads a report without it, a client of 0.21.0 or earlier's among them, as one from a place whose engines it does not know.
 
 Release 0.21.0 (garam ADR-0481):
 
@@ -300,6 +305,9 @@ Release 0.3.0 (garam-bot#1248, #1249, #1250):
   - A server MUST refuse, with 400 `invalid_request`, a report whose `capabilities` holds more than 100 entries, an entry that is not `<name>/v<N>` in that form, or an entry twice.
   - A server MUST ignore a name it does not know and a version of a known name it does not know. For a name it knows, it enables the highest version announced that it also knows, and for a capability that is not announced it offers no function that needs it: without `grow-disk` a workspace's disk is not grown, and without `suspend-memory` a workspace is suspended rather than paused. The names of version 1 are `node-api`, `suspend-memory`, `snapshot`, `template-restore`, `node-wake`, `plugins`, `display`, `grow-disk`, `egress`, `internet-egress`, `trust-policy` and `multi-container`.
   - Absent `capabilities`, a server offers the basic functions alone.
+- **REP-18.** A client SHOULD send `engines`, one item for each engine its place runs, and MUST leave the member out where it cannot tell, so that a server tells a place that runs none from one whose engines it does not know. Each item carries `name`, the engine as `agent.harness` names it; `skills`, whether a bot on it can be given applied skills; and `routes`, where the engine does not run on every route of the cluster: the model routes it runs on, each by the `name` REP-15 reports and with the `models` of that route it runs. A client MUST list an engine only where it would make a bot's place for it, and from the same check that refuses one.
+  - A server MUST refuse, with 400 `invalid_request`, a report whose `engines` holds more than 100 items, an item whose `name` is not of the form of openapi.yaml or names another item's engine, or a route that is not a DNS label of at most 63 characters, is named twice in one item, or lists more than 1000 models or an empty one.
+  - A server MAY read the member to decide which engine it writes into a new declaration of the record, and to say whether a Bot of the record takes skills, and MUST NOT read it for anything else.
 - **Within `v1alpha1`,** a release of either side MAY add an optional member, an error code or an outcome value. It MUST NOT remove or rename a member, or change what one means.
 - **A correction is not a break.** A release MAY change what a member means where the earlier meaning could not be implemented correctly. Release notes name each such change. REP-5 is one: no conforming server could order reports by a client's clock across the replacement of a Pod, so it keeps the report it accepted last.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.

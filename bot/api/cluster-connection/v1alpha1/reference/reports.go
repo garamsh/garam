@@ -42,6 +42,9 @@ type Report struct {
 	// Capabilities is REP-16's capabilities the cluster announced, kept with the report: nil where the client
 	// sent none, empty where its cluster announced none.
 	Capabilities []string `json:"capabilities,omitzero"`
+	// Engines is REP-18's engines of the client's place, kept with the
+	// report: nil where the client could not tell.
+	Engines []connection.Engine `json:"engines,omitzero"`
 }
 
 // ReportConnector is a report's connector member.
@@ -117,6 +120,9 @@ func (s *Server) report(w http.ResponseWriter, r *http.Request) error {
 		return refuse(http.StatusBadRequest, codeInvalidRequest, "%v", err)
 	}
 	if err := connection.CheckCapabilities(report.Capabilities); err != nil {
+		return refuse(http.StatusBadRequest, codeInvalidRequest, "%v", err)
+	}
+	if err := connection.CheckEngines(report.Engines); err != nil {
 		return refuse(http.StatusBadRequest, codeInvalidRequest, "%v", err)
 	}
 	report.Usage = nil

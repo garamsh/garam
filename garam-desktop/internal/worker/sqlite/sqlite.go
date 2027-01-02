@@ -428,6 +428,18 @@ func scanTurn(s scanner) (worker.Turn, error) {
 	return t, nil
 }
 
+// Turn implements worker.Repository.
+func (r *Repository) Turn(ctx context.Context, id string) (worker.Turn, bool, error) {
+	t, err := scanTurn(r.db.QueryRowContext(ctx, "SELECT "+turnColumns+" FROM worker_turns WHERE id = ?", id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return worker.Turn{}, false, nil
+	}
+	if err != nil {
+		return worker.Turn{}, false, errorx.Wrap(err, "read a worker's turn")
+	}
+	return t, true, nil
+}
+
 // Turns implements worker.Repository.
 func (r *Repository) Turns(ctx context.Context, id string) ([]worker.Turn, error) {
 	all, err := list(ctx, r.db, scanTurn, "SELECT "+turnColumns+" FROM worker_turns WHERE worker = ? ORDER BY place", id)

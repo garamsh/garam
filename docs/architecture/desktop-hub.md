@@ -1860,7 +1860,7 @@ passes it what keeps and runs workers. One function there answers who may
 do what with a worker, at every call, from the turn as `internal/message/`
 answers it. A worker reaches no other tool of the hub, and asks at most
 one question in a turn. The dismissed workers a list names are the latest
-ten. **Not built:** what runs a worker's turns, copies of a repository
+ten. **Not built:** the app passing what keeps and runs workers, copies of a repository
 and taking from a worker, connections of an organization, and workers of
 a registered bot's own tools.
 
@@ -2722,6 +2722,13 @@ it, and ends it with the turn.
 - The tools of the organization's connections are put on the bot before
   its turn is given, for ten seconds at most. Where they do not come, the
   turn opens with garam's line that some may be missing.
+- A worker's turn has a run of its own beside its lead's, begun before
+  the side Bot is given the turn and ended with it: the end of one ends
+  no other. It is told to garam as no person's, and as `outside` where
+  the worker is marked; a mark taken in the turn renews the run before
+  the words are answered to the worker. A worker whose run garam stops
+  or refuses is `stopped`, and one that garam cannot be asked about
+  waits. A run of a worker answers none of the bot's mail.
 - A personal bot has no run.
 
 **A registered bot starts on what it is given**

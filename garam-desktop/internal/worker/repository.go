@@ -47,6 +47,8 @@ type Repository interface {
 	// ran to its Ran and keeps what held, a held event, says holds it. It
 	// answers ErrState where the turn is not given.
 	RequeueTurn(ctx context.Context, turn string, held Event, at time.Time) (Worker, error)
+	// Turn answers the turn id, and false for none.
+	Turn(ctx context.Context, id string) (Turn, bool, error)
 	// Turns answers the worker's turns, the first queued first.
 	Turns(ctx context.Context, id string) ([]Turn, error)
 	// TurnsIn answers every worker's turns in state, the first queued

@@ -191,7 +191,7 @@ func (s *Service) waiting(ctx context.Context) ([]queued, error) {
 			return nil, errorx.Wrap(err, "read whether a lead's workers are held")
 		}
 		now := s.now()
-		if why == "" && resting(w.Status, t, now) {
+		if why == "" && (resting(w.Status, t, now) || now.Sub(s.signedOut[t.ID]) < retrySignedOut) {
 			continue
 		}
 		held := Event{Kind: EventHeld, Why: why, Until: until}
@@ -263,6 +263,9 @@ func (s *Service) begin(ctx context.Context, q queued) (bool, error) {
 		return false, errorx.Wrap(err, "make a worker's bot")
 	}
 	if err := s.refollow(ctx); err != nil {
+		return false, err
+	}
+	if ok, err := s.runBegins(ctx, q); !ok {
 		return false, err
 	}
 	// Kept as given before it is, so that an app that ends in between

@@ -89,6 +89,9 @@ type EmailSend struct {
 	Attachments []EmailAttachment `json:"attachments"`
 	// Why is why it waits, in garam's words, which the app may not know.
 	Why []string `json:"why"`
+	// AskedBy are the names of who asked the bot in that run, empty for
+	// one garam gives no name of.
+	AskedBy []string `json:"askedBy"`
 	// Deleted says that what it said was deleted for its age.
 	Deleted bool `json:"deleted"`
 	// Again says that it ended as it was sent again.
@@ -266,7 +269,7 @@ func sendOf(s platformsdk.EmailSend) EmailSend {
 	out := EmailSend{
 		ID: s.Id, At: held(s.CreatedAt), State: string(s.State), Revision: held(s.Revision),
 		From: Mailbox{Name: text(s.FromName), Address: held(s.From).Address}, To: []EmailSentTo{}, ReplyTo: text(s.ReplyTo),
-		Subject: text(s.Subject), Text: text(s.Text), Attachments: attachments(s.Attachments), Why: []string{},
+		Subject: text(s.Subject), Text: text(s.Text), Attachments: attachments(s.Attachments), Why: []string{}, AskedBy: []string{},
 		Deleted: s.ContentDeletedAt != nil, Again: s.Again != nil,
 	}
 	for _, to := range held(s.To) {
@@ -274,6 +277,9 @@ func sendOf(s platformsdk.EmailSend) EmailSend {
 	}
 	for _, why := range held(s.Why) {
 		out.Why = append(out.Why, string(why))
+	}
+	for _, who := range held(s.AskedBy) {
+		out.AskedBy = append(out.AskedBy, text(who.Name))
 	}
 	return out
 }

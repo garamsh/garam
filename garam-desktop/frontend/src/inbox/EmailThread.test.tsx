@@ -53,6 +53,7 @@ const asked = (over: Partial<EmailSend> = {}): EmailSend => ({
   text: "Tomorrow.\n\nAn AI of Seum wrote this email.",
   attachments: [],
   why: ["always_ask"],
+  askedBy: [],
   deleted: false,
   again: false,
   ...over,
@@ -660,6 +661,23 @@ describe("what may be done to a thread", () => {
   });
 });
 
+it("says who asked beside why it waits, and no more once that is past", async () => {
+  const askedBy = ["Seoyeon\u202e", "Minsu"];
+  draw({ sends: [asked({ askedBy }), asked({ id: "b" })] });
+  const [named, unnamed] = await screen.findAllByRole("article");
+  const why = within(named!)
+    .getByRole("button", { name: "Allow" })
+    .getAttribute("aria-describedby");
+  expect(document.getElementById(why!)!.textContent).toBe(
+    "Asked for by Seoyeon[U+202E], MinsuSet to “Always ask”",
+  );
+  expect(unnamed!.textContent).not.toContain("Asked for by");
+  cleanup();
+  draw({ sends: [asked({ askedBy, state: "unclear" })] });
+  await screen.findByRole("button", { name: "Send it again" });
+  expect(screen.queryByText(/Asked for by/)).toBeNull();
+});
+
 it("is in Korean", async () => {
   draw(
     {
@@ -667,6 +685,7 @@ it("is in Korean", async () => {
       sends: [
         asked({
           replyTo: "other@hanbit.kr",
+          askedBy: ["박서연", ""],
           why: [
             "always_ask",
             "not_sender",
@@ -687,7 +706,7 @@ it("is in Korean", async () => {
   expect(within(reply!).getByRole("button", { name: "거부" })).toBeTruthy();
   expect(reply!.textContent).toContain("받는 사람");
   expect(reply!.textContent).toContain(
-    "“항상 물어보기”로 두었습니다받은 메일의 보낸 사람이 아닙니다보낸 사람을 확인하지 못했습니다답장 주소가 보낸 주소와 다릅니다첨부 파일이 있습니다다른 사람의 메일도 읽고 쓴 글입니다",
+    "부탁한 사람: 박서연, 이름을 알 수 없는 사람“항상 물어보기”로 두었습니다받은 메일의 보낸 사람이 아닙니다보낸 사람을 확인하지 못했습니다답장 주소가 보낸 주소와 다릅니다첨부 파일이 있습니다다른 사람의 메일도 읽고 쓴 글입니다",
   );
 });
 

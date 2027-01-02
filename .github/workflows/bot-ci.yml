@@ -222,11 +222,17 @@ jobs:
           echo "ADAM_CONFORMANCE=$RUNNER_TEMP/$name/adam-conformance" >>"$GITHUB_ENV"
           echo "GARAM_BOT_REQUIRE_ADAM=1" >>"$GITHUB_ENV"
       # The real core, out of the release's image by digest, which checks a body's spec as the
-      # fake one does not. Its name and version are the k3s test's.
+      # fake one does not. Its name and version are the k3s test's. The registry answers its
+      # root with a challenge that Docker's own store takes to ask for a login, and containerd's
+      # store pulls from it with none, as on the k3s test's machine.
       - name: Fetch Adam's real core
         if: needs.changes.outputs.adapter == 'true'
         run: |
           . operator/test/k3s/versions.env
+          [ -s /etc/docker/daemon.json ] || echo '{}' | sudo tee /etc/docker/daemon.json >/dev/null
+          jq '.features["containerd-snapshotter"] = true' /etc/docker/daemon.json >"$RUNNER_TEMP/daemon.json"
+          sudo cp "$RUNNER_TEMP/daemon.json" /etc/docker/daemon.json
+          sudo systemctl restart docker
           container=$(docker create "$ADAM_IMAGE")
           docker cp --follow-link "$container:/usr/libexec/adam/adam-core" "$RUNNER_TEMP/adam-core"
           docker rm "$container" >/dev/null

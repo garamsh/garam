@@ -94,7 +94,9 @@ type Message struct {
 type Conversation struct {
 	Chat, Bot string
 	// Name is the chat's own, empty for one that is called by its bot.
-	Name     string
+	Name string
+	// NamedAt is when Name was given, zero for none.
+	NamedAt  time.Time
 	Archived bool
 	// Unread are the messages the owner has not read.
 	Unread []string

@@ -291,6 +291,15 @@ func TestRemoteHub_WritesIntoTheChatNamedAlone(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, chats, 1)
 	assert.Equal(t, []string{"second", "mira"}, []string{chats[0].Chat, chats[0].Bot})
+	assert.Zero(t, chats[0].NamedAt)
+
+	_, err = h.db.Exec("UPDATE chats SET name = 'greetings' WHERE id = 'second'")
+	require.NoError(t, err)
+	chats, err = h.Conversations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, chats, 1)
+	assert.Equal(t, "greetings", chats[0].Name)
+	assert.NotZero(t, chats[0].NamedAt, "without it no device is told the name")
 }
 
 // Each chat of a bot has its own unread, and reading one leaves the other's.

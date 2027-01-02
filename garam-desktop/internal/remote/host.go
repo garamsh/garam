@@ -404,7 +404,12 @@ func (s *service) view(ctx context.Context, h *heard, answers *format.RandomID, 
 		if err != nil {
 			return nil, err
 		}
+		// A name says what was said in the chat, so it is told where the
+		// bot was shown as it was given, and names no hidden bot.
 		title := chat.Name
+		if title != "" && (!madeShown(v.names.Spans[chat.Bot], chat.NamedAt, v.at) || v.namesHidden(title)) {
+			title = ""
+		}
 		if title == "" {
 			title = v.name(chat.Bot)
 		}

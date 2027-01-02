@@ -21,7 +21,7 @@ const pairOf = "(m.chat = CASE WHEN ?1 = 'owner' THEN ?2 WHEN ?2 = 'owner' THEN 
 // and what was held or refused of it.
 const inChat = "(m.kind = 'chat' OR m.result = 1) AND " + pairOf
 
-const chatColumns = "id, bot, first, name, named_by, archived, side_bot, created_at, turned_at"
+const chatColumns = "id, bot, first, name, named_by, archived, side_bot, created_at, turned_at, named_at"
 
 // Chats implements message.Repository.
 func (r *Repository) Chats(ctx context.Context, bot string) ([]message.Chat, error) {
@@ -48,13 +48,16 @@ func (r *Repository) chats(ctx context.Context, where string, args ...any) (all 
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var c message.Chat
-		var created, turned int64
-		if err := rows.Scan(&c.ID, &c.Bot, &c.First, &c.Name, &c.NamedBy, &c.Archived, &c.SideBot, &created, &turned); err != nil {
+		var created, turned, named int64
+		if err := rows.Scan(&c.ID, &c.Bot, &c.First, &c.Name, &c.NamedBy, &c.Archived, &c.SideBot, &created, &turned, &named); err != nil {
 			return nil, fmt.Errorf("read the chats: %w", err)
 		}
 		c.CreatedAt = time.UnixMilli(created).UTC()
 		if turned != 0 {
 			c.TurnedAt = time.UnixMilli(turned).UTC()
+		}
+		if named != 0 {
+			c.NamedAt = time.UnixMilli(named).UTC()
 		}
 		all = append(all, c)
 	}

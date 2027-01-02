@@ -171,7 +171,7 @@ func (h *RemoteHub) Conversations(ctx context.Context) ([]remote.Conversation, e
 	chats := make([]remote.Conversation, len(all))
 	for i, one := range all {
 		chat := cmp.Or(one.Chat, one.With)
-		chats[i] = remote.Conversation{Chat: chat, Bot: one.With, Name: one.Name, Archived: one.Archived}
+		chats[i] = remote.Conversation{Chat: chat, Bot: one.With, Name: one.Name, NamedAt: one.NamedAt, Archived: one.Archived}
 		if one.Unread == 0 {
 			continue
 		}

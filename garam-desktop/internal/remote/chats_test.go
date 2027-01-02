@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -100,5 +101,42 @@ func TestChats_OneThatIsGoneIsErasedAlone(t *testing.T) {
 		}
 		assert.Contains(t, erased, format.ItemRef{Kind: "chat", ID: second})
 		assert.False(t, slices.ContainsFunc(erased, func(one format.ItemRef) bool { return one.ID == first || one.ID == bot }))
+	})
+}
+
+// [safety] A chat's name says what was said in it, so a device is told it
+// where its bot was shown as it was given and it names no hidden bot.
+func TestChats_ANameIsToldAsWhatWasSaidIs(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, _ *garam, a *pc, v *viewer) {
+		another(t, a, v)
+		// The first chat has no name, so it is titled by its bot.
+		titles := func() []string {
+			var all []string
+			for _, one := range v.views().Chats {
+				all = append(all, one.Title)
+			}
+			return all
+		}
+		names := func(second string) []string { return []string{"Mira", second} }
+		a.hub.name("aside", "lunch")
+		require.ElementsMatch(t, names("lunch"), titles(), "control")
+
+		a.hub.name("aside", "ask Noah")
+		require.ElementsMatch(t, names("ask Noah"), titles(), "control")
+		a.hub.hide("noah", true)
+		assert.ElementsMatch(t, names("Mira"), titles(), "it names a bot no device may know of")
+		a.hub.hide("noah", false)
+
+		a.hub.hide("mira", true)
+		v.views()
+		time.Sleep(time.Minute)
+		a.hub.name("aside", "my secret plan")
+		time.Sleep(time.Minute)
+		a.hub.hide("mira", false)
+		assert.ElementsMatch(t, names("Mira"), titles(), "it was given while the bot was not shown")
+
+		time.Sleep(time.Minute)
+		a.hub.name("aside", "supper")
+		assert.ElementsMatch(t, names("supper"), titles())
 	})
 }

@@ -583,6 +583,8 @@ type Conversation struct {
 	// Name is the name the owner gave the chat, empty for none.
 	Name     string `json:"name"`
 	Archived bool   `json:"archived"`
+	// NamedAt is when Name was given, zero for none.
+	NamedAt time.Time `json:"-"`
 }
 
 // Result is how the daemon says a task stands.

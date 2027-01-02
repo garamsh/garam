@@ -31,6 +31,8 @@ type hub struct {
 	hidden map[string]bool
 	// more are the chats beside each bot's first, which has its bot's ID.
 	more []remote.ChatRef
+	// names are the chats' own names, by chat.
+	names map[string]named
 	// said holds each chat, by its ID, and changes the hub's one row of
 	// numbers.
 	said    map[string][]remote.Message
@@ -63,6 +65,21 @@ type hub struct {
 	// bounds are how long each call of Steps and Stop was given, 0 for
 	// one that has no end.
 	bounds []time.Duration
+}
+
+type named struct {
+	name string
+	at   time.Time
+}
+
+// name gives a chat a name, now.
+func (h *hub) name(chat, name string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.names == nil {
+		h.names = map[string]named{}
+	}
+	h.names[chat] = named{name, time.Now()}
 }
 
 type change struct {
@@ -232,7 +249,8 @@ func (h *hub) Conversations(context.Context) ([]remote.Conversation, error) {
 					unread = append(unread, m.ID)
 				}
 			}
-			all = append(all, remote.Conversation{Chat: chat.ID, Bot: chat.Bot, Unread: unread})
+			all = append(all, remote.Conversation{Chat: chat.ID, Bot: chat.Bot, Unread: unread,
+				Name: h.names[chat.ID].name, NamedAt: h.names[chat.ID].at})
 		}
 	}
 	return all, h.refuse

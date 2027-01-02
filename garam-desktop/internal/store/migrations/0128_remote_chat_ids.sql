@@ -20,3 +20,19 @@ INSERT INTO remote_named (id, kind, bot, chat)
     SELECT id, kind, bot, CASE kind WHEN 'chat' THEN bot ELSE '' END FROM remote_names;
 DROP TABLE remote_names;
 ALTER TABLE remote_named RENAME TO remote_names;
+
+-- A name says what was said in its chat, so the other devices are told it
+-- by when it was given. One given before this is not told to them.
+ALTER TABLE chats ADD COLUMN named_at INTEGER NOT NULL DEFAULT 0;
+
+CREATE TRIGGER chats_named_made AFTER INSERT ON chats
+WHEN NEW.name <> ''
+BEGIN
+    UPDATE chats SET named_at = CAST(unixepoch('subsec') * 1000 AS INTEGER) WHERE id = NEW.id;
+END;
+
+CREATE TRIGGER chats_named AFTER UPDATE OF name ON chats
+WHEN NEW.name IS NOT OLD.name
+BEGIN
+    UPDATE chats SET named_at = CAST(unixepoch('subsec') * 1000 AS INTEGER) WHERE id = NEW.id;
+END;

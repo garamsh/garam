@@ -251,3 +251,34 @@ func TestStartGiven_PutsTheAnswerOfACallIntoTheChatThatAskedForIt(t *testing.T) 
 	require.NoError(t, err)
 	assert.Equal(t, [2]string{m.Chat, "mira"}, [2]string{answered.Chat, unknown.Chat})
 }
+
+func TestConversations_TitleAChatByTheOwnersNameElseItsWorkElseItsFirstWords(t *testing.T) {
+	h := newHub(t)
+	h.makeChats(t)
+	first := h.send(t, "Sum the quarterly figures for the board, please\nAll of them.")
+	further := h.beginChat(t, "Plan a trip")
+	titles := func() map[string][2]string {
+		all, err := h.Conversations(t.Context(), "owner")
+		require.NoError(t, err)
+		got := map[string][2]string{}
+		for _, c := range all {
+			got[c.Chat] = [2]string{c.Name, c.Title}
+		}
+		return got
+	}
+
+	assert.Equal(t, map[string][2]string{
+		"mira":       {"", "Sum the quarterly figures for the board,…"},
+		further.Chat: {"", "Plan a trip"},
+	}, titles())
+
+	h.deliver(t)
+	require.NoError(t, h.NameWork(t.Context(), "mira", first.ID, "Sums", nil, nil))
+	name := "Mine"
+	require.NoError(t, h.SetChat(t.Context(), further.Chat, message.ChatChange{Name: &name}))
+
+	assert.Equal(t, map[string][2]string{
+		"mira":       {"", "Sums"},
+		further.Chat: {"Mine", "Mine"},
+	}, titles())
+}

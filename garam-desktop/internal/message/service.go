@@ -556,7 +556,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	}
 	if d.NewChat {
 		m.Chat = rand.Text()
-		err = s.repository.AddToNewChat(ctx, firstWords(m.Body), m, bot)
+		err = s.repository.AddToNewChat(ctx, FirstWords(m.Body), m, bot)
 	} else {
 		err = s.repository.Add(ctx, m, bot)
 	}

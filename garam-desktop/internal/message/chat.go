@@ -64,8 +64,8 @@ func WithNewChats() Option {
 // NewChats implements Service.
 func (s *service) NewChats() bool { return s.newChats }
 
-// firstWords names a chat by what began it: its first line, cut short.
-func firstWords(body string) string {
+// FirstWords names a chat by what began it: its first line, cut short.
+func FirstWords(body string) string {
 	line, _, _ := strings.Cut(strings.TrimSpace(body), "\n")
 	line = strings.TrimSpace(line)
 	if utf8.RuneCountInString(line) <= firstWordsMax {

@@ -103,7 +103,7 @@ func (r *Repository) fill(ctx context.Context, changes []message.Change) error {
 		case message.ChangeChat:
 			// Dropped settings are settings of none.
 			kept := settings[c.ID]
-			c.Chat = &message.ChatSettings{Name: kept.Name, Archived: kept.Archived}
+			c.Chat = &kept
 		}
 	}
 	return nil

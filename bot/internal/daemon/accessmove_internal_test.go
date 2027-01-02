@@ -537,3 +537,48 @@ func TestAccessServer_TellsWhatTheWorkspaceItKeepsRunsOn(t *testing.T) {
 		})
 	}
 }
+
+// hostsOwn serves the workspaces of l's place to its host child, as the daemon does, over l's provider.
+func (l *lasting) hostsOwn() {
+	l.Helper()
+	_, err := NewAccessServer(AccessOptions{
+		Places:     HostWorkspaces(l.svc),
+		Workspaces: []WorkspaceProvider{{Name: "container", Provider: l.provider}},
+		Origin:     "https://access.example",
+	})
+	require.NoError(l, err)
+}
+
+// A stopped Bot's engine works on for as long as its workspace stands, and the Bot started again would wait
+// behind it, so the stop itself ends the workspace (STOP-1).
+func TestAccessServer_AStopEndsTheBotsWorkspaceAtOnce(t *testing.T) {
+	l := newLasting(t, "example.com")
+	l.hostsOwn()
+	require.NoError(t, l.begins("first"))
+	l.provider.works(botsession.Working)
+
+	_, err := l.svc.SetStopped("ada", true)
+	require.NoError(t, err)
+
+	assert.Equal(t, workspace.PhaseStopped, l.held().Status.Phase, "no look for strays ran")
+
+	_, err = l.svc.SetStopped("ada", false)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, l.acquire())
+	assert.Equal(t, workspace.PhaseRunning, l.held().Status.Phase, "a start has a workspace again")
+	require.NoError(t, l.begins("second"), "and its message waits for no task of before")
+}
+
+func TestAccessServer_AStartAndAPendingStopEndNoWorkspace(t *testing.T) {
+	l := newLasting(t, "example.com")
+	l.hostsOwn()
+	require.NoError(t, l.begins("first"))
+	l.provider.works(botsession.Working)
+
+	_, err := l.svc.StopAfterCurrent("ada")
+	require.NoError(t, err)
+	_, err = l.svc.SetStopped("ada", false)
+	require.NoError(t, err)
+
+	assert.Equal(t, workspace.PhaseRunning, l.held().Status.Phase)
+}

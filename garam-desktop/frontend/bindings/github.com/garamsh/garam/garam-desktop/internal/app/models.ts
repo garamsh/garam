@@ -15,6 +15,9 @@ import * as connectors$0 from "../connectors/models.js";
 import * as document$0 from "../document/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as givenwork$0 from "../givenwork/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as message$0 from "../message/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -152,6 +155,26 @@ export interface AutomationTool {
 }
 
 /**
+ * BotGivenWork is what a bot's settings show of whose work starts it.
+ */
+export interface BotGivenWork {
+    "on": boolean;
+
+    /**
+     * Everybody says everybody who may write to the bot, and Chosen names
+     * them where it is not.
+     */
+    "everybody": boolean;
+    "chosen": givenwork$0.Chosen[] | null;
+
+    /**
+     * Isolated says the bot runs isolated, without which nobody's work
+     * starts it.
+     */
+    "isolated": boolean;
+}
+
+/**
  * BotIsolation is the isolation of one bot, as the page shows it.
  */
 export interface BotIsolation {
@@ -208,10 +231,14 @@ export interface ChatPage {
  * ADR 0137). It carries no credential.
  */
 export interface CloudAccount {
+    /**
+     * ID is which cloud it is: a secret.Provider.
+     */
     "id": string;
 
     /**
-     * Where names which of the owner's it is: a Foundry resource.
+     * Where names which of the owner's it is, as secret.Cloud.Where
+     * does.
      */
     "where": string;
     "inUse": boolean;
@@ -220,6 +247,32 @@ export interface CloudAccount {
      * Gone says that the settings name it no longer, while it is in use.
      */
     "gone": boolean;
+
+    /**
+     * Next names what of the owner's the settings name instead, which
+     * the bots move to by the owner's press alone.
+     */
+    "next": string;
+
+    /**
+     * Unusable is why no bot can run on it (claudesettings.Reason),
+     * empty where one can, and Setting the name of the setting it is
+     * about.
+     */
+    "unusable": string;
+    "setting": string;
+
+    /**
+     * SignIn says that no bot works on it until the owner signs in to
+     * it, while it is in use.
+     */
+    "signIn": boolean;
+
+    /**
+     * Refresh says that the settings name a command that signs in to
+     * it.
+     */
+    "refresh": boolean;
 
     /**
      * CanUse says that the bots can be had run on it: the daemon that runs
@@ -1911,6 +1964,11 @@ export interface Update {
  * WorkerDetail is a worker with what it asked and answered.
  */
 export interface WorkerDetail {
+    /**
+     * WorkID is the message of the lead's turn that started it, which
+     * message.Work names that turn's work by.
+     */
+    "workId": string;
     "id": string;
     "bot": string;
     "chat": string;
@@ -1950,6 +2008,12 @@ export interface WorkerDetail {
      * it left none.
      */
     "keptBytes"?: number | null;
+
+    /**
+     * Unread says that KeptBytes is not the size of anything: no check of
+     * the files has answered.
+     */
+    "unread"?: boolean;
 
     /**
      * WorkedMS is how long its turns ran that run no more, and
@@ -1975,6 +2039,38 @@ export interface WorkerGiven {
 }
 
 /**
+ * WorkerLeft is what a dismissed worker's folder holds that is nowhere
+ * else.
+ */
+export interface WorkerLeft {
+    /**
+     * Unknown says that not all of it could be looked at, so that Bytes
+     * and the names may fall short.
+     */
+    "unknown": boolean;
+    "bytes": number;
+    "files": string[] | null;
+    "moreFiles": boolean;
+    "clones": WorkerLeftClone[] | null;
+
+    /**
+     * Checked is given back to delete the folder, and empty where its
+     * contents could not be checked.
+     */
+    "checked": string;
+}
+
+/**
+ * WorkerLeftClone is one repository of the folder, and why it is not
+ * proved to be saved.
+ */
+export interface WorkerLeftClone {
+    "path": string;
+    "reasons": string[] | null;
+    "unreadable": boolean;
+}
+
+/**
  * WorkerQuestion is what a worker asked its lead, with the answer once
  * there is one.
  */
@@ -1989,6 +2085,11 @@ export interface WorkerQuestion {
  * WorkerView is one worker of a chat.
  */
 export interface WorkerView {
+    /**
+     * WorkID is the message of the lead's turn that started it, which
+     * message.Work names that turn's work by.
+     */
+    "workId": string;
     "id": string;
     "bot": string;
     "chat": string;
@@ -2028,4 +2129,17 @@ export interface WorkerView {
      * it left none.
      */
     "keptBytes"?: number | null;
+
+    /**
+     * Unread says that KeptBytes is not the size of anything: no check of
+     * the files has answered.
+     */
+    "unread"?: boolean;
+
+    /**
+     * WorkedMS is how long its turns ran that run no more, and
+     * RunningSince when the one that runs began.
+     */
+    "workedMs": number;
+    "runningSince"?: string | null;
 }

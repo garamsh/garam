@@ -116,6 +116,7 @@ export const NOT_WRITES: Uncounted<Calls> = {
   ownerAsks: true,
   botPermissions: true,
   botWaking: true,
+  givenWork: true,
   organizationDecisions: true,
   settings: true,
   automations: true,
@@ -247,6 +248,6 @@ export const NOT_WRITES: Uncounted<Calls> = {
   accountLogin: true,
   listAccounts: true,
   accountSwitching: { auto: true },
-  clouds: { list: true, coming: true },
+  clouds: { list: true },
   leftRecords: true,
 };

@@ -42,6 +42,8 @@ type Lists struct {
 	// restricted answers the list of one of them as it is when asked.
 	restricted func(bot string) []Tool
 	unlisted   error
+	// workers is the tools for workers, none where the hub serves none.
+	workers []Tool
 }
 
 // Given answers the connectors each bot was given when l was made.
@@ -60,6 +62,7 @@ func (l Lists) For(bot string) []Tool {
 	if l.reading[bot] {
 		list = append(list, githubTools...)
 	}
+	list = append(list, l.workers...)
 	for _, id := range l.given[bot] {
 		list = append(list, l.connectors[id]...)
 	}
@@ -113,6 +116,9 @@ func (s *service) Lists(ctx context.Context) (Lists, error) {
 	}
 	limited, err := s.limited(ctx)
 	l := Lists{given: givenOf(all), connectors: map[string][]Tool{}, limited: limited, restricted: s.restrictedList}
+	if s.workers != nil {
+		l.workers = workerTools
+	}
 	if err != nil {
 		l.unlisted = err
 	}

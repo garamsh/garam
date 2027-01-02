@@ -67,6 +67,8 @@ export const settingsEn = {
   "secrets.provider.anthropic": "Anthropic",
   "secrets.provider.openai": "OpenAI",
   "secrets.provider.foundry": "Microsoft Foundry",
+  "secrets.provider.bedrock": "Amazon Bedrock",
+  "secrets.provider.vertex": "Google Vertex AI",
   "secrets.modelsPick": "Allowed models (at least one)",
   "secrets.modelsField": "Allowed models (one per line, at least one)",
   "secrets.tokensField": "Tokens per day (none for no limit)",

@@ -383,7 +383,9 @@ export function BotProfile({
         </div>
       )}
       {children && (
-        <div className="flex flex-col gap-2 border-b px-5 py-4">{children}</div>
+        <div className="flex flex-col gap-2 border-b px-5 py-4 empty:hidden">
+          {children}
+        </div>
       )}
     </>
   );

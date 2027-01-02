@@ -74,6 +74,13 @@ export const stubHub: HubCore = {
   }),
   botWaking: async () => ({ barrier: "", on: true }),
   setBotWaking: async () => {},
+  givenWork: async () => ({
+    on: false,
+    everybody: false,
+    chosen: null,
+    isolated: true,
+  }),
+  setGivenWork: async () => {},
   organizationDecisions: async () => ({ labels: {}, organizations: [] }),
   allowSender: async () => {},
   takeBackSender: async () => {},
@@ -133,6 +140,12 @@ export const stubHub: HubCore = {
   }),
   cancelConnectorSignIn: async () => {},
   secrets: async () => [],
+  workersOn: async () => false,
+  workers: async () => [],
+  worker: async () => {
+    throw new Error("no such worker");
+  },
+  onWorkersChanged: () => () => {},
   siteAddresses: async () => [],
   checkSites: async () => [],
   confirmSite: async () => {

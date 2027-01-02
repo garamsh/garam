@@ -31,6 +31,9 @@ var wokenTargets = map[string][]string{
 	MakeWait: nil, ListWaits: nil, CancelWait: nil,
 	hubtool.FindSkills: nil, hubtool.ListSkills: nil, hubtool.ReadSkill: nil,
 
+	// mayUse narrows what a woken turn does with workers.
+	StartWorker: nil, ListWorkers: nil, ReadWorker: nil, TellWorker: nil, StopWorker: nil, DismissWorker: nil,
+
 	ListDocuments: nil, ReadDocument: nil, ListSuggestions: nil, ReadDraft: nil, ListVersions: nil,
 	ReadCanvas: nil, ExportCanvasPage: nil, CreateDocument: nil,
 	ChangeDocument: {"id"}, SuggestChange: {"id"}, UndoVersion: {"id"},

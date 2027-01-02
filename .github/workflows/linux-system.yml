@@ -31,6 +31,7 @@ on:
       - garam-desktop/cmd/garam-linux-bridge/**
       - garam-desktop/cmd/linux-programs-check/**
       - garam-desktop/internal/bridge/**
+      - garam-desktop/internal/wsl/**
       - garam-desktop/go.mod
       - garam-desktop/go.sum
       - lib/versions/**
@@ -48,6 +49,7 @@ on:
       - garam-desktop/cmd/garam-linux-bridge/**
       - garam-desktop/cmd/linux-programs-check/**
       - garam-desktop/internal/bridge/**
+      - garam-desktop/internal/wsl/**
       - garam-desktop/go.mod
       - garam-desktop/go.sum
       - lib/versions/**
@@ -186,6 +188,14 @@ jobs:
           make -C packaging/linux-system test-boot
       - if: matrix.arch == 'amd64'
         run: make -C packaging/linux-system test
+      # The image of garam's programs the tests made, which Windows tries too.
+      - if: matrix.arch == 'amd64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: programs-amd64
+          path: packaging/linux-system/out/programs/*-programs.img
+          retention-days: 7
+          compression-level: 0
       - name: Pack the test's disk
         if: matrix.arch == 'amd64'
         run: zstd -q packaging/linux-system/out/test-disk.img -o test-disk.img.zst
@@ -196,6 +206,40 @@ jobs:
           path: test-disk.img.zst
           retention-days: 7
           compression-level: 0
+
+  # The x86-64 system as Windows takes it: WSL 2 imports it, and what garam
+  # does with its distributions is tried on it (ADR-0477 part 6).
+  windows:
+    needs: [plan, build]
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.publish_snapshot && github.sha || needs.plan.outputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: tooling/go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux-amd64
+          path: system
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: programs-amd64
+          path: programs
+      - name: Test garam's distributions in WSL 2
+        shell: bash
+        working-directory: garam-desktop
+        run: |
+          set -euo pipefail
+          wsl.exe --version | tr -d '\0'
+          programs=$(ls "$GITHUB_WORKSPACE"/programs/*-programs.img)
+          GARAM_TEST_WSL_PROGRAMS="$(cygpath -w "$programs")" \
+          GARAM_TEST_WSL_SYSTEM="$(cygpath -w "$GITHUB_WORKSPACE/system/windows/system.tar.zst")" \
+            go test -count=1 -timeout 10m -v -run '^TestOnWindows_' ./internal/wsl/
 
   # Whether this week's packages are the published list's. Where they are
   # not, the run's summary says how the system is signed and published.
@@ -219,7 +263,7 @@ jobs:
 
   publish:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_snapshot != '' }}
-    needs: [plan, build]
+    needs: [plan, build, windows]
     runs-on: ubuntu-24.04
     environment: releases
     # One writer of the storage at a time (release.yml, ADR-0376).
@@ -282,10 +326,11 @@ jobs:
   # The one check to require, green where both builds are.
   linux-system-ok:
     name: ${{ github.event.pull_request.draft && 'draft, not checked (linux-system-ok)' || 'linux-system-ok' }}
-    needs: build
+    needs: [build, windows]
     if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     steps:
       - env:
           RESULT: ${{ needs.build.result }}
-        run: test "$RESULT" = success
+          WINDOWS: ${{ needs.windows.result }}
+        run: test "$RESULT" = success && test "$WINDOWS" = success

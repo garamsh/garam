@@ -208,6 +208,12 @@ How garam-server stores, wakes and judges these is garam-server's
     limited, and what comes by the hour. garam stops one organization
     whose email comes back or is reported. How it is received, kept and
     sent is garam-server's `agent-email.md`.
+  - **Built: the settings of a registered bot's email in the desktop
+    app**, a line below its connectors. Who may configure the bot turns
+    it on with a name on a connected domain, chooses between the two
+    values and names who else reads it, by their own session. Anybody
+    else sees what is set. The line is not there for a bot with no
+    active registration or on a server that has no email.
 - **A bot of an organization uses the organization's connections as
   tools, on a PC and on a cluster alike**
   ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).
@@ -461,14 +467,19 @@ How garam-server stores, wakes and judges these is garam-server's
   links `[name](node:<id>)` and mentions `[@name](person:<GRN>)`; no
   mention and no task wakes a bot, and a meeting wakes whom it names
   when it starts. What starts one by itself is
-  decided and not built (§What starts a bot of an organization). The
-  PC's side is [desktop-hub.md](./desktop-hub.md)
+  built on a person's PC alone (§What starts a bot of an organization).
+  The PC's side is [desktop-hub.md](./desktop-hub.md)
   §Connectors, automations and documents.
 
 ## What starts a bot of an organization
 
-**Decided, not built**
+**Decided, built in part**
 ([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)).
+
+A bot on a person's PC starts on the work of its Inbox, a message of a
+bot aside, as [desktop-hub.md](./desktop-hub.md) §A bot's token says.
+A cluster's bot does not yet, and no bot of an organization starts by a
+message, an automation or a wait.
 
 - **Given work** is what an active person or bot of the bot's own
   organization did, in a row of its Inbox: a task given or returned, the

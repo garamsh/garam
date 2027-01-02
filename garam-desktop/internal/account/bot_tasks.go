@@ -51,11 +51,15 @@ func (b BotTasks) words(ctx context.Context, a registeredbot.Acting) *taskWords 
 	}}
 }
 
-// said keeps whether outside words may be in what the calls answered.
-type said struct{ outside bool }
+// said keeps whether outside words may be in what the calls answered,
+// and whether it named what a link leads to.
+type said struct{ outside, titled bool }
 
 // Outside implements bottool.OutsideWords.
 func (b botTasks) Outside() bool { return b.said == nil || b.said.outside }
+
+// Titled implements bottool.OutsideWords.
+func (b botTasks) Titled() bool { return b.said == nil || b.said.titled }
 
 // answered is t as the bot is given it.
 func (b botTasks) answered(ctx context.Context, a registeredbot.Acting, t platformsdk.Task) tasktool.Task {
@@ -67,7 +71,7 @@ func (b botTasks) answered(ctx context.Context, a registeredbot.Acting, t platfo
 
 func (b botTasks) keep(w *taskWords) {
 	if b.said != nil {
-		b.said.outside = b.said.outside || w.outside
+		b.said.outside, b.said.titled = b.said.outside || w.outside, b.said.titled || w.titled
 	}
 }
 

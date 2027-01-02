@@ -29,8 +29,9 @@ type taskWords struct {
 	// answers it, and no bot of the organization is given that.
 	organization string
 	members      func() map[string]string
-	// outside says outside words may be in what was made so far.
-	outside bool
+	// outside says outside words may be in what was made so far, and
+	// titled that a preview named in it what a link leads to.
+	outside, titled bool
 }
 
 // bears keeps garam's mark of something, nil where it says none.
@@ -132,12 +133,13 @@ func (w *taskWords) comment(c platformsdk.TaskComment) tasktool.Comment {
 
 // links are links as their previews tell of them. garam keeps the mark
 // of what one leads to and does not answer it, so what a preview says
-// of it may be outside words.
+// of it is kept apart. Of a marked one garam says nothing in a run of
+// given work.
 func (w *taskWords) links(previews []platformsdk.LinkPreview) []tasktool.Link {
 	var out []tasktool.Link
 	for _, p := range previews {
 		l := tasktool.Link{ID: p.Link, State: string(p.State), Kind: text(p.Kind), Title: text(p.Title)}
-		w.outside = w.outside || l.Kind != "" || l.Title != ""
+		w.titled = w.titled || l.Kind != "" || l.Title != ""
 		out = append(out, l)
 	}
 	return out
@@ -152,17 +154,40 @@ const (
 	membersReadFor = 5 * time.Second
 )
 
-// memberLists are the lists of members that were read last.
+// memberLists are the lists of members that were read last, by who read
+// them and the organization.
 type memberLists struct {
 	mu   sync.Mutex
-	read map[string]memberList
+	read map[string]*memberList
 }
 
 // memberList is what the members are called, by GRN, nil of a list that
-// could not be read.
+// could not be read. What fills held has it: one is read by one call at
+// a time, and holds up no other organization's.
 type memberList struct {
+	held  chan struct{}
 	names map[string]string
 	until time.Time
+}
+
+// hold is the list of key, which the caller has until it releases it,
+// and false where ctx ended first.
+func (l *memberLists) hold(ctx context.Context, key string) (list *memberList, release func(), ok bool) {
+	l.mu.Lock()
+	if l.read == nil {
+		l.read = map[string]*memberList{}
+	}
+	if list = l.read[key]; list == nil {
+		list = &memberList{held: make(chan struct{}, 1)}
+		l.read[key] = list
+	}
+	l.mu.Unlock()
+	select {
+	case list.held <- struct{}{}:
+		return list, func() { <-list.held }, true
+	case <-ctx.Done():
+		return nil, nil, false
+	}
 }
 
 // memberNames is what the members of org are called who are not
@@ -177,26 +202,24 @@ func (c *Client) memberNames(ctx context.Context, org string) map[string]string 
 	if now == nil {
 		now = time.Now
 	}
-	c.members.mu.Lock()
-	defer c.members.mu.Unlock()
-	key := person + " " + org
-	if held, ok := c.members.read[key]; ok && now().Before(held.until) {
-		return held.names
+	list, release, ok := c.members.hold(ctx, person+" "+org)
+	if !ok {
+		return nil
 	}
+	defer release()
 	began := now()
-	list := memberList{names: c.readMemberNames(ctx, org)}
-	if list.until = began.Add(membersFor); list.names == nil {
-		if ctx.Err() != nil {
-			// Whoever asked went away, which says nothing of garam.
-			return nil
-		}
+	if began.Before(list.until) {
+		return list.names
+	}
+	names := c.readMemberNames(ctx, org)
+	if names == nil && ctx.Err() != nil {
+		// Whoever asked went away, which says nothing of garam.
+		return nil
+	}
+	if list.names, list.until = names, began.Add(membersFor); names == nil {
 		list.until = now().Add(membersAgain)
 	}
-	if c.members.read == nil {
-		c.members.read = map[string]memberList{}
-	}
-	c.members.read[key] = list
-	return list.names
+	return names
 }
 
 // readMemberNames is nil where garam answers no list.

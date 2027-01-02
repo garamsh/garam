@@ -209,6 +209,15 @@ func (s *service) GivenWork(ctx context.Context, bot, task string) (bool, error)
 	return err == nil && running.Message.given() != nil, err
 }
 
+// GivenApart implements Service.
+func (s *service) GivenApart(ctx context.Context, turn string) (bool, error) {
+	m, err := s.repository.Message(ctx, turn)
+	if errors.Is(err, ErrUnknown) {
+		return false, nil
+	}
+	return err == nil && m.givenApart(), err
+}
+
 // givenLine is all that a turn of given work is told. It counts what
 // waits and holds none of its words (ADR-0481 decision 5).
 func givenLine(w GivenWork) string {

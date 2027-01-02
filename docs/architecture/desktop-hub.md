@@ -1460,12 +1460,17 @@ refuse such a bot when they are built (decision 16).
     them ([ADR-0481](./adr/0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)
     decision 17): a task, a question, an answer or a comment that it
     does not say holds no outside words marks it, and in a list one
-    does. What a link's preview says marks it always, as its mark is not
-    answered. A person is named as the list of the organization's
-    members has them, read by the owner's session at most once a minute,
-    and anybody not on it, or where it cannot be read, by the app's own
-    words in place of a name. `account.taskWords` holds all of this, and
-    its test names what covers each field a bot reads.
+    does. So does a row of the bot's Inbox with a title, a line or a
+    sender. What this PC marked itself counts beside that. What a link's
+    preview says marks it too, as its mark is not answered, but in a turn
+    of given work that is none of the owner's chat: garam-server names
+    nothing marked in the run of one. A person is named as the list of
+    the organization's members has them, read by the owner's session at
+    most once a minute, and anybody not on it, or where it cannot be
+    read, by the app's own words in place of a name. `account.taskWords`
+    holds all of this, and its tests name what covers each field a bot
+    reads. A bot with no sandbox is given neither its organization's
+    tasks nor those rows, marked or not.
   - A list or a search of what is on this PC (the Inbox, tasks,
     documents, the Cowork's pages, memory and notices) does not give a
     marked item's words: it answers the item's ID, says that it is

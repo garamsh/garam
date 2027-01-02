@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/garamsh/garam/bot/api/tasktool"
+	"github.com/garamsh/garam/garam-desktop/internal/botrun"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/errorx"
@@ -20,11 +21,11 @@ import (
 // A turn that a hub tool gave outside content marks all it writes from
 // then on (ADR-0450 decision 13). What a tool gives is outside where it
 // comes from garam-server, or bears the mark. Of an organization's
-// tasks it is outside where garam-server says so, or does not say
-// (ADR-0481 decision 17). A tool marks the turn before it answers with
-// such content, and what a marked turn writes before it is written, so
-// that nothing is read unmarked or left so by a call that was cut
-// short; it fails where the mark cannot be kept.
+// tasks and of its bot's Inbox it is outside where garam-server says
+// so, or does not say (ADR-0481 decision 17). A tool marks the turn
+// before it answers with such content, and what a marked turn writes
+// before it is written, so that nothing is read unmarked or left so by
+// a call that was cut short; it fails where the mark cannot be kept.
 //
 // A list or a search of what is on this PC does not give a marked item:
 // it answers its ID with what was written withheld, and marks nothing.
@@ -311,6 +312,9 @@ type keyedTasks interface {
 // they answered so far, for what comes from garam-server.
 type OutsideWords interface {
 	Outside() bool
+	// Titled says that what a link leads to was named, whose mark
+	// garam-server keeps and does not answer.
+	Titled() bool
 }
 
 // markedTasks marks by what the task tools of one call read and write.
@@ -325,24 +329,76 @@ type markedTasks struct {
 
 // outside says whether what the tasks answered may hold outside words:
 // of an organization's what garam says, and all where they do not say
-// it.
-func (t markedTasks) outside() bool {
+// it. What a link leads to is named without its mark, and so may be
+// outside words but where garam leaves the marked out itself.
+func (t markedTasks) outside(ctx context.Context) (bool, error) {
 	if !t.limited {
-		return false
+		return false, nil
 	}
 	said, ok := t.Tasks.(OutsideWords)
-	return !ok || said.Outside()
+	if !ok || said.Outside() {
+		return true, nil
+	}
+	if !said.Titled() {
+		return false, nil
+	}
+	leftOut, err := t.service.leavesOut(ctx, t.call)
+	return !leftOut, err
+}
+
+// leavesOut says whether garam gives c's turn nothing that bears the
+// mark: one that it knows by a run of given work, which the requests of
+// the call name.
+func (s *service) leavesOut(ctx context.Context, c Call) (bool, error) {
+	if botrun.Of(ctx) == "" {
+		return false, nil
+	}
+	return s.messages.GivenApart(ctx, c.Task)
+}
+
+// isolated is errWaiting of a bot with no sandbox. It is given nothing
+// of its organization's, whoever wrote it.
+func (s *service) isolated(ctx context.Context, c Call) error {
+	open, err := s.open(ctx, c)
+	if err == nil && open {
+		err = errWaiting
+	}
+	return err
+}
+
+// tookOrganizations answers a read of what the organization has: it
+// gives c's turn the mark where outside says so, and the marks this PC
+// keeps of items.
+func (s *service) tookOrganizations(ctx context.Context, c Call, outside bool, items ...string) error {
+	marks, err := s.marksOf(ctx, outside, items)
+	if err != nil {
+		return err
+	}
+	return s.tookMarked(ctx, c, marks, true)
 }
 
 // List implements tasktool.Tasks.
 func (t markedTasks) List(ctx context.Context, done bool) (tasktool.List, error) {
+	if t.limited {
+		if err := t.service.isolated(ctx, t.call); err != nil {
+			return tasktool.List{}, err
+		}
+	}
 	l, err := t.Tasks.List(ctx, done)
 	if err != nil {
 		return l, err
 	}
 	// An organization's tasks are given as they are.
 	if t.limited {
-		return l, t.service.took(ctx, t.call, t.outside())
+		outside, err := t.outside(ctx)
+		if err != nil {
+			return tasktool.List{}, err
+		}
+		ids := make([]string, 0, len(l.Tasks))
+		for _, one := range l.Tasks {
+			ids = append(ids, one.ID)
+		}
+		return l, t.service.tookOrganizations(ctx, t.call, outside, ids...)
 	}
 	if open, err := t.service.open(ctx, t.call); err != nil {
 		return tasktool.List{}, err
@@ -369,6 +425,11 @@ func (t markedTasks) List(ctx context.Context, done bool) (tasktool.List, error)
 
 // Read implements tasktool.Tasks.
 func (t markedTasks) Read(ctx context.Context, id string) (tasktool.Detail, error) {
+	if t.limited {
+		if err := t.service.isolated(ctx, t.call); err != nil {
+			return tasktool.Detail{}, err
+		}
+	}
 	// Taken before the read: a change made meanwhile still wakes.
 	upTo, err := t.service.messages.Changes(ctx)
 	if err != nil {
@@ -406,7 +467,11 @@ func (t markedTasks) Read(ctx context.Context, id string) (tasktool.Detail, erro
 	if err != nil {
 		return tasktool.Detail{}, err
 	}
-	marks, err := t.service.marksOf(ctx, t.outside(), append(items, p.Task.ID))
+	outside, err := t.outside(ctx)
+	if err != nil {
+		return tasktool.Detail{}, err
+	}
+	marks, err := t.service.marksOf(ctx, outside, append(items, p.Task.ID))
 	if err != nil {
 		return p, err
 	}
@@ -579,7 +644,11 @@ func (t markedTasks) wrote(ctx context.Context, made tasktool.Task, err error) (
 	if err != nil {
 		return made, err
 	}
-	if err := t.service.echoed(ctx, t.call, t.outside(), made.ID); err != nil {
+	outside, err := t.outside(ctx)
+	if err != nil {
+		return made, err
+	}
+	if err := t.service.echoed(ctx, t.call, outside, made.ID); err != nil {
 		return made, err
 	}
 	return made, t.service.left(ctx, t.call, made.ID)

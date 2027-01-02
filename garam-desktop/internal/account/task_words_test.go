@@ -1,6 +1,7 @@
 package account_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -280,9 +281,9 @@ func TestTaskWords_AreOutsideWhereGaramSaysSoOrSaysNothing(t *testing.T) {
 	}
 }
 
-// TestTaskWords_WhatAPreviewSaysMayBeOutside holds that the title of a
-// link, whose mark garam does not answer, is outside words.
-func TestTaskWords_WhatAPreviewSaysMayBeOutside(t *testing.T) {
+// TestTaskWords_SayThatAPreviewNamedWhatALinkLeadsTo holds that the
+// title of a link, whose mark garam does not answer, is told of apart.
+func TestTaskWords_SayThatAPreviewNamedWhatALinkLeadsTo(t *testing.T) {
 	for name, want := range map[string]bool{"title": true, "kind": true, "nothing": false} {
 		t.Run(name, func(t *testing.T) {
 			g := newWordy()
@@ -296,7 +297,8 @@ func TestTaskWords_WhatAPreviewSaysMayBeOutside(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, read.Links, 1)
 			require.Equal(t, "read", read.Links[0].State, "the preview was read")
-			assert.Equal(t, want, outside(t, tasks))
+			assert.Equal(t, want, tasks.(bottool.OutsideWords).Titled())
+			assert.False(t, outside(t, tasks))
 		})
 	}
 }
@@ -406,6 +408,33 @@ func TestTaskWords_ReadTheListOfMembersOnceAMinute(t *testing.T) {
 	down = false
 	now = now.Add(10 * time.Second)
 	assert.Equal(t, "Kim", named())
+}
+
+// TestTaskWords_AnOrganizationsMembersHoldUpNoOtherOnes holds that a
+// slow list of one organization is waited for by its own bots alone, and
+// by those no longer than they are asked to.
+func TestTaskWords_AnOrganizationsMembersHoldUpNoOtherOnes(t *testing.T) {
+	client, garam := botClient(t, newWordy().serve)
+	reading, goOn := make(chan struct{}), make(chan struct{})
+	garam.person = func(w http.ResponseWriter, r *http.Request, path string) {
+		if path == "/v1/orgs/acme/members" {
+			close(reading)
+			<-goOn
+		}
+		members(map[string]string{kimGRN: "Kim"})(w, r, "/v1/orgs/acme/members")
+	}
+	first := make(chan map[string]string, 1)
+	go func() { first <- account.MemberNames(t.Context(), client, "acme") }()
+	<-reading
+
+	assert.Equal(t, map[string]string{kimGRN: "Kim"}, account.MemberNames(t.Context(), client, "globex"))
+	gone, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	assert.Empty(t, account.MemberNames(gone, client, "acme"))
+
+	close(goOn)
+	assert.Equal(t, map[string]string{kimGRN: "Kim"}, <-first)
+	assert.Equal(t, map[string]string{kimGRN: "Kim"}, account.MemberNames(t.Context(), client, "acme"))
 }
 
 // TestBotTasks_AQuestionInATaskOfTheOrganizationsOwnBearsNoMark holds

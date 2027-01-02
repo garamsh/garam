@@ -15,6 +15,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/hubtool"
 	"github.com/garamsh/garam/bot/api/tasktool"
+	"github.com/garamsh/garam/garam-desktop/internal/botrun"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/document"
 	"github.com/garamsh/garam/garam-desktop/internal/document/disk"
@@ -449,7 +450,7 @@ func TestCall_WhatAnOrganizationsToolsAnswerIsGivenAndMarks(t *testing.T) {
 		sent := &messages{owners: "t1"}
 		s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(), bottool.Coworks{
 			Organization: sharedRoad{}, OrganizationTasks: answeringTasks{&orgTasks{}},
-			OrganizationComments: &comments{shared: true},
+			OrganizationComments: &comments{shared: true, rows: []bottool.Notice{{ID: "n1", Title: "Plan", Outside: true}}},
 		}, &servers{}, nil, always)
 
 		a := s.Call(t.Context(), in("t1", name, arguments))
@@ -464,12 +465,14 @@ func TestCall_WhatAnOrganizationsToolsAnswerIsGivenAndMarks(t *testing.T) {
 // whether outside words are in what they answer.
 type saidTasks struct {
 	answeringTasks
-	outside bool
+	outside, titled bool
 }
 
 func (s saidTasks) As(string, string) tasktool.Tasks { return s }
 
 func (s saidTasks) Outside() bool { return s.outside }
+
+func (s saidTasks) Titled() bool { return s.titled }
 
 // TestCall_AnOrganizationsTasksMarkAsGaramSays holds ADR-0481 decision 17
 // for a list, a read and a write, and that work given to the bot is given
@@ -483,17 +486,86 @@ func TestCall_AnOrganizationsTasksMarkAsGaramSays(t *testing.T) {
 		for _, outside := range []bool{false, true} {
 			sent := &messages{owners: "t1"}
 			s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(),
-				bottool.Coworks{OrganizationTasks: saidTasks{answeringTasks{&orgTasks{}}, outside}}, &servers{}, nil, always)
+				bottool.Coworks{OrganizationTasks: saidTasks{answeringTasks{&orgTasks{}}, outside, false}}, &servers{}, nil, always)
 			succeeded(t, s.Call(t.Context(), in("t1", name, arguments)))
 			assert.Equal(t, outside, markedTurn(t, sent, "t1"), "%s, outside: %t", name, outside)
 		}
 	}
 
-	sent := &messages{work: true, items: map[string]message.Marks{"t9": message.MarkOutside}}
-	s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(),
-		bottool.Coworks{OrganizationTasks: saidTasks{answeringTasks{&orgTasks{}}, false}}, &servers{}, nil, always)
-	succeeded(t, s.Call(t.Context(), in("t1", tasktool.ReadTask, `{"id":"t9"}`)))
-	assert.True(t, markedTurn(t, sent, "t1"))
+	// What this PC marked itself counts beside what garam says.
+	for name, arguments := range map[string]string{
+		tasktool.ListTasks: `{}`, tasktool.ReadTask: `{"id":"t9"}`, bottool.ListInbox: `{}`,
+	} {
+		sent := &messages{work: true, items: map[string]message.Marks{"t9": message.MarkOutside}}
+		s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(), orgWords(false, false), &servers{}, nil, always)
+		succeeded(t, s.Call(t.Context(), in("t1", name, arguments)))
+		assert.True(t, markedTurn(t, sent, "t1"), name)
+	}
+}
+
+// orgWords are the task t9 of an organization and the one row of
+// the bot's Inbox, which is of it, with what is said of their words.
+func orgWords(outside, titled bool) bottool.Coworks {
+	return bottool.Coworks{
+		OrganizationTasks:    saidTasks{answeringTasks{&orgTasks{}}, outside, titled},
+		OrganizationComments: &comments{rows: []bottool.Notice{{ID: "n1", Task: "t9", Title: "Ship", Outside: outside}}},
+	}
+}
+
+// TestCall_TheInboxOfAnOrganizationMarksAsGaramSays holds ADR-0481
+// decision 17 for the rows of list_inbox.
+func TestCall_TheInboxOfAnOrganizationMarksAsGaramSays(t *testing.T) {
+	for _, outside := range []bool{false, true} {
+		sent := &messages{}
+		s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(), orgWords(outside, false), &servers{}, nil, always)
+		answer := s.Call(t.Context(), in("t1", bottool.ListInbox, `{}`))
+		succeeded(t, answer)
+		assert.Contains(t, answer.Text, "Ship")
+		assert.Equal(t, outside, markedTurn(t, sent, "t1"))
+	}
+}
+
+// TestCall_WhatATaskLinksIsNamedUnmarkedInWorkGaramHoldsApart holds that
+// the title of a link marks every turn but one of given work whose run
+// the call names, in which garam names no marked page.
+func TestCall_WhatATaskLinksIsNamedUnmarkedInWorkGaramHoldsApart(t *testing.T) {
+	for name, c := range map[string]struct {
+		apart, named, outside, want bool
+	}{
+		"given work":                          {apart: true, named: true},
+		"given work that names no run":        {apart: true, want: true},
+		"a run of the owner's":                {named: true, want: true},
+		"given work with a marked task in it": {apart: true, named: true, outside: true, want: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sent := &messages{apart: c.apart, work: c.apart}
+			s := bottool.NewService(sent, twoBots{}, newDocuments(), newBoard(), orgWords(c.outside, true), &servers{}, nil, always,
+				bottool.WithRuns(func(ctx context.Context, _, _ string) (context.Context, error) {
+					if !c.named {
+						return ctx, nil
+					}
+					return botrun.WithID(ctx, "run-1"), nil
+				}))
+			succeeded(t, s.Call(t.Context(), in("t1", tasktool.ReadTask, `{"id":"t9"}`)))
+			assert.Equal(t, c.want, markedTurn(t, sent, "t1"))
+		})
+	}
+}
+
+// TestCall_ABotWithNoSandboxReadsNoOrganizationsWords holds ADR-0451
+// decision 12 for what bears no mark too.
+func TestCall_ABotWithNoSandboxReadsNoOrganizationsWords(t *testing.T) {
+	for name, arguments := range map[string]string{
+		tasktool.ListTasks: `{}`, tasktool.ReadTask: `{"id":"t9"}`, bottool.ListInbox: `{}`,
+	} {
+		for _, open := range []bool{false, true} {
+			s := bottool.NewService(&messages{}, twoBots{}, newDocuments(), newBoard(), orgWords(false, false), &servers{}, nil, always,
+				bottool.WithUnisolated(func(context.Context, string) (bool, error) { return open, nil }))
+			answer := s.Call(t.Context(), in("t1", name, arguments))
+			assert.Equal(t, !open, strings.Contains(answer.Text, "Ship"), "%s: %s", name, answer.Text)
+			assert.Equal(t, open, strings.Contains(answer.Text, "something waits for your owner"), "%s: %s", name, answer.Text)
+		}
+	}
 }
 
 // TestCall_TheMemoryOfARegisteredBotIsNotOutside holds that the

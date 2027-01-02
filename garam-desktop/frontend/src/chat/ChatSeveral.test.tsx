@@ -1,0 +1,176 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { forgetHeld } from "@garam/design/hooks/use-held";
+import { afterEach, expect, test, vi } from "vitest";
+
+import {
+  Kind as MessageKind,
+  State,
+} from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
+import { ListingState, Fault } from "../core/place";
+import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
+import { type Entry, Kind, type Participant, TaskState } from "../core/hub";
+import { stubCore } from "../testing/stubCore";
+import { stubHub } from "../testing/stubHub";
+import { stubOrganization } from "../testing/stubOrganization";
+import { stubRegisteredBots } from "../testing/stubRegisteredBots";
+import { Chat } from "./Chat";
+
+afterEach(() => {
+  cleanup();
+  forgetHeld();
+});
+
+const who = (id: string, kind: Participant["kind"], name: string) => ({
+  id,
+  kind,
+  name,
+  role: "",
+  look: "",
+});
+
+const said = (id: string, body: string, hour: number): Entry => ({
+  id: `m-${id}`,
+  kind: MessageKind.KindChat,
+  sender: "ada",
+  recipient: "owner",
+  group: "",
+  body,
+  repliedTo: "",
+  Card: "",
+  sentAt: `2026-12-11T${hour}:00:00Z`,
+  state: State.StateSent,
+  task: TaskState.$zero,
+});
+
+const kept = (chat: string, title: string, hour: number) => ({
+  chat,
+  with: "ada",
+  unread: 0,
+  name: "",
+  title,
+  archived: false,
+  last: said(chat, `About ${title}`, hour),
+});
+
+function screenOf(chats = [kept("ada", "Budget", 11), kept("c2", "Trip", 10)]) {
+  const hub = {
+    conversation: vi.fn(async (chat: string) => [
+      said(chat, `Said in ${chat}`, 10),
+    ]),
+    setChat: vi.fn(async () => {}),
+    deleteChat: vi.fn(stubHub.deleteChat),
+    sendInChat: vi.fn(async () => {}),
+  };
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={stubCore({
+        ...stubHub,
+        ...stubOrganization,
+        ...stubRegisteredBots,
+        ...hub,
+        participants: async () => [
+          who("ada", Kind.KindBot, "Ada"),
+          who("owner", Kind.KindPerson, "Sam"),
+        ],
+        conversations: async () => chats,
+        listBots: async () => ({
+          state: ListingState.ListingRead,
+          bots: [
+            {
+              name: "ada",
+              owner: "",
+              origin: Origin.OriginFile,
+              revision: "1",
+              role: "",
+              harness: "claude-code",
+              model: "",
+              stopped: false,
+              stopping: false,
+              activity: { finished: [] },
+              fault: Fault.NoFault,
+            },
+          ],
+          detail: "",
+          user: "",
+          daemonOlder: false,
+        }),
+      })}
+    />,
+  );
+  return hub;
+}
+
+// The rows of the chats under the bot, opened where they are folded.
+async function rows() {
+  const fold = await screen.findByRole("button", { name: /the chats of Ada/ });
+  if (fold.getAttribute("aria-expanded") === "false") fireEvent.click(fold);
+  return screen.findByRole("list", { name: "Chats of Ada" });
+}
+
+test("a further chat of a bot is read and sent to by its own name", async () => {
+  const hub = screenOf();
+  const user = userEvent.setup();
+  expect(await screen.findByText("Said in ada")).toBeTruthy();
+
+  await user.click(within(await rows()).getByRole("button", { name: /^Trip/ }));
+
+  expect(await screen.findByText("Said in c2")).toBeTruthy();
+  await user.type(await screen.findByRole("textbox"), "Hi{Enter}");
+  await waitFor(() => expect(hub.sendInChat).toHaveBeenCalled());
+  expect(hub.sendInChat.mock.calls[0].slice(0, 3)).toEqual(["ada", "c2", "Hi"]);
+});
+
+test("deleting the chat on screen deletes that one and shows another", async () => {
+  const hub = screenOf();
+  const user = userEvent.setup();
+  await user.click(within(await rows()).getByRole("button", { name: /^Trip/ }));
+  await screen.findByText("Said in c2");
+
+  await user.click(
+    screen.getByRole("button", { name: "Manage the chat with Trip" }),
+  );
+  await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+  await user.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Delete",
+    }),
+  );
+
+  await waitFor(() => expect(hub.deleteChat).toHaveBeenCalledWith("c2"));
+  expect(hub.deleteChat).toHaveBeenCalledTimes(1);
+  expect(await screen.findByText("Said in ada")).toBeTruthy();
+});
+
+test("more chats than the list holds are all listed in the middle, and one opens from there", async () => {
+  screenOf([
+    kept("ada", "Budget", 15),
+    kept("c2", "Trip", 14),
+    kept("c3", "Menu", 13),
+    kept("c4", "Rota", 12),
+    kept("c5", "Gifts", 11),
+  ]);
+  const user = userEvent.setup();
+  await rows();
+
+  await user.click(screen.getByRole("button", { name: "See all 5 chats" }));
+
+  expect(
+    await screen.findByRole("searchbox", { name: "Search chats" }),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
+  await user.click(await screen.findByRole("button", { name: /^Gifts/ }));
+  expect(await screen.findByText("Said in c5")).toBeTruthy();
+});

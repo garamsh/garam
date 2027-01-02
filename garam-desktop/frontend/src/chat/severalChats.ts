@@ -26,21 +26,49 @@ export function rowOf(chats: readonly Conversation[]) {
   return {
     last: latest.last,
     unread: live.reduce((sum, one) => sum + one.unread, 0),
-    name: chats.find((one) => chatID(one) === one.with)?.name ?? "",
+    // The row of a bot with one chat left is that chat's.
+    name:
+      (live.length === 1
+        ? live[0]
+        : chats.find((one) => chatID(one) === one.with)
+      )?.name ?? "",
     archived: live.length === 0,
   };
 }
 
 // The chat of a bot that opens: the one chosen while it is kept, else
-// the first, else the latest of what is left.
+// the first, else the latest of what is left. An archived one opens by
+// itself only where every chat is.
 export function openChat(
   bot: string,
   chats: readonly Conversation[] = [],
   chosen?: string,
 ) {
-  const kept = (id?: string) => chats.some((one) => chatID(one) === id);
-  if (chosen && kept(chosen)) return chosen;
-  if (chats.length === 0 || kept(bot)) return bot;
-  const { last } = rowOf(chats);
-  return chatID(chats.find((one) => one.last === last)!);
+  if (chosen && chats.some((one) => chatID(one) === chosen)) return chosen;
+  const live = chats.filter((one) => !one.archived);
+  const left = live.length ? live : chats;
+  if (left.length === 0 || left.some((one) => chatID(one) === bot)) return bot;
+  const { last } = rowOf(left);
+  return chatID(left.find((one) => one.last === last)!);
+}
+
+export type ChatAct = "rename" | "archive" | "unarchive" | "delete";
+
+// The chats that what is done to a bot's own row is done to. The row has
+// a menu only with one chat left, and what is archived is left alone by
+// its delete.
+export function rowChats(
+  bot: string,
+  chats: readonly Conversation[] = [],
+  act: ChatAct,
+) {
+  if (chats.length === 0) return [bot];
+  const live = chats.filter((one) => !one.archived);
+  const of = {
+    rename: (live.length ? live : chats).slice(0, 1),
+    archive: live,
+    unarchive: chats.filter((one) => one.archived),
+    delete: live.length ? live : chats,
+  }[act];
+  return of.map(chatID);
 }

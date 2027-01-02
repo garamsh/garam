@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Conversation } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
-import { chatsByBot, openChat, rowOf } from "./severalChats";
+import { chatsByBot, openChat, rowChats, rowOf } from "./severalChats";
 
 const chat = (id: string, minute: number, over: Partial<Conversation> = {}) =>
   ({
@@ -39,4 +39,25 @@ test("the chosen chat opens while it is kept, else the first, else the latest le
   expect(openChat("ada", [first, further], "gone")).toBe("ada");
   expect(openChat("ada", [further], undefined)).toBe("c2");
   expect(openChat("ada", [], undefined)).toBe("ada");
+});
+
+test("an archived chat opens only where it was chosen or nothing else is left", () => {
+  const chats = [
+    chat("ada", 1, { archived: true }),
+    chat("c2", 3),
+    chat("c3", 2),
+  ];
+
+  expect(openChat("ada", chats)).toBe("c2");
+  expect(openChat("ada", chats, "ada")).toBe("ada");
+});
+
+test("a bot's own row acts on the chat it stands for, and deleting it leaves the archived", () => {
+  const chats = [chat("ada", 1, { archived: true }), chat("c2", 3)];
+
+  expect(rowChats("ada", chats, "rename")).toEqual(["c2"]);
+  expect(rowChats("ada", chats, "archive")).toEqual(["c2"]);
+  expect(rowChats("ada", chats, "delete")).toEqual(["c2"]);
+  expect(rowChats("ada", chats, "unarchive")).toEqual(["ada"]);
+  expect(rowChats("bo", undefined, "delete")).toEqual(["bo"]);
 });

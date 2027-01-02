@@ -478,6 +478,9 @@ export const hubCore = {
   workersOn: async () => await WorkerService.WorkersOn(),
   workers: async (bot: string, chat: string) =>
     (await WorkerService.Workers(bot, chat)) ?? [],
+  // The bot's workers whose files are still kept, of every chat.
+  keptWorkers: async (bot: string) =>
+    (await WorkerService.KeptWorkers(bot)) ?? [],
   worker: async (id: string) => await WorkerService.Worker(id),
   // Ends the turns of a worker, or of every worker of a chat. Their
   // files stay, and the lead is not stopped.

@@ -151,6 +151,7 @@ export const stubHub: HubCore = {
   cancelConnectorSignIn: async () => {},
   secrets: async () => [],
   workersOn: async () => false,
+  keptWorkers: async () => [],
   workers: async () => [],
   worker: async () => {
     throw new Error("no such worker");

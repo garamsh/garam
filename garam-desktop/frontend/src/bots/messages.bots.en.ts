@@ -63,7 +63,7 @@ export const botsEn = {
   "botConnectors.takeBack": "Take back",
   "leftWork.title": "Work left from deleted chats",
   "leftWork.means":
-    "Work that workers had not saved is still here. Deleting it cannot be undone.",
+    "Workers left work they had not saved. Where only files outside a repository are left, they are removed after 7 days. Deleting cannot be undone.",
   "leftWork.worker": "Worker",
   "leftWork.size": "Size",
   "leftWork.remove": "Delete",
@@ -71,6 +71,11 @@ export const botsEn = {
   "leftWork.ask": "Delete the work {name} left?",
   "leftWork.warn":
     "{size} of unsaved work will be deleted. This cannot be undone.",
+  "leftWork.warnUnknown":
+    "Not all of it could be looked at, so more than {size} may be deleted. This cannot be undone.",
+  "leftWork.unknownSize": "Unknown",
+  "leftWork.unread":
+    "What {name} left could not be read, so it was not deleted.",
   "leftWork.failed": "Not deleted: {reason}",
   "botSecrets.title": "Secrets",
   "botSecrets.means":

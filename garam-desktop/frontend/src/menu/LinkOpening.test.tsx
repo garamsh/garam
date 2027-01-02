@@ -108,6 +108,7 @@ test("a link a bot sends in a chat opens outside the app", async () => {
           {
             with: "ada",
             name: "",
+            title: "",
             archived: false,
             unread: 0,
             last: { ...sent, task: TaskState.$zero },

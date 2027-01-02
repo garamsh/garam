@@ -50,7 +50,9 @@ type ChangePage struct {
 
 // ChatSettings is what the owner keeps of a chat.
 type ChatSettings struct {
-	Name     string
+	Name string
+	// Title is Conversation.Title.
+	Title    string
 	Archived bool
 }
 

@@ -160,6 +160,10 @@ type deleting struct {
 	fails error
 }
 
+func (d deleting) Chat(context.Context, string) (message.Chat, error) {
+	return message.Chat{}, message.ErrUnknownChat
+}
+
 func (d deleting) DeleteChat(context.Context, string) (message.Deletion, error) {
 	return message.Deletion{}, d.fails
 }
@@ -186,6 +190,8 @@ func (o *oneCard) Of(context.Context, string) ([]cardask.Row, error) {
 }
 
 func (o *oneCard) Delete(context.Context, string) error { return nil }
+
+func (o *oneCard) DeleteChat(context.Context, string) error { return nil }
 
 func (o *oneCard) Deferred(context.Context) ([]cardask.Row, error) { return nil, nil }
 

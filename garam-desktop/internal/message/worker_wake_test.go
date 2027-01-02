@@ -460,7 +460,7 @@ func TestDeliver_AWorkerOfGivenWorkWakesAsThatWork(t *testing.T) {
 			}
 			h.ended(t, started(message.Message{ID: "g1"}, began, "docs"))
 			h.deliver(t)
-			may, err := h.MayBeginGiven(t.Context(), "mira", h.now())
+			may, err := h.MayBeginGiven(t.Context(), "mira", h.now().Add(-31*time.Minute))
 			require.NoError(t, err)
 			assert.False(t, may, "it goes before new work")
 

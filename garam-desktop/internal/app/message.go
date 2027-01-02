@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -153,40 +154,94 @@ func (s *MessageService) ReadOrgChat(ctx context.Context, bot, upTo string) erro
 	return s.cluster.ReadChat(ctx, org, bot, upTo)
 }
 
-// SetChat names or archives the owner's chat with a bot.
-func (s *MessageService) SetChat(ctx context.Context, bot string, change message.ChatChange) error {
-	if org, ok := clusterBot(bot); ok {
+// SetChat names or archives the owner's chat chat, which for a bot's
+// first chat is the bot. An archived chat set back is listed again.
+func (s *MessageService) SetChat(ctx context.Context, chat string, change message.ChatChange) error {
+	if org, ok := clusterBot(chat); ok {
 		if s.cluster == nil {
 			return organization.ErrSignedOut
 		}
-		return s.cluster.SetChat(ctx, org, bot, change.Name, change.Archived)
+		return s.cluster.SetChat(ctx, org, chat, change.Name, change.Archived)
 	}
-	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+	if _, err := s.openedChat(ctx, chat); err != nil {
 		return err
 	}
-	return s.messages.SetChat(ctx, bot, change)
+	return s.messages.SetChat(ctx, chat, change)
 }
 
-// DeleteChat deletes the owner's chat with a bot: the words, their files
-// and the engine's records of it. The bot and its memory stay. It answers
-// only when everything is gone, but for what it says is kept.
-func (s *MessageService) DeleteChat(ctx context.Context, bot string) (message.Deletion, error) {
-	if org, ok := clusterBot(bot); ok {
+// DeleteChat deletes the owner's chat chat, which for a bot's first chat
+// is the bot: the words, their files and the engine's records of it. The
+// bot, its memory and its other chats stay. It answers only when
+// everything is gone, but for what it says is kept. The workers of the
+// chat and what they keep are WorkerService.Workers, to show before it.
+func (s *MessageService) DeleteChat(ctx context.Context, chat string) (message.Deletion, error) {
+	if org, ok := clusterBot(chat); ok {
 		if s.cluster == nil {
 			return message.Deletion{}, organization.ErrSignedOut
 		}
-		return message.Deletion{}, s.cluster.DeleteChat(ctx, org, bot)
+		return message.Deletion{}, s.cluster.DeleteChat(ctx, org, chat)
 	}
-	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+	bot, err := s.openedChat(ctx, chat)
+	if err != nil {
 		return message.Deletion{}, err
 	}
-	deleted, err := s.messages.DeleteChat(ctx, bot)
+	deleted, err := s.messages.DeleteChat(ctx, chat)
 	if err != nil || s.cards == nil {
 		return deleted, err
 	}
 	// After, so that what is held while the bot is being stopped is
 	// refused too, and a delete that fails refuses nothing.
-	return deleted, s.cards.Forget(ctx, bot)
+	return deleted, s.cards.ForgetChat(ctx, bot, chat)
+}
+
+// NewChats says whether BeginChat begins further chats here, which the
+// page offers nothing of without.
+func (s *MessageService) NewChats() bool { return s.messages.NewChats() }
+
+// BeginChat begins another chat with a bot of this PC by its first
+// message, and answers that message, whose chat is the new one's ID.
+func (s *MessageService) BeginChat(
+	ctx context.Context, bot, body string, files []message.Upload,
+) (message.Message, error) {
+	if _, ok := clusterBot(bot); ok {
+		return message.Message{}, message.ErrNoNewChats
+	}
+	return s.chat(ctx, message.Draft{Recipient: bot, Body: body, Files: files, Here: true, NewChat: true})
+}
+
+// SendInChat is SendMessageWithFiles into one chat of the bot's. A bot
+// placed on a cluster has the one chat, named by the bot.
+func (s *MessageService) SendInChat(
+	ctx context.Context, bot, chat, body, repliedTo string, files []message.Upload,
+) (message.Message, error) {
+	if _, ok := clusterBot(bot); ok {
+		if chat != bot {
+			return message.Message{}, message.ErrUnknownChat
+		}
+		return s.chat(ctx, message.Draft{Recipient: bot, Body: body, RepliedTo: repliedTo, Files: files})
+	}
+	return s.chat(ctx, message.Draft{
+		Recipient: bot, Chat: chat, Body: body, RepliedTo: repliedTo, Files: files, Here: true,
+	})
+}
+
+// botOfChat answers the bot whose chat chat is: a chat the hub keeps
+// none of is named by the bot, as a first chat is.
+func (s *MessageService) botOfChat(ctx context.Context, chat string) (string, error) {
+	kept, err := s.messages.Chat(ctx, chat)
+	if errors.Is(err, message.ErrUnknownChat) {
+		return chat, nil
+	}
+	return kept.Bot, err
+}
+
+// openedChat is opened of the bot whose chat chat is, which it answers.
+func (s *MessageService) openedChat(ctx context.Context, chat string) (string, error) {
+	bot, err := s.botOfChat(ctx, chat)
+	if err != nil {
+		return "", err
+	}
+	return bot, s.opened(ctx, bot, botaccess.TargetChat)
 }
 
 // sendCluster says body to the bot placed on a cluster of org, as the
@@ -392,18 +447,18 @@ func (s *MessageService) send(ctx context.Context, draft message.Draft) (message
 	return s.messages.Send(ctx, draft)
 }
 
-// ConversationEvents answers what happened in the chat of the owner
-// with the bot besides messages: the tools the bot used and the
-// answers other bots sent it, in order.
-func (s *MessageService) ConversationEvents(ctx context.Context, bot string) ([]message.Event, error) {
-	if _, ok := clusterBot(bot); ok {
+// ConversationEvents answers what happened in the owner's chat chat
+// besides messages: the tools the bot used and the answers other bots
+// sent it, in order.
+func (s *MessageService) ConversationEvents(ctx context.Context, chat string) ([]message.Event, error) {
+	if _, ok := clusterBot(chat); ok {
 		// The platform keeps none of a cluster bot's tools or workers.
 		return nil, nil
 	}
-	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+	if _, err := s.openedChat(ctx, chat); err != nil {
 		return nil, err
 	}
-	return s.messages.Events(ctx, participant.OwnerID, bot)
+	return s.messages.Events(ctx, participant.OwnerID, chat)
 }
 
 // Waiting answers the messages whose tasks wait in the hub for the bot,
@@ -469,16 +524,18 @@ func (s *MessageService) StopWork(ctx context.Context, id string) error {
 	return s.messages.StopWork(ctx, id)
 }
 
-// Conversation answers the chat between the owner and the bot, the
-// latest page of it, oldest first, for a bot placed on a cluster.
-func (s *MessageService) Conversation(ctx context.Context, bot string) ([]message.Entry, error) {
-	if org, ok := clusterBot(bot); ok {
-		return s.clusterConversation(ctx, org, bot)
+// Conversation answers the owner's chat chat, which for a bot's first
+// chat is the bot: all of it, oldest first, or its latest page for a bot
+// placed on a cluster.
+func (s *MessageService) Conversation(ctx context.Context, chat string) ([]message.Entry, error) {
+	if org, ok := clusterBot(chat); ok {
+		return s.clusterConversation(ctx, org, chat)
 	}
-	if err := s.opened(ctx, bot, botaccess.TargetChat); err != nil {
+	bot, err := s.openedChat(ctx, chat)
+	if err != nil {
 		return nil, err
 	}
-	entries, err := s.messages.Conversation(ctx, participant.OwnerID, bot)
+	entries, err := s.messages.Conversation(ctx, participant.OwnerID, chat)
 	if err != nil || len(entries) == 0 {
 		return entries, err
 	}

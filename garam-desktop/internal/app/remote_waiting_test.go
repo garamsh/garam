@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -409,6 +410,40 @@ func placesACard(t *testing.T, chat string) {
 		assert.NotZero(t, one.Place, one.Message)
 	}
 	assert.Contains(t, said, "EARLY", "the message the card is now under")
+}
+
+// A chat places its own cards alone: a turn of it that ended changes
+// nothing for a card of another chat.
+func TestRemoteHub_PlacesNoCardOfAnotherChat(t *testing.T) {
+	for name, one := range map[string]struct {
+		of    string
+		moved bool
+	}{"of the chat, the control": {"mira", true}, "of another": {"second", false}} {
+		t.Run(name, func(t *testing.T) {
+			h := newRemoteHub(t)
+			for _, query := range []string{
+				"INSERT INTO chats (id, bot, first, created_at) VALUES ('mira', 'mira', 1, 1), ('second', 'mira', 0, 2)",
+				"INSERT INTO messages (id, kind, sender, recipient, body, sent_at, state, chat) VALUES ('BUSY', 'chat', 'owner', 'mira', '', 1, 'sent', 'mira')",
+				"INSERT INTO tasks (message, bot, state) VALUES ('BUSY', 'mira', 'given')",
+				"INSERT INTO messages (id, kind, sender, recipient, body, sent_at, state, replied_to, chat) VALUES ('EARLY', 'chat', 'mira', 'owner', '', 2, 'sent', 'BUSY', 'mira')",
+			} {
+				_, err := h.db.ExecContext(t.Context(), query)
+				require.NoError(t, err)
+			}
+			c := asked("of BUSY", "mira", card.KindChoose, "", false)
+			c.Task, c.Chat = "BUSY", one.of
+			h.WithWaiting(app.Waits{Cards: waitingCards{c}, Inbox: waitingInbox{}, Messages: allHeld{}})
+			_, through, _, err := h.Changes(t.Context(), "mira", 0, 100)
+			require.NoError(t, err)
+			_, err = h.db.ExecContext(t.Context(), "UPDATE tasks SET state = 'done', ended_at = 10 WHERE message = 'BUSY'")
+			require.NoError(t, err)
+
+			changes, _, _, err := h.Changes(t.Context(), "mira", through, 100)
+
+			require.NoError(t, err)
+			assert.Equal(t, one.moved, slices.ContainsFunc(changes, func(c remote.MessageChange) bool { return c.Message == "EARLY" }))
+		})
+	}
 }
 
 // TestRemoteHub_TellsWhatWaitsOfATaskOnceTasksAreRecords holds that a

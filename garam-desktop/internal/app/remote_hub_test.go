@@ -444,4 +444,11 @@ func TestRemoteHub_TellsTheWorkOfEachChat(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []remote.ChatMessage{{Chat: "mira", Message: "A"}, {Chat: "second", Message: "B"}}, shown.Bots[0].Works)
+	works, err := h.WorksOf(t.Context(), []string{"A", "B"})
+	require.NoError(t, err)
+	chats := map[string]string{}
+	for _, one := range works {
+		chats[one.Message] = one.Chat
+	}
+	assert.Equal(t, map[string]string{"A": "mira", "B": "second"}, chats)
 }

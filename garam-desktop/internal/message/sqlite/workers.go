@@ -54,7 +54,7 @@ func (r *Repository) SeenWorker(ctx context.Context, bot string, turns []string)
 func (r *Repository) WorkerWakes(ctx context.Context, bot, chat string) (int, error) {
 	return r.count(ctx,
 		"SELECT COUNT(*) FROM worker_wakes WHERE bot = ?1 AND chat = ?2 AND made_at > COALESCE((SELECT MAX(sent_at) FROM messages "+
-			"WHERE kind = 'chat' AND sender = 'owner' AND own = 1 AND pressed = 0 AND recipient = ?1), 0)", bot, chat)
+			"WHERE kind = 'chat' AND sender = 'owner' AND own = 1 AND pressed = 0 AND recipient = ?1 AND chat = ?2), 0)", bot, chat)
 }
 
 // WorkerLeads implements message.Repository.

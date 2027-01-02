@@ -136,7 +136,7 @@ func (a *Adapter) Watch(ctx context.Context) {
 
 // Info answers INFO-1. The body gives a session the services it names and ends what a task left.
 func (a *Adapter) Info() v1alpha1.Info {
-	return v1alpha1.Info{Harness: harnessName, Version: a.cfg.Version, SpecRelease: v1alpha1.SpecRelease, Services: v1alpha1.ServiceNames, SeesLeft: true}
+	return v1alpha1.Info{Harness: harnessName, Version: a.cfg.Version, SpecRelease: v1alpha1.SpecRelease, Services: []string{v1alpha1.ServiceCodehub}, SeesLeft: true}
 }
 
 // Check refuses a session that asks for what a body has not (ADR 0153 decision 3).

@@ -422,4 +422,36 @@ void main() {
     await tester.pump(retryAfter);
     expect(port.sent, hasLength(sent));
   });
+
+  testWidgets('what one account wrote is not sent once another signs in', (
+    tester,
+  ) async {
+    usePhone(tester);
+    final session = FakeSession();
+    final port = _Port()..held = Completer<void>();
+    await pumpApp(
+      tester,
+      session: session,
+      startTab: AppTab.cowork,
+      cowork: port,
+    );
+    await _settle(tester);
+    await tester.tap(find.text('12월 28일 주간 회의').first);
+    await _settle(tester);
+    await _edit(tester);
+    await _type(tester, '끝', '끝.');
+    await tester.pump(saveAfter);
+    await _type(tester, '끝.', '끝..');
+
+    await session.signOut();
+    await _settle(tester);
+    await session.signIn('다른 사람', 'pw');
+    await _settle(tester);
+    port.held!.complete();
+    await tester.pump(retryAfter);
+    await _settle(tester);
+
+    expect(find.byType(EditScreen, skipOffstage: false), findsNothing);
+    expect(port.sent, hasLength(1));
+  });
 }

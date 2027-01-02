@@ -19,11 +19,17 @@ import (
 const (
 	// Parent is the folder of the conversations' in the body's.
 	Parent = "conversations"
+	// Hold is the folder in the body's whose one file names the open conversation. Of a body's containers
+	// the adapter's alone can write there.
+	Hold = "hold"
 	// currentName is the file that names the open conversation.
 	currentName = "current"
 	// most is the most bytes that file is read for: one more than a name has.
 	most = int64(len(Parent) + 1 + sha256.Size*2 + 1)
 )
+
+// ErrName is a name that is no conversation's folder's in the one form.
+var ErrName = errors.New("this is not the name of a conversation's folder")
 
 var form = regexp.MustCompile(`^` + Parent + `/[0-9a-f]{64}$`)
 
@@ -34,10 +40,10 @@ func Of(name string) string {
 	return Parent + "/" + hex.EncodeToString(sum[:])
 }
 
-// Current is the folder that hold names as open, "" where it names none. Anything but a name in the
-// one form is an error.
-func Current(hold string) (string, error) {
-	file, err := os.Open(filepath.Join(hold, currentName))
+// Current is the folder that is open in body, "" where none is. ErrName says that what is there is no
+// folder's name.
+func Current(body string) (string, error) {
+	file, err := os.Open(filepath.Join(body, Hold, currentName))
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
 	}
@@ -53,31 +59,63 @@ func Current(hold string) (string, error) {
 		return "", nil
 	}
 	if !form.Match(raw) {
-		return "", fmt.Errorf("%s does not hold the name of a conversation's folder", currentName)
+		return "", fmt.Errorf("%s: %w", currentName, ErrName)
 	}
 
 	return string(raw), nil
 }
 
-// SetCurrent names folder as the open one, and none where it is "". A reader sees the name before or
-// this one, whole.
-func SetCurrent(hold, folder string) error {
+// SetCurrent names folder as the open one of body, and none where it is "", on the disk. A reader sees the
+// name before or this one, whole.
+func SetCurrent(body, folder string) error {
 	if folder != "" && !form.MatchString(folder) {
-		return errors.New("this is not the name of a conversation's folder")
+		return ErrName
 	}
-	next := filepath.Join(hold, currentName+".next")
-	if err := os.WriteFile(next, []byte(folder), 0o600); err != nil {
+	hold := filepath.Join(body, Hold)
+	if err := os.MkdirAll(hold, 0o700); err != nil {
 		return err
 	}
 
-	return os.Rename(next, filepath.Join(hold, currentName))
+	return Replace(filepath.Join(hold, currentName), []byte(folder))
 }
+
+// Replace puts content in the place of the file at path, and returns once it is on the disk. A reader sees
+// what was there or this, whole.
+func Replace(path string, content []byte) error {
+	next := path + ".next"
+	file, err := os.OpenFile(next, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = file.Write(content)
+	if err = errors.Join(err, file.Sync(), file.Close()); err != nil {
+		return err
+	}
+	if err := os.Rename(next, path); err != nil {
+		return err
+	}
+
+	return SyncFolder(filepath.Dir(path))
+}
+
+// SyncFolder returns once what was made, renamed and removed in the folder at path is on the disk.
+func SyncFolder(path string) error {
+	folder, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+
+	return errors.Join(folder.Sync(), folder.Close())
+}
+
+// IsName is whether name is a folder's in the one form.
+func IsName(name string) bool { return form.MatchString(name) }
 
 // Check answers the path of folder in body, and an error where its name has another form, or a step of it
 // is no folder or a link.
 func Check(body, folder string) (string, error) {
 	if !form.MatchString(folder) {
-		return "", errors.New("this is not the name of a conversation's folder")
+		return "", ErrName
 	}
 	root, err := unix.Open(body, unix.O_PATH|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
 	if err != nil {

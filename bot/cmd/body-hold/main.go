@@ -50,16 +50,15 @@ func main() {
 func run(ctx context.Context, args []string, log *slog.Logger) error {
 	flags := flag.NewFlagSet("body-hold", flag.ContinueOnError)
 	part := flags.String("part", "", "core or launcher")
-	body := flags.String("body", "", "the body's folder, which holds the conversations'")
-	hold := flags.String("hold", "", "the folder in which the adapter names the open conversation")
+	body := flags.String("body", "", "the body's folder, which holds the conversations' and the name of the open one")
 	wrappers := flags.String("wrappers", "", "the launcher's folder of the wrappers' folders")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if *body == "" || *hold == "" {
-		return errors.New("--body and --hold are needed")
+	if *body == "" {
+		return errors.New("--body is needed")
 	}
-	h := &holder{body: *body, hold: *hold, log: log}
+	h := &holder{body: *body, log: log}
 	switch *part {
 	case "core":
 		h.command = func(folder string) []string { return []string{programs + "adam-core", "--dir", folder} }
@@ -81,7 +80,7 @@ func run(ctx context.Context, args []string, log *slog.Logger) error {
 
 // holder runs one program at a time, on the folder that current names.
 type holder struct {
-	body, hold string
+	body string
 	// command is the program and its arguments for a conversation's folder.
 	command func(folder string) []string
 	// before waits for what has to have ended on folder before the program is asked to, at most until
@@ -106,7 +105,7 @@ func (h *holder) keep(ctx context.Context) {
 	tick := time.NewTicker(look)
 	defer tick.Stop()
 	for {
-		name, err := conversationfolder.Current(h.hold)
+		name, err := conversationfolder.Current(h.body)
 		if err != nil {
 			name = ""
 		}

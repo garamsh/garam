@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	bodyv1 "github.com/garamsh/adam/sdk/go/contract/adam/body/v1beta1"
@@ -26,6 +27,7 @@ import (
 
 	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/agentserver"
+	"github.com/garamsh/garam/bot/internal/conversationfolder"
 )
 
 // harnessName is the harness's name in a bot's declaration.
@@ -42,14 +44,14 @@ const (
 
 // Config is what an Adapter is made of.
 type Config struct {
-	// Body is the core's Body contract.
-	Body bodyv1.BodyServiceClient
+	// Folder is the body's: its volume, with a folder for each conversation and the name of the open one.
+	Folder string
+	// Connect reaches the core of an open conversation.
+	Connect Connect
 	// Computer is the body's computer.
 	Computer Computer
 	// Spec is the body's spec as the place wrote it, without the bot's instructions (ReadSpec).
 	Spec *bodyv1.Spec
-	// StateFile is on the body's volume and holds the name of the body's one conversation.
-	StateFile string
 	// Version is this program's, as INFO-1 answers it.
 	Version string
 	// Hung is called once, when the core has not answered for too long. Nil does nothing.
@@ -61,6 +63,8 @@ type Config struct {
 	StatusEvery, HungAfter, StartWithin time.Duration
 	// ConnectWithin is how long a turn waits for the spec's connections, connectWithin where zero.
 	ConnectWithin time.Duration
+	// ChangeWithin bounds each half of a change of conversation, changeWithin where zero.
+	ChangeWithin time.Duration
 	// LeftWithin is how long a turn waits for the turn before to be ended behind, leftWithin where
 	// zero.
 	LeftWithin time.Duration
@@ -68,15 +72,24 @@ type Config struct {
 
 // Adapter is the harness of a body.
 type Adapter struct {
-	cfg  Config
-	hung chan struct{}
-	once sync.Once
+	cfg     Config
+	folders folders
+	hung    chan struct{}
+	once    sync.Once
+
+	// changing is held while a conversation is opened, closed or removed.
+	changing sync.Mutex
+	// now is the open conversation, nil where none is.
+	now atomic.Pointer[opened]
+	// settled is whether nothing runs that a task of the open conversation started, as far as this process
+	// has seen it. One that starts beside an open conversation has seen nothing.
+	settled atomic.Bool
 }
 
 var _ agentserver.Harness = (*Adapter)(nil)
 
-// New returns an Adapter. Its Watch is the caller's to run.
-func New(cfg Config) *Adapter {
+// New returns an Adapter, which goes on with the conversation that is open. Its Watch is the caller's to run.
+func New(cfg Config) (*Adapter, error) {
 	if cfg.Log == nil {
 		cfg.Log = slog.New(slog.DiscardHandler)
 	}
@@ -97,18 +110,57 @@ func New(cfg Config) *Adapter {
 		cfg.LeftWithin = leftWithin
 	}
 
-	return &Adapter{cfg: cfg, hung: make(chan struct{})}
+	if cfg.ChangeWithin == 0 {
+		cfg.ChangeWithin = changeWithin
+	}
+	a := &Adapter{cfg: cfg, folders: newFolders(cfg.Folder), hung: make(chan struct{})}
+	folder, err := conversationfolder.Current(cfg.Folder)
+	if errors.Is(err, conversationfolder.ErrName) {
+		// No program runs on what is no name, so nothing is open.
+		cfg.Log.Error("the open conversation is not named", "error", err)
+		return a, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read which conversation is open: %w", err)
+	}
+	if folder == "" {
+		return a, nil
+	}
+	now, err := a.join(folder)
+	if err != nil {
+		return nil, err
+	}
+	a.now.Store(now)
+
+	return a, nil
 }
 
-// Watch asks the core for its status until ctx ends or the core hangs, which it says to Config.Hung
-// and to the running task.
+// Watch asks the core of the open conversation for its status until ctx ends or the core hangs, which it
+// says to Config.Hung and to the running task. It deletes the folders that are due too.
 func (a *Adapter) Watch(ctx context.Context) {
 	limit, answered := a.cfg.StartWithin, time.Now()
 	unknown := false
+	var watched *opened
+	var swept time.Time
 	for {
-		call, cancel := context.WithTimeout(ctx, a.cfg.HungAfter)
-		_, err := a.cfg.Body.GetStatus(call, &bodyv1.GetStatusRequest{})
-		cancel()
+		if time.Since(swept) >= sweepEvery {
+			a.sweep(ctx)
+			swept = time.Now()
+		}
+		now := a.now.Load()
+		if now != watched {
+			watched, limit, answered = now, a.cfg.StartWithin, time.Now()
+		}
+		var err error
+		if now != nil && !now.leaving.Load() {
+			call, cancel := context.WithTimeout(ctx, a.cfg.HungAfter)
+			_, err = now.body.GetStatus(call, &bodyv1.GetStatusRequest{})
+			cancel()
+		}
+		// A core that ended as its conversation was closed says nothing of the next one.
+		if now != nil && (a.now.Load() != now || now.leaving.Load()) {
+			err = nil
+		}
 		// A core of another release answers, so it is not hung: a task says what it does not serve.
 		if err == nil || status.Code(err) == codes.Unimplemented {
 			if err != nil && !unknown {

@@ -44,14 +44,11 @@ const (
 
 // The reasons a task fails with.
 const (
-	reasonWork         = "a bot on this engine talks in one conversation, and takes no work that a task, a bot or a time started"
-	reasonConversation = "a bot on this engine talks in one conversation, and this is another one"
-	reasonLost         = "the body no longer knows which conversation it talks in, so it takes no turn"
-	reasonModel        = "a bot on this engine takes no model for one task"
-	reasonEnvironment  = "a bot on this engine takes no variables for one task"
-	reasonHung         = "the body does not answer"
-	reasonNoAnswer     = "the body ended the task without an answer"
-	reasonStopped      = "the body stopped the task"
+	reasonModel       = "a bot on this engine takes no model for one task"
+	reasonEnvironment = "a bot on this engine takes no variables for one task"
+	reasonHung        = "the body does not answer"
+	reasonNoAnswer    = "the body ended the task without an answer"
+	reasonStopped     = "the body stopped the task"
 )
 
 // session is one session of a body. The Server calls Run and EndLeft one at a time, so its fields
@@ -62,7 +59,9 @@ type session struct {
 	home bool
 	// spec is the body's spec, serialized.
 	spec []byte
-	// cursor is the last event of the body that was read.
+	// opened is the conversation of the last task or of the last forget, and cursor the last event of its
+	// core that was read.
+	opened *opened
 	cursor uint64
 
 	// said is whether an input was given that EndLeft has to end behind. halt is the number of the
@@ -92,122 +91,146 @@ func (s *session) Run(ctx context.Context, task v1alpha1.TaskRequest, emit func(
 		return v1alpha1.OutcomeFailed, reasonModel
 	case len(task.Environment) > 0:
 		return v1alpha1.OutcomeFailed, reasonEnvironment
-	case s.home && task.Conversation == "":
-		return v1alpha1.OutcomeFailed, reasonWork
 	}
-	number, refused, notice, err := s.say(ctx, task)
+	told, err := s.say(ctx, task)
 	switch {
-	case errors.Is(err, errNotSaid):
-		return v1alpha1.OutcomeStopped, "stopped by the caller"
 	case ctx.Err() != nil:
-		s.cancel(task.ID)
+		if s.said {
+			s.cancel(task.ID)
+		}
 		return v1alpha1.OutcomeStopped, "stopped by the caller"
 	case err != nil:
 		return v1alpha1.OutcomeFailed, err.Error()
-	case refused != "":
-		return v1alpha1.OutcomeFailed, refused
+	}
+	if told.begun && task.Conversation != "" {
+		emit(v1alpha1.Event{Type: v1alpha1.EventConversationStarted})
+	}
+	if told.notice != "" {
+		emit(v1alpha1.Event{Type: v1alpha1.EventMessage, Text: told.notice, Notice: true})
 	}
 
-	if notice != "" {
-		emit(v1alpha1.Event{Type: v1alpha1.EventMessage, Text: notice, Notice: true})
-	}
-
-	return s.follow(ctx, task.ID, number, emit)
+	return s.follow(ctx, task.ID, told.number, emit)
 }
 
-// say configures the body and gives it the task's input, unless the task is of a conversation the
-// body does not talk in, or the body has no computer. The conversation's name is on the disk before the
-// brain hears anything of it. notice is what the caller is to be told of the turn.
-func (s *session) say(ctx context.Context, task v1alpha1.TaskRequest) (number uint64, refused, notice string, err error) {
-	if err := s.configure(ctx); err != nil {
-		return 0, "", "", fmt.Errorf("configure the body: %w", err)
+// told is what became of an input the body was given: its number, whether its conversation began with it,
+// and what the caller is to be told of the turn.
+type told struct {
+	number uint64
+	begun  bool
+	notice string
+}
+
+// say opens the task's conversation, configures the body and gives it the task's input, unless the body has
+// no computer. The input is on the disk before the brain hears anything of it.
+func (s *session) say(ctx context.Context, task v1alpha1.TaskRequest) (told, error) {
+	a := s.adapter
+	a.changing.Lock()
+	defer a.changing.Unlock()
+	folder := s.conversation(task.Conversation, task.ID)
+	kind := kindWork
+	if saidOf(task).source == sourcePerson {
+		kind = kindChat
 	}
-	held, err := readRecord(s.adapter.cfg.StateFile)
+	held, err := a.take(ctx, folder, kind)
 	if err != nil {
-		return 0, "", "", err
+		return told{}, err
 	}
-	switch {
-	case held == nil:
-		heard, err := s.heardBefore(ctx)
-		if err != nil {
-			return 0, "", "", fmt.Errorf("read the body's record: %w", err)
+	if err := s.enter(ctx, folder); err != nil {
+		return told{}, err
+	}
+	if err := s.configure(ctx); err != nil {
+		return told{}, fmt.Errorf("configure the body: %w", err)
+	}
+	next, notice := *held, ""
+	// A task given again is the same input, also where the caller now says more of what came before, and may
+	// be one the body already hears, which it goes on with either way.
+	isAgain := held.Task == task.ID
+	if !isAgain {
+		if notice, err = s.connect(ctx); err != nil {
+			return told{}, err
 		}
-		if heard {
-			return 0, reasonLost, "", nil
+		next.Task, next.Begun, next.Last = task.ID, held.Task == "", a.folders.now()
+		if !next.Begun {
+			task.Earlier = ""
 		}
-	case held.Conversation != "" && held.Conversation != task.Conversation:
-		return 0, reasonConversation, "", nil
-	}
-	input := saidOf(task)
-	// A task given again is the same input, also where the caller now says more of what came before.
-	if held != nil && held.Task == task.ID {
-		input = said{source: held.Source, text: held.Heard, attachments: held.Attachments}
-		if input.source == "" {
-			input.source = sourcePerson
-		}
-	} else {
-		// A task given again may be one the body already hears, which it goes on with either way.
-		refused, notice, err = s.connect(ctx)
-		if err != nil || refused != "" {
-			return 0, refused, "", err
+		input := saidOf(task)
+		next.Heard, next.Source, next.Attachments = input.text, input.source, input.attachments
+		// A conversation that a person once spoke in stays a chat.
+		if kind == kindChat {
+			next.Kind = kindChat
 		}
 	}
-	if err := s.finishLeft(ctx); err != nil {
-		return 0, "", "", fmt.Errorf("end behind the turn before: %w", err)
+	last, err := s.finishLeft(ctx)
+	if err != nil {
+		return told{}, fmt.Errorf("end behind the turn before: %w", err)
 	}
-	next := record{
-		Conversation: task.Conversation, Task: task.ID, Heard: input.text,
-		Source: input.source, Attachments: input.attachments,
+	if !isAgain {
+		// What the body did before this input is no part of the turn.
+		s.cursor = max(s.cursor, last)
+		if err := writeRecord(a.folders.recordOf(folder), next); err != nil {
+			return told{}, err
+		}
 	}
-	if held != nil {
-		next.Forgets = held.Forgets
-	}
-	if err := writeRecord(s.adapter.cfg.StateFile, next); err != nil {
-		return 0, "", "", err
-	}
+	a.settled.Store(false)
 	s.said, s.halt, s.ended, s.resumed = true, 0, false, false
+	input := said{source: next.Source, text: next.Heard, attachments: next.Attachments}
 	request := &bodyv1.SayRequest{Key: sayKey(task.ID), Source: input.source, Heard: input.heard()}
+	var number uint64
 	err = s.retry(ctx, configureWithin, func(ctx context.Context) error {
-		answer, err := s.adapter.cfg.Body.Say(ctx, request)
+		answer, err := s.opened.body.Say(ctx, request)
 		number = answer.GetInput()
 
 		return err
 	})
 	if err != nil {
-		return 0, "", "", fmt.Errorf("give the body the task: %w", err)
+		return told{}, fmt.Errorf("give the body the task: %w", err)
 	}
 
-	return number, "", notice, nil
+	return told{number: number, begun: next.Begun, notice: notice}, nil
 }
 
-// finishLeft does the rest of an EndLeft whose halt is still in force, since a body keeps a halt over a restart
-// and an adapter that ended between halting and resuming does not know of it. A halt of anyone else stays.
-func (s *session) finishLeft(ctx context.Context) error {
-	var halt *bodyv1.HaltState
-	err := s.retry(ctx, configureWithin, func(ctx context.Context) error {
-		answer, err := s.adapter.cfg.Body.GetStatus(ctx, &bodyv1.GetStatusRequest{})
-		halt = answer.GetStatus().GetHalt()
-
-		return err
-	})
-	if err != nil || !halt.GetHalted() || halt.GetBy() != haltedByHost || halt.GetReason() != endReason {
+// enter opens folder. The events of a core that was opened are read from their beginning.
+func (s *session) enter(ctx context.Context, folder string) error {
+	now, err := s.adapter.open(ctx, folder)
+	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, endWithin)
-	defer cancel()
-	if err := s.adapter.cfg.Computer.EndProcesses(ctx); err != nil {
-		return fmt.Errorf("end the computer's processes: %w", err)
-	}
-	if _, err := s.adapter.cfg.Body.Resume(ctx, &bodyv1.ResumeRequest{Number: halt.GetNumber()}); err != nil {
-		return fmt.Errorf("let the body go on: %w", err)
+	if now != s.opened {
+		s.opened, s.cursor = now, 0
 	}
 
 	return nil
 }
 
+// finishLeft does the rest of an EndLeft whose halt is still in force, since a body keeps a halt over a restart
+// and an adapter that ended between halting and resuming does not know of it. A halt of anyone else stays.
+// last is the body's last event before.
+func (s *session) finishLeft(ctx context.Context) (last uint64, err error) {
+	var halt *bodyv1.HaltState
+	err = s.retry(ctx, configureWithin, func(ctx context.Context) error {
+		answer, err := s.opened.body.GetStatus(ctx, &bodyv1.GetStatusRequest{})
+		halt, last = answer.GetStatus().GetHalt(), answer.GetStatus().GetLastEvent()
+
+		return err
+	})
+	if err != nil || !halt.GetHalted() || halt.GetBy() != haltedByHost || halt.GetReason() != endReason {
+		return last, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, endWithin)
+	defer cancel()
+	if err := s.adapter.cfg.Computer.EndProcesses(ctx); err != nil {
+		return 0, fmt.Errorf("end the computer's processes: %w", err)
+	}
+	if _, err := s.opened.body.Resume(ctx, &bodyv1.ResumeRequest{Number: halt.GetNumber()}); err != nil {
+		return 0, fmt.Errorf("let the body go on: %w", err)
+	}
+
+	return last, nil
+}
+
 func (s *session) configure(ctx context.Context) error {
 	return s.retry(ctx, configureWithin, func(ctx context.Context) error {
-		_, err := s.adapter.cfg.Body.Configure(ctx, &bodyv1.ConfigureRequest{Spec: s.spec})
+		_, err := s.opened.body.Configure(ctx, &bodyv1.ConfigureRequest{Spec: s.spec})
 
 		return explain(err, "Configure")
 	})
@@ -235,40 +258,6 @@ func (s *session) retry(ctx context.Context, within time.Duration, call func(con
 	}
 }
 
-// heardBefore is whether the body's brain has been told anything. Events that are no longer kept may
-// have told it, so they count.
-func (s *session) heardBefore(ctx context.Context) (bool, error) {
-	var last uint64
-	err := s.retry(ctx, configureWithin, func(ctx context.Context) error {
-		answer, err := s.adapter.cfg.Body.GetStatus(ctx, &bodyv1.GetStatusRequest{})
-		last = answer.GetStatus().GetLastEvent()
-
-		return err
-	})
-	if err != nil || last == 0 {
-		return false, err
-	}
-	ctx, cancel := context.WithTimeout(ctx, configureWithin)
-	defer cancel()
-	stream, err := s.adapter.cfg.Body.ReadEvents(ctx, &bodyv1.ReadEventsRequest{})
-	if err != nil {
-		return false, err
-	}
-	for {
-		message, err := stream.Recv()
-		if err != nil {
-			return false, err
-		}
-		event := message.GetEvent()
-		if message.GetExpired() != nil || event.GetInput().GetInput().GetSaid() != nil {
-			return true, nil
-		}
-		if event.GetId() >= last {
-			return false, nil
-		}
-	}
-}
-
 // read is one thing read from the body's events.
 type read struct {
 	message *bodyv1.ReadEventsResponse
@@ -281,7 +270,7 @@ func (s *session) events(ctx context.Context) <-chan read {
 	out := make(chan read)
 	go func(after uint64) {
 		for ctx.Err() == nil {
-			stream, err := s.adapter.cfg.Body.ReadEvents(ctx, &bodyv1.ReadEventsRequest{After: after})
+			stream, err := s.opened.body.ReadEvents(ctx, &bodyv1.ReadEventsRequest{After: after})
 			for err == nil {
 				var message *bodyv1.ReadEventsResponse
 				if message, err = stream.Recv(); err != nil {
@@ -349,7 +338,7 @@ func (s *session) follow(ctx context.Context, task string, number uint64, emit f
 			}
 		case <-tick.C:
 			call, cancel := context.WithTimeout(ctx, callWithin)
-			answer, err := s.adapter.cfg.Body.GetStatus(call, &bodyv1.GetStatusRequest{})
+			answer, err := s.opened.body.GetStatus(call, &bodyv1.GetStatusRequest{})
 			cancel()
 			now := answer.GetStatus()
 			if err != nil || !now.GetIdle() || now.GetLastEvent() > s.cursor {
@@ -368,7 +357,7 @@ func (s *session) cancel(task string) {
 	ctx, cancel := context.WithTimeout(context.Background(), callWithin)
 	defer cancel()
 	request := &bodyv1.CancelRequest{Key: cancelKey(task), Reason: "The person stopped the task."}
-	if _, err := s.adapter.cfg.Body.Cancel(ctx, request); err != nil {
+	if _, err := s.opened.body.Cancel(ctx, request); err != nil {
 		// The halt that ends the run stops the task too.
 		s.adapter.cfg.Log.Warn("the body did not take a stop", "error", err)
 	}
@@ -383,7 +372,7 @@ func (s *session) EndLeft() error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), endWithin)
 	defer cancel()
-	body := s.adapter.cfg.Body
+	body := s.opened.body
 	if s.halt == 0 {
 		halted, err := body.Halt(ctx, &bodyv1.HaltRequest{Reason: endReason})
 		if err != nil {
@@ -418,6 +407,7 @@ func (s *session) EndLeft() error {
 		return errors.New("the body is not idle")
 	}
 	s.said = false
+	s.adapter.settled.Store(true)
 
 	return nil
 }
@@ -436,61 +426,81 @@ func (s *session) LeftReason() string {
 		what, s.adapter.cfg.LeftWithin)
 }
 
-// Forget has the body forget the conversation it talks in, after which it takes the first turn of any
-// (CONV-3). It fails while a unit of the body still keeps something of it. It holds nothing of any other.
+// Forget has the body forget the conversation and deletes its folder (CONV-3). It fails while a unit of the
+// body still keeps something of it. A conversation the body holds nothing of is forgotten.
 func (s *session) Forget(ctx context.Context, conversation string) error {
-	held, err := readRecord(s.adapter.cfg.StateFile)
-	if err != nil {
+	a := s.adapter
+	a.changing.Lock()
+	defer a.changing.Unlock()
+	folder := s.conversation(conversation, "")
+	held, err := a.folders.read(folder)
+	switch {
+	case errors.Is(err, errBroken):
+		// The core may hold what was said all the same.
+		held = &record{Kind: kindChat, Last: a.folders.now(), Forgets: []string{rand.Text()}}
+	case err != nil:
 		return err
-	}
-	if held == nil {
-		ctx, cancel := context.WithTimeout(ctx, configureWithin)
-		defer cancel()
-		heard, err := s.heardBefore(ctx)
-		if err != nil || !heard {
-			return err
-		}
-
-		return errors.New(reasonLost)
-	}
-	if held.Conversation != conversation {
-		return nil
+	case held == nil:
+		return a.folders.remove(folder)
 	}
 	// A key deletes nothing that came after its first call, so what was said since takes a new one. It
 	// is on the disk before the body hears it, so a call that is made again is the same one.
 	if held.Task != "" {
 		held.Forgets = append(held.Forgets, rand.Text())
-		held.Task, held.Heard, held.Source, held.Attachments = "", "", "", nil
-		if err := writeRecord(s.adapter.cfg.StateFile, *held); err != nil {
+		*held = record{Kind: held.Kind, Last: held.Last, Forgets: held.Forgets}
+	}
+	if len(held.Forgets) > 0 {
+		if err := writeRecord(a.folders.recordOf(folder), *held); err != nil {
+			return err
+		}
+		if err := s.enter(ctx, folder); err != nil {
+			return err
+		}
+		if err := s.configure(ctx); err != nil {
+			return fmt.Errorf("configure the body: %w", err)
+		}
+		if err := s.forgetAt(ctx, held.Forgets); err != nil {
 			return err
 		}
 	}
-	var keys, units []string
-	for _, key := range held.Forgets {
-		call, cancel := context.WithTimeout(ctx, forgetWithin)
-		answer, err := s.adapter.cfg.Body.Forget(call, &bodyv1.ForgetRequest{Key: key})
-		cancel()
-		if err != nil {
-			return fmt.Errorf("have the body forget the conversation: %w", explain(err, "Forget"))
-		}
-		if left := answer.GetUnitsLeft(); len(left) > 0 {
-			keys, units = append(keys, key), append(units, left...)
+	if now := a.now.Load(); now != nil && now.folder == folder {
+		if err := a.leave(ctx); err != nil {
+			return err
 		}
 	}
-	held.Forgets = keys
-	if len(keys) == 0 {
-		held.Conversation = ""
-	}
-	if err := writeRecord(s.adapter.cfg.StateFile, *held); err != nil {
-		return err
-	}
-	if len(units) > 0 {
-		slices.Sort(units)
 
-		return fmt.Errorf("the body still keeps something of the conversation at %s", strings.Join(slices.Compact(units), ", "))
-	}
+	return a.folders.remove(folder)
+}
 
-	return nil
+// forgetAt asks the body to forget under keys until no unit keeps anything, as long as a turn waits for the
+// body's units.
+func (s *session) forgetAt(ctx context.Context, keys []string) error {
+	deadline := time.Now().Add(s.adapter.cfg.ConnectWithin)
+	for {
+		var units []string
+		for _, key := range keys {
+			call, cancel := context.WithTimeout(ctx, forgetWithin)
+			answer, err := s.opened.body.Forget(call, &bodyv1.ForgetRequest{Key: key})
+			cancel()
+			if err != nil {
+				return fmt.Errorf("have the body forget the conversation: %w", explain(err, "Forget"))
+			}
+			units = append(units, answer.GetUnitsLeft()...)
+		}
+		if len(units) == 0 {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			slices.Sort(units)
+
+			return fmt.Errorf("the body still keeps something of the conversation at %s", strings.Join(slices.Compact(units), ", "))
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(again):
+		}
+	}
 }
 
 // explain words an answer by which the core says that it does not know the called method of the Body

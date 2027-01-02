@@ -25,30 +25,23 @@ const (
 // toolServer is a connection of the spec other than the computer's.
 type toolServer struct{ plugin, name string }
 
-// errNotSaid is a task that was stopped before the body heard of it.
-var errNotSaid = errors.New("stopped before the body was told")
-
 // connect waits until the core says that every connection of the spec is there, since the core takes a
 // spec before its plugins have joined their units, and a model call made meanwhile offers no tool of
-// theirs. A turn does not go without the computer: refused then says so, with nothing told to the
-// brain. It goes without a tool server, and waits for that one no more until it is back. notice says
+// theirs. A turn does not go without the computer: it fails, with nothing told to the brain. It goes without a tool server, and waits for that one no more until it is back. notice says
 // of a tool server that a turn goes without it, once, and that it is back.
-func (s *session) connect(ctx context.Context) (refused, notice string, err error) {
+func (s *session) connect(ctx context.Context) (notice string, err error) {
 	within := s.adapter.cfg.ConnectWithin
 	deadline := time.Now().Add(within)
 	for {
 		var status *bodyv1.Status
 		err := s.retry(ctx, time.Until(deadline), func(ctx context.Context) error {
-			answer, err := s.adapter.cfg.Body.GetStatus(ctx, &bodyv1.GetStatusRequest{})
+			answer, err := s.opened.body.GetStatus(ctx, &bodyv1.GetStatusRequest{})
 			status = answer.GetStatus()
 
 			return err
 		})
-		if ctx.Err() != nil {
-			return "", "", errNotSaid
-		}
 		if err != nil {
-			return "", "", err
+			return "", err
 		}
 		computer, answers, tools := s.adapter.missing(status)
 		waited := slices.DeleteFunc(slices.Clone(tools), func(t toolServer) bool {
@@ -56,27 +49,27 @@ func (s *session) connect(ctx context.Context) (refused, notice string, err erro
 			return ok
 		})
 		if !computer && !answers && len(waited) == 0 {
-			return "", s.notice(tools, nil), nil
+			return s.notice(tools, nil), nil
 		}
 		if time.Now().After(deadline) {
 			s.adapter.cfg.Log.Warn("connections did not join the body", "computer", computer, "answers", answers, "tools", names(waited),
 				"within", within, "plugins", status.GetPlugins(), "units", unjoined(status))
 			switch {
 			case computer:
-				return fmt.Sprintf("the body's connection to the computer was not there within %s, so the turn was "+
-					"not given to the model", within), "", nil
+				return "", fmt.Errorf("the body's connection to the computer was not there within %s, so the turn was "+
+					"not given to the model", within)
 			case answers:
-				return fmt.Sprintf("the body's part that takes the answers was not there within %s, so the turn was "+
-					"not given to the model", within), "", nil
+				return "", fmt.Errorf("the body's part that takes the answers was not there within %s, so the turn was "+
+					"not given to the model", within)
 			}
 
-			return "", s.notice(tools, waited), nil
+			return s.notice(tools, waited), nil
 		}
 		select {
 		case <-ctx.Done():
-			return "", "", errNotSaid
+			return "", ctx.Err()
 		case <-s.adapter.hung:
-			return "", "", errors.New(reasonHung)
+			return "", errors.New(reasonHung)
 		case <-time.After(again):
 		}
 	}

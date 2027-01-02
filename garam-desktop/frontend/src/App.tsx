@@ -514,8 +514,10 @@ function Screens({ core }: { core: Core }) {
   const newBot = () => go("new");
   // Opens the chat with a bot, the one place a bot is talked to
   // (ADR-0365).
-  const chatWith = (bot: string, work?: string) =>
-    go("chat", () => setOpenedChat({ participant: bot, message: "", work }));
+  const chatWith = (bot: string, work?: string, chat?: string) =>
+    go("chat", () =>
+      setOpenedChat({ participant: bot, message: "", work, chat }),
+    );
   // A bot just made opens in its chat.
   const created = (bot: Participant) => {
     setHub((all) => [...(all ?? []), bot]);
@@ -1423,7 +1425,7 @@ function Screens({ core }: { core: Core }) {
                   <MessageToasts
                     core={core}
                     read={unreadChats}
-                    open={chatWith}
+                    open={(bot, chat) => chatWith(bot, undefined, chat)}
                   />
                   {undo && (
                     <Toast done={undo} undo={takeBack} dismiss={dismiss} />

@@ -46,6 +46,18 @@ export interface Work {
   progress?: { done: number; count: number };
 }
 
+const TITLES: Record<WorkState, Word> = {
+  running: "work.working",
+  waiting: "work.waiting",
+  done: "work.done",
+  failed: "work.failed",
+  stopped: "work.stopped",
+};
+
+// What a work is called: its name, or else how it stands.
+export const workTitle = (work: Pick<Work, "name" | "state">, say: Say) =>
+  work.name || say(TITLES[work.state]);
+
 // The newest steps a card shows.
 export const CARD_STEPS = 5;
 // With nothing from the engine this long, a card says so.

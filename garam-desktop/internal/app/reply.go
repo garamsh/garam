@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -29,7 +30,11 @@ func NewReplyNotifier(
 func (n *ReplyNotifier) Run(ctx context.Context, failed func(error)) {
 	tell := func(reply message.Message) error {
 		title, body := chatWords(n.speech.Tongue(ctx), reply.Sender, reply.RepliedTo != "")
-		return n.send(Notification{ID: reply.ID, Chat: reply.Sender, Title: title, Body: body})
+		// A message that names no chat is in the first, which has the
+		// Bot's ID.
+		return n.send(Notification{
+			ID: reply.ID, Chat: reply.Sender, Thread: cmp.Or(reply.Chat, reply.Sender), Title: title, Body: body,
+		})
 	}
 	for ctx.Err() == nil {
 		passCtx, cancel := context.WithTimeout(ctx, deliverWait)

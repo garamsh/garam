@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -45,7 +46,7 @@ func TestReplyNotifierRun_NamesTheBotThatReplied(t *testing.T) {
 
 	assert.Empty(t, failed)
 	assert.Equal(t, []app.Notification{
-		{ID: "m1", Chat: "mira", Title: "mira replied", Body: "Open garam to read it."},
+		{ID: "m1", Chat: "mira", Thread: "mira", Title: "mira replied", Body: "Open garam to read it."},
 	}, sent)
 }
 
@@ -54,6 +55,20 @@ func TestReplyNotifierRun_NamesTheBotThatWroteAChatAnsweringNothing(t *testing.T
 
 	assert.Empty(t, failed)
 	assert.Equal(t, []app.Notification{
-		{ID: "c1", Chat: "mira", Title: "mira wrote to you", Body: "Open garam to read it."},
+		{ID: "c1", Chat: "mira", Thread: "mira", Title: "mira wrote to you", Body: "Open garam to read it."},
 	}, sent)
+}
+
+type repliedFurther struct{ message.Service }
+
+func (repliedFurther) Notify(_ context.Context, tell func(message.Message) error) error {
+	return tell(message.Message{ID: "m2", Sender: "mira", Chat: "mira~2", RepliedTo: "q"})
+}
+
+func TestReplyNotifierRun_NamesTheFurtherChatOfTheMessage(t *testing.T) {
+	sent, failed := told(t, repliedFurther{})
+
+	assert.Empty(t, failed)
+	require.Len(t, sent, 1)
+	assert.Equal(t, "mira~2", sent[0].Thread)
 }

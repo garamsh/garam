@@ -71,6 +71,8 @@ export const CHAT_READ = "garam:chat-read";
 
 export interface UnreadChat {
   bot: string;
+  // Which of the bot's chats, absent for a cluster's bot, which has one.
+  chat?: string;
   name: string;
   message: string;
   body: string;
@@ -136,6 +138,8 @@ export function useUnreadChats(
     const chats: UnreadChat[] = [
       ...here.map((one) => ({
         bot: one.with,
+        // A bot's first chat has the bot's ID.
+        chat: one.chat || one.with,
         message: one.last.id,
         body: one.last.body,
         unread: one.unread,

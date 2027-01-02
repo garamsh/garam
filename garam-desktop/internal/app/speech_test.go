@@ -68,7 +68,7 @@ func TestReplyNotifierRun_WordsAChatInTheChosenLanguage(t *testing.T) {
 	send := func(n app.Notification) error { sent = append(sent, n); return nil }
 	sleep := func(context.Context, time.Duration) error { return context.Canceled }
 	app.NewReplyNotifier(replied{}, send, sleep, chose("ko")).Run(t.Context(), func(err error) { t.Error(err) })
-	assert.Equal(t, []app.Notification{{ID: "m1", Chat: "mira", Title: "mira님이 답했습니다", Body: "garam을 열어 읽어 보세요."}}, sent)
+	assert.Equal(t, []app.Notification{{ID: "m1", Chat: "mira", Thread: "mira", Title: "mira님이 답했습니다", Body: "garam을 열어 읽어 보세요."}}, sent)
 }
 
 func TestSpeechTongue_AsksThePlatformOncePerMinuteAndAfterAReset(t *testing.T) {

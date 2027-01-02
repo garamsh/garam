@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -93,9 +94,9 @@ type Service interface {
 	// sender: the owner from none, a bot from the task it has in hand.
 	// Else it answers ErrNoTask.
 	InHand(ctx context.Context, who, task string) error
-	// InHandOf answers the message of bot's task in hand, and whether
-	// it has one.
-	InHandOf(ctx context.Context, bot string) (Message, bool, error)
+	// InHandIn answers the message of bot's task in hand that task names,
+	// and whether bot has it in hand.
+	InHandIn(ctx context.Context, bot, task string) (Message, bool, error)
 	// AllInHandOf answers the messages of all of bot's tasks in hand,
 	// of which it has one in each lane.
 	AllInHandOf(ctx context.Context, bot string) ([]Message, error)
@@ -157,7 +158,7 @@ type Service interface {
 	// waits for the owner first, and ErrDenied one that never goes. Each
 	// call answered counts to the bot's limit of mail in an hour, held or
 	// not, as a mail does.
-	ReachInTask(ctx context.Context, bot, to string) (held bool, err error)
+	ReachInTask(ctx context.Context, bot, task, to string) (held bool, err error)
 	// Woken reports whether bot's task in hand is one a wake started.
 	Woken(ctx context.Context, bot, task string) (bool, error)
 	// GivenWork reports whether bot's task in hand is work that was given
@@ -260,6 +261,12 @@ type Service interface {
 	// order they were made. Chat answers one, or ErrUnknownChat.
 	Chats(ctx context.Context, bot string) ([]Chat, error)
 	Chat(ctx context.Context, id string) (Chat, error)
+	// ChatSides answers the side Bots of the further chats, by bot.
+	ChatSides(ctx context.Context) (map[string][]string, error)
+	// Caller answers whose call one of the daemon Bot name's turn task
+	// is: name's own, or that of the bot whose chat name holds. A turn
+	// that was not given to that Bot is ErrNoTask.
+	Caller(ctx context.Context, name, task string) (string, error)
 	// NewChats says whether Send takes Draft.NewChat.
 	NewChats() bool
 	// SetChat names or archives the owner's chat with a participant.
@@ -272,7 +279,7 @@ type Service interface {
 	Suggestions(ctx context.Context, bot string) (bool, error)
 	// Suggested answers what the owner might say after the message of the
 	// bot's chat, empty where nothing is held.
-	Suggested(bot, message string) string
+	Suggested(chat, message string) string
 	// DeleteChat deletes the owner's chat with a participant: the words,
 	// their files and the engine's records. The bot and its memory stay.
 	DeleteChat(ctx context.Context, with string) (Deletion, error)
@@ -342,6 +349,11 @@ type Service interface {
 type service struct {
 	// newChats says the owner may begin further chats.
 	newChats bool
+	// chatBots is WithChatBots'; nil has every chat take turns as its bot.
+	chatGone  ChatGone
+	chatSweep ChatSweep
+	swept     atomic.Bool
+	chatBots  ChatBots
 
 	waking    func(ctx context.Context, bot string) (bool, error)
 	own       func(ctx context.Context, bot string) (bool, error)
@@ -354,16 +366,18 @@ type service struct {
 	answering sync.Mutex
 	// delivering holds, for each bot, from a task's read to what was
 	// done with it, so that a chat is not deleted while a task of it is
-	// being given: a bot's id to its *sync.Mutex.
+	// being given: a bot's id to its *sync.RWMutex.
 	delivering sync.Map
+	// lanes holds the same for each lane.
+	lanes sync.Map
 	// switching holds the bots that are given no task (HoldTurns).
 	switching sync.Map
 	// refused holds why a stop kept for later was refused, a message's
 	// id to the error's code, until another stop is asked of it. The
 	// page is told of it while the work runs, so it is not stored.
 	refused sync.Map
-	// suggested holds, for each bot, the suggestion after its last
-	// answer to the owner: a bot's id to its suggestion. It is kept in
+	// suggested holds, for each chat, the suggestion after its last
+	// answer to the owner: a chat's id to its suggestion. It is kept in
 	// memory alone.
 	suggested sync.Map
 
@@ -377,9 +391,9 @@ type service struct {
 	registrar Registrar
 	// openCard says whether a card the bot asked is open; nil says none
 	// is.
-	openCard func(ctx context.Context, bot string) (bool, error)
+	openCard func(ctx context.Context, bot, chat string) (bool, error)
 	// untold is WithUntold's; nil adds nothing.
-	untold func(ctx context.Context, bot, body string) (Untold, error)
+	untold func(ctx context.Context, bot, chat, body string) (Untold, error)
 	// stopped is WithStopped's; nil tells nobody.
 	stopped func(ctx context.Context, id string) error
 	// keySpent says whether the bot used up a model key's tokens of the
@@ -524,9 +538,14 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 
 	// Asked before the lock below: whoever answers may decide on messages.
 	var told Untold
-	if s.untold != nil && d.Kind == KindChat && d.Sender == participant.OwnerID && d.Outside == "" &&
+	// A new chat has asked nothing yet.
+	if s.untold != nil && !d.NewChat && d.Kind == KindChat && d.Sender == participant.OwnerID && d.Outside == "" &&
 		d.Card == "" && d.Again == "" && recipient.Kind == participant.KindBot && recipient.ID == d.Recipient {
-		if told, err = s.untold(ctx, recipient.ID, d.Body); err != nil {
+		chat, err := s.chatOf(ctx, d, recipient.ID)
+		if err != nil {
+			return Message{}, err
+		}
+		if told, err = s.untold(ctx, recipient.ID, chat, d.Body); err != nil {
 			return Message{}, errorx.Wrap(err, "read what the bot is yet to be told")
 		}
 	}
@@ -719,15 +738,9 @@ func (s *service) InHand(ctx context.Context, who, task string) error {
 	return err
 }
 
-// InHandOf implements Service.
-func (s *service) InHandOf(ctx context.Context, bot string) (Message, bool, error) {
-	running, ok, err := s.repository.Running(ctx, bot)
-	return running.Message, ok, err
-}
-
 // AllInHandOf implements Service.
 func (s *service) AllInHandOf(ctx context.Context, bot string) ([]Message, error) {
-	running, err := s.repository.AllRunning(ctx, bot)
+	running, err := s.repository.InHand(ctx, bot)
 	if err != nil {
 		return nil, err
 	}
@@ -736,6 +749,25 @@ func (s *service) AllInHandOf(ctx context.Context, bot string) ([]Message, error
 		all[i] = one.Message
 	}
 	return all, nil
+}
+
+// InHandIn implements Service.
+func (s *service) InHandIn(ctx context.Context, bot, task string) (Message, bool, error) {
+	running, ok, err := s.find(ctx, bot, task)
+	return running.Message, ok, err
+}
+
+// find answers bot's task in hand that task names, in whichever lane.
+func (s *service) find(ctx context.Context, bot, task string) (Task, bool, error) {
+	running, err := s.repository.InHand(ctx, bot)
+	if err != nil {
+		return Task{}, false, err
+	}
+	i := slices.IndexFunc(running, func(t Task) bool { return t.Message.ID == task })
+	if i < 0 {
+		return Task{}, false, nil
+	}
+	return running[i], true, nil
 }
 
 // OwnersChat implements Service.
@@ -751,11 +783,11 @@ func (s *service) OwnersChat(ctx context.Context, bot, task string) (bool, error
 // inHand answers bot's task in hand where task names it, and else
 // ErrNoTask for what it does from task.
 func (s *service) inHand(ctx context.Context, bot, task, does string) (Task, error) {
-	running, ok, err := s.repository.Running(ctx, bot)
+	running, ok, err := s.find(ctx, bot, task)
 	if err != nil {
 		return Task{}, err
 	}
-	if !ok || task == "" || running.Message.ID != task {
+	if !ok {
 		return Task{}, errorx.Wrap(ErrNoTask, fmt.Sprintf("%s from %q's task %q", does, bot, task))
 	}
 	return running, nil

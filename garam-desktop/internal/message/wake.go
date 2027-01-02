@@ -120,7 +120,10 @@ const heldLine = "held-"
 type WakeEvent struct {
 	ID               int64
 	Bot, Sender, Ref string
-	Task             bool
+	// Chat is the further chat a wait was made in, empty for the first
+	// chat and for every other event, which are the first chat's.
+	Chat string
+	Task bool
 	// Origin is a task's and a wait's: a message keeps its own.
 	Origin Origin
 	Due    time.Time
@@ -444,6 +447,10 @@ func (s *service) wakeByOthers(ctx context.Context, bot string, events []WakeEve
 			dropped, limited = append(dropped, e.ID), true
 			continue
 		}
+		// A wake is a turn of one chat: another chat's waits for the next.
+		if len(named) > 0 && e.Chat != named[0].event.Chat {
+			continue
+		}
 		var pair int
 		// The limit of a pair is of two bots, which a wait is not.
 		if e.Due.IsZero() {
@@ -645,8 +652,9 @@ func (s *service) happened(ctx context.Context, e WakeEvent) (Message, bool, err
 	return m, err == nil && m.Sender == e.Sender && m.Recipient == e.Bot, err
 }
 
-// announce gives bot one wake for all of named: a turn of its chat with
-// the owner, in the deepest chain among them (decisions 6 and 18).
+// announce gives bot one wake for all of named, which are of one chat: a
+// turn of that chat with the owner, in the deepest chain among them
+// (decisions 6 and 18).
 func (s *service) announce(ctx context.Context, bot string, named []announced) error {
 	deepest := named[0].message
 	var marks Marks
@@ -679,7 +687,7 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 	}
 	messages := len(named) - tasks - len(ended)
 	m := s.message(KindChat, participant.OwnerID, bot, wakeLine(messages, tasks, names, ended), "")
-	m.Chain, m.Depth = deepest.Chain, deepest.Depth
+	m.Chain, m.Depth, m.Chat = deepest.Chain, deepest.Depth, named[0].event.Chat
 	// What the owner pressed has a turn to itself, and is their start.
 	m.ByItself, m.Wake, m.Marks = !named[0].event.Pressed, true, marks
 	m.Beginner = oneBeginner(named)
@@ -692,7 +700,13 @@ func (s *service) announce(ctx context.Context, bot string, named []announced) e
 		counted = []string{bot}
 	}
 	senders = counted
-	return s.repository.AddWake(ctx, m, ids, senders)
+	err = s.repository.AddWake(ctx, m, ids, senders)
+	if errors.Is(err, ErrUnknownChat) {
+		// The chat was deleted as the event was made. It wakes nobody, and
+		// left it would stay ahead of the bot's other events.
+		return s.repository.DropWakeEvents(ctx, ids)
+	}
+	return err
 }
 
 // namesOf are the names of senders as a wake's line tells them to a

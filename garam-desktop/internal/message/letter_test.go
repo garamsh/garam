@@ -28,8 +28,10 @@ func TestSend_ALetterBetweenTheOwnersBotsGoesWithNoAllowAndWakesNobody(t *testin
 func TestReachInTask_StillWaitsForTheOwnerBetweenTheirBots(t *testing.T) {
 	h := team(t)
 	h.isolated = true
+	start, err := h.ask(t, "mira", "start")
+	require.NoError(t, err)
 
-	held, err := h.ReachInTask(t.Context(), "mira", "noor")
+	held, err := h.ReachInTask(t.Context(), "mira", start.ID, "noor")
 
 	require.NoError(t, err)
 	assert.True(t, held)

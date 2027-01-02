@@ -111,6 +111,9 @@ type Service interface {
 	// answers no error for a key that is left out: the place is told of
 	// it, and runs no bot of it.
 	FollowSides(ctx context.Context) error
+	// FollowChats is FollowSides for a turn of a further chat, which a
+	// worker that is lent nothing does not hold up.
+	FollowChats(ctx context.Context) error
 	// Spent answers the bots that used up the tokens a model key of
 	// theirs has for the day, as far as the gateway's records were read.
 	Spent(ctx context.Context) (map[string]bool, error)
@@ -166,7 +169,7 @@ type service struct {
 	// given are the uses whose copy the gateway may hold: those of the
 	// last table it was given, less those it dropped since. step guards it.
 	given map[use]bool
-	// leads are the bots of the workers whose copy given may name. step
+	// leads are the bots of the workers and chats whose copy given may name. step
 	// guards it.
 	leads map[string]string
 	// known is the bot of every worker, by its name, as sides last told,
@@ -196,11 +199,17 @@ type service struct {
 	// errands answers the bots that do errands by whose they are, nil
 	// where none does.
 	errands func(ctx context.Context) (map[string][]string, error)
-	now     func() time.Time
-	client  *http.Client
+	// chats answers the side Bots of chats by the bot each holds a chat
+	// of, nil where none does.
+	chats  func(ctx context.Context) (map[string][]string, error)
+	now    func() time.Time
+	client *http.Client
 	// usage is the model usage the LLM gateway reported, nil where the
 	// hub reads none.
 	usage *Ledger
+	// unfollowed is why the last sync did not reach its end, which a
+	// worker that is lent nothing is not. step guards it.
+	unfollowed error
 	// cloud reads the owner's settings, nil where the hub reads none,
 	// and cloudRead is what the last sync read of them. step guards the
 	// latter.

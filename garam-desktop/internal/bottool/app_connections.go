@@ -1,6 +1,7 @@
 package bottool
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 )
@@ -46,7 +47,9 @@ func (s *service) listAppConnections(ctx context.Context, c Call) (any, error) {
 		return nil, err
 	}
 	apps := []AppConnection{}
-	if s.apps != nil {
+	// A chat's side Bot is given none of its bot's connections, so it is
+	// told of none it cannot use.
+	if s.apps != nil && cmp.Or(c.As, c.Bot) == c.Bot {
 		bound, err := s.apps.For(ctx, c.Bot)
 		if err != nil {
 			return nil, err

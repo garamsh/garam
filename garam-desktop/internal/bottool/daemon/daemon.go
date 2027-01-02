@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -20,6 +21,7 @@ import (
 	"github.com/garamsh/garam/bot/api/tasktool"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
@@ -85,6 +87,15 @@ type Workers interface {
 	Call(ctx context.Context, bot, task, name string, arguments json.RawMessage) bottool.Answer
 }
 
+// Chats says whose the side Bots of further chats are (ADR-0505).
+// message.Service is it.
+type Chats interface {
+	// ChatSides answers the side Bots of the further chats, by bot.
+	ChatSides(ctx context.Context) (map[string][]string, error)
+	// Caller answers whose call a call of name in the turn task is.
+	Caller(ctx context.Context, name, task string) (string, error)
+}
+
 // Option sets what New is not given positionally.
 type Option func(*Server)
 
@@ -93,6 +104,10 @@ func WithErrands(errands Errands) Option { return func(s *Server) { s.errands = 
 
 // WithWorkers has the calls of a worker's Bot answered by workers.
 func WithWorkers(workers Workers) Option { return func(s *Server) { s.workers = workers } }
+
+// WithChats has the calls of a further chat's side Bot made as its
+// bot's, and puts that bot's list on the side Bot too.
+func WithChats(chats Chats) Option { return func(s *Server) { s.chats = chats } }
 
 // WithOutside has the calls of a request's confined Bot admitted by
 // outside.
@@ -103,6 +118,7 @@ type Server struct {
 	errands      Errands
 	workers      Workers
 	outside      Outside
+	chats        Chats
 	tools        bottool.Service
 	participants Participants
 	client       Client
@@ -285,18 +301,25 @@ func (s *Server) publish(ctx context.Context) published {
 	if err != nil {
 		return published{err: err}
 	}
+	sides, err := s.chatSides(ctx)
+	if err != nil {
+		return published{err: err}
+	}
 	p := published{followed: followed{given: lists.Given(), named: named(all)}}
 	failures := []error{lists.Unlisted()}
 	for _, b := range all {
 		if b.Kind != participant.KindBot {
 			continue
 		}
-		err := s.list(ctx, b, ownerName(all), lists)
-		if _, waits := pause(err); waits {
-			p.err = err
-			return p
+		for _, on := range append([]string{b.ID}, sides[b.ID]...) {
+			unfit, err := s.list(ctx, on, b, ownerName(all), lists)
+			failures = append(failures, unfit)
+			if _, waits := pause(err); waits {
+				p.err = err
+				return p
+			}
+			failures = append(failures, err)
 		}
-		failures = append(failures, err)
 	}
 	p.err = errors.Join(failures...)
 	return p
@@ -317,7 +340,44 @@ func (s *Server) Ready(ctx context.Context, bot string) error {
 	if !listed {
 		return err
 	}
-	return errors.Join(err, s.list(ctx, all[i], ownerName(all), lists))
+	sides, unread := s.chatSides(ctx)
+	failures := []error{err, unread}
+	for _, on := range append([]string{bot}, sides[bot]...) {
+		unfit, unput := s.list(ctx, on, all[i], ownerName(all), lists)
+		failures = append(failures, unfit, unput)
+	}
+	return errors.Join(failures...)
+}
+
+// ReadyChat puts bot's list on side, the side Bot of a further chat of
+// bot's, before it is given a turn. Its error is of a list that was not
+// put: what a list leaves out is logged.
+func (s *Server) ReadyChat(ctx context.Context, side, bot string) error {
+	all, err := s.participants.List(ctx)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(all, func(p participant.Participant) bool { return p.ID == bot })
+	if i < 0 {
+		return nil
+	}
+	lists, err := s.tools.Lists(ctx)
+	if err != nil {
+		return err
+	}
+	unfit, unput := s.list(ctx, side, all[i], ownerName(all), lists)
+	if unfit != nil {
+		slog.WarnContext(ctx, "a chat's tool list is not whole", "bot", bot, "error", unfit)
+	}
+	return unput
+}
+
+// chatSides are the side Bots of the further chats, by bot.
+func (s *Server) chatSides(ctx context.Context) (map[string][]string, error) {
+	if s.chats == nil {
+		return nil, nil
+	}
+	return s.chats.ChatSides(ctx)
 }
 
 // ReadyWorker puts the list of the worker's Bot bot, before it is given
@@ -343,32 +403,35 @@ func (s *Server) ReadyWorker(ctx context.Context, bot, turn string) error {
 	return errors.Join(unlisted, s.put(putting, bot, list))
 }
 
-// list puts b's list on its hub entry, and passes over a bot that has no
-// such entry and may not be given one.
-func (s *Server) list(ctx context.Context, b participant.Participant, owner string, lists bottool.Lists) error {
+// list puts b's list on the hub entry of the Bot on, b's own or a side
+// Bot of one of its chats, and passes over a Bot that has no such entry
+// and may not be given one. unfit is what the list leaves out, and unput
+// why it was not put.
+func (s *Server) list(
+	ctx context.Context, on string, b participant.Participant, owner string, lists bottool.Lists,
+) (unfit, unput error) {
 	s.putting.Lock()
 	defer s.putting.Unlock()
-	var failures []error
 	list, left := fit(lists.For(b.ID))
 	list.Instructions = instructions(b, owner, list.Tools)
 	if len(left) > 0 {
-		failures = append(failures, fmt.Errorf(
+		unfit = fmt.Errorf(
 			"%s's tool list leaves out %d tools the daemon does not take: a name or a schema it refuses, "+
-				"or past %d tools or %d bytes: %q", b.ID, len(left), v1alpha1.MaxTools, v1alpha1.MaxBody, left))
+				"or past %d tools or %d bytes: %q", on, len(left), v1alpha1.MaxTools, v1alpha1.MaxBody, left)
 	}
 	putting, cancel := context.WithTimeout(ctx, putWithin)
 	defer cancel()
-	err := s.put(putting, b.ID, list)
+	err := s.put(putting, on, list)
 	switch {
 	case err != nil && putting.Err() != nil && ctx.Err() == nil:
 		// The daemon may still take the other bots' lists.
-		failures = append(failures, fmt.Errorf("put the hub's tools on %s: no answer within %s", b.ID, putWithin))
+		unput = fmt.Errorf("put the hub's tools on %s: no answer within %s", on, putWithin)
 	case err == nil, errors.Is(err, place.ErrToolNotDeclared), errors.Is(err, place.ErrNotFound),
 		errors.Is(err, place.ErrReadOnly), errors.Is(err, place.ErrOwnerConflict):
 	default:
-		failures = append(failures, fmt.Errorf("put the hub's tools on %s: %w", b.ID, err))
+		unput = fmt.Errorf("put the hub's tools on %s: %w", on, err)
 	}
-	return errors.Join(failures...)
+	return unfit, unput
 }
 
 // instructions is who b is, whose it is and the tools listed, for its
@@ -469,7 +532,9 @@ func (s *Server) answer(ctx context.Context, call v1alpha1.ToolCall) error {
 // called does call. Whose a call is comes before what it calls: where
 // that cannot be told it is refused, so an errand's bot is never
 // answered as one of the owner's. A confined Bot's call is admitted
-// first, and then made as the owner's bot.
+// first, and then made as the owner's bot. The call of a further chat's
+// side Bot is made as the chat's bot, in a turn of that chat and no
+// other.
 func (s *Server) called(ctx context.Context, call v1alpha1.ToolCall) bottool.Answer {
 	if call.Tool != bottool.Entry {
 		return bottool.Answer{Text: fmt.Sprintf("the hub serves no tools entry %q", call.Tool), Failed: true}
@@ -497,6 +562,18 @@ func (s *Server) called(ctx context.Context, call v1alpha1.ToolCall) bottool.Ans
 			return s.workers.Call(ctx, call.Bot, call.Task, call.Name, call.Arguments)
 		}
 	}
+	// as is the Bot that called, which a chat's side Bot is not its bot.
+	as := call.Bot
+	if s.chats != nil {
+		bot, err := s.chats.Caller(ctx, call.Bot, call.Task)
+		if errors.Is(err, message.ErrNoTask) {
+			return bottool.Answer{Text: "this call is of no turn in hand here, so the hub serves no tool", Failed: true}
+		}
+		if err != nil {
+			return bottool.Answer{Text: "the call cannot be answered now: try again in a while", Failed: true}
+		}
+		call.Bot = bot
+	}
 	if s.outside != nil {
 		owner, confined, err := s.outside.Admit(ctx, call.Bot, call.Task, call.Name)
 		if err != nil {
@@ -515,7 +592,7 @@ func (s *Server) called(ctx context.Context, call v1alpha1.ToolCall) bottool.Ans
 	if err := s.participant(ctx, call.Bot); err != nil {
 		return bottool.Answer{Text: err.Error(), Failed: true}
 	}
-	return s.tools.Call(ctx, bottool.Call{Bot: call.Bot, Task: call.Task, Name: call.Name, Arguments: call.Arguments})
+	return s.tools.Call(ctx, bottool.Call{Bot: call.Bot, As: as, Task: call.Task, Name: call.Name, Arguments: call.Arguments})
 }
 
 // participant says why bot's call is not made as a bot of the hub's: it

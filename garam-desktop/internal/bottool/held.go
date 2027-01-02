@@ -169,11 +169,14 @@ type HeldTasks struct {
 	// apart is WithApart's, nil for none.
 	apart Apart
 	// notice is told of each new one kept, nil for none.
-	notice func(ctx context.Context, bot, id string, comment bool)
+	notice func(ctx context.Context, bot, task, id string, comment bool)
 }
 
-// OnHeld has f told of each task and comment as it is kept to wait.
-func (h *HeldTasks) OnHeld(f func(ctx context.Context, bot, id string, comment bool)) { h.notice = f }
+// OnHeld has f told of each task and comment as it is kept to wait, with
+// the turn that wrote it.
+func (h *HeldTasks) OnHeld(f func(ctx context.Context, bot, task, id string, comment bool)) {
+	h.notice = f
+}
 
 // NewHeldTasks returns the held tasks of the bots that work in coworks,
 // kept in store. registered says whether a bot is registered with an
@@ -253,9 +256,9 @@ func (k keptTask) again(all []keptTask) (waits bool, err error) {
 	return false, err
 }
 
-// hold keeps k for the owner, once where it waits already, and answers
-// the ID it is kept under.
-func (h *HeldTasks) hold(ctx context.Context, k keptTask) (string, error) {
+// hold keeps k, which the turn task wrote, for the owner, once where it
+// waits already, and answers the ID it is kept under.
+func (h *HeldTasks) hold(ctx context.Context, task string, k keptTask) (string, error) {
 	// The ID names the page a new task of the personal Cowork takes.
 	k.ID, k.State, k.HeldAt = cmp.Or(k.ID, uuid.NewString()), TaskHeld, h.now().UTC()
 	// An approval that was cut short is settled before k is held to it.
@@ -276,7 +279,7 @@ func (h *HeldTasks) hold(ctx context.Context, k keptTask) (string, error) {
 		return append(all, k), nil
 	})
 	if err == nil && added && h.notice != nil {
-		h.notice(ctx, k.Bot, k.ID, k.Comment != nil)
+		h.notice(ctx, k.Bot, task, k.ID, k.Comment != nil)
 	}
 	return k.ID, err
 }

@@ -270,17 +270,17 @@ func (r *Repository) BegunOutside(ctx context.Context, chain string) (bool, erro
 }
 
 // Running implements message.Repository.
-func (r *Repository) Running(ctx context.Context, bot string) (message.Task, bool, error) {
-	all, err := r.tasks(ctx, "t.bot = ? AND "+head, bot)
+func (r *Repository) Running(ctx context.Context, lane string) (message.Task, bool, error) {
+	all, err := r.tasks(ctx, "t.lane = ? AND "+head, lane)
 	if err != nil || len(all) == 0 {
 		return message.Task{}, false, err
 	}
 	return all[0], true, nil
 }
 
-// AllRunning implements message.Repository.
-func (r *Repository) AllRunning(ctx context.Context, bot string) ([]message.Task, error) {
-	return r.tasks(ctx, "t.bot = ? AND (t.state = 'given' OR "+head+")", bot)
+// InHand implements message.Repository.
+func (r *Repository) InHand(ctx context.Context, bot string) ([]message.Task, error) {
+	return r.tasks(ctx, "t.bot = ? AND "+head, bot)
 }
 
 // Unended implements message.Repository.

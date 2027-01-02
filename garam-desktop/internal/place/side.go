@@ -156,6 +156,57 @@ func (c *Client) DeclareWorker(ctx context.Context, name, of, guide, model strin
 	return c.declareSide(ctx, SideWorker, workerBot(name, lead, guide, model))
 }
 
+// chatsSince is the release that runs a Bot for another as a chat of it,
+// on the data volume of that one (OBJ-13).
+const chatsSince = "0.72.0"
+
+// chatBot is the Bot name that holds another chat of the owner's Bot of:
+// all that Bot is. It shares that Bot's home, so its workspaces are
+// written as that Bot's are, class included.
+func chatBot(name string, of Described) v1alpha1.Bot {
+	bot := v1alpha1.Bot{}
+	bot.Name = name
+	if required, ok := of.object.Annotations[v1alpha1.SandboxAnnotation]; ok {
+		bot.Annotations = map[string]string{v1alpha1.SandboxAnnotation: required}
+	}
+	bot.Spec = *of.object.Spec.DeepCopy()
+	bot.OldForm.Classes = maps.Clone(of.object.OldForm.Classes)
+	bot.Spec.WorksFor = &declared.WorksFor{Bot: of.Name, As: declared.WorksAsChat}
+	return bot
+}
+
+// DeclareChat writes the Bot name that holds a chat of the owner's Bot
+// of, as that Bot is now. One that already is so is left as it is, and
+// one that differs is stopped and written anew. A daemon that knows no
+// such Bot is ErrUnsupported, and a Bot of the name that is no chat is
+// ErrOwnerConflict.
+func (c *Client) DeclareChat(ctx context.Context, name, of string) error {
+	if err := c.requires(ctx, chatsSince); err != nil {
+		return err
+	}
+	lead, err := c.Describe(ctx, of)
+	if err != nil {
+		return err
+	}
+	bot := chatBot(name, lead)
+	held, err := c.Describe(ctx, name)
+	if err == nil && held.sideKind() == SideChat && sameBot(held, bot) {
+		return nil
+	}
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	return c.declareSide(ctx, SideChat, bot)
+}
+
+// sameBot reports whether held is declared as bot is.
+func sameBot(held Described, bot v1alpha1.Bot) bool {
+	return equality.Semantic.DeepEqual(held.object.Spec, bot.Spec) &&
+		maps.Equal(held.object.OldForm.Classes, bot.OldForm.Classes) &&
+		held.object.Annotations[annotationDeclared] == bot.Annotations[annotationDeclared] &&
+		held.object.Annotations[v1alpha1.SandboxAnnotation] == bot.Annotations[v1alpha1.SandboxAnnotation]
+}
+
 // declareSide has the place hold bot, a side Bot of kind, stopping the
 // one of its name first. A Bot of the name that is no such side Bot is
 // ErrOwnerConflict.
@@ -174,9 +225,7 @@ func (c *Client) declareSide(ctx context.Context, kind SideKind, bot v1alpha1.Bo
 	if held, err = c.stopped(ctx, held); err != nil {
 		return err
 	}
-	if equality.Semantic.DeepEqual(held.object.Spec, bot.Spec) &&
-		maps.Equal(held.object.OldForm.Classes, bot.OldForm.Classes) &&
-		held.object.Annotations[annotationDeclared] == bot.Annotations[annotationDeclared] {
+	if sameBot(held, bot) {
 		return nil
 	}
 	_, err = c.Replace(ctx, OfBot(bot), held.Revision)

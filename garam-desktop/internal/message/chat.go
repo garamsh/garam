@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -64,6 +65,68 @@ func WithNewChats() Option {
 	return func(s *service) { s.newChats = true }
 }
 
+// ChatBots makes the side Bot side hold a chat of bot's, as bot is now,
+// before a turn is given to it. It answers false where bot's chats do not
+// run apart: they then take turns as bot.
+type ChatBots func(ctx context.Context, side, bot string) (apart bool, err error)
+
+// WithChatBots has each further chat's turns run in a side Bot of its
+// own (ADR-0505 decision 1). Without it every chat takes turns as its bot.
+func WithChatBots(bots ChatBots) Option {
+	return func(s *service) { s.chatBots = bots }
+}
+
+// ErrKeysUnread is a chat whose side Bot cannot be given its secrets
+// while the keyring is locked.
+var ErrKeysUnread = errorx.New(errorx.KindUnavailable, "the keys cannot be read now")
+
+// ChatGone removes the side Bot of a deleted chat and what it was given.
+type ChatGone func(ctx context.Context, side string) error
+
+// WithChatGone has a deleted chat's side Bot removed.
+func WithChatGone(gone ChatGone) Option {
+	return func(s *service) { s.chatGone = gone }
+}
+
+// ChatSweep removes what is left of chats that were deleted.
+type ChatSweep func(ctx context.Context) error
+
+// WithChatSweep has sweep run with the deliveries until it has succeeded
+// once.
+func WithChatSweep(sweep ChatSweep) Option {
+	return func(s *service) { s.chatSweep = sweep }
+}
+
+// ChatSides implements Service.
+func (s *service) ChatSides(ctx context.Context) (map[string][]string, error) {
+	return s.repository.ChatSides(ctx)
+}
+
+// Caller implements Service.
+func (s *service) Caller(ctx context.Context, name, task string) (string, error) {
+	chat, found, err := s.repository.ChatOfSide(ctx, name)
+	if err != nil {
+		return "", err
+	}
+	bot := name
+	if found {
+		bot = chat.Bot
+	}
+	t, err := s.repository.Task(ctx, task)
+	switch {
+	case errors.Is(err, ErrUnknown) && !found:
+		return bot, nil
+	case errors.Is(err, ErrUnknown):
+		return "", ErrNoTask
+	case err != nil:
+		return "", err
+	// A turn is called from the Bot it was given to and no other.
+	case t.Lane != name && (found || t.Bot == name):
+		return "", ErrNoTask
+	}
+	return bot, nil
+}
+
 // sideBot draws the name of a further chat's Bot at the daemon.
 func sideBot() string {
 	b := make([]byte, 8)
@@ -114,6 +177,8 @@ type ChatChange struct {
 type ChatMessage struct {
 	ID  string
 	Bot string
+	// Lane is the Bot at the daemon the task was given to.
+	Lane string
 }
 
 // ChatCut is a deletion of a chat that was asked for and has not ended. It
@@ -315,19 +380,39 @@ func (s *service) deleteCut(ctx context.Context, cut ChatCut) (Deletion, error) 
 	deleted := Deletion{AskedAt: cut.AskedAt}
 	ids := make([]string, 0, len(said))
 	given := map[string][]string{}
+	// beside are the lanes that are side Bots.
+	beside := map[string]bool{}
 	for _, m := range said {
 		ids = append(ids, m.ID)
 		if m.Bot != "" {
-			given[m.Bot] = append(given[m.Bot], m.ID)
+			given[m.Lane] = append(given[m.Lane], m.ID)
+			beside[m.Lane] = m.Lane != m.Bot
 		}
 	}
 	if len(ids) > 0 {
-		if err := s.forget(ctx, ids, given, &deleted); err != nil {
+		if err := s.forget(ctx, ids, given, beside, &deleted); err != nil {
 			return Deletion{}, err
 		}
 	}
+	chat, err := s.repository.Chat(ctx, cut.Chat)
+	if err != nil && !errors.Is(err, ErrUnknownChat) {
+		return Deletion{}, err
+	}
 	if err := s.repository.DeleteCut(ctx, cut, ids); err != nil {
 		return Deletion{}, err
+	}
+	// A further chat's side Bot goes with it, and stays with a chat that
+	// was written in since.
+	if chat.SideBot != "" && s.chatGone != nil {
+		switch _, err := s.repository.Chat(ctx, cut.Chat); {
+		case errors.Is(err, ErrUnknownChat):
+			if err := s.chatGone(ctx, chat.SideBot); err != nil {
+				// The chat is deleted; the sweep of the next run takes it.
+				slog.WarnContext(ctx, "what a deleted chat left was not removed", "bot", chat.Bot, "error", err)
+			}
+		case err != nil:
+			slog.WarnContext(ctx, "what a deleted chat left was not removed", "bot", chat.Bot, "error", err)
+		}
 	}
 	// A suggestion is drawn from the words, so it goes with them.
 	s.suggested.Delete(cut.Chat)
@@ -336,14 +421,18 @@ func (s *service) deleteCut(ctx context.Context, cut ChatCut) (Deletion, error) 
 
 // forget ends the waiting tasks of the messages ids and has the daemon
 // forget those given to each bot, saying in deleted what stays.
-func (s *service) forget(ctx context.Context, ids []string, given map[string][]string, deleted *Deletion) error {
+func (s *service) forget(
+	ctx context.Context, ids []string, given map[string][]string, beside map[string]bool, deleted *Deletion,
+) error {
 	if err := s.repository.EndChatTasks(ctx, ids); err != nil {
 		return err
 	}
 	for _, bot := range slices.Sorted(maps.Keys(given)) {
 		kept, err := s.bots.Forget(ctx, bot, given[bot])
 		if errors.Is(err, ErrGone) {
-			deleted.BotRemoved = true
+			// A side Bot that is not there was not yet made, or went with
+			// its chat, and left nothing.
+			deleted.BotRemoved = deleted.BotRemoved || !beside[bot]
 			continue
 		}
 		if err != nil {
@@ -395,15 +484,51 @@ func (s *service) holdCut(ctx context.Context, cut ChatCut) (said []ChatMessage,
 	}
 }
 
-// hold holds delivery to bot until release is called.
+// hold holds delivery to every lane of bot until release is called.
 func (s *service) hold(bot string) (release func()) {
 	mu := s.delivery(bot)
 	mu.Lock()
 	return mu.Unlock
 }
 
-// delivery is what holds delivery to bot.
-func (s *service) delivery(bot string) *sync.Mutex {
-	held, _ := s.delivering.LoadOrStore(bot, &sync.Mutex{})
+// holdLane holds delivery to the lane of task until release is called,
+// and leaves the bot's other lanes going.
+func (s *service) holdLane(task Task) (release func()) {
+	bot, lane := s.delivery(task.Bot), s.laneDelivery(task.Lane)
+	bot.RLock()
+	lane.Lock()
+	return func() {
+		lane.Unlock()
+		bot.RUnlock()
+	}
+}
+
+// tryHoldLane is holdLane where nothing holds the lane, and else reports
+// false.
+func (s *service) tryHoldLane(task Task) (release func(), held bool) {
+	bot, lane := s.delivery(task.Bot), s.laneDelivery(task.Lane)
+	if !bot.TryRLock() {
+		return nil, false
+	}
+	if !lane.TryLock() {
+		bot.RUnlock()
+		return nil, false
+	}
+	return func() {
+		lane.Unlock()
+		bot.RUnlock()
+	}, true
+}
+
+// delivery is what holds delivery to bot: to write for all of its lanes,
+// and to read for one of them.
+func (s *service) delivery(bot string) *sync.RWMutex {
+	held, _ := s.delivering.LoadOrStore(bot, &sync.RWMutex{})
+	return held.(*sync.RWMutex)
+}
+
+// laneDelivery is what holds delivery to one lane.
+func (s *service) laneDelivery(lane string) *sync.Mutex {
+	held, _ := s.lanes.LoadOrStore(lane, &sync.Mutex{})
 	return held.(*sync.Mutex)
 }

@@ -33,7 +33,7 @@ func (noNames) List(context.Context) ([]participant.Participant, error) { return
 // garamBots is garam's record of the person's personal bots.
 type garamBots struct {
 	otherPCs []account.PersonalBot
-	held map[string]string
+	held     map[string]string
 	// down is why garam is not reached; every call answers it.
 	down   error
 	serial int

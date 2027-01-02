@@ -3625,7 +3625,7 @@ export interface paths {
         };
         /**
          * List the PCs with remote use off that can be asked now.
-         * @description The account's PCs that hold `streamMyRemoteRequests`, each by its session (ADR-0514). A listed PC is read from `listMyRemoteDevices` instead. It is garam's word alone: a screen shows it and nothing is sealed for it.
+         * @description The account's PCs that hold `streamMyRemoteRequests`, each by its session and, where it is a listed one with remote use off, by its `device` too (ADR-0514). It is garam's word alone: a screen shows it and nothing is sealed for it.
          */
         get: operations["listMyRemoteAskablePcs"];
         put?: never;
@@ -15115,6 +15115,8 @@ export interface components {
             session: string;
             /** @description What the session calls its device. */
             name?: string;
+            /** @description The listed device the session claimed. A PC that is listed and has remote use off is on, and is asked by this ID as one with remote use on is. */
+            device?: string;
         };
         RemoteAskablePcs: {
             pcs: components["schemas"]["RemoteAskablePc"][];

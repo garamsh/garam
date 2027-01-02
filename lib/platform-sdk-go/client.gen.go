@@ -14701,6 +14701,9 @@ type RemoteAskWay string
 
 // RemoteAskablePc A PC with remote use off that is on.
 type RemoteAskablePc struct {
+	// Device The listed device the session claimed. A PC that is listed and has remote use off is on, and is asked by this ID as one with remote use on is.
+	Device *string `json:"device,omitempty"`
+
 	// Name What the session calls its device.
 	Name    *string `json:"name,omitempty"`
 	Session string  `json:"session"`
@@ -20484,7 +20487,7 @@ type ClientInterface interface {
 
 	// ListMyRemoteAskablePcs List the PCs with remote use off that can be asked now.
 	//
-	// The account's PCs that hold `streamMyRemoteRequests`, each by its session (ADR-0514). A listed PC is read from `listMyRemoteDevices` instead. It is garam's word alone: a screen shows it and nothing is sealed for it.
+	// The account's PCs that hold `streamMyRemoteRequests`, each by its session and, where it is a listed one with remote use off, by its `device` too (ADR-0514). It is garam's word alone: a screen shows it and nothing is sealed for it.
 	//
 	// Corresponds with GET /v1/me/remote/requests/pcs (the `ListMyRemoteAskablePcs` operationId).
 	ListMyRemoteAskablePcs(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -29750,7 +29753,7 @@ func (c *Client) AppendMyRemoteEntry(ctx context.Context, remoteListId RemoteLis
 
 // ListMyRemoteAskablePcs List the PCs with remote use off that can be asked now.
 //
-// The account's PCs that hold `streamMyRemoteRequests`, each by its session (ADR-0514). A listed PC is read from `listMyRemoteDevices` instead. It is garam's word alone: a screen shows it and nothing is sealed for it.
+// The account's PCs that hold `streamMyRemoteRequests`, each by its session and, where it is a listed one with remote use off, by its `device` too (ADR-0514). It is garam's word alone: a screen shows it and nothing is sealed for it.
 //
 // Corresponds with GET /v1/me/remote/requests/pcs (the `ListMyRemoteAskablePcs` operationId).
 func (c *Client) ListMyRemoteAskablePcs(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -77206,7 +77209,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListMyRemoteAskablePcsWithResponse List the PCs with remote use off that can be asked now.
 	//
-	// The account's PCs that hold `streamMyRemoteRequests`, each by its session (ADR-0514). A listed PC is read from `listMyRemoteDevices` instead. It is garam's word alone: a screen shows it and nothing is sealed for it.
+	// The account's PCs that hold `streamMyRemoteRequests`, each by its session and, where it is a listed one with remote use off, by its `device` too (ADR-0514). It is garam's word alone: a screen shows it and nothing is sealed for it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -132257,7 +132260,7 @@ func (c *ClientWithResponses) AppendMyRemoteEntryWithResponse(ctx context.Contex
 
 // ListMyRemoteAskablePcsWithResponse List the PCs with remote use off that can be asked now.
 //
-// The account's PCs that hold `streamMyRemoteRequests`, each by its session (ADR-0514). A listed PC is read from `listMyRemoteDevices` instead. It is garam's word alone: a screen shows it and nothing is sealed for it.
+// The account's PCs that hold `streamMyRemoteRequests`, each by its session and, where it is a listed one with remote use off, by its `device` too (ADR-0514). It is garam's word alone: a screen shows it and nothing is sealed for it.
 //
 // Returns a wrapper object for the known response body format(s).
 //

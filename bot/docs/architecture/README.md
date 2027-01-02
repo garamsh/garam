@@ -177,6 +177,7 @@ A record and a title below that say `sherlock` name this repository and its in-h
 - `0157` — A workspace is given the one program opencode's installer puts in the home folder
 - `0158` — A Bot may work for another Bot of its place, in a workspace of its own, and a chat's shares that Bot's home
 - `0159` — A cluster's connector holds a run an automation began to the tools its maker allows, amending ADR 0155
+- `0160` — A bot on Adam's body does the work of a cluster bot, with who speaks told apart from material and each conversation in a folder of its own, amending ADR 0153; not built
 
 ### Modules
 

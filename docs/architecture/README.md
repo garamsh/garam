@@ -3263,7 +3263,8 @@ ADRs:
   — a bot's engine is what its declaration names, and `claude-code`
   for good where it names none; a new bot's default is one setting of
   the server, written into the declaration and read from the model
-  routes; engine names are open; accepted, not built
+  routes; engine names are open; superseded in part by 0526; accepted,
+  not built
 - [0446](./adr/0446-the-owners-chat-with-a-bot-on-their-pc-is-one-conversation-and-goes-on-from-the-chats-latest-messages-where-the-engine-cannot.md)
   — the owner's own words in a chat with a bot on their PC are turns of
   one conversation, under a random name, and nothing from outside is;
@@ -3633,3 +3634,10 @@ ADRs:
   — a signed-in phone can ask one of the account's PCs to show its
   approval code; the request only opens a window, and the approval's
   cryptography is unchanged; supersedes 0447 in part; accepted, not built
+- [0526](./adr/0526-a-new-clusters-bot-takes-the-default-engine-only-where-its-cluster-runs-it-and-garam-says-which-engine-takes-skills.md)
+  — a new cluster's bot takes the server's default engine only where its
+  cluster reports that it runs it for the bot's account and model, and
+  `claude-code` with the reason shown where not; garam says which bot
+  takes skills, gives the note of a card apart from the person's words,
+  and gives a bot what was said before once; supersedes 0445 in part;
+  accepted, not built

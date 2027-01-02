@@ -28,8 +28,8 @@ class ChatListScreen extends StatelessWidget {
   final ScrollController scroll;
   final void Function(String chatId) onOpen;
 
-  /// The bots of the person's organizations, null where there are none to
-  /// read or they have not come.
+  /// The bots of the person's organizations, null where there are none
+  /// to read or they have not come.
   final OrgChatList? organizations;
   final void Function(String chatId)? onOpenOrganization;
 
@@ -45,7 +45,8 @@ class ChatListScreen extends StatelessWidget {
       HostChats(:final chats) => chats,
       _ => const <ChatSummary>[],
     };
-    // Each list is in its own order already, and they are joined by time.
+    // Each list is in its own order already, and they are joined by
+    // time.
     final rows = <(ChatSummary, bool)>[for (final chat in mine) (chat, false)];
     for (final chat in theirs) {
       final at = chat.at;

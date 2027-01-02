@@ -20,8 +20,8 @@ abstract interface class ChatPort {
   /// again as they change.
   Stream<List<WorkStep>> watchSteps(String chatId, String workId);
 
-  /// Takes the person's words for the chat. It completes once this phone
-  /// holds them; the chat's stream shows how far they get.
+  /// Takes the person's words for the chat. It completes once this
+  /// phone holds them; the chat's stream shows how far they get.
   Future<void> send(String chatId, String text);
 
   /// Takes back words that were not received (ADR-0447 §5).

@@ -41,14 +41,14 @@ final class Chat {
   final ChatNote? note;
 }
 
-/// Why an organization's chat cannot be read or written, or its bot does
-/// not answer.
+/// Why an organization's chat cannot be read or written, or its bot
+/// does not answer.
 enum ChatNote {
   /// The last read had no answer.
   unreached,
 
-  /// The person may not read this chat any more, as one suspended in the
-  /// organization.
+  /// The person may not read this chat any more, as one suspended in
+  /// the organization.
   refused(closes: true),
 
   /// The bot is no longer there to be written to.

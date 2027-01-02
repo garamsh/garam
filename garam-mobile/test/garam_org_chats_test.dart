@@ -357,10 +357,13 @@ void main() {
           open.seen.skip(before).expand(_texts),
           isNot(contains('Mine alone')),
         );
+        // The next session reads the same bot, and none of the words.
+        server.chats.refresh();
+        _settle(time);
         final next = <Chat>[];
         server.chats.watchChat(_id).listen(next.add);
         _settle(time);
-        expect(next.expand(_texts), isNot(contains('Mine alone')));
+        expect(_texts(next.last), ['Hello']);
       });
     });
 

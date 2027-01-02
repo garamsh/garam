@@ -1,6 +1,6 @@
-/// The chats with organizations' bots over garam's `/orgs/{org}/chat/*`.
-/// What is read is held in memory while it is watched, and the words still
-/// on their way while their session lasts.
+/// The chats with organizations' bots over garam's
+/// `/orgs/{org}/chat/*`. What is read is held in memory while it is
+/// watched, and the words still on their way while their session lasts.
 library;
 
 import 'dart:async';
@@ -32,7 +32,8 @@ class _Words {
 
   final String text;
 
-  /// One name for all sends of these words, so that garam keeps them once.
+  /// One name for all sends of these words, so that garam keeps them
+  /// once.
   final request = newId();
   var failed = false;
 }
@@ -85,7 +86,8 @@ class GaramOrgChats implements OrgChatsPort {
   /// Changes whenever a sign-in begins or ends.
   final int Function() session;
 
-  /// Whether the app is the one in use: nothing is read or marked behind.
+  /// Whether the app is the one in use: nothing is read or marked
+  /// behind.
   final bool Function() front;
   final Duration chatEvery, listEvery;
 
@@ -288,8 +290,9 @@ class GaramOrgChats implements OrgChatsPort {
     note: _away(bot['availability']),
   );
 
-  /// Why a bot cannot take a turn, as the desktop reads garam's judgement
-  /// (ADR-0197); null where it can, or where garam did not judge.
+  /// Why a bot cannot take a turn, as the desktop reads garam's
+  /// judgement (ADR-0197); null where it can, or where garam did not
+  /// judge.
   static ChatNote? _away(Object? availability) {
     if (availability is! Map) return null;
     final reason = availability['reason'];
@@ -638,8 +641,8 @@ class GaramOrgChats implements OrgChatsPort {
       }
     }
     _showChat(chatId);
-    // A refusal is explained by the chat's own read, and what was kept is
-    // followed at once.
+    // A refusal is explained by the chat's own read, and what was kept
+    // is followed at once.
     for (final chat in _open.where((chat) => chat.id == chatId).toList()) {
       chat.ticks = 0;
       unawaited(_tick(chat));
@@ -664,8 +667,8 @@ class GaramOrgChats implements OrgChatsPort {
   @override
   Future<void> loadRest(String chatId, String entryId) async {}
 
-  /// This app draws no work of an organization's bot, so no line asks for
-  /// its steps.
+  /// This app draws no work of an organization's bot, so no line asks
+  /// for its steps.
   @override
   Stream<List<WorkStep>> watchSteps(String chatId, String workId) =>
       const Stream.empty();

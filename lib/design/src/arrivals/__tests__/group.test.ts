@@ -58,7 +58,7 @@ describe("sectionsOf", () => {
     at: "2026-12-28T13:05:00Z",
     from: { id: "h", name: "Hana", bot: false },
     title: "Check",
-    begun: "doing" as const,
+    stands: "doing" as const,
   };
   const read = { mine: [own], orgs: [], yours: 0, unread: [] };
   const keys = (turns: readonly { key: string }[]) =>
@@ -167,7 +167,7 @@ describe("doneOf", () => {
     at: "2026-12-28T13:05:00Z",
     from: { id: "h", name: "Hana", bot: false },
     title: "Check",
-    begun: undefined,
+    stands: undefined,
   };
 
   it("does not list one by a place in it either", () => {

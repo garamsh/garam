@@ -9,7 +9,6 @@ import { useEffect, useMemo } from "react";
 import type { CoworkCore } from "../core/coworkCore";
 import { type WorkTaskCalls, workTaskCalls } from "../core/workTasks";
 import { useT } from "../i18n";
-import { ownPeople } from "./ownPeople";
 import { TaskErrand } from "./TaskErrand";
 import { taskPort } from "./taskPort";
 import { useTaskPagesEnv } from "./useTaskPagesEnv";
@@ -50,7 +49,7 @@ export function TasksPage({
         name,
         calls,
         () => cowork.taskPeople(),
-        () => ownPeople(own, calls),
+        () => own.people(),
         ownName,
       ),
     [org, name, calls, cowork, own, ownName],

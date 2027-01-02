@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -31,11 +32,19 @@ type SignedName interface {
 	Who(ctx context.Context) (account.Person, error)
 }
 
-// OwnName names the owner wherever a task names them: by the nickname
-// they are signed in under, and by this PC's account where nobody is
-// signed in. Everyone else is named as the participants name them.
+// HubPeople is the owner and the bots, one by one and all together.
+// participant.Service is it.
+type HubPeople interface {
+	document.Participants
+	RoomParticipants
+}
+
+// OwnName names the owner wherever a task or a room names them: by the
+// nickname they are signed in under, and by this PC's account where
+// nobody is signed in. Everyone else is named as the participants name
+// them.
 type OwnName struct {
-	people document.Participants
+	people HubPeople
 	signed SignedName
 	now    func() time.Time
 
@@ -53,7 +62,7 @@ type nameRead struct {
 }
 
 // NewOwnName returns the names over people.
-func NewOwnName(people document.Participants, signed SignedName, now func() time.Time) *OwnName {
+func NewOwnName(people HubPeople, signed SignedName, now func() time.Time) *OwnName {
 	return &OwnName{people: people, signed: signed, now: now}
 }
 
@@ -67,6 +76,25 @@ func (n *OwnName) Resolve(ctx context.Context, id string) (participant.Participa
 		found.Name = nickname
 	}
 	return found, nil
+}
+
+// List answers the participants, the owner under their nickname.
+func (n *OwnName) List(ctx context.Context) ([]participant.Participant, error) {
+	all, err := n.people.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	nickname := n.Nickname(ctx)
+	if nickname == "" {
+		return all, nil
+	}
+	all = slices.Clone(all)
+	for i := range all {
+		if all[i].ID == participant.OwnerID {
+			all[i].Name = nickname
+		}
+	}
+	return all, nil
 }
 
 // Nickname is the signed-in person's, empty where nobody is signed in

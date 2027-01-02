@@ -13,7 +13,7 @@ import { useFormat, useT } from "../i18n";
 import { useBotsHere, usePlatform } from "../lib/platform";
 import { LinuxRows } from "../linux/LinuxRows";
 import { useHasLinux } from "../linux/useLinux";
-import { message } from "../lib/message";
+import { message, worded } from "../lib/message";
 import { LeftFolders } from "./LeftFolders";
 import type { Core } from "../core/place";
 import type { Word } from "../messages.en";
@@ -68,6 +68,8 @@ export function Advanced({
   const found = checked?.state === "found" ? checked.update : undefined;
   const fromPackage =
     !prepared || (prepared.state === "done" && !!packageWhy(prepared.update));
+  const unchecked =
+    checked?.state === "failed" ? worded(checked.error, t) : undefined;
   const status =
     checked?.state === "checking"
       ? t("advanced.checking")
@@ -118,9 +120,9 @@ export function Advanced({
                       {status && <p role="status">{status}</p>}
                       {checked?.state === "failed" && (
                         <p role="alert" className="text-xs text-danger">
-                          {t("advanced.checkFailed", {
-                            reason: message(checked.reason, t),
-                          })}
+                          {unchecked
+                            ? t("advanced.checkFailed", { reason: unchecked })
+                            : t("advanced.checkFailedBare")}
                         </p>
                       )}
                     </div>

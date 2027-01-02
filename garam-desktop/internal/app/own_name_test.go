@@ -65,7 +65,7 @@ func (s *signedAs) Who(ctx context.Context) (account.Person, error) {
 	return person, err
 }
 
-func TestOwnName_TheCardTheWindowTheInboxAndTheTaskSayOneName(t *testing.T) {
+func TestOwnName_TheCardTheWindowTheInboxTheTaskAndTheRoomSayOneName(t *testing.T) {
 	for _, one := range []struct {
 		why    string
 		signed *signedAs
@@ -107,6 +107,10 @@ func TestOwnName_TheCardTheWindowTheInboxAndTheTaskSayOneName(t *testing.T) {
 			require.NoError(t, err)
 			require.NotEmpty(t, rows)
 			assert.Equal(t, one.want, calledOwner(rows))
+			all, err := names.List(t.Context())
+			require.NoError(t, err)
+			require.Len(t, all, 2)
+			assert.Equal(t, []string{one.want, "rev"}, []string{all[0].Name, all[1].Name})
 		})
 	}
 }

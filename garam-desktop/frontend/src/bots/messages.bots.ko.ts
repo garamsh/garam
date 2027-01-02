@@ -86,6 +86,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botSecrets.failed": "바꾸지 못했습니다: {reason}",
   "botConnectors.title": "커넥터",
   "botConnectors.none": "아직 커넥터가 없습니다.",
+  "botConnectors.organization": "조직 연결",
+  "botConnectors.organizationUnread": "조직 연결을 읽지 못했습니다: {reason}",
   "botConnectors.takeBackNamed": "{name} 회수",
   "botConnectors.giveFailed": "부여하지 못했습니다: {reason}",
   "botConnectors.takeBackFailed": "회수하지 못했습니다: {reason}",

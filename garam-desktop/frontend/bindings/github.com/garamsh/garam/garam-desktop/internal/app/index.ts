@@ -63,6 +63,7 @@ import * as TeamService from "./teamservice.js";
 import * as UpdateService from "./updateservice.js";
 import * as WakingService from "./wakingservice.js";
 import * as WorkTaskService from "./worktaskservice.js";
+import * as WorkerConnectionService from "./workerconnectionservice.js";
 import * as WorkerService from "./workerservice.js";
 export {
     AccountService,
@@ -127,6 +128,7 @@ export {
     UpdateService,
     WakingService,
     WorkTaskService,
+    WorkerConnectionService,
     WorkerService
 };
 
@@ -217,6 +219,7 @@ export type {
     StopAnswer,
     StopSwitchState,
     Update,
+    WorkerConnection,
     WorkerDetail,
     WorkerGiven,
     WorkerLeft,

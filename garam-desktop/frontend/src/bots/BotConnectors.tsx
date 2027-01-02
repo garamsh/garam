@@ -10,6 +10,7 @@ import { PlusIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { runsUnisolated } from "./isolation";
+import { WorkerConnections } from "./WorkerConnections";
 import type { Connector } from "../core/hub";
 import type { Core } from "../core/place";
 import { useT } from "../i18n";
@@ -132,6 +133,7 @@ export function BotConnectors({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
+      {workersOn && <WorkerConnections core={core} bot={bot} />}
     </div>
   );
 }

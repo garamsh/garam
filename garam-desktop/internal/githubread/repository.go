@@ -1,0 +1,13 @@
+package githubread
+
+import "context"
+
+// Repository keeps the repositories the owner picked.
+type Repository interface {
+	// Picks answers them in the order of their names.
+	Picks(ctx context.Context) ([]Pick, error)
+	// Put picks p, in place of a pick of the same name in any case.
+	Put(ctx context.Context, p Pick) error
+	// Delete drops the pick of repository, where there is one.
+	Delete(ctx context.Context, repository string) error
+}

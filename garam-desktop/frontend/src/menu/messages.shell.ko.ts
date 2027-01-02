@@ -183,6 +183,8 @@ export const shellKo: Record<keyof typeof shellEn, string> = {
   "error.message.stop_refused":
     "이 계정으로는 이 봇의 작업을 멈출 수 없습니다. 이 PC에서 봇의 주인에게 요청하세요.",
   "error.message.work_ended": "작업이 이미 끝났습니다.",
+  "error.worker.files_changed":
+    "그사이 남은 작업이 바뀌었습니다. 다시 확인해 주세요.",
   "error.message.gone": "데몬에 그런 봇이나 메시지가 없습니다.",
   "error.message.refused": "데몬이 메시지를 거부했습니다.",
   "error.place.unreachable": "이 PC의 garam 봇 서비스가 꺼져 있습니다.",

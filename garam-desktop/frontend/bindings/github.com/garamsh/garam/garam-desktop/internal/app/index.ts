@@ -24,6 +24,7 @@ import * as DirectMessageService from "./directmessageservice.js";
 import * as DocumentAskService from "./documentaskservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
+import * as EngineFetchService from "./enginefetchservice.js";
 import * as EngineService from "./engineservice.js";
 import * as ErrandService from "./errandservice.js";
 import * as GivenWorkService from "./givenworkservice.js";
@@ -88,6 +89,7 @@ export {
     DocumentAskService,
     DocumentService,
     EngineAccountService,
+    EngineFetchService,
     EngineService,
     ErrandService,
     GivenWorkService,
@@ -167,6 +169,7 @@ export type {
     DaemonStatus,
     DeleteAnswer,
     DeleteCheck,
+    EngineFetch,
     Handed,
     Import,
     IsolationSwitch,

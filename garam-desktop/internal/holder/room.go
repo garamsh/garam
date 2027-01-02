@@ -91,10 +91,11 @@ func (p *Program) look(free int64) (off bool, err error) {
 			return false, nil
 		}
 		err := os.Remove(p.FullMark)
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		// One that another reads just then stays for the next look.
+		if err != nil && !errors.Is(err, fs.ErrNotExist) && !busy(err) {
 			return stopped == StoppedLinux, err
 		}
-		return false, nil
+		return err != nil && busy(err) && stopped == StoppedLinux, nil
 	case stopped == StoppedLinux:
 		return true, nil
 	case free < endBelow:

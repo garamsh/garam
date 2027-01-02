@@ -10,10 +10,21 @@ import type { HubWorker, HubWorkerDetail } from "../core/hub";
 import type { Core } from "../core/place";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
+import { usePolled } from "../lib/usePolled";
+import { drawnStep, ONCE } from "./works";
+import { atWork } from "@garam/design/chat/workers/model";
 
 export type WorkersPort = Pick<
   Core,
-  "workersOn" | "workers" | "worker" | "onWorkersChanged"
+  | "workersOn"
+  | "workers"
+  | "worker"
+  | "onWorkersChanged"
+  | "stopWorker"
+  | "stopWorkers"
+  | "deleteWorkerFiles"
+  | "workerLeft"
+  | "workerSteps"
 >;
 
 const toWorker = (held: HubWorker): Worker => ({
@@ -24,18 +35,14 @@ const toWorker = (held: HubWorker): Worker => ({
   // which their line of why leaves unsaid.
   why: (held.why as WorkerWhy | undefined) || undefined,
   until: held.until ?? undefined,
-  since: held.since,
-  // A list is not told how long its turns ran: a working one counts
-  // from when it came to stand so.
-  workedMs: 0,
+  // The turn that runs counts on from its own beginning.
+  since: held.runningSince ?? held.since,
+  workedMs: held.workedMs,
   kept: held.keptBytes ?? undefined,
 });
 
 const toDetail = (held: HubWorkerDetail): WorkerDetail => ({
   ...toWorker(held),
-  // The turn that runs counts on from its own beginning.
-  since: held.runningSince ?? held.since,
-  workedMs: held.workedMs,
   work: held.work,
   steps: [],
   questions: (held.questions ?? []).map((one, index) => ({
@@ -106,7 +113,7 @@ export function useWorkers(
     };
   }, [port]);
   const readList = useCallback(
-    async () => (await port!.workers(bot, bot)).map(toWorker).reverse(),
+    async () => (await port!.workers(bot, bot)).reverse(),
     [port, bot],
   );
   const readOne = useCallback(
@@ -115,9 +122,39 @@ export function useWorkers(
   );
   const list = useLive(port, on ? readList : undefined);
   const one = useLive(port, on && open ? readOne : undefined);
+  // The steps are told of by nothing, so they are read again while the
+  // worker works.
+  const readSteps = useCallback(
+    async () => ({
+      of: open,
+      steps: on && open ? (await port!.workerSteps(open)).map(drawnStep) : [],
+    }),
+    [port, on, open],
+  );
+  const working = one.data?.state === "working";
+  const steps = usePolled(readSteps, working ? undefined : ONCE);
+  // Counted up to look at the files again.
+  const [looked, setLooked] = useState(0);
+  const dismissed =
+    on && open && one.data?.kept !== undefined && !atWork(one.data);
+  const readLeft = useCallback(
+    async () => ({ looked, left: await port!.workerLeft(open!) }),
+    [port, open, looked],
+  );
+  const files = useLive(port, dismissed ? readLeft : undefined);
+  const lookAgain = useCallback(() => setLooked((n) => n + 1), []);
   return {
-    workers: list.data ?? [],
-    opened: one.data,
-    failure: one.failure ?? list.failure,
+    workers: list.data?.map(toWorker) ?? [],
+    // Those one turn of the lead started, named by its message.
+    of: (work: string) =>
+      list.data?.filter((held) => held.workId === work).map(toWorker) ?? [],
+    opened: one.data && {
+      ...one.data,
+      steps: steps.data?.of === open ? steps.data!.steps : [],
+    },
+    // What is left of the open worker, once looked at.
+    left: files.data?.left,
+    lookAgain,
+    failure: one.failure ?? list.failure ?? steps.failure ?? files.failure,
   };
 }

@@ -36,6 +36,10 @@ const (
 	// quietReadings is how often in a row the body says it has nothing to do before a task without an
 	// answer has ended without one.
 	quietReadings = 2
+	// endReason is the reason of the halt by which the adapter ends what a task left, and haltedByHost
+	// who a body says halted it when the halt came over the Body contract.
+	endReason    = "The task has ended."
+	haltedByHost = "host"
 )
 
 // The reasons a task fails with.
@@ -145,6 +149,9 @@ func (s *session) say(ctx context.Context, task v1alpha1.TaskRequest) (number ui
 			return 0, refused, "", err
 		}
 	}
+	if err := s.finishLeft(ctx); err != nil {
+		return 0, "", "", fmt.Errorf("end behind the turn before: %w", err)
+	}
 	if err := writeRecord(s.adapter.cfg.StateFile, record{Conversation: task.Conversation, Task: task.ID, Heard: text}); err != nil {
 		return 0, "", "", err
 	}
@@ -161,6 +168,31 @@ func (s *session) say(ctx context.Context, task v1alpha1.TaskRequest) (number ui
 	}
 
 	return number, "", notice, nil
+}
+
+// finishLeft does the rest of an EndLeft whose halt is still in force, since a body keeps a halt over a restart
+// and an adapter that ended between halting and resuming does not know of it. A halt of anyone else stays.
+func (s *session) finishLeft(ctx context.Context) error {
+	var halt *bodyv1.HaltState
+	err := s.retry(ctx, configureWithin, func(ctx context.Context) error {
+		answer, err := s.adapter.cfg.Body.GetStatus(ctx, &bodyv1.GetStatusRequest{})
+		halt = answer.GetStatus().GetHalt()
+
+		return err
+	})
+	if err != nil || !halt.GetHalted() || halt.GetBy() != haltedByHost || halt.GetReason() != endReason {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, endWithin)
+	defer cancel()
+	if err := s.adapter.cfg.Computer.EndProcesses(ctx); err != nil {
+		return fmt.Errorf("end the computer's processes: %w", err)
+	}
+	if _, err := s.adapter.cfg.Body.Resume(ctx, &bodyv1.ResumeRequest{Number: halt.GetNumber()}); err != nil {
+		return fmt.Errorf("let the body go on: %w", err)
+	}
+
+	return nil
 }
 
 func (s *session) configure(ctx context.Context) error {
@@ -341,7 +373,7 @@ func (s *session) EndLeft() error {
 	defer cancel()
 	body := s.adapter.cfg.Body
 	if s.halt == 0 {
-		halted, err := body.Halt(ctx, &bodyv1.HaltRequest{Reason: "The task has ended."})
+		halted, err := body.Halt(ctx, &bodyv1.HaltRequest{Reason: endReason})
 		if err != nil {
 			return fmt.Errorf("halt the body: %w", err)
 		}

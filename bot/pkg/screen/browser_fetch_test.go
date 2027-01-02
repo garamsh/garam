@@ -74,6 +74,9 @@ func (d *devtools) serve() {
 		d.mu.Lock()
 		d.calls = append(d.calls, m)
 		failing, result := d.fail[m.Method], d.answers[m.Method]
+		if of := d.answers[m.SessionID+" "+m.Method]; of != nil {
+			result = of
+		}
 		d.mu.Unlock()
 		if result == nil {
 			result = map[string]any{}
@@ -109,7 +112,7 @@ func (d *devtools) tells(session, frame, loader, name string) {
 	require.NoError(d.t, err)
 }
 
-// answer has the browser answer method with result from now on.
+// answer has the browser answer method, or a session, a space and a method, with result from now on.
 func (d *devtools) answer(method string, result map[string]any) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -330,4 +333,36 @@ func TestAdoptBrowser_TheBrowserMaySpeakAtOnce(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = b.Close() })
 	assert.Equal(t, "1", d.waitFor("Fetch.continueRequest", 1)[0]["requestId"])
+}
+
+// A frame that another process draws is in no frame tree of its page: its own session is asked, until the
+// browser says that it is gone.
+func TestBrowser_DrawnAsksTheFramesOfOtherProcessesToo(t *testing.T) {
+	b, d := newFilteredBrowser(t)
+	at := func(url string) map[string]any {
+		return map[string]any{"frameTree": map[string]any{"frame": map[string]any{"url": url}}}
+	}
+	d.answer("s1 Page.getFrameTree", at("https://allowed.test/"))
+	d.answer("s2 Page.getFrameTree", at("https://other.test/"))
+	d.answer("s3 Page.getFrameTree", at("blob:https://deeper.test/4a"))
+	d.attach("s1", "page1")
+	d.waitFor("Runtime.runIfWaitingForDebugger", 1)
+	frame := func(parent, session, id string) {
+		d.emit(parent, "Target.attachedToTarget", map[string]any{"sessionId": session, "targetInfo": map[string]any{"targetId": id, "type": "iframe"}})
+	}
+	frame("s1", "s2", "frame2")
+	d.waitFor("Runtime.runIfWaitingForDebugger", 2)
+	frame("s2", "s3", "frame3")
+	d.waitFor("Runtime.runIfWaitingForDebugger", 3)
+
+	hosts, err := b.Drawn(t.Context(), "page1")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"allowed.test", "other.test", "deeper.test"}, hosts)
+
+	d.emit("s1", "Target.detachedFromTarget", map[string]any{"sessionId": "s2"})
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		hosts, err := b.Drawn(t.Context(), "page1")
+		assert.NoError(c, err)
+		assert.Equal(c, []string{"allowed.test"}, hosts)
+	}, 5*time.Second, 5*time.Millisecond)
 }

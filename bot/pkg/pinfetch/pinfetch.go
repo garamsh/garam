@@ -28,6 +28,9 @@ var (
 	// ErrUnverified is a file that is not the one named: its digest or its
 	// size differs, or it names what may not be written.
 	ErrUnverified = errors.New("the file is not the one named")
+	// ErrRefused is an ErrFetch of an address that answered and gave no
+	// file.
+	ErrRefused = fmt.Errorf("%w: refused", ErrFetch)
 )
 
 // idle is how long a download may bring nothing before it is given up. A
@@ -109,7 +112,7 @@ func Download(ctx context.Context, client *http.Client, url string, dst io.Write
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("%w: %s", ErrFetch, response.Status)
+		return fmt.Errorf("%w: %s", ErrRefused, response.Status)
 	}
 	sum := want.New()
 	written, err := Copy(io.MultiWriter(dst, sum, &counter{tell: wrote}), io.LimitReader(&waited{from: response.Body, clock: clock}, limit+1))

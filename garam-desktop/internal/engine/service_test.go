@@ -60,7 +60,7 @@ func unasked(t *testing.T) says {
 // opencode said so.
 func keyless(t *testing.T, s engine.Service) (ids []string, known bool) {
 	t.Helper()
-	for _, e := range s.List(t.Context()) {
+	for _, e := range listed(t, s) {
 		if e.ID != "opencode" {
 			assert.False(t, e.KeylessKnown)
 			continue
@@ -132,7 +132,7 @@ func TestList_HoldsTheOneOpencodeAlwaysHasUntilItSaysMore(t *testing.T) {
 }
 
 func TestList_AnswersTheCatalogWithWhatThisPCHolds(t *testing.T) {
-	got := engine.NewService(found{"claude": true, "agy": true}, unasked(t)).List(t.Context())
+	got := listed(t, engine.NewService(found{"claude": true, "agy": true}, unasked(t)))
 
 	ids, installed := []string{}, map[string]bool{}
 	for _, e := range got {
@@ -159,7 +159,7 @@ func TestList_AnswersTheCatalogWithWhatThisPCHolds(t *testing.T) {
 
 // A bot of Codex needs the command its sign-in runs and its adapter's.
 func TestList_SaysWhichProgramsABotOfAnEngineDoesNotFind(t *testing.T) {
-	codex := func(host found) engine.Engine { return engine.NewService(host, unasked(t)).List(t.Context())[1] }
+	codex := func(host found) engine.Engine { return listed(t, engine.NewService(host, unasked(t)))[1] }
 
 	got := codex(found{"codex": true})
 	assert.False(t, got.Installed, "the sign-in alone would run")
@@ -178,13 +178,13 @@ func TestList_SaysWhichProgramsABotOfAnEngineDoesNotFind(t *testing.T) {
 
 func TestList_GivesNoCallerTheCatalogToChange(t *testing.T) {
 	s := engine.NewService(found{}, unasked(t))
-	s.List(t.Context())[0].Hosts[0] = "elsewhere.example"
+	listed(t, s)[0].Hosts[0] = "elsewhere.example"
 
-	assert.Equal(t, []string{"api.anthropic.com"}, s.List(t.Context())[0].Hosts)
+	assert.Equal(t, []string{"api.anthropic.com"}, listed(t, s)[0].Hosts)
 	e, err := engine.Lookup("claude-code")
 	require.NoError(t, err)
 	assert.Equal(t, []string{"api.anthropic.com"}, e.Hosts)
-	assert.NotNil(t, s.List(t.Context())[1].Hosts, "an engine with no hosts answers an empty list")
+	assert.NotNil(t, listed(t, s)[1].Hosts, "an engine with no hosts answers an empty list")
 }
 
 func TestLookup_RefusesAnEngineTheCatalogDoesNotHold(t *testing.T) {
@@ -217,4 +217,11 @@ func TestHasModel_AcceptsNoneAndTheEnginesOwnAndRefusesTheRest(t *testing.T) {
 	assert.False(t, claude.HasModel("openai/gpt-9"))
 	assert.NotEmpty(t, claude.Models)
 	assert.NotNil(t, codex.Models, "the list is never null for the page")
+}
+
+func listed(t *testing.T, s engine.Service) []engine.Engine {
+	t.Helper()
+	all, err := s.List(t.Context())
+	require.NoError(t, err)
+	return all
 }

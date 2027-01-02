@@ -41,7 +41,7 @@ func Credentials(env Env) (string, error) { return credentials(runtime.GOOS, env
 // of the session they share in the keyring.
 func SessionLock(env Env) (string, error) { return sessionLock(runtime.GOOS, env) }
 
-// Linux is where garam's Linux lies on a Mac (ADR-0477).
+// Linux is where garam's Linux lies on a Mac or a Windows PC (ADR-0477).
 type Linux struct {
 	// Disks holds the disks of the work and of the logins.
 	Disks string
@@ -80,8 +80,12 @@ func (l Linux) Older() string { return filepath.Join(l.Disks, "programs.older") 
 func GaramsLinux(env Env) (Linux, error) { return garamsLinux(runtime.GOOS, env) }
 
 func garamsLinux(goos string, env Env) (Linux, error) {
-	if goos != "darwin" {
-		return Linux{}, fmt.Errorf("garam's Linux is held on a Mac alone: %w", errors.ErrUnsupported)
+	switch goos {
+	case "darwin":
+	case "windows":
+		return onWindows(env)
+	default:
+		return Linux{}, fmt.Errorf("garam's Linux is held on a Mac or a Windows PC alone: %w", errors.ErrUnsupported)
 	}
 	home, err := env.Home()
 	if err != nil {
@@ -96,6 +100,30 @@ func garamsLinux(goos string, env Env) (Linux, error) {
 		// place that is cleaned while the sockets are in use.
 		Bridge: filepath.Join(home, "Library", "Application Support", "garam", "bridge"),
 		Log:    filepath.Join(home, "Library", "Logs", "garam", "linux-holder.log"),
+	}, nil
+}
+
+// onWindows has the disks outside the app's data, which Windows empties as
+// the app is removed.
+func onWindows(env Env) (Linux, error) {
+	home, err := env.Home()
+	if err != nil {
+		return Linux{}, err
+	}
+	if !filepath.IsAbs(home) {
+		return Linux{}, fmt.Errorf("the home folder %q is not a whole path", home)
+	}
+	local, err := localAppData(env)()
+	if err != nil {
+		return Linux{}, err
+	}
+	brought := filepath.Join(local, "garam", "linux")
+	return Linux{
+		Disks:    filepath.Join(home, ".garam", "linux"),
+		Systems:  filepath.Join(brought, "systems"),
+		Programs: filepath.Join(brought, "programs"),
+		Bridge:   filepath.Join(local, "garam", "bridge"),
+		Log:      filepath.Join(local, "garam", "logs", "linux-holder.log"),
 	}, nil
 }
 

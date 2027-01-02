@@ -492,6 +492,44 @@ export interface DeleteCheck {
 }
 
 /**
+ * EngineFetch is an engine garam fetches from its maker for the bots of
+ * a Mac (ADR-0502).
+ */
+export interface EngineFetch {
+    /**
+     * Harness is the engine's id.
+     */
+    "harness": string;
+    "installed": boolean;
+
+    /**
+     * Size is what fetching the engine transfers, in bytes.
+     */
+    "size": number;
+
+    /**
+     * Fetching reports that a fetch runs, which has transferred Done of
+     * Size.
+     */
+    "fetching": boolean;
+    "done": number;
+
+    /**
+     * Maker, License and Terms say whose the engine is and under what: a
+     * name, a license and the address of its terms.
+     */
+    "maker": string;
+    "license": string;
+    "terms": string;
+
+    /**
+     * Failure is why the last fetch failed, one of v1alpha1's
+     * EngineFailure constants, empty where it did not.
+     */
+    "failure": string;
+}
+
+/**
  * Handed is what the page opens on.
  */
 export interface Handed {

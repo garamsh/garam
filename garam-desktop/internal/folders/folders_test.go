@@ -126,8 +126,30 @@ func TestGaramsLinux_LiesInTheHomeOfAMac(t *testing.T) {
 	assert.Less(t, len(filepath.Join("/Users", filepath.Base(home), under, "token-broker.999999")), 104)
 	assert.NotContains(t, l.Bridge, "Caches")
 	assert.Equal(t, filepath.Join(home, "Library", "Logs", "garam", "linux-holder.log"), l.Log)
-	for _, goos := range []string{"linux", "windows"} {
-		_, err = garamsLinux(goos, env(home, nil))
-		require.ErrorIs(t, err, errors.ErrUnsupported, goos)
+	_, err = garamsLinux("linux", env(home, nil))
+	require.ErrorIs(t, err, errors.ErrUnsupported)
+}
+
+func TestGaramsLinux_KeepsTheDisksOfAWindowsPCOutsideTheAppsData(t *testing.T) {
+	home := at(t, "Users", "someone")
+	local := filepath.Join(home, "AppData", "Local")
+
+	l, err := garamsLinux("windows", env(home, map[string]string{"LocalAppData": local}))
+
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(home, ".garam", "linux"), l.Disks)
+	for _, dir := range []string{l.Systems, l.Programs, l.Bridge, l.Log} {
+		under, err := filepath.Rel(filepath.Join(local, "garam"), dir)
+		require.NoError(t, err)
+		assert.True(t, filepath.IsLocal(under), dir)
 	}
+	assert.NotEqual(t, l.Systems, l.Programs)
+	_, err = garamsLinux("windows", env(home, nil))
+	require.Error(t, err)
+}
+
+func TestGaramsLinux_OfAWindowsPCHasNoDisksUnderAHomeThatIsNoWholePath(t *testing.T) {
+	_, err := garamsLinux("windows", env("home", map[string]string{"LocalAppData": at(t, "local")}))
+
+	assert.Error(t, err)
 }

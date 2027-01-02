@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/agenthome"
@@ -36,7 +37,11 @@ func (p *Provider) ForgetRuns(ctx context.Context, name v1alpha1.Name, runs, con
 		return err
 	}
 	l := p.layout(name, false)
-	engines := []string{l.engine, filepath.Join(l.data, ".claude"), filepath.Join(l.data, ".home", ".codex"), p.cfg.LoginDir}
+	engines := []string{l.engine, l.sharedFolder(".claude", "claude"), p.cfg.LoginDir}
+	// A sharer shows its own engine folder over what its home's HOME holds.
+	if l.shares == "" {
+		engines = append(engines, filepath.Join(l.data, ".home", ".codex"))
+	}
 	for _, e := range p.cfg.Engines {
 		engines = append(engines, e.LoginDir)
 	}
@@ -91,7 +96,7 @@ func forgetRuns(ctx context.Context, data string, engines, runs, conversations [
 			return fmt.Errorf("remove the records in %s: %w", dir, err)
 		}
 	}
-	if err := inRoot(data, func(root *os.Root) error { return forgetTrees(root, runs) }); err != nil {
+	if err := inRoot(data, func(root *os.Root) error { return forgetTrees(ctx, root, runs) }); err != nil {
 		return fmt.Errorf("remove the tasks' folders: %w", err)
 	}
 	// Last, so that a removal cut short leaves the conversation known, and done again finds it.
@@ -124,7 +129,7 @@ func inRoot(dir string, do func(*os.Root) error) error {
 }
 
 // forgetTrees removes each run's worktree, attached files and branch (package agenthome).
-func forgetTrees(root *os.Root, runs []string) error {
+func forgetTrees(ctx context.Context, root *os.Root, runs []string) error {
 	branches := map[string]bool{}
 	for _, run := range runs {
 		for _, at := range []string{
@@ -142,14 +147,36 @@ func forgetTrees(root *os.Root, runs []string) error {
 		branches["refs/heads/task/"+run] = true
 	}
 
-	return dropPacked(root, "repo/.git/packed-refs", branches)
+	return dropPacked(ctx, root, "repo/.git/packed-refs", branches)
 }
 
 // maxPackedRefs bounds the read of the refs git packed, which the Bot writes.
 const maxPackedRefs = 16 << 20
 
+// packedWaits bounds the wait for git to be done with the packed refs, which
+// a run of a workspace that shares them may be rewriting.
+const packedWaits = 10 * time.Second
+
+// lockPacked takes git's lock of the file of refs at: the file beside it that
+// only one writer makes, which then holds what takes at's place.
+func lockPacked(ctx context.Context, root *os.Root, at string, mode fs.FileMode) (*os.File, error) {
+	ctx, cancel := context.WithTimeout(ctx, packedWaits)
+	defer cancel()
+	for {
+		lock, err := root.OpenFile(at+".lock", os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+		if !errors.Is(err, fs.ErrExist) {
+			return lock, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, fmt.Errorf("%s is locked: %w", at, ctx.Err())
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
 // dropPacked takes the branches out of the refs git packed into one file.
-func dropPacked(root *os.Root, at string, branches map[string]bool) error {
+func dropPacked(ctx context.Context, root *os.Root, at string, branches map[string]bool) (err error) {
 	info, err := root.Lstat(at)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
@@ -160,6 +187,18 @@ func dropPacked(root *os.Root, at string, branches map[string]bool) error {
 	if !info.Mode().IsRegular() || info.Size() > maxPackedRefs {
 		return fmt.Errorf("%s is no file of refs", at)
 	}
+	// Taken before the read, so that no writer's change is lost under this one.
+	lock, err := lockPacked(ctx, root, at, info.Mode().Perm())
+	if err != nil {
+		return err
+	}
+	renamed := false
+	defer func() {
+		closed := lock.Close()
+		if !renamed {
+			err = errors.Join(err, closed, root.Remove(at+".lock"))
+		}
+	}()
 	raw, err := root.ReadFile(at)
 	if err != nil {
 		return err
@@ -183,15 +222,15 @@ func dropPacked(root *os.Root, at string, branches map[string]bool) error {
 	if !dropped {
 		return nil
 	}
-	const next = "repo/.git/packed-refs.garam"
-	if err := root.RemoveAll(next); err != nil {
+	if _, err := lock.Write(kept.Bytes()); err != nil {
 		return err
 	}
-	if err := root.WriteFile(next, kept.Bytes(), info.Mode().Perm()); err != nil {
+	if err := root.Rename(at+".lock", at); err != nil {
 		return err
 	}
+	renamed = true
 
-	return root.Rename(next, at)
+	return nil
 }
 
 // forgetRecords removes what Claude Code and Codex keep in the engine folder root of what ran in the

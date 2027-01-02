@@ -396,7 +396,7 @@ A key made in code from a template that names it in no document or script is out
 
 ### Bots that work for another
 
-([ADR 0158](./adr/0158-a-bot-may-work-for-another-bot-of-its-place-in-a-workspace-of-its-own-and-a-chats-shares-that-bots-home.md)) **Not built:** the `Chat`, which the daemon refuses.
+([ADR 0158](./adr/0158-a-bot-may-work-for-another-bot-of-its-place-in-a-workspace-of-its-own-and-a-chats-shares-that-bots-home.md)) The daemon judges each at every write of the object and keeps which identity it works for (interface 12 OBJ-13). A `Chat`'s workspace names the volume of that Bot's workspace of the same attachment (interface 3 SHARE-1) and stands at the same one of the host sandbox's two providers, so the two declare `permissions.egress` alike. Its isolation, its own login and its runs with no sandbox are read by that Bot's identity. The host sandbox stops what shares a home before the home is moved or removed, and names a moved home by its new name in those that share it.
 
 - A Bot of a PC may name the Bot it works for, as a `Chat` or a `Worker`. It is a Bot in every other way, so a place still gives each one task at a time.
 - It stops, is paused and is deleted with the Bot it works for, and none works for it. The daemon keeps that Bot's identity with its name, so it never works for one made again under that name.

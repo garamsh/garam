@@ -213,6 +213,11 @@ func TestCreateRefusesWhatTheClusterCannotDo(t *testing.T) {
 	bound.SecretBindings = []v1alpha1.SecretBinding{{Placeholder: "stand-in", Secret: "s"}}
 	_, _, err = f.provider.Create(t.Context(), "three", bound)
 	assert.ErrorIs(t, err, v1alpha1.ErrUnsupported, "secret bindings, which no egress gateway of a Pod serves")
+
+	shares := testSpec()
+	shares.HomeOf = "one"
+	_, _, err = f.provider.Create(t.Context(), "four", shares)
+	assert.ErrorIs(t, err, v1alpha1.ErrUnsupported, "another's data volume")
 }
 
 func TestCapabilitiesFollowTheClusterAndTheConfiguration(t *testing.T) {

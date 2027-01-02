@@ -9,6 +9,7 @@ The normative specification of garam-bot's interface 3, the workspace provider, 
 - Guest access
 - Network
 - Socket directories
+- Shared data volumes
 - Snapshots
 - Errors
 - The wire
@@ -119,6 +120,21 @@ What this interface does not carry:
   - **One kernel.** A Unix socket reaches across mount namespaces of one kernel only, and `Host` is a path of the caller's host, which a provider reached over the wire shares (WIRE-1). An implementation whose workspaces run in a virtual machine, or on another host, reports it false.
   - **What it is for.** The PC daemon serves a Bot's harness the tools its owner's client serves on a socket in such a directory, so the harness reaches them with no network (garam-bot ADR 0061 decision 7, ADR 0063).
 
+## Shared data volumes
+
+- **SHARE-1.** An implementation that reports `Capabilities.SharedHome` (release 0.19.0) serves a spec's `HomeOf`: the name of another workspace of the caller's, whose data volume the new one has at `DataPath` in place of one of its own. Such an implementation:
+  - MUST show that volume live: what either writes under `DataPath`, the other reads;
+  - keeps the rest of each workspace its own: its processes, what is outside `DataPath`, and its socket directories. It MAY keep named folders under `DataPath` each workspace's own, and states which;
+  - MUST refuse a `HomeOf` the caller does not have with `ErrNotFound`, and one that names a workspace with a `HomeOf` of its own with `ErrInvalid`;
+  - answers it in every read. It is of the data volume, as `SameData` says, so a `Create` of a name under another `HomeOf` is `ErrConflict`;
+  - MUST delete nothing of the shared volume when it deletes a workspace that shares it;
+  - MUST refuse with `ErrConflict` to delete a workspace while one that shares its volume runs, and with `ErrNotFound` to start one whose `HomeOf` is gone;
+  - MUST refuse a `Snapshot` of a workspace with a `HomeOf` with `ErrUnsupported`.
+
+  One that does not report it MUST refuse a spec with a `HomeOf` with `ErrUnsupported`, never give it a volume of its own in its place.
+  - **The form.** `HomeOf` is a name `ParseName` takes, and a spec with one has no `FromSnapshot`. `Spec.Check` refuses any other with `ErrInvalid` (SPEC-1). The spec's `DiskBytes` sizes no volume.
+  - **What it is for.** The chats of one Bot work in one home at once (bot ADR 0158).
+
 ## Snapshots
 
 - **GATE-1.** An implementation that reports `Capabilities.GatewayHosts` (release 0.11.0) serves a spec's `GatewayHosts`: each is a `host:port` (a lower-case DNS name and a port of 1 to 65535, none repeated, else `ErrInvalid`) that the workspace's requests go to through the implementation's egress gateway. The gateway forwards a host with no secret bound to it without interception, which is how a bot that signs in to Claude Code inside its workspace reaches Anthropic (bot ADR 0077): the caller binds no secret to these hosts. A read answers the hosts as written, and they count in `SameSpec`. An implementation without the capability MUST refuse a spec that has any with `ErrUnsupported`, and the wire client and server carry the capability and the field.
@@ -213,6 +229,7 @@ Each mapping is its implementation issue's to build, and this section is what th
 - **A stop's time** is LIFE-6's release 0.16.0: a field of `Status` and a wire field (`stopped_at`, number 3 in `Status`) whose absence is a zero time. An implementation that never stops a workspace on its own answers none, as before, and passes the suite as before; a caller of an earlier release ignores it.
 - **A gateway's own placeholder** is GATE-2's release 0.17.0: a refusal by an implementation that reports `SecretBindings` for the first time in it, the agent-sandbox provider, whose gateway (mvmd's egress gateway) answers a route's key at the route's own placeholder, `{sandbox-route:<name>}`, alone (garamsh/garam#2715). No field is added, a provider that serves any placeholder serves it as before, and the suite's `Subject.Placeholder` names the one placeholder such an implementation takes, so each implementation that passed the suite before passes it.
 - **No room** is LIFE-9's release 0.18.0: a name for one reason a `pending` workspace already carries as text, over the wire's existing `reason`, so no field is added. An implementation that does not name it passes the suite as before, and a caller of an earlier release reads a pending workspace.
+- **A shared data volume** is SHARE-1's release 0.19.0: a spec field, a capability and wire fields (`home_of`, number 11 in `Spec`, and `shared_home`, number 12 in `CapabilitiesResponse`) whose absence is a workspace with its own volume. A provider that reports no `SharedHome` refuses a spec that has a `HomeOf` with `ErrUnsupported`. A provider of an earlier release ignores the field it does not know, so a caller reads the capability before it sets it.
 - **VER-1.** Each release has a number, `SpecRelease` in this package, from `0.1.0`, and the `api/` module's tag moves with every release.
 - **VER-2.** A caller MUST read a phase it does not know as `unknown`, and a snapshot phase it does not know as `SnapshotUnknown`. This is what makes adding a phase a compatible release.
 - **A deprecated element** is marked so here and in its Go doc comment, stays in its version, and is removed only by a new version.

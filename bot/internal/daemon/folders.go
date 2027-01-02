@@ -62,6 +62,8 @@ type Folders interface {
 	Check(ctx context.Context, name string) error
 	// LeftSize is what is left of the Bot uid holds.
 	LeftSize(ctx context.Context, uid string) (int64, error)
+	// StopWorkingFor stops the workspaces of the Bots that work for the Bot name, and sees them stopped.
+	StopWorkingFor(ctx context.Context, name string) error
 	// Remove removes the folders of the stopped Bot name.
 	Remove(ctx context.Context, name string, r v1alpha1.FolderRemoval) error
 	// Left lists the folders of the Bots the place no longer holds.
@@ -229,17 +231,26 @@ func (b *botFolders) Remove(ctx context.Context, name string, r v1alpha1.FolderR
 	for side := range sides {
 		defer b.svc.HoldTasks(side)()
 	}
-	used, err := b.matching(ctx, func(f keptFolder, _ bool) bool { return f.UID != "" && sides[f.Bot] == f.UID })
-	if err != nil {
-		return err
-	}
-	if err := haltAll(ctx, used); err != nil {
+	if err := b.haltSides(ctx, sides); err != nil {
 		return err
 	}
 	if b.screens != nil {
 		b.screens.drop(name)
 	}
 	return b.remove(ctx, folders, hostworkspace.Removal{Permanent: r.Permanent, Conversations: r.Conversations})
+}
+
+func (b *botFolders) StopWorkingFor(ctx context.Context, name string) error {
+	return b.haltSides(ctx, b.svc.WorkingFor(name))
+}
+
+// haltSides stops the workspaces of sides, each by the identity it holds, and sees them stopped.
+func (b *botFolders) haltSides(ctx context.Context, sides map[string]string) error {
+	used, err := b.matching(ctx, func(f keptFolder, _ bool) bool { return f.UID != "" && sides[f.Bot] == f.UID })
+	if err != nil {
+		return err
+	}
+	return haltAll(ctx, used)
 }
 
 func (b *botFolders) Left(ctx context.Context) ([]v1alpha1.LeftFolder, error) {
@@ -355,14 +366,35 @@ func (b *botFolders) remove(ctx context.Context, folders []keptFolder, r hostwor
 	return nil
 }
 
-// haltAll stops each workspace of folders and sees it stopped.
+// haltSharers stops each workspace of provider that shares the data volume of home, and sees it stopped.
+func haltSharers(ctx context.Context, provider workspace.Provider, home workspace.Name) error {
+	held, err := provider.List(ctx)
+	if err != nil {
+		return err
+	}
+	for _, w := range held {
+		if w.Spec.HomeOf != home {
+			continue
+		}
+		if err := halt(ctx, provider, w.Name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// haltAll stops each workspace of folders, and each that shares the data volume of one, and sees it stopped.
 func haltAll(ctx context.Context, folders []keptFolder) error {
 	for _, f := range folders {
 		provider, ok := f.store.(workspace.Provider)
 		if !ok {
 			continue
 		}
-		if err := halt(ctx, provider, f.Name); err != nil {
+		err := haltSharers(ctx, provider, f.Name)
+		if err == nil {
+			err = halt(ctx, provider, f.Name)
+		}
+		if err != nil {
 			return fmt.Errorf("%w: the workspace could not be seen to stop: %v", ErrNotKept, err)
 		}
 	}

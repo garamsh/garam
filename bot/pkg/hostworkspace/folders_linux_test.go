@@ -27,8 +27,13 @@ func TestKeep(t *testing.T) {
 	kept := []string{
 		"data/memory/topic.md", "data/repo/made.go", "data/repo/.env.example", "data/repo/auth.json",
 		"engine/projects/-data/memory/MEMORY.md", "engine/settings.json",
+		// A sharer's own, beside its record (SHARE-1).
+		"claude/projects/-data/memory/MEMORY.md", "claude-adapter/sessions.json",
 	}
-	records := []string{"engine/projects/-data/one.jsonl", "engine/history.jsonl", "home/.codex/sessions/2026/r.jsonl"}
+	records := []string{
+		"engine/projects/-data/one.jsonl", "engine/history.jsonl", "home/.codex/sessions/2026/r.jsonl",
+		"claude/projects/-data/one.jsonl", "claude/history.jsonl",
+	}
 	secrets := []string{
 		"engine/.credentials.json", "engine/auth.json", "data/.mcp.json", "data/repo/.env", "home/.ssh/id_ed25519",
 		"home/.docker/config.json", "home/.local/share/opencode/auth.json", "data/closed/.netrc",

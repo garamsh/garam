@@ -44,8 +44,10 @@ type Spec struct {
 	// Release 0.12.0: the stand-in values the egress gateway puts the caller's secrets in place of
 	// (GATE-2).
 	SecretBindings []*SecretBinding `protobuf:"bytes,10,rep,name=secret_bindings,json=secretBindings,proto3" json:"secret_bindings,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Release 0.19.0: the workspace whose data volume this one has (SHARE-1).
+	HomeOf        string `protobuf:"bytes,11,opt,name=home_of,json=homeOf,proto3" json:"home_of,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Spec) Reset() {
@@ -146,6 +148,13 @@ func (x *Spec) GetSecretBindings() []*SecretBinding {
 		return x.SecretBindings
 	}
 	return nil
+}
+
+func (x *Spec) GetHomeOf() string {
+	if x != nil {
+		return x.HomeOf
+	}
+	return ""
 }
 
 // A stand-in value the workspace sends and the name of the caller's secret the gateway puts in its
@@ -779,7 +788,9 @@ type CapabilitiesResponse struct {
 	// Release 0.12.0: a spec's secret_bindings are served (GATE-2).
 	SecretBindings bool `protobuf:"varint,10,opt,name=secret_bindings,json=secretBindings,proto3" json:"secret_bindings,omitempty"`
 	// Release 0.15.0: a Create under a larger disk grows the data volume in place (LIFE-8).
-	GrowDisk      bool `protobuf:"varint,11,opt,name=grow_disk,json=growDisk,proto3" json:"grow_disk,omitempty"`
+	GrowDisk bool `protobuf:"varint,11,opt,name=grow_disk,json=growDisk,proto3" json:"grow_disk,omitempty"`
+	// Release 0.19.0: a spec's home_of is served (SHARE-1).
+	SharedHome    bool `protobuf:"varint,12,opt,name=shared_home,json=sharedHome,proto3" json:"shared_home,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -887,6 +898,13 @@ func (x *CapabilitiesResponse) GetSecretBindings() bool {
 func (x *CapabilitiesResponse) GetGrowDisk() bool {
 	if x != nil {
 		return x.GrowDisk
+	}
+	return false
+}
+
+func (x *CapabilitiesResponse) GetSharedHome() bool {
+	if x != nil {
+		return x.SharedHome
 	}
 	return false
 }
@@ -2149,7 +2167,7 @@ var File_api_workspace_v1alpha1_workspacewire_provider_proto protoreflect.FileDe
 
 const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\n" +
-	"3api/workspace/v1alpha1/workspacewire/provider.proto\x12\x18garam.workspace.v1alpha1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x87\x05\n" +
+	"3api/workspace/v1alpha1/workspacewire/provider.proto\x12\x18garam.workspace.v1alpha1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa0\x05\n" +
 	"\x04Spec\x12\x14\n" +
 	"\x05image\x18\x01 \x01(\tR\x05image\x12A\n" +
 	"\tresources\x18\x02 \x01(\v2#.garam.workspace.v1alpha1.ResourcesR\tresources\x129\n" +
@@ -2162,7 +2180,8 @@ const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"socketDirs\x12#\n" +
 	"\rgateway_hosts\x18\t \x03(\tR\fgatewayHosts\x12P\n" +
 	"\x0fsecret_bindings\x18\n" +
-	" \x03(\v2'.garam.workspace.v1alpha1.SecretBindingR\x0esecretBindings\x1a6\n" +
+	" \x03(\v2'.garam.workspace.v1alpha1.SecretBindingR\x0esecretBindings\x12\x17\n" +
+	"\ahome_of\x18\v \x01(\tR\x06homeOf\x1a6\n" +
 	"\bEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a9\n" +
@@ -2209,7 +2228,7 @@ const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fspec_release\x18\x02 \x01(\tR\vspecRelease\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\tR\aversion\"\x15\n" +
-	"\x13CapabilitiesRequest\"\xe6\x02\n" +
+	"\x13CapabilitiesRequest\"\x87\x03\n" +
 	"\x14CapabilitiesResponse\x12\x1a\n" +
 	"\bsnapshot\x18\x01 \x01(\bR\bsnapshot\x12\x16\n" +
 	"\x06egress\x18\x02 \x01(\bR\x06egress\x12\x14\n" +
@@ -2223,7 +2242,9 @@ const file_api_workspace_v1alpha1_workspacewire_provider_proto_rawDesc = "" +
 	"\rgateway_hosts\x18\t \x01(\bR\fgatewayHosts\x12'\n" +
 	"\x0fsecret_bindings\x18\n" +
 	" \x01(\bR\x0esecretBindings\x12\x1b\n" +
-	"\tgrow_disk\x18\v \x01(\bR\bgrowDisk\"W\n" +
+	"\tgrow_disk\x18\v \x01(\bR\bgrowDisk\x12\x1f\n" +
+	"\vshared_home\x18\f \x01(\bR\n" +
+	"sharedHome\"W\n" +
 	"\rCreateRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x122\n" +
 	"\x04spec\x18\x02 \x01(\v2\x1e.garam.workspace.v1alpha1.SpecR\x04spec\"m\n" +

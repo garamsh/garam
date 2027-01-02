@@ -49,6 +49,8 @@ func TestSpecCheck_SPEC1(t *testing.T) {
 		"no disk":                   func(s *v1alpha1.Spec) { s.Resources.DiskBytes = 0 },
 		"port 0":                    func(s *v1alpha1.Spec) { s.Ports = []uint16{0} },
 		"a snapshot name not label": func(s *v1alpha1.Spec) { s.FromSnapshot = "Snap" },
+		"a home name not a label":   func(s *v1alpha1.Spec) { s.HomeOf = "Home" },
+		"a home and a snapshot":     func(s *v1alpha1.Spec) { s.HomeOf, s.FromSnapshot = "home", "snap" },
 		"an egress rule without prefix": func(s *v1alpha1.Spec) {
 			s.Egress = []v1alpha1.EgressRule{{Protocol: v1alpha1.ProtocolTCP}}
 		},
@@ -138,7 +140,8 @@ func TestSameSpec_LIFE1(t *testing.T) {
 		"bindings reordered": func(s *v1alpha1.Spec) {
 			s.SecretBindings[0], s.SecretBindings[1] = s.SecretBindings[1], s.SecretBindings[0]
 		},
-		"no binding": func(s *v1alpha1.Spec) { s.SecretBindings = nil },
+		"a shared home": func(s *v1alpha1.Spec) { s.HomeOf = "home" },
+		"no binding":    func(s *v1alpha1.Spec) { s.SecretBindings = nil },
 	} {
 		spec := valid()
 		change(&spec)
@@ -174,4 +177,17 @@ func TestCheckPath_FILE1(t *testing.T) {
 	for _, bad := range []string{"", "a", "/a/../b", "/a/", "/", "/proc", "/proc/1", "/sys/x", "/dev/null"} {
 		assert.ErrorIs(t, v1alpha1.CheckPath(bad), v1alpha1.ErrInvalid, bad)
 	}
+}
+
+// Whose data volume a workspace has is of its data volume, so another is no workload change (SHARE-1).
+func TestSameData_TakesAnotherHomeAsAnotherVolume_SHARE1(t *testing.T) {
+	shared := valid()
+	shared.HomeOf = "home"
+	assert.True(t, v1alpha1.SameData(shared, shared))
+	assert.False(t, v1alpha1.SameData(valid(), shared))
+	assert.Contains(t, v1alpha1.DataDifference(valid(), shared), "home")
+	grown := shared
+	grown.Resources.DiskBytes++
+	assert.True(t, v1alpha1.GrowsData(shared, grown))
+	assert.False(t, v1alpha1.GrowsData(valid(), grown))
 }

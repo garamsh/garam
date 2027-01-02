@@ -146,6 +146,9 @@ func (s *accessServer) acquire(w http.ResponseWriter, r *http.Request, c caller)
 			remade, egressMoved = true, !sameEgress(held.Spec.Egress, spec.Egress)
 		}
 	}
+	if spec.HomeOf != "" && errors.Is(err, workspace.ErrNotFound) {
+		return waiting("the bot it works for has no workspace yet")
+	}
 	if err != nil {
 		return dataConflict(ctx, provider, t.name, spec, err)
 	}
@@ -196,6 +199,11 @@ func (s *accessServer) specOf(c caller, t target, image string, caps workspace.C
 			DiskBytes:   bytesOf(t.home.Resources.Disk),
 		},
 		Ports: []uint16{agent.Port},
+	}
+	if c.bot.Shares != nil {
+		if err := shareHome(c, t, caps, &spec); err != nil {
+			return spec, err
+		}
 	}
 	if caps.Labels {
 		spec.Labels = map[string]string{labelBot: c.name, labelBotUID: c.bot.UID, labelAttachment: c.attachment}
@@ -324,6 +332,25 @@ const noLogin = "the place keeps no login for the bot, and it was given no model
 
 // noModel is noLogin of an engine that runs on a model key alone, whose Bot's model says which key.
 const noModel = "the bot's engine runs on a model key alone: choose its model, and give it a model key of that model's provider"
+
+// shareHome has spec ask for the data volume of the Bot the caller's works for (interface 3's SHARE-1),
+// that of the attachment of the same name.
+func shareHome(c caller, t target, caps workspace.Capabilities, spec *workspace.Spec) error {
+	of := c.bot.Shares
+	if !caps.SharedHome || of.Provider != t.provider.Name {
+		return unsupported("no workspace of this place shares another bot's home")
+	}
+	if !slices.ContainsFunc(of.Attachments, func(a declaration.WorkspaceAttachment) bool { return a.Name == c.attachment }) {
+		return unsupported("the bot it works for has no workspace " + c.attachment)
+	}
+	// A data volume is found at one of the two providers of a place, the one its Bot's egress picks.
+	if t.provider.Isolated != nil && c.bot.Egress != of.Egress {
+		return waiting("the bot declares permissions.egress where the one it works for does not, or the other way round: declare it as that one does")
+	}
+	spec.HomeOf = workspaceName(c.place.Place().ID, of.Name, of.UID, c.attachment, t.provider.Isolated != nil && !of.Egress)
+
+	return nil
+}
 
 // remakeHeld judges the workspace the provider holds against the spec the Bot now declares and
 // answers whether spec asks for a workspace that differs from the one held, touching nothing. The

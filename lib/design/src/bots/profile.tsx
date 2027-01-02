@@ -158,8 +158,9 @@ export function BotPage({
   inbox?: ReactNode;
   // The tab of what starts the bot by itself, where the app has one.
   automations?: (counted: (count: number) => void) => ReactNode;
-  // Drawn while another tab shows too, and says how many it lists.
-  skills: (counted: (count: number) => void) => ReactNode;
+  // Drawn while another tab shows too, and says how many it lists. No
+  // tab where an app lists them with what the bot is doing.
+  skills?: (counted: (count: number) => void) => ReactNode;
   settings: ReactNode;
   // The tab that shows, where the app keeps that.
   tab?: BotTab;
@@ -174,7 +175,7 @@ export function BotPage({
     "doing",
     ...(inbox ? (["inbox"] as const) : []),
     ...(automations ? (["automations"] as const) : []),
-    "skills",
+    ...(skills ? (["skills"] as const) : []),
     "settings",
   ];
   const here = tab ?? own;
@@ -254,9 +255,11 @@ export function BotPage({
             </TabsContent>
           )}
           {/* Kept while hidden, so that the tab has its count. */}
-          <TabsContent value="skills" forceMount hidden={here !== "skills"}>
-            {skills(setCount)}
-          </TabsContent>
+          {skills && (
+            <TabsContent value="skills" forceMount hidden={here !== "skills"}>
+              {skills(setCount)}
+            </TabsContent>
+          )}
           {/* Kept while hidden, so that an edit not yet saved survives. */}
           <TabsContent value="settings" forceMount hidden={here !== "settings"}>
             {settings}

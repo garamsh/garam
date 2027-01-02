@@ -1040,6 +1040,9 @@ function Screens({ core }: { core: Core }) {
       <OwnBots back={() => enter(screenOf("teams", orgId))} page={!!open}>
         {list}
       </OwnBots>
+    ) : NEW_FRAME && open ? (
+      // One bot's page has its own head.
+      list
     ) : (
       underTeam(list)
     );
@@ -1553,6 +1556,9 @@ function Screens({ core }: { core: Core }) {
                         chat={chatWith}
                         skills={skillsFrom}
                         org={org}
+                        teams={
+                          NEW_FRAME ? () => enter(rowOpens("teams")) : undefined
+                        }
                         showConnectors={
                           connectorsOf === open ? connectorsShown : undefined
                         }

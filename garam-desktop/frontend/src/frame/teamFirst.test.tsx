@@ -92,3 +92,25 @@ test("opens all of one's bots from the block's name, with the way back", async (
     await screen.findByRole("listitem", { name: "My bots" }),
   ).toBeDefined();
 });
+
+test("opens a bot's own page with three tabs and its menu at the head", async () => {
+  const own = await openTeams();
+
+  fireEvent.click(
+    await within(own).findByRole("button", { name: /Send the quote/ }),
+  );
+
+  const tabs = await screen.findAllByRole("tab");
+  expect(tabs.map((one) => one.textContent)).toEqual([
+    "Doing",
+    expect.stringMatching(/^Automations/),
+    "Settings",
+  ]);
+  expect(screen.getByRole("region", { name: "Skills" })).toBeDefined();
+  expect(screen.getByRole("region", { name: "Inbox" })).toBeDefined();
+  const way = screen.getByRole("navigation", { name: "breadcrumb" });
+  expect(within(way).getByRole("button", { name: "Teams" })).toBeDefined();
+  expect(
+    screen.getAllByRole("button", { name: /nari/ }).length,
+  ).toBeGreaterThan(0);
+});

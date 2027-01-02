@@ -52,7 +52,11 @@ export function BotList({
   skills,
   showConnectors,
   org,
+  teams,
 }: {
+  // Leads to the Teams screen of the new frame, whose bot page this
+  // then is; absent in the old menus.
+  teams?: () => void;
   core: Core;
   // The organization a bot may ask a seat of, absent for none.
   org?: { id: string; name: string };
@@ -166,7 +170,16 @@ export function BotList({
       asked={() => setRemoving(undefined)}
       page={
         opened && {
-          back: { label: t("menu.mybots"), go: () => open(undefined) },
+          framed: !!teams,
+          back: teams
+            ? {
+                label: t("frame.teams"),
+                go: () => {
+                  open(undefined);
+                  teams();
+                },
+              }
+            : { label: t("menu.mybots"), go: () => open(undefined) },
           about: participants.data?.find((one) => one.id === selected)?.role,
           skills: (counted) =>
             skills && (

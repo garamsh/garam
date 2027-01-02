@@ -170,6 +170,25 @@ export interface BotPageOf {
   about?: string;
   // The Skills tab, which says how many it lists.
   skills: (counted: (count: number) => void) => ReactNode;
+  // The page of the new frame: chat and the bot's menu at its head, and
+  // its skills and what it was written listed with what it is doing.
+  framed?: boolean;
+}
+
+// One of the lists the new frame's page shows under what a bot is doing.
+function ListedSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-label={title} className="border-b py-3">
+      <h2 className="px-4 pb-2 text-lg font-bold">{title}</h2>
+      {children}
+    </section>
+  );
 }
 
 // The profile of a bot of this PC: how it is, Pause or Resume, what it
@@ -496,15 +515,36 @@ export function BotProfile({
           mark={unisolated.has(name) && <NotIsolated />}
           about={page.about}
           back={page.back}
-          inbox={<BotInbox core={core} bot={name} name={called} />}
+          inbox={
+            page.framed ? undefined : (
+              <BotInbox core={core} bot={name} name={called} />
+            )
+          }
           actions={
-            chat && (
-              <SettingsButton
-                className="rounded-row max-md:hidden"
-                onClick={chat}
-              >
-                {t("menu.chat")}
-              </SettingsButton>
+            page.framed ? (
+              <div className="flex items-center gap-2 max-md:hidden">
+                {chat && (
+                  <SettingsButton className="rounded-row" onClick={chat}>
+                    {t("menu.chat")}
+                  </SettingsButton>
+                )}
+                <BotMenu
+                  name={called}
+                  bot={bot}
+                  start={start}
+                  pause={() => setAsking("pause")}
+                  remove={() => setAsking("delete")}
+                />
+              </div>
+            ) : (
+              chat && (
+                <SettingsButton
+                  className="rounded-row max-md:hidden"
+                  onClick={chat}
+                >
+                  {t("menu.chat")}
+                </SettingsButton>
+              )
             )
           }
           more={
@@ -534,6 +574,16 @@ export function BotProfile({
               </div>
               {notices}
               {work}
+              {page.framed && (
+                <>
+                  <ListedSection title={t("botProfile.skills")}>
+                    {page.skills(() => {})}
+                  </ListedSection>
+                  <ListedSection title={t("botProfile.inbox")}>
+                    <BotInbox core={core} bot={name} name={called} />
+                  </ListedSection>
+                </>
+              )}
             </div>
           }
           automations={(counted) => (
@@ -544,7 +594,7 @@ export function BotProfile({
               counted={counted}
             />
           )}
-          skills={page.skills}
+          skills={page.framed ? undefined : page.skills}
           settings={settings}
         />
         {dialogs}

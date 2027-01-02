@@ -30,7 +30,10 @@ export function BotsContent({
   skills,
   showConnectors,
   org,
+  teams,
 }: {
+  // Leads to the Teams screen of the new frame.
+  teams?: () => void;
   // The organization a seat may be asked of, absent for none.
   org?: { id: string; name: string };
   // Set where the open bot's connector settings were asked for.
@@ -118,6 +121,7 @@ export function BotsContent({
         skills={skills}
         showConnectors={showConnectors}
         org={org}
+        teams={teams}
       />
     </>
   );

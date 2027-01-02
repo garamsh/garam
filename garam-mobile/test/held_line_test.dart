@@ -95,7 +95,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('내일 다시 보기'));
     await tester.pumpAndSettle();
-    expect(find.text('태스크를 옮기는 중이니 잠시 뒤 다시 해 주세요.'), findsOneWidget);
+    expect(find.text('할 일을 옮기는 중이니 잠시 뒤 다시 해 주세요.'), findsOneWidget);
     expect(inbox.asked, isEmpty);
   });
 

@@ -29,7 +29,7 @@ Future<void> _show(
   await tester.pumpAndSettle();
 }
 
-Finder _titleField() => find.widgetWithText(TextField, '태스크 제목');
+Finder _titleField() => find.widgetWithText(TextField, '할 일 제목');
 Finder _textField() => find.widgetWithText(TextField, '내용');
 
 bool _canMake(WidgetTester tester) =>
@@ -206,7 +206,7 @@ void main() {
     await tester.enterText(_titleField(), '가');
     await tester.pump();
     await _tap(tester, find.text('만들기'));
-    expect(find.text('태스크를 옮기는 중이니 잠시 뒤 다시 해 주세요.'), findsOneWidget);
+    expect(find.text('할 일을 옮기는 중이니 잠시 뒤 다시 해 주세요.'), findsOneWidget);
   });
 
   testWidgets('a changed task is another request', (tester) async {

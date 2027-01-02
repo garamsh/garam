@@ -742,7 +742,7 @@ test("words the column and the menu in Korean", async () => {
     "내 문서",
     "스킬",
     "팀",
-    "태스크",
+    "할 일",
     "Cowork",
   ]);
 });

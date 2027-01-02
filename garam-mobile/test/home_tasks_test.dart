@@ -84,7 +84,7 @@ void main() {
     );
     expect(kind('begun', '진행 중'), findsOneWidget);
     expect(kind('outside', '기다리는 중'), findsOneWidget);
-    expect(kind('given', '새 태스크'), findsOneWidget);
+    expect(kind('given', '새 할 일'), findsOneWidget);
     expect(find.text('not mine'), findsNothing);
     // Nothing to answer is not said over what is listed.
     expect(find.text('답할 것이 없습니다.'), findsNothing);

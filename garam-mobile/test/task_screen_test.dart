@@ -410,12 +410,12 @@ void main() {
     tasks.fail(const TaskGone());
     await _turn(tester);
     expect(find.text(_retry), findsNothing);
-    expect(find.text('이 태스크를 더 볼 수 없습니다.'), findsOneWidget);
+    expect(find.text('이 할 일을 더 볼 수 없습니다.'), findsOneWidget);
   });
 
   testWidgets('a task gone before it opens is said to be', (tester) async {
     await _open(tester, 'x', tasks: FakeTasks()..unopened = const TaskGone());
-    expect(find.text('이 태스크를 더 볼 수 없습니다.'), findsOneWidget);
+    expect(find.text('이 할 일을 더 볼 수 없습니다.'), findsOneWidget);
   });
 
   testWidgets('a task being moved is said to be', (tester) async {
@@ -424,7 +424,7 @@ void main() {
       _retry,
       tasks: FakeTasks()..unopened = const TaskRefused(moving: true),
     );
-    expect(find.text('태스크를 옮기는 중이니 잠시 뒤 다시 열어 주세요.'), findsOneWidget);
+    expect(find.text('할 일을 옮기는 중이니 잠시 뒤 다시 열어 주세요.'), findsOneWidget);
   });
 
   testWidgets('a task that cannot be read is asked for again', (tester) async {
@@ -433,7 +433,7 @@ void main() {
       _retry,
       tasks: FakeTasks()..unopened = const TaskRefused(),
     );
-    expect(find.text('태스크를 읽지 못했습니다.'), findsOneWidget);
+    expect(find.text('할 일을 읽지 못했습니다.'), findsOneWidget);
     await _tap(tester, '다시 시도');
     expect(find.text(_retry), findsOneWidget);
   });

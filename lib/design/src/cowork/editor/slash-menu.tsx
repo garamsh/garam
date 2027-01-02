@@ -303,7 +303,7 @@ export function SlashMenu({
             group: "slash.blocks",
             label: task,
             icon: CircleArrowRightIcon,
-            also: "task 태스크",
+            also: "task 할 일 태스크",
             choice: { kind: "task" },
           },
         ]

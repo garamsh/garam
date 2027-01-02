@@ -71,7 +71,7 @@ void main() {
           {
             'org': 'o',
             'id': 't',
-            'title': '남은 태스크',
+            'title': '남은 할 일',
             // No requester: garam may leave out who asked.
             'stage': 'yours',
             'assignee': {'id': 'me', 'name': '샘'},
@@ -82,7 +82,7 @@ void main() {
       });
     await _open(tester, GaramInbox(api.call), tasks: GaramTasks(api.call));
     expect(api.asksOf('GET /v1/me/inbox'), isNotEmpty);
-    expect(find.text('남은 태스크'), findsOneWidget);
+    expect(find.text('남은 할 일'), findsOneWidget);
     expect(find.text('이 조직에는 아직 없습니다'), findsOneWidget);
     expect(find.text('답할 것이 없습니다.'), findsNothing);
     expect(tester.takeException(), isNull);

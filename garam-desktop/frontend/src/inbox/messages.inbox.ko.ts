@@ -5,10 +5,10 @@ import type { inboxEn } from "./messages.inbox.en";
 export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "inbox.row.decide": "결정 요청",
   "inbox.row.check": "확인 요청",
-  "inbox.row.new": "새 태스크",
+  "inbox.row.new": "새 할 일",
   "inbox.row.working": "작업 중",
   "inbox.row.held_message": "보내기를 기다리는 메시지",
-  "inbox.row.held_task": "보내기를 기다리는 태스크",
+  "inbox.row.held_task": "보내기를 기다리는 할 일",
   "inbox.row.held_comment": "올리기를 기다리는 댓글",
   "inbox.row.grant": "봇의 권한 요청",
   "inbox.row.owner_ask": "봇의 질문",
@@ -46,7 +46,7 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "inbox.orgAllShort": "전체",
   "inbox.orgUnread": "{name} 불러오지 못했습니다",
   "inbox.tryAgain": "다시 시도",
-  "inbox.orgTasksUnread": "조직의 태스크를 읽지 못했습니다.",
+  "inbox.orgTasksUnread": "조직의 할 일을 읽지 못했습니다.",
   "inbox.untitled": "제목 없음",
   "inbox.yoursCount": "내 차례 {count}개",
   "inbox.you": "나",
@@ -73,7 +73,7 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "held.wants": "{sender} → {recipient} 메시지 승인 대기",
   "held.allowAlways": "이 둘은 항상 허용",
   "held.alwaysCovers":
-    "항상 허용하면 메일뿐 아니라 받는 상대에게 주는 태스크와 댓글 멘션도 허용됩니다.",
+    "항상 허용하면 메일뿐 아니라 받는 상대에게 주는 할 일과 댓글 멘션도 허용됩니다.",
   "held.noRule": "이 메시지를 허용하는 규칙이 없습니다.",
   "held.allowOnce": "한 번 허용",
   "held.deny": "거부",
@@ -90,8 +90,8 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "heldTask.leftNote": "이 사람은 이제 조직에 없습니다.",
   "heldTask.unnamedNote":
     "받는 사람의 이름을 읽지 못해 아직 승인할 수 없습니다. 다시 읽는 중입니다.",
-  "heldTask.assign": "{bot}이(가) {to}에게 태스크를 주려고 합니다",
-  "heldTask.ask": "{bot}이(가) {to}에게 태스크에 대해 물으려고 합니다",
+  "heldTask.assign": "{bot}이(가) {to}에게 할 일을 주려고 합니다",
+  "heldTask.ask": "{bot}이(가) {to}에게 할 일에 대해 물으려고 합니다",
   "heldTask.noRule": "아직 이 봇이 보내도록 허용한 규칙이 없습니다.",
   "heldTask.running": "진행 중입니다.",
   "heldTask.unknown":
@@ -103,17 +103,17 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "heldTask.alwaysRecipient": "{to}에게는 항상 허용",
   "heldTask.alwaysOrganization": "이 조직 누구에게나 항상 허용",
   "heldTask.alwaysCovers":
-    "항상 허용하면 이 봇의 태스크뿐 아니라 메일과 댓글 멘션도 허용됩니다.",
+    "항상 허용하면 이 봇의 할 일뿐 아니라 메일과 댓글 멘션도 허용됩니다.",
   "heldTask.refuse": "거절",
   "heldTask.delete": "지우기",
   "heldTask.noAnswer":
     "답이 없었습니다. 처리됐을 수 있으니 다시 하기 전에 확인하세요.",
-  "heldTask.approveFailed": "태스크를 승인하지 못했습니다: {reason}",
-  "heldTask.refuseFailed": "태스크를 버리지 못했습니다: {reason}",
+  "heldTask.approveFailed": "할 일을 승인하지 못했습니다: {reason}",
+  "heldTask.refuseFailed": "할 일을 버리지 못했습니다: {reason}",
   "heldComment.new": "{bot}이(가) 댓글에서 {to}을(를) 멘션하려고 합니다",
   "heldComment.reply": "{bot}이(가) 답글에서 {to}을(를) 멘션하려고 합니다",
   "heldComment.onPage": "페이지 전체에 다는 댓글",
-  "heldComment.onTask": "태스크에 다는 댓글",
+  "heldComment.onTask": "할 일에 다는 댓글",
   "heldComment.to": "{name}이(가) 시작한 대화에 답글: “{body}”",
   "heldComment.toDeleted": "첫 댓글이 지워진 대화에 답글",
   "heldComment.readFailed": "대화를 읽지 못했습니다: {reason}",
@@ -122,12 +122,12 @@ export const inboxKo: Record<keyof typeof inboxEn, string> = {
   "heldComment.unknown":
     "댓글이 달렸는지 알 수 없거나 지금 페이지를 읽을 수 없습니다. 지우기 전에 Cowork에서 확인하세요.",
   "heldComment.unknownTask":
-    "댓글이 달렸는지 알 수 없거나 지금 태스크를 읽을 수 없습니다. 지우기 전에 태스크를 확인하세요.",
+    "댓글이 달렸는지 알 수 없거나 지금 할 일을 읽을 수 없습니다. 지우기 전에 할 일을 확인하세요.",
   "heldComment.leftNote": "멘션하는 사람 중 이제 조직에 없는 사람이 있습니다.",
   "heldComment.unnamedNote":
     "누구를 멘션하는지 읽지 못해 아직 승인할 수 없습니다. 다시 읽는 중입니다.",
   "heldComment.alwaysCovers":
-    "항상 허용하면 이 봇의 댓글뿐 아니라 메일과 태스크에도 적용됩니다.",
+    "항상 허용하면 이 봇의 댓글뿐 아니라 메일과 할 일에도 적용됩니다.",
   "heldComment.approveFailed": "댓글을 승인하지 못했습니다: {reason}",
   "heldComment.refuseFailed": "댓글을 버리지 못했습니다: {reason}",
   "assign.unable.plan": "개인 Max나 Pro 계정에서만 할 수 있습니다",

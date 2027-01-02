@@ -1,6 +1,7 @@
 import { Face } from "../arrivals/face";
 import { StageGlyph } from "../inbox/stage-glyph";
 import { useEnv } from "../task-pages/env";
+import { CheckLine } from "./line-of";
 import type { useNamedTasks } from "./named";
 import type { TaskSummary } from "../task-pages/model";
 
@@ -66,6 +67,12 @@ export function NamedTaskLine({
 }) {
   const { why } = useEnv();
   const task = read.tasks?.get(id);
+  // Where the page keeps lines, each is drawn as one of them.
+  if (read.lines) {
+    if (task) return <CheckLine task={task} openTask={openTask} />;
+    const line = read.lines.get(id);
+    if (line && read.tasks) return <CheckLine task={line} />;
+  }
   if (task) return <PageTaskLine task={task} openTask={openTask} />;
   if (read.tasks) return <UnreadableTaskLine />;
   return (

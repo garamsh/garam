@@ -16,6 +16,7 @@ type OrgWorkTasks interface {
 	OrgWorkList(ctx context.Context, only string, done bool) (worktask.List, error)
 	OrgWorkTask(ctx context.Context, org, id string) (worktask.Detail, error)
 	OrgWorkCreate(ctx context.Context, org string, d worktask.Draft) (worktask.Task, error)
+	OrgWorkPageLines(ctx context.Context, org, page string) ([]worktask.PageLine, error)
 	OrgWorkMove(ctx context.Context, org, id string, d worktask.MoveDraft) (worktask.Task, error)
 	OrgWorkSetDue(ctx context.Context, org, id, due string, version int) (worktask.Task, error)
 	OrgWorkAnswer(ctx context.Context, org, id, question string, d worktask.AnswerDraft) (worktask.Task, error)
@@ -175,6 +176,15 @@ func (s *WorkTaskService) Create(ctx context.Context, space string, d worktask.D
 		return s.orgs.OrgWorkCreate(ctx, space, d)
 	}
 	return ofRecords(s, func() (worktask.Task, error) { return s.own.Create(ctx, d) })
+}
+
+// PageLines answers the lines of the tasks made in an organization's
+// page. A person's own page has none (ADR-0521).
+func (s *WorkTaskService) PageLines(ctx context.Context, org, page string) ([]worktask.PageLine, error) {
+	if org == "" {
+		return []worktask.PageLine{}, nil
+	}
+	return s.orgs.OrgWorkPageLines(ctx, org, page)
 }
 
 // Move makes one move on a task.

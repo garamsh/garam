@@ -15,6 +15,7 @@ export type {
     Move,
     MoveDraft,
     OrgRead,
+    PageLine,
     Person,
     Question,
     Start,

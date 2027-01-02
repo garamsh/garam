@@ -14,6 +14,7 @@ import { chatEn } from "./chat/messages.chat.en";
 import { farEn } from "./far/messages.far.en";
 import { seatsEn } from "./teams/messages.seats.en";
 import { orgEn } from "./orgs/messages.org.en";
+import { frameEn } from "./frame/messages.frame.en";
 import { shellEn } from "./menu/messages.shell.en";
 import { storeEn } from "./store/messages.store.en";
 import { taskWordsEn } from "./cowork/messages.tasks.en";
@@ -446,6 +447,7 @@ export const en = {
   ...tasksEn,
   ...arrivalsEn,
   ...shellEn,
+  ...frameEn,
   ...orgEn,
   ...seatsEn,
   ...coworkEn,

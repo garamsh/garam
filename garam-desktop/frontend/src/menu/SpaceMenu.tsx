@@ -43,7 +43,11 @@ export function SpaceMenu({
   openConsole,
   entered,
   coworkMore,
+  list,
 }: {
+  // The new frame: four rows with nothing folding under them, and the
+  // list of the screen shown below them under its name.
+  list?: { label?: string; action?: React.ReactNode };
   orgs: readonly Org[];
   // The organization chosen; absent in none.
   org?: Org;
@@ -94,6 +98,23 @@ export function SpaceMenu({
 
   const row = (item: MenuKey): MenuRow => {
     const shown = item === current;
+    if (list)
+      return {
+        key: item,
+        current: shown,
+        count:
+          item === "inbox" && yours
+            ? {
+                text: yoursPartial ? `${yours}+` : String(yours),
+                label: t("inbox.yoursCount", { count: yours }),
+              }
+            : undefined,
+        unread:
+          item === "chat" && !shown && unread > 0
+            ? t("chat.unread", { count: unread })
+            : undefined,
+        onSelect: () => pick(item),
+      };
     const nests = NESTS.has(item);
     const count = item === "inbox" ? yours : 0;
     return {
@@ -156,9 +177,31 @@ export function SpaceMenu({
         listOpened={listOpened}
         join={{ onSelect: join }}
         search={search}
-        mine={items.filter((item) => !org || UPPER.includes(item)).map(row)}
+        plain={!!list}
+        mine={items
+          .filter((item) => !!list || !org || UPPER.includes(item))
+          .map(row)}
         organization={
-          org ? items.filter((item) => !UPPER.includes(item)).map(row) : []
+          org && !list
+            ? items.filter((item) => !UPPER.includes(item)).map(row)
+            : []
+        }
+        after={
+          list && (
+            <>
+              {list.label && (
+                <div className="mt-4 flex min-h-8 items-center justify-between gap-1 px-3">
+                  <p className="truncate text-caption text-muted-foreground">
+                    {list.label}
+                  </p>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {list.action}
+                  </div>
+                </div>
+              )}
+              <div ref={setSlot} />
+            </>
+          )
         }
         account={account}
         inside={
@@ -171,7 +214,7 @@ export function SpaceMenu({
         settings={
           settingsCurrent ? undefined : (
             <>
-              {openConsole && (
+              {openConsole && !list && (
                 <ConsoleRow label={t("shell.console")} onClick={openConsole} />
               )}
               <SettingsRow

@@ -36,6 +36,10 @@ type Task struct {
 	Status     string `json:"status"`
 	Stage      string `json:"stage"`
 	Assignee   Person `json:"assignee"`
+	// Helpers work on it beside the assignee (ADR-0521).
+	Helpers []Person `json:"helpers,omitempty"`
+	// MadeIn is the page it was made in, whose readers see its line.
+	MadeIn string `json:"madeIn,omitempty"`
 	// Mine says the person is the assignee.
 	Mine        bool    `json:"mine,omitempty"`
 	Accountable *Person `json:"accountable,omitempty"`
@@ -218,6 +222,20 @@ type Draft struct {
 	// Origin is where the task is made from, empty where that is only
 	// on this PC.
 	Origin string `json:"origin,omitempty"`
+	// MadeIn and Helpers are of an organization's task (ADR-0521).
+	MadeIn  string   `json:"madeIn,omitempty"`
+	Helpers []string `json:"helpers,omitempty"`
+}
+
+// PageLine is all that a reader of a page is told of a task made in it
+// (ADR-0521).
+type PageLine struct {
+	ID       string   `json:"id"`
+	Title    string   `json:"title"`
+	Status   string   `json:"status"`
+	Assignee Person   `json:"assignee"`
+	Helpers  []Person `json:"helpers,omitempty"`
+	Due      string   `json:"due,omitempty"`
 }
 
 // MoveDraft is one move, made over the move Over names.

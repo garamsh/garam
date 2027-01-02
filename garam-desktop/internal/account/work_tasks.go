@@ -278,6 +278,10 @@ func (c *Client) OrgWorkCreate(ctx context.Context, org string, d worktask.Draft
 	body := platformsdk.TaskDraft{
 		Id: id, Title: d.Title, Text: optionalText(d.Text), Assignee: optionalText(d.Assignee),
 		Due: optionalText(d.Due), Ask: ask, Origin: optionalText(d.Origin),
+		MadeIn: optionalText(d.MadeIn),
+	}
+	if len(d.Helpers) > 0 {
+		body.Helpers = &d.Helpers
 	}
 	if len(d.Links) > 0 {
 		body.Links = &d.Links
@@ -292,6 +296,39 @@ func (c *Client) OrgWorkCreate(ctx context.Context, org string, d worktask.Draft
 	}
 	t, err := taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON201, resp.JSON201 != nil)
 	return titled(ctx, api, org, t), err
+}
+
+// linePages is how many pages of a page's task lines are read.
+const linePages = 5
+
+// OrgWorkPageLines reads the lines of the tasks made in a page, which
+// whoever reads the page may see (ADR-0521).
+func (c *Client) OrgWorkPageLines(ctx context.Context, org, page string) ([]worktask.PageLine, error) {
+	api, err := c.session.SignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	params := &platformsdk.ListPageTasksParams{Page: page}
+	lines := []worktask.PageLine{}
+	for range linePages {
+		resp, err := api.ListPageTasksWithResponse(ctx, org, params)
+		if err != nil {
+			return nil, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
+		}
+		read, err := taskAnswer[struct {
+			Tasks         []worktask.PageLine `json:"tasks"`
+			NextPageToken string              `json:"nextPageToken"`
+		}](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+		if err != nil {
+			return nil, err
+		}
+		lines = append(lines, read.Tasks...)
+		if read.NextPageToken == "" {
+			break
+		}
+		params.PageToken = &read.NextPageToken
+	}
+	return lines, nil
 }
 
 // OrgWorkMove makes one move on an organization's task.

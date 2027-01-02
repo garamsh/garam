@@ -68,5 +68,13 @@ export type RemoteWord =
   | "remote.ended"
   | "remote.goOn"
   | "remote.stopped"
+  | "remote.requestTitle"
+  | "remote.requestScan"
+  | "remote.requestOn"
+  | "remote.requestOnDetail"
+  | "remote.requestAdded"
+  | "remote.requestNever"
+  | "remote.requestSwitch"
+  | "remote.requestSwitchDetail"
   | "remote.clockWrong"
   | "remote.failed";

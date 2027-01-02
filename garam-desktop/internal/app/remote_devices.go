@@ -37,7 +37,12 @@ type RemoteDevicesParts struct {
 	LookEvery time.Duration
 	// Changed is called as what another PC said changes, nil for none.
 	Changed func()
-	Log     *slog.Logger
+	// Requested is called as a phone's request opens a window, nil for
+	// none.
+	Requested func()
+	// Locked says whether the screen is locked, nil for never.
+	Locked func(context.Context) bool
+	Log    *slog.Logger
 }
 
 // NewRemoteDevices returns the service by which the owner's other
@@ -55,6 +60,8 @@ func NewRemoteDevices(hub Hub, p RemoteDevicesParts) remote.Service {
 		Now:        p.Now,
 		LookEvery:  p.LookEvery,
 		Changed:    p.Changed,
+		Requested:  p.Requested,
+		Locked:     p.Locked,
 		Log:        p.Log,
 	})
 }

@@ -29,6 +29,9 @@ type remoteGiven struct {
 	send func(app.Notification) error
 	// farChanged tells the page that what another PC said changed.
 	farChanged func()
+	// requested tells the page of a phone's request and brings the window
+	// out where it is put away.
+	requested func()
 	// open opens a page in the person's browser.
 	open func(url string) error
 	// finish waits for the person to come back from a sign-in, and does
@@ -74,6 +77,8 @@ func newRemoteUse(goos string, g remoteGiven) remoteUse {
 		StopWorkers: g.stopWorkers,
 		Person:      g.signedIn.Person,
 		Changed:     g.farChanged,
+		Requested:   g.requested,
+		Locked:      screenLocked,
 		Log:         slog.Default(),
 	})
 	return remoteUseOf(service)

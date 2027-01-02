@@ -243,6 +243,7 @@ func main() {
 	devices := newRemoteUse(runtime.GOOS, remoteGiven{
 		db: db, hub: hub, daemon: local, signedIn: signedIn, speech: speech, send: botNotes.sendAlways,
 		farChanged: func() { wails.Event.Emit(app.RemoteFarChanged) },
+		requested:  func() { bringOut(window) },
 		stopWorkers: func(ctx context.Context, bot, chat string) error {
 			defer wails.Event.Emit(app.WorkersChanged)
 			return workers.StopAll(ctx, bot, chat, worker.WhyByPerson)

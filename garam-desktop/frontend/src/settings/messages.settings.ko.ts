@@ -593,6 +593,16 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "remote.startOverChats": "대화는 각 PC에 그대로 있습니다",
   "remote.startOverMessages": "PC가 켜지기를 기다리던 메시지는 지워집니다",
   "remote.startOver": "새로 시작",
+  "remote.requestTitle": "{name}에서 연결하려 합니다",
+  "remote.requestScan":
+    "내 휴대폰으로 찍으세요. 사진으로 남에게 보내지 마세요.",
+  "remote.requestOn": "켜고 코드 보기",
+  "remote.requestOnDetail": "이 PC의 '다른 기기에서 사용'을 켜야 합니다.",
+  "remote.requestAdded": "휴대폰을 연결했습니다",
+  "remote.requestNever": "다시 띄우지 않기",
+  "remote.requestSwitch": "휴대폰이 부르면 코드 띄우기",
+  "remote.requestSwitchDetail":
+    "내 계정의 휴대폰에서 연결을 누르면 이 PC에 QR 코드가 뜹니다.",
   "remote.scanTitle": "휴대폰으로 찍어 주세요",
   "remote.scanDetail": "휴대폰의 garam 앱에서 찍습니다.",
   "remote.scanNewTitle": "쓰던 휴대폰으로 찍어 주세요",

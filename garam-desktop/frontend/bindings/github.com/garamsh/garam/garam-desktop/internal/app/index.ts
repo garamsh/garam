@@ -210,6 +210,7 @@ export type {
     RemoteFarPC,
     RemoteFarWrote,
     RemoteOther,
+    RemoteRequest,
     RemoteStatus,
     ScreenActivity,
     SecretAnswer,

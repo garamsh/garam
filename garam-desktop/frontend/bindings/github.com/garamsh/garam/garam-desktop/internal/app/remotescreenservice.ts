@@ -16,6 +16,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * AcceptRequest shows the code for the phone of the request id, turning
+ * remote use on first where it is off, after the system's password.
+ */
+export function AcceptRequest(id: string): $CancellablePromise<$models.RemoteApproval> {
+    return $Call.ByID(4053576568, id);
+}
+
+/**
  * Add begins the approval of a new device: a phone by a QR code it
  * scans, a PC by two numbers.
  */
@@ -50,6 +58,14 @@ export function Approval(): $CancellablePromise<$models.RemoteApproval | null> {
  */
 export function Cancel(): $CancellablePromise<void> {
     return $Call.ByID(7117477);
+}
+
+/**
+ * CloseRequest closes the window of the request id. never has this PC take
+ * no request from then on.
+ */
+export function CloseRequest(id: string, never: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1669847486, id, never);
 }
 
 /**
@@ -148,6 +164,13 @@ export function Remove(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * Request is the request whose window is open, nil for none.
+ */
+export function Request(): $CancellablePromise<$models.RemoteRequest | null> {
+    return $Call.ByID(3006611804);
+}
+
+/**
  * RestFar asks for the rest of a message's words.
  */
 export function RestFar(pc: string, chat: string, message: string): $CancellablePromise<void> {
@@ -190,6 +213,20 @@ export function Status(): $CancellablePromise<$models.RemoteStatus> {
  */
 export function TakeBackFar(pc: string, word: string): $CancellablePromise<void> {
     return $Call.ByID(2039906960, pc, word);
+}
+
+/**
+ * TakeRequests sets the switch for phones' requests.
+ */
+export function TakeRequests(take: boolean): $CancellablePromise<void> {
+    return $Call.ByID(940756870, take);
+}
+
+/**
+ * TakesRequests is the switch for phones' requests.
+ */
+export function TakesRequests(): $CancellablePromise<boolean> {
+    return $Call.ByID(2036753975);
 }
 
 /**

@@ -3632,4 +3632,5 @@ ADRs:
 - [0514](./adr/0514-a-signed-in-phone-can-ask-one-of-the-owners-pcs-to-show-its-approval-code.md)
   — a signed-in phone can ask one of the account's PCs to show its
   approval code; the request only opens a window, and the approval's
-  cryptography is unchanged; supersedes 0447 in part; accepted, not built
+  cryptography is unchanged; supersedes 0447 in part; accepted, built in
+  part (the contract and the PC's window)

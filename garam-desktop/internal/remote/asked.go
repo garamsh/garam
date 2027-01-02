@@ -185,8 +185,14 @@ func (s *service) asked(ctx context.Context, a Asked) error {
 		s.mu.Unlock()
 		return nil
 	}
-	if r != nil && s.changed != nil {
+	if r == nil {
+		return nil
+	}
+	if s.changed != nil {
 		s.changed()
+	}
+	if s.requested != nil {
+		s.requested()
 	}
 	return nil
 }

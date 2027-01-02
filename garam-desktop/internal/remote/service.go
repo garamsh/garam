@@ -193,8 +193,9 @@ type service struct {
 	askedAt    []time.Time
 	hangUpAsks context.CancelFunc
 
-	wakeAsks chan struct{}
-	locked   func(context.Context) bool
+	wakeAsks  chan struct{}
+	requested func()
+	locked    func(context.Context) bool
 }
 
 // Config is what a Service is made of.
@@ -212,6 +213,9 @@ type Config struct {
 	// phone's request opens a window, and must return at once. Nil for
 	// nobody to tell.
 	Changed func()
+	// Requested is called as a phone's request opens a window, and must
+	// return at once. Nil for nobody to tell.
+	Requested func()
 	// Locked says whether the screen is locked, over which no window opens.
 	// Nil for never.
 	Locked func(context.Context) bool
@@ -231,7 +235,7 @@ func NewService(c Config) Service {
 		repository: c.Repository, keyring: c.Keyring, relay: c.Relay, confirmer: c.Confirmer, hub: c.Hub,
 		person: c.Person, now: c.Now, lookEvery: cmp.Or(c.LookEvery, lookEvery), log: cmp.Or(c.Log, slog.Default()), wake: make(chan struct{}, 1),
 		opened: make(chan struct{}, 1), watches: map[watched]*watch{}, fars: map[format.Hash]*far{}, changed: c.Changed,
-		wakeAsks: make(chan struct{}, 1), locked: c.Locked,
+		wakeAsks: make(chan struct{}, 1), locked: c.Locked, requested: c.Requested,
 	}
 	now := s.now
 	if now == nil {

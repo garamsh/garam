@@ -1587,6 +1587,25 @@ export interface RemoteOther {
 }
 
 /**
+ * RemoteRequest is a phone's request that this PC show its approval code
+ * (ADR-0514).
+ */
+export interface RemoteRequest {
+    "ID": string;
+
+    /**
+     * Name is what the phone calls itself, made fit to show.
+     */
+    "Name": string;
+
+    /**
+     * On says that remote use is on, so that the code shows with nothing
+     * more to ask.
+     */
+    "On": boolean;
+}
+
+/**
  * RemoteStatus is how remote use stands.
  */
 export interface RemoteStatus {

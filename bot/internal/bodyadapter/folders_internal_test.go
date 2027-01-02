@@ -75,3 +75,16 @@ func TestFolders_TakesALinkForNoFolderOfAConversation(t *testing.T) {
 	require.NoError(t, f.remove(folder))
 	assert.FileExists(t, f.recordOf(elsewhere), "what the link led to stays")
 }
+
+func TestFolders_TheVolumeOfAnEarlierBodyIsRefused(t *testing.T) {
+	for _, name := range []string{"adapter.json", "core", "core.db"} {
+		body := t.TempDir()
+		_, err := New(Config{Folder: body})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(body, name), []byte("of the earlier body"), 0o600))
+
+		_, err = New(Config{Folder: body})
+
+		require.ErrorContains(t, err, "the body of an earlier version", name)
+	}
+}

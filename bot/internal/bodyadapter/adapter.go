@@ -103,16 +103,17 @@ func New(cfg Config) (*Adapter, error) {
 	if cfg.StartWithin == 0 {
 		cfg.StartWithin = startWithin
 	}
-
 	if cfg.ConnectWithin == 0 {
 		cfg.ConnectWithin = connectWithin
 	}
 	if cfg.LeftWithin == 0 {
 		cfg.LeftWithin = leftWithin
 	}
-
 	if cfg.ChangeWithin == 0 {
 		cfg.ChangeWithin = changeWithin
+	}
+	if err := refuseEarlier(cfg.Folder); err != nil {
+		return nil, err
 	}
 	a := &Adapter{cfg: cfg, folders: newFolders(cfg.Folder), hung: make(chan struct{})}
 	folder, err := conversationfolder.Current(cfg.Folder)

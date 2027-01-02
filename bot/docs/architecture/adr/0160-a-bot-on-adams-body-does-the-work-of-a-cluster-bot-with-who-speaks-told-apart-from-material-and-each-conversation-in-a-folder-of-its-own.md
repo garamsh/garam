@@ -1,6 +1,6 @@
 # ADR 0160: A bot on Adam's body does the work of a cluster bot, with who speaks told apart from material and each conversation in a folder of its own
 
-> Status: accepted, not built
+> Status: accepted, built in part
 > Date: 2027-01-02
 
 It changes ADR 0153 decisions 3, 8, 10 and 13 for a body of Adam v0.2.0 or later, once built. A body of an earlier release takes none of what is decided here. garam's side is garam ADR-0526.
@@ -147,7 +147,7 @@ Read for it: garamsh/adam at `d749f89ce1faa389cef8d9be0826450c29adafb0` of its `
 
 ## How it is built
 
-None of it turns anything on. Each row is one pull request or more. Rows 1 to 6 are shown with a fake model, and the last begins once they pass.
+Rows 1 and 2 are built. None of it turns anything on. Each row is one pull request or more. Rows 1 to 6 are shown with a fake model, and the last begins once they pass.
 
 | | What | What shows it |
 |---|---|---|

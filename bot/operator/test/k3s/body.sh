@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # body.sh holds a running body to what bot ADR 0153 says of it: which addresses its brain and its computer
-# reach, where the key is after the brain crashed and after the model refused it, and that a key of another
+# reach, that two conversations are apart, where the key is after the brain crashed and after the model refused it, and that a key of another
 # name makes the body anew. It prints the most memory each container of the body has held. It runs after change.sh, as the last script, since it changes the chart's route.
 # Run as root on the node.
 #
@@ -113,6 +113,31 @@ echo "body.sh: the computer asks the body's address with no proxy: $status"
 [[ -n $status && ! $status =~ ^[0-9]+$ ]] || fail "the computer reaches the body's address with no proxy"
 kill "$listener"
 listener=
+
+echo "body.sh: two conversations in turn"
+# folder_of CONVERSATION is that conversation's folder in the body's volume (bot ADR 0160 decision 5).
+volume=$(find /var/lib/rancher/k3s/storage -maxdepth 1 -name '*garam-bodies*')
+[ "$(wc -w <<<"$volume")" -eq 1 ] || fail "not one volume of a body: $volume"
+folder_of() { echo "$volume/conversations/$(printf %s "$1" | sha256sum | cut -d' ' -f1)"; }
+first=conversation-of-the-tester second=another-conversation
+containers=$(body_pod | jq -c '[.status.containerStatuses[] | .containerID] | sort')
+for turn in "$first ochre-lantern" "$second violet-anchor" "$first grey-harbour"; do
+  read -r conversation word <<<"$turn"
+  began=$SECONDS
+  reply=$(ask 600 "The word is $word." "$conversation")
+  echo "body.sh: $conversation answered after $((SECONDS - began))s: $reply"
+  grep -q 'fake: done' <<<"$reply" || fail "the body does not answer in $conversation"
+  [ "$(<"$volume/hold/current")" = "conversations/$(basename "$(folder_of "$conversation")")" ] ||
+    fail "the folder of $conversation is not the open one"
+  grep -rqF "$word" "$(folder_of "$conversation")" || fail "the folder of $conversation does not hold its word"
+done
+if grep -rqF -e ochre-lantern -e grey-harbour "$(folder_of "$second")" ||
+  grep -rqF violet-anchor "$(folder_of "$first")"; then
+  fail "a conversation's folder holds the word of the other"
+fi
+[ "$(body_pod | jq -c '[.status.containerStatuses[] | .containerID] | sort')" = "$containers" ] ||
+  fail "a container of the body ended between two conversations"
+pid=$(brain_pid)
 
 echo "body.sh: the brain crashes"
 before=$(brain_id)

@@ -288,7 +288,7 @@ workspaces:
     # DNS name.
     egressProxyURL: ""
     # bodies are where bots whose harness is adam run (bot ADR 0153): a Pod beside the bot's Sandbox, with
-    # the model's key in it. Set only with images.adam and images.bodyAdapter, which turn it on. It needs
+    # the model's key in it. Set only with images.bodyAdapter, which turns it on. It needs
     # the right to make a cluster-wide ValidatingAdmissionPolicy, garam, toolProxy,
     # this place with its nodeAPI, connector.tokenBroker.senders, and an egress gateway that gives each
     # container a socket of its own. The README says how to turn it on and change a key. This is still being

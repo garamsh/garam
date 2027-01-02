@@ -36,6 +36,24 @@ type folders struct {
 	full func(path string) (bool, error)
 }
 
+// refuseEarlier refuses the volume of a body whose core had the whole of it, which is not carried over: what
+// was said there would be neither gone on with nor forgotten.
+func refuseEarlier(body string) error {
+	for _, name := range []string{recordName, "core", "core.db"} {
+		_, err := os.Lstat(filepath.Join(body, name))
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("look at the body's volume: %w", err)
+		}
+
+		return fmt.Errorf("the volume holds the body of an earlier version, which is not carried over: %s is there", name)
+	}
+
+	return nil
+}
+
 func newFolders(body string) folders {
 	return folders{body: body, now: time.Now, full: nineTenthsFull}
 }

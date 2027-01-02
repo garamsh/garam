@@ -502,8 +502,8 @@ garam-connector.workloadProofFile is --workload-proof-file.
 {{- end -}}
 
 {{/*
-bodiesOn answers "true" where bots whose harness is adam run on Adam's body (bot ADR 0153): the images of
-the body are given. It refuses a configuration that lacks what a body needs, and a namespace for the bodies
+bodiesOn answers "true" where bots whose harness is adam run on Adam's body (bot ADR 0153): the image of
+the body is given. It refuses a configuration that lacks what a body needs, and a namespace for the bodies
 that holds anything else.
 */}}
 {{- define "garam-connector.bodiesOn" -}}

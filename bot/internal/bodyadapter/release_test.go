@@ -29,4 +29,6 @@ func TestRelease_TheCoresOfCIAreOfTheModulesRelease(t *testing.T) {
 	versions := "../../operator/test/k3s/versions.env"
 	assert.Equal(t, module, first(versions, `(?m)^ADAM_RELEASE=(\S+)$`))
 	assert.Equal(t, module, first(versions, `(?m)^ADAM_IMAGE=[^:\s]+:([^@\s]+)@sha256:[0-9a-f]{64}$`))
+	// The image of a body's containers is made from that image.
+	assert.Equal(t, first(versions, `(?m)^ADAM_IMAGE=(\S+)$`), first("../../build/body-adapter.Dockerfile", `(?m)^FROM (\S+/adam:\S+)$`))
 }

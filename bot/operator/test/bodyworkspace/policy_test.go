@@ -44,7 +44,7 @@ func smallPod(name string) *corev1.Pod {
 }
 
 func smallContainer(name string) corev1.Container {
-	return corev1.Container{Name: name, Image: adamImage, SecurityContext: &corev1.SecurityContext{
+	return corev1.Container{Name: name, Image: bodyImage, SecurityContext: &corev1.SecurityContext{
 		RunAsUser: ptr.To(int64(1000)), AllowPrivilegeEscalation: ptr.To(false),
 		Capabilities: &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}},
 	}}
@@ -63,6 +63,13 @@ func mountOf(pod *corev1.Pod, container, volume string) *corev1.VolumeMount {
 	c := containerOf(pod, container)
 
 	return &c.VolumeMounts[slices.IndexFunc(c.VolumeMounts, func(m corev1.VolumeMount) bool { return m.Name == volume })]
+}
+
+// holdOf is the mount of the folder that says which conversation is open.
+func holdOf(pod *corev1.Pod, container string) *corev1.VolumeMount {
+	c := containerOf(pod, container)
+
+	return &c.VolumeMounts[slices.IndexFunc(c.VolumeMounts, func(m corev1.VolumeMount) bool { return m.SubPath == "hold" })]
 }
 
 // Names that no body has, and how a case reads whose dry run was let through.
@@ -113,11 +120,25 @@ func TestThePolicyTakesABodysPodAndRefusesEachOther(t *testing.T) {
 			c.Command = append(c.Command, "--key=model=/run/adam/keys/model")
 		}, anotherCommand},
 		"no command": {func(b *corev1.Pod) { containerOf(b, "core").Command = nil }, anotherCommand},
-		"another image": {func(b *corev1.Pod) { containerOf(b, "brain").Image = strings.Replace(adamImage, "0", "2", 1) },
-			"a container of a body runs another image"},
-		"the adapter's image in the brain": {func(b *corev1.Pod) { containerOf(b, "brain").Image = adapterImage },
+		"another image": {func(b *corev1.Pod) { containerOf(b, "brain").Image = strings.Replace(bodyImage, "0", "2", 1) },
 			"a container of a body runs another image"},
 		"another mount": {func(b *corev1.Pod) { mountOf(b, "brain", "brain-tmp").MountPath = "/elsewhere" }, anotherMount},
+		"the core may write which conversation is open": {func(b *corev1.Pod) {
+			holdOf(b, "core").ReadOnly = false
+		}, anotherMount},
+		"the launcher may write which conversation is open": {func(b *corev1.Pod) {
+			holdOf(b, "launcher").ReadOnly = false
+		}, anotherMount},
+		"the core has the whole volume": {func(b *corev1.Pod) {
+			hold := holdOf(b, "core")
+			hold.SubPath, hold.MountPath, hold.ReadOnly = "", "/body", false
+		}, anotherMount},
+		"another folder of the volume in the launcher": {func(b *corev1.Pod) { holdOf(b, "launcher").SubPath = "conversations" },
+			anotherMount},
+		"the volume in the brain": {func(b *corev1.Pod) {
+			c := containerOf(b, "brain")
+			c.VolumeMounts = append(c.VolumeMounts, *holdOf(b, "core"))
+		}, anotherMount},
 		"the key in the part for the host": {func(b *corev1.Pod) {
 			c := containerOf(b, "answers")
 			c.VolumeMounts = append(c.VolumeMounts, *mountOf(b, "brain", "brain-key"))
@@ -478,7 +499,7 @@ func TestRightsAloneRefuseTheRest(t *testing.T) {
 		}},
 		"a patch of a Pod that is there": {rule("", "pods", "patch"), func() error {
 			return errOf(p.connector.CoreV1().Pods(p.bodies).Patch(ctx, pod, types.StrategicMergePatchType,
-				[]byte(`{"spec":{"containers":[{"name":"brain","image":"`+adapterImage+`"}]}}`), metav1.PatchOptions{}))
+				[]byte(`{"spec":{"containers":[{"name":"brain","image":"registry.example/other:1"}]}}`), metav1.PatchOptions{}))
 		}},
 		"a Secret": {rule("", "secrets", verbCreate), func() error {
 			return errOf(p.connector.CoreV1().Secrets(p.bodies).Create(ctx, &corev1.Secret{ObjectMeta: meta}, dryRun))
@@ -554,8 +575,8 @@ func TestNoBodyIsMadeWhereThePolicyIsNotFound(t *testing.T) {
 		"the policy of its name has another text": {func(t *testing.T, p *place) {
 			text, _, err := bodyworkspace.RenderPolicy(bodyworkspace.PolicySettings{
 				Name: p.policy, Connector: p.connectorName, Bodies: p.bodies, Sandboxes: p.sandboxes, Prefix: prefix,
-				Audience:  "earlier",
-				AdamImage: adamImage, AdapterImage: adapterImage,
+				Audience: "earlier",
+				Image:    bodyImage,
 			})
 			require.NoError(t, err)
 			p.applyPolicy(t, text)
@@ -593,7 +614,7 @@ func TestNoBodyIsMadeWhereThePolicyIsNotFound(t *testing.T) {
 			require.NoError(t, err)
 
 			ws, _, err := p.Create(t.Context(), workspace, v1alpha1.Spec{
-				Image: adamImage, Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 256 << 20, DiskBytes: 1 << 30}})
+				Image: bodyImage, Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 256 << 20, DiskBytes: 1 << 30}})
 			require.NoError(t, err)
 			assert.Equal(t, v1alpha1.PhaseUnknown, ws.Status.Phase)
 			assert.Contains(t, ws.Status.Reason, "the bodies' admission policy was not found")
@@ -620,7 +641,7 @@ func TestNoBodyIsMadeAnewOnceThePolicyIsGone(t *testing.T) {
 	require.NoError(t, p.admin.AdmissionregistrationV1().ValidatingAdmissionPolicies().Delete(t.Context(), p.policy,
 		metav1.DeleteOptions{}))
 	p.awaitProbe(t, "the policy is gone", func(err error) bool { return err == nil })
-	spec := v1alpha1.Spec{Image: adamImage,
+	spec := v1alpha1.Spec{Image: bodyImage,
 		Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 256 << 20, DiskBytes: 1 << 30}}
 
 	_, _, err = p.Create(t.Context(), workspace, spec)
@@ -647,7 +668,7 @@ func TestThePolicyIsFoundUnderAFullQuota(t *testing.T) {
 	p := newPlace(t)
 	p.fillQuota(t)
 	_, _, err := p.Create(t.Context(), workspace, v1alpha1.Spec{
-		Image: adamImage, Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 256 << 20, DiskBytes: 1 << 30}})
+		Image: bodyImage, Resources: v1alpha1.Resources{CPU: 1, MemoryBytes: 256 << 20, DiskBytes: 1 << 30}})
 	require.ErrorContains(t, err, "create the body of "+string(workspace))
 	require.ErrorContains(t, err, "exceeded quota")
 }

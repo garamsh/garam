@@ -19,16 +19,17 @@ declare_bot() {
 fake=http://$(kubectl -n peers get pod -l app=fake -o jsonpath='{.items[0].status.podIP}'):8080
 seen() { curl --fail --silent "$fake/seen"; }
 
-# say TEXT says TEXT to the Bot and prints the turn's id.
-say() { curl --fail --silent --data-binary "$1" "$fake/say"; }
+# say TEXT [CONVERSATION] says TEXT to the Bot, in the tester's conversation unless another is given, and
+# prints the turn's id.
+say() { curl --fail --silent --data-binary "$1" "$fake/say${2:+?conversation=$2}"; }
 
 # replied ID prints the reply to that turn, and nothing while there is none.
 replied() { seen | jq -c --arg id "$1" '.turns[] | select(.id == $id) | .reply // empty'; }
 
-# ask SECONDS TEXT says TEXT to the Bot and prints its reply, and fails where none comes in SECONDS.
+# ask SECONDS TEXT [CONVERSATION] says TEXT to the Bot and prints its reply, and fails where none comes in SECONDS.
 ask() {
   local turn reply end=$((SECONDS + $1))
-  turn=$(say "$2")
+  turn=$(say "$2" "${3:-}")
   while [ "$SECONDS" -lt "$end" ]; do
     reply=$(replied "$turn")
     if [ -n "$reply" ]; then

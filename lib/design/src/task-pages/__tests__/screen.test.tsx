@@ -86,6 +86,19 @@ describe("TasksScreen", () => {
     expect(await button("Old")).toBeInTheDocument();
   });
 
+  it("draws a bot's start on the task's line and on its page", async () => {
+    const start = { state: "waiting", reason: "turn" };
+    show([task({ start })], {}, detail({ start }));
+    expect(await screen.findByText("taskPages.start.turn")).toBeInTheDocument();
+    await openTask();
+    await waitFor(() =>
+      expect(
+        screen.getByText("taskPages.column.stage", { selector: "dt" })
+          .nextElementSibling,
+      ).toHaveTextContent("taskPages.start.turn"),
+    );
+  });
+
   it("says the list is short of some, and counts none", async () => {
     show([task()], {
       list: vi.fn(async () => ({ tasks: [task()], unread: [], more: true })),

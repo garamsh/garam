@@ -110,6 +110,24 @@ describe("InboxScreen", () => {
     expect(pane().queryByText("arrivals.outside")).toBeNull();
   });
 
+  it("marks a row nobody is named as sending with its organization", async () => {
+    show([
+      row({
+        id: "s",
+        link: "seat",
+        what: "seat",
+        title: "Support desk",
+        space: { id: "dba2", name: "Acme" },
+        turn: true,
+      }),
+    ]);
+
+    const listed = await line(/Support desk/);
+
+    // Its mark stands where a face would, and again beside its name.
+    expect(within(listed).getAllByText("A")).toHaveLength(2);
+  });
+
   it("opens a message as the exchange it is one of", async () => {
     const mail = row({
       id: "m",

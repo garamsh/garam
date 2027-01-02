@@ -39,6 +39,9 @@ func TestLateRunsBegin_TheBotHasItsToolsInTheRunBeforeTheTurn(t *testing.T) {
 	assert.Equal(t, []string{"run of t1 mira"}, listed)
 	require.NoError(t, runs.Begin(t.Context(), "mira", "t1", message.RunStart{}))
 	assert.Len(t, listed, 1, "the same turn has them already")
+	assert.Equal(t, missingTools, runs.told("mira", "t1"))
+	assert.Empty(t, runs.told("mira", "t2"), "another turn")
+	assert.Empty(t, runs.told("noor", "t1"), "another bot")
 
 	runs.service = begunRuns{fails: message.ErrRunWaits}
 	require.ErrorIs(t, runs.Begin(t.Context(), "mira", "t2", message.RunStart{}), message.ErrRunWaits)
@@ -59,6 +62,7 @@ func TestLateRunsBegin_ATurnWaitsForItsToolsWithoutTheOtherBots(t *testing.T) {
 		began := time.Now()
 
 		require.ErrorIs(t, runs.Begin(t.Context(), "mira", "t1", message.RunStart{}), message.ErrRunAsked)
+		assert.Empty(t, runs.told("mira", "t1"), "they may still come")
 		assert.Equal(t, heldWithin, time.Since(began))
 		require.NoError(t, runs.Begin(t.Context(), "noor", "n1", message.RunStart{}))
 		assert.Equal(t, heldWithin, time.Since(began))
@@ -67,6 +71,21 @@ func TestLateRunsBegin_ATurnWaitsForItsToolsWithoutTheOtherBots(t *testing.T) {
 		synctest.Wait()
 		require.NoError(t, runs.Begin(t.Context(), "mira", "t1", message.RunStart{}), "the turn goes on without them")
 		assert.Equal(t, readyWithin, time.Since(began))
+		assert.Equal(t, missingTools, runs.told("mira", "t1"))
+		assert.Empty(t, runs.told("noor", "n1"), "a bot that has its tools")
 		assert.Equal(t, 1, asked)
 	})
+}
+
+// none is the runs of a bot that has none, as a personal one.
+type none struct{ begunRuns }
+
+func (none) In(ctx context.Context, _, _ string) (context.Context, error) { return ctx, nil }
+
+func TestLateRunsBegin_ABotWithNoRunIsToldOfNoMissingTools(t *testing.T) {
+	runs := &lateRuns{service: none{}, ready: func(context.Context, string) error { return errors.New("garam is down") }}
+
+	require.NoError(t, runs.Begin(t.Context(), "noor", "t1", message.RunStart{}))
+
+	assert.Empty(t, runs.told("noor", "t1"))
 }

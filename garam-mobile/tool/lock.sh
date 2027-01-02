@@ -1,13 +1,19 @@
 #!/bin/sh
 # Locks a signed app to the certificates in GARAM_LOCK_CERTS (PEM, one or
-# more) as CMS with AES-256-GCM, and says the SHA-256 of what went in.
-# Only a holder of one of their keys opens it, with
+# more) as CMS EnvelopedData with AES-256-CBC, and says the SHA-256 of
+# what went in. Only a holder of one of their keys opens it, with
 # `openssl cms -decrypt -binary -inform DER -recip <cert> -inkey <key>`.
+# CBC does not tell a changed file from the locked one: whoever opens it
+# compares the SHA-256 of what came out with the one said here, and uses
+# nothing that differs.
+#
+# The LibreSSL that a Mac calls openssl opens no AuthEnvelopedData, which
+# is what AES-GCM makes, hence CBC. It opens this with an RSA key and not
+# with an EC one.
 #
 # Usage: tool/lock.sh <file> <locked file>
 set -eu
 "$(dirname "$0")/require-env.sh" GARAM_LOCK_CERTS
-# LibreSSL, which a Mac calls openssl, writes no AES-GCM here.
 openssl=${OPENSSL:-openssl}
 from=$1
 to=$2
@@ -44,7 +50,7 @@ done
 sum=$("$openssl" dgst -sha256 -r "$from")
 # Written under another name, so that what carries the locked file's name
 # is whole and locked.
-"$openssl" cms -encrypt -binary -aes-256-gcm -outform DER \
+"$openssl" cms -encrypt -binary -aes-256-cbc -outform DER \
 	-in "$from" -out "$to.part" "$@"
 mv "$to.part" "$to"
 echo "lock: ${to##*/} holds a file of SHA-256 ${sum%% *}"

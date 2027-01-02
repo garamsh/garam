@@ -15,7 +15,9 @@ type Exe struct{ Path string }
 func (e Exe) Run(ctx context.Context, stdin io.Reader, args ...string) ([]byte, error) {
 	var out, said bytes.Buffer
 	cmd := exec.CommandContext(ctx, e.Path, args...)
-	cmd.Env = append(os.Environ(), "WSL_UTF8=1")
+	// None of the person's variables is handed into a distribution (WSLENV),
+	// where a script runs as root.
+	cmd.Env = append(os.Environ(), "WSL_UTF8=1", "WSLENV=")
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, &out, &said
 	hideWindow(cmd)
 	if err := cmd.Run(); err != nil {

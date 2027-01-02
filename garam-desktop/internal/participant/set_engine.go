@@ -104,23 +104,16 @@ func (s *service) SetEngine(ctx context.Context, id, harness string) (Participan
 	return p, nil
 }
 
-// SetModel has the daemon run the Bot on model, which its engine must
-// offer. The model lives in the Bot's declaration alone, so there is
-// nothing for the hub to keep after. The repository lock is held to
-// read the Bot and not while the daemon waits for its current task, and
-// the daemon leaves a Bot already on model alone. The Bot's turn is
-// held, so the engine model was checked against is the Bot's own once
-// the change after it, a change of engine among them, has ended; the
-// Bot is read again after the wait, and a change that no longer applies
-// is ErrChanged.
-func (s *service) SetModel(ctx context.Context, id, model string) (Participant, error) {
-	end, err := s.turns.take(ctx, id)
-	if err != nil {
-		return Participant{}, err
-	}
-	defer end()
+// OffersModel implements Service.
+func (s *service) OffersModel(ctx context.Context, id, model string) error {
+	_, err := s.offering(ctx, id, model)
+	return err
+}
+
+// offering answers the bot id where its engine offers model.
+func (s *service) offering(ctx context.Context, id, model string) (Participant, error) {
 	var p Participant
-	if err := s.held(ctx, func() error {
+	err := s.held(ctx, func() error {
 		var err error
 		if p, err = s.bot(ctx, id); err != nil {
 			return err
@@ -138,7 +131,27 @@ func (s *service) SetModel(ctx context.Context, id, model string) (Participant, 
 				fmt.Sprintf("engine %q, model %q", p.Harness, model))
 		}
 		return nil
-	}); err != nil {
+	})
+	return p, err
+}
+
+// SetModel has the daemon run the Bot on model, which its engine must
+// offer. The model lives in the Bot's declaration alone, so there is
+// nothing for the hub to keep after. The repository lock is held to
+// read the Bot and not while the daemon waits for its current task, and
+// the daemon leaves a Bot already on model alone. The Bot's turn is
+// held, so the engine model was checked against is the Bot's own once
+// the change after it, a change of engine among them, has ended; the
+// Bot is read again after the wait, and a change that no longer applies
+// is ErrChanged.
+func (s *service) SetModel(ctx context.Context, id, model string) (Participant, error) {
+	end, err := s.turns.take(ctx, id)
+	if err != nil {
+		return Participant{}, err
+	}
+	defer end()
+	p, err := s.offering(ctx, id, model)
+	if err != nil {
 		return Participant{}, err
 	}
 	if err := s.bots.SetModel(ctx, id, model); err != nil {

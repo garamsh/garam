@@ -3277,6 +3277,18 @@ void main() {
           );
           await _save(tester, '${phone.name}-${tab.name}-${theme.name}-nopc');
         }
+        for (final tab in [AppTab.home, AppTab.chat]) {
+          await _show(
+            tester,
+            phone,
+            theme: theme,
+            tab: tab,
+            host: const UnlinkedHost(),
+            link: FakeLink(),
+          );
+          await tester.pumpAndSettle();
+          await _save(tester, '${phone.name}-${tab.name}-${theme.name}-link');
+        }
       }
       for (final theme in [ThemeMode.light, ThemeMode.dark]) {
         for (final (state, host) in [

@@ -40,6 +40,18 @@ void main() {
       // Google's mark is the one picture.
       expect(find.byType(Image), findsOneWidget);
       expect(tester.takeException(), isNull);
+      // The test's phone is Android's.
+      for (final words in ['계정 만들기', '개인정보', '약관']) {
+        final pressed = find.ancestor(
+          of: find.text(words),
+          matching: find.byType(InkWell),
+        );
+        expect(
+          tester.getSize(pressed.first).height,
+          greaterThanOrEqualTo(48),
+          reason: words,
+        );
+      }
       await tester.pumpWidget(const SizedBox());
     }
   });

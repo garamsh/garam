@@ -92,7 +92,11 @@ class _LinkPromptState extends State<LinkPrompt> {
       ],
     );
     return Padding(
-      padding: const EdgeInsets.all(NoticeMeasures.padding),
+      // Its edges are the rows' of the home.
+      padding: const EdgeInsets.symmetric(
+        horizontal: HomeMeasures.side,
+        vertical: NoticeMeasures.padding,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

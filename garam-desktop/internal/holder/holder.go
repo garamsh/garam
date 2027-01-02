@@ -82,7 +82,11 @@ type Holder struct {
 	Sleeps func(will, woke func()) (stop func(), err error)
 	// Key opens the disk of the logins.
 	Key *Key
-	Log *slog.Logger
+	// keyless is a Linux with no disk of logins, which a Windows PC
+	// alone says of its own (holder_windows.go). Elsewhere a holder
+	// without a key starts nothing.
+	keyless bool
+	Log     *slog.Logger
 
 	// offLimit and pressAgain are those above where they are not set.
 	offLimit, pressAgain time.Duration
@@ -100,6 +104,9 @@ type Holder struct {
 // returns once the Linux runs no more, or could not be ended. The app is
 // told that the Linux is off no sooner.
 func (h *Holder) Run(ctx context.Context, m Machine) error {
+	if h.Key == nil && !h.keyless {
+		return fmt.Errorf("%w: there is no key of the disk of the logins", ErrNotStarted)
+	}
 	off, err := h.Folder.Runs(ctx, h.Work)
 	if err != nil {
 		return err
@@ -119,9 +126,12 @@ func (h *Holder) Run(ctx context.Context, m Machine) error {
 	if err := m.Start(ctx); err != nil {
 		return failed(err)
 	}
-	if err := h.Key.open(ctx, m); err != nil {
-		// No bot is there yet, so nothing is lost by ending it at once.
-		return failed(err)
+	if !h.keyless {
+		if err := h.Key.open(ctx, m); err != nil {
+			// No bot is there yet, so nothing is lost by ending it at
+			// once.
+			return failed(err)
+		}
 	}
 	if h.booted != nil {
 		h.booted()

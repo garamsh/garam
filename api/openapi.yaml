@@ -5525,6 +5525,13 @@ paths:
         decision 18). These lines are answered whatever `automatic` is.
 
 
+        Each call of a bot from Slack by a member is a line of kind `bots`,
+        event `slack.call`, kept for 90 days, with who called, the bot, the
+        channel as the caller of this operation may see it, and how it
+        ended (ADR-0485 decision 14). What a bot posts there is a line of
+        kind `connectors`, as above.
+
+
         What garam's staff read is in it, kind `staff`, a line for each
         thing before it was shown to them; it stays after the grant ended
         and nobody deletes it. These lines are answered whatever
@@ -21549,6 +21556,86 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/registered-bots/{bot}/forgets:
+    get:
+      operationId: listBotForgets
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: List the conversations the computers of a registered bot have yet to forget. Takes the session of the bot's owner alone.
+      description: >-
+        What a call from Slack was given is deleted three days after it was
+        written at the latest, and its conversation with the first of it
+        (ADR-0485 decision 12). This names the conversations of the bot that
+        are gone, the oldest first, 100 to a page, by the `conversation` a
+        run of theirs was answered with. A computer deletes what it holds of
+        each, its engine's records among them, and then calls
+        `ackBotForget`. It asks at its start and then each minute while it
+        runs, and begins no run in one of them.
+
+        It is asked by the bot's owner for their own bot, any other bot being
+        404. No bot can ask it.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - $ref: '#/components/parameters/pageToken'
+      responses:
+        '200':
+          description: The conversations; empty where none is left.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotForgetList'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/registered-bots/{bot}/forgets/{conversation}:
+    delete:
+      operationId: ackBotForget
+      tags: [bot]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+      summary: Say that a computer holds nothing more of a conversation. Takes the session of the bot's owner alone.
+      description: >-
+        Called by a computer that held the conversation, once it holds
+        nothing of it. One that never held it does not call it, so that
+        another computer of the owner's is told still. A conversation that
+        is not named any more, or never was, is answered 204 too. One that
+        nobody called it for is named for 90 days.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/registeredBotSlug'
+        - name: conversation
+          in: path
+          required: true
+          description: A name `listBotForgets` answered.
+          schema:
+            type: string
+            minLength: 16
+            maxLength: 128
+            pattern: "^[A-Za-z0-9_-]+$"
+      responses:
+        '204':
+          description: Acknowledged.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/registered-bots/{bot}/runs:
     post:
       operationId: beginBotRun
@@ -23892,6 +23979,15 @@ paths:
             did not.
           schema:
             type: boolean
+        - name: forgets
+          in: query
+          description: >-
+            Of a registered bot, whether the place that asks has every
+            conversation forgotten that `listBotForgets` names. Without it
+            the rows of the kind `slack` are left out.
+          schema:
+            type: boolean
+            default: false
         - $ref: '#/components/parameters/pageSize'
         - $ref: '#/components/parameters/pageToken'
       responses:
@@ -28460,7 +28556,9 @@ components:
             `rule.activated`, `rule.deactivated`, `rule.renamed`,
             `rule.rolled-back` or `rule.removed`. Of a refusal, the action
             that was denied, such as `iam:audit.read`. Of an opening,
-            `bot.chat-opened` or `bot.mailbox-opened`. Of a call of a connection, `connection.call`. Of what garam's
+            `bot.chat-opened` or `bot.mailbox-opened`. Of a call of a
+            connection, `connection.call`. Of a member's call of a bot from
+            Slack, `slack.call`. Of what garam's
             staff read, `staff.read` for one thing and `staff.listed` for
             a list, with `item` what was read or listed. A reader shows an
             event it does not know by its `kind`.
@@ -28524,6 +28622,24 @@ components:
         undoes:
           $ref: '#/components/schemas/AccessLogUndone'
           description: Present where this line undid another.
+        slack:
+          type: object
+          description: >-
+            Of a call from Slack, where it was made and what became of it;
+            `who` is the member who called, `item` the bot, and there is no
+            word of it (ADR-0485 decision 14).
+          required: [channel, state]
+          properties:
+            channel:
+              $ref: '#/components/schemas/SlackChannelLabel'
+            state:
+              type: string
+              enum: [waiting, running, done, failed, stopped, refused, gone]
+              x-enum-varnames: [AccessLogSlackWaiting, AccessLogSlackRunning, AccessLogSlackDone, AccessLogSlackFailed, AccessLogSlackStopped, AccessLogSlackRefused, AccessLogSlackGone]
+              description: >-
+                `waiting` has started no work yet, `refused` is of a member
+                who may not give the bot work, and `gone` of one whose
+                message was deleted before any work. It is no closed list.
         call:
           type: object
           description: >-
@@ -35068,6 +35184,12 @@ components:
             is not in a private channel by their linked account, who has
             linked none, or where Slack did not answer: a screen then
             says "Private channel".
+        shared:
+          type: boolean
+          description: >-
+            Whether another company reads there too, as Slack says now. An
+            ask to post there says so. True as well where Slack did not
+            answer; absent means it is the organization's alone.
     SlackChannel:
       type: object
       description: >-
@@ -38772,6 +38894,13 @@ components:
             mark, depth and conversation it takes. Any number of runs are
             split from one. The desktop keeps the ID of the first for every
             later turn of the worker.
+        forgets:
+          type: boolean
+          description: >-
+            Of `rows` of the kind `slack`, and required of them: true where
+            the desktop has every conversation forgotten that
+            `listBotForgets` names. Without it the request is 403
+            `bot.run_restricted`.
         outside:
           type: boolean
           description: True where the desktop knows of outside words in it.
@@ -38794,6 +38923,19 @@ components:
           items:
             type: string
             maxLength: 64
+    BotForgetList:
+      type: object
+      required: [conversations]
+      properties:
+        conversations:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            description: The `conversation` of a run that is gone.
+        nextPageToken:
+          type: string
+          description: Reads the next page; absent at the end.
     BotRunHeld:
       type: object
       required: [run, kind, outside, stop]

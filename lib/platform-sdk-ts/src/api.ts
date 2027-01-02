@@ -2399,6 +2399,8 @@ export interface paths {
          *
          *     Each call of an organization's connection that garam makes or refuses, a read among them, is a line of kind `connectors`, with the bot, who asked it, the connection, the tool, whether it only read, who allowed it and how it ended, and no argument or answer. A changed value and a changed answerer are lines too (ADR-0483 decision 18). These lines are answered whatever `automatic` is.
          *
+         *     Each call of a bot from Slack by a member is a line of kind `bots`, event `slack.call`, kept for 90 days, with who called, the bot, the channel as the caller of this operation may see it, and how it ended (ADR-0485 decision 14). What a bot posts there is a line of kind `connectors`, as above.
+         *
          *     What garam's staff read is in it, kind `staff`, a line for each thing before it was shown to them; it stays after the grant ended and nobody deletes it. These lines are answered whatever `automatic` is.
          *
          *     `iam:audit.read` on the organization is decided by the policy service at each page. The lines of kind `opened` also require `iam:bot.register`; without it they are left out and `openedWithheld` is true.
@@ -9385,6 +9387,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orgs/{org}/registered-bots/{bot}/forgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the conversations the computers of a registered bot have yet to forget. Takes the session of the bot's owner alone.
+         * @description What a call from Slack was given is deleted three days after it was written at the latest, and its conversation with the first of it (ADR-0485 decision 12). This names the conversations of the bot that are gone, the oldest first, 100 to a page, by the `conversation` a run of theirs was answered with. A computer deletes what it holds of each, its engine's records among them, and then calls `ackBotForget`. It asks at its start and then each minute while it runs, and begins no run in one of them.
+         *     It is asked by the bot's owner for their own bot, any other bot being 404. No bot can ask it.
+         */
+        get: operations["listBotForgets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orgs/{org}/registered-bots/{bot}/forgets/{conversation}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Say that a computer holds nothing more of a conversation. Takes the session of the bot's owner alone.
+         * @description Called by a computer that held the conversation, once it holds nothing of it. One that never held it does not call it, so that another computer of the owner's is told still. A conversation that is not named any more, or never was, is answered 204 too. One that nobody called it for is named for 90 days.
+         */
+        delete: operations["ackBotForget"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/orgs/{org}/registered-bots/{bot}/runs": {
         parameters: {
             query?: never;
@@ -12214,7 +12257,7 @@ export interface components {
             /** @description Who asked an organization's bot, where `who` is one. */
             askedBy?: components["schemas"]["AccessLogName"][];
             kind: components["schemas"]["AccessLogKind"];
-            /** @description What was done. Of a change, the `operationId` of the operation that made it. Where no operation is known: `org_created`, `member_added`, `member_removed`, `member_role_changed`, `member_suspended` or `member_resumed`; of a connection, `connected`, `reconnected`, `disconnected`, `allow_list_changed` or `reconnect_needed`; of a skill, `skill_applied`, `skill_changed` or `skill_deleted`; of what a bot reaches, `bot_reach_changed`; of what garam did by itself, `invitation_expired`. Of a line that undid another, the event names what was done, and `undoes` says that it undid. Of a rule's write, `rule.created`, `rule.version-added`, `rule.activated`, `rule.deactivated`, `rule.renamed`, `rule.rolled-back` or `rule.removed`. Of a refusal, the action that was denied, such as `iam:audit.read`. Of an opening, `bot.chat-opened` or `bot.mailbox-opened`. Of a call of a connection, `connection.call`. Of what garam's staff read, `staff.read` for one thing and `staff.listed` for a list, with `item` what was read or listed. A reader shows an event it does not know by its `kind`. */
+            /** @description What was done. Of a change, the `operationId` of the operation that made it. Where no operation is known: `org_created`, `member_added`, `member_removed`, `member_role_changed`, `member_suspended` or `member_resumed`; of a connection, `connected`, `reconnected`, `disconnected`, `allow_list_changed` or `reconnect_needed`; of a skill, `skill_applied`, `skill_changed` or `skill_deleted`; of what a bot reaches, `bot_reach_changed`; of what garam did by itself, `invitation_expired`. Of a line that undid another, the event names what was done, and `undoes` says that it undid. Of a rule's write, `rule.created`, `rule.version-added`, `rule.activated`, `rule.deactivated`, `rule.renamed`, `rule.rolled-back` or `rule.removed`. Of a refusal, the action that was denied, such as `iam:audit.read`. Of an opening, `bot.chat-opened` or `bot.mailbox-opened`. Of a call of a connection, `connection.call`. Of a member's call of a bot from Slack, `slack.call`. Of what garam's staff read, `staff.read` for one thing and `staff.listed` for a list, with `item` what was read or listed. A reader shows an event it does not know by its `kind`. */
             event: string;
             /** @description What the event was done to; of a line about the whole organization, the organization itself. Absent only where the caller may not read the thing or none is known; a reader then shows the `kind`. Of a line of kind `staff` it is always there, its `name` only where the caller may read the thing. */
             item?: components["schemas"]["AccessLogName"];
@@ -12251,6 +12294,15 @@ export interface components {
             undoneBy?: components["schemas"]["AccessLogUndo"];
             /** @description Present where this line undid another. */
             undoes?: components["schemas"]["AccessLogUndone"];
+            /** @description Of a call from Slack, where it was made and what became of it; `who` is the member who called, `item` the bot, and there is no word of it (ADR-0485 decision 14). */
+            slack?: {
+                channel: components["schemas"]["SlackChannelLabel"];
+                /**
+                 * @description `waiting` has started no work yet, `refused` is of a member who may not give the bot work, and `gone` of one whose message was deleted before any work. It is no closed list.
+                 * @enum {string}
+                 */
+                state: "waiting" | "running" | "done" | "failed" | "stopped" | "refused" | "gone";
+            };
             /** @description Of a call of a connection, what was called; `item` is the connection. */
             call?: {
                 /** @description The service's name of the tool. */
@@ -15337,6 +15389,8 @@ export interface components {
             private: boolean;
             /** @description The channel's name, without its `#`. Absent for a reader who is not in a private channel by their linked account, who has linked none, or where Slack did not answer: a screen then says "Private channel". */
             name?: string;
+            /** @description Whether another company reads there too, as Slack says now. An ask to post there says so. True as well where Slack did not answer; absent means it is the organization's alone. */
+            shared?: boolean;
         };
         /** @description A channel of the organization's Slack workspace, and the bots that can be called in it (ADR-0485 decision 7). */
         SlackChannel: {
@@ -17228,12 +17282,19 @@ export interface components {
              * @description The run of given work that this one is split from, whose askers, mark, depth and conversation it takes. Any number of runs are split from one. The desktop keeps the ID of the first for every later turn of the worker.
              */
             splitFrom?: string;
+            /** @description Of `rows` of the kind `slack`, and required of them: true where the desktop has every conversation forgotten that `listBotForgets` names. Without it the request is 403 `bot.run_restricted`. */
+            forgets?: boolean;
             /** @description True where the desktop knows of outside words in it. */
             outside?: boolean;
             /** @description Of `owner` alone, else 400: true where the owner themselves sent the words of this turn in a chat. An automation, a turn that waited for a time or a signal and one an Inbox notice woke send none. Absent means no, and then only a connection that is `personOnly` is refused; it widens no other right. The desktop says it and garam cannot check it. */
             byPerson?: boolean;
             /** @description Of rows of email alone: the IDs of the pages the owner picked by hand for this automation. Absent or empty, the run answers nobody and only gives a task. */
             pages?: string[];
+        };
+        BotForgetList: {
+            conversations: string[];
+            /** @description Reads the next page; absent at the end. */
+            nextPageToken?: string;
         };
         /** @description A run as the desktop that has it is told of it. */
         BotRunHeld: {
@@ -36411,6 +36472,69 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
+    listBotForgets: {
+        parameters: {
+            query?: {
+                /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */
+                pageToken?: components["parameters"]["pageToken"];
+            };
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversations; empty where none is left. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotForgetList"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    ackBotForget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization identifier (the last GRN segment). */
+                org: components["parameters"]["org"];
+                /** @description A registered bot's identifier (the last GRN segment). */
+                bot: components["parameters"]["registeredBotSlug"];
+                /** @description A name `listBotForgets` answered. */
+                conversation: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Acknowledged. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
     beginBotRun: {
         parameters: {
             query?: never;
@@ -38203,6 +38327,8 @@ export interface operations {
                 link?: components["schemas"]["ResourceLink"];
                 /** @description List only the rows that started a run, or with false those that did not. */
                 started?: boolean;
+                /** @description Of a registered bot, whether the place that asks has every conversation forgotten that `listBotForgets` names. Without it the rows of the kind `slack` are left out. */
+                forgets?: boolean;
                 /** @description At most this many entries; 0, and anything above the list's bound, mean the bound. */
                 pageSize?: components["parameters"]["pageSize"];
                 /** @description The previous page's `nextPageToken`, opaque; absent for the first page. A token no page of this list answered is refused with 400. */

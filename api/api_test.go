@@ -509,7 +509,7 @@ func TestARunsBeginningSaysNeitherWhoAskedNorHowDeep(t *testing.T) {
 	for _, m := range regexp.MustCompile(`(?m)^        (\w+):`).FindAllStringSubmatch(text, -1) {
 		got = append(got, m[1])
 	}
-	if want := "id owner rows after splitFrom outside byPerson pages"; strings.Join(got, " ") != want {
+	if want := "id owner rows after splitFrom forgets outside byPerson pages"; strings.Join(got, " ") != want {
 		t.Errorf("a run's beginning has %q, want %q", got, want)
 	}
 	if !strings.Contains(text, "      additionalProperties: false\n") {

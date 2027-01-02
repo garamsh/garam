@@ -593,8 +593,17 @@ type Conversation struct {
 	Last   Message `json:"last"`
 	Unread int     `json:"unread"`
 	// Name is the name the owner gave the chat, empty for none.
-	Name     string `json:"name"`
+	Name string `json:"name"`
+	// Title is what the chat is shown by: Name, else the name the bot
+	// gave its first work, else the first words of its first message
+	// (ADR-0505 decision 4); empty for a chat of two others.
+	Title    string `json:"title"`
 	Archived bool   `json:"archived"`
+	// Given is the name the chat was given, by the owner, a bot or its
+	// first message, and NamedAt when, zero for none: the other devices are
+	// told a name by when it was given.
+	Given   string    `json:"-"`
+	NamedAt time.Time `json:"-"`
 }
 
 // Result is how the daemon says a task stands.

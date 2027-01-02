@@ -25,6 +25,7 @@ type Workers interface {
 	List(ctx context.Context, bot, chat string) ([]worker.Worker, error)
 	Turns(ctx context.Context, id string) ([]worker.Turn, error)
 	Kept(ctx context.Context, bot string) ([]worker.Worker, error)
+	Working(ctx context.Context) (map[string]int, error)
 }
 
 // WorkerActs is what the owner does about workers.
@@ -39,10 +40,19 @@ type WorkerActs interface {
 	SendAbout(ctx context.Context, id, body, repliedTo string) (message.Message, error)
 	// Left answers what the dismissed worker id left.
 	Left(ctx context.Context, id string) (WorkerLeft, error)
+	// Steps answers the steps of the worker id's turns, in the order
+	// they ran.
+	Steps(ctx context.Context, id string) ([]message.Step, error)
 	// DeleteFiles removes the files kept of the worker id as Left
 	// answered them under checked, which is empty for a folder whose
 	// contents could not be checked.
 	DeleteFiles(ctx context.Context, id, checked string) error
+}
+
+// workerSteps reads the steps of a side Bot's message. The messages'
+// daemon is it.
+type workerSteps interface {
+	Steps(ctx context.Context, bot, id string, after int64) (message.StepChanges, error)
 }
 
 // WorkerRuns is what WorkerActs does through, as worker.Service does.
@@ -84,25 +94,91 @@ type WorkerLeftClone struct {
 }
 
 // NewWorkerRuns returns the workers' service over what db keeps, their
-// side Bots and folders in daemon, with what secrets gives them and what
-// messages says of their leads. The app holds one, since its Run and a
-// stop share one lock.
-func NewWorkerRuns(db *sql.DB, daemon *place.Client, secrets secret.Service, messages message.Service) *worker.Service {
-	leads := workerLeads{bots: daemon.Bots, switched: messages.StopSwitch, spent: secrets.Spent, now: time.Now}
-	return worker.NewService(workersqlite.New(db), workerdaemon.New(daemon, ""), errandKeys{secrets: secrets},
-		workerBusy{messages: messages}, leads, workerdaemon.NewFolders(daemon), workerChats{messages: messages}, time.Now)
+// side Bots and folders in daemon, with what secrets gives them, what
+// messages says of their leads, and their turns told to garam by runs.
+// now is the clock messages keeps time by: a chat's deletion dismisses
+// the workers started by when it was asked for. narrow takes from a side Bot, once declared, what its lead's
+// organization refuses; nil narrows none.
+// The app holds one, since its Run and a stop share one lock.
+func NewWorkerRuns(
+	db *sql.DB, daemon *place.Client, secrets secret.Service, messages message.Service, runs worker.Runs,
+	errands func() int, changed func(), narrow func(ctx context.Context, bot, side string) error, now func() time.Time,
+) *worker.Service {
+	leads := workerLeads{bots: daemon.Bots, isolation: daemon.Isolation, switched: messages.StopSwitch, spent: secrets.Spent, now: now}
+	var kept worker.Repository = workersqlite.New(db)
+	if changed != nil {
+		kept = changingWorkers{Repository: kept, changed: changed}
+	}
+	var sides worker.Daemon = workerdaemon.New(daemon, "")
+	if narrow != nil {
+		sides = narrowedWorkers{Daemon: sides, narrow: narrow}
+	}
+	return worker.NewService(kept, sides, errandKeys{secrets: secrets},
+		workerBusy{messages: messages, errands: errands}, leads, workerdaemon.NewFolders(daemon), workerChats{messages: messages}, now, worker.WithRuns(runs))
+}
+
+// narrowedWorkers narrows each side Bot as it is declared. One that
+// cannot be narrowed is given no turn.
+type narrowedWorkers struct {
+	worker.Daemon
+	narrow func(ctx context.Context, bot, side string) error
+}
+
+// Declare implements worker.Daemon.
+func (n narrowedWorkers) Declare(ctx context.Context, w worker.Worker) error {
+	if err := n.Daemon.Declare(ctx, w); err != nil {
+		return err
+	}
+	return errorx.Wrap(n.narrow(ctx, w.Bot, w.SideBot), "narrow a worker's egress")
 }
 
 // NewWorkerActs returns the WorkerActs over runs, sending by chats, and
-// calling changed after each change.
-func NewWorkerActs(runs WorkerRuns, chats *MessageService, changed func()) WorkerActs {
-	return workerActs{runs: runs, chats: chats, changed: changed}
+// calling changed after each change. Steps are read of steps.
+func NewWorkerActs(runs WorkerRuns, chats *MessageService, steps workerSteps, changed func()) WorkerActs {
+	return workerActs{runs: runs, chats: chats, steps: steps, changed: changed}
 }
 
 type workerActs struct {
 	runs    WorkerRuns
 	chats   *MessageService
+	steps   workerSteps
 	changed func()
+}
+
+// Steps implements WorkerActs. The daemon holds them while it holds the
+// worker's Bot: one deleted since has none. As a chat's, they are read
+// for an open conversation alone.
+func (a workerActs) Steps(ctx context.Context, id string) ([]message.Step, error) {
+	d, err := a.runs.Read(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.chats.open(d.Bot); err != nil {
+		return nil, err
+	}
+	out := []message.Step{}
+	for _, t := range d.Turns {
+		if t.Began.IsZero() {
+			continue
+		}
+		changes, err := a.steps.Steps(ctx, d.SideBot, t.ID, 0)
+		if errors.Is(err, message.ErrGone) {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		// A step's ID is its message's own, and a worker has a message
+		// per turn.
+		for _, step := range changes.Steps {
+			step.ID = t.ID + "/" + step.ID
+			if step.Parent != "" {
+				step.Parent = t.ID + "/" + step.Parent
+			}
+			out = append(out, step)
+		}
+	}
+	return out, nil
 }
 
 // Stop implements WorkerActs.
@@ -287,6 +363,18 @@ func (s *WorkerService) Worker(ctx context.Context, id string) (WorkerDetail, er
 		out.Questions = append(out.Questions, view)
 	}
 	return out, nil
+}
+
+// WorkerSteps answers the steps of the worker's turns, as WorkSteps does
+// of a chat's work.
+func (s *WorkerService) WorkerSteps(ctx context.Context, id string) ([]message.Step, error) {
+	return s.acts.Steps(ctx, id)
+}
+
+// WorkingWorkers answers how many workers of each bot are at work. A
+// bot whose workers alone work is not itself working.
+func (s *WorkerService) WorkingWorkers(ctx context.Context) (map[string]int, error) {
+	return s.workers.Working(ctx)
 }
 
 // StopWorker ends the worker's turns. Its files stay.

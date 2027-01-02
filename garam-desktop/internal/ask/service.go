@@ -654,13 +654,27 @@ func (s *Service) following(
 // Forget drops the cards of the owner's chat with bot, and refuses what
 // an open one points at: the chat or the bot is being deleted.
 func (s *Service) Forget(ctx context.Context, bot string) error {
+	return s.forget(ctx, bot, func(Row) bool { return true },
+		func() error { return s.repository.Delete(ctx, bot) })
+}
+
+// ForgetChat is Forget of the cards one chat of bot's held by until,
+// which are deleted with what the chat held then.
+func (s *Service) ForgetChat(ctx context.Context, bot, chat string, until time.Time) error {
+	return s.forget(ctx, bot, func(r Row) bool { return r.Chat == chat && !r.AskedAt.After(until) },
+		func() error { return s.repository.DeleteChat(ctx, chat, until) })
+}
+
+// forget refuses what the open cards of bot's that of holds for point
+// at, and drops the cards by drop.
+func (s *Service) forget(ctx context.Context, bot string, of func(Row) bool, drop func() error) error {
 	return s.locked(func() error {
 		all, err := s.repository.Of(ctx, bot)
 		if err != nil {
 			return err
 		}
 		for _, r := range all {
-			if r.State != card.StateOpen {
+			if r.State != card.StateOpen || !of(r) {
 				continue
 			}
 			w := Writes{Card: r.ID, Answer: card.Answer{Action: card.Decline, By: participant.OwnerID, At: s.now().UTC()}}
@@ -683,6 +697,6 @@ func (s *Service) Forget(ctx context.Context, bot string) error {
 				return err
 			}
 		}
-		return s.repository.Delete(ctx, bot)
+		return drop()
 	})
 }

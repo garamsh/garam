@@ -166,6 +166,18 @@ func TestUnsaved_WhatIsOnlyHere(t *testing.T) {
 	}
 }
 
+// git runs its upkeep after a commit without waiting for it, so its lock
+// is there for a moment in a folder nothing is wrong with, and stays where
+// the upkeep was ended with the worker's sandbox.
+func TestUnsaved_TheLockOfGitsUpkeepHidesNothing(t *testing.T) {
+	home, copied, base := cleanHome(t)
+	put(t, filepath.Join(copied, ".git", "objects", "maintenance.lock"), "")
+
+	got := ask(t, home, base)
+
+	assert.True(t, got.Proved, "%+v", got)
+}
+
 // Proved is of the repositories, so what lies outside them has to be named.
 func TestUnsaved_NamesWhatIsOutsideEveryRepository(t *testing.T) {
 	home, copied, base := cleanHome(t)

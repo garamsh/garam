@@ -24,6 +24,7 @@ import * as DirectMessageService from "./directmessageservice.js";
 import * as DocumentAskService from "./documentaskservice.js";
 import * as DocumentService from "./documentservice.js";
 import * as EngineAccountService from "./engineaccountservice.js";
+import * as EngineFetchService from "./enginefetchservice.js";
 import * as EngineService from "./engineservice.js";
 import * as ErrandService from "./errandservice.js";
 import * as GivenWorkService from "./givenworkservice.js";
@@ -59,9 +60,11 @@ import * as SkillService from "./skillservice.js";
 import * as SlackLinkService from "./slacklinkservice.js";
 import * as StopSwitchService from "./stopswitchservice.js";
 import * as TeamService from "./teamservice.js";
+import * as UnknownSideService from "./unknownsideservice.js";
 import * as UpdateService from "./updateservice.js";
 import * as WakingService from "./wakingservice.js";
 import * as WorkTaskService from "./worktaskservice.js";
+import * as WorkerConnectionService from "./workerconnectionservice.js";
 import * as WorkerService from "./workerservice.js";
 export {
     AccountService,
@@ -87,6 +90,7 @@ export {
     DocumentAskService,
     DocumentService,
     EngineAccountService,
+    EngineFetchService,
     EngineService,
     ErrandService,
     GivenWorkService,
@@ -122,9 +126,11 @@ export {
     SlackLinkService,
     StopSwitchService,
     TeamService,
+    UnknownSideService,
     UpdateService,
     WakingService,
     WorkTaskService,
+    WorkerConnectionService,
     WorkerService
 };
 
@@ -142,6 +148,7 @@ export {
     RecordState,
     RequestBarrier,
     SecretState,
+    SideFiles,
     StartOutcome,
     SwitchOutcome
 } from "./models.js";
@@ -164,6 +171,7 @@ export type {
     DaemonStatus,
     DeleteAnswer,
     DeleteCheck,
+    EngineFetch,
     Handed,
     Import,
     IsolationSwitch,
@@ -213,7 +221,9 @@ export type {
     StartAnswer,
     StopAnswer,
     StopSwitchState,
+    UnknownSide,
     Update,
+    WorkerConnection,
     WorkerDetail,
     WorkerGiven,
     WorkerLeft,

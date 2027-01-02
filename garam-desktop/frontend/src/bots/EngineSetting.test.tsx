@@ -5,6 +5,7 @@ import {
   render,
   screen,
   within,
+  waitFor,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -324,3 +325,76 @@ test.each([
     expect(screen.getByRole("status").textContent).toBe(note);
   },
 );
+
+test("fetches an engine of a Mac before the bot is changed to it", async () => {
+  let installed = false;
+  const fetching = fake(botSettings(), {
+    engines: async () =>
+      catalog.slice(0, 2).map((each) => ({
+        ...each,
+        fetched: true,
+        installed: each.id === "claude-code" || installed,
+      })),
+    engineFetches: async () => [
+      {
+        harness: "codex",
+        installed,
+        size: 120_000_000,
+        fetching: false,
+        done: 0,
+        failure: "",
+        maker: "Anthropic",
+        license: "Their terms",
+        terms: "https://example.com/terms",
+      },
+    ],
+    fetchEngine: async () => {
+      installed = true;
+    },
+  });
+  await open(fetching.core, idle);
+  expect(options()).toEqual(["Claude Code", "Codex (needs download)"]);
+
+  await pick("codex");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await press("Download");
+  await screen.findByText("Downloaded. You can now switch this bot to it.");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(fetching.setEngine).not.toHaveBeenCalled();
+
+  await press("Change engine");
+  expect(dialog()).toBeDefined();
+});
+
+test("takes back an engine of a Mac chosen and not fetched", async () => {
+  const fetching = fake(botSettings(), {
+    engines: async () =>
+      catalog.slice(0, 2).map((each) => ({
+        ...each,
+        fetched: true,
+        installed: each.id === "claude-code",
+      })),
+    engineFetches: async () => [
+      {
+        harness: "codex",
+        installed: false,
+        size: 120_000_000,
+        fetching: false,
+        done: 0,
+        failure: "",
+        maker: "OpenAI",
+        license: "Their terms",
+        terms: "https://example.com/terms",
+      },
+    ],
+  });
+  await open(fetching.core, idle);
+  await pick("codex");
+
+  await press("Cancel");
+
+  await waitFor(() =>
+    expect(screen.queryByRole("group", { name: "Codex" })).toBeNull(),
+  );
+  expect(fetching.setEngine).not.toHaveBeenCalled();
+});

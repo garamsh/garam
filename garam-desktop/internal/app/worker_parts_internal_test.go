@@ -52,12 +52,27 @@ func TestWorkerLeads_Held(t *testing.T) {
 	}
 }
 
-func TestWorkerLeads_ADaemonThatDoesNotAnswerBeginsNothing(t *testing.T) {
-	off := errors.New("the daemon is off")
-	leads := workerLeads{
-		bots:     func(context.Context) ([]place.Bot, error) { return nil, off },
-		switched: func(context.Context) (message.StopSwitch, error) { return message.StopSwitch{}, nil },
+func TestWorkerLeads_WhatCannotBeReadBeginsNothing(t *testing.T) {
+	off := errors.New("it cannot be read")
+	for _, unread := range []string{"the stop switch", "the bots", "the keys' use"} {
+		t.Run(unread, func(t *testing.T) {
+			read := func(what string) error {
+				if what == unread {
+					return off
+				}
+				return nil
+			}
+			leads := workerLeads{
+				bots: func(context.Context) ([]place.Bot, error) {
+					return []place.Bot{{Name: "scout"}}, read("the bots")
+				},
+				switched: func(context.Context) (message.StopSwitch, error) {
+					return message.StopSwitch{}, read("the stop switch")
+				},
+				spent: func(context.Context) (map[string]bool, error) { return nil, read("the keys' use") },
+			}
+			_, _, err := leads.Held(t.Context(), "scout")
+			assert.ErrorIs(t, err, off)
+		})
 	}
-	_, _, err := leads.Held(t.Context(), "scout")
-	assert.ErrorIs(t, err, off)
 }

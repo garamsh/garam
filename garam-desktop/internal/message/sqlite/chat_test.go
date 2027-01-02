@@ -2,13 +2,16 @@ package sqlite_test
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	messagesqlite "github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
@@ -33,7 +36,7 @@ func TestRepository_DeletedWordsStayInNeitherTheDatabaseNorItsLog(t *testing.T) 
 	_, err = db.Exec(`UPDATE messages SET chat = 'second' WHERE id = 'm1'`)
 	require.NoError(t, err)
 
-	require.NoError(t, messagesqlite.New(db).DeleteMessages(t.Context(), []string{"m1"}, "second"))
+	require.NoError(t, deleteSaid(t.Context(), messagesqlite.New(db), "second", "m1"))
 
 	for _, file := range []string{path, path + "-wal"} {
 		data, err := os.ReadFile(file)
@@ -63,7 +66,7 @@ func TestRepository_DeletesWhileAnotherReadsAndEmptiesTheLogLater(t *testing.T) 
 	require.True(t, reading.Next())
 	repository := messagesqlite.New(db)
 
-	require.NoError(t, repository.DeleteMessages(t.Context(), []string{"m1"}, ""))
+	require.NoError(t, deleteSaid(t.Context(), repository, "nobody", "m1"))
 	require.NoError(t, reading.Close())
 	_, err = repository.Heads(t.Context())
 
@@ -72,5 +75,48 @@ func TestRepository_DeletesWhileAnotherReadsAndEmptiesTheLogLater(t *testing.T) 
 		data, err := os.ReadFile(file)
 		require.NoError(t, err)
 		assert.False(t, bytes.Contains(data, []byte(word)), filepath.Base(file))
+	}
+}
+
+// deleteSaid deletes the messages ids as a deletion of the chat does.
+func deleteSaid(ctx context.Context, r *messagesqlite.Repository, chat string, ids ...string) error {
+	cut, err := r.BeginDeletion(ctx, chat, time.Now())
+	if err != nil {
+		return err
+	}
+	return r.DeleteCut(ctx, cut, ids)
+}
+
+// A deletion takes what was there when it was asked for, whatever the
+// clock calls it.
+func TestRepository_CutMessagesTakesWhatWasThereWhenAskedFor(t *testing.T) {
+	_, r := openHub(t)
+	ctx := t.Context()
+	require.NoError(t, r.Add(ctx, chat("m1", "owner", "mira"), ""))
+	cut, err := r.BeginDeletion(ctx, "mira", time.UnixMilli(1))
+	require.NoError(t, err)
+	require.NoError(t, r.Add(ctx, chat("m2", "owner", "mira"), ""))
+
+	said, err := r.CutMessages(ctx, cut)
+
+	require.NoError(t, err)
+	assert.Equal(t, []message.ChatMessage{{ID: "m1"}}, said)
+}
+
+// The name drawn from the deleted words goes also where the chat stays.
+func TestRepository_DeleteCutRemovesTheNameTheOwnerDidNotGive(t *testing.T) {
+	for namedBy, kept := range map[string]string{"message": "", "bot": "", "owner": "Plans"} {
+		db, r := openHub(t)
+		ctx := t.Context()
+		require.NoError(t, r.Add(ctx, chat("m1", "owner", "mira"), ""))
+		require.NoError(t, r.Add(ctx, chat("m2", "owner", "mira"), ""))
+		_, err := db.ExecContext(ctx, "UPDATE chats SET name = 'Plans', named_by = ?", namedBy)
+		require.NoError(t, err)
+
+		require.NoError(t, deleteSaid(ctx, r, "mira", "m1"))
+
+		left, err := r.Chat(ctx, "mira")
+		require.NoError(t, err)
+		assert.Equal(t, kept, left.Name, namedBy)
 	}
 }

@@ -14,6 +14,7 @@ import {
 } from "react";
 
 import { EngineInstall } from "../auth/EngineInstall";
+import { InstallOrGet } from "../engines/InstallOrGet";
 import type { CoworkCore } from "../core/coworkCore";
 import { LooksContext } from "../components/HubAvatar";
 import { useT } from "../i18n";
@@ -53,9 +54,13 @@ import { showingChat } from "./shownChat";
 import { useWorks } from "./works";
 import { usePolled } from "../lib/usePolled";
 import { useClusterBots } from "./useClusterBots";
+import { useKeptSince } from "./useKeptSince";
 import { useBotPlaces } from "./useBotPlaces";
 import { useClaudeState } from "./useClaudeState";
 import { useChatReads } from "./useChatReads";
+import { useSeveralChats } from "./useSeveralChats";
+import { AllChatsPane } from "./AllChatsPane";
+import { rowChats } from "./severalChats";
 import { useChatRows } from "./useChatRows";
 import { ChatProblems } from "./ChatProblems";
 
@@ -74,6 +79,10 @@ export type ChatCore = HubCore &
     | "login"
     | "daemonStatus"
     | "presence"
+    | "engineFetches"
+    | "fetchEngine"
+    | "stopFetchingEngine"
+    | "openLink"
   >;
 
 // The chats of the owner, one with each bot it runs, and the one
@@ -165,21 +174,13 @@ export function Chat({
   const farOpen = far.bots.find((of) => of.id === open?.id);
   const local = open && isFar(open.id) ? undefined : open;
   const looks = useContext(LooksContext);
+  useKeptSince(core, local);
   // The message of the open chat a click asked to show.
   const [shown, setShown] = useState<OpenedChat>();
   // The participant a click named whom the hub does not hold.
   const [missing, setMissing] = useState<string>();
   // What the panel beside the chat shows, while it is open.
   const [panel, setPanel] = useHanded<PanelView>("chat.panel");
-  // Another chat finds an open panel at its first view.
-  const [panelOf, setPanelOf] = useState(open?.id);
-  if (panelOf !== open?.id) {
-    setPanelOf(open?.id);
-    if (panel) setPanel({ view: "chat" });
-  }
-  // The message being written to the open bot, held through the chat
-  // being left and come back to.
-  const [draft, setDraft] = useHeld(chatDraft(open?.id), "");
   // The opened last acted on, so a later read of the participants
   // does not open it again.
   const acted = useRef<OpenedChat>(undefined);
@@ -212,6 +213,7 @@ export function Chat({
     placedChats,
     orgsUnread,
     chatStates,
+    byBot,
   } = useChatReads(core, asked);
   // Everyone the owner can chat with: the bots it runs, on this PC or
   // a cluster that has answered.
@@ -238,6 +240,29 @@ export function Chat({
     core,
     local?.id,
   );
+  const names = useMemo(
+    () => new Map((bots ?? []).map((one) => [one.id, one.name])),
+    [bots],
+  );
+  const several = useSeveralChats({
+    core,
+    byBot,
+    works: works.data,
+    names,
+    changed: chatsRead.refresh,
+  });
+  const chatId = open && several.chatOf(open.id);
+  // The bot whose chats are all listed in the middle.
+  const [listingOf, setListingOf] = useState<string>();
+  // Another chat finds an open panel at its first view.
+  const [panelOf, setPanelOf] = useState(chatId);
+  if (panelOf !== chatId) {
+    setPanelOf(chatId);
+    if (panel) setPanel({ view: "chat" });
+  }
+  // The message being written to the open bot, held through the chat
+  // being left and come back to.
+  const [draft, setDraft] = useHeld(chatDraft(chatId), "");
   // Nothing of a chat just archived or deleted stays on screen, and the
   // chat that then shows was chosen by nobody.
   const dropped = useRef(false);
@@ -253,6 +278,7 @@ export function Chat({
       orgChats.refresh();
       alone.refresh();
     },
+    idsOf: (bot, act) => rowChats(bot, byBot.get(bot), act),
     closed: (ids) => {
       if (!open || !ids.includes(open.id)) return;
       dropped.current = true;
@@ -363,6 +389,7 @@ export function Chat({
     acted.current = opened;
     setUnchosen(undefined);
     setOpen(other);
+    setListingOf(undefined);
     setShown(other && opened);
     setAsks((n) => n + 1);
     setMissing(other ? undefined : opened.participant);
@@ -371,7 +398,7 @@ export function Chat({
   // Opens the panel of the chat with bot at one of its works, which the
   // chat's opening would otherwise set back to its first view.
   const atWorkOf = (bot: string, id: string) => {
-    setPanelOf(bot);
+    setPanelOf(several.chatOf(bot));
     setPanel({ view: "work", id });
   };
   // Opens one as the owner chooses, with no message a click named.
@@ -380,6 +407,7 @@ export function Chat({
     setMissing(undefined);
     setUnchosen(undefined);
     setOpen(one);
+    setListingOf(undefined);
     setAsks((n) => n + 1);
     setFinding(false);
   };
@@ -426,6 +454,21 @@ export function Chat({
         )
       );
     }
+    if (open && listingOf === open.id) {
+      return (
+        <AllChatsPane
+          key={open.id}
+          bot={asShown(open)}
+          chats={several.chats.get(open.id) ?? []}
+          open={chatId}
+          port={several.port}
+          choose={(chat) => {
+            choose(open);
+            several.pick(open.id, chat);
+          }}
+        />
+      );
+    }
     if (open) {
       // A bot on a cluster: this PC neither runs it nor knows its task,
       // its settings, and its chat carries no files.
@@ -443,7 +486,8 @@ export function Chat({
         listed.some((each) => each.bots?.includes(open.id));
       return (
         <Conversation
-          key={open.id}
+          key={chatId}
+          chat={chatId}
           core={core}
           other={asShown(open)}
           unisolated={unisolated.has(open.id)}
@@ -495,6 +539,12 @@ export function Chat({
               ? (id, step) => setPanel({ view: "work", id, step })
               : undefined
           }
+          workers={placed ? undefined : core}
+          openWorkers={
+            open.kind === "bot" && !goneBots.has(open.id)
+              ? () => setPanel({ view: "chat" })
+              : undefined
+          }
           profile={
             open.kind === "bot" && !goneBots.has(open.id)
               ? () =>
@@ -504,7 +554,7 @@ export function Chat({
           profiled={panel?.view === "bot"}
           panel={
             open.kind === "bot" && panel
-              ? (said, record) => (
+              ? (said, record, tell) => (
                   <ChatPanel
                     bot={open}
                     view={panel}
@@ -513,6 +563,8 @@ export function Chat({
                     said={said}
                     record={record}
                     workers={core}
+                    chat={chatId}
+                    tell={tell}
                     earlier={
                       onCluster.has(open.id)
                         ? (token) => core.earlierChat(open.id, token)
@@ -581,13 +633,28 @@ export function Chat({
               </p>
             ) : (
               claude === "install" && (
-                <div className="rounded-lg border bg-muted/50 py-2 pr-2 pl-3">
-                  <EngineInstall
-                    openLink={openLink}
-                    about={t("chat.noClaudeCode", { name: open.name })}
-                    onCheck={readClaude}
-                  />
-                </div>
+                <InstallOrGet
+                  port={core}
+                  harness="claude-code"
+                  onInstalled={() => void readClaude()}
+                  frame={(row) => (
+                    <div className="rounded-lg border bg-muted/50">
+                      <p className="px-5 pt-3 text-sm">
+                        {t("chat.noClaudeCode", { name: open.name })}
+                      </p>
+                      {row}
+                    </div>
+                  )}
+                  install={
+                    <div className="rounded-lg border bg-muted/50 py-2 pr-2 pl-3">
+                      <EngineInstall
+                        openLink={openLink}
+                        about={t("chat.noClaudeCode", { name: open.name })}
+                        onCheck={readClaude}
+                      />
+                    </div>
+                  }
+                />
               )
             )
           }
@@ -659,6 +726,19 @@ export function Chat({
         open={open?.id}
         asks={asks}
         choose={choose}
+        several={{
+          chats: several.chats,
+          open: chatId,
+          port: several.port,
+          choose: (bot, chat) => {
+            choose(bot);
+            several.pick(bot.id, chat);
+          },
+          all: (bot) => {
+            choose(bot);
+            setListingOf(bot.id);
+          },
+        }}
         far={far.bots}
         chooseFar={(of) => choose(asParticipant(of))}
         lost={far.lost.length}

@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
@@ -117,6 +118,8 @@ type Config struct {
 	Policy, PolicyHash string
 	// NodeSelector keeps the bodies to the nodes that have the gateway's driver; empty is every node.
 	NodeSelector map[string]string
+	// Tolerations are the taints a body's Pod is admitted to.
+	Tolerations []corev1.Toleration
 	// StorageClass is that of a body's volume, empty for the cluster's default, and VolumeBytes its size,
 	// 1 GiB where zero.
 	StorageClass string
@@ -140,6 +143,8 @@ type Provider struct {
 	mu sync.Mutex
 	// held says why a workspace's body is not made, where the policy was not found.
 	held map[v1alpha1.Name]string
+	// remaking are the workspaces whose body Renew set out to make anew and has not yet.
+	remaking map[v1alpha1.Name]bool
 	// busy are the workspaces a call changes now, each until its channel is closed.
 	busy map[v1alpha1.Name]chan struct{}
 }
@@ -204,7 +209,7 @@ func newProvider(cfg Config, kube kubernetes.Interface, dyn dynamic.Interface, a
 	return &Provider{
 		cfg: cfg, kube: kube, dynamic: dyn, adapter: adapter,
 		pollEvery: 250 * time.Millisecond, held: map[v1alpha1.Name]string{},
-		busy: map[v1alpha1.Name]chan struct{}{},
+		busy: map[v1alpha1.Name]chan struct{}{}, remaking: map[v1alpha1.Name]bool{},
 	}, nil
 }
 

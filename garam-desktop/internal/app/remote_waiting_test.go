@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -152,7 +153,7 @@ func TestRemoteHub_ListsACardOnceAndWhereTheInboxDoes(t *testing.T) {
 
 	require.Len(t, all, 1)
 	assert.Equal(t, remote.Waiting{
-		Key: "card:send", Kind: string(card.KindSend), Bot: "mira", Also: []string{"noah"}, InChat: true,
+		Key: "card:send", Kind: string(card.KindSend), Bot: "mira", Also: []string{"noah"}, Chat: "mira",
 		Title: "July", Text: "the report",
 		Buttons: []format.Button{{Const: "allow_once", Title: "Allow"}},
 		Facts:   []format.Fact{{Name: card.FactName, Value: "noah"}}, Made: []remote.Made{{Bot: "mira"}},
@@ -203,7 +204,7 @@ func TestRemoteHub_TellsWhomWhatWaitsIsTo(t *testing.T) {
 	require.Len(t, all, 5)
 	for key, one := range all {
 		assert.Contains(t, one.Also, "noah", key)
-		assert.False(t, one.InChat, key)
+		assert.Empty(t, one.Chat, key)
 	}
 	assert.Equal(t, []format.Fact{{Name: card.FactName, Value: "noah"}}, all["message:M"].Facts)
 	assert.Empty(t, all["held-comment:C"].Facts, "one without a name here is not named in part")
@@ -331,7 +332,16 @@ func TestRemoteHub_TellsAPersonalTaskUnderTheBotThatHadAHandInIt(t *testing.T) {
 }
 
 func TestRemoteHub_PlacesACardAsThePageOfItsChatDoes(t *testing.T) {
+	for name, chat := range map[string]string{"the first chat": "mira", "another chat": "second"} {
+		t.Run(name, func(t *testing.T) { placesACard(t, chat) })
+	}
+}
+
+func placesACard(t *testing.T, chat string) {
+	t.Helper()
 	h := newRemoteHub(t)
+	_, err := h.db.ExecContext(t.Context(), "INSERT INTO chats (id, bot, first, created_at) VALUES ('mira', 'mira', 1, 1), ('second', 'mira', 0, 2)")
+	require.NoError(t, err)
 	for i, one := range []struct{ id, sender, recipient, repliedTo, task string }{
 		{"ASK", "owner", "mira", "", "done"},
 		{"FIRST", "mira", "owner", "ASK", ""},
@@ -345,8 +355,8 @@ func TestRemoteHub_PlacesACardAsThePageOfItsChatDoes(t *testing.T) {
 			repliedTo = one.repliedTo
 		}
 		_, err := h.db.ExecContext(t.Context(),
-			"INSERT INTO messages (id, kind, sender, recipient, body, sent_at, state, replied_to) VALUES (?, 'chat', ?, ?, '', ?, 'sent', ?)",
-			one.id, one.sender, one.recipient, i+1, repliedTo)
+			"INSERT INTO messages (id, kind, sender, recipient, body, sent_at, state, replied_to, chat) VALUES (?, 'chat', ?, ?, '', ?, 'sent', ?, ?)",
+			one.id, one.sender, one.recipient, i+1, repliedTo, chat)
 		require.NoError(t, err)
 		if one.task != "" {
 			_, err = h.db.ExecContext(t.Context(), "INSERT INTO tasks (message, bot, state) VALUES (?, 'mira', ?)", one.id, one.task)
@@ -356,12 +366,12 @@ func TestRemoteHub_PlacesACardAsThePageOfItsChatDoes(t *testing.T) {
 	var cards waitingCards
 	for _, turn := range []string{"ASK", "BARE", "BUSY", "none"} {
 		c := asked("of "+turn, "mira", card.KindChoose, "", false)
-		c.Task = turn
+		c.Task, c.Chat = turn, chat
 		cards = append(cards, c)
 	}
 	h.WithWaiting(app.Waits{Cards: cards, Inbox: waitingInbox{}, Messages: allHeld{}})
 
-	all, err := h.Cards(t.Context(), "mira")
+	all, err := h.Cards(t.Context(), chat)
 	require.NoError(t, err)
 
 	under := map[string]string{}
@@ -372,14 +382,14 @@ func TestRemoteHub_PlacesACardAsThePageOfItsChatDoes(t *testing.T) {
 	listed := byKey(t, h)
 	assert.Equal(t, "LAST", listed["card:of ASK"].Under)
 
-	_, through, _, err := h.Changes(t.Context(), "mira", 0, 100)
+	_, through, _, err := h.Changes(t.Context(), chat, 0, 100)
 	require.NoError(t, err)
 	_, err = h.db.ExecContext(t.Context(),
-		"INSERT INTO cards (id, bot, task, kind, message, choices, facts, effect, revision, state, asked_at) "+
-			"VALUES ('of ASK', 'mira', 'ASK', 'choose', '', '', '', x'', '1', 'open', 1)")
+		"INSERT INTO cards (id, bot, chat, task, kind, message, choices, facts, effect, revision, state, asked_at) "+
+			"VALUES ('of ASK', 'mira', ?, 'ASK', 'choose', '', '', '', x'', '1', 'open', 1)", chat)
 	require.NoError(t, err)
 
-	changes, _, _, err := h.Changes(t.Context(), "mira", through, 100)
+	changes, _, _, err := h.Changes(t.Context(), chat, through, 100)
 	require.NoError(t, err)
 	require.Len(t, changes, 1, "a card changes the message it is under")
 	assert.Equal(t, "LAST", changes[0].Message)
@@ -387,12 +397,12 @@ func TestRemoteHub_PlacesACardAsThePageOfItsChatDoes(t *testing.T) {
 
 	// A card asked in a turn is under no message until the turn ends, and
 	// the bot's answer may have been read by then.
-	_, through, _, err = h.Changes(t.Context(), "mira", 0, 100)
+	_, through, _, err = h.Changes(t.Context(), chat, 0, 100)
 	require.NoError(t, err)
 	_, err = h.db.ExecContext(t.Context(), "UPDATE tasks SET state = 'done', ended_at = 10 WHERE message = 'BUSY'")
 	require.NoError(t, err)
 
-	changes, _, _, err = h.Changes(t.Context(), "mira", through, 100)
+	changes, _, _, err = h.Changes(t.Context(), chat, through, 100)
 	require.NoError(t, err)
 	var said []string
 	for _, one := range changes {
@@ -400,6 +410,40 @@ func TestRemoteHub_PlacesACardAsThePageOfItsChatDoes(t *testing.T) {
 		assert.NotZero(t, one.Place, one.Message)
 	}
 	assert.Contains(t, said, "EARLY", "the message the card is now under")
+}
+
+// A chat places its own cards alone: a turn of it that ended changes
+// nothing for a card of another chat.
+func TestRemoteHub_PlacesNoCardOfAnotherChat(t *testing.T) {
+	for name, one := range map[string]struct {
+		of    string
+		moved bool
+	}{"of the chat, the control": {"mira", true}, "of another": {"second", false}} {
+		t.Run(name, func(t *testing.T) {
+			h := newRemoteHub(t)
+			for _, query := range []string{
+				"INSERT INTO chats (id, bot, first, created_at) VALUES ('mira', 'mira', 1, 1), ('second', 'mira', 0, 2)",
+				"INSERT INTO messages (id, kind, sender, recipient, body, sent_at, state, chat) VALUES ('BUSY', 'chat', 'owner', 'mira', '', 1, 'sent', 'mira')",
+				"INSERT INTO tasks (message, bot, state) VALUES ('BUSY', 'mira', 'given')",
+				"INSERT INTO messages (id, kind, sender, recipient, body, sent_at, state, replied_to, chat) VALUES ('EARLY', 'chat', 'mira', 'owner', '', 2, 'sent', 'BUSY', 'mira')",
+			} {
+				_, err := h.db.ExecContext(t.Context(), query)
+				require.NoError(t, err)
+			}
+			c := asked("of BUSY", "mira", card.KindChoose, "", false)
+			c.Task, c.Chat = "BUSY", one.of
+			h.WithWaiting(app.Waits{Cards: waitingCards{c}, Inbox: waitingInbox{}, Messages: allHeld{}})
+			_, through, _, err := h.Changes(t.Context(), "mira", 0, 100)
+			require.NoError(t, err)
+			_, err = h.db.ExecContext(t.Context(), "UPDATE tasks SET state = 'done', ended_at = 10 WHERE message = 'BUSY'")
+			require.NoError(t, err)
+
+			changes, _, _, err := h.Changes(t.Context(), "mira", through, 100)
+
+			require.NoError(t, err)
+			assert.Equal(t, one.moved, slices.ContainsFunc(changes, func(c remote.MessageChange) bool { return c.Message == "EARLY" }))
+		})
+	}
 }
 
 // TestRemoteHub_TellsWhatWaitsOfATaskOnceTasksAreRecords holds that a
@@ -437,5 +481,22 @@ func TestRemoteHub_TellsWhatWaitsOfATaskOnceTasksAreRecords(t *testing.T) {
 			require.Len(t, turn.Made, 1)
 			assert.Equal(t, "hana", turn.Made[0].Bot)
 		})
+	}
+}
+
+// A chat's cards are its own, and none of its bot's other chats.
+func TestRemoteHub_TellsTheCardsOfTheChatAlone(t *testing.T) {
+	h := newRemoteHub(t)
+	_, err := h.db.Exec("INSERT INTO chats (id, bot, first, created_at) VALUES ('second', 'mira', 0, 1)")
+	require.NoError(t, err)
+	first, second := asked("one", "mira", card.KindChoose, "", false), asked("two", "mira", card.KindChoose, "", false)
+	first.Chat, second.Chat = "mira", "second"
+	h.WithWaiting(app.Waits{Cards: waitingCards{first, second}, Inbox: waitingInbox{}, Messages: allHeld{}})
+
+	for chat, want := range map[string]string{"mira": "card:one", "second": "card:two"} {
+		all, err := h.Cards(t.Context(), chat)
+		require.NoError(t, err)
+		require.Len(t, all, 1, chat)
+		assert.Equal(t, []string{want, chat}, []string{all[0].Key, all[0].Chat})
 	}
 }

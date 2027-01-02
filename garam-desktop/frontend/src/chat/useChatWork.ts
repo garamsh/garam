@@ -60,6 +60,7 @@ function useLasting(holds: boolean, ms: number) {
 export function useChatWork({
   core,
   bot,
+  chat = bot,
   entries,
   working,
   viewed,
@@ -67,6 +68,8 @@ export function useChatWork({
 }: {
   core: HubCore;
   bot: string;
+  // The chat of the bot's whose works these are.
+  chat?: string;
   entries: Entry[];
   // The bot has a task in hand; absent where its place did not answer.
   working: boolean | undefined;
@@ -78,15 +81,15 @@ export function useChatWork({
   // A hidden window reads on only while a work runs, to say it ended.
   const [kept] = useState(() => new Map<string, HubWork[]>());
   const read = useCallback(async () => {
-    const last = kept.get(bot);
+    const last = kept.get(chat);
     if (last && !last.some(runs) && document.visibilityState === "hidden")
-      return { bot, works: last };
-    const read = await core.chatWorks(bot);
-    kept.set(bot, read);
-    return { bot, works: read };
-  }, [core, bot, kept]);
+      return { chat, works: last };
+    const read = await core.chatWorks(chat);
+    kept.set(chat, read);
+    return { chat, works: read };
+  }, [core, chat, kept]);
   const { data: held, failure: readFailure, refresh } = usePolled(read);
-  const data = held?.bot === bot ? held.works : undefined;
+  const data = held?.chat === chat ? held.works : undefined;
   const works = data ?? [];
   const asked = new Map(
     entries

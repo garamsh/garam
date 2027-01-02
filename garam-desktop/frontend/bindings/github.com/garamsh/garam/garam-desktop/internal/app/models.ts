@@ -492,6 +492,44 @@ export interface DeleteCheck {
 }
 
 /**
+ * EngineFetch is an engine garam fetches from its maker for the bots of
+ * a Mac (ADR-0502).
+ */
+export interface EngineFetch {
+    /**
+     * Harness is the engine's id.
+     */
+    "harness": string;
+    "installed": boolean;
+
+    /**
+     * Size is what fetching the engine transfers, in bytes.
+     */
+    "size": number;
+
+    /**
+     * Fetching reports that a fetch runs, which has transferred Done of
+     * Size.
+     */
+    "fetching": boolean;
+    "done": number;
+
+    /**
+     * Maker, License and Terms say whose the engine is and under what: a
+     * name, a license and the address of its terms.
+     */
+    "maker": string;
+    "license": string;
+    "terms": string;
+
+    /**
+     * Failure is why the last fetch failed, one of v1alpha1's
+     * EngineFailure constants, empty where it did not.
+     */
+    "failure": string;
+}
+
+/**
  * Handed is what the page opens on.
  */
 export interface Handed {
@@ -573,6 +611,12 @@ export interface IsolationSwitch {
      * removed. Turning them on again removes it.
      */
     "loginLeft"?: string[] | null;
+
+    /**
+     * WorkersLeft are the bots isolated again with a worker that would
+     * not stop. It goes on, isolated as every worker is.
+     */
+    "workersLeft"?: string[] | null;
 
     /**
      * Stops are the names of the seats' bots that run now, which a
@@ -1715,6 +1759,34 @@ export interface Sender {
 }
 
 /**
+ * SideFiles says whether a side Bot's folder holds anything that is
+ * nowhere else.
+ */
+export enum SideFiles {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * SideFilesSaved is a folder the daemon proved to lose nothing.
+     */
+    SideFilesSaved = "saved",
+
+    /**
+     * SideFilesUnsaved is one that holds files or work of a repository
+     * not proved to be elsewhere.
+     */
+    SideFilesUnsaved = "unsaved",
+
+    /**
+     * SideFilesUnknown is one that was not looked at, as of a Bot that
+     * runs, or could not be.
+     */
+    SideFilesUnknown = "unknown",
+};
+
+/**
  * SignedOut is what signing out came to.
  */
 export interface SignedOut {
@@ -1908,6 +1980,28 @@ export enum SwitchOutcome {
 };
 
 /**
+ * UnknownSide is a Bot of the place that works for one of the owner's
+ * and that no record of the app has. It may be another garam's of this
+ * PC, over another data folder, so a screen says so and does not offer
+ * to delete it for good at first.
+ */
+export interface UnknownSide {
+    "name": string;
+
+    /**
+     * Bot is the one it works for.
+     */
+    "bot": string;
+    "running": boolean;
+
+    /**
+     * Kind is what it does: "worker" or "chat".
+     */
+    "kind": string;
+    "files": SideFiles;
+}
+
+/**
  * Update is what a check found.
  */
 export interface Update {
@@ -1958,6 +2052,15 @@ export interface Update {
      * it, or the administrator turned updates in the app off.
      */
     "inApp": boolean;
+}
+
+/**
+ * WorkerConnection is a connection of a bot's organization that the
+ * bot's workers can be given.
+ */
+export interface WorkerConnection {
+    "name": string;
+    "provider": string;
 }
 
 /**

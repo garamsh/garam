@@ -63,7 +63,7 @@ export const botsEn = {
   "botConnectors.takeBack": "Take back",
   "leftWork.title": "Work left from deleted chats",
   "leftWork.means":
-    "Work that workers had not saved is still here. Deleting it cannot be undone.",
+    "Workers left work they had not saved. Where only files outside a repository are left, they are removed after 7 days. Deleting cannot be undone.",
   "leftWork.worker": "Worker",
   "leftWork.size": "Size",
   "leftWork.remove": "Delete",
@@ -71,6 +71,11 @@ export const botsEn = {
   "leftWork.ask": "Delete the work {name} left?",
   "leftWork.warn":
     "{size} of unsaved work will be deleted. This cannot be undone.",
+  "leftWork.warnUnknown":
+    "Not all of it could be looked at, so more than {size} may be deleted. This cannot be undone.",
+  "leftWork.unknownSize": "Unknown",
+  "leftWork.unread":
+    "What {name} left could not be read, so it was not deleted.",
   "leftWork.failed": "Not deleted: {reason}",
   "botSecrets.title": "Secrets",
   "botSecrets.means":
@@ -83,6 +88,9 @@ export const botsEn = {
   "botSecrets.failed": "Couldn’t change it: {reason}",
   "botConnectors.title": "Connectors",
   "botConnectors.none": "No connectors yet.",
+  "botConnectors.organization": "Organization connections",
+  "botConnectors.organizationUnread":
+    "Couldn’t read the organization’s connections: {reason}",
   "botConnectors.takeBackNamed": "Take back {name}",
   "botConnectors.giveFailed": "Couldn’t give it: {reason}",
   "botConnectors.takeBackFailed": "Couldn’t take it back: {reason}",
@@ -594,6 +602,8 @@ export const botsEn = {
   "unisolate.onFailed": "Isolation wasn't turned on. {reason}",
   "unisolate.loginLeft":
     "Isolation is on. {name}'s own sign-in couldn't be removed; it is removed the next time isolation is turned on.",
+  "unisolate.workersLeft":
+    "Isolation is on. Some of {name}'s workers couldn't be stopped and go on working, isolated.",
   "unisolate.unknown":
     "This PC's service doesn't answer, so the isolation isn't known.",
   "unisolate.kept": "Off setting kept",

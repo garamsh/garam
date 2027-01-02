@@ -113,6 +113,13 @@ export interface Conversation {
      * Name is the name the owner gave the chat, empty for none.
      */
     "name": string;
+
+    /**
+     * Title is what the chat is shown by: Name, else the name the bot
+     * gave its first work, else the first words of its first message
+     * (ADR-0505 decision 4); empty for a chat of two others.
+     */
+    "title": string;
     "archived": boolean;
 }
 
@@ -989,6 +996,12 @@ export interface WokeWorkers {
      * From is the turn whose conversation it goes on in.
      */
     "from": string;
+
+    /**
+     * SplitFrom is the run of given work its workers' runs are split
+     * from, which its own is split from too.
+     */
+    "splitFrom"?: string;
 }
 
 /**

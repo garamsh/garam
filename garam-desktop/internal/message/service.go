@@ -23,6 +23,21 @@ type Participants interface {
 	Resolve(ctx context.Context, id string) (participant.Participant, error)
 }
 
+// DropOfChat drops what is kept of a chat of bot's beside its messages,
+// as far as it was there by until.
+type DropOfChat func(ctx context.Context, bot, chat string, until time.Time) error
+
+// ChatCloses dismisses what works for a chat of bot's beside its
+// messages, as far as it was there by until, and has no more of it start
+// until release.
+type ChatCloses func(ctx context.Context, bot, chat string, until time.Time) (release func(), err error)
+
+// WithChatCloses has every deletion of a chat call closes before it takes
+// anything.
+func WithChatCloses(closes ChatCloses) Option {
+	return func(s *service) { s.closes = closes }
+}
+
 // Service is what the hub does with messages.
 type Service interface {
 	WorkerTurns
@@ -57,8 +72,9 @@ type Service interface {
 	SayIdle(ctx context.Context, chat, worker, name string) error
 	// GivenTasks counts the turns of chats and errands in hand.
 	GivenTasks(ctx context.Context) (int, error)
-	// TaskBot answers the bot whose turn the task id is.
-	TaskBot(ctx context.Context, id string) (string, error)
+	// TaskBot answers the bot whose turn the task id is, and the chat of
+	// it that the turn is in.
+	TaskBot(ctx context.Context, id string) (bot, chat string, err error)
 	// SetStopSwitch turns that switch on or off, which the owner alone
 	// does, on the PC's screen. Turned on, it stops the tasks that had
 	// started by themselves and leaves the owner's own.
@@ -80,6 +96,9 @@ type Service interface {
 	// InHandOf answers the message of bot's task in hand, and whether
 	// it has one.
 	InHandOf(ctx context.Context, bot string) (Message, bool, error)
+	// AllInHandOf answers the messages of all of bot's tasks in hand,
+	// of which it has one in each lane.
+	AllInHandOf(ctx context.Context, bot string) ([]Message, error)
 	// OwnersChat says whether the task bot acts from, which it has in
 	// hand, is a chat the owner wrote it themselves (Draft.Own): one the
 	// hub sent as the owner, an automation's firing or a meeting's start,
@@ -144,6 +163,10 @@ type Service interface {
 	// GivenWork reports whether bot's task in hand is work that was given
 	// to it at its organization and began by itself.
 	GivenWork(ctx context.Context, bot, task string) (bool, error)
+	// GivenApart reports whether turn is given work that is none of the
+	// owner's chat, which garam knows by a run of that kind. A turn
+	// nothing is known of is none.
+	GivenApart(ctx context.Context, turn string) (bool, error)
 	// WakesFromBots answers whether the owner's other bots wake bot,
 	// which they do until the owner turns it off with SetWakesFromBots.
 	WakesFromBots(ctx context.Context, bot string) (bool, error)
@@ -237,6 +260,8 @@ type Service interface {
 	// order they were made. Chat answers one, or ErrUnknownChat.
 	Chats(ctx context.Context, bot string) ([]Chat, error)
 	Chat(ctx context.Context, id string) (Chat, error)
+	// NewChats says whether Send takes Draft.NewChat.
+	NewChats() bool
 	// SetChat names or archives the owner's chat with a participant.
 	SetChat(ctx context.Context, with string, change ChatChange) error
 	// SetSuggestions has the bot asked, or not, for what the owner might
@@ -251,6 +276,17 @@ type Service interface {
 	// DeleteChat deletes the owner's chat with a participant: the words,
 	// their files and the engine's records. The bot and its memory stay.
 	DeleteChat(ctx context.Context, with string) (Deletion, error)
+	// EndDeletion says that the deletion of chat, which DeleteChat
+	// answered, took everything that goes with it. Until then
+	// ResumeDeletions finishes it.
+	EndDeletion(ctx context.Context, chat string) error
+	// ResumeDeletions finishes the deletions that were cut off and are due,
+	// dropping by drop what goes with each chat. One that fails is due
+	// again after a wait that grows.
+	ResumeDeletions(ctx context.Context, drop DropOfChat) error
+	// TakeLeft answers what the deletions ResumeDeletions finished left of
+	// bot's chats, once.
+	TakeLeft(ctx context.Context, bot string) (Deletion, error)
 	// StopAsked says whether a person asked to stop the work of the turn
 	// id.
 	StopAsked(ctx context.Context, id string) (bool, error)
@@ -364,6 +400,8 @@ type service struct {
 	// ownerName is WithOwnerName's; nil names the owner in no woke line.
 	ownerName func(ctx context.Context) string
 	now       func() time.Time
+	// closes is WithChatCloses's, nil for none.
+	closes ChatCloses
 }
 
 // Option sets what a service is given beyond NewService's arguments.
@@ -565,7 +603,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 		m.Chat = rand.Text()
 		// The chat's Bot is declared with its first turn; it is named
 		// here, so that the chat's every task is of one lane.
-		err = s.repository.AddToNewChat(ctx, firstWords(m.Body), sideBot(), m, bot)
+		err = s.repository.AddToNewChat(ctx, FirstWords(m.Body), sideBot(), m, bot)
 	} else {
 		err = s.repository.Add(ctx, m, bot)
 	}
@@ -685,6 +723,19 @@ func (s *service) InHand(ctx context.Context, who, task string) error {
 func (s *service) InHandOf(ctx context.Context, bot string) (Message, bool, error) {
 	running, ok, err := s.repository.Running(ctx, bot)
 	return running.Message, ok, err
+}
+
+// AllInHandOf implements Service.
+func (s *service) AllInHandOf(ctx context.Context, bot string) ([]Message, error) {
+	running, err := s.repository.AllRunning(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	all := make([]Message, len(running))
+	for i, one := range running {
+		all[i] = one.Message
+	}
+	return all, nil
 }
 
 // OwnersChat implements Service.

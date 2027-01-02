@@ -64,7 +64,8 @@ export function AllChats({
     props: { className: string; current: boolean; children: ReactNode },
   ) => ReactNode;
   port: BotChatsPort;
-  newChat: () => void;
+  // Absent where the app begins no further chat, and then not offered.
+  newChat?: () => void;
   words: AllChatsWords;
 }) {
   const [typed, setTyped] = useState("");
@@ -96,15 +97,17 @@ export function AllChats({
             onChange={(event) => setTyped(event.target.value)}
           />
         </span>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-9.5 px-3.5 max-md:h-11"
-          onClick={newChat}
-        >
-          <PlusIcon aria-hidden />
-          {words.newChat}
-        </Button>
+        {newChat && (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-9.5 px-3.5 max-md:h-11"
+            onClick={newChat}
+          >
+            <PlusIcon aria-hidden />
+            {words.newChat}
+          </Button>
+        )}
         <Button
           type="button"
           variant={inArchive ? "secondary" : "outline"}

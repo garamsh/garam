@@ -27,6 +27,7 @@ import { TASK_WAIT, type TaskCalls, taskCalls } from "../core/tasks";
 import {
   type Entry,
   EventKind,
+  type HubWorker,
   Kind,
   type Participant,
   type Secret,
@@ -169,6 +170,7 @@ const said = (...ids: string[]) =>
           with: id,
           unread: 0,
           name: "",
+          title: "",
           archived: false,
           last: entry({
             id: `last-${id}`,
@@ -422,6 +424,8 @@ test("sends the draft as a chat, with no other way, and names the AI it runs on"
             hosts: null,
             models: [{ id: "claude-opus-5-5", name: "Opus 5.5" }],
             keylessKnown: false,
+            fetched: false,
+            unfetchable: false,
             missing: [],
             elsewhere: false,
             advice: Advice.AdviceNone,
@@ -894,6 +898,7 @@ test("lists only the bots the owner runs, and no person", async () => {
             with: "org:acme",
             unread: 0,
             name: "",
+            title: "",
             archived: false,
             last: {
               id: "x1",
@@ -1097,6 +1102,100 @@ test("starts a chat with the bot finding names, and offers no person", async () 
   expect(
     await screen.findByRole("heading", { level: 1, name: "Bo", hidden: true }),
   ).toBeDefined();
+});
+
+// A bot with one worker at work, whose panel leads to it.
+const withWorker = (over: Partial<Core>) =>
+  hubOf({
+    workersOn: async () => true,
+    workers: async () => [worker],
+    worker: async () => ({ ...worker, questions: [] }),
+    ...over,
+  });
+const worker = {
+  id: "w1",
+  bot: "ada",
+  chat: "ada",
+  name: "Compare quotes",
+  work: "Compare three quotes.",
+  state: "working",
+  since: "2026-12-11T10:00:00Z",
+  created: "2026-12-11T10:00:00Z",
+  given: [],
+  workedMs: 0,
+} as unknown as HubWorker;
+
+// Opens Ada's chat and takes the worker to the box of the next message.
+async function tellOfWorker(core: Core) {
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={core}
+    />,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  fireEvent.click(screen.getByRole("button", { name: "This chat" }));
+  fireEvent.click(await screen.findByText("Compare quotes"));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Talk to Ada about this" }),
+  );
+}
+
+const write = (words: string) => {
+  fireEvent.change(screen.getByLabelText("Message to Ada"), {
+    target: { value: words },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+};
+
+test("words about a worker go with its id, and the next ones with none", async () => {
+  const send = vi.fn(async () => {});
+  const sendAboutWorker = vi.fn(async () => {});
+  await tellOfWorker(withWorker({ send, sendAboutWorker }));
+  expect(document.activeElement).toBe(screen.getByLabelText("Message to Ada"));
+
+  write("Only the cheapest");
+
+  await waitFor(() =>
+    expect(sendAboutWorker).toHaveBeenCalledWith(
+      "w1",
+      "Only the cheapest",
+      undefined,
+    ),
+  );
+  expect(send).not.toHaveBeenCalled();
+  const remove = "Do not speak of the worker";
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: remove })).toBeNull(),
+  );
+  write("And thanks");
+  await waitFor(() => expect(send).toHaveBeenCalledWith("ada", "And thanks"));
+  expect(sendAboutWorker).toHaveBeenCalledTimes(1);
+});
+
+test("words about a worker take no file, and say so", async () => {
+  const sendWithFiles = vi.fn(async () => {});
+  const sendAboutWorker = vi.fn(async () => {});
+  await tellOfWorker(withWorker({ sendWithFiles, sendAboutWorker }));
+  fireEvent.change(
+    document.querySelector<HTMLInputElement>("input[type=file]")!,
+    { target: { files: [new File(["hi"], "notes.txt")] } },
+  );
+  await screen.findByText(/Files can’t go with a message about a worker/);
+
+  write("See this");
+
+  expect(sendAboutWorker).not.toHaveBeenCalled();
+  expect(sendWithFiles).not.toHaveBeenCalled();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Do not speak of the worker" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(sendWithFiles).toHaveBeenCalledTimes(1));
 });
 
 test("sends a file with the message", async () => {
@@ -1652,6 +1751,40 @@ test("says in a bot's chat that Claude Code is not installed, how to install it,
   state = "missing";
   fireEvent.click(screen.getByRole("button", { name: "Check again" }));
   await screen.findByRole("region", { name: signInLine });
+});
+
+test("fetches Claude Code from a bot's chat on a Mac that lacks it", async () => {
+  let installed = false;
+  signedOut(unsigned({ signIn: "needed", waitingBots: ["ada"] }), {
+    login: async () => claudeLogin(installed ? "missing" : "notInstalled")(),
+    engines: async () =>
+      catalog.slice(0, 1).map((each) => ({
+        ...each,
+        fetched: true,
+        installed,
+      })),
+    engineFetches: async () => [
+      {
+        harness: "claude-code",
+        installed,
+        size: 200_000_000,
+        fetching: false,
+        done: 0,
+        failure: "",
+        maker: "Anthropic",
+        license: "Their terms",
+        terms: "https://example.com/terms",
+      },
+    ],
+    fetchEngine: async () => {
+      installed = true;
+    },
+  });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Download" }));
+
+  await screen.findByRole("region", { name: signInLine }, { timeout: 3000 });
+  expect(screen.queryByText(/install\.sh/)).toBeNull();
 });
 
 test("says why an automation's message was not run on a login", async () => {

@@ -122,10 +122,10 @@ func TestRemoteHub_ShowsOnlyBotsThatRunIsolatedAndAreThePersonsOwn(t *testing.T)
 // The owner's words from another device are their own chat, once.
 func TestRemoteHub_WritesTheOwnersOwnWordsOnce(t *testing.T) {
 	h := newRemoteHub(t)
-	words := remote.Words{Message: "DRAWN", Bot: "mira", Text: "hello"}
+	words := remote.Words{Message: "DRAWN", Chat: "mira", Bot: "mira", Text: "hello"}
 	require.NoError(t, h.Write(t.Context(), words))
 	require.NoError(t, h.Write(t.Context(), words))
-	require.NoError(t, h.Write(t.Context(), remote.Words{Message: "ANSWER", Bot: "mira", Text: "more", RepliesTo: "DRAWN"}))
+	require.NoError(t, h.Write(t.Context(), remote.Words{Message: "ANSWER", Chat: "mira", Bot: "mira", Text: "more", RepliesTo: "DRAWN"}))
 
 	said, err := h.messages.Conversation(t.Context(), participant.OwnerID, "mira")
 	require.NoError(t, err)
@@ -144,8 +144,8 @@ func TestRemoteHub_WritesTheOwnersOwnWordsOnce(t *testing.T) {
 	drawn, err := h.messages.Turn(t.Context(), "ANSWER")
 	require.NoError(t, err)
 	assert.Equal(t, message.MarkAway, drawn.Marks)
-	assert.NoError(t, h.Write(t.Context(), remote.Words{Message: "LATER", Bot: "mira", Text: "still"}))
-	assert.Error(t, h.Write(t.Context(), remote.Words{Message: "X", Bot: "nobody", Text: "x"}))
+	assert.NoError(t, h.Write(t.Context(), remote.Words{Message: "LATER", Chat: "mira", Bot: "mira", Text: "still"}))
+	assert.Error(t, h.Write(t.Context(), remote.Words{Message: "X", Chat: "nobody", Bot: "nobody", Text: "x"}))
 }
 
 func TestRemoteHub_ReadsTheChatByItsNumbers(t *testing.T) {
@@ -253,8 +253,86 @@ func TestRemoteHub_ToldOfTheWorkOfTheOwnersChatAlone(t *testing.T) {
 		shown, err := h.Shown(t.Context())
 		require.NoError(t, err)
 		assert.EqualValues(t, map[string]int{"owner": 1, "noah": 2}[sender], shown.Place)
-		assert.Equal(t, map[string]string{"owner": "owner", "noah": ""}[sender], shown.Bots[0].Work)
+		works := map[string][]remote.ChatMessage{"owner": {{Chat: "mira", Message: "owner"}}}
+		assert.Equal(t, works[sender], shown.Bots[0].Works)
 	}
+}
+
+// [safety] Words go into the chat they name, and into none where that
+// is not a chat of their bot's.
+func TestRemoteHub_WritesIntoTheChatNamedAlone(t *testing.T) {
+	h := newRemoteHub(t)
+	_, err := h.db.Exec("INSERT INTO chats (id, bot, first, created_at) VALUES ('second', 'mira', 0, 1)")
+	require.NoError(t, err)
+	shown, err := h.Shown(t.Context())
+	require.NoError(t, err)
+	assert.Subset(t, shown.Chats, []remote.ChatRef{{ID: "mira", Bot: "mira"}, {ID: "second", Bot: "mira"}})
+	for _, chat := range []string{"another", "noah", ""} {
+		err := h.Write(t.Context(), remote.Words{Message: "W-" + chat, Chat: chat, Bot: "mira", Text: "hello"})
+		assert.ErrorIs(t, err, remote.ErrNoBot, "%q", chat)
+	}
+	var sent int
+	require.NoError(t, h.db.QueryRow("SELECT count(*) FROM messages").Scan(&sent))
+	assert.Zero(t, sent)
+
+	require.NoError(t, h.Write(t.Context(), remote.Words{Message: "W", Chat: "second", Bot: "mira", Text: "hello"}))
+
+	in := func(chat string) []string {
+		found, err := h.Messages(t.Context(), chat, []string{"W"})
+		require.NoError(t, err)
+		var ids []string
+		for _, one := range found {
+			ids = append(ids, one.ID)
+		}
+		return ids
+	}
+	assert.Equal(t, []string{"W"}, in("second"))
+	assert.Empty(t, in("mira"))
+	chats, err := h.Conversations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, chats, 1)
+	assert.Equal(t, []string{"second", "mira"}, []string{chats[0].Chat, chats[0].Bot})
+	assert.Empty(t, chats[0].Name, "a title read from the words has no time to be told by")
+	assert.Zero(t, chats[0].NamedAt)
+
+	for by, name := range map[string]string{"message": "hello", "owner": "greetings"} {
+		_, err = h.db.Exec("UPDATE chats SET name = ?, named_by = ? WHERE id = 'second'", name, by)
+		require.NoError(t, err)
+		chats, err = h.Conversations(t.Context())
+		require.NoError(t, err)
+		require.Len(t, chats, 1)
+		assert.Equal(t, name, chats[0].Name, "named by %s", by)
+		assert.NotZero(t, chats[0].NamedAt, "without it no device is told the name")
+	}
+}
+
+// Each chat of a bot has its own unread, and reading one leaves the other's.
+func TestRemoteHub_CountsWhatIsUnreadByChat(t *testing.T) {
+	h := newRemoteHub(t)
+	_, err := h.db.Exec("INSERT INTO chats (id, bot, first, created_at) VALUES ('mira', 'mira', 1, 1), ('second', 'mira', 0, 2)")
+	require.NoError(t, err)
+	for i, one := range []struct{ id, chat string }{{"M1", "mira"}, {"S1", "second"}} {
+		_, err := h.db.ExecContext(t.Context(),
+			"INSERT INTO messages (id, kind, sender, recipient, body, sent_at, state, chat) VALUES (?, 'chat', 'mira', 'owner', ?, ?, 'sent', ?)",
+			one.id, "said "+one.id, i+1, one.chat)
+		require.NoError(t, err)
+	}
+	unread := func() map[string][]string {
+		chats, err := h.Conversations(t.Context())
+		require.NoError(t, err)
+		by := map[string][]string{}
+		for _, one := range chats {
+			by[one.Chat] = one.Unread
+		}
+		return by
+	}
+	assert.Equal(t, map[string][]string{"mira": {"M1"}, "second": {"S1"}}, unread())
+
+	said, err := h.Messages(t.Context(), "second", []string{"S1"})
+	require.NoError(t, err)
+	require.Len(t, said, 1)
+	require.NoError(t, h.MarkRead(t.Context(), "second", said[0].Place))
+	assert.Equal(t, map[string][]string{"mira": {"M1"}, "second": nil}, unread())
 }
 
 // Words from another device are marked, and a bot the devices are not shown
@@ -314,7 +392,7 @@ func TestRemoteHub_KnowsWhichChainsGoOn(t *testing.T) {
 // message for a device that was away.
 func TestRemoteHub_TellsTheWorksOfAChat(t *testing.T) {
 	h := newRemoteHub(t)
-	require.NoError(t, h.Write(t.Context(), remote.Words{Message: "ASK", Bot: "mira", Text: "build"}))
+	require.NoError(t, h.Write(t.Context(), remote.Words{Message: "ASK", Chat: "mira", Bot: "mira", Text: "build"}))
 	before, err := h.LastChange(t.Context())
 	require.NoError(t, err)
 	_, through, _, err := h.Changes(t.Context(), "mira", 0, 100)
@@ -358,7 +436,43 @@ func TestRemoteHub_TellsTheWorksOfAChat(t *testing.T) {
 	})
 	assert.ErrorIs(t, h.Stop(t.Context(), "ASK"), remote.ErrWorkEnded)
 	assert.Equal(t, []string{"mira mira"}, stopped)
+	// Of a turn in a further chat, that chat's workers alone are stopped.
+	_, err = h.db.Exec("INSERT INTO chats (id, bot, first, created_at) VALUES ('second', 'mira', 0, 1)")
+	require.NoError(t, err)
+	_, err = h.db.Exec("UPDATE messages SET chat = 'second' WHERE id = 'ASK'")
+	require.NoError(t, err)
+	stopped = nil
+	assert.ErrorIs(t, h.Stop(t.Context(), "ASK"), remote.ErrWorkEnded)
+	assert.Equal(t, []string{"mira second"}, stopped)
 	off := errors.New("the daemon is off")
 	h.WithWorkers(func(context.Context, string, string) error { return off })
 	assert.ErrorIs(t, h.Stop(t.Context(), "ASK"), off, "a worker that was not stopped is said")
+}
+
+// A bot that works in two of its chats has a work of each.
+func TestRemoteHub_TellsTheWorkOfEachChat(t *testing.T) {
+	h := newRemoteHub(t)
+	_, err := h.db.Exec("INSERT INTO chats (id, bot, first, created_at) VALUES ('mira', 'mira', 1, 1), ('second', 'mira', 0, 2)")
+	require.NoError(t, err)
+	for i, one := range []struct{ id, chat, lane, state string }{
+		{"A", "mira", "mira", "given"}, {"B", "second", "mira-2", "given"}, {"C", "second", "mira-2", "pending"},
+	} {
+		_, err := h.db.ExecContext(t.Context(), "INSERT INTO messages (id, kind, sender, recipient, body, sent_at, state, chat) VALUES (?, 'chat', 'owner', 'mira', 'x', ?, 'sent', ?)",
+			one.id, i+1, one.chat)
+		require.NoError(t, err)
+		_, err = h.db.ExecContext(t.Context(), "INSERT INTO tasks (message, bot, state, lane) VALUES (?, 'mira', ?, ?)", one.id, one.state, one.lane)
+		require.NoError(t, err)
+	}
+
+	shown, err := h.Shown(t.Context())
+
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []remote.ChatMessage{{Chat: "mira", Message: "A"}, {Chat: "second", Message: "B"}}, shown.Bots[0].Works)
+	works, err := h.WorksOf(t.Context(), []string{"A", "B"})
+	require.NoError(t, err)
+	chats := map[string]string{}
+	for _, one := range works {
+		chats[one.Message] = one.Chat
+	}
+	assert.Equal(t, map[string]string{"A": "mira", "B": "second"}, chats)
 }

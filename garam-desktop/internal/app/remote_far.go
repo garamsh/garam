@@ -196,8 +196,8 @@ func farPCOf(one remote.Far) RemoteFarPC {
 		out := RemoteFarBot{ID: bot.ID, Name: bot.Name, Look: bot.Look}
 		out.Working, out.Doing = working(one.Works, func(w format.Work) bool { return w.Bot == bot.ID })
 		for _, chat := range one.Chats {
-			// The chat the owner has with a bot is the one of it alone.
-			if len(chat.Bots) != 1 || chat.Bots[0] != bot.ID {
+			// The chat shown for a bot is the first one of it alone.
+			if chat.Further || len(chat.Bots) != 1 || chat.Bots[0] != bot.ID {
 				continue
 			}
 			out.Chat, out.Unread, out.Archived = chat.ID, int(chat.Unread), chat.Archived

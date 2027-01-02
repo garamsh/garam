@@ -4,6 +4,7 @@
 package worker
 
 import (
+	"slices"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
@@ -35,6 +36,8 @@ const (
 	WhySignIn      Why = "sign_in"
 	WhyStopSwitch  Why = "stop_switch"
 	WhyLeadStopped Why = "lead_stopped"
+	// WhyCopying is a worker whose copies are being made.
+	WhyCopying Why = "copying"
 )
 
 // Why a worker failed, where garam knows it by name.
@@ -45,6 +48,9 @@ const (
 	WhyKeyLimit Why = "key_limit"
 	// WhyBotGone is a side Bot the PC holds no longer.
 	WhyBotGone Why = "bot_gone"
+	// WhyRefused is a turn garam refuses to begin or stops: its run, or
+	// the lead's it is split from, is over or may not be.
+	WhyRefused Why = "refused"
 )
 
 // Who ended a worker's work or the worker.
@@ -103,6 +109,12 @@ var (
 	ErrNameTaken = errorx.New(errorx.KindAlreadyExists, "a worker of this chat has that name")
 	// ErrState is what cannot happen to a worker as it stands.
 	ErrState = errorx.New(errorx.KindFailedPrecondition, "the worker does not stand so that this can happen")
+	// ErrHeld is a start while a lead's workers are held from starting.
+	ErrHeld = errorx.New(errorx.KindFailedPrecondition, "the bot is being changed: start the worker once it is")
+	// ErrLeadChanged is a start's answer where its bot was deleted,
+	// made again or had its isolation switched since the task began.
+	ErrLeadChanged = errorx.New(errorx.KindFailedPrecondition,
+		"the bot was changed since this task began: start the worker in a new one")
 	// ErrInvalid is a worker or a turn that may not be kept as it is.
 	ErrInvalid = errorx.New(errorx.KindInvalidArgument, "not a worker's")
 )
@@ -138,7 +150,7 @@ func Next(s Status, e Event, at time.Time) (Status, error) {
 			return s, nil
 		}
 		to.State, to.Why = StateStopped, e.Why
-	case e.Kind == EventDismissed && (e.Why == WhyByLead || e.Why == WhyIdle):
+	case e.Kind == EventDismissed && (e.Why == WhyByLead || e.Why == WhyIdle || e.Why == WhyByPerson):
 		to.State, to.Why = StateDismissed, e.Why
 	default:
 		return s, ErrState
@@ -151,7 +163,7 @@ func Next(s Status, e Event, at time.Time) (Status, error) {
 
 func waits(why Why) bool {
 	switch why {
-	case WhyRoom, WhyUsageLimit, WhySignIn, WhyStopSwitch, WhyLeadStopped:
+	case WhyRoom, WhyUsageLimit, WhySignIn, WhyStopSwitch, WhyLeadStopped, WhyCopying:
 		return true
 	}
 	return false
@@ -238,6 +250,13 @@ type Worker struct {
 	HeldAny bool
 	// Isolation is how its lead's isolation stood (decision 19).
 	Isolation string
+	// LeadIdentity is the daemon's for its lead when it was started,
+	// and empty where the daemon gave none. A bot made again under the
+	// name has another, and none of this one's workers.
+	LeadIdentity string
+	// SplitFrom is garam's run of given work that its runs are split from
+	// (ADR-0505 decision 22), empty for a worker of no given work.
+	SplitFrom string
 	Created   time.Time
 
 	// Spoken is when somebody last gave it words.
@@ -261,6 +280,11 @@ type Worker struct {
 	// Left is what the check of a dismissal found in a folder that stays.
 	// It is not kept.
 	Left *Unsaved
+}
+
+// Uncopied says whether a copy of w's is still to be made.
+func (w Worker) Uncopied() bool {
+	return slices.ContainsFunc(w.Clones, func(c Clone) bool { return c.Base == "" })
 }
 
 // Check answers ErrInvalid for a worker that may not be started.

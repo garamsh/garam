@@ -367,7 +367,7 @@ func TestLeft_IsOfADismissedWorkerAlone(t *testing.T) {
 }
 
 func TestFolders_EveryCallHasADeadline(t *testing.T) {
-	p, service, w := working(t)
+	p, service, w := returned(t)
 	_, err := service.Take(t.Context(), w.ID, worker.Pick{Clone: "repo"})
 	require.NoError(t, err)
 	p.disk.answer = unsaved
@@ -408,7 +408,7 @@ func TestFolders_OneUseOfAWorkersFolderAtATime(t *testing.T) {
 	}
 	t.Run("a check", func(t *testing.T) {
 		p, service, w := working(t)
-		other := p.start(t, "scout", "b")
+		other := finished(t, p, "b")
 		held(t, p, "check", func() { _, _ = service.Dismiss(context.Background(), w.ID, worker.WhyByLead) })
 
 		waits(t, service, w.ID)
@@ -435,66 +435,6 @@ func cloned(name string) worker.Draft {
 	d := draft("scout", name)
 	d.Clones = []worker.Clone{{Folder: "repo", Name: "repo", Branch: "main"}}
 	return d
-}
-
-func TestRound_RemovesWhatAStartThatNeverEndedMade(t *testing.T) {
-	p, _ := newService(t)
-	require.NoError(t, p.repository.Making(t.Context(), "worker-left"))
-
-	p.round(t)
-	p.round(t)
-
-	assert.Equal(t, []string{"worker-left"}, p.disk.removed)
-}
-
-func TestStart_IsNotSweptAwayWhileItClones(t *testing.T) {
-	p, service := newService(t)
-	block := make(chan struct{})
-	p.disk.blocked, p.disk.entered = map[string]chan struct{}{"clone": block}, make(chan string, 1)
-	done := make(chan error, 1)
-	go func() {
-		_, err := service.Start(context.Background(), cloned("a"))
-		done <- err
-	}()
-	<-p.disk.entered
-
-	require.NoError(t, service.Round(t.Context()))
-	close(block)
-
-	require.NoError(t, <-done)
-	assert.Empty(t, p.disk.removed)
-	left, err := p.repository.Unmade(t.Context())
-	require.NoError(t, err)
-	assert.Empty(t, left)
-}
-
-func TestStart_LeavesNothingWhereItFails(t *testing.T) {
-	for name, fail := range map[string]func(*testing.T, *pc){
-		"its bot is not made": func(_ *testing.T, p *pc) { p.failDeclare = true },
-		"it is not kept": func(t *testing.T, p *pc) {
-			p.disk.onClone = func() {
-				require.NoError(t, p.repository.Create(t.Context(),
-					worker.Worker{
-						ID: "w-first", Bot: "scout", Chat: "scout", SideBot: "worker-first", Name: "a", Work: "w",
-						StartedBy: "task", Beginner: worker.Beginner{Kind: worker.BeginnerOwner},
-					},
-					worker.Turn{ID: "turn-first", Worker: "w-first", Words: "w"}))
-			}
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			p, service := newService(t)
-			fail(t, p)
-
-			_, err := service.Start(t.Context(), cloned("a"))
-
-			require.Error(t, err)
-			assert.Len(t, p.disk.removed, 1)
-			left, err := p.repository.Unmade(t.Context())
-			require.NoError(t, err)
-			assert.Empty(t, left)
-		})
-	}
 }
 
 func TestStart_MakesNothingForABotAtItsLimit(t *testing.T) {

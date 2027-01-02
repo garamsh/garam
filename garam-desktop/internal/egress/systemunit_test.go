@@ -95,6 +95,9 @@ func TestGaramsLinuxNamesOneFolderForTheGateway(t *testing.T) {
 	assert.Contains(t, bridged, "--token-broker="+path.Join(sock, "token-broker"))
 	assert.Contains(t, bridged, "--lists="+sock)
 
-	assert.Equal(t, "DAEMON_SANDBOX_FLAGS=--egress-gateway-dir="+LinuxDir,
-		directive(t, sharedFiles+"usr/lib/systemd/user/garam-bot-daemon.service.d/garam-egress.conf", "Environment"))
+	flags, named := strings.CutPrefix(strings.Trim(
+		directive(t, sharedFiles+"usr/lib/systemd/user/garam-bot-daemon.service.d/garam-egress.conf", "Environment"), `"`),
+		"DAEMON_SANDBOX_FLAGS=")
+	require.True(t, named)
+	assert.Contains(t, strings.Fields(flags), "--egress-gateway-dir="+LinuxDir)
 }

@@ -29,7 +29,14 @@ type hub struct {
 	mu     sync.Mutex
 	bots   []remote.Bot
 	hidden map[string]bool
-	// said holds each chat, by its bot, and changes the hub's one row of
+	// more are the chats beside each bot's first, which has its bot's ID.
+	more []remote.ChatRef
+	// names are the chats' own names, by chat.
+	names map[string]named
+	// unshown are chats that something was said in and that the look at
+	// the bots does not have yet.
+	unshown []remote.ChatRef
+	// said holds each chat, by its ID, and changes the hub's one row of
 	// numbers.
 	said    map[string][]remote.Message
 	changes []change
@@ -61,6 +68,21 @@ type hub struct {
 	// bounds are how long each call of Steps and Stop was given, 0 for
 	// one that has no end.
 	bounds []time.Duration
+}
+
+type named struct {
+	name string
+	at   time.Time
+}
+
+// name gives a chat a name, now.
+func (h *hub) name(chat, name string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.names == nil {
+		h.names = map[string]named{}
+	}
+	h.names[chat] = named{name, time.Now()}
 }
 
 type change struct {
@@ -129,8 +151,30 @@ func (h *hub) Shown(context.Context) (remote.Shown, error) {
 		}
 		one.Run, one.Since = h.run, h.since
 		shown.Bots = append(shown.Bots, one)
+		shown.Chats = append(shown.Chats, h.chatsOf(one.ID)...)
 	}
 	return shown, h.refuse
+}
+
+// chatsOf are a bot's chats, its first one first. mu is held.
+func (h *hub) chatsOf(bot string) []remote.ChatRef {
+	all := []remote.ChatRef{{ID: bot, Bot: bot}}
+	for _, one := range h.more {
+		if one.Bot == bot {
+			all = append(all, one)
+		}
+	}
+	return all
+}
+
+// botOf is the bot of a chat. mu is held.
+func (h *hub) botOf(chat string) string {
+	for _, one := range h.more {
+		if one.ID == chat {
+			return one.Bot
+		}
+	}
+	return chat
 }
 
 // rerun is the daemon starting again.
@@ -152,10 +196,10 @@ func (h *hub) Waiting(context.Context) ([]remote.Waiting, error) {
 	return all, h.refuseWaiting
 }
 
-func (h *hub) Cards(_ context.Context, bot string) ([]remote.Waiting, error) {
+func (h *hub) Cards(_ context.Context, chat string) ([]remote.Waiting, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return slices.DeleteFunc(slices.Clone(h.cards), func(c remote.Waiting) bool { return c.Bot != bot }), h.refuse
+	return slices.DeleteFunc(slices.Clone(h.cards), func(c remote.Waiting) bool { return c.Chat != chat }), h.refuse
 }
 
 func (h *hub) Answer(ctx context.Context, press remote.Press) error {
@@ -181,9 +225,9 @@ func (h *hub) Answer(ctx context.Context, press remote.Press) error {
 // settle answers the card at a place. mu is held.
 func (h *hub) settle(at int, press remote.Press) {
 	// The hub numbers a card's change as one of the message it is under.
-	for _, m := range h.said[h.cards[at].Bot] {
+	for _, m := range h.said[h.cards[at].Chat] {
 		if m.ID == h.cards[at].Under {
-			defer h.note(h.cards[at].Bot, m.ID, m.Place, m.At, false)
+			defer h.note(h.cards[at].Chat, m.ID, m.Place, m.At, false)
 		}
 	}
 	h.cards[at].State, h.cards[at].Press = remote.EntryAnswered, press.ID
@@ -196,15 +240,21 @@ func (h *hub) Conversations(context.Context) ([]remote.Conversation, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	var all []remote.Conversation
+	var chats []remote.ChatRef
 	for _, bot := range h.bots {
-		if said := h.said[bot.ID]; len(said) > 0 {
+		chats = append(chats, h.chatsOf(bot.ID)...)
+	}
+	chats = append(chats, h.unshown...)
+	for _, chat := range chats {
+		if said := h.said[chat.ID]; len(said) > 0 {
 			var unread []string
 			for _, m := range said {
 				if !m.FromOwner && !m.Read {
 					unread = append(unread, m.ID)
 				}
 			}
-			all = append(all, remote.Conversation{Bot: bot.ID, Unread: unread})
+			all = append(all, remote.Conversation{Chat: chat.ID, Bot: chat.Bot, Unread: unread,
+				Name: h.names[chat.ID].name, NamedAt: h.names[chat.ID].at})
 		}
 	}
 	return all, h.refuse
@@ -256,7 +306,7 @@ func (h *hub) Write(_ context.Context, words remote.Words) error {
 	}
 	h.mu.Unlock()
 	if refuse == nil {
-		h.say(words.Bot, words.Message, words.Text, true)
+		h.say(words.Chat, words.Message, words.Text, true)
 	}
 	return refuse
 }
@@ -601,7 +651,7 @@ func TestWrite_IsDoneOnce(t *testing.T) {
 		a.restart()
 		v.give(v.seal(format.ClassKept, 1, word))
 		require.Len(t, a.hub.wrote(), 1)
-		assert.Equal(t, remote.Words{Message: first.Message, Bot: "mira", Text: "hello"}, a.hub.wrote()[0])
+		assert.Equal(t, remote.Words{Message: first.Message, Chat: "mira", Bot: "mira", Text: "hello"}, a.hub.wrote()[0])
 
 		v.numbers[format.ClassKept] = 1
 		other := v.word(format.SayChatWrite, format.ChatWriteData{Bot: bot, Text: "another", WrittenAt: 1})
@@ -729,7 +779,7 @@ func TestTakeBack_WhatTheHubTookIsTooLate(t *testing.T) {
 		}
 		// The hub has the message, though the call that wrote it failed.
 		a.hub.onWrite = func(w remote.Words) error {
-			a.hub.said[w.Bot] = append(a.hub.said[w.Bot], remote.Message{ID: w.Message, FromOwner: true, At: time.Now(), Text: w.Text, Place: 1})
+			a.hub.said[w.Chat] = append(a.hub.said[w.Chat], remote.Message{ID: w.Message, FromOwner: true, At: time.Now(), Text: w.Text, Place: 1})
 			return errorx.New(errorx.KindUnavailable, "cut off")
 		}
 		v.hears()
@@ -743,7 +793,7 @@ func TestTakeBack_WhatTheHubTookIsTooLate(t *testing.T) {
 		// So is an answer that its card took.
 		a.hub.onWrite = nil
 		press := format.NewRandomID()
-		a.hub.cards = []remote.Waiting{{Key: "c", Kind: "choose", Bot: "mira", State: remote.EntryAnswered, Press: fmt.Sprintf("%s %x", v.ID(), press[:]), At: time.Now()}}
+		a.hub.cards = []remote.Waiting{{Key: "c", Kind: "choose", Bot: "mira", Chat: "mira", State: remote.EntryAnswered, Press: fmt.Sprintf("%s %x", v.ID(), press[:]), At: time.Now()}}
 		assert.Equal(t, format.ReasonTooLate, takeBack(press).Reason)
 
 		// Another device's word is none of this one's.

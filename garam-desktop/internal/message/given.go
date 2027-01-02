@@ -182,6 +182,10 @@ func (s *service) StartGiven(ctx context.Context, bot, turn string, work GivenWo
 		m.Automation, m.ForOrganization = asked.Automation, asked.ForOrganization
 		m.Marks |= asked.Marks
 		m.Beginner = asked.beginner()
+		// The answer is no more the owner's alone than the work was.
+		if from := asked.given(); m.Beginner.Kind == BeginnerGiven {
+			work.OnlyOwner = work.OnlyOwner && from != nil && from.OnlyOwner
+		}
 	}
 	if err := s.maySelfStart(ctx, m); err != nil {
 		return err

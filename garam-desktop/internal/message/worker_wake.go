@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -80,8 +81,10 @@ type EndedWorker struct {
 	// Isolation is how the lead's isolation stood as the worker started.
 	Isolation string
 	How       WorkerEnd
-	// Words are its last words, its question or why it failed.
+	// Words are its last words, or its question.
 	Words string
+	// Failed is why the turn failed, as garam holds it, empty for none.
+	Failed string
 	// Stopped says that a person stopped it, and Over that its lead has
 	// nothing to be told.
 	Stopped, Over bool
@@ -151,8 +154,9 @@ func (s *service) workerTells(ctx context.Context, e WakeEvent, stands isolation
 	if of.start.Recipient != e.Bot || of.start.beginner() != of.Beginner || of.Beginner == (Beginner{}) {
 		return of, toldNothing, nil
 	}
-	// A wait made in given work is not judged as that work is.
-	if of.Beginner.Kind == BeginnerGiven && of.start.given() == nil {
+	// A turn of given work has a worker only where the owner alone asked
+	// for the work (decision 22), which the wake of a wait does not say.
+	if work := of.start.given(); of.Beginner.Kind == BeginnerGiven && (work == nil || !work.OnlyOwner) {
 		return of, toldNothing, nil
 	}
 	took, err := s.repository.TurnMarks(ctx, e.Bot, of.StartedBy)
@@ -163,6 +167,12 @@ func (s *service) workerTells(ctx context.Context, e WakeEvent, stands isolation
 		return of, toldNothing, err
 	}
 	of.marks = of.Marks | took
+	if of.marks.Away() && s.keptHere != nil {
+		// It would be given no such turn.
+		if kept, err := s.keptHere(ctx, e.Bot); err != nil || kept {
+			return of, toldNothing, err
+		}
+	}
 	if of.marks != 0 {
 		open, err := s.unsandboxed(ctx, e.Bot)
 		switch {
@@ -300,7 +310,8 @@ func (s *service) stillByWorkers(ctx context.Context, task Task, events []WakeEv
 	if s.workers == nil {
 		return false, nil
 	}
-	holds := true
+	// One it is for may have been read meanwhile.
+	holds := len(events) == len(task.Message.byWorkers().Ended)
 	for _, e := range events {
 		of, told, err := s.workerTells(ctx, e, s.isolationOf)
 		if err != nil {
@@ -351,6 +362,9 @@ func (s *service) workersContent(ctx context.Context, m Message, by *WokeWorkers
 			if m.Automation != "" {
 				fmt.Fprintf(&b, "\n\nThe work you gave %q (%s):\n%s", w.Name, w.ID, quoteMost(ended[i].Work, most))
 			}
+			if ended[i].Failed != "" {
+				fmt.Fprintf(&b, "\n\nWhy %q (%s) could not finish, as garam was told:\n%s", w.Name, w.ID, quoteMost(ended[i].Failed, most))
+			}
 			if blank(ended[i].Words) {
 				continue
 			}
@@ -369,7 +383,7 @@ func quoteMost(text string, most int) string {
 	if len(text) <= most {
 		return Quote(text)
 	}
-	return Quote(head(text, most)+"…") + "\n(Cut here. Your tools for workers give you the rest.)"
+	return Quote(head(text, most)+"…") + "\n(Cut here: it said more.)"
 }
 
 // workersTold is what the turn of task, one of the owner's chat, is told
@@ -408,19 +422,20 @@ func (s *service) workersTold(ctx context.Context, task Task) (string, []int64, 
 // withWorkersTold is content after what the turn of task is told of its
 // workers, and the events that are over once the turn is given. One near
 // the longest a task takes goes without it, and a later turn is told.
-func (s *service) withWorkersTold(ctx context.Context, task Task, content string) (string, []int64, error) {
+func (s *service) withWorkersTold(ctx context.Context, task Task, content string) (string, []int64) {
 	said, over, err := s.workersTold(ctx, task)
-	// The turn does not wait for what may be told with a later one.
-	if errors.Is(err, ErrUnreachable) {
-		return content, nil, nil
+	if err != nil {
+		// The turn does not wait for what may be told with a later one.
+		slog.WarnContext(ctx, "a turn is not told of its workers", "message", task.Message.ID, "bot", task.Bot, "error", err)
+		return content, nil
 	}
-	if err != nil || said == "" {
-		return content, over, err
+	if said == "" {
+		return content, over
 	}
 	if told := said + "\n\n" + content; s.bots.Fits(told) {
-		return told, over, nil
+		return told, over
 	}
-	return content, nil, nil
+	return content, nil
 }
 
 // workersOverdue says that m is a wake by workers that has waited so long

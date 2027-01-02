@@ -122,6 +122,12 @@ type hub struct {
 	// that ended.
 	workers map[string]message.EndedWorker
 	noWork  bool
+	// workersFail fails every read of a worker, and readWorker is called
+	// before each.
+	workersFail error
+	readWorker  func()
+	// ownFails fails what is asked of a bot that wakes itself.
+	ownFails error
 	// told is what a turn is told as it begins, by its identifier.
 	told map[string]string
 	// unreadable fails every read of a bot's suggestion setting.
@@ -145,6 +151,12 @@ func (h *hub) RunsUnattended(context.Context, string) (bool, error) { return h.o
 
 // Ended answers what the test keeps of the worker.
 func (h *hub) Ended(_ context.Context, _, turn string) (message.EndedWorker, error) {
+	if h.readWorker != nil {
+		h.readWorker()
+	}
+	if h.workersFail != nil {
+		return message.EndedWorker{}, h.workersFail
+	}
 	w, ok := h.workers[turn]
 	if !ok {
 		return w, errorx.New(errorx.KindNotFound, "no such worker")
@@ -287,7 +299,7 @@ func (h *hub) start(t *testing.T) {
 			return h.switched[bot], nil
 		}),
 		message.WithOwnWakes(func(_ context.Context, bot string) (bool, error) {
-			return !h.unwakeable[bot], nil
+			return !h.unwakeable[bot], h.ownFails
 		}),
 		message.WithWaking(func(_ context.Context, bot string) (bool, error) {
 			if h.unanswered > 0 {

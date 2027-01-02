@@ -1869,6 +1869,8 @@ What is built gives a bot one task at a time and one chat.
     `internal/message` holds the one rule of which reaches the lead: one
     of this very bot, under the isolation it started under. What other
     bots may wake does not bear on it, so a registered bot is woken too.
+    One the lead read itself wakes it no more, and neither does one that
+    given work started which anyone but the owner asked for.
   - It is a wake by every rule of one, and bound as the turn that started
     the worker was: to its automation, or to the work it was given, whose
     conversation it goes on in and whose answer reaches no chat. Given

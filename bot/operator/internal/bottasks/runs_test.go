@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -20,6 +21,7 @@ import (
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 	"github.com/garamsh/garam/bot/operator/internal/bottasks"
 	"github.com/garamsh/garam/bot/operator/internal/machinetoken"
+	"github.com/garamsh/garam/bot/operator/internal/runstate"
 	"github.com/garamsh/garam/bot/pkg/toolproxy"
 )
 
@@ -144,13 +146,12 @@ func TestService_TellsABotWhoseCallIsRefusedForItsRunThatItsRightStands(t *testi
 func TestService_AsksAnewForEachMessageCallOfNoRunAndTellsWhatGaramSaysOfIt(t *testing.T) {
 	d := &delegation{}
 	s := serve(t, refusing(machinetoken.ReasonNoRun), both(), d, &clock{now: time.Now()})
-	mail := map[string]any{"to": otherGRN, "text": "hi"}
 	calls := []struct {
 		name      string
 		arguments map[string]any
 	}{
-		{hubtool.SendMail, mail},
-		{hubtool.SendMail, mail},
+		{hubtool.SendMail, aMail},
+		{hubtool.SendMail, aMail},
 		{hubtool.SendChat, map[string]any{"to": kim, "text": "hi"}},
 		{hubtool.ListInbox, map[string]any{}},
 	}
@@ -186,6 +187,7 @@ func TestService_UsesAConnectionInARunThatStandsAlone(t *testing.T) {
 			asked = append(asked, uid+" "+run)
 			return stands
 		},
+		Allow: func(context.Context, string, string) (*hubtool.Allow, error) { return nil, nil },
 	})
 	require.NoError(t, err)
 	uses := map[string]map[string]any{searchTool: {"q": "a"}, hubtool.ReadConnectionCall: {"id": aCall}}
@@ -206,4 +208,136 @@ func TestService_UsesAConnectionInARunThatStandsAlone(t *testing.T) {
 	asked = nil
 	calledIn(t, s, "run-1")
 	assert.Empty(t, asked)
+}
+
+// aMail is the arguments of a mail that keeper may send.
+var aMail = map[string]any{"to": otherGRN, "text": "hi"}
+
+// automated is keeper's tools in runs that garam says allow of.
+func automated(t *testing.T, handler http.Handler, allow func(run string) (*hubtool.Allow, error)) *bottasks.Service {
+	t.Helper()
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	s, err := bottasks.NewService(bottasks.Config{
+		Bots: both(), Delegation: &delegation{}, Garam: server.URL, HTTP: server.Client(),
+		Stands: func(context.Context, string, string) bool { return true },
+		Allow: func(_ context.Context, uid, run string) (*hubtool.Allow, error) {
+			assert.Equal(t, keeper.UID, uid)
+			return allow(run)
+		},
+	})
+	require.NoError(t, err)
+	return s
+}
+
+// names is the tools keeper is listed in run.
+func names(t *testing.T, s *bottasks.Service, run string) (listed []string) {
+	t.Helper()
+	got, err := opened(t, s, aWay, run).ListTools(t.Context(), nil)
+	require.NoError(t, err)
+	for _, tool := range got.Tools {
+		listed = append(listed, tool.Name)
+	}
+	return listed
+}
+
+// A run that an automation began uses what its maker allows, by a tool's name or by what it makes, and nothing else. An
+// allowed tool goes on to what garam says of it.
+func TestService_HoldsAnAutomationsRunToWhatItAllows(t *testing.T) {
+	garam := notes(reply{200, callDoneIs})
+	garam.read = reply{200, callDoneIs}
+	for name, test := range map[string]struct {
+		allow  hubtool.Allow
+		listed []string
+	}{
+		"nothing":               {},
+		"an output not known":   {allow: hubtool.Allow{Outputs: []string{"all"}}},
+		"a tool by its name":    {allow: hubtool.Allow{Tools: []string{hubtool.ListInbox}}, listed: []string{hubtool.ListInbox}},
+		"a connection's tool":   {allow: hubtool.Allow{Tools: []string{searchTool}}, listed: []string{searchTool}},
+		"an output":             {allow: hubtool.Allow{Outputs: []string{"mail"}}, listed: []string{hubtool.SendMail}},
+		"an output and a tool":  {allow: hubtool.Allow{Tools: []string{searchTool}, Outputs: []string{"chat"}}, listed: []string{hubtool.SendChat, hubtool.PostInRoom, searchTool}},
+		"the work of the board": {allow: hubtool.Allow{Outputs: []string{"todo"}}, listed: hubtool.AllowOutputs["todo"]},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := automated(t, garam, func(string) (*hubtool.Allow, error) { return &test.allow, nil })
+			assert.ElementsMatch(t, test.listed, names(t, s, "run-1"))
+			garam.took = nil
+			for tool, arguments := range map[string]map[string]any{
+				"list_tasks": {}, hubtool.ListInbox: {}, hubtool.SendMail: aMail, hubtool.AskInChat: {},
+				searchTool: {"q": "a"}, hubtool.ReadConnectionCall: {"id": aCall}, "no_such_tool": {},
+			} {
+				if slices.Contains(test.listed, tool) {
+					continue
+				}
+				told, failed := calledBy(t, s, aWay, "run-1", tool, arguments)
+				assert.True(t, failed, tool)
+				assert.Equal(t, tool+" is not on the allow list of the automation that gave this task.", told)
+			}
+		})
+	}
+}
+
+// What is taken back after the list was read is refused as the call is made.
+func TestService_LooksAgainAsTheCallIsMade(t *testing.T) {
+	garam := notes(reply{200, callDoneIs}, reply{200, callDoneIs})
+	asked, last := 0, 0
+	s := automated(t, garam, func(string) (*hubtool.Allow, error) {
+		if asked++; asked == last {
+			return &hubtool.Allow{}, nil
+		}
+		return &hubtool.Allow{Tools: []string{searchTool}}, nil
+	})
+	told, failed := calledBy(t, s, aWay, "run-1", searchTool, map[string]any{"q": "a"})
+	require.False(t, failed, told)
+	made := len(garam.calls())
+
+	asked, last = 0, asked
+	told, failed = calledBy(t, s, aWay, "run-1", searchTool, map[string]any{"q": "a"})
+
+	assert.True(t, failed)
+	assert.Contains(t, told, "not on the allow list")
+	assert.Len(t, garam.calls(), made)
+}
+
+// What runs no automation began, and a request of no run, are bounded by nothing here.
+func TestService_BoundsNoOtherRun(t *testing.T) {
+	var asked []string
+	s := automated(t, notes(reply{200, callDoneIs}), func(run string) (*hubtool.Allow, error) {
+		asked = append(asked, run)
+		return nil, nil
+	})
+	all := names(t, s, "run-1")
+	assert.Contains(t, all, hubtool.SendMail)
+	assert.Contains(t, all, searchTool)
+	told, failed := calledBy(t, s, aWay, "run-1", searchTool, map[string]any{"q": "a"})
+	assert.False(t, failed, told)
+	assert.NotEmpty(t, asked)
+
+	asked = nil
+	assert.Contains(t, names(t, s, ""), hubtool.SendMail)
+	told, _ = calledBy(t, s, aWay, "", hubtool.ListInbox, map[string]any{})
+	assert.NotContains(t, told, "allow list")
+	assert.Empty(t, asked, "a request of no run asks of none")
+}
+
+func TestService_DoesNothingWhereNothingSaysWhatTheRunAllows(t *testing.T) {
+	garam := notes(reply{200, callDoneIs})
+	var said error
+	s := automated(t, garam, func(string) (*hubtool.Allow, error) { return nil, said })
+	said = assert.AnError
+	assert.Contains(t, names(t, s, "run-1"), hubtool.SendMail, "what the engine reads as it begins")
+	garam.took = nil
+	for tool, arguments := range map[string]map[string]any{
+		hubtool.SendMail: aMail, searchTool: {"q": "a"},
+	} {
+		told, failed := calledBy(t, s, aWay, "run-1", tool, arguments)
+		assert.True(t, failed)
+		assert.Contains(t, told, "did not answer whether this work may use "+tool)
+	}
+	assert.Empty(t, garam.took, "garam is asked to do none of it")
+
+	said = runstate.ErrOver
+	told, failed := calledBy(t, s, aWay, "run-1", hubtool.SendMail, aMail)
+	assert.True(t, failed)
+	assert.Contains(t, told, runEnded)
 }

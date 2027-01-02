@@ -49,7 +49,8 @@ func TestOnWindows_AFileBeingReadIsNotWrittenOrRemoved(t *testing.T) {
 }
 
 func TestOnWindows_ASystemIsBroughtAndReadFromAFileThatIsHeld(t *testing.T) {
-	const snapshot = "20261201T000000Z"
+	// Of the oldest that may start, as a list of the tests names it.
+	const snapshot = december
 	w := newLinuxes(t)
 	w.s.windows = true
 	w.publish(w.windowsList(1, snapshot, "the file system"), w.key)

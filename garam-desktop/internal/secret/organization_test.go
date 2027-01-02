@@ -397,7 +397,7 @@ func TestSyncGateway_WithALockedKeyringTakesNoUseThatWasNotAskedAboutForDenied(t
 			k.locked = true
 			next := open(egress.New(p.dir, confirmed), check, governs)
 			before(t, p, next)
-			require.ErrorIs(t, next.FollowErrands(t.Context()), secret.ErrKeyringLocked)
+			require.ErrorIs(t, next.FollowSides(t.Context()), secret.ErrKeyringLocked)
 			assert.True(t, next.GatewayBehind())
 			holds = nil
 			require.ErrorIs(t, next.SyncGateway(t.Context()), secret.ErrKeyringLocked)
@@ -422,7 +422,7 @@ func TestSyncGateway_ThatReachedNoGatewayLeavesTheUsesToBeAskedAbout(t *testing.
 	p.off.Store(true)
 	require.ErrorIs(t, next.SyncGateway(t.Context()), secret.ErrGateway)
 	p.off.Store(false)
-	require.ErrorIs(t, next.FollowErrands(t.Context()), secret.ErrKeyringLocked)
+	require.ErrorIs(t, next.FollowSides(t.Context()), secret.ErrKeyringLocked)
 	assert.True(t, next.GatewayBehind())
 	require.ErrorIs(t, next.SyncGateway(t.Context()), secret.ErrKeyringLocked)
 	assert.False(t, next.GatewayBehind())

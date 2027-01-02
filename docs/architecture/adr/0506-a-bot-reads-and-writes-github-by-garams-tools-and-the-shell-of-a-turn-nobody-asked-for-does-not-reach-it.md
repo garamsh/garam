@@ -166,10 +166,8 @@
 - A build that downloads from GitHub by itself is refused in a turn the
   owner did not ask for.
 - A `git fetch` in the shell marks the owner's turn.
-- The history a fetch brings holds its commits' messages whole, those
-  of a pull request from a fork once merged among them; decision 2's
-  withholding is of what the tools answer, and a turn that fetched bears
-  at least the narrow mark.
+- Decision 2's withholding is of what the tools answer. A turn that
+  fetched bears at least the narrow mark.
 - A connection to a public address named by the address alone counts as
   one to GitHub, `ssh` to such an address among them.
 - Between a bot's tasks its workspaces reach no GitHub. Its browser

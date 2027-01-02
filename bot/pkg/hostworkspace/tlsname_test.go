@@ -99,3 +99,13 @@ func TestTunnel_HoldsATLSGreetingThatAsksForNoNameAsOneToGitHub(t *testing.T) {
 	got, _ = g.over(t, "example.com:443", hello)
 	assert.Empty(t, got, "a task kept from GitHub sent it")
 }
+
+// Between tasks a browser's greeting with no name passes as its connections to GitHub do.
+func TestTunnel_ABrowsersGreetingWithNoNamePassesBetweenTasks(t *testing.T) {
+	g := newGated(t, ofABrowser)
+	hello := asked(t, "")
+
+	got, _ := g.over(t, "example.com:443", hello)
+
+	assert.Equal(t, hello, got)
+}

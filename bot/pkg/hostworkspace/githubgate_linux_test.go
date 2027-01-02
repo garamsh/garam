@@ -143,5 +143,32 @@ func TestBrowserRunners_StartsNoBrowserInARunnerThatHoldsNoTurns(t *testing.T) {
 
 	_, err := r.start(t.Context(), "ada", spec, nil, echoing)
 
-	require.ErrorContains(t, err, "holds no turns")
+	require.ErrorIs(t, err, ErrBrowserUpdating)
+}
+
+// TestStartBrowser_ItsProxyPassesBetweenTasks holds that the proxy of a browser's sandbox is a browser's.
+func TestStartBrowser_ItsProxyPassesBetweenTasks(t *testing.T) {
+	requireSandbox(t)
+	state := t.TempDir()
+	p := &Provider{cfg: Config{StateDir: state}}
+	spec := browserSpec(t, "github.com")
+	spec.Turns = TurnDir(state, githubBot)
+	spec.Network = hostnet.Net{
+		LookupIP: func(context.Context, string) ([]netip.Addr, error) { return []netip.Addr{publicAddr}, nil },
+		DialAddr: func(context.Context, netip.AddrPort) (net.Conn, error) {
+			near, far := net.Pipe()
+			t.Cleanup(func() { _ = far.Close() })
+			return near, nil
+		},
+	}
+	b, err := newBrowserSandbox(t).startBrowserCommand(spec, []string{"sleep", "60"})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = b.Close() })
+	g := &gated{socket: filepath.Join(b.egressDir, egressSocketName)}
+
+	_, _, status := g.connect(t, "github.com:443")
+	assert.Equal(t, http.StatusOK, status, "before any task")
+	require.NoError(t, p.BeginTurn(t.Context(), githubBot, "one", true))
+	_, _, status = g.connect(t, "github.com:443")
+	assert.Equal(t, http.StatusForbidden, status, "while a task kept from GitHub runs")
 }

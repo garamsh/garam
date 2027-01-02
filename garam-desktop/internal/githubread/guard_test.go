@@ -27,6 +27,19 @@ func query(part githubread.Part) githubread.Query {
 	return githubread.Query{Repository: "o/r", Number: 7, Part: part}
 }
 
+// times counts the requests of path.
+func (g *github) times(path string) int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	n := 0
+	for _, asked := range g.asked {
+		if asked == path {
+			n++
+		}
+	}
+	return n
+}
+
 // asked counts the questions of who may write.
 func (g *github) permissions() int {
 	g.mu.Lock()
@@ -95,6 +108,40 @@ func TestIssue_MovedFromAnotherRepositoryGivesNoTitleOrBody(t *testing.T) {
 	assert.Empty(t, a.Item.Title)
 	assert.Empty(t, a.Item.Body)
 	assert.Equal(t, []githubread.Hidden{{Count: 2, Reason: githubread.Untold}}, a.Hidden)
+}
+
+func TestIssue_MovedFromAnotherRepositoryGivesNoComment(t *testing.T) {
+	g, s := open(t)
+	p := pull("alice", "a title", home)
+	p["moved"] = object{"nodes": []object{{"__typename": "TransferredEvent"}}}
+	g.pull, g.list = p, nodes(wrote("alice", "words of elsewhere"))
+
+	a, err := s.Issue(t.Context(), "mira", query(githubread.Comments))
+
+	require.NoError(t, err)
+	assert.Empty(t, a.Posts)
+	assert.Equal(t, []githubread.Hidden{{Count: 1, Reason: githubread.Untold}}, a.Hidden)
+}
+
+// A slug its app gave up may be taken by another, whom the owner never
+// trusted.
+func TestPick_KeepsTrustWithTheAppItWasGivenTo(t *testing.T) {
+	g, s := open(t, "linter")
+	g.set(func() {
+		g.answers = map[string]http.HandlerFunc{"/users/linter[bot]": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = io.WriteString(w, `{"id":99,"type":"Bot"}`)
+		}}
+	})
+
+	err := pick(s, t.Context(), githubread.Pick{Repository: "o/r", Apps: trusted("linter")})
+
+	require.ErrorContains(t, err, "belongs to another app")
+	picks, err := s.Picks(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, int64(6), picks[0].Apps[0].Bot)
+
+	require.NoError(t, pick(s, t.Context(), githubread.Pick{Repository: "o/r"}))
+	require.NoError(t, pick(s, t.Context(), githubread.Pick{Repository: "o/r", Apps: trusted("linter")}))
 }
 
 func TestPullRequest_SaysWhatItCutOfAListInside(t *testing.T) {

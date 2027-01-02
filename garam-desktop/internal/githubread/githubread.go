@@ -145,6 +145,8 @@ const (
 	TooMany Reason = "more people wrote than one read asks about"
 	// OfFork is what comes of a branch in another repository.
 	OfFork Reason = "the branch is in a fork"
+	// OfQueue is a branch a merge queue made.
+	OfQueue Reason = "the branch is the merge queue's, and holds changes not landed"
 )
 
 // Hidden counts what was hidden for one reason, with no word or name

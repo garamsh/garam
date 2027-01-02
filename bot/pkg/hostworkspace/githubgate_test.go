@@ -36,7 +36,10 @@ type gated struct {
 	dials   atomic.Int32
 }
 
-func newGated(t *testing.T, changes ...func(*egressRules)) *gated {
+// ofABrowser makes the gated proxy a browser's.
+func ofABrowser(r *egressRules) { r.browser = true }
+
+func newGated(t *testing.T, as ...func(*egressRules)) *gated {
 	t.Helper()
 	state, err := os.MkdirTemp("/tmp", "gh")
 	require.NoError(t, err)
@@ -46,8 +49,8 @@ func newGated(t *testing.T, changes ...func(*egressRules)) *gated {
 		dir: TurnDir(state, githubBot), servers: make(chan net.Conn, 8), reached: make(chan bool, 8),
 	}
 	rules := egressRules{public: true, turns: g.dir}
-	for _, change := range changes {
-		change(&rules)
+	for _, set := range as {
+		set(&rules)
 	}
 	e, err := startEgress(g.socket, rules, slog.New(slog.DiscardHandler), hostnet.Net{
 		LookupIP: func(context.Context, string) ([]netip.Addr, error) { return []netip.Addr{publicAddr}, nil },
@@ -258,6 +261,55 @@ func TestEndTurn_ClosesGitHubUntilAnotherTaskBegins(t *testing.T) {
 	g.begin(t, "two", false)
 	_, _, status = g.connect(t, "api.github.com:443")
 	assert.Equal(t, http.StatusOK, status)
+}
+
+// A browser between tasks is the person's who takes it over, and no task's.
+func TestGitHubGate_ABrowserPassesBetweenTasksAndNotInARefusedOne(t *testing.T) {
+	g := newGated(t, ofABrowser)
+	open := func(wantStatus int, why string) (net.Conn, net.Conn) {
+		conn, _, status := g.connect(t, "github.com:443")
+		require.Equal(t, wantStatus, status, why)
+		if status != http.StatusOK {
+			return conn, nil
+		}
+		<-g.reached
+		return conn, <-g.servers
+	}
+	cut := func(conn, far net.Conn) {
+		_, err := conn.Write([]byte("late"))
+		require.NoError(t, err)
+		require.NoError(t, far.SetDeadline(time.Now().Add(10*time.Second)))
+		n, err := far.Read(make([]byte, 4))
+		assert.Zero(t, n)
+		assert.ErrorIs(t, err, io.EOF)
+	}
+
+	first, firstFar := open(http.StatusOK, "before the first task")
+	g.begin(t, "one", true)
+	cut(first, firstFar)
+	open(http.StatusForbidden, "while a task kept from GitHub runs")
+
+	require.NoError(t, g.provider.EndTurn(t.Context(), githubBot, "one"))
+	between, betweenFar := open(http.StatusOK, "after that task")
+	assert.False(t, g.has(t, "one"), "no task reached it")
+	g.begin(t, "two", false)
+	cut(between, betweenFar)
+	open(http.StatusOK, "while an ordinary task runs")
+	assert.True(t, g.has(t, "two"))
+}
+
+func TestTurnTask(t *testing.T) {
+	g := newGated(t)
+	task := func() string {
+		got, err := g.provider.TurnTask(githubBot)
+		require.NoError(t, err)
+		return got
+	}
+	assert.Empty(t, task())
+	g.begin(t, "one", true)
+	assert.Equal(t, "one", task())
+	require.NoError(t, g.provider.EndTurn(t.Context(), githubBot, "one"))
+	assert.Empty(t, task())
 }
 
 // TestBeginTurn_ARunnerThatHoldsNoTurns holds that beside a runner that has not said it holds turns, a task to

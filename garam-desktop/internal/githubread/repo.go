@@ -44,6 +44,8 @@ const (
 	TypeSymlink   = "symlink"
 	TypeSubmodule = "submodule"
 	TypeBinary    = "binary"
+	// TypeOther is an entry of a mode garam does not know.
+	TypeOther = "other"
 )
 
 // Entry is one thing in a folder. Of a link, a submodule or a binary
@@ -64,12 +66,12 @@ type Named struct {
 // from the titles of pull requests, whoever wrote them. Its name and its
 // files' names are empty where its author may not write.
 type Release struct {
-	Tag        string    `json:"tag"`
-	Name       string    `json:"name,omitempty"`
-	Draft      bool      `json:"draft,omitempty"`
-	Prerelease bool      `json:"prerelease,omitempty"`
-	Published  time.Time `json:"published"`
-	Assets     []Asset   `json:"assets,omitempty"`
+	Tag        string     `json:"tag"`
+	Name       string     `json:"name,omitempty"`
+	Draft      bool       `json:"draft,omitempty"`
+	Prerelease bool       `json:"prerelease,omitempty"`
+	Published  *time.Time `json:"published,omitempty"`
+	Assets     []Asset    `json:"assets,omitempty"`
 }
 
 // Asset is a file of a release.

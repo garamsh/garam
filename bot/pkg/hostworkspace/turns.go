@@ -39,8 +39,8 @@ func (p *Provider) BeginTurn(_ context.Context, botUID, task string, refuseGitHu
 	return writeTurn(dir, botTurn{Task: task, Refuse: refuseGitHub})
 }
 
-// EndTurn keeps the Bot botUID from GitHub once task has ended, until another begins. A turn that is another
-// task's is left as it is.
+// EndTurn keeps the workspaces of the Bot botUID from GitHub once task has ended, until another begins; its
+// browser is a person's to use meanwhile. A turn that is another task's is left as it is.
 func (p *Provider) EndTurn(_ context.Context, botUID, task string) error {
 	dir := TurnDir(p.cfg.StateDir, botUID)
 	if dir == "" {
@@ -60,7 +60,28 @@ func (p *Provider) EndTurn(_ context.Context, botUID, task string) error {
 		return nil
 	}
 
-	return writeTurn(dir, botTurn{Task: task, Refuse: true})
+	return writeTurn(dir, botTurn{Task: task, Refuse: true, Ended: true})
+}
+
+// TurnTask answers the task whose turn the Bot botUID has, empty where none runs.
+func (p *Provider) TurnTask(botUID string) (string, error) {
+	dir := TurnDir(p.cfg.StateDir, botUID)
+	if dir == "" {
+		return "", nil
+	}
+	raw, err := readTurn(dir)
+	if err != nil || raw == nil {
+		return "", err
+	}
+	var turn botTurn
+	if err := json.Unmarshal(raw, &turn); err != nil {
+		return "", err
+	}
+	if turn.Ended {
+		return "", nil
+	}
+
+	return turn.Task, nil
 }
 
 // ReachedGitHub reports whether a connection to GitHub was let through for task of the Bot botUID. Where that

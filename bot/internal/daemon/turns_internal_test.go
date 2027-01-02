@@ -27,6 +27,7 @@ type turnProvider struct {
 	refused []bool
 	fails   error
 	reached bool
+	running string
 }
 
 func (p *turnProvider) BeginTurn(_ context.Context, uid, task string, refuse bool) error {
@@ -38,6 +39,8 @@ func (p *turnProvider) EndTurn(_ context.Context, uid, task string) error {
 	p.ended = append(p.ended, uid+" "+task)
 	return p.fails
 }
+
+func (p *turnProvider) TurnTask(string) (string, error) { return p.running, p.fails }
 
 func (p *turnProvider) ReachedGitHub(string, string) (bool, error) { return p.reached, p.fails }
 
@@ -119,6 +122,23 @@ func TestTurns_ATurnEndsWithItsMessage_MSG20(t *testing.T) {
 
 	require.NoError(t, svc.(*service).EndGitHubNotHeld("ada", "kept"))
 	require.NoError(t, turns.End(t.Context(), svc, "ada", "kept"))
+	assert.Equal(t, []string{uid + " kept"}, keeper.ended)
+}
+
+// A daemon that ended between a message's end and its turn's leaves the turn open.
+func TestTurns_Close_EndsTheTurnsOfEndedMessages_MSG20(t *testing.T) {
+	_, _, _, svc := socketAccess(t, v1alpha1.PlacePC, "")
+	giveKeptFromGitHub(t, svc)
+	keeper := &turnProvider{running: "kept"}
+	turns := turnsOf(t, svc, keeper)
+	uid, err := svc.BotIdentity("ada")
+	require.NoError(t, err)
+
+	require.NoError(t, turns.Close(t.Context(), svc))
+	assert.Empty(t, keeper.ended, "a message that still waits")
+
+	require.NoError(t, svc.(*service).EndGitHubNotHeld("ada", "kept"))
+	require.NoError(t, turns.Close(t.Context(), svc))
 	assert.Equal(t, []string{uid + " kept"}, keeper.ended)
 }
 

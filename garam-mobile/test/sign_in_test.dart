@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/auth/session_port.dart';
+import 'package:garam_mobile/auth/wordmark.dart';
 
 import '../demo/fake_session.dart';
 import 'pumped_app.dart';
@@ -28,6 +29,31 @@ void main() {
 
     expect(find.text('비밀번호로 로그인'), findsOneWidget);
     expect(find.text('홈'), findsNothing);
+  });
+
+  testWidgets('the first screen has the wordmark and no bot', (tester) async {
+    for (final scale in [1.0, 3.2]) {
+      usePhone(tester, size: const Size(320, 568), textScale: scale);
+      await pumpApp(tester, session: FakeSession(signedIn: false));
+
+      expect(find.byType(Wordmark), findsOneWidget);
+      // Google's mark is the one picture.
+      expect(find.byType(Image), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      // The test's phone is Android's.
+      for (final words in ['계정 만들기', '개인정보', '약관']) {
+        final pressed = find.ancestor(
+          of: find.text(words),
+          matching: find.byType(InkWell),
+        );
+        expect(
+          tester.getSize(pressed.first).height,
+          greaterThanOrEqualTo(48),
+          reason: words,
+        );
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('signing in shows the app, signing out leaves it', (

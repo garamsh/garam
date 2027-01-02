@@ -3335,7 +3335,8 @@ ADRs:
   no other device and not to garam; the phone's app lock is on from the
   start; supersedes 0398, 0447 and 0451 in part; superseded in part by
   0459 and 0468; accepted, not built;
-  superseded in part by 0476; amended by an erratum (§Errata)
+  superseded in part by 0476; amended by an erratum (§Errata);
+  superseded in part by 0512
 - [0458](./adr/0458-the-phone-app-is-a-flutter-app-in-garam-mobile.md)
   — the phone app is a Flutter app in `garam-mobile/`, for iOS 17 and
   Android 11, as `sh.garam.mobile`; made-up data stays outside `lib/`;
@@ -3623,6 +3624,10 @@ ADRs:
   states the settings Ubuntu's packages gave, and says it is made from
   Debian without taking its name; supersedes 0477 and 0493 in part;
   accepted, built
+- [0512](./adr/0512-the-phone-opens-linking-only-where-the-person-asks-for-it-and-its-app-lock-is-off-until-turned-on.md)
+  — the phone opens no linking screen by itself, Home and Chat have the
+  button for it where no PC is to be seen, and the app lock is off until
+  turned on; supersedes 0457 in part; accepted, built
 - [0515](./adr/0515-a-mac-turns-remote-use-on-too-asking-by-touch-id-or-its-login-password.md)
   — a Mac turns remote use on too, asking by Touch ID or its login
   password for each step; one that holds no bot connects and tells of

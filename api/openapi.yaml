@@ -34505,6 +34505,7 @@ components:
             `refused`: it takes no request, because the person switched it
             off, its hour is used up or a window is open already.
           enum: [opened, locked, refused]
+          x-enum-varnames: [RemoteAskOpened, RemoteAskLocked, RemoteAskRefused]
     RemoteAskablePc:
       type: object
       description: >-

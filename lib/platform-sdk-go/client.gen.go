@@ -986,6 +986,27 @@ func (e BotSeatState) Valid() bool {
 	}
 }
 
+// Defines values for BotSkillPlaceKind.
+const (
+	BotSkillPlaceBot          BotSkillPlaceKind = "bot"
+	BotSkillPlaceOrganization BotSkillPlaceKind = "organization"
+	BotSkillPlaceTeam         BotSkillPlaceKind = "team"
+)
+
+// Valid indicates whether the value is a known member of the BotSkillPlaceKind enum.
+func (e BotSkillPlaceKind) Valid() bool {
+	switch e {
+	case BotSkillPlaceBot:
+		return true
+	case BotSkillPlaceOrganization:
+		return true
+	case BotSkillPlaceTeam:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BotStartState.
 const (
 	BotStartCutOff   BotStartState = "cut_off"
@@ -7318,6 +7339,9 @@ type BotSkill struct {
 	Id   string `json:"id"`
 	Name string `json:"name"`
 
+	// Places Every place the skill was given to that the calling bot is in (ADR-0523). `organization` alone where it goes to the whole of it. Otherwise `bot` where it names the bot itself, and one `team` for each team named that the bot is a member of. Absent from a server older than this.
+	Places *[]BotSkillPlace `json:"places,omitempty"`
+
 	// Summary When to use it, cut at its 200th character; empty where the page has no first paragraph.
 	Summary string `json:"summary"`
 }
@@ -7326,6 +7350,17 @@ type BotSkill struct {
 type BotSkillList struct {
 	Items []BotSkill `json:"items"`
 }
+
+// BotSkillPlace One place a skill was given to.
+type BotSkillPlace struct {
+	Kind BotSkillPlaceKind `json:"kind"`
+
+	// Name The team's name, for a `team` the calling bot may read; absent otherwise.
+	Name *string `json:"name,omitempty"`
+}
+
+// BotSkillPlaceKind defines model for BotSkillPlace.Kind.
+type BotSkillPlaceKind string
 
 // BotSkillText defines model for BotSkillText.
 type BotSkillText struct {
@@ -13587,7 +13622,7 @@ type OrgSkillChange struct {
 	// Seen The version in use the caller saw, 0 where there was none. Required unless the body is `on: false` alone.
 	Seen *int `json:"seen,omitempty"`
 
-	// Target Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them. A body sends `all: true` or `teams`, and one that sends both or neither is 400.
+	// Target Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them, and the bots named. A body sends `all: true`, or `teams`, `bots` or both. One that sends `all: true` with either, or none of the three, is 400. A list a body leaves out names none, and the two together name at most 50. Both may be empty, at the first application too: the skill then goes to no bot of the organization's, stays on, and what members added to their own bots goes on (ADR-0523).
 	Target *OrgSkillTarget `json:"target,omitempty"`
 
 	// Version An applied version to take up.
@@ -13664,15 +13699,18 @@ type OrgSkillSource struct {
 	Version int `json:"version"`
 }
 
-// OrgSkillTarget Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them. A body sends `all: true` or `teams`, and one that sends both or neither is 400.
+// OrgSkillTarget Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them, and the bots named. A body sends `all: true`, or `teams`, `bots` or both. One that sends `all: true` with either, or none of the three, is 400. A list a body leaves out names none, and the two together name at most 50. Both may be empty, at the first application too: the skill then goes to no bot of the organization's, stays on, and what members added to their own bots goes on (ADR-0523).
 type OrgSkillTarget struct {
-	// All Every bot of the organization.
+	// All Every bot declared on a cluster of the organization or in one of its seats.
 	All *bool `json:"all,omitempty"`
 
-	// Others `true` where there are teams the caller may not read, which a change the caller makes leaves as they are. A body's `others` is ignored.
+	// Bots The GRNs of bots named by themselves. Each is one the organization declared on a cluster or one in a seat of it, and one in a seat is still given only what its owner accepted. A bot is taken out when its declaration is deleted or it leaves its seat, and is not put back. An answer leaves out those the caller may not read.
+	Bots *[]string `json:"bots,omitempty"`
+
+	// Others `true` where there are teams or bots the caller may not read, which a change the caller makes leaves as they are. A body's `others` is ignored.
 	Others *bool `json:"others,omitempty"`
 
-	// Teams The teams' GRNs. A body sends none only where teams the caller may not read stay, and is 400 where none would be left. An answer leaves out those the caller may not read and those deleted, so it may be empty.
+	// Teams The teams' GRNs. An answer leaves out those the caller may not read and those deleted, so it may be empty.
 	Teams *[]string `json:"teams,omitempty"`
 }
 
@@ -14387,7 +14425,7 @@ type PublicSkillAddition struct {
 	// Skill The public skill's ID in the list.
 	Skill string `json:"skill"`
 
-	// Target Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them. A body sends `all: true` or `teams`, and one that sends both or neither is 400.
+	// Target Who gets a skill: every bot of the organization, or the bots that are members of the teams named, not of those beneath them, and the bots named. A body sends `all: true`, or `teams`, `bots` or both. One that sends `all: true` with either, or none of the three, is 400. A list a body leaves out names none, and the two together name at most 50. Both may be empty, at the first application too: the skill then goes to no bot of the organization's, stays on, and what members added to their own bots goes on (ADR-0523).
 	Target OrgSkillTarget `json:"target"`
 
 	// Version The list's number the caller was shown.

@@ -9802,7 +9802,9 @@ paths:
         `connection.reconnect_needed`, and a tool that is not there 404.
         Arguments over 64 KiB are 400 `connection.arguments_too_large`.
         An ask with nobody to answer is 409 `connection.nobody_answers`,
-        and past 20 open 409 `connection.too_many_asks`. Past the calls
+        and past 20 open 409 `connection.too_many_asks`. A call that
+        would be asked, sent with `refuseAsked`, is 409
+        `connection.asked_first`. Past the calls
         a bot may make of a connection in a minute it is 429
         `connection.call_limit` with `Retry-After`.
 
@@ -21646,13 +21648,18 @@ paths:
         A garam of before answers 404.
 
 
-        Rows of `call` are all of one run that asked, else 400. The run
-        that begins takes its kind and its askers, the mark of every run
-        there was in the conversation, and the greatest depth of them.
-        It is not refused for the mark and counts in no limit. It goes
-        on in the conversation of the run that asked only where those
-        askers may (garam-server ADR-0477 decision 10), which `follows`
-        says.
+        Rows of `call` are every row that waits of one run that asked,
+        else 400. While that run, or a run already begun with one of the
+        rows, is open they start nothing, 409 `bot.started`, and start
+        once it has ended. A row that can start nothing any more answers
+        the same and is closed. The run that begins takes its kind and
+        its askers, the mark of every run garam knows to go with the one
+        that asked, and the greatest depth of them. A turn of the owner's
+        between the ask and the answer is not among those: a computer
+        whose turn read words from outside says `outside`. It is not
+        refused for the mark and counts in no limit. It goes on in the
+        conversation of the run that asked only where those askers may
+        (garam-server ADR-0477 decision 10), which `follows` says.
 
 
         `byPerson` with `rows`, `after` or `splitFrom` is 400. A run of
@@ -22508,13 +22515,14 @@ paths:
         - botToken: []
       summary: Have a cluster's bot start again at a time. Is that bot.
       description: >-
-        At its time the bot goes on once in the conversation of the run
-        that made it, with who asked in that run, its mark, and one step
-        deeper (ADR-0481 decision 14). It is for a time from a minute to 30
-        days ahead, else 400 `wait.time`. A bot holds 30 at once, one more
-        being 409 `wait.too_many`, and a run at depth 10 makes none, which
-        is 403 `bot.too_deep`. The same `id` sent again answers the wait
-        there is.
+        At its time the bot goes on once with who asked in the run that
+        made it, its mark, and one step deeper (ADR-0481 decision 14). It
+        goes on in that run's conversation, or, where decision 6 lets
+        given work not go on there, in a new one on the same work. It is
+        for a time from a minute to 30 days ahead, else 400 `wait.time`. A
+        bot holds 30 at once, one more being 409 `wait.too_many`, and a
+        run at depth 10 makes none, which is 403 `bot.too_deep`. The same
+        `id` sent again answers the wait there is.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/bot'
@@ -33520,8 +33528,9 @@ components:
             `connection.person_only` and `connection.no_token`, on the
             403 that refuses a call of a connection or its token;
             `connection.reconnect_needed`, `connection.request_reused`,
-            `connection.nobody_answers`, `connection.too_many_asks` and
-            `connection.call_changed`, on their 409s;
+            `connection.nobody_answers`, `connection.too_many_asks`,
+            `connection.asked_first` and `connection.call_changed`, on
+            their 409s;
             `connection.arguments_too_large`, on a 400;
             `connection.call_limit`, on a 429; `chat.call_card`, on the
             409 where a call's card is answered as a chat's;
@@ -34610,6 +34619,12 @@ components:
           description: >-
             Whether garam can tell that it only reads; absent means it
             cannot, and the tool is taken as one that sends or changes.
+        personOnly:
+          type: boolean
+          description: >-
+            True of a tool of a connection that only work a person asked
+            for in a chat may use. A run that is not that has none of it
+            listed.
     BotConnectionToolList:
       type: object
       required: [tools]
@@ -34620,6 +34635,12 @@ components:
             $ref: '#/components/schemas/BotConnectionTool'
         nextPageToken:
           type: string
+        refusesAsked:
+          type: boolean
+          description: >-
+            True where garam reads `refuseAsked` of a call. A caller that
+            may have no person asked sends no call where it is absent:
+            garam from before reads the call without it, and asks.
     ConnectionCallRequest:
       type: object
       additionalProperties: false
@@ -34650,6 +34671,13 @@ components:
           description: >-
             The bot's one line of why, shown with an ask as the bot's
             own words.
+        refuseAsked:
+          type: boolean
+          description: >-
+            True to have a call that a person would be asked about first
+            refused with 409 `connection.asked_first`: nothing is made and
+            nobody is asked. It is for a caller that no later turn goes on
+            with, such as a worker of a bot.
     ConnectionCallArgument:
       type: object
       description: >-

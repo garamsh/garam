@@ -29,7 +29,10 @@ export function BotsContent({
   chat,
   skills,
   showConnectors,
+  org,
 }: {
+  // The organization a seat may be asked of, absent for none.
+  org?: { id: string; name: string };
   // Set where the open bot's connector settings were asked for.
   showConnectors?: () => void;
   skills?: BotSkillsSource;
@@ -114,6 +117,7 @@ export function BotsContent({
         chat={chat}
         skills={skills}
         showConnectors={showConnectors}
+        org={org}
       />
     </>
   );

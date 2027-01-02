@@ -31,9 +31,40 @@ class GaramTasks implements TasksPort {
   /// What is watched of one task, each read again once it changes.
   final _watched = <TaskKey, Set<Future<void> Function()>>{};
 
+  /// How often what shows a bot's start is read again, which no change
+  /// of the task tells of.
+  static const _again = Duration(seconds: 15);
+
   @override
-  Stream<TaskList> watch({String? org}) =>
-      org == null ? _feeds.watch() : _feeds.watch(_reader(org));
+  Stream<TaskList> watch({String? org}) => _whileStarting(
+    org == null ? _feeds.watch() : _feeds.watch(_reader(org)),
+    (list) => list.open.any((task) => task.start != null),
+  );
+
+  /// [lists], read again every [_again] while one of them is [starting].
+  Stream<T> _whileStarting<T>(Stream<T> lists, bool Function(T) starting) {
+    final controller = StreamController<T>.broadcast();
+    StreamSubscription<T>? from;
+    Timer? again;
+    controller
+      ..onListen = () {
+        from = lists.listen((list) {
+          if (!starting(list)) {
+            again?.cancel();
+            again = null;
+          } else {
+            again ??= Timer.periodic(_again, (_) => unawaited(refresh()));
+          }
+          controller.add(list);
+        }, onError: controller.addError);
+      }
+      ..onCancel = () {
+        again?.cancel();
+        again = null;
+        unawaited(from?.cancel());
+      };
+    return controller.stream;
+  }
 
   @override
   Future<void> more({bool done = false}) =>
@@ -154,6 +185,18 @@ class GaramTasks implements TasksPort {
     _ => const TaskPerson(''),
   };
 
+  static TaskStart? _start(Object? said) {
+    if (said case {'state': final String state}) {
+      return TaskStart(
+        state,
+        reason: text(said['reason']),
+        since: time(said['since']),
+        until: time(said['until']),
+      );
+    }
+    return null;
+  }
+
   static TaskSummary? _summary(Map<String, Object?> task, String me) {
     final org = text(task['org']);
     final id = text(task['id']);
@@ -177,6 +220,7 @@ class GaramTasks implements TasksPort {
           task['answered'] != null,
       requester: _person(task['requestedBy']),
       orgName: text(task['orgName']) ?? org,
+      start: _start(task['start']),
       inTurn:
           assignee is Map &&
           assignee['id'] == me &&
@@ -190,18 +234,36 @@ class GaramTasks implements TasksPort {
       _watchOne(task, 'question', () => _question(task));
 
   @override
-  Stream<OpenTask> open(TaskKey task) =>
-      _watchOne(task, 'task', () => _open(task));
+  Stream<OpenTask> open(TaskKey task) => _watchOne(
+    task,
+    'task',
+    () => _open(task),
+    starting: (open) => open.start != null,
+  );
 
   /// [read] now and again after each change made to [task] here.
-  Stream<T> _watchOne<T>(TaskKey task, String what, Future<T> Function() read) {
+  Stream<T> _watchOne<T>(
+    TaskKey task,
+    String what,
+    Future<T> Function() read, {
+    bool Function(T)? starting,
+  }) {
     final controller = StreamController<T>();
     var asked = 0;
+    Timer? again;
     Future<void> load() async {
       final mine = ++asked;
       try {
         final found = await read();
-        if (mine == asked && !controller.isClosed) controller.add(found);
+        if (mine == asked && !controller.isClosed) {
+          if (starting?.call(found) ?? false) {
+            again ??= Timer.periodic(_again, (_) => unawaited(load()));
+          } else {
+            again?.cancel();
+            again = null;
+          }
+          controller.add(found);
+        }
       } on Exception catch (error) {
         if (mine == asked && !controller.isClosed) {
           controller.addError(switch (error) {
@@ -222,6 +284,7 @@ class GaramTasks implements TasksPort {
         unawaited(load());
       }
       ..onCancel = () {
+        again?.cancel();
         _watched[task]?.remove(load);
         if (_watched[task]?.isEmpty ?? false) _watched.remove(task);
       };
@@ -278,6 +341,7 @@ class GaramTasks implements TasksPort {
       over: over,
       version: version,
       documents: documents,
+      start: _start(task['start']),
       question: _asked(question, key, task, const [], me: me),
       asked: switch (task['requestedBy']) {
         {'id': final String id} => id == me,

@@ -275,6 +275,8 @@ type Repository interface {
 	// Unended says whether a task of a message of the automation's is
 	// pending or given.
 	Unended(ctx context.Context, automation string) (bool, error)
+	// GivenTasks counts the tasks a daemon was given that have not ended.
+	GivenTasks(ctx context.Context) (int, error)
 	Askers(ctx context.Context, bot string) ([]Asker, error)
 	SetAsker(ctx context.Context, bot string, asker Asker) error
 	RemoveAsker(ctx context.Context, bot, asker string) error

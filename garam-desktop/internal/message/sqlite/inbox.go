@@ -291,6 +291,11 @@ func (r *Repository) Unended(ctx context.Context, automation string) (bool, erro
 	return n > 0, err
 }
 
+// GivenTasks implements message.Repository.
+func (r *Repository) GivenTasks(ctx context.Context) (int, error) {
+	return r.count(ctx, "SELECT COUNT(*) FROM tasks WHERE state = 'given'")
+}
+
 // Wakes implements message.Repository. The wakes by workers are counted
 // apart (WorkerWakes).
 func (r *Repository) Wakes(ctx context.Context, chain string) (int, error) {

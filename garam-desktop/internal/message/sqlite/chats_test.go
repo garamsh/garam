@@ -214,7 +214,7 @@ func TestOpen_MovesWhatThereWasIntoEachBotsFirstChat(t *testing.T) {
 	require.NoError(t, err)
 	files, err := filepath.Glob("../../store/migrations/*.sql")
 	require.NoError(t, err)
-	before := slices.Index(files, filepath.Join("..", "..", "store", "migrations", "0127_chats.sql"))
+	before := slices.Index(files, filepath.Join("..", "..", "store", "migrations", "0128_chats.sql"))
 	require.Positive(t, before)
 	for _, file := range files[:before] {
 		statements, err := os.ReadFile(file)

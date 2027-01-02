@@ -20,6 +20,11 @@ const recordFile = "workspace.json"
 type record struct {
 	Spec    v1alpha1.Spec `json:"spec"`
 	Running bool          `json:"running"`
+	// Generation is another after each start and each copy that reached
+	// the folder (Provider.DeleteChecked).
+	Generation Generation `json:"generation,omitempty"`
+	// Unmade is a worker a clone was made for before it was created.
+	Unmade bool `json:"unmade,omitempty"`
 }
 
 // load reads a workspace's record, ErrNotFound when it has none.

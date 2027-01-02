@@ -102,6 +102,13 @@ export const tasksEn = {
   "taskPages.share.no": "Not now",
   "taskPages.ofPage": "Tasks of this document",
   "taskPages.unreadableTask": "A task you may not open",
+  "taskPages.line.only":
+    "Only those on this task can see its text and comments",
+  "taskPages.line.give": "Give as a task",
+  "taskPages.line.find": "Find a bot or a person",
+  "taskPages.line.none": "No one found",
+  "taskPages.line.seen":
+    "Everyone who reads this document sees its name and who has it",
   "taskPages.ownSpace": "My space",
   "taskPages.edit": "Edit title and text",
   "taskPages.save": "Save",

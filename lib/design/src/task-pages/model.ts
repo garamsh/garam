@@ -161,6 +161,10 @@ export interface Draft {
   buttons: readonly AskButton[];
   // Whether it is made as one of the reader's own.
   personal?: boolean;
+  // The page it is made in, whose readers see its line, and who works
+  // on it beside the assignee (ADR-0521).
+  madeIn?: string;
+  helpers?: readonly string[];
 }
 
 // One a task may be given to, and whether that is the reader.

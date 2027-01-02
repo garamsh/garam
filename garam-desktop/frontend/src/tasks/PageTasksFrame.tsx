@@ -1,7 +1,10 @@
 import type { PageTaskEnv } from "@garam/design/cowork/env/env";
+import type { PageTaskPort } from "@garam/design/page-tasks/port";
 import { TaskPagesProvider } from "@garam/design/task-pages/env";
+import type { TaskPort } from "@garam/design/task-pages/port";
+import { useShare } from "@garam/design/task-pages/share";
 import { TaskSide } from "@garam/design/task-pages/side";
-import { useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 
 import { answeredInTime } from "../core/tasks";
 import { type WorkTaskCalls, workTaskCalls } from "../core/workTasks";
@@ -19,6 +22,17 @@ type Making = Parameters<PageTaskEnv["make"]>[0] & {
   made: Parameters<PageTaskEnv["make"]>[1];
 };
 
+type Ask = ReturnType<typeof useShare>["ask"];
+
+// The share question, which is drawn inside the task parts' words.
+function Sharing({ port, ask }: { port: TaskPort; ask: RefObject<Ask> }) {
+  const share = useShare((task, link) => port.share(task, link));
+  useEffect(() => {
+    ask.current = share.ask;
+  });
+  return share.question;
+}
+
 // A page as a task links it: an organization's, or the reader's own.
 const linkOf = (space: string, page: string) =>
   space ? `grn:${space}/iam/document/${page}` : `page/${page}`;
@@ -35,10 +49,10 @@ export function PageTasksFrame({
   children,
   open,
   calls = workTaskCalls,
-  sidePane,
+  newFrame,
 }: TaskFrameOf & {
   // A task opens beside the page, not on a screen of its own.
-  sidePane?: boolean;
+  newFrame?: boolean;
   // Shows a task's screen.
   open: (org: string, task: string) => void;
   calls?: WorkTaskCalls;
@@ -66,11 +80,36 @@ export function PageTasksFrame({
   const [beside, setBeside] = useState("");
   // What a task's line on a page asks of the shared task parts.
   const parts = useTaskPagesEnv(cowork, space, (_, page) => openPage(page));
+  // Asks whether to share the page with whom a line was given to.
+  const ask = useRef<Ask>(() => {});
+  // The lines of a page, and giving one, are the new frame's.
+  const pagePort = useMemo<PageTaskPort>(() => {
+    if (!newFrame || !port.lines) return { ...port, lines: undefined };
+    return {
+      ...port,
+      holders: () => port.people(false),
+      assign: async ({ page, title, holders }) => {
+        const id = crypto.randomUUID();
+        const [assignee, ...helpers] = holders;
+        const unshared = await port.create({
+          id,
+          title,
+          assignee,
+          helpers,
+          madeIn: page.id,
+          links: [linkOf(space, page.id)],
+          buttons: [],
+        });
+        ask.current(id, unshared);
+        return id;
+      },
+    };
+  }, [port, newFrame, space]);
   const tasks: PageTaskEnv | undefined = core.tasks
     ? {
-        port,
+        port: pagePort,
         getPage: (id) => answeredInTime(pages.getPage(id)),
-        open: (task) => (sidePane ? setBeside(task) : open(space, task)),
+        open: (task) => (newFrame ? setBeside(task) : open(space, task)),
         make: (from, made) => {
           // The page the words are of, which the origin names.
           const page = /^(?:page|comment)\/([^/]+)/.exec(from.origin)?.[1];
@@ -130,6 +169,7 @@ export function PageTasksFrame({
         )}
       </div>
       {parts.picker}
+      <Sharing port={port} ask={ask} />
       {making && (
         <NewTaskHere
           key={making.asked}

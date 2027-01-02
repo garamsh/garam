@@ -44,6 +44,8 @@ export const workTaskCalls = {
   // A page's tasks, and those a body names.
   ofPage: WorkTaskService.OfPage,
   byIds: WorkTaskService.ByIDs,
+  // The lines of the tasks made in a page.
+  pageLines: WorkTaskService.PageLines,
 };
 
 export type WorkTaskCalls = typeof workTaskCalls;

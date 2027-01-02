@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { linkTo } from "../../lib/references";
+import { GiveLine } from "../../page-tasks/give";
 import { NamedTaskLine } from "../../page-tasks/line";
 import { useNamedTasks } from "../../page-tasks/named";
 import { cn } from "../../lib/class-names";
@@ -159,7 +160,11 @@ export function Blocks({
   const sendings = useUploads(filePort).filter(
     (s) => s.host === page.id && "parent" in s.target && !s.folder,
   );
-  const tasks = useNamedTasks(pageTasks?.port, named("task").join(" "));
+  const tasks = useNamedTasks(
+    pageTasks?.port,
+    named("task").join(" "),
+    page.id,
+  );
   // The lines a reader sees: a hidden one, a mark of columns, a question
   // of an older body and, where the app has no tasks, a task's line keep
   // their place among them.
@@ -269,6 +274,25 @@ export function Blocks({
     pageTasks?.make({ title, text, origin }, (task) => {
       if (writable.current === at) placeTask.current(after, task);
     });
+  };
+  // A line of words given as a task becomes the task's line, where the
+  // page keeps them.
+  const { holders, assign } = pageTasks?.port ?? {};
+  const giving =
+    !readOnly && tasks.lines && holders && assign
+      ? { holders, assign }
+      : undefined;
+  const giveLine = async (id: string, words: string, to: readonly string[]) => {
+    const at = page.id;
+    const task = await giving!.assign({
+      page: { id: at, title: page.title },
+      title: words.slice(0, 100),
+      holders: to,
+    });
+    if (writable.current !== at) return;
+    const line = block("task", viewer, "", { ref: task });
+    insertAt(id, line, true);
+    focusTask.current = id;
   };
   // The words stay in their line, and the task stands under it.
   const taskOfWords = (words: string, line: HTMLElement) => {
@@ -915,6 +939,10 @@ export function Blocks({
           alwaysHint={seen.length === 1 && b.text === "" && b.type === "p"}
         />
       );
+    const words =
+      giving && b.type === "todo" && !b.checked
+        ? plain(b.text).trim().split("\n", 1)[0]
+        : "";
     return (
       <Fragment key={b.id}>
         <div
@@ -976,7 +1004,17 @@ export function Blocks({
               }
             />
           )}
-          {line}
+          {words ? (
+            <div className="group/give flex items-start gap-1">
+              <div className="min-w-0 flex-1">{line}</div>
+              <GiveLine
+                holders={() => giving!.holders()}
+                give={(to) => giveLine(b.id, words, to)}
+              />
+            </div>
+          ) : (
+            line
+          )}
           <AuthorMark by={b.by} />
           {others.get(b.id)?.map((c) => (
             <PersonCursor

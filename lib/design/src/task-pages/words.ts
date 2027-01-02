@@ -130,4 +130,9 @@ export type Word =
   | "taskPages.moreHistory"
   | "taskPages.moreTasks"
   | "taskPages.moreComments"
-  | "taskPages.unreadableTask";
+  | "taskPages.unreadableTask"
+  | "taskPages.line.only"
+  | "taskPages.line.give"
+  | "taskPages.line.find"
+  | "taskPages.line.none"
+  | "taskPages.line.seen";

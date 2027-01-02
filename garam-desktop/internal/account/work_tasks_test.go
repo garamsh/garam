@@ -178,6 +178,16 @@ func (a *workAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/v1/orgs/acme/links/preview":
 		answer(http.StatusOK, map[string]any{"previews": []any{
 			map[string]any{"link": "page:acme/d", "state": "read", "kind": "page", "title": "Draft"}}})
+	case path == "/v1/orgs/acme/page-tasks":
+		line := `{"id":"` + newTask + `","title":"Fix","status":"doing","due":"2027-01-04",` +
+			`"assignee":{"id":"grn:acme/iam/bot/b","name":"Jin","bot":true},` +
+			`"helpers":[{"id":"grn:acme/iam/user/u","name":"Sam","bot":false}]}`
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("pageToken") == "" {
+			_, _ = w.Write([]byte(`{"tasks":[` + line + `],"nextPageToken":"2"}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"tasks":[` + line + `]}`))
 	case path == "/v1/orgs/acme/tasks" && r.Method == http.MethodGet:
 		a.queried = append(a.queried, r.URL.Query())
 		out := map[string]any{"tasks": []any{workTask("b")}}
@@ -355,6 +365,34 @@ func TestOrgWorkWrites_SendWhatTheyAreGiven(t *testing.T) {
 	code, _, ok := errorx.CodeOf(moved)
 	require.True(t, ok)
 	assert.Equal(t, "task.moved", code)
+}
+
+func TestOrgWorkCreate_SendsThePageAndTheHelpers(t *testing.T) {
+	api := &workAPI{}
+	c := api.client(t)
+
+	_, err := c.OrgWorkCreate(t.Context(), "acme", worktask.Draft{
+		ID: newTask, Title: "Plans", MadeIn: "p1", Helpers: []string{"grn:acme/iam/bot/b"},
+	})
+
+	require.NoError(t, err)
+	require.NotEmpty(t, api.asked)
+	assert.JSONEq(t, `{"id":"`+newTask+`","title":"Plans","madeIn":"p1","helpers":["grn:acme/iam/bot/b"]}`,
+		strings.TrimPrefix(api.asked[0], "POST /v1/orgs/acme/tasks "))
+}
+
+func TestOrgWorkPageLines_ReadsEveryPageOfTheList(t *testing.T) {
+	c := (&workAPI{}).client(t)
+
+	got, err := c.OrgWorkPageLines(t.Context(), "acme", "p1")
+
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.Equal(t, worktask.PageLine{
+		ID: newTask, Title: "Fix", Status: "doing", Due: "2027-01-04",
+		Assignee: worktask.Person{ID: "grn:acme/iam/bot/b", Name: "Jin", Bot: true},
+		Helpers:  []worktask.Person{{ID: "grn:acme/iam/user/u", Name: "Sam"}},
+	}, got[0])
 }
 
 func TestOrgInbox_ReadsEveryPageAndMarksRows(t *testing.T) {

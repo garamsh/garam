@@ -95,6 +95,15 @@ func (d Distributions) Name(snapshot string) (string, error) {
 	return d.prefix() + snapshot, nil
 }
 
+// Snapshot is the date of the system that name was made of, and false where
+// name is none that garam gives.
+func (d Distributions) Snapshot(name string) (string, bool) {
+	if !d.ours(name) {
+		return "", false
+	}
+	return name[len(d.prefix()):], true
+}
+
 // folder makes the folder of the disks and answers the identity of the
 // setup.
 func (d Distributions) folder() (string, error) {

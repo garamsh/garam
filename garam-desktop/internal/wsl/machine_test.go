@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -28,6 +29,10 @@ type host struct {
 	ran [][]string
 	// holding says that a run holds it.
 	holding bool
+	// lacks has the distribution hold no image until one is put in, and
+	// put is what came with it.
+	lacks bool
+	put   string
 	// open fails the run that mounts the programs, and stays fails the
 	// ending of the distribution.
 	open, stays bool
@@ -73,8 +78,16 @@ func (h *host) Run(ctx context.Context, stdin io.Reader, args ...string) ([]byte
 		case <-h.ends:
 		}
 		return nil, errors.New("exit 1")
+	case strings.Contains(script, "cat >"):
+		h.note("put")
+		came, err := io.ReadAll(stdin)
+		h.put, h.lacks = string(came)+" "+script, false
+		return nil, err
 	case strings.Contains(script, "mount -t squashfs"):
 		h.note("mount")
+		if h.lacks {
+			return nil, &wsl.Error{Args: args, Said: "garam: the walls are closed", Err: exit(3)}
+		}
 		if h.open {
 			return nil, &wsl.Error{Args: args, Err: errors.New("exit 1")}
 		}
@@ -215,4 +228,34 @@ func TestMachine_ReachesTheBridgeAsTheAccountOfTheDaemonWhileItRuns(t *testing.T
 	_, err = m.Connect(t.Context(), bridge.Port)
 	require.Error(t, err, "a run would start the distribution again")
 	assert.Len(t, h.ran, 1)
+}
+
+// exit is how a run that ended with a status fails.
+type exit int
+
+func (e exit) Error() string { return "exit status " + strconv.Itoa(int(e)) }
+func (e exit) ExitCode() int { return int(e) }
+
+func TestMachine_PutsInTheImageThatTheDistributionDoesNotKeep(t *testing.T) {
+	m, h := machine(t)
+	h.lacks = true
+	m.Keep = []string{strings.Repeat("b", 64)}
+	m.Image = func() (io.ReadCloser, error) { return io.NopCloser(strings.NewReader("image")), nil }
+
+	require.NoError(t, m.Start(t.Context()))
+
+	assert.Equal(t, []string{"mount", "put", "mount", "units"}, slices.DeleteFunc(h.done(), func(what string) bool {
+		return what == "hold" || strings.HasPrefix(what, "terminate")
+	}))
+	assert.True(t, strings.HasPrefix(h.put, "image "), h.put)
+	assert.Contains(t, h.put, m.Keep[0])
+}
+
+func TestMachine_StartsNothingWhereTheImageIsNeitherKeptNorAtHand(t *testing.T) {
+	m, h := machine(t)
+	h.lacks = true
+
+	require.ErrorIs(t, m.Start(t.Context()), wsl.ErrPrograms)
+
+	assert.NotContains(t, h.done(), "units")
 }

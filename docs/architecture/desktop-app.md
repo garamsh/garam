@@ -1820,7 +1820,15 @@ developer-mode on|off` under a polkit action of its own, which asks
   was killed, and one that garam did not make is neither started nor
   ended. Its disk does not say whether it runs, for WSL keeps that
   attached while its virtual machine runs.
-  Not built: the program that is its holder.
+- **What holds it makes it and goes back** (`internal/holder`). The
+  newest distribution that garam made runs, and one is imported from the
+  brought system where there is none; none is made beside one that cannot
+  be read. A start that finds the image of the app's programs not kept
+  there puts it in. Where the daemon does not answer, the programs give
+  way to those that answered last, and the disk's room is watched as on a
+  Mac. The holder's lock names a file of its own, for a distribution's
+  disk does not say whether it runs. Not built: the program of the
+  holder's, and with it what the PC tells of itself on Windows.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as

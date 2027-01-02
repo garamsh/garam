@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"sync"
 	"time"
@@ -52,6 +53,11 @@ type Machine struct {
 	Distributions Distributions
 	Name, Sum     string
 	Host          Host
+	// Image opens the image of Sum, which was checked against its signed
+	// list, for a distribution that does not keep it yet. Keep are the sums
+	// of the images that stay beside it.
+	Image func() (io.ReadCloser, error)
+	Keep  []string
 
 	done  chan struct{}
 	ended sync.Once
@@ -84,7 +90,7 @@ func (m *Machine) Start(ctx context.Context) error {
 	holding, let := context.WithCancel(context.WithoutCancel(ctx))
 	m.let, m.held = let, make(chan struct{})
 	go m.hold(holding)
-	if err := m.Distributions.AttachPrograms(ctx, m.Name, m.Sum); err != nil {
+	if err := m.attach(ctx); err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(ctx, unitsLimit)
@@ -93,6 +99,24 @@ func (m *Machine) Start(ctx context.Context) error {
 		return fmt.Errorf("start garam's programs in %s: %w", m.Name, err)
 	}
 	return nil
+}
+
+// attach mounts the image, which is put in first where the distribution
+// does not hold it whole.
+func (m *Machine) attach(ctx context.Context) (err error) {
+	err = m.Distributions.AttachPrograms(ctx, m.Name, m.Sum)
+	if !errors.Is(err, ErrPrograms) || m.Image == nil {
+		return err
+	}
+	image, err := m.Image()
+	if err != nil {
+		return fmt.Errorf("open the image of garam's programs: %w", err)
+	}
+	defer func() { err = errors.Join(err, image.Close()) }()
+	if err := m.Distributions.PutPrograms(ctx, m.Name, image, m.Sum, m.Keep...); err != nil {
+		return err
+	}
+	return m.Distributions.AttachPrograms(ctx, m.Name, m.Sum)
 }
 
 // hold keeps the distribution running until ctx or it ends. One that is no

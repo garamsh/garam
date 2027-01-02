@@ -30,6 +30,8 @@ type disk struct {
 	// checked removal fail.
 	failClone  string
 	failRemove error
+	// failDelete has every removal fail.
+	failDelete error
 	// checked is what the removal was told had been checked.
 	checked string
 	lines   []string
@@ -54,6 +56,9 @@ func (p *pc) Unsaved(_ context.Context, w worker.Worker) (worker.Unsaved, error)
 }
 
 func (p *pc) Remove(_ context.Context, side string) error {
+	if p.disk.failDelete != nil {
+		return p.disk.failDelete
+	}
 	p.disk.removed = append(p.disk.removed, side)
 	return nil
 }
@@ -189,6 +194,96 @@ func TestDismiss_FilesOutsideClonesStayAWeek(t *testing.T) {
 	p.now = p.now.Add(time.Minute)
 	require.NoError(t, service.Round(t.Context()))
 	assert.Len(t, p.disk.removed, 1)
+}
+
+// waitingWorker starts a worker whose turn is not given.
+func waitingWorker(t *testing.T, clones ...worker.Clone) (*pc, *worker.Service, worker.Worker) {
+	t.Helper()
+	p, service := newService(t)
+	p.held["scout"] = worker.WhyStopSwitch
+	d := draft("scout", "a")
+	d.Clones = clones
+	w, err := service.Start(t.Context(), d)
+	require.NoError(t, err)
+	require.NoError(t, service.Round(t.Context()))
+	return p, service, w
+}
+
+func TestDismiss_RemovesAWorkerThatNeverRanWithoutAsking(t *testing.T) {
+	p, service, w := waitingWorker(t)
+	p.disk.failed = errors.New("there is no folder to ask about")
+
+	_, err := service.Dismiss(t.Context(), w.ID, worker.WhyByLead)
+	require.NoError(t, err)
+
+	assert.Empty(t, p.disk.did)
+	assert.Equal(t, []string{w.SideBot}, p.disk.removed)
+	assert.False(t, kept(t, service, w.ID))
+}
+
+func TestDismiss_AsksAboutAWorkerThatMayHoldSomething(t *testing.T) {
+	for name, dismissed := range map[string]func(*testing.T) (*pc, *worker.Service, worker.Worker){
+		"a turn of it began": func(t *testing.T) (*pc, *worker.Service, worker.Worker) {
+			p, service := newService(t)
+			w, err := service.Start(t.Context(), draft("scout", "a"))
+			require.NoError(t, err)
+			p.begin(t, w)
+			return p, service, w
+		},
+		"a turn of it was taken back": func(t *testing.T) (*pc, *worker.Service, worker.Worker) {
+			p, service := newService(t)
+			w, err := service.Start(t.Context(), draft("scout", "a"))
+			require.NoError(t, err)
+			p.begin(t, w)
+			p.held["scout"] = worker.WhyStopSwitch
+			require.NoError(t, service.Round(t.Context()))
+			d, err := service.Read(t.Context(), w.ID)
+			require.NoError(t, err)
+			require.Equal(t, worker.TurnQueued, d.Turns[0].State)
+			return p, service, w
+		},
+		"a clone was made for it": func(t *testing.T) (*pc, *worker.Service, worker.Worker) {
+			return waitingWorker(t, worker.Clone{Folder: "repo", Name: "repo", Branch: "main"})
+		},
+		"a clone is kept while its bot is stopped": func(t *testing.T) (*pc, *worker.Service, worker.Worker) {
+			p, service, w := waitingWorker(t)
+			stops := 0
+			p.onEnd = func() {
+				// The first stop is the dismissal's, the next the one
+				// the folder is settled after.
+				if stops++; stops == 2 {
+					require.NoError(t, p.repository.KeepClone(t.Context(), w.ID, worker.Clone{Name: "late"}))
+				}
+			}
+			return p, service, w
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, service, w := dismissed(t)
+
+			_, err := service.Dismiss(t.Context(), w.ID, worker.WhyByLead)
+			require.NoError(t, err)
+
+			assert.Contains(t, p.disk.did, "check")
+			assert.Empty(t, p.disk.removed)
+			assert.True(t, kept(t, service, w.ID))
+		})
+	}
+}
+
+func TestDismiss_AWorkerThatNeverRanStaysUntilItIsDeleted(t *testing.T) {
+	p, service, w := waitingWorker(t)
+	p.disk.failDelete = errors.New("the daemon is off")
+
+	_, err := service.Dismiss(t.Context(), w.ID, worker.WhyByLead)
+	require.NoError(t, err)
+	require.True(t, kept(t, service, w.ID))
+
+	p.disk.failDelete = nil
+	p.now = p.now.Add(time.Hour)
+	require.NoError(t, service.Round(t.Context()))
+	assert.Equal(t, []string{w.SideBot}, p.disk.removed)
+	assert.False(t, kept(t, service, w.ID))
 }
 
 func TestDeleteFiles_IsWhatDeletesUnsavedWork(t *testing.T) {

@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
@@ -67,8 +68,8 @@ func (s *Service) tidy(ctx context.Context) error {
 }
 
 // settle cuts what a dismissed worker holds, stops its side Bot and
-// deletes its folder where nothing is proved to be lost by it, in that
-// order. Where asNew is not set, it waits until the worker is due. It
+// deletes its folder where nothing was ever in it or nothing is proved
+// to be lost by it, in that order. Where asNew is not set, it waits until the worker is due. It
 // answers an error only where something of the worker may still hold or
 // run: a folder that stays is no error.
 func (s *Service) settle(ctx context.Context, id string, asNew bool) error {
@@ -84,6 +85,18 @@ func (s *Service) settle(ctx context.Context, id string, asNew bool) error {
 	s.due[id] = s.now().Add(checkAgain)
 	if err := s.stopSide(ctx, w); err != nil {
 		return err
+	}
+	unused, err := s.unused(ctx, id)
+	if err != nil {
+		return err
+	}
+	if unused {
+		// There is nothing to ask about. A deletion that fails is tried
+		// again.
+		if s.folders.Remove(ctx, w.SideBot) != nil {
+			return nil
+		}
+		return s.gone(ctx, w.ID)
 	}
 	check, cancel := context.WithTimeout(ctx, checkFor)
 	defer cancel()
@@ -129,6 +142,24 @@ func (s *Service) stopSide(ctx context.Context, w Worker) error {
 		ids[i] = t.ID
 	}
 	return errorx.Wrap(s.daemon.End(ctx, w.SideBot, ids), "stop a worker's bot")
+}
+
+// unused says whether no turn of the worker id ever began and no clone
+// was asked for it, as read once nothing of it holds or runs. A turn is
+// kept as given before the daemon has it, and one taken back has run. A
+// clone is kept with its worker only once it is made, so each one asked
+// for a worker that is kept is among its clones.
+func (s *Service) unused(ctx context.Context, id string) (bool, error) {
+	w, err := s.repository.Worker(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	turns, err := s.repository.Turns(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	ran := slices.ContainsFunc(turns, func(t Turn) bool { return t.State != TurnDropped || t.Ran != 0 })
+	return !ran && len(w.Clones) == 0, nil
 }
 
 // gone keeps that the worker's folder is no longer there.

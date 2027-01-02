@@ -621,3 +621,9 @@ Each is filled in here before the part that first writes it is merged.
   an import that was cut is told from a whole one: a cut at the end of
   one file of the tar reads as its end. The last file of an import is
   `/etc/garam/whole`, root's, mode 0644, holding `whole`.
+- 2027-01-02 — The table of §Hard to change after release has no row for
+  the name by which an app has the holder of a Windows PC end, which an
+  app of a later release says to a holder that an earlier one started.
+  It is the event `Global\garam-linux-holder-end-<pid>`, `<pid>` being
+  the process number that `holder.lock` holds, and its access is the
+  account's and the system's alone.

@@ -1870,13 +1870,15 @@ developer-mode on|off` under a polkit action of its own, which asks
   was not added by hand. Its program
   (`cmd/garam-linux-holder`) keeps the disks of the distribution outside
   the app's data, and the rest in it, each folder closed to other
-  accounts. It is told to end by an event of the person's session, and
-  every run it starts ends with it, so a holder that is killed holds no
-  Linux. **Not built,** and each needed before a bot is started on a
-  Windows PC: following the PC's sleep and setting the Linux's clock
-  after it, using the notice of a sign-out or a shutdown, being told to
-  end from another session of the account, and a time limit on WSL's
-  listing, reading and importing.
+  accounts. It is told to end by an event that every session of the
+  account reaches and no other account does, and every run it starts
+  ends with it, so a holder that is killed holds no Linux. At a sign-out
+  or a shutdown, which its window that is never shown tells it of, it
+  ends the Linux in order and Windows waits, for the 5 seconds it gives
+  such a window. Before the PC sleeps it takes the PC's addresses from
+  the Linux, and after it sets the Linux's clock and only then tells it
+  of the PC. No run of `wsl.exe` that lists, reads or brings in is waited
+  for past a limit.
 - **The app starts that program, which lies beside its own**, and has it
   start at sign-in by a value of the account's `Run` key, which it does
   not turn on again where the person turned it off

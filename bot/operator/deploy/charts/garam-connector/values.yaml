@@ -308,6 +308,12 @@ workspaces:
       # {input, cacheWrite, cacheRead, output} in millionths of a US dollar per million tokens, and
       # maxTaskMicroUSD caps what one task costs, in millionths of a US dollar, where every model has one.
       routes: []
+      # Where a body lies, each optional. nodeSelector and tolerations go on the body's Pod alone, as a Pod
+      # takes them; its nodes need the gateway's CSI driver and one that serves the volume. storageClass is
+      # of the body's volume, empty being the cluster's default, and reaches new volumes alone.
+      nodeSelector: {}
+      tolerations: []
+      storageClass: ""
     # toolProxyNodes is where the connection to the chart's tool proxy comes from: the egress gateway
     # connects from the Sandbox's node, so the proxy's NetworkPolicy admits the nodes on the proxy's port.
     # cidr is the nodes' range, which defaults to nodeAPI.cidr; cilium true admits Cilium's host and
@@ -316,7 +322,7 @@ workspaces:
     toolProxyNodes:
       cidr: ""
       cilium: false
-    # nodeAPI is the workspace node API (specs/sandbox-capabilities), which the connector passes the calls of garam's live channel to: a
+    # nodeAPI is the workspace node API (mica's lib/capabilityapi), which the connector passes the calls of garam's live channel to: a
     # person's terminal, files, port preview, wake and pause on a workspace of a Bot garam declared here
     # (operator ADR 0117). On where garam is on and caConfigMap.name is set; off, the connector opens no
     # live channel. The connector calls each Sandbox's node agent at the address its

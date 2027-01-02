@@ -11,6 +11,7 @@ import {
   useNow,
   type Work,
   type WorkStep,
+  workTitle,
 } from "./work";
 import { WorkMark } from "./work-mark";
 import type { Say } from "./words";
@@ -86,7 +87,7 @@ export function WorkCard({
       >
         <WorkMark state={work.state} say={say} />
         <span className="min-w-0 flex-1 truncate">
-          {work.name || asked || say("work.working")}
+          {work.name || asked || workTitle(work, say)}
           {work.stopping && (
             <span className="ml-2 font-normal text-muted-foreground">
               {say("work.stopping")}

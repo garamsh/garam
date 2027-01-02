@@ -37,6 +37,9 @@ type Tool struct {
 // of it, never what the bot names.
 type Call struct {
 	Bot string
+	// As is the Bot at the daemon that called: Bot's own, or the side Bot
+	// of one of its further chats. Empty is Bot's own.
+	As string
 	// Task is the identifier of the message the bot's task in hand
 	// handles.
 	Task      string
@@ -88,7 +91,7 @@ type Messages interface {
 	MarkRead(ctx context.Context, participant, id string) error
 	UseTool(ctx context.Context, bot, tool string) error
 	OwnersChat(ctx context.Context, bot, task string) (bool, error)
-	ReachInTask(ctx context.Context, bot, to string) (held bool, err error)
+	ReachInTask(ctx context.Context, bot, task, to string) (held bool, err error)
 	RecordToolUse(ctx context.Context, bot, task, tool string) error
 	NameWork(ctx context.Context, bot, task, name string, done, total *int) error
 	MarkTurn(ctx context.Context, bot, task string, marks message.Marks) error
@@ -199,6 +202,8 @@ type service struct {
 	// asking holds ask_owner from its look for the same question to the
 	// one it asks.
 	asking sync.Mutex
+	// reads serves garam's GitHub tools, nil where they are not served.
+	reads GitHubReads
 }
 
 // Automations says what the task of an automation's firing may call.

@@ -211,7 +211,7 @@ func (s *service) readSteps(ctx context.Context, task Task) error {
 	if err != nil {
 		return err
 	}
-	changes, err := s.bots.Steps(ctx, task.Bot, id, after)
+	changes, err := s.bots.Steps(ctx, task.Lane, id, after)
 	if err != nil || changes.Revision == after {
 		return err
 	}
@@ -234,7 +234,7 @@ func (s *service) StopWork(ctx context.Context, id string) (err error) {
 	if err != nil {
 		return err
 	}
-	defer s.hold(task.Bot)()
+	defer s.holdLane(task)()
 	if task, err = s.repository.Task(ctx, id); err != nil {
 		return err
 	}
@@ -259,7 +259,7 @@ func (s *service) StopWork(ctx context.Context, id string) (err error) {
 // was not recorded is read as a given one until it has ended.
 func (s *service) sendStop(ctx context.Context, task Task) error {
 	id := task.Message.ID
-	err := s.bots.Stop(ctx, task.Bot, id)
+	err := s.bots.Stop(ctx, task.Lane, id)
 	if task.State == TaskPending {
 		switch {
 		case errors.Is(err, ErrGone), errors.Is(err, ErrNoStop):
@@ -278,14 +278,14 @@ func (s *service) sendStop(ctx context.Context, task Task) error {
 	return s.repository.StopSent(ctx, id)
 }
 
-// stopOwed sends the stop of a task that the daemon has not heard. A bot
+// stopOwed sends the stop of a task that the daemon has not heard. A lane
 // held already is left to the next pass.
 func (s *service) stopOwed(ctx context.Context, owed Task) error {
-	mu := s.delivery(owed.Bot)
-	if !mu.TryLock() {
+	release, held := s.tryHoldLane(owed)
+	if !held {
 		return nil
 	}
-	defer mu.Unlock()
+	defer release()
 	still, err := s.repository.StopsOwed(ctx)
 	if err != nil {
 		return err

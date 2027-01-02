@@ -58,6 +58,9 @@ func (p *Provider) CloneRepository(ctx context.Context, from v1alpha1.Provider, 
 	if _, err := src.cfg.load(source); err != nil {
 		return Cloned{}, err
 	}
+	if err := cmp.Or(src.ownData(source), p.ownData(worker)); err != nil {
+		return Cloned{}, err
+	}
 	if err := p.unmade(ctx, worker, c.Labels); err != nil {
 		return Cloned{}, err
 	}
@@ -184,6 +187,9 @@ func (p *Provider) BringBack(ctx context.Context, from v1alpha1.Provider, source
 	if err := b.valid(); err != nil {
 		return Brought{}, err
 	}
+	if err := cmp.Or(src.ownData(source), p.ownData(worker)); err != nil {
+		return Brought{}, err
+	}
 	ctx, done, err := p.copies.begin(ctx, worker, &src.copies, source)
 	if err != nil {
 		return Brought{}, err
@@ -272,6 +278,13 @@ func (p *Provider) Unsaved(ctx context.Context, worker v1alpha1.Name) (guest.Uns
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	defer context.AfterFunc(l.removed, cancel)()
+	if err := p.ownData(worker); err != nil {
+		return answer, "", err
+	}
+	// What a sharer that runs writes is proved of nothing.
+	if sharers, err := p.sharers(worker); err != nil || len(sharers) > 0 {
+		return answer, "", cmp.Or(err, ErrRunning)
+	}
 	before, err := p.checking(worker)
 	if err != nil {
 		return answer, "", err
@@ -543,6 +556,18 @@ func refused(r guest.Refusal) error {
 		return fmt.Errorf("%w: no name of a branch", v1alpha1.ErrInvalid)
 	case guest.RefusedBadObject:
 		return ErrBadObject
+	case guest.RefusedGitHubRefused:
+		return ErrGitHubRefused
+	case guest.RefusedGitHubNotFound:
+		return ErrGitHubNotFound
+	case guest.RefusedGitHubUnreachable:
+		return ErrGitHubUnreachable
+	case guest.RefusedGitHubDefaultBranch:
+		return ErrGitHubDefaultBranch
+	case guest.RefusedGitHubPushRejected:
+		return ErrGitHubPushRejected
+	case guest.RefusedGitHubBranchClash:
+		return ErrGitHubBranchClash
 	default:
 		return fmt.Errorf("the copy was refused: %s", r)
 	}

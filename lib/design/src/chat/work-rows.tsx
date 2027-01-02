@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { cn } from "../lib/class-names";
 import { Button } from "../ui/button";
-import { duration, lasted, useNow, type Work } from "./work";
+import { duration, lasted, useNow, type Work, workTitle } from "./work";
 import { WorkMark } from "./work-mark";
 import type { Say } from "./words";
 
@@ -65,8 +65,7 @@ export function WorkName({ work, say }: { work: Work; say: Say }) {
           ended(work) && "text-muted-foreground",
         )}
       >
-        {work.name ||
-          say(work.state === "waiting" ? "work.waiting" : "work.working")}
+        {workTitle(work, say)}
       </span>
     </>
   );
@@ -184,7 +183,7 @@ export function WorkRecord({
             >
               <WorkMark state={work.state} say={say} />
               <span className="min-w-0 flex-1 truncate">
-                {work.name || say("work.working")}
+                {workTitle(work, say)}
               </span>
               <span className="shrink-0 text-stamp text-muted-foreground tabular-nums">
                 {work.stopping

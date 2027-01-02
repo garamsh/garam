@@ -79,13 +79,22 @@ func (d Described) sideKind() SideKind {
 
 // SidesOf answers the side Bots of the owner's Bot bot, by name.
 func (c *Client) SidesOf(ctx context.Context, bot string) ([]Side, error) {
+	all, err := c.Sides(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(all, func(s Side) bool { return s.Of != bot }), nil
+}
+
+// Sides answers the side Bots of every Bot, by name.
+func (c *Client) Sides(ctx context.Context) ([]Side, error) {
 	objects, err := c.list(ctx, v1alpha1.KindBot)
 	if err != nil {
 		return nil, err
 	}
 	sides := []Side{}
 	for _, e := range objects {
-		if side, ok := sideOf(e); ok && side.Of == bot {
+		if side, ok := sideOf(e); ok {
 			sides = append(sides, side)
 		}
 	}
@@ -147,6 +156,58 @@ func (c *Client) DeclareWorker(ctx context.Context, name, of, guide, model strin
 	return c.declareSide(ctx, SideWorker, workerBot(name, lead, guide, model))
 }
 
+// chatsSince is the release whose chats have their bot's screen, held by
+// one turn of the bot and its chats at a time (SCREEN-13). Before it a
+// chat takes its turn as its bot.
+const chatsSince = "0.73.0"
+
+// chatBot is the Bot name that holds another chat of the owner's Bot of:
+// all that Bot is. It shares that Bot's home, so its workspaces are
+// written as that Bot's are, class included.
+func chatBot(name string, of Described) v1alpha1.Bot {
+	bot := v1alpha1.Bot{}
+	bot.Name = name
+	if required, ok := of.object.Annotations[v1alpha1.SandboxAnnotation]; ok {
+		bot.Annotations = map[string]string{v1alpha1.SandboxAnnotation: required}
+	}
+	bot.Spec = *of.object.Spec.DeepCopy()
+	bot.OldForm.Classes = maps.Clone(of.object.OldForm.Classes)
+	bot.Spec.WorksFor = &declared.WorksFor{Bot: of.Name, As: declared.WorksAsChat}
+	return bot
+}
+
+// DeclareChat writes the Bot name that holds a chat of the owner's Bot
+// of, as that Bot is now. One that already is so is left as it is, and
+// one that differs is stopped and written anew. A daemon that knows no
+// such Bot is ErrUnsupported, and a Bot of the name that is no chat is
+// ErrOwnerConflict.
+func (c *Client) DeclareChat(ctx context.Context, name, of string) error {
+	if err := c.requires(ctx, chatsSince); err != nil {
+		return err
+	}
+	lead, err := c.Describe(ctx, of)
+	if err != nil {
+		return err
+	}
+	bot := chatBot(name, lead)
+	held, err := c.Describe(ctx, name)
+	if err == nil && held.sideKind() == SideChat && sameBot(held, bot) {
+		return nil
+	}
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	return c.declareSide(ctx, SideChat, bot)
+}
+
+// sameBot reports whether held is declared as bot is.
+func sameBot(held Described, bot v1alpha1.Bot) bool {
+	return equality.Semantic.DeepEqual(held.object.Spec, bot.Spec) &&
+		maps.Equal(held.object.OldForm.Classes, bot.OldForm.Classes) &&
+		held.object.Annotations[annotationDeclared] == bot.Annotations[annotationDeclared] &&
+		held.object.Annotations[v1alpha1.SandboxAnnotation] == bot.Annotations[v1alpha1.SandboxAnnotation]
+}
+
 // declareSide has the place hold bot, a side Bot of kind, stopping the
 // one of its name first. A Bot of the name that is no such side Bot is
 // ErrOwnerConflict.
@@ -165,13 +226,37 @@ func (c *Client) declareSide(ctx context.Context, kind SideKind, bot v1alpha1.Bo
 	if held, err = c.stopped(ctx, held); err != nil {
 		return err
 	}
-	if equality.Semantic.DeepEqual(held.object.Spec, bot.Spec) &&
-		maps.Equal(held.object.OldForm.Classes, bot.OldForm.Classes) &&
-		held.object.Annotations[annotationDeclared] == bot.Annotations[annotationDeclared] {
+	if sameBot(held, bot) {
 		return nil
 	}
 	_, err = c.Replace(ctx, OfBot(bot), held.Revision)
 	return err
+}
+
+// RestSide stops the chat's Bot name where the daemon says nothing of it
+// is in hand, and reports whether it is at rest. One the daemon holds
+// none of is.
+func (c *Client) RestSide(ctx context.Context, name string) (bool, error) {
+	bot, err := c.Describe(ctx, name)
+	if errors.Is(err, ErrNotFound) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	switch {
+	case bot.sideKind() != SideChat:
+		return false, ErrOwnerConflict
+	case bot.Stopped || bot.Stopping:
+		return true, nil
+	case bot.atWork:
+		return false, nil
+	}
+	// A task that began meanwhile ends first.
+	if _, err := c.Stop(ctx, name, StopAfterCurrent); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // StopSide stops the side Bot name at once, ending its task, and answers
@@ -208,6 +293,61 @@ func (c *Client) stopped(ctx context.Context, bot Described) (Described, error) 
 // that is gone is deleted.
 func (c *Client) DeleteSide(ctx context.Context, name string) error {
 	return c.deleteSide(ctx, name, func(kind SideKind) bool { return kind != "" })
+}
+
+// workers answers the names of the Bots that do work the owner's Bot bot
+// handed over.
+func (c *Client) workers(ctx context.Context, bot string) ([]string, error) {
+	sides, err := c.SidesOf(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, s := range sides {
+		if s.Kind == SideWorker {
+			names = append(names, s.Name)
+		}
+	}
+	return names, nil
+}
+
+// removeWorkerFolders removes the folders of the workers of the Bot bot
+// as its own go. Deleting the Bot deletes them, and would leave their
+// folders behind as those of Bots the place no longer holds.
+func (c *Client) removeWorkerFolders(ctx context.Context, bot string, r FolderRemoval) error {
+	names, err := c.workers(ctx, bot)
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		if _, err := c.StopSide(ctx, name); err != nil {
+			return err
+		}
+		if err := c.removeBotFolders(ctx, name, r); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// DeleteSideWith is DeleteSide for a side Bot whose folders may hold
+// what its owner wants: they go as removal says. One that is gone is
+// deleted.
+func (c *Client) DeleteSideWith(ctx context.Context, name string, removal FolderRemoval) error {
+	bot, err := c.Describe(ctx, name)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if bot.sideKind() == "" {
+		return ErrOwnerConflict
+	}
+	if err := c.requires(ctx, foldersSince); err != nil {
+		return err
+	}
+	return c.deleteNow(ctx, name, &removal)
 }
 
 func (c *Client) deleteSide(ctx context.Context, name string, may func(SideKind) bool) error {

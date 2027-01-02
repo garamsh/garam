@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"time"
@@ -66,6 +67,11 @@ func (c UnsavedClone) unsaved() bool { return c.Unreadable || len(c.Reasons) > 0
 // loose says whether the folder holds files outside its repositories.
 func (u Unsaved) loose() bool { return u.More || len(u.Files) > 0 }
 
+// ErrWorking is a worker with a turn in hand or to come, which may write
+// its folder.
+var ErrWorking = errorx.New(errorx.KindFailedPrecondition,
+	"that worker is still working, and what it holds may change: take from it once its turn ended, or stop it first.")
+
 // Pick is what a lead takes of a worker's: the branch of a clone, or
 // files, brought as As.
 type Pick struct {
@@ -101,40 +107,60 @@ type Folders interface {
 	RemoveChecked(ctx context.Context, sideBot, checked string) error
 }
 
-// furnish declares w's side Bot and makes its clones, answering them
-// with where each begins. Where one cannot be made, nothing stays.
-func (s *Service) furnish(ctx context.Context, w Worker) ([]Clone, error) {
-	if len(w.Clones) == 0 {
-		return nil, nil
-	}
-	// Kept before the daemon is asked, so that what an app that ends here
-	// leaves is removed by the next.
-	if err := s.repository.Making(ctx, w.SideBot); err != nil {
-		return nil, err
+// furnish declares w's side Bot and makes its clones, keeping where each
+// begins. The lead is asked after before each. Where it fails, what says
+// which was not made.
+func (s *Service) furnish(ctx context.Context, w Worker) (what string, err error) {
+	if err := s.mayCopyNow(ctx, w); err != nil {
+		return "its bot", err
 	}
 	if err := s.daemon.Declare(ctx, w); err != nil {
-		return nil, errors.Join(errorx.Wrap(err, "make a worker's bot"), s.discard(ctx, w.SideBot))
+		return "its bot", err
 	}
-	made := slices.Clone(w.Clones)
-	for i, c := range made {
-		base, err := s.folders.Clone(ctx, w, c)
-		if err != nil {
-			return nil, errors.Join(errorx.Wrap(err, "make a worker's clone"), s.discard(ctx, w.SideBot))
+	for _, c := range w.Clones {
+		what = fmt.Sprintf("its copy of %s at %s", c.Folder, c.Branch)
+		if err := s.mayCopyNow(ctx, w); err != nil {
+			return what, err
 		}
-		made[i].Base = base
+		base, err := s.clone(ctx, w, c)
+		if err != nil {
+			return what, err
+		}
+		c.Base = base
+		if err := s.repository.KeepClone(ctx, w.ID, c); err != nil {
+			return what, err
+		}
 	}
-	return made, nil
+	return what, nil
 }
 
-// discard removes the folder of a worker that never started, in which
-// nothing has run.
+func (s *Service) mayCopyNow(ctx context.Context, w Worker) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.mayCopy(ctx, w)
+}
+
+func (s *Service) clone(ctx context.Context, w Worker, c Clone) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, checkFor)
+	defer cancel()
+	base, err := s.folders.Clone(ctx, w, c)
+	if err == nil && base == "" {
+		err = errors.New("no commit was named for the copy")
+	}
+	return base, err
+}
+
+// discard removes the folder of a worker in which nothing has run.
 func (s *Service) discard(ctx context.Context, sideBot string) error {
 	ctx, cancel := detached(ctx)
 	defer cancel()
-	if err := s.folders.Remove(ctx, sideBot); err != nil {
-		return errorx.Wrap(err, "remove what was made for a worker")
-	}
-	return s.repository.Made(ctx, sideBot)
+	return errorx.Wrap(s.folders.Remove(ctx, sideBot), "remove what was made for a worker")
+}
+
+// owes says whether the worker's copies were not all made.
+func (s *Service) owes(ctx context.Context, w Worker) (bool, error) {
+	sides, err := s.repository.Uncopied(ctx)
+	return slices.Contains(sides, w.SideBot), err
 }
 
 // standing answers the worker id where its folder may still be there.
@@ -163,8 +189,35 @@ func (s *Service) left(ctx context.Context, id string) (w Worker, unlock func(),
 	return w, unlock, nil
 }
 
-// Take brings p from the worker's folder to its lead's.
+// holdTurns keeps any turn of the worker id from being given until
+// release, and fails with ErrWorking where one is in hand or to come.
+func (s *Service) holdTurns(ctx context.Context, id string) (release func(), err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	turns, err := s.repository.Turns(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if slices.ContainsFunc(turns, func(t Turn) bool { return t.State == TurnQueued || t.State == TurnGiven }) {
+		return nil, ErrWorking
+	}
+	s.taking[id] = true
+	return func() {
+		s.mu.Lock()
+		delete(s.taking, id)
+		s.mu.Unlock()
+		s.touched()
+	}, nil
+}
+
+// Take brings p from the worker's folder to its lead's. It fails with
+// ErrWorking where a turn is in hand or to come, and none is given while
+// it brings.
 func (s *Service) Take(ctx context.Context, id string, p Pick) (Taking, error) {
+	// Asked before the folder is waited for, which copying holds long.
+	if err := s.copied(ctx, id); err != nil {
+		return Taking{}, err
+	}
 	unlock, err := s.lock(ctx, id)
 	if err != nil {
 		return Taking{}, err
@@ -172,6 +225,14 @@ func (s *Service) Take(ctx context.Context, id string, p Pick) (Taking, error) {
 	defer unlock()
 	w, err := s.standing(ctx, id)
 	if err != nil {
+		return Taking{}, err
+	}
+	release, err := s.holdTurns(ctx, id)
+	if err != nil {
+		return Taking{}, err
+	}
+	defer release()
+	if err := s.copied(ctx, id); err != nil {
 		return Taking{}, err
 	}
 	call, cancel := context.WithTimeout(ctx, checkFor)
@@ -193,6 +254,19 @@ func (s *Service) Take(ctx context.Context, id string, p Pick) (Taking, error) {
 		}
 	}
 	return t, nil
+}
+
+// copied is ErrState for a worker whose copies were not all made.
+func (s *Service) copied(ctx context.Context, id string) error {
+	w, err := s.repository.Worker(ctx, id)
+	if err != nil {
+		return err
+	}
+	owed, err := s.owes(ctx, w)
+	if err == nil && owed {
+		err = errorx.Wrap(ErrState, "that worker has not got its copies: there is nothing to take")
+	}
+	return err
 }
 
 // Left answers what a dismissed worker's folder still holds.

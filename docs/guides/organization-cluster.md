@@ -51,7 +51,8 @@ state your cluster's connector reports
 ([ADR-0341](../architecture/adr/0341-an-organizations-model-routes-and-keys-are-registered-on-its-cluster-and-garam-knows-each-route-by-name-and-state-and-seals-no-key.md)).
 garam runs no model gateway (garam-bot ADR 0096).
 
-- Register each key as a model provider (`specs/sandbox-capabilities`,
+- Register each key as a model provider
+  ([mica's lib/capabilityapi](https://github.com/garamsh/mica/tree/lib/capabilityapi/v1.0.0-rc.11/lib/capabilityapi),
   capability `egress`):
   1. Write the key as a `Secret` in the egress gateway's namespace, the
      one your sandbox implementation is configured with. A provider

@@ -1,6 +1,7 @@
 package message
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -22,6 +23,16 @@ func (s *service) Deliver(ctx context.Context) ([]Message, error) {
 	}
 	var replies []Message
 	var failed []error
+	// Once is enough: a chat deleted from here on takes its side Bot with
+	// it.
+	if s.chatSweep != nil && !s.swept.Load() {
+		switch err := s.chatSweep(ctx); {
+		case err == nil:
+			s.swept.Store(true)
+		case !errors.Is(err, ErrUnreachable):
+			failed = append(failed, fmt.Errorf("remove what deleted chats left: %w", err))
+		}
+	}
 	owed, err := s.repository.StopsOwed(ctx)
 	if err != nil {
 		return nil, err
@@ -36,7 +47,7 @@ func (s *service) Deliver(ctx context.Context) ([]Message, error) {
 		}
 	}
 	for _, task := range heads {
-		reply, err := s.stepHeld(ctx, task.Bot)
+		reply, err := s.stepHeld(ctx, task)
 		if reply != nil {
 			replies = append(replies, *reply)
 		}
@@ -51,25 +62,27 @@ func (s *service) Deliver(ctx context.Context) ([]Message, error) {
 	}
 	failed = append(failed, s.sendWaiting(ctx))
 	failed = append(failed, s.wake(ctx))
+	failed = append(failed, s.restChats(ctx))
 	failed = append(failed, s.repository.DropOutputs(ctx, s.now().Add(-outputKept)))
 	return replies, errors.Join(failed...)
 }
 
-// stepHeld steps the bot's head task, read with its delivery held, since
-// a chat deleted meanwhile takes its tasks with it. A bot held already is
-// left to the next pass, so that it holds up no other.
-func (s *service) stepHeld(ctx context.Context, bot string) (*Message, error) {
-	mu := s.delivery(bot)
-	if !mu.TryLock() {
+// stepHeld steps the head task of of's lane, read with the lane's
+// delivery held, since a chat deleted meanwhile takes its tasks with it.
+// A lane held already is left to the next pass, so that it holds up no
+// other.
+func (s *service) stepHeld(ctx context.Context, of Task) (*Message, error) {
+	release, held := s.tryHoldLane(of)
+	if !held {
 		return nil, nil
 	}
-	defer mu.Unlock()
+	defer release()
 	heads, err := s.repository.Heads(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, task := range heads {
-		if task.Bot == bot {
+		if task.Lane == of.Lane {
 			return s.step(ctx, task)
 		}
 	}
@@ -92,14 +105,14 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		waits, err := s.mayBegin(ctx, task)
 		if waits {
 			// It holds up none of the owner's words behind it.
-			return nil, s.giveNext(ctx, task.Bot)
+			return nil, s.giveNext(ctx, task)
 		}
 		if err != nil {
 			return nil, err
 		}
 		return nil, s.give(ctx, task)
 	}
-	result, err := s.bots.Read(ctx, task.Bot, id)
+	result, err := s.bots.Read(ctx, task.Lane, id)
 	if errors.Is(err, ErrGone) {
 		return nil, s.fail(ctx, id, err)
 	}
@@ -217,7 +230,7 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	}
 	if reply != nil && reply.Recipient == participant.OwnerID && reply.Kind == KindChat {
 		// The answer is kept by now and goes out; only the suggestion is lost.
-		if err := s.holdSuggestion(ctx, task.Bot, reply.ID, result.Suggestion); err != nil {
+		if err := s.holdSuggestion(ctx, task.Bot, cmp.Or(task.Message.Chat, task.Bot), reply.ID, result.Suggestion); err != nil {
 			slog.WarnContext(ctx, "a suggestion was dropped: its setting was not read", "message", id, "bot", task.Bot, "error", err)
 		}
 	}
@@ -234,13 +247,17 @@ func (s *service) asks(ctx context.Context, task Task) (bool, error) {
 	return s.repository.Suggestions(ctx, task.Bot)
 }
 
-// giveNext gives bot its oldest pending task that waits for no key.
-func (s *service) giveNext(ctx context.Context, bot string) error {
-	pending, err := s.repository.Waiting(ctx, bot)
+// giveNext gives the oldest pending task of held's lane that waits for
+// no key.
+func (s *service) giveNext(ctx context.Context, held Task) error {
+	pending, err := s.repository.Waiting(ctx, held.Bot)
 	if err != nil {
 		return err
 	}
 	for _, task := range pending {
+		if task.Lane != held.Lane {
+			continue
+		}
 		waits, err := s.mayBegin(ctx, task)
 		if waits {
 			continue
@@ -251,6 +268,39 @@ func (s *service) giveNext(ctx context.Context, bot string) error {
 		return s.give(ctx, task)
 	}
 	return nil
+}
+
+// mayGiveBeside readies the side Bot of the further chat task is of, and
+// reports whether the task is to be given to it now.
+func (s *service) mayGiveBeside(ctx context.Context, task Task) (bool, error) {
+	id := task.Message.ID
+	// One the side Bot holds was given by a run that did not record it: it
+	// is not written anew, which would end it, nor given to another.
+	switch _, err := s.bots.Read(ctx, task.Lane, id); {
+	case err == nil:
+		return false, s.repository.Given(ctx, id)
+	case !errors.Is(err, ErrGone):
+		return false, err
+	}
+	apart := false
+	if s.chatBots != nil {
+		var err error
+		apart, err = s.chatBots(ctx, task.Lane, task.Bot)
+		if errors.Is(err, ErrKeysUnread) {
+			return false, s.repository.Reason(ctx, id, ReasonModelKeysUnlisted)
+		}
+		if err != nil {
+			return false, err
+		}
+	}
+	if !apart {
+		// The next pass gives it in the bot's own lane.
+		return false, s.repository.JoinLane(ctx, task.Lane, task.Bot)
+	}
+	// An earlier turn of the chat that took its turn as the bot ends
+	// first: the two are one conversation.
+	busy, err := s.repository.ChatWaits(ctx, task.Message.Chat, task.Bot)
+	return !busy, err
 }
 
 // give gives the bot the pending task, or ends it where it does not
@@ -264,6 +314,11 @@ func (s *service) give(ctx context.Context, task Task) error {
 	// Nor is one of a bot whose isolation is being switched.
 	if _, held := s.switching.Load(task.Bot); held {
 		return nil
+	}
+	if task.Lane != task.Bot {
+		if may, err := s.mayGiveBeside(ctx, task); err != nil || !may {
+			return err
+		}
 	}
 	if m := task.Message; m.Woke != nil && (m.given() == nil || m.byWorkers() != nil) {
 		may, err := s.stillWakes(ctx, task)
@@ -336,7 +391,7 @@ func (s *service) give(ctx context.Context, task Task) error {
 	var over []int64
 	given.Content, over = s.withWorkersTold(ctx, task, given.Content)
 	given.Content = s.telling(task.Bot, id, given.Content)
-	err = s.bots.Give(ctx, task.Bot, id, given)
+	err = s.bots.Give(ctx, task.Lane, id, given)
 	switch {
 	// A given identifier is one an earlier run gave and did not
 	// record.
@@ -360,13 +415,15 @@ func (s *service) Turns(ctx context.Context, bot string) ([]string, error) {
 		return nil, err
 	}
 	var turns []string
-	running, ok, err := s.repository.Running(ctx, bot)
+	running, err := s.repository.InHand(ctx, bot)
 	if err != nil {
 		return nil, err
 	}
-	// The one in hand, where it is given, is not among those that wait.
-	if ok && running.State == TaskGiven {
-		turns = append(turns, running.Message.ID)
+	// One in hand, where it is given, is not among those that wait.
+	for _, task := range running {
+		if task.State == TaskGiven {
+			turns = append(turns, task.Message.ID)
+		}
 	}
 	for _, task := range waiting {
 		turns = append(turns, task.Message.ID)
@@ -412,7 +469,7 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 	// A message that answers no card may carry garam's line on earlier
 	// ones, and is still told of the card that is open.
 	if m.Card == "" && s.openCard != nil && m.Kind == KindChat && m.Sender == participant.OwnerID && m.Own {
-		open, err := s.openCard(ctx, m.Recipient)
+		open, err := s.openCard(ctx, m.Recipient, cmp.Or(m.Chat, m.Recipient))
 		if err != nil {
 			return "", err
 		}
@@ -594,7 +651,7 @@ func (s *service) fail(ctx context.Context, id string, reason error) error {
 }
 
 func (s *service) take(ctx context.Context, task Task) error {
-	if err := s.bots.Take(ctx, task.Bot, task.Message.ID); err != nil {
+	if err := s.bots.Take(ctx, task.Lane, task.Message.ID); err != nil {
 		return err
 	}
 	return s.repository.Taken(ctx, task.Message.ID)

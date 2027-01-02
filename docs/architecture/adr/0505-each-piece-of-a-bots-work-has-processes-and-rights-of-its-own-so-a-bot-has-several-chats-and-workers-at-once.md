@@ -1,6 +1,8 @@
 # ADR 0505: Each piece of a bot's work has processes and rights of its own, so a bot has several chats and workers at once
 
-> Status: accepted, not built; supersedes
+> Status: accepted, built in part (workers, and further chats of a bot
+> of this PC; the chats of an organization's bot take turns as the bot);
+> supersedes
 > [ADR-0265](./0265-a-bot-has-one-chat-and-its-screen-shows-the-chat-beside-its-work-and-settings.md)
 > (decision 1, that a bot has one chat) and in part
 > [ADR-0219](./0219-the-first-release-is-a-local-hub-in-the-desktop-core-that-treats-bots-and-the-owner-as-participants.md)
@@ -10,7 +12,10 @@
 > [ADR-0302](./0302-the-work-tab-lists-the-items-of-a-bots-workers-and-subagents-as-the-daemon-reports-them.md)
 > (what a worker is) and
 > [ADR-0450](./0450-a-change-in-a-bots-inbox-or-the-end-of-a-wait-wakes-it-with-one-line-and-work-that-began-in-outside-words-stays-restricted.md)
-> (decisions 1, 14, 17 and 18, for a bot's own workers)
+> (decisions 1, 14, 17 and 18, for a bot's own workers); decision 8
+> amended by
+> [ADR-0506](./0506-a-bot-reads-and-writes-github-by-garams-tools-and-the-shell-of-a-turn-nobody-asked-for-does-not-reach-it.md)
+> (a worker's shell reaches no GitHub)
 > Date: 2027-01-02
 
 Decided by the owner (sauce) and the COO on 2027-01-01 and 02: a bot on

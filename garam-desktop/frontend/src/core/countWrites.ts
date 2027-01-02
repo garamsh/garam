@@ -104,6 +104,7 @@ export const NOT_WRITES: Uncounted<Calls> = {
   chatsOfOrg: true,
   readOrgChat: true,
   suggestions: true,
+  takeKept: true,
   chatBots: true,
   chatBotAvailability: true,
   earlierChat: true,

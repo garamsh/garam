@@ -25,7 +25,7 @@ func (s *service) ReachSite(ctx context.Context, bot, host string) error {
 }
 
 // ReachInTask implements Service.
-func (s *service) ReachInTask(ctx context.Context, bot, to string) (bool, error) {
+func (s *service) ReachInTask(ctx context.Context, bot, task, to string) (bool, error) {
 	recipient, err := s.participants.Resolve(ctx, to)
 	if err != nil {
 		return false, errorx.Wrap(err, fmt.Sprintf("find %q", to))
@@ -34,7 +34,7 @@ func (s *service) ReachInTask(ctx context.Context, bot, to string) (bool, error)
 	s.deciding.Lock()
 	defer s.deciding.Unlock()
 
-	about, err := s.turnAbout(ctx, bot)
+	about, err := s.turnAbout(ctx, bot, task)
 	if err != nil {
 		return false, err
 	}
@@ -51,11 +51,11 @@ func (s *service) ReachInTask(ctx context.Context, bot, to string) (bool, error)
 	return answer == permission.AnswerNeedsGrant, nil
 }
 
-// turnAbout is what bot's running turn says about a send of it that is no
-// message: whether it began or is marked outside.
-func (s *service) turnAbout(ctx context.Context, bot string) (permission.About, error) {
-	running, ok, err := s.repository.Running(ctx, bot)
-	if err != nil || !ok {
+// turnAbout is what the turn task of bot's says about a send of it that
+// is no message: whether it began or is marked outside.
+func (s *service) turnAbout(ctx context.Context, bot, task string) (permission.About, error) {
+	running, err := s.inHand(ctx, bot, task, "reach")
+	if err != nil {
 		return permission.About{}, err
 	}
 	begun, err := s.repository.BegunOutside(ctx, running.Message.Chain)

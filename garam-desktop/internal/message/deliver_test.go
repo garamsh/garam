@@ -41,6 +41,10 @@ type hub struct {
 	signedIn string
 	// stopped are the works told of as stopped.
 	stopped []string
+	// rests are the side Bots that were asked to be stopped, and atWork has
+	// something still running in them.
+	rests  []string
+	atWork bool
 	// later is how far the clock has been moved on.
 	later time.Duration
 	// applications are what the owner sent at a bot's ask.
@@ -143,6 +147,14 @@ type hub struct {
 	// begins has a task begin just before its stop reaches the daemon,
 	// which then has yet to end it.
 	begins bool
+	// apart has each further chat's turns run in a side Bot.
+	apart bool
+	// locked has no side Bot be given its secrets, and gone are the side
+	// Bots of deleted chats.
+	locked bool
+	gone   []string
+	// ungone fails the removal of a side Bot.
+	ungone error
 	// giving is called as a task is about to be given.
 	giving func()
 	// runs is garam as the hub asks it of runs, and nil where none does.
@@ -325,10 +337,30 @@ func (h *hub) start(t *testing.T) {
 	}
 }
 
+// chatBot declares the side Bot of a chat at the daemon where h's chats
+// run apart.
+func (h *hub) chatBot(ctx context.Context, side, bot string) (bool, error) {
+	if !h.apart {
+		return false, nil
+	}
+	if h.locked {
+		return false, message.ErrKeysUnread
+	}
+	return true, place.New(nil).DeclareChat(ctx, side, bot)
+}
+
 // options are those of the service, with new chats where h makes them.
 func (h *hub) options(all ...message.Option) []message.Option {
 	if h.newChats {
-		all = append(all, message.WithNewChats())
+		all = append(all, message.WithNewChats(), message.WithChatBots(h.chatBot),
+			message.WithChatRest(func(_ context.Context, side string) (bool, error) {
+				h.rests = append(h.rests, side)
+				return !h.atWork, nil
+			}),
+			message.WithChatGone(func(_ context.Context, side string) error {
+				h.gone = append(h.gone, side)
+				return h.ungone
+			}))
 	}
 	return all
 }

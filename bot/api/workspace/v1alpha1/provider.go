@@ -7,7 +7,7 @@ import (
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.18.0"
+const SpecRelease = "0.19.0"
 
 // DataPath is where a workspace's data volume is mounted: what survives a stop, a start and a
 // restore is under it (DATA-1, SNAP-2).
@@ -103,6 +103,9 @@ type Capabilities struct {
 	// 0.15.0, LIFE-8). Without it, such a Create is ErrConflict as any other data difference is. A
 	// smaller disk is ErrConflict either way.
 	GrowDisk bool
+	// SharedHome is whether a spec's HomeOf is served (release 0.19.0): the workspace has the data
+	// volume of another of the caller's, live (SHARE-1). Without it, only a spec with none is taken.
+	SharedHome bool
 }
 
 // BoundedReader is the read a caller makes of a file it does not trust the workspace to have

@@ -60,8 +60,12 @@ func (r *Repository) SettleWakes(ctx context.Context, now time.Time) error {
 // WakeEvents implements message.Repository.
 func (r *Repository) WakeEvents(ctx context.Context, now time.Time) (all []message.WakeEvent, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+eventColumns+" FROM wake_events WHERE wake = '' AND due <= ? AND bot NOT IN "+
-			"(SELECT bot FROM tasks WHERE state IN ('pending', 'given')) ORDER BY id", now.UnixMilli())
+		// A further chat's wait is held up by that chat's turns alone, and
+		// what is of the first chat by its lane's.
+		"SELECT "+eventColumns+" FROM wake_events e WHERE wake = '' AND due <= ? AND NOT EXISTS "+
+			"(SELECT 1 FROM tasks t JOIN messages m ON m.id = t.message WHERE t.bot = e.bot "+
+			"AND t.state IN ('pending', 'given') AND IIF(e.chat = '', t.lane = t.bot, m.chat = e.chat)) "+
+			"ORDER BY id", now.UnixMilli())
 	if err != nil {
 		return nil, errorx.Wrap(err, "list what may wake")
 	}
@@ -95,7 +99,7 @@ func (r *Repository) Letters(ctx context.Context, bot string) (all []message.Wak
 	return all, rows.Err()
 }
 
-const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due, watch, about, ended, seen, pressed, quiet, isolation, beginner_kind, beginner, worker"
+const eventColumns = "id, bot, sender, ref, task, chain, depth, marks, due, watch, about, ended, seen, pressed, quiet, isolation, beginner_kind, beginner, worker, chat"
 
 func scanEvent(rows *sql.Rows) (message.WakeEvent, error) {
 	var e message.WakeEvent
@@ -103,7 +107,7 @@ func scanEvent(rows *sql.Rows) (message.WakeEvent, error) {
 	err := rows.Scan(&e.ID, &e.Bot, &e.Sender, &e.Ref, &e.Task,
 		&e.Origin.Chain, &e.Origin.Depth, &e.Origin.Marks, &due,
 		&e.Watch, &e.About, &e.Ended, &seen, &e.Pressed, &e.Quiet, &e.Isolation,
-		&e.Beginner.Kind, &e.Beginner.ID, &e.Worker)
+		&e.Beginner.Kind, &e.Beginner.ID, &e.Worker, &e.Chat)
 	if due != 0 {
 		e.Due = time.UnixMilli(due).UTC()
 	}
@@ -134,9 +138,9 @@ func (r *Repository) UnannouncedLetters(ctx context.Context) (all []message.Wake
 // AddWait implements message.Repository.
 func (r *Repository) AddWait(ctx context.Context, e message.WakeEvent) error {
 	if _, err := r.db.ExecContext(ctx,
-		"INSERT INTO wake_events (bot, sender, ref, chain, depth, marks, due, watch, about, note, made, isolation, beginner_kind, beginner) "+
-			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		e.Bot, e.Sender, e.Ref, e.Origin.Chain, e.Origin.Depth, e.Origin.Marks, e.Due.UnixMilli(),
+		"INSERT INTO wake_events (bot, chat, sender, ref, chain, depth, marks, due, watch, about, note, made, isolation, beginner_kind, beginner) "+
+			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		e.Bot, e.Chat, e.Sender, e.Ref, e.Origin.Chain, e.Origin.Depth, e.Origin.Marks, e.Due.UnixMilli(),
 		e.Watch, e.About, e.Note, e.Made.UnixMilli(), e.Isolation, e.Beginner.Kind, e.Beginner.ID); err != nil {
 		return errorx.Wrap(err, "keep the wait")
 	}
@@ -165,7 +169,7 @@ func (r *Repository) HeldWaits(ctx context.Context) ([]message.Wait, error) {
 // waits lists the waits not yet announced that where holds for.
 func (r *Repository) waits(ctx context.Context, where string, args ...any) (all []message.Wait, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT ref, bot, due, about, note, made, isolation FROM wake_events WHERE "+where+
+		"SELECT ref, bot, due, about, note, made, isolation, chat FROM wake_events WHERE "+where+
 			"due > 0 AND wake = '' ORDER BY due, id", args...)
 	if err != nil {
 		return nil, errorx.Wrap(err, "list the waits")
@@ -174,7 +178,7 @@ func (r *Repository) waits(ctx context.Context, where string, args ...any) (all 
 	for rows.Next() {
 		var w message.Wait
 		var due, made int64
-		if err := rows.Scan(&w.ID, &w.Bot, &due, &w.For, &w.Note, &made, &w.Isolation); err != nil {
+		if err := rows.Scan(&w.ID, &w.Bot, &due, &w.For, &w.Note, &made, &w.Isolation, &w.Chat); err != nil {
 			return nil, errorx.Wrap(err, "list the waits")
 		}
 		w.At = time.UnixMilli(due).UTC()

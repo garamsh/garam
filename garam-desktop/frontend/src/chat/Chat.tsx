@@ -54,9 +54,13 @@ import { showingChat } from "./shownChat";
 import { useWorks } from "./works";
 import { usePolled } from "../lib/usePolled";
 import { useClusterBots } from "./useClusterBots";
+import { useKeptSince } from "./useKeptSince";
 import { useBotPlaces } from "./useBotPlaces";
 import { useClaudeState } from "./useClaudeState";
 import { useChatReads } from "./useChatReads";
+import { useSeveralChats } from "./useSeveralChats";
+import { AllChatsPane } from "./AllChatsPane";
+import { atWorkIn, newChatID, rowChats } from "./severalChats";
 import { useChatRows } from "./useChatRows";
 import { ChatProblems } from "./ChatProblems";
 
@@ -160,31 +164,18 @@ export function Chat({
   // The open bot's model is one its key refuses.
   const [lacking, setLacking] = useState(false);
   const [open, setOpen] = useHanded<Participant>("chat.open");
-  // A chat on the screen is not told of in a toast.
-  useEffect(() => {
-    showingChat(open?.id);
-    return () => showingChat(undefined);
-  }, [open?.id]);
   // The bots of the owner's other PCs, and the one whose chat is open.
   const far = useContext(FarsContext);
   const farOpen = far.bots.find((of) => of.id === open?.id);
   const local = open && isFar(open.id) ? undefined : open;
   const looks = useContext(LooksContext);
+  useKeptSince(core, local);
   // The message of the open chat a click asked to show.
   const [shown, setShown] = useState<OpenedChat>();
   // The participant a click named whom the hub does not hold.
   const [missing, setMissing] = useState<string>();
   // What the panel beside the chat shows, while it is open.
   const [panel, setPanel] = useHanded<PanelView>("chat.panel");
-  // Another chat finds an open panel at its first view.
-  const [panelOf, setPanelOf] = useState(open?.id);
-  if (panelOf !== open?.id) {
-    setPanelOf(open?.id);
-    if (panel) setPanel({ view: "chat" });
-  }
-  // The message being written to the open bot, held through the chat
-  // being left and come back to.
-  const [draft, setDraft] = useHeld(chatDraft(open?.id), "");
   // The opened last acted on, so a later read of the participants
   // does not open it again.
   const acted = useRef<OpenedChat>(undefined);
@@ -217,6 +208,7 @@ export function Chat({
     placedChats,
     orgsUnread,
     chatStates,
+    byBot,
   } = useChatReads(core, asked);
   // Everyone the owner can chat with: the bots it runs, on this PC or
   // a cluster that has answered.
@@ -243,6 +235,39 @@ export function Chat({
     core,
     local?.id,
   );
+  const names = useMemo(
+    () => new Map((bots ?? []).map((one) => [one.id, one.name])),
+    [bots],
+  );
+  const several = useSeveralChats({
+    core,
+    byBot,
+    works: works.data,
+    names,
+    changed: chatsRead.refresh,
+  });
+  const chatId = open && several.chatOf(open.id);
+  const unbegun = !!open && chatId === newChatID(open.id);
+  const [newChats, setNewChats] = useState(false);
+  useEffect(() => {
+    core.newChats().then(setNewChats, () => {});
+  }, [core]);
+  // A chat on the screen is not told of in a toast.
+  useEffect(() => {
+    showingChat(chatId);
+    return () => showingChat(undefined);
+  }, [chatId]);
+  // The bot whose chats are all listed in the middle.
+  const [listingOf, setListingOf] = useState<string>();
+  // Another chat finds an open panel at its first view.
+  const [panelOf, setPanelOf] = useState(chatId);
+  if (panelOf !== chatId) {
+    setPanelOf(chatId);
+    if (panel) setPanel({ view: "chat" });
+  }
+  // The message being written to the open bot, held through the chat
+  // being left and come back to.
+  const [draft, setDraft] = useHeld(chatDraft(chatId), "");
   // Nothing of a chat just archived or deleted stays on screen, and the
   // chat that then shows was chosen by nobody.
   const dropped = useRef(false);
@@ -258,6 +283,7 @@ export function Chat({
       orgChats.refresh();
       alone.refresh();
     },
+    idsOf: (bot, act) => rowChats(bot, byBot.get(bot), act),
     closed: (ids) => {
       if (!open || !ids.includes(open.id)) return;
       dropped.current = true;
@@ -365,28 +391,56 @@ export function Chat({
       bots.find((one) => one.id === opened.participant) ??
       (there && asParticipant(there));
     if (!other && pending) return;
+    // Which chat a work is of is not known until the works are read.
+    if (opened.work && !works.data && !works.failure) return;
     acted.current = opened;
+    several.leaveNew();
     setUnchosen(undefined);
     setOpen(other);
+    setListingOf(undefined);
     setShown(other && opened);
     setAsks((n) => n + 1);
     setMissing(other ? undefined : opened.participant);
-    if (other && opened.work) atWorkOf(other.id, opened.work);
-  }, [opened, bots, pending, far.bots]);
+    if (!other) return;
+    const chat = opened.work ? chatOfWork(opened.work) : opened.chat;
+    if (chat) several.pick(other.id, chat);
+    if (opened.work) atWorkOf(other.id, opened.work, chat);
+  }, [opened, bots, pending, far.bots, works.data, works.failure]);
+  // A work that names no chat is of the bot's first.
+  const chatOfWork = (id: string) => {
+    const work = works.data?.find((one) => one.message === id);
+    return work && (work.chat || work.bot);
+  };
   // Opens the panel of the chat with bot at one of its works, which the
   // chat's opening would otherwise set back to its first view.
-  const atWorkOf = (bot: string, id: string) => {
-    setPanelOf(bot);
+  // chat is the one just picked for it, where one was.
+  const atWorkOf = (bot: string, id: string, chat?: string) => {
+    setPanelOf(chat ?? several.chatOf(bot));
     setPanel({ view: "work", id });
   };
   // Opens one as the owner chooses, with no message a click named.
   const choose = (one: Participant) => {
+    several.leaveNew();
     setShown(undefined);
     setMissing(undefined);
     setUnchosen(undefined);
     setOpen(one);
+    setListingOf(undefined);
     setAsks((n) => n + 1);
     setFinding(false);
+  };
+
+  // A bot of this PC has further chats; one on a cluster or another PC
+  // has the one.
+  const takesChats = (one: Participant) =>
+    newChats &&
+    one.kind === "bot" &&
+    !isFar(one.id) &&
+    !onCluster.has(one.id) &&
+    !goneBots.has(one.id);
+  const newChat = (one: Participant) => {
+    choose(one);
+    several.pick(one.id, newChatID(one.id));
   };
 
   // What a bot runs on, in words: as garam answers it for one on a
@@ -431,6 +485,22 @@ export function Chat({
         )
       );
     }
+    if (open && listingOf === open.id) {
+      return (
+        <AllChatsPane
+          key={open.id}
+          bot={asShown(open)}
+          chats={several.chats.get(open.id) ?? []}
+          open={chatId}
+          port={several.port}
+          newChat={takesChats(open) ? () => newChat(open) : undefined}
+          choose={(chat) => {
+            choose(open);
+            several.pick(open.id, chat);
+          }}
+        />
+      );
+    }
     if (open) {
       // A bot on a cluster: this PC neither runs it nor knows its task,
       // its settings, and its chat carries no files.
@@ -448,7 +518,14 @@ export function Chat({
         listed.some((each) => each.bots?.includes(open.id));
       return (
         <Conversation
-          key={open.id}
+          key={chatId}
+          chat={chatId}
+          begin={
+            unbegun
+              ? (body, files) => core.beginChat(open.id, body, files)
+              : undefined
+          }
+          began={(chat) => several.began(open.id, chat)}
           core={core}
           other={asShown(open)}
           unisolated={unisolated.has(open.id)}
@@ -456,9 +533,14 @@ export function Chat({
           shown={shown}
           // Unknown where the place did not answer.
           working={
-            open.kind !== "bot" || !placeRead || placed
+            open.kind !== "bot" || !placeRead || placed || unbegun
               ? undefined
-              : working.has(open.id)
+              : atWorkIn(
+                  working.has(open.id),
+                  byBot.get(open.id)?.length ?? 0,
+                  works.data,
+                  chatId!,
+                )
           }
           files={!placed}
           cluster={placed}
@@ -500,6 +582,12 @@ export function Chat({
               ? (id, step) => setPanel({ view: "work", id, step })
               : undefined
           }
+          workers={placed ? undefined : core}
+          openWorkers={
+            open.kind === "bot" && !goneBots.has(open.id)
+              ? () => setPanel({ view: "chat" })
+              : undefined
+          }
           profile={
             open.kind === "bot" && !goneBots.has(open.id)
               ? () =>
@@ -509,7 +597,7 @@ export function Chat({
           profiled={panel?.view === "bot"}
           panel={
             open.kind === "bot" && panel
-              ? (said, record) => (
+              ? (said, record, tell) => (
                   <ChatPanel
                     bot={open}
                     view={panel}
@@ -518,6 +606,8 @@ export function Chat({
                     said={said}
                     record={record}
                     workers={core}
+                    chat={chatId}
+                    tell={tell}
                     earlier={
                       onCluster.has(open.id)
                         ? (token) => core.earlierChat(open.id, token)
@@ -674,11 +764,31 @@ export function Chat({
         works={works.data}
         openWork={(one, id) => {
           choose(one);
-          atWorkOf(one.id, id);
+          const chat = chatOfWork(id);
+          if (chat) several.pick(one.id, chat);
+          atWorkOf(one.id, id, chat);
         }}
         open={open?.id}
         asks={asks}
         choose={choose}
+        several={{
+          chats: several.chats,
+          open: chatId,
+          port: several.port,
+          newChat: newChats
+            ? (bot) => {
+                if (takesChats(bot)) newChat(bot);
+              }
+            : undefined,
+          choose: (bot, chat) => {
+            choose(bot);
+            several.pick(bot.id, chat);
+          },
+          all: (bot) => {
+            choose(bot);
+            setListingOf(bot.id);
+          },
+        }}
         far={far.bots}
         chooseFar={(of) => choose(asParticipant(of))}
         lost={far.lost.length}
@@ -726,7 +836,10 @@ export function Chat({
               ])
             }
             close={() => setFinding(false)}
-            choose={choose}
+            // A bot there is a chat with has another begun.
+            choose={(one) =>
+              takesChats(one) && byBot.has(one.id) ? newChat(one) : choose(one)
+            }
           />
         </LooksContext.Provider>
       )}

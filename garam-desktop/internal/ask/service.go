@@ -45,11 +45,11 @@ func NewService(
 // turn answers the turn task of bot's, which is of the owner's chat and
 // has asked nothing yet.
 func (s *Service) turn(ctx context.Context, bot, task string) error {
-	m, ok, err := s.messages.InHandOf(ctx, bot)
+	m, ok, err := s.messages.InHandIn(ctx, bot, task)
 	if err != nil {
 		return err
 	}
-	if !ok || task == "" || m.ID != task || !message.OfOwnersChat(m, bot) {
+	if !ok || !message.OfOwnersChat(m, bot) {
 		return ErrOwnersChat
 	}
 	all, err := s.repository.Of(ctx, bot)
@@ -188,15 +188,15 @@ func (s *Service) Question(
 }
 
 // Held makes the card of a send of bot's that waits for the owner,
-// where the turn in hand is of the owner's chat. One held outside a
+// where the turn task is of the owner's chat. One held outside a
 // chat waits in the inbox alone.
-func (s *Service) Held(ctx context.Context, bot string, ref Ref, id string) error {
+func (s *Service) Held(ctx context.Context, bot, task string, ref Ref, id string) error {
 	world := s.memo()
 	if ref != RefHeldMessage {
 		_, _, _ = world.Held(ctx, ref, id)
 	}
 	return s.locked(func() error {
-		m, ok, err := s.messages.InHandOf(ctx, bot)
+		m, ok, err := s.messages.InHandIn(ctx, bot, task)
 		if err != nil || !ok || !message.OfOwnersChat(m, bot) {
 			return err
 		}
@@ -398,12 +398,12 @@ func (s *Service) refuseHeld(ctx context.Context, r Row) error {
 	return s.world.Decide(ctx, r.RefKind, r.Ref, Decision{})
 }
 
-// HasOpen says whether bot has asked a card that is still open. A held
-// send is none.
-func HasOpen(ctx context.Context, r Repository, bot string) (bool, error) {
+// HasOpen says whether bot has asked a card in its chat that is still
+// open. A held send is none.
+func HasOpen(ctx context.Context, r Repository, bot, chat string) (bool, error) {
 	all, err := r.Of(ctx, bot)
 	return slices.ContainsFunc(all, func(one Row) bool {
-		return one.State == card.StateOpen && one.Kind != card.KindSend
+		return one.Chat == chat && one.State == card.StateOpen && one.Kind != card.KindSend
 	}), err
 }
 
@@ -601,7 +601,7 @@ func (a Away) Marks() message.Marks {
 }
 
 // following is the owner's next message, which tells the bot of every
-// answer it was not told of. It is nil while the asking turn has
+// answer in the card's chat it was not told of. It is nil while the asking turn has
 // another card open. It bears the marks of each turn whose card it tells
 // of, since what the card says is that turn's, and began away where one
 // of the answers did.
@@ -615,7 +615,7 @@ func (s *Service) following(
 	var tell []telling
 	for _, one := range all {
 		switch {
-		case one.ID == r.ID:
+		case one.ID == r.ID || one.Chat != r.Chat:
 		case one.Task == r.Task && one.State == card.StateOpen:
 			return nil, nil
 		case untold(one):
@@ -658,11 +658,11 @@ func (s *Service) Forget(ctx context.Context, bot string) error {
 		func() error { return s.repository.Delete(ctx, bot) })
 }
 
-// ForgetChat is Forget of the cards of one chat of bot's, which is
-// deleted.
-func (s *Service) ForgetChat(ctx context.Context, bot, chat string) error {
-	return s.forget(ctx, bot, func(r Row) bool { return r.Chat == chat },
-		func() error { return s.repository.DeleteChat(ctx, chat) })
+// ForgetChat is Forget of the cards one chat of bot's held by until,
+// which are deleted with what the chat held then.
+func (s *Service) ForgetChat(ctx context.Context, bot, chat string, until time.Time) error {
+	return s.forget(ctx, bot, func(r Row) bool { return r.Chat == chat && !r.AskedAt.After(until) },
+		func() error { return s.repository.DeleteChat(ctx, chat, until) })
 }
 
 // forget refuses what the open cards of bot's that of holds for point

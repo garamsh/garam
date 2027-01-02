@@ -98,13 +98,15 @@ func (s *service) UnbegunGiven(ctx context.Context, bot string) ([]UnbegunGiven,
 	if err != nil {
 		return nil, err
 	}
-	running, ok, err := s.repository.Running(ctx, bot)
+	held, err := s.repository.InHand(ctx, bot)
 	if err != nil {
 		return nil, err
 	}
 	// The daemon holds it and has not begun it.
-	if ok && running.State == TaskGiven && !running.Started {
-		tasks = append(tasks, running)
+	for _, task := range held {
+		if task.State == TaskGiven && !task.Started {
+			tasks = append(tasks, task)
+		}
 	}
 	var unbegun []UnbegunGiven
 	for _, task := range tasks {
@@ -148,7 +150,11 @@ func (s *service) MayBeginGiven(ctx context.Context, bot string, lateSince time.
 	if err != nil {
 		return false, err
 	}
+	// Given work is the first chat's, whose lane is the bot's ID.
 	for _, task := range pending {
+		if task.Lane != bot {
+			continue
+		}
 		if task.Message.given() != nil || !before(lateSince, task.Message) || s.workersOverdue(task.Message) {
 			return false, nil
 		}
@@ -294,7 +300,7 @@ func (s *service) behindGiven(ctx context.Context, task Task) (bool, error) {
 	}
 	for _, other := range pending {
 		work := other.Message.given()
-		if work == nil {
+		if work == nil || other.Lane != task.Lane {
 			continue
 		}
 		var lateSince time.Time
@@ -305,7 +311,8 @@ func (s *service) behindGiven(ctx context.Context, task Task) (bool, error) {
 			return true, nil
 		}
 	}
-	if s.givenWaiting == nil {
+	// What is not a turn yet is the first chat's.
+	if s.givenWaiting == nil || task.Lane != task.Bot {
 		return false, nil
 	}
 	waits, lateSince := s.givenWaiting(task.Bot)

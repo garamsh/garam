@@ -25,7 +25,8 @@ var workRecords = []string{"projects", "sessions", "archived_sessions", "history
 
 // Take moves the folder that from has under the name was to the name name here. It deletes nothing: where
 // both names have a folder, name has the one the Bot worked in last and the other stays with from under
-// was, which kept reports. Both runs end first. Where it fails each folder is where it was.
+// was, which kept reports. Both runs end first. Where it fails each folder is where it was. The sharers of was,
+// none of which runs, name name from then on.
 func (p *Provider) Take(ctx context.Context, from v1alpha1.Provider, was, name v1alpha1.Name) (kept bool, err error) {
 	src, ok := from.(*Provider)
 	if !ok {
@@ -37,7 +38,15 @@ func (p *Provider) Take(ctx context.Context, from v1alpha1.Provider, was, name v
 		}
 	}
 	if _, err := src.cfg.load(was); errors.Is(err, v1alpha1.ErrNotFound) {
-		return false, nil
+		// A move a daemon did not live to finish left the sharers naming the
+		// folder it moved from.
+		if _, err := p.cfg.load(name); errors.Is(err, v1alpha1.ErrNotFound) {
+			return false, nil
+		} else if err != nil {
+			return false, err
+		}
+
+		return false, errors.Join(src.renameHome(was, name), p.renameHome(was, name))
 	} else if err != nil {
 		return false, err
 	}
@@ -50,10 +59,25 @@ func (p *Provider) Take(ctx context.Context, from v1alpha1.Provider, was, name v
 			return false, err
 		}
 		defer lock.Unlock()
+		// Its sharers name it as it is named now.
+		home := side.p.homes.of(string(side.name))
+		if err := lockIn(ctx, home); err != nil {
+			return false, err
+		}
+		defer home.Unlock()
+		if err := side.p.unshared(side.name); err != nil {
+			return false, err
+		}
 		if err := side.p.endRun(ctx, side.name); err != nil {
 			return false, err
 		}
 	}
+	// A sharer moves between the two places as its own egress does, so it may be at either.
+	defer func() {
+		if err == nil {
+			err = errors.Join(src.renameHome(was, name), p.renameHome(was, name))
+		}
+	}()
 	old, held := src.cfg.dir(was), p.cfg.dir(name)
 	if _, err := p.cfg.load(name); errors.Is(err, v1alpha1.ErrNotFound) {
 		// A folder with no record holds no workspace; the rename takes its place only where it is empty.

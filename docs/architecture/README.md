@@ -3601,7 +3601,12 @@ ADRs:
   own at the daemon, so processes, rights and secrets are the work's and
   end with it; chats share the bot's memory and home, a worker has a
   clone and the secrets picked for it; supersedes 0265 (decision 1) and
-  0219 and 0446 in part; amends 0302 and 0450; accepted, not built
+  0219 and 0446 in part; amends 0302 and 0450; accepted, built in part
+- [0506](./adr/0506-a-bot-reads-and-writes-github-by-garams-tools-and-the-shell-of-a-turn-nobody-asked-for-does-not-reach-it.md)
+  — a bot reads and writes GitHub by garam's tools on picked
+  repositories, given the words of who may write; heavy writes are off
+  until the owner turns them on; the shell of a turn the owner did not
+  ask for reaches no GitHub; amends 0505; accepted, not built
 - [0507](./adr/0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md)
   — on Windows garam's programs run from the same signed image as a
   Mac's, made for x86-64, which the app puts into the distribution and
@@ -3611,4 +3616,10 @@ ADRs:
   — an organization's Bots holds the bots of this PC with a seat or a
   registration there alone, a seat is asked for from a bot's own page,
   and the Teams head leads to the table; supersedes 0365 in part;
+  accepted, built
+- [0511](./adr/0511-garams-linux-is-made-from-debian-13-and-states-for-itself-what-the-base-it-left-set-for-it.md)
+  — garam's Linux is made from Debian 13's `main` with Debian's kernel,
+  from one time of `snapshot.debian.org` under keys held by fingerprint,
+  states the settings Ubuntu's packages gave, and says it is made from
+  Debian without taking its name; supersedes 0477 and 0493 in part;
   accepted, built

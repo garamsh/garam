@@ -34,6 +34,15 @@ export function Stay(): $CancellablePromise<void> {
 }
 
 /**
+ * Unwritten is the page saying whether it holds writing not yet kept,
+ * or a person's hand is where it may write. Calls are answered in no
+ * order, so one whose seq an earlier call passed says nothing.
+ */
+export function Unwritten(seq: number, holds: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2240853580, seq, holds);
+}
+
+/**
  * Watch says the page listens for [AppClosing].
  */
 export function Watch(): $CancellablePromise<void> {

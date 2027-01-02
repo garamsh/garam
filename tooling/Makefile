@@ -47,7 +47,6 @@ SHELL_SCRIPTS = $(shell cd $(REPO_ROOT) && { find . -maxdepth 1 -type f -name '*
 lint: check-case-names check-names
 	$(go-vet)
 	$(go-tidy-check)
-	@cd $(REPO_ROOT)/specs/sandbox-capabilities && go mod tidy -diff
 	@echo 'lint: $(words $(WORKFLOW_FILES)) workflows (actionlint), $(words $(SHELL_SCRIPTS)) shell scripts (shfmt)'
 	@test -n '$(WORKFLOW_FILES)' && test -n '$(SHELL_SCRIPTS)' \
 		|| { echo 'lint: nothing to lint — .github/workflows or the shell sweep matched no input; the counts above name which'; exit 1; }

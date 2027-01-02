@@ -216,6 +216,7 @@ func (r *Repository) Conversations(
 		if participant == domain.OwnerID {
 			kept := settings[c.Chat]
 			c.Name, c.Title, c.Archived = kept.Name, kept.Title, kept.Archived
+			c.Given, c.NamedAt = kept.Given, kept.NamedAt
 		}
 		all = append(all, c)
 	}
@@ -288,10 +289,10 @@ func (r *Repository) Waiting(ctx context.Context, bot string) ([]message.Task, e
 	return r.tasks(ctx, "t.bot = ? AND t.state = 'pending'", bot)
 }
 
-// head holds for each bot's one task that has not ended: the given one,
+// head holds for each lane's one task that has not ended: the given one,
 // or else the oldest pending one.
 const head = "t.message = (SELECT n.message FROM tasks n JOIN messages o ON o.id = n.message " +
-	"WHERE n.bot = t.bot AND n.state IN ('pending', 'given') ORDER BY n.state = 'pending', o.seq LIMIT 1)"
+	"WHERE n.lane = t.lane AND n.state IN ('pending', 'given') ORDER BY n.state = 'pending', o.seq LIMIT 1)"
 
 // Untaken implements message.Repository.
 func (r *Repository) Untaken(ctx context.Context) ([]message.Task, error) {

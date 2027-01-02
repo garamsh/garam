@@ -27,6 +27,8 @@ func (p *Provider) layOut(v1alpha1.Name, v1alpha1.Spec) (func(), error) {
 	return func() {}, supported()
 }
 
+func (p *Provider) readyHome(v1alpha1.Name) error { return supported() }
+
 func (p *Provider) limitUnit(v1alpha1.Name, Bound, release) error { return nil }
 
 func (p *Provider) startRunner(v1alpha1.Name, release) (*runnerClient, error) {

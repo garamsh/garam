@@ -173,6 +173,11 @@ func main() {
 				wails.Event.Emit(app.EndedEvent, n)
 			}
 		},
+		workers: func() {
+			if wails != nil {
+				wails.Event.Emit(app.WorkersChanged)
+			}
+		},
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -196,7 +201,8 @@ func main() {
 	opens := app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }}
 	chats := app.WithCards(app.WithSecretGrants(app.WithHeldTasks(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn), hub.HeldTasks), hub.Secrets), hub.Cards)
 	// One service of the workers: its Run and every stop share a lock.
-	workers := app.NewWorkerRuns(db, local, hub.Secrets, hub.Messages)
+	workers := hub.Workers
+	local.OnDelete(workers.BotLeaving, workers.BotGone, workers.BotStayed)
 	// The page's offers, and the ones the owner sends from the Inbox at a
 	// bot's ask, go through one service (ADR-0335).
 	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access)
@@ -301,7 +307,7 @@ func main() {
 		}), ask)
 	pages = app.WithRestored(pages, moving.Move)
 	closing := app.NewClosingService(func(quiet bool) { wails.Event.Emit(app.AppClosing, quiet) }, func() { wails.Quit() },
-		app.WithRun(follow))
+		append(closingOptions(runtime.GOOS), app.WithRun(follow))...)
 	handed := follow.handed()
 	change := app.NewChangeService(app.Change{
 		TurnOn: run.TurnOn, HandOver: hub.Tools.HandOver, TakeBack: hub.Tools.TakeBack,
@@ -336,7 +342,7 @@ func main() {
 	daemon := app.NewDaemonUpdate(run, runner, local, place.ClockSleep, func() { wails.Event.Emit(app.DaemonChanged) })
 	stops := stoppedsqlite.New(db)
 	switcher := app.NewIsolationSwitchService(runner, local, hub.Registered,
-		hub.Participants, hub.Messages, hub.Automations.Purge, stops)
+		hub.Participants, hub.Messages, hub.Automations.Purge, stops, workers)
 	daemonService := app.NewDaemonService(runner, app.UserDaemonFolders())
 	places := app.NewPlaceService(local, personalBots, func(folder string) error {
 		return wails.Env.OpenFileManager(folder, false)
@@ -411,14 +417,17 @@ func main() {
 			app.Bound(app.NewWakingService(hub.Messages, hub.WakeBarrier)),
 			app.Bound(app.NewGivenWorkService(hub.GivenWork)),
 			app.Bound(app.NewStopSwitchService(hub.Messages)),
+			app.Bound(app.NewUnknownSideService(local, worker.NewReader(workersqlite.New(db)).SideBots,
+				app.ChatSides(local.Bots, hub.Messages.Chats))),
 			app.Bound(app.NewWorkerService(worker.NewReader(workersqlite.New(db)),
 				app.NewWorkerActs(workers, chats, messagedaemon.New(local), func() {
 					if wails != nil {
 						wails.Event.Emit(app.WorkersChanged)
 					}
-				}), false)),
+				}, places.OpenBotFolders), true)),
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
+			app.Bound(hub.WorkerApps),
 			app.Bound(app.NewSkillService(hub.Skills, app.SkillSources{
 				List: publicSkills, GitHub: skillgithub.New(), Tongue: speech.Tongue,
 				Orgs:    account.SkillAdmin{Client: signedIn},
@@ -666,6 +675,8 @@ func pageKeys(goos string) map[string]func(application.Window) {
 type notices struct {
 	opened func(app.Notice)
 	ended  func(app.EndedNotice)
+	// workers says that how a worker reads has changed.
+	workers func()
 }
 
 // openHub opens the hub's database and wires the hub over it, with the
@@ -720,6 +731,8 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		EgressDir: egressDir, TokenServices: services,
 		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),
 		PublicSkills:     skills.PublicSkills, Tongue: skills.Tongue, OrgSkills: skills.OrgSkills,
+		WorkerTools:    true,
+		WorkersChanged: notify.workers,
 	})
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err

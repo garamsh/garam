@@ -52,6 +52,12 @@ type egressRules struct {
 	// pcTold is set where whoever made the rules follows the addresses of a PC around this Linux, which the
 	// proxy then does too: with none told in its own environment, it reaches nothing.
 	pcTold bool
+	// turns, where set, is the Bot's turn folder (TurnDir): a connection to GitHub is recorded against its
+	// turn, and refused where the turn is kept from GitHub.
+	turns string
+	// browser is set for the proxy of a Bot's browser, which a person may hold (HoldForPerson) and may use
+	// between tasks.
+	browser bool
 }
 
 // newBrowserRules are the rules of a browser sandbox, which reaches the names alone.
@@ -395,7 +401,12 @@ func (e *egressProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.IsAbs() && r.URL.Scheme == "http" && e.llm != nil && isLLMHost(r.URL.Host):
 		e.llm.ServeHTTP(w, r)
 	case r.URL.IsAbs() && r.URL.Scheme == "http":
-		e.forward.ServeHTTP(w, r)
+		held, err := e.rules.enterGitHub(r.URL.Hostname())
+		if err != nil {
+			e.refuse(w, r, err)
+			return
+		}
+		e.forward.ServeHTTP(held.request(w, r))
 	default:
 		http.Error(w, "the egress proxy takes CONNECT or an absolute http URL", http.StatusBadRequest)
 	}
@@ -411,6 +422,12 @@ func (e *egressProxy) connect(w http.ResponseWriter, r *http.Request) {
 				renews.forget()
 			}
 		}()
+	}
+	// Before the dial, so that the record is there before the first byte of the connection.
+	held, err := e.rules.enterGitHub(hostOf(r.Host))
+	if err != nil {
+		e.refuse(w, r, err)
+		return
 	}
 	upstream, err := e.dial(r.Context(), "tcp", r.Host)
 	if err != nil {
@@ -434,6 +451,7 @@ func (e *egressProxy) connect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e.tunnels.Add(1)
+	host := r.Host
 	sent := io.Writer(upstream)
 	one := renews
 	if renews != nil {
@@ -446,16 +464,55 @@ func (e *egressProxy) connect(w http.ResponseWriter, r *http.Request) {
 		defer e.tunnels.Done()
 		defer client.Close()
 		defer upstream.Close()
+		// A connection to GitHub carries no byte once its task's turn is over.
+		end := func() {
+			_ = client.Close()
+			_ = upstream.Close()
+		}
+		through := &tunnelHold{}
+		through.passage.Store(held)
 		done := make(chan struct{})
 		go func() {
-			_, _ = io.Copy(sent, buffered)
-			closeWrite(upstream)
-			close(done)
+			defer close(done)
+			defer closeWrite(upstream)
+			from, err := e.asNamed(through, host, buffered)
+			if err != nil {
+				e.log.Info("egress refused", "destination", host, "reason", err)
+				end()
+				return
+			}
+			_, _ = io.Copy(through.writer(sent, end), from)
 		}()
-		_, _ = io.Copy(client, upstream)
+		_, _ = io.Copy(through.writer(client, end), upstream)
 		closeWrite(client)
 		<-done
 	}()
+}
+
+// asNamed answers what the client of a tunnel to host sends, once a TLS greeting in it is found to ask for
+// that host. One that asks for a name of GitHub's over a connection to another is cut. One that asks for none,
+// or for another name that is not GitHub's, cannot be told from one to GitHub, and is held as one to it is. Where the
+// proxy keeps no turns, and for a tunnel to an address, which is judged as it is, it answers client as it is.
+func (e *egressProxy) asNamed(through *tunnelHold, host string, client io.Reader) (io.Reader, error) {
+	name := strings.TrimSuffix(strings.ToLower(hostOf(host)), ".")
+	if e.rules.turns == "" || isAddress(name) {
+		return client, nil
+	}
+	g := greet(client)
+	asked := strings.TrimSuffix(strings.ToLower(g.name), ".")
+	switch {
+	case !g.tls || asked == name:
+	case asked != "" && toGitHub(asked):
+		return nil, fmt.Errorf("%w: TLS asks for %q over a connection to %q", errRefused, asked, name)
+	case through.passage.Load() == nil:
+		held, err := e.rules.enter()
+		if err != nil {
+			return nil, err
+		}
+		through.passage.Store(held)
+	}
+
+	return g.all, nil
 }
 
 func closeWrite(c net.Conn) {

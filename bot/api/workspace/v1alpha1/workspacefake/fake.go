@@ -115,6 +115,10 @@ func (p *Provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: restore", v1alpha1.ErrUnsupported)
 	}
 
+	if spec.HomeOf != "" && !p.caps.SharedHome {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: a shared data volume", v1alpha1.ErrUnsupported)
+	}
+
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if w, ok := p.workspaces[name]; ok {
@@ -133,6 +137,15 @@ func (p *Provider) Create(_ context.Context, name v1alpha1.Name, spec v1alpha1.S
 		return w.answer(name), false, nil
 	}
 	files := map[string][]byte{}
+	if spec.HomeOf != "" {
+		home, ok := p.workspaces[spec.HomeOf]
+		if !ok {
+			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s", v1alpha1.ErrNotFound, spec.HomeOf)
+		}
+		if home.spec.HomeOf != "" || spec.HomeOf == name {
+			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: %s has no data volume of its own to share", v1alpha1.ErrInvalid, spec.HomeOf)
+		}
+	}
 	if spec.FromSnapshot != "" {
 		s, ok := p.snapshots[spec.FromSnapshot]
 		if !ok {
@@ -175,6 +188,16 @@ func (p *Provider) List(context.Context) ([]v1alpha1.Workspace, error) {
 
 // Start runs a stopped workspace again.
 func (p *Provider) Start(_ context.Context, name v1alpha1.Name) (v1alpha1.Workspace, error) {
+	p.mu.Lock()
+	w, err := p.workspace(name)
+	if err == nil && w.spec.HomeOf != "" {
+		_, err = p.workspace(w.spec.HomeOf)
+	}
+	p.mu.Unlock()
+	if err != nil {
+		return v1alpha1.Workspace{}, err
+	}
+
 	return p.setPhase(name, v1alpha1.PhaseRunning)
 }
 
@@ -224,6 +247,11 @@ func (p *Provider) setPhase(name v1alpha1.Name, phase v1alpha1.Phase) (v1alpha1.
 func (p *Provider) Delete(_ context.Context, name v1alpha1.Name) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	for sharer, w := range p.workspaces {
+		if w.spec.HomeOf == name && w.phase == v1alpha1.PhaseRunning {
+			return fmt.Errorf("%w: workspace %s, which shares its data volume, runs", v1alpha1.ErrConflict, sharer)
+		}
+	}
 	delete(p.workspaces, name)
 
 	return nil
@@ -249,7 +277,17 @@ func (p *Provider) Exec(_ context.Context, name v1alpha1.Name, req v1alpha1.Exec
 	case "false":
 		return v1alpha1.ExecResult{ExitCode: 1, Stdout: []byte{}, Stderr: []byte{}}, nil
 	case "cat":
-		return cat(req, w.files), nil
+		view := maps.Clone(w.files)
+		if home, ok := p.workspaces[w.spec.HomeOf]; ok {
+			maps.DeleteFunc(view, func(file string, _ []byte) bool { return inData(file) })
+			for file, content := range home.files {
+				if inData(file) {
+					view[file] = content
+				}
+			}
+		}
+
+		return cat(req, view), nil
 	case "connect":
 		return connect(req, w.spec), nil
 	}
@@ -321,7 +359,11 @@ func (p *Provider) ReadFile(_ context.Context, name v1alpha1.Name, file string) 
 	if err != nil {
 		return nil, err
 	}
-	content, ok := w.files[file]
+	files, err := p.store(w, file)
+	if err != nil {
+		return nil, err
+	}
+	content, ok := files[file]
 	if !ok {
 		return nil, fmt.Errorf("%w: %s", v1alpha1.ErrFileNotFound, file)
 	}
@@ -340,7 +382,11 @@ func (p *Provider) WriteFile(_ context.Context, name v1alpha1.Name, file string,
 	if err != nil {
 		return err
 	}
-	w.files[file] = slices.Clone(content)
+	files, err := p.store(w, file)
+	if err != nil {
+		return err
+	}
+	files[file] = slices.Clone(content)
 
 	return nil
 }
@@ -385,6 +431,9 @@ func (p *Provider) Snapshot(_ context.Context, name, of v1alpha1.Name) (v1alpha1
 	w, err := p.workspace(of)
 	if err != nil {
 		return v1alpha1.Snapshot{}, false, err
+	}
+	if w.spec.HomeOf != "" {
+		return v1alpha1.Snapshot{}, false, fmt.Errorf("%w: %s has no data volume of its own", v1alpha1.ErrUnsupported, of)
 	}
 	s := &snapshot{of: of, diskBytes: w.spec.Resources.DiskBytes, files: maps.Clone(w.files)}
 	maps.DeleteFunc(s.files, func(file string, _ []byte) bool { return !inData(file) })
@@ -459,6 +508,20 @@ func clone(spec v1alpha1.Spec) v1alpha1.Spec {
 	spec.SecretBindings = slices.Clone(spec.SecretBindings)
 
 	return spec
+}
+
+// store is what holds the file of w: the files of the workspace whose data volume it shares, for a
+// path under DataPath (SHARE-1), and its own for any other.
+func (p *Provider) store(w *workspace, file string) (map[string][]byte, error) {
+	if w.spec.HomeOf == "" || !inData(file) {
+		return w.files, nil
+	}
+	home, err := p.workspace(w.spec.HomeOf)
+	if err != nil {
+		return nil, err
+	}
+
+	return home.files, nil
 }
 
 func inData(file string) bool {

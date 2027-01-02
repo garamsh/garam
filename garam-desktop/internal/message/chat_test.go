@@ -84,7 +84,7 @@ func TestDeleteChat_HoldsNoDeliveryToABotOutsideTheChat(t *testing.T) {
 	assert.True(t, given)
 }
 
-func TestDeleteChat_TakesWhatIsSaidMeanwhileAndGivesTheBotNothing(t *testing.T) {
+func TestDeleteChat_KeepsWhatIsSaidMeanwhileAndGivesTheBotNothingOfItMeanwhile(t *testing.T) {
 	h := newHub(t)
 	first := h.send(t, "one")
 	h.deliver(t)
@@ -104,7 +104,14 @@ func TestDeleteChat_TakesWhatIsSaidMeanwhileAndGivesTheBotNothing(t *testing.T) 
 	require.NoError(t, err)
 	_, given := h.inputs.Load(late.ID)
 	assert.False(t, given, "a bot whose chat is being deleted is given nothing")
-	assert.Empty(t, h.said(t), "what was said meanwhile does not bring the chat back")
+	assert.Equal(t, []string{"meanwhile"}, h.bodies(t), "what answers a deleted message goes with it")
+	_, err = h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: "mira", Recipient: participant.OwnerID, Body: "a later answer", Task: first.ID,
+	})
+	require.ErrorIs(t, err, message.ErrNoTask)
+	h.deliver(t)
+	_, given = h.inputs.Load(late.ID)
+	assert.True(t, given, "and is given once the deletion is over")
 }
 
 func TestDeleteChat_SaysWhereABotOfItIsGoneFromTheDaemon(t *testing.T) {

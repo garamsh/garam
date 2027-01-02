@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 
 import type { HubCore, Participant } from "../core/hub";
 import type { Kept } from "./KeptNotices";
+import type { ChatAct } from "./severalChats";
 import { message } from "../lib/message";
 import { useStars } from "../components/stars";
 import { useT } from "../i18n";
@@ -45,6 +46,7 @@ export function useChatManage({
   chats,
   changed,
   closed,
+  idsOf = (bot) => [bot],
 }: {
   core: HubCore;
   // What the last reads say of each chat, by id.
@@ -53,6 +55,8 @@ export function useChatManage({
   changed: () => void;
   // Told the chats that are no longer listed where they were.
   closed: (ids: string[]) => void;
+  // The chats a bot's row stands for, as what is done reaches them.
+  idsOf?: (bot: string, act: ChatAct) => string[];
 }) {
   const t = useT();
   const { starred, toggle } = useStars();
@@ -77,7 +81,8 @@ export function useChatManage({
   const manage: ChatManage = {
     rename: async (one, name) => {
       try {
-        await core.setChat(one.id, { name });
+        for (const id of idsOf(one.id, "rename"))
+          await core.setChat(id, { name });
         changed();
         return undefined;
       } catch (error) {
@@ -89,7 +94,8 @@ export function useChatManage({
       const done: string[] = [];
       for (const one of ones) {
         try {
-          await core.setChat(one.id, { archived });
+          for (const id of idsOf(one.id, archived ? "archive" : "unarchive"))
+            await core.setChat(id, { archived });
           done.push(one.id);
         } catch (error) {
           failure = message(error, t);
@@ -109,11 +115,13 @@ export function useChatManage({
       let botRemoved = false;
       for (const one of ones) {
         try {
-          const answer = await core.deleteChat(one.id);
-          keptBy = answer.keptBy || keptBy;
-          missing = answer.missing || missing;
-          retries ||= answer.retries;
-          botRemoved ||= answer.botRemoved;
+          for (const id of idsOf(one.id, "delete")) {
+            const answer = await core.deleteChat(id);
+            keptBy = answer.keptBy || keptBy;
+            missing = answer.missing || missing;
+            retries ||= answer.retries;
+            botRemoved ||= answer.botRemoved;
+          }
           done.set(one.id, chats.get(one.id)?.lastId ?? "");
           if (starred("chat", one.id))
             toggle({ kind: "chat", id: one.id, name: one.name });

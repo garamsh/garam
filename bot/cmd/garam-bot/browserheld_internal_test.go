@@ -29,7 +29,7 @@ done
 
 // heldBrowsers is a launcher whose browsers run on in runners of their own, which a stand-in for systemctl starts,
 // and a start of one of build for ada.
-func heldBrowsers(t *testing.T) (l *browserLauncher, start func(build string) *hostworkspace.HeldBrowser) {
+func heldBrowsers(t *testing.T) (l *browserLauncher, start func(build string, changes ...func(*hostworkspace.BrowserSpec)) *hostworkspace.HeldBrowser) {
 	t.Helper()
 	cfg := sandboxed(v1alpha1.PlacePC, anAdapter(t))
 	needsHostSandbox(t, cfg)
@@ -52,10 +52,14 @@ func heldBrowsers(t *testing.T) (l *browserLauncher, start func(build string) *h
 	t.Setenv("PATH", filepath.Join(dir, "bin")+":"+os.Getenv("PATH"))
 	l = newBrowserLauncher(cfg)
 
-	return l, func(build string) *hostworkspace.HeldBrowser {
+	return l, func(build string, changes ...func(*hostworkspace.BrowserSpec)) *hostworkspace.HeldBrowser {
 		sandbox, err := hostworkspace.NewSandbox(hostworkspace.SandboxConfig{Bwrap: cfg.sandbox.bwrap, HelperArgs: []string{guestCommand}})
 		require.NoError(t, err)
-		spec := hostworkspace.BrowserSpec{Executable: filepath.Join(dir, "bin", "chrome"), Profile: t.TempDir(), Downloads: t.TempDir(), Hosts: []string{"allowed.test"}}
+		spec := hostworkspace.BrowserSpec{Executable: filepath.Join(dir, "bin", "chrome"), Profile: t.TempDir(), Downloads: t.TempDir(), Hosts: []string{"allowed.test"},
+			Turns: hostworkspace.TurnDir(cfg.options.StateDir, "u-1")}
+		for _, change := range changes {
+			change(&spec)
+		}
 		label, err := json.Marshal(browserLabel{browserOwner: browserOwner{Bot: "ada", UID: "u-1"}, Build: build})
 		require.NoError(t, err)
 		held, err := l.runners(sandbox).StartBrowser(t.Context(), digest("u-1"), spec, label)
@@ -116,6 +120,32 @@ func TestBrowserLauncher_ABrowserThatIsLeftIsTheNextDaemonsAndHoldsItsBuild(t *t
 	assert.Empty(t, launcherOf(browserConfig{}).Running(t.Context()), "a browser with no runner ends with its daemon")
 }
 
+// TestHeldTarget_SaysInTheTurnFolderThatAPersonHoldsItUntilItCloses holds that a browser target is one the
+// person's hold reaches the proxy of.
+func TestHeldTarget_SaysInTheTurnFolderThatAPersonHoldsItUntilItCloses(t *testing.T) {
+	l, start := heldBrowsers(t)
+	held := start("1.0.0.1")
+	client, err := screen.NewBrowser(t.Context(), held, held.Hosts())
+	require.NoError(t, err)
+	target := l.target(held, client, "1.0.0.1")
+	file := filepath.Join(hostworkspace.TurnDir(l.cfg.options.StateDir, "u-1"), "person.json")
+
+	require.NoError(t, target.HandedTo(time.Now().Add(time.Minute)))
+	require.FileExists(t, file)
+	assert.Error(t, target.Shows("github.com"), "no task has a turn")
+	require.NoError(t, target.Close())
+	assert.NoFileExists(t, file)
+}
+
+// One that a program before turns started holds no turn.
+func TestBrowserLauncher_ABrowserThatHoldsNothingToTurnsIsNotTakenOver(t *testing.T) {
+	l, start := heldBrowsers(t)
+	held := start("1.0.0.1", func(spec *hostworkspace.BrowserSpec) { spec.Turns = "" })
+	held.Leave()
+
+	assert.Empty(t, newBrowserLauncher(l.cfg).Running(t.Context()))
+}
+
 func TestHeldTarget_ClosesWhereTheNextDaemonTakesItNotOver(t *testing.T) {
 	l, start := heldBrowsers(t)
 	l.cfg.sandbox.daemonUnitFile = filepath.Join(t.TempDir(), "earlier.service")
@@ -149,4 +179,34 @@ func TestHeldTarget_IsOutdatedByANewerProgramOrBuild(t *testing.T) {
 	t.Cleanup(func() { version = was })
 	version = was + "-next"
 	assert.True(t, target.Outdated())
+}
+
+// A browser the daemon runs itself is told of a person at it too, and its end ends the hold.
+func TestLocalTarget_SaysInTheTurnFolderThatAPersonHoldsItUntilItCloses(t *testing.T) {
+	_, start := heldBrowsers(t)
+	held := start("1.0.0.1")
+	client, err := screen.NewBrowser(t.Context(), held, held.Hosts())
+	require.NoError(t, err)
+	turns := t.TempDir()
+	target := localTarget{Browser: client, turnHeld: turnHeld{turns: turns}}
+	file := filepath.Join(turns, "person.json")
+
+	require.NoError(t, target.HandedTo(time.Now().Add(time.Minute)))
+	require.FileExists(t, file)
+	assert.Error(t, target.Shows("github.com"), "no task has a turn")
+	require.NoError(t, target.Close())
+	assert.NoFileExists(t, file)
+}
+
+// A browser that an earlier program runs goes by its own bot's turn alone, so no chat drives it (SCREEN-13).
+func TestHeldTarget_AChatDrivesNoBrowserThatCannotFollowIt(t *testing.T) {
+	state := t.TempDir()
+	own := turnHeld{state: state}.turnOf("bot")
+	target := heldTarget{turnHeld: turnHeld{turns: own, state: state}, held: &hostworkspace.HeldBrowser{}}
+
+	require.ErrorIs(t, target.DrivenBy(screen.Turn{UID: "chat", Task: "c"}), hostworkspace.ErrBrowserUpdating)
+	require.NoError(t, target.DrivenBy(screen.Turn{UID: "bot", Task: "a"}), "control")
+
+	_, start := heldBrowsers(t)
+	assert.True(t, start("1.0.0.1").Follows(), "one started now follows")
 }

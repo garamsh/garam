@@ -3,6 +3,8 @@ package daemon
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"testing"
 	"time"
 
@@ -88,6 +90,16 @@ type folderKeeper struct {
 	did []string
 	// runs names the workspace that cannot be seen to stop.
 	runs workspace.Name
+	// shares names, for each workspace that shares a data volume, the one it shares it of.
+	shares map[workspace.Name]workspace.Name
+}
+
+func (k *folderKeeper) List(context.Context) ([]workspace.Workspace, error) {
+	var held []workspace.Workspace
+	for _, name := range slices.Sorted(maps.Keys(k.shares)) {
+		held = append(held, workspace.Workspace{Name: name, Spec: workspace.Spec{HomeOf: k.shares[name]}})
+	}
+	return held, nil
 }
 
 func (k *folderKeeper) Folders(context.Context) ([]hostworkspace.Folder, error) {
@@ -182,6 +194,32 @@ func TestFolders_RemoveGoesOnWhereOneThatWorksForTheBotIsDeletedMeanwhile(t *tes
 	require.NoError(t, folders.Remove(t.Context(), "ada", v1alpha1.FolderRemoval{}))
 
 	assert.Equal(t, []string{"stop fix-main", "stop a-main", "remove a-main"}, keeper.did)
+}
+
+// A workspace that shares a data volume runs on it, so none of the volume's folders is removed before each is
+// seen stopped, whoever's it is.
+func TestFolders_RemovingAFolderStopsWhatSharesItFirst(t *testing.T) {
+	for name, remove := range map[string]func(Folders) error{
+		"of a bot": func(f Folders) error { return f.Remove(t.Context(), "ada", v1alpha1.FolderRemoval{}) },
+		"left":     func(f Folders) error { return f.RemoveLeft(t.Context(), v1alpha1.LeftFolderRemoval{UID: "before"}) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, keeper, folders := folderFixture()
+			keeper.shares = map[workspace.Name]workspace.Name{"chat": "a-main", "old-chat": "a-before"}
+			sharer, home := workspace.Name("chat"), "a-main"
+			if name == "left" {
+				sharer, home = "old-chat", "a-before"
+			}
+
+			keeper.runs = sharer
+			require.ErrorIs(t, remove(folders), ErrNotKept)
+			require.Empty(t, keeper.removed)
+
+			keeper.runs = ""
+			require.NoError(t, remove(folders))
+			assert.Equal(t, []string{"stop " + string(sharer), "stop " + home, "remove " + home}, keeper.did)
+		})
+	}
 }
 
 func TestFolders_RemoveRefusesABotThatHasNotStopped(t *testing.T) {

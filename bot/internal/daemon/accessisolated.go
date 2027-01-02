@@ -144,6 +144,14 @@ func (s *accessServer) takeOtherRoute(ctx context.Context, c caller, t target) e
 	}
 	other := otherRoute(t.name)
 	if _, err := r.of(other).Get(ctx, other); errors.Is(err, workspace.ErrNotFound) {
+		// A move a daemon did not live to finish left those that share the
+		// folder naming the old one: Take of a folder that is gone tells them
+		// the new name.
+		if taker, ok := r.of(t.name).(folderTaker); ok {
+			if _, err := taker.Take(ctx, r.of(other), other, t.name); err != nil {
+				return providerError(err)
+			}
+		}
 		s.settled.Store(bot, t.name)
 		return nil
 	} else if err != nil {
@@ -152,6 +160,10 @@ func (s *accessServer) takeOtherRoute(ctx context.Context, c caller, t target) e
 	taker, ok := r.of(t.name).(folderTaker)
 	if !ok {
 		return unsupported(fmt.Sprintf("the bot's work folder %s cannot be moved to where it now runs, and is kept as it is", other))
+	}
+	// Those that share the folder are stopped before it moves, and name it by its new name after.
+	if err := haltSharers(ctx, r.of(other), other); err != nil {
+		return unsupported(fmt.Sprintf("the bot's work folder %s is shared by a run that could not be seen to stop: %v", other, err))
 	}
 	kept, err := taker.Take(ctx, r.of(other), other, t.name)
 	if err != nil {

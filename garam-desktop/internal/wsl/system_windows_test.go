@@ -6,9 +6,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
+	"log/slog"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,6 +20,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/windows"
 
+	"github.com/garamsh/garam/garam-desktop/internal/bridge"
+	"github.com/garamsh/garam/garam-desktop/internal/holder"
 	"github.com/garamsh/garam/garam-desktop/internal/wsl"
 )
 
@@ -68,11 +73,20 @@ func TestOnWindows_DistributionsAreMadeMarkedAndOnlyOursRemoved(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{name}, made)
 
+	// A time limit ends a run, whatever wsl.exe starts of its own.
+	short, stopShort := context.WithTimeout(ctx, 3*time.Second)
+	began := time.Now()
+	_, err = exe.Run(short, nil, "--distribution", name, "--user", "root", "--exec", "/bin/sleep", "40")
+	stopShort()
+	require.Error(t, err)
+	assert.Less(t, time.Since(began), 15*time.Second, "a limit does not end a run")
+
 	// The account that the bots run as cannot write the mark.
 	_, err = exe.Run(ctx, nil, "--distribution", name, "--user", "garam", "--exec", "/bin/sh", "-c", "echo x >>/etc/garam/mark.json")
 	require.Error(t, err)
 
 	sum := programsAreRunFromTheImage(ctx, t, exe, d, name)
+	aHolderRunsAndEndsIt(ctx, t, exe, d, name, sum)
 	wallsAreSeenToBeOpen(ctx, t, exe, d, name, sum)
 
 	// One of the same system that garam did not make, under a name garam gives.
@@ -274,4 +288,101 @@ func wallsAreSeenToBeOpen(ctx context.Context, t *testing.T, exe wsl.Exe, d wsl.
 	root(section + `false/' /etc/wsl.conf`)
 	stop()
 	require.NoError(t, d.AttachPrograms(ctx, name, sum))
+}
+
+// aHolderRunsAndEndsIt has a holder start name, which runs already, reach
+// its daemon over the bridge and end it in order.
+func aHolderRunsAndEndsIt(ctx context.Context, t *testing.T, exe wsl.Exe, d wsl.Distributions, name, sum string) {
+	t.Helper()
+	// A file that nothing else holds: WSL keeps a distribution's own disk.
+	work := filepath.Join(t.TempDir(), "work")
+	require.NoError(t, os.WriteFile(work, nil, 0o600))
+	dir, err := os.MkdirTemp("", "garam-bridge-*")
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, os.RemoveAll(dir)) })
+	var said locked
+	h := &holder.Holder{
+		Folder: bridge.Folder(dir), Work: work, Log: slog.New(slog.NewTextHandler(&said, nil)),
+		Told: bridge.Told{
+			Addresses: func(context.Context) ([]netip.Prefix, error) {
+				return []netip.Prefix{netip.MustParsePrefix("192.168.0.4/24")}, nil
+			},
+			Memory: func(context.Context) (bridge.Memory, error) {
+				return bridge.Memory{Total: 16 << 30, Available: 8 << 30}, nil
+			},
+			Disk: func(context.Context) (bridge.Disk, error) { return bridge.Disk{Free: 64 << 30}, nil },
+		},
+	}
+	h.WithoutLoginsDisk()
+	running, quit := context.WithCancel(ctx)
+	defer quit()
+	ran := make(chan error, 1)
+	go func() { ran <- h.Run(running, wsl.NewMachine(d, exe, name, sum)) }()
+
+	answered := func() bool { return holder.Answers(ctx, h.Folder) }
+	if !assert.Eventually(t, answered, 3*time.Minute, time.Second, "the daemon does not answer over the bridge") {
+		t.Log(said.String())
+		quit()
+		t.Log(<-ran)
+		t.FailNow()
+	}
+	// A unit that takes a while to stop, and says so once it has: a
+	// distribution that is cut rather than ended leaves nothing said.
+	const slow = `cat >/etc/systemd/user/garam-slow.service <<'UNIT'
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/bin/sh -c "sleep 20; echo whole >/home/garam/ended-in-order; sync"
+TimeoutStopSec=60
+UNIT
+rm -f /home/garam/ended-in-order
+systemctl --user -M garam@ daemon-reload
+systemctl --user -M garam@ start garam-slow.service
+`
+	_, err = exe.Run(ctx, strings.NewReader(slow), "--distribution", name, "--user", "root", "--exec", "/bin/sh", "-s")
+	require.NoError(t, err)
+	asked := time.Now()
+	quit()
+	require.NoError(t, <-ran)
+	assert.Greater(t, time.Since(asked), 20*time.Second, "the distribution was cut")
+	t.Log(said.String())
+	t.Log("ended in", time.Since(asked))
+	assert.NotContains(t, said.String(), "did not turn off", "the distribution did not end in order")
+	out, err := exe.Run(ctx, nil, "--list", "--quiet", "--running")
+	if err == nil {
+		assert.NotContains(t, string(out), name)
+	}
+	disks, err := filepath.Glob(filepath.Join(d.Folder, name+"-*", "ext4.vhdx"))
+	require.NoError(t, err)
+	require.Len(t, disks, 1)
+	path, err := windows.UTF16PtrFromString(disks[0])
+	require.NoError(t, err)
+	disk, err := windows.CreateFile(path, windows.GENERIC_READ, 0, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
+	t.Log("the disk of a distribution that has ended, opened alone:", err)
+	if err == nil {
+		require.NoError(t, windows.CloseHandle(disk))
+	}
+	_, err = exe.Run(ctx, nil, "--distribution", name, "--user", "root", "--exec", "/usr/bin/test", "-s", "/home/garam/ended-in-order")
+	require.NoError(t, err, "what was to end in order was cut")
+	_, err = exe.Run(ctx, nil, "--terminate", name)
+	require.NoError(t, err)
+}
+
+// locked is a log that is written while it is read.
+type locked struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *locked) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *locked) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
 }

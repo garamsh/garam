@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 
+import { onHolding } from "@garam/design/cowork/page/use-page";
+
 import {
   accountNow,
+  coworkHolds,
   keepCowork,
   keepOwnCowork,
   noteCowork,
@@ -10,7 +13,9 @@ import {
   type Written,
 } from "../cowork/coworkKept";
 import type { Core } from "../core/place";
+import { usePlatform } from "../lib/platform";
 import { UnsavedDialog } from "./UnsavedDialog";
+import { reportUnwritten } from "./unwritten";
 
 // Writes what Cowork still holds, and says whether all of it is kept:
 // written, or left in the store of unsaved writing (ADR-0455).
@@ -31,22 +36,42 @@ export const stranded = async (core: Core) =>
   );
 
 // Closing the app writes what Cowork still holds, and asks only where
-// that cannot be kept. A signalled quit asks nothing.
+// that cannot be kept. A signalled quit asks nothing. On a Mac the core
+// is also kept told whether there is anything to write, so that it
+// holds no quit that would lose nothing.
 export function CloseGuard({ core }: { core: Core }) {
   const [asking, setAsking] = useState<Written[]>();
   const ask = async (quiet: boolean) => {
     if ((await writeAll(core)) || quiet) return core.close();
     setAsking(await stranded(core));
   };
-  useEffect(
-    () =>
-      core.onClosing((quiet) => {
+  const mac = usePlatform().os === "darwin";
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let gone = false;
+    const off = core.onClosing(
+      (quiet) => {
         void core.closingHeard();
         if (quiet) setAsking(undefined);
         void ask(quiet);
-      }),
-    [core],
-  );
+      },
+      // Told only once the core listens, which forgets what was said
+      // before it did.
+      () => {
+        if (mac && !gone)
+          stop = reportUnwritten(
+            () => coworkHolds(core),
+            onHolding,
+            (seq, holds) => void core.closingUnwritten(seq, holds),
+          );
+      },
+    );
+    return () => {
+      gone = true;
+      stop?.();
+      off();
+    };
+  }, [core, mac]);
   return (
     <UnsavedDialog
       open={!!asking}

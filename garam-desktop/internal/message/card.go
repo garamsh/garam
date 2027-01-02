@@ -1,6 +1,7 @@
 package message
 
 import (
+	"cmp"
 	"context"
 	"errors"
 
@@ -15,8 +16,9 @@ const OpenCardNote = "The card you asked them with is still open: they wrote thi
 // bot.
 var ErrNotTheirChat = errors.New("that message is not of the owner's chat with the bot")
 
-// WithOpenCards has a bot told that a card it asked is still open.
-func WithOpenCards(open func(ctx context.Context, bot string) (bool, error)) Option {
+// WithOpenCards has a bot told that a card it asked in the chat of the
+// turn is still open.
+func WithOpenCards(open func(ctx context.Context, bot, chat string) (bool, error)) Option {
 	return func(s *service) { s.openCard = open }
 }
 
@@ -30,9 +32,23 @@ type Untold struct {
 }
 
 // WithUntold has the owner's message to a bot carry what untold answers,
-// which is given the message's words.
-func WithUntold(untold func(ctx context.Context, bot, body string) (Untold, error)) Option {
+// which is given the chat the message is for and the message's words.
+func WithUntold(untold func(ctx context.Context, bot, chat, body string) (Untold, error)) Option {
 	return func(s *service) { s.untold = untold }
+}
+
+// chatOf answers the chat of bot's that d goes into: the one it names,
+// or else that of the message it answers, or else the first chat.
+func (s *service) chatOf(ctx context.Context, d Draft, bot string) (string, error) {
+	if d.Chat != "" || d.RepliedTo == "" {
+		return cmp.Or(d.Chat, bot), nil
+	}
+	// The bot's own words are of a chat as the owner's are.
+	answered, err := s.repository.Message(ctx, d.RepliedTo)
+	if errors.Is(err, ErrUnknown) || err == nil && answered.Sender != bot && answered.Recipient != bot {
+		return bot, nil
+	}
+	return cmp.Or(answered.Chat, bot), err
 }
 
 // StopAsked implements Service.

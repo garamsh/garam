@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -132,6 +133,8 @@ type Described struct {
 	object      v1alpha1.Bot
 	// confinedReason is ConfinedReason's.
 	confinedReason string
+	// atWork says the Bot has a task in hand, or a subagent of one runs.
+	atWork bool
 }
 
 // SwitchFacts is what the switch of a bot's isolation asks about it.
@@ -256,6 +259,8 @@ func (c *Client) Describe(ctx context.Context, name string) (Described, error) {
 		object:      bot,
 
 		confinedReason: entry.ConfinedReason,
+		atWork: entry.Activity != nil && (entry.Activity.Current != nil ||
+			slices.ContainsFunc(entry.Activity.Items, func(i v1alpha1.WorkItem) bool { return i.State == v1alpha1.ItemRunning })),
 	}, nil
 }
 
@@ -663,14 +668,8 @@ func (c *Client) editObject(ctx context.Context, name string, ready func() error
 		}
 	}
 	if !before.Stopped {
-		if _, err := c.Stop(ctx, name, StopAfterCurrent); err != nil {
+		if err := c.stopForChange(ctx, name); err != nil {
 			return err
-		}
-		if err := c.wait(ctx, name); err != nil {
-			// The Bot goes on as it was, on its old spec: the stop
-			// pending is cancelled by a start that the end of ctx
-			// does not stop.
-			return errors.Join(err, c.resume(ctx, name))
 		}
 	}
 	err = c.replaceBot(ctx, name, change)
@@ -683,17 +682,68 @@ func (c *Client) editObject(ctx context.Context, name string, ready func() error
 	return err
 }
 
-// wait is awaitStopped as a change that can be dropped: while it runs,
-// ChangePending is true and CancelChange ends it with ErrChangeCancelled.
-func (c *Client) wait(ctx context.Context, name string) error {
+// stopForChange stops the Bot name once it and its chats have no task
+// in hand. All of it is one wait that can be dropped: while it runs,
+// ChangePending is true and CancelChange ends it with ErrChangeCancelled,
+// the Bot going on as it was.
+func (c *Client) stopForChange(ctx context.Context, name string) (err error) {
 	waitCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	defer c.guard.waiting(name, cancel)()
-	err := c.awaitStopped(waitCtx, name)
-	if err != nil && ctx.Err() == nil && errors.Is(context.Cause(waitCtx), ErrChangeCancelled) {
-		return errorx.Wrap(ErrChangeCancelled, name)
+	done := c.guard.waiting(name, cancel)
+	stopped := false
+	defer func() {
+		done()
+		// Read after done, so that no CancelChange is taken and then lost.
+		if ctx.Err() == nil && errors.Is(context.Cause(waitCtx), ErrChangeCancelled) {
+			err = errorx.Wrap(ErrChangeCancelled, name)
+		}
+		if err != nil && stopped {
+			// The Bot goes on as it was, on its old spec: the stop
+			// pending is cancelled by a start that the end of ctx
+			// does not stop.
+			err = errors.Join(err, c.resume(ctx, name))
+		}
+	}()
+	// A stop of the bot ends the task of each of its chats (STOP-12),
+	// so the change waits for theirs as it does for its own.
+	if err := c.awaitChats(waitCtx, name); err != nil {
+		return err
 	}
-	return err
+	if errors.Is(context.Cause(waitCtx), ErrChangeCancelled) {
+		return nil
+	}
+	// Not under waitCtx: a stop cut off may or may not have been taken.
+	if _, err := c.Stop(ctx, name, StopAfterCurrent); err != nil {
+		return err
+	}
+	stopped = true
+	return c.awaitStopped(waitCtx, name)
+}
+
+func (c *Client) awaitChats(ctx context.Context, name string) error {
+	for {
+		sides, err := c.SidesOf(ctx, name)
+		if err != nil {
+			return err
+		}
+		busy := false
+		for _, side := range sides {
+			if side.Kind != SideChat || busy {
+				continue
+			}
+			facts, err := c.SwitchFacts(ctx, side.Name)
+			if err != nil && !errors.Is(err, ErrNotFound) {
+				return err
+			}
+			busy = facts.Busy
+		}
+		if !busy {
+			return nil
+		}
+		if err := c.sleep(ctx, deletePoll); err != nil {
+			return fmt.Errorf("a chat of %s is at work and %s was not changed: %w", name, name, err)
+		}
+	}
 }
 
 // ChangePending reports whether a change of the Bot name waits for its
@@ -914,6 +964,11 @@ func (c *Client) deleteStopped(ctx context.Context, bot Described, removal *Fold
 		if err := c.removeBotFolders(ctx, bot.Name, *removal); err != nil {
 			return "", &StepError{Step: StepFolders, Err: err}
 		}
+		if bot.sideKind() == "" {
+			if err := c.removeWorkerFolders(ctx, bot.Name, *removal); err != nil {
+				return "", &StepError{Step: StepFolders, Err: err}
+			}
+		}
 	}
 	if chat != nil {
 		if err := chat(ctx); err != nil {
@@ -926,8 +981,25 @@ func (c *Client) deleteStopped(ctx context.Context, bot Described, removal *Fold
 			return "", &StepError{Step: StepChat, Err: err}
 		}
 	}
+	told := bot.sideKind() == "" && c.leaving != nil
+	if told {
+		if err := c.leaving(ctx, bot.Name); err != nil {
+			return "", &StepError{Step: StepBot, Err: err}
+		}
+	}
 	if err := c.Delete(ctx, bot.Owner, v1alpha1.KindBot, bot.Name); err != nil {
+		var refused *refusal
+		if told && errors.As(err, &refused) {
+			if err := c.stayed(context.WithoutCancel(ctx), bot.Name); err != nil {
+				slog.WarnContext(ctx, "a deletion the daemon refused is still kept as asked for", "bot", bot.Name, "error", err)
+			}
+		}
 		return "", &StepError{Step: StepBot, Err: err}
+	}
+	if told {
+		if err := c.gone(context.WithoutCancel(ctx), bot.Name); err != nil {
+			slog.WarnContext(ctx, "what was kept of a deleted bot is not removed yet", "bot", bot.Name, "error", err)
+		}
 	}
 	return Deleted, nil
 }

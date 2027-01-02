@@ -1,6 +1,7 @@
 package bottool
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -70,7 +71,8 @@ func (s *service) listSecrets(ctx context.Context, c Call) (any, error) {
 		return nil, err
 	}
 	standIns := map[string]string{}
-	for _, b := range bound[c.Bot] {
+	// A stand-in is a Bot's at the daemon: a chat's side Bot has its own.
+	for _, b := range bound[cmp.Or(c.As, c.Bot)] {
 		if b.Model == "" {
 			standIns[b.Secret] = b.Placeholder
 		}

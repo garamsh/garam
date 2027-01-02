@@ -13,7 +13,7 @@
 //
 // <builds> holds, for each architecture, linux-<arch>/ as build.sh leaves it. `make` prints the list:
 // what it is, its number, which is the time it is made in seconds since 1970, when it was made and when
-// it expires, the date of Ubuntu's snapshot the system is of, the date of the oldest system a PC may
+// it expires, the date of Debian's snapshot the system is of, the date of the oldest system a PC may
 // still start, the release whose units it holds, the oldest app that can run it, and by architecture each file with its size and hash and each
 // package by name, version and hash. A file missing prints nothing. `seal` prints the one file that is
 // published, which holds the signed bytes and their signature, and `open` takes it apart. `files`
@@ -41,7 +41,7 @@ const DAY = 24 * 60 * 60;
 export const LIVES = 45 * DAY;
 // How long before its end a list is due to be replaced.
 const DUE = 14 * DAY;
-// A date of Ubuntu's snapshot, whose text orders as its time does.
+// A date of Debian's snapshot, whose text orders as its time does.
 const SNAPSHOT = /^\d{8}T\d{6}Z$/u;
 // A release's version (ADR-0443).
 const RELEASE =
@@ -150,7 +150,7 @@ function order(a, b) {
 }
 const full = (version) => !version.includes("-");
 
-// stamp is a time as Ubuntu's snapshot writes a date.
+// stamp is a time as Debian's snapshot writes a date.
 const stamp = (seconds) => date(seconds).replace(/[-:]|\.\d{3}/gu, "");
 
 // holds says what every list is to hold of itself.

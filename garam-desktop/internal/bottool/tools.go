@@ -236,7 +236,7 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		return s.callConnection(ctx, c)
 	case limited && c.Name == hubtool.ReadConnectionCall && s.connections != nil:
 		return s.readConnectionCall(ctx, c)
-	case limited && !isBoardTool(c.Name):
+	case limited && !isBoardTool(c.Name) && !IsWorkerTool(c.Name):
 		return failed(fmt.Sprintf("the hub does not serve %q to a bot registered with an organization", c.Name))
 	case !limited && isBoardTool(c.Name):
 		return failed(fmt.Sprintf("the hub serves %q only to a bot registered with an organization", c.Name))
@@ -253,6 +253,8 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 	}
 	var value any
 	switch c.Name {
+	case ReadPullRequest, ReadIssue, ReadChecks, ReadCIRun, ReadRepository:
+		return s.readGitHub(ctx, c)
 	case ListConnectors:
 		value, err = s.listConnectors(ctx, c)
 	case AskOwner:
@@ -273,7 +275,7 @@ func (s *service) call(ctx context.Context, c Call) Answer {
 		value, err = s.listWaits(ctx, c)
 	case CancelWait:
 		value, err = s.cancelWait(ctx, c)
-	case StartWorker, ListWorkers, ReadWorker, TellWorker, StopWorker, DismissWorker:
+	case StartWorker, ListWorkers, ReadWorker, TellWorker, StopWorker, DismissWorker, TakeFromWorker:
 		if s.workers == nil {
 			return failed(fmt.Sprintf("the hub serves no tool %q", c.Name))
 		}

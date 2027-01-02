@@ -105,6 +105,10 @@ func (posting) Tools(ctx context.Context, _ string) ([]hubtool.ConnectionTool, e
 	}}, nil
 }
 
+func (p posting) ForWorkers(context.Context, string) (bottool.WorkerConnectionList, error) {
+	return bottool.WorkerConnectionList{}, nil
+}
+
 func (p posting) Call(ctx context.Context, _ string, _ bottool.ConnectionRequest) (hubtool.ConnectionCall, error) {
 	p.called <- struct{}{}
 	<-ctx.Done()

@@ -148,11 +148,11 @@ func (s *Service) AskCall(ctx context.Context, bot, task string, d CallDraft) er
 	}
 	world := s.memo()
 	return s.locked(func() error {
-		m, ok, err := s.messages.InHandOf(ctx, bot)
+		m, ok, err := s.messages.InHandIn(ctx, bot, task)
 		if err != nil {
 			return err
 		}
-		if !ok || task == "" || m.ID != task || !message.OfOwnersChat(m, bot) {
+		if !ok || !message.OfOwnersChat(m, bot) {
 			return ErrCallElsewhere
 		}
 		stopping, err := s.messages.StopAsked(ctx, task)

@@ -132,7 +132,7 @@ func (s *service) reached(ctx context.Context, h *heard, word format.RandomID, s
 		// A press that is held goes to its card before its number is used.
 		return v.pressed(ctx, pressOf(h.from, word))
 	}
-	found, err := v.messages(ctx, state.Bot, []string{state.Message})
+	found, err := v.messages(ctx, ChatRef{ID: state.Chat, Bot: state.Bot}, []string{state.Message})
 	// Where its bot is shown no more, nothing says that it did not begin.
 	if errors.Is(err, ErrNoBot) {
 		return true, nil
@@ -140,8 +140,8 @@ func (s *service) reached(ctx context.Context, h *heard, word format.RandomID, s
 	return len(found) > 0, err
 }
 
-// write takes the owner's words to a bot. They are in the receipt's
-// transaction, and go into the chat after it.
+// write takes the owner's words to one of their chats. They are in the
+// receipt's transaction, and go into the chat after it.
 func (s *service) write(ctx context.Context, h *heard, id format.RandomID) (format.ReceiptData, error) {
 	v, err := s.serve(ctx, h.d)
 	if err != nil {
@@ -151,7 +151,7 @@ func (s *service) write(ctx context.Context, h *heard, id format.RandomID) (form
 	if err := h.word.Read(&data); err != nil {
 		return format.ReceiptData{}, err
 	}
-	bot, err := v.bot(data.Bot, data.Chat)
+	of, err := v.addressed(data.Bot, data.Chat)
 	if err != nil {
 		return format.ReceiptData{}, err
 	}
@@ -159,16 +159,16 @@ func (s *service) write(ctx context.Context, h *heard, id format.RandomID) (form
 		return format.ReceiptData{}, format.ErrWord
 	}
 	if data.RepliesTo != "" {
-		if _, err := s.told(ctx, h, v, bot, data.RepliesTo); err != nil {
+		if _, err := s.told(ctx, h, v, of, data.RepliesTo); err != nil {
 			return format.ReceiptData{}, err
 		}
 	}
 	message := newMessage()
 	h.took.Said = &Said{
-		Words:  Words{Message: message, Bot: bot, Text: data.Text, RepliesTo: data.RepliesTo},
+		Words:  Words{Message: message, Chat: of.ID, Bot: of.Bot, Text: data.Text, RepliesTo: data.RepliesTo},
 		Device: h.from.ID(), Name: h.from.Name, Number: h.head.Number, Word: id,
 	}
-	return format.ReceiptData{Outcome: format.OutcomeReceived, Chat: v.names.Chat[bot], Message: message}, nil
+	return format.ReceiptData{Outcome: format.OutcomeReceived, Chat: v.names.Chat[of.ID], Message: message}, nil
 }
 
 // pressOf names one press on a device by the word that has it.
@@ -201,7 +201,7 @@ func (s *service) press(ctx context.Context, h *heard, id format.RandomID) (answ
 	// The chat and the names have a receipt that still waits taken back
 	// with each bot it tells of.
 	stands := func(card entry, err error) (format.ReceiptData, []string, error) {
-		return format.ReceiptData{Outcome: format.OutcomeReceived, Chat: v.names.Chat[card.of.Bot], Entry: &card.data}, card.of.Also, err
+		return format.ReceiptData{Outcome: format.OutcomeReceived, Chat: v.names.Chat[card.of.Chat], Entry: &card.data}, card.of.Also, err
 	}
 	switch {
 	case !slices.Contains(answered, card.of.Kind):
@@ -224,15 +224,15 @@ func (s *service) press(ctx context.Context, h *heard, id format.RandomID) (answ
 }
 
 // told is a message of a chat that the device was told of.
-func (s *service) told(ctx context.Context, h *heard, v served, bot, message string) (Message, error) {
-	items, err := s.repository.Items(ctx, h.d.Folder, h.from.ID(), bot, ItemQuery{Message: message, Limit: 1})
+func (s *service) told(ctx context.Context, h *heard, v served, of ChatRef, message string) (Message, error) {
+	items, err := s.repository.Items(ctx, h.d.Folder, h.from.ID(), of.ID, ItemQuery{Message: message, Limit: 1})
 	if err != nil {
 		return Message{}, err
 	}
 	if len(items) == 0 {
 		return Message{}, ErrNoBot
 	}
-	found, err := v.messages(ctx, bot, []string{message})
+	found, err := v.messages(ctx, of, []string{message})
 	if err != nil {
 		return Message{}, err
 	}
@@ -371,20 +371,20 @@ func (s *service) view(ctx context.Context, h *heard, answers *format.RandomID, 
 	have := func(kind, id string) {
 		add(func(p *format.ViewData) { p.Have = append(p.Have, format.ItemRef{Kind: kind, ID: id}) })
 	}
-	told := map[string]Told{}
+	// Counted as told of them from now on.
+	told, err := s.follows(ctx, h, v, v.chats...)
+	if err != nil {
+		return nil, err
+	}
 	for _, bot := range v.bots {
-		// Counted as told of it from now on.
-		if told[bot.ID], err = s.follows(ctx, h, v, bot.ID); err != nil {
-			return nil, err
-		}
 		state := bot.State
-		if bot.Work != "" {
+		for _, work := range bot.Works {
 			// A work of what stays on this PC is none to the device.
-			knows, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), bot.ID, []string{bot.Work})
+			knows, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), work.Chat, []string{work.Message})
 			if err != nil {
 				return nil, err
 			}
-			if knows[bot.Work] {
+			if knows[work.Message] {
 				state = "working"
 			}
 		}
@@ -393,21 +393,28 @@ func (s *service) view(ctx context.Context, h *heard, answers *format.RandomID, 
 		have("bot", one.ID)
 	}
 	for _, chat := range chats {
-		last, err := s.preview(ctx, h, v, chat.Bot)
+		of := ChatRef{ID: chat.Chat, Bot: chat.Bot}
+		last, err := s.preview(ctx, h, v, of)
 		if err != nil {
 			return nil, err
 		}
-		unread, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), chat.Bot, chat.Unread)
+		unread, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), chat.Chat, chat.Unread)
 		if err != nil {
 			return nil, err
 		}
+		// A name says what was said in the chat, so it is told where the
+		// bot was shown as it was given, and names no hidden bot.
 		title := chat.Name
+		if title != "" && (!madeShown(v.names.Spans[chat.Bot], chat.NamedAt, v.at) || v.namesHidden(title)) {
+			title = ""
+		}
 		if title == "" {
 			title = v.name(chat.Bot)
 		}
 		one := format.Chat{
-			ID: v.names.Chat[chat.Bot], Title: conceal(title), Bots: []string{v.names.Bot[chat.Bot]},
-			Change: told[chat.Bot].Change, Unread: int64(len(unread)), Archived: chat.Archived, Last: last,
+			ID: v.names.Chat[chat.Chat], Title: conceal(title), Bots: []string{v.names.Bot[chat.Bot]},
+			Further: chat.Chat != chat.Bot,
+			Change:  told[chat.Chat].Change, Unread: int64(len(unread)), Archived: chat.Archived, Last: last,
 		}
 		add(func(p *format.ViewData) { p.Chats = append(p.Chats, one) })
 		have("chat", one.ID)
@@ -419,7 +426,7 @@ func (s *service) view(ctx context.Context, h *heard, answers *format.RandomID, 
 	total := int64(len(entries))
 	for i, one := range entries {
 		// A chat that the view does not list is none to the device.
-		if !slices.ContainsFunc(chats, func(c Conversation) bool { return v.names.Chat[c.Bot] == one.data.Chat }) {
+		if !slices.ContainsFunc(chats, func(c Conversation) bool { return v.names.Chat[c.Chat] == one.data.Chat }) {
 			one.data.Chat = ""
 		}
 		if i < mostEntries {
@@ -463,15 +470,15 @@ func (s *service) view(ctx context.Context, h *heard, answers *format.RandomID, 
 
 // preview is the beginning of the last message of a chat that the device
 // was told of, nil for none.
-func (s *service) preview(ctx context.Context, h *heard, v served, bot string) (*format.Preview, error) {
-	id, err := s.last(ctx, h, bot, nil)
+func (s *service) preview(ctx context.Context, h *heard, v served, of ChatRef) (*format.Preview, error) {
+	id, err := s.last(ctx, h, of.ID, nil)
 	if errors.Is(err, ErrNoBot) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	found, err := v.messages(ctx, bot, []string{id})
+	found, err := v.messages(ctx, of, []string{id})
 	if err != nil {
 		return nil, err
 	}
@@ -524,84 +531,105 @@ func fits(data any) bool {
 	return err == nil && len(raw) <= room
 }
 
-// follows gives a device its own numbers of what changed in a chat, and
-// answers how far they reach.
-func (s *service) follows(ctx context.Context, h *heard, v served, bot string) (Told, error) {
+// follows gives a device its own numbers of what changed in each chat,
+// and answers how far they reach, by the chat's ID.
+func (s *service) follows(ctx context.Context, h *heard, v served, chats ...ChatRef) (map[string]Told, error) {
 	folder, to := h.d.Folder, h.from.ID()
-	told, err := s.repository.Chat(ctx, folder, to, bot)
+	ids := make([]string, len(chats))
+	for i, of := range chats {
+		ids[i] = of.ID
+	}
+	told, err := s.repository.Chats(ctx, folder, to, ids)
 	if err != nil {
-		return Told{}, err
+		return nil, err
 	}
-	var all []MessageChange
-	through := told.Through
-	for more := true; more; {
-		var changes []MessageChange
-		changes, through, more, err = v.changes(ctx, bot, through, changesAtOnce)
-		if err != nil {
-			return Told{}, err
+	// Chats are kept together, some changes at a time.
+	var pending []Numbering
+	held, changed := 0, false
+	keep := func() error {
+		if len(pending) == 0 {
+			return nil
 		}
-		all = append(all, changes...)
+		err := s.repository.Number(ctx, folder, to, pending)
+		pending, held, changed = nil, 0, true
+		return err
 	}
-	if through == told.Through {
-		return told, nil
+	for _, of := range chats {
+		var all []MessageChange
+		through := told[of.ID].Through
+		for more := true; more; {
+			var changes []MessageChange
+			changes, through, more, err = v.changes(ctx, of, through, changesAtOnce)
+			if err != nil {
+				return nil, err
+			}
+			all = append(all, changes...)
+		}
+		if through == told[of.ID].Through {
+			continue
+		}
+		// The new ones take their places in the order of the hub's. How far
+		// they reach is kept with the last of them: one that is numbered
+		// already keeps its place.
+		slices.SortStableFunc(all, func(a, b MessageChange) int { return cmp.Compare(a.Place, b.Place) })
+		for len(all) > changesAtOnce {
+			pending = append(pending, Numbering{Chat: of.ID, Changes: all[:changesAtOnce]})
+			all = all[changesAtOnce:]
+			if err := keep(); err != nil {
+				return nil, err
+			}
+		}
+		pending = append(pending, Numbering{Chat: of.ID, Changes: all, Through: through})
+		if held += len(all); held >= changesAtOnce {
+			if err := keep(); err != nil {
+				return nil, err
+			}
+		}
 	}
-	// The new ones take their places in the order of the hub's, some at a
-	// time. How far they reach is kept with the last of them: one that is
-	// numbered already keeps its place.
-	if err := s.number(ctx, folder, to, bot, all, through); err != nil {
-		return Told{}, err
+	if err := keep(); err != nil || !changed {
+		return told, err
 	}
-	return s.repository.Chat(ctx, folder, to, bot)
+	return s.repository.Chats(ctx, folder, to, ids)
 }
 
-func (s *service) number(ctx context.Context, folder string, to format.Hash, bot string, all []MessageChange, through int64) error {
-	slices.SortStableFunc(all, func(a, b MessageChange) int { return cmp.Compare(a.Place, b.Place) })
-	for len(all) > changesAtOnce {
-		if err := s.repository.Number(ctx, folder, to, bot, all[:changesAtOnce], 0); err != nil {
-			return err
-		}
-		all = all[changesAtOnce:]
-	}
-	return s.repository.Number(ctx, folder, to, bot, all, through)
-}
-
-// page answers a page of a chat, and says which bot's it was.
-func (s *service) page(ctx context.Context, h *heard, id format.RandomID) (format.ChatPageData, string, error) {
+// page answers a page of a chat, and says which chat it was.
+func (s *service) page(ctx context.Context, h *heard, id format.RandomID) (format.ChatPageData, ChatRef, error) {
 	v, err := s.serve(ctx, h.d)
 	if err != nil {
-		return format.ChatPageData{}, "", err
+		return format.ChatPageData{}, ChatRef{}, err
 	}
 	var data format.ChatGetData
 	if err := h.word.Read(&data); err != nil {
-		return format.ChatPageData{}, "", err
+		return format.ChatPageData{}, ChatRef{}, err
 	}
-	bot, err := v.bot("", data.Chat)
+	of, err := v.addressed("", data.Chat)
 	if err != nil {
-		return format.ChatPageData{}, "", err
+		return format.ChatPageData{}, ChatRef{}, err
 	}
-	page, err := s.pageOf(ctx, h, v, bot, data)
+	page, err := s.pageOf(ctx, h, v, of, data)
 	if err != nil {
-		return format.ChatPageData{}, "", err
+		return format.ChatPageData{}, ChatRef{}, err
 	}
 	if data.After != nil {
-		if err := s.repository.Heard(ctx, h.d.Folder, h.from.ID(), bot, *data.After); err != nil {
-			return format.ChatPageData{}, "", err
+		if err := s.repository.Heard(ctx, h.d.Folder, h.from.ID(), of.ID, *data.After); err != nil {
+			return format.ChatPageData{}, ChatRef{}, err
 		}
 	}
-	return page, bot, s.say(ctx, h.d, h.from.ID(), format.SayChatPage, &id, page)
+	return page, of, s.say(ctx, h.d, h.from.ID(), format.SayChatPage, &id, page)
 }
 
 // pageOf puts a page of a chat together.
-func (s *service) pageOf(ctx context.Context, h *heard, v served, bot string, data format.ChatGetData) (format.ChatPageData, error) {
+func (s *service) pageOf(ctx context.Context, h *heard, v served, of ChatRef, data format.ChatGetData) (format.ChatPageData, error) {
 	limit := pageItems
 	if data.Limit > 0 {
 		limit = int(min(data.Limit, pageItems))
 	}
-	told, err := s.follows(ctx, h, v, bot)
+	kept, err := s.follows(ctx, h, v, of)
 	if err != nil {
 		return format.ChatPageData{}, err
 	}
-	items, err := s.repository.Items(ctx, h.d.Folder, h.from.ID(), bot, ItemQuery{After: data.After, Before: data.Before, Limit: limit + 1})
+	told := kept[of.ID]
+	items, err := s.repository.Items(ctx, h.d.Folder, h.from.ID(), of.ID, ItemQuery{After: data.After, Before: data.Before, Limit: limit + 1})
 	if err != nil {
 		return format.ChatPageData{}, err
 	}
@@ -613,11 +641,11 @@ func (s *service) pageOf(ctx context.Context, h *heard, v served, bot string, da
 	for i, one := range items {
 		ids[i] = one.Message
 	}
-	found, err := v.messages(ctx, bot, ids)
+	found, err := v.messages(ctx, of, ids)
 	if err != nil {
 		return format.ChatPageData{}, err
 	}
-	works, inHand, err := s.worksOfChat(ctx, h, v, bot, data.Chat, ids)
+	works, inHand, err := s.worksOfChat(ctx, h, v, of, data.Chat, ids)
 	if err != nil {
 		return format.ChatPageData{}, err
 	}
@@ -630,11 +658,11 @@ func (s *service) pageOf(ctx context.Context, h *heard, v served, bot string, da
 	for _, one := range found {
 		answered = append(answered, one.RepliesTo)
 	}
-	knows, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), bot, answered)
+	knows, err := s.repository.ToldOf(ctx, h.d.Folder, h.from.ID(), of.ID, answered)
 	if err != nil {
 		return format.ChatPageData{}, err
 	}
-	cards, sends, err := v.under(ctx, bot, ids)
+	cards, sends, err := v.under(ctx, of.ID, ids)
 	if err != nil {
 		return format.ChatPageData{}, err
 	}
@@ -651,7 +679,7 @@ func (s *service) pageOf(ctx context.Context, h *heard, v served, bot string, da
 			if !knows[message.RepliesTo] {
 				message.RepliesTo = ""
 			}
-			item := h.item(v, bot, one, message, away, works)
+			item := h.item(v, of.Bot, one, message, away, works)
 			if card, ok := cards[message.ID]; ok {
 				data := card.given(h.from)
 				item = carded(item, &data)
@@ -744,16 +772,16 @@ func sendWaiting(item func(int) format.Item) func(int) format.Item {
 	}
 }
 
-// under are the cards of the chat with bot that are shown under one of
+// under are the cards of a chat that are shown under one of
 // ids, one to a message: a message's item carries one, so the one that
 // waits stands before those that were answered, and then the latest. A
 // send is no such card: sends are the messages under which one waits.
-func (v served) under(ctx context.Context, bot string, ids []string) (under map[string]entry, sends map[string]bool, err error) {
+func (v served) under(ctx context.Context, chat string, ids []string) (under map[string]entry, sends map[string]bool, err error) {
 	open, err := v.entries(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
-	all, err := v.hub.Cards(ctx, bot)
+	all, err := v.hub.Cards(ctx, chat)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -765,7 +793,7 @@ func (v served) under(ctx context.Context, bot string, ids []string) (under map[
 	under, sends = map[string]entry{}, map[string]bool{}
 	for _, one := range append(open, past...) {
 		at := one.of.Under
-		if at == "" || one.of.Bot != bot || !slices.Contains(ids, at) {
+		if at == "" || one.of.Chat != chat || !slices.Contains(ids, at) {
 			continue
 		}
 		if one.of.Kind == kindSend {
@@ -802,11 +830,11 @@ func (s *service) part(ctx context.Context, h *heard, id format.RandomID) error 
 	if err := h.word.Read(&data); err != nil {
 		return err
 	}
-	bot, err := v.bot("", data.Chat)
+	of, err := v.addressed("", data.Chat)
 	if err != nil {
 		return err
 	}
-	message, err := s.told(ctx, h, v, bot, data.Message)
+	message, err := s.told(ctx, h, v, of, data.Message)
 	if err != nil {
 		return err
 	}
@@ -834,27 +862,27 @@ func (s *service) read(ctx context.Context, h *heard) error {
 	if err := h.word.Read(&data); err != nil {
 		return err
 	}
-	bot, err := v.bot("", data.Chat)
+	of, err := v.addressed("", data.Chat)
 	if err != nil {
 		return err
 	}
 	before := data.Place + 1
-	last, err := s.last(ctx, h, bot, &before)
+	last, err := s.last(ctx, h, of.ID, &before)
 	if err != nil {
 		return err
 	}
-	message, err := s.told(ctx, h, v, bot, last)
+	message, err := s.told(ctx, h, v, of, last)
 	if err != nil {
 		return err
 	}
-	return v.markRead(ctx, bot, message.Place)
+	return v.markRead(ctx, of, message.Place)
 }
 
 // last is the last message of a chat that the device was told of, before
 // a place where there is one, and ErrNoBot where there is none.
-func (s *service) last(ctx context.Context, h *heard, bot string, before *int64) (string, error) {
+func (s *service) last(ctx context.Context, h *heard, chat string, before *int64) (string, error) {
 	for {
-		items, err := s.repository.Items(ctx, h.d.Folder, h.from.ID(), bot, ItemQuery{Before: before, Limit: pageItems})
+		items, err := s.repository.Items(ctx, h.d.Folder, h.from.ID(), chat, ItemQuery{Before: before, Limit: pageItems})
 		if err != nil {
 			return "", err
 		}

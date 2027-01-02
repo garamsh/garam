@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"time"
 
@@ -12,10 +13,11 @@ import (
 
 // workerLeads is the worker.Leads of this PC.
 type workerLeads struct {
-	bots     func(ctx context.Context) ([]place.Bot, error)
-	switched func(ctx context.Context) (message.StopSwitch, error)
-	spent    func(ctx context.Context) (map[string]bool, error)
-	now      func() time.Time
+	bots      func(ctx context.Context) ([]place.Bot, error)
+	isolation func(ctx context.Context, bot string) (string, error)
+	switched  func(ctx context.Context) (message.StopSwitch, error)
+	spent     func(ctx context.Context) (map[string]bool, error)
+	now       func() time.Time
 }
 
 // Held implements worker.Leads. What cannot be read is an error, so that
@@ -47,14 +49,48 @@ func (l workerLeads) Held(ctx context.Context, bot string) (worker.Why, time.Tim
 	return "", time.Time{}, nil
 }
 
+// Identities implements worker.Leads.
+func (l workerLeads) Identities(ctx context.Context) (map[string]string, error) {
+	bots, err := l.bots(ctx)
+	if err != nil {
+		return nil, err
+	}
+	identities := make(map[string]string, len(bots))
+	for _, b := range bots {
+		identities[b.Name] = b.Identity
+	}
+	return identities, nil
+}
+
+// Isolation implements worker.Leads.
+func (l workerLeads) Isolation(ctx context.Context, bot string) (string, error) {
+	return l.isolation(ctx, bot)
+}
+
 // workerBusy is the worker.Busy over the messages.
-type workerBusy struct{ messages message.Service }
+type workerBusy struct {
+	messages message.Service
+	// errands answers the errands at work, which are no message's task.
+	errands func() int
+}
 
 // InHand implements worker.Busy.
-func (b workerBusy) InHand(ctx context.Context) (int, error) { return b.messages.GivenTasks(ctx) }
+func (b workerBusy) InHand(ctx context.Context) (int, error) {
+	n, err := b.messages.GivenTasks(ctx)
+	return n + b.errands(), err
+}
 
 // workerChats is the worker.Chats over the messages.
 type workerChats struct{ messages message.Service }
+
+// Said implements worker.Chats.
+func (c workerChats) Said(ctx context.Context, id string) (bool, error) {
+	_, err := c.messages.Turn(ctx, id)
+	if errors.Is(err, message.ErrUnknown) {
+		return false, nil
+	}
+	return err == nil, err
+}
 
 // Dismissed implements worker.Chats.
 func (c workerChats) Dismissed(ctx context.Context, w worker.Worker) error {

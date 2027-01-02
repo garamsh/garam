@@ -5,8 +5,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Toast } from "../ui/toast";
 
 export interface BotMessage {
-  // What the chat is with: one toast stands for it.
+  // What the chat is with.
   bot: string;
+  // Which of its chats, where it may have several. One toast stands for
+  // a chat.
+  chat?: string;
   name: string;
   // The last message's id and words.
   message: string;
@@ -24,8 +27,10 @@ export interface UnreadMessages {
 }
 
 // Tells what a bot wrote in a chat that is not on the screen, out of a
-// read of the unread ones. One toast stands for a bot and shows the
-// latest it wrote. It is drawn inside a `Toaster`.
+// read of the unread ones. One toast stands for a chat and shows the
+// latest written in it. It is drawn inside a `Toaster`.
+const chatOf = (one: BotMessage) => one.chat ?? one.bot;
+
 export function MessageToasts({
   read,
   wanted,
@@ -38,7 +43,7 @@ export function MessageToasts({
   // Asks whether the person wants to be told of chats. Its identity is
   // held while the person is the same.
   wanted: () => Promise<boolean>;
-  // Whom the chat on the screen is with.
+  // The chat on the screen: its chat, or else its bot.
   shown: string | undefined;
   face: (bot: BotMessage) => ReactNode;
   open: (bot: BotMessage) => void;
@@ -56,11 +61,11 @@ export function MessageToasts({
   if (read && read !== drawn) {
     setDrawn(read);
     const unread = new Map(
-      read.chats.filter((one) => one.fromBot).map((one) => [one.bot, one]),
+      read.chats.filter((one) => one.fromBot).map((one) => [chatOf(one), one]),
     );
     setNews((all) =>
       all.flatMap((one) => {
-        const now = unread.get(one.bot);
+        const now = unread.get(chatOf(one));
         return now ? [now] : [];
       }),
     );
@@ -88,10 +93,10 @@ export function MessageToasts({
           for (const one of fresh) told.current.add(one.message);
           if (!chats) return;
           setNews((all) => {
-            const newer = new Map(fresh.map((one) => [one.bot, one]));
-            const kept = all.map((one) => newer.get(one.bot) ?? one);
-            const stood = new Set(all.map((one) => one.bot));
-            return [...kept, ...fresh.filter((one) => !stood.has(one.bot))];
+            const newer = new Map(fresh.map((one) => [chatOf(one), one]));
+            const kept = all.map((one) => newer.get(chatOf(one)) ?? one);
+            const stood = new Set(all.map(chatOf));
+            return [...kept, ...fresh.filter((one) => !stood.has(chatOf(one)))];
           });
         });
     }
@@ -100,24 +105,24 @@ export function MessageToasts({
     };
   }, [read, wanted]);
 
-  const drop = (bot: string) =>
-    setNews((all) => all.filter((one) => one.bot !== bot));
-  if (shown && news.some((one) => one.bot === shown)) drop(shown);
+  const drop = (chat: string) =>
+    setNews((all) => all.filter((one) => chatOf(one) !== chat));
+  if (shown && news.some((one) => chatOf(one) === shown)) drop(shown);
   return news
-    .filter((one) => one.bot !== shown)
+    .filter((one) => chatOf(one) !== shown)
     .map((one) => (
       <Toast
-        key={one.bot}
+        key={chatOf(one)}
         icon={face(one)}
         title={one.name}
         text={one.body}
         mark={one.message}
         duration={6_000}
         open={() => {
-          drop(one.bot);
+          drop(chatOf(one));
           open(one);
         }}
-        close={() => drop(one.bot)}
+        close={() => drop(chatOf(one))}
       />
     ));
 }

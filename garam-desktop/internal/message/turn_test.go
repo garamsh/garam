@@ -18,6 +18,7 @@ import (
 func (h *hub) answer(t *testing.T, m message.Message, text string) message.Given {
 	t.Helper()
 	h.deliver(t)
+	h.deliver(t)
 	require.NoError(t, h.api.FinishMessage(m.Recipient, m.ID, v1alpha1.OutcomeDone, text))
 	h.deliver(t)
 	given, ok := h.turns.Load(m.ID)
@@ -96,7 +97,7 @@ func TestDeliver_AChatAnEarlierAppDeletedIsNotGoneOnWith(t *testing.T) {
 	h := newHub(t)
 	first := h.send(t, "The word is plum.")
 	given := h.answer(t, first, "Kept.")
-	require.NoError(t, h.kept.DeleteMessages(t.Context(), []string{first.ID}, ""))
+	require.NoError(t, deleteSaid(t.Context(), h.kept, "nobody", first.ID))
 	_, err := h.kept.ChatConversation(t.Context(), "mira", "never given")
 	require.NoError(t, err)
 

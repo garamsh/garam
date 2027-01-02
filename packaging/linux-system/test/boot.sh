@@ -16,7 +16,8 @@
 # <disk> of `refused` is the system disk to start, and the root hash is that of <build>/macos/cmdline
 # unless GARAM_CMDLINE gives another. The image of garam's programs and the words that open it are those
 # of GARAM_PROGRAMS, a folder sign.sh has checked, and GARAM_IMAGE and GARAM_WORDS give others.
-# GARAM_SERIAL names the disk of the programs otherwise.
+# GARAM_SERIAL names the disk of the programs otherwise. With GARAM_POWER_BUTTON set the guest of `pass`
+# does not turn itself off: power.py presses the machine's power button, by which it has to.
 set -eu
 
 test $# = 3 || { echo "usage: boot.sh pass|refused|locked <macos folder> <test disk | system disk | logins>" >&2; exit 2; }
@@ -64,7 +65,9 @@ pass)
 	# What the test adds after the command line that is signed: it mounts its disk and runs from it.
 	cmdline="$cmdline systemd.run=\"/bin/sh -c 'mount -o ro /dev/disk/by-id/virtio-garam-test /mnt && exec /mnt/run.sh'\""
 	test -z "${GARAM_AGAIN:-}" || cmdline="$cmdline garam.test=again"
-	cmdline="$cmdline systemd.run_success_action=poweroff systemd.run_failure_action=poweroff"
+	success=poweroff
+	test -z "${GARAM_POWER_BUTTON:-}" || success=none
+	cmdline="$cmdline systemd.run_success_action=$success systemd.run_failure_action=poweroff"
 	new_disk "$work/work.img" 4096
 	logins=${GARAM_LOGINS:-$work/logins.img}
 	test -e "$logins" || new_disk "$logins" 1024
@@ -102,6 +105,12 @@ if [ "$mode" != refused ]; then
 	key=$!
 fi
 
+if [ "$mode" = pass ] && [ -n "${GARAM_POWER_BUTTON:-}" ]; then
+	set -- "$@" -qmp "unix:$work/qmp,server=on,wait=off"
+	python3 -I "$here/power.py" "$work/qmp" "$log" &
+	button=$!
+fi
+
 code=0
 # shellcheck disable=SC2086
 timeout "$limit" $qemu $accel -smp "$(nproc)" -m "${GARAM_VM_MEMORY:-3G}" \
@@ -127,6 +136,7 @@ if [ "$mode" != refused ]; then
 	grep -q 'the port is closed' "$work/key"
 	lacks "$GARAM_KEY" 'the key is on the console'
 fi
+test -z "${button:-}" || wait "$button"
 case $mode in
 pass)
 	grep -q 'the Linux says opened' "$work/key"

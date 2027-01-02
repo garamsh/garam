@@ -281,7 +281,10 @@ func TestAskers_WhatAnIsolatedBotWasGivenIsNotStarted(t *testing.T) {
 func TestAskers_TheListStandsForTheAllow(t *testing.T) {
 	reach := func(t *testing.T, h *hub) bool {
 		t.Helper()
-		held, err := h.ReachInTask(t.Context(), "mira", "noor")
+		turn, ok, err := h.turnIn(t, "mira")
+		require.NoError(t, err)
+		require.True(t, ok)
+		held, err := h.ReachInTask(t.Context(), "mira", turn.ID, "noor")
 		require.NoError(t, err)
 		return held
 	}

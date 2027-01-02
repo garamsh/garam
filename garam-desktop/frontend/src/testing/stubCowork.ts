@@ -694,6 +694,7 @@ export function fakeCowork(
 // A core with an empty Cowork in every space.
 export const stubCowork: CoworkCore & ClosingCore = {
   onClosing: () => () => {},
+  closingUnwritten: async () => {},
   closingHeard: async () => {},
   closingStay: async () => {},
   close: async () => {},

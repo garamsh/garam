@@ -52,6 +52,15 @@ func TestNew_RefusesAConfigThatIsNotUsable(t *testing.T) {
 	}
 }
 
+func TestCreate_RefusesAnothersDataVolume(t *testing.T) {
+	shares := spec()
+	shares.HomeOf = "lead"
+
+	_, _, err := provider(t).Create(t.Context(), "chat", shares)
+
+	assert.ErrorIs(t, err, v1alpha1.ErrUnsupported)
+}
+
 func TestCapabilities_ReportsWhatTheEngineCannotDoAsFalse(t *testing.T) {
 	caps, err := provider(t).Capabilities(t.Context())
 

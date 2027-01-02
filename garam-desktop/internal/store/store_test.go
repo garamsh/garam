@@ -69,6 +69,8 @@ func TestOpen_ClosesTheDatabaseToOthersAndMigratesOnce(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, version, writes, "a release says which form it leaves")
 	assert.LessOrEqual(t, oldestReader, version)
+	assert.GreaterOrEqual(t, oldestReader, 130,
+		"a version of an earlier form would take a bot's further chats and neither run nor delete them as this one does")
 	var recorded int
 	require.NoError(t, db.QueryRow("SELECT form FROM oldest_reader").Scan(&recorded))
 	assert.Equal(t, oldestReader, recorded, "a version before reads it in the database")

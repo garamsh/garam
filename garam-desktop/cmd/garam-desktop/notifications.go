@@ -31,6 +31,7 @@ const (
 	botKey     = "bot"
 	chatKey    = "chat"
 	messageKey = "message"
+	threadKey  = "thread"
 )
 
 // chatOpened is what openChatEvent carries: the participant whose chat
@@ -38,6 +39,9 @@ const (
 type chatOpened struct {
 	Participant string `json:"participant"`
 	Message     string `json:"message"`
+	// Chat is which of the participant's chats holds it, absent where
+	// that is not known.
+	Chat string `json:"chat,omitempty"`
 }
 
 // botNotifications runs the notifiers for as long as the app runs. A
@@ -148,7 +152,7 @@ func (b *botNotifications) ServiceShutdown() error {
 // tells of, or else its Bot.
 func data(n app.Notification) map[string]interface{} {
 	if n.Chat != "" {
-		return map[string]interface{}{chatKey: n.Chat, messageKey: n.ID}
+		return map[string]interface{}{chatKey: n.Chat, messageKey: n.ID, threadKey: n.Thread}
 	}
 	return map[string]interface{}{botKey: n.Bot}
 }
@@ -160,7 +164,8 @@ func opened(data map[string]interface{}) (event string, carried any, ok bool) {
 	chat, isChat := data[chatKey].(string)
 	id, hasID := data[messageKey].(string)
 	if isChat && hasID {
-		return openChatEvent, chatOpened{Participant: chat, Message: id}, true
+		thread, _ := data[threadKey].(string)
+		return openChatEvent, chatOpened{Participant: chat, Message: id, Chat: thread}, true
 	}
 	if bot, ok := data[botKey].(string); ok {
 		return openBotEvent, bot, true

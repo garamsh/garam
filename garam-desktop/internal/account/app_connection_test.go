@@ -91,3 +91,38 @@ func TestAppConnections_AnswersEachConnectionWithItsAllowListAndItsProvidersHost
 		{Name: "old", AllBots: true, Bots: []string{}},
 	}, conns, "garam calls slack itself and gives no token of it")
 }
+
+// TestWorkerConnections_AnswersOnlyThoseGaramCallsForAnyTurn holds that
+// a connection whose token a PC takes, and one for a person's own asking
+// alone, are none a worker can be given.
+func TestWorkerConnections_AnswersOnlyThoseGaramCallsForAnyTurn(t *testing.T) {
+	f := newFake()
+	f.extra = func(w http.ResponseWriter, _ *http.Request, path string) bool {
+		if path != "/v1/orgs/acme/connections" {
+			return false
+		}
+		connection := func(name string, more map[string]any) map[string]any {
+			c := map[string]any{"name": name, "provider": "slack", "scopes": []string{}, "status": "connected",
+				"connectedBy": "grn:user/u1", "connectedAt": time.Now(),
+				"allowList": map[string]any{"allBots": true, "bots": []string{}}}
+			for k, v := range more {
+				c[k] = v
+			}
+			return c
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"connections": []map[string]any{
+			connection("team", map[string]any{"tools": true}),
+			connection("mail", nil),
+			connection("mine", map[string]any{"tools": true, "personOnly": true}),
+		}})
+		return true
+	}
+	client := signedIn(t, f)
+
+	got, err := account.RegisteredBots{Client: client}.WorkerConnections(t.Context(), "acme")
+
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, "team", got[0].Name)
+}

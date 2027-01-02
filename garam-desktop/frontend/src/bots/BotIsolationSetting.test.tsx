@@ -271,6 +271,24 @@ test("a switch on that failed says so though a sign-in was left", async () => {
   expect(await screen.findByText(/wasn't turned on/)).toBeTruthy();
 });
 
+test("a switch on that left a worker at work says so", async () => {
+  setting(
+    stubCore({
+      daemonStatus: daemon(["p1"]),
+      turnIsolationOn: async () => ({
+        outcome: SwitchOutcome.Switched,
+        workersLeft: ["p1"],
+      }),
+    }),
+  );
+  const user = userEvent.setup();
+
+  await user.click(await toggle());
+  await user.click(screen.getByRole("button", { name: "Turn on isolation" }));
+
+  expect(await screen.findByText(/couldn't be stopped/)).toBeTruthy();
+});
+
 test("waiting for work does not stop it by itself", async () => {
   const turnIsolationOff = vi.fn(async () => ({
     outcome: SwitchOutcome.Switched,

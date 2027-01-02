@@ -6,9 +6,10 @@
 # that holds garam's Linux is to get past the key of the logins twice:
 # no system was brought here, so it then says that and ends, with no
 # machine started. It runs what was signed, so it needs no secret and
-# refuses to run where anything the signing used is left.
+# refuses to run where anything the signing used is left. The app is to
+# say the version it was built as.
 #
-# Usage: launch.sh <signed garam.dmg>
+# Usage: launch.sh <signed garam.dmg> <version>
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 fail() {
@@ -17,6 +18,7 @@ fail() {
 }
 . "$here/bundle.sh"
 dmg=$1
+version=${2:?the version the app was built as}
 
 # The program writes a key into the keychain of whoever runs it.
 test "${GITHUB_ACTIONS:-}" = true || fail "this runs on a GitHub runner alone"
@@ -78,6 +80,10 @@ only_garam "$mount/garam.app"
 cp -Rp "$mount/garam.app" "$work/"
 hdiutil detach "$mount" >/dev/null
 app=$work/garam.app
+
+said=$("$app/Contents/MacOS/garam-desktop" --version) || fail "the app does not say its version"
+echo "launch: the app says: $said"
+test "$said" = "garam-desktop version $version" || fail "the app was to say version $version"
 
 # stays starts the app and requires that it is up after the seconds a
 # broken signature or a fault at its start would not give it.

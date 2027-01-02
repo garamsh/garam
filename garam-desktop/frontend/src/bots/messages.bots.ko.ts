@@ -62,14 +62,26 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botConnectors.takeBack": "회수",
   "leftWork.title": "지운 채팅에 남은 작업",
   "leftWork.means":
-    "작업자가 저장하지 않은 작업이 남아 있습니다. 지우면 되돌릴 수 없습니다.",
+    "작업자가 저장하지 않은 작업이 남아 있습니다. 저장소 밖의 파일만 남았으면 7일 뒤에 지워집니다. 지우면 되돌릴 수 없습니다.",
   "leftWork.worker": "작업자",
   "leftWork.size": "크기",
+  "leftWork.since": "{date}에 남음",
+  "leftWork.removes": "저장소에 남은 것이 없으면 {date}에 지워집니다",
+  "leftWork.stays": "지울 때까지 남습니다",
+  "leftWork.open": "폴더 열기",
+  "leftWork.openNamed": "{name}의 폴더 열기",
+  "leftWork.openFailed": "폴더를 열지 못했습니다: {reason}",
+  "leftWork.warnRepositories":
+    "저장됐는지 확인되지 않은 저장소 {count}개도 지워집니다.",
   "leftWork.remove": "지우기",
   "leftWork.removeNamed": "{name}에 남은 작업 지우기",
   "leftWork.ask": "{name}에 남은 작업을 지울까요?",
   "leftWork.warn":
     "저장하지 않은 작업 {size}가 지워집니다. 되돌릴 수 없습니다.",
+  "leftWork.warnUnknown":
+    "다 확인하지 못해 {size}보다 많이 지워질 수 있습니다. 되돌릴 수 없습니다.",
+  "leftWork.unknownSize": "알 수 없음",
+  "leftWork.unread": "{name}에 남은 작업을 읽지 못해 지우지 않았습니다.",
   "leftWork.failed": "지우지 못했습니다: {reason}",
   "botSecrets.title": "비밀 값",
   "botSecrets.means":
@@ -82,6 +94,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botSecrets.failed": "바꾸지 못했습니다: {reason}",
   "botConnectors.title": "커넥터",
   "botConnectors.none": "아직 커넥터가 없습니다.",
+  "botConnectors.organization": "조직 연결",
+  "botConnectors.organizationUnread": "조직 연결을 읽지 못했습니다: {reason}",
   "botConnectors.takeBackNamed": "{name} 회수",
   "botConnectors.giveFailed": "부여하지 못했습니다: {reason}",
   "botConnectors.takeBackFailed": "회수하지 못했습니다: {reason}",
@@ -593,6 +607,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "unisolate.onFailed": "격리를 켜지 못했습니다. {reason}",
   "unisolate.loginLeft":
     "격리를 켰습니다. {name}의 자기 로그인은 지우지 못했고, 다음에 격리를 켤 때 지웁니다.",
+  "unisolate.workersLeft":
+    "격리를 켰습니다. {name}의 작업자 일부는 멈추지 못했고, 격리된 채로 계속 일합니다.",
   "unisolate.unknown":
     "이 PC의 서비스가 답하지 않아 격리 상태를 알 수 없습니다.",
   "unisolate.kept": "끄기 설정이 남아 있음",

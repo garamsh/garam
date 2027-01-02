@@ -119,3 +119,6 @@ answer keeps the words from coming back.
   time. Interface 12's operation takes a chat's messages together.
 - 2026-12-23: the line under the title names garam-server's part its
   ADR-0412. It is garam-server's ADR-0413.
+- 2027-01-02: a deletion that was cut off before it answered is kept on
+  the desktop and finished later. It takes what the chat held when it
+  was asked for and what bots answer to that. A deletion that answers a failure is still not kept.

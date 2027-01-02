@@ -1,11 +1,13 @@
 package bottool
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 
+	"github.com/garamsh/garam/garam-desktop/internal/ask"
 	"github.com/garamsh/garam/garam-desktop/internal/githubread"
 )
 
@@ -18,10 +20,18 @@ const (
 	ControlCIRun      = "control_ci_run"
 	FetchBranches     = "fetch_branches"
 	PushBranch        = "push_branch"
+	// The heavy writes.
+	MergePullRequest   = "merge_pull_request"
+	ApprovePullRequest = "approve_pull_request"
+	StartWorkflow      = "start_workflow"
+	PublishRelease     = "publish_release"
 )
 
 // GitHubWrites writes the picked repositories for a bot.
-type GitHubWrites = githubread.Writes
+type GitHubWrites interface {
+	githubread.Writes
+	githubread.Heavy
+}
 
 // WithGitHubWrites serves the tools that write GitHub, and fetch and
 // push, and lists them to the bots given the GitHub connector.
@@ -48,6 +58,14 @@ type githubArguments struct {
 	Branch     string                   `json:"branch"`
 	Branches   []string                 `json:"branches"`
 	Replaces   string                   `json:"replaces"`
+	How        string                   `json:"how"`
+	Workflow   string                   `json:"workflow"`
+	Inputs     map[string]string        `json:"inputs"`
+	Tag        string                   `json:"tag"`
+	Name       *string                  `json:"name"`
+	Prerelease *bool                    `json:"prerelease"`
+	// WhyAsked is a card's alone, and what a bot gives in it says nothing.
+	WhyAsked string `json:"why_asked"`
 }
 
 func (a githubArguments) body() string {
@@ -66,49 +84,149 @@ func (s *service) writeGitHub(ctx context.Context, c Call) Answer {
 	if err := arguments(c, &a); err != nil {
 		return failed(err.Error())
 	}
-	narrow, err := s.mayWriteGitHub(ctx, c, a.Repository, a.Replaces != "")
+	leave, err := s.mayWriteGitHub(ctx, c, a)
 	if err != nil {
 		return failed(err.Error())
 	}
-	if narrow != 0 {
-		ctx = githubread.Of(ctx, narrow)
+	if leave.asks != "" {
+		return s.askWrite(ctx, c, a.Repository, leave)
+	}
+	if leave.narrow != 0 {
+		ctx = githubread.Of(ctx, leave.narrow)
 	}
 	if c.Name == PushBranch {
-		push := githubread.Push{
-			Repository: a.Repository, Folder: a.Folder, Branch: a.Branch,
-			Commit: a.Commit, Replaces: a.Replaces, OwnOnly: narrow != 0,
-		}
+		push := a.push()
+		push.OwnOnly = leave.narrow != 0
 		return s.carried(ctx, c, func(ctx context.Context) Answer {
 			return githubAnswer(s.writes.Push(ctx, c.Bot, push))
 		})
 	}
-	var made any
-	switch c.Name {
+	return githubAnswer(s.write(ctx, c.Bot, c.Name, a))
+}
+
+func (a githubArguments) push() githubread.Push {
+	return githubread.Push{
+		Repository: a.Repository, Folder: a.Folder, Branch: a.Branch, Commit: a.Commit, Replaces: a.Replaces,
+	}
+}
+
+// write makes the write of the tool name, which is no push.
+func (s *service) write(ctx context.Context, bot, name string, a githubArguments) (any, error) {
+	switch name {
 	case WritePullRequest:
-		made, err = s.writes.WritePull(ctx, c.Bot, githubread.PullWrite{
+		return s.writes.WritePull(ctx, bot, githubread.PullWrite{
 			Repository: a.Repository, Number: a.Number, Title: a.Title, Body: a.Body,
 			Head: a.Head, Base: a.Base, Draft: a.Draft, State: a.State, Labels: a.Labels,
 		})
 	case WriteIssue:
-		made, err = s.writes.WriteIssue(ctx, c.Bot, githubread.IssueWrite{
+		return s.writes.WriteIssue(ctx, bot, githubread.IssueWrite{
 			Repository: a.Repository, Number: a.Number, Title: a.Title, Body: a.Body,
 			State: a.State, Labels: a.Labels,
 		})
 	case CommentOnGitHub:
-		made, err = s.writes.Comment(ctx, c.Bot, githubread.Comment{
+		return s.writes.Comment(ctx, bot, githubread.Comment{
 			Repository: a.Repository, Number: a.Number, Body: a.body(),
 		})
 	case ReviewPullRequest:
-		made, err = s.writes.Review(ctx, c.Bot, githubread.Review{
+		return s.writes.Review(ctx, bot, githubread.Review{
 			Repository: a.Repository, Number: a.Number, Verdict: a.Verdict,
 			Commit: a.Commit, Body: a.body(), Lines: a.Lines,
 		})
 	case ControlCIRun:
-		made, err = s.writes.ControlRun(ctx, c.Bot, githubread.RunControl{
+		return s.writes.ControlRun(ctx, bot, githubread.RunControl{
 			Repository: a.Repository, Run: a.Run, Action: a.Action,
 		})
+	case MergePullRequest:
+		return s.writes.Merge(ctx, bot, githubread.Merge{
+			Repository: a.Repository, Number: a.Number, Head: a.Head, How: a.How,
+		})
+	case ApprovePullRequest:
+		return s.writes.Approve(ctx, bot, githubread.Approval{
+			Repository: a.Repository, Number: a.Number, Commit: a.Commit, Body: a.body(),
+		})
+	case StartWorkflow:
+		return s.writes.StartWorkflow(ctx, bot, githubread.Start{
+			Repository: a.Repository, Workflow: a.Workflow, Inputs: a.Inputs,
+		})
+	case PublishRelease:
+		return s.writes.Release(ctx, bot, githubread.ReleaseWrite{
+			Repository: a.Repository, Tag: a.Tag, Name: a.Name, Body: a.Body,
+			Draft: a.Draft, Prerelease: a.Prerelease,
+		})
 	}
-	return githubAnswer(made, err)
+	return nil, fmt.Errorf("the hub does not serve %q", name)
+}
+
+// whyAsked is the argument of a card that says why the owner is asked.
+const whyAsked = "why_asked"
+
+// askWrite keeps c's write to wait for the owner's press.
+func (s *service) askWrite(ctx context.Context, c Call, repository string, l leave) Answer {
+	if s.cards == nil {
+		return failed(notWritten(l.asks + " Your owner has to confirm it, and there is no way to ask them here.").Error())
+	}
+	id, err := s.writes.Identify(ctx, c.Bot, repository)
+	if err != nil {
+		return failed(err.Error())
+	}
+	connector, err := s.writes.Connector(ctx, c.Bot)
+	if err != nil {
+		return failed(err.Error())
+	}
+	var shown map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(c.Arguments))
+	decoder.UseNumber()
+	if err := decoder.Decode(&shown); err != nil {
+		return failed(err.Error())
+	}
+	// The card says garam's why, never one the bot gave.
+	shown[whyAsked] = l.asks
+	data, err := json.Marshal(shown)
+	if err != nil {
+		return failed(err.Error())
+	}
+	draft := ask.CallDraft{Connector: connector, Tool: c.Name, Arguments: data, Own: true, Repository: id}
+	if err := s.cards.AskCall(ctx, c.Bot, c.Task, draft); err != nil {
+		return failed(err.Error())
+	}
+	return Answer{Text: "Nothing is written yet: your owner is asked first. " + l.asks + " End your turn now, " +
+		"and how it ended comes to you. Do not make the call again."}
+}
+
+// Confirmed implements Service: the write the owner pressed for, which
+// is held to the repository as it was when the card was made.
+func (s *service) Confirmed(
+	ctx context.Context, bot string, repository int64, tool string, args json.RawMessage,
+) ask.Outcome {
+	notSent := func(why string) ask.Outcome { return ask.Outcome{NotSent: true, Text: why} }
+	if s.writes == nil || repository == 0 {
+		return notSent("the hub does not serve this write")
+	}
+	open, err := s.open(ctx, Call{Bot: bot})
+	switch {
+	case err != nil:
+		return notSent(err.Error())
+	case open:
+		return notSent(noSandboxWrite)
+	}
+	var a githubArguments
+	if err := json.Unmarshal(args, &a); err != nil {
+		return notSent(err.Error())
+	}
+	ctx = githubread.Of(ctx, repository)
+	var made any
+	if tool == PushBranch {
+		made, err = s.writes.Push(ctx, bot, a.push())
+	} else {
+		made, err = s.write(ctx, bot, tool, a)
+	}
+	switch {
+	case errors.Is(err, githubread.ErrUnsettled):
+		return ask.Outcome{Text: err.Error()}
+	case err != nil:
+		return notSent(err.Error())
+	}
+	return ask.Outcome{Done: true, Text: answered(made).Text}
 }
 
 // fetchBranches is a read of the repository's writers, so the turn is
@@ -189,7 +307,7 @@ var githubWriteTools = []Tool{
 	{
 		Name: ReviewPullRequest,
 		Description: "Review a pull request of a repository your owner picked, at the head commit you read. " +
-			"verdict is comment or request_changes; you cannot approve. A pull request opened under your " +
+			"verdict is comment or request_changes; approve_pull_request approves. A pull request opened under your " +
 			"owner's name, as yours are, takes comment alone. lines says something of lines of the diff.",
 		Schema: json.RawMessage(`{"type":"object","properties":{` + repositoryArgument +
 			`"number":{"type":"integer","minimum":1,"description":"The pull request"},` +
@@ -230,5 +348,44 @@ var githubWriteTools = []Tool{
 			`"commit":{"type":"string","description":"The commit the branch is at, 40 hexadecimal digits"},` +
 			`"replaces":{"type":"string","description":"Of a forced push: the commit of GitHub's branch it replaces"}},` +
 			`"required":["repository","folder","branch","commit"],"additionalProperties":false}`),
+	},
+	{
+		Name: MergePullRequest,
+		Description: "Merge a pull request of a repository your owner picked, at the head commit you reviewed, " +
+			"or put it in or take it out of the merge queue. The branch's protection is never passed. " +
+			"Your owner may be asked first.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` + repositoryArgument +
+			`"number":{"type":"integer","minimum":1,"description":"The pull request"},` +
+			`"head":{"type":"string","description":"The head commit you reviewed, 40 hexadecimal digits"},` +
+			`"how":{"type":"string","enum":["merge","squash","rebase","enqueue","dequeue"]}},` +
+			`"required":["repository","number","head","how"],"additionalProperties":false}`),
+	},
+	{
+		Name: ApprovePullRequest,
+		Description: "Approve a pull request of a repository your owner picked, at the head commit you reviewed. " +
+			"The approval is your owner's. Your owner may be asked first.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` + repositoryArgument +
+			`"number":{"type":"integer","minimum":1,"description":"The pull request"},` +
+			`"commit":{"type":"string","description":"The head commit you reviewed, 40 hexadecimal digits"},` +
+			`"body":{"type":"string"}},` +
+			`"required":["repository","number","commit"],"additionalProperties":false}`),
+	},
+	{
+		Name: StartWorkflow,
+		Description: "Start a GitHub Actions workflow your owner allowed, on the default branch. " +
+			"Your owner may be asked first.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` + repositoryArgument +
+			`"workflow":{"type":"string","description":"Its file, as ci.yml"},` +
+			`"inputs":{"type":"object","additionalProperties":{"type":"string"}}},` +
+			`"required":["repository","workflow"],"additionalProperties":false}`),
+	},
+	{
+		Name: PublishRelease,
+		Description: "Make a release of a repository your owner picked, or change the release of the tag. " +
+			"A tag that is not there is made on the default branch. Your owner may be asked first.",
+		Schema: json.RawMessage(`{"type":"object","properties":{` + repositoryArgument +
+			`"tag":{"type":"string"},"name":{"type":"string"},"body":{"type":"string"},` +
+			`"draft":{"type":"boolean"},"prerelease":{"type":"boolean"}},` +
+			`"required":["repository","tag"],"additionalProperties":false}`),
 	},
 }

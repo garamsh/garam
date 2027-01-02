@@ -21,9 +21,9 @@ func New(db *sql.DB) *Repository { return &Repository{db: db} }
 // Picks implements githubread.Repository.
 func (r *Repository) Picks(ctx context.Context) ([]githubread.Pick, error) {
 	var picks []githubread.Pick
-	err := r.each(ctx, "SELECT name, id FROM github_repositories ORDER BY name", nil, func(row *sql.Rows) error {
+	err := r.each(ctx, "SELECT name, id, merge_on, workflows_on, releases_on FROM github_repositories ORDER BY name", nil, func(row *sql.Rows) error {
 		var p githubread.Pick
-		err := row.Scan(&p.Repository, &p.ID)
+		err := row.Scan(&p.Repository, &p.ID, &p.Switches.Merge, &p.Switches.Workflows, &p.Switches.Releases)
 		picks = append(picks, p)
 		return err
 	})
@@ -89,7 +89,8 @@ func (r *Repository) Put(ctx context.Context, p githubread.Pick) error {
 	if _, err := tx.ExecContext(ctx, "DELETE FROM github_repositories WHERE name = ?", p.Repository); err != nil {
 		return errorx.Wrap(err, "drop the pick before")
 	}
-	if _, err := tx.ExecContext(ctx, "INSERT INTO github_repositories (name, id) VALUES (?, ?)", p.Repository, p.ID); err != nil {
+	if _, err := tx.ExecContext(ctx, "INSERT INTO github_repositories (name, id, merge_on, workflows_on, releases_on) VALUES (?, ?, ?, ?, ?)",
+		p.Repository, p.ID, p.Switches.Merge, p.Switches.Workflows, p.Switches.Releases); err != nil {
 		return errorx.Wrap(err, "pick a repository")
 	}
 	for _, app := range p.Apps {

@@ -18,6 +18,20 @@ type Pick struct {
 	// Nil, as the owner picks, takes those that only events of
 	// ADR-0506 decision 3 begin, a scheduled one left out.
 	Workflows []string
+	// Switches are the heavy writes the owner turned on.
+	Switches Switches
+}
+
+// Switches is what of a picked repository a bot may do that is hard to
+// take back, as the owner turned on for it (ADR-0506 decision 6). All
+// are off as a repository is picked.
+type Switches struct {
+	// Merge is a merge, an entry of the merge queue and an approval.
+	Merge bool
+	// Workflows is the start of a workflow.
+	Workflows bool
+	// Releases is a release.
+	Releases bool
 }
 
 // Picked is what a pick left out.

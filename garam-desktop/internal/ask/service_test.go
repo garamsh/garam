@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -65,7 +66,9 @@ type world struct {
 	skills map[string]ask.Offer
 	// done are the presses made outside the hub's database, and fails
 	// fails the next one.
-	done  []string
+	done []string
+	// own are the writes made by garam's own tools.
+	own   []string
 	fails error
 	// pressed is told of each such press, nil for not.
 	pressed func()
@@ -128,6 +131,13 @@ func (w *world) AddSkill(_ context.Context, bot string, pin ask.SkillPin) (strin
 
 func (w *world) Connector(_ context.Context, id string) (string, bool, error) {
 	return "GitHub", id == "github" && !w.gone, nil
+}
+
+func (w *world) Own(
+	_ context.Context, bot string, repository int64, tool string, arguments json.RawMessage,
+) ask.Outcome {
+	w.own = append(w.own, fmt.Sprintf("%s %d %s %s", bot, repository, tool, arguments))
+	return ask.Outcome{Done: true, Text: "merged"}
 }
 
 func (w *world) Server(_ context.Context, id string) (ask.Place, bool, error) {

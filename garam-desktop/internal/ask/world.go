@@ -113,6 +113,9 @@ type World interface {
 	Server(ctx context.Context, id string) (Place, bool, error)
 	// Call calls tool of the connector id once.
 	Call(ctx context.Context, id string, at Place, tool string, arguments json.RawMessage) Outcome
+	// Own does once what bot asked for by garam's own tool, held to
+	// GitHub's number repository.
+	Own(ctx context.Context, bot string, repository int64, tool string, arguments json.RawMessage) Outcome
 	// Skill answers the skill id as it can be added to bot, false where
 	// it cannot be. It is read from this PC alone.
 	Skill(ctx context.Context, bot, id string) (Offer, bool, error)

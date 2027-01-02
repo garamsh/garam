@@ -523,3 +523,21 @@ func TestUntold_ACallNotSentAgainThatLapsesIsNotKnownToBeDone(t *testing.T) {
 
 	assert.Contains(t, h.input(next.ID), "It is not known whether")
 }
+
+// The press of a card of garam's own tool does it, and no connector is
+// called.
+func TestAnswer_AnAllowedWriteOfGaramsOwnIsDoneByGaram(t *testing.T) {
+	h := newHub(t)
+	require.NoError(t, h.granted.Grant(t.Context(), github))
+	turn := h.turn(t, "Merge it", true)
+	require.NoError(t, h.AskCall(t.Context(), "mira", turn.ID, ask.CallDraft{
+		Connector: "github", Tool: "merge_pull_request", Arguments: json.RawMessage(`{"number":7}`),
+		Own: true, Repository: 100,
+	}))
+	h.end(t, turn)
+
+	require.NoError(t, h.press(t, h.only(t), card.AllowOnce))
+
+	assert.Equal(t, []string{`mira 100 merge_pull_request {"number":7}`}, h.world.own)
+	assert.Empty(t, h.world.calls)
+}

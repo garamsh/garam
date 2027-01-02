@@ -1972,19 +1972,25 @@ waits while any worker's secrets cannot be taken back.
   the repository.** A CI log is given only for a run that such people
   began, of the repository's own code. What was read so bears a narrow
   mark, which is the mark of outside words beside anything else.
-- **Heavy writes** are merging, approving, starting a workflow and
-  releasing. Each repository has a switch for merging and approving, one
-  for workflows and one for releases, off at first. Off, the owner is
-  asked and a worker is refused.
+- **Heavy writes** are merging and the merge queue, approving, starting an
+  allowed workflow on the default branch and releasing. Each repository has
+  a switch for merging and approving, one for workflows and one for
+  releases, off at first. A merge and an approval name the reviewed head
+  and are refused where it moved, and no merge passes a branch's
+  protection. An automation makes one it names only where the switch is on.
 - **A write by these tools is judged by one table of who the turn works
   for** (`internal/bottool`). The owner's chat writes, and an automation
   that names the tool. Work given to the bot is refused. The first version
   also refuses with these tools every write from a wake, until a wait
   keeps what kind of turn made it; of another bot's turn, until the turn it
-  starts takes the kind of the one that sent it; of a worker, until a
-  worker's connection to the hub opens that cell; and every one that needs
-  the owner's confirmation, until a card asks them for one of garam's own
-  writes. An approval and the other heavy writes are not made at all.
+  starts takes the kind of the one that sent it; and of a worker, until a
+  worker's connection to the hub opens that cell.
+- **A write the owner has to confirm waits on a card in their chat:** one
+  of a turn with outside words, a narrow mark's heavy or forced write, one
+  where the connector asks first, and a merge of a fork's pull request or
+  of one with words hidden from the bot, whatever the switch. The press
+  makes it, on the repository the card was made of. A turn that cannot ask
+  is refused it.
 - **A fetch or a push outlasts its call.** A call that runs out of time
   is answered that it is still going on, and the same call in the same
   turn waits for the same one. A cancelled call stops it, and so do the

@@ -19,14 +19,15 @@ write back.
    repository makes the ordinary writes to that repository** by garam's
    tools: an issue, a comment, a review that is no approval, a pull
    request, a push to a branch of the bot's own, and a CI run run again.
-   The words are those of people who may write to it, and they reach
-   only the repository those people may write to.
+   The words are what garam's tools give as theirs, and what they bring
+   about is written only to the repository those people may write to.
 2. **Whose turn writes is as decision 5 of ADR-0506 has it.** What came
    of a turn with the mark of outside words, work that others asked for
    and a restricted task gain no write by this.
 3. **For every other act the narrow mark is the mark of outside words:**
    a heavy write, a forced push, a write to another repository, the same
-   owner's among them, and every send outside these tools.
+   owner's among them, and every send outside these tools. A wait and
+   the wake it brings take it as decision 4 of ADR-0506 has it.
 4. **The mark is read again right before a write,** which is refused
    where other outside words were added meanwhile. A repository is told
    by GitHub's number of it and not by its name.

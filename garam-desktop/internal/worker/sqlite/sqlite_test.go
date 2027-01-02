@@ -308,3 +308,18 @@ func TestRepository_GoesWithItsBot(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, queued)
 }
+
+func TestRepository_AMarkIsNotNarrow(t *testing.T) {
+	_, r := fresh(t)
+	w, turn := newWorker("w1")
+	w.Marks, w.Writers = message.MarkOutside, 100
+	require.NoError(t, r.Create(t.Context(), w, turn))
+	require.NoError(t, r.Mark(t.Context(), "w1", message.MarkAway))
+	got, err := r.Worker(t.Context(), "w1")
+	require.NoError(t, err)
+	assert.EqualValues(t, 100, got.Writers)
+	require.NoError(t, r.Mark(t.Context(), "w1", message.MarkOutside))
+	got, err = r.Worker(t.Context(), "w1")
+	require.NoError(t, err)
+	assert.Zero(t, got.Writers)
+}

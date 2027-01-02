@@ -58,6 +58,7 @@ func (s *service) readGitHub(ctx context.Context, c Call) Answer {
 	if err := s.tookWriters(ctx, c, repository); err != nil {
 		return failed(err.Error())
 	}
+	ctx = githubread.Of(ctx, repository)
 	var answer any
 	q := githubread.Query{Repository: a.Repository, Number: a.Number, Part: a.Part, State: a.State, After: a.After}
 	switch c.Name {

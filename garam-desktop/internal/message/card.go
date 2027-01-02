@@ -68,7 +68,8 @@ func (s *service) Turn(ctx context.Context, id string) (Message, error) {
 	if errors.Is(err, ErrUnknown) {
 		return m, nil
 	}
-	m.Marks |= task.Marks
+	said := Bearing{m.Marks, m.Writers}.And(Bearing{task.Marks, task.Writers})
+	m.Marks, m.Writers = said.Marks, said.Writers
 	return m, err
 }
 

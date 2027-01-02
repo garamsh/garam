@@ -70,10 +70,13 @@ func (s *service) writeGitHub(ctx context.Context, c Call) Answer {
 	if err != nil {
 		return failed(err.Error())
 	}
+	if narrow != 0 {
+		ctx = githubread.Of(ctx, narrow)
+	}
 	if c.Name == PushBranch {
 		push := githubread.Push{
 			Repository: a.Repository, Folder: a.Folder, Branch: a.Branch,
-			Commit: a.Commit, Replaces: a.Replaces, OwnOnly: narrow,
+			Commit: a.Commit, Replaces: a.Replaces, OwnOnly: narrow != 0,
 		}
 		return s.carried(ctx, c, func(ctx context.Context) Answer {
 			return githubAnswer(s.writes.Push(ctx, c.Bot, push))
@@ -125,6 +128,7 @@ func (s *service) fetchBranches(ctx context.Context, c Call) Answer {
 	if err := s.tookWriters(ctx, c, repository); err != nil {
 		return failed(err.Error())
 	}
+	ctx = githubread.Of(ctx, repository)
 	fetch := githubread.Fetch{Repository: a.Repository, Folder: a.Folder, Branches: a.Branches}
 	return s.carried(ctx, c, func(ctx context.Context) Answer {
 		return githubAnswer(s.writes.Fetch(ctx, c.Bot, fetch))

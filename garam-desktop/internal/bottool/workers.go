@@ -621,7 +621,7 @@ func (s *service) takeWords(ctx context.Context, c Call, t markedTurn, w worker.
 	}
 	// The wake by w alone bears its mark already: marked again, the mark
 	// would no longer read as w's alone.
-	if t.Sole == w.ID && w.Marks&^t.Marks == 0 {
+	if t.Sole == w.ID && (message.Bearing{Marks: t.Marks, Writers: t.Writers}).Covers(message.Bearing{Marks: w.Marks, Writers: w.Writers}) {
 		return nil
 	}
 	if !w.Marks.Outside() || w.Writers == 0 {
@@ -747,7 +747,7 @@ func (s *service) readWorker(ctx context.Context, c Call, t markedTurn, d worker
 	if err != nil {
 		return nil, err
 	}
-	if again.Marks != d.Marks {
+	if again.Marks != d.Marks || again.Writers != d.Writers {
 		if err := s.takeWords(ctx, c, t, again.Worker); err != nil {
 			return nil, err
 		}

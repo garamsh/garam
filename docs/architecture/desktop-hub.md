@@ -1991,6 +1991,7 @@ waits while any worker's secrets cannot be taken back.
   repository. A turn whose only outside words are of one repository makes
   the ordinary writes to it: an issue, a comment, a review, a pull
   request, a push to a branch of the bot's own and a CI run run again.
+  Such a turn may set a wait, and the wake it brings keeps the mark.
   For a forced push, another repository and every send outside these
   tools it is the mark of outside words
   ([ADR-0510](./adr/0510-a-turn-marked-by-one-repositorys-writers-alone-makes-the-ordinary-writes-to-that-repository.md)).

@@ -59,54 +59,54 @@ func notWritten(why string) error {
 }
 
 // mayWriteGitHub is why c's write of the repository is not made, nil for
-// one that is, and whether it is made on a narrow mark (ADR-0510). What
-// cannot be judged is not made.
-func (s *service) mayWriteGitHub(ctx context.Context, c Call, repository string, forced bool) (bool, error) {
+// one that is, and for one made on a narrow mark (ADR-0510) GitHub's
+// number of the repository, else zero. What cannot be judged is not made.
+func (s *service) mayWriteGitHub(ctx context.Context, c Call, repository string, forced bool) (int64, error) {
 	open, err := s.open(ctx, c)
 	if err != nil {
-		return false, err
+		return 0, err
 	}
 	if open {
-		return false, notWritten(noSandboxWrite)
+		return 0, notWritten(noSandboxWrite)
 	}
 	kind, err := s.turnKind(ctx, c)
 	if err != nil {
-		return false, err
+		return 0, err
 	}
 	if why := writeRights[kind]; why != "" {
-		return false, notWritten(why)
+		return 0, notWritten(why)
 	}
 	if kind == automationTurn {
 		// An automation that allows every tool chose none of these.
 		named, err := s.namedByAutomation(ctx, c)
 		if err != nil {
-			return false, err
+			return 0, err
 		}
 		if !named {
-			return false, notWritten(unnamedWrite)
+			return 0, notWritten(unnamedWrite)
 		}
 	}
 	if err := s.mayUseGitHub(ctx, c); err != nil {
-		return false, err
+		return 0, err
 	}
 	// The marks are read last, right before the write.
 	said, err := s.messages.TurnBearing(ctx, c.Bot, c.Task)
 	if err != nil || !said.Marks.Outside() {
-		return false, err
+		return 0, err
 	}
 	if !said.Narrow() || forced {
-		return false, notWritten(markedWrite)
+		return 0, notWritten(markedWrite)
 	}
 	// By GitHub's number, which stays with a repository where its name
 	// passes to another.
 	id, err := s.writes.Identify(ctx, c.Bot, repository)
 	if err != nil {
-		return false, err
+		return 0, err
 	}
 	if id != said.Writers {
-		return false, notWritten(markedWrite)
+		return 0, notWritten(markedWrite)
 	}
-	return true, nil
+	return id, nil
 }
 
 // mayUseGitHub is why c may not write by the connector, nil where it may.

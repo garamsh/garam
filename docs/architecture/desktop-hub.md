@@ -1892,7 +1892,16 @@ passes it what keeps and runs workers. One function there answers who may
 do what with a worker, at every call, from the turn as `internal/message/`
 answers it. A worker reaches no other tool of the hub, and asks at most
 one question in a turn. The dismissed workers a list names are the latest
-ten.
+ten. A bot registered with an
+organization has them too. Its workers are given connections of the
+organization in place of this PC's connectors, named as the lead's run
+has them and with the switch on, and each call is of the worker's own
+run, after the worker is marked. A worker's call asks nobody: garam is
+told to refuse one a person would be asked about, the worker is told to
+have its lead make it, and a worker has no connection where garam does
+not say it can refuse so. A connection that only what a person asked for
+may use is refused when it is picked. A connection is kept with its
+organization, and one of the same name of another is not it.
 
 `internal/worker/` keeps how long a worker and its folder last
 (ADR-0505 decisions 12 to 14). It asks for a worker's clones before the
@@ -1916,12 +1925,13 @@ tells the lead how much of a kept folder is unsaved, and names none of
 it. Folders are looked after apart from the turns, so that a check holds
 up no stop.
 
-**Not built:** what runs a worker's turns, what carries those calls to
-the daemon, the tool that takes from a worker, telling the lead the
+**Not built:** the app passing these tools what keeps and runs workers
+and running the loop that gives their turns, the copies of a repository a
+lead asks for and the tool that takes from a worker, telling the lead the
 names of what is unsaved, showing a deleted chat's kept folders in the
-bot's settings, connections of an organization, and workers of a
-registered bot's own tools. The automatic deletion of a kept folder
-waits while any worker's secrets cannot be taken back.
+bot's settings, and workers of a registered bot's own tools. The
+automatic deletion of a kept folder waits while any worker's secrets
+cannot be taken back.
 
 - **A piece of work is a chat or a worker, each with a hidden Bot of its
   own at the daemon.** A bot's first chat stays in the Bot there is, with
@@ -1975,8 +1985,14 @@ waits while any worker's secrets cannot be taken back.
 - **A change of the bot's isolation stops its chats and workers,** and
   what a worker made under the other isolation stays from the lead.
 - **A registered bot has a run at garam for each turn of each work.** It
-  starts no worker yet in given work that anyone but its owner asked
-  for.
+  starts no worker in given work that anyone but its owner asked for.
+  The runs of a worker of given work, and of the turns that wake its lead,
+  are split from the lead's run of that work, so that who asks for the
+  work later, its stop and its hour reach them; where garam has no such
+  run or refuses one, nothing is done. A turn that is taken back or held
+  ends its run and begins another. A worker garam refuses or stops fails,
+  and its lead is told. Garam is asked to begin a worker's run without
+  holding back a stop.
 
 ## GitHub
 
@@ -2807,6 +2823,13 @@ it, and ends it with the turn.
 - The tools of the organization's connections are put on the bot before
   its turn is given, for ten seconds at most. Where they do not come, the
   turn opens with garam's line that some may be missing.
+- A worker's turn has a run of its own beside its lead's, begun before
+  the side Bot is given the turn and ended with it: the end of one ends
+  no other. It is told to garam as no person's, and as `outside` where
+  the worker is marked; a mark taken in the turn renews the run before
+  the words are answered to the worker. A worker whose run garam stops
+  or refuses is `stopped`, and one that garam cannot be asked about
+  waits. A run of a worker answers none of the bot's mail.
 - A personal bot has no run.
 
 **A registered bot starts on what it is given**

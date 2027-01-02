@@ -25,6 +25,8 @@ export const workersEn: Record<WorkerWord, string> = {
   "worker.delete.title": "Delete the work left in {name}?",
   "worker.delete.line":
     "{size} of unsaved work will be deleted. This can’t be undone.",
+  "worker.delete.unknown":
+    "Not everything that was left could be checked. Deleting it can’t be undone.",
   "worker.state.working": "Working",
   "worker.state.waiting": "Waiting",
   "worker.state.asking": "Asking {bot}",
@@ -42,6 +44,7 @@ export const workersEn: Record<WorkerWord, string> = {
   "worker.failed.too_long": "it ran over 6 hours",
   "worker.failed.engine": "the engine stopped",
   "worker.failed.key_limit": "an API key reached its limit",
+  "worker.failed.refused": "garam stopped this work",
   "worker.failed.unknown": "Failed",
   "worker.failed.said": "Failed: {reason}",
   "worker.stopped.person": "You stopped it",

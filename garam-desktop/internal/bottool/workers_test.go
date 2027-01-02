@@ -89,6 +89,11 @@ func turnBy(by worker.Beginner) message.TurnStands {
 	}
 }
 
+// origins answers the run a worker of given work is split from.
+type origins struct{ run string }
+
+func (o *origins) SplitOf(context.Context, string, string) (string, error) { return o.run, nil }
+
 // models refuses every model with refused.
 type models struct{ refused error }
 
@@ -98,6 +103,8 @@ func (m *models) OffersModel(context.Context, string, string) error { return m.r
 type failing struct {
 	*worker.Service
 	list, mark error
+	// onMark runs once a worker is marked.
+	onMark func()
 }
 
 func (f *failing) List(ctx context.Context, bot, chat string) ([]worker.Worker, error) {
@@ -111,7 +118,11 @@ func (f *failing) Mark(ctx context.Context, id string, marks message.Marks) erro
 	if f.mark != nil {
 		return f.mark
 	}
-	return f.Service.Mark(ctx, id, marks)
+	err := f.Service.Mark(ctx, id, marks)
+	if f.onMark != nil {
+		f.onMark()
+	}
+	return err
 }
 
 type picks struct {
@@ -134,6 +145,12 @@ type grants struct {
 	granted []connectors.Connector
 	// listing runs while a connector's list is read.
 	listing func()
+	// kept are the organization's connections kept from workers.
+	kept []string
+}
+
+func (g *grants) ConnectionsKeptFromWorkers(context.Context, string) ([]string, error) {
+	return slices.Clone(g.kept), nil
 }
 
 func (g *grants) Tools(ctx context.Context, id string) ([]connectors.Tool, error) {
@@ -199,6 +216,7 @@ type lead struct {
 	models     *models
 	pc         *idle
 	flaky      *failing
+	origins    *origins
 	parts      bottool.WorkerParts
 }
 
@@ -216,13 +234,13 @@ func newLead(t *testing.T, options ...bottool.Option) *lead {
 		t: t, repository: sqlite.New(db), messages: &messages{},
 		turns: &turns{turn: turnBy(byOwner)}, models: &models{}, pc: &idle{},
 		grants: &grants{servers: s, granted: s.connectors[:1]},
-		allows: allowLists{"a1": {"github"}}, picks: &picks{},
+		allows: allowLists{"a1": {"github"}}, picks: &picks{}, origins: &origins{run: "lead-run"},
 	}
 	l.workers = worker.NewService(l.repository, l.pc, l.pc, l.pc, l.pc, l.pc, l.pc, time.Now)
 	l.flaky = &failing{Service: l.workers}
 	l.parts = bottool.WorkerParts{
 		Workers: l.flaky, Turns: l.turns, Secrets: l.picks, Models: l.models, Connectors: l.grants,
-		Automations: l.allows,
+		Automations: l.allows, Origins: l.origins,
 	}
 	l.service = bottool.NewService(l.messages, participants{}, newDocuments(), newBoard(), bottool.Coworks{},
 		s, nil, never, append(options, bottool.WithWorkers(l.parts))...)
@@ -381,6 +399,22 @@ func TestWorkers_EachTurnDoesWithAWorkerWhatItsRowAllows(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestWorkers_AWorkerOfGivenWorkIsSplitFromItsLeadsFirstRunOrNotStarted(t *testing.T) {
+	l := newLead(t)
+	l.turns.turn = turnBy(byGiven)
+
+	require.False(t, l.call("start_worker", `{"name":"a","work":"w"}`).Failed)
+	l.origins.run = ""
+	refused := l.call("start_worker", `{"name":"b","work":"w"}`)
+
+	assert.True(t, refused.Failed)
+	assert.Contains(t, refused.Text, "no run of this given work")
+	all, err := l.workers.List(t.Context(), "mira", "mira")
+	require.NoError(t, err)
+	require.Len(t, all, 1)
+	assert.Equal(t, "lead-run", all[0].SplitFrom)
 }
 
 func TestWorkers_SaysWhyWorkGivenWithOthersUsesNone(t *testing.T) {
@@ -719,7 +753,7 @@ func TestWorkers_AreListedAndToldOfOnlyWhereTheHubHasThem(t *testing.T) {
 	}{
 		"with workers":                 {service: l.service, has: true},
 		"without workers":              {service: without},
-		"to a bot of the organization": {service: limited},
+		"to a bot of the organization": {service: limited, has: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			lists, err := c.service.Lists(t.Context())
@@ -1061,6 +1095,21 @@ func TestWorkerSide_CallsNothingTakenBackWhileTheConnectorListed(t *testing.T) {
 	l := newLead(t)
 	side, w, turn := l.side(byOwner)
 	l.grants.listing = func() { l.grants.granted = nil }
+
+	answer := side.Call(t.Context(), w.SideBot, turn, "github__search", json.RawMessage(`{}`))
+
+	assert.True(t, answer.Failed)
+	assert.Empty(t, l.grants.calls)
+}
+
+func TestWorkerSide_CallsNoConnectorOnceStoppedWhileItWasMarked(t *testing.T) {
+	l := newLead(t)
+	_, w, turn := l.side(byOwner)
+	side := bottool.NewWorkerSide(l.flaky, l.grants, l.allows)
+	l.flaky.onMark = func() {
+		_, err := l.workers.Stop(context.Background(), w.ID, worker.WhyByPerson)
+		assert.NoError(t, err)
+	}
 
 	answer := side.Call(t.Context(), w.SideBot, turn, "github__search", json.RawMessage(`{}`))
 

@@ -13,7 +13,7 @@ import { usePolled } from "../lib/usePolled";
 // How long after one answer a list on the screen is read again.
 export const LIST_EVERY = 15_000;
 // As long as a timer takes, which stands for never again.
-const ONCE = 2_147_483_647;
+export const ONCE = 2_147_483_647;
 
 // The words the shared screens draw works in, from this app's messages.
 export function useSay(): Say {

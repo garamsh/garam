@@ -1429,7 +1429,7 @@ paths:
         alone. Such a turn has a `kind` other than `chat`, and `run`, the
         run garam made for it, which the process says to its connector as it
         starts the bot. A person's turn goes first, then `given`, then
-        `automation` and `wait`, but one that waited over 30 minutes goes
+        `slack`, then `automation` and `wait`, but one that waited over 30 minutes goes
         before whatever came after it.
 
         The process says that it began one with `beginBotChatTurn` before it
@@ -1467,9 +1467,12 @@ paths:
           required: false
           description: >-
             The kinds the process takes beside a person's turn: `given`,
-            `automation` and `wait`. A garam of before does not read it, and
-            one it does not know is passed over: no turn of that kind is
-            handed out.
+            `slack`, `automation` and `wait`. A garam of before does not
+            read it, and one it does not know is passed over: no turn of
+            that kind is handed out. With `slack` the process says too that
+            it has every conversation forgotten that `listBotChatForgets`
+            names, which those of calls from Slack are among within three
+            days (ADR-0485 decision 12).
           schema:
             type: array
             maxItems: 16
@@ -1515,7 +1518,9 @@ paths:
       summary: List the conversations a bot's process has yet to forget.
       description: >-
         A person who deletes their chat with a bot leaves the bot's
-        workspace holding that conversation's records (ADR-0413). This
+        workspace holding that conversation's records (ADR-0413), and so
+        does a conversation of calls from Slack once the first of the words
+        it was given is deleted (ADR-0485 decision 12). This
         names the conversations of the bot its token names that were
         deleted and not yet acknowledged, the oldest first, 100 to a page,
         so one that cannot be forgotten holds none behind it. The process
@@ -1905,7 +1910,11 @@ paths:
         A reply ends the turn's run. That of a `given` turn is posted into no
         conversation: garam keeps it sealed as the last words of that work,
         for who asked to read, and its `body` may be empty where the bot said
-        nothing. The
+        nothing. That of a `slack` turn garam posts in the thread of the call
+        by the connection's `post_message`, by the bot's value for it, so it
+        may wait for a press (ADR-0485 decision 9); one that is empty is
+        posted as nothing, and so is the `body` of one whose `failure` is
+        `alone`: garam says there that the work stopped. The
         token and the proof are sent, refused and limited as
         `pollBotChat` takes them; a reply takes none of the two polls
         held at once.
@@ -3509,7 +3518,7 @@ components:
           maxItems: 100
           items:
             type: string
-            description: A `contextId` a turn of the deleted chat was handed out with.
+            description: A `contextId` a turn of the deleted conversation was handed out with.
         nextPageToken:
           type: string
           description: Reads the next page; absent at the end.
@@ -3542,19 +3551,25 @@ components:
       description: >-
         A message a person posted to the bot in the organization's chat,
         which the bot takes as that person's instruction. One whose `kind`
-        is `given` or `wait` is no person's: its `body` is garam's own
-        line and says what came, how many and on what by its ID, and nothing
-        anybody wrote. `conversation`, `sender` and `message` are on every
-        turn but a `given` one, and but a `wait` made in given work.
+        is `given`, `slack` or `wait` is no person's: its `body` is garam's
+        own line and says what came, how many and on what by its ID, and
+        nothing anybody wrote. `conversation`, `sender` and `message` are on
+        every turn but a `given` and a `slack` one, and but a `wait` made in
+        given work.
       required: [id, body, sentAt]
       properties:
         kind:
           type: string
-          enum: [chat, given, automation, wait]
-          x-enum-varnames: [BotChatTurnChat, BotChatTurnGiven, BotChatTurnAutomation, BotChatTurnWait]
+          enum: [chat, given, automation, wait, slack]
+          x-enum-varnames: [BotChatTurnChat, BotChatTurnGiven, BotChatTurnAutomation, BotChatTurnWait, BotChatTurnSlack]
           description: >-
             What started it (ADR-0481). Absent is `chat`. `automation` is the
-            instruction of who made the automation, in their chat.
+            instruction of who made the automation, in their chat. `slack` is
+            one member's call of the bot from Slack (ADR-0485 decision 4). Its
+            words are in the row that `on` names, which `listBotInbox`
+            answers to the token of `run`, and what `replyBotChat` is given
+            for it is posted in the thread, where everybody in the channel
+            reads it.
         run:
           type: string
           format: uuid
@@ -3571,7 +3586,7 @@ components:
         'on':
           type: string
           maxLength: 512
-          description: The GRN of what a `given` turn is on, with a locator, as `ResourceLink` of the browser API has it.
+          description: The GRN of what a `given` or a `slack` turn is on, with a locator, as `ResourceLink` of the browser API has it.
         id:
           type: string
           description: >-
@@ -3646,7 +3661,7 @@ components:
       properties:
         body:
           type: string
-          description: The bot's answer, UTF-8 of at most 32 KiB, and empty for a `given` turn alone.
+          description: The bot's answer, UTF-8 of at most 32 KiB, and empty for a `given` or a `slack` turn alone.
         suggestion:
           type: string
           maxLength: 500

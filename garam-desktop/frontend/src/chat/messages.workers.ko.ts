@@ -26,6 +26,8 @@ export const workersKo: Record<WorkerWord, string> = {
   "worker.delete.title": "{name}에 남은 작업을 지울까요?",
   "worker.delete.line":
     "저장하지 않은 작업 {size}가 지워집니다. 되돌릴 수 없습니다.",
+  "worker.delete.unknown":
+    "남은 것을 다 확인하지 못했습니다. 지우면 되돌릴 수 없습니다.",
   "worker.state.working": "작업 중",
   "worker.state.waiting": "기다리는 중",
   "worker.state.asking": "{bot}에게 묻는 중",
@@ -43,6 +45,7 @@ export const workersKo: Record<WorkerWord, string> = {
   "worker.failed.too_long": "6시간을 넘겼습니다",
   "worker.failed.engine": "엔진이 멈췄습니다",
   "worker.failed.key_limit": "API 키의 한도에 닿았습니다",
+  "worker.failed.refused": "garam에서 이 작업이 멈췄습니다",
   "worker.failed.unknown": "실패",
   "worker.failed.said": "실패: {reason}",
   "worker.stopped.person": "내가 멈춤",

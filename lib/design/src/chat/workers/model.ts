@@ -26,6 +26,7 @@ export type WorkerWhy =
   | "too_long"
   | "engine"
   | "key_limit"
+  | "refused"
   | "person"
   | "lead"
   | "idle";

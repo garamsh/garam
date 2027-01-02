@@ -181,6 +181,8 @@ export const shellEn = {
   "error.message.stop_refused":
     "This account may not stop this bot’s work. Ask the bot’s owner on this PC.",
   "error.message.work_ended": "The work has ended.",
+  "error.worker.files_changed":
+    "The work left has changed meanwhile. Look at it again.",
   "error.message.gone": "The daemon has no such bot or message.",
   "error.message.refused": "The daemon refuses the message.",
   "error.place.unreachable": "The garam bot service on this PC isn’t running.",

@@ -45,6 +45,9 @@ const (
 	WhyKeyLimit Why = "key_limit"
 	// WhyBotGone is a side Bot the PC holds no longer.
 	WhyBotGone Why = "bot_gone"
+	// WhyRefused is a turn garam refuses to begin or stops: its run, or
+	// the lead's it is split from, is over or may not be.
+	WhyRefused Why = "refused"
 )
 
 // Who ended a worker's work or the worker.
@@ -238,6 +241,9 @@ type Worker struct {
 	HeldAny bool
 	// Isolation is how its lead's isolation stood (decision 19).
 	Isolation string
+	// SplitFrom is garam's run of given work that its runs are split from
+	// (ADR-0505 decision 22), empty for a worker of no given work.
+	SplitFrom string
 	Created   time.Time
 
 	// Spoken is when somebody last gave it words.

@@ -54,6 +54,13 @@ def main(path, console):
             first = now
         if now - first > LIMIT:
             say("quit")
+            # QEMU leaves a command unread whose sender is gone, so this
+            # waits for QEMU's own end of it.
+            try:
+                while qmp.recv(4096):
+                    pass
+            except OSError:
+                pass
             sys.exit("power.py: the machine did not turn off within %d s of its power button" % LIMIT)
         if pressed is None or now - pressed >= AGAIN:
             say("system_powerdown")

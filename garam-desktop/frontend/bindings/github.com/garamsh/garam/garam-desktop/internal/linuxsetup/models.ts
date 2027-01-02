@@ -218,6 +218,12 @@ export interface Status {
     "short": Short;
 
     /**
+     * Older says of Starting and Ready that the programs of garam that the
+     * Linux runs are from before the app's.
+     */
+    "older": boolean;
+
+    /**
      * Stuck says of Removing that it ended with something left, and Left
      * names the bots that are. It goes on when RemoveAll is asked again.
      */

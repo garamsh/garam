@@ -29,7 +29,9 @@ func TestTheLinux_SaysWhatThisEndDoes(t *testing.T) {
 			fmt.Sprintf("--getsize64 \"$1\") - %d))", block),
 			"\nopen " + workDisk + " ", "\nopen " + loginsDisk + " ",
 		},
+		"initrd/init": {"garam.programs=", "garam.programsoffset=", "= " + programsDisk + " ]"},
 		"README.md": {
+			"`" + programsDisk + "`",
 			fmt.Sprintf("virtio-vsock port %d,", keyPort), fmt.Sprintf("virtio-vsock port %d,", bridge.Port),
 			"`" + keyHello[:len(keyHello)-1] + "` in a line",
 			"`" + opened[:len(opened)-1] + "`;", "`" + unreadable[:len(unreadable)-1] + "` where", "`" + failed[:len(failed)-1] + "` for",

@@ -49,6 +49,43 @@ abstract final class ChatRowMeasures {
   static const preview = TextSpec(size: 14.5);
 }
 
+abstract final class ChatMarkMeasures {
+  static const double side = 20;
+}
+
+/// The chat list's words on a bot with several chats.
+abstract final class SeveralChatsMeasures {
+  static const double mark = 17;
+  static const double gap = 7;
+  static const double chevron = 16;
+  static const count = TextSpec(size: 14);
+}
+
+abstract final class BotChatsMeasures {
+  static const double listTop = 8;
+  static const double row = 66;
+  static const double start = 20;
+  static const double mark = 22;
+  static const double gap = 12;
+  static const double archivedRow = 56;
+  static const double icon = 20;
+  static const double chevron = 17;
+  static const archivedText = TextSpec(size: 15.5);
+}
+
+abstract final class ChatMenuMeasures {
+  static const double side = 24;
+  static const double headTop = 12;
+  static const double headBottom = 12;
+  static const double listTop = 6;
+  static const double listBottom = 8;
+  static const double row = 54;
+  static const double gap = 15;
+  static const double icon = 22;
+  static const head = TextSpec(size: 16.5, weight: 600);
+  static const item = TextSpec(size: 16.5);
+}
+
 abstract final class SpaceMarkMeasures {
   static const double side = 18;
   static const double radius = 5;
@@ -143,6 +180,8 @@ abstract final class ConversationMeasures {
 }
 
 abstract final class ComposerMeasures {
+  static const double stopSquare = 13;
+  static const double stopRadius = 3;
   static const double side = 12;
   static const double bottom = 4;
   static const double radius = 18;

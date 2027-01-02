@@ -170,14 +170,15 @@ func subject(t *testing.T, garam http.Handler) hubtooltest.Subject {
 	refuse := func() {
 		d.err = &machinetoken.DelegationError{Status: http.StatusBadRequest, Code: invalidScope}
 	}
-	return hubtooltest.Subject{Scopes: scopes, RefuseScopes: refuse, Call: func(tool, arguments string) (string, error) {
-		text, failed := said(t, s, keeper, tool, arguments)
-		assert.Len(t, d.exchanges(), len(distinct(scopes())), "a tool call asks for one token of each scope")
-		if failed {
-			return "", errors.New(text)
-		}
-		return text, nil
-	}}
+	return hubtooltest.Subject{Scopes: scopes, RefuseScopes: refuse,
+		RefuseScope: func(action string) { d.refused = action }, Call: func(tool, arguments string) (string, error) {
+			text, failed := said(t, s, keeper, tool, arguments)
+			assert.Len(t, d.exchanges(), len(distinct(scopes())), "a tool call asks for one token of each scope")
+			if failed {
+				return "", errors.New(text)
+			}
+			return text, nil
+		}}
 }
 
 func distinct(scopes [][]string) map[string]bool {

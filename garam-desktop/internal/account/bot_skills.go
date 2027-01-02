@@ -60,6 +60,10 @@ func unreadSkills(resp *http.Response, body []byte) error {
 // List implements bottool.Skills.
 func (b BotSkills) List(ctx context.Context, bot string) ([]hubtool.Skill, error) {
 	api, a, err := b.as(ctx, bot, skillScope, teamNameScope)
+	// A bot that may not read teams is answered with none named.
+	if err != nil {
+		api, a, err = b.as(ctx, bot, skillScope)
+	}
 	if err != nil {
 		return nil, err
 	}

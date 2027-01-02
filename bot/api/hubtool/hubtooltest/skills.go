@@ -60,6 +60,18 @@ func RunSkills(t *testing.T, serve Serve) {
 			assert.Equal(t, [][]string{c.scopes}, subject.Scopes())
 		})
 	}
+	t.Run("a bot that may not read teams is still listed its skills", func(t *testing.T) {
+		g := &garam{every: applied}
+		subject := serve(t, g)
+		subject.RefuseScope("iam:group.read")
+
+		said, err := subject.Call(hubtool.ListSkills, `{}`)
+
+		require.NoError(t, err)
+		assert.Contains(t, said, `"name":"Refunds"`)
+		assert.Equal(t, []taken{{route: skillsRoute}}, g.seen())
+		assert.Equal(t, [][]string{{"iam:bot.read"}}, subject.Scopes())
+	})
 	t.Run("what names no skill", func(t *testing.T) {
 		g := &garam{every: applied}
 		subject := serve(t, g)

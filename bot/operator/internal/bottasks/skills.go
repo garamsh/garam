@@ -2,6 +2,7 @@ package bottasks
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/garamsh/garam/bot/api/hubtool"
@@ -30,6 +31,10 @@ func (s skills) List(ctx context.Context) ([]hubtool.Skill, error) {
 	}
 	// The second scope is what naming the teams they came from needs.
 	err := s.read(ctx, hubtool.SkillsFailed, &out, []string{scopeSkills, scopeGroups}, "/bot-skills")
+	// A bot that may not read teams is answered with none named.
+	if errors.Is(err, hubtool.ErrSkillsNotAnswered) || errors.Is(err, errTokenRefused) {
+		err = s.read(ctx, hubtool.SkillsFailed, &out, []string{scopeSkills}, "/bot-skills")
+	}
 	return out.Items, err
 }
 

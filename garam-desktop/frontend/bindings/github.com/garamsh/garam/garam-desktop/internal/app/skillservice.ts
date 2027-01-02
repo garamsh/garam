@@ -58,6 +58,14 @@ export function AddPublicToOrg(account: string, org: string, $of: $models.Public
 }
 
 /**
+ * AddTo gives the skill id to the bot too, taking none of who it
+ * reaches away.
+ */
+export function AddTo(id: string, bot: string): $CancellablePromise<skill$0.Skill> {
+    return $Call.ByID(1667419686, id, bot);
+}
+
+/**
  * Create keeps a skill the person wrote.
  */
 export function Create(d: skill$0.Draft, t: skill$0.Target): $CancellablePromise<skill$0.Skill> {
@@ -160,13 +168,6 @@ export function RemoveOrg(account: string, org: string, id: string): $Cancellabl
  */
 export function Skills(): $CancellablePromise<$models.OwnSkill[] | null> {
     return $Call.ByID(261511490);
-}
-
-/**
- * Switch turns the skill id off or on for the bot.
- */
-export function Switch(id: string, bot: string, on: boolean): $CancellablePromise<skill$0.Skill> {
-    return $Call.ByID(2572427460, id, bot, on);
 }
 
 /**

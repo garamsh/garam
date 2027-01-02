@@ -1091,11 +1091,10 @@ export interface OwnSkill {
     "bots": string[] | null;
 
     /**
-     * AllOff is the giving to all bots turned off, and Off the bots the
-     * skill is turned off for. Turning off keeps the text and the target.
+     * AllOff is the giving to all bots turned off. Turning off keeps the
+     * text and the target.
      */
     "allOff": boolean;
-    "off": string[] | null;
     "createdAt": string;
     "changedAt": string;
 

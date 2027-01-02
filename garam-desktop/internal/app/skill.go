@@ -94,9 +94,10 @@ func (s *SkillService) Give(ctx context.Context, id string, t skill.Target) (ski
 	return s.skills.Give(ctx, id, t)
 }
 
-// Switch turns the skill id off or on for the bot.
-func (s *SkillService) Switch(ctx context.Context, id, bot string, on bool) (skill.Skill, error) {
-	return s.skills.Switch(ctx, id, bot, on)
+// AddTo gives the skill id to the bot too, taking none of who it
+// reaches away.
+func (s *SkillService) AddTo(ctx context.Context, id, bot string) (skill.Skill, error) {
+	return s.skills.AddTo(ctx, id, bot)
 }
 
 // SwitchAll turns the giving of the skill id to all bots off or on.
@@ -157,7 +158,9 @@ func (o ownSkills) List(ctx context.Context, bot string) ([]hubtool.Skill, error
 	}
 	out := make([]hubtool.Skill, 0, len(all))
 	for _, s := range all {
-		out = append(out, hubtool.Skill{ID: s.ID, Name: s.Name, Summary: s.Summary, From: fromOwner})
+		out = append(out, hubtool.Skill{
+			ID: s.ID, Name: s.Name, Summary: s.Summary, From: fromOwner, Places: placesOf(s.Target),
+		})
 	}
 	refs, err := o.skills.Referred(ctx, bot)
 	if err != nil {
@@ -171,6 +174,7 @@ func (o ownSkills) List(ctx context.Context, bot string) ([]hubtool.Skill, error
 		return out, hubtool.UnreadSkills{N: skillsAmong(refs)}
 	}
 	unread := 0
+	// One account's reference to a skill is one, so each is listed once.
 	for _, r := range skill.Read(ctx, as, skill.Accepted(refs, as.Account())) {
 		switch {
 		case errors.Is(r.Err, skill.ErrGone):
@@ -179,6 +183,7 @@ func (o ownSkills) List(ctx context.Context, bot string) ([]hubtool.Skill, error
 		default:
 			out = append(out, hubtool.Skill{
 				ID: r.Skill, Name: r.Applied.Name, Summary: r.Applied.Summary, From: fromOrganization,
+				Places: placesOf(r.Target),
 			})
 		}
 	}
@@ -186,6 +191,15 @@ func (o ownSkills) List(ctx context.Context, bot string) ([]hubtool.Skill, error
 		return out, hubtool.UnreadSkills{N: unread}
 	}
 	return out, nil
+}
+
+// placesOf says where its owner gave a bot a skill with target t, which
+// the bot is in (ADR-0523 decision 5).
+func placesOf(t skill.Target) []hubtool.SkillPlace {
+	if t.AllBots {
+		return []hubtool.SkillPlace{{Kind: hubtool.SkillPlaceAllBots}}
+	}
+	return []hubtool.SkillPlace{{Kind: hubtool.SkillPlaceBot}}
 }
 
 // Read implements bottool.Skills. A skill the bot is not given is

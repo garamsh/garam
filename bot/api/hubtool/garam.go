@@ -20,8 +20,8 @@ func Garam() SkillText {
 	return SkillText{Name: tasktool.GaramSkill, Body: strings.TrimSpace(garamText)}
 }
 
-// withGaram answers listed with garam's own skill at its end, where the one to be followed last is. A skill
-// a source listed under garam's ID is left out: that ID reads garam's alone.
+// withGaram answers listed with garam's own skill at its end. A skill a source listed under garam's ID is
+// left out: that ID reads garam's alone.
 func withGaram(listed []Skill) []Skill {
 	others := slices.DeleteFunc(slices.Clone(listed), func(s Skill) bool { return s.ID == tasktool.GaramSkill })
 	return append(others, Skill{

@@ -466,6 +466,11 @@ export interface SkillTarget {
     "teams"?: string[] | null;
 
     /**
+     * Bots are those named by themselves.
+     */
+    "bots"?: string[] | null;
+
+    /**
      * Others says there are teams the account may not read, which a
      * change leaves.
      */

@@ -68,6 +68,8 @@ type Skill struct {
 type SkillTarget struct {
 	All   bool     `json:"all,omitempty"`
 	Teams []string `json:"teams,omitempty"`
+	// Bots are those named by themselves.
+	Bots []string `json:"bots,omitempty"`
 	// Others says there are teams the account may not read, which a
 	// change leaves.
 	Others bool `json:"others,omitempty"`

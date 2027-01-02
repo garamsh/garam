@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/organization"
@@ -100,6 +101,9 @@ func organizationSkill(s platformsdk.OrgSkill) organization.Skill {
 		}
 		if t.Teams != nil {
 			skill.Target.Teams = *t.Teams
+		}
+		if t.Bots != nil {
+			skill.Target.Bots = *t.Bots
 		}
 	}
 	return skill
@@ -256,7 +260,13 @@ func skillTarget(t *organization.SkillTarget) *platformsdk.OrgSkillTarget {
 		return &platformsdk.OrgSkillTarget{All: &all}
 	}
 	teams := append([]string{}, t.Teams...)
-	return &platformsdk.OrgSkillTarget{Teams: &teams}
+	sent := &platformsdk.OrgSkillTarget{Teams: &teams}
+	// A change that leaves a list out names none of it.
+	if len(t.Bots) > 0 {
+		bots := slices.Clone(t.Bots)
+		sent.Bots = &bots
+	}
+	return sent
 }
 
 // ApplySkill implements organization.SkillDirectory.

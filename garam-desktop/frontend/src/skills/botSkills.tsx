@@ -56,13 +56,12 @@ function placed(bot: Bot, registrations: Registration[]): Placed | undefined {
 // The person's own skills of one of their bots.
 async function ownSkills(calls: LibraryCalls, bot: string): Promise<BotSkills> {
   const kept = await answeredInTime(calls.skills());
-  const shown = (one: (typeof kept)[number], on: boolean): BotSkill => ({
+  const shown = (one: (typeof kept)[number]): BotSkill => ({
     id: one.id,
     name: one.name,
     summary: one.summary,
     public: (one.kind as string) === "public",
     unchecked: (one.kind as string) !== "own",
-    on: on && !(one.off ?? []).includes(bot),
   });
   // One the organization no longer gives is not the bot's: the list of
   // the person's skills says so and takes it out.
@@ -86,16 +85,16 @@ async function ownSkills(calls: LibraryCalls, bot: string): Promise<BotSkills> {
     })),
     own: kept
       .filter((one) => !one.allBots && (one.bots ?? []).includes(bot))
-      .map((one) => shown(one, true)),
+      .map(shown),
     every: kept
       .filter((one) => one.allBots)
-      .map((one) => shown(one, !one.allOff)),
+      .map((one) => ({ ...shown(one), on: !one.allOff })),
     teams: [],
   };
 }
 
 // What the organization gave the bot: what is on and applied to all of
-// it or to a team the bot is in, and for a seat's bot what its owner
+// it, to the bot by name or to a team the bot is in, and for a seat's bot what its owner
 // accepted (ADR-0429 decision 7).
 async function givenSkills(
   from: Required<BotSkillsSource>,
@@ -132,7 +131,9 @@ async function givenSkills(
     name: one.name,
     summary: one.summary,
   });
-  const whole = applied.filter((one) => one.target?.all);
+  const whole = applied.filter(
+    (one) => one.target?.all || one.target?.bots?.includes(at.grn),
+  );
   // A skill of several of the bot's teams is listed under the first.
   const listed = new Set(whole.map((one) => one.id));
   return {
@@ -214,17 +215,8 @@ export function botSkillsPort(
       );
       return found(shown.body);
     },
-    change: async (id, on) => {
-      const kept = (await answeredInTime(library.skills())).find(
-        (one) => one.id === id,
-      );
-      if (!kept?.allBots) return library.switch(id, bot.name, on);
-      // One given to all bots is turned off for all of them, and turning
-      // it on also undoes what turned it off for this one.
-      await library.switchAll(id, on);
-      if (on && (kept.off ?? []).includes(bot.name))
-        await library.switch(id, bot.name, true);
-    },
+    // Only one given to all of the person's bots has a switch.
+    change: (id, on) => library.switchAll(id, on),
   };
 }
 

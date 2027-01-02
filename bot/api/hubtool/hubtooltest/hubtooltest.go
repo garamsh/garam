@@ -41,6 +41,9 @@ type Subject struct {
 	Scopes func() [][]string
 	// RefuseScopes has garam refuse a token of any scope, as one that does not know an action does.
 	RefuseScopes func()
+	// RefuseScope has garam refuse a token that names action alone,
+	// as one whose rules keep it from the bot does.
+	RefuseScope func(action string)
 	// Carry brings the bot's own mail from garam, for an implementation that keeps it itself. Nil is one that
 	// reads it there at each call.
 	Carry func()

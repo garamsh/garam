@@ -245,14 +245,7 @@ func (s *service) Referred(ctx context.Context, bot string) ([]Reference, error)
 	if err != nil {
 		return nil, err
 	}
-	var this, every []Reference
-	for _, one := range refs {
-		switch {
-		case slices.Contains(one.Bots, bot):
-			this = append(this, one)
-		case one.AllBots:
-			every = append(every, one)
-		}
-	}
-	return append(this, every...), nil
+	return slices.DeleteFunc(refs, func(r Reference) bool {
+		return !r.AllBots && !slices.Contains(r.Bots, bot)
+	}), nil
 }

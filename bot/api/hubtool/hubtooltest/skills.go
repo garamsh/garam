@@ -26,17 +26,27 @@ func RunSkills(t *testing.T, serve Serve) {
 	applied := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/v1/orgs/"+Org+"/bot-skills" {
-			_ = json.NewEncoder(w).Encode(object{"items": []any{object{"id": skill, "name": "Refunds", "summary": "When one asks."}}})
+			places := []any{object{"kind": "bot"}, object{"kind": "team", "name": "Sales"}, object{"kind": "team"}}
+			_ = json.NewEncoder(w).Encode(object{"items": []any{
+				object{"id": skill, "name": "Refunds", "summary": "When one asks.", "places": places},
+			}})
 			return
 		}
 		_ = json.NewEncoder(w).Encode(object{"id": skill, "name": "Refunds", "body": "When one asks.\n\n<!-- kept -->\n> Pay it.", "version": 2})
 	})
 	// One call for each subject: an implementation may ask a token for each call.
-	for _, c := range []struct{ tool, arguments, route, want string }{
-		{hubtool.ListSkills, `{}`, skillsRoute, `{"skills":[{"id":"` + skill + `","name":"Refunds","summary":"When one asks."},` + garamEntry + `]}`},
+	for _, c := range []struct {
+		tool, arguments, route, want string
+		// scopes is what the token is for: naming a team needs reading it.
+		scopes []string
+	}{
+		{hubtool.ListSkills, `{}`, skillsRoute, `{"skills":[{"id":"` + skill + `","name":"Refunds","summary":"When one asks.",` +
+			`"places":[{"kind":"bot"},{"kind":"team","name":"Sales"},{"kind":"team"}]},` + garamEntry + `]}`,
+			[]string{"iam:bot.read", "iam:group.read"}},
 		// The text is what was applied: nothing marks it as material and nothing quotes it.
 		{hubtool.ReadSkill, `{"skill":"` + skill + `"}`, skillsRoute + "/" + skill,
-			`{"name":"Refunds","body":"When one asks.\n\n<!-- kept -->\n> Pay it."}`},
+			`{"name":"Refunds","body":"When one asks.\n\n<!-- kept -->\n> Pay it."}`,
+			[]string{"iam:bot.read"}},
 	} {
 		t.Run(c.tool, func(t *testing.T) {
 			g := &garam{every: applied}
@@ -47,9 +57,21 @@ func RunSkills(t *testing.T, serve Serve) {
 			require.NoError(t, err)
 			assert.Equal(t, c.want, said)
 			assert.Equal(t, []taken{{route: c.route}}, g.seen())
-			assert.Equal(t, [][]string{{"iam:bot.read"}}, subject.Scopes())
+			assert.Equal(t, [][]string{c.scopes}, subject.Scopes())
 		})
 	}
+	t.Run("a bot that may not read teams is still listed its skills", func(t *testing.T) {
+		g := &garam{every: applied}
+		subject := serve(t, g)
+		subject.RefuseScope("iam:group.read")
+
+		said, err := subject.Call(hubtool.ListSkills, `{}`)
+
+		require.NoError(t, err)
+		assert.Contains(t, said, `"name":"Refunds"`)
+		assert.Equal(t, []taken{{route: skillsRoute}}, g.seen())
+		assert.Equal(t, [][]string{{"iam:bot.read"}}, subject.Scopes())
+	})
 	t.Run("what names no skill", func(t *testing.T) {
 		g := &garam{every: applied}
 		subject := serve(t, g)

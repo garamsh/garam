@@ -232,7 +232,8 @@ func TestOrgSkills_AreReadAtEachCallAtTheAcceptedVersionAndNeverKept(t *testing.
 
 	listed, err := bots.List(t.Context(), "mira")
 	require.NoError(t, err)
-	assert.Equal(t, []hubtool.Skill{{ID: "mail", Name: "MAIL", Summary: "When mail.", From: "organization"}}, listed)
+	assert.Equal(t, []hubtool.Skill{{ID: "mail", Name: "MAIL", Summary: "When mail.", From: "organization",
+		Places: []hubtool.SkillPlace{{Kind: "bot"}}}}, listed)
 	text, err := bots.Read(t.Context(), "mira", "mail")
 	require.NoError(t, err)
 	assert.Equal(t, orgWords("mail", 1), text.Body, "a newer version waits for the person")

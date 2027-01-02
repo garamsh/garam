@@ -36,7 +36,6 @@ const kept = (id: string, over: Record<string, unknown> = {}) => ({
   allBots: false,
   bots: ["ada"],
   allOff: false,
-  off: null,
   ...over,
 });
 
@@ -58,7 +57,6 @@ function calls(own = true, items = [kept("mine")]) {
     orgReferences: vi.fn(async (): Promise<object[]> => []),
     ownBots: vi.fn(async (ids: string[]) => (own ? ids : [])),
     garamSkill: vi.fn(async () => "what garam says"),
-    switch: vi.fn(async () => {}),
     switchAll: vi.fn(async () => {}),
     teams: vi.fn(async () => [
       { id: "dev", grn: DEV, name: "Dev" },
@@ -79,6 +77,7 @@ const org = {
     items: [
       applied("whole", { all: true }),
       applied("devs", { teams: [DEV] }),
+      applied("named", { bots: ["grn:acme/iam/bot/ada-slug"] }),
       applied("ops", { teams: ["grn:acme/iam/group/ops"] }),
       applied("off", { all: true }, { on: false }),
       applied("draft", undefined, { version: undefined }),
@@ -114,16 +113,16 @@ const none = async () => [] as Registration[];
 test("lists the person's own skills of the bot, and those given to all their bots", async () => {
   const library = calls(true, [
     kept("this"),
-    kept("this-off", { off: ["ada"] }),
     kept("another", { bots: ["bo"] }),
     kept("every", { allBots: true, bots: null, kind: "public" }),
     kept("every-off", { allBots: true, bots: null, allOff: true }),
   ]);
   const read = await botSkillsPort(source(library), ada, true, none).skills();
 
+  // One given to this bot is taken away where it was given, so it has
+  // no switch here.
   expect(read.own.map((one) => [one.id, one.on])).toEqual([
-    ["this", true],
-    ["this-off", false],
+    ["this", undefined],
   ]);
   expect(read.every.map((one) => [one.id, one.on, one.public])).toEqual([
     ["every", true, true],
@@ -131,24 +130,14 @@ test("lists the person's own skills of the bot, and those given to all their bot
   ]);
 });
 
-test("turns a skill off for this bot alone, and one of all bots off for all", async () => {
-  const library = calls(true, [
-    kept("this"),
-    kept("every", { allBots: true, bots: null, off: ["ada"] }),
-  ]);
+test("turns a skill of all bots off and on for all of them", async () => {
+  const library = calls(true, [kept("every", { allBots: true, bots: null })]);
   const port = botSkillsPort(source(library), ada, true, none);
-
-  await port.change("this", false);
-  expect(library.switch).toHaveBeenLastCalledWith("this", "ada", false);
-  expect(library.switchAll).not.toHaveBeenCalled();
 
   await port.change("every", false);
   expect(library.switchAll).toHaveBeenLastCalledWith("every", false);
-  expect(library.switch).toHaveBeenCalledTimes(1);
-
   await port.change("every", true);
   expect(library.switchAll).toHaveBeenLastCalledWith("every", true);
-  expect(library.switch).toHaveBeenLastCalledWith("every", "ada", true);
 });
 
 test("gives a seat's bot what its organization applied to it and its owner accepted", async () => {
@@ -159,6 +148,7 @@ test("gives a seat's bot what its organization applied to it and its owner accep
   expect(read.organization?.name).toBe("Acme");
   expect(read.organization?.skills.map((one) => one.id)).toEqual([
     "whole",
+    "named",
     "newer-waits",
   ]);
   expect(

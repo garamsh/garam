@@ -419,6 +419,7 @@ func main() {
 				}), false)),
 			app.Bound(app.NewBotPermissionService(hub.Permissions, hub.Participants, hub.Decisions, hub.Connectors, hub.Secrets)),
 			app.Bound(app.WithKeyringAsk(app.NewConnectorService(hub.Connectors), ask)),
+			app.Bound(hub.WorkerApps),
 			app.Bound(app.NewSkillService(hub.Skills, app.SkillSources{
 				List: publicSkills, GitHub: skillgithub.New(), Tongue: speech.Tongue,
 				Orgs:    account.SkillAdmin{Client: signedIn},

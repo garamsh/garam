@@ -108,6 +108,9 @@ type Hub struct {
 	// owner's pages, nil on a PC that keeps no Cowork.
 	BotComments *BotComments
 	Connectors  connectors.Service
+	// WorkerApps reads what of an organization a bot's workers can be
+	// given.
+	WorkerApps *WorkerConnectionService
 	// Skills is the person's own skills.
 	Skills skill.Service
 	// Board is the platform as each registered bot itself reads and
@@ -683,6 +686,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		Cards:            cards,
 		BotComments:      botComments,
 		Connectors:       connected,
+		WorkerApps:       NewWorkerConnectionService(registered, platform2),
 		Skills:           ownKept,
 		Secrets:          fittedSecrets{Service: secrets, runs: runs},
 		Addresses:        addresses,

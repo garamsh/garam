@@ -49,7 +49,4 @@ type Daemon interface {
 	// whenever the Bot runs next: one it holds waiting ends (STEPS-4). A
 	// message it was never given, and a Bot that is gone, are no error.
 	End(ctx context.Context, sideBot string, ids []string) error
-	// Delete removes the side Bot with its files, which cannot be taken
-	// back. A Bot that is gone is no error.
-	Delete(ctx context.Context, sideBot string) error
 }

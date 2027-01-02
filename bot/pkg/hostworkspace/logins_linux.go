@@ -210,6 +210,10 @@ func (p *Provider) folderCommand(ctx context.Context, name string, binds []strin
 		writable: []string{"/tmp"},
 		argv:     append(append([]string{guestHelperPath}, p.bubblewrap.helperArgs...), name),
 	}
+	if dir := p.folderPrograms; dir != "" {
+		spec.folders = append(spec.folders, "--ro-bind", dir, dir)
+		spec.env = []map[string]string{{"PATH": dir + ":" + workspacePath}}
+	}
 	for i := 0; i+2 < len(binds); i += 3 {
 		if binds[i] == "--bind" {
 			spec.writable = append(spec.writable, binds[i+2])

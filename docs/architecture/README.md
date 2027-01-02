@@ -3435,8 +3435,8 @@ ADRs:
   and sandbox as they are; it has no folder, screen or login of the PC;
   the app and the daemon speak over one bridge of named sockets; the
   app without bots ships first; answers 0220's macOS and Windows,
-  supersedes 0451 there; superseded in part by 0501; accepted, not
-  built
+  supersedes 0451 there; superseded in part by 0501 and 0507; accepted,
+  not built
 - [0478](./adr/0478-a-bot-reads-its-organizations-people-roles-and-teams-only-in-a-turn-its-owner-typed-at-that-pc-and-a-change-takes-the-owners-press.md)
   — a registered bot of a PC, where its owner turned it on, is given its
   organization's people, roles and teams, a few rows at a time, only in
@@ -3602,3 +3602,8 @@ ADRs:
   end with it; chats share the bot's memory and home, a worker has a
   clone and the secrets picked for it; supersedes 0265 (decision 1) and
   0219 and 0446 in part; amends 0302 and 0450; accepted, not built
+- [0507](./adr/0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md)
+  — on Windows garam's programs run from the same signed image as a
+  Mac's, made for x86-64, which the app puts into the distribution and
+  root there holds to the list at each start; supersedes 0477 in part;
+  accepted, not built

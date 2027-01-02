@@ -191,6 +191,8 @@ type service struct {
 	// cards keeps what bots ask their owner with; nil asks by the old
 	// tools' ways alone.
 	cards Cards
+	// workers is WithWorkers's; nil serves no tool for workers.
+	workers *WorkerParts
 	// asking holds ask_owner from its look for the same question to the
 	// one it asks.
 	asking sync.Mutex

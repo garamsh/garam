@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/pkg/hostworkspace"
 )
 
 // NewHandler serves svc as interface 12 to the peers whose uids admitted lists at each request, read by
@@ -64,6 +65,10 @@ func NewHandler(svc Service, admitted func() []int, owners []int, logger *slog.L
 	route(p+"/objects/Bot/{name}/folders/remove", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, h.removeBotFolders)})
 	route(p+"/folders", map[string]http.HandlerFunc{http.MethodGet: h.folderOwner(owners, h.leftFolders)})
 	route(p+"/folders/remove", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, h.removeLeftFolders)})
+	route(p+"/objects/Bot/{name}/clones", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, serveWorkFiles(h, WorkFiles.Clone))})
+	route(p+"/objects/Bot/{name}/take", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, serveWorkFiles(h, WorkFiles.Take))})
+	route(p+"/objects/Bot/{name}/unsaved", map[string]http.HandlerFunc{http.MethodGet: h.folderOwner(owners, h.unsaved)})
+	route(p+"/objects/Bot/{name}/unsaved/remove", map[string]http.HandlerFunc{http.MethodPost: h.folderOwner(owners, h.removeChecked)})
 	route(p+"/objects/Bot/{name}/memory", map[string]http.HandlerFunc{http.MethodGet: h.memoryOwner(owners, h.getMemory)})
 	route(p+"/objects/Bot/{name}/memory/edit", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.editMemory)})
 	route(p+"/objects/Bot/{name}/memory/forget", map[string]http.HandlerFunc{http.MethodPost: h.memoryOwner(owners, h.forgetMemory)})
@@ -174,6 +179,8 @@ type handler struct {
 	records RunRecords
 	// engines fetches engines, nil where the place fetches none.
 	engines Engines
+	// workFiles carries the workers' files, nil where there is no workspace.
+	workFiles WorkFiles
 	// screens holds the Bots' screen targets, nil where the daemon runs none.
 	screens *ScreenHub
 }
@@ -301,6 +308,19 @@ var refusals = []refusal{
 	{ErrFoldersForbidden, http.StatusForbidden, v1alpha1.ErrFoldersForbidden},
 	{ErrTrashUnavailable, http.StatusConflict, v1alpha1.ErrTrashUnavailable},
 	{ErrFolderMounted, http.StatusConflict, v1alpha1.ErrFolderMounted},
+	{hostworkspace.ErrNoRepository, http.StatusNotFound, v1alpha1.ErrNoRepository},
+	{hostworkspace.ErrNoBranch, http.StatusNotFound, v1alpha1.ErrNoBranch},
+	{hostworkspace.ErrNoClone, http.StatusNotFound, v1alpha1.ErrNoClone},
+	{hostworkspace.ErrNoFile, http.StatusNotFound, v1alpha1.ErrNoFile},
+	{hostworkspace.ErrCloneExists, http.StatusConflict, v1alpha1.ErrCloneExists},
+	{hostworkspace.ErrCloneTooBig, http.StatusRequestEntityTooLarge, v1alpha1.ErrCloneTooLarge},
+	{hostworkspace.ErrNoRoom, http.StatusConflict, v1alpha1.ErrNoRoom},
+	{hostworkspace.ErrIncomplete, http.StatusConflict, v1alpha1.ErrBadHistory},
+	{hostworkspace.ErrBadObject, http.StatusConflict, v1alpha1.ErrBadHistory},
+	{hostworkspace.ErrCheckedOut, http.StatusConflict, v1alpha1.ErrBranchCheckedOut},
+	{hostworkspace.ErrRewritten, http.StatusConflict, v1alpha1.ErrBranchRewritten},
+	{hostworkspace.ErrChanged, http.StatusConflict, v1alpha1.ErrFolderChanged},
+	{hostworkspace.ErrRunning, http.StatusConflict, v1alpha1.ErrBotBusy},
 }
 
 // fail answers err with its status and code. A body past MaxBody is 413 (T-7), a failure of no

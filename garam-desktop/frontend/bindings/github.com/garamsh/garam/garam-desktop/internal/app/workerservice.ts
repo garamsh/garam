@@ -20,10 +20,12 @@ import * as message$0 from "../message/models.js";
 import * as $models from "./models.js";
 
 /**
- * DeleteWorkerFiles removes the files kept of the worker.
+ * DeleteWorkerFiles removes the files kept of the worker, as WorkerLeft
+ * answered them under checked. It fails with worker.files_changed where
+ * they are not so any longer.
  */
-export function DeleteWorkerFiles(id: string): $CancellablePromise<void> {
-    return $Call.ByID(3456270593, id);
+export function DeleteWorkerFiles(id: string, checked: string): $CancellablePromise<void> {
+    return $Call.ByID(3456270593, id, checked);
 }
 
 /**
@@ -66,6 +68,22 @@ export function Worker(id: string): $CancellablePromise<$models.WorkerDetail> {
 }
 
 /**
+ * WorkerLeft answers what the dismissed worker's folder holds, which
+ * the owner is shown before deleting it.
+ */
+export function WorkerLeft(id: string): $CancellablePromise<$models.WorkerLeft> {
+    return $Call.ByID(792631732, id);
+}
+
+/**
+ * WorkerSteps answers the steps of the worker's turns, as WorkSteps does
+ * of a chat's work.
+ */
+export function WorkerSteps(id: string): $CancellablePromise<message$0.Step[] | null> {
+    return $Call.ByID(1326771344, id);
+}
+
+/**
  * Workers answers the workers of the bot's chat, the oldest first. The
  * first chat's ID is the bot's.
  */
@@ -79,4 +97,12 @@ export function Workers(bot: string, chat: string): $CancellablePromise<$models.
  */
 export function WorkersOn(): $CancellablePromise<boolean> {
     return $Call.ByID(3122839543);
+}
+
+/**
+ * WorkingWorkers answers how many workers of each bot are at work. A
+ * bot whose workers alone work is not itself working.
+ */
+export function WorkingWorkers(): $CancellablePromise<{ [_ in string]?: number } | null> {
+    return $Call.ByID(2320026109);
 }

@@ -44,6 +44,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/inbox"
 	inboxsqlite "github.com/garamsh/garam/garam-desktop/internal/inbox/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/launched"
+	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	organizationsqlite "github.com/garamsh/garam/garam-desktop/internal/organization/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/presence"
@@ -187,6 +188,8 @@ func main() {
 	shareSync := app.NewCoworkShareSync(shares)
 	opens := app.Opens{Access: hub.Access, Participants: hub.Participants, Notify: func(n app.Notice) { wails.Event.Emit(app.NoticeEvent, n) }}
 	chats := app.WithCards(app.WithSecretGrants(app.WithHeldTasks(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn), hub.HeldTasks), hub.Secrets), hub.Cards)
+	// One service of the workers: its Run and every stop share a lock.
+	workers := app.NewWorkerRuns(db, local, hub.Secrets, hub.Messages)
 	// The page's offers, and the ones the owner sends from the Inbox at a
 	// bot's ask, go through one service (ADR-0335).
 	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access)
@@ -227,7 +230,11 @@ func main() {
 	devices := newRemoteUse(runtime.GOOS, remoteGiven{
 		db: db, hub: hub, daemon: local, signedIn: signedIn, speech: speech, send: botNotes.sendAlways,
 		farChanged: func() { wails.Event.Emit(app.RemoteFarChanged) },
-		open:       func(url string) error { return wails.Browser.OpenURL(url) },
+		stopWorkers: func(ctx context.Context, bot, chat string) error {
+			defer wails.Event.Emit(app.WorkersChanged)
+			return workers.StopAll(ctx, bot, chat, worker.WhyByPerson)
+		},
+		open: func(url string) error { return wails.Browser.OpenURL(url) },
 		finish: func(ctx context.Context, person string) error {
 			return app.FinishSignInAs(ctx, accountService, person)
 		},
@@ -391,7 +398,7 @@ func main() {
 			app.Bound(app.NewGivenWorkService(hub.GivenWork)),
 			app.Bound(app.NewStopSwitchService(hub.Messages)),
 			app.Bound(app.NewWorkerService(worker.NewReader(workersqlite.New(db)),
-				app.NewWorkerActs(app.NewWorkerRuns(db, local, hub.Secrets), chats, func() {
+				app.NewWorkerActs(workers, chats, messagedaemon.New(local), func() {
 					if wails != nil {
 						wails.Event.Emit(app.WorkersChanged)
 					}
@@ -466,6 +473,7 @@ func main() {
 			parts.of(&scheduler{automations: hub.Automations}),
 			parts.of(&meetings{wakes: app.NewMeetingWakes(cowork, hub.Messages, hub.Participants, hub.WakeBarrier, time.Now, place.ClockSleep)}),
 			parts.of(&githubWaits{waits: hub.GitHubWaits}),
+			parts.of(&workerLoops{runs: workers, teller: worker.NewTeller(workersqlite.New(db), hub.Messages)}),
 			app.Bound(daemonService),
 			parts.of(botNotes),
 			app.Bound(closing),

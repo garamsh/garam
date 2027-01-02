@@ -13,5 +13,7 @@ GNUPGHOME=$work
 export GNUPGHOME
 gpg --batch --quiet --passphrase '' --quick-generate-key 'garam test' ed25519 sign never 2>/dev/null
 gpg --batch --quiet --armor --export >"$work/keys.asc"
-gpg --batch --quiet --yes --detach-sign --output "$folder/linux-programs.json.sig" "$folder/linux-programs.json"
+list=$folder/linux-programs.json
+test "$3" = arm64 || list=$folder/linux-programs-$3.json
+gpg --batch --quiet --yes --detach-sign --output "$list.sig" "$list"
 (cd "$repo/garam-desktop" && go run ./cmd/linux-programs-check "$folder" "$2" "$3" "$work/keys.asc") >"$folder/words"

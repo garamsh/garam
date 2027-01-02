@@ -101,6 +101,8 @@ func (d Distributions) PutPrograms(ctx context.Context, name string, image io.Re
 		"sync " + at + ".new; mv " + at + ".new " + at + ".img; sync " + programsFolder + "; " +
 		"used=; if mountpoint -q " + programsMount + "; then used=" + mounted + "; fi; " +
 		"for f in " + programsFolder + "/*.img; do case $f in " + kept + "|$used) ;; *) rm -f $f ;; esac; done"
+	ctx, cancel := context.WithTimeout(ctx, programsLimit)
+	defer cancel()
 	if err := d.asRoot(ctx, name, script, image); err != nil {
 		return fmt.Errorf("put garam's programs in %s: %w", name, err)
 	}

@@ -51,7 +51,23 @@ func olderMac(version string) bool {
 	return err == nil && n < oldestMac
 }
 
-// mac is what a Mac gives the app of garam's Linux.
+// whyNoWindows says why a Windows PC of this processor and memory, of
+// an app that has the holder's program or not, holds none, and is empty
+// where it does. The programs' image is made for x86-64 alone
+// (ADR-0507).
+func whyNoWindows(arch string, memory uint64, holder bool) app.NoBots {
+	switch {
+	case !holder:
+		return app.NoBotsNotYet
+	case arch != "amd64":
+		return app.NoBotsChip
+	case memory < linuxMemory:
+		return app.NoBotsMemory
+	}
+	return ""
+}
+
+// mac is what a Mac gives the app of garam's Linux, or a Windows PC.
 type mac struct {
 	at folders.Linux
 	// releases is the address of the release storage.
@@ -61,6 +77,10 @@ type mac struct {
 	is       func(pid int) bool
 	key      interface{ Remove() error }
 	old      func() bool
+	// check and distributions are a Windows PC's (linuxsetup.Setup), and
+	// nil on a Mac.
+	check         func(context.Context) error
+	distributions linuxsetup.Distributions
 	// settings opens the system's settings at the login items.
 	settings func() error
 	// free is the free space where the disks lie.
@@ -84,7 +104,7 @@ type macLinux struct {
 func newMacLinux(m mac, gateway string, log *slog.Logger) (*macLinux, error) {
 	folder := bridge.Folder(m.at.Bridge)
 	program := &linuxsetup.Program{Folder: folder, Said: m.at.Why(), Open: m.open, Is: m.is}
-	files := linuxsetup.Files{Folder: folder, Disks: m.at.Disks, Systems: m.at.Systems, Programs: m.at.Programs, Key: m.key}
+	files := linuxsetup.Files{Folder: folder, Disks: m.at.Disks, Systems: m.at.Systems, Programs: m.at.Programs, Key: m.key, Distributions: m.distributions}
 	l := &macLinux{folder: folder, program: program, log: log, settings: m.settings, setup: &linuxsetup.Setup{
 		Systems: update.Linux{
 			Systems:  update.NewLinuxSystems(m.releases+"/linux-system", update.PackagesKey(), m.at.Systems, app.Version),
@@ -94,6 +114,7 @@ func newMacLinux(m mac, gateway string, log *slog.Logger) (*macLinux, error) {
 		Login:   &linuxsetup.Login{Item: m.item, Off: m.at.LoginOff()},
 		Files:   files,
 		OldMac:  m.old,
+		Check:   m.check,
 		Free:    m.free,
 		Log:     log,
 	}}

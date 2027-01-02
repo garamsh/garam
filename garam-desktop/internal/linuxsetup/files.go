@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 
@@ -24,11 +25,48 @@ type Files struct {
 	// Forget removes what the app keeps of what it gave the Linux, where it
 	// is set.
 	Forget func() error
+	// Distributions are the Linux of a Windows PC, whose one disk is each
+	// distribution's own, and is nil on a Mac.
+	Distributions Distributions
 }
 
-// Work and Logins are the two disks (folders.Linux).
-func (f Files) Work() string   { return filepath.Join(f.Disks, "work.img") }
+// Distributions are garam's own on a Windows PC (wsl.Distributions).
+type Distributions interface {
+	// RemoveAll removes those garam made, and answers in left the names it
+	// left because garam did not make them.
+	RemoveAll(ctx context.Context) (left []string, err error)
+}
+
+// Work is the disk of the bots' work, and Logins that of their sign-ins
+// (folders.Linux). A Windows PC has one disk, and Work is then the file
+// that its holder locks, which is there from the first start.
+func (f Files) Work() string {
+	if f.Distributions != nil {
+		return filepath.Join(f.Disks, holder.HeldName)
+	}
+	return filepath.Join(f.Disks, "work.img")
+}
 func (f Files) Logins() string { return filepath.Join(f.Disks, "logins.img") }
+
+// work is the bytes that the work takes of the PC.
+func (f Files) work() (int64, error) {
+	if f.Distributions == nil {
+		return holder.Room(f.Work())
+	}
+	disks, err := filepath.Glob(filepath.Join(f.Disks, "*", "ext4.vhdx"))
+	if err != nil {
+		return 0, err
+	}
+	var sum int64
+	for _, disk := range disks {
+		info, err := os.Stat(disk)
+		if err != nil {
+			return 0, err
+		}
+		sum += info.Size()
+	}
+	return sum, nil
+}
 
 // Holds is what removing it all removes, in bytes of the PC.
 type Holds struct {
@@ -47,7 +85,7 @@ type Holds struct {
 func (f Files) Holds() (Holds, error) {
 	var h Holds
 	var err error
-	if h.Work, err = holder.Room(f.Work()); err != nil {
+	if h.Work, err = f.work(); err != nil {
 		return Holds{}, err
 	}
 	if h.Logins, err = holder.Room(f.Logins()); err != nil {
@@ -136,7 +174,7 @@ func (f Files) hold(ctx context.Context) (release func() error, err error) {
 
 // remove removes the disks, the systems, the key and what was kept beside
 // them, and then the mark of the removal. The caller holds (hold).
-func (f Files) remove() error {
+func (f Files) remove(ctx context.Context, log *slog.Logger) error {
 	aside, err := holder.PutAside(f.Logins())
 	if err != nil {
 		return err
@@ -150,11 +188,14 @@ func (f Files) remove() error {
 	// The key goes after the disks it opens: one that is left without it is
 	// of no use.
 	at := folders.Linux{Disks: f.Disks}
-	if err := errors.Join(holder.RemoveDisks(f.Work(), f.Logins()), os.RemoveAll(f.Systems), os.RemoveAll(f.Programs), holder.Unsay(at.Why())); err != nil {
+	if err := errors.Join(f.removeDisks(ctx, log), os.RemoveAll(f.Systems), os.RemoveAll(f.Programs), holder.Unsay(at.Why())); err != nil {
 		return err
 	}
-	if err := f.Key.Remove(); err != nil {
-		return err
+	// A Windows PC keeps no key.
+	if f.Key != nil {
+		if err := f.Key.Remove(); err != nil {
+			return err
+		}
 	}
 	if f.Forget != nil {
 		if err := f.Forget(); err != nil {
@@ -172,6 +213,23 @@ func (f Files) remove() error {
 		}
 	}
 	return os.Remove(f.removingPath())
+}
+
+func (f Files) removeDisks(ctx context.Context, log *slog.Logger) error {
+	if f.Distributions == nil {
+		return holder.RemoveDisks(f.Work(), f.Logins())
+	}
+	left, err := f.Distributions.RemoveAll(ctx)
+	if len(left) > 0 {
+		log.Warn("distributions that garam did not make are left", "names", left)
+	}
+	if err != nil {
+		return err
+	}
+	if err := os.Remove(f.Work()); !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // Holds is what RemoveAll would remove.
@@ -240,7 +298,7 @@ func (s *Setup) RemoveAll(ctx context.Context) (err error) {
 			return err
 		}
 	}
-	if err := s.Files.remove(); err != nil {
+	if err := s.Files.remove(ctx, s.Log); err != nil {
 		return err
 	}
 	s.mu.Lock()

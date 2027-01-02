@@ -3612,3 +3612,8 @@ ADRs:
   registration there alone, a seat is asked for from a bot's own page,
   and the Teams head leads to the table; supersedes 0365 in part;
   accepted, built
+- [0509](./adr/0509-on-windows-the-app-starts-the-holder-has-it-start-at-sign-in-by-the-accounts-run-key-and-removes-only-the-distributions-it-can-tell-garam-made.md)
+  — on Windows the app starts the holder, which starts at sign-in by the
+  account's Run key, removal unregisters only what garam's mark shows it
+  made, and engines come as on a Mac; supersedes 0477 in part; accepted,
+  not built

@@ -30,6 +30,10 @@ func (s *Setup) Disk() (Disk, error) {
 	s.mu.Lock()
 	growing := s.growing
 	s.mu.Unlock()
+	// WSL sizes a Windows PC's disk, and Work is no disk there.
+	if s.Files.Distributions != nil {
+		return Disk{}, nil
+	}
 	info, err := os.Lstat(s.Files.Work())
 	if errors.Is(err, fs.ErrNotExist) || s.Files.removing() {
 		return Disk{}, nil

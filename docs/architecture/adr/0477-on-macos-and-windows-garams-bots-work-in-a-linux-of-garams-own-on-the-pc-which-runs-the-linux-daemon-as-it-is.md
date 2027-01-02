@@ -617,3 +617,15 @@ Each is filled in here before the part that first writes it is merged.
     `<name>-<digits>`, under `%USERPROFILE%\.garam\linux`. Only the
     person's account, the system and the administrators have access to
     that folder and what is in it.
+- 2027-01-02 — The row of the mark, as filled in above, does not say how
+  an import that was cut is told from a whole one: a cut at the end of
+  one file of the tar reads as its end. The last file of an import is
+  `/etc/garam/whole`, root's, mode 0644, holding `whole`.
+- 2027-01-02 — The table of §Hard to change after release has no row for
+  the name by which an app has the holder of a Windows PC end, which an
+  app of a later release says to a holder that an earlier one started.
+  It is the event `Global\garam-linux-holder-end-<name>`, `<name>` being
+  32 hexadecimal digits that each holder draws and writes, before it
+  takes `holder.lock`, to the file `end-<pid>` of the bridge's folder,
+  `<pid>` being its process number. The event's access is the account's
+  and the system's alone.

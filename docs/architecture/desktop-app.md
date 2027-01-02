@@ -1830,16 +1830,68 @@ developer-mode on|off` under a polkit action of its own, which asks
   that the start was handed no way to run a program of Windows and that
   nothing is mounted but what garam's Linux has under WSL 2. A
   distribution that does not read so, or is not read, is not started.
-  Not built: the start that asks.
-
 - **On Windows the bridge is held to the account** (ADR-0477). The
   bridge's folder is refused where another account owns it or, for a
   folder that is to be closed, may open it; the system and its
   administrators stand where root does. A connection is taken from a
   process of this account alone. A Windows PC's Linux is one disk, so its
   holder is made without a disk of the logins, and no other system's
-  build can make one so. Not built: the Windows machine that the holder
-  runs.
+  build can make one so.
+- **A Windows PC's machine is the distribution and the runs of
+  `wsl.exe` on it** (`internal/wsl`). A run of no end holds it, for
+  Windows ends a distribution that no program of its own holds; where
+  that run ends, the distribution is ended. A start mounts the programs
+  past the walls and then starts their units. The bridge is a program of
+  the distribution's, run as the daemon's account, and its standard
+  input and output are the stream: nothing listens for the PC. It is
+  turned off by `systemctl poweroff` and stopped by `wsl --terminate`.
+  A start ends a distribution that still runs, as after a holder that
+  was killed, and one that garam did not make is read for its mark and
+  neither ended nor given anything of garam's to run. Once the hold is
+  over no further run is started, as one would start it again. Its disk
+  does not say whether it runs, for WSL keeps that attached while its
+  virtual machine runs, so the holder writes in the bridge's folder that
+  one was started, and takes that away once it has ended it: until then
+  the Linux is not said to be off. An import writes a last file that
+  says it is whole; one without it is not run and is imported anew. A
+  distribution whose disk is in garam's folder and whose mark is of
+  another setup stops the holder, which makes none beside it.
+- **What holds it makes it and goes back** (`internal/holder`). The
+  newest distribution that garam made runs, and one is imported from the
+  brought system where there is none; none is made beside one that cannot
+  be read. A start that failed is tried once more, and programs whose
+  Linux ended by itself are not kept as failed. A start that finds the image of the app's programs not kept
+  there puts it in. Where the daemon does not answer, the programs give
+  way to those that answered last, and the disk's room is watched as on a
+  Mac. The holder's lock names a file of its own, for a distribution's
+  disk does not say whether it runs. What Windows tells of
+  itself is read by the rule of a Mac (`internal/thispc`): an IPv6
+  network is beside the PC where a route of no gateway has it, and it
+  was not added by hand. Its program
+  (`cmd/garam-linux-holder`) keeps the disks of the distribution outside
+  the app's data, and the rest in it, each folder closed to other
+  accounts. It is told to end by an event that every session of the
+  account reaches and no other account does, and every run it starts
+  ends with it, so a holder that is killed holds no Linux. At a sign-out
+  or a shutdown, which its window that is never shown tells it of, it
+  ends the Linux in order and Windows waits, for the 5 seconds it gives
+  such a window. Before the PC sleeps it takes the PC's addresses from
+  the Linux, and after it sets the Linux's clock and only then tells it
+  of the PC. No run of `wsl.exe` that lists, reads or brings in is waited
+  for past a limit.
+- **The app starts that program, which lies beside its own**, and has it
+  start at sign-in by a value of the account's `Run` key, which it does
+  not turn on again where the person turned it off
+  ([ADR-0509](./adr/0509-on-windows-the-app-starts-the-holder-has-it-start-at-sign-in-by-the-accounts-run-key-and-removes-only-the-distributions-it-can-tell-garam-made.md)).
+  Before a set-up it reads whether the PC can hold the Linux, and says
+  why where it cannot. Removing all of it unregisters the distributions
+  that garam made; one that only has such a name is left and logged.
+  One it cannot read, or a disk left behind, keeps the removal from
+  ending. **Not built:** the screens' words for Windows, among them the
+  offer to remove a distribution that is too broken to start, and a
+  release that
+  carries the holder, without which the app offers no bots on a Windows
+  PC.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as
@@ -1917,8 +1969,8 @@ developer-mode on|off` under a polkit action of its own, which asks
   and an app that is opened meanwhile waits for it to be gone before it
   opens another, showing the Linux as starting. A setup that is cancelled
   or an app that quits while a holder is being opened has that holder end.
-- **On Windows that Linux is made and removed, and nothing runs it
-  yet** (`internal/wsl`, ADR-0477 part 6). It is imported from the
+- **On Windows that Linux is a distribution** (`internal/wsl`,
+  ADR-0477 part 6). It is imported from the
   system's tar as a distribution of garam's own with a mark that only
   root in it writes, and one without the mark of this build and this
   PC's setup is not removed. One too broken to start, whose mark
@@ -1937,8 +1989,7 @@ developer-mode on|off` under a polkit action of its own, which asks
   the account's, and it is read from a file that is held so that no
   program writes it from its check to the end of its import. The image
   of garam's programs (ADR-0507) is kept by root in the distribution
-  and mounted at each start where root finds it whole. **Not built:**
-  its holder, and the app's use of any of it.
+  and mounted at each start where root finds it whole.
 - **One value says where bots work.** The page hides what is of this
   PC's own daemon (its start, its update, the notice of one that went
   back, the isolation switch of an earlier version and the opening of a
@@ -2011,6 +2062,9 @@ account's places and bots are is the platform's.
 - [ADR-0507](./adr/0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md)
   — accepted, not built: on Windows they run from the same image, which
   the app puts into the distribution
+- [ADR-0509](./adr/0509-on-windows-the-app-starts-the-holder-has-it-start-at-sign-in-by-the-accounts-run-key-and-removes-only-the-distributions-it-can-tell-garam-made.md)
+  — accepted, not built: on Windows the app starts the holder, at sign-in
+  too, and removes only what garam made
 
 - [ADR-0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)
   — accepted: the sources of garam's Linux are published beside it

@@ -23,3 +23,7 @@ func Stays(args []string, removing, off string) bool {
 	}
 	return !there(removing) && (slices.Contains(args, ByApp) || !there(off))
 }
+
+// HeldName is the file among the disks of a Windows PC that its holder
+// locks while the Linux runs: a distribution's own disk does not say.
+const HeldName = "holder.held"

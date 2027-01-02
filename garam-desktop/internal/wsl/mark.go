@@ -24,6 +24,10 @@ const (
 	markFile    = markFolder + "/mark.json"
 	markProduct = "garam-linux"
 	markForm    = 1
+	// wholeFile is the last file of an import, without which a distribution
+	// was not imported to the end.
+	wholeFile = markFolder + "/whole"
+	wholeSaid = "whole"
 )
 
 // mark says who made a distribution.
@@ -115,6 +119,13 @@ func writeMarked(w io.Writer, system io.Reader, body []byte) error {
 	for {
 		h, err := in.Next()
 		if errors.Is(err, io.EOF) {
+			last := &tar.Header{Typeflag: tar.TypeReg, Name: "./" + wholeFile, Mode: 0o644, ModTime: epoch, Size: int64(len(wholeSaid))}
+			if err := out.WriteHeader(last); err != nil {
+				return err
+			}
+			if _, err := io.WriteString(out, wholeSaid); err != nil {
+				return err
+			}
 			return out.Close()
 		}
 		if err != nil {

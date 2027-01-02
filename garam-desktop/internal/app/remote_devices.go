@@ -23,11 +23,11 @@ type RemoteDevicesParts struct {
 	Confirmer remote.Confirmer
 	// Daemon says how the bots' daemon runs the bots.
 	Daemon daemonStatus
-	// Speech picks the language this PC words things in.
 	// StopWorkers stops the workers of a bot's chat, nil where this PC
 	// keeps none.
 	StopWorkers func(ctx context.Context, bot, chat string) error
-	Speech      *Speech
+	// Speech picks the language this PC words things in.
+	Speech *Speech
 	// Person says who is signed in, without reaching garam.
 	Person func() (string, error)
 	// Now is the clock, nil for the system's.

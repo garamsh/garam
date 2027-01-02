@@ -594,6 +594,7 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "remote.startOverMessages": "PC가 켜지기를 기다리던 메시지는 지워집니다",
   "remote.startOver": "새로 시작",
   "remote.requestTitle": "{name}에서 연결하려 합니다",
+  "remote.requestPhone": "휴대폰",
   "remote.requestScan":
     "내 휴대폰으로 찍으세요. 사진으로 남에게 보내지 마세요.",
   "remote.requestOn": "켜고 코드 보기",

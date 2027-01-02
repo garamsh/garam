@@ -80,6 +80,15 @@ describe("the window a phone's request opens", () => {
     expect(document.activeElement).toBe(screen.getByLabelText("draft"));
   });
 
+  it("names a phone that has no name", async () => {
+    show(fake({ id: "a", name: "", on: true }).port);
+    expect(
+      await screen.findByRole("region", {
+        name: "remote.requestTitle remote.requestPhone",
+      }),
+    ).toBeDefined();
+  });
+
   it("asks before it turns remote use on", async () => {
     const { port, requests } = fake({ id: "a", name: "pocket", on: false });
     show(port);

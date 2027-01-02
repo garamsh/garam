@@ -139,7 +139,9 @@ export function RemoteRequestWindow({
       ? t("remote.requestAdded")
       : step === "confirm" && approval?.other
         ? t("remote.allowTitle", { name: approval.other.name })
-        : t("remote.requestTitle", { name: request.name });
+        : t("remote.requestTitle", {
+            name: request.name || t("remote.requestPhone"),
+          });
 
   return (
     <section

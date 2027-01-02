@@ -69,6 +69,7 @@ export type RemoteWord =
   | "remote.goOn"
   | "remote.stopped"
   | "remote.requestTitle"
+  | "remote.requestPhone"
   | "remote.requestScan"
   | "remote.requestOn"
   | "remote.requestOnDetail"

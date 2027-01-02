@@ -595,6 +595,7 @@ export const settingsEn = {
     "Messages waiting for a PC to turn on are deleted",
   "remote.startOver": "Start new",
   "remote.requestTitle": "{name} asks to connect",
+  "remote.requestPhone": "A phone",
   "remote.requestScan":
     "Scan it with your own phone. Do not send a picture of it to anyone.",
   "remote.requestOn": "Turn on and show the code",

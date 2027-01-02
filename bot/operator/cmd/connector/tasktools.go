@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/garamsh/garam/bot/api/hubtool"
 	interface8 "github.com/garamsh/garam/bot/api/tool-proxy/v1alpha1"
 	access "github.com/garamsh/garam/bot/api/workspace-access/v1alpha1"
 	"github.com/garamsh/garam/bot/internal/harnesscontext"
@@ -132,7 +133,7 @@ var (
 // bind makes the task tools over cfg, their surface signing with a key made now, and the word of garam on each run
 // over runs, whose ends are the surface's.
 func (t *taskTools) bind(cfg bottasks.Config, runs runstate.Config, log *slog.Logger) error {
-	cfg.Stands = t.Stands
+	cfg.Stands, cfg.Allow = t.Stands, t.allow
 	service, err := bottasks.NewService(cfg)
 	if err != nil {
 		return err
@@ -160,6 +161,15 @@ func (t *taskTools) bind(cfg bottasks.Config, runs runstate.Config, log *slog.Lo
 func (t *taskTools) Stands(ctx context.Context, uid, run string) bool {
 	bot, ok := t.botAt(ctx, uid)
 	return ok && t.runs.Stands(ctx, bot, run)
+}
+
+// allow is what run of the Bot of uid may use of garam's tools by garam's word, and nil where nothing bounds it.
+func (t *taskTools) allow(ctx context.Context, uid, run string) (*hubtool.Allow, error) {
+	bot, ok := t.botAt(ctx, uid)
+	if !ok {
+		return nil, runstate.ErrUnsaid
+	}
+	return t.runs.Allow(ctx, bot, run)
 }
 
 // Held has garam asked about run of the Bot of uid until until, while a gateway may use a token of it.

@@ -90,6 +90,12 @@ func HomeName(svc Service, bot string, isolated bool) (provider string, name wor
 	if !ok {
 		return "", "", fmt.Errorf("%w: no object %s/%s", ErrNotFound, v1alpha1.KindBot, bot)
 	}
+
+	return homeNameOf(svc, bot, info, isolated)
+}
+
+// homeNameOf is HomeName of the Bot that info was read of.
+func homeNameOf(svc Service, bot string, info AccessBot, isolated bool) (provider string, name workspace.Name, err error) {
 	if len(info.Attachments) == 0 {
 		return "", "", fmt.Errorf("%w: %s declares no workspace", ErrNoHome, bot)
 	}

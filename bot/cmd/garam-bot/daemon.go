@@ -523,6 +523,7 @@ func runDaemon(ctx context.Context, cfg daemonConfig) error {
 	go retryForgetting(ctx, records, forgetRound, cfg.options.Logger)
 	return daemon.Serve(ctx, listener, daemon.NewHandler(svc, admission.UIDs, cfg.loginUIDs, cfg.options.Logger,
 		daemon.WithMemory(daemon.NewMemory(svc, workspaces)),
+		daemon.WithWorkFiles(daemon.NewWorkFiles(svc, workspaces)),
 		daemon.WithRunRecords(records), daemon.WithScreens(screens),
 		daemon.WithFolders(daemon.NewFolders(svc, workspaces, launcher, screens))))
 }

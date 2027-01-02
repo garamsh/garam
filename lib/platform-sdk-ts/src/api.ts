@@ -9457,7 +9457,7 @@ export interface paths {
         put?: never;
         /**
          * Say that a run of the caller's registered bot ended. Takes a person's session alone.
-         * @description From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Every other end leaves them started, and only a person starts that work again. A run that ended before is left as it is and answered 204, and a run of another session is 404.
+         * @description From its answer on no token of the run opens anything. `not_begun` says that the bot was never started in it: its rows wait again, and after the third such run since a person last started them again they are set aside. `not_chosen` says that the bot's owner did not choose somebody who asked: its rows wait again, and it is no attempt. Of a run told to stop, either sets it aside, for who asked to start again. Every other end leaves them started, and only a person starts that work again. A run that ended before is answered 204 and left as it is, but that `not_begun` or `not_chosen` of one ended as `cut_off`, with none in its place, has its rows wait again; how it ended stays. A run of another session is 404.
          */
         post: operations["endBotRun"];
         delete?: never;

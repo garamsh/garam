@@ -80,3 +80,11 @@ func TestFollowChats_IsNotHeldUpByAWorkerLentNothing(t *testing.T) {
 
 	assert.NoError(t, secrets.FollowChats(t.Context()))
 }
+
+// [safety] A chat whose secrets could not follow is told why.
+func TestFollowChats_SaysTheKeyringIsLocked(t *testing.T) {
+	secrets, _, k, w, _ := lending(t)
+	w.all, k.locked = nil, true
+
+	assert.ErrorIs(t, secrets.FollowChats(t.Context()), secret.ErrKeyringLocked)
+}

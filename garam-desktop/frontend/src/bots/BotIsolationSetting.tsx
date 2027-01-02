@@ -82,10 +82,18 @@ export function BotIsolationSetting({
             setFailure(
               t("unisolate.onFailed", { reason: answer.detail ?? "" }),
             );
-          } else if (answer.loginLeft?.length) {
-            setFailure(t("unisolate.loginLeft", { name: called }));
           } else {
-            setAfter(true);
+            const left = [
+              answer.loginLeft?.length ? "unisolate.loginLeft" : undefined,
+              answer.workersLeft?.length ? "unisolate.workersLeft" : undefined,
+            ].filter((key) => key !== undefined);
+            if (left.length) {
+              setFailure(
+                left.map((key) => t(key, { name: called })).join(" "),
+              );
+            } else {
+              setAfter(true);
+            }
           }
           setOpen(undefined);
           refresh();

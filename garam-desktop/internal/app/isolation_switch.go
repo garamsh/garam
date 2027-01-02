@@ -56,6 +56,9 @@ type IsolationSwitch struct {
 	// LoginLeft are the bots isolated again whose own login could not be
 	// removed. Turning them on again removes it.
 	LoginLeft []string `json:"loginLeft,omitempty"`
+	// WorkersLeft are the bots isolated again with a worker that would
+	// not stop. It goes on, isolated as every worker is.
+	WorkersLeft []string `json:"workersLeft,omitempty"`
 	// Stops are the names of the seats' bots that run now, which a
 	// switch off stops. Preview alone says them.
 	Stops []string `json:"stops,omitempty"`
@@ -418,8 +421,12 @@ func (s *IsolationSwitchService) On(ctx context.Context, bots []string) Isolatio
 	defer s.holdWorkers(bots)()
 	// Isolating a bot again is not held up by a worker that would not
 	// stop: a worker runs isolated whatever its lead does.
-	if err := s.stopWorkers(ctx, bots); err != nil {
-		slog.WarnContext(ctx, "the workers were not all stopped to switch isolation", "error", err)
+	var unstopped []string
+	for _, bot := range bots {
+		if err := s.stopWorkers(ctx, []string{bot}); err != nil {
+			slog.WarnContext(ctx, "the workers were not all stopped to switch isolation", "bot", bot, "error", err)
+			unstopped = append(unstopped, bot)
+		}
 	}
 	if answer := s.run(ctx, "isolation-on", args); answer.Outcome != Switched {
 		return answer
@@ -435,6 +442,7 @@ func (s *IsolationSwitchService) On(ctx context.Context, bots []string) Isolatio
 			answer = IsolationSwitch{Outcome: SwitchFailed, Detail: err.Error()}
 		}
 	}
+	answer.WorkersLeft = unstopped
 	for i, bot := range bots {
 		if err := s.removeLogin(ctx, facts[i].Identity); err != nil {
 			slog.ErrorContext(ctx, "a bot's own login was not removed", "bot", bot, "error", err)

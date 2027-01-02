@@ -146,6 +146,44 @@ func TestStory_ADeletedLeadLeavesNothingOfItsWorkers(t *testing.T) {
 	assert.Equal(t, []string{"check " + own.ID, "check " + w.SideBot, "folders " + own.ID, "folders " + w.SideBot, "bot " + own.ID}, s.daemon.removals)
 	_, err = runs.Read(t.Context(), w.ID)
 	assert.ErrorIs(t, err, worker.ErrUnknown)
+	assert.Empty(t, s.daemon.permanent)
+}
+
+// A deletion for good removes the workers' folders for good too, and one
+// to the trash says beforehand where a worker's alone cannot go there.
+func TestStory_ALeadsWorkersFoldersGoAsItsOwnDo(t *testing.T) {
+	s := begin(t)
+	own, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: "scout", SOUL: "You help."})
+	require.NoError(t, err)
+	local, runs := s.worked()
+	w := started(t, runs, own.ID, "one")
+	places := app.NewPlaceService(local, nil, nil, nil, app.WithSecrets(s.hub.Secrets))
+	s.daemon.refuse("check "+w.SideBot, v1alpha1.Error{Error: v1alpha1.ErrTrashUnavailable})
+
+	check, err := places.CheckDelete(t.Context(), own.ID, false)
+	require.NoError(t, err)
+	assert.Equal(t, app.DeleteCheck{TrashUnavailable: true}, check)
+
+	answer, err := places.DeleteAfterTask(t.Context(), own.ID, place.FolderRemoval{Permanent: true})
+	require.NoError(t, err)
+	require.True(t, answer.Deleted, "%+v", answer)
+	assert.Equal(t, []string{own.ID, w.SideBot}, s.daemon.permanent)
+}
+
+// A deletion the daemon refuses leaves the bot, and no mark that one is
+// still asked for.
+func TestStory_ARefusedDeletionKeepsNoMark(t *testing.T) {
+	s := begin(t)
+	own, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: "scout", SOUL: "You help."})
+	require.NoError(t, err)
+	local, _ := s.worked()
+	s.daemon.refuse("bot "+own.ID, v1alpha1.Error{Error: v1alpha1.ErrOwnerConflict})
+
+	assert.ErrorIs(t, local.DeleteNow(t.Context(), own.ID), place.ErrOwnerConflict)
+
+	marked, err := workersqlite.New(s.db).Departing(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, marked)
 }
 
 // An app that ends between the daemon's deletion of a lead and the

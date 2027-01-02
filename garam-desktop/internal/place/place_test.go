@@ -103,6 +103,7 @@ func TestBotsListsThePlacesBotsFromTheReferenceDaemon(t *testing.T) {
 	bots, err := place.New(nil).Bots(t.Context())
 
 	require.NoError(t, err)
+	assert.NotEmpty(t, bots[0].Identity, "the daemon's identity of it is read")
 	assert.Equal(t, []place.Bot{
 		idle("arlo", "Designer"),
 		idle("bea", "Writer"),

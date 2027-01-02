@@ -144,6 +144,7 @@ export {
     RecordState,
     RequestBarrier,
     SecretState,
+    SideFiles,
     StartOutcome,
     SwitchOutcome
 } from "./models.js";

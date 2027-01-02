@@ -738,3 +738,14 @@ func TestIsolationSwitch_StopsABotsWorkersBeforeItSwitches(t *testing.T) {
 	assert.Equal(t, "stop workers ada", pc.did[0])
 	assert.False(t, pc.workersHeld)
 }
+
+// A worker that would not stop holds no switch on, since it runs
+// isolated as every worker does, and the answer names its bot.
+func TestIsolationSwitch_OnSaysWhichWorkersWouldNotStop(t *testing.T) {
+	pc, service := aSwitch()
+	pc.unisolated, pc.stopFails = []string{"ada"}, errors.New("the daemon is off")
+
+	got := service.On(t.Context(), []string{"ada"})
+
+	assert.Equal(t, IsolationSwitch{Outcome: Switched, WorkersLeft: []string{"ada"}}, got)
+}

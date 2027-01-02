@@ -18,7 +18,8 @@ import * as $models from "./models.js";
 
 /**
  * DeleteUnknownSide deletes the unknown side Bot name, its folders to the
- * trash, or for good where permanent says so.
+ * trash, or for good where permanent says so. One the daemon no longer
+ * holds is deleted already.
  */
 export function DeleteUnknownSide(name: string, permanent: boolean): $CancellablePromise<$models.LeftAnswer> {
     return $Call.ByID(1088489088, name, permanent);
@@ -26,7 +27,7 @@ export function DeleteUnknownSide(name: string, permanent: boolean): $Cancellabl
 
 /**
  * StopUnknownSide stops the unknown side Bot name at once. Its files
- * stay.
+ * stay. One the daemon no longer holds is place.ErrNotFound.
  */
 export function StopUnknownSide(name: string): $CancellablePromise<void> {
     return $Call.ByID(1973584577, name);

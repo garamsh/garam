@@ -591,3 +591,104 @@ func TestHoldBots_HasNoWorkerOfTheBotBegin(t *testing.T) {
 	assert.False(t, unfinished)
 	p.start(t, "scout", "two")
 }
+
+// Cloning holds no other change, so a switch or a deletion may begin and
+// end within it: the worker is then not made.
+func TestStart_MakesNoWorkerForALeadChangedWhileItsClonesWereMade(t *testing.T) {
+	for name, change := range map[string]func(p *pc){
+		"its isolation switched": func(p *pc) {
+			release := p.service.HoldBots([]string{"scout"})
+			p.isolated["scout"] = "switched"
+			release()
+		},
+		"it was deleted":    func(p *pc) { p.deleted = map[string]bool{"scout": true} },
+		"it was made again": func(p *pc) { p.remade["scout"] = "scout-2" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newPC(t, 64)
+			d := draft("scout", "one")
+			d.Clones = []worker.Clone{{Folder: "repo", Name: "repo", Branch: "main"}}
+			p.disk.onClone = func() { change(p) }
+
+			_, err := p.service.Start(t.Context(), d)
+
+			assert.ErrorIs(t, err, worker.ErrLeadChanged)
+			all, err := p.repository.Workers(t.Context(), "scout")
+			require.NoError(t, err)
+			assert.Empty(t, all)
+			assert.Len(t, p.disk.removed, 1, "what was made for it is removed")
+		})
+	}
+}
+
+// A deletion that ended has nothing left to wait for its caller, and its
+// workers' records are removed though the caller left.
+func TestBotGone_GoesOnThoughItsCallerLeft(t *testing.T) {
+	p := newPC(t, 64)
+	w := p.start(t, "scout", "one")
+	p.deleted = map[string]bool{"scout": true}
+	left, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	require.NoError(t, p.service.BotGone(left, "scout"))
+
+	_, err := p.service.Read(t.Context(), w.ID)
+	assert.ErrorIs(t, err, worker.ErrUnknown)
+}
+
+// unlisted is Leads whose bots cannot be listed.
+type unlisted struct{ *pc }
+
+func (unlisted) Identities(context.Context) (map[string]string, error) {
+	return nil, errors.New("the daemon is off")
+}
+
+func TestBotGone_KeepsTheRecordsWhereTheBotsCannotBeListed(t *testing.T) {
+	p := newPC(t, 64)
+	w := p.start(t, "scout", "one")
+	p.deleted = map[string]bool{"scout": true}
+	s := worker.NewService(p.repository, p, p, p, unlisted{p}, p, p, p.clock)
+
+	require.Error(t, s.BotGone(t.Context(), "scout"))
+
+	_, err := p.service.Read(t.Context(), w.ID)
+	assert.NoError(t, err)
+}
+
+// A bot deleted by a client that says nothing of it and made again under
+// its name has none of the workers of the one before: they are forgotten
+// before any turn of theirs is given.
+func TestRound_ForgetsTheWorkersOfALeadMadeAgain(t *testing.T) {
+	p := newPC(t, 64)
+	old, other := p.start(t, "scout", "one"), p.start(t, "mira", "one")
+	p.remade["scout"] = "scout-2"
+
+	p.round(t)
+
+	_, err := p.service.Read(t.Context(), old.ID)
+	assert.ErrorIs(t, err, worker.ErrUnknown)
+	assert.Equal(t, worker.TurnGiven, p.turn(t, other).State)
+	assert.Len(t, p.messages, 1, "no turn of the old one was given")
+	fresh := p.start(t, "scout", "one")
+	p.round(t)
+	assert.Equal(t, worker.TurnGiven, p.turn(t, fresh).State)
+}
+
+// A worker that asked takes a turn once answered, so its bot is not
+// switched unasked.
+func TestUnfinished_CountsAWorkerThatAsks(t *testing.T) {
+	p := newPC(t, 64)
+	w := p.start(t, "scout", "one")
+	p.round(t)
+	require.NoError(t, p.service.Ask(t.Context(), w.SideBot, p.turn(t, w).ID, "which one?"))
+	p.end(t, w, "")
+	p.round(t)
+	got, err := p.service.Read(t.Context(), w.ID)
+	require.NoError(t, err)
+	require.Equal(t, worker.StateAsking, got.State)
+
+	unfinished, err := p.service.Unfinished(t.Context(), "scout")
+
+	require.NoError(t, err)
+	assert.True(t, unfinished)
+}

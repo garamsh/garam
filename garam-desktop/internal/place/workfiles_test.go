@@ -86,7 +86,7 @@ func TestWorkFiles_AnythingElseIsAnError(t *testing.T) {
 		body   string
 	}{
 		"refused":   {http.StatusConflict, `{"error":"` + v1alpha1.ErrFolderChanged + `"}`},
-		"cut short": {http.StatusOK, `{"proved":true,`},
+		"half read": {http.StatusOK, `{"proved":true,"bytes":"many"}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			daemon := serveFiling(t)

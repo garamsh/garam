@@ -12,7 +12,7 @@ import (
 	"net/url"
 	"strings"
 
-	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1alpha1"
+	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1beta1"
 
 	"github.com/garamsh/garam/bot/internal/bodyadapter"
 )

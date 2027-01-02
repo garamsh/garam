@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1alpha1"
+	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1beta1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -246,15 +246,54 @@ func TestAdapter_TakesNoTurnWhereTheConversationsNameIsLost(t *testing.T) {
 	assert.Len(t, r.heard(), 1)
 }
 
-func TestAdapter_SaysThatItCannotForgetItsConversation(t *testing.T) {
+func TestAdapter_ForgetsItsConversationAndThenTakesAnother(t *testing.T) {
 	r := newRig(t)
 	r.session("s")
 	r.give("s", "one", chat, "say hello")
 	r.done("s", "one")
 	r.idle("s")
+	forget := func(conversation string) int {
+		return r.call(http.MethodPost, "sessions/s/conversations/"+conversation+"/forget", nil, nil)
+	}
 
-	assert.Equal(t, http.StatusNoContent, r.call(http.MethodPost, "sessions/s/conversations/never-held-conversation/forget", nil, nil))
-	assert.Equal(t, http.StatusInternalServerError, r.call(http.MethodPost, "sessions/s/conversations/"+chat+"/forget", nil, nil))
+	require.Equal(t, http.StatusNoContent, forget("never-held-conversation"))
+	require.Len(t, r.heard(), 1)
+	require.Equal(t, http.StatusNoContent, forget(chat))
+	assert.Empty(t, r.heard())
+	assert.Equal(t, http.StatusNoContent, forget(chat))
+	// The turn of another conversation reaches the body. Adam's fake brain takes no input after a forget,
+	// whose numbers go on, so the turn is stopped here.
+	r.give("s", "two", "conversation-chat-2", "say again")
+
+	require.Eventually(t, func() bool { return len(r.heard()) == 1 }, 20*time.Second, 50*time.Millisecond)
+	assert.Contains(t, r.heard()[0], "say again")
+	require.Equal(t, http.StatusAccepted, r.call(http.MethodPost, "sessions/s/tasks/two/stop", nil, nil))
+}
+
+func TestAdapter_FailsAForgetWhileAUnitKeepsSomethingAndAsksAgainUnderTheSameKey(t *testing.T) {
+	r := newRig(t)
+	r.session("s")
+	r.give("s", "one", chat, "say hello")
+	r.done("s", "one")
+	r.idle("s")
+	body, ok := r.config.Body.(*watched)
+	require.True(t, ok)
+	forget := func() int {
+		return r.call(http.MethodPost, "sessions/s/conversations/"+chat+"/forget", nil, nil)
+	}
+
+	body.keep("computer")
+	assert.Equal(t, http.StatusInternalServerError, forget())
+	r.give("s", "two", "conversation-chat-2", "say again")
+	_, end := r.done("s", "two")
+	assert.Equal(t, v1alpha1.OutcomeFailed, end.Outcome, "another conversation before the first is gone")
+	r.idle("s")
+	body.keep()
+	assert.Equal(t, http.StatusNoContent, forget())
+
+	keys := body.forgotten()
+	require.Len(t, keys, 2)
+	assert.Equal(t, keys[0], keys[1])
 }
 
 func TestAdapter_TakesNoModelAndNoVariablesForOneTask(t *testing.T) {

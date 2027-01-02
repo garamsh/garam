@@ -18,9 +18,9 @@ import (
 	"testing"
 	"time"
 
-	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1alpha1"
-	corev1 "github.com/garamsh/adam/pkg/sdk/contract/adam/core/v1alpha1"
-	pluginv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/plugin/v1alpha1"
+	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1beta1"
+	corev1 "github.com/garamsh/adam/pkg/sdk/contract/adam/core/v1beta1"
+	pluginv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/plugin/v1beta1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
@@ -105,6 +105,35 @@ type watched struct {
 	said []string
 	// hidden changes the state of the unit of a name, as the core says it.
 	hidden map[string]func(*bodyv1.UnitState)
+	// left is the units the body says a forget has left, and keys those it was asked to forget under.
+	left, keys []string
+}
+
+func (h *watched) Forget(ctx context.Context, in *bodyv1.ForgetRequest, opts ...grpc.CallOption) (*bodyv1.ForgetResponse, error) {
+	answer, err := h.BodyServiceClient.Forget(ctx, in, opts...)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.keys = append(h.keys, in.GetKey())
+	if err == nil && h.left != nil {
+		answer.UnitsLeft = h.left
+	}
+
+	return answer, err
+}
+
+// keep has the body say of each forget that units still keep something of it.
+func (h *watched) keep(units ...string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.left = units
+}
+
+// forgotten are the keys of the forgets the body was asked for, in order.
+func (h *watched) forgotten() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return append([]string(nil), h.keys...)
 }
 
 func (h *watched) GetStatus(ctx context.Context, in *bodyv1.GetStatusRequest, opts ...grpc.CallOption) (*bodyv1.GetStatusResponse, error) {

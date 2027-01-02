@@ -22,11 +22,23 @@ export interface TaskStart {
   until?: string;
 }
 
+// One who has a task, and whether that is the reader.
+export type Holder = Sender & { you?: boolean };
+
+// Where a task came from: a page, or a chat, and with whom where the
+// app knows.
+export type TaskSource =
+  { kind: "page"; title: string } | { kind: "chat"; with?: string };
+
 export interface TaskSummary {
   id: string;
   title: string;
   stage: Stage;
-  assignee: Sender;
+  // Who is responsible for it.
+  assignee: Holder;
+  // Who works on it beside them (ADR-0521).
+  helpers?: readonly Holder[];
+  source?: TaskSource;
   requestedBy: Sender;
   due?: string;
   // When it last changed.

@@ -148,6 +148,11 @@ export function PageTree({
     // Absent where the app makes no folders.
     onNewFolder?: (parent: string | null) => void;
     onRename?: (id: string) => void;
+    // Given, the tree is one part under this title: the folders at the
+    // top are rows of it, in the person's order, folding and hiding.
+    heading?: string;
+    // What the + of that title is called.
+    headingAdd?: string;
   };
   // Where given, "Move…" asks the app for the place, in place of the
   // row menu's in and out.
@@ -222,6 +227,7 @@ export function PageTree({
     ? sectionsOf(pages, sections.menu).map((p) => p.id)
     : [];
   const part = (p: Page | undefined) => !!sections && !!p && isSection(p);
+  const flat = sections?.heading !== undefined;
   const folded = (p: Page) =>
     !!sections?.menu.collapsed.includes(p.id) &&
     // A hidden part is drawn for the page open in it.
@@ -277,6 +283,8 @@ export function PageTree({
 
   // A page's ancestors stay unfolded, so the page open is in sight.
   const shownOpen = (p: Page) => {
+    // A folder at the top folds as the person left it.
+    if (flat && part(p)) return !folded(p);
     if (open[p.id] !== undefined) return open[p.id];
     let at = current ? pages[current] : undefined;
     while (at) {
@@ -330,6 +338,10 @@ export function PageTree({
       return !part(p) || !!parts?.shown.some((s) => s.id === p.id);
     const up = pages[p.parent];
     return (part(up) ? !folded(up) : shownOpen(up)) && inSight(p.parent);
+  };
+  const unfold = (p: Page, on: boolean) => {
+    if (!(flat && part(p))) setOpen((o) => ({ ...o, [p.id]: on }));
+    else if (on === folded(p)) toggle(p);
   };
   const tabStop = inSight(current)
     ? current
@@ -385,8 +397,11 @@ export function PageTree({
     const editable = canEdit(roleOn(p));
     const movable = editable && !kept;
     const trashable = !kept && !!onTrash && (mayTrash ? mayTrash(p) : editable);
-    const controls = editable || trashable;
+    const controls = editable || trashable || (flat && part(p));
     const Icon = kept ? BookOpenIcon : p.folder ? FolderIcon : iconOf(p);
+    // A folder at the top of a tree under one title: its order is the
+    // person's, and it may be put away.
+    const ordered = flat && part(p);
     const takesFiles = !!p.folder && !!onFiles && editable && keeps;
     const into = p.folder ? sendingInto(p.id) : null;
     return (
@@ -455,6 +470,12 @@ export function PageTree({
             if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
               if (!controls) return;
               setMenuFor(p.id);
+            } else if (
+              ordered &&
+              e.altKey &&
+              (e.key === "ArrowUp" || e.key === "ArrowDown")
+            ) {
+              step(p, e.key === "ArrowUp" ? "up" : "down");
             } else if (e.altKey && e.key.startsWith("Arrow")) {
               if (!movable) return;
               place(
@@ -473,7 +494,7 @@ export function PageTree({
               // Walked already.
             } else if (e.key === "ArrowRight") {
               if (!kids.length) return;
-              if (!unfolded) setOpen((o) => ({ ...o, [p.id]: true }));
+              if (!unfolded) unfold(p, true);
               else
                 walk({
                   ...e,
@@ -481,8 +502,7 @@ export function PageTree({
                   currentTarget: e.currentTarget,
                 });
             } else if (e.key === "ArrowLeft") {
-              if (kids.length && unfolded)
-                setOpen((o) => ({ ...o, [p.id]: false }));
+              if (kids.length && unfolded) unfold(p, false);
               else if (p.parent)
                 e.currentTarget
                   .closest("[role=tree]")
@@ -510,7 +530,7 @@ export function PageTree({
                 aria-hidden
                 onClick={(e) => {
                   e.stopPropagation();
-                  setOpen((o) => ({ ...o, [p.id]: !unfolded }));
+                  unfold(p, !unfolded);
                 }}
                 className="absolute -inset-1 flex items-center justify-center rounded text-muted-foreground opacity-0 group-focus-within/item:opacity-100 group-hover/item:opacity-100 hover:bg-muted touch:-inset-3.5 touch:opacity-100"
               >
@@ -568,7 +588,7 @@ export function PageTree({
                   title={t("block.subpage")}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setOpen((o) => ({ ...o, [p.id]: true }));
+                    unfold(p, true);
                     onNewPage(p.id);
                   }}
                   className={cn(
@@ -618,18 +638,44 @@ export function PageTree({
                               id: "subpage",
                               label: t("block.subpage"),
                               run: () => {
-                                setOpen((o) => ({ ...o, [p.id]: true }));
+                                unfold(p, true);
                                 onNewPage(p.id);
                               },
                             },
                           ]
                         : []),
+                      ...(ordered
+                        ? [
+                            {
+                              id: "up",
+                              label: t("moveUp"),
+                              shortcut: keys("Alt ↑"),
+                              run: () => step(p, "up"),
+                            },
+                            {
+                              id: "down",
+                              label: t("moveDown"),
+                              shortcut: keys("Alt ↓"),
+                              run: () => step(p, "down"),
+                            },
+                            {
+                              id: "hide",
+                              label: t("section.hide"),
+                              run: () =>
+                                sections!.onMenu({
+                                  hidden: [...sections!.menu.hidden, p.id],
+                                }),
+                            },
+                          ]
+                        : []),
                       ...(movable
                         ? [
-                            ...moveEntries(p, [
-                              ["up", "moveUp"],
-                              ["down", "moveDown"],
-                            ]),
+                            ...(ordered
+                              ? []
+                              : moveEntries(p, [
+                                  ["up", "moveUp"],
+                                  ["down", "moveDown"],
+                                ])),
                             ...(onPickMove
                               ? pickEntry(p)
                               : (
@@ -903,8 +949,8 @@ export function PageTree({
   const away = parts!.hidden;
   return (
     <div className="animate-in duration-200 fade-in-0">
-      <ul role="tree" aria-label={t("pages")}>
-        {parts!.shown.map(head)}
+      <ul role="tree" aria-label={sections.heading ?? t("pages")}>
+        {!flat && parts!.shown.map(head)}
         <li role="none">
           {/* A tree holds only items and groups of them, so the line
               over the loose pages is an item, and they are its own. */}
@@ -914,18 +960,23 @@ export function PageTree({
             aria-level={1}
             aria-expanded
             aria-selected={false}
-            aria-label={t("pages")}
+            aria-label={sections.heading ?? t("pages")}
             tabIndex={-1}
             onKeyDown={(e) => {
               if (e.target === e.currentTarget && walk(e)) e.preventDefault();
             }}
-            label={t("pages")}
+            label={sections.heading ?? t("pages")}
             add={sections.mayCreate ? makeEntries(null) : undefined}
+            addLabel={sections.headingAdd}
             menu={menuFor === "+" ? "add" : null}
             setMenu={(which) => setMenuFor(which ? "+" : null)}
             onDragOver={(e) => {
               if (!dragging) return;
-              if (!part(pages[dragging]) && pages[dragging].parent === null)
+              if (
+                !flat &&
+                !part(pages[dragging]) &&
+                pages[dragging].parent === null
+              )
                 return;
               e.preventDefault();
               if (drop?.id !== "") setDrop({ id: "", where: "inside" });
@@ -936,6 +987,7 @@ export function PageTree({
             )}
           />
           <ul role="group">
+            {flat && parts!.shown.map((p) => row(p, 1, 2))}
             {loose.map((p) => row(p, 1, 2))}
             {skillsRow}
           </ul>
@@ -948,7 +1000,7 @@ export function PageTree({
         .map((s) => (
           <SendingLine key={s.key} s={s} uploads={uploadsOf(files!)} />
         ))}
-      {sections.mayCreate && sections.onNewFolder && (
+      {!flat && sections.mayCreate && sections.onNewFolder && (
         <button
           type="button"
           onClick={() => sections.onNewFolder!(null)}

@@ -27,10 +27,13 @@ export function Trash({
   cowork,
   port,
   changed,
+  name,
 }: {
   cowork: CoworkSpace;
   port: Port;
   changed: () => void;
+  // The space's name, where the trash of two stands on one screen.
+  name?: string;
 }) {
   const t = useT();
   const read = useCallback(() => port.all(true), [port]);
@@ -53,7 +56,11 @@ export function Trash({
   };
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="screen-title">{t("cowork.trash")}</h1>
+      {name ? (
+        <h2 className="text-title font-semibold">{name}</h2>
+      ) : (
+        <h1 className="screen-title">{t("cowork.trash")}</h1>
+      )}
       {trashed.failure && (
         <p role="alert" className="text-xs text-danger">
           {t("cowork.readFailed", { reason: trashed.failure })}

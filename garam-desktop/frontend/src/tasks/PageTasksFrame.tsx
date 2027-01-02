@@ -1,5 +1,6 @@
 import type { PageTaskEnv } from "@garam/design/cowork/env/env";
 import { TaskPagesProvider } from "@garam/design/task-pages/env";
+import { TaskSide } from "@garam/design/task-pages/side";
 import { useMemo, useRef, useState } from "react";
 
 import { answeredInTime } from "../core/tasks";
@@ -34,7 +35,10 @@ export function PageTasksFrame({
   children,
   open,
   calls = workTaskCalls,
+  sidePane,
 }: TaskFrameOf & {
+  // A task opens beside the page, not on a screen of its own.
+  sidePane?: boolean;
   // Shows a task's screen.
   open: (org: string, task: string) => void;
   calls?: WorkTaskCalls;
@@ -58,13 +62,15 @@ export function PageTasksFrame({
   const [making, setMaking] = useState<Making>();
   const [shown, setShown] = useState(false);
   const asked = useRef(0);
+  // The task open beside the page.
+  const [beside, setBeside] = useState("");
   // What a task's line on a page asks of the shared task parts.
   const parts = useTaskPagesEnv(cowork, space, (_, page) => openPage(page));
   const tasks: PageTaskEnv | undefined = core.tasks
     ? {
         port,
         getPage: (id) => answeredInTime(pages.getPage(id)),
-        open: (task) => open(space, task),
+        open: (task) => (sidePane ? setBeside(task) : open(space, task)),
         make: (from, made) => {
           // The page the words are of, which the origin names.
           const page = /^(?:page|comment)\/([^/]+)/.exec(from.origin)?.[1];
@@ -102,7 +108,27 @@ export function PageTasksFrame({
     : undefined;
   return (
     <TaskPagesProvider env={parts.env}>
-      {children(tasks)}
+      {/* The same two holders whether or not a task is open, so the page
+          is not drawn afresh as one opens. */}
+      <div
+        className={beside ? "relative flex min-h-0 min-w-0 flex-1" : "contents"}
+      >
+        <div
+          className={
+            beside ? "flex min-h-0 min-w-0 flex-1 flex-col" : "contents"
+          }
+        >
+          {children(tasks)}
+        </div>
+        {beside && (
+          <TaskSide
+            port={port}
+            id={beside}
+            resizeLabel={t("chatPanel.resize")}
+            close={() => setBeside("")}
+          />
+        )}
+      </div>
       {parts.picker}
       {making && (
         <NewTaskHere

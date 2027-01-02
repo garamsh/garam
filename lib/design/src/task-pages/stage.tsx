@@ -8,7 +8,7 @@ const MINUTE = 60_000;
 // What a bot's start on the task says in place of its stage, with the
 // ring that goes with it. Nothing where the stage says it all: the
 // reader's own turn, a task done, and a state not known here.
-function started(
+export function started(
   stage: Stage,
   start: TaskStart | undefined,
   { t, language }: TaskPagesEnv,

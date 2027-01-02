@@ -3601,7 +3601,7 @@ ADRs:
   own at the daemon, so processes, rights and secrets are the work's and
   end with it; chats share the bot's memory and home, a worker has a
   clone and the secrets picked for it; supersedes 0265 (decision 1) and
-  0219 and 0446 in part; amends 0302 and 0450; accepted, not built
+  0219 and 0446 in part; amends 0302 and 0450; accepted, built in part
 - [0507](./adr/0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md)
   — on Windows garam's programs run from the same signed image as a
   Mac's, made for x86-64, which the app puts into the distribution and

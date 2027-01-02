@@ -650,8 +650,7 @@ The app around them is [desktop-app.md](./desktop-app.md).
   bot's LLM socket, as an errand does, and its use counts as the bot's.
   Where that bot's key is Bedrock's or Vertex AI's, it is given a copy of
   that key instead, as an errand's Bot is.
-  **Not built:** what runs a worker's turns, so the hub is told of none
-  and lends nothing.
+  Where no app runs a worker's turns none is in hand, and nothing is lent.
 - The bots given a connector are the `tool.call` grants on its
   identifier, which `internal/permission/` now also takes back.
   Removing a connector deletes its keyring entry, then closes every
@@ -1884,12 +1883,17 @@ begins, sends in, reads, names, archives and deletes one chat of a bot,
 and deleting it drops that chat's questions alone. The page calls none
 of it for a further chat, and the hub refuses to begin one.
 
-The tools for workers are made and switched on for no bot:
+The tools for workers are wired and switched on for no bot:
+`internal/app/` passes them what keeps and runs workers only where its
+`HubParts.WorkerTools` is set, which no app sets. With it,
 `internal/bottool/` serves a lead `start_worker`, `list_workers`,
 `read_worker`, `tell_worker`, `stop_worker`, `take_from_worker` and
 `dismiss_worker`, and a
-worker `ask_lead` and the connectors it was given, only where the app
-passes it what keeps and runs workers. One function there answers who may
+worker `ask_lead` and the connectors it was given. A worker's list is put
+for each turn once the turn is kept as in hand and before its Bot is given
+it, and one that cannot be put keeps no turn from being given. The side
+Bot is stopped once its turn ends, so nothing it started is left between
+turns. One function there answers who may
 do what with a worker, at every call, from the turn as `internal/message/`
 answers it. A worker reaches no other tool of the hub, and asks at most
 one question in a turn. The dismissed workers a list names are the latest
@@ -1953,8 +1957,7 @@ is nowhere else, who can stop or delete it
 (`internal/app/unknown_sides.go`). It may be another garam's of the PC,
 over another data folder.
 
-**Not built:** the app passing these tools what keeps and runs workers
-and running the loop that gives their turns, telling the lead the
+**Not built:** the app switching these tools on, telling the lead the
 names of what is unsaved, showing a deleted chat's kept folders in the
 bot's settings, and workers of a registered bot's own tools. The
 automatic deletion of a kept folder waits while any worker's secrets

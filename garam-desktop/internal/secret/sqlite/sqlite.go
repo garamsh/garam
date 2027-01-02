@@ -87,8 +87,9 @@ func (r *Repository) Add(ctx context.Context, s secret.Secret) error {
 	return r.inTx(ctx, "keep the secret "+s.ID, func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx,
 			"INSERT INTO secrets (id, name, kind, provider, cloud, tokens_per_day) "+
-				"VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
-			s.ID, s.Name, s.Kind, s.Provider.API(), cloudOf(s), s.Limits.TokensPerDay)
+				"SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM removed_secrets WHERE id = ?) "+
+				"ON CONFLICT (id) DO NOTHING",
+			s.ID, s.Name, s.Kind, s.Provider.API(), cloudOf(s), s.Limits.TokensPerDay, s.ID)
 		if err != nil {
 			return err
 		}

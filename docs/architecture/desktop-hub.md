@@ -636,6 +636,21 @@ The app around them is [desktop-app.md](./desktop-app.md).
   workers. A connection's switch is read only for a bot registered with
   an organization, and set only for a name its organization has a
   connection of, which takes garam answering.
+- A worker is lent an HTTP secret (ADR-0505 decision 15) while four
+  things hold: its bot is given the secret and allowed it now, it was
+  picked for the worker, the switch is on, and a turn of the worker is in
+  hand. Its copy in the gateway and its stand-in are its own. A take-back
+  or a switch turned off drops the copy at once; the end of a turn drops
+  it with the next sync. Where the workers, their grants or their names
+  cannot be read, every worker's copy goes and the bots keep theirs; a
+  worker whose name is not its own is lent nothing. The worker's record
+  keeps identifiers and names alone, and no removed secret's identifier
+  is used again, so a secret added later is not the one picked. It is lent
+  no model key: as long as it is there it reaches its bot's model by its
+  bot's LLM socket, as an errand does, and its use counts as the bot's.
+  Where that bot's key is Bedrock's or Vertex AI's, it is given a copy of
+  that key instead, as an errand's Bot is.
+  **Not built:** workers, so the hub is told of none and lends nothing.
 - The bots given a connector are the `tool.call` grants on its
   identifier, which `internal/permission/` now also takes back.
   Removing a connector deletes its keyring entry, then closes every
@@ -1724,7 +1739,9 @@ refuse such a bot when they are built (decision 16).
     of its settings stops it for a moment.
   - The Bot's LLM socket is a link to its owner's bot's, made by the app,
     so the model keys and their limits are that bot's, and no other secret
-    is reached. The list of keys is there before the Bot is declared.
+    is reached. The list of keys is there before the Bot is declared. A
+    key of Bedrock or Vertex AI is not reached by that socket: the Bot is
+    given a copy of it, and has no link.
   - An errand's Bot is deleted with its folders and conversations, for
     good: they are not the owner's record, so none goes to the trash or
     is listed as a deleted bot's folder. A daemon that removes no folders

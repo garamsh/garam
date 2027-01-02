@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -296,9 +297,15 @@ func TestSluice_AnErrandsBotFollowsItsBotsKeyToACloudAndBack(t *testing.T) {
 		left, err := g.Set(t.Context(), []secret.Copy{c}, errands)
 		require.NoError(t, err, "the change %d", i)
 		require.Empty(t, left)
-		info, err := os.Lstat(egresssocket.LLM(dir, "errand-1"))
-		require.NoError(t, err)
-		assert.Equal(t, c.LLM.Direct == nil, info.Mode()&os.ModeSymlink != 0, "the change %d", i)
+		// With a cloud it asks through its proxy socket, and has no LLM
+		// socket.
+		to, err := os.Readlink(egresssocket.LLM(dir, "errand-1"))
+		if c.LLM.Direct == nil {
+			require.NoError(t, err, "the change %d", i)
+			assert.Equal(t, filepath.Base(egresssocket.LLM(dir, "ann")), to, "the change %d", i)
+		} else {
+			require.ErrorIs(t, err, os.ErrNotExist, "the change %d", i)
+		}
 		listed, err := egresssocket.ReadModels(dir, "errand-1")
 		require.NoError(t, err)
 		require.Len(t, listed, 1)
@@ -335,5 +342,66 @@ func TestSluice_AnErrandFollowsItsBotsSocket(t *testing.T) {
 		}
 		stop()
 		require.Error(t, reach("errand-1"))
+	}
+}
+
+// A worker has a secret of its own and its bot's model keys: its
+// destination list keeps the secret's site, and its model requests come
+// by its bot's socket, where its own workspace makes none.
+func TestSluice_ASideWithASecretOfItsOwnReachesTheModelByItsBotsSocket(t *testing.T) {
+	dir := sluice(t)
+	key, mail := modelKey("ann"), httpSecret("mail", "w1", "mail.invalid")
+	g := egress.New(dir, confirmed)
+	// The link is there first, as where the gateway still holds it from a
+	// turn before: a workspace that named an LLM socket at its path would
+	// be refused.
+	for _, copies := range [][]secret.Copy{{key}, {key, mail}, {key, mail}} {
+		left, err := g.Set(t.Context(), copies, map[string][]string{"ann": {"w1"}})
+		require.NoError(t, err)
+		require.Empty(t, left)
+	}
+
+	status, said := ask(t, dir, "w1", key.Binding.Gateway, key.Binding.Placeholder)
+	assert.Equal(t, http.StatusBadGateway, status, said)
+	to, err := os.Readlink(egresssocket.LLM(dir, "w1"))
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Base(egresssocket.LLM(dir, "ann")), to)
+	hosts, err := egresssocket.ReadHosts(dir, "w1")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"mail.invalid"}, hosts)
+	own, err := egresssocket.ReadHosts(dir, "ann")
+	require.NoError(t, err)
+	assert.Empty(t, own, "the worker's secret is none of its bot's")
+
+	// The turn over, neither is left.
+	setAll(t, g, []secret.Copy{key})
+	_, err = os.Lstat(egresssocket.LLM(dir, "w1"))
+	require.ErrorIs(t, err, os.ErrNotExist)
+	assert.NoFileExists(t, egresssocket.HostsFile(dir, "w1"))
+}
+
+// A start of the app has the gateway of before forget all it holds, one
+// that gave a worker a secret of its own among it: its workspace's LLM
+// socket is the link to its bot's, which the table must not name.
+func TestSluice_AStartOfTheAppForgetsAllWhereAWorkerHadASecret(t *testing.T) {
+	for name, forget := range map[string]func(*egress.Gateway) error{
+		"drop": func(g *egress.Gateway) error {
+			_, err := g.Drop(t.Context(), "mail", "w1")
+			return err
+		},
+		"leave": func(g *egress.Gateway) error { return g.Leave(t.Context(), nil, nil) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := sluice(t)
+			key, mail := modelKey("ann"), httpSecret("mail", "w1", "mail.invalid")
+			_, err := egress.New(dir, confirmed).Set(t.Context(), []secret.Copy{key, mail}, map[string][]string{"ann": {"w1"}})
+			require.NoError(t, err)
+			status, said := ask(t, dir, "ann", key.Binding.Gateway, key.Binding.Placeholder)
+			require.Equal(t, http.StatusBadGateway, status, "the control: the key is put in: %s", said)
+
+			require.NoError(t, forget(egress.New(dir, confirmed)))
+
+			assert.NoFileExists(t, egresssocket.LLM(dir, "ann"), "the key's workspace is gone from the table")
+		})
 	}
 }

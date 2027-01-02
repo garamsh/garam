@@ -34,10 +34,14 @@ type Gateway interface {
 	// forgotten. A copy the gateway does not take is left out, and
 	// answered with why; a model key's is told to the daemon as
 	// MissingRefused. The error is nil where every other copy is set.
-	// errands are the bots that do errands, by whose they are: each
-	// reaches its model as that bot does, with its model keys and as its
-	// use of them, and with none of its other secrets.
-	Set(ctx context.Context, copies []Copy, errands map[string][]string) (LeftOut, error)
+	// sides are the bots that work for another, its errands and workers,
+	// by whose they are: each reaches its model as that bot does, with
+	// its model keys and as its use of them. Any other secret a side has
+	// is a copy of its own among copies.
+	Set(ctx context.Context, copies []Copy, sides map[string][]string) (LeftOut, error)
+	// SetUnlisted is Set that leaves the lists of model keys unmarked, for
+	// sides that are not all told of.
+	SetUnlisted(ctx context.Context, copies []Copy, sides map[string][]string) (LeftOut, error)
 	// Drop takes the copy of the secret id for bot out of those Set was
 	// last given, and leaves the others as they are. It is false where the
 	// gateway does not run and so holds none, and where Set was given none
@@ -183,11 +187,14 @@ type noGateway struct{}
 
 func (noGateway) Ready(context.Context) (bool, error)                               { return false, nil }
 func (noGateway) Set(context.Context, []Copy, map[string][]string) (LeftOut, error) { return nil, nil }
-func (noGateway) Leave(context.Context, []string, map[string]time.Time) error       { return nil }
-func (noGateway) Pause(context.Context, map[string]time.Time) error                 { return nil }
-func (noGateway) Drop(context.Context, string, string) (bool, error)                { return false, nil }
-func (noGateway) UnlistModelKeys(context.Context) error                             { return nil }
-func (noGateway) HoldNoModelKeys(context.Context) error                             { return nil }
+func (noGateway) SetUnlisted(context.Context, []Copy, map[string][]string) (LeftOut, error) {
+	return nil, nil
+}
+func (noGateway) Leave(context.Context, []string, map[string]time.Time) error { return nil }
+func (noGateway) Pause(context.Context, map[string]time.Time) error           { return nil }
+func (noGateway) Drop(context.Context, string, string) (bool, error)          { return false, nil }
+func (noGateway) UnlistModelKeys(context.Context) error                       { return nil }
+func (noGateway) HoldNoModelKeys(context.Context) error                       { return nil }
 
 // gatewayFailed reads a gateway's failure as ErrGateway, with what the
 // gateway said.
@@ -254,6 +261,14 @@ func WithErrands(errands func(ctx context.Context) (map[string][]string, error))
 	return func(s *service) { s.errands = errands }
 }
 
+// WithSides lends the workers that sides answers what each was picked of
+// its bot's HTTP secrets, while a turn of it is in hand, and has each,
+// as long as it is answered, reach its bot's model as an errand does. Without it no worker is lent
+// any.
+func WithSides(sides Sides) Option {
+	return func(s *service) { s.sides = sides }
+}
+
 // WithClock sets what tells how long an allowance stands, in place of
 // time.Now.
 func WithClock(now func() time.Time) Option {
@@ -263,6 +278,10 @@ func WithClock(now func() time.Time) Option {
 // gathered are the copies of the secrets given to the bots.
 type gathered struct {
 	copies []Copy
+	// leads is the bot of each worker that has a copy among copies, and
+	// odd why a worker is lent nothing for a fault of what Sides answers.
+	leads map[string]string
+	odd   error
 	// left are the secrets some bot given them has no copy of for a
 	// fault of the secret or its grant.
 	left LeftOut
@@ -279,13 +298,15 @@ type gathered struct {
 // by the last check, in identifier and then bot order, with a Missing one for each
 // bot granted a model key it has no use of. A model key that names no
 // model, which the LLM gateway does not take, and a check that failed
-// leave out that copy alone. It asks no check itself. s.step is held.
+// leave out that copy alone. A worker has a copy of an HTTP secret of
+// its own beside its bot's, where lendable lends it one. It asks no check itself. s.step is held.
 func (s *service) copies(ctx context.Context) (gathered, error) {
 	kept, err := s.kept(ctx)
 	if err != nil {
 		return gathered{}, err
 	}
-	all := gathered{left: LeftOut{}}
+	lent, odd := s.lendable(ctx)
+	all := gathered{left: LeftOut{}, odd: odd, leads: map[string]string{}}
 	// own are the bots given a key of their own of the API a cloud's
 	// key speaks. They run on that or wait for it.
 	own := map[string]bool{}
@@ -342,6 +363,13 @@ func (s *service) copies(ctx context.Context) (gathered, error) {
 			}
 			c.SpentUntil = s.spent[use{bot: bot, secret: k.ID}]
 			all.copies = append(all.copies, c)
+			if k.Kind != KindHTTP {
+				continue
+			}
+			for _, side := range lent[use{bot: bot, secret: k.ID}] {
+				all.copies = append(all.copies, copyFor(k, side, value))
+				all.leads[side] = bot
+			}
 		}
 	}
 	return all, nil
@@ -617,6 +645,8 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 	again, listed := false, false
 	// unanswered is why a gateway did not say whether it is ready.
 	var unanswered error
+	// odd is why a worker is lent nothing, which holds no other back.
+	var odd error
 	defer func() {
 		if unanswered != nil && err != nil {
 			err = errors.Join(err, gatewayFailed(unanswered))
@@ -630,7 +660,11 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 		locked := errors.Is(err, ErrKeyringLocked)
 		s.waits.Store(locked)
 		// One that did not answer is tried again, whatever the keyring does.
-		s.behind.Store(again || err != nil && (!locked || unanswered != nil))
+		s.behind.Store(again || odd != nil || err != nil && (!locked || unanswered != nil))
+		// Joined only where there is one: a join of one hides its kind.
+		if odd != nil {
+			err = errors.Join(err, odd)
+		}
 	}()
 	s.countSpent(ctx)
 	if !s.listed {
@@ -644,7 +678,7 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 	ready, unanswered := s.gateway.Ready(ctx)
 	if !ready && unanswered == nil {
 		// The gateway of an app before may run still.
-		if err := s.dropDenied(ctx); err != nil {
+		if odd, err = s.dropDenied(ctx); err != nil {
 			return nil, err
 		}
 		if again, err = s.modelKeyGiven(ctx); err != nil || again {
@@ -656,27 +690,39 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 	}
 	all, err := s.copies(ctx)
 	if err != nil {
-		stayed := s.dropDenied(ctx)
+		told, stayed := s.dropDenied(ctx)
+		odd = told
 		// What was not asked about yet may be denied.
 		again = stayed != nil || !s.asked
-		return nil, errors.Join(err, stayed)
+		if stayed != nil {
+			err = errors.Join(err, fmt.Errorf("%w: %w", errStayed, stayed))
+		}
+		return nil, err
 	}
 	// One that a table the gateway did not take leaves out may be there
 	// still.
 	for _, c := range all.copies {
 		s.given[use{bot: c.Bot, secret: c.Binding.Secret}] = true
 	}
-	errands := map[string][]string{}
-	if s.errands != nil {
-		if errands, err = s.errands(ctx); err != nil {
-			return nil, err
-		}
+	maps.Copy(s.leads, all.leads)
+	odd = all.odd
+	sides, err := s.sidesByBot(ctx)
+	if err != nil {
+		return nil, errors.Join(err, s.dropAllLent(ctx))
 	}
-	unset, err := s.gateway.Set(ctx, all.copies, errands)
+	// Where no worker was told of yet, the lists of model keys stay
+	// unmarked, so that none runs on the owner's login for want of its
+	// bot's.
+	set, untold := s.gateway.Set, s.sides != nil && s.known == nil
+	if untold {
+		set = s.gateway.SetUnlisted
+	}
+	unset, err := set(ctx, all.copies, sides)
 	if err != nil {
 		return nil, gatewayFailed(err)
 	}
 	s.cloudRead = all.cloud
+	s.leads = all.leads
 	clear(s.given)
 	for _, c := range all.copies {
 		s.given[use{bot: c.Bot, secret: c.Binding.Secret}] = true
@@ -685,7 +731,7 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 	for id, why := range unset {
 		all.left.Add(id, gatewayFailed(why))
 	}
-	again, listed = all.denied, true
+	again, listed = all.denied, !untold
 	return all.left, nil
 }
 
@@ -693,14 +739,26 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 // allowed now out of the gateway, and pauses those that are spent for the
 // day, which needs no value and so no keyring.
 // The lists of model keys then name no such key, so they count as listed
-// no more first. s.step is held.
-func (s *service) dropDenied(ctx context.Context) (err error) {
+// no more first. odd is why a worker is lent nothing. s.step is held.
+func (s *service) dropDenied(ctx context.Context) (odd, err error) {
 	// A list that stays keeps no copy in the gateway.
 	unlisted := s.gateway.UnlistModelKeys(ctx)
 	defer func() { err = errors.Join(gatewayFailed(unlisted), err) }()
 	all, err := s.usesOf(ctx, "")
 	if err != nil {
-		return err
+		if s.sides != nil {
+			// No worker can be checked. Leave forgets the copies an app
+			// before this one gave, which s.given does not have.
+			err = errors.Join(err, s.dropAllLent(ctx),
+				gatewayFailed(s.gateway.Leave(context.WithoutCancel(ctx), nil, nil)))
+		}
+		return nil, err
+	}
+	lent, odd := s.lendable(ctx)
+	if lent == nil && odd != nil {
+		if err := s.dropAllLent(ctx); err != nil {
+			return odd, err
+		}
 	}
 	stays, names, spent := map[use]bool{}, []string{}, map[string]time.Time{}
 	for _, u := range all {
@@ -713,12 +771,16 @@ func (s *service) dropDenied(ctx context.Context) (err error) {
 		} else {
 			names = append(names, name)
 		}
+		for _, side := range lent[u] {
+			stays[use{bot: side, secret: u.secret}] = true
+			names = append(names, GatewayName(u.secret, side))
+		}
 	}
 	// s.given knows nothing of what an app before this one gave. A use
 	// that was not asked about yet is no denied one.
 	if s.asked {
 		if err := s.gateway.Leave(ctx, names, spent); err != nil {
-			return gatewayFailed(err)
+			return odd, gatewayFailed(err)
 		}
 	}
 	for u := range s.given {
@@ -726,11 +788,11 @@ func (s *service) dropDenied(ctx context.Context) (err error) {
 			continue
 		}
 		if _, err := s.gateway.Drop(ctx, u.secret, u.bot); err != nil {
-			return gatewayFailed(err)
+			return odd, gatewayFailed(err)
 		}
 		delete(s.given, u)
 	}
-	return gatewayFailed(s.gateway.Pause(ctx, spent))
+	return odd, gatewayFailed(s.gateway.Pause(ctx, spent))
 }
 
 // modelKeyGiven reports whether a bot was given a model key. It reads
@@ -752,8 +814,19 @@ func (s *service) modelKeyGiven(ctx context.Context) (bool, error) {
 	return false, nil
 }
 
-// FollowErrands implements Service.
-func (s *service) FollowErrands(ctx context.Context) error {
+// FollowSides implements Service.
+//
+// A caller holds to this:
+//
+//   - A turn starts: store it as in hand, call FollowSides, and hand it to
+//     the side only where that answered nil.
+//   - A turn ends: see that its sandbox stopped, store it as not in hand,
+//     and call FollowSides, with context.WithoutCancel and a time limit of
+//     its own rather than the turn's context.
+//   - nil does not say that the side has a secret: the gateway may be
+//     off, not checked yet, or have left one out. Bindings()[side] says
+//     what it has.
+func (s *service) FollowSides(ctx context.Context) error {
 	s.step.Lock()
 	defer s.step.Unlock()
 	_, err := s.sync(ctx)

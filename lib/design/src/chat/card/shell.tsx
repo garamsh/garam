@@ -17,9 +17,7 @@ export function AskShell({
     <div
       className={cn(
         "flex w-full max-w-147.5 min-w-0 flex-col items-start rounded-[24px] bg-ask-card break-keep wrap-anywhere shadow-ask",
-        closed
-          ? "px-6 py-5 max-md:px-5 max-md:py-4.5"
-          : "px-7 pt-7 pb-6.5 max-[1200px]:px-5.5 max-[1200px]:pt-6 max-[1200px]:pb-5.5",
+        closed ? "px-5 py-4.5" : "px-5 pt-5.5 pb-5",
       )}
     >
       {children}
@@ -93,7 +91,8 @@ export function AskEnded({
         >
           <CheckIcon
             aria-hidden
-            className="mt-1 size-4 shrink-0 text-ask-picked-mark"
+            strokeWidth={3}
+            className="mt-0.5 size-4.5 shrink-0 text-ask-picked-mark"
           />
           <bdi className="min-w-0 wrap-anywhere">{line}</bdi>
         </p>

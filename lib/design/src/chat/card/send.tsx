@@ -98,7 +98,7 @@ export function SendPart({ card, port, busy, press }: PartProps) {
       </Button>
     );
   return (
-    <div className={cn(cardBox, "flex w-full max-w-138 flex-col gap-2 py-3")}>
+    <div className={cn(cardBox, "flex w-full max-w-138 flex-col gap-2")}>
       {invisible && (
         <p className="text-xs font-semibold">{port.say("card.send.hidden")}</p>
       )}

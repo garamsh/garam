@@ -187,7 +187,7 @@ export function Line({
   const words = draft.trim();
   return (
     <form
-      className="flex min-h-12.5 w-full max-w-147.5 items-center gap-2 rounded-full border border-ask-box/60 bg-ask-card py-1.5 pr-1.5 pl-5 focus-within:border-ring"
+      className="flex min-h-12.5 w-full max-w-147.5 items-center gap-2 rounded-full border border-ask-box bg-ask-card py-1.5 pr-1.5 pl-5 focus-within:border-ring"
       onSubmit={(event) => {
         event.preventDefault();
         if (words && !busy) press(words);
@@ -207,12 +207,12 @@ export function Line({
           )
             event.preventDefault();
         }}
-        className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+        className="min-w-0 flex-1 bg-transparent text-read outline-none placeholder:text-ask-note"
       />
       <Button
         type="submit"
         size="icon"
-        className="size-9 shrink-0 rounded-full bg-ask-go text-ask-go-text"
+        className="size-9 shrink-0 rounded-full bg-ask-go text-ask-go-text disabled:bg-ask-choice-hover disabled:text-ask-note disabled:opacity-100"
         aria-label={send}
         disabled={busy || !words}
       >

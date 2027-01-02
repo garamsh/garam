@@ -84,9 +84,11 @@ export function Choices({
                     press([choice.const]);
                     return;
                   }
-                  const next = new Set(ticked);
-                  if (!next.delete(choice.const)) next.add(choice.const);
-                  setTicked(next);
+                  setTicked((was) => {
+                    const next = new Set(was);
+                    if (!next.delete(choice.const)) next.add(choice.const);
+                    return next;
+                  });
                 }}
               >
                 <span className="min-w-0 flex-1">
@@ -146,7 +148,7 @@ export function Choices({
       {multiple && (
         <button
           type="button"
-          className="mt-3 flex min-h-12.5 w-full cursor-pointer items-center justify-center rounded-[17px] bg-ask-go px-4 py-2 text-center text-lead leading-tight font-semibold text-ask-go-text outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40"
+          className="mt-3 flex min-h-12.5 w-full cursor-pointer items-center justify-center rounded-[17px] bg-ask-go px-4 py-2 text-center text-lead leading-[1.3] font-semibold text-ask-go-text outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-default disabled:opacity-40"
           disabled={busy || count === 0}
           onClick={() =>
             press(

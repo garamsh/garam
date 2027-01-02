@@ -16813,7 +16813,7 @@ type ListMyDoneCoworkTasksParams struct {
 
 // ListMyDirectMessageRecipientsParams defines parameters for ListMyDirectMessageRecipients.
 type ListMyDirectMessageRecipientsParams struct {
-	// Q Lists those whose name holds this anywhere, whatever the case of the letters.
+	// Q Lists those whose name holds this anywhere, whatever the case of the letters. A search is bounded as one of the contacts is.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
 	// OnlyOrg Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`.
@@ -87704,6 +87704,8 @@ type ListMyDirectMessageRecipientsResponse struct {
 	ApplicationproblemJSON401 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -87726,6 +87728,11 @@ func (r ListMyDirectMessageRecipientsResponse) GetApplicationproblemJSON401() *E
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r ListMyDirectMessageRecipientsResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ListMyDirectMessageRecipientsResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -145770,6 +145777,13 @@ func ParseListMyDirectMessageRecipientsResponse(rsp *http.Response) (*ListMyDire
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

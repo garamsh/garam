@@ -37184,7 +37184,7 @@ export interface operations {
     listMyDirectMessageRecipients: {
         parameters: {
             query?: {
-                /** @description Lists those whose name holds this anywhere, whatever the case of the letters. */
+                /** @description Lists those whose name holds this anywhere, whatever the case of the letters. A search is bounded as one of the contacts is. */
                 q?: string;
                 /** @description Reads this organization alone, by its identifier. One the caller is not an active member of is 404, as one that is not there. A garam that does not read it answers for every organization, and its answer has no `orgs`. */
                 org?: components["parameters"]["onlyOrg"];
@@ -37211,6 +37211,7 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            429: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

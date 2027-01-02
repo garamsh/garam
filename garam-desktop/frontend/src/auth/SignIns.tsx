@@ -33,14 +33,12 @@ import {
   USUAL,
 } from "./accounts";
 import { CopyAddress } from "./CopyAddress";
+import { SIGN_IN } from "../components/signIn";
 
 // How often a sign-in the daemon is still working on is read again.
 const FOLLOW_EVERY = 2_000;
 
 const RUNNING = ["starting", "waitingForCode", "verifying"];
-
-// The sign-in button of a card, a row or a chat, as large as the switch.
-export const SIGN_IN = "h-8.5 rounded-row px-4 text-sm font-semibold";
 
 // Whether the daemon may have ended the session by itself, so it is read
 // again: a session that takes no code finishes once the person is done

@@ -21,6 +21,8 @@ import (
 const (
 	// ReasonNetwork is a file that could not be fetched.
 	ReasonNetwork = "network"
+	// ReasonRefused is a file its address answered with no file for.
+	ReasonRefused = "refused"
 	// ReasonNoSpace is a disk with no room for the engine.
 	ReasonNoSpace = "noSpace"
 	// ReasonUnverified is a file that is not the one the list names.
@@ -39,6 +41,8 @@ func Reason(err error) string {
 		return ReasonNoSpace
 	case errors.Is(err, pinfetch.ErrUnverified):
 		return ReasonUnverified
+	case errors.Is(err, pinfetch.ErrRefused):
+		return ReasonRefused
 	case errors.Is(err, pinfetch.ErrFetch):
 		return ReasonNetwork
 	}

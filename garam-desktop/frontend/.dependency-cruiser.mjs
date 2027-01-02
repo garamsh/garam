@@ -12,6 +12,7 @@ const ORDER = [
   "cowork",
   "tasks",
   "linux",
+  "engines",
   "computer",
   "auth",
   "teams",
@@ -35,7 +36,9 @@ const DOORS = {
   tasks:
     "NewTaskHere|PageTasksFrame|TasksPage|messages.tasks.en|messages.tasks.ko|taskPort",
   linux:
-    "LinuxRows|SetupBots|Wipe|useLinux|messages.linux.en|messages.linux.ko",
+    "Bar|LinuxRows|SetupBots|Wipe|useLinux|messages.linux.en|messages.linux.ko|words",
+  engines:
+    "GetEngine|InstallOrGet|card|messages.engines.en|messages.engines.ko",
   computer:
     "Advanced|CloseGuard|EarlierMode|KeyringNotice|PlaceState|UnsavedDialog|UpdateNotice|VersionChange|updates",
   auth: "AccountMenu|AiAccounts|ClaudeLogin|EngineInstall|Profile|SignIn|SignIns|accounts|useSession",

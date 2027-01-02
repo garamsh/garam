@@ -2661,6 +2661,22 @@ hub decides is how a bot reaches them:
     a run is served that tool.
   - A garam-server from before these tools gives a bot none, and changes
     nothing else.
+- A registered bot whose email is on reads and sends it with tools of
+  `hub`
+  ([ADR-0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)
+  decision 23; `bot/api/hubtool/email.go`,
+  `internal/bottool/organization_email.go`). garam-server keeps the
+  email, decides who a run reads it for and whether a send waits.
+  - Whether a bot has email, and its addresses, is asked as the tools of
+    its organization's connections are, beside them and with the same
+    waits. A bot none of whose addresses may send has the reads alone.
+  - The turn is marked as given outside words before the bot is given a
+    thread, a list of them or an attachment, and is given none where the
+    mark cannot be kept. A turn that garam started has none of these
+    tools, and a bot with no sandbox is given no email.
+  - A send whose answer was lost is asked for again under the same
+    identifier, which garam-server sends once. Where nobody says in time
+    whether it went, the bot is told so and told not to write it again.
 - A registered bot uses its organization's app connections through
   the PC's egress gateway, and never sees a token
   ([ADR-0346](./adr/0346-a-pcs-desktop-is-its-egress-gateways-token-broker-and-asks-garam-for-each-app-connection-token-with-the-registered-bots-own-credential.md)).

@@ -51,6 +51,8 @@ func (s *service) askEmail(ctx context.Context, bot string) error {
 // callEmail calls a tool for the bot's email. One it was not listed is
 // asked about, since the app may have begun in the middle of the run.
 func (s *service) callEmail(ctx context.Context, c Call) Answer {
+	ctx, cancel := context.WithTimeout(ctx, connectionWithin)
+	defer cancel()
 	if !s.hasEmailTool(c) {
 		if err := s.askEmail(ctx, c.Bot); err != nil {
 			return failed(hubtool.ErrEmailUnread.Error())

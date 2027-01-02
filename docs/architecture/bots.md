@@ -174,7 +174,7 @@ How garam-server stores, wakes and judges these is garam-server's
   last under the ID `garam` and reads it with `read_skill`, which asks
   no store or server. **Decided, not built: the measurement that says
   whether it is kept** (decision 6).
-- **Decided, not built: a bot of an organization may have an email
+- **Decided, built in part: a bot of an organization may have an email
   address on a domain the organization connected**
   ([ADR-0482](./adr/0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)),
   off until a person who may configure the bot turns it on.
@@ -214,6 +214,14 @@ How garam-server stores, wakes and judges these is garam-server's
     values and names who else reads it, by their own session. Anybody
     else sees what is set. The line is not there for a bot with no
     active registration or on a server that has no email.
+  - **Built: the bot's tools**, the same on a PC and on a cluster: it
+    lists its threads, reads one, reads an attachment that is text,
+    sends and answers. A bot whose email is off has none of them, and
+    work that began by itself has none. It names the address it sends
+    from by an ID garam gave it, and an answer goes to the address the
+    email came from. Where a send waits, the bot is told who is asked
+    and why, and ends its turn.
+  - **Decided, not built: work that begins on new email.**
 - **A bot of an organization uses the organization's connections as
   tools, on a PC and on a cluster alike**
   ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).

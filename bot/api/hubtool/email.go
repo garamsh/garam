@@ -609,15 +609,19 @@ func answerSubject(subject string) string {
 	return strings.TrimSpace(re + subject)
 }
 
-// sendTries is how often a send that got no answer is asked for, each time under the same ID.
-const sendTries = 4
+const (
+	// sendTries is how often a send that got no answer is asked for, each time under the same ID.
+	sendTries = 4
+	// sendWait is how long the first wait between two of them is. Each is twice the one before.
+	sendWait = time.Second
+)
 
 // errSendUnknown is a send nobody can tell of.
 var errSendUnknown = errors.New("Not known: nobody can tell whether garam took the email. Do not write it again: " +
 	"tell who gave you the work, who can look in the app")
 
 func sendEmail(ctx context.Context, e Email, r EmailRequest) (Answer, error) {
-	wait := emailWait
+	wait := sendWait
 	for try := 1; ; try++ {
 		sent, err := e.Send(ctx, r)
 		switch {
@@ -637,10 +641,6 @@ func sendEmail(ctx context.Context, e Email, r EmailRequest) (Answer, error) {
 		}
 	}
 }
-
-// emailWait is how long the first wait is before a send that got no answer is asked for again. Each is twice the
-// one before.
-var emailWait = time.Second
 
 // whyWaits are why a send waits, as garam says it.
 var whyWaits = map[string]string{

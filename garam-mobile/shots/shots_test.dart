@@ -2535,15 +2535,7 @@ Finder _around(String said) => find
     .first;
 
 Map<String, Finder> _startParts() {
-  Finder face(int at) => find
-      .descendant(
-        of: find.byType(OverflowBox).at(at),
-        matching: find.byType(Stack),
-      )
-      .first;
   return {
-    'face': face(0),
-    'large face': face(1),
     'wordmark': find.byType(Wordmark),
     'apple': find.byType(AppleButton),
     'refusal': find
@@ -2645,6 +2637,7 @@ Future<void> _showLink(
     devices: devices,
   );
   await tester.pumpAndSettle();
+  await _press(tester, find.text('PC 연결하기'));
   if (step > 0) await _press(tester, find.text('QR 찍기'));
   if (step > 1) {
     link.see!('code');
@@ -3283,6 +3276,18 @@ void main() {
             host: const UnlinkedHost(),
           );
           await _save(tester, '${phone.name}-${tab.name}-${theme.name}-nopc');
+        }
+        for (final tab in [AppTab.home, AppTab.chat]) {
+          await _show(
+            tester,
+            phone,
+            theme: theme,
+            tab: tab,
+            host: const UnlinkedHost(),
+            link: FakeLink(),
+          );
+          await tester.pumpAndSettle();
+          await _save(tester, '${phone.name}-${tab.name}-${theme.name}-link');
         }
       }
       for (final theme in [ThemeMode.light, ThemeMode.dark]) {

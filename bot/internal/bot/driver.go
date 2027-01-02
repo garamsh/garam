@@ -203,6 +203,8 @@ type Driver struct {
 	// items are the workers and subagents the current run's harness runs, oldest first (interface 9's
 	// ITEM-2).
 	items []*runItem
+	// hearing is the wait for a person's stop of the current message, nil where none is under way.
+	hearing *hearing
 	// steps are the current run's, and stopped says that the adapter was asked to end it.
 	steps   runSteps
 	stopped bool
@@ -302,6 +304,7 @@ var errNotReady = errors.New("the workspace is not ready")
 // A task still in hand when ctx ends is not reported ended: the workspace may run it on, and the Bot's next
 // Driver reads its events from the first and tells the end.
 func (d *Driver) Run(ctx context.Context) {
+	defer d.deafen()
 	retry := backoff{}
 	for ctx.Err() == nil {
 		err := d.serve(ctx, retry.reset)
@@ -716,7 +719,8 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 			}
 		}
 	}
-	stops, over := d.cfg.Stops.next(), d.cfg.Place.RunOver()
+	d.hear(ctx)
+	stops, over, halt := d.cfg.Stops.next(), d.cfg.Place.RunOver(), d.halt()
 	if d.steps.redactor == nil && (d.found || d.given) {
 		d.knowEnvironment(ctx)
 	}
@@ -745,7 +749,7 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		return d.settle(ctx, outcome)
 	}
 	// A stopped message is never begun (STEPS-4), nor is a run that stands no more given again.
-	stop := d.runOver() || d.cfg.Stops.has(d.current.ID)
+	stop := d.runOver() || d.cfg.Stops.has(d.current.ID) || d.halted()
 	if stop && !d.given {
 		return d.finish(ctx, agent.OutcomeStopped)
 	}
@@ -780,9 +784,9 @@ func (d *Driver) step(ctx context.Context, progressed func()) error {
 		d.stopped = true
 	}
 	if d.stopped {
-		stops, over = nil, nil
+		stops, over, halt = nil, nil, nil
 	}
-	if err := d.readUntilStopped(ctx, stops, over, d.eventsWait()); err != nil {
+	if err := d.readUntilStopped(ctx, stops, over, halt, d.eventsWait()); err != nil {
 		return err
 	}
 	if d.next > before {
@@ -1308,7 +1312,7 @@ func (d *Driver) beginRun(ctx context.Context) (stopped bool, err error) {
 		if session.State != agent.SessionEnding {
 			break
 		}
-		if d.cfg.Stops.has(d.current.ID) {
+		if d.cfg.Stops.has(d.current.ID) || d.halted() {
 			if session.Task != "" {
 				// A process before this one gave it, and it waits at the adapter.
 				_, err = d.stopTask(ctx)
@@ -1554,7 +1558,7 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 	d.status.State = agent.SessionIdle
 	d.mu.Unlock()
 	if answerer, ok := d.cfg.Messages.(Answerer); ok {
-		m.renewed, m.stopped = d.anew[d.run], d.workStopped || d.ranOver || d.cfg.Stops.has(m.ID)
+		m.renewed, m.stopped = d.anew[d.run], d.workStopped || d.ranOver || d.cfg.Stops.has(m.ID) || d.halted()
 		if err := answerer.Answer(ctx, m, Ended{
 			Outcome: outcome, Cause: d.causes[d.run],
 			Said: strings.Join(d.said[d.run], "\n\n"), Words: strings.Join(d.words[d.run], "\n\n"),
@@ -1571,6 +1575,7 @@ func (d *Driver) finish(ctx context.Context, outcome agent.Outcome) error {
 
 // letGo has no message current any more.
 func (d *Driver) letGo(outcome agent.Outcome) {
+	d.deafen()
 	d.cfg.Drain.finished(d.current.ID)
 	if !d.reported {
 		d.endItems()

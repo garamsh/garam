@@ -18,6 +18,9 @@
 > superseded in part by
 > [ADR-0476](./0476-the-web-keeps-the-console-alone-of-its-screens-for-work-and-an-organization-is-managed-there-alone.md)
 > (decisions 1 to 16: no browser is a device; not built)
+> superseded in part by
+> [ADR-0512](./0512-the-phone-opens-linking-only-where-the-person-asks-for-it-and-its-app-lock-is-off-until-turned-on.md)
+> (decision 24 on the lock being on from the first start)
 > Date: 2026-12-27
 
 Facts about this repository were read at

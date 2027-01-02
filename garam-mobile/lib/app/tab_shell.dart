@@ -22,6 +22,7 @@ import '../cowork/link_sheet.dart';
 import '../design/measures.dart';
 import '../devices/devices_port.dart';
 import '../devices/link_port.dart';
+import '../devices/link_prompt.dart';
 import '../devices/add_pc_page.dart';
 import '../devices/link_start_screen.dart';
 import '../home/home_screen.dart';
@@ -142,7 +143,6 @@ class _TabShellState extends State<TabShell> {
 
   /// What is said where something asked of a line did not go.
   String? _problem;
-  StreamSubscription<Home>? _unlinked;
   AppLifecycleListener? _resumes;
 
   /// The changes of the ways still to be told of, the newest first.
@@ -153,9 +153,6 @@ class _TabShellState extends State<TabShell> {
   var _asked = false;
   var _shown = false;
 
-  /// A phone that no PC has approved is led to linking once, and the way
-  /// back leads home. The first word of the PCs decides, which comes once
-  /// it is known whether there are any.
   @override
   void initState() {
     super.initState();
@@ -171,36 +168,18 @@ class _TabShellState extends State<TabShell> {
     unawaited(_readChanges());
     unawaited(_readOrgs());
     unawaited(_readMessages());
-    final link = widget.link;
-    if (link == null) return;
-    _unlinked = _homes.listen((home) {
-      unawaited(_unlinked?.cancel());
-      _unlinked = null;
-      if (home is NoHomeHost) unawaited(_lead(link));
-    });
   }
 
   /// A phone that is in the list already has no PC to show only because
   /// none is in it, so it is led to adding one.
-  Future<void> _lead(LinkPort link) async {
-    final StartAsk ask;
-    try {
-      ask = await link.startAsk();
-    } on Exception catch (error) {
-      // Nothing opens by itself on no answer, or with remote use off.
-      debugPrint('not looked: ${error.runtimeType}');
-      return;
-    }
-    if (!mounted) return;
-    final devices = widget.devices;
-    if (!ask.listed || ask.lostApproval) {
-      _openLink(link);
-    } else if (devices != null) {
-      _push(AddPcPage(port: devices, now: widget.now));
+  Future<void> _lead(LinkPort link, StartAsk ask) async {
+    if (!ask.listed || ask.lostApproval) return _openLink(link);
+    if (widget.devices case final devices?) {
+      return _push(AddPcPage(port: devices, now: widget.now));
     }
   }
 
-  void _openLink(LinkPort link) => _push(
+  Future<void> _openLink(LinkPort link) => _push(
     LinkStartScreen(
       link: link,
       ways: widget.session,
@@ -208,6 +187,11 @@ class _TabShellState extends State<TabShell> {
       now: widget.now,
     ),
   );
+
+  Widget? get _linkPrompt => switch (widget.link) {
+    null => null,
+    final link => LinkPrompt(link: link, onOpen: (ask) => _lead(link, ask)),
+  };
 
   /// What cannot be read is told at the next look.
   Future<void> _readChanges() async {
@@ -270,7 +254,6 @@ class _TabShellState extends State<TabShell> {
   void dispose() {
     widget.notices?.removeListener(_ask);
     _resumes?.dispose();
-    unawaited(_unlinked?.cancel());
     unawaited(_orgReading?.cancel());
     _writing.dispose();
     for (final draft in _replies.values) {
@@ -774,6 +757,7 @@ class _TabShellState extends State<TabShell> {
                         onOpenChat: _open,
                         onOpenSend: _openSend,
                         onLink: _relink,
+                        linkPrompt: _linkPrompt,
                         onOpenSettings: _openSettings,
                         tasks: switch (_org) {
                           null => mine,
@@ -832,6 +816,7 @@ class _TabShellState extends State<TabShell> {
                         onOpen: _open,
                         differs: home is OtherListHome,
                         onRelink: _relink,
+                        linkPrompt: _linkPrompt,
                       ),
                       CoworkScreen(
                         port: widget.cowork,

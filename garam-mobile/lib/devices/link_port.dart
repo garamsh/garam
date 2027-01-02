@@ -13,7 +13,8 @@ abstract interface class LinkPort {
   /// garam's, is another account's or has run out.
   Future<LinkAsk> read(String code);
 
-  /// Where this phone and the account stand, before a new list.
+  /// Where this phone and the account stand, before a new list. It throws
+  /// [RemoteOff] where garam offers the account no use of a PC.
   Future<StartAsk> startAsk();
 
   /// Begins a new list with this phone as its only device, in the place
@@ -58,6 +59,12 @@ typedef StartAsk = ({
   /// that the new one may be given up.
   bool mayGiveUp,
 });
+
+/// garam offers this account no use of a PC from elsewhere.
+class RemoteOff implements Exception {
+  @override
+  String toString() => 'RemoteOff';
+}
 
 /// The new list was not made, and none is being begun any more.
 class ListNotMade implements Exception {

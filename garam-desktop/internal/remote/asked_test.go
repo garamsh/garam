@@ -172,3 +172,57 @@ func TestAsked_ARequestsWindowEndsWithItsTimeAndItsName(t *testing.T) {
 		assert.False(t, a.status(t).On)
 	})
 }
+
+// A sign-out ends the stream for requests at once, and closes the window
+// and its code (ADR-0514 decision 10).
+func TestAsked_ASignOutEndsTheStreamTheWindowAndTheCode(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		later(time.Second)
+		require.Equal(t, remote.AnswerOpened, g.ask(session(a), asking("one")))
+		_, err := a.AcceptRequest(t.Context(), "one", remote.Begin{Name: a.name, Role: format.RoleBoth})
+		require.NoError(t, err)
+
+		g.set(func() { g.revoked[session(a)] = true })
+		a.AccountChanged()
+		later(time.Second)
+
+		assert.Nil(t, a.Request())
+		assert.Nil(t, a.Approval())
+		g.set(func() { assert.Empty(t, g.asks, "no stream is held") })
+	})
+}
+
+func TestAsked_ASignOutEndsTheStreamOfAPCThatIsOff(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		later(time.Second)
+		require.Equal(t, remote.AnswerOpened, g.ask(session(a), asking("one")))
+
+		g.set(func() { g.revoked[session(a)] = true })
+		a.AccountChanged()
+		later(time.Second)
+
+		assert.Nil(t, a.Request())
+		g.set(func() { assert.Empty(t, g.asks, "no stream is held") })
+	})
+}
+
+func TestAsked_AWindowClosedWhileItsCodeOpensLeavesNoApproval(t *testing.T) {
+	around(t, func(t *testing.T, g *garam, a *pc) {
+		a.turnOn(t)
+		later(time.Second)
+		require.Equal(t, remote.AnswerOpened, g.ask(session(a), asking("one")))
+		g.set(func() {
+			g.answer["begin approval"] = func() error {
+				return a.CloseRequest(t.Context(), "one", false)
+			}
+		})
+
+		_, err := a.AcceptRequest(t.Context(), "one", remote.Begin{Name: a.name, Role: format.RoleBoth})
+
+		assert.ErrorIs(t, err, remote.ErrNoRequest)
+		assert.Equal(t, remote.StepEnded, a.Approval().Step)
+		g.set(func() { delete(g.answer, "begin approval") })
+		assert.Equal(t, remote.AnswerOpened, g.ask(session(a), asking("two")))
+	})
+}

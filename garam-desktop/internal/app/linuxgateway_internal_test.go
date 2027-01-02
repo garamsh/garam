@@ -31,6 +31,10 @@ func (g *calledGateway) Set(context.Context, []secret.Copy, map[string][]string)
 	g.calls++
 	return nil, nil
 }
+func (g *calledGateway) SetUnlisted(context.Context, []secret.Copy, map[string][]string) (secret.LeftOut, error) {
+	g.calls++
+	return nil, nil
+}
 func (g *calledGateway) Leave(context.Context, []string, map[string]time.Time) error {
 	g.calls++
 	return nil
@@ -52,6 +56,8 @@ func TestHeldGateway_IsNoGatewayUntilALinuxIsSetUp(t *testing.T) {
 		require.NoError(t, err)
 		_, err = held.Set(t.Context(), nil, nil)
 		require.NoError(t, err)
+		_, err = held.SetUnlisted(t.Context(), nil, nil)
+		require.NoError(t, err)
 		require.NoError(t, held.Leave(t.Context(), nil, nil))
 		require.NoError(t, held.Pause(t.Context(), nil))
 		took, err = held.Drop(t.Context(), "id", "bot")
@@ -72,7 +78,7 @@ func TestHeldGateway_IsNoGatewayUntilALinuxIsSetUp(t *testing.T) {
 	ready, took = every()
 	assert.True(t, ready)
 	assert.True(t, took)
-	assert.Equal(t, 10, inner.calls)
+	assert.Equal(t, 11, inner.calls)
 }
 
 func TestTakingBack_EndsTheLinuxOnlyOnceItsTimeIsOverAndNothingWasTaken(t *testing.T) {

@@ -218,7 +218,7 @@ func TestHoldLimits_KeepsTheGatewayAsItIsWhereWhatWasUsedCannotBeRead(t *testing
 	h.store.broken = true
 
 	require.ErrorIs(t, h.HoldLimits(t.Context()), errStore)
-	require.NoError(t, h.FollowErrands(t.Context()))
+	require.NoError(t, h.FollowSides(t.Context()))
 
 	assert.False(t, h.has("ann"), "it was known to be spent")
 	assert.True(t, h.has("bob"))

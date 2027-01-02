@@ -429,6 +429,18 @@ no page, with its comments, and its links drawn as previews. The desktop
 and the phone alone have these screens; what they look like is not
 decided.
 
+**Messages to one person or bot**
+([ADR-0498](./adr/0498-people-and-bots-of-an-organization-send-each-other-messages-one-at-a-time-and-only-the-two-read-them.md)).
+The Inbox's new message offers whom the server says the person may write
+to, in every organization, and beside them the bots of this PC that are
+in no organization; a name typed is looked for on the server. Against a
+garam without the routes, and signed out, the PC's bots alone are
+offered. A row of a conversation opens the messages of it, answered in a
+box of several lines, and one longer than what is read at once offers
+its older messages. A send carries a request ID that stays while the
+words and the recipient do, so one made again after no answer arrives
+once. The core and the page log no message's words.
+
 A space's tasks reach the shared screens through one port of the core's,
 of one shape for both spaces: the personal tasks from this PC's pages, an
 organization's through the public API, each call ended within a bound
@@ -1247,8 +1259,14 @@ for the PC, and draws no choice while one kind is all there is.
   fetch when the person asks**
   ([ADR-0502](./adr/0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md)).
   The list of them and the code that fetches by it are in garam-bot
-  (`bot/internal/engines/`); the daemon does not do it yet. A Linux PC
-  keeps the engines the person installs.
+  (`bot/internal/engines/`). A daemon given `--engines-dir` serves the
+  engines, fetches one when the place's owner asks and runs its bots on
+  what is there, and turns no bot's isolation off
+  ([ADR-0503](./adr/0503-a-daemon-that-fetches-the-engines-turns-no-bots-isolation-off.md));
+  Codex is one engine of four files, with the program it runs tools in,
+  codex-acp and the Node that runs it. The unit in garam's Linux does not
+  name the folder yet, and the app has no screen for it. A Linux PC keeps the engines the
+  person installs.
 
 ## Where a bot lives
 
@@ -1746,9 +1764,27 @@ developer-mode on|off` under a polkit action of its own, which asks
   `linux-programs.json`, which names its size, SHA-256 and root hash;
   `packaging/linux-system/README.md` §garam's programs is authoritative
   for both. Built: the image, its list, the Linux's opening of it, the
-  service that runs `sluice` from it as a Linux PC runs one, and the
-  code that holds the image to its list (`lib/versions`). Not built:
-  the app fetching it, the holder attaching it, and an update.
+  service that runs `sluice` from it as a Linux PC runs one, the code
+  that holds the image to its list (`lib/versions`), the app fetching it
+  with the system, and the holder attaching it. Not built: starting the
+  Linux again with a newer app's image.
+- **An image and a system are each gone back from.** The holder starts
+  the image of the app's own release, and while that one is not there,
+  is not the one signed or did not start, the one whose daemon answered
+  last. The file that names that one is not signed, so a release before
+  0.1.6-dev.13, the first whose holder tells the programs what they
+  need, or after the app's is not taken. Where a start fails it tries
+  the image before, or the app's own again where an image before it was
+  the one started, then the system before, then both, and what answers
+  says which of the two is passed over from then on. A disk of the
+  logins that does not open is blamed on no image. While what runs is an
+  image from before the app, the app's status says so. Each list is
+  asked for and brought where the other one did not come. The image is
+  read whole and held to its signed list at each start; dm-verity holds
+  each block the Linux reads to the root hash of that list.
+- **The form of the daemon's state is not raised yet.** The Mac's going
+  back keeps no copy of that state and checks no form of it; both are
+  built before a release raises `StateForm`.
 - **On Windows the bridge is held to the account** (ADR-0477). The
   bridge's folder is refused where another account owns it or, for a
   folder that is to be closed, may open it; the system and its
@@ -1834,6 +1870,27 @@ developer-mode on|off` under a polkit action of its own, which asks
   and an app that is opened meanwhile waits for it to be gone before it
   opens another, showing the Linux as starting. A setup that is cancelled
   or an app that quits while a holder is being opened has that holder end.
+- **On Windows that Linux is made and removed, and nothing runs it
+  yet** (`internal/wsl`, ADR-0477 part 6). It is imported from the
+  system's tar as a distribution of garam's own with a mark that only
+  root in it writes, and one without the mark of this build and this
+  PC's setup is not removed. One too broken to start, whose mark
+  cannot be read, is removed at a person's word alone, where Windows has
+  that name registered once with its disk in a folder an import here
+  made, and where the failure is the distribution's own: WSL says its
+  disk is corrupted, its shell is not there, or its disk file is gone. A
+  failure that may pass removes nothing, and a removal that leaves the
+  disk file is an error. Whether the PC can hold it is read before
+  anything is set up: its memory, WSL's policy, WSL's version and the
+  errors WSL names the same in every language, whether Windows has its
+  service that runs virtual machines, and the room on its disk.
+  WSL is turned on and updated by Microsoft's installer as an
+  administrator. The system's tar is brought as a Mac's system is
+  (`internal/update`): by the same signed list and key, in a folder of
+  the account's, and it is read from a file that is held so that no
+  program writes it from its check to the end of its import. **Not
+  built:** the programs in the distribution, its holder, and the app's
+  use of any of it.
 - **One value says where bots work.** The page hides what is of this
   PC's own daemon (its start, its update, the notice of one that went
   back, the isolation switch of an earlier version and the opening of a

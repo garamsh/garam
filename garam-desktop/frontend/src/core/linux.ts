@@ -11,6 +11,9 @@ export interface Status {
   download: number;
   need: number;
   more: number;
+  // While starting or up: garam's programs in that space are from before
+  // this app.
+  older: boolean;
   // While the space is up: "low" where the disk has less free than is
   // kept, so that no bot starts new work, "held" where the bots are
   // stopped for want of room, and "" otherwise.

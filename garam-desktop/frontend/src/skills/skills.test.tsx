@@ -6,7 +6,10 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { useMemo } from "react";
 import { forgetHeld } from "@garam/design/hooks/use-held";
+import { SkillsProvider } from "@garam/design/skills/env";
+import { SkillPage } from "@garam/design/skills/skill";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { Paused } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/registeredbot";
@@ -17,7 +20,12 @@ import { InboxSeat } from "../inbox/InboxSeat";
 import { WaitingAnswer } from "../inbox/WaitingAnswer";
 import type { SeatView } from "../core/registeredBots";
 import type { SkillCalls } from "../core/skillAdmin";
-import { seatSkillsPort, skillsPort, useSkills } from "./skillsPort";
+import {
+  seatSkillsPort,
+  skillsPort,
+  useSkills,
+  useSkillsEnv,
+} from "./skillsPort";
 import { coworkNode, fakeCowork } from "../testing/stubCowork";
 import { stubCore } from "../testing/stubCore";
 
@@ -323,3 +331,47 @@ test("an organization come back to has its last answer while it is read again", 
   await screen.findByText("false");
   expect(drawn).not.toContainEqual(["other", true]);
 });
+
+test("going to all bots and back keeps the bots named by themselves", async () => {
+  const bots = ["grn:acme/iam/bot/ada"];
+  const skills = calls({
+    skill: vi.fn(async () => ({
+      ...review,
+      target: { teams: [], bots },
+      versions: [],
+    })) as unknown as SkillCalls["skill"],
+    teams: vi.fn(async () => [
+      { id: "dev", grn: "grn:acme/iam/group/dev", name: "Dev" },
+    ]),
+  });
+  render(<Page skills={skills} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+  fireEvent.click(screen.getByRole("radio", { name: "All bots" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Teams" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  await waitFor(() =>
+    expect(skills.change).toHaveBeenCalledWith(SAM, "o1", "k1", {
+      seen: 2,
+      target: { teams: [], bots },
+    }),
+  );
+});
+
+// One skill's page, as the Skills screen draws it.
+function Page({ skills }: { skills: SkillCalls }) {
+  const env = useSkillsEnv();
+  const port = useMemo(() => skillsPort(skills, SAM), [skills]);
+  return (
+    <SkillsProvider env={env}>
+      <SkillPage
+        port={port}
+        org="o1"
+        id="k1"
+        back={() => {}}
+        openPage={() => {}}
+      />
+    </SkillsProvider>
+  );
+}

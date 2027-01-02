@@ -452,7 +452,9 @@ function WhoDialog({
         choose={(next) =>
           setPicked({
             of: target,
-            value: next.all ? next : { ...next, others: target.others },
+            value: next.all
+              ? next
+              : { ...next, others: target.others, bots: target.bots },
           })
         }
         teams={teams}

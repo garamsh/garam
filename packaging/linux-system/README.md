@@ -40,7 +40,8 @@ The system holds Debian's packages, the units of
 beside them in drop-ins. It holds none of garam's programs: on macOS the daemon,
 its adapters, `sluice` and the bridge are in an image of their release, below,
 which both systems mount at `/usr/lib/garam/programs` and run from by the same
-units. Its kernel on macOS is Debian's `linux-image-cloud`.
+units. Its kernel on macOS is Debian's `linux-image-cloud-amd64` and, on arm64,
+`linux-image-arm64`: the cloud kernel there does not hear the power button.
 
 garam's Linux is made from Debian 13, with files of garam's added. garam is not
 affiliated with Debian. Debian is a registered trademark owned by Software in the
@@ -224,7 +225,8 @@ grown is used at its size. A disk of the logins in another form, or whose
 reading fails, is answered `failed` and is not written.
 
 GitHub's arm64 runners give no KVM, so the arm64 system is started once by
-emulation, in the weekly run and before a publication, and only there: it is
-given the key of a new disk of logins, the daemon must answer and the system be
-as it says. The Windows system is built and compared, and no test
+emulation, in the weekly run, in a run by hand and before a publication, and
+only there: it is given the key of a new disk of logins, the daemon must answer,
+the system be as it says, and the machine turn off when its power button is
+pressed. The Windows system is built and compared, and no test
 here imports it.

@@ -1880,8 +1880,7 @@ developer-mode on|off` under a polkit action of its own, which asks
   listing, reading and importing.
 - **garam's Linux is made from Debian 13**
   ([ADR-0511](./adr/0511-garams-linux-is-made-from-debian-13-and-states-for-itself-what-the-base-it-left-set-for-it.md)),
-  from `main` alone, at one dated snapshot, with Debian's cloud kernel on a
-  Mac. `packaging/linux-system/README.md` is authoritative for what it
+  from `main` alone, at one dated snapshot, with Debian's kernel on a Mac. `packaging/linux-system/README.md` is authoritative for what it
   holds, how it is built and what cannot change after a release.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key

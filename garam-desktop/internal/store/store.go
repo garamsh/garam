@@ -34,7 +34,7 @@ const (
 // too where a version before would open what this one keeps and not act
 // on it as this one does, as one that does not run workers as this one
 // would.
-const oldestReader = 128
+const oldestReader = 129
 
 // ErrNewerSchema is a database a later version of the app has written
 // in a form that this one cannot work on.

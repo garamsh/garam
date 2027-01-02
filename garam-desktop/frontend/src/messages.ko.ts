@@ -168,7 +168,10 @@ export const ko: Record<Word, string> = {
   "transcript.woke.stopped.unnamed": "멈춰 있어 시작하지 않습니다: {what}",
   "transcript.woke.wait": "기다림이 끝나 시작했습니다",
   "transcript.woke.andWait": "{seen} (기다림도 끝났습니다)",
+  "transcript.woke.workers": "작업자 {names}의 소식을 보고 시작했습니다",
   "transcript.woke.meeting": "{title} 회의가 시작해 시작했습니다",
+  "transcript.woke.idle":
+    "7일 동안 아무도 말을 걸지 않아 작업자 {name}을(를) 내보냈습니다",
   "transcript.woke.switched": "격리가 바뀌어 깨우지 않고 끝난 기다림: {waits}",
   "transcript.woke.message": "메시지 1개",
   "transcript.woke.messages": "메시지 {count}개",

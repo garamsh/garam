@@ -171,6 +171,9 @@ export const en = {
     "Not started, as what starts by itself is stopped: {what}",
   "transcript.woke.wait": "Started as its wait ended",
   "transcript.woke.andWait": "{seen}, and as its wait ended",
+  "transcript.woke.workers": "Started on word from its workers: {names}",
+  "transcript.woke.idle":
+    "Its worker {name} was dismissed after seven days with nothing said to it",
   "transcript.woke.meeting": "Started as the meeting {title} began",
   "transcript.woke.switched":
     "Its isolation was switched, so these waits ended with no wake: {waits}",

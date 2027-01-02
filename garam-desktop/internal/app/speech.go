@@ -211,3 +211,11 @@ func limitedWords(t Tongue, bot string) (title, body string) {
 	}
 	return "Messages are waiting for " + bot, "A limit was reached, so it is not woken now. What piled up is kept."
 }
+
+// workersWords words the limit on how often the workers of bot wake it.
+func workersWords(t Tongue, bot string) (title, body string) {
+	if t == Korean {
+		return bot + "의 작업자가 끝낸 일이 쌓여 있습니다", "한도에 닿아 지금은 이어서 하지 않습니다. 그 봇에게 글을 쓰면 이어서 합니다."
+	}
+	return "What the workers of " + bot + " finished is waiting", "A limit was reached, so it does not go on now. It goes on once you write to it."
+}

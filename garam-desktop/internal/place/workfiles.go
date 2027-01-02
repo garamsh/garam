@@ -37,6 +37,7 @@ func workFilesRefusal(message string) error {
 }
 
 var workFilesRefusals = map[string]error{
+	v1alpha1.ErrNoHome:           ErrNoHome,
 	v1alpha1.ErrBotBusy:          ErrWorkerBusy,
 	v1alpha1.ErrNoRepository:     ErrNoRepository,
 	v1alpha1.ErrNoBranch:         ErrNoBranch,

@@ -201,6 +201,12 @@ export interface Entry {
     "woke"?: Woke | null;
 
     /**
+     * AboutWorker is the worker of the bot that the owner's chat is about,
+     * empty for none (ADR-0505 decision 9).
+     */
+    "aboutWorker"?: string;
+
+    /**
      * Standing is where the sender stands to the recipient's
      * organization, as the message server marked mail it carried here:
      * one of the Standing values, and empty for a message no server
@@ -426,6 +432,12 @@ export interface GivenWork {
     "late"?: boolean;
 
     /**
+     * OnlyOwner says that garam answered that the bot's owner alone asked
+     * for it, and no other person or bot.
+     */
+    "onlyOwner"?: boolean;
+
+    /**
      * Since is since when the oldest of it waited.
      */
     "since"?: string;
@@ -517,6 +529,12 @@ export interface Mail {
     "woke"?: Woke | null;
 
     /**
+     * AboutWorker is the worker of the bot that the owner's chat is about,
+     * empty for none (ADR-0505 decision 9).
+     */
+    "aboutWorker"?: string;
+
+    /**
      * Standing is where the sender stands to the recipient's
      * organization, as the message server marked mail it carried here:
      * one of the Standing values, and empty for a message no server
@@ -596,6 +614,12 @@ export interface Message {
      * in the app's words; nil on every other message.
      */
     "woke"?: Woke | null;
+
+    /**
+     * AboutWorker is the worker of the bot that the owner's chat is about,
+     * empty for none (ADR-0505 decision 9).
+     */
+    "aboutWorker"?: string;
 
     /**
      * Standing is where the sender stands to the recipient's
@@ -887,16 +911,56 @@ export interface Woke {
     "switched"?: SwitchedWait[] | null;
 
     /**
+     * Idle names the bot's worker that was dismissed as nobody spoke to
+     * it. A line that holds it gives no task.
+     */
+    "idle"?: string;
+
+    /**
      * Given is the given work the line is of, where it is of one: the rest
      * is empty then.
      */
     "given"?: GivenWork | null;
 
     /**
+     * Workers is what a wake by the bot's own workers is for. Given is
+     * beside it where given work started them.
+     */
+    "workers"?: WokeWorkers | null;
+
+    /**
      * Stopped says the bot started on none of it, as the owner's stop
      * switch is on. No kept line says it.
      */
     "stopped"?: boolean;
+}
+
+/**
+ * WokeWorker is one worker of such a wake, by its ID and its name as it
+ * was, with the turn of it that ended and how.
+ */
+export interface WokeWorker {
+    "id": string;
+    "name": string;
+    "turn": string;
+    "how": WorkerEnd;
+}
+
+/**
+ * WokeWorkers is what a wake by workers was for.
+ */
+export interface WokeWorkers {
+    "ended": WokeWorker[] | null;
+
+    /**
+     * TheirMark says that its outside mark is its one worker's.
+     */
+    "theirMark"?: boolean;
+
+    /**
+     * From is the turn whose conversation it goes on in.
+     */
+    "from": string;
 }
 
 /**
@@ -967,4 +1031,21 @@ export enum WorkState {
      * WorkStopped is one the owner stopped.
      */
     WorkStopped = "stopped",
+};
+
+/**
+ * WorkerEnd is how a turn of a worker ended.
+ */
+export enum WorkerEnd {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * How a turn of a worker ends.
+     */
+    WorkerDone = "done",
+    WorkerAsked = "asked",
+    WorkerFailed = "failed",
 };

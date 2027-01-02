@@ -39,6 +39,9 @@ type GivenWork struct {
 	// Late says it waited so long that it goes before the owner's own
 	// words that came after it.
 	Late bool `json:"late,omitempty"`
+	// OnlyOwner says that garam answered that the bot's owner alone asked
+	// for it, and no other person or bot.
+	OnlyOwner bool `json:"onlyOwner,omitempty"`
 	// Since is since when the oldest of it waited.
 	Since time.Time `json:"since,omitzero"`
 	// From are the GRNs of who asked for it but the owner, none where it
@@ -146,7 +149,7 @@ func (s *service) MayBeginGiven(ctx context.Context, bot string, lateSince time.
 		return false, err
 	}
 	for _, task := range pending {
-		if task.Message.given() != nil || !before(lateSince, task.Message) {
+		if task.Message.given() != nil || !before(lateSince, task.Message) || s.workersOverdue(task.Message) {
 			return false, nil
 		}
 	}
@@ -178,6 +181,11 @@ func (s *service) StartGiven(ctx context.Context, bot, turn string, work GivenWo
 		}
 		m.Automation, m.ForOrganization = asked.Automation, asked.ForOrganization
 		m.Marks |= asked.Marks
+		m.Beginner = asked.beginner()
+		// The answer is no more the owner's alone than the work was.
+		if from := asked.given(); m.Beginner.Kind == BeginnerGiven {
+			work.OnlyOwner = work.OnlyOwner && from != nil && from.OnlyOwner
+		}
 	}
 	if err := s.maySelfStart(ctx, m); err != nil {
 		return err
@@ -238,6 +246,16 @@ func (s *service) converseGiven(ctx context.Context, task Task, given *Given) er
 		sum := sha256.Sum256([]byte(of))
 		name = "given-" + hex.EncodeToString(sum[:])
 	}
+	// A wake by workers goes on where the turn that started them was.
+	if by := task.Message.byWorkers(); by != nil {
+		began, err := s.repository.ConversationOf(ctx, by.From)
+		if err != nil {
+			return err
+		}
+		if began != "" {
+			name = began
+		}
+	}
 	if err := s.repository.TurnOf(ctx, task.Message.ID, name, false); err != nil {
 		return err
 	}
@@ -250,7 +268,7 @@ func (s *service) converseGiven(ctx context.Context, task Task, given *Given) er
 // is late and they came after it. Work that could not begin now goes
 // before nothing.
 func (s *service) behindGiven(ctx context.Context, task Task) (bool, error) {
-	if task.Message.given() != nil {
+	if task.Message.given() != nil || s.workersOverdue(task.Message) {
 		return false, nil
 	}
 	could, err := s.givenCouldBegin(ctx, task.Bot)

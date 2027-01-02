@@ -121,7 +121,7 @@ export function CoworkRecent({
                   total: its.length,
                   done: its.filter((task) => task.doneAt).length,
                 })
-              : [names.get(space), parent].filter(Boolean).join(" · "),
+              : [names.get(space), parent].filter(Boolean).join(", "),
             faces: [...new Map(who.map((one) => [one.id, one])).values()],
             at: its.reduce(
               (latest, task) =>

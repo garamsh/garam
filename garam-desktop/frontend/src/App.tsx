@@ -687,6 +687,7 @@ function Screens({ core }: { core: Core }) {
     );
   const coworkHead = head<MenuKey>({
     title: "frame.cowork",
+    column: true,
     tabs: [
       ...(org
         ? [{ view: "cowork" as const, label: "frame.recent" as const }]

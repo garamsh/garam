@@ -1,5 +1,6 @@
 import { PAGE_TAB, PAGE_TABS } from "@garam/design/components/page-tabs";
 import { ScreenHead } from "@garam/design/components/screen-head";
+import { cn } from "@garam/design/lib/class-names";
 import { Tabs, TabsList, TabsTrigger } from "@garam/design/ui/tabs";
 import type { ReactNode } from "react";
 
@@ -17,11 +18,15 @@ export function head<View extends string>({
   tabs,
   current,
   pick,
+  column,
 }: {
   title: Word;
   tabs: readonly { view: View; label: Word }[];
   current: View;
   pick: (view: View) => void;
+  // Whether the screen's tabs keep to a centered column, as the head
+  // then does.
+  column?: boolean;
 }): Head {
   return (action) => (
     <FrameHead
@@ -29,6 +34,7 @@ export function head<View extends string>({
       tabs={tabs}
       current={current}
       pick={pick}
+      column={column}
       action={action}
     />
   );
@@ -39,17 +45,24 @@ function FrameHead<View extends string>({
   tabs,
   current,
   pick,
+  column,
   action,
 }: {
   title: Word;
   tabs: readonly { view: View; label: Word }[];
   current: View;
   pick: (view: View) => void;
+  column?: boolean;
   action?: ReactNode;
 }) {
   const t = useT();
   return (
-    <div className="flex shrink-0 flex-col gap-3 px-6 pt-6">
+    <div
+      className={cn(
+        "flex shrink-0 flex-col gap-3 pt-6",
+        column ? "mx-auto w-full max-w-220 px-10" : "px-6",
+      )}
+    >
       <ScreenHead title={t(title)}>{action}</ScreenHead>
       <Tabs value={current} onValueChange={(to) => pick(to as View)}>
         <TabsList variant="line" className={PAGE_TABS}>

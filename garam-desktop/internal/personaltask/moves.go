@@ -178,7 +178,7 @@ func (s *Store) Answer(ctx context.Context, id, who, question string, r Response
 		case !was.Answers(who, q.By):
 			return task.ErrParty
 		}
-		if err := q.Question.rules().CheckAnswer(r.Button, r.Words); err != nil {
+		if err := q.Question.rules().CheckAnswer(r.Button, nil, r.Words); err != nil {
 			return err
 		}
 		at := s.now().UTC()

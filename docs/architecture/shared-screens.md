@@ -108,6 +108,9 @@ over a `LibraryPort` (`skills/library-port.ts`) no app mounts yet.
 **Decided, not built:** one more is drawn here. `chat/` gains the card a
 bot asks with, which the Inbox draws too
 ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
+It draws the question, its situation, its links and its choices inside
+one surface
+([ADR-0520](./adr/0520-a-bots-question-carries-its-situation-and-what-each-choice-brings-about-and-a-person-decides-from-the-card-alone.md)).
 - **A Cowork page's layout is lines of its Markdown, and is built in
   part**
   ([ADR-0437](./adr/0437-a-cowork-pages-columns-notes-and-collection-place-are-lines-of-its-markdown-and-a-broken-mark-loses-no-words.md)):

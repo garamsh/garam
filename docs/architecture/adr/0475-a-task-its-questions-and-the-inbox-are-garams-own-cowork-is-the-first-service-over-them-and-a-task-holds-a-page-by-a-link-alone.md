@@ -10,7 +10,10 @@
 > meets on a server not moved yet) and by
 > [ADR-0499](./0499-the-inboxs-number-is-how-many-lines-the-persons-turn-lists.md)
 > (decision 10, what the menu's number counts); amended by ADR-0481
-> (decision 13, for a bot of an organization); decision 9 amended by
+> (decision 13, for a bot of an organization); what a question holds
+> amended by
+> [ADR-0520](./0520-a-bots-question-carries-its-situation-and-what-each-choice-brings-about-and-a-person-decides-from-the-card-alone.md);
+> decision 9 amended by
 > [ADR-0482](./0482-a-bot-may-have-an-address-on-its-organizations-own-email-domain-what-comes-to-it-is-outside-words-and-what-it-sends-goes-at-once-or-by-a-persons-press.md)
 > (a bot's email is a row of its responsible person's Inbox too);
 > decision 5 qualified by

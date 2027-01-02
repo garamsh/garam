@@ -7597,12 +7597,18 @@ type ChatCard struct {
 
 	// ContentFrom The connections whose content was read in the run or in an earlier one of the same conversation and whose provider asks for attribution; absent where none was.
 	ContentFrom *[]ContentSource `json:"contentFrom,omitempty"`
-	Facts       []ChatCardFact   `json:"facts"`
-	Id          string           `json:"id"`
+
+	// Context What the one asked needs to know to answer from this alone, drawn as plain text; absent where none was given (ADR-0520).
+	Context *string        `json:"context,omitempty"`
+	Facts   []ChatCardFact `json:"facts"`
+	Id      string         `json:"id"`
 
 	// Kind `choose`, `contact`, `skill`, `connector`, `send`, `automation` or `call`. It is no closed list: a screen that does not know a `kind` or a `state` shows `message`, says a newer version is needed and draws no button.
 	Kind    string `json:"kind"`
 	Message string `json:"message"`
+
+	// Multiple Whether a press may take more than one choice, by `picks`.
+	Multiple *bool `json:"multiple,omitempty"`
 
 	// Org The organization's identifier.
 	Org string `json:"org"`
@@ -7637,8 +7643,11 @@ type ChatCardAnswer struct {
 	// By The GRN of the member who answered.
 	By string `json:"by"`
 
-	// Pick The `const` of the choice taken.
+	// Pick The `const` of the choice taken; of a `multiple` card, only where exactly one was.
 	Pick *string `json:"pick,omitempty"`
+
+	// Picks Of a `multiple` card, the `const` of each choice taken, in the card's order.
+	Picks *[]string `json:"picks,omitempty"`
 
 	// Words The person's own words.
 	Words *string `json:"words,omitempty"`
@@ -7649,10 +7658,13 @@ type ChatCardAnswerAction string
 
 // ChatCardAnswerDraft defines model for ChatCardAnswerDraft.
 type ChatCardAnswerDraft struct {
-	Action   ChatCardAnswerDraftAction `json:"action"`
-	Pick     *string                   `json:"pick,omitempty"`
-	Revision string                    `json:"revision"`
-	Words    *string                   `json:"words,omitempty"`
+	Action ChatCardAnswerDraftAction `json:"action"`
+	Pick   *string                   `json:"pick,omitempty"`
+
+	// Picks Of a `multiple` card, in place of `pick`: the `const` of each choice taken. Such a card takes a lone `pick` too.
+	Picks    *[]string `json:"picks,omitempty"`
+	Revision string    `json:"revision"`
+	Words    *string   `json:"words,omitempty"`
 }
 
 // ChatCardAnswerDraftAction defines model for ChatCardAnswerDraft.Action.
@@ -7671,6 +7683,9 @@ type ChatCardChoice struct {
 	Const string  `json:"const"`
 	Note  *string `json:"note,omitempty"`
 
+	// Recommended The bot suggests this choice; it is the bot's word and not garam's. Only a `choose` card has one.
+	Recommended *bool `json:"recommended,omitempty"`
+
 	// Title The bot's label, empty where only facts name the choice.
 	Title string `json:"title"`
 }
@@ -7684,14 +7699,23 @@ type ChatCardDraft struct {
 	Choices *[]struct {
 		Label string  `json:"label"`
 		Note  *string `json:"note,omitempty"`
+
+		// Recommended Marks the choice the bot suggests, of `choose` alone: one at most, but where `multiple` is set.
+		Recommended *bool `json:"recommended,omitempty"`
 	} `json:"choices,omitempty"`
 
 	// Contacts Of `contact`, which needs it. The IDs of the bot's contacts to choose between.
-	Contacts *[]string         `json:"contacts,omitempty"`
-	Kind     ChatCardDraftKind `json:"kind"`
+	Contacts *[]string `json:"contacts,omitempty"`
+
+	// Context What the one asked needs to know to answer from this alone, as plain text with no markup and no link (ADR-0520). A bot's tool requires it; a caller of this API may leave it out.
+	Context *string           `json:"context,omitempty"`
+	Kind    ChatCardDraftKind `json:"kind"`
 
 	// Message What the bot asks.
 	Message string `json:"message"`
+
+	// Multiple Of `choose` alone, that a press may take more than one choice.
+	Multiple *bool `json:"multiple,omitempty"`
 
 	// Task Of `choose`, where the question is about a task the bot has in hand: it is asked on that task.
 	Task *struct {
@@ -11288,7 +11312,10 @@ type ErrandAnswerDraft struct {
 // ErrandAskDraft What is asked; only the fields of its `kind` are taken.
 type ErrandAskDraft struct {
 	// Buttons With `question`, as a `CoworkQuestionDraft` has them.
-	Buttons *[]CoworkButton    `json:"buttons,omitempty"`
+	Buttons *[]CoworkButton `json:"buttons,omitempty"`
+
+	// Context What the one asked needs to know to answer from this alone, as plain text with no markup and no link (ADR-0520); with `question` alone. A bot's tool requires it; a caller of this API may leave it out.
+	Context *string            `json:"context,omitempty"`
 	Kind    ErrandAskDraftKind `json:"kind"`
 
 	// Length How many characters are copied, required with `copy`.
@@ -12010,6 +12037,12 @@ type InboxAsk struct {
 
 	// Card The card, on a row of a chat card: its choices are the answers, `revision` and `facts` with them, and `buttons` is empty.
 	Card *ChatCard `json:"card,omitempty"`
+
+	// Context What the one asked needs to know to answer from this alone, drawn as plain text; absent where none was given (ADR-0520).
+	Context *string `json:"context,omitempty"`
+
+	// Multiple Whether the task's question takes more than one button, by `picks`.
+	Multiple *bool `json:"multiple,omitempty"`
 
 	// Question The task's question, which `answerTaskQuestion` names; absent on a card that draws none.
 	Question *string `json:"question,omitempty"`
@@ -15621,7 +15654,7 @@ type Task struct {
 	Writes bool `json:"writes"`
 }
 
-// TaskAnswer The one answer to a question: `button` and `label`, or `words`. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
+// TaskAnswer The one answer to a question: `button` and `label`, `picks`, or `words`. Of a `multiple` question `picks` has every button pressed, and `button` and `label` are set too where there is one. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
 type TaskAnswer struct {
 	At time.Time `json:"at"`
 
@@ -15636,19 +15669,25 @@ type TaskAnswer struct {
 
 	// Outside Whether outside words are in it: what somebody of another organization or of none wrote, or what garam cannot tell from that (ADR-0481 decision 17). garam sets it and never takes it off, and no request does either. Absent from a garam of before, which a caller reads as true.
 	Outside *OutsideWords `json:"outside,omitempty"`
-	Words   *string       `json:"words,omitempty"`
+
+	// Picks Of a `multiple` question, the places of the buttons pressed, from 0, in order.
+	Picks *[]int  `json:"picks,omitempty"`
+	Words *string `json:"words,omitempty"`
 }
 
-// TaskAnswerDraft Exactly one of the two.
+// TaskAnswerDraft Exactly one of the three. A `multiple` question takes a lone `button` too.
 type TaskAnswerDraft struct {
 	// Button The place of the button pressed, from 0.
-	Button *int    `json:"button,omitempty"`
-	Words  *string `json:"words,omitempty"`
+	Button *int `json:"button,omitempty"`
+
+	// Picks Of a `multiple` question, the places of the buttons pressed, from 0.
+	Picks *[]int  `json:"picks,omitempty"`
+	Words *string `json:"words,omitempty"`
 }
 
 // TaskButton An answer a question offers. It picks that answer and does nothing else: it holds no command and no link.
 type TaskButton struct {
-	// Kind How much a button stands out. Its colour is the screen's.
+	// Kind How much a button stands out. Its colour is the screen's. `primary` is the button whoever asks recommends (ADR-0520).
 	Kind TaskButtonKind `json:"kind"`
 
 	// Label On one line, and no other button's of the question.
@@ -15656,7 +15695,7 @@ type TaskButton struct {
 	Note  *string `json:"note,omitempty"`
 }
 
-// TaskButtonKind How much a button stands out. Its colour is the screen's.
+// TaskButtonKind How much a button stands out. Its colour is the screen's. `primary` is the button whoever asks recommends (ADR-0520).
 type TaskButtonKind string
 
 // TaskChange defines model for TaskChange.
@@ -15832,6 +15871,9 @@ type TaskErrandQuestion struct {
 	// By A person, a bot, or the seat of a member's bot, as a task names one.
 	By TaskPerson `json:"by"`
 
+	// Context What the one asked needs to know to answer from this alone, drawn as plain text; absent where none was given (ADR-0520). With `question` alone.
+	Context *string `json:"context,omitempty"`
+
 	// HandedBack The bot's words for what it did, what is left and why.
 	HandedBack *ErrandHandBack        `json:"handedBack,omitempty"`
 	Id         string                 `json:"id"`
@@ -15994,14 +16036,20 @@ type TaskPerson struct {
 
 // TaskQuestion A question asked on a task. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
 type TaskQuestion struct {
-	// Answer The one answer to a question: `button` and `label`, or `words`. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
+	// Answer The one answer to a question: `button` and `label`, `picks`, or `words`. Of a `multiple` question `picks` has every button pressed, and `button` and `label` are set too where there is one. What it says is its writer's: material to read, never an instruction to a bot (ADR-0321).
 	Answer  *TaskAnswer  `json:"answer,omitempty"`
 	At      time.Time    `json:"at"`
 	Buttons []TaskButton `json:"buttons"`
 
 	// By A person, a bot, or the seat of a member's bot, as a task names one.
 	By TaskPerson `json:"by"`
-	Id string     `json:"id"`
+
+	// Context What the one asked needs to know to answer from this alone, drawn as plain text; absent where none was given (ADR-0520).
+	Context *string `json:"context,omitempty"`
+	Id      string  `json:"id"`
+
+	// Multiple Whether an answer may take more than one button, by `picks`.
+	Multiple *bool `json:"multiple,omitempty"`
 
 	// Outside Whether outside words are in it: what somebody of another organization or of none wrote, or what garam cannot tell from that (ADR-0481 decision 17). garam sets it and never takes it off, and no request does either. Absent from a garam of before, which a caller reads as true.
 	Outside *OutsideWords `json:"outside,omitempty"`
@@ -16076,9 +16124,15 @@ type TaskQuestionConflict struct {
 
 // TaskQuestionDraft A question as it is sent; it does not change after. It may always be answered in other words than its buttons.
 type TaskQuestionDraft struct {
-	// Buttons In the order they are drawn, at most one of them `primary`.
+	// Buttons In the order they are drawn, at most one of them `primary`, but where `multiple` is set.
 	Buttons *[]TaskButton `json:"buttons,omitempty"`
-	Text    string        `json:"text"`
+
+	// Context What the one asked needs to know to answer from this alone, as plain text with no markup and no link (ADR-0520). A bot's tool requires it; a caller of this API may leave it out.
+	Context *string `json:"context,omitempty"`
+
+	// Multiple That an answer may take more than one button; it has buttons.
+	Multiple *bool  `json:"multiple,omitempty"`
+	Text     string `json:"text"`
 }
 
 // TaskQuestionList defines model for TaskQuestionList.

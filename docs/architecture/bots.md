@@ -163,7 +163,10 @@ How garam-server stores, wakes and judges these is garam-server's
   a cluster asks for a choice or a contact by `askInBotChat`, which
   finds the chat and the person from the turn the bot is working on;
   outside a chat turn nobody is asked, and it is told to say it in the
-  task or the mail instead. **Decided, not built:** a card that offers a
+  task or the mail instead. **Decided, not built:** a bot's
+  question says its situation and what each choice brings about, or is
+  not made
+  ([ADR-0520](./adr/0520-a-bots-question-carries-its-situation-and-what-each-choice-brings-about-and-a-person-decides-from-the-card-alone.md)); a card that offers a
   cluster bot a skill, or offers an organization's skill.
 - **garam has one skill of its own**
   ([ADR-0433](./adr/0433-garams-own-skill-is-one-text-hub-serves-and-says-only-when-to-use-what.md)),

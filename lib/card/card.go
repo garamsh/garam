@@ -58,9 +58,15 @@ const FactName = "name"
 type Card struct {
 	ID   string
 	Kind Kind
-	// Message and the choices' titles and notes are the bot's words.
+	// Message, Context and the choices' titles, notes and
+	// recommendations are the bot's words.
 	Message string
+	// Context is what the person needs to know to answer from the card
+	// alone, empty on a card made without one.
+	Context string
 	Choices []Choice
+	// Multiple says that a press may take more than one choice.
+	Multiple bool
 	// Facts are what garam filled in, never the bot.
 	Facts []Fact
 	// Revision is the digest a press names.
@@ -78,6 +84,9 @@ type Choice struct {
 	Const string
 	Title string
 	Note  string
+	// Recommended marks the choice the bot suggests, on a choose card
+	// alone.
+	Recommended bool
 }
 
 // Fact is one thing garam says of a button's target. Of is the Const of
@@ -102,8 +111,12 @@ const (
 // target: what a press does is read from the keeper's own row.
 type Answer struct {
 	Action Action
-	// Pick is the Const of the button pressed.
+	// Pick is the Const of the button pressed. Of a Multiple card it is
+	// set only where exactly one was.
 	Pick string
+	// Picks are the Consts pressed on a Multiple card, in the card's
+	// order.
+	Picks []string
 	// Words is an answer in the person's own words.
 	Words string
 	By    string

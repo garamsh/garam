@@ -427,15 +427,26 @@ export interface GivenWork {
 
     /**
      * Late says it waited so long that it goes before the owner's own
-     * words.
+     * words that came after it.
      */
     "late"?: boolean;
 
     /**
-     * OnlyOwner says that garam answered that the bot's owner alone asked
-     * for it, and no other person or bot.
+     * Since is since when the oldest of it waited.
      */
-    "onlyOwner"?: boolean;
+    "since"?: string;
+
+    /**
+     * From are the GRNs of who asked for it but the owner, none where it
+     * is the owner's alone.
+     */
+    "from"?: string[] | null;
+
+    /**
+     * AskedIn is the turn that asked for the answered calls, empty where
+     * that is not known.
+     */
+    "askedIn"?: string;
 }
 
 /**

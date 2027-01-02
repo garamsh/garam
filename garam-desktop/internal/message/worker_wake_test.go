@@ -376,7 +376,7 @@ func TestDeliver_AWorkerOfGivenWorkWakesAsThatWork(t *testing.T) {
 			r := &told{}
 			h := hubOfRuns(t, r)
 			work := aTask
-			work.Conversation, work.OnlyOwner, work.Late = conversation, true, true
+			work.Conversation, work.Late = conversation, true
 			h.startGiven(t, "g1", work)
 			h.deliver(t)
 			require.NoError(t, h.api.FinishMessage("mira", "g1", v1alpha1.OutcomeDone, ""))
@@ -387,7 +387,7 @@ func TestDeliver_AWorkerOfGivenWorkWakesAsThatWork(t *testing.T) {
 			}
 			h.ended(t, started(message.Message{ID: "g1"}, began, "docs"))
 			h.deliver(t)
-			may, err := h.MayBeginGiven(t.Context(), "mira", true)
+			may, err := h.MayBeginGiven(t.Context(), "mira", h.now().Add(-31*time.Minute))
 			require.NoError(t, err)
 			assert.False(t, may, "it goes before new work")
 
@@ -424,13 +424,13 @@ func TestDeliver_AWakeByWorkersGoesBeforeGivenWorkOnceItWaitedLong(t *testing.T)
 	require.Len(t, wakes, 1)
 	_, given := h.given(wakes[0].ID)
 	assert.False(t, given, "given work goes first")
-	may, err := h.MayBeginGiven(t.Context(), "mira", false)
+	may, err := h.MayBeginGiven(t.Context(), "mira", time.Time{})
 	require.NoError(t, err)
 	assert.True(t, may)
 
 	h.later = 31 * time.Minute
 
-	may, err = h.MayBeginGiven(t.Context(), "mira", false)
+	may, err = h.MayBeginGiven(t.Context(), "mira", time.Time{})
 	require.NoError(t, err)
 	assert.False(t, may)
 	turn, _ := h.woken(t)

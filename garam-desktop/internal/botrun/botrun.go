@@ -134,6 +134,8 @@ var ErrApart = errors.New("garam did not let the bot begin, so nothing was done"
 type LimitError struct {
 	// After is how long garam said to wait, zero where it did not say.
 	After time.Duration
+	// Asker says the limit is of who asked, and not of the bot.
+	Asker bool
 	Err   error
 }
 

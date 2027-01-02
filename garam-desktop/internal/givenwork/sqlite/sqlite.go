@@ -50,3 +50,36 @@ func (r *Repository) Save(ctx context.Context, bot string, k givenwork.Kept) err
 	}
 	return errorx.Wrap(err, "keep whose work starts the bot", errorx.KindInternal)
 }
+
+// KeepCall implements givenwork.Repository.
+func (r *Repository) KeepCall(ctx context.Context, bot, call, turn string) error {
+	_, err := r.db.ExecContext(ctx,
+		"INSERT INTO given_calls (bot, call, turn) VALUES (?, ?, ?) ON CONFLICT (bot, call) DO NOTHING", bot, call, turn)
+	if err != nil {
+		return errorx.Wrap(err, "keep which turn asked for a call", errorx.KindInternal)
+	}
+	return nil
+}
+
+// CallTurn implements givenwork.Repository.
+func (r *Repository) CallTurn(ctx context.Context, bot, call string) (string, error) {
+	var turn string
+	err := r.db.QueryRowContext(ctx, "SELECT turn FROM given_calls WHERE bot = ? AND call = ?", bot, call).Scan(&turn)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", errorx.Wrap(err, "read which turn asked for a call", errorx.KindInternal)
+	}
+	return turn, nil
+}
+
+// Forget implements givenwork.Repository.
+func (r *Repository) Forget(ctx context.Context, bot string) error {
+	for _, drop := range []string{"DELETE FROM given_work WHERE bot = ?", "DELETE FROM given_calls WHERE bot = ?"} {
+		if _, err := r.db.ExecContext(ctx, drop, bot); err != nil {
+			return errorx.Wrap(err, "forget what started the bot", errorx.KindInternal)
+		}
+	}
+	return nil
+}

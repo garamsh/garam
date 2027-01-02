@@ -76,3 +76,16 @@ func TestLateRunsBegin_ATurnWaitsForItsToolsWithoutTheOtherBots(t *testing.T) {
 		assert.Equal(t, 1, asked)
 	})
 }
+
+// none is the runs of a bot that has none, as a personal one.
+type none struct{ begunRuns }
+
+func (none) In(ctx context.Context, _, _ string) (context.Context, error) { return ctx, nil }
+
+func TestLateRunsBegin_ABotWithNoRunIsToldOfNoMissingTools(t *testing.T) {
+	runs := &lateRuns{service: none{}, ready: func(context.Context, string) error { return errors.New("garam is down") }}
+
+	require.NoError(t, runs.Begin(t.Context(), "noor", "t1", message.RunStart{}))
+
+	assert.Empty(t, runs.told("noor", "t1"))
+}

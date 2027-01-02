@@ -88,7 +88,7 @@ func (s *service) TurnStands(ctx context.Context, bot, task string) (TurnStands,
 		Isolation: running.Under, IsolationKnown: running.UnderKept,
 	}
 	if work := m.given(); work != nil {
-		stands.OnlyOwner = work.OnlyOwner
+		stands.OnlyOwner = len(work.From) == 0
 	}
 	if by := m.byWorkers(); by != nil {
 		for _, w := range by.Ended {

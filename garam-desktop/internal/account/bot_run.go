@@ -23,6 +23,8 @@ const (
 	// codeRunState is its reason where the run named does not stand as
 	// the request needs: one to go on from that was not cut off.
 	codeRunState = "bot.run_state"
+	// codeAskerLimit is its reason where who asked is at their limit.
+	codeAskerLimit = "bot.asker_limit"
 )
 
 // BeginRun implements botrun.Platform.
@@ -60,7 +62,10 @@ func (p RegisteredBots) BeginRun(ctx context.Context, r botrun.Run) (botrun.Held
 		err := p.runRefusal(resp.HTTPResponse, resp.Body)
 		if beginning.Rows != nil && resp.StatusCode() == http.StatusTooManyRequests {
 			after, _ := strconv.Atoi(resp.HTTPResponse.Header.Get("Retry-After"))
-			return botrun.Held{}, &botrun.LimitError{After: time.Duration(max(after, 0)) * time.Second, Err: err}
+			said, _ := errors.AsType[refused](err)
+			return botrun.Held{}, &botrun.LimitError{
+				After: time.Duration(max(after, 0)) * time.Second, Asker: said.code == codeAskerLimit, Err: err,
+			}
 		}
 		return botrun.Held{}, err
 	}

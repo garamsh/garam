@@ -35,8 +35,8 @@ func TestTurnStands_SaysWhoBeganTheTurn(t *testing.T) {
 			return "g1"
 		}
 	}
-	alone := aTask
-	alone.OnlyOwner = true
+	others := aTask
+	others.From = []string{"grn:garam:iam:acme:user/jun"}
 	unnamed := aTask
 	unnamed.Conversation = ""
 	cases := []struct {
@@ -53,13 +53,13 @@ func TestTurnStands_SaysWhoBeganTheTurn(t *testing.T) {
 			want: message.Beginner{Kind: message.BeginnerAutomation, ID: "a1"}},
 		{name: "a request from outside", begin: send(message.Draft{Automation: "a1", Outside: "hello"}),
 			restricted: true, marks: message.MarkOutside},
-		{name: "given work others asked for", begin: given(aTask), want: message.Beginner{Kind: message.BeginnerGiven, ID: "c1"}},
-		{name: "given work the owner alone asked for", begin: given(alone),
+		{name: "given work others asked for", begin: given(others), want: message.Beginner{Kind: message.BeginnerGiven, ID: "c1"}},
+		{name: "given work the owner alone asked for", begin: given(aTask),
 			want: message.Beginner{Kind: message.BeginnerGiven, ID: "c1"}, onlyOwner: true},
 		{name: "given work with no conversation", begin: given(unnamed),
-			want: message.Beginner{Kind: message.BeginnerGiven, ID: "g1"}},
+			want: message.Beginner{Kind: message.BeginnerGiven, ID: "g1"}, onlyOwner: true},
 		{name: "an answered call of the owner's chat", begin: given(message.GivenWork{Calls: []string{"c-1"}, Owners: true}),
-			want: message.Beginner{Kind: message.BeginnerOwner}},
+			want: message.Beginner{Kind: message.BeginnerOwner}, onlyOwner: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

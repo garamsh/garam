@@ -298,7 +298,12 @@ func (s *service) BeginGiven(ctx context.Context, bot string, rows []string) (st
 	case err != nil && !limited && (waits(err) || errorx.IsKind(err, errorx.KindInternal)):
 		return "", Held{}, err
 	case err != nil:
-		return "", Held{}, errors.Join(err, s.drop(ctx, r))
+		// Bare where the run is forgotten: who asked reads the error's
+		// kind, which a joined one does not show.
+		if dropped := s.drop(ctx, r); dropped != nil {
+			return "", Held{}, errors.Join(err, dropped)
+		}
+		return "", Held{}, err
 	case held.Stop:
 		// It was asked for before, and is over or is to stop.
 		return "", Held{}, errors.Join(ErrOver, s.end(ctx, r, EndedNotBegun))

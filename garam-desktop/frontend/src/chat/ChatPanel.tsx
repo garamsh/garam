@@ -59,6 +59,7 @@ export function ChatPanel({
   openCowork,
   record,
   workers,
+  chat = bot.id,
   tell,
 }: {
   bot: { id: string; name: string };
@@ -83,6 +84,8 @@ export function ChatPanel({
   record?: ChatWorkRecord;
   // Where the bot's workers are read; absent, none is shown.
   workers?: WorkersPort;
+  // The chat the panel is beside; the first chat's ID is the bot's.
+  chat?: string;
   // Puts a worker over the box of the chat's next message.
   tell?: (worker: { id: string; name: string }) => void;
 }) {
@@ -124,6 +127,7 @@ export function ChatPanel({
     workers,
     bot.id,
     view.view === "worker" ? view.id : undefined,
+    chat,
   );
   const words = {
     bot: bot.name,
@@ -139,8 +143,7 @@ export function ChatPanel({
   };
   const acts = workers && {
     stop: (id: string) => act(workers.stopWorker(id)),
-    // The first chat's ID is the bot's.
-    stopAll: () => act(workers.stopWorkers(bot.id, bot.id)),
+    stopAll: () => act(workers.stopWorkers(bot.id, chat)),
     // What changed since it was looked at is looked at again.
     remove: (id: string, checked: string) =>
       act(

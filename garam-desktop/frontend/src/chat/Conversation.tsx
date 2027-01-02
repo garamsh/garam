@@ -92,6 +92,7 @@ const AT_END = 16;
 export function Conversation({
   core,
   other,
+  chat = other.id,
   shown,
   working,
   draft,
@@ -125,6 +126,8 @@ export function Conversation({
 }: {
   core: HubCore;
   other: Participant;
+  // Which of the chats with the other this is; the first has its ID.
+  chat?: string;
   // The other is a bot of this PC that runs without isolation.
   unisolated?: boolean;
   shown?: { message: string };
@@ -205,15 +208,20 @@ export function Conversation({
     !gone &&
     signIn !== "none" &&
     (accounts.waiting.has(other.id) || !!elsewhere || old);
-  const read = useCallback(() => core.conversation(other.id), [core, other.id]);
+  const read = useCallback(() => core.conversation(chat), [core, chat]);
   const readEvents = useCallback(
-    () => core.conversationEvents(other.id),
-    [core, other.id],
+    () => core.conversationEvents(chat),
+    [core, chat],
   );
   const { data: events } = usePolled(readEvents);
+  // The bot's cards are of all its chats; one that names none is in the
+  // first, which has the bot's ID.
   const readCards = useCallback(
-    async () => (await core.cards(other.id)).map(drawnCard),
-    [core, other.id],
+    async () =>
+      (await core.cards(other.id))
+        .filter((one) => (one.chat || other.id) === chat)
+        .map(drawnCard),
+    [core, other.id, chat],
   );
   const { data: cards, refresh: refreshCards } = usePolled(readCards);
   const { data: entries, failure: readFailure, refresh } = usePolled(read);
@@ -222,7 +230,7 @@ export function Conversation({
   const [{ busy: sending = false, failure: unsent }, act] = useHeldAct({
     org: "",
     screen: "chatSend",
-    id: other.id,
+    id: chat,
   });
   const [sendFailure, setSendFailure] = useState<string>();
   // The messages sent again. Each stays here until its send fails: what
@@ -230,18 +238,18 @@ export function Conversation({
   // press before the first is drawn.
   const resent = useResent(core, other.id);
   // The files chosen to go with the next message.
-  const [files, setFiles] = useHanded<File[]>(`chat.files ${other.id}`, []);
+  const [files, setFiles] = useHanded<File[]>(`chat.files ${chat}`, []);
   // The message the next one quotes, in the chat it was chosen in.
   // It is held with its words, which stay where it leaves the latest page.
   const [chosen, setChosen] = useHanded<{ chat: string; entry: Entry }>(
-    `chat.quote ${other.id}`,
+    `chat.quote ${chat}`,
   );
   // The worker the next message is about, in the chat it was chosen in.
   const [about, setAbout] = useHanded<{
     chat: string;
     id: string;
     name: string;
-  }>(`chat.about ${other.id}`);
+  }>(`chat.about ${chat}`);
   const box = useRef<HTMLFormElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const marked = useRef<HTMLLIElement>(null);
@@ -306,17 +314,14 @@ export function Conversation({
   const upTo = cluster ? entries?.at(-1)?.id : undefined;
   useEffect(() => {
     if (!count || !inUse || unchosen) return;
-    (upTo
-      ? core.readOrgChat(other.id, upTo)
-      : core.markChatRead(other.id)
-    ).then(
+    (upTo ? core.readOrgChat(other.id, upTo) : core.markChatRead(chat)).then(
       () => {
         dispatchEvent(new Event(CHAT_READ));
         sent();
       },
       () => {},
     );
-  }, [core, other.id, count, inUse, upTo, unchosen]);
+  }, [core, other.id, chat, count, inUse, upTo, unchosen]);
 
   const [now, setNow] = useState(Date.now);
   const { marks, waiting, next } = unanswered(entries ?? [], cluster, now);
@@ -341,7 +346,7 @@ export function Conversation({
     setExplained(new Set([...explained, ...marks.keys()]));
   // A chat takes words, files or both.
   // Words about a worker take no files.
-  const spoken = about?.chat === other.id ? about : undefined;
+  const spoken = about?.chat === chat ? about : undefined;
   const filesInWay = Boolean(spoken && files.length);
   const sendable = Boolean(draft.trim() || files.length) && !filesInWay;
   const send = () => {
@@ -355,15 +360,20 @@ export function Conversation({
       () =>
         (spoken
           ? core.sendAboutWorker(spoken.id, draft, repliedTo)
-          : going.length
+          : // A further chat is sent to by its own call.
+            chat !== other.id
             ? Promise.all(going.map(upload)).then((all) =>
-                repliedTo
-                  ? core.sendWithFiles(other.id, draft, all, repliedTo)
-                  : core.sendWithFiles(other.id, draft, all),
+                core.sendInChat(other.id, chat, draft, all, repliedTo),
               )
-            : repliedTo
-              ? core.send(other.id, draft, repliedTo)
-              : core.send(other.id, draft)
+            : going.length
+              ? Promise.all(going.map(upload)).then((all) =>
+                  repliedTo
+                    ? core.sendWithFiles(other.id, draft, all, repliedTo)
+                    : core.sendWithFiles(other.id, draft, all),
+                )
+              : repliedTo
+                ? core.send(other.id, draft, repliedTo)
+                : core.send(other.id, draft)
         ).then(() => {
           // What was typed meanwhile stays.
           setDraft((now) => (now === draft ? "" : now));
@@ -401,7 +411,7 @@ export function Conversation({
   const nameOf = (id: string) => (id === other.id ? other.name : id);
   const writer = (id: string) =>
     id === other.id ? other.name : t("conversation.you");
-  const quoting = chosen?.chat === other.id ? chosen.entry : undefined;
+  const quoting = chosen?.chat === chat ? chosen.entry : undefined;
   const save = (id: string, index: number) => {
     setSendFailure(undefined);
     core.messageFile(id, index).then(
@@ -414,7 +424,7 @@ export function Conversation({
   };
   const reply = (id: string) => {
     const entry = entries?.find((one) => one.id === id);
-    if (entry) setChosen({ chat: other.id, entry });
+    if (entry) setChosen({ chat, entry });
     box.current?.querySelector("textarea")?.focus();
   };
   const work = activity(entries ?? [], events ?? [], other.id, working);
@@ -422,13 +432,14 @@ export function Conversation({
   const tasksOf = useChatWork({
     core,
     bot: other.id,
+    chat,
     entries: entries ?? [],
     working,
     viewed,
     changed: sent,
   });
   const { running } = tasksOf;
-  const hands = useWorkers(workers, other.id, undefined);
+  const hands = useWorkers(workers, other.id, undefined, chat);
   // The card grows at the chat's foot; a view at the end follows it.
   const grown = running && `${running.work.id}/${running.steps?.length}`;
   useEffect(() => {
@@ -832,7 +843,7 @@ export function Conversation({
         })),
         tasksOf.record,
         (worker) => {
-          setAbout({ chat: other.id, ...worker });
+          setAbout({ chat, ...worker });
           box.current?.querySelector("textarea")?.focus();
         },
       )}

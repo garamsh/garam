@@ -94,12 +94,14 @@ function useLive<T>(
   return { data: held?.of === read ? held?.data : undefined, failure };
 }
 
-// The workers of a bot's first chat, the newest first, and the one that
+// The workers of one chat of a bot, the newest first, and the one that
 // is open. Nothing where the app has workers off.
 export function useWorkers(
   port: WorkersPort | undefined,
   bot: string,
   open: string | undefined,
+  // The first chat's ID is the bot's.
+  chat = bot,
 ) {
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -113,8 +115,8 @@ export function useWorkers(
     };
   }, [port]);
   const readList = useCallback(
-    async () => (await port!.workers(bot, bot)).reverse(),
-    [port, bot],
+    async () => (await port!.workers(bot, chat)).reverse(),
+    [port, bot, chat],
   );
   const readOne = useCallback(
     async () => toDetail(await port!.worker(open!)),

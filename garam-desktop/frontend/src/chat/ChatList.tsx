@@ -3,6 +3,8 @@ import {
   ChatList as SharedChatList,
   type ListedChat,
 } from "@garam/design/chat/list";
+import type { BotChat, BotChatsPort } from "@garam/design/chat/bot-chats";
+import { particles } from "@garam/design/cowork/errand/josa";
 import {
   type BotStatus,
   StatusFace,
@@ -40,6 +42,20 @@ export interface ChatRow extends Whose {
   gone?: boolean;
 }
 
+// The chats of the bots that have more than one (ADR-0505), by bot, and
+// what is done to them. A bot with one chat stays a row of its own.
+export interface SeveralChats {
+  chats: ReadonlyMap<string, readonly BotChat[]>;
+  // The chat on screen.
+  open?: string;
+  port: BotChatsPort;
+  choose: (bot: Participant, chat: string) => void;
+  // Absent while further chats are not begun here.
+  newChat?: (bot: Participant) => void;
+  // Lists every chat of the bot.
+  all: (bot: Participant) => void;
+}
+
 // The chats the owner has, one for each bot it runs: the starred first,
 // then the others the latest first. A row is the face with its status,
 // the name, when it was last said and whose it is, with a dot where
@@ -63,7 +79,10 @@ export function ChatList({
   lost = 0,
   chooseLost,
   unisolated,
+  several,
 }: {
+  // Absent, each bot has the one chat.
+  several?: SeveralChats;
   // The bots of this PC that run without isolation.
   unisolated?: ReadonlySet<string>;
   // Those with a chat, in the order shown.
@@ -123,8 +142,13 @@ export function ChatList({
   ): ListedChat & { one: Participant } => {
     const row = rows.get(one.id) ?? {};
     const starred = starring.starred("chat", one.id);
+    const kept = several?.chats.get(one.id);
     return {
       ...of,
+      // What deleting the row deletes: an archived one is left alone
+      // while another is not.
+      holds:
+        kept && (kept.filter((chat) => !chat.archived).length || kept.length),
       one,
       id: one.id,
       name: one.name,
@@ -162,6 +186,7 @@ export function ChatList({
       named: row.named,
       own: row.own ?? one.name,
       works: drawn.filter((work) => work.bot === one.id),
+      chats: several?.chats.get(one.id),
     };
   };
   const farAs = (
@@ -274,6 +299,42 @@ export function ChatList({
             {children}
           </button>
         )}
+        botChats={
+          several && {
+            open: several.open,
+            port: several.port,
+            newChat: several.newChat && ((chat) => several.newChat!(own(chat))),
+            all: (chat) => several.all(own(chat)),
+            row: (bot, chat, { className, current, children }) => (
+              <button
+                type="button"
+                aria-current={current || undefined}
+                onClick={() => several.choose(own(bot), chat.id)}
+                className={className}
+              >
+                {children}
+              </button>
+            ),
+            words: {
+              count: (count) => t("chat.several.count", { count }),
+              all: (count) => t("chat.several.all", { count }),
+              newChat: (name) =>
+                t("chat.several.new", { name, wa: particles(name).wa }),
+              fold: (name, open, waiting) =>
+                t(
+                  open
+                    ? "chat.several.fold"
+                    : waiting
+                      ? "chat.several.unfoldWaiting"
+                      : "chat.several.unfold",
+                  { name },
+                ),
+              list: (name) => t("chat.several.list", { name }),
+              working: t("team.status.working"),
+              yours: t("chat.several.yours"),
+            },
+          }
+        }
         works={{
           say,
           time: (at) => format.time(at, { hour: "numeric", minute: "2-digit" }),

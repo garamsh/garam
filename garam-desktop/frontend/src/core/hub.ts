@@ -250,6 +250,16 @@ export const hubCore = {
       },
       null,
     ),
+  // sendWithFiles into a further chat of the bot's.
+  sendInChat: async (
+    bot: string,
+    chat: string,
+    body: string,
+    files: Upload[],
+    repliedTo = "",
+  ) => {
+    await MessageService.SendInChat(bot, chat, body, repliedTo, files);
+  },
   // Sends the chat with files attached; the core keeps each file's bytes
   // and lists its name, type and size on the entry.
   sendWithFiles: async (

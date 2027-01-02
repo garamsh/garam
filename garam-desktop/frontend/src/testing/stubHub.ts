@@ -48,6 +48,7 @@ export const stubHub: HubCore = {
   waiting: async () => [],
   conversationBetween: async () => [],
   send: async () => {},
+  sendInChat: async () => {},
   sendAgain: async () => {},
   checkTasks: async () => {},
   sendWithFiles: async () => {},

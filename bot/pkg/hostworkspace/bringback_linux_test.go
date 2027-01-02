@@ -238,3 +238,44 @@ func TestBringBack_TakesNoCloneOfAnotherSource(t *testing.T) {
 
 	require.ErrorIs(t, err, ErrNoClone)
 }
+
+// A lead's workspace takes another name where its network setting changes,
+// and a name can be given to another Bot.
+func TestBringBack_TellsTheLeadByItsBotNotByTheName(t *testing.T) {
+	requireSandbox(t)
+	p := newTestProvider(t, testConfig(t))
+	p.minFree = 1
+	of := func(uid string) v1alpha1.Spec {
+		return v1alpha1.Spec{Labels: map[string]string{LabelBotName: "lead", LabelBotUID: uid}}
+	}
+	repoIn := func(name v1alpha1.Name, spec v1alpha1.Spec) {
+		running(t, p, name, spec)
+		repo := filepath.Join(p.layout(name, false).data, "repo")
+		require.NoError(t, os.MkdirAll(repo, 0o700))
+		hostGit(t, repo, "init", "--quiet", "-b", "main")
+		require.NoError(t, os.WriteFile(filepath.Join(repo, "file"), []byte("one\n"), 0o600))
+		hostGit(t, repo, "add", "file")
+		hostGit(t, repo, "commit", "--quiet", "-m", "one")
+	}
+	repoIn("lead", of("uid-lead"))
+	running(t, p, "worker", v1alpha1.Spec{})
+	_, err := cloneMain(t, p)
+	require.NoError(t, err)
+	copied := filepath.Join(p.layout("worker", false).data, "copy")
+	commitIn(t, copied, "new", "first")
+
+	require.NoError(t, p.Delete(t.Context(), "lead"))
+	repoIn("lead", of("uid-other"))
+	_, err = bring(t, p, workBranch)
+	require.ErrorIs(t, err, ErrNoClone, "another Bot by the name")
+
+	lead := filepath.Join(p.layout("lead", false).data, "repo")
+	running(t, p, "renamed", of("uid-lead"))
+	if _, err := os.Stat(filepath.Join(p.layout("renamed", false).data, "repo")); err != nil {
+		require.NoError(t, os.CopyFS(filepath.Join(p.layout("renamed", false).data, "repo"), os.DirFS(lead)))
+	}
+
+	_, err = p.BringBack(t.Context(), p, "renamed", "worker", workBranch)
+
+	require.NoError(t, err, "the same Bot by another name")
+}

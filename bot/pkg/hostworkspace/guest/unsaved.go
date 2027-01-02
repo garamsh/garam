@@ -13,8 +13,8 @@ type UnsavedRequest struct {
 
 // UnsavedAnswer is what is nowhere else, or could not be checked.
 type UnsavedAnswer struct {
-	// Proved reports that all of the folder was looked at and all of it
-	// is elsewhere.
+	// Proved reports that all of the folder was looked at and all of every
+	// repository in it is elsewhere. It says nothing of Files.
 	Proved       bool                `json:"proved"`
 	Repositories []UnsavedRepository `json:"repositories,omitempty"`
 	// Files are files outside every repository, some of them where More.

@@ -34,15 +34,19 @@ func gitCommand(dir string, args ...string) *exec.Cmd {
 	all := append(append([]string{"-C", dir}, guarded...), args...)
 	cmd := exec.Command("git", all...) //nolint:gosec // git, on the folders the sandbox shows
 	cmd.Env = gitEnv()
+	if len(args) > 0 && (args[0] == "clone" || args[0] == "fetch") {
+		cmd.Env = append(cmd.Env, "GIT_ALLOW_PROTOCOL=file")
+	}
 
 	return cmd
 }
 
 // gitEnv is the environment of git over a Bot's repository: no settings of
-// a user's or a machine's, and nothing fetched but from a file.
+// a user's or a machine's, and nothing fetched. A git that does not know
+// GIT_NO_LAZY_FETCH still runs no transport.
 func gitEnv() []string {
 	return append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0",
-		"GIT_ALLOW_PROTOCOL=file", "GIT_NO_LAZY_FETCH=1")
+		"GIT_ALLOW_PROTOCOL=none", "GIT_NO_LAZY_FETCH=1")
 }
 
 // gitIn runs git in dir and writes what it answers to out.

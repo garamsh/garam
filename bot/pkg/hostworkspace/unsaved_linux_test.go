@@ -143,7 +143,6 @@ func TestUnsaved_LooksAtAHomeThatIsApart(t *testing.T) {
 	got, _, err := p.Unsaved(t.Context(), "worker")
 
 	require.NoError(t, err)
-	assert.False(t, got.Proved)
 	assert.Equal(t, []string{".home/report.md"}, got.Files)
 }
 
@@ -168,4 +167,19 @@ func TestCloneRepository_ForAWorkerThatNeverRan(t *testing.T) {
 	require.ErrorIs(t, err, v1alpha1.ErrNotFound)
 	running(t, p, "new", v1alpha1.Spec{Labels: labels})
 	assert.DirExists(t, filepath.Join(p.layout("new", false).data, "copy", ".git"))
+}
+
+func TestDeleteChecked_RefusesWhatHoldsAMount(t *testing.T) {
+	p, home := stoppedClone(t)
+	_, seen, err := p.Unsaved(t.Context(), "worker")
+	require.NoError(t, err)
+	real := mountPoints
+	t.Cleanup(func() { mountPoints = real })
+	resolved, err := filepath.EvalSymlinks(home)
+	require.NoError(t, err)
+	mountPoints = func() ([]string, error) { return []string{filepath.Join(resolved, "disk")}, nil }
+
+	require.ErrorIs(t, p.DeleteChecked(t.Context(), "worker", seen), ErrMounted)
+
+	assert.DirExists(t, home)
 }

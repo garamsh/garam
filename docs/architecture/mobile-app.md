@@ -597,6 +597,10 @@ again. It links to no PC, and says so on Home and Chat.
   asked for again. The port answers as `answerTaskQuestion` takes it,
   one button's place or words, and names a task by its organization and
   ID.
+- **The frame of the new drawings is off in every build** (`newFrame`,
+  `lib/app/`): a floating menu of the Inbox, chat, the team and Cowork,
+  turned on only by a test or a picture until all its screens are in.
+  One change then turns it on and removes the menu of today.
 - **A task is made on a screen of its own** as `createTask` takes it, by
   a person who has an organization and into one of theirs; a personal
   task is a PC's record and the phone cannot make one. Only the title

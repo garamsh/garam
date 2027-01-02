@@ -150,6 +150,7 @@ Future<void> _show(
   CommentsPort? comments,
   SeatsPort? seats,
   MessagesPort? messages,
+  bool newFrame = false,
 }) async {
   tester.view.devicePixelRatio = 2;
   tester.view.physicalSize = (size ?? phone.size) * 2;
@@ -175,6 +176,7 @@ Future<void> _show(
         seats: seats,
         messages: messages,
         startTab: tab,
+        newFrame: newFrame,
         themeMode: theme,
         locale: const Locale('ko'),
         now: () => demoNow,
@@ -3262,6 +3264,10 @@ void main() {
       );
       debugDefaultTargetPlatformOverride = phone.platform;
       for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final tab in [AppTab.home, AppTab.chat]) {
+          await _show(tester, phone, tab: tab, theme: theme, newFrame: true);
+          await _save(tester, '${phone.name}-frame-${tab.name}-${theme.name}');
+        }
         await _show(tester, phone, theme: theme);
         await _save(tester, '${phone.name}-chat-${theme.name}');
         await _show(tester, phone, theme: theme, textScale: phone.largest);

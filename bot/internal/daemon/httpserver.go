@@ -358,6 +358,10 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	if status >= http.StatusInternalServerError {
 		h.log.Error("the daemon did not take a request", "trace_id", traceOf(r), "route", r.Pattern, "error", err)
 		message = "the daemon could not take the request"
+		// The person can act on this one: waiting ends it.
+		if errors.Is(err, hostworkspace.ErrBrowserUpdating) {
+			message = hostworkspace.ErrBrowserUpdating.Error()
+		}
 	}
 	answer(w, status, v1alpha1.Error{Error: code, Message: message})
 }

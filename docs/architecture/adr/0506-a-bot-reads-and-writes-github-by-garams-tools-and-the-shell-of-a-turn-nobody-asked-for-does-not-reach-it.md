@@ -56,13 +56,19 @@
      is in the repository itself and the pull request's author may
      write; else the changes are only counted. Commit messages are given
      where the branch is in the repository itself.
+   - A branch other than the default one is neither read nor named where
+     a pull request from it is by someone who may not write, whoever
+     opened that pull request. A branch a merge queue made is neither,
+     ever. A branch no pull request is from is read as the repository's
+     own, whoever pushed it: an app the owner does not trust among them.
    - No title or body is given of an issue moved from another
      repository.
    - A repository's files and history are read at a branch or a tag of
      it, by the commit that name points to, and never at a commit or a
      ref the bot names.
-   - Of a binary file, a link or a submodule only the kind is given. A
-     release's text is not given: GitHub words one from the titles of
+   - Of a binary file, a link, a submodule or an entry of a mode garam
+     does not know only the kind is given, but a diff shows where a link
+     leads as its text. A release's text is not given: GitHub words one from the titles of
      pull requests.
    - The state of a check or a job is always given, and a run is told by
      its workflow's file, never by the name the workflow words for it.
@@ -86,7 +92,9 @@
      allowed that only these events begin, a scheduled one left out.
 
    A trusted app's notes on a check are given only for the head of a
-   branch of the repository.
+   branch of the repository other than the merge queue's. GitHub shows
+   a private app's number to its owner alone, so the notes of one the
+   owner trusts and does not own stay hidden.
 4. **What was read so bears a narrow mark, "the writers of this
    repository".** It stays narrow through a wait, the start of a worker
    and the wake they bring. Words of another repository or any other
@@ -159,8 +167,9 @@
 - A `git fetch` in the shell marks the owner's turn.
 - A connection to a public address named by the address alone counts as
   one to GitHub, `ssh` to such an address among them.
-- Between a bot's tasks its workspaces and its browser reach no GitHub,
-  but the browser while its owner holds it.
+- Between a bot's tasks its workspaces reach no GitHub. Its browser
+  does, for the person who takes it over, and while its owner holds it,
+  whatever the task.
 
 ## Signs the decision was wrong
 

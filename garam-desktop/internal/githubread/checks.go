@@ -142,7 +142,9 @@ func (j *judge) checks(ctx context.Context, q CheckQuery, commit string) (CIAnsw
 }
 
 // notes answers the annotations of a check: of a job's where its run's
-// log may be read, and of another app's where the owner trusts the app.
+// log may be read, and of another app's where the owner trusts the app. A
+// private app the owner does not own has no number to be known by, and is
+// answered as one not trusted.
 func (j *judge) notes(ctx context.Context, q CheckQuery, home repository) (CIAnswer, error) {
 	params, next, err := paged(q.After, 50)
 	if err != nil {

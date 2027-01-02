@@ -55,7 +55,8 @@ type egressRules struct {
 	// turns, where set, is the Bot's turn folder (TurnDir): a connection to GitHub is recorded against its
 	// turn, and refused where the turn is kept from GitHub.
 	turns string
-	// browser is set for the proxy of a Bot's browser, which a person may hold (HoldForPerson).
+	// browser is set for the proxy of a Bot's browser, which a person may hold (HoldForPerson) and may use
+	// between tasks.
 	browser bool
 }
 

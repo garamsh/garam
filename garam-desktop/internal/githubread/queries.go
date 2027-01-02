@@ -47,7 +47,7 @@ const (
 	issueOverview = inIssue + titled + moved + written + once + closing
 	pullComments  = inPull + ` list: comments(first: 50, after: $after) {` + paging +
 		` nodes { createdAt` + written + ` } }` + closing
-	issueComments = inIssue + ` list: comments(first: 50, after: $after) {` + paging +
+	issueComments = inIssue + moved + ` list: comments(first: 50, after: $after) {` + paging +
 		` nodes { createdAt` + written + ` } }` + closing
 	pullReviews = inPull + ` list: reviews(first: 50, after: $after) {` + paging +
 		` nodes { createdAt state` + written + ` } }` + closing
@@ -68,6 +68,14 @@ const (
 		` mode size object { ... on Tree {` + entries + ` } } } } } } }`
 	pullFiles = inPull + branches + ` list: files(first: 100, after: $after) {` + paging +
 		` nodes { path changeType additions deletions } }` + closing
+	// opened is what a branch is judged by: the pull requests from it.
+	opened = ` associatedPullRequests(first: 100) {` + paging + ` nodes { author` + who +
+		` isCrossRepository headRepository { databaseId } } }`
+	branchQuery = `query($owner: String!, $name: String!, $ref: String!) {` +
+		home + ` list: ref(qualifiedName: $ref) {` + opened + ` } } }`
+	branchesQuery = `query($owner: String!, $name: String!, $after: String) {` +
+		home + ` list: refs(refPrefix: "refs/heads/", first: 100, after: $after) {` + paging +
+		` nodes { name target { oid }` + opened + ` } } } }`
 	pullBranches = `query($owner: String!, $name: String!, $number: Int!) {` +
 		home + ` pullRequest(number: $number) {` + branches + closing
 )

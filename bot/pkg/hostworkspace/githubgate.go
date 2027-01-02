@@ -54,6 +54,8 @@ func digestName(text string) string {
 type botTurn struct {
 	Task   string `json:"task"`
 	Refuse bool   `json:"refuse,omitempty"`
+	// Ended is set once the task has ended: no task has the turn until another begins.
+	Ended bool `json:"ended,omitempty"`
 }
 
 // githubHosts are the names of GitHub's that a task reaches it by, as hostIn reads them.
@@ -164,16 +166,27 @@ func (r egressRules) enterGitHub(host string) (*passage, error) {
 	return r.enter()
 }
 
-// enter lets a connection that may be to GitHub through: for the person who holds the browser it is of, and
+// enter lets a connection that may be to GitHub through: for the person who holds the browser it is of, for a
+// browser's between tasks, where it is the person's to use and no task's, until another task begins, and
 // otherwise for the task's turn (enterTurn).
 func (r egressRules) enter() (*passage, error) {
 	if r.browser {
 		if hold := heldByPerson(r.turns); hold != "" {
 			return &passage{dir: r.turns, hold: hold}, nil
 		}
+		if raw, err := readTurn(r.turns); err == nil && betweenTasks(raw) {
+			return &passage{dir: r.turns, turn: raw}, nil
+		}
 	}
 
 	return enterTurn(r.turns)
+}
+
+// betweenTasks reports whether the turn file raw says that no task runs.
+func betweenTasks(raw []byte) bool {
+	var turn botTurn
+
+	return raw == nil || json.Unmarshal(raw, &turn) == nil && turn.Ended
 }
 
 // enterTurn lets a connection that may be to GitHub through for the turn of dir, once it is on disk that the

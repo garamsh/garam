@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"strconv"
+	"strings"
 )
 
 // What is read for the names the default branch knows: its last pushed
@@ -17,8 +18,8 @@ const (
 // known answers the names of the default branch's own checks and
 // statuses. A fork may write its own workflow, so a check or a job of one
 // is named only by a name found here. A merge brings the merged commits
-// into the branch's history, so only the commits the branch itself stood
-// at are read, and jobs' names only from runs pushed to it.
+// into the branch's history, so only the commits of the branch's first
+// parents are read, and jobs' names only from runs pushed to it.
 func (j *judge) known(ctx context.Context, home repository) (map[string]bool, error) {
 	names := map[string]bool{}
 	if err := j.pushed(ctx, home, names); err != nil {
@@ -91,8 +92,9 @@ func (j *judge) pushed(ctx context.Context, home repository, names map[string]bo
 	return nil
 }
 
-// stood answers the last commits the default branch stood at: from its
-// head by first parents.
+// stood answers the last commits of the default branch's line: from its
+// head by first parents. A branch stood at each of them, but for a fork's
+// that a writer moved it forward to all at once.
 func (j *judge) stood(ctx context.Context, home repository) ([]string, error) {
 	var commits []struct {
 		SHA     string `json:"sha"`
@@ -176,11 +178,16 @@ func (j *judge) headOfOurs(ctx context.Context, commit string) Reason {
 }
 
 // headHere says whether commit is the head of a branch of the
-// repository. A fork's commit is none.
+// repository other than the merge queue's. A fork's commit is none.
 func (j *judge) headHere(ctx context.Context, commit string) (bool, error) {
 	var branches []struct {
 		Name string `json:"name"`
 	}
 	err := j.read(ctx, &branches, of(j.pick.Repository, "commits", commit, "branches-where-head"), nil)
-	return len(branches) > 0, err
+	for _, b := range branches {
+		if !strings.HasPrefix(b.Name, ofQueue) {
+			return true, err
+		}
+	}
+	return false, err
 }

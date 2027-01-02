@@ -500,6 +500,12 @@ export function Chat({
               ? (id, step) => setPanel({ view: "work", id, step })
               : undefined
           }
+          workers={placed ? undefined : core}
+          openWorkers={
+            open.kind === "bot" && !goneBots.has(open.id)
+              ? () => setPanel({ view: "chat" })
+              : undefined
+          }
           profile={
             open.kind === "bot" && !goneBots.has(open.id)
               ? () =>
@@ -509,7 +515,7 @@ export function Chat({
           profiled={panel?.view === "bot"}
           panel={
             open.kind === "bot" && panel
-              ? (said, record) => (
+              ? (said, record, tell) => (
                   <ChatPanel
                     bot={open}
                     view={panel}
@@ -518,6 +524,7 @@ export function Chat({
                     said={said}
                     record={record}
                     workers={core}
+                    tell={tell}
                     earlier={
                       onCluster.has(open.id)
                         ? (token) => core.earlierChat(open.id, token)

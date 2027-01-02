@@ -57,6 +57,8 @@ type member struct {
 	// task, summary and message are the task in hand, task empty where there is none.
 	task, summary, message string
 	closing                bool
+	// ended is the report of the last task's end.
+	ended taskReport
 	// noItems is set once the place answered an item 404, as a server of an earlier release does, so
 	// no more item reports are sent (interface 9's ITEM-3).
 	noItems bool
@@ -202,9 +204,10 @@ func (m *member) cancelLocked() {
 }
 
 func (m *member) endLocked(outcome TaskOutcome, from []TaskLink) {
-	m.tasks = append(m.tasks, taskReport{id: m.task, task: hosting.Task{
+	m.ended = taskReport{id: m.task, task: hosting.Task{
 		Summary: m.summary, Outcome: string(outcome), Links: links(from), Message: m.message,
-	}})
+	}}
+	m.tasks = append(m.tasks, m.ended)
 	m.task = ""
 	m.steps.reset()
 }
@@ -230,6 +233,16 @@ func (m *member) TaskEnded(outcome TaskOutcome, from []TaskLink) {
 	// The task of a message that did not come again may be another host's, which the place knows of.
 	if m.task != "" {
 		m.endLocked(outcome, from)
+	}
+	m.mu.Unlock()
+	signal(m.queued)
+}
+
+// TaskSettled queues the report of the last task's end again, which the place takes as the one it has.
+func (m *member) TaskSettled() {
+	m.mu.Lock()
+	if m.task == "" && m.ended.id != "" {
+		m.tasks = append(m.tasks, m.ended)
 	}
 	m.mu.Unlock()
 	signal(m.queued)

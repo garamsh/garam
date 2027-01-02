@@ -29,8 +29,15 @@ func (m *Manager) screenshot(ctx context.Context, req *mcp.CallToolRequest) (*mc
 		return failed(err), nil
 	}
 	defer release()
+	// Asked before and after, so that a page that moves on while it is shot is asked about too.
+	if err := m.showsTab(ctx, r, tab); err != nil {
+		return failed(err), nil
+	}
 	png, err := r.target.Screenshot(ctx, tab)
 	if err != nil {
+		return failed(err), nil
+	}
+	if err := m.showsTab(ctx, r, tab); err != nil {
 		return failed(err), nil
 	}
 	if len(png) > MaxScreenshot {

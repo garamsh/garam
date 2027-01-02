@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/bot/api/agent/v1alpha1"
 )
 
 // loginFile is where Claude Code keeps its login, as the host sandbox's profile has it.
@@ -147,4 +149,9 @@ func TestUnconfined_AProgramThatDoesNotGoThroughItIsNotSeenConfined(t *testing.T
 
 		assert.ErrorIs(t, err, ErrNotSeen, command)
 	}
+}
+
+// A bot on a cloud's key is confined by what was seen on that cloud too.
+func TestWays_HoldEveryCloudsKey(t *testing.T) {
+	assert.Subset(t, Ways(), []Way{{Cloud: v1alpha1.CloudBedrock}, {Cloud: v1alpha1.CloudVertex}})
 }

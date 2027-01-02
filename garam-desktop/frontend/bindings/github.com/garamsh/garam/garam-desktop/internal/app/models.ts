@@ -231,10 +231,14 @@ export interface ChatPage {
  * ADR 0137). It carries no credential.
  */
 export interface CloudAccount {
+    /**
+     * ID is which cloud it is: a secret.Provider.
+     */
     "id": string;
 
     /**
-     * Where names which of the owner's it is: a Foundry resource.
+     * Where names which of the owner's it is, as secret.Cloud.Where
+     * does.
      */
     "where": string;
     "inUse": boolean;
@@ -243,6 +247,32 @@ export interface CloudAccount {
      * Gone says that the settings name it no longer, while it is in use.
      */
     "gone": boolean;
+
+    /**
+     * Next names what of the owner's the settings name instead, which
+     * the bots move to by the owner's press alone.
+     */
+    "next": string;
+
+    /**
+     * Unusable is why no bot can run on it (claudesettings.Reason),
+     * empty where one can, and Setting the name of the setting it is
+     * about.
+     */
+    "unusable": string;
+    "setting": string;
+
+    /**
+     * SignIn says that no bot works on it until the owner signs in to
+     * it, while it is in use.
+     */
+    "signIn": boolean;
+
+    /**
+     * Refresh says that the settings name a command that signs in to
+     * it.
+     */
+    "refresh": boolean;
 
     /**
      * CanUse says that the bots can be had run on it: the daemon that runs
@@ -543,6 +573,12 @@ export interface IsolationSwitch {
      * removed. Turning them on again removes it.
      */
     "loginLeft"?: string[] | null;
+
+    /**
+     * WorkersLeft are the bots isolated again with a worker that would
+     * not stop. It goes on, isolated as every worker is.
+     */
+    "workersLeft"?: string[] | null;
 
     /**
      * Stops are the names of the seats' bots that run now, which a
@@ -1685,6 +1721,34 @@ export interface Sender {
 }
 
 /**
+ * SideFiles says whether a side Bot's folder holds anything that is
+ * nowhere else.
+ */
+export enum SideFiles {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    /**
+     * SideFilesSaved is a folder the daemon proved to lose nothing.
+     */
+    SideFilesSaved = "saved",
+
+    /**
+     * SideFilesUnsaved is one that holds files or work of a repository
+     * not proved to be elsewhere.
+     */
+    SideFilesUnsaved = "unsaved",
+
+    /**
+     * SideFilesUnknown is one that was not looked at, as of a Bot that
+     * runs, or could not be.
+     */
+    SideFilesUnknown = "unknown",
+};
+
+/**
  * SignedOut is what signing out came to.
  */
 export interface SignedOut {
@@ -1876,6 +1940,28 @@ export enum SwitchOutcome {
      */
     SwitchMayBeOff = "mayBeOff",
 };
+
+/**
+ * UnknownSide is a Bot of the place that works for one of the owner's
+ * and that no record of the app has. It may be another garam's of this
+ * PC, over another data folder, so a screen says so and does not offer
+ * to delete it for good at first.
+ */
+export interface UnknownSide {
+    "name": string;
+
+    /**
+     * Bot is the one it works for.
+     */
+    "bot": string;
+    "running": boolean;
+
+    /**
+     * Kind is what it does: "worker" or "chat".
+     */
+    "kind": string;
+    "files": SideFiles;
+}
 
 /**
  * Update is what a check found.

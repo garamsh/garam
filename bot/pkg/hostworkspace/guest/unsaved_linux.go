@@ -128,13 +128,17 @@ func (s *scan) walk() {
 	s.answer.Unreadable = s.answer.Unreadable || err != nil
 }
 
-// size adds the files of a git folder to the folder's.
+// size adds the files of a git folder to the folder's. One that went
+// while it was read, as a running upkeep's does, adds nothing.
 func (s *scan) size(dir string) {
 	err := filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
 		info, err := d.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
 		if err == nil {
 			s.answer.Bytes += info.Size()
 		}
@@ -313,6 +317,11 @@ func (r *repo) shape(common string, module bool) error {
 	return err
 }
 
+// maintenanceLock is the lock of the upkeep git starts after a commit and
+// leaves running, relative to the git folder. That upkeep repacks what the
+// repository already holds, so nothing of a person's waits on it.
+const maintenanceLock = "objects/maintenance.lock"
+
 // busy checks for an operation that did not end, and for a lock one left.
 func (r *repo) busy(gitDir string) error {
 	for _, name := range []string{
@@ -324,7 +333,7 @@ func (r *repo) busy(gitDir string) error {
 	}
 
 	return filepath.WalkDir(gitDir, func(path string, d fs.DirEntry, err error) error {
-		if err == nil && strings.HasSuffix(d.Name(), ".lock") {
+		if err == nil && strings.HasSuffix(d.Name(), ".lock") && path != filepath.Join(gitDir, maintenanceLock) {
 			r.reason(UnsavedBusy)
 		}
 

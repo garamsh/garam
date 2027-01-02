@@ -101,6 +101,10 @@ export interface ContentSource {
  * participant has not read.
  */
 export interface Conversation {
+    /**
+     * Chat is the ID of the owner's chat, empty for one of two others.
+     */
+    "chat"?: string;
     "with": string;
     "last": Message;
     "unread": number;
@@ -109,6 +113,13 @@ export interface Conversation {
      * Name is the name the owner gave the chat, empty for none.
      */
     "name": string;
+
+    /**
+     * Title is what the chat is shown by: Name, else the name the bot
+     * gave its first work, else the first words of its first message
+     * (ADR-0505 decision 4); empty for a chat of two others.
+     */
+    "title": string;
     "archived": boolean;
 }
 
@@ -199,6 +210,14 @@ export interface Entry {
      * in the app's words; nil on every other message.
      */
     "woke"?: Woke | null;
+
+    /**
+     * Chat is the ID of the owner's chat the message is in (ADR-0505
+     * decision 1), empty for one in none. A message kept with none goes
+     * into the chat of the turn it was sent in or of the message it
+     * answers, and else into the first chat of the other side.
+     */
+    "chat"?: string;
 
     /**
      * AboutWorker is the worker of the bot that the owner's chat is about,
@@ -529,6 +548,14 @@ export interface Mail {
     "woke"?: Woke | null;
 
     /**
+     * Chat is the ID of the owner's chat the message is in (ADR-0505
+     * decision 1), empty for one in none. A message kept with none goes
+     * into the chat of the turn it was sent in or of the message it
+     * answers, and else into the first chat of the other side.
+     */
+    "chat"?: string;
+
+    /**
      * AboutWorker is the worker of the bot that the owner's chat is about,
      * empty for none (ADR-0505 decision 9).
      */
@@ -614,6 +641,14 @@ export interface Message {
      * in the app's words; nil on every other message.
      */
     "woke"?: Woke | null;
+
+    /**
+     * Chat is the ID of the owner's chat the message is in (ADR-0505
+     * decision 1), empty for one in none. A message kept with none goes
+     * into the chat of the turn it was sent in or of the message it
+     * answers, and else into the first chat of the other side.
+     */
+    "chat"?: string;
 
     /**
      * AboutWorker is the worker of the bot that the owner's chat is about,
@@ -961,6 +996,12 @@ export interface WokeWorkers {
      * From is the turn whose conversation it goes on in.
      */
     "from": string;
+
+    /**
+     * SplitFrom is the run of given work its workers' runs are split
+     * from, which its own is split from too.
+     */
+    "splitFrom"?: string;
 }
 
 /**
@@ -972,6 +1013,11 @@ export interface Work {
      */
     "message": string;
     "bot": string;
+
+    /**
+     * Chat is the chat the message is in, empty for a message in none.
+     */
+    "chat"?: string;
 
     /**
      * Name is what the bot named it, empty for none, and Done and Total

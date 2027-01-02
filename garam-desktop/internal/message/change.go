@@ -29,6 +29,8 @@ type Change struct {
 	// Sides are the IDs of the two sides of the chat the thing is in,
 	// the lesser first. A thing gone keeps them.
 	Sides [2]string
+	// In is the ID of the owner's chat the thing is in, empty for none.
+	In string
 
 	// Message, Chat and Work are the thing by its Kind, nil where Gone.
 	// A card is read by its ID where cards are kept.
@@ -48,7 +50,9 @@ type ChangePage struct {
 
 // ChatSettings is what the owner keeps of a chat.
 type ChatSettings struct {
-	Name     string
+	Name string
+	// Title is Conversation.Title.
+	Title    string
 	Archived bool
 }
 

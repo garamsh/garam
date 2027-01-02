@@ -148,6 +148,7 @@ describe("why a worker stands so", () => {
     ["sign_in", "worker.waits.sign_in 로아/가"],
     ["stop_switch", "worker.waits.stop_switch 로아/가"],
     ["lead_stopped", "worker.waits.lead_stopped 로아/가"],
+    ["copying", "worker.waits.copying 로아/가"],
   ] as const)("says what a worker waits for: %s", (why, said) => {
     expect(line({ state: "waiting", why })).toBe(said);
   });

@@ -43,6 +43,7 @@ export const workersEn: Record<WorkerWord, string> = {
   "worker.failed.too_long": "it ran over 6 hours",
   "worker.failed.engine": "the engine stopped",
   "worker.failed.key_limit": "an API key reached its limit",
+  "worker.failed.refused": "garam stopped this work",
   "worker.failed.unknown": "Failed",
   "worker.failed.said": "Failed: {reason}",
   "worker.stopped.person": "You stopped it",

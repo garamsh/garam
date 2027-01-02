@@ -9,6 +9,7 @@ import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
 import type { HubWorker, HubWorkerDetail } from "../core/hub";
+import { LanguageProvider } from "../i18n";
 import { stubCore } from "../testing/stubCore";
 import { ChatPanel, type PanelView } from "./ChatPanel";
 import type { WorkersPort } from "./useWorkers";
@@ -108,4 +109,24 @@ test("a change reads the list again, and a failure's own text is not shown", asy
 
   await screen.findByRole("region", { name: "Finished workers" });
   expect(document.body.textContent).not.toContain("exit status");
+});
+
+test("a worker whose folders are being copied says so", async () => {
+  const workers = vi.fn(async () => [
+    held({ state: "waiting", why: "copying" } as never),
+  ]);
+  const korean = {
+    language: async () => "ko",
+    setLanguage: async () => "ko",
+  };
+  render(
+    <LanguageProvider core={korean}>
+      <Panel
+        workers={{ ...stubCore(), workersOn: async () => true, workers }}
+      />
+    </LanguageProvider>,
+  );
+
+  await screen.findByText(/폴더를 복사하는 중/);
+  window.localStorage.clear();
 });

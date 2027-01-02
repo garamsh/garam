@@ -33,8 +33,8 @@ export type WorkerWord =
   | "worker.delete.title"
   | "worker.delete.line"
   | `worker.state.${"working" | "waiting" | "asking" | "done" | "failed" | "stopped" | "dismissed"}`
-  | `worker.waits.${"room" | "usage_limit" | "usage_limit_until" | "sign_in" | "sign_in_to" | "stop_switch" | "lead_stopped"}`
-  | `worker.failed.${"memory" | "too_long" | "engine" | "key_limit" | "unknown" | "said"}`
+  | `worker.waits.${"room" | "usage_limit" | "usage_limit_until" | "sign_in" | "sign_in_to" | "stop_switch" | "lead_stopped" | "copying"}`
+  | `worker.failed.${"memory" | "too_long" | "engine" | "key_limit" | "refused" | "unknown" | "said"}`
   | `worker.stopped.${"person" | "lead"}`
   | `worker.dismissed.${"lead" | "idle"}`;
 
@@ -51,6 +51,7 @@ const WAITS: Partial<Record<WorkerWhy, WorkerWord>> = {
   sign_in: "worker.waits.sign_in",
   stop_switch: "worker.waits.stop_switch",
   lead_stopped: "worker.waits.lead_stopped",
+  copying: "worker.waits.copying",
 };
 
 const FAILED: Partial<Record<WorkerWhy, WorkerWord>> = {
@@ -58,6 +59,7 @@ const FAILED: Partial<Record<WorkerWhy, WorkerWord>> = {
   too_long: "worker.failed.too_long",
   engine: "worker.failed.engine",
   key_limit: "worker.failed.key_limit",
+  refused: "worker.failed.refused",
 };
 
 /**

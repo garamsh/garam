@@ -279,6 +279,14 @@ components:
           type: array
           items: { type: string }
           description: "The models the route's key is for, where the bot's declaration does not know their names. The harness runs the declared model where it is one of them, and the first otherwise (release 0.18.0)."
+        cloud:
+          type: object
+          required: [api, region]
+          description: "The cloud whose own model API baseUrl is, which the harness asks in that cloud's form through the workspace's proxy (WS-1, release 0.24.0). Absent for the LLM listener."
+          properties:
+            api: { type: string, enum: [bedrock, vertex], description: "The form of the cloud's model API." }
+            region: { type: string, description: "The cloud's region the harness asks." }
+            project: { type: string, description: "The project of vertex, absent for bedrock." }
     Tool:
       type: object
       required: [name]

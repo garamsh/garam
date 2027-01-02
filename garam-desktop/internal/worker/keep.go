@@ -315,11 +315,10 @@ func (s *Service) stopTurns(ctx context.Context, w Worker) error {
 }
 
 // unused says whether no turn of the worker id ever began and no clone
-// was asked for it, or its copies were never all made, which gives it no
-// turn; as read once nothing of it holds or runs. A turn is
-// kept as given before the daemon has it, and one taken back has run. A
-// clone is kept with its worker only once it is made, so each one asked
-// for a worker that is kept is among its clones.
+// was asked for it, or its copies were not all made, which gives it no
+// turn; as read once nothing of it holds or runs. A turn is kept as given
+// before the daemon has it, and one taken back has run. A clone asked for
+// a worker is kept with it from its start.
 func (s *Service) unused(ctx context.Context, id string) (bool, error) {
 	w, err := s.repository.Worker(ctx, id)
 	if err != nil {

@@ -44,6 +44,7 @@ export const workersKo: Record<WorkerWord, string> = {
   "worker.failed.too_long": "6시간을 넘겼습니다",
   "worker.failed.engine": "엔진이 멈췄습니다",
   "worker.failed.key_limit": "API 키의 한도에 닿았습니다",
+  "worker.failed.refused": "garam에서 이 작업이 멈췄습니다",
   "worker.failed.unknown": "실패",
   "worker.failed.said": "실패: {reason}",
   "worker.stopped.person": "내가 멈춤",

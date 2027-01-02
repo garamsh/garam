@@ -1,6 +1,7 @@
 package botrun
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -41,15 +42,15 @@ type service struct {
 	turns         Turns
 	now           func() time.Time
 
-	// asking holds a bot's runs while garam is asked of them: a bot's id
-	// to its *sync.Mutex. Nothing of Turns is called under it, since a
+	// asking holds a lane's runs while garam is asked of them: a lane to
+	// its *sync.Mutex. Nothing of Turns is called under it, since a
 	// turn being given waits for it with its bot's delivery held.
 	asking sync.Map
 	// failed holds why garam could not be asked of a bot's runs, until it
 	// could: a bot's id to its failure.
 	failed sync.Map
-	// beginnings holds the turn garam was asked to begin: a bot's id to
-	// its *beginning.
+	// beginnings holds the turn garam was asked to begin: a lane to its
+	// *beginning.
 	beginnings sync.Map
 	// apart holds the runs this PC began apart since it started: a run's
 	// Turn to its Ending, empty while what is done in it is not.
@@ -77,8 +78,34 @@ func NewService(repository Repository, platform Platform, registrations Registra
 	return &service{repository: repository, platform: platform, registrations: registrations, turns: turns, now: now}
 }
 
-func (s *service) hold(bot string) (release func()) {
-	held, _ := s.asking.LoadOrStore(bot, &sync.Mutex{})
+// ReadTurns implements Service.
+func (s *service) ReadTurns(wrap func(Turns) Turns) { s.turns = wrap(s.turns) }
+
+// Leave implements Service.
+func (s *service) Leave(ctx context.Context, bot, turn string) error {
+	return s.repository.Leave(ctx, bot, turn)
+}
+
+// SplitOf implements Service.
+func (s *service) SplitOf(ctx context.Context, bot, turn string) (string, error) {
+	r, kept, err := s.repository.Of(ctx, bot, turn)
+	switch {
+	case err != nil || !kept:
+		return "", err
+	case r.SplitFrom != "":
+		return r.SplitFrom, nil
+	case r.given():
+		return r.ID, nil
+	}
+	return "", nil
+}
+
+// lane names the turns of which a bot is at one at a time: the side
+// Bot's, and else the bot's own.
+func lane(bot, side string) string { return cmp.Or(side, bot) }
+
+func (s *service) hold(lane string) (release func()) {
+	held, _ := s.asking.LoadOrStore(lane, &sync.Mutex{})
 	mu := held.(*sync.Mutex)
 	mu.Lock()
 	return mu.Unlock
@@ -123,7 +150,7 @@ func (s *service) Begin(ctx context.Context, bot, turn string, start message.Run
 	defer late.Stop()
 	for {
 		b := &beginning{turn: turn, done: make(chan struct{})}
-		asked, before := s.beginnings.LoadOrStore(bot, b)
+		asked, before := s.beginnings.LoadOrStore(lane(bot, start.Lane), b)
 		if before {
 			b = asked.(*beginning)
 		} else {
@@ -134,7 +161,7 @@ func (s *service) Begin(ctx context.Context, bot, turn string, start message.Run
 		}
 		select {
 		case <-b.done:
-			s.beginnings.CompareAndDelete(bot, b)
+			s.beginnings.CompareAndDelete(lane(bot, start.Lane), b)
 		case <-late.C:
 			return message.ErrRunAsked
 		case <-ctx.Done():
@@ -152,7 +179,7 @@ func (s *service) Begin(ctx context.Context, bot, turn string, start message.Run
 func (s *service) beginTurn(ctx context.Context, bot, turn string, start message.RunStart) error {
 	acting, err := s.registrations.Acting(ctx, bot)
 	if errors.Is(err, registeredbot.ErrNotRegistered) {
-		if start.Given {
+		if start.Given || start.SplitFrom != "" {
 			return message.ErrRunStopped
 		}
 		return nil
@@ -160,7 +187,7 @@ func (s *service) beginTurn(ctx context.Context, bot, turn string, start message
 	if err != nil {
 		return err
 	}
-	defer s.hold(bot)()
+	defer s.hold(lane(bot, start.Lane))()
 	r, kept, err := s.repository.Of(ctx, bot, turn)
 	if err != nil {
 		return err
@@ -169,15 +196,32 @@ func (s *service) beginTurn(ctx context.Context, bot, turn string, start message
 		// garam heard nothing of it for too long.
 		return message.ErrRunStopped
 	}
+	if kept && r.Leaving && !r.Stopping {
+		// The turn was taken back since, and begins anew.
+		if err := s.end(ctx, r, EndedStopped); err != nil {
+			return began(err)
+		}
+		kept = false
+	}
 	if kept && r.ID != "" {
 		// An earlier pass began it and could not give the turn.
 		if r.Stopping {
 			return message.ErrRunStopped
 		}
+		// It took outside words since, which garam is told of first.
+		if start.Outside && !r.Outside {
+			stop, err := s.renew(ctx, r, true)
+			if err != nil {
+				return began(err)
+			}
+			if stop {
+				return message.ErrRunStopped
+			}
+		}
 		// One of given work began before its turn was there, and another
 		// turn may have come between.
 		if r.given() {
-			return began(s.endOthers(ctx, bot, turn))
+			return began(s.endOthers(ctx, bot, r.Lane, turn))
 		}
 		return nil
 	}
@@ -186,13 +230,13 @@ func (s *service) beginTurn(ctx context.Context, bot, turn string, start message
 	}
 	// What the bot answered in its last turn goes out under that one's
 	// run, so its run ends before another begins.
-	if err := s.endOthers(ctx, bot, turn); err != nil {
+	if err := s.endOthers(ctx, bot, start.Lane, turn); err != nil {
 		return began(err)
 	}
 	if !kept {
 		r = Run{
-			Turn: turn, Bot: bot, Organization: acting.Organization, Slug: acting.Slug, Request: uuid.NewString(),
-			ByPerson: start.ByPerson, Outside: start.Outside,
+			Turn: turn, Bot: bot, Lane: start.Lane, Organization: acting.Organization, Slug: acting.Slug, Request: uuid.NewString(),
+			ByPerson: start.ByPerson, Outside: start.Outside, SplitFrom: start.SplitFrom,
 		}
 		if err := s.repository.Keep(ctx, r); err != nil {
 			return err
@@ -201,6 +245,10 @@ func (s *service) beginTurn(ctx context.Context, bot, turn string, start message
 	r, err = s.start(ctx, r)
 	switch {
 	case errors.Is(err, ErrUnsupported):
+		// What is split from given work is not done without garam's word.
+		if r.SplitFrom != "" {
+			return errors.Join(message.ErrRunRefused, s.repository.Drop(ctx, turn))
+		}
 		return s.repository.Drop(ctx, turn)
 	case err != nil && !waits(err) && !errorx.IsKind(err, errorx.KindInternal):
 		return errors.Join(began(err), s.repository.Drop(ctx, turn))
@@ -261,7 +309,7 @@ func (s *service) beginHeld(ctx context.Context, r Run) (Run, Held, error) {
 }
 
 // BeginGiven implements Service.
-func (s *service) BeginGiven(ctx context.Context, bot string, rows []string) (string, Held, error) {
+func (s *service) BeginGiven(ctx context.Context, bot string, rows []string, outside bool) (string, Held, error) {
 	acting, err := s.registrations.Acting(ctx, bot)
 	if err != nil {
 		return "", Held{}, err
@@ -271,7 +319,7 @@ func (s *service) BeginGiven(ctx context.Context, bot string, rows []string) (st
 		return "", Held{}, err
 	}
 	// What the bot answered last goes out under the run of that turn.
-	if err := s.endOthers(ctx, bot, ""); err != nil {
+	if err := s.endOthers(ctx, bot, "", ""); err != nil {
 		return "", Held{}, err
 	}
 	r, unanswered, err := s.unanswered(ctx, bot)
@@ -281,7 +329,7 @@ func (s *service) BeginGiven(ctx context.Context, bot string, rows []string) (st
 	if !unanswered {
 		r = Run{
 			Turn: uuid.NewString(), Bot: bot, Organization: acting.Organization, Slug: acting.Slug,
-			Request: uuid.NewString(), Rows: rows, Renewed: s.now(),
+			Request: uuid.NewString(), Rows: rows, Outside: outside, Renewed: s.now(),
 		}
 		if err := s.repository.Keep(ctx, r); err != nil {
 			return "", Held{}, err
@@ -306,6 +354,7 @@ func (s *service) BeginGiven(ctx context.Context, bot string, rows []string) (st
 	if held.Rows == nil {
 		held.Rows = r.Rows
 	}
+	held.Outside = held.Outside || r.Outside
 	return r.Turn, held, nil
 }
 
@@ -351,6 +400,9 @@ func (s *service) start(ctx context.Context, r Run) (Run, error) {
 func (s *service) follow(ctx context.Context, r Run, after string) (Run, error) {
 	s.platform.ForgetRun(r)
 	next := r
+	if r.SplitFrom != "" {
+		after = ""
+	}
 	next.Request, next.After, next.ID, next.Stopping, next.Renewed = uuid.NewString(), after, "", false, time.Time{}
 	if err := s.repository.Keep(ctx, next); err != nil {
 		return r, err
@@ -368,8 +420,8 @@ func (s *service) Outside(ctx context.Context, bot, turn string) error {
 }
 
 func (s *service) outside(ctx context.Context, bot, turn string) (stop bool, err error) {
-	defer s.hold(bot)()
-	r, kept, err := s.repository.Of(ctx, bot, turn)
+	release, r, kept, err := s.holdOf(ctx, bot, turn)
+	defer release()
 	if err != nil || !kept {
 		return false, err
 	}
@@ -380,6 +432,18 @@ func (s *service) outside(ctx context.Context, bot, turn string) (stop bool, err
 		return false, nil
 	}
 	return s.renew(ctx, r, true)
+}
+
+// holdOf holds the lane of the run of bot's turn and reads the run under
+// it. Of a turn with no run kept it holds the bot's own lane.
+func (s *service) holdOf(ctx context.Context, bot, turn string) (release func(), r Run, kept bool, err error) {
+	r, _, err = s.repository.Of(ctx, bot, turn)
+	if err != nil {
+		return func() {}, r, false, err
+	}
+	release = s.hold(lane(bot, r.Lane))
+	r, kept, err = s.repository.Of(ctx, bot, turn)
+	return release, r, kept, err
 }
 
 // renew tells garam that r goes on, with outside words in it where
@@ -463,7 +527,7 @@ func (s *service) InHand(ctx context.Context, bot string) (context.Context, erro
 	// The last one: an earlier one of the bot's only waits for its end to
 	// be told.
 	for _, r := range slices.Backward(all) {
-		if r.Bot == bot && r.ID != "" && !r.Apart {
+		if r.Bot == bot && r.Lane == "" && r.ID != "" && !r.Apart {
 			return WithID(ctx, r.ID), nil
 		}
 	}
@@ -568,13 +632,19 @@ func (s *service) Pass(ctx context.Context) error {
 // step ends the run of bot's turn where the turn ended, and renews it
 // where that is due. It answers whether the turn is to stop.
 func (s *service) step(ctx context.Context, bot, turn string) (stop bool, err error) {
-	defer s.hold(bot)()
-	r, kept, err := s.repository.Of(ctx, bot, turn)
+	release, r, kept, err := s.holdOf(ctx, bot, turn)
+	defer release()
 	if err != nil || !kept {
 		return false, err
 	}
 	if r.Apart {
 		return false, s.stepApart(ctx, r)
+	}
+	if r.Leaving && !r.Stopping {
+		if s.resting(bot) != nil {
+			return false, nil
+		}
+		return false, s.end(ctx, r, EndedStopped)
 	}
 	state, how, err := s.stands(ctx, r)
 	if err != nil {
@@ -652,15 +722,15 @@ func (s *service) stands(ctx context.Context, r Run) (message.WorkState, Ending,
 	return w.State, "", nil
 }
 
-// endOthers ends the runs of bot's turns but turn. The caller holds the
-// bot.
-func (s *service) endOthers(ctx context.Context, bot, turn string) error {
+// endOthers ends the runs of the ended turns of one lane of bot but turn.
+// The caller holds the lane.
+func (s *service) endOthers(ctx context.Context, bot, side, turn string) error {
 	open, err := s.repository.Open(ctx)
 	if err != nil {
 		return err
 	}
 	for _, r := range open {
-		if r.Bot != bot || r.Turn == turn || r.Apart {
+		if r.Bot != bot || r.Lane != side || r.Turn == turn || r.Apart {
 			continue
 		}
 		_, how, err := s.stands(ctx, r)
@@ -686,7 +756,7 @@ func (s *service) end(ctx context.Context, r Run, how Ending) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, askWithin)
 	defer cancel()
-	if !r.Apart {
+	if !r.Apart && r.Lane == "" {
 		if err := s.asked(r.Bot, s.registrations.Answer(ctx, r.Bot)); err != nil && waits(err) {
 			return err
 		}

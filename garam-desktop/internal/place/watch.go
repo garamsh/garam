@@ -103,6 +103,9 @@ type Bot struct {
 	// Garam names the garam declaration a Bot garam applied comes from,
 	// nil for the place's own Bot.
 	Garam *GaramBot `json:"garam,omitempty"`
+	// Identity is the daemon's for the Bot (OBJ-12), empty where it
+	// gives none.
+	Identity string `json:"-"`
 }
 
 // GaramBot names a Bot's declaration at garam: the organization and
@@ -239,6 +242,7 @@ func botOf(e v1alpha1.Entry) (Bot, bool) {
 		Available: available,
 		Fault:     faultOf(e.Stopped, available),
 		Garam:     garamBotOf(&object.Metadata),
+		Identity:  e.Identity,
 	}, true
 }
 

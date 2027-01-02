@@ -1835,7 +1835,12 @@ refuse such a bot when they are built (decision 16).
 ([ADR-0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md);
 the daemon's part is
 [bot ADR 0158](../../bot/docs/architecture/adr/0158-a-bot-may-work-for-another-bot-of-its-place-in-a-workspace-of-its-own-and-a-chats-shares-that-bots-home.md)).
-What is built gives a bot one task at a time and one chat.
+What is built gives a bot one task at a time and shows it one chat. The
+hub keeps each chat as a row of its own, a bot's first under the bot's
+ID, and each message, question and change says its chat. It can begin a
+further chat by the chat's first message, named by that message's first
+words until the bot names its first work, and it puts the answer of an
+organization's call into the chat that asked for it. The app begins none.
 
 - **A piece of work is a chat or a worker, each with a hidden Bot of its
   own at the daemon.** A bot's first chat stays in the Bot there is, with

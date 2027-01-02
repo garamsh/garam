@@ -34,6 +34,8 @@ import (
 
 // hub is the app over the reference daemon, with the bot mira.
 type hub struct {
+	// newChats says the hub begins further chats.
+	newChats bool
 	// signedIn is the nickname the owner is signed in under.
 	signedIn string
 	// stopped are the works told of as stopped.
@@ -233,7 +235,7 @@ func (h *hub) start(t *testing.T) {
 			askers, err := kept.Askers(ctx, bot)
 			return slices.ContainsFunc(askers, func(a message.Asker) bool { return a.Bot == asker }), err
 		}))
-	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, message.WithRegistrar(&h.applications),
+	h.Service = message.NewService(settings{kept, h}, participants, h.permissions, h, h.now, h.options(message.WithRegistrar(&h.applications),
 		message.WithRuns(h.runs),
 		message.WithTold(func(bot, turn string) string { return h.told[bot+" "+turn] }),
 		message.WithGivenWaiting(func(string) (bool, bool) { return h.workWaits, h.workLate }),
@@ -269,13 +271,21 @@ func (h *hub) start(t *testing.T) {
 		message.WithKeySpent(func(_ context.Context, bot string) (bool, error) { return h.spent == bot, h.unknown }), message.WithStopped(func(_ context.Context, id string) error {
 			h.stopped = append(h.stopped, id)
 			return nil
-		}))
+		}))...)
 	all, err := participants.List(t.Context())
 	require.NoError(t, err)
 	if len(all) == 1 {
 		_, err = participants.CreateBot(t.Context(), participant.NewBot{Name: "mira", Role: "Lead", Harness: "claude-code"})
 		require.NoError(t, err)
 	}
+}
+
+// options are those of the service, with new chats where h makes them.
+func (h *hub) options(all ...message.Option) []message.Option {
+	if h.newChats {
+		all = append(all, message.WithNewChats())
+	}
+	return all
 }
 
 // settings is the store whose read of a suggestion setting h fails.

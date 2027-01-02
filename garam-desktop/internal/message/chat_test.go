@@ -152,3 +152,102 @@ func TestSend_RefusesAChatTheMessageCannotBeIn(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "mira", m.Chat)
 }
+
+// makeChats restarts h as a hub that begins further chats.
+func (h *hub) makeChats(t *testing.T) {
+	t.Helper()
+	h.close()
+	h.newChats = true
+	h.start(t)
+}
+
+// beginChat begins another chat with mira by body.
+func (h *hub) beginChat(t *testing.T, body string) message.Message {
+	t.Helper()
+	m, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: "owner", Recipient: "mira", Body: body, NewChat: true,
+	})
+	require.NoError(t, err)
+	return m
+}
+
+func (h *hub) named(t *testing.T, id string) [2]string {
+	t.Helper()
+	chat, err := h.Chat(t.Context(), id)
+	require.NoError(t, err)
+	return [2]string{chat.Name, string(chat.NamedBy)}
+}
+
+func TestSend_BeginsNoFurtherChatUnlessTheHubMakesThem(t *testing.T) {
+	h := newHub(t)
+	h.send(t, "the first")
+
+	_, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: "owner", Recipient: "mira", Body: "another", NewChat: true,
+	})
+
+	require.ErrorIs(t, err, message.ErrNoNewChats)
+	chats, err := h.Chats(t.Context(), "mira")
+	require.NoError(t, err)
+	require.Len(t, chats, 1)
+	assert.Equal(t, "mira", chats[0].ID)
+}
+
+func TestSend_BeginsAChatByItsFirstMessage(t *testing.T) {
+	h := newHub(t)
+	h.makeChats(t)
+	h.send(t, "the first")
+
+	m := h.beginChat(t, "  Sum the quarterly figures for the board, please\nAll of them.")
+
+	assert.NotEqual(t, "mira", m.Chat)
+	assert.Equal(t, [2]string{"Sum the quarterly figures for the board,…", "message"}, h.named(t, m.Chat))
+	chats, err := h.Chats(t.Context(), "mira")
+	require.NoError(t, err)
+	require.Len(t, chats, 2)
+	assert.Equal(t, m.Chat, chats[1].ID)
+}
+
+func TestNameWork_NamesAFurtherChatOnceAndNeverOverTheOwner(t *testing.T) {
+	h := newHub(t)
+	h.makeChats(t)
+	m := h.beginChat(t, "Sum them")
+	h.deliver(t)
+
+	require.NoError(t, h.NameWork(t.Context(), "mira", m.ID, "Sums", nil, nil))
+	require.NoError(t, h.NameWork(t.Context(), "mira", m.ID, "Totals", nil, nil))
+	assert.Equal(t, [2]string{"Sums", "bot"}, h.named(t, m.Chat))
+
+	name := "Mine"
+	require.NoError(t, h.SetChat(t.Context(), m.Chat, message.ChatChange{Name: &name}))
+	require.NoError(t, h.NameWork(t.Context(), "mira", m.ID, "Totals", nil, nil))
+	assert.Equal(t, [2]string{"Mine", "owner"}, h.named(t, m.Chat))
+}
+
+func TestNameWork_LeavesTheFirstChatUnnamed(t *testing.T) {
+	h := newHub(t)
+	m := h.send(t, "Sum them")
+	h.deliver(t)
+
+	require.NoError(t, h.NameWork(t.Context(), "mira", m.ID, "Sums", nil, nil))
+
+	assert.Equal(t, [2]string{"", ""}, h.named(t, "mira"))
+}
+
+func TestStartGiven_PutsTheAnswerOfACallIntoTheChatThatAskedForIt(t *testing.T) {
+	h := newHub(t)
+	h.makeChats(t)
+	m := h.beginChat(t, "Post it")
+	h.deliver(t)
+	require.NoError(t, h.AskedCall(t.Context(), "mira", m.ID, "call-1"))
+	h.answer(t, m, "Waiting for a person.")
+
+	h.startGiven(t, "answered", message.GivenWork{Calls: []string{"call-1"}, Owners: true})
+	h.startGiven(t, "unknown", message.GivenWork{Calls: []string{"call-2"}, Owners: true})
+
+	answered, err := h.kept.Message(t.Context(), "answered")
+	require.NoError(t, err)
+	unknown, err := h.kept.Message(t.Context(), "unknown")
+	require.NoError(t, err)
+	assert.Equal(t, [2]string{m.Chat, "mira"}, [2]string{answered.Chat, unknown.Chat})
+}

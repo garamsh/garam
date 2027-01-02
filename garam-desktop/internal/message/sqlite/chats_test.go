@@ -198,12 +198,13 @@ func TestRepository_WithdrawsTheOpenQuestionOfItsChatAlone(t *testing.T) {
 		}, true))
 	}
 
-	states := map[string]card.State{}
+	states, in := map[string]card.State{}, map[string]string{}
 	for _, id := range []string{"c1", "c2", "c3"} {
 		row, err := cards.Get(t.Context(), id)
 		require.NoError(t, err)
-		states[id] = row.State
+		states[id], in[id] = row.State, row.Chat
 	}
+	assert.Equal(t, map[string]string{"c1": "mira", "c2": "second", "c3": "second"}, in)
 	assert.Equal(t, map[string]card.State{"c1": card.StateOpen, "c2": card.StateWithdrawn, "c3": card.StateOpen}, states)
 }
 

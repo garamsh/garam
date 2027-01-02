@@ -374,8 +374,15 @@ func TestCall_ABotIsToldHowItsCallOfAConnectionEnded(t *testing.T) {
 		t.Run(state, func(t *testing.T) {
 			c := &connected{tools: map[string][]hubtool.ConnectionTool{"r1": {tt.tool}}, answers: []garamAnswer{{got: tt.got}}}
 
-			got := organizations(c, &messages{}).Call(t.Context(), in("t1", tt.tool.Name, `{}`))
+			m := &messages{}
+			got := organizations(c, m).Call(t.Context(), in("t1", tt.tool.Name, `{}`))
 
+			// A call a person is yet to allow is the chat's that asked.
+			if tt.got.Waiting() {
+				assert.Equal(t, map[string]string{"t1": tt.got.ID}, m.calls)
+			} else {
+				assert.Empty(t, m.calls)
+			}
 			assert.Equal(t, tt.failed, got.Failed, got.Text)
 			assert.Equal(t, tt.unknown, got.Unknown, got.Text)
 			for _, says := range tt.says {

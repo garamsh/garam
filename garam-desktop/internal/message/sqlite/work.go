@@ -23,10 +23,27 @@ func (r *Repository) Task(ctx context.Context, id string) (message.Task, error) 
 	return all[0], nil
 }
 
-// NameWork implements message.Repository.
+// NameWork implements message.Repository. The first name a bot gives work
+// of a further chat is the chat's too, unless the owner named it.
 func (r *Repository) NameWork(ctx context.Context, id, name string, done, total *int) error {
-	return r.set(ctx, "name the work", "UPDATE tasks SET work_name = ?, work_done = ?, work_total = ? WHERE message = ?",
-		name, done, total, id)
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "UPDATE tasks SET work_name = ?, work_done = ?, work_total = ? WHERE message = ?",
+			name, done, total, id); err != nil {
+			return err
+		}
+		if name == "" {
+			return nil
+		}
+		_, err := tx.ExecContext(ctx,
+			"UPDATE chats SET name = substr(?1, 1, ?2), named_by = ?3 WHERE first = 0 AND named_by IN ('', ?4) "+
+				"AND id = (SELECT chat FROM messages WHERE id = ?5)",
+			name, message.MaxChatName, message.NamedByBot, message.NamedByMessage, id)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("name the work: %w", err)
+	}
+	return nil
 }
 
 // News implements message.Repository.
@@ -286,4 +303,30 @@ func moment(at sql.NullInt64) *time.Time {
 	}
 	t := time.UnixMilli(at.Int64).UTC()
 	return &t
+}
+
+// KeepCall implements message.Repository.
+func (r *Repository) KeepCall(ctx context.Context, task, call string) error {
+	return r.set(ctx, "keep the call",
+		"INSERT OR REPLACE INTO chat_calls (call, chat) SELECT ?1, chat FROM messages WHERE id = ?2 AND chat IS NOT NULL",
+		call, task)
+}
+
+// CallChat implements message.Repository.
+func (r *Repository) CallChat(ctx context.Context, bot string, calls []string) (string, error) {
+	ids, err := json.Marshal(calls)
+	if err != nil {
+		return "", fmt.Errorf("find the chat of the calls: %w", err)
+	}
+	var chat string
+	err = r.db.QueryRowContext(ctx,
+		"SELECT c.id FROM chat_calls a JOIN chats c ON c.id = a.chat "+
+			"WHERE c.bot = ? AND a.call IN (SELECT value FROM json_each(?)) LIMIT 1", bot, string(ids)).Scan(&chat)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("find the chat of the calls: %w", err)
+	}
+	return chat, nil
 }

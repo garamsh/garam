@@ -75,43 +75,66 @@ const entryColumns = "COALESCE(t.state, ''), COALESCE(t.reason, ''), COALESCE(t.
 
 // Add implements message.Repository.
 func (r *Repository) Add(ctx context.Context, m message.Message, bot string) error {
-	err := r.write(ctx, func(tx *sql.Tx) error {
-		if err := insertMessage(ctx, tx, m, ""); err != nil {
-			return err
-		}
-		if err := addFiles(ctx, tx, m); err != nil {
-			return err
-		}
-		if m.Waits {
-			if _, err := tx.ExecContext(ctx, "INSERT INTO queued_letters (message) VALUES (?)", m.ID); err != nil {
-				return err
-			}
-		}
-		if m.Untold {
-			if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO untold_mail (bot, sender) VALUES (?, ?)",
-				m.Recipient, m.Sender); err != nil {
-				return err
-			}
-		}
-		if m.Turn != "" {
-			into := "turn_chats"
-			if m.Kind == message.KindMail {
-				into = "turn_letters"
-			}
-			if _, err := tx.ExecContext(ctx, "INSERT INTO "+into+" (message, task) VALUES (?, ?)",
-				m.ID, m.Turn); err != nil {
-				return err
-			}
-		}
-		if err := noteLetter(ctx, tx, m.ID); err != nil {
-			return err
-		}
-		return addTask(ctx, tx, m.ID, bot)
-	})
+	err := r.write(ctx, func(tx *sql.Tx) error { return add(ctx, tx, m, bot) })
 	if err != nil {
 		return fmt.Errorf("keep the message: %w", err)
 	}
 	return nil
+}
+
+// AddToNewChat implements message.Repository.
+func (r *Repository) AddToNewChat(ctx context.Context, name string, m message.Message, bot string) error {
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		namedBy := message.NamedByMessage
+		if name == "" {
+			namedBy = ""
+		}
+		if _, err := tx.ExecContext(ctx,
+			"INSERT INTO chats (id, bot, first, name, named_by, created_at) VALUES (?, ?, 0, ?, ?, ?)",
+			m.Chat, m.Recipient, name, namedBy, m.SentAt.UnixMilli()); err != nil {
+			return err
+		}
+		return add(ctx, tx, m, bot)
+	})
+	if err != nil {
+		return fmt.Errorf("keep the first message of a chat: %w", err)
+	}
+	return nil
+}
+
+// add keeps m and what it begins.
+func add(ctx context.Context, tx *sql.Tx, m message.Message, bot string) error {
+	if err := insertMessage(ctx, tx, m, ""); err != nil {
+		return err
+	}
+	if err := addFiles(ctx, tx, m); err != nil {
+		return err
+	}
+	if m.Waits {
+		if _, err := tx.ExecContext(ctx, "INSERT INTO queued_letters (message) VALUES (?)", m.ID); err != nil {
+			return err
+		}
+	}
+	if m.Untold {
+		if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO untold_mail (bot, sender) VALUES (?, ?)",
+			m.Recipient, m.Sender); err != nil {
+			return err
+		}
+	}
+	if m.Turn != "" {
+		into := "turn_chats"
+		if m.Kind == message.KindMail {
+			into = "turn_letters"
+		}
+		if _, err := tx.ExecContext(ctx, "INSERT INTO "+into+" (message, task) VALUES (?, ?)",
+			m.ID, m.Turn); err != nil {
+			return err
+		}
+	}
+	if err := noteLetter(ctx, tx, m.ID); err != nil {
+		return err
+	}
+	return addTask(ctx, tx, m.ID, bot)
 }
 
 // addTask gives bot a pending task for the message id, unless bot is

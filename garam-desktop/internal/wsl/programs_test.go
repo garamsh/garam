@@ -37,6 +37,7 @@ func (s shell) Run(ctx context.Context, stdin io.Reader, args ...string) ([]byte
 	assert.NotContains(s.t, script, `"`, "wsl.exe would read it")
 	script = strings.ReplaceAll(script, "/var/lib/garam-programs", s.root+"/programs")
 	script = strings.ReplaceAll(script, "/usr/lib/garam/programs", s.root+"/mount")
+	script = strings.ReplaceAll(script, "/run/garam-programs.lock", s.root+"/lock")
 	cmd := exec.CommandContext(ctx, "/bin/sh", "-c", script) //nolint:gosec // the package's own script
 	cmd.Stdin = stdin
 	cmd.Env = []string{"PATH=" + s.root + "/bin:/usr/bin:/bin", "ROOT=" + s.root}
@@ -52,17 +53,22 @@ func programs(t *testing.T) (wsl.Distributions, string, string) {
 	t.Helper()
 	root := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(root, "bin"), 0o700))
-	// mounted holds the file that is mounted.
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "dev"), 0o700))
+	// A device is a copy of its file, and dev.back the file's name. mounted
+	// holds a line of device and file for each mount, the top one last.
 	for name, body := range map[string]string{
-		"mountpoint": `test -f "$ROOT/mounted"`,
-		// The device is a copy of the file, or of what the test puts in its
-		// place.
-		"mount":  `test "$4 $5" = "ro,nosuid,nodev $ROOT/loop" || exit 1; cat "$ROOT/backing" >"$ROOT/mounted"; cat "$ROOT/backing" >>"$ROOT/mounts"`,
-		"umount": `rm "$ROOT/mounted"`,
+		"mountpoint": `test -s "$ROOT/mounted"`,
+		"findmnt":    `cut -d " " -f 1 "$ROOT/mounted"`,
+		"mount": `test "$4" = "ro,nosuid,nodev" || exit 1; test ! -e "$ROOT/slow" || sleep 0.5
+f=$(cat "$5.back"); echo "$5 $f" >>"$ROOT/mounted"; echo "$f" >>"$ROOT/mounts"`,
+		"umount": `sed -i '$d' "$ROOT/mounted"`,
+		"sync":   `test ! -e "$ROOT/full"`,
 		"losetup": `case $1 in
--j) grep -qxF "$2" "$ROOT/mounted" && echo "/dev/loop0: $2"; true ;;
---find) echo "$4" >"$ROOT/backing"; if test -e "$ROOT/swapped"; then cp "$ROOT/swapped" "$ROOT/loop"; else cp "$4" "$ROOT/loop"; fi; echo "$ROOT/loop" ;;
--d) rm "$ROOT/loop" ;;
+-n) if test "$3" = BACK-FILE; then grep "^$4 " "$ROOT/mounted" | tail -n 1 | cut -d " " -f 2
+	else for b in "$ROOT"/dev/*.back; do test ! -e "$b" || echo "${b%.back} $(cat "$b")"; done; fi ;;
+--find) n=0; while test -e "$ROOT/dev/loop$n"; do n=$((n + 1)); done; d=$ROOT/dev/loop$n
+	if test -e "$ROOT/swapped"; then cp "$ROOT/swapped" $d; else cp "$4" $d; fi; echo "$4" >$d.back; echo $d ;;
+-d) rm -f "$2" "$2.back" ;;
 esac`,
 	} {
 		require.NoError(t, os.WriteFile(filepath.Join(root, "bin", name), []byte("#!/bin/sh\n"+body+"\n"), 0o700)) //nolint:gosec // a stand-in that has to run
@@ -85,6 +91,24 @@ func read(t *testing.T, path string) string {
 	b, err := os.ReadFile(path) //nolint:gosec // in the test's folder
 	require.NoError(t, err)
 	return string(b)
+}
+
+// onTop is the files that are mounted, one over another.
+func onTop(t *testing.T, root string) []string {
+	t.Helper()
+	var files []string
+	for line := range strings.Lines(read(t, filepath.Join(root, "mounted"))) {
+		files = append(files, strings.Fields(line)[1])
+	}
+	return files
+}
+
+// devices is the loop devices that are left.
+func devices(t *testing.T, root string) []string {
+	t.Helper()
+	found, err := filepath.Glob(filepath.Join(root, "dev", "*"))
+	require.NoError(t, err)
+	return found
 }
 
 func TestPrograms_AreKeptAndMountedWhereTheyAreWhatWasChecked(t *testing.T) {
@@ -111,7 +135,7 @@ func TestPrograms_AreKeptAndMountedWhereTheyAreWhatWasChecked(t *testing.T) {
 	require.NoError(t, d.PutPrograms(t.Context(), name, strings.NewReader("second"), second, first))
 	assert.FileExists(t, file(first))
 	require.NoError(t, d.AttachPrograms(t.Context(), name, second))
-	assert.Equal(t, file(second)+"\n", read(t, filepath.Join(root, "mounted")))
+	assert.Equal(t, []string{file(second)}, onTop(t, root))
 	require.NoError(t, d.PutPrograms(t.Context(), name, strings.NewReader("third"), third, second))
 	assert.NoFileExists(t, file(first))
 
@@ -121,7 +145,7 @@ func TestPrograms_AreKeptAndMountedWhereTheyAreWhatWasChecked(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(root, "swapped"), []byte("another"), 0o600))
 	require.ErrorIs(t, d.AttachPrograms(t.Context(), name, third), wsl.ErrPrograms)
 	require.NoError(t, os.Remove(filepath.Join(root, "swapped")))
-	assert.NoFileExists(t, filepath.Join(root, "loop"))
+	assert.Empty(t, devices(t, root))
 	require.NoError(t, os.WriteFile(file(third), []byte("changed"), 0o600))
 	require.ErrorIs(t, d.AttachPrograms(t.Context(), name, third), wsl.ErrPrograms)
 	elsewhere := filepath.Join(root, "elsewhere")
@@ -130,6 +154,66 @@ func TestPrograms_AreKeptAndMountedWhereTheyAreWhatWasChecked(t *testing.T) {
 	require.NoError(t, os.Symlink(elsewhere, file(third)))
 	require.ErrorIs(t, d.AttachPrograms(t.Context(), name, third), wsl.ErrPrograms)
 	assert.NoFileExists(t, filepath.Join(root, "mounted"))
+}
+
+// A run that was ended between the device and the mount leaves a device of
+// an image that is not the one mounted.
+func TestPrograms_AreMountedByWhatIsMountedAndNotByADeviceThatIsLeft(t *testing.T) {
+	d, name, root := programs(t)
+	first, second := sum("first"), sum("second")
+	file := func(sum string) string { return filepath.Join(root, "programs", sum+".img") }
+	require.NoError(t, d.PutPrograms(t.Context(), name, strings.NewReader("first"), first))
+	require.NoError(t, d.PutPrograms(t.Context(), name, strings.NewReader("second"), second, first))
+	require.NoError(t, d.AttachPrograms(t.Context(), name, first))
+	left := filepath.Join(root, "dev", "loop7")
+	require.NoError(t, os.WriteFile(left, []byte("second"), 0o600))
+	require.NoError(t, os.WriteFile(left+".back", []byte(file(second)+"\n"), 0o600))
+
+	require.NoError(t, d.AttachPrograms(t.Context(), name, second))
+	assert.Equal(t, []string{file(second)}, onTop(t, root))
+	assert.NoFileExists(t, left)
+
+	// One mounted over another: the one on top is what runs.
+	require.NoError(t, os.WriteFile(filepath.Join(root, "mounted"),
+		[]byte("a "+file(second)+"\nb "+file(first)+"\n"), 0o600))
+	require.NoError(t, d.AttachPrograms(t.Context(), name, second))
+	assert.Equal(t, []string{file(second)}, onTop(t, root))
+}
+
+func TestPrograms_AreMountedByOneRunAtATime(t *testing.T) {
+	d, name, root := programs(t)
+	first := sum("first")
+	require.NoError(t, d.PutPrograms(t.Context(), name, strings.NewReader("first"), first))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "slow"), nil, 0o600))
+	done := make(chan error, 2)
+	for range 2 {
+		go func() { done <- d.AttachPrograms(t.Context(), name, first) }()
+	}
+	require.NoError(t, <-done)
+	require.NoError(t, <-done)
+	assert.Len(t, onTop(t, root), 1)
+}
+
+func TestPrograms_LeaveNothingOfOneThatDidNotComeAndKeepTheMountedOne(t *testing.T) {
+	d, name, root := programs(t)
+	first, second, third := sum("first"), sum("second"), sum("third")
+	require.NoError(t, d.PutPrograms(t.Context(), name, strings.NewReader("first"), first))
+	require.NoError(t, d.AttachPrograms(t.Context(), name, first))
+
+	// A disk with no room.
+	require.NoError(t, os.WriteFile(filepath.Join(root, "full"), nil, 0o600))
+	require.Error(t, d.PutPrograms(t.Context(), name, strings.NewReader("second"), second))
+	left, err := os.ReadDir(filepath.Join(root, "programs"))
+	require.NoError(t, err)
+	require.Len(t, left, 1)
+	assert.Equal(t, first+".img", left[0].Name())
+	require.NoError(t, os.Remove(filepath.Join(root, "full")))
+
+	// No caller named the mounted one to keep.
+	require.NoError(t, d.PutPrograms(t.Context(), name, strings.NewReader("second"), second))
+	require.NoError(t, d.PutPrograms(t.Context(), name, strings.NewReader("third"), third))
+	assert.FileExists(t, filepath.Join(root, "programs", first+".img"))
+	assert.NoFileExists(t, filepath.Join(root, "programs", second+".img"))
 }
 
 func TestPrograms_ArePutInNoDistributionOfAnother(t *testing.T) {

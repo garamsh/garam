@@ -88,6 +88,14 @@ export function ApproveTask(id: string, forGood: boolean): $CancellablePromise<v
 }
 
 /**
+ * BeginChat begins another chat with a bot of this PC by its first
+ * message, and answers that message, whose chat is the new one's ID.
+ */
+export function BeginChat(bot: string, body: string, files: message$0.Upload[] | null): $CancellablePromise<message$0.Message> {
+    return $Call.ByID(1701839801, bot, body, files);
+}
+
+/**
  * Cards answers the cards of the owner's chat with bot, the oldest
  * first.
  */
@@ -135,11 +143,12 @@ export function CheckTasks(bot: string, instruction: string): $CancellablePromis
 }
 
 /**
- * Conversation answers the chat between the owner and the bot, the
- * latest page of it, oldest first, for a bot placed on a cluster.
+ * Conversation answers the owner's chat chat, which for a bot's first
+ * chat is the bot: all of it, oldest first, or its latest page for a bot
+ * placed on a cluster.
  */
-export function Conversation(bot: string): $CancellablePromise<message$0.Entry[] | null> {
-    return $Call.ByID(55028465, bot);
+export function Conversation(chat: string): $CancellablePromise<message$0.Entry[] | null> {
+    return $Call.ByID(55028465, chat);
 }
 
 /**
@@ -151,12 +160,12 @@ export function ConversationBetween(a: string, b: string): $CancellablePromise<m
 }
 
 /**
- * ConversationEvents answers what happened in the chat of the owner
- * with the bot besides messages: the tools the bot used and the
- * answers other bots sent it, in order.
+ * ConversationEvents answers what happened in the owner's chat chat
+ * besides messages: the tools the bot used and the answers other bots
+ * sent it, in order.
  */
-export function ConversationEvents(bot: string): $CancellablePromise<message$0.Event[] | null> {
-    return $Call.ByID(2307366888, bot);
+export function ConversationEvents(chat: string): $CancellablePromise<message$0.Event[] | null> {
+    return $Call.ByID(2307366888, chat);
 }
 
 /**
@@ -168,12 +177,14 @@ export function Conversations(participant: string): $CancellablePromise<message$
 }
 
 /**
- * DeleteChat deletes the owner's chat with a bot: the words, their files
- * and the engine's records of it. The bot and its memory stay. It answers
- * only when everything is gone, but for what it says is kept.
+ * DeleteChat deletes the owner's chat chat, which for a bot's first chat
+ * is the bot: the words, their files and the engine's records of it. The
+ * bot, its memory and its other chats stay. It answers only when
+ * everything is gone, but for what it says is kept. The workers of the
+ * chat and what they keep are WorkerService.Workers, to show before it.
  */
-export function DeleteChat(bot: string): $CancellablePromise<message$0.Deletion> {
-    return $Call.ByID(1440314451, bot);
+export function DeleteChat(chat: string): $CancellablePromise<message$0.Deletion> {
+    return $Call.ByID(1440314451, chat);
 }
 
 /**
@@ -246,6 +257,14 @@ export function MarkRead(id: string): $CancellablePromise<void> {
  */
 export function MessageFile(id: string, index: number): $CancellablePromise<message$0.Upload> {
     return $Call.ByID(2027950671, id, index);
+}
+
+/**
+ * NewChats says whether BeginChat begins further chats here, which the
+ * page offers nothing of without.
+ */
+export function NewChats(): $CancellablePromise<boolean> {
+    return $Call.ByID(3312168907);
 }
 
 /**
@@ -327,6 +346,14 @@ export function SendAgain(bot: string, id: string): $CancellablePromise<message$
 }
 
 /**
+ * SendInChat is SendMessageWithFiles into one chat of the bot's. A bot
+ * placed on a cluster has the one chat, named by the bot.
+ */
+export function SendInChat(bot: string, chat: string, body: string, repliedTo: string, files: message$0.Upload[] | null): $CancellablePromise<message$0.Message> {
+    return $Call.ByID(3436113, bot, chat, body, repliedTo, files);
+}
+
+/**
  * SendMail keeps the owner's mail to recipient, answering the message
  * repliedTo where that is one.
  */
@@ -354,10 +381,11 @@ export function SendMessageWithFiles(bot: string, body: string, repliedTo: strin
 }
 
 /**
- * SetChat names or archives the owner's chat with a bot.
+ * SetChat names or archives the owner's chat chat, which for a bot's
+ * first chat is the bot. An archived chat set back is listed again.
  */
-export function SetChat(bot: string, change: message$0.ChatChange): $CancellablePromise<void> {
-    return $Call.ByID(3969186028, bot, change);
+export function SetChat(chat: string, change: message$0.ChatChange): $CancellablePromise<void> {
+    return $Call.ByID(3969186028, chat, change);
 }
 
 /**

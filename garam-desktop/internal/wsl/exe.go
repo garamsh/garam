@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bridge"
 )
@@ -23,6 +24,9 @@ type Exe struct {
 func (e Exe) Run(ctx context.Context, stdin io.Reader, args ...string) ([]byte, error) {
 	var out, said bytes.Buffer
 	cmd := e.command(ctx, args)
+	// A program that wsl.exe left behind would keep the output open, and
+	// with it the wait past the limit of ctx.
+	cmd.WaitDelay = pipeDelay
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = stdin, &out, &said
 	if err := cmd.Run(); err != nil {
 		return nil, &Error{Args: args, Said: text(out.Bytes()) + text(said.Bytes()), Err: err}
@@ -47,6 +51,10 @@ func (e Exe) command(ctx context.Context, args []string) *exec.Cmd {
 	hideWindow(cmd)
 	return cmd
 }
+
+// pipeDelay is how long the output of a run that ended is waited for. It is
+// a variable for the tests.
+var pipeDelay = 10 * time.Second
 
 // saidLimit bounds what one stream puts in the holder's log.
 const saidLimit = 8 << 10

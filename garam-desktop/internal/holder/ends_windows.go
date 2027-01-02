@@ -2,17 +2,44 @@ package holder
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
 
-// endEvent names what has the holder of pid end. It is of every session of
-// the PC, so that the app of another session of the account reaches it.
-func endEvent(pid int) (*uint16, error) {
-	return windows.UTF16PtrFromString(fmt.Sprintf(`Global\garam-linux-holder-end-%d`, pid))
+// What has a holder end is an event of every session of the PC, so that the
+// app of another session of the account reaches it. Its name is drawn anew by
+// each holder and kept in dir, which is the account's own, as any account can
+// make an event of a name that it knows.
+const endPrefix = `Global\garam-linux-holder-end-`
+
+func endFile(dir string, pid int) string { return filepath.Join(dir, fmt.Sprintf("end-%d", pid)) }
+
+// endEvent is the name of the event that dir holds for the holder pid.
+func endEvent(dir string, pid int) (*uint16, error) {
+	drawn, err := os.ReadFile(endFile(dir, pid))
+	if err != nil {
+		return nil, err
+	}
+	return windows.UTF16PtrFromString(endPrefix + string(drawn))
+}
+
+// drawEnd gives the holder pid a name and keeps it in dir.
+func drawEnd(dir string, pid int) (*uint16, error) {
+	var random [16]byte
+	if _, err := rand.Read(random[:]); err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(endFile(dir, pid), []byte(hex.EncodeToString(random[:])), 0o600); err != nil {
+		return nil, err
+	}
+	return endEvent(dir, pid)
 }
 
 // accountAlone is the access of what only this account and the system open.
@@ -30,12 +57,12 @@ func accountAlone() (*windows.SecurityAttributes, error) {
 	return attributes, nil
 }
 
-// ToldToEnd is closed once TellToEnd was called for this process, pid, or
-// ctx ended: a process of Windows without a window is sent no signal.
-func ToldToEnd(ctx context.Context, pid int) (<-chan struct{}, error) {
-	name, err := endEvent(pid)
+// ToldToEnd is closed once TellToEnd was called with dir for this process,
+// pid, or ctx ended: a process of Windows without a window is sent no signal.
+func ToldToEnd(ctx context.Context, dir string, pid int) (<-chan struct{}, error) {
+	name, err := drawEnd(dir, pid)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("make what ends the holder: %w", err)
 	}
 	access, err := accountAlone()
 	if err != nil {
@@ -67,8 +94,8 @@ func ToldToEnd(ctx context.Context, pid int) (<-chan struct{}, error) {
 }
 
 // TellToEnd has the holder that is pid end its Linux in order.
-func TellToEnd(pid int) error {
-	name, err := endEvent(pid)
+func TellToEnd(dir string, pid int) error {
+	name, err := endEvent(dir, pid)
 	if err != nil {
 		return err
 	}

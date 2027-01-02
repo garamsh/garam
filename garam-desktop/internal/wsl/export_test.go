@@ -9,4 +9,6 @@ var (
 	ReadLimit     = &readLimit
 	ImportLimit   = &importLimit
 	ProgramsLimit = &programsLimit
+	ClockSlack    = &clockSlack
+	PipeDelay     = &pipeDelay
 )

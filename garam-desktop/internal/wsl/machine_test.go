@@ -40,6 +40,8 @@ type host struct {
 	ends chan struct{}
 	// ask keeps a poweroff from returning until it is closed.
 	ask chan struct{}
+	// clock is what a setting of the clock does.
+	clock func() error
 	// during is called as the units are started.
 	during func()
 }
@@ -102,6 +104,9 @@ func (h *host) Run(ctx context.Context, stdin io.Reader, args ...string) ([]byte
 		return nil, nil
 	case strings.Contains(script, "date -u -s @"):
 		h.note("clock " + script[strings.Index(script, "@")+1:])
+		if h.clock != nil {
+			return nil, h.clock()
+		}
 		return nil, nil
 	case strings.Contains(script, "poweroff"):
 		h.note("poweroff")
@@ -287,6 +292,70 @@ func TestMachine_SetsTheClockOfTheDistributionItHolds(t *testing.T) {
 	ran := len(h.done())
 	require.NoError(t, m.SetClock(t.Context()))
 	assert.Len(t, h.done(), ran, "a run would start the distribution again")
+}
+
+func clocks(h *host) (n int) {
+	for _, what := range h.done() {
+		if strings.HasPrefix(what, "clock ") {
+			n++
+		}
+	}
+	return n
+}
+
+// WSL may be slow or fail just after the PC woke.
+func TestMachine_SetsTheClockAgainWhereARunFailedOrWasSlow(t *testing.T) {
+	was := *wsl.ClockSlack
+	*wsl.ClockSlack = 100 * time.Millisecond
+	t.Cleanup(func() { *wsl.ClockSlack = was })
+	for name, first := range map[string]func() error{
+		"failed": func() error { return errors.New("exit 1") },
+		"slow":   func() error { time.Sleep(200 * time.Millisecond); return nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, h := machine(t)
+			require.NoError(t, m.Start(t.Context()))
+			h.clock = func() error {
+				if clocks(h) == 1 {
+					return first()
+				}
+				return nil
+			}
+
+			require.NoError(t, m.SetClock(t.Context()))
+
+			assert.Equal(t, 2, clocks(h))
+			h.clock = func() error { return errors.New("exit 1") }
+			require.Error(t, m.SetClock(t.Context()))
+			assert.Equal(t, 5, clocks(h), "it goes on without an end")
+		})
+	}
+}
+
+// A sign-out leaves seconds, which a setting of the clock must not take.
+func TestMachine_IsAskedToTurnOffWhileItsClockIsSetAndStoppedAfter(t *testing.T) {
+	m, h := machine(t)
+	require.NoError(t, m.Start(t.Context()))
+	set := make(chan struct{})
+	h.clock = func() error { <-set; return nil }
+	asked := make(chan error, 1)
+	go func() { asked <- m.SetClock(t.Context()) }()
+	require.Eventually(t, func() bool { return clocks(h) == 1 }, 5*time.Second, time.Millisecond)
+
+	require.NoError(t, m.TurnOff())
+
+	eventually(t, h, "poweroff")
+	close(h.ask)
+	stopped := make(chan error, 1)
+	go func() { stopped <- m.Stop() }()
+	select {
+	case <-stopped:
+		t.Fatal("it was said to be stopped while a run could still start it")
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(set)
+	require.NoError(t, <-stopped)
+	<-asked
 }
 
 // exit is how a run that ended with a status fails.

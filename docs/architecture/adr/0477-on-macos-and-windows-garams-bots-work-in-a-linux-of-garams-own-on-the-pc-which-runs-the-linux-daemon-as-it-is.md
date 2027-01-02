@@ -624,6 +624,8 @@ Each is filled in here before the part that first writes it is merged.
 - 2027-01-02 — The table of §Hard to change after release has no row for
   the name by which an app has the holder of a Windows PC end, which an
   app of a later release says to a holder that an earlier one started.
-  It is the event `Global\garam-linux-holder-end-<pid>`, `<pid>` being
-  the process number that `holder.lock` holds, and its access is the
-  account's and the system's alone.
+  It is the event `Global\garam-linux-holder-end-<name>`, `<name>` being
+  32 hexadecimal digits that each holder draws and writes, before it
+  takes `holder.lock`, to the file `end-<pid>` of the bridge's folder,
+  `<pid>` being its process number. The event's access is the account's
+  and the system's alone.

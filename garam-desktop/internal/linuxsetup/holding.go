@@ -140,7 +140,7 @@ func (p *Program) end(pid int) error {
 	if err := p.Folder.Ends(pid); err != nil {
 		return fmt.Errorf("end the holder of garam's Linux: %w", err)
 	}
-	if err := tellEnd(pid); err != nil {
+	if err := tellEnd(p.Folder, pid); err != nil {
 		return fmt.Errorf("end the holder of garam's Linux: %w", err)
 	}
 	return nil

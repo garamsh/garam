@@ -78,7 +78,7 @@ func run() (told bool, err error) {
 	defer stop()
 	ctx, end := context.WithCancel(ctx)
 	defer end()
-	asked, err := holder.ToldToEnd(ctx, os.Getpid())
+	asked, err := holder.ToldToEnd(ctx, at.Bridge, os.Getpid())
 	if err != nil {
 		return false, err
 	}

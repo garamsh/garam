@@ -27,8 +27,10 @@ const (
 	// terminate one ending of it.
 	askToEnd  = 10 * time.Second
 	terminate = time.Minute
-	// clockLimit bounds one setting of the distribution's clock.
+	// clockLimit bounds one run that sets the distribution's clock, which
+	// is run clockTries times at most.
 	clockLimit = 10 * time.Second
+	clockTries = 3
 	// unitsLimit is how long the units of garam's programs have to be
 	// asked to start.
 	unitsLimit = time.Minute
@@ -49,6 +51,11 @@ var bridgeArguments = []string{
 	"--lists=/run/garam-egress/sock",
 	"--told=/run/garam-pc",
 }
+
+// clockSlack is how old a time the distribution may be set to: the bridge
+// takes nothing from a PC whose clock is 5 seconds apart. It is a variable
+// for the tests.
+var clockSlack = 2 * time.Second
 
 // Machine is garam's distribution for one start of it, which a holder runs.
 type Machine struct {
@@ -75,6 +82,9 @@ type Machine struct {
 	over atomic.Bool
 	// ours says that the distribution was read as garam's and is held.
 	ours atomic.Bool
+	// clocking is held while the clock is set, apart from turning, so that
+	// an asking to turn off does not wait for it.
+	clocking sync.Mutex
 	// left says that what may still run of the distribution was not ended.
 	left bool
 }
@@ -166,17 +176,30 @@ func (m *Machine) end(ctx context.Context) error {
 
 // SetClock sets the distribution's clock to the PC's, which stood still for
 // neither while the other slept. One that is not held is left alone, as a run
-// would start it.
+// would start it. WSL may be slow just after the PC woke, and the time a run
+// was told is as old as the run took, so one that failed or was slow is run
+// again.
 func (m *Machine) SetClock(ctx context.Context) error {
-	m.turning.Lock()
-	defer m.turning.Unlock()
-	if !m.ours.Load() || m.over.Load() {
-		return nil
+	m.clocking.Lock()
+	defer m.clocking.Unlock()
+	var err error
+	for range clockTries {
+		if !m.ours.Load() || m.over.Load() {
+			break
+		}
+		limited, cancel := context.WithTimeout(ctx, clockLimit)
+		began := time.Now()
+		now := strconv.FormatFloat(float64(began.UnixMilli())/1000, 'f', 3, 64)
+		err = m.Distributions.asRoot(limited, m.Name, "date -u -s @"+now, nil)
+		cancel()
+		if took := time.Since(began); err == nil && took > clockSlack {
+			err = fmt.Errorf("WSL took %s to set it", took)
+		}
+		if err == nil {
+			break
+		}
 	}
-	ctx, cancel := context.WithTimeout(ctx, clockLimit)
-	defer cancel()
-	now := strconv.FormatFloat(float64(time.Now().UnixMilli())/1000, 'f', 3, 64)
-	if err := m.Distributions.asRoot(ctx, m.Name, "date -u -s @"+now, nil); err != nil {
+	if err != nil {
 		return fmt.Errorf("set the clock of %s: %w", m.Name, err)
 	}
 	return nil
@@ -221,6 +244,8 @@ func (m *Machine) Stop() error {
 	// An asking in flight would start what is ended here.
 	m.turning.Lock()
 	m.turning.Unlock() //nolint:staticcheck // it only waits
+	m.clocking.Lock()
+	m.clocking.Unlock() //nolint:staticcheck // it only waits
 	// A Start that held nothing started nothing, and the name may be one
 	// that garam did not make.
 	if m.let != nil || m.left {

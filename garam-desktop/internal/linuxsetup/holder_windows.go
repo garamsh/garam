@@ -12,6 +12,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"github.com/garamsh/garam/garam-desktop/internal/bridge"
 	"github.com/garamsh/garam/garam-desktop/internal/holder"
 )
 
@@ -55,8 +56,8 @@ func OpenHolder(ctx context.Context) error {
 }
 
 // tellEnd asks pid to end, which one that is gone needs not.
-func tellEnd(pid int) error {
-	if err := holder.TellToEnd(pid); !errors.Is(err, windows.ERROR_FILE_NOT_FOUND) {
+func tellEnd(folder bridge.Folder, pid int) error {
+	if err := holder.TellToEnd(string(folder), pid); !errors.Is(err, windows.ERROR_FILE_NOT_FOUND) {
 		return err
 	}
 	return nil

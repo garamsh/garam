@@ -19,16 +19,17 @@ import (
 func TestOnWindows_AHolderIsToldToEnd(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	require.Error(t, TellToEnd(os.Getpid()), "nothing waits yet")
+	dir := t.TempDir()
+	require.ErrorIs(t, TellToEnd(dir, os.Getpid()), windows.ERROR_FILE_NOT_FOUND, "nothing waits yet")
 
-	told, err := ToldToEnd(ctx, os.Getpid())
+	told, err := ToldToEnd(ctx, dir, os.Getpid())
 	require.NoError(t, err)
 	select {
 	case <-told:
 		t.Fatal("it ends though nothing told it to")
 	case <-time.After(100 * time.Millisecond):
 	}
-	require.NoError(t, TellToEnd(os.Getpid()))
+	require.NoError(t, TellToEnd(dir, os.Getpid()))
 
 	select {
 	case <-told:
@@ -38,15 +39,18 @@ func TestOnWindows_AHolderIsToldToEnd(t *testing.T) {
 }
 
 // The app of another session of the account ends the holder, and no other
-// account reaches it.
+// account reaches it or knows its name beforehand.
 func TestOnWindows_WhatEndsAHolderIsOfEverySessionAndOfTheAccountAlone(t *testing.T) {
-	name, err := endEvent(os.Getpid())
-	require.NoError(t, err)
-	assert.True(t, strings.HasPrefix(windows.UTF16PtrToString(name), `Global\`))
+	dir := t.TempDir()
 	ctx, cancel := context.WithCancel(t.Context())
-	told, err := ToldToEnd(ctx, os.Getpid())
+	told, err := ToldToEnd(ctx, dir, os.Getpid())
 	require.NoError(t, err)
 	t.Cleanup(func() { cancel(); <-told })
+	name, err := endEvent(dir, os.Getpid())
+	require.NoError(t, err)
+	first := windows.UTF16PtrToString(name)
+	assert.True(t, strings.HasPrefix(first, `Global\`))
+	assert.Len(t, strings.TrimPrefix(first, endPrefix), 32)
 
 	event, err := windows.OpenEvent(windows.READ_CONTROL, false, name)
 	require.NoError(t, err)
@@ -65,8 +69,9 @@ func TestOnWindows_WhatEndsAHolderIsOfEverySessionAndOfTheAccountAlone(t *testin
 	}
 	assert.ElementsMatch(t, []string{"S-1-5-18", user.User.Sid.String()}, who)
 
-	_, err = ToldToEnd(ctx, os.Getpid())
-	require.ErrorIs(t, err, windows.ERROR_ALREADY_EXISTS, "one that another made is taken for its own")
+	again, err := drawEnd(dir, os.Getpid())
+	require.NoError(t, err)
+	assert.NotEqual(t, first, windows.UTF16PtrToString(again), "a name that is known beforehand can be taken")
 }
 
 // holding says this test binary is a holder, which starts a run and waits.

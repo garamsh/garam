@@ -24,7 +24,7 @@ func TestAdapter_PassesTheConformanceSuite(t *testing.T) {
 	// The suite's tasks name no conversation, which is a session without a home.
 	spec.Home = nil
 
-	conformance.Run(t, conformance.Subject{BaseURL: r.url, Token: token, Session: spec, Timeout: time.Minute})
+	conformance.Run(t, conformance.Subject{BaseURL: r.url, Token: token, Session: spec, Origin: v1alpha1.OriginPerson, Timeout: time.Minute})
 }
 
 func TestAdapter_EndsATaskWithTheAnswerToItsInput(t *testing.T) {
@@ -70,7 +70,7 @@ func TestAdapter_GivesATaskGivenAgainTheSameInput(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, r.call(http.MethodDelete, "sessions/s", nil, nil))
 	r.session("again")
 	task := v1alpha1.TaskRequest{ID: "one", Conversation: chat, Earlier: "We talked before.",
-		Input: []v1alpha1.Input{{Text: line, From: "a person"}}}
+		Input: []v1alpha1.Input{{Text: line, From: "a person", Origin: v1alpha1.OriginPerson}}}
 	require.Equal(t, http.StatusAccepted, r.call(http.MethodPost, "sessions/again/tasks", task, nil))
 	events, second := r.done("again", "one")
 
@@ -304,7 +304,7 @@ func TestAdapter_TakesNoModelAndNoVariablesForOneTask(t *testing.T) {
 		"model":     {Model: "another-model"},
 		"variables": {Environment: map[string]string{"GRANTED": "value"}},
 	} {
-		task.ID, task.Conversation, task.Input = id, chat, []v1alpha1.Input{{Text: "say hello"}}
+		task.ID, task.Conversation, task.Input = id, chat, []v1alpha1.Input{{Text: "say hello", Origin: v1alpha1.OriginPerson}}
 		require.Equal(t, http.StatusAccepted, r.call(http.MethodPost, "sessions/s/tasks", task, nil))
 		_, end := r.done("s", id)
 		assert.Equal(t, v1alpha1.OutcomeFailed, end.Outcome, id)

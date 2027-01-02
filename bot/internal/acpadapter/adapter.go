@@ -684,11 +684,7 @@ func (s *session) prompt(a *agent, task v1alpha1.TaskRequest) []contentBlock {
 		blocks = append(blocks, contentBlock{Type: "text", Text: a.instructions})
 	}
 	for _, in := range task.Input {
-		text := in.Text
-		if in.From != "" {
-			text = "From " + in.From + ":\n" + in.Text
-		}
-		blocks = append(blocks, contentBlock{Type: "text", Text: text})
+		blocks = append(blocks, contentBlock{Type: "text", Text: agentserver.PromptText(in)})
 	}
 
 	return blocks

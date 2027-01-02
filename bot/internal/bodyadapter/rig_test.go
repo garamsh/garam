@@ -108,6 +108,8 @@ type watched struct {
 	mu   sync.Mutex
 	spec []byte
 	said []string
+	// says are the requests the body was told, as the adapter made them.
+	says []*bodyv1.SayRequest
 	// hidden changes the state of the unit of a name, as the core says it.
 	hidden map[string]func(*bodyv1.UnitState)
 	// joined is the units the body says are registered besides its own.
@@ -185,6 +187,14 @@ func (h *watched) told() []string {
 	return append([]string(nil), h.said...)
 }
 
+// requests are what the body was told, in order.
+func (h *watched) requests() []*bodyv1.SayRequest {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	return append([]*bodyv1.SayRequest(nil), h.says...)
+}
+
 func (h *watched) Configure(ctx context.Context, in *bodyv1.ConfigureRequest, opts ...grpc.CallOption) (*bodyv1.ConfigureResponse, error) {
 	h.mu.Lock()
 	h.spec = in.GetSpec()
@@ -197,6 +207,7 @@ func (h *watched) Say(ctx context.Context, in *bodyv1.SayRequest, opts ...grpc.C
 	in.Heard.Text = strings.ReplaceAll(in.Heard.Text, conformance.HoldInput, "run sleep 60")
 	h.mu.Lock()
 	h.said = append(h.said, in.GetHeard().GetText())
+	h.says = append(h.says, proto.CloneOf(in))
 	h.mu.Unlock()
 
 	return h.BodyServiceClient.Say(ctx, in, opts...)
@@ -387,7 +398,7 @@ func (r *rig) session(id string) {
 // give posts a task of the conversation chat that says text.
 func (r *rig) give(session, id, conversation, text string) {
 	r.t.Helper()
-	task := v1alpha1.TaskRequest{ID: id, Conversation: conversation, Input: []v1alpha1.Input{{Text: text, From: "a person"}}}
+	task := v1alpha1.TaskRequest{ID: id, Conversation: conversation, Input: []v1alpha1.Input{{Text: text, From: "a person", Origin: v1alpha1.OriginPerson}}}
 	var answer json.RawMessage
 	status := r.call(http.MethodPost, "sessions/"+session+"/tasks", task, &answer)
 	require.Equal(r.t, http.StatusAccepted, status, string(answer))

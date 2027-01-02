@@ -885,7 +885,14 @@ function Screens({ core }: { core: Core }) {
     enter(coworkOf(orgId));
     setOpening({ ask });
   };
-  const { found, mine } = useSearchFinds(core, commandsOpen, coworkAt, orgId);
+  // The new frame has one search over both spaces' documents.
+  const { found, mine } = useSearchFinds(
+    core,
+    commandsOpen,
+    coworkAt,
+    orgId,
+    NEW_FRAME && orgId ? (coworkAt === YOU ? orgId : YOU) : undefined,
+  );
   const openMine = (id: string) => () => {
     enter(coworkOf(coworkAt));
     setOpening({ id });
@@ -916,14 +923,21 @@ function Screens({ core }: { core: Core }) {
       run: openMine(node.id),
     })),
     ...found.pages.map((page): Command => ({
-      key: `page:${page.id}`,
+      key: `page:${page.space}:${page.id}`,
       label: page.name,
       group: "pages",
       icon: <FileTextIcon />,
-      // In Cowork a page is told apart by the one above it.
-      where: inCowork ? page.above : wordOf(coworkOf(coworkAt).menu),
+      // In Cowork a page is told apart by the one above it, and in the
+      // new frame by its space too.
+      where: NEW_FRAME
+        ? [wordOf(coworkOf(page.space).menu), page.above]
+            .filter(Boolean)
+            .join(" / ")
+        : inCowork
+          ? page.above
+          : wordOf(coworkOf(coworkAt).menu),
       run: () => {
-        enter(coworkOf(coworkAt));
+        enter(coworkOf(page.space));
         setOpening({ id: page.id });
       },
     })),

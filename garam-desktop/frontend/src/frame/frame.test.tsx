@@ -14,6 +14,7 @@ import { stubLocalStorage } from "@garam/design/testing/storage";
 import { App } from "../App";
 import type { Core } from "../core/place";
 import { stubCore } from "../testing/stubCore";
+import { coworkNode } from "../testing/stubCowork";
 import { organizationsOf } from "../testing/stubOrganization";
 
 // A build's frame stays the old one; the tests of the new turn it on.
@@ -148,4 +149,32 @@ test("makes a new thing from Cowork's first tab, saying who will see it", async 
   expect(screen.getByText("Only you see it")).toBeDefined();
   fireEvent.click(screen.getByRole("menuitemradio", { name: "Acme" }));
   expect(screen.getByText("Everyone in Acme sees it")).toBeDefined();
+});
+
+test("finds the documents of both spaces with the one search", async () => {
+  const base = stubCore({ ...organizationsOf(orgs, "o1") });
+  const core = {
+    ...base,
+    coworkSpace: (id: string) => ({
+      ...base.coworkSpace(id),
+      tree: async () => [
+        coworkNode(id ? "Team plan" : "Reading list", undefined, {
+          id: id ? "p-ours" : "p-mine",
+        }),
+      ],
+    }),
+  } as typeof base;
+  await show(core);
+
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+
+  const field = await screen.findByRole("combobox");
+  fireEvent.change(field, { target: { value: "plan" } });
+  expect(
+    await screen.findByRole("option", { name: /Team plan/ }),
+  ).toBeDefined();
+  fireEvent.change(field, { target: { value: "reading" } });
+  expect(
+    await screen.findByRole("option", { name: /Reading list/ }),
+  ).toBeDefined();
 });

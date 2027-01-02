@@ -11,11 +11,13 @@ export function useSearchFinds(
   open: boolean,
   coworkAt: string,
   orgId?: string,
+  // A second space whose pages are found too.
+  also?: string,
 ) {
   // Each is kept with whose it is, so another's is never shown.
   const [pagesFound, setPagesFound] = useState<{
     of: string;
-    pages: { id: string; name: string; above: string }[];
+    pages: { id: string; name: string; above: string; space: string }[];
   }>();
   const [peopleFound, setPeopleFound] = useState<{
     of: string;
@@ -38,25 +40,33 @@ export function useSearchFinds(
       ([schedule, todos]) =>
         current && setMineFound({ of: coworkAt, schedule, todos }),
     );
-    void core
-      .coworkSpace(coworkAt)
-      .tree()
-      .then(
-        (nodes) =>
-          nodes
-            .filter(
-              (n) =>
-                !n.path.startsWith(`${TRASH}/`) &&
-                !n.path.startsWith(`${MEMORY}/`),
-            )
-            .map((n) => ({
-              id: n.id,
-              name: n.name,
-              above: n.path.split("/").slice(0, -1).join(" / "),
-            })),
-        () => [],
-      )
-      .then((pages) => current && setPagesFound({ of: coworkAt, pages }));
+    const spaces = also === undefined ? [coworkAt] : [coworkAt, also];
+    void Promise.all(
+      spaces.map((at) =>
+        core
+          .coworkSpace(at)
+          .tree()
+          .then(
+            (nodes) =>
+              nodes
+                .filter(
+                  (n) =>
+                    !n.path.startsWith(`${TRASH}/`) &&
+                    !n.path.startsWith(`${MEMORY}/`),
+                )
+                .map((n) => ({
+                  id: n.id,
+                  name: n.name,
+                  above: n.path.split("/").slice(0, -1).join(" / "),
+                  space: at,
+                })),
+            () => [],
+          ),
+      ),
+    ).then(
+      (pages) =>
+        current && setPagesFound({ of: coworkAt, pages: pages.flat() }),
+    );
     if (orgId) {
       void core
         .members(orgId)
@@ -73,7 +83,7 @@ export function useSearchFinds(
     return () => {
       current = false;
     };
-  }, [open, core, coworkAt, orgId]);
+  }, [open, core, coworkAt, orgId, also]);
   const found = {
     pages: pagesFound?.of === coworkAt ? pagesFound.pages : [],
     people: peopleFound && peopleFound.of === orgId ? peopleFound.people : [],

@@ -1,9 +1,9 @@
-# ADR 0160: A bot on Adam's body does the work of a cluster bot, with who speaks told apart from material and each conversation under a name of its own
+# ADR 0160: A bot on Adam's body does the work of a cluster bot, with who speaks told apart from material and each conversation in a folder of its own
 
 > Status: accepted, not built
 > Date: 2027-01-02
 
-It changes ADR 0153 decisions 3, 8, 10 and 13 once built. Decisions 1 to 4 need a body of Adam v0.2.0 or later, and decisions 5 to 8 one that keeps conversations by name, which Adam plans for the release after it. A body of an earlier release is as ADR 0153 has it. garam's side is garam ADR-0526.
+It changes ADR 0153 decisions 3, 8, 10 and 13 for a body of Adam v0.2.0 or later, once built. A body of an earlier release takes none of what is decided here. garam's side is garam ADR-0526.
 
 Read for it: garamsh/adam at `d749f89ce1faa389cef8d9be0826450c29adafb0` of its `dev`, where its contracts of v0.2.0 are; garamsh/garam-server at `a533f1f5a45f5e2c17cac30fe219c97519c4a258`; this repository at `de258964767b302da64a523aef2df86dcb65ee36`.
 
@@ -12,7 +12,7 @@ Read for it: garamsh/adam at `d749f89ce1faa389cef8d9be0826450c29adafb0` of its `
 - A new bot on a cluster is to run on Adam's body by default. The owner set the condition on 2027-01-02: a bot on Adam does what a cluster bot does today, talking with several people apart among it. Several chats of one person, and workers, come right after the default changes and before the official release.
 - What a cluster bot does today: it answers a chat, does work that a task, an automation or the end of a wait started, keeps one conversation for each name garam gives (ADR 0110), runs one task at a time (TASK-1), uses skills, asks a person by a card, and uses connectors. It shows no picture of a chat message to the model and posts its answer whole. So neither pictures nor a streamed answer is in the condition.
 - Adam's Body contract takes an input with a source, a host's word. A source the body's spec lists in `host.trusted_sources` is one whose text the brain may act on. Text of any other source, every attachment and every answer of a tool is data to the brain.
-- Adam's core has one conversation for each brain in v0.2.0. Adam decided that in the release after it one body keeps several apart by a name its host gives, and erases each alone.
+- Adam's core has one brain's conversation in one folder, which it is started on with `--dir`.
 - garam's mark of outside words is a run's, is set and read at garam-server, and decides what the run may do there (garam ADR-0450, ADR-0481).
 
 ## Decision
@@ -43,6 +43,7 @@ Read for it: garamsh/adam at `d749f89ce1faa389cef8d9be0826450c29adafb0` of its `
 
    - **The text of a task, a comment or a mail is not put into the turn.** garam's line names it, and the bot reads it with garam's tools. So it comes as a tool's answer, garam asks the run's rights and sets its mark as it is read, and a long one goes the way of every long answer.
    - **What set an automation off is never joined to its instruction**, before it, after it or in a place the instruction leaves for it. garam gives it as a member of its own, as it gives a card's note (garam ADR-0526 decision 8).
+   - **Every kind comes in by the one way**, as one input of one task. No kind has a part, a door or a driver of its own: `origin` says whose words they are, and nothing else differs.
    - garam's line holds no title and no name that a person chose. What would need one goes into `material`.
 3. **The `adam` adapter maps them so.** `person` is a `Say` of the source `person`. `controller` is a `Say` of the source `garam`. `material` is a `text/plain` attachment of that `Say`.
    - The place writes `host.trusted_sources` as exactly these two, and neither the declaration nor a turn can add one.
@@ -53,24 +54,27 @@ Read for it: garamsh/adam at `d749f89ce1faa389cef8d9be0826450c29adafb0` of its `
 
 ### Several conversations
 
-5. **The body keeps the conversations apart, and the adapter names them.** The adapter gives the conversation's name with each `Say`, `Cancel` and `Forget` of the Body contract, and holds no conversation of its own.
-   - **The name is the SHA-256 of the name garam gives**, in 64 lowercase hexadecimal digits. So it is within the contract's 128 bytes and holds nothing a person can read. A task that names no conversation gets one made from the task's name in the same way, kept apart from garam's by a fixed prefix, so the same task given again is the same conversation. It has no next turn, and is forgotten once its run is `idle`.
-   - **The adapter checks the name on each event.** Only an event of the task's own conversation becomes an event of the task, and only an answer to its key under that name ends it. Any other event is left out of the task and logged by its name alone.
+5. **Each conversation has a folder of its own, and a body works in one at a time.** The folder holds the core's whole state: its spec, the conversation, the journal and its events. It is `conversations/<hash>` in the body's volume, by a hash of the name garam gives, with the record of ADR 0110 decision 3. A task that names no conversation gets a new one.
+   - **Only one runs at a time,** as at every engine today (TASK-1, ADR 0110 decision 4). So ending every process of the computer as a run ends (ADR 0149, ADR 0153 decision 12) ends no other conversation's work.
    - **The files of the computer stay the bot's,** and its conversations share them. ADR 0110 §Consequences holds unchanged: people who must not learn from one another through a bot need a bot each. What was said is not among these files: it is in the body's volume, which no command of the bot reaches.
-   - **A body that does not say it keeps conversations by name is given no second one.** It is as ADR 0153 decision 13 has it, and a name is never sent to it.
-6. **One conversation runs at a time,** as at every engine today (TASK-1, ADR 0110 decision 4). The next `Say` is given only once the run before is `idle`: every process it left in the computer has ended, and the core's status is `idle` (ADR 0153 decision 12). So ending every process of the computer as a run ends (ADR 0149) ends no other conversation's work, and a run's tokens serve one conversation alone.
-7. **A conversation that begins is said to begin** with `conversationStarted` (CONV-2).
-   - The adapter keeps a record for each on the body's volume, by its name: that it began, what kind of work began it, and when its last turn was. It writes it before the first `Say`.
-   - Where there is no record, it has the body forget that name before the first `Say`, so nothing unrecorded goes on. Where there is one and the body holds nothing under that name, the conversation begins anew and says so.
-   - **A body has a bound on how many conversations it keeps.** Where it refuses one for that, the task fails with a line that says so. Nothing is removed to make room.
-8. **Forgetting one** calls `Forget` with its name until the body and its units keep nothing of it, and then removes the record. Until then `forget` answers that it failed, and the next one goes on under the same key, as in ADR 0153 decision 13. It is refused with 409 `busy` while a task runs, and touches no other conversation.
-   - A conversation of work that garam gave is also forgotten 30 days after its last turn, between two tasks. The next turn of that name begins anew and says so. A person's chat is never forgotten by time.
+6. **Between two conversations the core, the launcher and every part end, and start on the other folder.** No process that held one conversation goes on into the next, the brain's among them, and each part begins with an empty `/tmp`.
+   - **Adam's wrapper empties `/tmp`,** as the first process of each part's container and before each start of the part's program. The container and its `/tmp` volume stay, so the end of a process alone empties nothing. Where the wrapper cannot empty it, it starts no program, and the turn fails as below. The core and the launcher have no `/tmp`. They write in the body's volume, and the launcher in the folders of its sockets too, where it puts a new token at each start.
+   - The containers stay as decision 8 of ADR 0153 has them, with their users, mounts and sockets. `core` and `launcher` run a small program of ours, `bot/cmd/body-hold`, that starts Adam's program on the folder which the file `current` of the body's volume names, and ends it as that changes. So the adapter gains no process, and the core and the launcher no door.
+   - **Only the adapter can write `current`.** The three share a user, so the mount holds this: `current` is in a folder of the volume that only the adapter's container mounts to write, and the containers of the core and the launcher mount that folder read-only and `conversations` beside it. The admission policy lists these mounts.
+   - **`body-hold` opens only what has the one form:** the value is `conversations/` and a hash of 64 lowercase hexadecimal digits, whole, and both steps of it are folders and no links, opened without following one. At any other value it starts nothing and says why, and the turn fails.
+   - The one image of the body's programs is ours and carries Adam's binaries of one release by digest. The adapter and Adam are released together.
+   - **The order is fixed.** The run before is `idle` with no process left; the core ends, which ends the parts; the launcher ends; `current` is written whole and renamed; the launcher and the core start; every unit is registered again (ADR 0153 decision 3). The adapter that starts again reads `current` and goes on from there. Where any step fails within 30 seconds the task fails and the brain is told nothing.
+   - A conversation that goes on in the next turn changes nothing and costs no start.
+7. **A conversation begins with `conversationStarted`** (CONV-2), as the folder is made. One whose record or core's state does not check begins anew in a new folder.
+8. **Forgetting one** moves to its folder, calls `Forget` of the Body contract until no unit keeps anything, ends the core, and deletes the folder. It answers as ADR 0153 decision 13 has it, and is refused with 409 `busy` while a task runs.
+   - The folder of work that garam gave is also removed 30 days after its last turn, and the next turn of that name begins anew and says so. A person's chat is never removed by time.
+   - Where the volume is nine tenths full, a task that needs a new folder fails with a line that says why. Nothing is removed to make room.
 
 ### Several chats of one person, and workers
 
-9. **They come after, and are no part of the condition.** What is decided here holds for a body that runs one conversation at a time.
-   - Several chats of one person are looked at first as conversations of the same body that run at once. What that needs is not decided here: for each call of a tool the conversation it is of, in the core's word, and the end of a run for each conversation in place of the whole computer.
-   - A worker has a body and a computer of its own.
+9. **They come after, on the same ground, and are no part of the condition.** What is to run at the same time runs on another Adam: one more body, which opens another conversation's folder by the same rules.
+   - **Two bodies never have one folder open.** One Adam knows one conversation, and one conversation is open in one Adam.
+   - A folder does not say which body it is of, so nothing decided here has to change for it. How a folder is handed from one body to another, and whether two bodies share a computer, is decided with that work.
 
 ### Skills
 
@@ -84,7 +88,7 @@ Read for it: garamsh/adam at `d749f89ce1faa389cef8d9be0826450c29adafb0` of its `
 ### What the engine is told and what it reports
 
 11. **The adapter gives the brain what an engine gets from its tool server's instructions and its home today**: who the bot is, that a line of garam's is garam's, that a question is asked with `ask_in_chat` and the turn then ended, and that its notes are in `MEMORY.md` on the computer. The text is ours and fixed. The notes themselves are read as data.
-    - A question card and a connector's call held for a person go on in a later turn (garam ADR-0481), so they need nothing of the body but decisions 1 to 8.
+    - A question card and a connector's call held for a person go on in a later turn (garam ADR-0481), so they need nothing of the body but decisions 1 to 5.
     - A declared service is given to the computer as it is at the other engines. What the adapter cannot give fails the session and is never left out in silence.
     - **Usage.** Each call of the model that the body reports once, by its `call`, is counted into the same record as the gateway's (REP-14): `inputTokens` is the sum of the uncached input, the cache's writes and its reads, as the gateway counts an answer of Anthropic's form, and `outputTokens` is the output. The connector reports it, and no count is made where the gateway read the call itself.
 
@@ -117,37 +121,39 @@ Read for it: garamsh/adam at `d749f89ce1faa389cef8d9be0826450c29adafb0` of its `
 - **garam's line as the word of a person.** An engine that weighs who allowed something would take garam's line for a person's yes.
 - **Adam's trust made from garam's mark.** The mark is a run's and changes in the middle of it, while the trust is an input's. One would be wrong for the other at every read.
 - **A Pod for each conversation.** Each asks for 352 MiB and 0.45 CPU, a volume and a start of its own, and all but one would stand idle.
-- **A folder of ours for each conversation, with the core and every part started anew between two.** Adam keeps conversations apart itself and can erase each alone, with what the units hold of it. Ours would add a program, an image and a start at each change of conversation for the same end.
+- **One body that keeps several conversations apart by name.** Adam and its contract would grow a name on every call and event, tools and an end for each conversation and a bound on how many, while opening another folder comes to the same.
+- **The adapter starting the core and the launcher itself.** Both have no way to a network today, and would get the adapter's.
+- **Emptying the brain's memory between two conversations.** It rests on the brain forgetting everything, where an ended process leaves nothing to forget.
 - **Skills through `hub`, trusted there.** The same server answers with other people's text.
 - **The old engine's own transcript, translated.** It follows two internal forms that change with each release, and carries tool calls the new engine never made.
 
 ## Consequences
 
-- Nothing starts anew between two conversations, so changing costs no time of its own.
-- The brain is one process for all conversations of a bot. What keeps them apart is the core's record by name and the brain's own state for each, and no wall between processes.
-- A bot talks with one person alone until its body is of the release that keeps conversations by name.
-- A long run holds up every other conversation of the bot, as today.
+- A turn of another conversation than the one before waits for the core and its parts to start. How long is measured in the work that builds it, and the sign below has its bound.
+- Going to another conversation has the computer's unit drop what it kept for the one before, as for any core it does not know. Whether a large answer saved on the computer is still there as the first conversation goes on is to be shown by that work; where it is not, the brain is told that the file is gone.
+- A body's volume holds every conversation of its bot, so its size bounds how many.
 - Interface 2 and the cluster connection each grow one optional member that is named for no engine.
 - `controller` is a second voice the brain follows. What garam puts into its line is therefore as careful as an instruction.
+- The image of the body's programs is built with each release of Adam, and the chart names one digest in place of three.
 
 ## Signs the decision was wrong
 
-- Something said in one conversation is found in another's answer, input to the model or events.
-- Bots meet the bound on conversations, and people delete chats to go on.
+- Changing the conversation takes more than 10 seconds at the 95th percentile, or people see a bot with two chats answer much later than one with one.
+- Something said in one conversation is found in another's folder, process or events.
 - A turn has to have two inputs that speak.
 - garam's line comes to need words that a person chose.
 - People ask the bot after a move for what the last messages did not hold, and it makes an answer up.
 
 ## How it is built
 
-None of it turns anything on. Each row is one pull request or more, and only the last needs a real model.
+None of it turns anything on. Each row is one pull request or more. Rows 1 to 6 are shown with a fake model, and the last begins once they pass.
 
 | | What | What shows it |
 |---|---|---|
 | 1 | `origin` in interface 2, its reference, its conformance and each adapter | two speaking inputs, an unknown value and, at `adam`, a task with none are refused; material that imitates garam's line or a person's is given as data |
-| 2 | the conversation's name in the adapter | two conversations in turn, each with a word that must not be in the other's input to the model, answer or events; an event of another name; a body that keeps none by name; a body at its bound; a forget that is cut off; a start of the adapter at each step of decisions 7 and 8 |
+| 2 | the folders, `body-hold`, the image and the policy | two conversations in turn, each with a word the other must not find in its folder, process, `/tmp` or events; a kill at each step of decision 6; a forget that is cut off; the time of a change |
 | 3 | given work, automations and waits on `adam` | each kind with the source the table says; a kind not known starts nothing; a run with the mark is refused by garam what it is refused on another engine |
 | 4 | the text of decision 11, services and usage | the counts of one call by the gateway and by the body are the same |
 | 5 | the server `skills`, its container and `engines` | the part's token opens no other tool; an answer with an error's text in it is not trusted; a report and the place's refusal agree |
 | 6 | `earlier` at a move | both directions, a deleted chat, and a chat longer than the bound |
-| 7 | a bot on a test cluster with a real model | the work of this record's Context, done on both engines |
+| 7 | a new bot for tests on a cluster | the owner uses it themself, for the work of this record's Context |

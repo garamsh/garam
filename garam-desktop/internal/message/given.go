@@ -37,11 +37,19 @@ type GivenWork struct {
 	// owner, so that it is a turn of that chat.
 	Owners bool `json:"owners,omitempty"`
 	// Late says it waited so long that it goes before the owner's own
-	// words.
+	// words that came after it.
 	Late bool `json:"late,omitempty"`
 	// OnlyOwner says that garam answered that the bot's owner alone asked
 	// for it, and no other person or bot.
 	OnlyOwner bool `json:"onlyOwner,omitempty"`
+	// Since is since when the oldest of it waited.
+	Since time.Time `json:"since,omitzero"`
+	// From are the GRNs of who asked for it but the owner, none where it
+	// is the owner's alone.
+	From []string `json:"from,omitempty"`
+	// AskedIn is the turn that asked for the answered calls, empty where
+	// that is not known.
+	AskedIn string `json:"askedIn,omitempty"`
 }
 
 // What a GivenWork is about.
@@ -66,18 +74,70 @@ func (m Message) givenApart() bool {
 
 // WithGivenWaiting has what is given to a bot go before what began by
 // itself, and before the owner's words once it is late. waiting answers
-// whether work is about to be started for the bot.
-func WithGivenWaiting(waiting func(bot string) (waits, late bool)) Option {
+// whether work is about to be started for the bot, and since when it
+// waited where it is late, zero where it is not.
+func WithGivenWaiting(waiting func(bot string) (waits bool, lateSince time.Time)) Option {
 	return func(s *service) { s.givenWaiting = waiting }
 }
 
-// MayBeginGiven implements Service.
-func (s *service) MayBeginGiven(ctx context.Context, bot string, late bool) (bool, error) {
+// WithGivenStill asks may as a turn of given work is about to be given
+// to its bot. One it refuses is not run.
+func WithGivenStill(may func(ctx context.Context, bot, turn string, work GivenWork) (bool, error)) Option {
+	return func(s *service) { s.givenStill = may }
+}
+
+// UnbegunGiven is a turn of given work that has not started.
+type UnbegunGiven struct {
+	Turn string
+	Work GivenWork
+}
+
+// UnbegunGiven implements Service.
+func (s *service) UnbegunGiven(ctx context.Context, bot string) ([]UnbegunGiven, error) {
+	tasks, err := s.repository.Waiting(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	running, ok, err := s.repository.Running(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	// The daemon holds it and has not begun it.
+	if ok && running.State == TaskGiven && !running.Started {
+		tasks = append(tasks, running)
+	}
+	var unbegun []UnbegunGiven
+	for _, task := range tasks {
+		if work := task.Message.given(); work != nil && !task.StopAsked {
+			unbegun = append(unbegun, UnbegunGiven{Turn: task.Message.ID, Work: *work})
+		}
+	}
+	return unbegun, nil
+}
+
+// givenCouldBegin says whether a turn of given work could begin, the
+// stop switch and the bot's key allowing.
+func (s *service) givenCouldBegin(ctx context.Context, bot string) (bool, error) {
 	err := s.maySelfStart(ctx, Message{ByItself: true})
 	if errors.Is(err, ErrStopped) {
 		return false, nil
 	}
 	if err != nil {
+		return false, err
+	}
+	waits, err := s.keyWaits(ctx, bot)
+	return err == nil && !waits, err
+}
+
+// before says that work late since lateSince goes before m.
+func before(lateSince time.Time, m Message) bool {
+	return m.ByItself || !lateSince.IsZero() && lateSince.Before(m.SentAt)
+}
+
+// MayBeginGiven implements Service.
+func (s *service) MayBeginGiven(ctx context.Context, bot string, lateSince time.Time) (bool, error) {
+	could, err := s.givenCouldBegin(ctx, bot)
+	if err != nil || !could {
 		return false, err
 	}
 	running, ok, err := s.repository.Running(ctx, bot)
@@ -89,12 +149,11 @@ func (s *service) MayBeginGiven(ctx context.Context, bot string, late bool) (boo
 		return false, err
 	}
 	for _, task := range pending {
-		if task.Message.given() != nil || !task.Message.ByItself && !late || s.workersOverdue(task.Message) {
+		if task.Message.given() != nil || !before(lateSince, task.Message) || s.workersOverdue(task.Message) {
 			return false, nil
 		}
 	}
-	waits, err := s.keyWaits(ctx, bot)
-	return err == nil && !waits, err
+	return true, nil
 }
 
 // StartGiven implements Service. The line is a message of the bot to
@@ -113,14 +172,24 @@ func (s *service) StartGiven(ctx context.Context, bot, turn string, work GivenWo
 	if outside {
 		m.Marks |= MarkOutside
 	}
-	if work.Owners {
-		// The answer is a turn of the chat that asked for it, and else of
-		// the first.
-		chat, err := s.repository.CallChat(ctx, bot, work.Calls)
+	// What the turn that asked was bound to, the one that goes on with it
+	// is.
+	if work.AskedIn != "" {
+		asked, err := s.Turn(ctx, work.AskedIn)
 		if err != nil {
 			return err
 		}
-		m.Chat = chat
+		m.Automation, m.ForOrganization = asked.Automation, asked.ForOrganization
+		m.Marks |= asked.Marks
+		m.Beginner = asked.beginner()
+		// The answer is no more the owner's alone than the work was.
+		if from := asked.given(); m.Beginner.Kind == BeginnerGiven {
+			work.OnlyOwner = work.OnlyOwner && from != nil && from.OnlyOwner
+		}
+		if work.Owners {
+			// The answer is a turn of the chat that asked for it.
+			m.Chat = asked.Chat
+		}
 	}
 	if err := s.maySelfStart(ctx, m); err != nil {
 		return err
@@ -132,7 +201,14 @@ func (s *service) StartGiven(ctx context.Context, bot, turn string, work GivenWo
 func (s *service) GivenWork(ctx context.Context, bot, task string) (bool, error) {
 	running, err := s.inHand(ctx, bot, task, "read")
 	if errors.Is(err, ErrNoTask) {
-		return false, nil
+		// The daemon may be at a turn this PC has not recorded it took, so
+		// the turn named says what it is, and one nothing is known of is
+		// taken to be of given work.
+		m, err := s.repository.Message(ctx, task)
+		if errors.Is(err, ErrUnknown) {
+			return true, nil
+		}
+		return err == nil && m.given() != nil, err
 	}
 	return err == nil && running.Message.given() != nil, err
 }
@@ -193,10 +269,15 @@ func (s *service) converseGiven(ctx context.Context, task Task, given *Given) er
 
 // behindGiven says that given work goes before task (ADR-0481 decision
 // 15): before what began by itself, and before the owner's words where it
-// is late.
+// is late and they came after it. Work that could not begin now goes
+// before nothing.
 func (s *service) behindGiven(ctx context.Context, task Task) (bool, error) {
 	if task.Message.given() != nil || s.workersOverdue(task.Message) {
 		return false, nil
+	}
+	could, err := s.givenCouldBegin(ctx, task.Bot)
+	if err != nil || !could {
+		return false, err
 	}
 	pending, err := s.repository.Waiting(ctx, task.Bot)
 	if err != nil {
@@ -204,16 +285,22 @@ func (s *service) behindGiven(ctx context.Context, task Task) (bool, error) {
 	}
 	for _, other := range pending {
 		work := other.Message.given()
-		if work == nil || !work.Late && !task.Message.ByItself || s.maySelfStart(ctx, other.Message) != nil {
+		if work == nil {
 			continue
 		}
-		return true, nil
+		var lateSince time.Time
+		if work.Late {
+			lateSince = work.Since
+		}
+		if before(lateSince, task.Message) {
+			return true, nil
+		}
 	}
 	if s.givenWaiting == nil {
 		return false, nil
 	}
-	waits, late := s.givenWaiting(task.Bot)
-	return waits && (late || task.Message.ByItself), nil
+	waits, lateSince := s.givenWaiting(task.Bot)
+	return waits && before(lateSince, task.Message), nil
 }
 
 // endGiven has a turn of given work stopped that is not to go on: one

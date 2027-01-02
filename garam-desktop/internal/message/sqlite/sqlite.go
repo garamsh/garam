@@ -83,15 +83,15 @@ func (r *Repository) Add(ctx context.Context, m message.Message, bot string) err
 }
 
 // AddToNewChat implements message.Repository.
-func (r *Repository) AddToNewChat(ctx context.Context, name string, m message.Message, bot string) error {
+func (r *Repository) AddToNewChat(ctx context.Context, name, sideBot string, m message.Message, bot string) error {
 	err := r.write(ctx, func(tx *sql.Tx) error {
 		namedBy := message.NamedByMessage
 		if name == "" {
 			namedBy = ""
 		}
 		if _, err := tx.ExecContext(ctx,
-			"INSERT INTO chats (id, bot, first, name, named_by, created_at) VALUES (?, ?, 0, ?, ?, ?)",
-			m.Chat, m.Recipient, name, namedBy, m.SentAt.UnixMilli()); err != nil {
+			"INSERT INTO chats (id, bot, first, name, named_by, side_bot, created_at) VALUES (?, ?, 0, ?, ?, ?, ?)",
+			m.Chat, m.Recipient, name, namedBy, sideBot, m.SentAt.UnixMilli()); err != nil {
 			return err
 		}
 		return add(ctx, tx, m, bot)

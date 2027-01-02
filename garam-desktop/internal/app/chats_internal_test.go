@@ -84,7 +84,11 @@ func TestMessageService_AFurtherChatIsOpenedAsItsBots(t *testing.T) {
 			assert.Equal(t, []botaccess.Request{
 				{Actor: participant.OwnerID, Bot: "reg", Target: botaccess.TargetChat},
 			}, access.requests)
-			assert.Equal(t, []string{name + " " + further}, messages.asked)
+			want := []string{name + " " + further}
+			if name == "delete" {
+				want = append(want, "end "+further)
+			}
+			assert.Equal(t, want, messages.asked)
 		})
 	}
 }

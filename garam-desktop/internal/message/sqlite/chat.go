@@ -166,15 +166,10 @@ func (r *Repository) EndChatTasks(ctx context.Context, ids []string) error {
 	return nil
 }
 
-// DeleteMessages implements message.Repository. What points at a message
-// from outside the chat stays and points at nothing.
-func (r *Repository) DeleteMessages(ctx context.Context, ids []string) error {
-	nothing := func(*sql.Tx) error { return nil }
-	return r.deleteMessages(ctx, ids, nothing, nothing)
-}
-
-// deleteMessages is DeleteMessages with what runs before and after in the
-// same transaction.
+// deleteMessages deletes the messages ids with their files, tasks, tool
+// uses and work, with what before and after run in the same transaction.
+// What points at a message from outside the chat stays and points at
+// nothing.
 func (r *Repository) deleteMessages(ctx context.Context, ids []string, before, after func(*sql.Tx) error) error {
 	list, err := json.Marshal(ids)
 	if err != nil {
@@ -191,6 +186,7 @@ func (r *Repository) deleteMessages(ctx context.Context, ids []string, before, a
 			// A wake that is deleted has ended: what it announced wakes
 			// nobody again, and stays unread.
 			"DELETE FROM wake_events WHERE wake IN (SELECT value FROM json_each(?))",
+			"DELETE FROM worker_wakes WHERE wake IN (SELECT value FROM json_each(?))",
 			"UPDATE messages SET replied_to = NULL WHERE replied_to IN (SELECT value FROM json_each(?))",
 			"DELETE FROM registered_bot_mail WHERE message IN (SELECT value FROM json_each(?))",
 			"DELETE FROM tool_uses WHERE task IN (SELECT value FROM json_each(?))",

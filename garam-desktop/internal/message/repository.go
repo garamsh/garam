@@ -19,12 +19,7 @@ type Repository interface {
 	Chat(ctx context.Context, id string) (Chat, error)
 	// AddToNewChat is Add of the first message of another chat of its
 	// recipient, made with it under the name given, by m.Chat.
-	AddToNewChat(ctx context.Context, name string, m Message, bot string) error
-	// KeepCall records that the turn task asked for the call, so that
-	// CallChat answers the chat of bot that asked for one of calls, empty
-	// for none known.
-	KeepCall(ctx context.Context, task, call string) error
-	CallChat(ctx context.Context, bot string, calls []string) (string, error)
+	AddToNewChat(ctx context.Context, name, sideBot string, m Message, bot string) error
 	// TurnChats answers what was chatted to recipient in the turn that
 	// is the task id, in order, and left the hub.
 	TurnChats(ctx context.Context, id, recipient string) ([]Message, error)
@@ -75,9 +70,6 @@ type Repository interface {
 	ChatMessages(ctx context.Context, a, b string) ([]ChatMessage, error)
 	// EndChatTasks ends the tasks of the messages ids that were not given.
 	EndChatTasks(ctx context.Context, ids []string) error
-	// DeleteMessages deletes the messages ids with their files, tasks and
-	// tool uses, in one step.
-	DeleteMessages(ctx context.Context, ids []string) error
 	// BeginDeletion keeps that the deletion of the chat id was asked for
 	// at, until EndDeletion, drops the chat's conversation, so that what
 	// is said from then on begins another, and answers what it takes.
@@ -85,9 +77,9 @@ type Repository interface {
 	BeginDeletion(ctx context.Context, id string, at time.Time) (ChatCut, error)
 	// CutMessages answers the messages cut takes, in order.
 	CutMessages(ctx context.Context, cut ChatCut) ([]ChatMessage, error)
-	// DeleteCut does as DeleteMessages and, in the same step, removes the
-	// name the owner did not give the chat, and the chat where nothing is
-	// left of it. It answers ErrDeletedAgain, and deletes nothing, where
+	// DeleteCut deletes the messages ids with their files, tasks, tool
+	// uses and work and, in the same step, removes the name the owner did
+	// not give the chat, and the chat where nothing is left of it. It answers ErrDeletedAgain, and deletes nothing, where
 	// the deletion kept is no longer cut.
 	DeleteCut(ctx context.Context, cut ChatCut, ids []string) error
 	// DeferDeletion keeps that finishing the chat's deletion failed, to be
@@ -346,7 +338,8 @@ type Repository interface {
 	Watching(ctx context.Context, id, data string, seen time.Time) error
 	EndWatch(ctx context.Context, id, how string, now time.Time) error
 	// AddWorkerEvent keeps e to wake the worker's lead, once for a turn,
-	// and SeenWorker drops those of turns that no wake named yet.
+	// and SeenWorker has those of turns wake it no more: none kept yet, and
+	// none whose wake was not given.
 	AddWorkerEvent(ctx context.Context, e WorkerEvent) error
 	SeenWorker(ctx context.Context, bot string, turns []string) error
 	// WorkerLeads answers the bots an event of a worker waits for.

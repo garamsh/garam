@@ -169,6 +169,7 @@ const said = (...ids: string[]) =>
           with: id,
           unread: 0,
           name: "",
+          title: "",
           archived: false,
           last: entry({
             id: `last-${id}`,
@@ -894,6 +895,7 @@ test("lists only the bots the owner runs, and no person", async () => {
             with: "org:acme",
             unread: 0,
             name: "",
+            title: "",
             archived: false,
             last: {
               id: "x1",

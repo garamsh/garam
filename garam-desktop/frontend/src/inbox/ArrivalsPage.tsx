@@ -2,7 +2,7 @@ import { ArrivalsProvider } from "@garam/design/arrivals/env";
 import type { InboxRow } from "@garam/design/arrivals/model";
 import { InboxScreen } from "@garam/design/arrivals/screen";
 import type { Word } from "@garam/design/arrivals/words";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { CoworkCore } from "../core/coworkCore";
 import type { HubCore } from "../core/hub";
@@ -13,7 +13,7 @@ import { arrivalsWhen } from "../lib/arrivalsWhen";
 import { message } from "../lib/message";
 import { useBotsHere } from "../lib/platform";
 import type { Word as AppWord } from "../messages.en";
-import { type ArrivalsCalls, arrivalsPort } from "./arrivalsPort";
+import { type ArrivalsCalls, arrivalsPort, EVERY } from "./arrivalsPort";
 import type { SeatCore } from "./InboxSeat";
 import { CompanyData } from "./CompanyData";
 import { useArrivalsCalls } from "./useArrivalsCalls";
@@ -65,7 +65,7 @@ export function ArrivalsPage({
   const t = useT();
   const { spoken } = useLanguage();
   const format = useFormat();
-  // Where no bot runs on this PC there is none to write to.
+  // Where no bot runs on this PC none of its own is written to.
   const botsHere = useBotsHere();
   const built = useArrivalsCalls({
     core,
@@ -74,14 +74,36 @@ export function ArrivalsPage({
     account,
     organizations,
   });
-  const read = useMemo(
-    () => arrivalsPort(calls ?? built, (key) => t(key as AppWord)),
-    [calls, built, t],
-  );
-  const port = useMemo(
-    () => (botsHere ? read : { ...read, compose: undefined }),
-    [read, botsHere],
-  );
+  // With no bot here and no messages on the server there is no one to
+  // write to, and no new message is offered.
+  const [offered, setOffered] = useState(false);
+  const direct = (calls ?? built).direct;
+  useEffect(() => {
+    if (botsHere) return;
+    let gone = false;
+    let again: ReturnType<typeof setTimeout> | undefined;
+    // Asked again until it is answered.
+    const ask = () =>
+      direct.recipients("").then(
+        (read) => !gone && setOffered(read.offered),
+        () => {
+          if (!gone) again = setTimeout(ask, EVERY);
+        },
+      );
+    void ask();
+    return () => {
+      gone = true;
+      clearTimeout(again);
+    };
+  }, [botsHere, direct]);
+  const port = useMemo(() => {
+    const read = arrivalsPort(
+      calls ?? built,
+      (key) => t(key as AppWord),
+      botsHere,
+    );
+    return botsHere || offered ? read : { ...read, compose: undefined };
+  }, [calls, built, t, botsHere, offered]);
   const env = useMemo(() => {
     const follow = (link: string) => {
       const task = TASK.exec(link);

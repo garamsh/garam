@@ -476,6 +476,10 @@ export const hubCore = {
   takeBackSecret: async (id: string, bot: string) => {
     await SecretService.TakeBack(id, bot);
   },
+  // Whether the bot's workers may be given a secret it has.
+  setSecretForWorkers: async (id: string, bot: string, on: boolean) => {
+    await SecretService.SetForWorkers(id, bot, on);
+  },
   // Each organization's API keys by name, read-only: an organization
   // registers its keys on its own cluster, and garam knows only their
   // names (ADR-0324).

@@ -3,6 +3,8 @@ package message
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"maps"
 	"slices"
@@ -60,6 +62,13 @@ func WithNewChats() Option {
 	return func(s *service) { s.newChats = true }
 }
 
+// sideBot draws the name of a further chat's Bot at the daemon.
+func sideBot() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return "chat-" + hex.EncodeToString(b)
+}
+
 // NewChats implements Service.
 func (s *service) NewChats() bool { return s.newChats }
 
@@ -74,14 +83,6 @@ func FirstWords(body string) string {
 }
 
 const firstWordsMax = 40
-
-// AskedCall implements Service.
-func (s *service) AskedCall(ctx context.Context, bot, task, call string) error {
-	if _, err := s.inHand(ctx, bot, task, "keep the call"); err != nil {
-		return err
-	}
-	return s.repository.KeepCall(ctx, task, call)
-}
 
 // Chats implements Service.
 func (s *service) Chats(ctx context.Context, bot string) ([]Chat, error) {

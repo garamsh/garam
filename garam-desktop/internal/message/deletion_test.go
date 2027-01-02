@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 )
 
@@ -255,4 +256,13 @@ func TestResumeDeletions_LeavesWhatStaysToANewRecordAtTheEngine(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEqual(t, before, after)
 	assert.Equal(t, "fresh", after)
+}
+
+// deleteSaid deletes the messages ids as a deletion of the chat does.
+func deleteSaid(ctx context.Context, r *sqlite.Repository, chat string, ids ...string) error {
+	cut, err := r.BeginDeletion(ctx, chat, time.Now())
+	if err != nil {
+		return err
+	}
+	return r.DeleteCut(ctx, cut, ids)
 }

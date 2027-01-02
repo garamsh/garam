@@ -173,8 +173,13 @@ func (r *Repository) DeleteMessages(ctx context.Context, ids []string, chat stri
 		if _, err := tx.ExecContext(ctx, "UPDATE chats SET conversation = '' WHERE id = ?", chat); err != nil {
 			return err
 		}
+		if _, err := tx.ExecContext(ctx,
+			"DELETE FROM chats WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM messages WHERE chat = ?1)", chat); err != nil {
+			return err
+		}
+		// A further chat's waits would wake a chat that is gone.
 		_, err := tx.ExecContext(ctx,
-			"DELETE FROM chats WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM messages WHERE chat = ?1)", chat)
+			"DELETE FROM wake_events WHERE chat = ?1 AND NOT EXISTS (SELECT 1 FROM chats WHERE id = ?1)", chat)
 		return err
 	})
 	if err != nil {

@@ -398,12 +398,12 @@ func (s *Service) refuseHeld(ctx context.Context, r Row) error {
 	return s.world.Decide(ctx, r.RefKind, r.Ref, Decision{})
 }
 
-// HasOpen says whether bot has asked a card that is still open. A held
-// send is none.
-func HasOpen(ctx context.Context, r Repository, bot string) (bool, error) {
+// HasOpen says whether bot has asked a card in its chat that is still
+// open. A held send is none.
+func HasOpen(ctx context.Context, r Repository, bot, chat string) (bool, error) {
 	all, err := r.Of(ctx, bot)
 	return slices.ContainsFunc(all, func(one Row) bool {
-		return one.State == card.StateOpen && one.Kind != card.KindSend
+		return one.Chat == chat && one.State == card.StateOpen && one.Kind != card.KindSend
 	}), err
 }
 
@@ -601,7 +601,7 @@ func (a Away) Marks() message.Marks {
 }
 
 // following is the owner's next message, which tells the bot of every
-// answer it was not told of. It is nil while the asking turn has
+// answer in the card's chat it was not told of. It is nil while the asking turn has
 // another card open. It bears the marks of each turn whose card it tells
 // of, since what the card says is that turn's, and began away where one
 // of the answers did.
@@ -615,7 +615,7 @@ func (s *Service) following(
 	var tell []telling
 	for _, one := range all {
 		switch {
-		case one.ID == r.ID:
+		case one.ID == r.ID || one.Chat != r.Chat:
 		case one.Task == r.Task && one.State == card.StateOpen:
 			return nil, nil
 		case untold(one):

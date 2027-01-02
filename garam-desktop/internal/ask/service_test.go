@@ -257,10 +257,12 @@ func (h *hub) start() {
 	h.messages = message.NewService(kept, h.people, h.granted, bots, time.Now, message.WithEngines(bots),
 		message.WithNewChats(),
 		message.WithWaking(func(context.Context, string) (bool, error) { return h.wakes.Load(), nil }),
-		message.WithUntold(func(ctx context.Context, bot, body string) (message.Untold, error) {
-			return h.Untold(ctx, bot, body)
+		message.WithUntold(func(ctx context.Context, bot, chat, body string) (message.Untold, error) {
+			return h.Untold(ctx, bot, chat, body)
 		}),
-		message.WithOpenCards(func(ctx context.Context, bot string) (bool, error) { return ask.HasOpen(ctx, cards, bot) }))
+		message.WithOpenCards(func(ctx context.Context, bot, chat string) (bool, error) {
+			return ask.HasOpen(ctx, cards, bot, chat)
+		}))
 	h.Service = ask.NewService(cards, h.messages, h.granted, h.world,
 		func() time.Time { return time.Now().Add(time.Duration(h.ahead.Load())) })
 }

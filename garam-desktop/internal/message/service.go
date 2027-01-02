@@ -250,7 +250,7 @@ type Service interface {
 	Suggestions(ctx context.Context, bot string) (bool, error)
 	// Suggested answers what the owner might say after the message of the
 	// bot's chat, empty where nothing is held.
-	Suggested(bot, message string) string
+	Suggested(chat, message string) string
 	// DeleteChat deletes the owner's chat with a participant: the words,
 	// their files and the engine's records. The bot and its memory stay.
 	DeleteChat(ctx context.Context, with string) (Deletion, error)
@@ -331,7 +331,7 @@ type service struct {
 	// id to the error's code, until another stop is asked of it. The
 	// page is told of it while the work runs, so it is not stored.
 	refused sync.Map
-	// suggested holds, for each bot, the suggestion after its last
+	// suggested holds, for each chat, the suggestion after its last
 	// answer to the owner: a bot's id to its suggestion. It is kept in
 	// memory alone.
 	suggested sync.Map
@@ -346,9 +346,9 @@ type service struct {
 	registrar Registrar
 	// openCard says whether a card the bot asked is open; nil says none
 	// is.
-	openCard func(ctx context.Context, bot string) (bool, error)
+	openCard func(ctx context.Context, bot, chat string) (bool, error)
 	// untold is WithUntold's; nil adds nothing.
-	untold func(ctx context.Context, bot, body string) (Untold, error)
+	untold func(ctx context.Context, bot, chat, body string) (Untold, error)
 	// stopped is WithStopped's; nil tells nobody.
 	stopped func(ctx context.Context, id string) error
 	// keySpent says whether the bot used up a model key's tokens of the
@@ -491,9 +491,14 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 
 	// Asked before the lock below: whoever answers may decide on messages.
 	var told Untold
-	if s.untold != nil && d.Kind == KindChat && d.Sender == participant.OwnerID && d.Outside == "" &&
+	// A new chat has asked nothing yet.
+	if s.untold != nil && !d.NewChat && d.Kind == KindChat && d.Sender == participant.OwnerID && d.Outside == "" &&
 		d.Card == "" && d.Again == "" && recipient.Kind == participant.KindBot && recipient.ID == d.Recipient {
-		if told, err = s.untold(ctx, recipient.ID, d.Body); err != nil {
+		chat, err := s.chatOf(ctx, d, recipient.ID)
+		if err != nil {
+			return Message{}, err
+		}
+		if told, err = s.untold(ctx, recipient.ID, chat, d.Body); err != nil {
 			return Message{}, errorx.Wrap(err, "read what the bot is yet to be told")
 		}
 	}

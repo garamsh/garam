@@ -143,8 +143,12 @@ func (s *service) AddWait(ctx context.Context, bot, task string, when When) (Wai
 	}
 	// One step deeper than the turn, so that a wait that makes another
 	// ends at the chain's depth.
+	chat := running.Message.Chat
+	if chat == bot {
+		chat = ""
+	}
 	return w, s.repository.AddWait(ctx, WakeEvent{
-		Bot: bot, Sender: bot, Ref: w.ID, Due: w.At, Watch: watched.Data, About: watched.About,
+		Bot: bot, Chat: chat, Sender: bot, Ref: w.ID, Due: w.At, Watch: watched.Data, About: watched.About,
 		Note: w.Note, Made: w.Made, Isolation: w.Isolation, Beginner: running.Message.beginner(),
 		// The turn's marks go on to the wake it asked for (decision 13).
 		Origin: Origin{Chain: running.Message.Chain, Depth: running.Message.Depth + 1, Marks: running.Sends()},

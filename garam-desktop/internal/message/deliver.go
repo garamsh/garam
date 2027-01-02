@@ -1,6 +1,7 @@
 package message
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -218,7 +219,7 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 	}
 	if reply != nil && reply.Recipient == participant.OwnerID && reply.Kind == KindChat {
 		// The answer is kept by now and goes out; only the suggestion is lost.
-		if err := s.holdSuggestion(ctx, task.Bot, reply.ID, result.Suggestion); err != nil {
+		if err := s.holdSuggestion(ctx, task.Bot, cmp.Or(task.Message.Chat, task.Bot), reply.ID, result.Suggestion); err != nil {
 			slog.WarnContext(ctx, "a suggestion was dropped: its setting was not read", "message", id, "bot", task.Bot, "error", err)
 		}
 	}
@@ -419,7 +420,7 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 	// A message that answers no card may carry garam's line on earlier
 	// ones, and is still told of the card that is open.
 	if m.Card == "" && s.openCard != nil && m.Kind == KindChat && m.Sender == participant.OwnerID && m.Own {
-		open, err := s.openCard(ctx, m.Recipient)
+		open, err := s.openCard(ctx, m.Recipient, cmp.Or(m.Chat, m.Recipient))
 		if err != nil {
 			return "", err
 		}

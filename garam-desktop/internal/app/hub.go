@@ -411,12 +411,12 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			spent, err := secrets.Spent(ctx)
 			return spent[bot], err
 		}),
-		message.WithUntold(func(ctx context.Context, bot, body string) (message.Untold, error) {
-			return asking.untold(ctx, bot, body)
+		message.WithUntold(func(ctx context.Context, bot, chat, body string) (message.Untold, error) {
+			return asking.untold(ctx, bot, chat, body)
 		}),
 		message.WithStopped(func(ctx context.Context, id string) error { return asking.stopped(ctx, id) }),
-		message.WithOpenCards(func(ctx context.Context, bot string) (bool, error) {
-			return cardask.HasOpen(ctx, cardRepository, bot)
+		message.WithOpenCards(func(ctx context.Context, bot, chat string) (bool, error) {
+			return cardask.HasOpen(ctx, cardRepository, bot, chat)
 		}))
 	waking.messages = messages
 	platform2 := parts.Registered

@@ -181,7 +181,7 @@ const (
 	statusKey    = "status"
 )
 
-// trustPolicyDefinition is a stand-in for the TrustPolicy CustomResourceDefinition of specs/sandbox-capabilities:
+// trustPolicyDefinition is a stand-in for the TrustPolicy CustomResourceDefinition of mica's lib/workspaceapi:
 // its group, kind and scope, with a spec whose fields are kept as written.
 func trustPolicyDefinition() *apiextv1.CustomResourceDefinition {
 	preserve := true
@@ -203,7 +203,7 @@ func trustPolicyDefinition() *apiextv1.CustomResourceDefinition {
 	}
 }
 
-// modelProviderDefinition is a stand-in for the ModelProvider CustomResourceDefinition of specs/sandbox-capabilities:
+// modelProviderDefinition is a stand-in for the ModelProvider CustomResourceDefinition of mica's lib/workspaceapi:
 // its group, kind and scope, with a spec and a status subresource whose fields are kept as written.
 func modelProviderDefinition() *apiextv1.CustomResourceDefinition {
 	preserve := true

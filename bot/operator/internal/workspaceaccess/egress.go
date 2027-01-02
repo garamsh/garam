@@ -16,7 +16,7 @@ import (
 )
 
 // EgressHost is a place's provider that says what each of its workspaces may reach apart from its spec:
-// the agent-sandbox provider, in the workspace's EgressPolicy (specs/sandbox-capabilities). What it is
+// the agent-sandbox provider, in the workspace's EgressPolicy (mica's lib/capabilityapi). What it is
 // given reaches a running workspace, whose workload stays.
 type EgressHost interface {
 	// Labels reads the labels of every workspace of the place, one whose spec cannot be read among them.
@@ -73,7 +73,7 @@ type DeclaredService struct {
 	Scope    []string
 }
 
-// maxPathPrefix bounds a connection's path prefix, as the EgressPolicy does (specs/sandbox-capabilities).
+// maxPathPrefix bounds a connection's path prefix, as the EgressPolicy does (mica's lib/workspaceapi).
 const maxPathPrefix = 1024
 
 // connectionOf is the app connection by which a workspace reaches service: the bot's token for it is put

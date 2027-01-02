@@ -185,7 +185,7 @@ func (p *Provider) podTemplate(name v1alpha1.Name, spec v1alpha1.Spec) (map[stri
 	}
 
 	// Every Pod names its workspace's policy, since SetEgress may write one without a new Pod. A Pod whose
-	// policy its namespace does not hold reaches no host through the gateway (specs/sandbox-capabilities).
+	// policy its namespace does not hold reaches no host through the gateway (mica's lib/capabilityapi).
 	metadata := map[string]any{
 		"labels": labels, "annotations": map[string]any{annotationEgressPolicy: string(name)},
 	}

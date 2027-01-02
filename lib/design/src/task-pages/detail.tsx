@@ -2,7 +2,9 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  FileTextIcon,
   RotateCcwIcon,
+  XIcon,
 } from "lucide-react";
 import { type ReactNode, useCallback, useState } from "react";
 
@@ -14,6 +16,7 @@ import { EmptyPane } from "../components/empty-pane";
 import { Rows } from "../components/rows-loading";
 import { useHeld } from "../hooks/use-held";
 import { useRead } from "../skills/env";
+import { cn } from "../lib/class-names";
 import { Button } from "../ui/button";
 import {
   DropdownMenu,
@@ -49,7 +52,11 @@ export function TaskPage({
   remove,
   back,
   changed,
+  side,
 }: {
+  // Drawn in a panel beside something, which ✕ closes, where else the
+  // task is a page of its own under the list.
+  side?: boolean;
   port: TaskPort;
   id: string;
   // Changes when the task is to be read again.
@@ -84,24 +91,40 @@ export function TaskPage({
   };
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <header className="flex h-13 shrink-0 items-center gap-2 pr-6 pl-10 text-sm">
-        <nav
-          aria-label={t("taskPages.crumbs")}
-          className="flex min-w-0 flex-1 items-center gap-2"
-        >
-          <button
-            type="button"
-            onClick={() => leave(back)}
-            className="rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      <header
+        className={cn(
+          "flex h-13 shrink-0 items-center gap-2 text-sm",
+          side ? "pr-3 pl-6" : "pr-6 pl-10",
+        )}
+      >
+        {side ? (
+          <span className="flex min-w-0 flex-1 items-center gap-2 text-muted-foreground">
+            {task?.source?.kind === "page" && (
+              <>
+                <FileTextIcon aria-hidden className="size-4 shrink-0" />
+                <span className="truncate">{task.source.title}</span>
+              </>
+            )}
+          </span>
+        ) : (
+          <nav
+            aria-label={t("taskPages.crumbs")}
+            className="flex min-w-0 flex-1 items-center gap-2"
           >
-            {t("taskPages.title")}
-          </button>
-          <ChevronRightIcon
-            aria-hidden
-            className="size-3.5 text-muted-foreground"
-          />
-          <span className="truncate">{title}</span>
-        </nav>
+            <button
+              type="button"
+              onClick={() => leave(back)}
+              className="rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {t("taskPages.title")}
+            </button>
+            <ChevronRightIcon
+              aria-hidden
+              className="size-3.5 text-muted-foreground"
+            />
+            <span className="truncate">{title}</span>
+          </nav>
+        )}
         {task && (
           <>
             {task.givable && (
@@ -112,7 +135,7 @@ export function TaskPage({
               .map((kind) => (
                 <Button
                   key={kind}
-                  variant="outline"
+                  variant={side ? "secondary" : "outline"}
                   className="h-9 rounded-row px-3 text-sm"
                   disabled={busy}
                   aria-busy={busy}
@@ -144,6 +167,16 @@ export function TaskPage({
             />
           </>
         )}
+        {side && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t("taskPages.close")}
+            onClick={() => leave(back)}
+          >
+            <XIcon />
+          </Button>
+        )}
       </header>
       <Confirm
         open={!!leaving}
@@ -157,8 +190,18 @@ export function TaskPage({
           leaving?.();
         }}
       />
-      <div className="min-h-0 flex-1 overflow-y-auto px-8 pb-10">
-        <div className="mx-auto flex w-full max-w-200 flex-col pt-7">
+      <div
+        className={cn(
+          "min-h-0 flex-1 overflow-y-auto pb-10",
+          side ? "px-6" : "px-8",
+        )}
+      >
+        <div
+          className={cn(
+            "mx-auto flex w-full max-w-200 flex-col",
+            side ? "pt-2" : "pt-7",
+          )}
+        >
           {!task && !read.failure && (
             <Rows label={t("taskPages.loading")} rows={4} />
           )}
@@ -184,7 +227,12 @@ export function TaskPage({
                   cancel={() => leave(dropWriting)}
                 />
               ) : (
-                <h1 className="mb-4 text-2xl leading-10 font-title wrap-anywhere">
+                <h1
+                  className={cn(
+                    "mb-4 font-title wrap-anywhere",
+                    side ? "text-lg leading-7" : "text-2xl leading-10",
+                  )}
+                >
                   {title}
                 </h1>
               )}
@@ -193,10 +241,22 @@ export function TaskPage({
                   <StageMark stage={task.stage} start={task.start} />
                 </Property>
                 <Property
-                  name={t("taskPages.column.assignee")}
+                  name={t("taskPages.filter.assignee")}
                   shareAt={task.id}
                 >
-                  <Assignee port={port} task={task} move={move} />
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-4">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Assignee port={port} task={task} move={move} />
+                      {!!task.helpers?.length && (
+                        <span className="text-xs font-semibold text-primary">
+                          {t("taskPages.responsible")}
+                        </span>
+                      )}
+                    </span>
+                    {task.helpers?.map((one) => (
+                      <Who key={one.id} person={one} />
+                    ))}
+                  </span>
                 </Property>
                 <Property name={t("taskPages.column.requester")}>
                   <Who person={task.requestedBy} />

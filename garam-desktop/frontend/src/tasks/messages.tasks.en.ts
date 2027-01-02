@@ -10,6 +10,8 @@ export const tasksEn = {
   "taskPages.filter.more": "More filters",
   "taskPages.filter.clear": "Clear the {name} filter",
   "taskPages.search.close": "Close search",
+  "taskPages.close": "Close",
+  "taskPages.responsible": "Responsible",
   "taskPages.search": "Find by title or person",
   "taskPages.filter.stage": "Status",
   "taskPages.filter.assignee": "Assignee",

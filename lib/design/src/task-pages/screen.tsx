@@ -12,12 +12,11 @@ import { TaskPage } from "./detail";
 import { useEnv } from "./env";
 import { TaskTable } from "./list";
 import { TaskOverview } from "./overview";
-import type { MoveKind, TaskSummary, Unshared } from "./model";
 import { NewTask } from "./new-task";
 import type { TaskPort } from "./port";
 import { NO_NARROW } from "./rows";
 import { ReturnWindow } from "./return-window";
-import { useShare } from "./share";
+import { useTaskActs } from "./use-task-acts";
 
 const UNREAD = {
   failed: "taskPages.orgFailed",
@@ -57,14 +56,10 @@ export function TasksScreen({
   const read = useRead(load, stamp);
   useRetryAfter(read.data?.unread, changed);
   const [writing, setWriting] = useState(false);
-  const [returning, setReturning] = useState<TaskSummary>();
-  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
-  const [failed, setFailed] = useState<{ error: unknown }>();
   const [narrow, setNarrow] = useState(NO_NARROW);
   const page = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const last = useRef<string>(undefined);
-  const share = useShare((one, link) => port.share(one, link));
   // The focus goes to the page that opens, so its keys work at once, and
   // back to the task's line when it closes.
   useEffect(() => {
@@ -76,43 +71,20 @@ export function TasksScreen({
     last.current = task;
   }, [task]);
 
-  // One change of one task: it shows as on its way at once, and what is
-  // drawn after it is what garam then says.
-  const act = (id: string, call: () => Promise<void>, after?: () => void) => {
-    setFailed(undefined);
-    setBusy((was) => new Set(was).add(id));
-    void call()
-      .then(after, (error: unknown) => setFailed({ error }))
-      .finally(() => {
-        setBusy((was) => {
-          const left = new Set(was);
-          left.delete(id);
-          return left;
-        });
-        changed();
-      });
-  };
-  // A task given asks about the pages its assignee cannot read.
-  const giving = (id: string, call: () => Promise<readonly Unshared[]>) =>
-    act(id, () => call().then((pages) => share.ask(id, pages)));
-  const move = (one: TaskSummary, to: MoveKind, assignee?: string) => {
-    // A task is handed back with why, which is written first.
-    if (to === "return") setReturning(one);
-    else giving(one.id, () => port.move(one, to, assignee));
-  };
-  const handBack = async (one: TaskSummary, note: string) => {
-    const pages = await port.move(one, "return", undefined, note);
-    share.ask(one.id, pages);
-    changed();
-  };
-  const remove = (one: TaskSummary) =>
-    act(
-      one.id,
-      () => port.remove(one),
-      () => {
-        if (task === one.id) choose(undefined);
-      },
-    );
+  const {
+    busy,
+    failed,
+    act,
+    giving,
+    move,
+    remove,
+    share,
+    handBack,
+    returning,
+    setReturning,
+  } = useTaskActs(port, changed, (id) => {
+    if (task === id) choose(undefined);
+  });
   const refused = failed && (
     <p role="alert" className="py-2 text-sm text-danger">
       {why(failed.error)}

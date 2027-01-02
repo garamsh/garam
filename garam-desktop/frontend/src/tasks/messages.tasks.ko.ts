@@ -11,6 +11,8 @@ export const tasksKo: Record<keyof typeof tasksEn, string> = {
   "taskPages.filter.more": "거르기 더 보기",
   "taskPages.filter.clear": "{name} 거르기 지우기",
   "taskPages.search.close": "찾기 닫기",
+  "taskPages.close": "닫기",
+  "taskPages.responsible": "책임",
   "taskPages.search": "제목, 사람으로 찾기",
   "taskPages.filter.stage": "상태",
   "taskPages.filter.assignee": "맡은 이",

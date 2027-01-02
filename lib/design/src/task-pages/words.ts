@@ -4,6 +4,8 @@ import type { Happened, Stage } from "./model";
 
 export type Word =
   | "taskPages.title"
+  | "taskPages.close"
+  | "taskPages.responsible"
   | "taskPages.new"
   | "taskPages.open"
   | "taskPages.board.open"

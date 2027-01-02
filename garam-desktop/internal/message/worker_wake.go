@@ -1,6 +1,7 @@
 package message
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -22,15 +23,15 @@ type Workers interface {
 	// Ended answers how the worker's turn ended, with the worker as it
 	// stands now. It is of KindNotFound where either is none.
 	Ended(ctx context.Context, worker, turn string) (EndedWorker, error)
-	// Lead answers the bot of the worker and the worker's name, and is
-	// of KindNotFound where there is none.
-	Lead(ctx context.Context, worker string) (bot, name string, err error)
+	// Lead answers the bot of the worker, the chat it was started in and
+	// the worker's name, and is of KindNotFound where there is none.
+	Lead(ctx context.Context, worker string) (bot, chat, name string, err error)
 }
 
 // errNotItsWorker is a message about a worker that is none of its bot's.
 var errNotItsWorker = errorx.New(errorx.KindNotFound, "the bot has no such worker")
 
-// mayBeAbout refuses a draft about a worker of another bot, and one that
+// mayBeAbout refuses a draft about a worker of another bot or chat, and one that
 // is not the owner's chat.
 func (s *service) mayBeAbout(ctx context.Context, d Draft) error {
 	if d.AboutWorker == "" {
@@ -39,8 +40,10 @@ func (s *service) mayBeAbout(ctx context.Context, d Draft) error {
 	if s.workers == nil || d.Kind != KindChat || d.Sender != participant.OwnerID || !d.Own || d.Automation != "" {
 		return errNotItsWorker
 	}
-	bot, _, err := s.workers.Lead(ctx, d.AboutWorker)
-	if errorx.IsKind(err, errorx.KindNotFound) || err == nil && bot != d.Recipient {
+	bot, chat, _, err := s.workers.Lead(ctx, d.AboutWorker)
+	// A new chat has no worker yet, and the first chat's ID is the bot's.
+	if errorx.IsKind(err, errorx.KindNotFound) ||
+		err == nil && (bot != d.Recipient || d.NewChat || chat != cmp.Or(d.Chat, d.Recipient)) {
 		return errNotItsWorker
 	}
 	if err != nil {
@@ -61,7 +64,7 @@ func (s *service) aboutWorker(ctx context.Context, worker string) (string, error
 	}
 	name := ""
 	if s.workers != nil {
-		_, known, err := s.workers.Lead(ctx, worker)
+		_, _, known, err := s.workers.Lead(ctx, worker)
 		if err != nil && !errorx.IsKind(err, errorx.KindNotFound) {
 			return "", errorx.Wrap(err, "read the worker a message is about")
 		}
@@ -192,13 +195,14 @@ func (s *service) workerTells(ctx context.Context, e WakeEvent, stands isolation
 
 // wakeByWorkers wakes bot by those of events that are its workers', and
 // says whether it did. One wake is of workers that the same one began. A
-// worker that bears a mark has a wake of its own. At the chat's limit
-// what waits is kept.
+// worker that bears a mark has a wake of its own. At a chat's limit what
+// waits for it is kept, and holds up no other chat.
 func (s *service) wakeByWorkers(ctx context.Context, bot string, events []WakeEvent, stands isolationAnswer) (bool, error) {
 	if s.workers == nil {
 		return false, nil
 	}
 	var named []endedOf
+	limited := false
 	for _, e := range events {
 		if e.Worker == "" || e.Quiet {
 			continue
@@ -213,19 +217,24 @@ func (s *service) wakeByWorkers(ctx context.Context, bot string, events []WakeEv
 			}
 			continue
 		}
+		if len(named) == 0 {
+			made, err := s.repository.WorkerWakes(ctx, bot, of.Chat)
+			if err != nil {
+				return false, err
+			}
+			if made >= WorkerWakes {
+				limited = true
+				continue
+			}
+		}
 		if len(named) == 0 || joins(named[0], of) {
 			named = append(named, of)
 		}
 	}
-	if len(named) == 0 {
+	if len(named) == 0 && !limited {
 		return false, nil
 	}
-	made, err := s.repository.WorkerWakes(ctx, bot, named[0].Chat)
-	if err != nil {
-		return false, err
-	}
-	limited := made >= WorkerWakes
-	if err := s.repository.Limit(ctx, bot, LimitWorkers, limited, s.now()); err != nil || limited {
+	if err := s.repository.Limit(ctx, bot, LimitWorkers, limited, s.now()); err != nil || len(named) == 0 {
 		return false, err
 	}
 	return true, s.repository.AddWake(ctx, s.workersWake(bot, named), eventsOf(named), nil)
@@ -286,6 +295,10 @@ func (s *service) workersWake(bot string, named []endedOf) Message {
 		if !work.Owners {
 			m.Sender = bot
 		}
+	}
+	if m.Sender == participant.OwnerID {
+		// A worker's end is a turn of the chat that started it.
+		m.Chat = named[0].Chat
 	}
 	return m
 }
@@ -402,6 +415,10 @@ func (s *service) workersTold(ctx context.Context, task Task) (string, []int64, 
 		of, told, err := s.workerTells(ctx, e, s.isolationOf)
 		if err != nil {
 			return "", nil, err
+		}
+		// A chat is told of its own workers alone; another's waits for its turn.
+		if told != toldNothing && of.Chat != cmp.Or(task.Message.Chat, task.Bot) {
+			continue
 		}
 		ids = append(ids, e.ID)
 		switch {

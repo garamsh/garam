@@ -9802,7 +9802,9 @@ paths:
         `connection.reconnect_needed`, and a tool that is not there 404.
         Arguments over 64 KiB are 400 `connection.arguments_too_large`.
         An ask with nobody to answer is 409 `connection.nobody_answers`,
-        and past 20 open 409 `connection.too_many_asks`. Past the calls
+        and past 20 open 409 `connection.too_many_asks`. A call that
+        would be asked, sent with `refuseAsked`, is 409
+        `connection.asked_first`. Past the calls
         a bot may make of a connection in a minute it is 429
         `connection.call_limit` with `Retry-After`.
 
@@ -33526,8 +33528,9 @@ components:
             `connection.person_only` and `connection.no_token`, on the
             403 that refuses a call of a connection or its token;
             `connection.reconnect_needed`, `connection.request_reused`,
-            `connection.nobody_answers`, `connection.too_many_asks` and
-            `connection.call_changed`, on their 409s;
+            `connection.nobody_answers`, `connection.too_many_asks`,
+            `connection.asked_first` and `connection.call_changed`, on
+            their 409s;
             `connection.arguments_too_large`, on a 400;
             `connection.call_limit`, on a 429; `chat.call_card`, on the
             409 where a call's card is answered as a chat's;
@@ -34616,6 +34619,12 @@ components:
           description: >-
             Whether garam can tell that it only reads; absent means it
             cannot, and the tool is taken as one that sends or changes.
+        personOnly:
+          type: boolean
+          description: >-
+            True of a tool of a connection that only work a person asked
+            for in a chat may use. A run that is not that has none of it
+            listed.
     BotConnectionToolList:
       type: object
       required: [tools]
@@ -34626,6 +34635,12 @@ components:
             $ref: '#/components/schemas/BotConnectionTool'
         nextPageToken:
           type: string
+        refusesAsked:
+          type: boolean
+          description: >-
+            True where garam reads `refuseAsked` of a call. A caller that
+            may have no person asked sends no call where it is absent:
+            garam from before reads the call without it, and asks.
     ConnectionCallRequest:
       type: object
       additionalProperties: false
@@ -34656,6 +34671,13 @@ components:
           description: >-
             The bot's one line of why, shown with an ask as the bot's
             own words.
+        refuseAsked:
+          type: boolean
+          description: >-
+            True to have a call that a person would be asked about first
+            refused with 409 `connection.asked_first`: nothing is made and
+            nobody is asked. It is for a caller that no later turn goes on
+            with, such as a worker of a bot.
     ConnectionCallArgument:
       type: object
       description: >-

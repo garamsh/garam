@@ -186,6 +186,10 @@ func (s *service) StartGiven(ctx context.Context, bot, turn string, work GivenWo
 		if from := asked.given(); m.Beginner.Kind == BeginnerGiven {
 			work.OnlyOwner = work.OnlyOwner && from != nil && from.OnlyOwner
 		}
+		if work.Owners {
+			// The answer is a turn of the chat that asked for it.
+			m.Chat = asked.Chat
+		}
 	}
 	if err := s.maySelfStart(ctx, m); err != nil {
 		return err

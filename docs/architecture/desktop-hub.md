@@ -1880,8 +1880,7 @@ refuse such a bot when they are built (decision 16).
 ([ADR-0505](./adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md);
 the daemon's part is
 [bot ADR 0158](../../bot/docs/architecture/adr/0158-a-bot-may-work-for-another-bot-of-its-place-in-a-workspace-of-its-own-and-a-chats-shares-that-bots-home.md)).
-The app as it ships gives a bot one task at a time and shows it one chat:
-the workers below are switched on by none. The
+The desktop app has the workers below, and shows a bot one chat. The
 hub keeps each chat as a row of its own, a bot's first under the bot's
 ID, and each message, question and change says its chat. It can begin a
 further chat by the chat's first message, named by that message's first
@@ -1904,10 +1903,9 @@ tried again after waits that grow. What the finished one left at the
 engine, the bot's chat says once. A deletion that answered with a
 failure is the owner's to ask again (ADR-0413 §Errata).
 
-The tools for workers are wired and switched on for no bot:
-`internal/app/` passes them what keeps and runs workers only where its
-`HubParts.WorkerTools` is set, which no app sets. With it,
-`internal/bottool/` serves a lead `start_worker`, `list_workers`,
+`internal/app/` passes the tools for workers what keeps and runs them
+where its `HubParts.WorkerTools` is set, as the desktop app sets it.
+With it, `internal/bottool/` serves a lead `start_worker`, `list_workers`,
 `read_worker`, `tell_worker`, `stop_worker`, `take_from_worker` and
 `dismiss_worker`, and a
 worker `ask_lead` and the connectors it was given. A worker's list is put
@@ -1992,10 +1990,9 @@ is nowhere else, who can stop or delete it
 (`internal/app/unknown_sides.go`). It may be another garam's of the PC,
 over another data folder.
 
-**Not built:** the app switching these tools on, telling the lead the
-names of what is unsaved, showing a deleted chat's kept folders in the
-bot's settings, and a registered bot's workers reaching that bot's own
-tools. The
+**Not built:** telling the lead the names of what is unsaved, showing a
+deleted chat's kept folders in the bot's settings, and a registered bot's
+workers reaching that bot's own tools. The
 automatic deletion of a kept folder waits while any worker's secrets
 cannot be taken back.
 

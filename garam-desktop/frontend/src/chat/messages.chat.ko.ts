@@ -1,8 +1,10 @@
 import type { chatEn } from "./messages.chat.en";
+import { workersKo } from "./messages.workers.ko";
 
 // The words of Chat, its dialogs and what waits for the owner, in
 // Korean. Merged into `ko` in messages.ko.ts.
 export const chatKo: Record<keyof typeof chatEn, string> = {
+  ...workersKo,
   "chat.list": "채팅 목록",
   "chat.new": "새 채팅",
   "chat.noMatch": "일치하는 봇이 없습니다",

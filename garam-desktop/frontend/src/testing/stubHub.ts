@@ -197,6 +197,9 @@ export const stubHub: HubCore = {
   takeBackSecret: async () => {
     throw new Error("no hub");
   },
+  setSecretForWorkers: async () => {
+    throw new Error("no hub");
+  },
   orgKeys: async () => [],
   slackLink: async () => ({
     connected: false,

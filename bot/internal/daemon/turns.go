@@ -14,6 +14,9 @@ type Turns interface {
 	// begins with. It answers ErrMessageDone for a message it ended, which asks to be kept from GitHub where
 	// the Bot's workspace cannot keep it, and any other error where the task is not to begin yet.
 	Begin(ctx context.Context, place Service, name, id string) error
+	// End keeps the Bot name from GitHub once the task of the message id has ended, until another begins. A
+	// message that still waits for its end is left as it is.
+	End(ctx context.Context, place Service, name, id string) error
 	// Reached reports whether task of the Bot name reached GitHub, true where that cannot be read.
 	Reached(place Service, name, task string) bool
 }
@@ -21,6 +24,7 @@ type Turns interface {
 // turnKeeper is a provider that holds a Bot's connections to GitHub to its turn, as the host sandbox does.
 type turnKeeper interface {
 	BeginTurn(ctx context.Context, botUID, task string, refuseGitHub bool) error
+	EndTurn(ctx context.Context, botUID, task string) error
 	ReachedGitHub(botUID, task string) (bool, error)
 }
 
@@ -32,6 +36,8 @@ type Turn struct {
 	RefuseGitHub bool
 	// Unsandboxed is set where the Bot's workspace has no sandbox.
 	Unsandboxed bool
+	// Waiting is set while the message is held and has no end.
+	Waiting bool
 }
 
 type turns struct{ providers []WorkspaceProvider }
@@ -89,6 +95,22 @@ func (t turns) Begin(ctx context.Context, place Service, name, id string) error 
 	return nil
 }
 
+func (t turns) End(ctx context.Context, place Service, name, id string) error {
+	turn, err := place.Turn(name, id)
+	if err != nil || turn.Waiting {
+		return err
+	}
+	var failed []error
+	for _, provider := range t.providers {
+		keepers, _ := keepersOf(provider)
+		for _, keeper := range keepers {
+			failed = append(failed, keeper.EndTurn(ctx, turn.UID, id))
+		}
+	}
+
+	return errors.Join(failed...)
+}
+
 func (t turns) Reached(place Service, name, task string) bool {
 	var keepers []turnKeeper
 	for _, provider := range t.providers {
@@ -139,7 +161,7 @@ func (s *service) Turn(name, id string) (Turn, error) {
 	if err != nil {
 		return Turn{}, err
 	}
-	turn.RefuseGitHub = record.GitHubRefused
+	turn.RefuseGitHub, turn.Waiting = record.GitHubRefused, record.Outcome == ""
 
 	return turn, nil
 }

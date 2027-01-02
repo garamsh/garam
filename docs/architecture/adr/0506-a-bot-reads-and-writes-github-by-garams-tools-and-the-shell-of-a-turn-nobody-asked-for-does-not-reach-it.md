@@ -21,7 +21,6 @@
   owner, and some of it by anyone at all.
 - A turn that garam starts runs with nobody watching.
 - The shell of a bot reaches GitHub by `git`, `gh` and any HTTP client.
-  What they read enters the turn without garam seeing who wrote it.
 
 ## Decision
 
@@ -105,12 +104,13 @@
    automation, given work, and every turn of a worker. The shell of the
    owner's own turn reaches it, and what the turn does from then on
    bears the mark of outside words.
-8. **The daemon's proxy of the workspace holds it,** by the host a
-   connection names: GitHub's sites and any address given without a
-   name.
+8. **The daemon's proxy of the workspace holds it:** it judges the
+   connections to GitHub.
    - A connection is written down for its turn before it is opened, and
      refused where that cannot be written.
    - A connection of an earlier turn carries nothing in a later one.
+   - Once a task has ended, no connection is opened until another
+     begins.
    - The daemon says on each tool call and on a message's answer that
      the turn reached GitHub, and the hub marks the turn before it acts
      on either.
@@ -128,6 +128,9 @@
 - A build that downloads from GitHub by itself is refused in a turn the
   owner did not ask for.
 - A `git fetch` in the shell marks the owner's turn.
+- A connection to a public address named by the address alone counts as
+  one to GitHub, `ssh` to such an address among them.
+- Between a bot's tasks its workspaces and its browser reach no GitHub.
 
 ## Signs the decision was wrong
 

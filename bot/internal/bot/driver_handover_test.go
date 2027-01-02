@@ -601,6 +601,7 @@ func TestDriver_AMessageWaitsWhileTheSessionOfAnotherSpecRunsATaskThatIsForgotte
 	time.Sleep(50 * time.Millisecond)
 	assert.Equal(t, []string{"m1"}, h.adapter.ran())
 	assert.Empty(t, h.record("m2").Outcome, "it is not refused")
+	assert.Zero(t, h.record("m2").StartedAt, "nothing is asked of it while another runs, which begins its turn (MSG-20)")
 	h.adapter.end(agent.OutcomeCompleted)
 	h.eventually(h.adapter.runs1("m2"), "the next begins once the session's task ended")
 	h.adapter.say("theirs")

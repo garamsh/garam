@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/garamsh/garam/bot/api/publicaddr"
 )
@@ -57,14 +58,16 @@ type botTurn struct {
 
 // githubHosts are the names of GitHub's that a task reaches it by, as hostIn reads them.
 var githubHosts = []string{
-	"github.com", "api.github.com", "gist.github.com", "codeload.github.com", "ssh.github.com",
-	"*.githubusercontent.com", "*.github.io",
+	"github.com", "*.github.com", "ghcr.io", "api.githubcopilot.com", "*.githubusercontent.com", "*.github.io",
 }
 
 // toGitHub reports whether a connection to host is one to GitHub (interface 12's MSG-20): one of its names, or
 // a public address named by the address alone, behind which it may be. A name whose last label is a number is
-// an address a resolver reads in another form.
+// an address a resolver reads in another form. A name with a character outside ASCII is taken for one too.
 func toGitHub(host string) bool {
+	if strings.IndexFunc(host, func(r rune) bool { return r >= utf8.RuneSelf }) >= 0 {
+		return true
+	}
 	host = strings.TrimSuffix(strings.ToLower(host), ".")
 	if addr, err := netip.ParseAddr(host); err == nil {
 		return publicaddr.Is(addr.Unmap())
@@ -142,7 +145,8 @@ type passage struct {
 }
 
 // enterGitHub lets a connection to host through for the turn of dir, once it is on disk that the turn's task
-// reached GitHub. A turn that cannot be read or kept, or that is kept from GitHub, lets none through.
+// reached GitHub. Where no task has a turn, or the turn cannot be read or kept, or is kept from GitHub, it
+// lets none through.
 func enterGitHub(dir, host string) (*passage, error) {
 	if dir == "" || !toGitHub(host) {
 		return nil, nil //nolint:nilnil // nothing holds it
@@ -151,22 +155,21 @@ func enterGitHub(dir, host string) (*passage, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: the task's turn cannot be read: %w", errRefused, err)
 	}
-	p := &passage{dir: dir, turn: raw}
 	if raw == nil {
-		return p, nil
+		return nil, fmt.Errorf("%w: no task has a turn", errRefused)
 	}
 	var turn botTurn
 	if err := json.Unmarshal(raw, &turn); err != nil {
 		return nil, fmt.Errorf("%w: the task's turn cannot be read: %w", errRefused, err)
 	}
 	if turn.Refuse {
-		return nil, fmt.Errorf("%w: this task is kept from GitHub", errRefused)
+		return nil, fmt.Errorf("%w: GitHub is not open to this turn", errRefused)
 	}
 	if err := recordReached(dir, turn.Task); err != nil {
 		return nil, fmt.Errorf("%w: that the task reached GitHub cannot be kept: %w", errRefused, err)
 	}
 
-	return p, nil
+	return &passage{dir: dir, turn: raw}, nil
 }
 
 // recordReached keeps in dir that task reached GitHub.

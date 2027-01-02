@@ -270,7 +270,7 @@ func TestChatSource_TakesWorkOnlyWhereEachRunHasAWayOfItsOwn(t *testing.T) {
 		blind   bool
 		takes   []string
 	}{
-		"an engine whose runs have ways":               {agentfake.Harness, false, []string{"given", "wait"}},
+		"an engine whose runs have ways":               {agentfake.Harness, false, []string{"given", "automation", "wait"}},
 		"an adapter that cannot tell what a run left":  {agentfake.Harness, true, nil},
 		"a body, which takes only what a person wrote": {"adam", false, nil},
 	} {

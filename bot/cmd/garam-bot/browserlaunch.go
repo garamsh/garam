@@ -146,7 +146,7 @@ func (l *browserLauncher) Running(ctx context.Context) []daemon.RunningScreen {
 	}
 	var running []daemon.RunningScreen
 	for _, held := range found {
-		// One of a program before turns would reach GitHub unrecorded: the Bot's next call starts another.
+		// One of a program before turns holds none: the Bot's next call starts another.
 		if held.Turns() == "" {
 			_ = held.Close()
 			continue

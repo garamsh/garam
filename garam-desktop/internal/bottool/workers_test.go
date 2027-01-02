@@ -119,6 +119,15 @@ func (p *picks) PickForWorker(_ context.Context, _ string, names []string) ([]se
 type grants struct {
 	*servers
 	granted []connectors.Connector
+	// listing runs while a connector's list is read.
+	listing func()
+}
+
+func (g *grants) Tools(ctx context.Context, id string) ([]connectors.Tool, error) {
+	if g.listing != nil {
+		g.listing()
+	}
+	return g.servers.Tools(ctx, id)
 }
 
 func (g *grants) GrantedToWorkers(context.Context, string) ([]connectors.Connector, error) {
@@ -129,11 +138,11 @@ func (g *grants) GrantedToWorkers(context.Context, string) ([]connectors.Connect
 // calls them and of connectors by ID.
 type allowLists map[string][]string
 
-func (a allowLists) Permits(_ context.Context, id, tool string) (bool, error) {
+func (a allowLists) AllowsTool(_ context.Context, id, tool string) (bool, error) {
 	return slices.Contains(a[id], tool), nil
 }
 
-func (a allowLists) PermitsConnector(_ context.Context, id, connector string) (bool, error) {
+func (a allowLists) AllowsConnector(_ context.Context, id, connector string) (bool, error) {
 	return slices.Contains(a[id], connector), nil
 }
 
@@ -1016,4 +1025,35 @@ func TestWorkerSide_StaysMarkedWhereItsConnectorFails(t *testing.T) {
 
 	assert.True(t, answer.Failed)
 	assert.True(t, l.detail(w).Marks.Outside())
+}
+
+func TestWorkerSide_CallsNothingTakenBackWhileTheConnectorListed(t *testing.T) {
+	l := newLead(t)
+	side, w, turn := l.side(byOwner)
+	l.grants.listing = func() { l.grants.granted = nil }
+
+	answer := side.Call(t.Context(), w.SideBot, turn, "github__search", json.RawMessage(`{}`))
+
+	assert.True(t, answer.Failed)
+	assert.Empty(t, l.grants.calls)
+}
+
+func TestWorkers_AnswerNoQuestionOfATurnStillInHandWithWhatIsSaidMeanwhile(t *testing.T) {
+	l := newLead(t)
+	w := l.start(leadDraft(byOwner))
+	turn := l.begin(w)
+	require.NoError(t, l.workers.Ask(t.Context(), w.SideBot, turn, "which folder?"))
+	tell := func(words string) {
+		answer := l.call("tell_worker", fmt.Sprintf(`{"id":%q,"words":%q}`, w.ID, words))
+		require.False(t, answer.Failed, answer.Text)
+	}
+
+	tell("and count the folders")
+
+	assert.True(t, l.detail(w).Questions[0].Answered.IsZero(), "said before the question could be read")
+
+	l.end(w, turn, "asked", 0)
+	tell("src")
+
+	assert.Equal(t, "src", l.detail(w).Questions[0].Answer)
 }

@@ -106,7 +106,7 @@ func (s *WorkerSide) allows(ctx context.Context, w worker.Worker, tool string) (
 	if w.Beginner.Kind != worker.BeginnerAutomation {
 		return true, nil
 	}
-	return s.automations.Permits(ctx, w.Beginner.ID, tool)
+	return s.automations.AllowsTool(ctx, w.Beginner.ID, tool)
 }
 
 // Call answers a call from the worker whose Bot is sideBot, in the turn
@@ -123,8 +123,9 @@ func (s *WorkerSide) Call(ctx context.Context, sideBot, task, name string, argum
 	if !ok {
 		return failed(fmt.Sprintf("a worker has no tool %q", name))
 	}
-	// What its lead holds now, was picked and is switched on, asked at
-	// every call.
+	// The list waits on the connector's server, so it is read before what
+	// the lead holds, which is asked at every call, right before it.
+	read := certainReadOf(ctx, s.connectors, id, tool)
 	granted, err := s.granted(ctx, w)
 	if err != nil {
 		return failed(told(ctx, sideBot, err).Error())
@@ -139,7 +140,6 @@ func (s *WorkerSide) Call(ctx context.Context, sideBot, task, name string, argum
 	if !allowed {
 		return failed(name + " is not on the allow list of the automation this work began in.")
 	}
-	read := certainReadOf(ctx, s.connectors, id, tool)
 	if !read {
 		asks, err := s.connectors.Asks(ctx, id, w.Bot)
 		if err != nil {

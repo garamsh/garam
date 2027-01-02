@@ -215,6 +215,9 @@ func TestDeliver_AWakeByAWorkerIsJudgedAgainAsItBegins(t *testing.T) {
 	turn, _ := h.woken(t)
 
 	assert.Equal(t, message.MarkOutside, h.stands(t, turn.ID).Marks)
+	made, err := h.WorkerWakesMade(t.Context(), "mira", "mira")
+	require.NoError(t, err)
+	assert.Equal(t, 1, made, "the one taken back is not counted")
 	h.end(t, "mira", turn.ID, v1alpha1.OutcomeDone)
 
 	e = h.ended(t, started(start, theOwner, "code"))
@@ -268,8 +271,11 @@ func TestDeliver_WorkersOfDifferentBeginnersAndMarkedOnesWakeApart(t *testing.T)
 	var wakes [][]string
 	for range 3 {
 		turn, given := h.woken(t)
-		wakes = append(wakes, h.stands(t, turn.ID).Workers)
-		if turn.Automation != "" {
+		by := h.stands(t, turn.ID).Workers
+		wakes = append(wakes, by)
+		if by[0] != "w-two" {
+			assert.Empty(t, turn.Automation)
+		} else {
 			assert.Equal(t, "a1", turn.Automation, "it is bound to the automation's list")
 			assert.Empty(t, given.Conversation)
 			assert.Contains(t, given.Content, "The work you gave \"two\" (w-two):\n> write two")
@@ -481,4 +487,80 @@ func TestSend_TheOwnersWordsAboutAWorkerNameItToItsLead(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "w-mira", kept.AboutWorker)
 	assert.Equal(t, "make it blue", kept.Body, "the chat shows what the owner wrote")
+}
+
+func TestDeliver_TheStopSwitchHoldsAWakeByAWorkerThatWasMade(t *testing.T) {
+	h, start := working(t)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+	h.ended(t, started(start, theOwner, "docs"))
+	h.deliver(t)
+	require.Len(t, h.wakes(t, "mira"), 1)
+
+	require.NoError(t, h.SetStopSwitch(t.Context(), true))
+	h.deliver(t)
+
+	for _, wake := range h.wakes(t, "mira") {
+		assert.False(t, h.gave(wake.ID))
+	}
+}
+
+// TestWorkerWakesMade_IsNotEndedByAPress holds that only what the owner
+// wrote counts as their writing in the chat.
+func TestWorkerWakesMade_IsNotEndedByAPress(t *testing.T) {
+	h, start := working(t)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+	h.ended(t, started(start, theOwner, "docs"))
+	wake, _ := h.woken(t)
+	h.end(t, "mira", wake.ID, v1alpha1.OutcomeDone)
+	made := func() int {
+		n, err := h.WorkerWakesMade(t.Context(), "mira", "mira")
+		require.NoError(t, err)
+		return n
+	}
+	require.Equal(t, 1, made())
+	h.later = time.Minute
+
+	_, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "Allowed.", Own: true, Pressed: true,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 1, made())
+	h.send(t, "go on")
+	assert.Zero(t, made())
+}
+
+// TestDeliver_AWakeOfLateWorkHoldsUpNoneOfTheOwnersWords holds that only
+// the work itself goes before the owner's words, as late as it was.
+func TestDeliver_AWakeOfLateWorkHoldsUpNoneOfTheOwnersWords(t *testing.T) {
+	h := newHub(t)
+	work := aTask
+	work.Late = true
+	h.startGiven(t, "g1", work)
+	h.end(t, "mira", "g1", v1alpha1.OutcomeDone)
+	h.ended(t, started(message.Message{ID: "g1"}, message.Beginner{Kind: message.BeginnerGiven, ID: "c1"}, "docs"))
+	// The wake waits for the key the bot was given.
+	h.onKey, h.givenKey = false, true
+	h.deliver(t)
+	m := h.send(t, "hello")
+
+	h.deliver(t)
+
+	assert.True(t, h.gave(m.ID))
+}
+
+// TestDeliver_TheOwnersTurnDoesNotWaitForWhatItIsToldOfWorkers holds that
+// a daemon that does not say how the bot is isolated holds up no turn.
+func TestDeliver_TheOwnersTurnDoesNotWaitForWhatItIsToldOfWorkers(t *testing.T) {
+	h, start := working(t)
+	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
+	w := started(start, theOwner, "docs")
+	w.Stopped = true
+	h.ended(t, w)
+	h.idle(t)
+	h.isolationIs = func(string) (string, error) { return "", message.ErrIsolationUnstated }
+
+	assert.NotContains(t, h.turn(t, "mira", "hello", "hi").Content, "worker")
+
+	h.isolationIs = nil
+	assert.Contains(t, h.turn(t, "mira", "and now?", "ok").Content, `A person stopped your worker "docs"`)
 }

@@ -316,8 +316,9 @@ func (r *Repository) QueueTurn(ctx context.Context, t worker.Turn) (worker.Worke
 		if err := apply(ctx, tx, t.Worker, worker.Event{Kind: worker.EventQueued}, t.Queued); err != nil {
 			return "", err
 		}
-		if _, err := tx.ExecContext(ctx, "UPDATE worker_questions SET answer = ?, answered_at = ? WHERE worker = ? AND answered_at = 0",
-			t.Words, nanos(t.Queued), t.Worker); err != nil {
+		if _, err := tx.ExecContext(ctx, "UPDATE worker_questions SET answer = ?, answered_at = ? WHERE worker = ? AND answered_at = 0 "+
+			"AND turn NOT IN (SELECT id FROM worker_turns WHERE worker = ? AND state IN (?, ?))",
+			t.Words, nanos(t.Queued), t.Worker, t.Worker, worker.TurnQueued, worker.TurnGiven); err != nil {
 			return "", err
 		}
 		if _, err := tx.ExecContext(ctx, "UPDATE workers SET spoken_at = ? WHERE id = ?", nanos(t.Queued), t.Worker); err != nil {

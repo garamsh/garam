@@ -73,8 +73,8 @@ type WorkerConnectors interface {
 // AutomationAllows says what an automation, by its ID, allows.
 // automation.Service is it.
 type AutomationAllows interface {
-	Permits(ctx context.Context, id, tool string) (bool, error)
-	PermitsConnector(ctx context.Context, id, connector string) (bool, error)
+	AllowsTool(ctx context.Context, id, tool string) (bool, error)
+	AllowsConnector(ctx context.Context, id, connector string) (bool, error)
 }
 
 // WorkerParts is what the workers' tools are made over. All are needed.
@@ -559,7 +559,7 @@ func (s *service) pickConnectors(ctx context.Context, bot string, by worker.Begi
 			return nil, errorx.New(errorx.KindNotFound, fmt.Sprintf("you are given no connector named %q", name))
 		}
 		if by.Kind == worker.BeginnerAutomation {
-			listed, err := s.workers.Automations.PermitsConnector(ctx, by.ID, found[0].ID)
+			listed, err := s.workers.Automations.AllowsConnector(ctx, by.ID, found[0].ID)
 			if err != nil {
 				return nil, err
 			}

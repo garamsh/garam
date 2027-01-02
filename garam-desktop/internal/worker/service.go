@@ -43,16 +43,52 @@ type Detail struct {
 	Questions []Question
 }
 
+// Reader reads the workers and changes none.
+type Reader struct{ repository Repository }
+
+// NewReader returns the Reader of what repository keeps.
+func NewReader(repository Repository) *Reader { return &Reader{repository: repository} }
+
+// Read answers the worker with its turns and questions.
+func (s *Reader) Read(ctx context.Context, id string) (Detail, error) {
+	w, err := s.repository.Worker(ctx, id)
+	if err != nil {
+		return Detail{}, err
+	}
+	d := Detail{Worker: w}
+	if d.Turns, err = s.repository.Turns(ctx, id); err != nil {
+		return Detail{}, err
+	}
+	d.Questions, err = s.repository.Questions(ctx, id)
+	return d, err
+}
+
+// List answers the workers of the bot's chat, the oldest first.
+func (s *Reader) List(ctx context.Context, bot, chat string) ([]Worker, error) {
+	all, err := s.repository.Workers(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	var of []Worker
+	for _, w := range all {
+		if w.Chat == chat {
+			of = append(of, w)
+		}
+	}
+	return of, nil
+}
+
 // Service starts, speaks to, stops and dismisses workers, and gives
 // their turns as there is room. Who may do which is not asked here.
 type Service struct {
-	repository Repository
-	daemon     Daemon
-	sides      Sides
-	busy       Busy
-	leads      Leads
-	now        func() time.Time
-	touch      chan struct{}
+	Reader
+
+	daemon Daemon
+	sides  Sides
+	busy   Busy
+	leads  Leads
+	now    func() time.Time
+	touch  chan struct{}
 
 	// mu holds one change at a time, a round of the loop among them, so
 	// that none gives a turn another is stopping.
@@ -68,7 +104,7 @@ type Service struct {
 // NewService returns the Service over its parts, telling time by now.
 func NewService(repository Repository, daemon Daemon, sides Sides, busy Busy, leads Leads, now func() time.Time) *Service {
 	return &Service{
-		repository: repository, daemon: daemon, sides: sides, busy: busy, leads: leads, now: now,
+		Reader: Reader{repository: repository}, daemon: daemon, sides: sides, busy: busy, leads: leads, now: now,
 		touch: make(chan struct{}, 1), served: map[string]int{},
 	}
 }
@@ -188,35 +224,6 @@ func (s *Service) end(ctx context.Context, id string, e Event) (Worker, error) {
 	}
 	s.touched()
 	return w, s.refollow(ctx)
-}
-
-// Read answers the worker with its turns and questions.
-func (s *Service) Read(ctx context.Context, id string) (Detail, error) {
-	w, err := s.repository.Worker(ctx, id)
-	if err != nil {
-		return Detail{}, err
-	}
-	d := Detail{Worker: w}
-	if d.Turns, err = s.repository.Turns(ctx, id); err != nil {
-		return Detail{}, err
-	}
-	d.Questions, err = s.repository.Questions(ctx, id)
-	return d, err
-}
-
-// List answers the workers of the bot's chat, the oldest first.
-func (s *Service) List(ctx context.Context, bot, chat string) ([]Worker, error) {
-	all, err := s.repository.Workers(ctx, bot)
-	if err != nil {
-		return nil, err
-	}
-	var of []Worker
-	for _, w := range all {
-		if w.Chat == chat {
-			of = append(of, w)
-		}
-	}
-	return of, nil
 }
 
 // Holds says whether sideBot is a worker's Bot.

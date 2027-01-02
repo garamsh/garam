@@ -722,7 +722,7 @@ func (a automationTasks) Permits(ctx context.Context, task, tool string) (bool, 
 	if m.Automation == "" {
 		return true, nil
 	}
-	return a.automations.Permits(ctx, m.Automation, tool)
+	return a.automations.AllowsTool(ctx, m.Automation, tool)
 }
 
 // PermitsConnector is Permits of any tool of a connector.
@@ -737,7 +737,7 @@ func (a automationTasks) PermitsConnector(ctx context.Context, task, connector s
 	if m.Automation == "" {
 		return true, nil
 	}
-	return a.automations.PermitsConnector(ctx, m.Automation, connector)
+	return a.automations.AllowsConnector(ctx, m.Automation, connector)
 }
 
 // llmUsageOf is the reading of gateway's records into ledger, which

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/cowork/draft_store.dart';
 import 'package:garam_mobile/app/garam_app.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
 import 'package:garam_mobile/auth/lock_port.dart';
@@ -38,6 +39,7 @@ Future<void> pumpApp(
   AppTab startTab = AppTab.home,
   Locale locale = const Locale('ko'),
   CoworkPort? cowork,
+  DraftStore? drafts,
 }) async {
   await tester.pumpWidget(
     GaramApp(
@@ -46,6 +48,7 @@ Future<void> pumpApp(
       session: session ?? FakeSession(),
       startTab: startTab,
       cowork: cowork ?? FakeCowork(),
+      drafts: drafts,
       locale: locale,
       now: now ?? () => demoNow,
     ),

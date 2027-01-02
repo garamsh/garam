@@ -4,9 +4,12 @@
 /// one place the person is asked.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'cowork_port.dart';
+import 'draft_store.dart';
 import 'page_draft.dart';
 import 'page_merge.dart';
 
@@ -58,11 +61,28 @@ typedef _Kept = ({String title, String body, int version});
 const staleTries = 3;
 
 class PageEdit extends ChangeNotifier {
-  PageEdit(this._port, this._org, CoworkPage page)
-    : _id = page.entry.id,
-      _base = _keptOf(page),
-      _title = page.entry.title,
-      _draft = PageDraft.read(page.body);
+  /// With [kept], goes on from words written before and not saved. Each
+  /// change is kept in [slot] until it is saved.
+  PageEdit(
+    this._port,
+    this._org,
+    CoworkPage page, {
+    this._slot,
+    KeptDraft? kept,
+  }) : _id = page.entry.id,
+       _base = kept == null
+           ? _keptOf(page)
+           : (
+               title: kept.baseTitle,
+               body: kept.baseBody,
+               version: kept.version,
+             ),
+       _title = kept?.title ?? page.entry.title,
+       _draft = PageDraft.read(kept?.body ?? page.body) {
+    if (dirty) _state = EditState.unsaved;
+  }
+
+  final DraftSlot? _slot;
 
   final CoworkPort _port;
   final CoworkOrg _org;
@@ -114,6 +134,7 @@ class PageEdit extends ChangeNotifier {
   void write({String? title, PageDraft? draft}) {
     _title = title ?? _title;
     _draft = draft ?? _draft;
+    _keepLocked();
     if (!closed && _state != EditState.clash && _saving == null) {
       _say(dirty ? EditState.unsaved : EditState.saved);
     }
@@ -242,7 +263,26 @@ class PageEdit extends ChangeNotifier {
     return false;
   }
 
+  /// Keeps what is not saved, and drops it once it is. A page that takes
+  /// nothing more keeps what it had until the person has seen it.
+  void _keepLocked() {
+    final slot = _slot;
+    if (slot == null || _disposed || closed) return;
+    unawaited(
+      dirty
+          ? slot.write((
+              baseTitle: _base.title,
+              baseBody: _base.body,
+              version: _base.version,
+              title: _title,
+              body: _draft.write(),
+            ))
+          : slot.drop(),
+    );
+  }
+
   void _say(EditState state) {
+    _keepLocked();
     _state = state;
     if (!_disposed) notifyListeners();
   }

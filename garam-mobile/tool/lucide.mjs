@@ -50,6 +50,7 @@ export const icons = {
   trash: "trash-2",
   archive: "archive",
   pencil: "pencil",
+  undo: "undo-2",
   sunrise: "sunrise",
   list: "list",
   write: "square-pen",

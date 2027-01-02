@@ -137,12 +137,13 @@ again. It links to no PC, and says so on Home and Chat.
   it names shows its description.
 - **Cowork is read from garam as the person signed in** (`lib/cowork/`),
   through one port, `CoworkPort`, and no PC takes part. Every build has
-  it, and no screen changes anything of it yet. The organization is the first by name of the
+  it, and changes the title and words of a page alone. The organization is the first by name of the
   person's; the phone has no way to choose another. It is asked for when
   its tab is shown.
 - **Nothing of Cowork is kept on the phone.** What was read is held by
   the screens alone and dropped as the app locks, as the session ends and
-  as the account changes. No title or words go into a log or an error.
+  as the account changes. The one thing held through a lock is words
+  written and not saved yet, which are not drawn while it is shut. No title or words go into a log or an error.
 - **A page's words are outside words.** They are read line by line as
   the desktop's editor reads them, no HTML is drawn and no address is
   fetched. A link is opened only when pressed, after its whole address is
@@ -151,7 +152,13 @@ again. It links to no PC, and says so on Home and Chat.
   (`lib/cowork/page_draft.dart`). Headings, words, lists and checks can
   be changed; a table, a picture, code, columns, a quote and a mark the
   phone does not know are written back as they were read, and so is
-  every block nobody changed. No screen changes a page yet.
+  every block nobody changed.
+- **A page is changed where its `access` is `edit` or `manage`**
+  (`lib/cowork/edit_screen.dart`), one field to a block; a kept block is
+  drawn between them. It is saved a while after the last change, on done
+  and on leaving, and tried again while it has not arrived. Where the
+  right was lost the words can be copied. Undo does not go back past
+  words of others.
 - **A change goes over the version it was written over**
   (`lib/cowork/page_edit.dart`,
   [ADR-0518](./adr/0518-the-phone-changes-an-organizations-cowork-pages-over-the-version-read-and-keeps-unsaved-words-locked-until-they-are-saved.md)).
@@ -159,8 +166,14 @@ again. It links to no PC, and says so on Home and Chat.
   it is read again and the two are put together block by block
   (`page_merge.dart`); where both changed one place, nothing is sent
   until the person chooses, and the choice is for those places alone.
-  What is not saved yet is held in memory alone: keeping it locked on the
-  phone is decided and not built.
+- **What is not saved yet is kept locked on the phone**, and nothing else
+  of Cowork is (`lib/cowork/draft_store.dart`, ADR-0518): in the secure
+  store the session is in, by organization and page, dropped once saved.
+  The page says that words wait, and editing it goes on from them over
+  the version they were written over. Where they may no longer be sent
+  they can be copied or dropped. Signing out first names them; any end of
+  the session, and a new sign-in, drops them. Leaving words that could
+  not be kept is asked first.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the
   PC has them.
 - **A work is one line under the words that asked for it**: its state,

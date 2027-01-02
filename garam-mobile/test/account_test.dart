@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:garam_mobile/cowork/draft_store.dart';
 import 'package:garam_mobile/auth/account.dart';
 import 'package:garam_mobile/auth/dpop.dart';
 import 'package:garam_mobile/auth/first_run.dart';
@@ -14,6 +15,8 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import 'fake_issuer.dart';
 
+import '../demo/fake_shelf.dart';
+
 void main() {
   late FakeIssuer issuer;
   late MemoryVault vault;
@@ -22,6 +25,7 @@ void main() {
   late FakeIdentity identity;
   late int forgot;
   late int changed;
+  late DraftStore drafts;
 
   Account account() => Account(
     endpoint: issuer.origin,
@@ -32,6 +36,7 @@ void main() {
     patience: const Duration(milliseconds: 300),
     forgetDevice: () async => forgot++,
     sessionChanged: () => changed++,
+    drafts: drafts,
   );
 
   /// A phone already signed in, its access token good for an hour.
@@ -54,6 +59,7 @@ void main() {
     now = DateTime.utc(2027);
     forgot = 0;
     changed = 0;
+    drafts = DraftStore(MemoryShelf());
   });
   tearDown(() => issuer.stop());
 
@@ -251,6 +257,33 @@ void main() {
 
     expect(await marks.read(), isEmpty);
   });
+
+  test(
+    'words not saved go with a sign-out, and before another sign-in',
+    () async {
+      const draft = (
+        baseTitle: '회의',
+        baseBody: '처음',
+        version: 1,
+        title: '회의',
+        body: '처음 더',
+      );
+      final phone = await signedIn();
+      final open = drafts.slot('a', '1');
+      await open.write(draft);
+
+      await phone.signOut();
+      expect(await drafts.all(), isEmpty);
+      // A screen that was still open writes nothing back.
+      await open.write(draft);
+      expect(await drafts.all(), isEmpty);
+
+      // One left behind by a deletion that failed goes before the next.
+      await drafts.slot('a', '1').write(draft);
+      await phone.signIn('sam', 'a long password');
+      expect(await drafts.all(), isEmpty);
+    },
+  );
 
   test('signing out forgets the session where garam is not reached', () async {
     final phone = await signedIn();

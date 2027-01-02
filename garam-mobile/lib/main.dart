@@ -9,6 +9,7 @@ import 'app/garam_app.dart';
 import 'auth/account.dart';
 import 'cards/garam_cards.dart';
 import 'comments/garam_comments.dart';
+import 'cowork/draft_store.dart';
 import 'cowork/garam_cowork.dart';
 import 'inbox/garam_inbox.dart';
 import 'messages/garam_messages.dart';
@@ -28,7 +29,9 @@ import 'settings/licences.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   translucency.watch(ios: Platform.isIOS, timed: !kDebugMode);
+  final drafts = DraftStore(const SecureShelf());
   final account = Account(
+    drafts: drafts,
     endpoint: builtEndpoint,
     vault: SecureVault(),
     key: HardwareKey(),
@@ -48,6 +51,7 @@ void main() {
       host: pcs ?? const UnlinkedHost(),
       lock: DeviceLock(),
       session: account,
+      drafts: drafts,
       link: remoteBuilt
           ? PhoneLink(
               call: account.callApi,

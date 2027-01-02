@@ -63,11 +63,17 @@ type judge struct {
 	// limited is set by the first refusal for the rate limit, after
 	// which nobody else is asked about.
 	limited bool
+	// What was judged of a run and of a pull request, and the pull
+	// requests of a commit, each read once in an answer.
+	ran    map[int64]Reason
+	pulled map[int]Reason
+	of     map[string][]headed
 }
 
 func newJudge(s session, p Pick) *judge {
 	return &judge{
 		session: s, pick: p, asked: map[string]Reason{}, hidden: map[Reason]int{}, until: s.now().Add(askingTime),
+		ran: map[int64]Reason{}, pulled: map[int]Reason{}, of: map[string][]headed{},
 	}
 }
 

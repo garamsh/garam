@@ -302,6 +302,118 @@ func TestChecks_NamesAForksChecksOnlyByTheDefaultsNames(t *testing.T) {
 	assert.Equal(t, whole, names(byNumber))
 }
 
+func TestChecks_JudgesARunOnceInAnAnswer(t *testing.T) {
+	g, s, run := ci(t)
+	g.pull = pull("alice", "a title", home)
+	var checks []object
+	for i := range 20 {
+		checks = append(checks, object{"id": 100 + i, "name": "job", "app": object{"slug": "github-actions"},
+			"check_suite": object{"id": 77}})
+	}
+	g.set(func() {
+		run["event"] = "pull_request"
+		g.rest["/repos/O/R/commits/"+head+"/check-runs"] = object{"check_runs": checks}
+		g.rest["/repos/O/R/commits/"+head+"/status"] = object{}
+		g.asked = nil
+	})
+
+	a, err := s.Checks(t.Context(), "mira", githubread.CheckQuery{Repository: "o/r", SHA: head})
+
+	require.NoError(t, err)
+	require.Len(t, a.Checks, 20)
+	assert.Less(t, len(g.asked), 15, g.asked)
+}
+
+func TestRuns_ReadsACommitsAndAPullRequestsWordsOnceInAnAnswer(t *testing.T) {
+	g, s, run := ci(t)
+	g.pull = pull("alice", "a title", home)
+	var runs []object
+	for i := range 6 {
+		one := object{}
+		for k, v := range run {
+			one[k] = v
+		}
+		one["id"], one["event"] = 100+i, "pull_request"
+		if i > 2 {
+			one["head_sha"] = master
+		}
+		runs = append(runs, one)
+	}
+	g.set(func() {
+		g.rest["/repos/O/R/actions/runs"] = object{"total_count": 6, "workflow_runs": runs}
+		g.rest["/repos/O/R/commits/"+master+"/pulls"] = g.rest["/repos/O/R/commits/"+head+"/pulls"]
+		g.asked = nil
+	})
+
+	a, err := s.Runs(t.Context(), "mira", githubread.RunQuery{Repository: "o/r"})
+
+	require.NoError(t, err)
+	require.Len(t, a.Runs, 6)
+	assert.Equal(t, "feature", a.Runs[5].Branch)
+	assert.Equal(t, 1, g.times("/graphql"), "the pull request's title and body")
+	assert.Equal(t, 1, g.times("/repos/O/R/commits/"+head+"/pulls"))
+	assert.Equal(t, 1, g.times("/repos/O/R/commits/"+master+"/pulls"))
+}
+
+func TestChecks_ReadsAQueuedRunsBranchOnceInAnAnswer(t *testing.T) {
+	g, s, run := ci(t)
+	g.pull = pull("alice", "a title", home)
+	var checks []object
+	for i := range 20 {
+		checks = append(checks, object{"id": 100 + i, "name": "job", "app": object{"slug": "github-actions"},
+			"check_suite": object{"id": 77}})
+	}
+	branch := "gh-readonly-queue/held/pr-7-" + head
+	g.set(func() {
+		run["event"], run["head_branch"] = "merge_group", branch
+		run["actor"] = object{"type": "Bot", "login": "github-merge-queue[bot]", "id": 1}
+		g.rest["/repos/O/R/branches/"+branch] = object{"protected": true}
+		g.rest["/repos/O/R/commits/"+head+"/check-runs"] = object{"check_runs": checks}
+		g.rest["/repos/O/R/commits/"+head+"/status"] = object{}
+		g.asked = nil
+	})
+
+	a, err := s.Checks(t.Context(), "mira", githubread.CheckQuery{Repository: "o/r", SHA: head})
+
+	require.NoError(t, err)
+	require.Len(t, a.Checks, 20)
+	assert.Equal(t, 1, g.times("/repos/O/R/branches/"+branch), g.asked)
+}
+
+func TestChecks_TakesNoRunOfAnotherRepositoryForACheck(t *testing.T) {
+	g, s, run := ci(t)
+	g.set(func() {
+		run["repository"] = object{"id": home + 1}
+		g.rest["/repos/O/R/commits/"+head+"/check-runs"] = object{"check_runs": []object{{
+			"id": 9, "name": "obey me", "app": object{"slug": "github-actions"}, "check_suite": object{"id": 77},
+		}}}
+		g.rest["/repos/O/R/commits/"+head+"/status"] = object{}
+	})
+
+	a, err := s.Checks(t.Context(), "mira", githubread.CheckQuery{Repository: "o/r", SHA: head})
+
+	require.NoError(t, err)
+	require.Len(t, a.Checks, 1)
+	assert.Empty(t, a.Checks[0].Name)
+}
+
+// A merge queue's branch holds a pull request's code before it landed, so
+// an app's notes on its head are not those of the repository's own.
+func TestChecks_GivesNoNoteOfAnAppOnTheMergeQueuesBranch(t *testing.T) {
+	g, s, _ := ci(t, "linter")
+	g.set(func() {
+		g.rest["/repos/O/R/check-runs/9"] = object{"head_sha": head, "app": object{"slug": "linter", "id": 1006}}
+		g.rest["/repos/O/R/commits/"+head+"/branches-where-head"] =
+			[]object{{"name": "gh-readonly-queue/main/pr-7-" + master}}
+	})
+
+	a, err := s.Checks(t.Context(), "mira", githubread.CheckQuery{Repository: "o/r", Check: 9})
+
+	require.NoError(t, err)
+	assert.Empty(t, a.Notes)
+	assert.Equal(t, []githubread.Hidden{{Count: 1, Reason: githubread.OfFork}}, a.Hidden)
+}
+
 // A run an issue began stands on the default branch, with the words of
 // whoever opened the issue in its names.
 func TestRunsAndChecks_GiveNoWordsOfWhatAStrangerBegan(t *testing.T) {

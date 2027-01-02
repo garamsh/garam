@@ -55,6 +55,8 @@ type egressRules struct {
 	// turns, where set, is the Bot's turn folder (TurnDir): a connection to GitHub is recorded against its
 	// turn, and refused where the turn is kept from GitHub.
 	turns string
+	// browser is set for the proxy of a Bot's browser, which a person may use between tasks.
+	browser bool
 }
 
 // newBrowserRules are the rules of a browser sandbox, which reaches the names alone.
@@ -398,7 +400,7 @@ func (e *egressProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.IsAbs() && r.URL.Scheme == "http" && e.llm != nil && isLLMHost(r.URL.Host):
 		e.llm.ServeHTTP(w, r)
 	case r.URL.IsAbs() && r.URL.Scheme == "http":
-		held, err := enterGitHub(e.rules.turns, r.URL.Hostname())
+		held, err := e.rules.enterGitHub(r.URL.Hostname())
 		if err != nil {
 			e.refuse(w, r, err)
 			return
@@ -421,7 +423,7 @@ func (e *egressProxy) connect(w http.ResponseWriter, r *http.Request) {
 		}()
 	}
 	// Before the dial, so that the record is there before the first byte of the connection.
-	held, err := enterGitHub(e.rules.turns, hostOf(r.Host))
+	held, err := e.rules.enterGitHub(hostOf(r.Host))
 	if err != nil {
 		e.refuse(w, r, err)
 		return
@@ -500,7 +502,7 @@ func (e *egressProxy) asNamed(through *tunnelHold, host string, client io.Reader
 	case g.name != "":
 		return nil, fmt.Errorf("%w: TLS asks for %q over a connection to %q", errRefused, g.name, name)
 	case through.passage.Load() == nil:
-		held, err := enterTurn(e.rules.turns)
+		held, err := e.rules.enter()
 		if err != nil {
 			return nil, err
 		}

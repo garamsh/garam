@@ -23043,6 +23043,8 @@ type ClientInterface interface {
 	//
 	// A `with` the caller has no message with and may not write to, one of another organization and one that does not exist all answer 404, alike. One the caller has messages with is answered after it left, was suspended or deleted its account, with `canSend` false.
 	//
+	// A caller who is no member of `org`, or is suspended in it, is refused 403 and reads nothing (ADR-0366 decision 2 of garam-server).
+	//
 	// A garam of before answers 404.
 	//
 	// Corresponds with GET /v1/orgs/{org}/direct-messages (the `ListDirectMessages` operationId).
@@ -35223,6 +35225,8 @@ func (c *Client) GetOrgDeletionPreview(ctx context.Context, org Org, reqEditors 
 // A page of 50 messages, oldest first, between the caller and `with`: the latest page first, and with `pageToken` the page just older than the one that answered it. With a bot it holds the mail the caller sent it and what it answered, however it was sent. Only the sender and the recipient of a message are answered it: no parameter names another's conversation, and an owner's or an administrator's right reads none (ADR-0498 decision 5).
 //
 // A `with` the caller has no message with and may not write to, one of another organization and one that does not exist all answer 404, alike. One the caller has messages with is answered after it left, was suspended or deleted its account, with `canSend` false.
+//
+// A caller who is no member of `org`, or is suspended in it, is refused 403 and reads nothing (ADR-0366 decision 2 of garam-server).
 //
 // A garam of before answers 404.
 //
@@ -79626,6 +79630,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// A `with` the caller has no message with and may not write to, one of another organization and one that does not exist all answer 404, alike. One the caller has messages with is answered after it left, was suspended or deleted its account, with `canSend` false.
 	//
+	// A caller who is no member of `org`, or is suspended in it, is refused 403 and reads nothing (ADR-0366 decision 2 of garam-server).
+	//
 	// A garam of before answers 404.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -107595,6 +107601,8 @@ type ListDirectMessagesResponse struct {
 	ApplicationproblemJSON400 *Error
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
@@ -107614,6 +107622,11 @@ func (r ListDirectMessagesResponse) GetApplicationproblemJSON400() *Error {
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
 func (r ListDirectMessagesResponse) GetApplicationproblemJSON401() *Error {
 	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListDirectMessagesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
 }
 
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
@@ -136050,6 +136063,8 @@ func (c *ClientWithResponses) GetOrgDeletionPreviewWithResponse(ctx context.Cont
 //
 // A `with` the caller has no message with and may not write to, one of another organization and one that does not exist all answer 404, alike. One the caller has messages with is answered after it left, was suspended or deleted its account, with `canSend` false.
 //
+// A caller who is no member of `org`, or is suspended in it, is refused 403 and reads nothing (ADR-0366 decision 2 of garam-server).
+//
 // A garam of before answers 404.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -161966,6 +161981,13 @@ func ParseListDirectMessagesResponse(rsp *http.Response) (*ListDirectMessagesRes
 			return nil, err
 		}
 		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error

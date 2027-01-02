@@ -5618,6 +5618,8 @@ export interface paths {
          *
          *     A `with` the caller has no message with and may not write to, one of another organization and one that does not exist all answer 404, alike. One the caller has messages with is answered after it left, was suspended or deleted its account, with `canSend` false.
          *
+         *     A caller who is no member of `org`, or is suspended in it, is refused 403 and reads nothing (ADR-0366 decision 2 of garam-server).
+         *
          *     A garam of before answers 404.
          */
         get: operations["listDirectMessages"];
@@ -29061,6 +29063,7 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };

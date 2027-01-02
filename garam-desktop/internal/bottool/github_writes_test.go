@@ -85,10 +85,28 @@ func writingService(kept *messages, github *writing, opts ...bottool.Option) bot
 	}
 	restricted := func(_ context.Context, bot string) (bool, error) { return bot == "org", nil }
 	return bottool.NewService(kept, writers{}, newDocuments(), newBoard(), bottool.Coworks{}, githubOwned(), nil,
-		restricted, append(opts, bottool.WithGitHubWrites(github))...)
+		restricted, append([]bottool.Option{bottool.WithGitHubWrites(github)}, opts...)...)
 }
 
 const aComment = `{"repository":"o/r","number":7,"body":"done"}`
+
+// Pressed again over given work, the turn asks what others asked.
+func TestCall_GivenWorkPressedAgainReachesNoGitHub(t *testing.T) {
+	again := ownersWords()
+	again.Pressed, again.OfGiven = true, true
+	github := &writing{}
+	s := writingService(&messages{handles: again}, github, bottool.WithGitHubReads(&reading{}))
+
+	for _, c := range []bottool.Call{
+		call(bottool.CommentOnGitHub, aComment),
+		call(bottool.ReadPullRequest, `{"repository":"o/r","number":7}`),
+		call(bottool.FetchBranches, `{"repository":"o/r","folder":"r","branches":["dev"]}`),
+	} {
+		assert.True(t, s.Call(t.Context(), c).Failed, c.Name)
+	}
+
+	assert.Empty(t, github.made)
+}
 
 // The table of ADR-0506 decision 5, as the first version keeps it.
 func TestCall_AGitHubWriteByWhoTheTurnWorksFor(t *testing.T) {

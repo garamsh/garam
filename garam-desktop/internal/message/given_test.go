@@ -397,3 +397,34 @@ func TestStartGiven_AnAnsweredCallIsBoundAsTheTurnThatAskedForIt(t *testing.T) {
 	require.Error(t, h.StartGiven(t.Context(), "mira", "g2",
 		message.GivenWork{Calls: []string{"c-2"}, Owners: true, AskedIn: "gone"}, false))
 }
+
+// The owner's press runs given work again; what is sent of it stays of
+// given work, however often it is sent.
+func TestSend_GivenWorkSentAgainIsStillOfGivenWork(t *testing.T) {
+	h := team(t)
+	// Only what was asked for in the owner's chat stands there to be sent
+	// again.
+	work := aTask
+	work.Owners = true
+	h.startGiven(t, "g1", work)
+	h.end(t, "mira", "g1", v1alpha1.OutcomeDone)
+
+	again, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Again: "g1",
+	})
+	require.NoError(t, err)
+	third, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Again: again.ID,
+	})
+	require.NoError(t, err)
+
+	for _, id := range []string{again.ID, third.ID} {
+		kept, err := h.Turn(t.Context(), id)
+		require.NoError(t, err)
+		assert.True(t, kept.OfGiven)
+		assert.True(t, kept.Own)
+		following, err := h.Following(kept, "yes", "c1", "", true)
+		require.NoError(t, err)
+		assert.True(t, following.OfGiven, "a card's press too")
+	}
+}

@@ -141,6 +141,8 @@ type Documents interface {
 }
 
 type service struct {
+	// transfers are the fetches and pushes on their way.
+	transfers transfers
 	// keepCall is WithCallTurns's, nil for none.
 	keepCall   func(ctx context.Context, bot, turn, call string) error
 	leftMemory func(bot string) bool

@@ -174,7 +174,7 @@ func (s *service) tookWriters(ctx context.Context, c Call, repository int64) err
 	} else if open {
 		return errWaiting
 	}
-	given, err := s.messages.GivenWork(ctx, c.Bot, c.Task)
+	given, err := s.askedByOthers(ctx, c)
 	if err != nil {
 		return err
 	}
@@ -185,6 +185,17 @@ func (s *service) tookWriters(ctx context.Context, c Call, repository int64) err
 		return fmt.Errorf("mark the turn: %w", err)
 	}
 	return nil
+}
+
+// askedByOthers says whether c's turn is of given work, or of the owner's
+// press to run given work again.
+func (s *service) askedByOthers(ctx context.Context, c Call) (bool, error) {
+	given, err := s.messages.GivenWork(ctx, c.Bot, c.Task)
+	if err != nil || given {
+		return given, err
+	}
+	m, ok, err := s.messages.InHandOf(ctx, c.Bot)
+	return ok && m.ID == c.Task && m.OfGiven, err
 }
 
 // echoed is took for what a write of c's was answered with.

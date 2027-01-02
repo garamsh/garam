@@ -187,6 +187,9 @@ type Message struct {
 	// StatusOnly says a bot's letter only tells where things stand, so it
 	// wakes nobody (ADR-0450 decision 4).
 	StatusOnly bool `json:"-"`
+	// OfGiven says the owner began the message by a press over given work,
+	// whose run had ended. What it asks may still be others' words.
+	OfGiven bool `json:"-"`
 	// Own says the owner wrote the message themselves in the app. What
 	// the hub sends as the owner, a meeting's start, an automation's
 	// firing or the fixed words of Check tasks now among it, is not: that
@@ -326,6 +329,8 @@ type Draft struct {
 	Wake bool `json:"-"`
 	// Beginner is Message.Beginner, of the message sent again.
 	Beginner Beginner `json:"-"`
+	// OfGiven is Message.OfGiven, of a message sent again.
+	OfGiven bool `json:"-"`
 	// Woke is what a wake that no event made, a meeting's start, was for.
 	Woke *Woke `json:"-"`
 	// Again is the owner's chat to Recipient this one sends again: the

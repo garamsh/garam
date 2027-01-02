@@ -47,7 +47,7 @@ func (c *Client) FetchGitHub(
 	}, &got)
 	// A refused fetch leaves the home as it was.
 	if errors.Is(err, githubread.ErrUnsettled) {
-		err = errorx.New(errorx.KindUnavailable, "the fetch did not end; try again")
+		err = errorx.New(errorx.KindUnavailable, "the fetch did not end")
 	}
 	fetched := githubread.Fetched{DefaultBranch: got.DefaultBranch}
 	for _, b := range got.Branches {

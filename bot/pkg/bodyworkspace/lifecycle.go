@@ -151,6 +151,44 @@ func (p *Provider) DeleteBody(ctx context.Context, name v1alpha1.Name) error {
 	return p.deleteBody(ctx, name)
 }
 
+// Renew makes a body that runs anew where the form it is wanted in has changed, as after a change of its route. It
+// starts no body that does not run, and leaves one of which no other form can be told, since acquiring the workspace
+// says why. The caller has no run go on meanwhile.
+func (p *Provider) Renew(ctx context.Context, name v1alpha1.Name) error {
+	done, err := p.take(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer done()
+	ws, err := p.cfg.Computers.Get(ctx, name)
+	if err != nil {
+		return ignoreWorkspaceGone(err)
+	}
+	if ws.Status.Phase != v1alpha1.PhaseRunning {
+		return nil
+	}
+	held, err := p.bodyPod(ctx, name)
+	if err != nil || held == nil || held.DeletionTimestamp != nil || ended(held) {
+		return err
+	}
+	err = p.putBody(ctx, name)
+	var unmet *UnmetError
+	if errors.As(err, &unmet) {
+		return nil
+	}
+
+	return err
+}
+
+// ignoreWorkspaceGone is err, and nil where it says that there is no such workspace.
+func ignoreWorkspaceGone(err error) error {
+	if errors.Is(err, v1alpha1.ErrNotFound) {
+		return nil
+	}
+
+	return err
+}
+
 // take waits until no other call makes or ends what name has, so that no body is left by one that a deletion
 // overtook. done lets the next one go on.
 func (p *Provider) take(ctx context.Context, name v1alpha1.Name) (done func(), err error) {

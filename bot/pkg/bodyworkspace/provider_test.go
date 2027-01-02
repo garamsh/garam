@@ -199,6 +199,34 @@ func TestABodyIsMadeAnewOnlyInAnotherForm(t *testing.T) {
 	assert.Equal(t, claim, kept)
 }
 
+func TestRenewMakesARunningBodyAnewOnlyInAnotherForm(t *testing.T) {
+	c := newCluster(t)
+	require.NoError(t, c.Renew(t.Context(), workspace), "there is no workspace yet")
+	_, _, err := c.Create(t.Context(), workspace, hostSpec)
+	require.NoError(t, err)
+	first := c.pod(t, workspace)
+
+	require.NoError(t, c.Renew(t.Context(), workspace))
+	assert.Equal(t, first.UID, c.pod(t, workspace).UID, "the same form is left running")
+
+	tools := c.body.Tools
+	c.body.Tools, c.unmet = tools[:1], &bodyworkspace.UnmetError{Why: "the Bot's model is not one the model route lists"}
+	require.NoError(t, c.Renew(t.Context(), workspace))
+	assert.Equal(t, first.UID, c.pod(t, workspace).UID, "a body that no other can be made for stays")
+
+	c.unmet = nil
+	require.NoError(t, c.Renew(t.Context(), workspace))
+	assert.NotEqual(t, first.UID, c.pod(t, workspace).UID)
+
+	_, err = c.Stop(t.Context(), workspace, 0)
+	require.NoError(t, err)
+	c.body.Tools = tools
+	require.NoError(t, c.Renew(t.Context(), workspace))
+	pods, err := c.kube.CoreV1().Pods(bodies).List(t.Context(), metav1.ListOptions{})
+	require.NoError(t, err)
+	assert.Empty(t, pods.Items, "a body that does not run is not started")
+}
+
 func TestABodyThatRunsIsNotEndedWhereThePolicyIsNotFound(t *testing.T) {
 	c := newCluster(t)
 	_, _, err := c.Create(t.Context(), workspace, hostSpec)

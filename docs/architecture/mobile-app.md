@@ -147,6 +147,11 @@ again. It links to no PC, and says so on Home and Chat.
   the desktop's editor reads them, no HTML is drawn and no address is
   fetched. A link is opened only when pressed, after its whole address is
   shown, and only an `http` or `https` address or a page of garam.
+- **A body to be changed is blocks that keep their bytes**
+  (`lib/cowork/page_draft.dart`). Headings, words, lists and checks can
+  be changed; a table, a picture, code, columns, a quote and a mark the
+  phone does not know are written back as they were read, and so is
+  every block nobody changed. No screen changes a page yet.
 - **A chat says how far the owner's words got** (ADR-0447 §5) until the
   PC has them.
 - **A work is one line under the words that asked for it**: its state,

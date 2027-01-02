@@ -137,6 +137,8 @@ type ChatSource struct {
 	// conversation garam named as deleted.
 	forget    func(ctx context.Context, conversation string) error
 	forgotten map[string]bool
+	// unwatched is until when garam is asked to hold no request, having had no route for one.
+	unwatched time.Time
 	// takes is whether the driver runs turns that nobody typed, nil where it was not said.
 	takes func() bool
 	// polling is the answer of the poll under way, nil where none is. It is
@@ -156,6 +158,10 @@ type heldTurn struct {
 	cursor, turn string
 	// claim names the hand-out, for a turn that nobody typed alone.
 	claim string
+	// handout names the hand-out of any turn, which the request held on it names, and gone says that the
+	// turn went with its chat's deletion, so nothing answers it.
+	handout string
+	gone    bool
 	// suggestion is posted with the turn's answer and kept nowhere else.
 	suggestion string
 }
@@ -347,7 +353,7 @@ func (c *ChatSource) poll(ctx context.Context, takes bool) (Message, bool, error
 		if d.Turn.Outside != nil {
 			turn.Outside = *d.Turn.Outside
 		}
-		id, held := messageTaskID(d.Turn.ID), heldTurn{cursor: d.Cursor, turn: d.Turn.ID}
+		id, held := messageTaskID(d.Turn.ID), heldTurn{cursor: d.Cursor, turn: d.Turn.ID, handout: d.Claim}
 		if turn.byItself() {
 			id, held.claim = workTaskID(d.Turn.ID), d.Claim
 		}
@@ -424,7 +430,7 @@ func (c *ChatSource) Answer(ctx context.Context, m Message, end Ended) error {
 	c.mu.Lock()
 	held, ok := c.held[m.ID]
 	c.mu.Unlock()
-	if !ok {
+	if !ok || held.gone {
 		return nil
 	}
 	text := strings.TrimSpace(end.Said)

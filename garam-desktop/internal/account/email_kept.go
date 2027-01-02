@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -25,7 +26,8 @@ type UnownedEmail struct {
 	Bot       string   `json:"bot"`
 	Name      string   `json:"name"`
 	Addresses []string `json:"addresses"`
-	Threads   int      `json:"threads"`
+	// Threads is how many there are, nil where garam does not say.
+	Threads *int `json:"threads"`
 }
 
 // EmailSpam lists what is taken for spam in the email of org's bot, the
@@ -66,9 +68,9 @@ func (c *Client) EmailIsNoSpam(ctx context.Context, org, bot, email string) erro
 	}
 	resp, err := api.RestoreBotEmailWithResponse(ctx, org, bot, email)
 	if err != nil {
-		return errorx.Wrap(err, "take an email out of the spam folder", errorx.KindUnavailable)
+		return emailUnknown(err, "take an email out of the spam folder")
 	}
-	return emailDone(resp.HTTPResponse, resp.Body)
+	return emailDone(resp.HTTPResponse, resp.Body, "take an email out of the spam folder")
 }
 
 // DeleteEmailThread deletes a thread of the email of org's bot for good.
@@ -79,9 +81,9 @@ func (c *Client) DeleteEmailThread(ctx context.Context, org, bot, thread string)
 	}
 	resp, err := api.DeleteBotEmailThreadWithResponse(ctx, org, bot, thread)
 	if err != nil {
-		return errorx.Wrap(err, "delete the emails", errorx.KindUnavailable)
+		return emailUnknown(err, "delete the emails")
 	}
-	return emailDone(resp.HTTPResponse, resp.Body)
+	return emailDone(resp.HTTPResponse, resp.Body, "delete the emails")
 }
 
 // WriteToReturned lets org's bots write again to an address that an
@@ -93,9 +95,9 @@ func (c *Client) WriteToReturned(ctx context.Context, org, address string) error
 	}
 	resp, err := api.RemoveEmailReturnWithResponse(ctx, org, platformsdk.EmailReturnRemoval{Address: address})
 	if err != nil {
-		return errorx.Wrap(err, "write to an address again", errorx.KindUnavailable)
+		return emailUnknown(err, "write to an address again")
 	}
-	return emailDone(resp.HTTPResponse, resp.Body)
+	return emailDone(resp.HTTPResponse, resp.Body, "write to an address again")
 }
 
 // UnownedEmail lists the bots of org whose email nobody answers for.
@@ -118,7 +120,7 @@ func (c *Client) UnownedEmail(ctx context.Context, org string) ([]UnownedEmail, 
 			return nil, emailRefusal(resp.HTTPResponse, resp.Body)
 		}
 		for _, one := range resp.JSON200.Bots {
-			left := UnownedEmail{Bot: one.Bot.Grn[strings.LastIndex(one.Bot.Grn, "/")+1:], Name: text(one.Bot.Name), Addresses: []string{}, Threads: held(one.Threads)}
+			left := UnownedEmail{Bot: one.Bot.Grn[strings.LastIndex(one.Bot.Grn, "/")+1:], Name: text(one.Bot.Name), Addresses: []string{}, Threads: one.Threads}
 			for _, a := range held(one.Addresses) {
 				left.Addresses = append(left.Addresses, a.Address)
 			}
@@ -139,9 +141,9 @@ func (c *Client) AnswerForEmail(ctx context.Context, org, bot, person string) er
 	}
 	resp, err := api.NameBotEmailResponsibleWithResponse(ctx, org, bot, platformsdk.BotEmailResponsible{Responsible: person})
 	if err != nil {
-		return errorx.Wrap(err, "name who answers for the email", errorx.KindUnavailable)
+		return emailUnknown(err, "name who answers for the email")
 	}
-	return emailDone(resp.HTTPResponse, resp.Body)
+	return emailDone(resp.HTTPResponse, resp.Body, "name who answers for the email")
 }
 
 // DeleteUnownedEmail deletes for good all the email of org's bot that
@@ -153,15 +155,36 @@ func (c *Client) DeleteUnownedEmail(ctx context.Context, org, bot string) error 
 	}
 	resp, err := api.DeleteBotEmailWithResponse(ctx, org, bot)
 	if err != nil {
-		return errorx.Wrap(err, "delete the emails", errorx.KindUnavailable)
+		return emailUnknown(err, "delete the emails")
 	}
-	return emailDone(resp.HTTPResponse, resp.Body)
+	return emailDone(resp.HTTPResponse, resp.Body, "delete the emails")
 }
 
 // emailDone answers why something was not done, and nil where it was.
-func emailDone(resp *http.Response, body []byte) error {
+func emailDone(resp *http.Response, body []byte, doing string) error {
 	if resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusNoContent {
 		return nil
 	}
-	return emailRefusal(resp, body)
+	return emailNotDone(resp, body, doing)
+}
+
+// emailNotDone answers why something was not done. A failure that garam
+// gives no reason of leaves that unknown.
+func emailNotDone(resp *http.Response, body []byte, doing string) error {
+	err := emailRefusal(resp, body)
+	var r refused
+	if resp.StatusCode >= http.StatusInternalServerError && errors.As(err, &r) && r.code == "" {
+		return emailUnknown(err, doing)
+	}
+	return err
+}
+
+// codeEmailAnswerUnknown is a thing asked of garam of which the app
+// cannot tell whether it was done.
+const codeEmailAnswerUnknown = "email.answer_unknown"
+
+// emailUnknown is err of a request that changes something, whose answer
+// did not come.
+func emailUnknown(err error, doing string) error {
+	return errorx.WrapWithCode(err, codeEmailAnswerUnknown, doing, nil, errorx.KindUnavailable)
 }

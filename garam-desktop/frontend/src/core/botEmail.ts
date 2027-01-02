@@ -42,6 +42,7 @@ export interface EmailThread {
   sendsUnread: boolean;
   // Who alone answers, deletes and takes out of the spam folder.
   responsible: EmailParty | null;
+  responsibleUnread: boolean;
 }
 
 export type EmailThreadLine = Omit<account.EmailThreadLine, "with"> & {
@@ -103,7 +104,6 @@ export const botEmailCore = {
     send: string,
     answer: EmailAnswer,
   ) => await BotEmailService.Answer(org, bot, send, answer),
-  // Saves an attachment where the person chooses, or nowhere.
   // What is taken for spam, the newest first.
   emailSpam: async (org: string, bot: string): Promise<EmailThreadLine[]> =>
     ((await BotEmailService.Spam(org, bot)) ?? []).map((one) => ({
@@ -129,6 +129,7 @@ export const botEmailCore = {
     await BotEmailService.AnswerFor(org, bot, person),
   deleteUnownedEmail: async (org: string, bot: string) =>
     await BotEmailService.DeleteUnowned(org, bot),
+  // Saves an attachment where the person chooses, or nowhere.
   saveEmailAttachment: async (org: string, bot: string, file: EmailFile) =>
     await BotEmailService.SaveAttachment(org, bot, file),
 };

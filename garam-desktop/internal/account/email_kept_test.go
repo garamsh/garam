@@ -20,6 +20,8 @@ type keptServer struct {
 	status  int
 	refusal map[string]any
 	asked   []string
+	// lost says that a request gets no answer.
+	lost bool
 }
 
 func (s *keptServer) client(t *testing.T) *account.Client {
@@ -34,6 +36,9 @@ func (s *keptServer) client(t *testing.T) *account.Client {
 			return answer(w, http.StatusBadRequest, nil)
 		}
 		s.asked = append(s.asked, r.Method+" "+path+string(body))
+		if s.lost {
+			panic(http.ErrAbortHandler)
+		}
 		if s.status != 0 {
 			return answer(w, s.status, s.refusal)
 		}
@@ -91,8 +96,10 @@ func TestUnownedEmail_TellsWhoseIsLeft(t *testing.T) {
 	}}
 	got, err := s.client(t).UnownedEmail(t.Context(), "acme")
 	require.NoError(t, err)
+	four := 4
 	assert.Equal(t, []account.UnownedEmail{
-		{Bot: "painter", Name: "Painter", Addresses: []string{"painter@agents.seum.kr"}, Threads: 4},
+		{Bot: "painter", Name: "Painter", Addresses: []string{"painter@agents.seum.kr"}, Threads: &four},
+		// How many there are is not said, which is not that there are none.
 		{Bot: "old", Addresses: []string{}},
 	}, got)
 	got, err = (&keptServer{status: http.StatusNotFound}).client(t).UnownedEmail(t.Context(), "acme")
@@ -127,6 +134,16 @@ func TestEmail_WhatIsDoneToItIsAskedOfGaramAndItsRefusalSaid(t *testing.T) {
 			s.status, s.refusal = http.StatusConflict, map[string]any{"detail": "no", "reason": "email.has_responsible"}
 			code, _, _ := errorx.CodeOf(do(c))
 			assert.Equal(t, "email.has_responsible", code)
+
+			for name, lost := range map[string]*keptServer{
+				"no answer": {lost: true}, "a proxy's answer": {status: http.StatusBadGateway},
+			} {
+				code, _, _ = errorx.CodeOf(do(lost.client(t)))
+				assert.Equal(t, "email.answer_unknown", code, name)
+			}
+			forbidden := &keptServer{status: http.StatusForbidden, refusal: map[string]any{"detail": "no"}}
+			code, _, _ = errorx.CodeOf(do(forbidden.client(t)))
+			assert.Empty(t, code)
 		})
 	}
 }

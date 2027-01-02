@@ -2,16 +2,17 @@ import { Button } from "@garam/design/ui/button";
 import { useState } from "react";
 
 import { useT } from "../i18n";
-import { message } from "../lib/message";
 import type { Word } from "../messages.en";
+import { emailWhy } from "./emailWhy";
 
-// A button of one act, which says why it did not go through.
+// A button of one act, which says why it did not go through. One of more
+// than one part answers itself what is said of those that did not.
 export function EmailTry({
   word,
   run,
 }: {
   word: Word;
-  run: () => Promise<void>;
+  run: () => Promise<string | void>;
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
@@ -27,10 +28,9 @@ export function EmailTry({
           setBusy(true);
           setFailure(undefined);
           run()
-            .catch((error: unknown) =>
-              setFailure(
-                t("email.answerFailed", { reason: message(error, t) }),
-              ),
+            .then(
+              (said) => setFailure(said || undefined),
+              (error: unknown) => setFailure(emailWhy(error, t)),
             )
             .finally(() => setBusy(false));
         }}
@@ -38,7 +38,7 @@ export function EmailTry({
         {t(word)}
       </Button>
       {failure && (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="text-xs whitespace-pre-line text-destructive">
           {failure}
         </p>
       )}

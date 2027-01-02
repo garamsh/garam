@@ -116,10 +116,15 @@ export function EmailThread({
   };
   const save = (file: EmailFile) => core.saveEmailAttachment(org, bot, file);
 
+  // One that did not go through may have been done, so it is read again
+  // after either.
   const act = async (done: Promise<void>) => {
-    await done;
-    refresh();
-    answered();
+    try {
+      await done;
+    } finally {
+      refresh();
+      answered();
+    }
   };
 
   if (!data)
@@ -154,9 +159,9 @@ export function EmailThread({
             <Marked text={data.subject || t("email.noSubject")} lines={false} />
           </bdi>
         </h2>
-        {mine && !spam && data.emails.length + data.sends.length > 0 && (
+        {mine && !spam && items.length > 0 && (
           <EmailDelete
-            title={t("email.deleteThread")}
+            title={t("email.deleteThread", { n: String(items.length) })}
             note={t("email.deleteThreadNote")}
             run={() => act(core.deleteEmailThread(org, bot, thread))}
           />
@@ -193,7 +198,9 @@ export function EmailThread({
               send={send}
               bot={bot}
               emails={data.emails}
-              responsible={data.responsible}
+              responsible={
+                data.responsibleUnread ? undefined : data.responsible
+              }
               when={when}
               answer={answer(send.id)}
               save={save}
@@ -351,7 +358,7 @@ function Asked({
   send: EmailSend;
   bot: string;
   emails: readonly Email[];
-  responsible: EmailParty | null;
+  responsible?: EmailParty | null;
   when: (at: string) => string;
   answer: (answer: EmailAnswer) => Promise<void>;
   save: (file: EmailFile) => Promise<void>;

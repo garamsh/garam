@@ -27,8 +27,10 @@ type threadServer struct {
 	// that a press gets no answer.
 	unread int
 	lost   bool
-	// responsible is who answers for the bot's email.
+	// responsible is who answers for the bot's email, and unnamed the
+	// status that is answered in the place of it.
 	responsible string
+	unnamed     int
 }
 
 func (s *threadServer) client(t *testing.T) *account.Client {
@@ -50,6 +52,9 @@ func (s *threadServer) client(t *testing.T) *account.Client {
 			}
 			return answer(w, http.StatusOK, s.sends)
 		case "GET " + botEmailPath:
+			if s.unnamed != 0 {
+				return answer(w, s.unnamed, map[string]any{"detail": "later"})
+			}
 			if s.responsible == "" {
 				return answer(w, http.StatusOK, map[string]any{"on": true})
 			}
@@ -180,6 +185,19 @@ func TestAnswerEmailSend_SaysWhereItCannotTell(t *testing.T) {
 	}
 }
 
+// The emails are read where who answers for them is not.
+func TestEmailThread_IsReadWithoutWhoAnswersForIt(t *testing.T) {
+	s := &threadServer{unnamed: http.StatusServiceUnavailable, sends: map[string]any{"sends": []any{}}, pages: map[string]map[string]any{
+		"": {"thread": map[string]any{"id": "t1", "lastAt": time.Now()}, "emails": []any{map[string]any{"id": "e1", "at": time.Now(), "text": "Hello."}}},
+	}}
+	got, err := s.client(t).EmailThread(t.Context(), "acme", "painter", "t1")
+	require.NoError(t, err)
+	require.Len(t, got.Emails, 1)
+	assert.Equal(t, "Hello.", got.Emails[0].Text)
+	assert.Nil(t, got.Responsible)
+	assert.True(t, got.ResponsibleUnread)
+}
+
 func TestEmailThread_NamesWhoAnswersForIt(t *testing.T) {
 	page := map[string]map[string]any{"": {"thread": map[string]any{"id": "t1", "lastAt": time.Now()}, "emails": []any{}}}
 	me := "grn:user:u-1"
@@ -196,6 +214,7 @@ func TestEmailThread_NamesWhoAnswersForIt(t *testing.T) {
 			got, err := s.client(t).EmailThread(t.Context(), "acme", "painter", "t1")
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got.Responsible)
+			assert.False(t, got.ResponsibleUnread)
 		})
 	}
 }

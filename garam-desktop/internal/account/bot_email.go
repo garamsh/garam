@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/garamsh/garam/lib/errorx"
 	platformsdk "github.com/garamsh/garam/lib/platform-sdk-go"
@@ -55,6 +56,9 @@ type EmailParty struct {
 	Name string `json:"name"`
 	// You says it is the signed-in person.
 	You bool `json:"you"`
+	// Since is when a member listed by EmailReaders joined, which tells
+	// two of one name apart. It is nil elsewhere.
+	Since *time.Time `json:"since"`
 }
 
 // EmailDomain is a connected domain that receives.
@@ -136,7 +140,7 @@ func (c *Client) EmailReaders(ctx context.Context, org string) ([]EmailParty, er
 	readers := []EmailParty{}
 	for _, m := range *members.JSON200 {
 		if m.SuspendedAt == nil {
-			readers = append(readers, EmailParty{GRN: m.UserGrn, Name: text(m.Nickname), You: m.UserGrn == me.ID})
+			readers = append(readers, EmailParty{GRN: m.UserGrn, Name: text(m.Nickname), You: m.UserGrn == me.ID, Since: &m.Since})
 		}
 	}
 	params := &platformsdk.ListGroupsParams{}

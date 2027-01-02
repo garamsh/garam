@@ -286,6 +286,12 @@ export interface EmailParty {
      * You says it is the signed-in person.
      */
     "you": boolean;
+
+    /**
+     * Since is when a member listed by EmailReaders joined, which tells
+     * two of one name apart. It is nil elsewhere.
+     */
+    "since": string | null;
 }
 
 /**
@@ -385,6 +391,11 @@ export interface EmailThread {
      * folder, nil where nobody is named.
      */
     "responsible": EmailParty | null;
+
+    /**
+     * ResponsibleUnread says that who that is could not be read.
+     */
+    "responsibleUnread": boolean;
 }
 
 /**
@@ -1107,5 +1118,9 @@ export interface UnownedEmail {
     "bot": string;
     "name": string;
     "addresses": string[] | null;
-    "threads": number;
+
+    /**
+     * Threads is how many there are, nil where garam does not say.
+     */
+    "threads": number | null;
 }

@@ -3,7 +3,6 @@ package account
 import (
 	"bytes"
 	"context"
-	"errors"
 	"io"
 	"net/http"
 	"slices"
@@ -31,6 +30,8 @@ type EmailThread struct {
 	// Responsible answers what waits, deletes and takes out of the spam
 	// folder, nil where nobody is named.
 	Responsible *EmailParty `json:"responsible"`
+	// ResponsibleUnread says that who that is could not be read.
+	ResponsibleUnread bool `json:"responsibleUnread"`
 }
 
 // Mailbox is who an email is from or to. Name is their own claim.
@@ -112,10 +113,6 @@ type EmailSentTo struct {
 	Returned bool   `json:"returned"`
 }
 
-// codeEmailAnswerUnknown is a press of which the app cannot tell whether
-// garam took it.
-const codeEmailAnswerUnknown = "email.answer_unknown"
-
 // EmailAnswer is a press on a send: send or refuse one that waits,
 // send_again or end one of which it is not known whether it went.
 type EmailAnswer struct {
@@ -160,11 +157,11 @@ func (c *Client) EmailThread(ctx context.Context, org, bot, thread string) (Emai
 	} else {
 		out.Sends = sends
 	}
-	email, err := c.BotEmail(ctx, org, bot)
-	if err != nil {
-		return EmailThread{}, err
+	if email, err := c.BotEmail(ctx, org, bot); err != nil {
+		out.ResponsibleUnread = true
+	} else {
+		out.Responsible = email.Responsible
 	}
-	out.Responsible = email.Responsible
 	slices.SortStableFunc(out.Emails, func(a, b Email) int { return a.At.Compare(b.At) })
 	slices.SortStableFunc(out.Sends, func(a, b EmailSend) int { return a.At.Compare(b.At) })
 	return out, nil
@@ -201,17 +198,12 @@ func (c *Client) AnswerEmailSend(ctx context.Context, org, bot, send string, a E
 		Answer: platformsdk.EmailSendAnswerAnswer(a.Answer), Revision: a.Revision, ToReplyTo: &a.ToReplyTo,
 	})
 	if err != nil {
-		return errorx.WrapWithCode(err, codeEmailAnswerUnknown, "answer what waits to be sent", nil, errorx.KindUnavailable)
+		return emailUnknown(err, "answer what waits to be sent")
 	}
 	if resp.JSON200 != nil {
 		return nil
 	}
-	err = emailRefusal(resp.HTTPResponse, resp.Body)
-	var r refused
-	if resp.StatusCode() >= http.StatusInternalServerError && errors.As(err, &r) && r.code == "" {
-		return errorx.WrapWithCode(err, codeEmailAnswerUnknown, "answer what waits to be sent", nil, errorx.KindUnavailable)
-	}
-	return err
+	return emailNotDone(resp.HTTPResponse, resp.Body, "answer what waits to be sent")
 }
 
 // EmailFile names an attachment: of the email, or else of the send.

@@ -3,6 +3,8 @@ package message
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"maps"
 	"slices"
@@ -59,6 +61,13 @@ var ErrNoNewChats = errorx.New(errorx.KindFailedPrecondition, "a bot has one cha
 // WithNewChats lets the owner begin further chats with a bot.
 func WithNewChats() Option {
 	return func(s *service) { s.newChats = true }
+}
+
+// sideBot draws the name of a further chat's Bot at the daemon.
+func sideBot() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return "chat-" + hex.EncodeToString(b)
 }
 
 // firstWords names a chat by what began it: its first line, cut short.
@@ -203,12 +212,12 @@ func (s *service) DeleteChat(ctx context.Context, with string) (Deletion, error)
 			return Deletion{}, err
 		}
 	}
-	if err := s.repository.DeleteMessages(ctx, ids); err != nil {
+	if err := s.repository.DeleteMessages(ctx, ids, with); err != nil {
 		return Deletion{}, err
 	}
 	// A suggestion is drawn from the words, so it goes with them.
 	s.suggested.Delete(with)
-	return deleted, s.repository.ForgetChat(ctx, with)
+	return deleted, nil
 }
 
 // forget ends the waiting tasks of the messages ids and has the daemon

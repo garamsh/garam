@@ -69,11 +69,15 @@ func (r *Repository) StopsOwed(ctx context.Context) ([]message.Task, error) {
 // Ended implements message.Repository.
 func (r *Repository) Ended(ctx context.Context, id string, at time.Time) error {
 	err := r.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, "UPDATE tasks SET ended_at = ? WHERE message = ? AND ended_at IS NULL",
-			at.UnixMilli(), id); err != nil {
+		ended, err := tx.ExecContext(ctx, "UPDATE tasks SET ended_at = ? WHERE message = ? AND ended_at IS NULL",
+			at.UnixMilli(), id)
+		if err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx,
+		if n, err := ended.RowsAffected(); err != nil || n == 0 {
+			return err
+		}
+		_, err = tx.ExecContext(ctx,
 			"UPDATE chats SET turned_at = max(turned_at, ?) WHERE id = (SELECT chat FROM messages WHERE id = ?)",
 			at.UnixMilli(), id)
 		return err
@@ -308,7 +312,7 @@ func moment(at sql.NullInt64) *time.Time {
 // KeepCall implements message.Repository.
 func (r *Repository) KeepCall(ctx context.Context, task, call string) error {
 	return r.set(ctx, "keep the call",
-		"INSERT OR REPLACE INTO chat_calls (call, chat) SELECT ?1, chat FROM messages WHERE id = ?2 AND chat IS NOT NULL",
+		"INSERT OR IGNORE INTO chat_calls (call, chat) SELECT ?1, chat FROM messages WHERE id = ?2 AND chat IS NOT NULL",
 		call, task)
 }
 

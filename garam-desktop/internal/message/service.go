@@ -548,7 +548,9 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	}
 	if d.NewChat {
 		m.Chat = rand.Text()
-		err = s.repository.AddToNewChat(ctx, firstWords(m.Body), m, bot)
+		// The chat's Bot is declared with its first turn; it is named
+		// here, so that the chat's every task is of one lane.
+		err = s.repository.AddToNewChat(ctx, firstWords(m.Body), sideBot(), m, bot)
 	} else {
 		err = s.repository.Add(ctx, m, bot)
 	}

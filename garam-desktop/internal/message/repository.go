@@ -19,7 +19,7 @@ type Repository interface {
 	Chat(ctx context.Context, id string) (Chat, error)
 	// AddToNewChat is Add of the first message of another chat of its
 	// recipient, made with it under the name given, by m.Chat.
-	AddToNewChat(ctx context.Context, name string, m Message, bot string) error
+	AddToNewChat(ctx context.Context, name, sideBot string, m Message, bot string) error
 	// KeepCall records that the turn task asked for the call, so that
 	// CallChat answers the chat of bot that asked for one of calls, empty
 	// for none known.
@@ -76,12 +76,10 @@ type Repository interface {
 	// EndChatTasks ends the tasks of the messages ids that were not given.
 	EndChatTasks(ctx context.Context, ids []string) error
 	// DeleteMessages deletes the messages ids with their files, tasks and
-	// tool uses, in one step.
-	DeleteMessages(ctx context.Context, ids []string) error
-	// ForgetChat drops the conversation of the chat id, so that the next
-	// message begins another, and the chat itself where nothing is left of
-	// it.
-	ForgetChat(ctx context.Context, id string) error
+	// work, and in the same write forgets the chat chat, none where it is
+	// empty: the conversation its engine continues, and its row once it
+	// holds no message.
+	DeleteMessages(ctx context.Context, ids []string, chat string) error
 	// ChatConversation answers the name of the conversation the engine
 	// continues for the chat id, which is fresh where it has none yet and
 	// where no message of the chat was given under the one it has.

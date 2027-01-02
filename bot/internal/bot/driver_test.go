@@ -894,7 +894,9 @@ func TestDriver_PollsItsSourceOneMessageAtATimeAndNoSoonerThanItsRetryAfter(t *t
 	waits := &sleeps{}
 	driver := runDriverOn(t, p, driverBot(agentfake.Harness), source, waits, &logs{})
 
-	require.Eventually(t, func() bool { return driver.Status().Completed == 2 }, 5*time.Second, time.Millisecond)
+	// The source is told a message is done after the driver's status counts it.
+	require.Eventually(t, func() bool { done, _, _ := source.record(); return len(done) == 3 }, 5*time.Second, time.Millisecond)
+	assert.Equal(t, 2, driver.Status().Completed)
 	done, mostAsk, early := source.record()
 	assert.Equal(t, []string{"m-1 completed", "not a task id rejected", "m-2 completed"}, done)
 	assert.Equal(t, 1, mostAsk, "two polls at once")
@@ -1176,9 +1178,13 @@ func TestDriver_DropsAMessageThePlaceEndedWhileItWaited(t *testing.T) {
 	env.done.Store(true)
 	env.fail.Store(false)
 
-	require.Eventually(t, func() bool { return driver.Status().Stopped == 1 }, 5*time.Second, time.Millisecond)
+	// The inbox's file goes after the driver's status counts the message.
+	require.Eventually(t, func() bool {
+		_, err := os.Stat(filepath.Join(inbox, "task-1"))
+		return errors.Is(err, os.ErrNotExist)
+	}, 5*time.Second, time.Millisecond)
+	assert.Equal(t, 1, driver.Status().Stopped)
 	assert.Empty(t, p.tasksGiven())
-	assert.NoFileExists(t, filepath.Join(inbox, "task-1"))
 }
 
 func TestDriver_RejectsAMessageWithAnEnvironmentAnAdapterBefore080CannotTake(t *testing.T) {

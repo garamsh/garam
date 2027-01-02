@@ -44,6 +44,9 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 	if spec.FromSnapshot != "" {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: this provider takes no snapshot", v1alpha1.ErrUnsupported)
 	}
+	if spec.HomeOf != "" {
+		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: a shared data volume", v1alpha1.ErrUnsupported)
+	}
 	if len(spec.GatewayHosts) > 0 {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: gateway hosts (GATE-1): the container provider does not forward them", v1alpha1.ErrUnsupported)
 	}

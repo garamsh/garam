@@ -162,6 +162,7 @@ describe("a bot in the chat list", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "archive" }));
     expect(port.archive).toHaveBeenCalledWith(
       expect.objectContaining({ id: "a" }),
+      true,
     );
     press("more b");
     fireEvent.click(screen.getByRole("menuitem", { name: "remove" }));

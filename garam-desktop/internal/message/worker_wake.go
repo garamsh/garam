@@ -403,6 +403,10 @@ func (s *service) workersTold(ctx context.Context, task Task) (string, []int64, 
 // the longest a task takes goes without it, and a later turn is told.
 func (s *service) withWorkersTold(ctx context.Context, task Task, content string) (string, []int64, error) {
 	said, over, err := s.workersTold(ctx, task)
+	// The turn does not wait for what may be told with a later one.
+	if errors.Is(err, ErrUnreachable) {
+		return content, nil, nil
+	}
 	if err != nil || said == "" {
 		return content, over, err
 	}

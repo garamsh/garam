@@ -160,7 +160,7 @@ var mayBeRead = map[string]string{
 		"for that version to read; the release that adds the screen raises oldestReader to this form (ADR-0395)",
 	"0119_task_told.sql":       "it writes a row of a table that version reads none of",
 	"0122_worker_items.sql":    "its trigger refuses no delete, and drops rows of a table that version reads none of",
-	"0126_removed_secrets.sql": "its trigger refuses no delete, and adds rows to a table that version reads none of",
+	"0123_removed_secrets.sql": "its trigger refuses no delete, and adds rows to a table that version reads none of",
 }
 
 // unnoticedNot are the statements that do more than add a table, an

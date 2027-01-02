@@ -40,6 +40,9 @@ import * as skill$0 from "../skill/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as catalog$0 from "../skill/catalog/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as worker$0 from "../worker/models.js";
 
 /**
  * AccountsAnswer is a harness's accounts, or why there are none to show.
@@ -1925,4 +1928,127 @@ export interface Update {
      * it, or the administrator turned updates in the app off.
      */
     "inApp": boolean;
+}
+
+/**
+ * WorkerDetail is a worker with what it asked and answered.
+ */
+export interface WorkerDetail {
+    "id": string;
+    "bot": string;
+    "chat": string;
+    "name": string;
+
+    /**
+     * Work is the work as it was given.
+     */
+    "work": string;
+    "model"?: string;
+    "state": worker$0.State;
+
+    /**
+     * Why is what a waiting worker waits for, why it failed, or who
+     * stopped or dismissed it. A failure may say it in words of its own.
+     */
+    "why"?: worker$0.Why;
+
+    /**
+     * Until is when a usage limit ends, absent where that is not known.
+     */
+    "until"?: string | null;
+
+    /**
+     * Since is when it came to stand so.
+     */
+    "since": string;
+    "created": string;
+
+    /**
+     * Given is what it was handed, by name.
+     */
+    "given": WorkerGiven[] | null;
+
+    /**
+     * KeptBytes is the size of the files its dismissal left, absent where
+     * it left none.
+     */
+    "keptBytes"?: number | null;
+
+    /**
+     * WorkedMS is how long its turns ran that run no more, and
+     * RunningSince when the one that runs began.
+     */
+    "workedMs": number;
+    "runningSince"?: string | null;
+
+    /**
+     * Result is what its last ended turn said.
+     */
+    "result"?: string;
+    "questions": WorkerQuestion[] | null;
+}
+
+/**
+ * WorkerGiven is a secret, a connector or a connection a worker was
+ * handed.
+ */
+export interface WorkerGiven {
+    "kind": worker$0.ItemKind;
+    "name": string;
+}
+
+/**
+ * WorkerQuestion is what a worker asked its lead, with the answer once
+ * there is one.
+ */
+export interface WorkerQuestion {
+    "text": string;
+    "asked": string;
+    "answer"?: string;
+    "answered"?: string | null;
+}
+
+/**
+ * WorkerView is one worker of a chat.
+ */
+export interface WorkerView {
+    "id": string;
+    "bot": string;
+    "chat": string;
+    "name": string;
+
+    /**
+     * Work is the work as it was given.
+     */
+    "work": string;
+    "model"?: string;
+    "state": worker$0.State;
+
+    /**
+     * Why is what a waiting worker waits for, why it failed, or who
+     * stopped or dismissed it. A failure may say it in words of its own.
+     */
+    "why"?: worker$0.Why;
+
+    /**
+     * Until is when a usage limit ends, absent where that is not known.
+     */
+    "until"?: string | null;
+
+    /**
+     * Since is when it came to stand so.
+     */
+    "since": string;
+    "created": string;
+
+    /**
+     * Given is what it was handed, by name.
+     */
+    "given": WorkerGiven[] | null;
+
+    /**
+     * KeptBytes is the size of the files its dismissal left, absent where
+     * it left none.
+     */
+    "keptBytes"?: number | null;
 }

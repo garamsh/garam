@@ -1040,7 +1040,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `answer_task`, `return_task`, `finish_task` and
   `comment_on_task`; the list is
   [bots.md](./bots.md)'s). The sender is the Bot the call came
-  from and the task the daemon names, never an argument, and each send
+  from and the task the daemon names, never an argument. A call from a
+  Bot that is no errand's, no confined Bot and no bot of the hub's is
+  served no tool, and neither is it while the participants cannot be
+  read. Each send
   goes through the same `Send` as the owner's, so a bot reads why one
   was refused or that it is held for the owner. A document a bot
   creates or changes, suggests to or writes a copy of names that Bot,
@@ -1900,6 +1903,26 @@ waits while any worker's secrets cannot be taken back.
 - **A worker is started, spoken to, stopped and dismissed by its lead
   bot.** Its turn's end, a failure and a question wake the lead in the
   chat that started it. A person speaks to the lead. It starts no worker.
+  - **The wake is built, and nothing starts a worker yet.** garam's line
+    names the worker and says how its turn ended, and the worker's words
+    follow as material. `internal/worker` tells each ended turn once, and
+    `internal/message` holds the one rule of which reaches the lead: one
+    of this very bot, under the isolation it started under. What other
+    bots may wake does not bear on it, so a registered bot is woken too.
+  - It is a wake by every rule of one, and bound as the turn that started
+    the worker was: to its automation, or to the work it was given, whose
+    conversation it goes on in and whose answer reaches no chat. Given
+    work goes before it for 30 minutes at most.
+  - One wake joins workers that the same one began. Who began a turn is
+    kept with a wake and with a wait, and a turn that more than one
+    began, as by letters of two bots, is nobody's.
+  - 200 such wakes a chat since the owner last wrote in it, counted in
+    no other limit. What is past them waits, and the owner is told once.
+  - A worker a person stopped wakes nobody, and the next turn of the chat
+    is told. So is a bot with no sandbox of a worker whose words came
+    from outside, without them.
+  - What the owner writes about a worker names it to the lead. A worker
+    of another bot is refused.
 - **Turns wait for room:** a place for each 2 GiB of the limit of all
   bots, one of them left to chats. A chat's turn never waits for one.
 - **A worker has a clone and not a worktree.** One with work that is

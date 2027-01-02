@@ -175,7 +175,7 @@ const (
 // Work is one work of a bot, done for a message of a chat.
 type Work struct {
 	// Message is the ID of that message, and Chat the owner's chat it is
-	// of, empty where it is of none.
+	// of: the bot's first where the message is in none.
 	Message, Chat, Bot, Name string
 	Done, Total              *int
 	State                    string

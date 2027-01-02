@@ -295,3 +295,26 @@ func TestChats_APressOfAFurtherChatIsTooLateToTakeBack(t *testing.T) {
 		assert.Equal(t, format.OutcomeTakenBack, v.keeps(format.SayChatTakeBack, format.ChatTakeBackData{Sent: free.ID}).Outcome, "control")
 	})
 }
+
+// What waits for one chat holds nothing of its bot's others.
+func TestChats_WordsThatWaitForOneHoldNoOtherChat(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, _ *garam, a *pc, v *viewer) {
+		_, first, second := another(t, a, v)
+		a.hub.set(func() {
+			a.hub.onWrite = func(words remote.Words) error {
+				if words.Chat == "aside" {
+					return errorx.New(errorx.KindUnavailable, "away")
+				}
+				return nil
+			}
+		})
+
+		for i, chat := range []string{second, first} {
+			v.give(v.seal(format.ClassKept, int64(i+1), v.word(format.SayChatWrite, format.ChatWriteData{Chat: chat, Text: "hello", WrittenAt: 1})))
+		}
+
+		wrote := a.hub.wrote()
+		require.Len(t, wrote, 1)
+		assert.Equal(t, "mira", wrote[0].Chat)
+	})
+}

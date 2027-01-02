@@ -198,6 +198,9 @@ func (m *Manager) register(s *mcp.Server) {
 		if err := m.shows(r, got.Host); err != nil {
 			return nil, Read{}, err
 		}
+		if err := m.showsTab(ctx, r, tab); err != nil {
+			return nil, Read{}, err
+		}
 
 		return nil, Read{Host: got.Host, Elements: m.readTab(r, tab, got), Truncated: got.Truncated}, nil
 	})

@@ -89,3 +89,39 @@ func TestShowBrowser_HoldsAPageOfGitHubToTheTask(t *testing.T) {
 	assert.NoError(t, ShowBrowser(g.dir, "allowed.test"))
 	assert.False(t, g.has(t, "two"))
 }
+
+func TestHoldForPerson_IsWrittenAgainOnlyNearItsEndAndNeverReachesFar(t *testing.T) {
+	dir := t.TempDir()
+	written := func() time.Time {
+		hold, _ := readHold(dir)
+		return hold.Until
+	}
+	require.NoError(t, HoldForPerson(dir, time.Now().Add(time.Minute)))
+	first := written()
+	require.NoError(t, HoldForPerson(dir, time.Now().Add(70*time.Second)))
+	assert.True(t, written().Equal(first), "more than 45 seconds were left")
+	require.NoError(t, HoldForPerson(dir, time.Now().Add(20*time.Second)))
+	assert.True(t, written().Before(first), "a hold made shorter is written")
+	require.NoError(t, HoldForPerson(dir, time.Now().Add(time.Minute)))
+	assert.True(t, written().After(time.Now().Add(50*time.Second)), "near its end it is written again")
+
+	require.NoError(t, HoldForPerson(dir, time.Time{}))
+	require.NoError(t, HoldForPerson(dir, time.Now().Add(time.Hour)))
+	assert.Empty(t, heldByPerson(dir), "a hold that far off is the work of a clock turned back")
+}
+
+// A connection opened in a hold carries nothing once no person holds the browser, whatever task began.
+func TestPersonHold_ThroughAChangeOfTaskStaysThePersons(t *testing.T) {
+	g := newGated(t, ofABrowser)
+	g.begin(t, "one", true)
+	require.NoError(t, HoldForPerson(g.dir, time.Now().Add(time.Minute)))
+	client, _, status := g.connect(t, "github.com:443")
+	require.Equal(t, http.StatusOK, status)
+	server := <-g.servers
+
+	g.begin(t, "two", true)
+	assert.True(t, carries(t, client, server), "the task changed under the hold")
+	assert.False(t, g.has(t, "two"))
+	require.NoError(t, HoldForPerson(g.dir, time.Time{}))
+	assert.False(t, carries(t, client, server))
+}

@@ -51,6 +51,12 @@ func page(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "http://"+otherHost+"/", http.StatusFound)
 	case "/redirect-file":
 		http.Redirect(w, r, "file:///etc/passwd", http.StatusFound)
+	case "/hang":
+		<-r.Context().Done()
+	case "/jumps":
+		fmt.Fprintf(w, `<html><body>Jumping<script>setTimeout(() => location = "http://%s/hang", 100)</script></body></html>`, otherHost)
+	case "/framed":
+		fmt.Fprintf(w, `<html><body><iframe src="/"></iframe><iframe src="http://%s/"></iframe></body></html>`, otherHost)
 	case "/many":
 		var b strings.Builder
 		b.WriteString("<html><body>")
@@ -167,8 +173,31 @@ func (s *sandboxSource) Start(ctx context.Context, info Info) (Target, error) {
 	return NewBrowser(ctx, b, info.Hosts)
 }
 
+// driven is a browser of the pinned build with both test sites open to it, driven as a Manager drives one.
+func driven(t *testing.T) (*site, *Browser) {
+	t.Helper()
+	source := sandbox(t)
+	target, err := source.Start(within(t), Info{Kind: "browser", Hosts: []string{allowedHost, otherHost}})
+	require.NoError(t, err)
+	b, ok := target.(*Browser)
+	require.True(t, ok)
+	t.Cleanup(func() { _ = b.Close() })
+
+	return source.site, b
+}
+
 // sandboxed is a client of a Manager whose browser is the pinned build in the bundle 3 sandbox.
 func sandboxed(t *testing.T) (*mcp.ClientSession, *site) {
+	t.Helper()
+	source := sandbox(t)
+	m := NewManager(source, allow)
+	t.Cleanup(m.Close)
+
+	return session(t, m), source.site
+}
+
+// sandbox is a source of browsers of the pinned build in the bundle 3 sandbox.
+func sandbox(t *testing.T) *sandboxSource {
 	t.Helper()
 	build := os.Getenv(browserBuildVariable)
 	if build == "" && os.Getenv("GARAM_BOT_REQUIRE_USERNS") != "" {
@@ -185,11 +214,8 @@ func sandboxed(t *testing.T) (*mcp.ClientSession, *site) {
 	root, err := os.MkdirTemp("/tmp", "sc")
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = os.RemoveAll(root) })
-	site := newSite(t)
-	m := NewManager(&sandboxSource{t: t, site: site, hub: hub, root: root}, allow)
-	t.Cleanup(m.Close)
 
-	return session(t, m), site
+	return &sandboxSource{t: t, site: newSite(t), hub: hub, root: root}
 }
 
 func within(t *testing.T) context.Context {
@@ -325,4 +351,62 @@ func TestScreen_RefusesTheSchemesBeforeTheBrowserIsAsked(t *testing.T) {
 		assert.True(t, strings.HasPrefix(text, CodeSiteRefused+":"), "%s answered %q", address, text)
 	}
 	assert.Empty(t, site.asked())
+}
+
+// A tab that is on its way to a site that does not answer still shows the page before: that page is what is
+// asked about, or the tab says nothing and nothing of it is shown. It is so for a navigation the Bot gave up
+// and for one the page began itself.
+func TestTabs_NameThePageThatIsShownWhileAnotherOpens(t *testing.T) {
+	hang := "http://" + otherHost + "/hang"
+	for name, leave := range map[string]func(t *testing.T, b *Browser, tab string) string{
+		"a navigation that was given up": func(t *testing.T, b *Browser, tab string) string {
+			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+			defer cancel()
+			require.Error(t, b.Navigate(ctx, tab, hang))
+			return "/"
+		},
+		"a page that goes on by itself": func(t *testing.T, b *Browser, tab string) string {
+			require.NoError(t, b.Navigate(within(t), tab, "http://"+allowedHost+"/jumps"))
+			time.Sleep(2 * time.Second)
+			return "/jumps"
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, b := driven(t)
+			tab, err := b.Open(within(t), "http://"+allowedHost+"/")
+			require.NoError(t, err)
+			leave(t, b, tab.ID)
+
+			tabs, err := b.Tabs(within(t))
+			require.NoError(t, err)
+			for _, listed := range tabs {
+				if listed.ID == tab.ID {
+					t.Logf("the browser lists the tab at %s", listed.URL)
+				}
+			}
+			hosts, err := b.Drawn(within(t), tab.ID)
+			t.Logf("the tab says it shows %v, %v", hosts, err)
+			if name == "a navigation that was given up" {
+				require.NoError(t, err, "a tab whose navigation was stopped says what it shows")
+			}
+			if err == nil {
+				assert.Equal(t, []string{allowedHost}, hosts)
+			}
+			_, err = b.Drawn(within(t), "gone")
+			assert.Error(t, err)
+		})
+	}
+}
+
+// The frames in a page are shown with it, those another process draws among them.
+func TestDrawn_NamesTheFramesOfAPage(t *testing.T) {
+	_, b := driven(t)
+	tab, err := b.Open(within(t), "http://"+allowedHost+"/framed")
+	require.NoError(t, err)
+
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		hosts, err := b.Drawn(within(t), tab.ID)
+		assert.NoError(c, err)
+		assert.ElementsMatch(c, []string{allowedHost, allowedHost, otherHost}, hosts)
+	}, 30*time.Second, 100*time.Millisecond)
 }

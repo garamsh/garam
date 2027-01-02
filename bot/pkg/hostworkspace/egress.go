@@ -490,7 +490,8 @@ func (e *egressProxy) connect(w http.ResponseWriter, r *http.Request) {
 }
 
 // asNamed answers what the client of a tunnel to host sends, once a TLS greeting in it is found to ask for
-// that host. One that asks for none cannot be told from one to GitHub, and is held as one to it is. Where the
+// that host. One that asks for a name of GitHub's over a connection to another is cut. One that asks for none,
+// or for another name that is not GitHub's, cannot be told from one to GitHub, and is held as one to it is. Where the
 // proxy keeps no turns, and for a tunnel to an address, which is judged as it is, it answers client as it is.
 func (e *egressProxy) asNamed(through *tunnelHold, host string, client io.Reader) (io.Reader, error) {
 	name := strings.TrimSuffix(strings.ToLower(hostOf(host)), ".")
@@ -498,10 +499,11 @@ func (e *egressProxy) asNamed(through *tunnelHold, host string, client io.Reader
 		return client, nil
 	}
 	g := greet(client)
+	asked := strings.TrimSuffix(strings.ToLower(g.name), ".")
 	switch {
-	case !g.tls || strings.EqualFold(g.name, name):
-	case g.name != "":
-		return nil, fmt.Errorf("%w: TLS asks for %q over a connection to %q", errRefused, g.name, name)
+	case !g.tls || asked == name:
+	case asked != "" && toGitHub(asked):
+		return nil, fmt.Errorf("%w: TLS asks for %q over a connection to %q", errRefused, asked, name)
 	case through.passage.Load() == nil:
 		held, err := e.rules.enter()
 		if err != nil {

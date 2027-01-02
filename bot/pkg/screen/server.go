@@ -72,6 +72,8 @@ type Manager struct {
 	// held is the targets the person has taken over, with when each lease ends: until a hand back, or
 	// until the lease is not renewed.
 	held map[string]time.Time
+	// opened holds the targets the person who holds them has put an input to.
+	opened map[string]bool
 	// lease is how long a take over lasts without the person's frame or input renewing it.
 	lease time.Duration
 }
@@ -119,7 +121,7 @@ func recordOf(ctx context.Context) *record {
 
 // NewManager returns a Manager over src, each call and round checked with permit.
 func NewManager(src Source, permit Permit) *Manager {
-	return &Manager{src: src, permit: permit, log: slog.New(slog.DiscardHandler), running: map[string]*running{}, held: map[string]time.Time{}, lease: HoldLease}
+	return &Manager{src: src, permit: permit, log: slog.New(slog.DiscardHandler), running: map[string]*running{}, held: map[string]time.Time{}, opened: map[string]bool{}, lease: HoldLease}
 }
 
 // Lease sets how long a take over lasts without being renewed (HoldLease where it is not set).
@@ -316,6 +318,7 @@ func (m *Manager) heldLocked(kind string) bool {
 
 func (m *Manager) releaseLocked(kind string) {
 	delete(m.held, kind)
+	delete(m.opened, kind)
 	if r, ok := m.running[kind]; ok {
 		r.refs = map[string]map[string]int64{}
 	}
@@ -329,24 +332,26 @@ func (m *Manager) shows(r *running, host string) error {
 		return nil
 	}
 	if err := t.Shows(host); err != nil {
-		return refuse(CodeSiteRefused, "what the page of %s shows is not open to this task: %v", host, err)
+		// The host is not named: a page's maker chose it, and the list of tabs withholds the address.
+		return refuse(CodeSiteRefused, "what a site of GitHub's shows is not open to this task: %v", err)
 	}
 
 	return nil
 }
 
-// showsTab is shows for the page tab is at.
+// showsTab is shows for every document tab shows now.
 func (m *Manager) showsTab(ctx context.Context, r *running, tab string) error {
-	if _, ok := r.target.(Showing); !ok {
+	t, ok := r.target.(Showing)
+	if !ok {
 		return nil
 	}
-	tabs, err := r.target.Tabs(ctx)
+	hosts, err := t.Drawn(ctx, tab)
 	if err != nil {
 		return err
 	}
-	for _, t := range tabs {
-		if t.ID == tab {
-			return m.shows(r, hostname(t.URL))
+	for _, host := range hosts {
+		if err := m.shows(r, host); err != nil {
+			return err
 		}
 	}
 

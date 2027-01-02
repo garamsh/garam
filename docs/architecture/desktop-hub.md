@@ -1857,9 +1857,20 @@ passes it what keeps and runs workers. One function there answers who may
 do what with a worker, at every call, from the turn as `internal/message/`
 answers it. A worker reaches no other tool of the hub, and asks at most
 one question in a turn. The dismissed workers a list names are the latest
-ten. **Not built:** what runs a worker's turns, copies of a repository
-and taking from a worker, connections of an organization, and workers of
-a registered bot's own tools.
+ten.
+
+`internal/worker/` keeps how long a worker and its folder last
+(ADR-0505 decisions 12 to 14). It asks for a worker's clones before the
+worker starts and starts none where one fails. It dismisses a worker
+nobody has spoken to for seven days. A dismissal takes the worker's
+secrets, stops its Bot and then asks what in its folder is nowhere else:
+the folder is deleted, as it was looked at, only where that is proved,
+and with files outside its clones only after seven days. Any other
+answer keeps it, looked at again later, until the owner deletes it.
+
+**Not built:** what runs a worker's turns, what carries those calls to
+the daemon, the tool that takes from a worker, connections of an
+organization, and workers of a registered bot's own tools.
 
 - **A piece of work is a chat or a worker, each with a hidden Bot of its
   own at the daemon.** A bot's first chat stays in the Bot there is, with

@@ -9,21 +9,14 @@ import 'package:garam_mobile/devices/pc_words.dart';
 import 'package:garam_mobile/devices/phone_keys.dart';
 import 'package:garam_mobile/host/host_port.dart';
 import 'package:garam_mobile/host/unlinked_host.dart';
+import 'package:garam_mobile/tasks/tasks_port.dart';
 
 import '../demo/fake_cowork.dart';
 import '../demo/fake_devices.dart';
 import '../demo/fake_link.dart';
 import '../demo/fake_lock.dart';
 import '../demo/fake_session.dart';
-
-/// Says twice that no PC has approved the phone.
-class _SaysTwice extends UnlinkedHost {
-  const _SaysTwice();
-
-  @override
-  Stream<Home> watchHome() =>
-      Stream.fromIterable(const [NoHomeHost(), NoHomeHost()]);
-}
+import '../demo/fake_tasks.dart';
 
 class _Says extends UnlinkedHost {
   const _Says(this.homes);
@@ -40,6 +33,8 @@ Future<void> open(
   HostPort host = const UnlinkedHost(),
   FakeSession? session,
   FakeDevices? devices,
+  FakeTasks? tasks,
+  bool connect = true,
 }) async {
   await tester.pumpWidget(
     GaramApp(
@@ -49,9 +44,18 @@ Future<void> open(
       session: session ?? FakeSession(),
       link: link,
       devices: devices,
+      tasks: tasks,
       locale: const Locale('ko'),
     ),
   );
+  await tester.pumpAndSettle();
+  // Linking opens only where the person asks for it.
+  if (connect && link != null) await press(tester, _connect);
+}
+
+Future<void> press(WidgetTester tester, String words) async {
+  await tester.ensureVisible(find.text(words).last);
+  await tester.tap(find.text(words).last);
   await tester.pumpAndSettle();
 }
 
@@ -65,33 +69,66 @@ Future<void> scan(WidgetTester tester, FakeLink link) async {
 }
 
 const _title = '쓰던 PC나 휴대폰에서\nQR을 띄우고 찍어 주세요';
+const _connect = 'PC 연결하기';
 
 void main() {
   testWidgets('a build that cannot link shows none of it', (tester) async {
     await open(tester, null);
     expect(find.text('QR 찍기'), findsNothing);
+    expect(find.text(_connect), findsNothing);
+    expect(find.text('연결한 PC가 없습니다.'), findsOneWidget);
   });
 
-  testWidgets('a phone whose PCs are not yet known, or that has one, is not '
-      'led to linking', (tester) async {
-    final homes = StreamController<Home>();
-    addTearDown(homes.close);
-    await open(tester, FakeLink(), host: _Says(homes.stream));
-    expect(find.text('QR 찍기'), findsNothing);
+  for (final (name, link) in [
+    ('unlisted', () => FakeLink()),
+    ('listed', () => FakeLink()..listed = true),
+    (
+      'without its approval key',
+      () => FakeLink()
+        ..listed = true
+        ..lostApproval = true,
+    ),
+  ]) {
+    testWidgets('nothing opens by itself for a phone $name', (tester) async {
+      final devices = FakeDevices();
+      await open(tester, link(), devices: devices, connect: false);
 
-    homes.add(const HostHome(pcs: [], missing: ['PC']));
-    await tester.pumpAndSettle();
-    homes.add(const NoHomeHost());
-    await tester.pumpAndSettle();
+      expect(find.text(_title), findsNothing);
+      expect(devices.asked, isEmpty);
+      expect(find.text(_connect), findsOneWidget);
+    });
+  }
 
-    expect(find.text('QR 찍기'), findsNothing);
-  });
+  testWidgets('what garam holds is shown with no PC', (tester) async {
+    final mine = TaskSummary(
+      org: 'o',
+      id: 't',
+      title: '계약서 보기',
+      who: const TaskPerson('샘'),
+      requester: const TaskPerson('이지민'),
+      orgName: '세움',
+      at: DateTime(2027),
+      stage: TaskStage.yours,
+      inTurn: true,
+    );
+    final tasks = FakeTasks(
+      TaskList(open: [mine], done: const [], openCount: 1, doneCount: 0),
+    );
+    await open(tester, FakeLink(), tasks: tasks, connect: false);
 
-  testWidgets('a phone is led to linking only once', (tester) async {
-    await open(tester, FakeLink(), host: const _SaysTwice());
-    await tester.tap(find.byType(BackArrow));
-    await tester.pumpAndSettle();
+    expect(find.text('계약서 보기'), findsOneWidget);
+    expect(find.text(_connect), findsOneWidget);
     expect(find.text(_title), findsNothing);
+  });
+
+  testWidgets('the button says why a PC is connected', (tester) async {
+    await open(tester, FakeLink(), connect: false);
+    expect(find.text('내 PC의 봇과 이야기하려면 한 번 연결합니다.'), findsOneWidget);
+  });
+
+  testWidgets('a phone that is in no list is led to linking', (tester) async {
+    await open(tester, FakeLink());
+    expect(find.text(_title), findsOneWidget);
   });
 
   testWidgets('a phone that is in the list is led to adding a PC', (
@@ -104,11 +141,70 @@ void main() {
     expect(devices.asked, isNotEmpty);
   });
 
+  testWidgets('a lost approval key is said at home and leads to linking', (
+    tester,
+  ) async {
+    final link = FakeLink()
+      ..listed = true
+      ..lostApproval = true;
+    await open(tester, link, devices: FakeDevices(), connect: false);
+    expect(find.textContaining('승인 키가 없어졌습니다'), findsOneWidget);
+
+    await press(tester, _connect);
+
+    expect(find.text(_title), findsOneWidget);
+  });
+
+  testWidgets('a new list not heard of is said at home', (tester) async {
+    await open(tester, FakeLink()..unknown = true, connect: false);
+
+    expect(find.text('확인하지 못한 새 목록이 있습니다'), findsOneWidget);
+    expect(find.text(_title), findsNothing);
+  });
+
+  for (final (name, link, says) in [
+    (
+      'where garam offers no PC',
+      () => FakeLink()..off = true,
+      '이 계정에서는 아직 PC를 연결할 수 없습니다.',
+    ),
+    (
+      'where nothing was answered',
+      () => FakeLink()..deaf = true,
+      'garam에 연결하지 못했습니다. 잠시 뒤 다시 눌러 주세요.',
+    ),
+  ]) {
+    testWidgets('the button says why it opens nothing $name', (tester) async {
+      await open(tester, link(), devices: FakeDevices(), connect: false);
+      expect(find.text(says), findsNothing);
+
+      await press(tester, _connect);
+
+      expect(find.text(says), findsOneWidget);
+      expect(find.text(_title), findsNothing);
+    });
+  }
+
+  testWidgets('the chat tab leads there too', (tester) async {
+    await open(tester, FakeLink(), connect: false);
+    await press(tester, '채팅');
+
+    await tester.tap(find.text(_connect).hitTestable());
+    await tester.pumpAndSettle();
+
+    expect(find.text(_title), findsOneWidget);
+  });
+
   testWidgets('another list on garam opens no screen by itself', (
     tester,
   ) async {
     final link = FakeLink();
-    await open(tester, link, host: _Says(Stream.value(const OtherListHome())));
+    await open(
+      tester,
+      link,
+      host: _Says(Stream.value(const OtherListHome())),
+      connect: false,
+    );
 
     expect(find.textContaining('이 휴대폰의 것과 다릅니다'), findsOneWidget);
     expect(find.text(_title), findsNothing);
@@ -238,12 +334,6 @@ void main() {
     expect(withParticle('사무실 컴퓨터'), '와');
     expect(withParticle('거실'), '과');
   });
-
-  Future<void> press(WidgetTester tester, String words) async {
-    await tester.ensureVisible(find.text(words).last);
-    await tester.tap(find.text(words).last);
-    await tester.pumpAndSettle();
-  }
 
   const none = '쓰던 기기가 하나도 없어요';
 
@@ -454,26 +544,6 @@ void main() {
 
     expect(link.asked, hasLength(2));
     expect(find.text('새 목록을 만들었습니다'), findsOneWidget);
-  });
-
-  testWidgets('a lost approval key leads to linking and is said', (
-    tester,
-  ) async {
-    final link = FakeLink()
-      ..listed = true
-      ..lostApproval = true;
-    await open(tester, link, devices: FakeDevices());
-
-    expect(find.text(_title), findsOneWidget);
-    expect(find.textContaining('승인 키가 없어졌습니다'), findsOneWidget);
-  });
-
-  testWidgets('nothing opens by itself where nothing was answered', (
-    tester,
-  ) async {
-    await open(tester, FakeLink()..deaf = true, devices: FakeDevices());
-
-    expect(find.text(_title), findsNothing);
   });
 
   testWidgets('a list not heard of is said, and may be given up', (

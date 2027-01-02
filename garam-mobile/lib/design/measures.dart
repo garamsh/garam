@@ -5,26 +5,22 @@ library;
 
 import 'package:flutter/painting.dart';
 
+import 'drawn.dart';
 import 'type.dart';
 
 abstract final class BodyMeasures {
-  static const text = TextSpec(size: 16);
+  static const text = TypeScale.body;
 }
 
 abstract final class HeaderMeasures {
   static const double minHeight = 60;
-  static const double start = 16;
+  static const double start = Places.screenSide;
   static const double end = 8;
   static const double icon = 23;
 
   /// How far the title grows with the phone's text size.
   static const double maxTextScale = 1.6;
-  static const title = TextSpec(
-    size: 27,
-    weight: 700,
-    height: 1,
-    letterSpacing: -0.02,
-  );
+  static const title = TypeScale.screenTitle;
 }
 
 abstract final class NoticeMeasures {
@@ -126,8 +122,8 @@ abstract final class MenuMeasures {
   static const double badgeSide = 5;
   static const double badgeRing = 2;
   static const badgeText = TextSpec(size: 11.5, weight: 650, tabular: true);
-  static const label = TextSpec(size: 11.5, weight: 500, height: 1.2);
-  static const selectedLabel = TextSpec(size: 11.5, weight: 650, height: 1.2);
+  static const label = TextSpec(size: 12, weight: 500, height: 1.2);
+  static const selectedLabel = TextSpec(size: 12, weight: 650, height: 1.2);
 }
 
 abstract final class ChatHeaderMeasures {

@@ -407,7 +407,14 @@ again. It links to no PC, and says so on Home and Chat.
   `check-gen` keeps it current. Bot characters are copied from
   `lib/design` at build time. The text sizes and spacing are those of
   the approved drawings, which `lib/design`'s scale does not hold, each
-  named in `lib/design/measures.dart`.
+  named in `lib/design/measures.dart`. The colours and places the
+  stylesheet does not hold are in `lib/design/drawn.dart`.
+- **One part draws every see-through surface**,
+  `lib/design/glass.dart`, for what floats over a list and for nothing in
+  one. It is solid with no blur while the iPhone's Reduce Transparency or
+  the phone's high contrast is on, and from the moment the phone has drawn
+  late often enough behind one until the app starts again
+  (`lib/design/translucency.dart` holds the counts).
   The font is Pretendard.
 - **The test build holds remote use and is handed to nobody.**
   `.github/workflows/mobile-testing.yml` starts by hand, on `dev` alone,

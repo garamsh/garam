@@ -50,5 +50,16 @@ import UIKit
       let nanos = mach_continuous_time() / UInt64(base.denom) * UInt64(base.numer)
       result(Int64(nanos / 1_000_000))
     }
+    // Flutter does not report Reduce Transparency.
+    FlutterMethodChannel(
+      name: "sh.garam.mobile/transparency",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    ).setMethodCallHandler { call, result in
+      guard call.method == "reduced" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      result(UIAccessibility.isReduceTransparencyEnabled)
+    }
   }
 }

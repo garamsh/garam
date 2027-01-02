@@ -52,9 +52,11 @@ func (g *guard) waiting(name string, cancel context.CancelCauseFunc) func() {
 // cancelWait drops the change of the Bot name that waits, and reports
 // whether there was one.
 func (g *guard) cancelWait(name string) bool {
+	// Held while cancel is called, so that a change that has cleared its
+	// wait reads every cancel that was taken.
 	g.mu.Lock()
+	defer g.mu.Unlock()
 	cancel, ok := g.waits[name]
-	g.mu.Unlock()
 	if ok {
 		cancel(ErrChangeCancelled)
 	}

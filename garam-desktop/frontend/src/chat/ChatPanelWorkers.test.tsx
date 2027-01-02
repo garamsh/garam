@@ -179,3 +179,44 @@ test("the files a worker left are deleted only after it is confirmed", async () 
 
   expect(deleteWorkerFiles).toHaveBeenCalledWith("w1");
 });
+
+test("a work's card says how the workers it started get on, and opens the list", async () => {
+  const shown = vi.fn();
+  render(
+    <ChatPanel
+      bot={{ id: "ada", name: "Ada" }}
+      view={{ view: "work", id: "m1" }}
+      show={shown}
+      close={() => {}}
+      said={[]}
+      record={{
+        works: [],
+        viewed: {
+          work: {
+            id: "m1",
+            state: "running",
+            startedAt: "2026-12-11T10:00:00Z",
+          },
+          steps: [],
+          total: 0,
+        },
+      }}
+      profile={() => null}
+      space=""
+      workers={on({
+        workers: async () => [
+          held({ workId: "m1" } as never),
+          held({ id: "w2", workId: "m0" } as never),
+        ],
+      })}
+    />,
+  );
+
+  // The worker of another turn is not counted.
+  const line = await screen.findByRole("button", {
+    name: /Hand out to workers/,
+  });
+  expect(line.textContent).toContain("0 of 1");
+  fireEvent.click(line);
+  expect(shown).toHaveBeenCalledWith({ view: "chat" });
+});

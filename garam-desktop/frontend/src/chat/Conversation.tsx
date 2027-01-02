@@ -11,6 +11,8 @@ import {
   chatHead,
 } from "@garam/design/chat/shape";
 import { WorkCard, WorkLine } from "@garam/design/chat/work-card";
+import { WorkersLine } from "@garam/design/chat/workers/list";
+import { useWorkers, type WorkersPort } from "./useWorkers";
 import { StatusFace } from "@garam/design/components/status-mark";
 import { Button } from "@garam/design/ui/button";
 import { PlusIcon, XIcon } from "lucide-react";
@@ -104,6 +106,8 @@ export function Conversation({
   viewed,
   step: viewedStep,
   openWork,
+  workers,
+  openWorkers,
   sent,
   unchosen = false,
   onWrote,
@@ -153,6 +157,10 @@ export function Conversation({
   step?: string;
   // Opens the panel at a work, or at one step of it.
   openWork?: (id: string, step?: string) => void;
+  // Where the bot's workers are read, and what opens their list; absent,
+  // a work says nothing of them.
+  workers?: WorkersPort;
+  openWorkers?: () => void;
   // Nobody chose this chat, so showing it does not mark it read.
   unchosen?: boolean;
   // Told when the owner wrote here.
@@ -420,6 +428,7 @@ export function Conversation({
     changed: sent,
   });
   const { running } = tasksOf;
+  const hands = useWorkers(workers, other.id, undefined);
   // The card grows at the chat's foot; a view at the end follows it.
   const grown = running && `${running.work.id}/${running.steps?.length}`;
   useEffect(() => {
@@ -646,6 +655,15 @@ export function Conversation({
                 say={say}
                 open={openWork && ((id) => openWork(running.work.id, id))}
                 chosen={viewed === running.work.id ? viewedStep : undefined}
+                after={
+                  openWorkers && (
+                    <WorkersLine
+                      workers={hands.of(running.work.id)}
+                      say={t}
+                      open={openWorkers}
+                    />
+                  )
+                }
               />
             )}
             {/* A bot on a cluster has no tasks here to draw from. */}

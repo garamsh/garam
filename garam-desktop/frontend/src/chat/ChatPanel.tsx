@@ -10,7 +10,8 @@ import { stepText } from "@garam/design/chat/work";
 import { WorkCard } from "@garam/design/chat/work-card";
 import { WorkRecord } from "@garam/design/chat/work-rows";
 import { WorkStepView } from "@garam/design/chat/work-step";
-import { WorkerList } from "@garam/design/chat/workers/list";
+import type { Worker } from "@garam/design/chat/workers/model";
+import { WorkerList, WorkersLine } from "@garam/design/chat/workers/list";
 import { WorkerView } from "@garam/design/chat/workers/view";
 import { sizeOf } from "@garam/design/cowork/files/size";
 import { useEarlier, useMadeByBot } from "@garam/design/chat/use-panel-reads";
@@ -167,6 +168,8 @@ export function ChatPanel({
             step={view.step}
             open={(step) => show({ view: "work", id: view.id, step })}
             close={close}
+            workers={held.of(view.id)}
+            openWorkers={() => show({ view: "chat" })}
           />
         </PanelBack.Provider>
       </Panel>
@@ -333,7 +336,12 @@ function WorkView({
   step,
   open,
   close,
+  workers,
+  openWorkers,
 }: {
+  // Those this work started.
+  workers: readonly Worker[];
+  openWorkers: () => void;
   viewed?: ViewedWork;
   step?: string;
   open: (step: string) => void;
@@ -371,6 +379,9 @@ function WorkView({
               say={say}
               open={open}
               all
+              after={
+                <WorkersLine workers={workers} say={t} open={openWorkers} />
+              }
             />
           ) : (
             !viewed?.failure && <RowsLoading rows={4} />

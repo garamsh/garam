@@ -495,6 +495,12 @@ export function Chat({
               ? (id, step) => setPanel({ view: "work", id, step })
               : undefined
           }
+          workers={placed ? undefined : core}
+          openWorkers={
+            open.kind === "bot" && !goneBots.has(open.id)
+              ? () => setPanel({ view: "chat" })
+              : undefined
+          }
           profile={
             open.kind === "bot" && !goneBots.has(open.id)
               ? () =>

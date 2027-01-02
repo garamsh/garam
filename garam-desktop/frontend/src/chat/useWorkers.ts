@@ -108,7 +108,7 @@ export function useWorkers(
     };
   }, [port]);
   const readList = useCallback(
-    async () => (await port!.workers(bot, bot)).map(toWorker).reverse(),
+    async () => (await port!.workers(bot, bot)).reverse(),
     [port, bot],
   );
   const readOne = useCallback(
@@ -118,7 +118,10 @@ export function useWorkers(
   const list = useLive(port, on ? readList : undefined);
   const one = useLive(port, on && open ? readOne : undefined);
   return {
-    workers: list.data ?? [],
+    workers: list.data?.map(toWorker) ?? [],
+    // Those one turn of the lead started, named by its message.
+    of: (work: string) =>
+      list.data?.filter((held) => held.workId === work).map(toWorker) ?? [],
     opened: one.data,
     failure: one.failure ?? list.failure,
   };

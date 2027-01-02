@@ -43,6 +43,7 @@ type Repository interface {
 	// dismissed.
 	ToldDismissed(ctx context.Context, id string) error
 	// Uncopied answers the side Bots whose copies are still to be made,
+	// each of a worker kept: the worker_making rows,
 	// and Copied keeps that one's are made, or never will be. Create
 	// keeps its worker's as owed where Worker.Uncopied says so.
 	Uncopied(ctx context.Context) ([]string, error)

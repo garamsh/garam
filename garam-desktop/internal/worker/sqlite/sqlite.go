@@ -388,6 +388,10 @@ func (r *Repository) Leads(ctx context.Context) ([]worker.LeadRecord, error) {
 // of the name goes too: it is of the bot before.
 func (r *Repository) ForgetOthers(ctx context.Context, bot, identity string) error {
 	return r.in(ctx, "remove the workers of a bot made again", func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM worker_making WHERE side_bot IN "+
+			"(SELECT side_bot FROM workers WHERE bot = ? AND lead_identity NOT IN ('', ?))", bot, identity); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM workers WHERE bot = ? AND lead_identity NOT IN ('', ?)", bot, identity); err != nil {
 			return err
 		}
@@ -414,6 +418,7 @@ func (r *Repository) Forget(ctx context.Context, bot string) (err error) {
 	}
 	defer func() { _ = tx.Rollback() }()
 	for _, q := range []string{
+		"DELETE FROM worker_making WHERE side_bot IN (SELECT side_bot FROM workers WHERE bot = ?)",
 		"DELETE FROM workers WHERE bot = ?",
 		"DELETE FROM worker_told WHERE bot = ?",
 		"DELETE FROM worker_wakes WHERE bot = ?",

@@ -54,16 +54,16 @@ type Reader struct{ repository Repository }
 func NewReader(repository Repository) *Reader { return &Reader{repository: repository} }
 
 // SideBots answers the names of the side Bots the workers' records have,
-// of dismissed workers too. A worker's record is kept before its side
-// Bot is made.
+// of dismissed workers and of those still being copied into too. A
+// worker's record is kept before its side Bot is made.
 func (s *Reader) SideBots(ctx context.Context) ([]string, error) {
 	all, err := s.repository.Workers(ctx, "")
 	if err != nil {
 		return nil, err
 	}
-	names := make([]string, 0, len(all))
-	for _, w := range all {
-		names = append(names, w.SideBot)
+	names := make([]string, len(all))
+	for i, w := range all {
+		names[i] = w.SideBot
 	}
 	return names, nil
 }
@@ -161,15 +161,25 @@ type Service struct {
 	// turn meanwhile.
 	taking map[string]bool
 
-	// holds counts, by lead, the HoldBots not yet released.
-	holds map[string]int
 	// heldChats counts, by chat, the HoldChat not yet released.
 	heldChats map[string]int
 
 	// copying are the workers whose copies this process is to make. One
-	// that is owed copies and is not here was left by an earlier process.
+	// that is owed copies and is not here was left by an earlier process,
+	// or failed.
 	copying   map[string]*copying
 	copyTouch chan struct{}
+	// slots bounds the copies made at once in the whole app.
+	slots chan struct{}
+	// unmade holds why a stopped worker got no copies, until it is told
+	// more.
+	unmade map[string]string
+	// cleared are the workers that got no copies whose folder is removed,
+	// and retries those whose removal failed.
+	cleared map[string]bool
+	retries map[string]retry
+	// holds counts, by lead, the HoldBots not yet released.
+	holds map[string]int
 
 	// files holds one use of each worker's folder at a time. One is
 	// taken before mu and never while mu is held.
@@ -193,8 +203,9 @@ func NewService(repository Repository, daemon Daemon, sides Sides, busy Busy, le
 		Reader: Reader{repository: repository}, daemon: daemon, sides: sides, busy: busy, leads: leads, folders: folders,
 		chats: chats, now: now,
 		touch: make(chan struct{}, 1), served: map[string]int{}, signedOut: map[string]time.Time{},
-		due: map[string]time.Time{}, copying: map[string]*copying{}, copyTouch: make(chan struct{}, 1),
-		taking: map[string]bool{}, holds: map[string]int{}, heldChats: map[string]int{}, files: map[string]chan struct{}{},
+		due: map[string]time.Time{}, taking: map[string]bool{}, holds: map[string]int{}, heldChats: map[string]int{}, files: map[string]chan struct{}{},
+		copying: map[string]*copying{}, copyTouch: make(chan struct{}, 1), slots: make(chan struct{}, copiesAtOnce),
+		unmade: map[string]string{}, cleared: map[string]bool{}, retries: map[string]retry{},
 	}
 	for _, o := range opts {
 		o(s)
@@ -265,7 +276,7 @@ func (s *Service) Start(ctx context.Context, d Draft) (Worker, error) {
 		return Worker{}, err
 	}
 	if w.Uncopied() {
-		s.copying[w.ID] = &copying{}
+		s.copying[w.ID] = &copying{bot: w.Bot}
 		s.touchCopies()
 	}
 	s.touched()
@@ -308,6 +319,10 @@ func (s *Service) Tell(ctx context.Context, id, words string) (Worker, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	w, err := s.repository.QueueTurn(ctx, Turn{ID: drawn("turn"), Worker: id, Words: words, Queued: s.now()})
+	if err == nil && s.copying[id] != nil {
+		// It waits for its copies and not for room.
+		w, err = s.repository.Apply(ctx, id, Event{Kind: EventHeld, Why: WhyCopying}, s.now())
+	}
 	s.touched()
 	return w, err
 }

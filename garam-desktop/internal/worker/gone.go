@@ -28,6 +28,7 @@ func (s *Service) BotGone(ctx context.Context, bot string) error {
 	if _, held := identities[bot]; held {
 		return errorx.Wrap(ErrState, "the bot is not deleted yet")
 	}
+	s.cancelCopies(bot)
 	if err := s.repository.Forget(ctx, bot); err != nil {
 		return err
 	}
@@ -58,6 +59,7 @@ func (s *Service) replaced(ctx context.Context) error {
 		if now == "" || lead.Identity == "" || now == lead.Identity {
 			continue
 		}
+		s.cancelCopies(lead.Bot)
 		if err := s.repository.ForgetOthers(ctx, lead.Bot, now); err != nil {
 			return err
 		}

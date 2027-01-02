@@ -1946,11 +1946,18 @@ it.
 `internal/worker/` keeps how long a worker and its folder last
 (ADR-0505 decisions 12 to 14). It keeps a worker before its clones are
 made: the start answers at once, the worker waits as copying, and its
-first turn is given once every clone is made. Where one cannot be made,
-the worker fails with which and why, its lead is woken and what was made
-is removed. A worker whose clones an app that ended left unfinished fails
-the same way. Stopping a worker leaves its clones to be made, and
-dismissing it ends the making. It dismisses a worker
+first turn is given once every clone is made. Two workers' clones at most
+are made at once in the whole app. Before the worker's Bot is declared,
+before each clone and before the last is kept, the lead is asked after: a
+bot held, deleted, made again under its name or switched to another
+isolation has nothing more copied for its old workers. Where a clone
+cannot be made, the worker fails with which, its lead is woken and what
+was made is removed; why is said where it is a refusal, and otherwise
+kept to the log. A worker whose clones an app that ended left unfinished
+fails the same way. What could not be removed is tried again, at longer
+intervals and once after a start. Stopping a worker leaves its clones to
+be made, and dismissing it or forgetting it with its lead ends the
+making. It dismisses a worker
 nobody has spoken to for seven days, counted from when its last turn
 ended where that is later; one with a turn still to run, or whose lead
 is stopped or held by the stop switch, is not idle, and the seven days

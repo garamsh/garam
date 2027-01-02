@@ -88,6 +88,7 @@ type Messages interface {
 	MarkRead(ctx context.Context, participant, id string) error
 	UseTool(ctx context.Context, bot, tool string) error
 	OwnersChat(ctx context.Context, bot, task string) (bool, error)
+	InHandOf(ctx context.Context, bot string) (message.Message, bool, error)
 	ReachInTask(ctx context.Context, bot, to string) (held bool, err error)
 	RecordToolUse(ctx context.Context, bot, task, tool string) error
 	NameWork(ctx context.Context, bot, task, name string, done, total *int) error
@@ -200,6 +201,9 @@ type service struct {
 	asking sync.Mutex
 	// reads serves garam's GitHub tools, nil where they are not served.
 	reads GitHubReads
+	// writes serves the tools that write GitHub, nil where they are not
+	// served.
+	writes GitHubWrites
 }
 
 // Automations says what the task of an automation's firing may call.
@@ -208,6 +212,9 @@ type Automations interface {
 	// handles, may call the tool named tool: true for a task no
 	// automation's firing gave, and else what that automation allows.
 	Permits(ctx context.Context, task, tool string) (bool, error)
+	// Names says whether an automation's firing gave the task and that
+	// automation names the tool, which allowing every tool does not.
+	Names(ctx context.Context, task, tool string) (bool, error)
 }
 
 // Option sets what NewService is given besides its parts.

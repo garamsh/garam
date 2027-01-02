@@ -26,6 +26,7 @@ type Service interface {
 	Issue(ctx context.Context, bot string, q Query) (Answer, error)
 	CI
 	Repositories
+	Writes
 }
 
 var (
@@ -46,15 +47,25 @@ type service struct {
 	api        string
 	client     *http.Client
 	now        func() time.Time
+	// transfers is WithTransfers's; nil fetches and pushes nothing.
+	transfers Transfers
+}
+
+// Option sets what NewService is given besides its parts.
+type Option func(*service)
+
+// WithTransfers has the daemon's fetch and push served.
+func WithTransfers(t Transfers) Option {
+	return func(s *service) { s.transfers = t }
 }
 
 // NewService returns the Service over the GitHub REST and GraphQL API at
 // api. allowed says whether bot may call the connector now.
 func NewService(
 	repository Repository, connectors Connectors,
-	allowed func(ctx context.Context, bot, connector string) (bool, error), api string, now func() time.Time,
+	allowed func(ctx context.Context, bot, connector string) (bool, error), api string, now func() time.Time, options ...Option,
 ) Service {
-	return &service{
+	s := &service{
 		repository: repository, connectors: connectors, allowed: allowed, api: api, now: now,
 		client: &http.Client{
 			Timeout: answerWait,
@@ -62,6 +73,10 @@ func NewService(
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}
+	for _, option := range options {
+		option(s)
+	}
+	return s
 }
 
 func (s *service) Picks(ctx context.Context) ([]Pick, error) { return s.repository.Picks(ctx) }

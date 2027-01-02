@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/garamsh/garam/garam-desktop/internal/githubread"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 )
 
 // The GitHub tools of garam's own (ADR-0506).
@@ -49,7 +50,7 @@ func (s *service) readGitHub(ctx context.Context, c Call) Answer {
 	if err := arguments(c, &a); err != nil {
 		return failed(err.Error())
 	}
-	if err := s.took(ctx, c, true); err != nil {
+	if err := s.tookMarked(ctx, c, message.MarkOutside, false); err != nil {
 		return failed(err.Error())
 	}
 	var (

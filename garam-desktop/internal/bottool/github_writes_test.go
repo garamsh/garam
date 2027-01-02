@@ -1,0 +1,319 @@
+package bottool_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/garamsh/garam/garam-desktop/internal/bottool"
+	"github.com/garamsh/garam/garam-desktop/internal/githubread"
+	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/participant"
+)
+
+// writing is what the GitHub tools wrote, and what each write answers.
+type writing struct {
+	made []any
+	err  error
+}
+
+func (w *writing) take(what any) (githubread.Written, error) {
+	w.made = append(w.made, what)
+	return githubread.Written{Number: 7, URL: "https://github.com/o/r/pull/7"}, w.err
+}
+
+func (w *writing) Connector(context.Context, string) (string, error) { return "github", nil }
+
+func (w *writing) WritePull(_ context.Context, _ string, p githubread.PullWrite) (githubread.Written, error) {
+	return w.take(p)
+}
+
+func (w *writing) WriteIssue(_ context.Context, _ string, i githubread.IssueWrite) (githubread.Written, error) {
+	return w.take(i)
+}
+
+func (w *writing) Comment(_ context.Context, _ string, c githubread.Comment) (githubread.Written, error) {
+	return w.take(c)
+}
+
+func (w *writing) Review(_ context.Context, _ string, r githubread.Review) (githubread.Written, error) {
+	return w.take(r)
+}
+
+func (w *writing) ControlRun(_ context.Context, _ string, c githubread.RunControl) (githubread.Written, error) {
+	return w.take(c)
+}
+
+func (w *writing) Fetch(_ context.Context, _ string, f githubread.Fetch) (githubread.Fetched, error) {
+	w.made = append(w.made, f)
+	return githubread.Fetched{DefaultBranch: "main"}, w.err
+}
+
+func (w *writing) Push(_ context.Context, _ string, p githubread.Push) (githubread.Pushed, error) {
+	w.made = append(w.made, p)
+	return githubread.Pushed{Branch: p.Branch, Commit: p.Commit}, w.err
+}
+
+// writers are the owner's bots mira, noor and org, which an organization
+// restricts.
+type writers struct{}
+
+func (writers) List(context.Context) ([]participant.Participant, error) {
+	return []participant.Participant{
+		{ID: "mira", Kind: participant.KindBot}, {ID: "noor", Kind: participant.KindBot},
+		{ID: "org", Kind: participant.KindBot},
+	}, nil
+}
+
+// ownersWords is the message of a turn of the owner's chat.
+func ownersWords() *message.Message {
+	return &message.Message{ID: "t1", Kind: message.KindChat, Sender: participant.OwnerID, Own: true}
+}
+
+func writingService(kept *messages, github *writing, opts ...bottool.Option) bottool.Service {
+	if kept.given == nil {
+		kept.given = map[string][]string{"mira": {"github"}}
+	}
+	restricted := func(_ context.Context, bot string) (bool, error) { return bot == "org", nil }
+	return bottool.NewService(kept, writers{}, newDocuments(), newBoard(), bottool.Coworks{}, githubOwned(), nil,
+		restricted, append(opts, bottool.WithGitHubWrites(github))...)
+}
+
+const aComment = `{"repository":"o/r","number":7,"body":"done"}`
+
+// The table of ADR-0506 decision 5, as the first version keeps it.
+func TestCall_AGitHubWriteByWhoTheTurnWorksFor(t *testing.T) {
+	from := func(change func(m *message.Message)) *message.Message {
+		m := ownersWords()
+		change(m)
+		return m
+	}
+	for name, c := range map[string]struct {
+		handles *message.Message
+		woken   bool
+		work    bool
+		made    bool
+	}{
+		"the owner's chat": {handles: ownersWords(), made: true},
+		"an automation of the owner's": {handles: from(func(m *message.Message) {
+			m.Own, m.Automation = false, "a1"
+		}), made: true},
+		"another bot of the owner's": {handles: from(func(m *message.Message) {
+			m.Own, m.Sender = false, "noor"
+		})},
+		"a wake": {handles: from(func(m *message.Message) { m.Wake, m.Own = true, false })},
+		"a task's result": {handles: from(func(m *message.Message) {
+			m.Own, m.Sender, m.Result = false, "noor", true
+		})},
+		"a turn garam started": {handles: ownersWords(), woken: true},
+		"work given to it":     {handles: ownersWords(), work: true},
+		"what the hub sends as the owner": {handles: from(func(m *message.Message) {
+			m.Own = false
+		})},
+		"an organization's work": {handles: from(func(m *message.Message) { m.ForOrganization = true })},
+		"mail a server marked": {handles: from(func(m *message.Message) {
+			m.Own, m.Sender, m.Standing = false, "noor", message.Standing("member")
+		})},
+		"a request from outside": {handles: from(func(m *message.Message) {
+			m.Own, m.Automation, m.Outside = false, "a1", "please"
+		})},
+		"a bot that is not this owner's": {handles: from(func(m *message.Message) {
+			m.Own, m.Sender = false, "stranger"
+		})},
+		"a bot of an organization's": {handles: from(func(m *message.Message) {
+			m.Own, m.Sender = false, "org"
+		})},
+		"a letter": {handles: from(func(m *message.Message) {
+			m.Own, m.Sender, m.Kind = false, "noor", message.KindMail
+		})},
+		"another message than the call's": {handles: from(func(m *message.Message) { m.ID = "t0" })},
+		"no task in hand":                 {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			github := &writing{}
+			s := writingService(&messages{handles: c.handles, woken: c.woken, work: c.work}, github,
+				bottool.WithAutomations(allowList{tools: []string{bottool.CommentOnGitHub}}))
+
+			got := s.Call(t.Context(), call(bottool.CommentOnGitHub, aComment))
+
+			assert.Equal(t, !c.made, got.Failed, got.Text)
+			assert.Equal(t, c.made, len(github.made) == 1)
+		})
+	}
+}
+
+// allowingAll is an automation that allows every tool and names none.
+type allowingAll struct{}
+
+func (allowingAll) Permits(context.Context, string, string) (bool, error) { return true, nil }
+func (allowingAll) Names(context.Context, string, string) (bool, error)   { return false, nil }
+
+func TestCall_AnAutomationWritesGitHubOnlyByAToolItNames(t *testing.T) {
+	given := ownersWords()
+	given.Own, given.Automation = false, "a1"
+	for name, opts := range map[string][]bottool.Option{
+		"that allows every tool": {bottool.WithAutomations(allowingAll{})},
+		"that is not read":       nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			github := &writing{}
+
+			got := writingService(&messages{handles: given}, github, opts...).
+				Call(t.Context(), call(bottool.CommentOnGitHub, aComment))
+
+			assert.True(t, got.Failed, got.Text)
+			assert.Contains(t, got.Text, "does not name the tool")
+			assert.Empty(t, github.made)
+		})
+	}
+}
+
+// A call of a turn that is over is not told it is no chat of the owner's.
+func TestCall_AGitHubWriteOfATurnThatIsOverSaysSo(t *testing.T) {
+	later := ownersWords()
+	later.ID = "t2"
+
+	got := writingService(&messages{handles: later}, &writing{}).
+		Call(t.Context(), call(bottool.CommentOnGitHub, aComment))
+
+	assert.Contains(t, got.Text, "is over")
+}
+
+// Each reason alone keeps the owner's own turn from writing.
+func TestCall_AGitHubWriteIsRefused(t *testing.T) {
+	for name, c := range map[string]struct {
+		marked, asks, ungranted bool
+		opts                    []bottool.Option
+		says                    string
+	}{
+		"of a bot with no sandbox": {
+			opts: []bottool.Option{bottool.WithUnisolated((&noSandbox{on: true}).of)}, says: "no sandbox",
+		},
+		"in a turn that read words from outside": {marked: true, says: "read words from outside"},
+		"where the connector asks first":         {asks: true, says: "Your owner is asked"},
+		"of a connector the bot is not given":    {ungranted: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			kept, github := &messages{handles: ownersWords()}, &writing{}
+			if c.marked {
+				kept.turns = map[string]message.Marks{"mira/t1": message.MarkOutside}
+			}
+			if c.ungranted {
+				kept.given = map[string][]string{}
+			}
+			if kept.given == nil {
+				kept.given = map[string][]string{"mira": {"github"}}
+			}
+			owned := githubOwned()
+			if c.asks {
+				owned.asks = map[string]bool{"github": true}
+			}
+			s := bottool.NewService(kept, writers{}, newDocuments(), newBoard(), bottool.Coworks{}, owned, nil,
+				never, append(c.opts, bottool.WithGitHubWrites(github))...)
+
+			for name, arguments := range map[string]string{
+				bottool.CommentOnGitHub: aComment,
+				bottool.PushBranch:      `{"repository":"o/r","folder":"r","branch":"b","commit":"c","replaces":"d"}`,
+			} {
+				got := s.Call(t.Context(), call(name, arguments))
+
+				assert.True(t, got.Failed, got.Text)
+				assert.Contains(t, got.Text, c.says)
+			}
+			assert.Empty(t, github.made)
+		})
+	}
+}
+
+func TestCall_EachGitHubWriteToolMakesItsWrite(t *testing.T) {
+	github := &writing{}
+	s := writingService(&messages{handles: ownersWords()}, github)
+	title, body := "T", "B"
+
+	for name, arguments := range map[string]string{
+		bottool.WritePullRequest:  `{"repository":"o/r","title":"T","body":"B","head":"h","base":"main"}`,
+		bottool.WriteIssue:        `{"repository":"o/r","number":3,"state":"closed"}`,
+		bottool.CommentOnGitHub:   aComment,
+		bottool.ReviewPullRequest: `{"repository":"o/r","number":7,"verdict":"comment","commit":"c","body":"B"}`,
+		bottool.ControlCIRun:      `{"repository":"o/r","run":9,"action":"cancel"}`,
+		bottool.PushBranch:        `{"repository":"o/r","folder":"r","branch":"h","commit":"c"}`,
+	} {
+		succeeded(t, s.Call(t.Context(), call(name, arguments)))
+	}
+
+	assert.ElementsMatch(t, []any{
+		githubread.PullWrite{Repository: "o/r", Title: &title, Body: &body, Head: "h", Base: "main"},
+		githubread.IssueWrite{Repository: "o/r", Number: 3, State: "closed"},
+		githubread.Comment{Repository: "o/r", Number: 7, Body: "done"},
+		githubread.Review{Repository: "o/r", Number: 7, Verdict: "comment", Commit: "c", Body: "B"},
+		githubread.RunControl{Repository: "o/r", Run: 9, Action: "cancel"},
+		githubread.Push{Repository: "o/r", Folder: "r", Branch: "h", Commit: "c"},
+	}, github.made)
+}
+
+// A write that may have been made is not one to make again unlooked.
+func TestCall_AGitHubWriteThatMayHaveBeenMadeSaysSo(t *testing.T) {
+	github := &writing{err: githubread.ErrUnsettled}
+	s := writingService(&messages{handles: ownersWords()}, github)
+
+	got := s.Call(t.Context(), call(bottool.CommentOnGitHub, aComment))
+
+	assert.True(t, got.Failed)
+	assert.True(t, got.Unknown)
+	assert.Contains(t, got.Text, "look before you try again")
+}
+
+// What a fetch brings was written outside, so the turn is marked, and
+// what it writes after waits for its owner.
+func TestCall_AFetchMarksItsTurn(t *testing.T) {
+	kept, github := &messages{handles: ownersWords()}, &writing{}
+	s := writingService(kept, github)
+
+	got := s.Call(t.Context(), call(bottool.FetchBranches, `{"repository":"o/r","folder":"r","branches":["dev"]}`))
+	after := s.Call(t.Context(), call(bottool.CommentOnGitHub, aComment))
+
+	succeeded(t, got)
+	assert.Equal(t, message.MarkOutside, kept.turns["mira/t1"])
+	assert.True(t, after.Failed, after.Text)
+	require.Len(t, github.made, 1)
+
+	kept.turnFails = assert.AnError
+	assert.True(t, s.Call(t.Context(),
+		call(bottool.FetchBranches, `{"repository":"o/r","folder":"r","branches":["dev"]}`)).Failed)
+	assert.Len(t, github.made, 1, "nothing is fetched for a turn that cannot be marked")
+}
+
+func TestGitHubWriteTools_AreListedWhereTheyAreServed(t *testing.T) {
+	s := writingService(&messages{}, &writing{})
+
+	lists, err := s.Lists(t.Context())
+	require.NoError(t, err)
+
+	assert.Subset(t, names(lists.For("mira")), []string{
+		bottool.WritePullRequest, bottool.WriteIssue, bottool.CommentOnGitHub, bottool.ReviewPullRequest,
+		bottool.ControlCIRun, bottool.FetchBranches, bottool.PushBranch,
+	})
+	assert.NotContains(t, names(lists.For("mira")), bottool.ReadPullRequest, "reads are served by themselves")
+	assert.NotContains(t, names(lists.For("noor")), bottool.PushBranch, "not given GitHub")
+}
+
+// A fetch is a read of GitHub, so it is given to the turns a read is.
+func TestCall_AFetchIsRefused(t *testing.T) {
+	for name, kept := range map[string]*messages{
+		"in a turn garam started": {woken: true},
+		"in a turn of given work": {work: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			kept.handles = ownersWords()
+			github := &writing{}
+
+			got := writingService(kept, github).Call(t.Context(),
+				call(bottool.FetchBranches, `{"repository":"o/r","folder":"r","branches":["dev"]}`))
+
+			assert.True(t, got.Failed, got.Text)
+			assert.Empty(t, github.made)
+		})
+	}
+}

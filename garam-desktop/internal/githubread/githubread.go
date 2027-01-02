@@ -1,7 +1,7 @@
-// Package githubread reads pull requests and issues of the repositories
-// the owner picked, with the sign-in the GitHub connector keeps, and
-// gives a text only where everyone who wrote it may write to the
-// repository (ADR-0506 decisions 1 to 3).
+// Package githubread reads and writes the repositories the owner picked,
+// with the sign-in the GitHub connector keeps. It gives a text only
+// where everyone who wrote it may write to the repository (ADR-0506
+// decisions 1 to 3, 5 and 6).
 package githubread
 
 import "time"

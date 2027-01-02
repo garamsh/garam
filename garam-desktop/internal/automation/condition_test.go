@@ -123,3 +123,19 @@ func TestAllowPermitsConnector(t *testing.T) {
 	assert.True(t, automation.Allow{Tools: []string{"gh__search"}}.PermitsConnector("gh"))
 	assert.False(t, automation.Allow{Tools: []string{"make_wait", "ghe__search"}}.PermitsConnector("gh"))
 }
+
+// A write of GitHub goes by the names alone.
+func TestAllowNames(t *testing.T) {
+	for name, allow := range map[string]struct {
+		allow automation.Allow
+		want  bool
+	}{
+		"named":    {allow: automation.Allow{Tools: []string{"push_branch"}}, want: true},
+		"all":      {allow: automation.Allow{All: true}},
+		"not that": {allow: automation.Allow{Tools: []string{"write_issue"}}},
+	} {
+		if got := allow.allow.Names("push_branch"); got != allow.want {
+			t.Errorf("%s: Names answered %v, want %v", name, got, allow.want)
+		}
+	}
+}

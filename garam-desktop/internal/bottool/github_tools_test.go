@@ -115,18 +115,20 @@ func TestCall_AGitHubReadOfCIAsksWhatTheBotChose(t *testing.T) {
 	assert.Equal(t, message.MarkOutside, kept.turns["mira/t1"])
 }
 
-// A bot with no sandbox, and a turn that garam started, are given none of it.
+// A bot with no sandbox, a turn that garam started and a turn of work that
+// was given to the bot are given none of it.
 func TestCall_AGitHubReadIsRefused(t *testing.T) {
 	for name, c := range map[string]struct {
-		woken bool
-		opts  []bottool.Option
+		woken, work bool
+		opts        []bottool.Option
 	}{
 		"of a bot with no sandbox": {opts: []bottool.Option{bottool.WithUnisolated((&noSandbox{on: true}).of)}},
 		"in a turn garam started":  {woken: true},
+		"in a turn of given work":  {work: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			github := &reading{}
-			s := bottool.NewService(&messages{woken: c.woken}, participants{}, newDocuments(), newBoard(),
+			s := bottool.NewService(&messages{woken: c.woken, work: c.work}, participants{}, newDocuments(), newBoard(),
 				bottool.Coworks{}, githubOwned(), nil, never, append(c.opts, bottool.WithGitHubReads(github))...)
 
 			got := s.Call(t.Context(), call(bottool.ReadPullRequest, `{"repository":"o/r","number":7}`))

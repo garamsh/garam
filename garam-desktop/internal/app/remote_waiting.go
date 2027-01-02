@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -89,8 +90,8 @@ func (w waiting) moved() bool { return w.Records != nil && w.Moved != nil && w.M
 
 type waitingReads interface {
 	read(ctx context.Context) ([]remote.Waiting, error)
-	cardsOf(ctx context.Context, bot string) ([]remote.Waiting, error)
-	turns(ctx context.Context, bot string) (map[string]string, error)
+	cardsOf(ctx context.Context, bot, chat string) ([]remote.Waiting, error)
+	turns(ctx context.Context, bot, chat string) (map[string]string, error)
 	answer(ctx context.Context, press remote.Press) error
 }
 
@@ -117,11 +118,25 @@ func (h *RemoteHub) Cards(ctx context.Context, chat string) ([]remote.Waiting, e
 	if h.waits == nil {
 		return nil, nil
 	}
-	all, err := h.waits.cardsOf(ctx, chat)
+	bot, err := h.botOf(ctx, chat)
+	if err != nil {
+		return nil, err
+	}
+	all, err := h.waits.cardsOf(ctx, bot, chat)
 	if err != nil {
 		return nil, err
 	}
 	return all, h.place(ctx, all)
+}
+
+// botOf is the bot of a chat. A bot's first chat has its ID, also before
+// anything is kept of it.
+func (h *RemoteHub) botOf(ctx context.Context, chat string) (string, error) {
+	c, err := h.messages.Chat(ctx, chat)
+	if errors.Is(err, message.ErrUnknownChat) {
+		return chat, nil
+	}
+	return c.Bot, err
 }
 
 // place says of each of all that was asked in a chat which message of it
@@ -150,12 +165,16 @@ func (h *RemoteHub) place(ctx context.Context, all []remote.Waiting) error {
 // cardsUnder answers the message of the chat with bot that each card is
 // shown under: under, of each card among changes, and answered, of each turn
 // among changes that ended and asked one.
-func (h *RemoteHub) cardsUnder(ctx context.Context, bot string, changes []message.Change) (under, answered map[string]string, err error) {
+func (h *RemoteHub) cardsUnder(ctx context.Context, chat string, changes []message.Change) (under, answered map[string]string, err error) {
 	changed := func(one message.Change) bool { return one.Kind == message.ChangeCard }
 	if h.waits == nil || !slices.ContainsFunc(changes, func(one message.Change) bool { return changed(one) || endedWork(one) }) {
 		return nil, nil, nil
 	}
-	asked, err := h.waits.turns(ctx, bot)
+	bot, err := h.botOf(ctx, chat)
+	if err != nil {
+		return nil, nil, err
+	}
+	asked, err := h.waits.turns(ctx, bot, chat)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -240,14 +259,17 @@ func (h *RemoteHub) Answer(ctx context.Context, press remote.Press) error {
 	return h.waits.answer(ctx, press)
 }
 
-// turns answers the turn that asked each card of the chat with bot.
-func (w waiting) turns(ctx context.Context, bot string) (map[string]string, error) {
+// turns answers the turn that asked each card of a chat of bot's.
+func (w waiting) turns(ctx context.Context, bot, chat string) (map[string]string, error) {
 	cards, err := w.Cards.Cards(ctx, bot)
 	if err != nil {
 		return nil, err
 	}
 	turns := make(map[string]string, len(cards))
 	for _, c := range cards {
+		if cardChat(c) != chat {
+			continue
+		}
 		turns[c.ID] = c.Task
 	}
 	return turns, nil
@@ -498,11 +520,15 @@ func (w waiting) cards(ctx context.Context, _ map[string]string, to heldSends) (
 // cardKey begins the Key of a card.
 const cardKey = "card:"
 
+// cardChat is the chat that a card is in, a bot's first one where it says
+// none.
+func cardChat(c cardask.Card) string { return cmp.Or(c.Chat, c.Bot) }
+
 // waitingCard is c as the devices may be told of it. Whom a contact card
 // offers is told by name, as whom a held send is to.
 func waitingCard(c cardask.Card, of tells) remote.Waiting {
 	one := remote.Waiting{
-		Key: cardKey + c.ID, Kind: string(c.Kind), Bot: c.Bot, Chat: c.Bot, Turn: c.Task,
+		Key: cardKey + c.ID, Kind: string(c.Kind), Bot: c.Bot, Chat: cardChat(c), Turn: c.Task,
 		Also: slices.Concat(of.also, c.Contacts), Made: of.at(c.Bot, c.AskedAt),
 		Text: c.Message, At: c.AskedAt, Digest: c.Revision, State: string(c.State), Press: c.Press,
 	}
@@ -527,9 +553,9 @@ func waitingCard(c cardask.Card, of tells) remote.Waiting {
 	return one
 }
 
-// cardsOf are the choices of the chat with bot. Whom a send that is
+// cardsOf are the choices of a chat of bot's. Whom a send that is
 // decided was to is not known here any more, so it is not among them.
-func (w waiting) cardsOf(ctx context.Context, bot string) ([]remote.Waiting, error) {
+func (w waiting) cardsOf(ctx context.Context, bot, chat string) ([]remote.Waiting, error) {
 	cards, err := w.Cards.Cards(ctx, bot)
 	if err != nil {
 		return nil, err
@@ -537,7 +563,7 @@ func (w waiting) cardsOf(ctx context.Context, bot string) ([]remote.Waiting, err
 	var all []remote.Waiting
 	for _, c := range cards {
 		// A call is answered on this PC alone, and shown nowhere else.
-		if c.RefKind == "" && c.Kind != card.KindCall {
+		if c.RefKind == "" && c.Kind != card.KindCall && cardChat(c) == chat {
 			all = append(all, waitingCard(c, tells{}))
 		}
 	}

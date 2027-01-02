@@ -439,3 +439,20 @@ func TestRemoteHub_TellsWhatWaitsOfATaskOnceTasksAreRecords(t *testing.T) {
 		})
 	}
 }
+
+// A chat's cards are its own, and none of its bot's other chats.
+func TestRemoteHub_TellsTheCardsOfTheChatAlone(t *testing.T) {
+	h := newRemoteHub(t)
+	_, err := h.db.Exec("INSERT INTO chats (id, bot, first, created_at) VALUES ('second', 'mira', 0, 1)")
+	require.NoError(t, err)
+	first, second := asked("one", "mira", card.KindChoose, "", false), asked("two", "mira", card.KindChoose, "", false)
+	first.Chat, second.Chat = "mira", "second"
+	h.WithWaiting(app.Waits{Cards: waitingCards{first, second}, Inbox: waitingInbox{}, Messages: allHeld{}})
+
+	for chat, want := range map[string]string{"mira": "card:one", "second": "card:two"} {
+		all, err := h.Cards(t.Context(), chat)
+		require.NoError(t, err)
+		require.Len(t, all, 1, chat)
+		assert.Equal(t, []string{want, chat}, []string{all[0].Key, all[0].Chat})
+	}
+}

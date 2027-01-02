@@ -142,7 +142,12 @@ export function Conversation({
   // The panel is open beside the chat.
   panelOpen?: boolean;
   // Draws the panel, given what the other made in the chat.
-  panel?: (said: readonly Said[], record: ChatWorkRecord) => ReactNode;
+  panel?: (
+    said: readonly Said[],
+    record: ChatWorkRecord,
+    // Puts a worker over the box of the next message.
+    tell: (worker: { id: string; name: string }) => void,
+  ) => ReactNode;
   // The work the panel shows, and the step of it.
   viewed?: string;
   step?: string;
@@ -223,6 +228,12 @@ export function Conversation({
   const [chosen, setChosen] = useHanded<{ chat: string; entry: Entry }>(
     `chat.quote ${other.id}`,
   );
+  // The worker the next message is about, in the chat it was chosen in.
+  const [about, setAbout] = useHanded<{
+    chat: string;
+    id: string;
+    name: string;
+  }>(`chat.about ${other.id}`);
   const box = useRef<HTMLFormElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const marked = useRef<HTMLLIElement>(null);
@@ -321,29 +332,36 @@ export function Conversation({
   if (notice && [...marks.keys()].some((id) => !explained.has(id)))
     setExplained(new Set([...explained, ...marks.keys()]));
   // A chat takes words, files or both.
-  const sendable = Boolean(draft.trim() || files.length);
+  // Words about a worker take no files.
+  const spoken = about?.chat === other.id ? about : undefined;
+  const filesInWay = Boolean(spoken && files.length);
+  const sendable = Boolean(draft.trim() || files.length) && !filesInWay;
   const send = () => {
     if (sending || !sendable || blocked) return;
     setSendFailure(undefined);
     const going = files;
     const replied = chosen;
+    const told = about;
     const repliedTo = quoting?.id;
     act(
       () =>
-        (going.length
-          ? Promise.all(going.map(upload)).then((all) =>
-              repliedTo
-                ? core.sendWithFiles(other.id, draft, all, repliedTo)
-                : core.sendWithFiles(other.id, draft, all),
-            )
-          : repliedTo
-            ? core.send(other.id, draft, repliedTo)
-            : core.send(other.id, draft)
+        (spoken
+          ? core.sendAboutWorker(spoken.id, draft, repliedTo)
+          : going.length
+            ? Promise.all(going.map(upload)).then((all) =>
+                repliedTo
+                  ? core.sendWithFiles(other.id, draft, all, repliedTo)
+                  : core.sendWithFiles(other.id, draft, all),
+              )
+            : repliedTo
+              ? core.send(other.id, draft, repliedTo)
+              : core.send(other.id, draft)
         ).then(() => {
           // What was typed meanwhile stays.
           setDraft((now) => (now === draft ? "" : now));
           setFiles((now) => (now === going ? [] : now));
           setChosen((now) => (now === replied ? undefined : now));
+          setAbout((now) => (now === told ? undefined : now));
           follow();
           refresh();
           tasksOf.refresh();
@@ -688,6 +706,25 @@ export function Conversation({
                   take={setDraft}
                   above={
                     <>
+                      {spoken && (
+                        <ChatQuote
+                          author={t("worker.quote")}
+                          text={spoken.name}
+                          className="mt-0.5 mb-2.5"
+                          remove={{
+                            label: t("conversation.unabout"),
+                            press: () => setAbout(undefined),
+                          }}
+                        />
+                      )}
+                      {filesInWay && (
+                        <p
+                          role="status"
+                          className="px-1 pb-2 text-xs text-danger"
+                        >
+                          {t("conversation.aboutNoFiles")}
+                        </p>
+                      )}
                       {quoting && (
                         <ChatQuote
                           author={writer(quoting.sender)}
@@ -776,6 +813,10 @@ export function Conversation({
           files: entry.files,
         })),
         tasksOf.record,
+        (worker) => {
+          setAbout({ chat: other.id, ...worker });
+          box.current?.querySelector("textarea")?.focus();
+        },
       )}
     </div>
   );

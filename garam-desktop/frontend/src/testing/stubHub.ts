@@ -139,6 +139,10 @@ export const stubHub: HubCore = {
     throw new Error("no such worker");
   },
   onWorkersChanged: () => () => {},
+  stopWorker: async () => {},
+  stopWorkers: async () => {},
+  sendAboutWorker: async () => {},
+  deleteWorkerFiles: async () => {},
   siteAddresses: async () => [],
   checkSites: async () => [],
   confirmSite: async () => {

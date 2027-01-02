@@ -504,7 +504,7 @@ export function Chat({
           profiled={panel?.view === "bot"}
           panel={
             open.kind === "bot" && panel
-              ? (said, record) => (
+              ? (said, record, tell) => (
                   <ChatPanel
                     bot={open}
                     view={panel}
@@ -513,6 +513,7 @@ export function Chat({
                     said={said}
                     record={record}
                     workers={core}
+                    tell={tell}
                     earlier={
                       onCluster.has(open.id)
                         ? (token) => core.earlierChat(open.id, token)

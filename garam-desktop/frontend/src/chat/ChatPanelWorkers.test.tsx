@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -55,7 +56,7 @@ test("nothing of workers is read or shown where they are off", async () => {
   expect(screen.queryByText("Compare quotes")).toBeNull();
 });
 
-test("the first chat's workers are listed and one opens, with nothing to stop it by", async () => {
+test("the first chat's workers are listed and one opens", async () => {
   const workers = vi.fn(async () => [held({})]);
   const worker = vi.fn(
     async () =>
@@ -82,7 +83,8 @@ test("the first chat's workers are listed and one opens, with nothing to stop it
   screen.getByText("Drive");
   expect(workers).toHaveBeenCalledWith("ada", "ada");
   expect(worker).toHaveBeenCalledWith("w1");
-  expect(screen.queryByRole("button", { name: /stop|tell/i })).toBeNull();
+  // Nothing hears of a worker where the panel has no box beside it.
+  expect(screen.queryByRole("button", { name: /about this/i })).toBeNull();
 });
 
 test("a change reads the list again, and a failure's own text is not shown", async () => {
@@ -108,4 +110,72 @@ test("a change reads the list again, and a failure's own text is not shown", asy
 
   await screen.findByRole("region", { name: "Finished workers" });
   expect(document.body.textContent).not.toContain("exit status");
+});
+
+const detail = (over: Partial<HubWorker>) =>
+  ({ ...held(over), questions: [] }) as unknown as HubWorkerDetail;
+
+const on = (over: Partial<WorkersPort>): WorkersPort => ({
+  ...stubCore(),
+  workersOn: async () => true,
+  workers: async () => [held({})],
+  ...over,
+});
+
+test("one worker is stopped from its row, and all after it is confirmed", async () => {
+  const stopWorker = vi.fn(async () => {});
+  const stopWorkers = vi.fn(async () => {});
+  render(<Panel workers={on({ stopWorker, stopWorkers })} />);
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Stop Compare quotes" }),
+  );
+  expect(stopWorker).toHaveBeenCalledWith("w1");
+
+  fireEvent.click(screen.getByRole("button", { name: "Stop all workers" }));
+  expect(stopWorkers).not.toHaveBeenCalled();
+  const asked = screen.getByRole("alertdialog");
+  await act(async () =>
+    fireEvent.click(within(asked).getByRole("button", { name: "Stop all" })),
+  );
+  expect(stopWorkers).toHaveBeenCalledWith("ada", "ada");
+});
+
+test("an open worker is stopped, and a stop that fails is said", async () => {
+  const stopWorker = vi.fn(async () => {
+    throw new Error("no");
+  });
+  render(
+    <Panel workers={on({ stopWorker, worker: async () => detail({}) })} />,
+  );
+  fireEvent.click(await screen.findByText("Compare quotes"));
+
+  fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
+
+  await screen.findByRole("alert");
+  expect(stopWorker).toHaveBeenCalledWith("w1");
+});
+
+test("the files a worker left are deleted only after it is confirmed", async () => {
+  const deleteWorkerFiles = vi.fn(async () => {});
+  const left = { state: "dismissed", keptBytes: 2048 } as never;
+  render(
+    <Panel
+      workers={on({
+        deleteWorkerFiles,
+        workers: async () => [held(left)],
+        worker: async () => detail(left),
+      })}
+    />,
+  );
+  fireEvent.click(await screen.findByText("Compare quotes"));
+
+  fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+  expect(deleteWorkerFiles).not.toHaveBeenCalled();
+  const asked = screen.getByRole("alertdialog");
+  await act(async () =>
+    fireEvent.click(within(asked).getByRole("button", { name: "Delete" })),
+  );
+
+  expect(deleteWorkerFiles).toHaveBeenCalledWith("w1");
 });

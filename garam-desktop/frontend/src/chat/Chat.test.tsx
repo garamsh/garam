@@ -27,6 +27,7 @@ import { TASK_WAIT, type TaskCalls, taskCalls } from "../core/tasks";
 import {
   type Entry,
   EventKind,
+  type HubWorker,
   Kind,
   type Participant,
   type Secret,
@@ -1097,6 +1098,100 @@ test("starts a chat with the bot finding names, and offers no person", async () 
   expect(
     await screen.findByRole("heading", { level: 1, name: "Bo", hidden: true }),
   ).toBeDefined();
+});
+
+// A bot with one worker at work, whose panel leads to it.
+const withWorker = (over: Partial<Core>) =>
+  hubOf({
+    workersOn: async () => true,
+    workers: async () => [worker],
+    worker: async () => ({ ...worker, questions: [] }),
+    ...over,
+  });
+const worker = {
+  id: "w1",
+  bot: "ada",
+  chat: "ada",
+  name: "Compare quotes",
+  work: "Compare three quotes.",
+  state: "working",
+  since: "2026-12-11T10:00:00Z",
+  created: "2026-12-11T10:00:00Z",
+  given: [],
+  workedMs: 0,
+} as unknown as HubWorker;
+
+// Opens Ada's chat and takes the worker to the box of the next message.
+async function tellOfWorker(core: Core) {
+  render(
+    <Chat
+      finding={false}
+      setFinding={() => {}}
+      profile={() => null}
+      newBot={() => {}}
+      signInToClaude={() => {}}
+      core={core}
+    />,
+  );
+  await screen.findByRole("heading", { level: 1, name: "Ada" });
+  fireEvent.click(screen.getByRole("button", { name: "This chat" }));
+  fireEvent.click(await screen.findByText("Compare quotes"));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Talk to Ada about this" }),
+  );
+}
+
+const write = (words: string) => {
+  fireEvent.change(screen.getByLabelText("Message to Ada"), {
+    target: { value: words },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+};
+
+test("words about a worker go with its id, and the next ones with none", async () => {
+  const send = vi.fn(async () => {});
+  const sendAboutWorker = vi.fn(async () => {});
+  await tellOfWorker(withWorker({ send, sendAboutWorker }));
+  expect(document.activeElement).toBe(screen.getByLabelText("Message to Ada"));
+
+  write("Only the cheapest");
+
+  await waitFor(() =>
+    expect(sendAboutWorker).toHaveBeenCalledWith(
+      "w1",
+      "Only the cheapest",
+      undefined,
+    ),
+  );
+  expect(send).not.toHaveBeenCalled();
+  const remove = "Do not speak of the worker";
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: remove })).toBeNull(),
+  );
+  write("And thanks");
+  await waitFor(() => expect(send).toHaveBeenCalledWith("ada", "And thanks"));
+  expect(sendAboutWorker).toHaveBeenCalledTimes(1);
+});
+
+test("words about a worker take no file, and say so", async () => {
+  const sendWithFiles = vi.fn(async () => {});
+  const sendAboutWorker = vi.fn(async () => {});
+  await tellOfWorker(withWorker({ sendWithFiles, sendAboutWorker }));
+  fireEvent.change(
+    document.querySelector<HTMLInputElement>("input[type=file]")!,
+    { target: { files: [new File(["hi"], "notes.txt")] } },
+  );
+  await screen.findByText(/Files can’t go with a message about a worker/);
+
+  write("See this");
+
+  expect(sendAboutWorker).not.toHaveBeenCalled();
+  expect(sendWithFiles).not.toHaveBeenCalled();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Do not speak of the worker" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(sendWithFiles).toHaveBeenCalledTimes(1));
 });
 
 test("sends a file with the message", async () => {

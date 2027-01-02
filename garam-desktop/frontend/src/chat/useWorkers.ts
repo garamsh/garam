@@ -13,7 +13,13 @@ import { message } from "../lib/message";
 
 export type WorkersPort = Pick<
   Core,
-  "workersOn" | "workers" | "worker" | "onWorkersChanged"
+  | "workersOn"
+  | "workers"
+  | "worker"
+  | "onWorkersChanged"
+  | "stopWorker"
+  | "stopWorkers"
+  | "deleteWorkerFiles"
 >;
 
 const toWorker = (held: HubWorker): Worker => ({
@@ -24,18 +30,14 @@ const toWorker = (held: HubWorker): Worker => ({
   // which their line of why leaves unsaid.
   why: (held.why as WorkerWhy | undefined) || undefined,
   until: held.until ?? undefined,
-  since: held.since,
-  // A list is not told how long its turns ran: a working one counts
-  // from when it came to stand so.
-  workedMs: 0,
+  // The turn that runs counts on from its own beginning.
+  since: held.runningSince ?? held.since,
+  workedMs: held.workedMs,
   kept: held.keptBytes ?? undefined,
 });
 
 const toDetail = (held: HubWorkerDetail): WorkerDetail => ({
   ...toWorker(held),
-  // The turn that runs counts on from its own beginning.
-  since: held.runningSince ?? held.since,
-  workedMs: held.workedMs,
   work: held.work,
   steps: [],
   questions: (held.questions ?? []).map((one, index) => ({

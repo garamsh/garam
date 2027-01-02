@@ -447,6 +447,22 @@ export const hubCore = {
   workers: async (bot: string, chat: string) =>
     (await WorkerService.Workers(bot, chat)) ?? [],
   worker: async (id: string) => await WorkerService.Worker(id),
+  // Ends the turns of a worker, or of every worker of a chat. Their
+  // files stay, and the lead is not stopped.
+  stopWorker: async (id: string) => {
+    await WorkerService.StopWorker(id);
+  },
+  stopWorkers: async (bot: string, chat: string) => {
+    await WorkerService.StopWorkers(bot, chat);
+  },
+  // Sends the owner's words about a worker to its lead's chat.
+  sendAboutWorker: async (id: string, body: string, repliedTo = "") => {
+    await WorkerService.SendAboutWorker(id, body, repliedTo);
+  },
+  // Removes the files kept of a worker.
+  deleteWorkerFiles: async (id: string) => {
+    await WorkerService.DeleteWorkerFiles(id);
+  },
   onWorkersChanged: (changed: () => void) =>
     Events.On(WORKERS_CHANGED, () => changed()),
   // The names the bots' secrets and services go to that have an address

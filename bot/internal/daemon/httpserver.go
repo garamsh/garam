@@ -425,7 +425,20 @@ func (h *handler) putObject(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) deleteObject(w http.ResponseWriter, r *http.Request) {
-	if err := h.svc.DeleteObject(r.PathValue("kind"), r.PathValue("name"), r.URL.Query().Get("owner"), precondition(r), actor(r)); err != nil {
+	kind, name, owner := r.PathValue("kind"), r.PathValue("name"), r.URL.Query().Get("owner")
+	if kind == v1alpha1.KindBot && h.folders != nil && len(h.svc.WorkingFor(name)) > 0 {
+		// Those that work for it are seen stopped before it goes (OBJ-13), and begin no task meanwhile.
+		if err := h.svc.CheckDelete(kind, name, owner, precondition(r)); err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		defer h.svc.HoldTasks(name)()
+		if err := h.folders.StopWorkingFor(context.WithoutCancel(r.Context()), name); err != nil {
+			h.fail(w, r, err)
+			return
+		}
+	}
+	if err := h.svc.DeleteObject(kind, name, owner, precondition(r), actor(r)); err != nil {
 		h.fail(w, r, err)
 		return
 	}

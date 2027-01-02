@@ -435,7 +435,7 @@ func (p *Provider) admit(name v1alpha1.Name, spec v1alpha1.Spec, limits Limits, 
 	if ready == nil {
 		launch, ready = p.launch(name, spec, limits, release)
 	}
-	proc := &process{done: make(chan struct{}), bot: spec.Labels[LabelBotUID]}
+	proc := &process{done: make(chan struct{}), bot: p.cfg.principal(spec)}
 	p.live[name] = proc
 	if ready != nil {
 		p.failed(name, proc, ready)

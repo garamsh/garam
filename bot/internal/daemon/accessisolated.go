@@ -153,6 +153,10 @@ func (s *accessServer) takeOtherRoute(ctx context.Context, c caller, t target) e
 	if !ok {
 		return unsupported(fmt.Sprintf("the bot's work folder %s cannot be moved to where it now runs, and is kept as it is", other))
 	}
+	// Those that share the folder are stopped before it moves, and name it by its new name after.
+	if err := haltSharers(ctx, r.of(other), other); err != nil {
+		return unsupported(fmt.Sprintf("the bot's work folder %s is shared by a run that could not be seen to stop: %v", other, err))
+	}
 	kept, err := taker.Take(ctx, r.of(other), other, t.name)
 	if err != nil {
 		return unsupported(fmt.Sprintf("the bot's work folder %s cannot be moved to where it now runs, and is kept as it is: %v", other, err))

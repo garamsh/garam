@@ -157,7 +157,7 @@ func TestSharedHome_AChatWithNoSandboxLeavesTheRepositoryToBeReadiedAgain(t *tes
 	cfg := loginsConfig(t, anOwner(t))
 	opening(&cfg)
 	p := newTestProvider(t, cfg)
-	lead := v1alpha1.Spec{Labels: map[string]string{LabelBotName: "bot"}}
+	lead := v1alpha1.Spec{Labels: map[string]string{LabelBotName: "bot", LabelBotUID: openBot}}
 	running(t, p, "lead", lead)
 	marker := filepath.Join(p.cfg.dir("lead"), workReadyFile)
 	require.FileExists(t, marker, "control: a run in a sandbox keeps the configuration")
@@ -247,4 +247,92 @@ func TestSharedHome_AChatsOpenCodeDatabaseIsInItsEngineFolderAlone(t *testing.T)
 	require.NoError(t, err)
 	require.Len(t, stores, 1)
 	assert.Equal(t, chat.engine, stores[0].root)
+}
+
+// A removal of a chat's folder is how a person deletes one chat, and the bot's files stay.
+func TestSharedHome_RemovingAChatsFolderKeepsWhatItShared(t *testing.T) {
+	for name, permanent := range map[string]bool{"to the trash": false, "for good": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("XDG_DATA_HOME", filepath.Join(filepath.Dir(t.TempDir()), "xdg"))
+			p := familyOf(t)
+			inside(t, p, "lead", "echo kept > /workspace/memory && echo kept > /workspace/.home/seen && echo kept > /workspace/.claude/own")
+			inside(t, p, "chat", "echo chat > /workspace/.claude/own")
+			stop(t, p, "chat")
+
+			require.NoError(t, p.RemoveFolder(t.Context(), "chat", Removal{Permanent: permanent}))
+
+			assert.Equal(t, "kept\nkept\nkept\n", inside(t, p, "lead", "cat /workspace/memory /workspace/.home/seen /workspace/.claude/own"))
+		})
+	}
+}
+
+// A bot's folder that moves between the two places of its egress takes the names its chats know it by.
+func TestSharedHome_AChatNamesItsBotsFolderByTheNameItMovedTo(t *testing.T) {
+	public, isolated := twoPlaces(t)
+	workedIn(t, public, "gb-lead", "data/work.txt", time.Now())
+	for _, p := range []*Provider{public, isolated} {
+		require.NoError(t, os.MkdirAll(p.cfg.dir("chat"), 0o700))
+		require.NoError(t, p.cfg.save("chat", record{Spec: v1alpha1.Spec{HomeOf: "gb-lead"}}))
+	}
+
+	_, err := isolated.Take(t.Context(), public, "gb-lead", "gi-lead")
+
+	require.NoError(t, err)
+	for _, p := range []*Provider{public, isolated} {
+		assert.Equal(t, v1alpha1.Name("gi-lead"), p.cfg.homeOf("chat"))
+	}
+}
+
+// A chat goes by the one entry that names the bot it works for, and is one of that bot's runs.
+func TestSharedHome_AChatWithNoSandboxGoesByItsBotsEntry(t *testing.T) {
+	requireSandbox(t)
+	cfg := loginsConfig(t, anOwner(t))
+	on := opening(&cfg)
+	p := newTestProvider(t, cfg)
+	running(t, p, "lead", unisolatedSpec(openBot))
+	chat := unisolatedSpec("the-chat")
+	chat.HomeOf = "lead"
+
+	running(t, p, "chat", chat)
+	stop(t, p, "lead")
+
+	assert.True(t, runOf(p, "chat").made.Unsandboxed)
+	assert.True(t, p.RunsOpen(openBot), "the bot's chat runs with no sandbox")
+	require.NoError(t, p.Isolate(func(uid string) bool { return uid == openBot }))
+	assert.True(t, p.RunsOpen(openBot), "kept for its bot")
+
+	on.Store(false)
+	require.NoError(t, p.Isolate(func(string) bool { return false }))
+	assert.Eventually(t, func() bool { return !p.RunsOpen(openBot) }, 10*time.Second, 10*time.Millisecond)
+}
+
+func TestSharedHome_AChatsOwnEntryOpensNothing(t *testing.T) {
+	requireSandbox(t)
+	cfg := loginsConfig(t, anOwner(t))
+	opening(&cfg)
+	p := newTestProvider(t, cfg)
+	running(t, p, "lead", v1alpha1.Spec{Labels: map[string]string{LabelBotUID: "isolated"}})
+	chat := unisolatedSpec(openBot)
+	chat.HomeOf = "lead"
+
+	_, _, err := p.Create(t.Context(), "chat", chat)
+
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = p.Delete(t.Context(), "chat") })
+	waitPhase(t, p, "chat", v1alpha1.PhaseFailed)
+}
+
+// A chat whose Bot's record is gone is no Bot's run, whatever the PC's entries answer of no identity.
+func TestSharedHome_AChatOfAFolderThatIsGoneRunsNoneOpen(t *testing.T) {
+	requireSandbox(t)
+	cfg := loginsConfig(t, anOwner(t))
+	opening(&cfg)
+	cfg.Unisolates = func(string) bool { return true }
+	p := newTestProvider(t, cfg)
+	spec := unisolatedSpec(openBot)
+	require.True(t, p.opened(spec), "control")
+
+	spec.HomeOf = "gone"
+
+	assert.False(t, p.opened(spec))
 }

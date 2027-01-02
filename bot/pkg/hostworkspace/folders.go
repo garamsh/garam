@@ -47,10 +47,12 @@ func (p *Provider) Folders(ctx context.Context) ([]Folder, error) {
 	}
 	folders := make([]Folder, 0, len(workspaces))
 	for _, ws := range workspaces {
-		folders = append(folders, Folder{
-			Name: ws.Name, Bot: ws.Spec.Labels[LabelBotName], UID: ws.Spec.Labels[LabelBotUID],
-			Path: filepath.Join(p.cfg.dir(ws.Name), "data"),
-		})
+		// A sharer has no data of its own, only the folder of what it has beside its home's.
+		path := filepath.Join(p.cfg.dir(ws.Name), "data")
+		if ws.Spec.HomeOf != "" {
+			path = p.cfg.dir(ws.Name)
+		}
+		folders = append(folders, Folder{Name: ws.Name, Bot: ws.Spec.Labels[LabelBotName], UID: ws.Spec.Labels[LabelBotUID], Path: path})
 	}
 
 	return folders, nil

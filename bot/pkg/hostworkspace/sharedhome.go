@@ -38,6 +38,21 @@ func (c Config) homeOf(name v1alpha1.Name) v1alpha1.Name {
 	return rec.Spec.HomeOf
 }
 
+// principal is the identity of the Bot whose isolation, and whose own login, a
+// run of spec goes by: its own, and for a sharer that of its home's Bot, which
+// is empty where the home is not there (SHARE-1).
+func (c Config) principal(spec v1alpha1.Spec) string {
+	if spec.HomeOf == "" {
+		return spec.Labels[LabelBotUID]
+	}
+	rec, err := c.load(spec.HomeOf)
+	if err != nil {
+		return ""
+	}
+
+	return rec.Spec.Labels[LabelBotUID]
+}
+
 // sharedFolder is where the folder of sharedMounts is on the host for the
 // workspace of layout l: its data's, or a sharer's own.
 func (l layout) sharedFolder(inData, own string) string {
@@ -133,6 +148,28 @@ func (p *Provider) sharers(home v1alpha1.Name) ([]v1alpha1.Spec, error) {
 	}
 
 	return specs, nil
+}
+
+// renameHome has every sharer of the home was, which has moved, name it name.
+func (p *Provider) renameHome(was, name v1alpha1.Name) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	names, err := p.cfg.names()
+	if err != nil {
+		return err
+	}
+	var failed []error
+	for _, sharer := range names {
+		rec, err := p.cfg.load(sharer)
+		// A record nobody reads names no home.
+		if err != nil || rec.Spec.HomeOf != was {
+			continue
+		}
+		rec.Spec.HomeOf = name
+		failed = append(failed, p.cfg.save(sharer, rec))
+	}
+
+	return errors.Join(failed...)
 }
 
 // unshared is an ErrConflict while a workspace that shares name's data volume

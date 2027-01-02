@@ -248,23 +248,37 @@ func (s *service) PutObject(kind, name string, body []byte, pre Precondition, by
 	return s.entry(o), !present, nil
 }
 
+// CheckDelete answers what a DeleteObject of the same would be refused with, and changes nothing.
+func (s *service) CheckDelete(kind, name, owner string, pre Precondition) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.deletableLocked(kind, name, owner, pre)
+	return err
+}
+
+// deletableLocked is the object that a delete of owner's under pre removes. s.mu is held.
+func (s *service) deletableLocked(kind, name, owner string, pre Precondition) (*object, error) {
+	key := kind + "/" + name
+	o, present := s.objects[key]
+	switch {
+	case !present:
+		return nil, fmt.Errorf("%w: no object %s", ErrNotFound, key)
+	case o.origin == v1alpha1.OriginFile:
+		return nil, fmt.Errorf("%w: the object is read from a file", ErrReadOnly)
+	case owner != "" && owner != o.owner:
+		return nil, fmt.Errorf("%w: the object is %s's", ErrOwnerConflict, o.owner)
+	}
+	return o, pre.check(o.revision, true)
+}
+
 func (s *service) DeleteObject(kind, name, owner string, pre Precondition, by ...Actor) error {
 	// After the lock is let go, since removing a login takes it.
 	defer s.sweepOwnLogins()
 	who := s.whoAsks(by)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	key := kind + "/" + name
-	o, present := s.objects[key]
-	switch {
-	case !present:
-		return fmt.Errorf("%w: no object %s", ErrNotFound, key)
-	case o.origin == v1alpha1.OriginFile:
-		return fmt.Errorf("%w: the object is read from a file", ErrReadOnly)
-	case owner != "" && owner != o.owner:
-		return fmt.Errorf("%w: the object is %s's", ErrOwnerConflict, o.owner)
-	}
-	if err := pre.check(o.revision, true); err != nil {
+	o, err := s.deletableLocked(kind, name, owner, pre)
+	if err != nil {
 		return err
 	}
 	// Named before the delete, which forgets the identity of a Bot that deletes itself.

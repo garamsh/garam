@@ -307,7 +307,7 @@ func main() {
 		}), ask)
 	pages = app.WithRestored(pages, moving.Move)
 	closing := app.NewClosingService(func(quiet bool) { wails.Event.Emit(app.AppClosing, quiet) }, func() { wails.Quit() },
-		app.WithRun(follow))
+		append(closingOptions(runtime.GOOS), app.WithRun(follow))...)
 	handed := follow.handed()
 	change := app.NewChangeService(app.Change{
 		TurnOn: run.TurnOn, HandOver: hub.Tools.HandOver, TakeBack: hub.Tools.TakeBack,

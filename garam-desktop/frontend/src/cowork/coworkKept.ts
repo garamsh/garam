@@ -121,6 +121,10 @@ export const organizationsHold = (core: CoworkCore) =>
     (one) => one.account !== "" && holdsAny(one.port),
   );
 
+// Whether anything Cowork holds, of anyone, is not kept.
+export const coworkHolds = (core: CoworkCore) =>
+  [...keptOn(core).values()].some((one) => holdsAny(one.port));
+
 // Writes what Cowork still holds unkept of `account`, and of the
 // person's own space unless only the organizations' are asked for, and
 // says whether all of it is kept. Another account's is never written

@@ -137,3 +137,31 @@ func TestGivenWork_LateWorkGoesBeforeTheOwnersWords(t *testing.T) {
 
 	assert.Contains(t, s.wake(t, reg.Bot).content, "grn:acme/iam/task/t1")
 }
+
+// TestGivenWork_WorkThatCannotBeginHoldsNoWordsOfTheOwner holds that the
+// bot answers its owner while the stop switch keeps it from work that
+// waited long enough to go first.
+func TestGivenWork_WorkThatCannotBeginHoldsNoWordsOfTheOwner(t *testing.T) {
+	giving := &givingServer{ended: map[string]botrun.Ending{}}
+	unsandboxed := false
+	s, _, reg := registeredScout(t, func(p *app.HubParts) {
+		giving.orgServer = p.Registered.(*orgServer)
+		p.Registered = giving
+		p.Seats = developing{SeatPlace: p.Daemon, on: &unsandboxed}
+	})
+	ctx := t.Context()
+	require.NoError(t, s.hub.GivenWork.Set(ctx, reg.Bot, givenwork.Setting{On: true, Everybody: true}))
+	require.NoError(t, s.hub.Messages.SetStopSwitch(ctx, true))
+	giving.mu.Lock()
+	giving.rows = []givenwork.Row{{
+		ID: "n1", Link: "grn:acme/iam/task/t1", Of: givenwork.OfMove, Move: "assign", From: kim,
+		At: s.clock.Now().Add(-31 * time.Minute),
+	}}
+	giving.mu.Unlock()
+	require.NoError(t, s.hub.GivenWork.Pass(ctx))
+
+	s.chat(t, reg.Bot, "Are you there?")
+
+	assert.Contains(t, s.wake(t, reg.Bot).content, "Are you there?")
+	assert.Empty(t, giving.begun)
+}

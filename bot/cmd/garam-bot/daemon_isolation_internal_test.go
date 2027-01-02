@@ -31,6 +31,12 @@ func TestDaemonOptions_ReadsWhatItsOwnerTurnedOffOnlyInAPersonsOwnService(t *tes
 	require.NoError(t, err)
 	assert.NotNil(t, opts.Unisolates, "control: a person's own service")
 	assert.Equal(t, hostProvider, opts.HostProvider)
+	assert.False(t, opts.IsolationRefused, "control: it fetches no engine")
+
+	cfg.sandbox.enginesDir = filepath.Join(t.TempDir(), "engines")
+	opts, err = daemonOptions(cfg)
+	require.NoError(t, err)
+	assert.True(t, opts.IsolationRefused)
 }
 
 // isolating is a provider that hands on what it is told to keep.

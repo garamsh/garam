@@ -19,12 +19,7 @@ type Repository interface {
 	Chat(ctx context.Context, id string) (Chat, error)
 	// AddToNewChat is Add of the first message of another chat of its
 	// recipient, made with it under the name given, by m.Chat.
-	AddToNewChat(ctx context.Context, name string, m Message, bot string) error
-	// KeepCall records that the turn task asked for the call, so that
-	// CallChat answers the chat of bot that asked for one of calls, empty
-	// for none known.
-	KeepCall(ctx context.Context, task, call string) error
-	CallChat(ctx context.Context, bot string, calls []string) (string, error)
+	AddToNewChat(ctx context.Context, name, sideBot string, m Message, bot string) error
 	// TurnChats answers what was chatted to recipient in the turn that
 	// is the task id, in order, and left the hub.
 	TurnChats(ctx context.Context, id, recipient string) ([]Message, error)
@@ -76,12 +71,10 @@ type Repository interface {
 	// EndChatTasks ends the tasks of the messages ids that were not given.
 	EndChatTasks(ctx context.Context, ids []string) error
 	// DeleteMessages deletes the messages ids with their files, tasks and
-	// tool uses, in one step.
-	DeleteMessages(ctx context.Context, ids []string) error
-	// ForgetChat drops the conversation of the chat id, so that the next
-	// message begins another, and the chat itself where nothing is left of
-	// it.
-	ForgetChat(ctx context.Context, id string) error
+	// work, and in the same write forgets the chat chat, none where it is
+	// empty: the conversation its engine continues, and its row once it
+	// holds no message.
+	DeleteMessages(ctx context.Context, ids []string, chat string) error
 	// ChatConversation answers the name of the conversation the engine
 	// continues for the chat id, which is fresh where it has none yet and
 	// where no message of the chat was given under the one it has.
@@ -328,10 +321,28 @@ type Repository interface {
 	Watches(ctx context.Context, now time.Time) ([]Watch, error)
 	Watching(ctx context.Context, id, data string, seen time.Time) error
 	EndWatch(ctx context.Context, id, how string, now time.Time) error
+	// AddWorkerEvent keeps e to wake the worker's lead, once for a turn,
+	// and SeenWorker has those of turns wake it no more: none kept yet, and
+	// none whose wake was not given.
+	AddWorkerEvent(ctx context.Context, e WorkerEvent) error
+	SeenWorker(ctx context.Context, bot string, turns []string) error
+	// WorkerLeads answers the bots an event of a worker waits for.
+	WorkerLeads(ctx context.Context) ([]string, error)
+	// QuietWorker has the event id wake nobody and wait for the bot's
+	// next turn, and QuietWorkers answers those of bot.
+	QuietWorker(ctx context.Context, id int64) error
+	QuietWorkers(ctx context.Context, bot string) ([]WakeEvent, error)
+	// ConversationOf answers the name of the conversation the turn went
+	// on in, empty for none.
+	ConversationOf(ctx context.Context, turn string) (string, error)
+	// WorkerWakes counts the wakes by workers in bot's chat since the
+	// owner last wrote in it.
+	WorkerWakes(ctx context.Context, bot, chat string) (int, error)
 	// DropWakeEvents forgets events that wake nobody.
 	DropWakeEvents(ctx context.Context, ids []int64) error
 	// AddWake keeps the wake m with its task, as the announcement of
-	// events, counted against each of senders.
+	// events, counted against each of senders, and as one of the chat's
+	// where workers made it.
 	AddWake(ctx context.Context, m Message, events []int64, senders []string) error
 	// WakesSince counts the wakes of bot made after since, and
 	// WakesNaming those that named sender.

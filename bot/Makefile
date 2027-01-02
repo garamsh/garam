@@ -618,6 +618,10 @@ conformance-daemon-reference conformance-daemon-production: conformance-daemon-%
 # file from its maker, unpacks it and removes it: none of it is kept. CI runs
 # the check on a change to the list or to what writes it, and it is not part
 # of `make ci`: it takes about half a gigabyte.
+#
+# No CI runs a tool call through a fetched Codex, so a new Codex version is run by hand, with the network
+# off and on the folder a daemon installed it in:
+#   ACP_ENGINES_FETCHED=<folder> go test -tags conformance -run TestEngines_AFetchedCodexRunsATool ./internal/acpadapter/
 engine-list:
 	go run ./cmd/engine-list $(ENGINE_LIST_FLAGS)
 

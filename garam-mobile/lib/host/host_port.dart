@@ -2,6 +2,7 @@
 /// screen reaches their data through this one port.
 library;
 
+import 'bot_chat.dart';
 import 'bot_look.dart';
 import 'chat.dart';
 import 'home.dart';
@@ -90,8 +91,11 @@ final class ChatSummary {
     required this.latest,
     required this.at,
     this.chatName,
+    this.several,
   });
 
+  /// Set where the bot has two or more chats.
+  final SeveralChats? several;
   final String id;
   final String botName;
 

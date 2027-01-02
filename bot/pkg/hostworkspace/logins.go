@@ -133,6 +133,9 @@ func (p *Provider) confinable(spec v1alpha1.Spec, s sandboxSpec) error {
 		return errors.New("this place cannot keep a bot confined")
 	}
 	file := s.environment()[claudeCommandVariable]
+	if fetched := s.programs["claude"]; fetched != "" {
+		file = fetched
+	}
 	if file == "" {
 		file = p.onCommandPath("claude")
 	}

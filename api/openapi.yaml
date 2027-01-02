@@ -21568,8 +21568,9 @@ paths:
         A run is `owner`, a turn of the caller's own, or it is for the
         rows of the bot's Inbox that `rows` names, or it goes on in
         place of `after`, a run of this bot that ended, whose askers,
-        mark, depth and conversation it takes. Exactly one of the three
-        is given, else 400. Of rows garam reads who asked, whether
+        mark, depth and conversation it takes, or it is split from
+        `splitFrom`, a run of given work. Exactly one of the four is
+        given, else 400. Of rows garam reads who asked, whether
         outside words are in it and how deep it is itself, and nothing
         the desktop says takes any of that back. `outside` can say that
         outside words are in the run and never that they are not.
@@ -21594,6 +21595,36 @@ paths:
         already. Every check of `rows` but `bot.started` is made again,
         and the hour of given work is counted from the first of these
         runs.
+
+
+        `splitFrom` is for a worker of a run of given work, and for a turn
+        of the lead about that worker (ADR-0505 decision 22). It names a
+        run of this bot and this session of the kind `given` that was not
+        itself begun by `splitFrom`. The run that begins is `given` and
+        takes the askers, the mark, the depth and the conversation from
+        what garam keeps of the run named, and nothing the desktop says
+        takes any of that back; `outside` adds the mark, and so does a mark
+        on any run of that conversation. Who wrote to the task after the
+        run named ended, while it could still be split from, is among its
+        askers as one who wrote while it stood. It is for no row,
+        so it starts none, and ending it as `not_begun` has none wait
+        again. It counts in no limit of a bot, an organization or who
+        asked, and does count in the open runs of a session.
+
+
+        The run named stands, or ended as `done`, as `failed`, or as
+        `stopped` by the desktop's own `endBotRun`: a lead's turn that is
+        over does not end its work. One told to stop, ended or not, one that
+        ended another way, one of another kind, and one itself begun by
+        `splitFrom` are 409 `bot.run_state`. One of another bot or another
+        session, and one garam keeps no longer, are 404. Who asked is
+        asked again, and 403 `bot.no_asker` is one who may no longer start
+        the bot. The hour of given work is counted from the first run of
+        the work, and past it the split is 409 `bot.run_state`. A run split
+        from another is told to stop where that one is, by `stopBotRun` or
+        by a write of its task, whether or not that one has ended, and where
+        one who asked may no longer start the bot. It takes no `after`: 409
+        `bot.run_state`, and the desktop splits again.
 
 
         `id` is drawn by the desktop: the same request sent again
@@ -21624,9 +21655,10 @@ paths:
         says.
 
 
-        `byPerson` with `rows` or `after` is 400. A run of `rows` is
-        judged by who asked, as garam reads it, and a run of `after` or
-        of rows of `call` keeps what the run before it had.
+        `byPerson` with `rows`, `after` or `splitFrom` is 400. A run of
+        `rows` is judged by who asked, as garam reads it, and a run of
+        `after`, of `splitFrom` or of rows of `call` keeps what the run
+        before it had.
 
 
         A row of the kind `slack` is one call from Slack and begins a
@@ -21744,11 +21776,15 @@ paths:
       description: >-
         From its answer on no token of the run opens anything. `not_begun`
         says that the bot was never started in it: its rows wait again, and
-        after the third such run they are set aside. `not_chosen` says that
-        the bot's owner did not choose somebody who asked: its rows wait
-        again, and it is no attempt. Every other end leaves them started, and
-        only a person starts that work again. A run that ended before is left
-        as it is and answered 204, and a run of another session is 404.
+        after the third such run since a person last started them again they
+        are set aside. `not_chosen` says that the bot's owner did not choose
+        somebody who asked: its rows wait again, and it is no attempt. Of a
+        run told to stop, either sets it aside, for who asked to start again.
+        Every other end leaves them started, and only a person starts that
+        work again. A run that ended before is answered 204 and left as it is,
+        but that `not_begun` or `not_chosen` of one ended as `cut_off`, with
+        none in its place, has its rows wait again; how it ended stays. A run
+        of another session is 404.
       parameters:
         - $ref: '#/components/parameters/org'
         - $ref: '#/components/parameters/registeredBotSlug'
@@ -21862,8 +21898,11 @@ paths:
       description: >-
         The run is told to stop and is ended 30 seconds later whatever its
         place does. `iam:bot.chat` is not asked, so one who lost it can
-        still stop what they asked for. A run that ended is left as it is
-        and answered 204. A caller who may not stop a run they may see is
+        still stop what they asked for. Stopping a run of given work that
+        another can be split from stops the whole work: every run split
+        from it is told to stop, and no more is split from it, whether or
+        not it has ended. Stopping a run split from another stops that one
+        alone. Any other run that ended is left as it is and answered 204. A caller who may not stop a run they may see is
         403, and one they may not see is 404.
       parameters:
         - $ref: '#/components/parameters/org'
@@ -27789,6 +27828,14 @@ components:
           description: Why it waits; absent where it never did.
           items:
             $ref: '#/components/schemas/EmailWaitReason'
+        askedBy:
+          type: array
+          description: >-
+            Who asked in the run that asked for it, as it was asked, for
+            the card to show beside why it waits. Absent where nobody is
+            named, as of a send made with the bot's own credential.
+          items:
+            $ref: '#/components/schemas/EmailParty'
         createdAt:
           type: string
           format: date-time
@@ -38691,7 +38738,7 @@ components:
       type: object
       additionalProperties: false
       required: [id]
-      description: Exactly one of `owner`, `rows` and `after` beside `id`.
+      description: Exactly one of `owner`, `rows`, `after` and `splitFrom` beside `id`.
       properties:
         id:
           type: string
@@ -38712,6 +38759,14 @@ components:
           type: string
           format: uuid
           description: The run of this bot that was `cut_off` and that this one goes on in place of, once.
+        splitFrom:
+          type: string
+          format: uuid
+          description: >-
+            The run of given work that this one is split from, whose askers,
+            mark, depth and conversation it takes. Any number of runs are
+            split from one. The desktop keeps the ID of the first for every
+            later turn of the worker.
         outside:
           type: boolean
           description: True where the desktop knows of outside words in it.
@@ -38807,6 +38862,8 @@ components:
       description: >-
         How it stands with a bot starting on the thing by itself (ADR-0481).
         Absent where nothing of it waits for a bot or was begun by one.
+        Whoever reads the thing is told `state`, `since` and `until`, and
+        nothing of what the bot says or does in the run.
       properties:
         state:
           type: string
@@ -38818,12 +38875,15 @@ components:
         reason:
           type: string
           description: >-
-            Of `waiting`, the first thing that holds it, answered to who asked
-            alone: `turn` for work before it; `away` for a place that is not
-            there; `org_stopped` and `bot_off` for the two switches;
+            Of `waiting`, the first thing that holds it. `turn` for work
+            before it, `starting` for one handed to a place that has not
+            begun it yet, as while its workspace is made ready, `away` for a
+            place that is not there and `limit` for the limits on starts are
+            told to whoever reads the thing. Every other is answered to who
+            asked alone: `org_stopped` and `bot_off` for the two switches;
             `confirm` for one a party is to confirm (`confirmTask`), which
             every party is told; `not_allowed` for somebody who asked and may
-            not start the bot; `depth` and `limit` for the limits;
+            not start the bot; `depth` for the limit on a chain of bots;
             `confirm_outside` for a task with outside words that a run with
             its own tools wrote, which a party who may chat with the bot
             starts by `confirmTask`; and `outside` for any other thing with

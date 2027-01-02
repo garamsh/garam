@@ -673,7 +673,7 @@ func TestRemove_PassesNoGrantToASecretOfTheSameName(t *testing.T) {
 	again, err := h.secrets.Add(t.Context(), secret.NewSecret{Name: "key", Value: value})
 	require.NoError(t, err)
 
-	require.Equal(t, added.ID, again.ID)
+	assert.NotEqual(t, added.ID, again.ID, "no identifier is used again")
 	assert.Empty(t, again.Uses)
 	requests, err := h.messages.Requests(t.Context())
 	require.NoError(t, err)

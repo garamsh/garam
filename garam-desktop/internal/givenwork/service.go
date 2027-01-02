@@ -45,8 +45,13 @@ type Service struct {
 	// that have one to start once they are free, with whether it is late.
 	// wanted are the bots that somebody else's work waits for while their
 	// owner lets none start them.
-	rests  map[rested]rest
-	waits  map[string]bool
+	rests map[rested]rest
+	// askers are the bots' askers whose work garam takes no more of for
+	// now.
+	askers map[rested]time.Time
+	// waits holds since when the work that waits for a bot did, zero
+	// where it is not late.
+	waits  map[string]time.Time
 	wanted map[string]bool
 }
 
@@ -64,7 +69,8 @@ type rest struct {
 func NewService(settings Repository, bots Bots, platform Platform, runs Runs, turns Turns, now func() time.Time) *Service {
 	return &Service{
 		settings: settings, bots: bots, platform: platform, runs: runs, turns: turns, now: now,
-		rests: map[rested]rest{}, waits: map[string]bool{}, wanted: map[string]bool{},
+		rests: map[rested]rest{}, askers: map[rested]time.Time{}, waits: map[string]time.Time{},
+		wanted: map[string]bool{},
 	}
 }
 
@@ -123,12 +129,86 @@ func (s *Service) Set(ctx context.Context, bot string, to Setting) error {
 }
 
 // Waiting says whether bot is to be started on work once it is free, and
-// whether that is late.
-func (s *Service) Waiting(bot string) (waits, late bool) {
+// since when it did where that is late.
+func (s *Service) Waiting(bot string) (waits bool, lateSince time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	late, waits = s.waits[bot]
-	return waits, late
+	lateSince, waits = s.waits[bot]
+	return waits, lateSince
+}
+
+// Still says whether the turn of work may begin bot now. Where it may
+// not, its run ends and its rows wait again.
+func (s *Service) Still(ctx context.Context, bot, turn string, work message.GivenWork) (bool, error) {
+	bots, err := s.bots.Working(ctx)
+	if err != nil {
+		return false, err
+	}
+	var at Bot
+	if i := slices.IndexFunc(bots, func(b Bot) bool { return b.ID == bot }); i >= 0 {
+		at = bots[i]
+	}
+	if s.still(ctx, bot, at, work) {
+		return true, nil
+	}
+	return false, s.runs.EndGiven(ctx, bot, turn, botrun.EndedNotChosen)
+}
+
+// still is Still's answer. at is the zero Bot where bot is at work at no
+// organization now. What cannot be read lets nothing begin.
+func (s *Service) still(ctx context.Context, bot string, at Bot, work message.GivenWork) bool {
+	if !s.Isolated(ctx, bot) {
+		return false
+	}
+	if len(work.From) == 0 {
+		return true
+	}
+	setting, err := s.Setting(ctx, bot)
+	if err != nil || !setting.On || at.ID == "" {
+		return false
+	}
+	askers := make([]botrun.Asker, len(work.From))
+	for i, id := range work.From {
+		askers[i] = botrun.Asker{ID: id}
+	}
+	lets, err := s.lets(ctx, at, setting, askers)
+	return err == nil && lets
+}
+
+// recall takes back the turns of at that have not started and may not
+// begin any more.
+func (s *Service) recall(ctx context.Context, at Bot) error {
+	unbegun, err := s.turns.UnbegunGiven(ctx, at.ID)
+	if err != nil {
+		return err
+	}
+	for _, u := range unbegun {
+		if s.still(ctx, at.ID, at, u.Work) {
+			continue
+		}
+		// The run ends first, so that a stopped turn does not end it as
+		// stopped, which leaves its rows started.
+		if err := s.runs.EndGiven(ctx, at.ID, u.Turn, botrun.EndedNotChosen); err != nil {
+			return err
+		}
+		if err := s.turns.StopWork(ctx, u.Turn); err != nil && !errors.Is(err, message.ErrEnded) {
+			return err
+		}
+	}
+	return nil
+}
+
+// KeepCall keeps that turn of bot asked for the call, so that what goes
+// on with it is bound as that turn was.
+func (s *Service) KeepCall(ctx context.Context, bot, call, turn string) error {
+	return s.settings.KeepCall(ctx, bot, call, turn)
+}
+
+// Forget drops what is kept of a bot that is gone.
+func (s *Service) Forget(ctx context.Context, bot string) error {
+	s.changing.Lock()
+	defer s.changing.Unlock()
+	return s.settings.Forget(ctx, bot)
 }
 
 // TellWanted tells of each bot that somebody else's work waits for while
@@ -188,7 +268,7 @@ func (s *Service) Pass(ctx context.Context) error {
 	}
 	var errs []error
 	for _, bot := range bots {
-		errs = append(errs, s.pass(ctx, bot, owner))
+		errs = append(errs, s.recall(ctx, bot), s.pass(ctx, bot, owner))
 	}
 	return errors.Join(errs...)
 }
@@ -208,6 +288,11 @@ func (s *Service) keepOnly(bots []Bot) {
 			delete(s.waits, id)
 		}
 	}
+	for of := range s.askers {
+		if gone(of.bot) {
+			delete(s.askers, of)
+		}
+	}
 	for id := range s.wanted {
 		if gone(id) {
 			delete(s.wanted, id)
@@ -216,11 +301,11 @@ func (s *Service) keepOnly(bots []Bot) {
 }
 
 func (s *Service) pass(ctx context.Context, bot Bot, owner string) error {
-	waits, late, err := s.start(ctx, bot, owner)
+	waits, lateSince, err := s.start(ctx, bot, owner)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if waits {
-		s.waits[bot.ID] = late
+		s.waits[bot.ID] = lateSince
 	} else {
 		delete(s.waits, bot.ID)
 	}
@@ -228,40 +313,43 @@ func (s *Service) pass(ctx context.Context, bot Bot, owner string) error {
 }
 
 // start starts bot on one piece of work, and says whether one waits that
-// the bot is not free for, and whether that is late.
-func (s *Service) start(ctx context.Context, bot Bot, owner string) (waits, late bool, err error) {
+// the bot is not free for, and since when it did where that is late.
+func (s *Service) start(ctx context.Context, bot Bot, owner string) (waits bool, lateSince time.Time, err error) {
 	if s.resting(bot.ID, thing{}) || !s.Isolated(ctx, bot.ID) {
-		return false, false, nil
+		return false, time.Time{}, nil
 	}
 	setting, err := s.Setting(ctx, bot.ID)
 	if err != nil {
-		return false, false, err
+		return false, time.Time{}, err
 	}
 	rows, err := s.platform.Given(ctx, bot.Organization, bot.Slug)
 	if err != nil {
-		return false, false, err
+		return false, time.Time{}, err
 	}
 	work := things(rows)
 	s.forget(bot.ID, work)
 	for _, t := range work {
-		if s.resting(bot.ID, t) {
+		if s.resting(bot.ID, t) || s.heldBack(bot.ID, t) {
 			continue
 		}
 		if !setting.On && !t.maybeOf(owner) {
 			s.want(bot.ID)
 			continue
 		}
-		late := s.now().Sub(t.rows[0].At) >= lateAfter
-		free, err := s.turns.MayBeginGiven(ctx, bot.ID, late)
-		if err != nil || !free {
-			return err == nil, late, err
+		var since time.Time
+		if s.now().Sub(t.rows[0].At) >= lateAfter {
+			since = t.rows[0].At
 		}
-		began, err := s.begin(ctx, bot, owner, t, late)
+		free, err := s.turns.MayBeginGiven(ctx, bot.ID, since)
+		if err != nil || !free {
+			return err == nil, since, err
+		}
+		began, err := s.begin(ctx, bot, owner, t, !since.IsZero())
 		if err != nil || began || s.resting(bot.ID, thing{}) {
-			return false, false, err
+			return false, time.Time{}, err
 		}
 	}
-	return false, false, nil
+	return false, time.Time{}, nil
 }
 
 // begin begins a run for t and starts bot in it where its owner lets who
@@ -277,6 +365,9 @@ func (s *Service) begin(ctx context.Context, bot Bot, owner string, t thing, lat
 		if began {
 			s.wake(bot.ID, t)
 			return true, nil
+		}
+		if errors.Is(err, errAskerLimit) {
+			return false, nil
 		}
 		if err != nil || tried == nil {
 			s.rest(bot.ID, t, 0)
@@ -300,6 +391,10 @@ func (s *Service) beginPart(ctx context.Context, bot Bot, owner string, t thing,
 		turn, held, err = s.runs.BeginGiven(ctx, bot.ID, t.ids())
 	}
 	if limit, ok := errors.AsType[*botrun.LimitError](err); ok {
+		if limit.Asker {
+			s.holdBack(bot.ID, t, limit.After)
+			return false, nil, errAskerLimit
+		}
 		s.rest(bot.ID, thing{}, limit.After)
 		return false, nil, nil
 	}
@@ -317,9 +412,17 @@ func (s *Service) beginPart(ctx context.Context, bot Bot, owner string, t thing,
 	how, err := s.judge(ctx, bot, owner, t, held)
 	if err == nil && how == "" {
 		work := t.work(held.Conversation)
-		work.Owners, work.Late = held.Kind == botrun.KindOwner, late
-		if err = s.turns.StartGiven(ctx, bot.ID, turn, work, held.Outside); err == nil {
-			return true, nil, nil
+		work.Owners, work.Late, work.Since = held.Kind == botrun.KindOwner, late, t.rows[0].At
+		work.From, work.OnlyOwner = others(held, owner), onlyOwner(held, owner)
+		if work.Owners && t.calls() {
+			work.AskedIn, err = s.askedIn(ctx, bot.ID, work.Calls)
+		}
+		// A turn of the owner's that nothing says what bound is not
+		// begun.
+		if err == nil && !(work.Owners && work.AskedIn == "") {
+			if err = s.turns.StartGiven(ctx, bot.ID, turn, work, held.Outside); err == nil {
+				return true, nil, nil
+			}
 		}
 	}
 	if how == "" {
@@ -334,6 +437,60 @@ func (s *Service) beginPart(ctx context.Context, bot Bot, owner string, t thing,
 		tried = held.Rows
 	}
 	return false, tried, err
+}
+
+// errAskerLimit is garam taking no more of one asker's work for now.
+var errAskerLimit = errors.New("an asker is at their limit")
+
+// askedIn is the turn that asked for calls, empty where that is not
+// known of each or they are not of one.
+func (s *Service) askedIn(ctx context.Context, bot string, calls []string) (string, error) {
+	var turn string
+	for i, call := range calls {
+		of, err := s.settings.CallTurn(ctx, bot, call)
+		if err != nil || of == "" || i > 0 && of != turn {
+			return "", err
+		}
+		turn = of
+	}
+	return turn, nil
+}
+
+// others are who asked for held but the owner.
+func others(held botrun.Held, owner string) []string {
+	var ids []string
+	for _, a := range held.Askers {
+		if a.ID != owner {
+			ids = append(ids, a.ID)
+		}
+	}
+	return ids
+}
+
+// onlyOwner says that garam named the owner, and nobody else, as who
+// asked for held. Naming nobody is not that.
+func onlyOwner(held botrun.Held, owner string) bool {
+	return owner != "" && len(held.Askers) > 0 &&
+		!slices.ContainsFunc(held.Askers, func(a botrun.Asker) bool { return a.ID != owner })
+}
+
+// holdBack has the work of who did t's rows wait for after.
+func (s *Service) holdBack(bot string, t thing, after time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	until := s.now().Add(max(after, againAfter))
+	for _, r := range t.rows {
+		s.askers[rested{bot, r.From}] = until
+	}
+}
+
+// heldBack says whether t holds a row of one whose work waits.
+func (s *Service) heldBack(bot string, t thing) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !t.calls() && slices.ContainsFunc(t.rows, func(r Row) bool {
+		return s.now().Before(s.askers[rested{bot, r.From}])
+	})
 }
 
 // refused says whether err is garam's answer for the rows named, and no

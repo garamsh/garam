@@ -274,7 +274,7 @@ func TestRepository_SaysWhenAChatWasNamed(t *testing.T) {
 	}
 	assert.Zero(t, named("second"), "one that nothing named")
 
-	require.NoError(t, c.repo.AddToNewChat(t.Context(), "from its first words", message.Message{
+	require.NoError(t, c.repo.AddToNewChat(t.Context(), "from its first words", "side", message.Message{
 		ID: "n1", Kind: message.KindChat, Sender: "owner", Recipient: "mira", Chat: "third", Body: "hi",
 		SentAt: time.Now(), State: message.StateSent, Own: true, Chain: "n1",
 	}, "mira"))

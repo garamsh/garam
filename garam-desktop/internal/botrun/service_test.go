@@ -89,6 +89,9 @@ func (g *garam) BeginRun(_ context.Context, r botrun.Run) (botrun.Held, error) {
 	if len(g.begun[i].Rows) > 0 {
 		return botrun.Held{ID: id, Kind: cmp.Or(g.kind, botrun.KindGiven), Stop: g.stops[id], Rows: g.takes}, nil
 	}
+	if g.begun[i].SplitFrom != "" {
+		return botrun.Held{ID: id, Kind: cmp.Or(g.kind, botrun.KindGiven), Stop: g.stops[id]}, nil
+	}
 	return botrun.Held{ID: id, Kind: botrun.KindOwner, Stop: g.stops[id]}, nil
 }
 

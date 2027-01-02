@@ -77,7 +77,7 @@ func TestWorkers_ARegisteredBotGivesConnectionsOfItsOrganization(t *testing.T) {
 	answer, given := startConnected(t, nil, `["team-slack"]`)
 
 	require.False(t, answer.Failed, answer.Text)
-	assert.Equal(t, []worker.Item{{Kind: worker.ItemConnection, ID: "team-slack", Name: "team-slack"}}, given)
+	assert.Equal(t, []worker.Item{{Kind: worker.ItemConnection, ID: "acme/team-slack", Name: "team-slack"}}, given)
 }
 
 func TestWorkers_AConnectionThatMayNotBeGivenStartsNothing(t *testing.T) {
@@ -86,8 +86,8 @@ func TestWorkers_AConnectionThatMayNotBeGivenStartsNothing(t *testing.T) {
 		named  string
 		says   string
 	}{
-		"one the organization gives it none of": {named: `["team-crm"]`, says: "give you none named"},
-		"a connector of this PC's":              {named: `["GitHub"]`, says: "give you none named"},
+		"one the organization gives it none of": {named: `["team-crm"]`, says: "none named"},
+		"a connector of this PC's":              {named: `["GitHub"]`, says: "none named"},
 		"one the owner keeps from workers": {
 			change: func(l *lead) { l.grants.kept = []string{"team-slack"} }, named: `["team-slack"]`, says: "keeps the connection",
 		},
@@ -121,7 +121,7 @@ func connectedWorker(t *testing.T, c *connected, by worker.Beginner) (*lead, *bo
 	t.Helper()
 	l := newLead(t)
 	d := leadDraft(by)
-	d.Given = []worker.Item{{Kind: worker.ItemConnection, ID: "team-slack", Name: "team-slack"}}
+	d.Given = []worker.Item{{Kind: worker.ItemConnection, ID: "acme/team-slack", Name: "team-slack"}}
 	w := l.start(d)
 	turn := l.begin(w)
 	side := bottool.NewWorkerSide(l.workers, l.grants, l.allows, bottool.WithWorkerConnections(c,
@@ -199,16 +199,99 @@ func TestWorkerSide_ACallItMayNotMakeReachesNothing(t *testing.T) {
 	}
 }
 
-func TestWorkerSide_ACallAPersonIsAskedAboutTellsTheWorkerNoTurnFollows(t *testing.T) {
+func TestWorkerSide_ACallAPersonIsAskedAboutIsRefusedAndMadeNoAsk(t *testing.T) {
 	garam := orgTools()
-	garam.answers = []garamAnswer{{got: hubtool.ConnectionCall{ID: "c-1", State: "waiting"}}}
+	garam.answers = []garamAnswer{{err: bottool.ErrAskedFirst}}
 	_, side, w, turn := connectedWorker(t, garam, byOwner)
 
 	answer := side.Call(t.Context(), w.SideBot, turn, slackPost.Name, nil)
 
-	assert.False(t, answer.Failed)
-	assert.Contains(t, answer.Text, "You are not told how it ends")
-	assert.Contains(t, answer.Text, "c-1")
+	assert.True(t, answer.Failed)
+	assert.Contains(t, answer.Text, "ask_lead to make this call itself")
+	require.Len(t, garam.calls, 1)
+	assert.True(t, garam.calls[0].call.RefuseAsked)
+}
+
+func TestWorkerSide_HasNoConnectionWhereGaramCannotRefuseAnAsk(t *testing.T) {
+	garam := orgTools()
+	garam.old = true
+	_, side, w, turn := connectedWorker(t, garam, byOwner)
+
+	list, err := side.Tools(t.Context(), w.SideBot, turn)
+	answer := side.Call(t.Context(), w.SideBot, turn, slackPost.Name, nil)
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"ask_lead"}, names(list))
+	assert.True(t, answer.Failed)
+	assert.Empty(t, garam.calls)
+}
+
+func TestWorkerSide_AWorkerStoppedWhileItsToolsWereReadCallsNothing(t *testing.T) {
+	garam := orgTools()
+	garam.answers = []garamAnswer{done("posted")}
+	l, side, w, turn := connectedWorker(t, garam, byOwner)
+	garam.onListed = func() {
+		_, err := l.workers.Stop(context.Background(), w.ID, worker.WhyByPerson)
+		assert.NoError(t, err)
+	}
+
+	answer := side.Call(t.Context(), w.SideBot, turn, slackPost.Name, nil)
+
+	assert.True(t, answer.Failed)
+	assert.Empty(t, garam.calls)
+}
+
+// Telling garam of the mark may end the run and begin another.
+func TestWorkerSide_CallsUnderTheRunThatStandsAfterTheMark(t *testing.T) {
+	garam := orgTools()
+	garam.answers = []garamAnswer{done("posted")}
+	l, _, w, turn := connectedWorker(t, garam, byOwner)
+	run := "run-of-worker"
+	garam.tools["run-2"] = garam.tools[run]
+	l.flaky.onMark = func() { run = "run-2" }
+	side := bottool.NewWorkerSide(l.flaky, l.grants, l.allows, bottool.WithWorkerConnections(garam,
+		func(ctx context.Context, _, _ string) (context.Context, error) {
+			return botrun.WithID(ctx, run), nil
+		}))
+
+	answer := side.Call(t.Context(), w.SideBot, turn, slackPost.Name, nil)
+
+	assert.Equal(t, posted, answer)
+	require.Len(t, garam.calls, 1)
+	assert.Equal(t, "run-2", garam.calls[0].run)
+}
+
+func TestWorkers_AConnectionOnlyAPersonsWorkMayUseIsRefusedWhenPicked(t *testing.T) {
+	c := orgTools()
+	c.personOnly = []string{slackPost.Name}
+	l := newLead(t)
+	reg := registeredLead(t, c, bottool.WithWorkers(l.parts))
+
+	answer := reg.call("start_worker", `{"name":"a","work":"w","connectors":["team-slack"]}`)
+
+	assert.True(t, answer.Failed)
+	assert.Contains(t, answer.Text, `"team-slack" is only for what a person asked`)
+	all, err := l.workers.List(t.Context(), "mira", "mira")
+	require.NoError(t, err)
+	assert.Empty(t, all)
+}
+
+func TestWorkerSide_UsesNoConnectionOfAnotherOrganizationUnderTheSameName(t *testing.T) {
+	garam := orgTools()
+	l := newLead(t)
+	d := leadDraft(byOwner)
+	d.Given = []worker.Item{{Kind: worker.ItemConnection, ID: "other/team-slack", Name: "team-slack"}}
+	w := l.start(d)
+	turn := l.begin(w)
+	side := bottool.NewWorkerSide(l.workers, l.grants, l.allows, bottool.WithWorkerConnections(garam,
+		func(ctx context.Context, _, _ string) (context.Context, error) {
+			return botrun.WithID(ctx, "run-of-worker"), nil
+		}))
+
+	list, err := side.Tools(t.Context(), w.SideBot, turn)
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"ask_lead"}, names(list))
 }
 
 func TestWorkerSide_NothingIsCalledWhereTheWorkerCannotBeMarked(t *testing.T) {

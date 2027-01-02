@@ -21,7 +21,7 @@ var _ worker.Repository = (*Repository)(nil)
 func New(db *sql.DB) *Repository { return &Repository{db: db} }
 
 const columns = "id, bot, chat, side_bot, name, work, model, state, why, why_until, since, marks, " +
-	"started_by, beginner_kind, beginner, held_any, isolation, created_at, spoken_at, kept_bytes"
+	"started_by, beginner_kind, beginner, held_any, isolation, created_at, spoken_at, split_from, kept_bytes"
 
 const turnColumns = "place, id, worker, words, state, queued_at, began_at, ended_at, result, failed, told, ran"
 
@@ -88,7 +88,7 @@ func scanWorker(s scanner) (worker.Worker, error) {
 		kept                          sql.NullInt64
 	)
 	err := s.Scan(&w.ID, &w.Bot, &w.Chat, &w.SideBot, &w.Name, &w.Work, &w.Model, &w.State, &w.Why, &until, &since, &w.Marks,
-		&w.StartedBy, &w.Beginner.Kind, &w.Beginner.ID, &w.HeldAny, &w.Isolation, &created, &spoken, &kept)
+		&w.StartedBy, &w.Beginner.Kind, &w.Beginner.ID, &w.HeldAny, &w.Isolation, &created, &spoken, &w.SplitFrom, &kept)
 	if err != nil {
 		return worker.Worker{}, err
 	}
@@ -143,9 +143,10 @@ func (r *Repository) Create(ctx context.Context, w worker.Worker, first worker.T
 		if taken {
 			return worker.ErrNameTaken
 		}
-		_, err = tx.ExecContext(ctx, "INSERT INTO workers ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
+		_, err = tx.ExecContext(ctx, "INSERT INTO workers ("+columns+") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)",
 			w.ID, w.Bot, w.Chat, w.SideBot, w.Name, w.Work, w.Model, worker.StateWaiting, worker.WhyRoom, 0, nanos(w.Created), w.Marks,
-			w.StartedBy, w.Beginner.Kind, w.Beginner.ID, len(w.Given) > 0, w.Isolation, nanos(w.Created), nanos(w.Created))
+			w.StartedBy, w.Beginner.Kind, w.Beginner.ID, len(w.Given) > 0, w.Isolation, nanos(w.Created), nanos(w.Created),
+			w.SplitFrom)
 		if err != nil {
 			return err
 		}

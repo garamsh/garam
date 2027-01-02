@@ -23,6 +23,9 @@ type garam struct {
 	// onOutside runs inside Outside, as a stop garam asks for does.
 	onOutside func()
 	stopped   []string
+	left      []string
+	// onBegin runs inside Begin, outside the service's lock.
+	onBegin func()
 	// read is what NewService had the runs read turns through.
 	read message.RunTurns
 }
@@ -31,7 +34,15 @@ func (g *garam) ReadTurns(wrap func(message.RunTurns) message.RunTurns) { g.read
 
 func (g *garam) Begin(_ context.Context, _, turn string, start message.RunStart) error {
 	g.turns, g.begun = append(g.turns, turn), append(g.begun, start)
+	if g.onBegin != nil {
+		g.onBegin()
+	}
 	return g.beginErr
+}
+
+func (g *garam) Leave(_ context.Context, _, turn string) error {
+	g.left = append(g.left, turn)
+	return nil
 }
 
 func (g *garam) Outside(_ context.Context, _, turn string) error {
@@ -94,8 +105,8 @@ func TestRound_ATurnGaramDoesNotBeginIsNotGiven(t *testing.T) {
 		{"not answered yet", message.ErrRunAsked, worker.StateWaiting, worker.WhyRoom, worker.TurnQueued},
 		{"cannot be asked", message.ErrRunWaits, worker.StateWaiting, worker.WhyRoom, worker.TurnQueued},
 		{"nobody signed in", message.ErrRunSignedOut, worker.StateWaiting, worker.WhySignIn, worker.TurnQueued},
-		{"stopped at garam", message.ErrRunStopped, worker.StateStopped, worker.WhyByPerson, worker.TurnDropped},
-		{"refused", message.ErrRunRefused, worker.StateStopped, worker.WhyByPerson, worker.TurnDropped},
+		{"stopped at garam", message.ErrRunStopped, worker.StateFailed, worker.WhyRefused, worker.TurnEnded},
+		{"refused", message.ErrRunRefused, worker.StateFailed, worker.WhyRefused, worker.TurnEnded},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -236,7 +247,7 @@ func TestRunTurns_LeavesTheLeadsTurnsToThem(t *testing.T) {
 	assert.Equal(t, worker.StateWaiting, got.State)
 }
 
-func TestRunTurns_StoppingAWorkersTurnStopsTheWorker(t *testing.T) {
+func TestRunTurns_AWorkerGaramStopsFailsSoThatItsLeadIsTold(t *testing.T) {
 	p, g := withGaram(t)
 	w := p.start(t, "mira", "one")
 	p.round(t)
@@ -246,7 +257,89 @@ func TestRunTurns_StoppingAWorkersTurnStopsTheWorker(t *testing.T) {
 
 	got, err := p.repository.Worker(t.Context(), w.ID)
 	require.NoError(t, err)
-	assert.Equal(t, worker.StateStopped, got.State)
+	assert.Equal(t, worker.StateFailed, got.State)
+	assert.Equal(t, worker.WhyRefused, got.Why)
+	untold, err := p.repository.Untold(t.Context())
+	require.NoError(t, err)
+	require.Len(t, untold, 1)
+	assert.Equal(t, worker.WhyRefused, untold[0].Failed)
 	assert.Empty(t, g.stopped)
 	assert.ErrorIs(t, g.read.StopWork(t.Context(), id), message.ErrEnded)
+}
+
+func TestRound_ABotGaramDoesNotAnswerIsAskedOnceARound(t *testing.T) {
+	p, g := withGaram(t)
+	g.beginErr = message.ErrRunAsked
+	p.start(t, "mira", "one")
+	p.start(t, "mira", "two")
+	p.start(t, "scout", "three")
+
+	p.round(t)
+
+	assert.Len(t, g.turns, 2, "one of mira's and one of scout's")
+}
+
+// Garam is asked with the lock left, so a stop does not wait for it.
+func TestRound_AWorkerStoppedWhileGaramIsAskedIsNotGiven(t *testing.T) {
+	p, g := withGaram(t)
+	w := p.start(t, "mira", "one")
+	g.onBegin = func() {
+		stopped := make(chan error, 1)
+		go func() {
+			_, err := p.service.Stop(context.Background(), w.ID, worker.WhyByPerson)
+			stopped <- err
+		}()
+		select {
+		case err := <-stopped:
+			assert.NoError(t, err)
+		case <-time.After(5 * time.Second):
+			assert.Fail(t, "the stop waits for garam")
+		}
+	}
+
+	p.round(t)
+
+	assert.Empty(t, p.messages)
+	assert.Equal(t, []string{p.lastTurn(t, w).ID}, g.left)
+}
+
+func TestRound_ATurnTakenBackOrHeldKeepsNoRun(t *testing.T) {
+	p, g := withGaram(t)
+	w := p.start(t, "mira", "one")
+	p.round(t)
+	p.held["mira"] = worker.WhyStopSwitch
+
+	p.round(t)
+
+	assert.Equal(t, []string{p.lastTurn(t, w).ID}, g.left)
+
+	// One begun at garam and never given.
+	delete(p.held, "mira")
+	g.beginErr = message.ErrRunAsked
+	never := p.start(t, "mira", "two")
+	p.round(t)
+	g.left = nil
+	p.held["mira"] = worker.WhyLeadStopped
+	p.round(t)
+
+	assert.Contains(t, g.left, p.lastTurn(t, never).ID)
+}
+
+func TestRound_AWorkerOfGivenWorkBeginsRunsSplitFromItsLeads(t *testing.T) {
+	p, g := withGaram(t)
+	d := draft("mira", "one")
+	d.Beginner, d.SplitFrom = worker.Beginner{Kind: worker.BeginnerGiven, ID: "task-1"}, "lead-run"
+	w, err := p.service.Start(t.Context(), d)
+	require.NoError(t, err)
+	d.Name, d.SplitFrom = "two", ""
+	without, err := p.service.Start(t.Context(), d)
+	require.NoError(t, err)
+
+	p.round(t)
+
+	assert.Equal(t, []message.RunStart{{Lane: w.SideBot, SplitFrom: "lead-run"}}, g.begun)
+	got, err := p.repository.Worker(t.Context(), without.ID)
+	require.NoError(t, err)
+	assert.Equal(t, worker.StateFailed, got.State)
+	assert.Equal(t, worker.WhyRefused, got.Why)
 }

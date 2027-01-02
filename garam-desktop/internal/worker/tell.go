@@ -98,6 +98,11 @@ func stopOf(w Worker) string {
 	return w.ID + stopMark + strconv.FormatInt(w.Since.UnixNano(), 10)
 }
 
+// toldRefused is what a lead is told of why a worker garam would not have
+// go on could not finish.
+const toldRefused = "garam refused to let it work, or stopped it: the run it worked under, " +
+	"or yours that it was split from, is over or may not be"
+
 // Lead implements message.Workers.
 func (t *Teller) Lead(ctx context.Context, id string) (bot, name string, err error) {
 	w, err := t.repository.Worker(ctx, id)
@@ -112,7 +117,7 @@ func (t *Teller) Ended(ctx context.Context, id, turn string) (message.EndedWorke
 	}
 	ended := message.EndedWorker{
 		Bot: w.Bot, Chat: w.Chat, Name: w.Name, Work: w.Work, StartedBy: w.StartedBy, Beginner: w.Beginner,
-		Marks: w.Marks, Isolation: w.Isolation, How: message.WorkerDone,
+		Marks: w.Marks, Isolation: w.Isolation, SplitFrom: w.SplitFrom, How: message.WorkerDone,
 		Stopped: w.State == StateStopped && w.Why == WhyByPerson,
 	}
 	ended.Over = w.State == StateDismissed || w.State == StateStopped && !ended.Stopped
@@ -134,6 +139,9 @@ func (t *Teller) Ended(ctx context.Context, id, turn string) (message.EndedWorke
 	ended.Words = turns[i].Result
 	if turns[i].Failed != "" {
 		ended.How, ended.Failed = message.WorkerFailed, string(turns[i].Failed)
+		if turns[i].Failed == WhyRefused {
+			ended.Failed = toldRefused
+		}
 		return ended, nil
 	}
 	questions, err := t.repository.Questions(ctx, id)

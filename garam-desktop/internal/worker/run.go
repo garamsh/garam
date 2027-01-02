@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/lib/errorx"
 )
 
@@ -129,7 +130,20 @@ func (s *Service) hold(ctx context.Context, w Worker, t Turn, held Event) error 
 	if _, err := s.repository.RequeueTurn(ctx, t.ID, held, s.now()); err != nil {
 		return err
 	}
+	// A run is not held for a turn that waits: it would be renewed for as
+	// long as the wait.
+	if err := s.leave(ctx, w.Bot, t.ID); err != nil {
+		return errors.Join(err, s.refollow(ctx))
+	}
 	return s.refollow(ctx)
+}
+
+// leave has the run of a turn that was taken back end.
+func (s *Service) leave(ctx context.Context, bot, turn string) error {
+	if s.runs == nil {
+		return nil
+	}
+	return s.runs.Leave(ctx, bot, turn)
 }
 
 // finish ends the turn at the daemon, so that nothing of it runs on or
@@ -207,6 +221,12 @@ func (s *Service) waiting(ctx context.Context) ([]queued, error) {
 			if w, err = s.repository.Apply(ctx, w.ID, held, now); err != nil {
 				return nil, err
 			}
+			// It may have begun at garam and not been given.
+			if why == WhyLeadStopped || why == WhyStopSwitch {
+				if err := s.leave(ctx, w.Bot, t.ID); err != nil {
+					return nil, err
+				}
+			}
 		}
 		if why == "" {
 			ready = append(ready, queued{turn: t, worker: w})
@@ -240,11 +260,20 @@ func (s *Service) give(ctx context.Context) error {
 		return err
 	}
 	var failed []error
+	// asked are the bots garam did not answer in this round: their other
+	// turns wait for the next.
+	asked := map[string]bool{}
 	for workers := len(given); len(ready) > 0 && room(memory, others, workers); {
 		i := next(ready, s.served)
 		q := ready[i]
 		ready = slices.Delete(ready, i, i+1)
+		if asked[q.worker.Bot] {
+			continue
+		}
 		begun, err := s.begin(ctx, q)
+		if errors.Is(err, message.ErrRunAsked) {
+			asked[q.worker.Bot], err = true, nil
+		}
 		if begun {
 			workers++
 			s.begun++

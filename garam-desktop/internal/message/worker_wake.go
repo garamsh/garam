@@ -80,6 +80,9 @@ type EndedWorker struct {
 	Marks     Marks
 	// Isolation is how the lead's isolation stood as the worker started.
 	Isolation string
+	// SplitFrom is the run of given work the worker's runs are split
+	// from, empty for a worker of none.
+	SplitFrom string
 	How       WorkerEnd
 	// Words are its last words, or its question.
 	Words string
@@ -88,6 +91,15 @@ type EndedWorker struct {
 	// Stopped says that a person stopped it, and Over that its lead has
 	// nothing to be told.
 	Stopped, Over bool
+}
+
+// splitFrom is the run that the run of a wake by workers of given work
+// is split from.
+func (m Message) splitFrom() string {
+	if by := m.byWorkers(); by != nil {
+		return by.SplitFrom
+	}
+	return ""
 }
 
 // WithWorkers has the turns of workers wake the bots that started them.
@@ -156,7 +168,7 @@ func (s *service) workerTells(ctx context.Context, e WakeEvent, stands isolation
 	}
 	// A turn of given work has a worker only where the owner alone asked
 	// for the work (decision 22), which the wake of a wait does not say.
-	if work := of.start.given(); of.Beginner.Kind == BeginnerGiven && (work == nil || !work.OnlyOwner) {
+	if work := of.start.given(); of.Beginner.Kind == BeginnerGiven && (work == nil || !work.OnlyOwner || of.SplitFrom == "") {
 		return of, toldNothing, nil
 	}
 	took, err := s.repository.TurnMarks(ctx, e.Bot, of.StartedBy)
@@ -233,7 +245,8 @@ func (s *service) wakeByWorkers(ctx context.Context, bot string, events []WakeEv
 
 // joins says whether the wake by first may be by of too.
 func joins(first, of endedOf) bool {
-	return first.Chat == of.Chat && first.Beginner == of.Beginner && first.marks == 0 && of.marks == 0
+	return first.Chat == of.Chat && first.Beginner == of.Beginner && first.SplitFrom == of.SplitFrom &&
+		first.marks == 0 && of.marks == 0
 }
 
 func eventsOf(named []endedOf) []int64 {
@@ -259,7 +272,7 @@ func (s *service) tellNoWake(ctx context.Context, e WakeEvent, told toldOf) erro
 // stood in its chain, and no step deeper.
 func (s *service) workersWake(bot string, named []endedOf) Message {
 	deepest := named[0]
-	by := &WokeWorkers{From: named[0].StartedBy}
+	by := &WokeWorkers{From: named[0].StartedBy, SplitFrom: named[0].SplitFrom}
 	said := make([]string, len(named))
 	marks := Marks(0)
 	for i, of := range named {

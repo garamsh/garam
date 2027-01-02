@@ -19,6 +19,9 @@ type RunStart struct {
 	// Given says it is of given work, whose run began before the turn was
 	// made and is never begun for it.
 	Given bool
+	// SplitFrom is garam's run of given work that this turn's run is split
+	// from, empty for none (ADR-0505 decision 22).
+	SplitFrom string
 }
 
 // Runs tells garam of the turns of a bot that acts in an organization
@@ -84,9 +87,10 @@ func (s *service) begins(ctx context.Context, task Task) (bool, error) {
 	}
 	m := task.Message
 	err := s.runs.Begin(ctx, task.Bot, m.ID, RunStart{
-		ByPerson: m.turnOfChat() && m.Own && !m.Pressed,
-		Outside:  task.Sends().Outside() || m.Outside != "",
-		Given:    m.given() != nil && m.byWorkers() == nil,
+		ByPerson:  m.turnOfChat() && m.Own && !m.Pressed,
+		Outside:   task.Sends().Outside() || m.Outside != "",
+		Given:     m.given() != nil && m.byWorkers() == nil,
+		SplitFrom: m.splitFrom(),
 	})
 	switch {
 	case err == nil:

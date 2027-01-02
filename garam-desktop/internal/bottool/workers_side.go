@@ -138,7 +138,7 @@ func (s *WorkerSide) Call(ctx context.Context, sideBot, task, name string, argum
 		return failed(told(ctx, sideBot, err).Error())
 	}
 	if i := slices.IndexFunc(connected, func(t hubtool.ConnectionTool) bool { return t.Name == name }); i >= 0 {
-		return s.callConnection(runCtx, w, connected[i], arguments)
+		return s.callConnection(runCtx, w, task, connected[i], arguments)
 	}
 	id, tool, ok := connectorTool(name)
 	if !ok {
@@ -174,6 +174,11 @@ func (s *WorkerSide) Call(ctx context.Context, sideBot, task, name string, argum
 	// it is given them, and for a call that was cut short too.
 	if err := s.records.Mark(ctx, w.ID, message.MarkOutside); err != nil {
 		return failed("the worker could not be marked, so " + name + " was not called: " + told(ctx, sideBot, err).Error())
+	}
+	// Asked again right before the call: the worker may have been stopped
+	// since.
+	if _, err := s.records.InTurn(ctx, sideBot, task); err != nil {
+		return failed(name + " was not called: " + told(ctx, sideBot, err).Error())
 	}
 	answer, err := s.connectors.Call(ctx, id, connectors.Call{Tool: tool, Arguments: arguments})
 	unsure := !read && !errors.Is(err, connectors.ErrNotSent)

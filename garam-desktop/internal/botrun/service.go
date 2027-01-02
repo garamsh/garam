@@ -81,6 +81,25 @@ func NewService(repository Repository, platform Platform, registrations Registra
 // ReadTurns implements Service.
 func (s *service) ReadTurns(wrap func(Turns) Turns) { s.turns = wrap(s.turns) }
 
+// Leave implements Service.
+func (s *service) Leave(ctx context.Context, bot, turn string) error {
+	return s.repository.Leave(ctx, bot, turn)
+}
+
+// SplitOf implements Service.
+func (s *service) SplitOf(ctx context.Context, bot, turn string) (string, error) {
+	r, kept, err := s.repository.Of(ctx, bot, turn)
+	switch {
+	case err != nil || !kept:
+		return "", err
+	case r.SplitFrom != "":
+		return r.SplitFrom, nil
+	case r.given():
+		return r.ID, nil
+	}
+	return "", nil
+}
+
 // lane names the turns of which a bot is at one at a time: the side
 // Bot's, and else the bot's own.
 func lane(bot, side string) string { return cmp.Or(side, bot) }
@@ -160,7 +179,7 @@ func (s *service) Begin(ctx context.Context, bot, turn string, start message.Run
 func (s *service) beginTurn(ctx context.Context, bot, turn string, start message.RunStart) error {
 	acting, err := s.registrations.Acting(ctx, bot)
 	if errors.Is(err, registeredbot.ErrNotRegistered) {
-		if start.Given {
+		if start.Given || start.SplitFrom != "" {
 			return message.ErrRunStopped
 		}
 		return nil
@@ -177,10 +196,27 @@ func (s *service) beginTurn(ctx context.Context, bot, turn string, start message
 		// garam heard nothing of it for too long.
 		return message.ErrRunStopped
 	}
+	if kept && r.Leaving && !r.Stopping {
+		// The turn was taken back since, and begins anew.
+		if err := s.end(ctx, r, EndedStopped); err != nil {
+			return began(err)
+		}
+		kept = false
+	}
 	if kept && r.ID != "" {
 		// An earlier pass began it and could not give the turn.
 		if r.Stopping {
 			return message.ErrRunStopped
+		}
+		// It took outside words since, which garam is told of first.
+		if start.Outside && !r.Outside {
+			stop, err := s.renew(ctx, r, true)
+			if err != nil {
+				return began(err)
+			}
+			if stop {
+				return message.ErrRunStopped
+			}
 		}
 		// One of given work began before its turn was there, and another
 		// turn may have come between.
@@ -200,7 +236,7 @@ func (s *service) beginTurn(ctx context.Context, bot, turn string, start message
 	if !kept {
 		r = Run{
 			Turn: turn, Bot: bot, Lane: start.Lane, Organization: acting.Organization, Slug: acting.Slug, Request: uuid.NewString(),
-			ByPerson: start.ByPerson, Outside: start.Outside,
+			ByPerson: start.ByPerson, Outside: start.Outside, SplitFrom: start.SplitFrom,
 		}
 		if err := s.repository.Keep(ctx, r); err != nil {
 			return err
@@ -209,6 +245,10 @@ func (s *service) beginTurn(ctx context.Context, bot, turn string, start message
 	r, err = s.start(ctx, r)
 	switch {
 	case errors.Is(err, ErrUnsupported):
+		// What is split from given work is not done without garam's word.
+		if r.SplitFrom != "" {
+			return errors.Join(message.ErrRunRefused, s.repository.Drop(ctx, turn))
+		}
 		return s.repository.Drop(ctx, turn)
 	case err != nil && !waits(err) && !errorx.IsKind(err, errorx.KindInternal):
 		return errors.Join(began(err), s.repository.Drop(ctx, turn))
@@ -359,6 +399,9 @@ func (s *service) start(ctx context.Context, r Run) (Run, error) {
 func (s *service) follow(ctx context.Context, r Run, after string) (Run, error) {
 	s.platform.ForgetRun(r)
 	next := r
+	if r.SplitFrom != "" {
+		after = ""
+	}
 	next.Request, next.After, next.ID, next.Stopping, next.Renewed = uuid.NewString(), after, "", false, time.Time{}
 	if err := s.repository.Keep(ctx, next); err != nil {
 		return r, err
@@ -595,6 +638,12 @@ func (s *service) step(ctx context.Context, bot, turn string) (stop bool, err er
 	}
 	if r.Apart {
 		return false, s.stepApart(ctx, r)
+	}
+	if r.Leaving && !r.Stopping {
+		if s.resting(bot) != nil {
+			return false, nil
+		}
+		return false, s.end(ctx, r, EndedStopped)
 	}
 	state, how, err := s.stands(ctx, r)
 	if err != nil {

@@ -3,6 +3,7 @@ package bottool
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -33,15 +34,20 @@ func WithWorkerConnections(c OrganizationConnections, in WorkerRun) WorkerSideOp
 	return func(s *WorkerSide) { s.organization, s.in = c, in }
 }
 
+// connectionID names a connection a worker was given, with the
+// organization it is of: another's of the same name is none of it.
+func connectionID(organization, name string) string { return organization + "/" + name }
+
 // pickConnections answers the connections of its organization that bot
-// names for a worker: ones it has in the run ctx names, whose switch is
-// on, and that the automation that began the turn, where one did, lists a
-// tool of.
+// names for a worker: ones its workers may have in the run ctx names,
+// that are not for a person's own asking alone, whose switch is on, and
+// that the automation that began the turn, where one did, lists a tool
+// of.
 func (s *service) pickConnections(ctx context.Context, bot string, by worker.Beginner, names []string) ([]worker.Item, error) {
-	var tools []hubtool.ConnectionTool
+	var list WorkerConnectionList
 	if s.connections != nil && botrun.Of(ctx) != "" {
 		var err error
-		if tools, err = s.connections.Tools(ctx, bot); err != nil {
+		if list, err = s.connections.ForWorkers(ctx, bot); err != nil {
 			return nil, err
 		}
 	}
@@ -52,7 +58,7 @@ func (s *service) pickConnections(ctx context.Context, bot string, by worker.Beg
 	var picked []worker.Item
 	for _, name := range slices.Compact(slices.Sorted(slices.Values(names))) {
 		var of []hubtool.ConnectionTool
-		for _, t := range tools {
+		for _, t := range list.Tools {
 			if t.Connection == name {
 				of = append(of, t)
 			}
@@ -60,7 +66,10 @@ func (s *service) pickConnections(ctx context.Context, bot string, by worker.Beg
 		switch {
 		case len(of) == 0:
 			return nil, errorx.New(errorx.KindNotFound,
-				fmt.Sprintf("your organization's connections give you none named %q in this task", name))
+				fmt.Sprintf("your organization's connections give your workers none named %q in this task", name))
+		case slices.ContainsFunc(of, func(t hubtool.ConnectionTool) bool { return slices.Contains(list.PersonOnly, t.Name) }):
+			return nil, errorx.New(errorx.KindPermissionDenied, fmt.Sprintf(
+				"the connection %q is only for what a person asked you for, which a worker's work is not: call it yourself", name))
 		case slices.Contains(kept, name):
 			return nil, errorx.New(errorx.KindPermissionDenied,
 				fmt.Sprintf("the owner keeps the connection %q from your workers", name))
@@ -79,14 +88,14 @@ func (s *service) pickConnections(ctx context.Context, bot string, by worker.Beg
 					fmt.Sprintf("this automation's allow list names no tool of the connection %q", name))
 			}
 		}
-		picked = append(picked, worker.Item{Kind: worker.ItemConnection, ID: name, Name: name})
+		picked = append(picked, worker.Item{Kind: worker.ItemConnection, ID: connectionID(list.Organization, name), Name: name})
 	}
 	return picked, nil
 }
 
-func picked(w worker.Worker, connection string) bool {
+func picked(w worker.Worker, organization, connection string) bool {
 	return slices.ContainsFunc(w.Given, func(i worker.Item) bool {
-		return i.Kind == worker.ItemConnection && i.ID == connection
+		return i.Kind == worker.ItemConnection && i.ID == connectionID(organization, connection)
 	})
 }
 
@@ -104,7 +113,7 @@ func (s *WorkerSide) connected(
 	if err != nil || botrun.Of(ctx) == "" {
 		return ctx, nil, err
 	}
-	tools, err := s.organization.Tools(ctx, w.Bot)
+	list, err := s.organization.ForWorkers(ctx, w.Bot)
 	if err != nil {
 		return ctx, nil, fmt.Errorf("list the tools of the organization's connections: %w", err)
 	}
@@ -112,8 +121,9 @@ func (s *WorkerSide) connected(
 	if err != nil {
 		return ctx, nil, err
 	}
-	return ctx, slices.DeleteFunc(slices.Clone(tools), func(t hubtool.ConnectionTool) bool {
-		return !picked(w, t.Connection) || slices.Contains(kept, t.Connection)
+	return ctx, slices.DeleteFunc(slices.Clone(list.Tools), func(t hubtool.ConnectionTool) bool {
+		return !picked(w, list.Organization, t.Connection) || slices.Contains(kept, t.Connection) ||
+			slices.Contains(list.PersonOnly, t.Name)
 	}), nil
 }
 
@@ -143,14 +153,13 @@ func (s *WorkerSide) connectionsListed(ctx context.Context, w worker.Worker, tur
 }
 
 // askedOfAPerson is what a worker is told of a call a person is asked
-// about first: no turn of its goes on with the answer.
-const askedOfAPerson = "Waiting: nothing was sent yet, because a person is asked first, and garam makes the call " +
-	"once they allow it. You are not told how it ends. Do not make this call again: tell your lead with ask_lead. " +
-	"Its id is "
+// about first: it makes none, and its lead does (ADR-0505 decision 15).
+const askedOfAPerson = "A person is asked about that call first, and a worker's calls ask nobody: nothing was sent. " +
+	"Tell your lead with ask_lead to make this call itself."
 
-// callConnection calls t for w under the run ctx names.
+// callConnection calls t for w in the turn turn, under the run ctx names.
 func (s *WorkerSide) callConnection(
-	ctx context.Context, w worker.Worker, t hubtool.ConnectionTool, arguments json.RawMessage,
+	ctx context.Context, w worker.Worker, turn string, t hubtool.ConnectionTool, arguments json.RawMessage,
 ) Answer {
 	if len(arguments) == 0 {
 		arguments = json.RawMessage(`{}`)
@@ -170,14 +179,26 @@ func (s *WorkerSide) callConnection(
 	if err := s.records.Mark(ctx, w.ID, message.MarkOutside); err != nil {
 		return failed("the worker could not be marked, so " + t.Name + " was not called: " + told(ctx, w.SideBot, err).Error())
 	}
+	// Both are asked again right before the call: the worker may have been
+	// stopped since, and telling garam of the mark may have begun a run.
+	if _, err := s.records.InTurn(ctx, w.SideBot, turn); err != nil {
+		return failed("the call was not made: " + told(ctx, w.SideBot, err).Error())
+	}
+	ctx, err = s.in(ctx, w.Bot, turn)
+	if err != nil {
+		return failed("the call was not made: " + told(ctx, w.SideBot, err).Error())
+	}
+	if botrun.Of(ctx) == "" {
+		return failed("the call was not made: your turn has no run at garam now.")
+	}
 	made, err := settled(ctx, s.organization, w.Bot, t, ConnectionRequest{
-		Request: uuid.New(), Connection: t.Connection, Tool: t.Tool, Arguments: arguments,
+		Request: uuid.New(), Connection: t.Connection, Tool: t.Tool, Arguments: arguments, RefuseAsked: true,
 	})
+	if errors.Is(err, ErrAskedFirst) {
+		return failed(askedOfAPerson)
+	}
 	if err != nil {
 		return failed(err.Error())
-	}
-	if made.Waiting() {
-		return Answer{Text: askedOfAPerson + made.ID + "."}
 	}
 	return connectionSaid(t.Reads, made)
 }

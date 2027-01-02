@@ -122,6 +122,9 @@ type WokeWorkers struct {
 	TheirMark bool `json:"theirMark,omitempty"`
 	// From is the turn whose conversation it goes on in.
 	From string `json:"from"`
+	// SplitFrom is the run of given work its workers' runs are split
+	// from, which its own is split from too.
+	SplitFrom string `json:"splitFrom,omitempty"`
 }
 
 // WokeWorker is one worker of such a wake, by its ID and its name as it

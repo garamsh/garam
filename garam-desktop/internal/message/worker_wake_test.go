@@ -18,8 +18,13 @@ import (
 
 // started is a worker that mira's turn started, whose turn ended.
 func started(by message.Message, began message.Beginner, name string) message.EndedWorker {
+	split := ""
+	if began.Kind == message.BeginnerGiven {
+		split = "lead-run"
+	}
 	return message.EndedWorker{
-		Bot: "mira", Chat: "mira", Name: name, Work: "write " + name, StartedBy: by.ID, Beginner: began,
+		SplitFrom: split,
+		Bot:       "mira", Chat: "mira", Name: name, Work: "write " + name, StartedBy: by.ID, Beginner: began,
 		How: message.WorkerDone, Words: "I wrote " + name,
 	}
 }
@@ -268,6 +273,24 @@ func TestDeliver_WhatEndedWhileTheLeadWorkedIsOneWakeAndOnce(t *testing.T) {
 	h.idle(t)
 }
 
+// A wake is split from one run, so it tells of no worker of another.
+func TestDeliver_WorkersSplitFromDifferentRunsWakeApart(t *testing.T) {
+	h := newHub(t)
+	h.startGiven(t, "g1", ownersTask())
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", "g1", v1alpha1.OutcomeDone, ""))
+	h.deliver(t)
+	began := message.Beginner{Kind: message.BeginnerGiven, ID: "c1"}
+	h.ended(t, started(message.Message{ID: "g1"}, began, "one"))
+	other := started(message.Message{ID: "g1"}, began, "two")
+	other.SplitFrom = "another-run"
+	h.ended(t, other)
+
+	turn, _ := h.woken(t)
+
+	assert.Len(t, h.stands(t, turn.ID).Workers, 1)
+}
+
 func TestDeliver_WorkersOfDifferentBeginnersAndMarkedOnesWakeApart(t *testing.T) {
 	h, start := working(t)
 	h.end(t, "mira", start.ID, v1alpha1.OutcomeDone)
@@ -448,7 +471,7 @@ func TestDeliver_AWorkerOfGivenWorkWakesAsThatWork(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			r := &told{}
 			h := hubOfRuns(t, r)
-			work := aTask
+			work := ownersTask()
 			work.Conversation, work.Late = conversation, true
 			h.startGiven(t, "g1", work)
 			h.deliver(t)
@@ -467,7 +490,7 @@ func TestDeliver_AWorkerOfGivenWorkWakesAsThatWork(t *testing.T) {
 			turn, given := h.woken(t)
 
 			assert.Equal(t, h.gaveTurn(t, "g1").Conversation, given.Conversation)
-			assert.Equal(t, message.RunStart{}, r.begun[turn.ID])
+			assert.Equal(t, message.RunStart{SplitFrom: "lead-run"}, r.begun[turn.ID])
 			for what, ask := range map[string]func() (bool, error){
 				"given": func() (bool, error) { return h.GivenWork(t.Context(), "mira", turn.ID) },
 				"woken": func() (bool, error) { return h.Woken(t.Context(), "mira", turn.ID) },
@@ -496,6 +519,21 @@ func TestDeliver_AWorkerOfGivenWorkWakesNobodyOnceThatWorkMayNotBegin(t *testing
 	h.deliver(t)
 	h.ended(t, started(message.Message{ID: "g1"}, message.Beginner{Kind: message.BeginnerGiven, ID: "c1"}, "docs"))
 	h.noWork = true
+
+	h.idle(t)
+}
+
+// A wake of given work with no run to split from would work under one of
+// the owner's, so there is none.
+func TestDeliver_AWorkerOfGivenWorkWithNoRunToSplitFromWakesNobody(t *testing.T) {
+	h := newHub(t)
+	h.startGiven(t, "g1", ownersTask())
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", "g1", v1alpha1.OutcomeDone, ""))
+	h.deliver(t)
+	w := started(message.Message{ID: "g1"}, message.Beginner{Kind: message.BeginnerGiven, ID: "c1"}, "docs")
+	w.SplitFrom = ""
+	h.ended(t, w)
 
 	h.idle(t)
 }

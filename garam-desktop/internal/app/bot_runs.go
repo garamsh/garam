@@ -178,3 +178,19 @@ func (l *lateRuns) Pass(ctx context.Context) error {
 	}
 	return l.service.Pass(ctx)
 }
+
+// Leave implements worker.Runs.
+func (l *lateRuns) Leave(ctx context.Context, bot, turn string) error {
+	if l.service == nil {
+		return nil
+	}
+	return l.service.Leave(ctx, bot, turn)
+}
+
+// SplitOf implements bottool.WorkerOrigins.
+func (l *lateRuns) SplitOf(ctx context.Context, bot, turn string) (string, error) {
+	if l.service == nil {
+		return "", nil
+	}
+	return l.service.SplitOf(ctx, bot, turn)
+}

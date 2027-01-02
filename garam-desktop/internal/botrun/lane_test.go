@@ -115,3 +115,72 @@ func TestBegin_ASlowGaramForOneLaneIsAskedForTheBotsOwnTurnToo(t *testing.T) {
 	close(p.garam.slow)
 	require.Eventually(t, func() bool { return len(p.runs(t)) == 2 && p.of(t, "mira", "t1") != "" }, 10*time.Second, time.Millisecond)
 }
+
+// split begins the run of a turn of the side Bot side of mira's, split
+// from the run from.
+func (p *pc) split(t *testing.T, side, turn, from string) error {
+	t.Helper()
+	p.turns.at(turn, message.WorkRunning)
+	return p.Begin(t.Context(), "mira", turn, message.RunStart{Lane: side, SplitFrom: from})
+}
+
+func TestBegin_ARunSplitFromGivenWorkNamesItAndNoRunBefore(t *testing.T) {
+	p := newPC(t)
+
+	require.NoError(t, p.split(t, "worker-1", "w1", "lead-run"))
+	p.turns.at("w1", message.WorkDone)
+	require.NoError(t, p.split(t, "worker-1", "w2", "lead-run"))
+
+	require.Len(t, p.garam.begun, 2)
+	for _, r := range p.garam.begun {
+		assert.Equal(t, []string{"lead-run", ""}, []string{r.SplitFrom, r.After})
+	}
+	from, err := p.SplitOf(t.Context(), "mira", "w2")
+	require.NoError(t, err)
+	assert.Equal(t, "lead-run", from, "what a split run begins is split from the same one")
+}
+
+func TestSplitOf_IsTheRunOfGivenWorkAndNoneOfTheOwners(t *testing.T) {
+	p := newPC(t)
+	p.own(t, "t1")
+	given, _, err := p.BeginGiven(t.Context(), "mira", []string{"row"})
+	require.NoError(t, err)
+	p.turns.at(given, message.WorkRunning)
+
+	of, err := p.SplitOf(t.Context(), "mira", "t1")
+	require.NoError(t, err)
+	assert.Empty(t, of)
+	of, err = p.SplitOf(t.Context(), "mira", given)
+	require.NoError(t, err)
+	assert.Equal(t, p.of(t, "mira", given), of)
+}
+
+func TestBegin_NothingSplitFromGivenWorkIsDoneWithoutGaramsWord(t *testing.T) {
+	p := newPC(t)
+	p.garam.refused = botrun.ErrUnsupported
+
+	err := p.split(t, "worker-1", "w1", "lead-run")
+
+	assert.ErrorIs(t, err, message.ErrRunRefused)
+	assert.Empty(t, p.runs(t))
+}
+
+func TestLeave_TheRunOfATurnTakenBackEndsAndTheTurnBeginsAnother(t *testing.T) {
+	p := newPC(t)
+	p.beside(t, "worker-1", "w1")
+	require.NoError(t, p.Leave(t.Context(), "mira", "w1"))
+	p.turns.at("w1", message.WorkWaiting)
+
+	p.pass(t)
+
+	assert.Equal(t, map[string]botrun.Ending{"run-1": botrun.EndedStopped}, p.garam.ended)
+	assert.Empty(t, p.runs(t))
+
+	// Given again before any pass, the turn begins anew too.
+	p.beside(t, "worker-1", "w1")
+	require.NoError(t, p.Leave(t.Context(), "mira", "w1"))
+	p.beside(t, "worker-1", "w1")
+
+	assert.Equal(t, botrun.EndedStopped, p.garam.ended["run-2"])
+	assert.Equal(t, "run-3", p.of(t, "mira", "w1"))
+}

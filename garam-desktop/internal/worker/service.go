@@ -33,6 +33,7 @@ type Draft struct {
 	Beginner  Beginner
 	Marks     message.Marks
 	Isolation string
+	SplitFrom string
 	Given     []Item
 }
 
@@ -149,7 +150,8 @@ func (s *Service) Start(ctx context.Context, d Draft) (Worker, error) {
 	}
 	w := Worker{
 		ID: drawn("w"), Bot: d.Bot, Chat: d.Chat, SideBot: drawn("worker"), Name: d.Name, Work: d.Work, Model: d.Model,
-		Marks: d.Marks, StartedBy: d.StartedBy, Beginner: d.Beginner, Isolation: d.Isolation, Given: d.Given, Created: now,
+		Marks: d.Marks, StartedBy: d.StartedBy, Beginner: d.Beginner, Isolation: d.Isolation, SplitFrom: d.SplitFrom,
+		Given: d.Given, Created: now,
 	}
 	if err := s.repository.Create(ctx, w, Turn{ID: drawn("turn"), Worker: w.ID, Words: d.Work, Queued: now}); err != nil {
 		return Worker{}, err

@@ -1864,10 +1864,14 @@ ten. A bot registered with an
 organization has them too. Its workers are given connections of the
 organization in place of this PC's connectors, named as the lead's run
 has them and with the switch on, and each call is of the worker's own
-run, after the worker is marked; a worker is told of a call a person is
-asked about that no turn of its follows it. **Not built:** the app passing
-what keeps and runs workers, and copies of a repository and taking from a
-worker.
+run, after the worker is marked. A worker's call asks nobody: garam is
+told to refuse one a person would be asked about, the worker is told to
+have its lead make it, and a worker has no connection where garam does
+not say it can refuse so. A connection that only what a person asked for
+may use is refused when it is picked. A connection is kept with its
+organization, and one of the same name of another is not it. **Not
+built:** the app passing what keeps and runs workers, and copies of a
+repository and taking from a worker.
 
 - **A piece of work is a chat or a worker, each with a hidden Bot of its
   own at the daemon.** A bot's first chat stays in the Bot there is, with
@@ -1921,8 +1925,14 @@ worker.
 - **A change of the bot's isolation stops its chats and workers,** and
   what a worker made under the other isolation stays from the lead.
 - **A registered bot has a run at garam for each turn of each work.** It
-  starts no worker yet in given work that anyone but its owner asked
-  for.
+  starts no worker in given work that anyone but its owner asked for.
+  The runs of a worker of given work, and of the turns that wake its lead,
+  are split from the lead's run of that work, so that who asks for the
+  work later, its stop and its hour reach them; where garam has no such
+  run or refuses one, nothing is done. A turn that is taken back or held
+  ends its run and begins another. A worker garam refuses or stops fails,
+  and its lead is told. Garam is asked to begin a worker's run without
+  holding back a stop.
 
 ## Products
 

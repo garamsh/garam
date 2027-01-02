@@ -9,6 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/lib/errorx"
+
 	"github.com/garamsh/garam/garam-desktop/internal/worker"
 )
 
@@ -38,8 +40,6 @@ type disk struct {
 	// onCheck is called as a folder is looked at, and blocked holds the
 	// call of that name until it is closed, saying so on entered.
 	onCheck func(side string)
-	// onClone is called as a clone is made.
-	onClone func()
 	blocked map[string]chan struct{}
 	entered chan string
 	// unbounded are the calls that had no deadline.
@@ -47,6 +47,10 @@ type disk struct {
 	failTell  error
 	// untilEnded has a clone run until its call ends.
 	untilEnded bool
+	// onClone is called as a clone is made, and cloned are those asked
+	// for one at a time.
+	onClone func()
+	cloned  []string
 }
 
 // called notes a call about a folder, and holds it where it is blocked.
@@ -74,10 +78,11 @@ func (p *pc) Clone(ctx context.Context, _ worker.Worker, c worker.Clone) (string
 		return "", ctx.Err()
 	}
 	if p.disk.onClone != nil {
+		p.disk.cloned = append(p.disk.cloned, c.Name)
 		p.disk.onClone()
 	}
 	if c.Name == p.disk.failClone {
-		return "", errors.New("no such branch")
+		return "", errorx.New(errorx.KindFailedPrecondition, "no such branch")
 	}
 	return "base-" + c.Name, nil
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -59,11 +60,14 @@ type pc struct {
 	failDeclare, noRead bool
 	declared            int
 	// unsaid are the messages that were deleted.
-	unsaid map[string]bool
+	unsaid    map[string]bool
+	declaring sync.Mutex
 }
 
 func (p *pc) Memory(context.Context) (uint64, error) { return p.memory, nil }
 func (p *pc) Declare(context.Context, worker.Worker) error {
+	p.declaring.Lock()
+	defer p.declaring.Unlock()
 	p.declared++
 	if p.failDeclare {
 		return errors.New("the daemon is off")
@@ -595,8 +599,9 @@ func TestHoldBots_HasNoWorkerOfTheBotBegin(t *testing.T) {
 }
 
 // Copying holds no other change, so a switch or a deletion may begin and
-// end within it: the worker then gets no copies.
-func TestRound_GivesNoTurnForALeadChangedWhileItsCopiesWereMade(t *testing.T) {
+// end within it. A bot made again under the lead's name has repositories
+// of its own: none of them is copied to the old bot's worker.
+func TestRound_CopiesNothingMoreForALeadChangedWhileItsCopiesWereMade(t *testing.T) {
 	for name, change := range map[string]func(p *pc){
 		"its isolation switched": func(p *pc) {
 			release := p.service.HoldBots([]string{"scout"})
@@ -609,21 +614,16 @@ func TestRound_GivesNoTurnForALeadChangedWhileItsCopiesWereMade(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			p := newPC(t, 64)
 			d := draft("scout", "one")
-			d.Clones = []worker.Clone{{Folder: "repo", Name: "repo", Branch: "main"}}
+			d.Clones = []worker.Clone{{Folder: "one", Name: "one", Branch: "main"}, {Folder: "two", Name: "two", Branch: "main"}}
 			p.disk.onClone = func() { change(p) }
 			w, err := p.service.Start(t.Context(), d)
 			require.NoError(t, err)
 
-			assert.ErrorIs(t, p.service.Round(t.Context()), worker.ErrLeadChanged)
+			require.Error(t, p.service.Round(t.Context()))
 
-			// One made again under its name has its records forgotten.
-			all, err := p.repository.Workers(t.Context(), "scout")
-			require.NoError(t, err)
-			for _, got := range all {
-				assert.Equal(t, worker.StateFailed, got.State)
-			}
-			assert.Empty(t, p.messages, "no turn was given")
-			assert.Contains(t, p.disk.removed, w.SideBot, "what was made for it is removed")
+			assert.Equal(t, []string{"one"}, p.disk.cloned)
+			assert.Equal(t, []string{w.SideBot}, p.disk.removed)
+			assert.Empty(t, p.messages)
 		})
 	}
 }

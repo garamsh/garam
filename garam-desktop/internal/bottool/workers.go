@@ -365,13 +365,7 @@ func (s *service) callWorkers(ctx context.Context, c Call) (any, error) {
 // told is err in words for a bot: a refusal as it is, and anything else,
 // which may name what is on this PC, kept to the log.
 func told(ctx context.Context, bot string, err error) error {
-	refusals := []errorx.Kind{
-		errorx.KindInvalidArgument, errorx.KindNotFound, errorx.KindAlreadyExists,
-		errorx.KindPermissionDenied, errorx.KindFailedPrecondition, errorx.KindResourceExhausted,
-	}
-	if errors.Is(err, errArguments) || slices.ContainsFunc(refusals, func(k errorx.Kind) bool {
-		return errorx.IsKind(err, k)
-	}) {
+	if errors.Is(err, errArguments) || worker.Refusal(err) {
 		return err
 	}
 	slog.WarnContext(ctx, "a tool for workers failed", "bot", bot, "error", err)

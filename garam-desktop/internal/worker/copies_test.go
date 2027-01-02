@@ -2,6 +2,7 @@ package worker_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -62,6 +63,7 @@ func TestRound_GivesNoTurnWhileCopiesAreMade(t *testing.T) {
 
 	assert.Equal(t, worker.TurnQueued, read(t, service, w.ID).Turns[0].State)
 	assert.Equal(t, worker.WhyCopying, read(t, service, w.ID).Why)
+	assert.Empty(t, p.disk.removed)
 	close(block)
 	require.NoError(t, <-done)
 	assert.Equal(t, worker.TurnGiven, read(t, service, w.ID).Turns[0].State)
@@ -103,6 +105,7 @@ func TestRound_FailsAWorkerWhoseBotCannotBeMade(t *testing.T) {
 	require.Error(t, service.Round(t.Context()))
 
 	assert.Equal(t, worker.StateFailed, read(t, service, w.ID).State)
+	assert.Equal(t, []string{w.SideBot}, p.disk.removed)
 }
 
 func TestRound_FailsAWorkerWhoseCopiesAnEarlierProcessLeft(t *testing.T) {
@@ -130,8 +133,11 @@ func TestRound_FailsAWorkerWhoseCopiesAnEarlierProcessLeft(t *testing.T) {
 
 	_, err = p.service.Dismiss(t.Context(), w.ID, worker.WhyByLead)
 	require.NoError(t, err)
-	assert.Equal(t, []string{w.SideBot}, p.disk.removed)
+	assert.Contains(t, p.disk.removed, w.SideBot)
 	assert.Nil(t, read(t, p.service, w.ID).Kept)
+	owed, err := p.repository.Uncopied(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, owed)
 }
 
 func TestStop_LeavesTheCopiesToBeMade(t *testing.T) {
@@ -182,4 +188,173 @@ func TestTake_BringsNothingFromAWorkerThatGotNoCopies(t *testing.T) {
 	_, err = service.Take(t.Context(), w.ID, worker.Pick{Clone: "repo", As: "a"})
 
 	assert.ErrorIs(t, err, worker.ErrState)
+}
+
+// What a program said may name what is on this PC: it goes to the log
+// and not to the lead.
+func TestRound_KeepsNoProgramsWords(t *testing.T) {
+	p, service := newService(t)
+	p.failDeclare = true
+	w, err := service.Start(t.Context(), cloned("a"))
+	require.NoError(t, err)
+
+	err = service.Round(t.Context())
+
+	assert.ErrorContains(t, err, "the daemon is off")
+	got := read(t, service, w.ID)
+	assert.Equal(t, worker.StateFailed, got.State)
+	assert.NotContains(t, string(got.Why), "the daemon is off")
+	assert.Contains(t, string(got.Why), "dismiss it and start another")
+}
+
+func TestRound_RemovesAgainWhatCouldNotBeRemoved(t *testing.T) {
+	p, service := newService(t)
+	p.disk.failClone, p.disk.failDelete = "repo", errors.New("busy")
+	w, err := service.Start(t.Context(), cloned("a"))
+	require.NoError(t, err)
+	require.Error(t, service.Round(t.Context()))
+	p.disk.failDelete = nil
+
+	// Not at once, and later for good.
+	p.round(t)
+	assert.Empty(t, p.disk.removed)
+	p.later(t, time.Hour)
+	p.later(t, 24*time.Hour)
+
+	assert.Equal(t, []string{w.SideBot}, p.disk.removed)
+}
+
+func TestRound_RemovesWhatAnEarlierProcessLeftHalfCopied(t *testing.T) {
+	p, service := newService(t)
+	w, err := service.Start(t.Context(), cloned("a"))
+	require.NoError(t, err)
+	p.restart()
+
+	p.round(t)
+
+	assert.Equal(t, []string{w.SideBot}, p.disk.removed)
+}
+
+func TestStop_KeepsWhyACopyFailed(t *testing.T) {
+	p, service := newService(t)
+	p.disk.failClone = "repo"
+	block := p.blockClones()
+	w, err := service.Start(t.Context(), cloned("a"))
+	require.NoError(t, err)
+	done := p.rounding()
+	<-p.disk.entered
+	_, err = service.Stop(t.Context(), w.ID, worker.WhyByLead)
+	require.NoError(t, err)
+	close(block)
+	require.Error(t, <-done)
+
+	_, err = service.Tell(t.Context(), w.ID, "go on")
+	require.NoError(t, err)
+	p.round(t)
+
+	assert.Contains(t, string(read(t, service, w.ID).Why), "no such branch")
+}
+
+func TestTell_ShowsAStoppedWorkerStillBeingCopiedIntoAsSuch(t *testing.T) {
+	_, service := newService(t)
+	w, err := service.Start(t.Context(), cloned("a"))
+	require.NoError(t, err)
+	_, err = service.Stop(t.Context(), w.ID, worker.WhyByLead)
+	require.NoError(t, err)
+
+	told, err := service.Tell(t.Context(), w.ID, "go on")
+
+	require.NoError(t, err)
+	assert.Equal(t, worker.WhyCopying, told.Why)
+}
+
+func TestTake_DoesNotWaitForCopies(t *testing.T) {
+	p, service := newService(t)
+	block := p.blockClones()
+	w, err := service.Start(t.Context(), cloned("a"))
+	require.NoError(t, err)
+	done := p.rounding()
+	<-p.disk.entered
+	_, err = service.Stop(t.Context(), w.ID, worker.WhyByLead)
+	require.NoError(t, err)
+	call, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+
+	_, err = service.Take(call, w.ID, worker.Pick{Clone: "repo", As: "a"})
+
+	assert.ErrorIs(t, err, worker.ErrState)
+	close(block)
+	require.NoError(t, <-done)
+}
+
+func TestBotGone_EndsTheCopyingAndRemovesTheFolder(t *testing.T) {
+	p, service := newService(t)
+	p.disk.untilEnded = true
+	p.disk.entered = make(chan string, 1)
+	w, err := service.Start(t.Context(), cloned("a"))
+	require.NoError(t, err)
+	done := p.rounding()
+	<-p.disk.entered
+	p.deleted = map[string]bool{"scout": true}
+
+	require.NoError(t, service.BotGone(t.Context(), "scout"))
+
+	require.NoError(t, <-done)
+	assert.Equal(t, []string{w.SideBot}, p.disk.removed)
+	owed, err := p.repository.Uncopied(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, owed)
+}
+
+func TestRound_BeginsNoCopyForAHeldBot(t *testing.T) {
+	p, service := newService(t)
+	w, err := service.Start(t.Context(), cloned("a"))
+	require.NoError(t, err)
+	release := service.HoldBots([]string{"scout"})
+
+	p.round(t)
+
+	assert.Zero(t, p.declared)
+	release()
+	p.round(t)
+	assert.Equal(t, "base-repo", read(t, service, w.ID).Clones[0].Base)
+}
+
+func TestRun_CopiesForTwoWorkersAtOnce(t *testing.T) {
+	p, service := newService(t)
+	block := p.blockClones()
+	p.disk.entered = make(chan string, 3)
+	var ids []string
+	for _, name := range []string{"a", "b", "c"} {
+		w, err := service.Start(t.Context(), cloned(name))
+		require.NoError(t, err)
+		ids = append(ids, w.ID)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	ended := make(chan struct{})
+	go func() {
+		defer close(ended)
+		service.Run(ctx, func(err error) { t.Error(err) })
+	}()
+	defer func() {
+		cancel()
+		<-ended
+	}()
+
+	<-p.disk.entered
+	<-p.disk.entered
+	select {
+	case <-p.disk.entered:
+		t.Fatal("a third copy began while two were being made")
+	case <-time.After(300 * time.Millisecond):
+	}
+	close(block)
+
+	<-p.disk.entered
+	for _, id := range ids {
+		assert.Eventually(t, func() bool {
+			owed, err := p.repository.Uncopied(t.Context())
+			return err == nil && len(owed) == 0 && read(t, service, id).Clones[0].Base != ""
+		}, 5*time.Second, 10*time.Millisecond)
+	}
 }

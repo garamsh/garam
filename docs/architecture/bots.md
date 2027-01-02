@@ -208,6 +208,12 @@ How garam-server stores, wakes and judges these is garam-server's
     limited, and what comes by the hour. garam stops one organization
     whose email comes back or is reported. How it is received, kept and
     sent is garam-server's `agent-email.md`.
+  - **Built: the settings of a registered bot's email in the desktop
+    app**, a line below its connectors. Who may configure the bot turns
+    it on with a name on a connected domain, chooses between the two
+    values and names who else reads it, by their own session. Anybody
+    else sees what is set. The line is not there for a bot with no
+    active registration or on a server that has no email.
 - **A bot of an organization uses the organization's connections as
   tools, on a PC and on a cluster alike**
   ([ADR-0483](./adr/0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)).

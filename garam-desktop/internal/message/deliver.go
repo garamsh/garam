@@ -325,14 +325,21 @@ func (s *service) give(ctx context.Context, task Task) error {
 	case !errors.Is(err, ErrIsolationUnstated):
 		return err
 	}
+	if work := task.Message.given(); work != nil && s.givenStill != nil {
+		may, err := s.givenStill(ctx, task.Bot, id, *work)
+		if err != nil {
+			return err
+		}
+		if !may {
+			return s.notRun(ctx, id, ReasonNotBegun)
+		}
+	}
 	// Last of all: garam counts the turn as at work from here on.
 	if begins, err := s.begins(ctx, task); err != nil || !begins {
 		return err
 	}
 	var over []int64
-	if given.Content, over, err = s.withWorkersTold(ctx, task, given.Content); err != nil {
-		return err
-	}
+	given.Content, over = s.withWorkersTold(ctx, task, given.Content)
 	given.Content = s.telling(task.Bot, id, given.Content)
 	err = s.bots.Give(ctx, task.Bot, id, given)
 	switch {
@@ -424,7 +431,8 @@ func (s *service) content(ctx context.Context, m Message, unread int) (string, e
 		body, said = note+"\n\n"+body, note+"\n\n"+own
 	}
 	sender := m.Sender
-	if m.Woke != nil {
+	// A wake sent again is garam's line still, and holds no Woke.
+	if m.Woke != nil || m.Wake && m.Card == "" {
 		sender = lineSender
 	}
 	content := input(sender, body, unread)

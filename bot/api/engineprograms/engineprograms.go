@@ -23,6 +23,17 @@ const SystemPath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 // beside it.
 const ClaudeInstalled = ".local/bin/claude"
 
+// The variables by which a sandbox of the host names to the adapter what
+// the place fetched and no PATH leads to.
+const (
+	// CodexVariable is the Codex the adapter has codex-acp start.
+	CodexVariable = "GARAM_BOT_CODEX"
+	// CodexACPRunnerVariable is the Node that runs the codex-acp of
+	// CodexACPScriptVariable.
+	CodexACPRunnerVariable = "GARAM_BOT_CODEX_ACP_NODE"
+	CodexACPScriptVariable = "GARAM_BOT_CODEX_ACP"
+)
+
 // OpencodeInstalled is where opencode's installer puts the program,
 // below the person's home. A workspace is given that one file, as it is
 // given Claude Code's (bot ADR 0157).
@@ -41,6 +52,14 @@ var programs = map[string][]string{
 	"codex":       {"codex", "codex-acp"},
 	"opencode":    {"opencode"},
 }
+
+// beside are the programs an engine starts from the folder its own is
+// in. A PC's installation holds them there, so only where the programs
+// are fetched one by one are they asked for.
+var beside = map[string][]string{"codex": {"codex-code-mode-host"}}
+
+// Beside answers the programs that have to be beside those of Of.
+func Beside(harness string) []string { return slices.Clone(beside[harness]) }
 
 // Of answers the programs a Bot of harness needs, the one its adapter
 // starts last, none where this package does not know them.

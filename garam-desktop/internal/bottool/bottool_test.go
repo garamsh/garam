@@ -52,8 +52,6 @@ type messages struct {
 	// kept guards what calls at once record.
 	kept   sync.Mutex
 	drafts []message.Draft
-	// calls are the calls kept, by task.
-	calls  map[string]string
 	refuse error
 	// allowFails is what keeping a grant for good answers.
 	allowFails error
@@ -907,14 +905,4 @@ func TestBotTools_HaveNoWayToWhatOnlyTheOwnerSets(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.ElementsMatch(t, hubTools, names(lists.For("mira")))
-}
-
-func (m *messages) AskedCall(_ context.Context, _, task, call string) error {
-	m.kept.Lock()
-	defer m.kept.Unlock()
-	if m.calls == nil {
-		m.calls = map[string]string{}
-	}
-	m.calls[task] = call
-	return nil
 }

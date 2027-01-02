@@ -58,8 +58,7 @@ func TestTurnStands_SaysWhoBeganTheTurn(t *testing.T) {
 			want: message.Beginner{Kind: message.BeginnerGiven, ID: "c1"}, onlyOwner: true},
 		{name: "given work with no conversation", begin: given(unnamed),
 			want: message.Beginner{Kind: message.BeginnerGiven, ID: "g1"}},
-		{name: "an answered call of the owner's chat", begin: given(message.GivenWork{Calls: []string{"c-1"}, Owners: true}),
-			want: message.Beginner{Kind: message.BeginnerOwner}},
+		{name: "an answered call nothing says who asked for", begin: given(message.GivenWork{Calls: []string{"c-1"}, Owners: true})},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

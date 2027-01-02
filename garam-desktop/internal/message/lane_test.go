@@ -2,6 +2,7 @@ package message_test
 
 import (
 	"testing"
+	"time"
 
 	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 	"github.com/stretchr/testify/assert"
@@ -123,18 +124,18 @@ func TestMayBeginGiven_LooksAtTheFirstChatAlone(t *testing.T) {
 	h := twoLanes(t)
 	h.sideLane(t, "beside")
 
-	may, err := h.MayBeginGiven(t.Context(), "mira", false)
+	may, err := h.MayBeginGiven(t.Context(), "mira", time.Time{})
 	require.NoError(t, err)
 	assert.True(t, may, "while another lane waits")
 
 	h.deliver(t)
-	may, err = h.MayBeginGiven(t.Context(), "mira", false)
+	may, err = h.MayBeginGiven(t.Context(), "mira", time.Time{})
 	require.NoError(t, err)
 	assert.True(t, may, "while another lane works")
 
 	h.send(t, "one")
 	h.deliver(t)
-	may, err = h.MayBeginGiven(t.Context(), "mira", false)
+	may, err = h.MayBeginGiven(t.Context(), "mira", time.Time{})
 	require.NoError(t, err)
 	assert.False(t, may, "while the first works")
 }

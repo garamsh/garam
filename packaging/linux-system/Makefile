@@ -13,7 +13,7 @@ TEST_DISK ?= $(OUT)/test-disk.img
 VERSION ?= 0.0.0-dev
 ARCH ?= $(shell dpkg --print-architecture)
 
-.PHONY: build reproducible programs test-disk test test-boot check
+.PHONY: build reproducible programs test-disk test test-engines test-boot check
 
 build:
 	sudo SOURCES=$(SOURCES) ./build.sh $(OUT) $(SNAPSHOT)
@@ -45,6 +45,12 @@ test-disk:
 
 test: test-disk programs
 	GARAM_PROGRAMS=$(abspath $(OUT)/programs) ./test/run.sh $(OUT)/macos $(TEST_DISK)
+
+# Every shared library an engine the daemon fetches needs is in the system (ADR-0502). It fetches each
+# engine from its maker, for this machine's architecture, and keeps none of it.
+test-engines:
+	cd ../../bot && GARAM_LINUX_SYSTEM=$(abspath $(OUT)/windows/system.tar.zst) \
+		go test -count=1 -run TestTheSystemHoldsWhatTheEnginesNeed ./internal/engines
 
 test-boot: programs
 	GARAM_TEST_BOOT_ONLY=1 ./test/make-disk.sh $(OUT)/boot-disk.img

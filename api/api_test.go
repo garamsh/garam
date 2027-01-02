@@ -500,6 +500,23 @@ func TestAConnectorsRequestsHaveTheirMembersAlone(t *testing.T) {
 	}
 }
 
+// A run's beginning has these members and no other, so no request says
+// who asked for a run or how deep it is, one split from another included
+// (ADR-0505 decision 22).
+func TestARunsBeginningSaysNeitherWhoAskedNorHowDeep(t *testing.T) {
+	text := components(t)["schemas/BotRunBeginning"]
+	var got []string
+	for _, m := range regexp.MustCompile(`(?m)^        (\w+):`).FindAllStringSubmatch(text, -1) {
+		got = append(got, m[1])
+	}
+	if want := "id owner rows after splitFrom outside byPerson pages"; strings.Join(got, " ") != want {
+		t.Errorf("a run's beginning has %q, want %q", got, want)
+	}
+	if !strings.Contains(text, "      additionalProperties: false\n") {
+		t.Error("a run's beginning takes other members")
+	}
+}
+
 // A send has these members and no other, so no request says who it is
 // from in words, why it goes or what its mark is, and it waits for these
 // reasons (ADR-0482 decisions 8 and 15).

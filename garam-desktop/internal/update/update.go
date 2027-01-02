@@ -283,14 +283,6 @@ func place(whole, dir, version string, keys openpgp.EntityList) error {
 	return written(syncDir(filepath.Dir(dir)))
 }
 
-func syncDir(path string) error {
-	d, err := os.Open(path) //nolint:gosec // a folder of the person's versions
-	if err != nil {
-		return err
-	}
-	return errors.Join(d.Sync(), d.Close())
-}
-
 // written is an error of the disk, told apart where it is full.
 func written(err error) error {
 	switch {

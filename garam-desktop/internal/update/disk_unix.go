@@ -40,3 +40,17 @@ func flock(path string, how int) (unlock func(), err error) {
 	}
 	return func() { _ = f.Close() }, nil
 }
+
+func syncDir(path string) error {
+	d, err := os.Open(path) //nolint:gosec // a folder of the person's versions
+	if err != nil {
+		return err
+	}
+	return errors.Join(d.Sync(), d.Close())
+}
+
+// openUnchanging opens the file at path. Only Windows can keep it from
+// being written meanwhile, and only Windows reads a system this way.
+func openUnchanging(path string) (*os.File, error) {
+	return os.Open(path) //nolint:gosec // in the folder of systems
+}

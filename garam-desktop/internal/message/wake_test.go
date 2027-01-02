@@ -555,7 +555,7 @@ func TestDeliver_AWakeOfADeletedChatIsNotMadeAgain(t *testing.T) {
 	h, start := working(t)
 	h.mail(t, start, "one")
 	h.deliver(t)
-	require.NoError(t, h.kept.DeleteMessages(t.Context(), []string{h.wakes(t, "noor")[0].ID}))
+	require.NoError(t, h.kept.DeleteMessages(t.Context(), []string{h.wakes(t, "noor")[0].ID}, ""))
 
 	h.deliver(t)
 

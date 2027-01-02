@@ -3,6 +3,8 @@ package message
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"maps"
 	"slices"
@@ -61,6 +63,13 @@ func WithNewChats() Option {
 	return func(s *service) { s.newChats = true }
 }
 
+// sideBot draws the name of a further chat's Bot at the daemon.
+func sideBot() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return "chat-" + hex.EncodeToString(b)
+}
+
 // firstWords names a chat by what began it: its first line, cut short.
 func firstWords(body string) string {
 	line, _, _ := strings.Cut(strings.TrimSpace(body), "\n")
@@ -72,14 +81,6 @@ func firstWords(body string) string {
 }
 
 const firstWordsMax = 40
-
-// AskedCall implements Service.
-func (s *service) AskedCall(ctx context.Context, bot, task, call string) error {
-	if _, err := s.inHand(ctx, bot, task, "keep the call"); err != nil {
-		return err
-	}
-	return s.repository.KeepCall(ctx, task, call)
-}
 
 // Chats implements Service.
 func (s *service) Chats(ctx context.Context, bot string) ([]Chat, error) {
@@ -203,12 +204,12 @@ func (s *service) DeleteChat(ctx context.Context, with string) (Deletion, error)
 			return Deletion{}, err
 		}
 	}
-	if err := s.repository.DeleteMessages(ctx, ids); err != nil {
+	if err := s.repository.DeleteMessages(ctx, ids, with); err != nil {
 		return Deletion{}, err
 	}
 	// A suggestion is drawn from the words, so it goes with them.
 	s.suggested.Delete(with)
-	return deleted, s.repository.ForgetChat(ctx, with)
+	return deleted, nil
 }
 
 // forget ends the waiting tasks of the messages ids and has the daemon

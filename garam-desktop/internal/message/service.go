@@ -233,9 +233,6 @@ type Service interface {
 	// order they were made. Chat answers one, or ErrUnknownChat.
 	Chats(ctx context.Context, bot string) ([]Chat, error)
 	Chat(ctx context.Context, id string) (Chat, error)
-	// AskedCall records that bot, in the task it has in hand, asked for a
-	// call of the organization that a person is yet to allow.
-	AskedCall(ctx context.Context, bot, task, call string) error
 	// SetChat names or archives the owner's chat with a participant.
 	SetChat(ctx context.Context, with string, change ChatChange) error
 	// SetSuggestions has the bot asked, or not, for what the owner might
@@ -259,7 +256,10 @@ type Service interface {
 	// MayBeginGiven says whether given work of bot's would begin now: it
 	// has no turn in hand and the owner's words do not wait for it, which
 	// late work goes before.
-	MayBeginGiven(ctx context.Context, bot string, late bool) (bool, error)
+	MayBeginGiven(ctx context.Context, bot string, lateSince time.Time) (bool, error)
+	// UnbegunGiven answers bot's turns of given work that have not
+	// started.
+	UnbegunGiven(ctx context.Context, bot string) ([]UnbegunGiven, error)
 	// StartGiven makes the turn of bot for work, which its run was begun
 	// for. outside says outside words are in what bot is to read.
 	// ErrStopped while the owner's stop switch is on.
@@ -356,7 +356,9 @@ type service struct {
 	// workers is WithWorkers'; nil has none wake a bot.
 	workers Workers
 	// givenWaiting is WithGivenWaiting's, nil for none.
-	givenWaiting func(bot string) (waits, late bool)
+	givenWaiting func(bot string) (waits bool, lateSince time.Time)
+	// givenStill is WithGivenStill's, nil for none.
+	givenStill func(ctx context.Context, bot, turn string, work GivenWork) (bool, error)
 	// ownerName is WithOwnerName's; nil names the owner in no woke line.
 	ownerName func(ctx context.Context) string
 	now       func() time.Time
@@ -559,7 +561,9 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	}
 	if d.NewChat {
 		m.Chat = rand.Text()
-		err = s.repository.AddToNewChat(ctx, firstWords(m.Body), m, bot)
+		// The chat's Bot is declared with its first turn; it is named
+		// here, so that the chat's every task is of one lane.
+		err = s.repository.AddToNewChat(ctx, firstWords(m.Body), sideBot(), m, bot)
 	} else {
 		err = s.repository.Add(ctx, m, bot)
 	}

@@ -341,7 +341,14 @@ test("going to all bots and back keeps the bots named by themselves", async () =
       versions: [],
     })) as unknown as SkillCalls["skill"],
     teams: vi.fn(async () => [
-      { id: "dev", grn: "grn:acme/iam/group/dev", name: "Dev" },
+      {
+        id: "dev",
+        grn: "grn:acme/iam/group/dev",
+        name: "Dev",
+        parent: "",
+        about: "",
+        contact: "",
+      },
     ]),
   });
   render(<Page skills={skills} />);

@@ -257,26 +257,26 @@ export function SkillPage({
                         (teamIds.length > 1 ||
                           !!named.length ||
                           target.others) && (
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={t("skills.who.remove", {
-                            name: name(team),
-                          })}
-                          disabled={busy}
-                          onClick={(event) => {
-                            stay(event.currentTarget);
-                            change({
-                              target: {
-                                teams: teamIds.filter((one) => one !== team),
-                                bots: named,
-                              },
-                            });
-                          }}
-                        >
-                          <XIcon aria-hidden />
-                        </Button>
-                      )}
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t("skills.who.remove", {
+                              name: name(team),
+                            })}
+                            disabled={busy}
+                            onClick={(event) => {
+                              stay(event.currentTarget);
+                              change({
+                                target: {
+                                  teams: teamIds.filter((one) => one !== team),
+                                  bots: named,
+                                },
+                              });
+                            }}
+                          >
+                            <XIcon aria-hidden />
+                          </Button>
+                        )}
                     </SettingsRow>
                   </li>
                 ))}

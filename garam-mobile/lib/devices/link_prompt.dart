@@ -30,7 +30,7 @@ class LinkPrompt extends StatefulWidget {
 class _LinkPromptState extends State<LinkPrompt> {
   late final AppLifecycleListener _resumes;
   StartAsk? _seen;
-  String Function(Words)? _why;
+  _Failed? _failed;
   var _busy = false;
 
   @override
@@ -59,7 +59,7 @@ class _LinkPromptState extends State<LinkPrompt> {
   Future<void> _press() async {
     setState(() {
       _busy = true;
-      _why = null;
+      _failed = null;
     });
     try {
       final ask = await widget.link.startAsk();
@@ -68,10 +68,10 @@ class _LinkPromptState extends State<LinkPrompt> {
       await widget.onOpen(ask);
       if (mounted) await _look();
     } on RemoteOff {
-      if (mounted) setState(() => _why = (words) => words.linkOff);
+      if (mounted) setState(() => _failed = _Failed.off);
     } on Exception catch (error) {
       debugPrint('not opened: ${error.runtimeType}');
-      if (mounted) setState(() => _why = (words) => words.linkNoAnswer);
+      if (mounted) setState(() => _failed = _Failed.noAnswer);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -81,11 +81,16 @@ class _LinkPromptState extends State<LinkPrompt> {
   Widget build(BuildContext context) {
     final words = Words.of(context);
     final muted = NoticeMeasures.text.style(paletteOf(context).mutedForeground);
-    final says = switch (_seen) {
-      StartAsk(lostApproval: true) => words.approvalLost,
-      StartAsk(unknown: true) => words.startOverWaits,
-      _ => words.linkWhy,
-    };
+    // Each keeps room for the longest it may say, so the button stays
+    // where it is as an answer comes.
+    Widget room(int shown, List<String> all) => IndexedStack(
+      index: shown,
+      alignment: Alignment.topCenter,
+      children: [
+        for (final text in all)
+          Text(text, textAlign: TextAlign.center, style: muted),
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.all(NoticeMeasures.padding),
       child: Column(
@@ -93,24 +98,34 @@ class _LinkPromptState extends State<LinkPrompt> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: HomeMeasures.emptyGap,
         children: [
-          Text(says, textAlign: TextAlign.center, style: muted),
+          room(
+            switch (_seen) {
+              StartAsk(lostApproval: true) => 1,
+              StartAsk(unknown: true) => 2,
+              _ => 0,
+            },
+            [words.linkWhy, words.approvalLost, words.startOverWaits],
+          ),
           WideButton(
             label: words.linkPc,
             primary: true,
             busy: _busy,
             onPressed: () => unawaited(_press()),
           ),
-          if (_why case final why?)
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                why(words),
-                textAlign: TextAlign.center,
-                style: muted,
-              ),
-            ),
+          Semantics(
+            liveRegion: true,
+            child: room(_failed == null ? 0 : _failed!.index + 1, [
+              '',
+              words.linkOff,
+              words.linkNoAnswer,
+            ]),
+          ),
         ],
       ),
     );
   }
 }
+
+/// Why a press opened nothing, in the order the room under the button
+/// lists them after saying nothing.
+enum _Failed { off, noAnswer }

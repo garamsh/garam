@@ -177,11 +177,13 @@ void main() {
     testWidgets('the button says why it opens nothing $name', (tester) async {
       await open(tester, link(), devices: FakeDevices(), connect: false);
       expect(find.text(says), findsNothing);
+      final before = tester.getRect(find.text(_connect));
 
       await press(tester, _connect);
 
       expect(find.text(says), findsOneWidget);
       expect(find.text(_title), findsNothing);
+      expect(tester.getRect(find.text(_connect)), before);
     });
   }
 

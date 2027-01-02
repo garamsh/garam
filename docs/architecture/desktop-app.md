@@ -236,7 +236,10 @@ A message to a cluster
 bot goes under a request ID that the core keeps while the sending is
 unconfirmed, until the app closes or the bot has answered it, so the
 same words sent again are kept once. A cluster bot's chat is marked read
-on the platform, up to its latest message. The mark is what a cluster
+on the platform, up to its latest message. The screen reads that chat's
+latest page, and the pages before it as the person scrolls to the top
+or asks for them; what was on the screen stays in place, and a message
+that has left the latest page stays. The mark is what a cluster
 bot last reported to its organization, and for this PC's bots what the
 place says of them; nothing is drawn where neither is known. The + on
 the row opens a dialog that finds a bot by name or place to start a

@@ -23,6 +23,7 @@ import {
   type SetStateAction,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -57,6 +58,7 @@ import { NewBelow } from "../components/NewBelow";
 import { useFollow } from "../components/useFollow";
 import { unanswered } from "./unanswered";
 import { useResent } from "./resending";
+import { useOlder } from "./useOlder";
 import { type ChatWorkRecord, useChatWork } from "./useChatWork";
 import { usePolled } from "../lib/usePolled";
 import { useWindowInUse } from "../lib/useWindowInUse";
@@ -83,6 +85,8 @@ function upload(file: File): Promise<Upload> {
 
 // How near its end, in pixels, a view still counts as being at it.
 const AT_END = 16;
+// Within this of the top, the older messages are read.
+const NEAR_TOP = 200;
 
 // The chat between the owner and other, which is the one they have.
 // shown is a message to scroll to and mark, as a clicked notification
@@ -235,7 +239,7 @@ export function Conversation({
     [core, other.id, chat],
   );
   const { data: cards, refresh: refreshCards } = usePolled(readCards);
-  const { data: entries, failure: readFailure, refresh } = usePolled(read);
+  const { data: latest, failure: readFailure, refresh } = usePolled(read);
   // The send on its way, which a chat left and come back to still shows,
   // so what is written is not sent twice.
   const [{ busy: sending = false, failure: unsent }, act] = useHeldAct({
@@ -268,16 +272,25 @@ export function Conversation({
   // the end again.
   const scrolledTo = useRef<{ message: string }>(undefined);
 
-  const count = entries?.length;
-  const found = entries?.some((entry) => entry.id === shown?.message);
   // A cluster's chat is its latest page, whose length stays as messages
   // arrive, so what is new is told by the last one.
-  const newest = entries?.at(-1);
+  const count = latest?.length;
+  const newest = latest?.at(-1);
   const { pane, end, atEnd, toEnd, follow, onScroll, unseen } = useFollow(
     newest?.id,
     newest?.sender === other.id,
     AT_END,
   );
+  const readOlder = useMemo(
+    () =>
+      cluster && !unbegun
+        ? (token: string) => core.earlierChat(other.id, token)
+        : undefined,
+    [core, other.id, cluster, unbegun],
+  );
+  const older = useOlder(latest, readOlder, pane);
+  const { entries } = older;
+  const found = entries?.some((entry) => entry.id === shown?.message);
   // After useFollow, so a message asked for wins over the end.
   useEffect(() => {
     if (!found || !shown || scrolledTo.current === shown) return;
@@ -648,7 +661,12 @@ export function Conversation({
         <div
           className="min-h-0 flex-1 overflow-y-auto px-4"
           ref={pane}
-          onScroll={onScroll}
+          onScroll={(event) => {
+            onScroll();
+            // A read that failed waits for the press.
+            if (event.currentTarget.scrollTop < NEAR_TOP && !older.failed)
+              older.more?.();
+          }}
         >
           <div ref={stay} className={chatColumn}>
             {readFailure && (
@@ -660,6 +678,24 @@ export function Conversation({
               <p role="alert" className="text-xs text-danger">
                 {t("conversation.readFailed", { reason: tasksOf.failure })}
               </p>
+            )}
+            {older.failed && (
+              <p role="alert" className="text-xs text-danger">
+                {t("conversation.readFailed", {
+                  reason: message(older.failed.error),
+                })}
+              </p>
+            )}
+            {older.more && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="self-center"
+                disabled={older.busy}
+                onClick={older.more}
+              >
+                {t(older.failed ? "chatPanel.again" : "chatPanel.earlier")}
+              </Button>
             )}
             {!entries && !readFailure && <MessagesLoading />}
             {entries?.length === 0 && (

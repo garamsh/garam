@@ -72,7 +72,7 @@ class BlockView extends StatelessWidget {
       ),
       TodoLine(:final text, :final done) => MergeSemantics(
         child: marked(
-          _Check(done),
+          CheckMark(done),
           words(
             text,
             done
@@ -202,8 +202,9 @@ class BlockView extends StatelessWidget {
   );
 }
 
-class _Check extends StatelessWidget {
-  const _Check(this.done);
+/// A to-do's box.
+class CheckMark extends StatelessWidget {
+  const CheckMark(this.done, {super.key});
 
   final bool done;
 

@@ -12,6 +12,7 @@ import '../l10n/app_localizations.dart';
 import 'cowork_notice.dart';
 import 'cowork_port.dart';
 import 'cowork_words.dart';
+import 'edit_screen.dart';
 import 'link_sheet.dart';
 import 'page_body.dart';
 import 'page_blocks.dart';
@@ -22,7 +23,7 @@ typedef LinkOpener = Future<bool> Function(Uri url);
 Future<bool> openInBrowser(Uri url) =>
     launchUrl(url, mode: LaunchMode.externalApplication);
 
-/// One page, read and not changed.
+/// One page as it reads, and the way to change it.
 class PageScreen extends StatefulWidget {
   const PageScreen({
     super.key,
@@ -90,6 +91,16 @@ class _PageScreenState extends State<PageScreen> {
     }
   }
 
+  Future<void> _edit(CoworkPage page) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            EditScreen(port: widget.port, org: widget.org, page: page),
+      ),
+    );
+    if (mounted && !_shut) await _read();
+  }
+
   Future<void> _follow(String address) async {
     switch (readLink(address)) {
       case PageTarget(:final id):
@@ -121,13 +132,30 @@ class _PageScreenState extends State<PageScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(
+            SizedBox(
               height: PageMeasures.headerHeight,
               child: Padding(
-                padding: EdgeInsets.only(left: ChatHeaderMeasures.start),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: BackArrow(),
+                padding: const EdgeInsets.only(
+                  left: ChatHeaderMeasures.start,
+                  right: PageMeasures.side,
+                ),
+                child: Row(
+                  children: [
+                    const BackArrow(),
+                    const Spacer(),
+                    if (page != null && page.entry.kind == CoworkKind.page)
+                      page.canEdit
+                          ? FilledButton.tonal(
+                              onPressed: () => _edit(page),
+                              child: Text(words.commentEdit),
+                            )
+                          : Text(
+                              words.coworkViewOnly,
+                              style: PageMeasures.byline.style(
+                                paletteOf(context).mutedForeground,
+                              ),
+                            ),
+                  ],
                 ),
               ),
             ),

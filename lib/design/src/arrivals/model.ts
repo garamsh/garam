@@ -83,6 +83,8 @@ export interface Outcome {
   at: string;
   takenBack: boolean;
   label?: string;
+  // Of a question that took several, the buttons taken.
+  picked?: readonly string[];
   words?: string;
   // What holds from then on, such as what an allowed request lets the
   // bot do.
@@ -103,7 +105,11 @@ export interface InboxRow {
   line?: string;
   turn: boolean;
   ask?: {
-    buttons: readonly AskButton[];
+    // A task's question, drawn as a card where its words are here.
+    text?: string;
+    context?: string;
+    multiple?: boolean;
+    buttons: readonly (AskButton & { note?: string })[];
     // What a press leads to, under the buttons.
     note?: string;
   };

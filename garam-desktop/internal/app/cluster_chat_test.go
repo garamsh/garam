@@ -327,11 +327,11 @@ func TestCards_AClusterBotsAreReadAndAnsweredOnThePlatform(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, read, 1)
 	assert.Equal(t, clusterHelper, read[0].Bot)
-	_, err = s.AnswerOrgCard(t.Context(), clusterHelper, "c1", "r1", "accept", "0", "")
+	_, err = s.AnswerOrgCard(t.Context(), clusterHelper, "c1", "r1", "accept", "0", nil, "")
 	require.NoError(t, err)
 	org, _ := strings.CutSuffix(read[0].ID, "-card")
 	assert.Equal(t, []string{org + " c1 r1 accept 0"}, chat.answered)
-	_, err = s.AnswerOrgCard(t.Context(), "mira", "c1", "r1", "accept", "0", "")
+	_, err = s.AnswerOrgCard(t.Context(), "mira", "c1", "r1", "accept", "0", nil, "")
 	require.ErrorIs(t, err, cardask.ErrUnknown)
 }
 

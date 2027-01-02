@@ -196,7 +196,7 @@ func personalAsk(a *tasktool.Ask) *document.TaskQuestionDraft {
 	if a == nil {
 		return nil
 	}
-	out := &document.TaskQuestionDraft{Text: a.Text}
+	out := &document.TaskQuestionDraft{Text: a.Text, Context: a.Context, Multiple: a.Multiple}
 	for _, b := range a.Buttons {
 		out.Buttons = append(out.Buttons, document.TaskButton{Label: b.Label, Kind: cowork.ButtonKind(b.Kind), Note: b.Note})
 	}
@@ -297,7 +297,8 @@ func (t checkedTasks) hold(ctx context.Context, k keptTask) (tasktool.Task, erro
 		return tasktool.Task{}, errNoHeld
 	}
 	if k.Comment == nil {
-		if err := k.Move.CheckSaid("", k.Question.Question()); err != nil {
+		// lib/task and not the page's Question, which takes one suggestion alone.
+		if err := task.Move(k.Move).CheckSaid("", taskQuestion(askOf(k.Question))); err != nil {
 			return tasktool.Task{}, err
 		}
 	}
@@ -360,11 +361,26 @@ func (t checkedTasks) reaches(ctx context.Context, to string) (held bool, reache
 
 type askOwnerArguments struct {
 	Question string            `json:"question"`
+	Context  string            `json:"context"`
 	Buttons  []tasktool.Button `json:"buttons"`
 	ID       string            `json:"id"`
 	Over     *string           `json:"over"`
 	Title    string            `json:"title"`
 	Body     string            `json:"body"`
+}
+
+// explains refuses a question the owner could not answer from its card
+// alone.
+func (a askOwnerArguments) explains() error {
+	if err := tasktool.CheckContext(a.Context); err != nil {
+		return err
+	}
+	for _, b := range a.Buttons {
+		if err := tasktool.CheckNote(b.Label, b.Note); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // askedTitleRunes is how much of a question names the task made for it.
@@ -403,7 +419,7 @@ func (s *service) askOwner(ctx context.Context, c Call) (any, error) {
 // new one.
 func (s *service) askInTask(ctx context.Context, c Call, a askOwnerArguments) (tasktool.Task, error) {
 	var none tasktool.Task
-	ask, err := tasktool.NewAsk(a.Question, a.Buttons)
+	ask, err := tasktool.NewAsk(a.Question, a.Context, false, a.Buttons)
 	if err != nil {
 		return none, err
 	}

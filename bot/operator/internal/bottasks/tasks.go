@@ -105,6 +105,8 @@ type button struct {
 type question struct {
 	ID          string     `json:"id"`
 	Text        string     `json:"text"`
+	Context     string     `json:"context"`
+	Multiple    bool       `json:"multiple"`
 	Buttons     []button   `json:"buttons"`
 	By          person     `json:"by"`
 	At          time.Time  `json:"at"`
@@ -113,6 +115,7 @@ type question struct {
 	Answer      *struct {
 		Button *int      `json:"button"`
 		Label  string    `json:"label"`
+		Picks  []int     `json:"picks"`
 		Words  string    `json:"words"`
 		By     person    `json:"by"`
 		At     time.Time `json:"at"`
@@ -135,8 +138,10 @@ type preview struct {
 }
 
 type questionDraft struct {
-	Text    string   `json:"text"`
-	Buttons []button `json:"buttons"`
+	Text     string   `json:"text"`
+	Context  string   `json:"context,omitempty"`
+	Multiple bool     `json:"multiple,omitempty"`
+	Buttons  []button `json:"buttons"`
 }
 
 type taskDraft struct {
@@ -205,13 +210,14 @@ func orgTask(t task) tasktool.Task {
 
 func orgQuestion(q question) tasktool.Question {
 	out := tasktool.Question{
-		ID: q.ID, Text: q.Text, By: orgPerson(q.By), At: q.At, Yours: q.Yours, Withdrawn: q.WithdrawnAt != nil,
+		ID: q.ID, Text: q.Text, Context: q.Context, Multiple: q.Multiple, By: orgPerson(q.By), At: q.At, Yours: q.Yours,
+		Withdrawn: q.WithdrawnAt != nil,
 	}
 	for _, b := range q.Buttons {
 		out.Buttons = append(out.Buttons, tasktool.Button{Label: b.Label, Kind: b.Kind, Note: b.Note})
 	}
 	if a := q.Answer; a != nil {
-		out.Answer = &tasktool.Answer{Button: a.Button, Label: a.Label, Words: a.Words, By: orgPerson(a.By), At: a.At}
+		out.Answer = &tasktool.Answer{Button: a.Button, Label: a.Label, Picks: a.Picks, Words: a.Words, By: orgPerson(a.By), At: a.At}
 	}
 	return out
 }
@@ -224,7 +230,7 @@ func orgAsk(a *tasktool.Ask) *questionDraft {
 	for _, b := range a.Buttons {
 		buttons = append(buttons, button{Label: b.Label, Kind: b.Kind, Note: b.Note})
 	}
-	return &questionDraft{Text: a.Text, Buttons: buttons}
+	return &questionDraft{Text: a.Text, Context: a.Context, Multiple: a.Multiple, Buttons: buttons}
 }
 
 // pagePath is the route of the page id, with rest below it.

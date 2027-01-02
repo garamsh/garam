@@ -14,6 +14,10 @@ export interface Card {
   // closed list, as `state` is none.
   kind: string;
   message: string;
+  // What the bot says of the situation the person decides from.
+  context?: string;
+  // Whether an answer takes several choices.
+  multiple?: boolean;
   choices: readonly CardChoice[];
   facts: readonly CardFact[];
   // The digest a press names.
@@ -29,6 +33,8 @@ export interface Card {
   answer?: {
     action: string;
     pick?: string;
+    // What was pressed of a card that takes several.
+    picks?: readonly string[];
     words?: string;
     at: string;
   };
@@ -38,6 +44,8 @@ export interface CardChoice {
   const: string;
   title: string;
   note?: string;
+  // The one the bot suggests.
+  recommended?: boolean;
 }
 
 /**
@@ -61,6 +69,7 @@ export interface CardFact {
 export interface CardAnswer {
   action: "accept" | "decline" | "cancel";
   pick?: string;
+  picks?: readonly string[];
   words?: string;
 }
 
@@ -145,9 +154,35 @@ export function chosen(card: Card, say: CardSay): string {
   if (card.kind === "connector") {
     return say(pick === "reject_once" ? "card.notGive" : "card.give");
   }
+  return own(card) ? chosenLines(card, say).join(", ") : named(card, pick);
+}
+
+// The label of the target a pick is of.
+function named(card: Card, pick: string): string {
   return (
     factOf(card, "name", pick) ??
     card.choices.find((choice) => choice.const === pick)?.title ??
     ""
   );
+}
+
+// Whether the answer is of the bot's own choices, which may be several.
+function own(card: Card): boolean {
+  return (
+    card.answer?.action === "accept" &&
+    !card.answer.words &&
+    (card.kind === "choose" || card.kind === "contact")
+  );
+}
+
+/**
+ * What the person chose of the bot's own choices, one line for each; of
+ * every other answer, the one line `chosen` says.
+ */
+export function chosenLines(card: Card, say: CardSay): string[] {
+  const answer = card.answer;
+  if (!answer) return [];
+  if (!own(card)) return [chosen(card, say)];
+  const picks = answer.picks?.length ? answer.picks : [answer.pick ?? ""];
+  return picks.map((pick) => named(card, pick));
 }

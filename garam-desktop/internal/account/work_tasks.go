@@ -401,12 +401,20 @@ func (c *Client) OrgWorkAnswer(
 		return worktask.Task{}, err
 	}
 	resp, err := api.AnswerTaskQuestionWithResponse(ctx, org, id, question, platformsdk.TaskAnswerDraft{
-		Button: d.Button, Words: optionalText(d.Words),
+		Button: d.Button, Picks: optionalPicks(d.Picks), Words: optionalText(d.Words),
 	})
 	if err != nil {
 		return worktask.Task{}, errorx.Wrap(err, unreachable, errorx.KindUnavailable)
 	}
 	return taskAnswer[worktask.Task](nil, resp.HTTPResponse, resp.Body, resp.JSON200, resp.JSON200 != nil)
+}
+
+// optionalPicks leaves out the picks an answer has none of.
+func optionalPicks(picks []int) *[]int {
+	if len(picks) == 0 {
+		return nil
+	}
+	return &picks
 }
 
 // OrgWorkWithdraw takes back a question the person asked.

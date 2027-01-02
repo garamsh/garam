@@ -6,7 +6,9 @@
 > (a card points at no task's question); decisions 3 and 9 amended by
 > [ADR-0483](./0483-a-bot-uses-a-connector-at-once-or-by-a-persons-press-for-the-one-call-shown-and-an-organizations-connection-is-called-by-garam-itself.md)
 > (a sixth kind, for one call of a connector, asked of who answers for
-> the bot)
+> the bot); decision 1 amended by
+> [ADR-0520](./0520-a-bots-question-carries-its-situation-and-what-each-choice-brings-about-and-a-person-decides-from-the-card-alone.md)
+> (a card's context, suggestion and several answers)
 > Date: 2026-12-26
 
 ## Contents

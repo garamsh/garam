@@ -99,10 +99,10 @@ func (h *hostile) Comment(_ context.Context, _, body string) (tasktool.Task, err
 var calls = map[string]string{
 	tasktool.ListTasks:     `{}`,
 	tasktool.ReadTask:      `{"id":"t1"}`,
-	tasktool.GiveTask:      `{"to":"p1","title":"Ship","question":"Now?","buttons":[{"label":"Yes"}]}`,
+	tasktool.GiveTask:      `{"to":"p1","title":"Ship","question":"Now?","context":"c","buttons":[{"label":"Yes","note":"n"}]}`,
 	tasktool.TakeTask:      `{"id":"t1","over":"m1"}`,
 	tasktool.UpdateTask:    `{"id":"t1","over":"m1","state":"wait","note":"on the build"}`,
-	tasktool.AskAboutTask:  `{"id":"t1","over":"m1","question":"Which?"}`,
+	tasktool.AskAboutTask:  `{"id":"t1","over":"m1","question":"Which?","context":"c"}`,
 	tasktool.AnswerTask:    `{"id":"t1","over":"m1","question":"q2","button":0}`,
 	tasktool.ReturnTask:    `{"id":"t1","over":"m1","reason":"not mine"}`,
 	tasktool.FinishTask:    `{"id":"t1","over":"m1"}`,
@@ -254,9 +254,9 @@ func TestCall_GivesToTheBotItselfAsMeAndAButtonOfNoKindAsDefault(t *testing.T) {
 	assert.Equal(t, []tasktool.Draft{{Title: "Ship", Assignee: "bot"}}, h.drafts)
 
 	_, err = tasktool.Call(t.Context(), h, tasktool.AskAboutTask,
-		json.RawMessage(`{"id":"t1","over":"m1","question":"Which?","buttons":[{"label":"Yes"},{"label":"Drop","kind":"danger"}]}`))
+		json.RawMessage(`{"id":"t1","over":"m1","question":"Which?","context":"c","buttons":[{"label":"Yes","note":"n"},{"label":"Drop","note":"n","kind":"danger"}]}`))
 	require.NoError(t, err)
-	assert.Equal(t, []tasktool.Button{{Label: "Yes", Kind: "default"}, {Label: "Drop", Kind: "danger"}}, h.moves[0].Ask.Buttons)
+	assert.Equal(t, []tasktool.Button{{Label: "Yes", Kind: "default", Note: "n"}, {Label: "Drop", Kind: "danger", Note: "n"}}, h.moves[0].Ask.Buttons)
 }
 
 // many is a task with more questions than one answer shows, the first of them open.

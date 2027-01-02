@@ -6,10 +6,12 @@ import {
 } from "lucide-react";
 import { type ReactNode, useCallback, useState } from "react";
 
-import { Answers, Ended } from "../arrivals/answers";
+import { Answers, EndedAsk } from "../arrivals/answers";
 import { Documents } from "../arrivals/documents";
 import { Face } from "../arrivals/face";
+import type { Answer } from "../arrivals/port";
 import { Mentions } from "../arrivals/said";
+import { AskShell, AskWords } from "../chat/card/shell";
 import { EmptyPane } from "../components/empty-pane";
 import { Rows } from "../components/rows-loading";
 import { useHeld } from "../hooks/use-held";
@@ -491,7 +493,7 @@ function Asked({
   changed,
 }: {
   question: Question;
-  answer: (answer: { button?: number; words?: string }) => Promise<void>;
+  answer: (answer: Answer) => Promise<void>;
   withdraw: () => void;
   busy: boolean;
   changed: () => void;
@@ -500,51 +502,69 @@ function Asked({
   const [asking, setAsking] = useState(false);
   const { withdrawal } = question;
   return (
-    <div className="mt-6 rounded-xl border px-4 pt-4 pb-5">
-      <p className="mb-2 flex items-center gap-2 text-sm">
+    <div className="mt-6 flex flex-col items-start">
+      <p className="mb-2 flex w-full max-w-147.5 items-center gap-2 text-sm">
         <Face sender={question.by} size={24} />
         <span className="min-w-0 truncate font-title">{question.by.name}</span>
         <time className="ml-auto text-xs text-muted-foreground">
           {when(question.at)}
         </time>
       </p>
-      <p className="mb-3 text-read whitespace-pre-wrap wrap-anywhere">
-        <Mentions text={question.text} />
-      </p>
       {question.outside && (
-        <p className="-mt-2 mb-3 text-sm text-muted-foreground">
+        <p className="mb-2 text-sm text-muted-foreground">
           {t("taskPages.outside")}
         </p>
       )}
       {question.outcome ? (
-        <Ended
+        <EndedAsk
+          question={<Mentions text={question.text} />}
           outcome={question.outcome}
           takenBack={t("taskPages.answer.takenBack")}
           when={when}
         />
+      ) : question.yours ? (
+        <Answers
+          about={question.id}
+          card={{
+            question: <Mentions text={question.text} />,
+            context: question.context,
+            multiple: question.multiple,
+            words: {
+              recommended: t("taskPages.answer.recommended"),
+              answer: t("taskPages.answer.press"),
+              answerWith: (count) =>
+                t("taskPages.answer.with", { n: String(count) }),
+              send: t("taskPages.answer.send"),
+            },
+            press: (places) =>
+              answer(
+                question.multiple ? { picks: places } : { button: places[0] },
+              ),
+          }}
+          buttons={question.buttons.map((button, place) => ({
+            ...button,
+            press: () => answer({ button: place }),
+          }))}
+          line={{
+            label: t("taskPages.answer.other"),
+            send: (words) => answer({ words }),
+          }}
+          why={why}
+          sent={changed}
+        />
       ) : (
-        question.yours && (
-          <Answers
-            low
-            about={question.id}
-            buttons={question.buttons.map((button, place) => ({
-              ...button,
-              press: () => answer({ button: place }),
-            }))}
-            line={{
-              label: t("taskPages.answer.other"),
-              send: (words) => answer({ words }),
-            }}
-            why={why}
-            sent={changed}
+        <AskShell>
+          <AskWords
+            question={<Mentions text={question.text} />}
+            context={question.context}
           />
-        )
+        </AskShell>
       )}
       {withdrawal && (
         <>
           <Button
             variant="outline"
-            className="h-9 rounded-row px-3 text-sm"
+            className="mt-3 h-9 rounded-row px-3 text-sm"
             disabled={busy}
             onClick={() => setAsking(true)}
           >

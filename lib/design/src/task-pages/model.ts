@@ -42,6 +42,9 @@ export interface TaskSummary {
 export interface Question {
   id: string;
   text: string;
+  // What it is to be answered from, and whether it takes several.
+  context?: string;
+  multiple?: boolean;
   buttons: readonly (AskButton & { note?: string })[];
   by: Sender;
   at: string;

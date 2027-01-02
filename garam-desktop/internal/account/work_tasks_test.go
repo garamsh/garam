@@ -357,6 +357,18 @@ func TestOrgWorkWrites_SendWhatTheyAreGiven(t *testing.T) {
 	assert.Equal(t, "task.moved", code)
 }
 
+func TestOrgWorkAnswer_SendsEveryPickOfAQuestionThatTakesSeveral(t *testing.T) {
+	api := &workAPI{}
+	c := api.client(t)
+
+	// The stub answers no such call; what was asked of it is the subject.
+	_, _ = c.OrgWorkAnswer(t.Context(), "acme", "t", "q", worktask.AnswerDraft{Picks: []int{0, 2}})
+
+	require.Len(t, api.asked, 1)
+	assert.JSONEq(t, `{"picks":[0,2]}`,
+		strings.TrimPrefix(api.asked[0], "POST /v1/orgs/acme/tasks/t/questions/q/answer "))
+}
+
 func TestOrgInbox_ReadsEveryPageAndMarksRows(t *testing.T) {
 	api := &workAPI{}
 	c := api.client(t)

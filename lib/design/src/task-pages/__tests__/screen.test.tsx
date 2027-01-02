@@ -195,9 +195,34 @@ describe("TasksScreen", () => {
   it("answers a question by its button or one line", async () => {
     const port = show([task()], {}, asked);
     await openTask();
-    await userEvent.click(await button("Two"));
+    const two = await button("taskPages.answer.recommended Two");
+    await userEvent.click(two);
     expect(port.answer).toHaveBeenCalledWith(asked, "q", { button: 0 });
-    expect(screen.getByRole("button", { name: "Two" })).toBeDisabled();
+    expect(two).toBeDisabled();
+  });
+
+  it("answers a question that takes several with what is ticked", async () => {
+    const several = detail({
+      questions: [
+        {
+          ...asked.questions[0],
+          context: "287 of 312 payments failed.",
+          multiple: true,
+          buttons: [
+            { label: "Mail", kind: "primary" },
+            { label: "Text", kind: "default", note: "Costs a little" },
+          ],
+        },
+      ],
+    });
+    const port = show([task()], {}, several);
+    await openTask();
+    expect(
+      await screen.findByText("287 of 312 payments failed."),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Text" }));
+    await userEvent.click(await button("taskPages.answer.with 2"));
+    expect(port.answer).toHaveBeenCalledWith(several, "q", { picks: [0, 1] });
   });
 
   it("offers no answer to a question that is another's", async () => {
@@ -208,7 +233,7 @@ describe("TasksScreen", () => {
     );
     await openTask();
     expect(await screen.findByText("Two minutes?")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Two" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Two/ })).toBeNull();
   });
 
   it.each([

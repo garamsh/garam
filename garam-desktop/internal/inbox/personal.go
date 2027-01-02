@@ -210,7 +210,10 @@ func (t Tasks) moved(ctx context.Context, kept personaltask.Task, m personaltask
 		case q.WithdrawnAt != nil:
 			out.Outcome = &Outcome{At: *q.WithdrawnAt, TakenBack: true}
 		case rules.Answers(t.reader(), q.By):
-			out.Ask = &Ask{Question: q.ID, Text: q.Question.Text, Buttons: []worktask.Button{}}
+			out.Ask = &Ask{
+				Question: q.ID, Text: q.Question.Text, Buttons: []worktask.Button{},
+				Context: q.Question.Context, Multiple: q.Question.Multiple,
+			}
 			for _, b := range q.Question.Buttons {
 				out.Ask.Buttons = append(out.Ask.Buttons,
 					worktask.Button{Label: b.Label, Kind: string(b.Kind), Note: b.Note})

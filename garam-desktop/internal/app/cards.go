@@ -319,12 +319,12 @@ func (w cardWorld) Asking(ctx context.Context, id, question string) (bool, error
 }
 
 // Answer implements cardask.World.
-func (w cardWorld) Answer(ctx context.Context, id, question, pick, words string) error {
+func (w cardWorld) Answer(ctx context.Context, id, question string, picks []string, words string) error {
 	if w.tasks.Store == nil {
 		return card.ErrChanged
 	}
 	// The card's message tells the bot, so the answer does not wake it too.
-	err := w.tasks.Reply(bottool.ByCard(ctx), id, question, pick, words)
+	err := w.tasks.Reply(bottool.ByCard(ctx), id, question, picks, words)
 	if errors.Is(err, personaltask.ErrUnknownQuestion) {
 		return card.ErrChanged
 	}
@@ -373,7 +373,7 @@ func (s *MessageService) OrgCards(ctx context.Context) ([]account.OrgCard, error
 // AnswerOrgCard answers the card id of the chat with bot, one on a
 // cluster, as AnswerCard does a card of this PC's.
 func (s *MessageService) AnswerOrgCard(
-	ctx context.Context, bot, id, revision, action, pick, words string,
+	ctx context.Context, bot, id, revision, action, pick string, picks []string, words string,
 ) (cardask.Card, error) {
 	org, ok := clusterBot(bot)
 	if !ok {
@@ -383,21 +383,22 @@ func (s *MessageService) AnswerOrgCard(
 		return cardask.Card{}, organization.ErrSignedOut
 	}
 	return s.cluster.AnswerChatCard(ctx, org, id, revision,
-		card.Answer{Action: card.Action(action), Pick: pick, Words: words})
+		card.Answer{Action: card.Action(action), Pick: pick, Picks: picks, Words: words})
 }
 
 // AnswerCard answers the card id as the screen showed it at revision:
-// action is accept, decline or cancel, pick the button pressed or words
+// action is accept, decline or cancel, pick the button pressed, picks
+// those of a card that takes several, or words
 // the owner's own, and said what the chat says of it. It answers the
 // card as it then stands.
 func (s *MessageService) AnswerCard(
-	ctx context.Context, id, revision, action, pick, words, said string,
+	ctx context.Context, id, revision, action, pick string, picks []string, words, said string,
 ) (cardask.Card, error) {
 	if s.cards == nil {
 		return cardask.Card{}, cardask.ErrUnknown
 	}
 	return s.cards.Answer(ctx, id, revision,
-		card.Answer{Action: card.Action(action), Pick: pick, Words: words}, said)
+		card.Answer{Action: card.Action(action), Pick: pick, Picks: picks, Words: words}, said)
 }
 
 // SkillCardText answers the text the skill in place pick of the card id

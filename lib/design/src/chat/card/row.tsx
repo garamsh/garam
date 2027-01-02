@@ -3,9 +3,8 @@ import type { ReactNode } from "react";
 import { cn } from "../../lib/class-names";
 import { Button } from "../../ui/button";
 
-// The box of a card. Every kind is drawn in it.
-export const cardBox =
-  "w-fit max-w-full min-w-0 rounded-xl border bg-card px-4 py-0.5 text-read leading-chat";
+// The box of a kind's rows, inside the card.
+export const cardBox = "w-full max-w-full min-w-0 text-read leading-chat";
 
 // The button of a card's row.
 export const cardButton =

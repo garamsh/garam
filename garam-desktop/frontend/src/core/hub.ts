@@ -335,10 +335,19 @@ export const hubCore = {
     revision: string,
     action: string,
     pick: string,
+    picks: string[],
     words: string,
     said: string,
   ) => {
-    await MessageService.AnswerCard(id, revision, action, pick, words, said);
+    await MessageService.AnswerCard(
+      id,
+      revision,
+      action,
+      pick,
+      picks,
+      words,
+      said,
+    );
   },
   skillCardText: async (id: string, pick: string) =>
     await MessageService.SkillCardText(id, pick),
@@ -349,9 +358,18 @@ export const hubCore = {
     revision: string,
     action: string,
     pick: string,
+    picks: string[],
     words: string,
   ) => {
-    await MessageService.AnswerOrgCard(bot, id, revision, action, pick, words);
+    await MessageService.AnswerOrgCard(
+      bot,
+      id,
+      revision,
+      action,
+      pick,
+      picks,
+      words,
+    );
   },
   ownerAsks: async () => (await MessageService.OwnerAsks()) ?? [],
   // Takes one of the ask's choices; a retry gives the bot its task

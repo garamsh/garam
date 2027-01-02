@@ -87,6 +87,10 @@ it yet
 cluster bot to ask by and for the person asked to read and answer by,
 and garam-server serves none of them yet
 ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
+A card and a task's question take their situation, a suggestion and
+several answers as optional fields, which the bots' tools require more
+of than the API does
+([ADR-0520](./adr/0520-a-bots-question-carries-its-situation-and-what-each-choice-brings-about-and-a-person-decides-from-the-card-alone.md)).
 
 **Decided, not built:** the download of a company's data and the access
 of garam's staff. `api/openapi.yaml` describes an owner's routes to

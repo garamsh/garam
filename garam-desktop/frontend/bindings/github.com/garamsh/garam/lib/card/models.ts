@@ -26,9 +26,16 @@ export interface Answer {
     "Action": Action;
 
     /**
-     * Pick is the Const of the button pressed.
+     * Pick is the Const of the button pressed. Of a Multiple card it is
+     * set only where exactly one was.
      */
     "Pick": string;
+
+    /**
+     * Picks are the Consts pressed on a Multiple card, in the card's
+     * order.
+     */
+    "Picks": string[] | null;
 
     /**
      * Words is an answer in the person's own words.
@@ -47,6 +54,12 @@ export interface Choice {
     "Const": string;
     "Title": string;
     "Note": string;
+
+    /**
+     * Recommended marks the choice the bot suggests, on a choose card
+     * alone.
+     */
+    "Recommended": boolean;
 }
 
 /**

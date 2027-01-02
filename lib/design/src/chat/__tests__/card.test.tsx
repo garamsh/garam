@@ -96,6 +96,15 @@ const PRESSES: Record<string, [string, object]> = {
   send: ["card.send", { action: "accept", pick: "allow_once" }],
 };
 
+// What an ended card of each kind says was chosen.
+const CHOSEN: Record<string, string> = {
+  choose: "Red",
+  contact: "Min",
+  skill: "Receipts",
+  connector: "card.give",
+  send: "card.send",
+};
+
 const port = (over: Partial<CardPort> = {}): CardPort => ({
   say: (word, values) =>
     values ? `${word} ${Object.values(values).join("/")}` : word,
@@ -144,7 +153,7 @@ describe.each(Object.keys(CARDS))("a %s card", (kind) => {
       state: "answered",
       answer: { at: "2026-12-26T05:39:00Z", ...answer } as Card["answer"],
     });
-    screen.getByText(/card\.chosen/);
+    screen.getByText(CHOSEN[kind], { selector: "bdi" });
     screen.getByText("14:39");
     expect(screen.queryByRole("button")).toBeNull();
   });
@@ -196,6 +205,62 @@ describe("the bot's words", () => {
   });
 });
 
+describe("a question", () => {
+  const several = card({
+    context: "The shop opens at nine.",
+    multiple: true,
+    choices: [
+      { const: "0", title: "Web", recommended: true },
+      { const: "1", title: "Screen", recommended: true },
+      { const: "2", title: "Text", note: "Costs money." },
+    ],
+  });
+  const box = (name: string) => screen.getByRole("checkbox", { name });
+
+  test("says its situation, and what is suggested by name", () => {
+    draw(card({ choices: [{ const: "0", title: "Web", recommended: true }] }));
+    button("card.recommended Web");
+    draw(several);
+    screen.getByText("The shop opens at nine.");
+  });
+
+  test("that takes several starts at what is suggested and sends what is ticked", () => {
+    const { port } = draw(several);
+    expect(box("card.recommended Web")).toHaveProperty("ariaChecked", "true");
+    expect(box("Text")).toHaveProperty("ariaChecked", "false");
+    fireEvent.click(box("card.recommended Web"));
+    fireEvent.click(box("Text"));
+    expect(port.answer).not.toHaveBeenCalled();
+    fireEvent.click(button("card.answerWith 2"));
+    expect(port.answer).toHaveBeenCalledWith(several, "r1", {
+      action: "accept",
+      picks: ["1", "2"],
+    });
+  });
+
+  test("with nothing ticked cannot be answered", () => {
+    draw(several);
+    fireEvent.click(box("card.recommended Web"));
+    fireEvent.click(box("card.recommended Screen"));
+    expect(button("card.answer")).toHaveProperty("disabled", true);
+  });
+
+  test("answered holds the question and each of what was taken", () => {
+    draw({
+      ...several,
+      state: "answered",
+      answer: {
+        action: "accept",
+        picks: ["0", "2"],
+        at: "2026-12-26T05:39:00Z",
+      },
+    });
+    screen.getByText("Web", { selector: "bdi" });
+    screen.getByText("Text", { selector: "bdi" });
+    expect(screen.queryByText("The shop opens at nine.")).toBeNull();
+  });
+});
+
 describe("a refusal", () => {
   test("for a changed card draws the new one and says so", async () => {
     const given = port({ answer: vi.fn(() => Promise.reject("changed")) });
@@ -222,12 +287,31 @@ describe("a refusal", () => {
 });
 
 describe("answering beside the buttons", () => {
-  test("sends the person's own words", async () => {
+  test("sends the person's own words on a question's line", async () => {
     const { port } = draw(CARDS.choose);
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "card.otherwise" }),
+      " green ",
+    );
+    fireEvent.click(button("card.write.send"));
+    expect(port.answer).toHaveBeenCalledWith(CARDS.choose, "r1", {
+      action: "accept",
+      words: "green",
+    });
+  });
+
+  test("draws a question no line where the message box takes one", () => {
+    render(<ChatCard card={CARDS.choose} asker="Loa" port={port()} composer />);
+    expect(screen.queryByRole("textbox")).toBeNull();
+    button("card.close");
+  });
+
+  test("sends the person's own words of a contact", async () => {
+    const { port } = draw(CARDS.contact);
     fireEvent.click(button("card.write"));
     await userEvent.type(screen.getByRole("textbox"), " green ");
     fireEvent.click(button("card.write.send"));
-    expect(port.answer).toHaveBeenCalledWith(CARDS.choose, "r1", {
+    expect(port.answer).toHaveBeenCalledWith(CARDS.contact, "r1", {
       action: "accept",
       words: "green",
     });

@@ -15,6 +15,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/lib/card"
 	"github.com/garamsh/garam/lib/errorx"
+	"github.com/garamsh/garam/lib/task"
 )
 
 // Cards keeps what bots ask their owner with (ADR-0432). *ask.Service
@@ -23,7 +24,7 @@ type Cards interface {
 	// Askable refuses a turn that may not ask.
 	Askable(ctx context.Context, bot, task string) error
 	Ask(ctx context.Context, bot, task string, d card.Draft) error
-	Question(ctx context.Context, bot, task, page, question, text string, buttons []card.Choice) error
+	Question(ctx context.Context, bot, task, page, question string, d card.Draft) error
 	Held(ctx context.Context, bot, task string, ref ask.Ref, id string) error
 	// AskCall keeps a call of a connector to wait for a press.
 	AskCall(ctx context.Context, bot, task string, d ask.CallDraft) error
@@ -82,9 +83,11 @@ func (a asksAs) Ask(ctx context.Context, d hubtool.AskDraft) (bool, error) {
 	if a.limited && (d.Kind == hubtool.AskSkill || d.Kind == hubtool.AskConnector) {
 		return false, errKind
 	}
-	draft := card.Draft{Kind: card.Kind(d.Kind), Message: d.Question, Refs: d.Contacts}
+	draft := card.Draft{
+		Kind: card.Kind(d.Kind), Message: d.Question, Context: d.Context, Multiple: d.Multiple, Refs: d.Contacts,
+	}
 	for _, one := range d.Choices {
-		draft.Choices = append(draft.Choices, card.Choice{Title: one.Label, Note: one.Note})
+		draft.Choices = append(draft.Choices, card.Choice{Title: one.Label, Note: one.Note, Recommended: one.Recommended})
 	}
 	switch d.Kind {
 	case hubtool.AskSkill:
@@ -99,7 +102,7 @@ func (a asksAs) Ask(ctx context.Context, d hubtool.AskDraft) (bool, error) {
 }
 
 // askCardOnTask asks a on its task and keeps the card of the question.
-func (s *service) askCardOnTask(ctx context.Context, c Call, a askOwnerArguments, buttons []card.Choice) error {
+func (s *service) askCardOnTask(ctx context.Context, c Call, a askOwnerArguments, d card.Draft) error {
 	t, err := s.askInTask(ctx, c, a)
 	if err != nil {
 		return err
@@ -114,7 +117,7 @@ func (s *service) askCardOnTask(ctx context.Context, c Call, a askOwnerArguments
 	if i < 0 {
 		return fmt.Errorf("the question was asked on the task %s and is not found there", t.ID)
 	}
-	return s.cards.Question(ctx, c.Bot, c.Task, t.ID, questions[i].ID, a.Question, buttons)
+	return s.cards.Question(ctx, c.Bot, c.Task, t.ID, questions[i].ID, d)
 }
 
 // asked is the answer to a call of an old tool that asked with a card.
@@ -148,14 +151,16 @@ func (s *service) askOwnerByCard(ctx context.Context, c Call) (Answer, bool) {
 			return Answer{}, false
 		}
 	}
-	var buttons []card.Choice
-	draft := card.Draft{Kind: card.KindChoose, Message: a.Question}
+	if err := a.explains(); err != nil {
+		return asked(err), true
+	}
+	draft := card.Draft{Kind: card.KindChoose, Message: a.Question, Context: a.Context}
 	for _, b := range a.Buttons {
-		one := card.Choice{Title: b.Label, Note: b.Note}
-		buttons, draft.Choices = append(buttons, one), append(draft.Choices, one)
+		one := card.Choice{Title: b.Label, Note: b.Note, Recommended: b.Kind == string(task.ButtonPrimary)}
+		draft.Choices = append(draft.Choices, one)
 	}
 	if a.ID != "" {
-		return asked(s.askCardOnTask(ctx, c, a, buttons)), true
+		return asked(s.askCardOnTask(ctx, c, a, draft)), true
 	}
 	err := s.cards.Ask(ctx, c.Bot, c.Task, draft)
 	if errors.Is(err, card.ErrDraft) {
@@ -185,8 +190,14 @@ func (s *service) askForConnectorByCard(ctx context.Context, c Call) (Answer, bo
 			name = one.Name
 		}
 	}
+	if err := s.cards.Askable(ctx, c.Bot, c.Task); errors.Is(err, ask.ErrOwnersChat) {
+		return Answer{}, false
+	}
+	if err := tasktool.CheckContext(a.Context); err != nil {
+		return asked(err), true
+	}
 	err = s.cards.Ask(ctx, c.Bot, c.Task, card.Draft{
-		Kind: card.KindConnector, Message: name, Refs: []string{a.Connector},
+		Kind: card.KindConnector, Message: name, Context: a.Context, Refs: []string{a.Connector},
 	})
 	// One given already, and a turn that asks by no card, go the old way.
 	if errors.Is(err, ask.ErrOwnersChat) || errors.Is(err, ask.ErrGiven) || errors.Is(err, card.ErrDraft) {

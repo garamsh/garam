@@ -11,16 +11,23 @@ import * as document$0 from "../document/models.js";
 export interface Answer {
     "button"?: number | null;
     "label"?: string;
+
+    /**
+     * Picks are the buttons taken of a question that takes several.
+     */
+    "picks"?: number[] | null;
     "words"?: string;
     "by": Person;
     "at": string;
 }
 
 /**
- * AnswerDraft answers a question by a button's place or in words.
+ * AnswerDraft answers a question by a button's place, by the places of
+ * several, or in words.
  */
 export interface AnswerDraft {
     "button"?: number | null;
+    "picks"?: number[] | null;
     "words"?: string;
 }
 
@@ -30,6 +37,8 @@ export interface AnswerDraft {
 export interface Ask {
     "text": string;
     "buttons": Button[] | null;
+    "context"?: string;
+    "multiple"?: boolean;
 }
 
 /**
@@ -204,6 +213,13 @@ export interface Question {
     "id": string;
     "text": string;
     "buttons": Button[] | null;
+
+    /**
+     * Context is what to answer from, empty on a question sent without,
+     * and Multiple says that it takes several buttons (ADR-0520).
+     */
+    "context"?: string;
+    "multiple"?: boolean;
     "by": Person;
     "at": string;
 

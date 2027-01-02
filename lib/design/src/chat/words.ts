@@ -46,6 +46,8 @@ export type Say = (
 // that an app answers them where it mounts cards.
 export type CardWord =
   | "card.add"
+  | "card.answer"
+  | "card.answerWith"
   | "card.asks"
   | "card.call.again"
   | "card.call.allow"
@@ -78,10 +80,12 @@ export type CardWord =
   | "card.needsNewer"
   | "card.notGive"
   | "card.openChat"
+  | "card.otherwise"
   | "card.pick"
   | "card.read"
   | "card.read.close"
   | "card.read.text"
+  | "card.recommended"
   | "card.send"
   | "card.send.always"
   | "card.send.due"

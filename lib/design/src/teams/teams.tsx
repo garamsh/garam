@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Rows } from "../components/rows-loading";
 import { ScreenAction, ScreenHead } from "../components/screen-head";
 import { useHeld, useHeldScroll } from "../hooks/use-held";
+import { type Action, MoreMenu } from "./actions";
 import { type Kind, KindChoice, ofKind } from "./kinds";
 import { useEnv } from "./env";
 import type { Team, TeamsPort } from "./port";
@@ -47,6 +48,7 @@ export function TeamsScreen({
   show,
   showMember,
   at,
+  actions,
   children,
 }: {
   port: TeamsPort;
@@ -58,6 +60,8 @@ export function TeamsScreen({
   // The team that is open and how another is opened, where an app keeps
   // that itself, as one with an address for a team does.
   at?: { team: string | undefined; go: (team?: string) => void };
+  // What the ⋯ of the screen's head holds, absent for none.
+  actions?: Action[];
   // The list of the people or of the bots, where one is shown.
   children: React.ReactNode;
 }) {
@@ -213,6 +217,12 @@ export function TeamsScreen({
                 >
                   {t("team.create.new")}
                 </ScreenAction>
+              )}
+              {actions && (
+                <MoreMenu
+                  label={t("team.actions", { name: t("menu.teams") })}
+                  actions={actions}
+                />
               )}
             </ScreenHead>
           )}

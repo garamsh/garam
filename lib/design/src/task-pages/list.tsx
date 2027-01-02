@@ -53,7 +53,7 @@ const PAGE = 50;
 const TRACKS =
   "grid gap-x-4 grid-cols-[auto_minmax(0,1fr)_fit-content(180px)_auto] @xl:grid-cols-[auto_minmax(0,1fr)_fit-content(180px)_fit-content(130px)_auto] @6xl:block";
 const COLUMNS =
-  "col-span-full grid grid-cols-subgrid items-center gap-4 px-3 @6xl:grid-cols-[130px_minmax(0,1fr)_180px_180px_130px_130px_28px]";
+  "col-span-full grid grid-cols-subgrid items-center gap-4 px-3 @6xl:grid-cols-[168px_minmax(0,1fr)_180px_180px_130px_130px_28px]";
 const DUE = "hidden @xl:flex";
 const WIDE = "hidden @6xl:flex";
 
@@ -280,7 +280,7 @@ export function TaskTable({
             )}
           >
             <div role="cell" className="min-w-0">
-              <StageMark stage={task.stage} />
+              <StageMark stage={task.stage} start={task.start} />
             </div>
             <div role="cell" className="flex min-w-0 items-center gap-2">
               <button

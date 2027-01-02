@@ -51,7 +51,19 @@ func (*givenMira) BeginGiven(_ context.Context, _ string, rows []string) (string
 
 func (*givenMira) EndGiven(context.Context, string, string, botrun.Ending) error { return nil }
 
-func (*givenMira) MayBeginGiven(context.Context, string, bool) (bool, error) { return true, nil }
+func (*givenMira) MayBeginGiven(context.Context, string, time.Time) (bool, error) { return true, nil }
+
+func (*givenMira) KeepCall(context.Context, string, string, string) error { return nil }
+
+func (*givenMira) CallTurn(context.Context, string, string) (string, error) { return "", nil }
+
+func (*givenMira) Forget(context.Context, string) error { return nil }
+
+func (*givenMira) UnbegunGiven(context.Context, string) ([]message.UnbegunGiven, error) {
+	return nil, nil
+}
+
+func (*givenMira) StopWork(context.Context, string) error { return nil }
 
 func (g *givenMira) StartGiven(context.Context, string, string, message.GivenWork, bool) error {
 	g.started++

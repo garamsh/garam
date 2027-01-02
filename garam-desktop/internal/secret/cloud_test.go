@@ -242,8 +242,9 @@ func TestCloud_FollowsTheSettings(t *testing.T) {
 		assert.Empty(t, h.p.table.Load().Secrets, name)
 	}
 
+	h.settings, h.fails = nil, nil
 	require.ErrorIs(t, h.UseCloud(t.Context(), []string{"ann"}), secret.ErrNoCloud)
-	h.settings, h.fails = other, nil
+	h.settings = other
 	require.NoError(t, h.UseCloud(t.Context(), []string{"ann"}))
 	assert.Equal(t, []string{"elsewhere.services.ai.azure.com"}, h.p.table.Load().Secrets[0].Hosts)
 	assert.Equal(t, secret.Cloud{Provider: secret.ProviderFoundry, Where: "elsewhere", InUse: true}, h.state(t))

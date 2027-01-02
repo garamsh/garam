@@ -194,6 +194,10 @@ func (signedOutTasks) Answer(context.Context, string, string, tasktool.AnswerDra
 	return tasktool.Task{}, errSignedOut
 }
 
+func (signedOutTasks) SetHelpers(context.Context, string, string, []string) (tasktool.Task, error) {
+	return tasktool.Task{}, errSignedOut
+}
+
 func (signedOutTasks) Comment(context.Context, string, string) (tasktool.Task, error) {
 	return tasktool.Task{}, errSignedOut
 }

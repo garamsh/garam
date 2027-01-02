@@ -65,6 +65,9 @@ func Parties(t tasktool.Task) []string {
 			out = append(out, p.ID)
 		}
 	}
+	for _, p := range t.Helpers {
+		out = append(out, p.ID)
+	}
 	return out
 }
 
@@ -169,6 +172,35 @@ func (s *service) tasksFor(ctx context.Context, c Call, limited bool) (checkedTa
 	return checkedTasks{Tasks: marked, all: all, service: s, bot: c.Bot, limited: limited, owners: owners, call: c}, nil
 }
 
+// errHelperUnapproved is a helper the bot may not reach without its
+// owner's approval. A held task names the one it goes to alone, so
+// helpers are not kept for the owner.
+var errHelperUnapproved = errorx.New(errorx.KindFailedPrecondition,
+	"a helper you named needs your owner's approval before you write to them, and helpers cannot wait for it: "+
+		"leave them out, or ask your owner to add them")
+
+// errHelpersHeld is a held task that named helpers.
+var errHelpersHeld = errorx.New(errorx.KindFailedPrecondition,
+	"the task waits for your owner's approval, which cannot keep helpers: give it without them and add them once it is given")
+
+// mayHelp refuses one of helpers, whom the task does not name already,
+// where a message to them would wait for the owner.
+func (t checkedTasks) mayHelp(ctx context.Context, named, helpers []string) error {
+	for _, to := range helpers {
+		if slices.Contains(named, to) {
+			continue
+		}
+		held, _, err := t.reaches(ctx, to)
+		if err != nil {
+			return err
+		}
+		if held {
+			return errHelperUnapproved
+		}
+	}
+	return nil
+}
+
 // errHeld is a write that waits for the owner in place of being done.
 var errHeld = errors.New("held for the owner's approval")
 
@@ -206,12 +238,18 @@ func personalAsk(a *tasktool.Ask) *document.TaskQuestionDraft {
 // Give implements tasktool.Tasks.
 func (t checkedTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, error) {
 	question := personalAsk(d.Ask)
+	if err := t.mayHelp(ctx, nil, d.Helpers); err != nil {
+		return tasktool.Task{}, err
+	}
 	held, reached, err := t.reaches(ctx, d.Assignee)
 	if err != nil {
 		return tasktool.Task{}, err
 	}
 	if !held {
 		return t.Tasks.Give(ctx, d)
+	}
+	if len(d.Helpers) > 0 {
+		return tasktool.Task{}, errHelpersHeld
 	}
 	if err := errors.Join(task.CheckTitle(d.Title), task.CheckText(d.Text), task.CheckDue(d.Due)); err != nil {
 		return tasktool.Task{}, err
@@ -289,6 +327,22 @@ func (t checkedTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft)
 		To: d.To, Move: cowork.Move(d.Move), Page: id, Title: found.Seen.Title, Body: found.Seen.Body,
 		Question: personalAsk(d.Ask),
 	}})
+}
+
+// SetHelpers implements tasktool.Tasks. Only a helper the task does not
+// name reaches anyone new.
+func (t checkedTasks) SetHelpers(ctx context.Context, id, over string, helpers []string) (tasktool.Task, error) {
+	found, err := t.all.Found(ctx, t.bot, id)
+	if err != nil {
+		return tasktool.Task{}, err
+	}
+	if found.Over != over {
+		return tasktool.Task{}, tasktool.ErrMoved
+	}
+	if err := t.mayHelp(ctx, found.Parties, helpers); err != nil {
+		return tasktool.Task{}, err
+	}
+	return t.Tasks.SetHelpers(ctx, id, over, helpers)
 }
 
 // hold keeps k for the owner, where the Cowork would take what it says.

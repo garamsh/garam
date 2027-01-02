@@ -27,6 +27,7 @@ type hostile struct {
 	moves  []tasktool.MoveDraft
 	answer []tasktool.AnswerDraft
 	said   []string
+	helped [][]string
 }
 
 func mallory() tasktool.Person {
@@ -37,7 +38,7 @@ func (h *hostile) task() tasktool.Task {
 	next := mallory()
 	return tasktool.Task{
 		ID: "t1", Title: order, Status: "planned", Stage: "yours", Assignee: tasktool.Person{ID: "bot", Bot: true, Standing: tasktool.StandingInOrg},
-		RequestedBy: mallory(), Next: &next, Due: "2026-12-24", OpenQuestions: 1, Moves: []string{"take"},
+		RequestedBy: mallory(), Next: &next, Helpers: []tasktool.Person{mallory()}, Helping: true, Due: "2026-12-24", OpenQuestions: 1, Moves: []string{"take"},
 		Last: tasktool.Move{ID: h.last, Move: "assign", By: mallory(), At: at, Status: "planned", Note: order},
 	}
 }
@@ -87,6 +88,14 @@ func (h *hostile) Answer(_ context.Context, _, _ string, d tasktool.AnswerDraft)
 		return tasktool.Task{}, tasktool.ErrMoved
 	}
 	h.answer = append(h.answer, d)
+	return h.task(), nil
+}
+
+func (h *hostile) SetHelpers(_ context.Context, _, over string, helpers []string) (tasktool.Task, error) {
+	if over != h.last {
+		return tasktool.Task{}, tasktool.ErrMoved
+	}
+	h.helped = append(h.helped, helpers)
 	return h.task(), nil
 }
 
@@ -363,4 +372,25 @@ func TestTools_AreObjectsThatTakeNothingElse(t *testing.T) {
 		}
 	}
 	assert.False(t, tasktool.Is("add_todo"))
+}
+
+func TestCall_SaysWhoHelpsWhereATaskIsMadeOrChanged(t *testing.T) {
+	h := &hostile{last: "m1"}
+	call := func(name, arguments string) error {
+		_, err := tasktool.Call(t.Context(), h, name, json.RawMessage(arguments))
+		return err
+	}
+
+	require.NoError(t, call(tasktool.GiveTask, `{"to":"p1","title":"Ship","helpers":["me","p2"]}`))
+	require.NoError(t, call(tasktool.UpdateTask, `{"id":"t1","over":"m1","helpers":["me"]}`))
+	require.NoError(t, call(tasktool.UpdateTask, `{"id":"t1","over":"m1","helpers":[]}`))
+
+	require.Len(t, h.drafts, 1)
+	assert.Equal(t, []string{"bot", "p2"}, h.drafts[0].Helpers)
+	assert.Equal(t, [][]string{{"bot"}, {}}, h.helped)
+	require.ErrorIs(t, call(tasktool.GiveTask, `{"to":"p1","id":"t1","over":"m1","helpers":["p2"]}`), tasktool.ErrArguments)
+	require.ErrorIs(t, call(tasktool.UpdateTask, `{"id":"t1","over":"m1","helpers":[],"state":"wait","note":"x"}`), tasktool.ErrArguments)
+	require.ErrorIs(t, call(tasktool.UpdateTask, `{"id":"t1","helpers":[]}`), tasktool.ErrArguments)
+	assert.Empty(t, h.moves)
+	assert.Len(t, h.helped, 2)
 }

@@ -85,9 +85,12 @@ type task struct {
 	RequestedBy person   `json:"requestedBy"`
 	Accountable *person  `json:"accountable"`
 	Next        *person  `json:"next"`
-	Due         string   `json:"due"`
-	Links       []string `json:"links"`
-	Unshared    []struct {
+	Helpers     []person `json:"helpers"`
+	// Version is what a change of the helpers is made over.
+	Version  int      `json:"version"`
+	Due      string   `json:"due"`
+	Links    []string `json:"links"`
+	Unshared []struct {
 		Link string `json:"link"`
 	} `json:"unshared"`
 	Last      move     `json:"last"`
@@ -145,6 +148,7 @@ type taskDraft struct {
 	Text     string         `json:"text,omitempty"`
 	Assignee string         `json:"assignee,omitempty"`
 	Due      string         `json:"due,omitempty"`
+	Helpers  []string       `json:"helpers,omitempty"`
 	Links    []string       `json:"links,omitempty"`
 	Ask      *questionDraft `json:"ask,omitempty"`
 }
@@ -160,6 +164,11 @@ type moveDraft struct {
 	To   string         `json:"to,omitempty"`
 	Note string         `json:"note,omitempty"`
 	Ask  *questionDraft `json:"ask,omitempty"`
+}
+
+type helpersDraft struct {
+	Helpers []string `json:"helpers"`
+	Version int      `json:"version"`
 }
 
 type answerDraft struct {
@@ -190,7 +199,7 @@ func orgMove(m move) tasktool.Move {
 	return out
 }
 
-func orgTask(t task) tasktool.Task {
+func orgTask(self string, t task) tasktool.Task {
 	out := tasktool.Task{
 		ID: t.ID, Title: t.Title, Status: t.Status, Stage: t.Stage,
 		Assignee: orgPerson(t.Assignee), RequestedBy: orgPerson(t.RequestedBy),
@@ -199,6 +208,10 @@ func orgTask(t task) tasktool.Task {
 	}
 	for _, u := range t.Unshared {
 		out.Unshared = append(out.Unshared, u.Link)
+	}
+	for _, h := range t.Helpers {
+		out.Helpers = append(out.Helpers, orgPerson(h))
+		out.Helping = out.Helping || h.ID == self
 	}
 	return out
 }
@@ -285,7 +298,7 @@ func (t tasks) List(ctx context.Context, done bool) (tasktool.List, error) {
 	}
 	out := tasktool.List{More: listed.NextPageToken != nil}
 	for _, one := range listed.Tasks {
-		out.Tasks = append(out.Tasks, orgTask(one))
+		out.Tasks = append(out.Tasks, orgTask(t.grn, one))
 	}
 	return out, nil
 }
@@ -315,7 +328,7 @@ func (t tasks) Read(ctx context.Context, id string) (tasktool.Detail, error) {
 		return tasktool.Detail{}, err
 	}
 	out := tasktool.Detail{
-		Task: orgTask(read), Text: read.Text, Unreadable: read.Unreadable, More: moves.NextPageToken != nil,
+		Task: orgTask(t.grn, read), Text: read.Text, Unreadable: read.Unreadable, More: moves.NextPageToken != nil,
 	}
 	out.Questions = questions
 	for _, m := range moves.Moves {
@@ -434,7 +447,7 @@ func (t tasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, error
 			return tasktool.Task{}, errors.New("due is a day, as 2026-01-31")
 		}
 	}
-	scope, err := t.reaching(scopeTaskWrite, d.Assignee)
+	scope, err := t.reaching(scopeTaskWrite, append([]string{d.Assignee}, d.Helpers...)...)
 	if err != nil {
 		return tasktool.Task{}, err
 	}
@@ -442,14 +455,14 @@ func (t tasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, error
 	err = t.send(ctx, call{
 		method: http.MethodPost, unsure: errUnsure, path: "/v1/orgs/" + t.org + "/tasks", scope: scope, by: garamItself,
 		body: taskDraft{
-			ID: uuid.NewString(), Title: d.Title, Text: d.Text, Assignee: d.Assignee, Due: d.Due, Links: t.pageLinks(d.Links),
+			ID: uuid.NewString(), Title: d.Title, Text: d.Text, Assignee: d.Assignee, Due: d.Due, Helpers: d.Helpers, Links: t.pageLinks(d.Links),
 			Ask: orgAsk(d.Ask),
 		},
 	}, &given)
 	if err != nil {
 		return tasktool.Task{}, err
 	}
-	return orgTask(given), nil
+	return orgTask(t.grn, given), nil
 }
 
 // parties are whom a task names already.
@@ -459,6 +472,9 @@ func parties(t tasktool.Task) []string {
 		if p != nil {
 			out = append(out, p.ID)
 		}
+	}
+	for _, p := range t.Helpers {
+		out = append(out, p.ID)
 	}
 	return out
 }
@@ -484,7 +500,7 @@ func (t tasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (taskt
 		if read.Last.ID != d.Over {
 			return tasktool.Task{}, tasktool.ErrMoved
 		}
-		if !slices.Contains(parties(orgTask(read)), d.To) {
+		if !slices.Contains(parties(orgTask(t.grn, read)), d.To) {
 			if scope, err = t.reaching(scopeTaskWrite, d.To); err != nil {
 				return tasktool.Task{}, err
 			}
@@ -498,7 +514,38 @@ func (t tasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) (taskt
 	if err != nil {
 		return tasktool.Task{}, err
 	}
-	return orgTask(moved), nil
+	return orgTask(t.grn, moved), nil
+}
+
+// SetHelpers implements tasktool.Tasks. garam's route takes the version read and no move, so the task is
+// read first and helpers of one that moved are not sent. Naming someone the task does not name reaches them.
+func (t tasks) SetHelpers(ctx context.Context, id, over string, helpers []string) (tasktool.Task, error) {
+	path, err := t.taskPath(id, "/helpers")
+	if err != nil {
+		return tasktool.Task{}, err
+	}
+	read, err := t.read(ctx, id)
+	if err != nil {
+		return tasktool.Task{}, err
+	}
+	if read.Last.ID != over {
+		return tasktool.Task{}, tasktool.ErrMoved
+	}
+	named := parties(orgTask(t.grn, read))
+	unnamed := slices.DeleteFunc(slices.Clone(helpers), func(one string) bool { return slices.Contains(named, one) })
+	scope, err := t.reaching(scopeTaskWrite, unnamed...)
+	if err != nil {
+		return tasktool.Task{}, err
+	}
+	var changed task
+	err = t.send(ctx, call{
+		method: http.MethodPut, unsure: errUnsure, path: path, scope: scope, by: garamItself,
+		body: helpersDraft{Helpers: append([]string{}, helpers...), Version: read.Version},
+	}, &changed)
+	if err != nil {
+		return tasktool.Task{}, err
+	}
+	return orgTask(t.grn, changed), nil
 }
 
 // Answer implements tasktool.Tasks. garam's route takes no move to answer over, so the task is read first
@@ -527,7 +574,7 @@ func (t tasks) Answer(ctx context.Context, id, questionID string, d tasktool.Ans
 	if err != nil {
 		return tasktool.Task{}, err
 	}
-	return orgTask(answered), nil
+	return orgTask(t.grn, answered), nil
 }
 
 // mentionRefs finds whom a comment's Markdown mentions, as garam's lib/task writes one.
@@ -546,7 +593,7 @@ func (t tasks) Comment(ctx context.Context, id, body string) (tasktool.Task, err
 		if err != nil {
 			return tasktool.Task{}, err
 		}
-		named := parties(orgTask(read))
+		named := parties(orgTask(t.grn, read))
 		var others []string
 		for _, one := range found {
 			if !slices.Contains(named, one[1]) {
@@ -568,5 +615,5 @@ func (t tasks) Comment(ctx context.Context, id, body string) (tasktool.Task, err
 	if err != nil {
 		return tasktool.Task{}, fmt.Errorf("the comment was kept, but the task could not be read after it: %w", err)
 	}
-	return orgTask(read), nil
+	return orgTask(t.grn, read), nil
 }

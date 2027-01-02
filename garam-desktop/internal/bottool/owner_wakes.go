@@ -23,7 +23,7 @@ type OwnerAct struct {
 
 // OwnerActs are what the owner did on t from since on that reaches a
 // bot, whichever screen they did it on: a task given or given on, given
-// back, reopened, asked or finished, a question answered and a comment
+// back, reopened, asked or finished, a helper added, a question answered and a comment
 // written. Whether the bot is then woken is the wake rule's to say.
 func OwnerActs(t personaltask.Task, since time.Time) []OwnerAct {
 	var out []OwnerAct
@@ -37,7 +37,7 @@ func OwnerActs(t personaltask.Task, since time.Time) []OwnerAct {
 			continue
 		}
 		switch task.Move(m.Move) {
-		case task.MoveAssign, task.MoveAsk, task.MoveReturn:
+		case task.MoveAssign, task.MoveAsk, task.MoveReturn, task.MoveJoin:
 			add(m.ID, m.To, "")
 		case task.MoveReopen:
 			add(m.ID, t.Assignee, "")
@@ -57,7 +57,7 @@ func OwnerActs(t personaltask.Task, since time.Time) []OwnerAct {
 		if c.By != participant.OwnerID || c.At.Before(since) {
 			continue
 		}
-		for _, to := range commentWakes(c.Body, t.Assignee) {
+		for _, to := range commentWakes(c.Body, append([]string{t.Assignee}, t.Helpers...)...) {
 			add(c.ID, to, "")
 		}
 	}

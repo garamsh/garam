@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 )
 
 // ErrArguments is a call whose arguments its tool's schema does not admit.
@@ -32,6 +33,7 @@ type (
 		Title    string   `json:"title"`
 		Body     string   `json:"body"`
 		Due      string   `json:"due"`
+		Helpers  []string `json:"helpers"`
 		Links    []string `json:"links"`
 		ID       string   `json:"id"`
 		Over     *string  `json:"over"`
@@ -46,6 +48,8 @@ type (
 		overArguments
 		State string `json:"state"`
 		Note  string `json:"note"`
+		// Helpers is nil where left out, and empty to take every helper off.
+		Helpers []string `json:"helpers"`
 	}
 	askArguments struct {
 		overArguments
@@ -153,6 +157,9 @@ func write(ctx context.Context, tasks Tasks, name string, arguments json.RawMess
 		if err := Decode(arguments, &a); err != nil {
 			return Task{}, err
 		}
+		if a.Helpers != nil {
+			return a.help(ctx, tasks)
+		}
 		if a.State != MoveProgress && a.State != MoveWait {
 			return Task{}, fmt.Errorf("%w: state is progress or wait", ErrArguments)
 		}
@@ -248,12 +255,48 @@ func give(ctx context.Context, tasks Tasks, arguments json.RawMessage) (Task, er
 		if a.Over != nil || a.Title == "" {
 			return Task{}, fmt.Errorf("%w: a new task has a title, and one that is there has its id and over", ErrArguments)
 		}
-		return tasks.Give(ctx, Draft{Title: a.Title, Text: a.Body, Assignee: to, Due: a.Due, Links: a.Links, Ask: ask})
+		helpers, err := withSelf(ctx, tasks, a.Helpers)
+		if err != nil {
+			return Task{}, err
+		}
+		return tasks.Give(ctx, Draft{Title: a.Title, Text: a.Body, Assignee: to, Due: a.Due, Helpers: helpers, Links: a.Links, Ask: ask})
 	}
-	if a.Title != "" || a.Body != "" || a.Due != "" || len(a.Links) > 0 {
-		return Task{}, fmt.Errorf("%w: title, body, due and links are a new task's", ErrArguments)
+	if a.Title != "" || a.Body != "" || a.Due != "" || len(a.Links) > 0 || a.Helpers != nil {
+		return Task{}, fmt.Errorf("%w: title, body, due, links and helpers are a new task's; %s changes who helps", ErrArguments, UpdateTask)
 	}
 	return overArguments{ID: a.ID, Over: a.Over}.move(ctx, tasks, MoveDraft{Move: MoveAssign, To: to, Ask: ask})
+}
+
+// help is update_task where it says who helps.
+func (a updateArguments) help(ctx context.Context, tasks Tasks) (Task, error) {
+	if a.State != "" || a.Note != "" {
+		return Task{}, fmt.Errorf("%w: give helpers alone, or state and note", ErrArguments)
+	}
+	over, err := a.over()
+	if err != nil {
+		return Task{}, err
+	}
+	helpers, err := withSelf(ctx, tasks, a.Helpers)
+	if err != nil {
+		return Task{}, err
+	}
+	return tasks.SetHelpers(ctx, a.ID, over, helpers)
+}
+
+// withSelf is ids with me read as the bot's own.
+func withSelf(ctx context.Context, tasks Tasks, ids []string) ([]string, error) {
+	out := slices.Clone(ids)
+	for i, id := range out {
+		if id != me {
+			continue
+		}
+		self, err := tasks.Self(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = self
+	}
+	return out, nil
 }
 
 // NewAsk is the question a call sends, nil for none, with the kind default on a button that names

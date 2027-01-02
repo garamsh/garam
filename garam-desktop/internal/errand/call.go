@@ -470,6 +470,10 @@ func (tasks) Give(context.Context, tasktool.Draft) (tasktool.Task, error) {
 	return tasktool.Task{}, errNoTool
 }
 
+func (tasks) SetHelpers(context.Context, string, string, []string) (tasktool.Task, error) {
+	return tasktool.Task{}, errNoTool
+}
+
 func (tasks) Answer(context.Context, string, string, tasktool.AnswerDraft) (tasktool.Task, error) {
 	return tasktool.Task{}, errNoTool
 }

@@ -32,7 +32,7 @@ var (
 // the pages moved. A release that does not know a field drops it as it
 // writes the record again, so once a release has written format 1, a
 // field added to either, or to anything under them, raises it.
-const format = 1
+const format = 2
 
 var validID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
@@ -47,9 +47,11 @@ type Task struct {
 	Accountable string      `json:"accountable,omitempty"`
 	Next        string      `json:"next,omitempty"`
 	RequestedBy string      `json:"requestedBy"`
-	Due         *Due        `json:"due,omitempty"`
-	Origin      string      `json:"origin,omitempty"`
-	Links       []string    `json:"links,omitempty"`
+	// Helpers work on the task beside its assignee (ADR-0521).
+	Helpers []string `json:"helpers,omitempty"`
+	Due     *Due     `json:"due,omitempty"`
+	Origin  string   `json:"origin,omitempty"`
+	Links   []string `json:"links,omitempty"`
 	// Readers read the task beside its parties.
 	Readers  []string  `json:"readers,omitempty"`
 	Comments []Comment `json:"comments,omitempty"`
@@ -68,7 +70,7 @@ type Task struct {
 func (t Task) Rules() task.Task {
 	return task.Task{
 		Status: t.Status, Assignee: t.Assignee, Accountable: t.Accountable, Next: t.Next,
-		RequestedBy: t.RequestedBy,
+		RequestedBy: t.RequestedBy, Helpers: t.Helpers,
 	}
 }
 

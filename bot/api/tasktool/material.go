@@ -58,18 +58,21 @@ type (
 		Stage  string `json:"stage"`
 		Status string `json:"status"`
 		// Over is the ID of the last move, which a write names.
-		Over          string      `json:"over"`
-		Moves         []string    `json:"moves"`
-		Assignee      personFact  `json:"assignee"`
-		RequestedBy   personFact  `json:"requestedBy"`
-		Accountable   *personFact `json:"accountable,omitempty"`
-		Next          *personFact `json:"next,omitempty"`
-		Due           string      `json:"due,omitempty"`
-		OpenQuestions int         `json:"openQuestions"`
-		Comments      int         `json:"comments,omitempty"`
-		Unshared      []string    `json:"unshared,omitempty"`
-		Last          *moveFact   `json:"last,omitempty"`
-		Material      []material  `json:"material"`
+		Over     string     `json:"over"`
+		Moves    []string   `json:"moves"`
+		Assignee personFact `json:"assignee"`
+		// Helpers work on it beside the assignee, and Help is garam's word to the bot that is one.
+		Helpers       []personFact `json:"helpers,omitempty"`
+		Help          string       `json:"help,omitempty"`
+		RequestedBy   personFact   `json:"requestedBy"`
+		Accountable   *personFact  `json:"accountable,omitempty"`
+		Next          *personFact  `json:"next,omitempty"`
+		Due           string       `json:"due,omitempty"`
+		OpenQuestions int          `json:"openQuestions"`
+		Comments      int          `json:"comments,omitempty"`
+		Unshared      []string     `json:"unshared,omitempty"`
+		Last          *moveFact    `json:"last,omitempty"`
+		Material      []material   `json:"material"`
 	}
 )
 
@@ -175,6 +178,10 @@ func names(people ...*Person) []material {
 	return out
 }
 
+// helpNote is told a bot that helps with a task.
+const helpNote = "You help with this task, and its assignee finishes it. You may read it, comment, say how your part " +
+	"goes and ask the assignee; you do not finish it, return it, give it on or put it to waiting."
+
 // titled is the task's facts, with its title, what its last move said and the names of whom it names
 // as its material.
 func titled(t Task) taskFact {
@@ -202,7 +209,15 @@ func titled(t Task) taskFact {
 			f.Material = append(f.Material, wrote("note", t.Last.ID, t.Last.By, t.Last.Note))
 		}
 	}
-	f.Material = append(f.Material, names(&t.Assignee, &t.RequestedBy, t.Accountable, t.Next, &t.Last.By, t.Last.To)...)
+	named := []*Person{&t.Assignee, &t.RequestedBy, t.Accountable, t.Next, &t.Last.By, t.Last.To}
+	for i := range t.Helpers {
+		f.Helpers = append(f.Helpers, fact(t.Helpers[i]))
+		named = append(named, &t.Helpers[i])
+	}
+	if t.Helping {
+		f.Help = helpNote
+	}
+	f.Material = append(f.Material, names(named...)...)
 	return f
 }
 

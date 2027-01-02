@@ -60,6 +60,8 @@ type Gift struct {
 	Due, Origin      string
 	Links            []string
 	Ask              *task.Question
+	// Helpers work on it beside To, who is none of them.
+	Helpers []string
 }
 
 // Give makes a task and gives it to someone.
@@ -90,10 +92,15 @@ func (s *Store) Give(ctx context.Context, g Gift) (Task, error) {
 	for _, who := range task.Mentions(g.Text) {
 		t.notice(who, NoticeMentioned, g.By, at)
 	}
+	if err := rules.CheckHelpers(g.Helpers); err != nil {
+		return Task{}, err
+	}
 	t.moved(rules, Move{Move: string(task.MoveAssign), By: g.By, At: at, To: to})
 	if g.Ask != nil {
 		t.Moves[len(t.Moves)-1].Question = t.ask(*g.Ask, g.By, to, at)
 	}
+	rules.Helpers = g.Helpers
+	t.help(rules, g.By, at)
 	return s.Create(ctx, t)
 }
 
@@ -139,6 +146,17 @@ func (s *Store) Move(ctx context.Context, id, who string, step Step) (Task, erro
 		case task.MoveAsk, task.MoveReturn:
 			m.To = next.Next
 		}
+		// What a helper asks goes to the assignee.
+		if step.Move == task.MoveAsk && t.Rules().Helps(who) {
+			m.To = t.Assignee
+		}
+		// A helper the task is given to leaves the helpers first, so that
+		// the record says so and the assignment stays its last move.
+		if step.Move == task.MoveAssign && t.Rules().Helps(step.To) {
+			left := t.Rules()
+			left.Helpers = slices.DeleteFunc(slices.Clone(t.Helpers), func(h string) bool { return h == step.To })
+			t.help(left, who, at)
+		}
 		t.moved(next, m)
 		// The question is added after the move, which withdraws what was
 		// open before it.
@@ -147,6 +165,47 @@ func (s *Store) Move(ctx context.Context, id, who string, step Step) (Task, erro
 		}
 		return nil
 	})
+}
+
+// SetHelpers makes helpers the helpers of the task, as who. read, where
+// not 0, is the Version the caller read the task at. Whom it names, the
+// caller has checked.
+func (s *Store) SetHelpers(ctx context.Context, id, who string, helpers []string, read int) (Task, error) {
+	return s.Change(ctx, id, read, func(t *Task) error {
+		next, err := t.Rules().Rehelp(who, helpers)
+		if err != nil {
+			return err
+		}
+		if !t.help(next, who, s.now().UTC()) {
+			return errAsItStands
+		}
+		return nil
+	})
+}
+
+// help records who joins and who leaves as next has the helpers, and
+// reports whether anyone did. Who is added is told.
+func (t *Task) help(next task.Task, by string, at time.Time) bool {
+	was := t.Helpers
+	changed := false
+	for _, h := range next.Helpers {
+		if !slices.Contains(was, h) {
+			now := t.Rules()
+			now.Helpers = append(slices.Clone(t.Helpers), h)
+			t.moved(now, Move{Move: string(task.MoveJoin), By: by, At: at, To: h})
+			t.notice(h, NoticeAssigned, by, at)
+			changed = true
+		}
+	}
+	for _, h := range was {
+		if !slices.Contains(next.Helpers, h) {
+			now := t.Rules()
+			now.Helpers = slices.DeleteFunc(slices.Clone(t.Helpers), func(o string) bool { return o == h })
+			t.moved(now, Move{Move: string(task.MoveLeave), By: by, At: at, To: h})
+			changed = true
+		}
+	}
+	return changed
 }
 
 // Response is one answer to a question: a button by its place, or
@@ -294,7 +353,7 @@ func (a Asked) rules() task.Question {
 func (t *Task) moved(next task.Task, m Move) {
 	was := t.Rules()
 	t.Status, t.Assignee, t.Accountable = cmp.Or(next.Status, task.StatusPlanned), next.Assignee, next.Accountable
-	t.Next, t.RequestedBy = next.Next, next.RequestedBy
+	t.Next, t.RequestedBy, t.Helpers = next.Next, next.RequestedBy, next.Helpers
 	m.ID, m.Status = cmp.Or(m.ID, uuid.NewString()), t.Status
 	// A task that was not there takes no question back.
 	if was.Assignee != "" {

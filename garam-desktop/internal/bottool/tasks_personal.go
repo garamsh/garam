@@ -237,12 +237,13 @@ func (p PersonalTasks) give(ctx context.Context, bot, chat, key string, d taskto
 	if err := p.moving(); err != nil {
 		return personaltask.Task{}, err
 	}
-	if err := p.check(ctx, d.Assignee); err != nil {
+	if err := p.check(ctx, append([]string{d.Assignee}, d.Helpers...)...); err != nil {
 		return personaltask.Task{}, err
 	}
 	g := personaltask.Gift{
 		ID: cmp.Or(key, uuid.NewString()), By: bot, To: d.Assignee,
-		Title: d.Title, Text: d.Text, Due: d.Due, Links: pageLinks(d.Links), Ask: taskQuestion(d.Ask),
+		Title: d.Title, Text: d.Text, Due: d.Due, Helpers: d.Helpers,
+		Links: pageLinks(d.Links), Ask: taskQuestion(d.Ask),
 	}
 	if chat != "" {
 		g.ForOwner = participant.OwnerID
@@ -381,6 +382,10 @@ func (p PersonalTasks) task(ctx context.Context, who string, t personaltask.Task
 	if t.Due != nil {
 		out.Due = t.Due.Start
 	}
+	for _, h := range t.Helpers {
+		out.Helpers = append(out.Helpers, p.person(ctx, h))
+	}
+	out.Helping = rules.Helps(who)
 	if last := t.LastMove(); last.ID != "" {
 		out.Last = p.moveOf(ctx, last)
 	}
@@ -511,6 +516,26 @@ func (p personalTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft
 	t, err := p.move(ctx, p.bot, p.key, id, 0, d)
 	if err != nil {
 		return tasktool.Task{}, err
+	}
+	return p.task(ctx, p.bot, t), nil
+}
+
+// SetHelpers implements tasktool.Tasks.
+func (p personalTasks) SetHelpers(ctx context.Context, id, over string, helpers []string) (tasktool.Task, error) {
+	was, err := p.read(ctx, p.bot, id)
+	if err != nil {
+		return tasktool.Task{}, err
+	}
+	if was.LastMove().ID != over {
+		return tasktool.Task{}, errorx.Wrap(tasktool.ErrMoved, "set who helps", errorx.KindFailedPrecondition)
+	}
+	added := slices.DeleteFunc(slices.Clone(helpers), func(h string) bool { return slices.Contains(was.Helpers, h) })
+	if err := p.check(ctx, added...); err != nil {
+		return tasktool.Task{}, err
+	}
+	t, err := p.Store.SetHelpers(ctx, id, p.bot, helpers, was.Version)
+	if err != nil {
+		return tasktool.Task{}, movedOn(err)
 	}
 	return p.task(ctx, p.bot, t), nil
 }

@@ -5067,6 +5067,7 @@ var apiOperations = []apiOperation{
 			{Name: "text", In: "body", Kind: "string", Required: false, Help: "Markdown with no file in it."},
 			{Name: "assignee", In: "body", Kind: "string", Required: false, Help: "The GRN of the member or the bot it is given to, or the address of a seat; the caller where absent."},
 			{Name: "accountable", In: "body", Kind: "string", Required: false, Help: ""},
+			{Name: "helpers", In: "body", Kind: "strings", Required: false, Help: "The GRNs of the members and bots who work on it beside the assignee, or the addresses of seats (ADR-0521)."},
 			{Name: "due", In: "body", Kind: "string", Required: false, Help: "A day as `YYYY-MM-DD` or a time in RFC 3339."},
 			{Name: "links", In: "body", Kind: "strings", Required: false, Help: ""},
 			{Name: "ask", In: "body", Kind: "json", Required: false, Help: "A question as it is sent; it does not change after."},
@@ -5282,6 +5283,20 @@ var apiOperations = []apiOperation{
 		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSetTaskReadersRequestWithBody(server, path[0], path[1], contentType, body)
+		},
+	},
+	{
+		ID: "setTaskHelpers", Method: "PUT", Path: "/v1/orgs/{org}/tasks/{task}/helpers",
+		Words: []string{"tasks", "helpers"}, Verb: "set", Short: "Say who helps with a task. Requires `iam:task.write`.",
+		Args: []string{"task"}, FromOrg: true,
+		Fields: []apiField{
+			{Name: "helpers", In: "body", Kind: "strings", Required: true, Help: "GRNs of people and bots of the organization, or addresses of seats."},
+			{Name: "version", In: "body", Kind: "integer", Required: true, Help: "The task's `version` as the caller read it."},
+		},
+		BodyType: "application/json",
+		Columns:  []string{"org", "orgName", "id", "version", "title", "text", "unreadable", "status", "stage", "assignee.id", "assignee.name", "assignee.bot", "requestedBy.id", "requestedBy.name", "requestedBy.bot", "accountable.id", "accountable.name", "accountable.bot", "next.id", "next.name", "next.bot", "due", "origin", "last.id", "last.move", "last.at", "last.status", "last.note", "last.question", "answered.id", "answered.text", "answered.at", "answered.yours", "answered.outside", "answered.withdrawnAt", "questions", "comments", "writes", "deletes", "errand.id", "errand.state", "errand.since", "errand.run", "mayErrand", "outside", "start.state", "start.reason", "start.until", "start.since", "start.run", "createdAt", "doneAt"},
+		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
+			return sdk.NewSetTaskHelpersRequestWithBody(server, path[0], path[1], contentType, body)
 		},
 	},
 	{

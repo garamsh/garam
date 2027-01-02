@@ -20357,6 +20357,14 @@ paths:
         whatever version the task is.
 
 
+        `helpers` names up to five who work on it beside the assignee
+        (ADR-0521). Each is asked about as `assignee` is: one outside the
+        organization is 400 `task.org`, a bot that names one the task does
+        not name needs `iam:message.send` beside it, and whether a bot among
+        them starts on it is decided for that bot by itself. More than five,
+        one twice or the assignee among them is 400 `task.helpers`.
+
+
         `ask` sends a question with it, which the assignee answers. The
         caller cannot ask themselves, which is 400 `task.to`. A task a
         bot gives `forOwner` to somebody else carries no question, which
@@ -20486,7 +20494,8 @@ paths:
         - botToken: []
       summary: Read a task. Requires `iam:task.read`.
       description: >-
-        Whoever is in the task reads it: its parties, whoever is asked in
+        Whoever is in the task reads it: its parties, its helpers among
+        them, whoever is asked in
         it, the readers added, and the owner of a bot among them. Anyone
         else, an administrator too, gets 404, as for a task that is not
         there (ADR-0475 decision 5). An errand's token reads its own task,
@@ -20704,12 +20713,20 @@ paths:
         other write changes a status, an assignee, `next` or `requestedBy`,
         and a task always has an assignee.
 
+        A helper makes `progress` and `ask` alone (ADR-0521), at any status
+        but `done`, and neither changes the task's status or `next`. What a
+        helper asks is asked of the assignee: `to` is left out or names them,
+        else 400 `task.to`. Any other move of a helper's is 403
+        `task.party`, unless they are also who asked for the task or is
+        accountable. An `assign` to a helper takes them off the helpers.
+
         `over` is the task's `last` move as the caller saw it: a task moved
         since is 409 `task.moved`. A move the task's status does not take is
         400 `task.move`, and a note or a question the move does not take, or
         lacks, is 400 `task.note`. Any move out of `review` withdraws what
         the assignee asked and nobody answered, and an `assign` to someone
-        else withdraws every open question. The answer to an `assign` has
+        else withdraws every open question. One that takes a helper off withdraws
+        what that helper asked. The answer to an `assign` has
         `unshared`. An errand's token makes `progress`, `wait`, `return` and
         `finish` alone, on its own task.
 
@@ -20799,6 +20816,10 @@ paths:
         - botToken: []
       summary: Answer a question of a task. Requires `iam:task.read`.
       description: >-
+        What a helper asked is the assignee's to answer, at any status but
+        `done`, and the answer leaves the task as it was (ADR-0521).
+
+
         Keeps the caller's answer to one question, once. In `review` the
         task's `next` answers what its assignee asked, and otherwise the
         assignee answers what others asked; anyone else in it is 403
@@ -20947,7 +20968,8 @@ paths:
         `[@name](person:<GRN>)`: a mention of another lets nobody in and is
         400 `task.mention`. A task holds 1,000, past which it is 429
         `task.comments`. A bot past its hourly bound is 429 too. A comment
-        moves nothing.
+        moves nothing. It wakes the bots in the task who are its assignee or
+        its helpers, within the limits on starts.
 
         A bot that mentions somebody the task does not name as a party needs
         `iam:message.send` beside it, else 403. An errand's token has no
@@ -21209,6 +21231,62 @@ paths:
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'
+  /v1/orgs/{org}/tasks/{task}/helpers:
+    put:
+      operationId: setTaskHelpers
+      tags: [task]
+      security:
+        - sessionCookie: []
+        - sessionBearer: []
+        - registeredBotCredential: []
+        - botToken: []
+      summary: Say who helps with a task. Requires `iam:task.write`.
+      description: >-
+        A task has one assignee, who is responsible for it, and up to five
+        helpers, people or bots (ADR-0521). Who may give the task on sets the
+        list, and a helper may send the list without themselves and change
+        nothing else; anyone else is 403 `task.party`. `version` is the
+        task's as the caller read it, and where the helpers were written
+        since, it is 409 `task.changed`. The list takes the place of the one
+        there was: more than five, one twice or the assignee among them is
+        400 `task.helpers`, and one outside the organization 400 `task.org`.
+
+        One added is asked about as an assignee is: a bot adding one the task
+        does not name needs `iam:message.send` beside it, and whether a bot
+        among them starts on the task is decided for that bot by itself.
+        Each one added is a `join` in the task's record and a row of their
+        Inbox, and each one taken off a `leave`. One taken off has their
+        turn on the task stopped at once and what they asked withdrawn.
+      parameters:
+        - $ref: '#/components/parameters/org'
+        - $ref: '#/components/parameters/taskId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskHelpers'
+      responses:
+        '200':
+          description: The task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
   /v1/orgs/{org}/tasks/{task}/errand:
     put:
       operationId: giveTaskToMyBot
@@ -21419,8 +21497,8 @@ paths:
         - sessionBearer: []
       summary: List the caller's tasks in every organization.
       description: >-
-        The tasks that name the caller as `assignee`, `next`, `requestedBy`
-        or accountable, of every organization they are an active member of:
+        The tasks that name the caller as `assignee`, `next`, `requestedBy`,
+        accountable or a helper, of every organization they are an active member of:
         those not done, in the order of `TaskStage` and the latest move
         first within one, or with `done` those that are. At most 100 to a
         page, without `text`. With `as=reader` they are instead those the
@@ -21494,7 +21572,7 @@ paths:
       summary: List a bot's tasks. Requires `iam:task.read`.
       description: >-
         The tasks of the organization that name the bot as `assignee`,
-        `next` or `requestedBy` or as accountable, as they stand for the
+        `next` or `requestedBy`, as accountable or as a helper, as they stand for the
         bot and in the order of `listMyTasks`. The bot reads it and its
         owner does, and it is not found for anyone else. Reading it takes
         nothing up.
@@ -33526,8 +33604,8 @@ components:
             `task.to`, `task.note`, `task.no_assignee`, `task.question`,
             `task.answer`, `task.title`, `task.text`, `task.text_long`,
             `task.due`, `task.links`, `task.readers`, `task.comment`,
-            `task.mention`, `task.origin`, `task.owner_question` and
-            `task.org` on 400s; `task.party`, `task.message` and
+            `task.mention`, `task.origin`, `task.owner_question`,
+            `task.org` and `task.helpers` on 400s; `task.party`, `task.message` and
             `task.comment_author` on 403s; `task.unknown`,
             `task.unknown_question`, `task.unknown_comment` and
             `task.reference`, for a link or an origin the caller may not
@@ -38002,12 +38080,14 @@ components:
           type: string
         move:
           type: string
-          enum: [assign, take, progress, wait, ask, answer, withdraw, return, finish, reopen, unassign, change]
-          x-enum-varnames: [TaskMovedAssign, TaskMovedTake, TaskMovedProgress, TaskMovedWait, TaskMovedAsk, TaskMovedAnswer, TaskMovedWithdraw, TaskMovedReturn, TaskMovedFinish, TaskMovedReopen, TaskMovedUnassign, TaskMovedChange]
+          enum: [assign, take, progress, wait, ask, answer, withdraw, return, finish, reopen, unassign, change, join, leave]
+          x-enum-varnames: [TaskMovedAssign, TaskMovedTake, TaskMovedProgress, TaskMovedWait, TaskMovedAsk, TaskMovedAnswer, TaskMovedWithdraw, TaskMovedReturn, TaskMovedFinish, TaskMovedReopen, TaskMovedUnassign, TaskMovedChange, TaskMovedJoin, TaskMovedLeave]
           description: >-
             A `TaskMoveKind`; `answer` and `withdraw` for those of a
-            question; and `change` and `unassign`, which only the old
-            history of a task that was a page holds.
+            question; `join` and `leave` for a helper added or taken off,
+            whom `to` names (ADR-0521); and `change` and `unassign`, which
+            only the old history of a task that was a page holds. It is no
+            closed list.
         by:
           allOf:
             - $ref: '#/components/schemas/TaskPerson'
@@ -38329,6 +38409,14 @@ components:
           description: The previews of `links`, answered to an errand's token alone.
           items:
             $ref: '#/components/schemas/LinkPreview'
+        helpers:
+          type: array
+          maxItems: 5
+          description: >-
+            Those who work on it beside the assignee, who alone is
+            responsible for it (ADR-0521). Absent where it has none.
+          items:
+            $ref: '#/components/schemas/TaskPerson'
         readers:
           type: array
           maxItems: 20
@@ -38338,8 +38426,8 @@ components:
         people:
           type: array
           description: >-
-            Everybody in the task: its parties, those asked in it, the added
-            readers and the owners of bots among them. Answered to who may
+            Everybody in the task: its parties, its helpers, those asked in
+            it, the added readers and the owners of bots among them. Answered to who may
             read the task; absent in a list.
           items:
             $ref: '#/components/schemas/TaskPerson'
@@ -38529,6 +38617,15 @@ components:
         accountable:
           type: string
           maxLength: 512
+        helpers:
+          type: array
+          maxItems: 5
+          description: >-
+            The GRNs of the members and bots who work on it beside the
+            assignee, or the addresses of seats (ADR-0521).
+          items:
+            type: string
+            maxLength: 512
         due:
           type: string
           maxLength: 35
@@ -38597,6 +38694,21 @@ components:
           type: array
           maxItems: 20
           description: GRNs of people and bots of the organization.
+          items:
+            type: string
+            maxLength: 512
+        version:
+          type: integer
+          minimum: 1
+          description: The task's `version` as the caller read it.
+    TaskHelpers:
+      type: object
+      required: [helpers, version]
+      properties:
+        helpers:
+          type: array
+          maxItems: 5
+          description: GRNs of people and bots of the organization, or addresses of seats.
           items:
             type: string
             maxLength: 512

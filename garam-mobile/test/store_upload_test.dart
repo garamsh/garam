@@ -90,8 +90,8 @@ void main() {
       contains("if: vars.GARAM_STORE_ANDROID == 'on'\n"),
     );
     expect(jobs['ios-sign'], contains("if: vars.GARAM_STORE_IOS == 'on'\n"));
-    // An upload is skipped with the job it needs, and has no `if` of its
-    // own that could run it past that.
+    // An upload is skipped with the job it needs, and has no `if` of
+    // its own that could run it past that.
     expect(jobs['android-upload'], contains('needs: [gate, android-sign]\n'));
     expect(jobs['ios-upload'], contains('needs: [gate, ios-sign]\n'));
     for (final name in _uploading) {

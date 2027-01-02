@@ -417,8 +417,8 @@ again. It links to no PC, and says so on Home and Chat.
   (`GARAM_STORE_IOS`, `GARAM_STORE_ANDROID`) is off until it is. It
   builds as the test build does, signs in the environment
   `mobile-testing`, and uploads in `mobile-store`, a job that builds
-  nothing and takes the signed app locked. It names no external group, no
-  other track, no review and no publishing.
+  nothing and takes the signed app locked. It names no external group,
+  no other track, no review and no publishing.
 - **The test build holds remote use and is handed to nobody.**
   `.github/workflows/mobile-testing.yml` starts by hand, on `dev` alone,
   reads its secrets from the environment `mobile-testing` and signs both

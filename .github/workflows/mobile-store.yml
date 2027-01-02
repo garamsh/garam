@@ -7,8 +7,8 @@ name: mobile-store
 #
 # Each store is two jobs. The first signs, in the environment
 # `mobile-testing`, and leaves the app as an artifact locked to the
-# certificate in GARAM_STORE_LOCK_CERT (tool/lock.sh). The second, in the
-# environment `mobile-store`, opens it and uploads it, and builds
+# certificate in GARAM_STORE_LOCK_CERT (tool/lock.sh). The second, in
+# the environment `mobile-store`, opens it and uploads it, and builds
 # nothing: no build code of the app runs where an upload credential is.
 # Each store runs only where its repository variable, GARAM_STORE_IOS or
 # GARAM_STORE_ANDROID, is `on`, and neither waits for the other.
@@ -232,9 +232,9 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # altool, which uploads, runs on a Mac alone. It sends the build to App
-  # Store Connect, where the internal group takes it; no step names a
-  # group, so none reaches an external one.
+  # altool, which uploads, runs on a Mac alone. It sends the build to
+  # App Store Connect, where the internal group takes it; no step names
+  # a group, so none reaches an external one.
   ios-upload:
     needs: [gate, ios-sign]
     runs-on: macos-26

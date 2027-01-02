@@ -1,6 +1,9 @@
 # ADR 0436: A Cowork template is a page whose sealed sheet says so, saved from any page a person reads and listed only where a new page is started
 
-> Status: accepted
+> Status: accepted; superseded in part by
+> [ADR-0527](./0527-a-cowork-page-is-open-as-the-page-above-it-is-unless-it-has-a-scope-of-its-own-and-only-who-manages-a-narrowed-folder-opens-a-page-past-it.md)
+> (decision 2's "any page the person reads" and decision 3's owners and
+> admins reaching a template)
 > Date: 2026-12-26
 
 ## Context

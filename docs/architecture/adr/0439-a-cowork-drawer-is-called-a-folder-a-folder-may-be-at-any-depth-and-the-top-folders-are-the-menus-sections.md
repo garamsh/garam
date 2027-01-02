@@ -4,7 +4,8 @@
 > [ADR-0388](./0388-a-cowork-drawer-is-a-top-page-whose-sealed-sheet-says-so-it-opens-on-the-list-of-what-it-holds-and-a-file-under-a-page-is-no-row-of-the-tree.md)
 > in part (the word "drawer"; the refusal of decision 1 under another
 > page; decisions 2 and 3; the notice of a move that changes access in
-> decision 9)
+> decision 9); decision 12 extended by
+> [ADR-0527](./0527-a-cowork-page-is-open-as-the-page-above-it-is-unless-it-has-a-scope-of-its-own-and-only-who-manages-a-narrowed-folder-opens-a-page-past-it.md)
 > Date: 2026-12-26
 
 sauce decided both: the word, and the left menu.

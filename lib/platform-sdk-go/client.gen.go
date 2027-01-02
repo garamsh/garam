@@ -2087,6 +2087,90 @@ func (e CoworkRunOutcome) Valid() bool {
 	}
 }
 
+// Defines values for CoworkScopeFrom.
+const (
+	CoworkScopeFromAbove        CoworkScopeFrom = "above"
+	CoworkScopeFromOrganization CoworkScopeFrom = "organization"
+	CoworkScopeFromPage         CoworkScopeFrom = "page"
+)
+
+// Valid indicates whether the value is a known member of the CoworkScopeFrom enum.
+func (e CoworkScopeFrom) Valid() bool {
+	switch e {
+	case CoworkScopeFromAbove:
+		return true
+	case CoworkScopeFromOrganization:
+		return true
+	case CoworkScopeFromPage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkScopeChangeScope.
+const (
+	CoworkScopeSetEveryone CoworkScopeChangeScope = "everyone"
+	CoworkScopeSetFollow   CoworkScopeChangeScope = "follow"
+	CoworkScopeSetListed   CoworkScopeChangeScope = "listed"
+)
+
+// Valid indicates whether the value is a known member of the CoworkScopeChangeScope enum.
+func (e CoworkScopeChangeScope) Valid() bool {
+	switch e {
+	case CoworkScopeSetEveryone:
+		return true
+	case CoworkScopeSetFollow:
+		return true
+	case CoworkScopeSetListed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkScopeKind.
+const (
+	CoworkScopeEveryone CoworkScopeKind = "everyone"
+	CoworkScopeListed   CoworkScopeKind = "listed"
+	CoworkScopeOne      CoworkScopeKind = "one"
+)
+
+// Valid indicates whether the value is a known member of the CoworkScopeKind enum.
+func (e CoworkScopeKind) Valid() bool {
+	switch e {
+	case CoworkScopeEveryone:
+		return true
+	case CoworkScopeListed:
+		return true
+	case CoworkScopeOne:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CoworkScopeRecipientKind.
+const (
+	CoworkRecipientBot    CoworkScopeRecipientKind = "bot"
+	CoworkRecipientPerson CoworkScopeRecipientKind = "person"
+	CoworkRecipientTeam   CoworkScopeRecipientKind = "team"
+)
+
+// Valid indicates whether the value is a known member of the CoworkScopeRecipientKind enum.
+func (e CoworkScopeRecipientKind) Valid() bool {
+	switch e {
+	case CoworkRecipientBot:
+		return true
+	case CoworkRecipientPerson:
+		return true
+	case CoworkRecipientTeam:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CoworkShareRole.
 const (
 	CoworkShareComment CoworkShareRole = "comment"
@@ -9155,6 +9239,26 @@ type CoworkMenu struct {
 	Order *[]string `json:"order,omitempty"`
 }
 
+// CoworkMovePlace defines model for CoworkMovePlace.
+type CoworkMovePlace struct {
+	// Page The folder's ID.
+	Page string `json:"page"`
+
+	// Wider True where only who manages the folder the page is in now may move it here. Absent otherwise.
+	Wider *bool `json:"wider,omitempty"`
+}
+
+// CoworkMovePlaces defines model for CoworkMovePlaces.
+type CoworkMovePlaces struct {
+	Folders []CoworkMovePlace `json:"folders"`
+
+	// Top The top; absent where the caller may make no page there.
+	Top *struct {
+		// Wider As a folder's.
+		Wider *bool `json:"wider,omitempty"`
+	} `json:"top,omitempty"`
+}
+
 // CoworkNode defines model for CoworkNode.
 //
 // Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
@@ -9406,6 +9510,9 @@ type CoworkPage struct {
 	// AnswersOutsideEmail Whether the page is among those a bot answers outside email from, so that what is written here can be told to outsiders; told to who may change the page. Absent means it is not (ADR-0482 decision 22).
 	AnswersOutsideEmail *bool `json:"answersOutsideEmail,omitempty"`
 
+	// Apart True where the page is under one the caller may not read, of which nothing is said. A client lists it among the pages shared with the caller and not at the top. Absent otherwise (ADR-0527 decision 13).
+	Apart *bool `json:"apart,omitempty"`
+
 	// Author The GRN of whoever made it.
 	Author string `json:"author"`
 
@@ -9428,7 +9535,7 @@ type CoworkPage struct {
 	// Outside Whether outside words are in it: what somebody of another organization or of none wrote, or what garam cannot tell from that (ADR-0481 decision 17). garam sets it and never takes it off, and no request does either. Absent from a garam of before, which a caller reads as true.
 	Outside *OutsideWords `json:"outside,omitempty"`
 
-	// Parent The ID of the page it is under; absent at the top.
+	// Parent The ID of the page it is under; absent at the top, and where `apart` is true.
 	Parent *string `json:"parent,omitempty"`
 
 	// ParentTitle The title of the page above, in a `recent` or `files` list alone, and only where the caller may read that page.
@@ -9468,11 +9575,14 @@ type CoworkPageReserved string
 
 // CoworkPageAccess What the caller may do with a page, so a client draws it without asking again (ADR-0363 decision 9).
 type CoworkPageAccess struct {
-	// Own Whether the page holds access of its own rather than only what it takes from the page above it.
+	// Own Whether the page has a scope of its own rather than that of the page above it (ADR-0527).
 	Own bool `json:"own"`
 
 	// Role What a principal may do with a page, each role taking what the one before it does: view reads it (`iam:document.read`), comment also comments and speaks in its conversation (`iam:document.comment`), edit also changes it (`iam:document.write`), and manage also shares and publishes it (`iam:document.manage`) (ADR-0363 decision 9).
 	Role CoworkShareRole `json:"role"`
+
+	// Scope What the button at the top of a page and a mark in a list say of the scope that holds for it.
+	Scope *CoworkScopeLabel `json:"scope,omitempty"`
 }
 
 // CoworkPageActionItem defines model for CoworkPageActionItem.
@@ -9537,6 +9647,9 @@ type CoworkPageDraft struct {
 	After *string `json:"after,omitempty"`
 	Body  *string `json:"body,omitempty"`
 
+	// CopyOf The ID of the page this one is a copy of: the new page stands beside it, under the same parent, and has the scope it has, as its own where that page's is its own. Needs read on that page and no `parent` other than its own (400 `cowork.copy`). Having made the copy gives no right over a list it has (ADR-0527 decision 9). One with a scope of its own is not copied under a page that a rule of the organization's own names (409 `cowork.page_rule`). The words are the draft's.
+	CopyOf *string `json:"copyOf,omitempty"`
+
 	// Drawer The name `folder` had before ADR-0439, read where `folder` is absent; its refusal is `cowork.drawer`. A draft whose two differ is refused with 400 `cowork.folder`.
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Drawer *bool `json:"drawer,omitempty"`
@@ -9556,7 +9669,7 @@ type CoworkPageDraft struct {
 	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `next`, `requested_by` and `origin` are read here and change by a task's moves alone: a page made or its values changed with one of them named, one named in a block edit, and a sheet that declares one are each refused 400 `cowork.server_property`, whatever the caller may do on the page (ADR-0377).
 	Properties *CoworkPropertyValues `json:"properties,omitempty"`
 
-	// TemplateOf The ID of a page to save as a template: the new page is a top template with that page's title, body and property definitions and nothing else, shared with no one but the caller. Needs read on that page; no other field is taken with it (400 `cowork.template`). A file page, the bots' memory and the skills' page are refused with 400 `cowork.template`, and a registered bot with 403 (ADR-0436).
+	// TemplateOf The ID of a page to save as a template: the new page is a top template with that page's title, body and property definitions and nothing else, shared with no one but the caller. Needs read on that page; no other field is taken with it (400 `cowork.template`). A file page, the bots' memory and the skills' page are refused with 400 `cowork.template`, and a registered bot with 403 (ADR-0436). A page with a list of its own is saved by who manages by it, and one under a listed folder by who manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 9).
 	TemplateOf *string `json:"templateOf,omitempty"`
 	Title      *string `json:"title,omitempty"`
 }
@@ -9649,7 +9762,7 @@ type CoworkPageMove struct {
 	// After The ID of the sibling it follows, first where absent.
 	After *string `json:"after,omitempty"`
 
-	// Confirmed The `stamp` of the preview the person confirmed. Where the move would now change access otherwise, it is refused with 409 `cowork.move_changed`. A move without it is made as it stands. `previewCoworkPageMove` passes it over.
+	// Confirmed The `stamp` of the preview the person confirmed. Where the move would now change access otherwise, it is refused with 409 `cowork.move_changed`. A move without it is made where it opens the page to nobody, and refused with 409 `cowork.unconfirmed` where it does (ADR-0527). `previewCoworkPageMove` passes it over.
 	Confirmed *string `json:"confirmed,omitempty"`
 
 	// Parent The ID of the page it goes under, the top where absent.
@@ -9658,11 +9771,26 @@ type CoworkPageMove struct {
 
 // CoworkPageMovePreview defines model for CoworkPageMovePreview.
 type CoworkPageMovePreview struct {
+	// Bots How many of the organization's bots could.
+	Bots *int `json:"bots,omitempty"`
+
 	// ChangesAccess Whether who may reach the page would change.
 	ChangesAccess bool `json:"changesAccess"`
 
+	// Kept How many pages under it stay as they are by a scope of their own, of those the caller may read. What the caller may not read is not counted and not said to be there.
+	Kept *int `json:"kept,omitempty"`
+
+	// Pages How many pages they could then read: those the caller may read, the page itself among them, folders and the trash not counted.
+	Pages *int `json:"pages,omitempty"`
+
+	// People How many members could then read what they cannot now.
+	People *int `json:"people,omitempty"`
+
 	// Stamp Names that change, for `confirmed` of the move.
 	Stamp string `json:"stamp"`
+
+	// Widens Whether anybody could then read what they cannot now, which is what a person is asked about (ADR-0527).
+	Widens *bool `json:"widens,omitempty"`
 }
 
 // CoworkPageRevert Where to take the page back to: `version`, a version of this page, or `at`, a moment; exactly one is set. Under the page, a version names the moment it closed.
@@ -10071,10 +10199,150 @@ type CoworkSchedule struct {
 	Start time.Time `json:"start"`
 }
 
+// CoworkScope defines model for CoworkScope.
+type CoworkScope struct {
+	// Above The page above, which the page follows or would. Absent at the top and where the caller may not read it.
+	Above *struct {
+		Page  string `json:"page"`
+		Title string `json:"title"`
+	} `json:"above,omitempty"`
+
+	// EveryoneRole The role every member holds on a page where no page says otherwise, `edit` where it was never set. Manage stays with the organization's owners and admins (ADR-0363 decision 9).
+	EveryoneRole CoworkDefaultRole `json:"everyoneRole"`
+
+	// From What says it: the page itself, the page above, which it follows, or the organization, which a page at the top follows.
+	From CoworkScopeFrom `json:"from"`
+
+	// Kind Who a page is open to (ADR-0527): `one` is a list with one person on it, who manages the page, and nobody else; `listed` those on its list; `everyone` the organization's members, by `coworkDefaultRole`, and its bots.
+	Kind CoworkScopeKind `json:"kind"`
+
+	// Label What the button at the top of a page and a mark in a list say of the scope that holds for it.
+	Label *CoworkScopeLabel `json:"label,omitempty"`
+
+	// Maker The GRN of the member who may change the scope for having made the page, or for answering for the bot that did. Absent where there is none, and where the page has a list of its own, which its managers change.
+	Maker *string `json:"maker,omitempty"`
+
+	// MayChange Whether the caller may change it.
+	MayChange bool `json:"mayChange"`
+
+	// MayPublish Whether the caller may turn the page's public link on, which having written the page does not give (ADR-0527 decision 8).
+	MayPublish bool `json:"mayPublish"`
+
+	// MayWiden Whether the caller may open the page past every folder above it. False with `mayChange` true is a page that a listed folder holds, which the caller does not manage.
+	MayWiden    bool               `json:"mayWiden"`
+	Publication *CoworkPublication `json:"publication,omitempty"`
+
+	// Shares The list that holds for the page, the one of the page above where it follows that. Beside `everyone` it names who has another role than everyone. Who wrote a page that follows is in it with `author`, and counted in `kind` and `label`, so a page of somebody else's in a folder open to one person is `listed` with two. Where the caller may not read the page it follows, it holds who wrote the page alone, `kind` is `listed` and `label` has no number.
+	Shares []CoworkShare `json:"shares"`
+
+	// State Names the scope as it was read, for `over` of a change.
+	State string `json:"state"`
+}
+
+// CoworkScopeFrom What says it: the page itself, the page above, which it follows, or the organization, which a page at the top follows.
+type CoworkScopeFrom string
+
+// CoworkScopeChange defines model for CoworkScopeChange.
+type CoworkScopeChange struct {
+	// Confirmed The `stamp` of the preview the person confirmed. `previewCoworkPageScope` passes it over.
+	Confirmed *string `json:"confirmed,omitempty"`
+
+	// Over The `state` of the scope the caller read.
+	Over string `json:"over"`
+
+	// Scope `follow` takes the page's own scope away. The other two give it one, in place of what it had.
+	Scope CoworkScopeChangeScope `json:"scope"`
+
+	// Shares With `listed` the whole list, and the caller alone, who then manages, where it is empty or absent. With `everyone` who has another role than everyone. Not with `follow` (400).
+	Shares *[]CoworkScopeShare `json:"shares,omitempty"`
+}
+
+// CoworkScopeChangeScope `follow` takes the page's own scope away. The other two give it one, in place of what it had.
+type CoworkScopeChangeScope string
+
+// CoworkScopeKind Who a page is open to (ADR-0527): `one` is a list with one person on it, who manages the page, and nobody else; `listed` those on its list; `everyone` the organization's members, by `coworkDefaultRole`, and its bots.
+type CoworkScopeKind string
+
+// CoworkScopeLabel What the button at the top of a page and a mark in a list say of the scope that holds for it.
+type CoworkScopeLabel struct {
+	// Bots How many bots a list does. Absent as `people` is.
+	Bots *int `json:"bots,omitempty"`
+
+	// Kind Who a page is open to (ADR-0527): `one` is a list with one person on it, who manages the page, and nobody else; `listed` those on its list; `everyone` the organization's members, by `coworkDefaultRole`, and its bots.
+	Kind CoworkScopeKind `json:"kind"`
+
+	// Link True where the page has a public link. Absent otherwise.
+	Link *bool `json:"link,omitempty"`
+
+	// People How many members a list lets read the page, by name or through a team, each once. Absent for `everyone`, and where the caller may not read the page whose list it is.
+	People *int `json:"people,omitempty"`
+
+	// Team The name of the one team on the list, where everyone else on it is in that team. Absent otherwise.
+	Team *string `json:"team,omitempty"`
+}
+
+// CoworkScopePreview defines model for CoworkScopePreview.
+type CoworkScopePreview struct {
+	// Bots How many of the organization's bots could.
+	Bots int `json:"bots"`
+
+	// EndsLink True where the page's public link would end. Absent otherwise.
+	EndsLink *bool `json:"endsLink,omitempty"`
+
+	// Kept How many pages under it stay as they are by a scope of their own, of those the caller may read. What the caller may not read is not counted and not said to be there.
+	Kept int `json:"kept"`
+
+	// Others How many pages under it that follow and that others wrote would be taken from somebody, of those the caller may read. Who wrote them goes on reading them. Absent where there is none.
+	Others *int `json:"others,omitempty"`
+
+	// Pages How many pages they could then read: those the caller may read, the page itself among them, folders and the trash not counted.
+	Pages int `json:"pages"`
+
+	// People How many members could then read what they cannot now.
+	People int `json:"people"`
+
+	// Stamp Names whom and what was counted, for `confirmed` of the change.
+	Stamp string `json:"stamp"`
+
+	// Widens Whether anybody could then read what they cannot now. Where it is false nothing is asked and no stamp is needed.
+	Widens bool `json:"widens"`
+}
+
+// CoworkScopeRecipient defines model for CoworkScopeRecipient.
+type CoworkScopeRecipient struct {
+	// Beyond True where only who manages the folder the page is in may add them. Absent otherwise.
+	Beyond *bool `json:"beyond,omitempty"`
+
+	// Id Their GRN.
+	Id   string                   `json:"id"`
+	Kind CoworkScopeRecipientKind `json:"kind"`
+	Name string                   `json:"name"`
+}
+
+// CoworkScopeRecipientKind defines model for CoworkScopeRecipient.Kind.
+type CoworkScopeRecipientKind string
+
+// CoworkScopeRecipients defines model for CoworkScopeRecipients.
+type CoworkScopeRecipients struct {
+	Recipients []CoworkScopeRecipient `json:"recipients"`
+}
+
+// CoworkScopeShare defines model for CoworkScopeShare.
+type CoworkScopeShare struct {
+	// Recipient The GRN of a member, a team or an active registered bot.
+	Recipient string `json:"recipient"`
+
+	// Role What a principal may do with a page, each role taking what the one before it does: view reads it (`iam:document.read`), comment also comments and speaks in its conversation (`iam:document.comment`), edit also changes it (`iam:document.write`), and manage also shares and publishes it (`iam:document.manage`) (ADR-0363 decision 9).
+	Role *CoworkShareRole `json:"role,omitempty"`
+}
+
 // CoworkShare defines model for CoworkShare.
 type CoworkShare struct {
-	At  time.Time `json:"at"`
-	Bot bool      `json:"bot"`
+	At time.Time `json:"at"`
+
+	// Author True for who wrote the page, or answers for the bot that did, where the page follows and its folder does not name them (ADR-0527 decision 4). It is no entry of the list: `id` is empty, `by` is theirs, and it cannot be taken away but by a list of the page's own. Absent otherwise.
+	Author *bool `json:"author,omitempty"`
+	Bot    bool  `json:"bot"`
 
 	// By Who shared it.
 	By string `json:"by"`
@@ -17588,6 +17856,12 @@ type PutCoworkPageFileParams struct {
 	Version int `form:"version" json:"version"`
 }
 
+// ListCoworkPageScopeRecipientsParams defines parameters for ListCoworkPageScopeRecipients.
+type ListCoworkPageScopeRecipientsParams struct {
+	// Query Part of a name, whatever its case.
+	Query *string `form:"query,omitempty" json:"query,omitempty"`
+}
+
 // ListCoworkTaskMovesParams defines parameters for ListCoworkTaskMoves.
 type ListCoworkTaskMovesParams struct {
 	// PageSize At most this many entries; 0, and anything above the list's bound, mean the bound.
@@ -18471,6 +18745,8 @@ type SetCoworkRoomMembersJSONRequestBody = CoworkRoomMembers
 type PostCoworkRoomMessageJSONRequestBody = CoworkRoomMessageDraft
 
 // SetCoworkSharesJSONRequestBody defines body for SetCoworkShares for application/json ContentType.
+//
+// Deprecated: this type has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 type SetCoworkSharesJSONRequestBody = CoworkShareList
 
 // CreateCoworkPageJSONRequestBody defines body for CreateCoworkPage for application/json ContentType.
@@ -18505,6 +18781,12 @@ type StartCoworkPageMeetingJSONRequestBody = CoworkPageMeetingDraft
 
 // AddCoworkPageActionItemJSONRequestBody defines body for AddCoworkPageActionItem for application/json ContentType.
 type AddCoworkPageActionItemJSONRequestBody = CoworkPageActionItem
+
+// SetCoworkPageScopeJSONRequestBody defines body for SetCoworkPageScope for application/json ContentType.
+type SetCoworkPageScopeJSONRequestBody = CoworkScopeChange
+
+// PreviewCoworkPageScopeJSONRequestBody defines body for PreviewCoworkPageScope for application/json ContentType.
+type PreviewCoworkPageScopeJSONRequestBody = CoworkScopeChange
 
 // ChangeCoworkPageSheetJSONRequestBody defines body for ChangeCoworkPageSheet for application/json ContentType.
 type ChangeCoworkPageSheetJSONRequestBody = CoworkSheetChange
@@ -22510,6 +22792,8 @@ type ClientInterface interface {
 
 	// PublishCoworkNode Publish a page at a public link. Requires `iam:document.manage`.
 	//
+	// A link is open to anyone, whom no folder holds: the caller manages every listed folder above the page, or is refused with 403 `cowork.folder_holds`. Management that somebody has for having written the page, or from who has it so, does not publish (403 `cowork.link_manager`, ADR-0527 decision 8).
+	//
 	// Anyone holding the link's token reads the page, signed in or not, through `getPublishedCoworkPage`. A page published already answers its link as it is (ADR-0299).
 	//
 	// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/publication (the `PublishCoworkNode` operationId).
@@ -22634,27 +22918,33 @@ type ClientInterface interface {
 
 	// GetCoworkSharing Who a page is shared with and whether it is published. Requires `iam:document.read`.
 	//
-	// A page, a schedule or a to-do outside the trash and the bots' memory answers who it is shared with, its public link where it is published, and who it may be shared with: the organization's members and active registered bots (ADR-0299). Any other node answers 400 `cowork.not_shareable`.
+	// `getCoworkPageScope` takes its place (ADR-0527). A page, a schedule or a to-do outside the trash and the bots' memory answers who it is shared with, its public link where it is published, and who it may be shared with: the organization's members and active registered bots (ADR-0299). Any other node answers 400 `cowork.not_shareable`.
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `GetCoworkSharing` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetCoworkSharing(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkSharingParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SetCoworkSharesWithBody Set who a page is shared with. Requires `iam:document.manage`.
+	// SetCoworkSharesWithBody Set who a page is shared with. Requires what `setCoworkPageScope` requires.
 	//
-	// The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient edits by default, and `view`, `comment` and `manage` name the other roles (ADR-0299, ADR-0363 decision 9).
+	// `setCoworkPageScope` takes its place, and this is made as that would be: with `listedOnly` a list of its own, with shares alone everyone and those shares, and with neither the page follows the one above. It can confirm nothing, so a change that opens the page to anybody is 409 `cowork.unconfirmed` (ADR-0527). The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient edits by default, and `view`, `comment` and `manage` name the other roles (ADR-0299, ADR-0363 decision 9).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `SetCoworkShares` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	SetCoworkSharesWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SetCoworkShares Set who a page is shared with. Requires `iam:document.manage`.
+	// SetCoworkShares Set who a page is shared with. Requires what `setCoworkPageScope` requires.
 	//
-	// The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient edits by default, and `view`, `comment` and `manage` name the other roles (ADR-0299, ADR-0363 decision 9).
+	// `setCoworkPageScope` takes its place, and this is made as that would be: with `listedOnly` a list of its own, with shares alone everyone and those shares, and with neither the page follows the one above. It can confirm nothing, so a change that opens the page to anybody is 409 `cowork.unconfirmed` (ADR-0527). The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient edits by default, and `view`, `comment` and `manage` name the other roles (ADR-0299, ADR-0363 decision 9).
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `SetCoworkShares` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	SetCoworkShares(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body SetCoworkSharesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCoworkNodeVersions List a node's versions. Requires `iam:document.read`.
@@ -22816,6 +23106,8 @@ type ClientInterface interface {
 	//
 	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
 	//
+	// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 8). A listed folder the caller may not read holds nobody here. A page with a scope of its own moves under no page that a rule of the organization's own names, nor from under one (409 `cowork.page_rule`).
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
@@ -22825,10 +23117,19 @@ type ClientInterface interface {
 	//
 	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
 	//
+	// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 8). A listed folder the caller may not read holds nobody here. A page with a scope of its own moves under no page that a rule of the organization's own names, nor from under one (409 `cowork.page_rule`).
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
 	MoveCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, body MoveCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListCoworkPageMovePlaces Where a page may be moved. Requires `iam:document.write` on the page.
+	//
+	// The folders the caller may read and put the page under, and whether the top is one. One with `wider` is open to someone the folder the page is in now does not hold, and the caller does not manage that folder: a move there is refused with 403 `cowork.folder_holds`. A folder the caller may not read is left out and not counted. Where the caller may not read a listed folder above the page, every place but the one it is in has `wider`, and a move there is refused whomever that folder names (ADR-0527 decision 12).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/move/places (the `ListCoworkPageMovePlaces` operationId).
+	ListCoworkPageMovePlaces(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PreviewCoworkPageMoveWithBody Ask what a move would change, without making it. Requires what `moveCoworkPage` requires.
 	//
@@ -22900,7 +23201,7 @@ type ClientInterface interface {
 
 	// RestoreCoworkPage Bring a page back from the trash. Requires `iam:document.write`.
 	//
-	// Clears the page's trashed mark, so it returns with its children under the parent it kept, at its place. A page whose parent is still in the trash is refused with 400 `cowork.parent_trashed` (ADR-0356, ADR-0363).
+	// Clears the page's trashed mark, so it returns with its children under the parent it kept, at its place (ADR-0356, ADR-0363). A page whose parent is still in the trash comes back at the top, open to those it was open to and nobody else. Where it was under a listed folder, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 11).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/restore (the `RestoreCoworkPage` operationId).
 	RestoreCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -22958,6 +23259,64 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings/{meeting}/action-items (the `AddCoworkPageActionItem` operationId).
 	AddCoworkPageActionItem(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkMeetingID CoworkMeetingID, body AddCoworkPageActionItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCoworkPageScope Who a page is open to, and what says so. Requires `iam:document.read`.
+	//
+	// The scope that holds for the page: its own, or that of the nearest page above that has one, or the organization's at the top (ADR-0527). A page in the trash, the bots' memory and what is under it, and the skills' page answer 400 `cowork.not_shareable`.
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/scope (the `GetCoworkPageScope` operationId).
+	GetCoworkPageScope(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetCoworkPageScopeWithBody Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
+	//
+	// Who made a page is its author, or the member who answers for the bot that is its author. Where the page has a list of its own, only who manages by it changes it (ADR-0527 decision 6). What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+	//
+	// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 12).
+	//
+	// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization, or whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/scope (the `SetCoworkPageScope` operationId).
+	SetCoworkPageScopeWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetCoworkPageScope Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
+	//
+	// Who made a page is its author, or the member who answers for the bot that is its author. Where the page has a list of its own, only who manages by it changes it (ADR-0527 decision 6). What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+	//
+	// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 12).
+	//
+	// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization, or whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/scope (the `SetCoworkPageScope` operationId).
+	SetCoworkPageScope(ctx context.Context, org Org, coworkPageID CoworkPageID, body SetCoworkPageScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewCoworkPageScopeWithBody Ask whom a change of scope would open a page to, without making it. Requires what `setCoworkPageScope` requires.
+	//
+	// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 10).
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/scope/preview (the `PreviewCoworkPageScope` operationId).
+	PreviewCoworkPageScopeWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewCoworkPageScope Ask whom a change of scope would open a page to, without making it. Requires what `setCoworkPageScope` requires.
+	//
+	// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 10).
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/scope/preview (the `PreviewCoworkPageScope` operationId).
+	PreviewCoworkPageScope(ctx context.Context, org Org, coworkPageID CoworkPageID, body PreviewCoworkPageScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListCoworkPageScopeRecipients Whom a page's list may name. Requires what `setCoworkPageScope` requires.
+	//
+	// The organization's members, teams and active bots, the members first and then the teams, by name, at most 500; `query` narrows them by name. People, teams and bots are each listed to who may see them in the organization, and a suspended member is not. A search is bounded as one of the contacts is. One with `beyond` is not held by a listed folder above the page that the caller does not manage, so adding them is refused. Where the caller may not read such a folder, everyone the page's own list does not name has `beyond` (ADR-0527 decision 12).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/scope/recipients (the `ListCoworkPageScopeRecipients` operationId).
+	ListCoworkPageScopeRecipients(ctx context.Context, org Org, coworkPageID CoworkPageID, params *ListCoworkPageScopeRecipientsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ChangeCoworkPageSheetWithBody Replace the sheet a page's children follow. Requires `iam:document.write`.
 	//
@@ -33934,6 +34293,8 @@ func (c *Client) UnpublishCoworkNode(ctx context.Context, org Org, coworkNodeID 
 
 // PublishCoworkNode Publish a page at a public link. Requires `iam:document.manage`.
 //
+// A link is open to anyone, whom no folder holds: the caller manages every listed folder above the page, or is refused with 403 `cowork.folder_holds`. Management that somebody has for having written the page, or from who has it so, does not publish (403 `cowork.link_manager`, ADR-0527 decision 8).
+//
 // Anyone holding the link's token reads the page, signed in or not, through `getPublishedCoworkPage`. A page published already answers its link as it is (ADR-0299).
 //
 // Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/publication (the `PublishCoworkNode` operationId).
@@ -34193,9 +34554,10 @@ func (c *Client) PostCoworkRoomMessage(ctx context.Context, org Org, coworkNodeI
 
 // GetCoworkSharing Who a page is shared with and whether it is published. Requires `iam:document.read`.
 //
-// A page, a schedule or a to-do outside the trash and the bots' memory answers who it is shared with, its public link where it is published, and who it may be shared with: the organization's members and active registered bots (ADR-0299). Any other node answers 400 `cowork.not_shareable`.
+// `getCoworkPageScope` takes its place (ADR-0527). A page, a schedule or a to-do outside the trash and the bots' memory answers who it is shared with, its public link where it is published, and who it may be shared with: the organization's members and active registered bots (ADR-0299). Any other node answers 400 `cowork.not_shareable`.
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `GetCoworkSharing` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) GetCoworkSharing(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkSharingParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetCoworkSharingRequest(c.Server, org, coworkNodeID, params)
 	if err != nil {
@@ -34208,13 +34570,14 @@ func (c *Client) GetCoworkSharing(ctx context.Context, org Org, coworkNodeID Cow
 	return c.Client.Do(req)
 }
 
-// SetCoworkSharesWithBody Set who a page is shared with. Requires `iam:document.manage`.
+// SetCoworkSharesWithBody Set who a page is shared with. Requires what `setCoworkPageScope` requires.
 //
-// The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient edits by default, and `view`, `comment` and `manage` name the other roles (ADR-0299, ADR-0363 decision 9).
+// `setCoworkPageScope` takes its place, and this is made as that would be: with `listedOnly` a list of its own, with shares alone everyone and those shares, and with neither the page follows the one above. It can confirm nothing, so a change that opens the page to anybody is 409 `cowork.unconfirmed` (ADR-0527). The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient edits by default, and `view`, `comment` and `manage` name the other roles (ADR-0299, ADR-0363 decision 9).
 //
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `SetCoworkShares` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) SetCoworkSharesWithBody(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetCoworkSharesRequestWithBody(c.Server, org, coworkNodeID, contentType, body)
 	if err != nil {
@@ -34227,13 +34590,14 @@ func (c *Client) SetCoworkSharesWithBody(ctx context.Context, org Org, coworkNod
 	return c.Client.Do(req)
 }
 
-// SetCoworkShares Set who a page is shared with. Requires `iam:document.manage`.
+// SetCoworkShares Set who a page is shared with. Requires what `setCoworkPageScope` requires.
 //
-// The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient edits by default, and `view`, `comment` and `manage` name the other roles (ADR-0299, ADR-0363 decision 9).
+// `setCoworkPageScope` takes its place, and this is made as that would be: with `listedOnly` a list of its own, with shares alone everyone and those shares, and with neither the page follows the one above. It can confirm nothing, so a change that opens the page to anybody is 409 `cowork.unconfirmed` (ADR-0527). The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient edits by default, and `view`, `comment` and `manage` name the other roles (ADR-0299, ADR-0363 decision 9).
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `SetCoworkShares` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *Client) SetCoworkShares(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body SetCoworkSharesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetCoworkSharesRequest(c.Server, org, coworkNodeID, body)
 	if err != nil {
@@ -34593,6 +34957,8 @@ func (c *Client) PushCoworkPageLive(ctx context.Context, org Org, coworkPageID C
 //
 // The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
 //
+// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 8). A listed folder the caller may not read holds nobody here. A page with a scope of its own moves under no page that a rule of the organization's own names, nor from under one (409 `cowork.page_rule`).
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
@@ -34612,11 +34978,30 @@ func (c *Client) MoveCoworkPageWithBody(ctx context.Context, org Org, coworkPage
 //
 // The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
 //
+// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 8). A listed folder the caller may not read holds nobody here. A page with a scope of its own moves under no page that a rule of the organization's own names, nor from under one (409 `cowork.page_rule`).
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
 func (c *Client) MoveCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, body MoveCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMoveCoworkPageRequest(c.Server, org, coworkPageID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListCoworkPageMovePlaces Where a page may be moved. Requires `iam:document.write` on the page.
+//
+// The folders the caller may read and put the page under, and whether the top is one. One with `wider` is open to someone the folder the page is in now does not hold, and the caller does not manage that folder: a move there is refused with 403 `cowork.folder_holds`. A folder the caller may not read is left out and not counted. Where the caller may not read a listed folder above the page, every place but the one it is in has `wider`, and a move there is refused whomever that folder names (ADR-0527 decision 12).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/move/places (the `ListCoworkPageMovePlaces` operationId).
+func (c *Client) ListCoworkPageMovePlaces(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkPageMovePlacesRequest(c.Server, org, coworkPageID)
 	if err != nil {
 		return nil, err
 	}
@@ -34777,7 +35162,7 @@ func (c *Client) WithdrawCoworkQuestion(ctx context.Context, org Org, coworkPage
 
 // RestoreCoworkPage Bring a page back from the trash. Requires `iam:document.write`.
 //
-// Clears the page's trashed mark, so it returns with its children under the parent it kept, at its place. A page whose parent is still in the trash is refused with 400 `cowork.parent_trashed` (ADR-0356, ADR-0363).
+// Clears the page's trashed mark, so it returns with its children under the parent it kept, at its place (ADR-0356, ADR-0363). A page whose parent is still in the trash comes back at the top, open to those it was open to and nobody else. Where it was under a listed folder, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 11).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/restore (the `RestoreCoworkPage` operationId).
 func (c *Client) RestoreCoworkPage(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -34896,6 +35281,124 @@ func (c *Client) AddCoworkPageActionItemWithBody(ctx context.Context, org Org, c
 // Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings/{meeting}/action-items (the `AddCoworkPageActionItem` operationId).
 func (c *Client) AddCoworkPageActionItem(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkMeetingID CoworkMeetingID, body AddCoworkPageActionItemJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAddCoworkPageActionItemRequest(c.Server, org, coworkPageID, coworkMeetingID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetCoworkPageScope Who a page is open to, and what says so. Requires `iam:document.read`.
+//
+// The scope that holds for the page: its own, or that of the nearest page above that has one, or the organization's at the top (ADR-0527). A page in the trash, the bots' memory and what is under it, and the skills' page answer 400 `cowork.not_shareable`.
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/scope (the `GetCoworkPageScope` operationId).
+func (c *Client) GetCoworkPageScope(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCoworkPageScopeRequest(c.Server, org, coworkPageID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetCoworkPageScopeWithBody Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
+//
+// Who made a page is its author, or the member who answers for the bot that is its author. Where the page has a list of its own, only who manages by it changes it (ADR-0527 decision 6). What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+//
+// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 12).
+//
+// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization, or whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/scope (the `SetCoworkPageScope` operationId).
+func (c *Client) SetCoworkPageScopeWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetCoworkPageScopeRequestWithBody(c.Server, org, coworkPageID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetCoworkPageScope Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
+//
+// Who made a page is its author, or the member who answers for the bot that is its author. Where the page has a list of its own, only who manages by it changes it (ADR-0527 decision 6). What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+//
+// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 12).
+//
+// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization, or whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/scope (the `SetCoworkPageScope` operationId).
+func (c *Client) SetCoworkPageScope(ctx context.Context, org Org, coworkPageID CoworkPageID, body SetCoworkPageScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetCoworkPageScopeRequest(c.Server, org, coworkPageID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewCoworkPageScopeWithBody Ask whom a change of scope would open a page to, without making it. Requires what `setCoworkPageScope` requires.
+//
+// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 10).
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/scope/preview (the `PreviewCoworkPageScope` operationId).
+func (c *Client) PreviewCoworkPageScopeWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewCoworkPageScopeRequestWithBody(c.Server, org, coworkPageID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewCoworkPageScope Ask whom a change of scope would open a page to, without making it. Requires what `setCoworkPageScope` requires.
+//
+// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 10).
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/scope/preview (the `PreviewCoworkPageScope` operationId).
+func (c *Client) PreviewCoworkPageScope(ctx context.Context, org Org, coworkPageID CoworkPageID, body PreviewCoworkPageScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewCoworkPageScopeRequest(c.Server, org, coworkPageID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListCoworkPageScopeRecipients Whom a page's list may name. Requires what `setCoworkPageScope` requires.
+//
+// The organization's members, teams and active bots, the members first and then the teams, by name, at most 500; `query` narrows them by name. People, teams and bots are each listed to who may see them in the organization, and a suspended member is not. A search is bounded as one of the contacts is. One with `beyond` is not held by a listed folder above the page that the caller does not manage, so adding them is refused. Where the caller may not read such a folder, everyone the page's own list does not name has `beyond` (ADR-0527 decision 12).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/scope/recipients (the `ListCoworkPageScopeRecipients` operationId).
+func (c *Client) ListCoworkPageScopeRecipients(ctx context.Context, org Org, coworkPageID CoworkPageID, params *ListCoworkPageScopeRecipientsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCoworkPageScopeRecipientsRequest(c.Server, org, coworkPageID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -58921,6 +59424,47 @@ func NewMoveCoworkPageRequestWithBody(server string, org Org, coworkPageID Cowor
 	return req, nil
 }
 
+// NewListCoworkPageMovePlacesRequest constructs an http.Request for the ListCoworkPageMovePlaces method
+func NewListCoworkPageMovePlacesRequest(server string, org Org, coworkPageID CoworkPageID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/move/places"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPreviewCoworkPageMoveRequest calls the generic PreviewCoworkPageMove builder with application/json body
 func NewPreviewCoworkPageMoveRequest(server string, org Org, coworkPageID CoworkPageID, body PreviewCoworkPageMoveJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -59385,6 +59929,223 @@ func NewAddCoworkPageActionItemRequestWithBody(server string, org Org, coworkPag
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetCoworkPageScopeRequest constructs an http.Request for the GetCoworkPageScope method
+func NewGetCoworkPageScopeRequest(server string, org Org, coworkPageID CoworkPageID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/scope"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetCoworkPageScopeRequest calls the generic SetCoworkPageScope builder with application/json body
+func NewSetCoworkPageScopeRequest(server string, org Org, coworkPageID CoworkPageID, body SetCoworkPageScopeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetCoworkPageScopeRequestWithBody(server, org, coworkPageID, "application/json", bodyReader)
+}
+
+// NewSetCoworkPageScopeRequestWithBody constructs an http.Request for the SetCoworkPageScope method, with any body, and a specified content type
+func NewSetCoworkPageScopeRequestWithBody(server string, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/scope"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPreviewCoworkPageScopeRequest calls the generic PreviewCoworkPageScope builder with application/json body
+func NewPreviewCoworkPageScopeRequest(server string, org Org, coworkPageID CoworkPageID, body PreviewCoworkPageScopeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewCoworkPageScopeRequestWithBody(server, org, coworkPageID, "application/json", bodyReader)
+}
+
+// NewPreviewCoworkPageScopeRequestWithBody constructs an http.Request for the PreviewCoworkPageScope method, with any body, and a specified content type
+func NewPreviewCoworkPageScopeRequestWithBody(server string, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/scope/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListCoworkPageScopeRecipientsRequest constructs an http.Request for the ListCoworkPageScopeRecipients method
+func NewListCoworkPageScopeRecipientsRequest(server string, org Org, coworkPageID CoworkPageID, params *ListCoworkPageScopeRecipientsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org", org, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "page", coworkPageID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/v1/orgs/" + pathParam0 + "/cowork/pages/" + pathParam1 + "/scope/recipients"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Query != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "query", *params.Query, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -79470,6 +80231,8 @@ type ClientWithResponsesInterface interface {
 
 	// PublishCoworkNodeWithResponse Publish a page at a public link. Requires `iam:document.manage`.
 	//
+	// A link is open to anyone, whom no folder holds: the caller manages every listed folder above the page, or is refused with 403 `cowork.folder_holds`. Management that somebody has for having written the page, or from who has it so, does not publish (403 `cowork.link_manager`, ADR-0527 decision 8).
+	//
 	// Anyone holding the link's token reads the page, signed in or not, through `getPublishedCoworkPage`. A page published already answers its link as it is (ADR-0299).
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -79606,29 +80369,35 @@ type ClientWithResponsesInterface interface {
 
 	// GetCoworkSharingWithResponse Who a page is shared with and whether it is published. Requires `iam:document.read`.
 	//
-	// A page, a schedule or a to-do outside the trash and the bots' memory answers who it is shared with, its public link where it is published, and who it may be shared with: the organization's members and active registered bots (ADR-0299). Any other node answers 400 `cowork.not_shareable`.
+	// `getCoworkPageScope` takes its place (ADR-0527). A page, a schedule or a to-do outside the trash and the bots' memory answers who it is shared with, its public link where it is published, and who it may be shared with: the organization's members and active registered bots (ADR-0299). Any other node answers 400 `cowork.not_shareable`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `GetCoworkSharing` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	GetCoworkSharingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkSharingParams, reqEditors ...RequestEditorFn) (*GetCoworkSharingResponse, error)
 
-	// SetCoworkSharesWithBodyWithResponse Set who a page is shared with. Requires `iam:document.manage`.
+	// SetCoworkSharesWithBodyWithResponse Set who a page is shared with. Requires what `setCoworkPageScope` requires.
 	//
-	// The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient edits by default, and `view`, `comment` and `manage` name the other roles (ADR-0299, ADR-0363 decision 9).
+	// `setCoworkPageScope` takes its place, and this is made as that would be: with `listedOnly` a list of its own, with shares alone everyone and those shares, and with neither the page follows the one above. It can confirm nothing, so a change that opens the page to anybody is 409 `cowork.unconfirmed` (ADR-0527). The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient edits by default, and `view`, `comment` and `manage` name the other roles (ADR-0299, ADR-0363 decision 9).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `SetCoworkShares` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	SetCoworkSharesWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetCoworkSharesResponse, error)
 
-	// SetCoworkSharesWithResponse Set who a page is shared with. Requires `iam:document.manage`.
+	// SetCoworkSharesWithResponse Set who a page is shared with. Requires what `setCoworkPageScope` requires.
 	//
-	// The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient edits by default, and `view`, `comment` and `manage` name the other roles (ADR-0299, ADR-0363 decision 9).
+	// `setCoworkPageScope` takes its place, and this is made as that would be: with `listedOnly` a list of its own, with shares alone everyone and those shares, and with neither the page follows the one above. It can confirm nothing, so a change that opens the page to anybody is 409 `cowork.unconfirmed` (ADR-0527). The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient edits by default, and `view`, `comment` and `manage` name the other roles (ADR-0299, ADR-0363 decision 9).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `SetCoworkShares` operationId).
+	//
+	// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	SetCoworkSharesWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body SetCoworkSharesJSONRequestBody, reqEditors ...RequestEditorFn) (*SetCoworkSharesResponse, error)
 
 	// ListCoworkNodeVersionsWithResponse List a node's versions. Requires `iam:document.read`.
@@ -79810,6 +80579,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
 	//
+	// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 8). A listed folder the caller may not read holds nobody here. A page with a scope of its own moves under no page that a rule of the organization's own names, nor from under one (409 `cowork.page_rule`).
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
@@ -79819,10 +80590,21 @@ type ClientWithResponsesInterface interface {
 	//
 	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
 	//
+	// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 8). A listed folder the caller may not read holds nobody here. A page with a scope of its own moves under no page that a rule of the organization's own names, nor from under one (409 `cowork.page_rule`).
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
 	MoveCoworkPageWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body MoveCoworkPageJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveCoworkPageResponse, error)
+
+	// ListCoworkPageMovePlacesWithResponse Where a page may be moved. Requires `iam:document.write` on the page.
+	//
+	// The folders the caller may read and put the page under, and whether the top is one. One with `wider` is open to someone the folder the page is in now does not hold, and the caller does not manage that folder: a move there is refused with 403 `cowork.folder_holds`. A folder the caller may not read is left out and not counted. Where the caller may not read a listed folder above the page, every place but the one it is in has `wider`, and a move there is refused whomever that folder names (ADR-0527 decision 12).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/move/places (the `ListCoworkPageMovePlaces` operationId).
+	ListCoworkPageMovePlacesWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ListCoworkPageMovePlacesResponse, error)
 
 	// PreviewCoworkPageMoveWithBodyWithResponse Ask what a move would change, without making it. Requires what `moveCoworkPage` requires.
 	//
@@ -79898,7 +80680,7 @@ type ClientWithResponsesInterface interface {
 
 	// RestoreCoworkPageWithResponse Bring a page back from the trash. Requires `iam:document.write`.
 	//
-	// Clears the page's trashed mark, so it returns with its children under the parent it kept, at its place. A page whose parent is still in the trash is refused with 400 `cowork.parent_trashed` (ADR-0356, ADR-0363).
+	// Clears the page's trashed mark, so it returns with its children under the parent it kept, at its place (ADR-0356, ADR-0363). A page whose parent is still in the trash comes back at the top, open to those it was open to and nobody else. Where it was under a listed folder, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 11).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -79958,6 +80740,68 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/room/meetings/{meeting}/action-items (the `AddCoworkPageActionItem` operationId).
 	AddCoworkPageActionItemWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, coworkMeetingID CoworkMeetingID, body AddCoworkPageActionItemJSONRequestBody, reqEditors ...RequestEditorFn) (*AddCoworkPageActionItemResponse, error)
+
+	// GetCoworkPageScopeWithResponse Who a page is open to, and what says so. Requires `iam:document.read`.
+	//
+	// The scope that holds for the page: its own, or that of the nearest page above that has one, or the organization's at the top (ADR-0527). A page in the trash, the bots' memory and what is under it, and the skills' page answer 400 `cowork.not_shareable`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/scope (the `GetCoworkPageScope` operationId).
+	GetCoworkPageScopeWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*GetCoworkPageScopeResponse, error)
+
+	// SetCoworkPageScopeWithBodyWithResponse Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
+	//
+	// Who made a page is its author, or the member who answers for the bot that is its author. Where the page has a list of its own, only who manages by it changes it (ADR-0527 decision 6). What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+	//
+	// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 12).
+	//
+	// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization, or whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/scope (the `SetCoworkPageScope` operationId).
+	SetCoworkPageScopeWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetCoworkPageScopeResponse, error)
+
+	// SetCoworkPageScopeWithResponse Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
+	//
+	// Who made a page is its author, or the member who answers for the bot that is its author. Where the page has a list of its own, only who manages by it changes it (ADR-0527 decision 6). What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+	//
+	// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 12).
+	//
+	// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization, or whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/scope (the `SetCoworkPageScope` operationId).
+	SetCoworkPageScopeWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body SetCoworkPageScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*SetCoworkPageScopeResponse, error)
+
+	// PreviewCoworkPageScopeWithBodyWithResponse Ask whom a change of scope would open a page to, without making it. Requires what `setCoworkPageScope` requires.
+	//
+	// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 10).
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/scope/preview (the `PreviewCoworkPageScope` operationId).
+	PreviewCoworkPageScopeWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewCoworkPageScopeResponse, error)
+
+	// PreviewCoworkPageScopeWithResponse Ask whom a change of scope would open a page to, without making it. Requires what `setCoworkPageScope` requires.
+	//
+	// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 10).
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/scope/preview (the `PreviewCoworkPageScope` operationId).
+	PreviewCoworkPageScopeWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body PreviewCoworkPageScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewCoworkPageScopeResponse, error)
+
+	// ListCoworkPageScopeRecipientsWithResponse Whom a page's list may name. Requires what `setCoworkPageScope` requires.
+	//
+	// The organization's members, teams and active bots, the members first and then the teams, by name, at most 500; `query` narrows them by name. People, teams and bots are each listed to who may see them in the organization, and a suspended member is not. A search is bounded as one of the contacts is. One with `beyond` is not held by a listed folder above the page that the caller does not manage, so adding them is refused. Where the caller may not read such a folder, everyone the page's own list does not name has `beyond` (ADR-0527 decision 12).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/scope/recipients (the `ListCoworkPageScopeRecipients` operationId).
+	ListCoworkPageScopeRecipientsWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, params *ListCoworkPageScopeRecipientsParams, reqEditors ...RequestEditorFn) (*ListCoworkPageScopeRecipientsResponse, error)
 
 	// ChangeCoworkPageSheetWithBodyWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
 	//
@@ -105696,6 +106540,82 @@ func (r MoveCoworkPageResponse) ContentType() string {
 	return ""
 }
 
+type ListCoworkPageMovePlacesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkMovePlaces
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkPageMovePlacesResponse) GetJSON200() *CoworkMovePlaces {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListCoworkPageMovePlacesResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListCoworkPageMovePlacesResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListCoworkPageMovePlacesResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListCoworkPageMovePlacesResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListCoworkPageMovePlacesResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkPageMovePlacesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkPageMovePlacesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkPageMovePlacesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkPageMovePlacesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PreviewCoworkPageMoveResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -106458,6 +107378,338 @@ func (r AddCoworkPageActionItemResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AddCoworkPageActionItemResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetCoworkPageScopeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkScope
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCoworkPageScopeResponse) GetJSON200() *CoworkScope {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetCoworkPageScopeResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetCoworkPageScopeResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetCoworkPageScopeResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetCoworkPageScopeResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetCoworkPageScopeResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCoworkPageScopeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCoworkPageScopeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCoworkPageScopeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCoworkPageScopeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetCoworkPageScopeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkScope
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetCoworkPageScopeResponse) GetJSON200() *CoworkScope {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r SetCoworkPageScopeResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r SetCoworkPageScopeResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r SetCoworkPageScopeResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r SetCoworkPageScopeResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r SetCoworkPageScopeResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r SetCoworkPageScopeResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r SetCoworkPageScopeResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r SetCoworkPageScopeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetCoworkPageScopeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetCoworkPageScopeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetCoworkPageScopeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewCoworkPageScopeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkScopePreview
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewCoworkPageScopeResponse) GetJSON200() *CoworkScopePreview {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r PreviewCoworkPageScopeResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r PreviewCoworkPageScopeResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r PreviewCoworkPageScopeResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r PreviewCoworkPageScopeResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r PreviewCoworkPageScopeResponse) GetApplicationproblemJSON409() *Error {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r PreviewCoworkPageScopeResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewCoworkPageScopeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewCoworkPageScopeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewCoworkPageScopeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewCoworkPageScopeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListCoworkPageScopeRecipientsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CoworkScopeRecipients
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *Error
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Error
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Error
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCoworkPageScopeRecipientsResponse) GetJSON200() *CoworkScopeRecipients {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r ListCoworkPageScopeRecipientsResponse) GetApplicationproblemJSON400() *Error {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r ListCoworkPageScopeRecipientsResponse) GetApplicationproblemJSON401() *Error {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r ListCoworkPageScopeRecipientsResponse) GetApplicationproblemJSON403() *Error {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r ListCoworkPageScopeRecipientsResponse) GetApplicationproblemJSON404() *Error {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ListCoworkPageScopeRecipientsResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r ListCoworkPageScopeRecipientsResponse) GetApplicationproblemJSON503() *Error {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCoworkPageScopeRecipientsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCoworkPageScopeRecipientsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCoworkPageScopeRecipientsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCoworkPageScopeRecipientsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -135823,6 +137075,8 @@ func (c *ClientWithResponses) UnpublishCoworkNodeWithResponse(ctx context.Contex
 
 // PublishCoworkNodeWithResponse Publish a page at a public link. Requires `iam:document.manage`.
 //
+// A link is open to anyone, whom no folder holds: the caller manages every listed folder above the page, or is refused with 403 `cowork.folder_holds`. Management that somebody has for having written the page, or from who has it so, does not publish (403 `cowork.link_manager`, ADR-0527 decision 8).
+//
 // Anyone holding the link's token reads the page, signed in or not, through `getPublishedCoworkPage`. A page published already answers its link as it is (ADR-0299).
 //
 // Returns a wrapper object for the known response body format(s).
@@ -136041,11 +137295,13 @@ func (c *ClientWithResponses) PostCoworkRoomMessageWithResponse(ctx context.Cont
 
 // GetCoworkSharingWithResponse Who a page is shared with and whether it is published. Requires `iam:document.read`.
 //
-// A page, a schedule or a to-do outside the trash and the bots' memory answers who it is shared with, its public link where it is published, and who it may be shared with: the organization's members and active registered bots (ADR-0299). Any other node answers 400 `cowork.not_shareable`.
+// `getCoworkPageScope` takes its place (ADR-0527). A page, a schedule or a to-do outside the trash and the bots' memory answers who it is shared with, its public link where it is published, and who it may be shared with: the organization's members and active registered bots (ADR-0299). Any other node answers 400 `cowork.not_shareable`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `GetCoworkSharing` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) GetCoworkSharingWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, params *GetCoworkSharingParams, reqEditors ...RequestEditorFn) (*GetCoworkSharingResponse, error) {
 	rsp, err := c.GetCoworkSharing(ctx, org, coworkNodeID, params, reqEditors...)
 	if err != nil {
@@ -136054,13 +137310,15 @@ func (c *ClientWithResponses) GetCoworkSharingWithResponse(ctx context.Context, 
 	return ParseGetCoworkSharingResponse(rsp)
 }
 
-// SetCoworkSharesWithBodyWithResponse Set who a page is shared with. Requires `iam:document.manage`.
+// SetCoworkSharesWithBodyWithResponse Set who a page is shared with. Requires what `setCoworkPageScope` requires.
 //
-// The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient edits by default, and `view`, `comment` and `manage` name the other roles (ADR-0299, ADR-0363 decision 9).
+// `setCoworkPageScope` takes its place, and this is made as that would be: with `listedOnly` a list of its own, with shares alone everyone and those shares, and with neither the page follows the one above. It can confirm nothing, so a change that opens the page to anybody is 409 `cowork.unconfirmed` (ADR-0527). The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient edits by default, and `view`, `comment` and `manage` name the other roles (ADR-0299, ADR-0363 decision 9).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `SetCoworkShares` operationId).
+//
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) SetCoworkSharesWithBodyWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetCoworkSharesResponse, error) {
 	rsp, err := c.SetCoworkSharesWithBody(ctx, org, coworkNodeID, contentType, body, reqEditors...)
 	if err != nil {
@@ -136069,13 +137327,14 @@ func (c *ClientWithResponses) SetCoworkSharesWithBodyWithResponse(ctx context.Co
 	return ParseSetCoworkSharesResponse(rsp)
 }
 
-// SetCoworkSharesWithResponse Set who a page is shared with. Requires `iam:document.manage`.
+// SetCoworkSharesWithResponse Set who a page is shared with. Requires what `setCoworkPageScope` requires.
 //
-// The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient edits by default, and `view`, `comment` and `manage` name the other roles (ADR-0299, ADR-0363 decision 9).
+// `setCoworkPageScope` takes its place, and this is made as that would be: with `listedOnly` a list of its own, with shares alone everyone and those shares, and with neither the page follows the one above. It can confirm nothing, so a change that opens the page to anybody is 409 `cowork.unconfirmed` (ADR-0527). The list replaces who the page is shared with: each recipient a member or an active registered bot of the organization, other than the caller, at most 50. A recipient edits by default, and `view`, `comment` and `manage` name the other roles (ADR-0299, ADR-0363 decision 9).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/sharing (the `SetCoworkShares` operationId).
+// Deprecated: this operation has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 func (c *ClientWithResponses) SetCoworkSharesWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, body SetCoworkSharesJSONRequestBody, reqEditors ...RequestEditorFn) (*SetCoworkSharesResponse, error) {
 	rsp, err := c.SetCoworkShares(ctx, org, coworkNodeID, body, reqEditors...)
 	if err != nil {
@@ -136377,6 +137636,8 @@ func (c *ClientWithResponses) PushCoworkPageLiveWithResponse(ctx context.Context
 //
 // The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
 //
+// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 8). A listed folder the caller may not read holds nobody here. A page with a scope of its own moves under no page that a rule of the organization's own names, nor from under one (409 `cowork.page_rule`).
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
@@ -136392,6 +137653,8 @@ func (c *ClientWithResponses) MoveCoworkPageWithBodyWithResponse(ctx context.Con
 //
 // The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
 //
+// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 8). A listed folder the caller may not read holds nobody here. A page with a scope of its own moves under no page that a rule of the organization's own names, nor from under one (409 `cowork.page_rule`).
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/move (the `MoveCoworkPage` operationId).
@@ -136401,6 +137664,21 @@ func (c *ClientWithResponses) MoveCoworkPageWithResponse(ctx context.Context, or
 		return nil, err
 	}
 	return ParseMoveCoworkPageResponse(rsp)
+}
+
+// ListCoworkPageMovePlacesWithResponse Where a page may be moved. Requires `iam:document.write` on the page.
+//
+// The folders the caller may read and put the page under, and whether the top is one. One with `wider` is open to someone the folder the page is in now does not hold, and the caller does not manage that folder: a move there is refused with 403 `cowork.folder_holds`. A folder the caller may not read is left out and not counted. Where the caller may not read a listed folder above the page, every place but the one it is in has `wider`, and a move there is refused whomever that folder names (ADR-0527 decision 12).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/move/places (the `ListCoworkPageMovePlaces` operationId).
+func (c *ClientWithResponses) ListCoworkPageMovePlacesWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*ListCoworkPageMovePlacesResponse, error) {
+	rsp, err := c.ListCoworkPageMovePlaces(ctx, org, coworkPageID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkPageMovePlacesResponse(rsp)
 }
 
 // PreviewCoworkPageMoveWithBodyWithResponse Ask what a move would change, without making it. Requires what `moveCoworkPage` requires.
@@ -136525,7 +137803,7 @@ func (c *ClientWithResponses) WithdrawCoworkQuestionWithResponse(ctx context.Con
 
 // RestoreCoworkPageWithResponse Bring a page back from the trash. Requires `iam:document.write`.
 //
-// Clears the page's trashed mark, so it returns with its children under the parent it kept, at its place. A page whose parent is still in the trash is refused with 400 `cowork.parent_trashed` (ADR-0356, ADR-0363).
+// Clears the page's trashed mark, so it returns with its children under the parent it kept, at its place (ADR-0356, ADR-0363). A page whose parent is still in the trash comes back at the top, open to those it was open to and nobody else. Where it was under a listed folder, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 11).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -136626,6 +137904,104 @@ func (c *ClientWithResponses) AddCoworkPageActionItemWithResponse(ctx context.Co
 		return nil, err
 	}
 	return ParseAddCoworkPageActionItemResponse(rsp)
+}
+
+// GetCoworkPageScopeWithResponse Who a page is open to, and what says so. Requires `iam:document.read`.
+//
+// The scope that holds for the page: its own, or that of the nearest page above that has one, or the organization's at the top (ADR-0527). A page in the trash, the bots' memory and what is under it, and the skills' page answer 400 `cowork.not_shareable`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/scope (the `GetCoworkPageScope` operationId).
+func (c *ClientWithResponses) GetCoworkPageScopeWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*GetCoworkPageScopeResponse, error) {
+	rsp, err := c.GetCoworkPageScope(ctx, org, coworkPageID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCoworkPageScopeResponse(rsp)
+}
+
+// SetCoworkPageScopeWithBodyWithResponse Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
+//
+// Who made a page is its author, or the member who answers for the bot that is its author. Where the page has a list of its own, only who manages by it changes it (ADR-0527 decision 6). What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+//
+// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 12).
+//
+// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization, or whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/scope (the `SetCoworkPageScope` operationId).
+func (c *ClientWithResponses) SetCoworkPageScopeWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetCoworkPageScopeResponse, error) {
+	rsp, err := c.SetCoworkPageScopeWithBody(ctx, org, coworkPageID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetCoworkPageScopeResponse(rsp)
+}
+
+// SetCoworkPageScopeWithResponse Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
+//
+// Who made a page is its author, or the member who answers for the bot that is its author. Where the page has a list of its own, only who manages by it changes it (ADR-0527 decision 6). What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+//
+// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 12).
+//
+// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization, or whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/scope (the `SetCoworkPageScope` operationId).
+func (c *ClientWithResponses) SetCoworkPageScopeWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body SetCoworkPageScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*SetCoworkPageScopeResponse, error) {
+	rsp, err := c.SetCoworkPageScope(ctx, org, coworkPageID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetCoworkPageScopeResponse(rsp)
+}
+
+// PreviewCoworkPageScopeWithBodyWithResponse Ask whom a change of scope would open a page to, without making it. Requires what `setCoworkPageScope` requires.
+//
+// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 10).
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/scope/preview (the `PreviewCoworkPageScope` operationId).
+func (c *ClientWithResponses) PreviewCoworkPageScopeWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewCoworkPageScopeResponse, error) {
+	rsp, err := c.PreviewCoworkPageScopeWithBody(ctx, org, coworkPageID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewCoworkPageScopeResponse(rsp)
+}
+
+// PreviewCoworkPageScopeWithResponse Ask whom a change of scope would open a page to, without making it. Requires what `setCoworkPageScope` requires.
+//
+// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 10).
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /v1/orgs/{org}/cowork/pages/{page}/scope/preview (the `PreviewCoworkPageScope` operationId).
+func (c *ClientWithResponses) PreviewCoworkPageScopeWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, body PreviewCoworkPageScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewCoworkPageScopeResponse, error) {
+	rsp, err := c.PreviewCoworkPageScope(ctx, org, coworkPageID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewCoworkPageScopeResponse(rsp)
+}
+
+// ListCoworkPageScopeRecipientsWithResponse Whom a page's list may name. Requires what `setCoworkPageScope` requires.
+//
+// The organization's members, teams and active bots, the members first and then the teams, by name, at most 500; `query` narrows them by name. People, teams and bots are each listed to who may see them in the organization, and a suspended member is not. A search is bounded as one of the contacts is. One with `beyond` is not held by a listed folder above the page that the caller does not manage, so adding them is refused. Where the caller may not read such a folder, everyone the page's own list does not name has `beyond` (ADR-0527 decision 12).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/scope/recipients (the `ListCoworkPageScopeRecipients` operationId).
+func (c *ClientWithResponses) ListCoworkPageScopeRecipientsWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, params *ListCoworkPageScopeRecipientsParams, reqEditors ...RequestEditorFn) (*ListCoworkPageScopeRecipientsResponse, error) {
+	rsp, err := c.ListCoworkPageScopeRecipients(ctx, org, coworkPageID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCoworkPageScopeRecipientsResponse(rsp)
 }
 
 // ChangeCoworkPageSheetWithBodyWithResponse Replace the sheet a page's children follow. Requires `iam:document.write`.
@@ -160965,6 +162341,67 @@ func ParseMoveCoworkPageResponse(rsp *http.Response) (*MoveCoworkPageResponse, e
 	return response, nil
 }
 
+// ParseListCoworkPageMovePlacesResponse parses an HTTP response from a ListCoworkPageMovePlacesWithResponse call
+func ParseListCoworkPageMovePlacesResponse(rsp *http.Response) (*ListCoworkPageMovePlacesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkPageMovePlacesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkMovePlaces
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParsePreviewCoworkPageMoveResponse parses an HTTP response from a PreviewCoworkPageMoveWithResponse call
 func ParsePreviewCoworkPageMoveResponse(rsp *http.Response) (*PreviewCoworkPageMoveResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -161584,6 +163021,278 @@ func ParseAddCoworkPageActionItemResponse(rsp *http.Response) (*AddCoworkPageAct
 			return nil, err
 		}
 		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCoworkPageScopeResponse parses an HTTP response from a GetCoworkPageScopeWithResponse call
+func ParseGetCoworkPageScopeResponse(rsp *http.Response) (*GetCoworkPageScopeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCoworkPageScopeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkScope
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetCoworkPageScopeResponse parses an HTTP response from a SetCoworkPageScopeWithResponse call
+func ParseSetCoworkPageScopeResponse(rsp *http.Response) (*SetCoworkPageScopeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetCoworkPageScopeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkScope
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewCoworkPageScopeResponse parses an HTTP response from a PreviewCoworkPageScopeWithResponse call
+func ParsePreviewCoworkPageScopeResponse(rsp *http.Response) (*PreviewCoworkPageScopeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewCoworkPageScopeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkScopePreview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListCoworkPageScopeRecipientsResponse parses an HTTP response from a ListCoworkPageScopeRecipientsWithResponse call
+func ParseListCoworkPageScopeRecipientsResponse(rsp *http.Response) (*ListCoworkPageScopeRecipientsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCoworkPageScopeRecipientsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CoworkScopeRecipients
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest Error

@@ -211,7 +211,7 @@ func (s *service) readSteps(ctx context.Context, task Task) error {
 	if err != nil {
 		return err
 	}
-	changes, err := s.bots.Steps(ctx, task.Bot, id, after)
+	changes, err := s.bots.Steps(ctx, task.Lane, id, after)
 	if err != nil || changes.Revision == after {
 		return err
 	}
@@ -259,7 +259,7 @@ func (s *service) StopWork(ctx context.Context, id string) (err error) {
 // was not recorded is read as a given one until it has ended.
 func (s *service) sendStop(ctx context.Context, task Task) error {
 	id := task.Message.ID
-	err := s.bots.Stop(ctx, task.Bot, id)
+	err := s.bots.Stop(ctx, task.Lane, id)
 	if task.State == TaskPending {
 		switch {
 		case errors.Is(err, ErrGone), errors.Is(err, ErrNoStop):

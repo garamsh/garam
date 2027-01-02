@@ -107,7 +107,7 @@ func (r *Repository) chatSettings(ctx context.Context) (map[string]message.Chat,
 // ChatMessages implements message.Repository.
 func (r *Repository) ChatMessages(ctx context.Context, a, b string) (all []message.ChatMessage, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT m.id, COALESCE(t.bot, '') FROM messages m LEFT JOIN tasks t ON t.message = m.id "+
+		"SELECT m.id, COALESCE(t.bot, ''), COALESCE(t.lane, '') FROM messages m LEFT JOIN tasks t ON t.message = m.id "+
 			"WHERE "+inChat+" ORDER BY m.seq", a, b)
 	if err != nil {
 		return nil, fmt.Errorf("list the chat's messages: %w", err)
@@ -115,7 +115,7 @@ func (r *Repository) ChatMessages(ctx context.Context, a, b string) (all []messa
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		var m message.ChatMessage
-		if err := rows.Scan(&m.ID, &m.Bot); err != nil {
+		if err := rows.Scan(&m.ID, &m.Bot, &m.Lane); err != nil {
 			return nil, fmt.Errorf("list the chat's messages: %w", err)
 		}
 		all = append(all, m)
@@ -221,4 +221,45 @@ func (r *Repository) Suggestions(ctx context.Context, bot string) (bool, error) 
 		return false, fmt.Errorf("read whether the bot suggests: %w", err)
 	}
 	return !off, nil
+}
+
+// ChatOfSide implements message.Repository.
+func (r *Repository) ChatOfSide(ctx context.Context, side string) (message.Chat, bool, error) {
+	var id string
+	err := r.db.QueryRowContext(ctx, "SELECT id FROM chats WHERE side_bot = ? AND side_bot <> ''", side).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return message.Chat{}, false, nil
+	}
+	if err != nil {
+		return message.Chat{}, false, fmt.Errorf("find the chat of a side bot: %w", err)
+	}
+	chat, err := r.Chat(ctx, id)
+	return chat, err == nil, err
+}
+
+// ChatSides implements message.Repository.
+func (r *Repository) ChatSides(ctx context.Context) (all map[string][]string, err error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT bot, side_bot FROM chats WHERE side_bot <> '' ORDER BY side_bot")
+	if err != nil {
+		return nil, fmt.Errorf("list the chats' side bots: %w", err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	all = map[string][]string{}
+	for rows.Next() {
+		var bot, side string
+		if err := rows.Scan(&bot, &side); err != nil {
+			return nil, fmt.Errorf("list the chats' side bots: %w", err)
+		}
+		all[bot] = append(all[bot], side)
+	}
+	return all, rows.Err()
+}
+
+// JoinLane implements message.Repository.
+func (r *Repository) JoinLane(ctx context.Context, lane, into string) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE tasks SET lane = ? WHERE lane = ? AND state = 'pending'", into, lane)
+	if err != nil {
+		return fmt.Errorf("have the chat's tasks take turns with its bot's: %w", err)
+	}
+	return nil
 }

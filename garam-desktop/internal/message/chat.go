@@ -63,6 +63,47 @@ func WithNewChats() Option {
 	return func(s *service) { s.newChats = true }
 }
 
+// ChatBots makes the side Bot side hold a chat of bot's, as bot is now,
+// before a turn is given to it. It answers false where bot's chats do not
+// run apart: they then take turns as bot.
+type ChatBots func(ctx context.Context, side, bot string) (apart bool, err error)
+
+// WithChatBots has each further chat's turns run in a side Bot of its
+// own (ADR-0505 decision 1). Without it every chat takes turns as its bot.
+func WithChatBots(bots ChatBots) Option {
+	return func(s *service) { s.chatBots = bots }
+}
+
+// ChatSides implements Service.
+func (s *service) ChatSides(ctx context.Context) (map[string][]string, error) {
+	return s.repository.ChatSides(ctx)
+}
+
+// Caller implements Service.
+func (s *service) Caller(ctx context.Context, name, task string) (string, error) {
+	chat, found, err := s.repository.ChatOfSide(ctx, name)
+	if err != nil {
+		return "", err
+	}
+	bot := name
+	if found {
+		bot = chat.Bot
+	}
+	t, err := s.repository.Task(ctx, task)
+	switch {
+	case errors.Is(err, ErrUnknown) && !found:
+		return bot, nil
+	case errors.Is(err, ErrUnknown):
+		return "", ErrNoTask
+	case err != nil:
+		return "", err
+	// A turn is called from the Bot it was given to and no other.
+	case t.Lane != name && (found || t.Bot == name):
+		return "", ErrNoTask
+	}
+	return bot, nil
+}
+
 // sideBot draws the name of a further chat's Bot at the daemon.
 func sideBot() string {
 	b := make([]byte, 8)
@@ -110,6 +151,8 @@ type ChatChange struct {
 type ChatMessage struct {
 	ID  string
 	Bot string
+	// Lane is the Bot at the daemon the task was given to.
+	Lane string
 }
 
 // Deletion says what a deleted chat left.
@@ -190,7 +233,7 @@ func (s *service) DeleteChat(ctx context.Context, with string) (Deletion, error)
 			forgotten[m.ID] = true
 			added = append(added, m.ID)
 			if m.Bot != "" {
-				given[m.Bot] = append(given[m.Bot], m.ID)
+				given[m.Lane] = append(given[m.Lane], m.ID)
 			}
 		}
 		if len(added) == 0 {

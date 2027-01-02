@@ -143,6 +143,8 @@ type hub struct {
 	// begins has a task begin just before its stop reaches the daemon,
 	// which then has yet to end it.
 	begins bool
+	// apart has each further chat's turns run in a side Bot.
+	apart bool
 	// giving is called as a task is about to be given.
 	giving func()
 	// runs is garam as the hub asks it of runs, and nil where none does.
@@ -325,10 +327,19 @@ func (h *hub) start(t *testing.T) {
 	}
 }
 
+// chatBot declares the side Bot of a chat at the daemon where h's chats
+// run apart.
+func (h *hub) chatBot(ctx context.Context, side, bot string) (bool, error) {
+	if !h.apart {
+		return false, nil
+	}
+	return true, place.New(nil).DeclareChat(ctx, side, bot)
+}
+
 // options are those of the service, with new chats where h makes them.
 func (h *hub) options(all ...message.Option) []message.Option {
 	if h.newChats {
-		all = append(all, message.WithNewChats())
+		all = append(all, message.WithNewChats(), message.WithChatBots(h.chatBot))
 	}
 	return all
 }

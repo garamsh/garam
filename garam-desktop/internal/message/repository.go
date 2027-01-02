@@ -19,6 +19,13 @@ type Repository interface {
 	Chat(ctx context.Context, id string) (Chat, error)
 	// AddToNewChat is Add of the first message of another chat of its
 	// recipient, made with it under the name given, by m.Chat.
+	// ChatOfSide answers the chat the side Bot side holds, and false
+	// where it holds none.
+	ChatOfSide(ctx context.Context, side string) (Chat, bool, error)
+	// ChatSides answers the side Bots of the chats, by bot.
+	ChatSides(ctx context.Context) (map[string][]string, error)
+	// JoinLane has the tasks that wait in lane wait in into.
+	JoinLane(ctx context.Context, lane, into string) error
 	AddToNewChat(ctx context.Context, name, sideBot string, m Message, bot string) error
 	// TurnChats answers what was chatted to recipient in the turn that
 	// is the task id, in order, and left the hub.

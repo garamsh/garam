@@ -18,6 +18,7 @@ import (
 func (h *hub) answer(t *testing.T, m message.Message, text string) message.Given {
 	t.Helper()
 	h.deliver(t)
+	h.deliver(t)
 	require.NoError(t, h.api.FinishMessage(m.Recipient, m.ID, v1alpha1.OutcomeDone, text))
 	h.deliver(t)
 	given, ok := h.turns.Load(m.ID)

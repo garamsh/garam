@@ -61,6 +61,7 @@ func (h *hub) woken(t *testing.T) (message.Message, message.Given) {
 	t.Helper()
 	h.deliver(t)
 	h.deliver(t)
+	h.deliver(t)
 	turn, ok, err := h.turnIn(t, "mira")
 	require.NoError(t, err)
 	require.True(t, ok, "a turn began")

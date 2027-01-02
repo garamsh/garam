@@ -33,7 +33,7 @@ func (h *hub) sideLane(t *testing.T, body string) message.Message {
 func twoLanes(t *testing.T) *hub {
 	t.Helper()
 	h := team(t)
-	h.isolated = true
+	h.isolated, h.apart = true, true
 	h.makeChats(t)
 	return h
 }
@@ -59,7 +59,7 @@ func TestDeliver_EachLaneHasItsOwnTurn(t *testing.T) {
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{first.ID, side.ID, later.ID}, turns)
 
-	require.NoError(t, h.api.FinishMessage("mira", side.ID, v1alpha1.OutcomeDone, "done beside"))
+	require.NoError(t, h.api.FinishMessage("mira-2", side.ID, v1alpha1.OutcomeDone, "done beside"))
 	replies := h.deliver(t)
 
 	require.Len(t, replies, 1, "the side chat answers while the first still works")
@@ -189,7 +189,7 @@ func TestDeliver_GivenWorkOfTheFirstLaneHoldsNoSideLane(t *testing.T) {
 	h := twoLanes(t)
 	side := h.sideLane(t, "beside")
 	h.deliver(t)
-	require.NoError(t, h.api.FinishMessage("mira", side.ID, v1alpha1.OutcomeDone, ""))
+	require.NoError(t, h.api.FinishMessage("mira-2", side.ID, v1alpha1.OutcomeDone, ""))
 	h.deliver(t)
 	h.send(t, "one")
 	h.deliver(t) // the first lane works
@@ -240,7 +240,7 @@ func TestUnbegunGiven_AnswersThatOfEveryLane(t *testing.T) {
 	h := twoLanes(t)
 	side := h.sideLane(t, "beside")
 	h.deliver(t)
-	require.NoError(t, h.api.FinishMessage("mira", side.ID, v1alpha1.OutcomeDone, ""))
+	require.NoError(t, h.api.FinishMessage("mira-2", side.ID, v1alpha1.OutcomeDone, ""))
 	h.deliver(t)
 	h.startGiven(t, "answered", message.GivenWork{Calls: []string{"call-1"}, Owners: true, AskedIn: side.ID})
 	h.deliver(t)
@@ -250,4 +250,60 @@ func TestUnbegunGiven_AnswersThatOfEveryLane(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, unbegun, 1)
 	assert.Equal(t, "answered", unbegun[0].Turn)
+}
+
+// A bot whose chats do not run apart has them take turns in its lane.
+func TestDeliver_ChatsThatDoNotRunApartTakeTurnsAsTheBot(t *testing.T) {
+	h := twoLanes(t)
+	h.apart = false
+	first := h.send(t, "one")
+	side := h.beginChat(t, "beside")
+
+	h.deliver(t)
+	h.deliver(t)
+
+	assert.Equal(t, []bool{true, false}, h.givenIDs(first, side))
+
+	require.NoError(t, h.api.FinishMessage("mira", first.ID, v1alpha1.OutcomeDone, ""))
+	h.deliver(t)
+	h.deliver(t)
+
+	assert.Equal(t, []bool{true}, h.givenIDs(side))
+	require.NoError(t, h.api.FinishMessage("mira", side.ID, v1alpha1.OutcomeDone, "done"))
+	require.Len(t, h.deliver(t), 1)
+}
+
+// [safety] A turn's calls are of the Bot it was given to alone.
+func TestCaller_IsTheBotOfTheTurnsOwnLane(t *testing.T) {
+	h := twoLanes(t)
+	first := h.send(t, "one")
+	side := h.sideLane(t, "beside")
+	h.deliver(t)
+	other := h.beginChat(t, "third")
+	h.deliver(t)
+	sides, err := h.ChatSides(t.Context())
+	require.NoError(t, err)
+	require.Len(t, sides["mira"], 2)
+	third := sides["mira"][0]
+	if third == "mira-2" {
+		third = sides["mira"][1]
+	}
+
+	bot, err := h.Caller(t.Context(), "mira-2", side.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "mira", bot)
+	bot, err = h.Caller(t.Context(), "mira", first.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "mira", bot)
+
+	for name, call := range map[string][2]string{
+		"the first chat's turn": {"mira-2", first.ID},
+		"another chat's turn":   {"mira-2", other.ID},
+		"a chat's turn, as bot": {"mira", side.ID},
+		"no turn, of a chat":    {"mira-2", ""},
+		"an unknown turn":       {third, "none"},
+	} {
+		_, err := h.Caller(t.Context(), call[0], call[1])
+		assert.ErrorIs(t, err, message.ErrNoTask, name)
+	}
 }

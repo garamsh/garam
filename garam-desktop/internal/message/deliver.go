@@ -101,7 +101,7 @@ func (s *service) step(ctx context.Context, task Task) (*Message, error) {
 		}
 		return nil, s.give(ctx, task)
 	}
-	result, err := s.bots.Read(ctx, task.Bot, id)
+	result, err := s.bots.Read(ctx, task.Lane, id)
 	if errors.Is(err, ErrGone) {
 		return nil, s.fail(ctx, id, err)
 	}
@@ -271,6 +271,19 @@ func (s *service) give(ctx context.Context, task Task) error {
 	if _, held := s.switching.Load(task.Bot); held {
 		return nil
 	}
+	if task.Lane != task.Bot {
+		apart := false
+		if s.chatBots != nil {
+			var err error
+			if apart, err = s.chatBots(ctx, task.Lane, task.Bot); err != nil {
+				return err
+			}
+		}
+		if !apart {
+			// The next pass gives it in the bot's own lane.
+			return s.repository.JoinLane(ctx, task.Lane, task.Bot)
+		}
+	}
 	if m := task.Message; m.Woke != nil && (m.given() == nil || m.byWorkers() != nil) {
 		may, err := s.stillWakes(ctx, task)
 		if err != nil || !may {
@@ -342,7 +355,7 @@ func (s *service) give(ctx context.Context, task Task) error {
 	var over []int64
 	given.Content, over = s.withWorkersTold(ctx, task, given.Content)
 	given.Content = s.telling(task.Bot, id, given.Content)
-	err = s.bots.Give(ctx, task.Bot, id, given)
+	err = s.bots.Give(ctx, task.Lane, id, given)
 	switch {
 	// A given identifier is one an earlier run gave and did not
 	// record.
@@ -602,7 +615,7 @@ func (s *service) fail(ctx context.Context, id string, reason error) error {
 }
 
 func (s *service) take(ctx context.Context, task Task) error {
-	if err := s.bots.Take(ctx, task.Bot, task.Message.ID); err != nil {
+	if err := s.bots.Take(ctx, task.Lane, task.Message.ID); err != nil {
 		return err
 	}
 	return s.repository.Taken(ctx, task.Message.ID)

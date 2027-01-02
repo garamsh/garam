@@ -240,6 +240,12 @@ type Service interface {
 	// order they were made. Chat answers one, or ErrUnknownChat.
 	Chats(ctx context.Context, bot string) ([]Chat, error)
 	Chat(ctx context.Context, id string) (Chat, error)
+	// ChatSides answers the side Bots of the further chats, by bot.
+	ChatSides(ctx context.Context) (map[string][]string, error)
+	// Caller answers whose call one of the daemon Bot name's turn task
+	// is: name's own, or that of the bot whose chat name holds. A turn
+	// that was not given to that Bot is ErrNoTask.
+	Caller(ctx context.Context, name, task string) (string, error)
 	// SetChat names or archives the owner's chat with a participant.
 	SetChat(ctx context.Context, with string, change ChatChange) error
 	// SetSuggestions has the bot asked, or not, for what the owner might
@@ -309,6 +315,8 @@ type Service interface {
 type service struct {
 	// newChats says the owner may begin further chats.
 	newChats bool
+	// chatBots is WithChatBots'; nil has every chat take turns as its bot.
+	chatBots ChatBots
 
 	waking    func(ctx context.Context, bot string) (bool, error)
 	own       func(ctx context.Context, bot string) (bool, error)

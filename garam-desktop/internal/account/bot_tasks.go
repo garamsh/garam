@@ -46,7 +46,7 @@ func (b BotTasks) As(bot, chat string) tasktool.Tasks {
 
 // words are the words of a's organization as its bot is given them.
 func (b BotTasks) words(ctx context.Context, a registeredbot.Acting) *taskWords {
-	return &taskWords{organization: a.Organization, members: func() map[string]string {
+	return &taskWords{organization: a.Organization, self: RegisteredBotGRN(a.Organization, a.Slug), members: func() map[string]string {
 		return b.Client.memberNames(ctx, a.Organization)
 	}}
 }
@@ -527,7 +527,10 @@ func (b botTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task, er
 			return tasktool.Task{}, errorx.New(errorx.KindInvalidArgument, "due is a day, as 2026-01-31")
 		}
 	}
-	scope, err := b.reaching(ctx, actionTaskWrite, d.Assignee)
+	if len(d.Helpers) > 0 {
+		draft.Helpers = &d.Helpers
+	}
+	scope, err := b.reaching(ctx, actionTaskWrite, append([]string{d.Assignee}, d.Helpers...)...)
 	if err != nil {
 		return tasktool.Task{}, err
 	}
@@ -634,6 +637,46 @@ func (b botTasks) Answer(ctx context.Context, id, question string, d tasktool.An
 		return tasktool.Task{}, unwrittenTask(resp.HTTPResponse, resp.Body)
 	}
 	return b.answered(ctx, a, *resp.JSON200), nil
+}
+
+// SetHelpers implements tasktool.Tasks. The platform's route takes the
+// version read and no move, so the task is read first and helpers of one
+// that moved are not sent. Naming someone the task does not name reaches
+// them.
+func (b botTasks) SetHelpers(ctx context.Context, id, over string, helpers []string) (tasktool.Task, error) {
+	api, a, err := b.as(ctx, b.bot, actionTaskRead)
+	if err != nil {
+		return tasktool.Task{}, err
+	}
+	t, err := fetchTask(ctx, api, a.Organization, id)
+	if err != nil {
+		return tasktool.Task{}, err
+	}
+	if t.Last.Id != over {
+		return tasktool.Task{}, errorx.Wrap(tasktool.ErrMoved, "set who helps", errorx.KindFailedPrecondition)
+	}
+	scope, err := b.reaching(ctx, actionTaskWrite, unnamed(partiesOf(t), helpers)...)
+	if err != nil {
+		return tasktool.Task{}, err
+	}
+	api, a, err = b.as(ctx, b.bot, scope...)
+	if err != nil {
+		return tasktool.Task{}, err
+	}
+	resp, err := api.SetTaskHelpersWithResponse(ctx, a.Organization, id,
+		platformsdk.TaskHelpers{Helpers: append([]string{}, helpers...), Version: t.Version})
+	if err != nil {
+		return tasktool.Task{}, lost(errorx.Wrap(err, "set who helps", errorx.KindUnavailable))
+	}
+	if resp.JSON200 == nil {
+		return tasktool.Task{}, unwrittenTask(resp.HTTPResponse, resp.Body)
+	}
+	return b.answered(ctx, a, *resp.JSON200), nil
+}
+
+// unnamed are those of who that named does not hold.
+func unnamed(named, who []string) []string {
+	return slices.DeleteFunc(slices.Clone(who), func(one string) bool { return slices.Contains(named, one) })
 }
 
 // mentionRefs finds whom a comment's Markdown mentions, as garam's

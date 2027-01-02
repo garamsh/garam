@@ -99,6 +99,10 @@ type Task struct {
 	Assignee    Person
 	RequestedBy Person
 	Accountable *Person
+	// Helpers work on it beside its assignee.
+	Helpers []Person
+	// Helping says the bot is one of the Helpers.
+	Helping bool
 	// Next is whom a task in review waits on.
 	Next *Person
 	Due  string
@@ -169,6 +173,8 @@ type Draft struct {
 	Text     string
 	Assignee string
 	Due      string
+	// Helpers work on it beside Assignee, as the Cowork names them.
+	Helpers []string
 	// Links are the GRNs of the pages it is about.
 	Links []string
 	Ask   *Ask
@@ -224,6 +230,9 @@ type Tasks interface {
 	// Answer keeps the bot's answer to a question. It answers ErrMoved where d.Over is not the task's
 	// last move.
 	Answer(ctx context.Context, id, question string, d AnswerDraft) (Task, error)
+	// SetHelpers makes helpers the helpers of a task. It answers ErrMoved where over is not the task's
+	// last move.
+	SetHelpers(ctx context.Context, id, over string, helpers []string) (Task, error)
 	// Comment keeps the bot's comment on a task it is in.
 	Comment(ctx context.Context, id, body string) (Task, error)
 }

@@ -28,7 +28,9 @@ type taskWords struct {
 	// are called, by GRN. Where members is nil every name stands as garam
 	// answers it, and no bot of the organization is given that.
 	organization string
-	members      func() map[string]string
+	// self is the bot they are given to, by GRN.
+	self    string
+	members func() map[string]string
 	// outside says outside words may be in what was made so far, and
 	// titled that a preview named in it what a link leads to.
 	outside, titled bool
@@ -102,6 +104,12 @@ func (w *taskWords) task(t platformsdk.Task) tasktool.Task {
 	}
 	for _, m := range t.Moves {
 		out.Moves = append(out.Moves, string(m))
+	}
+	if t.Helpers != nil {
+		for _, h := range *t.Helpers {
+			out.Helpers = append(out.Helpers, w.person(h))
+			out.Helping = out.Helping || w.self != "" && h.Id == w.self
+		}
 	}
 	if t.Unshared != nil {
 		for _, u := range *t.Unshared {

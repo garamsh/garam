@@ -532,7 +532,50 @@ func (t markedTasks) Give(ctx context.Context, d tasktool.Draft) (tasktool.Task,
 	if made, err = t.wrote(ctx, made, err); err != nil {
 		return made, err
 	}
-	return made, t.tell(ctx, made.Assignee.ID, made.ID)
+	if err := t.tell(ctx, made.Assignee.ID, made.ID); err != nil {
+		return made, err
+	}
+	return made, t.tellHelpers(ctx, made, nil)
+}
+
+// tellHelpers tells the helpers of made who are none of was.
+func (t markedTasks) tellHelpers(ctx context.Context, made tasktool.Task, was []string) error {
+	for _, h := range made.Helpers {
+		if slices.Contains(was, h.ID) {
+			continue
+		}
+		if err := t.tell(ctx, h.ID, made.ID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SetHelpers implements tasktool.Tasks. Who joins is told.
+func (t markedTasks) SetHelpers(ctx context.Context, id, over string, helpers []string) (tasktool.Task, error) {
+	if err := t.mayWrite(ctx, id); err != nil {
+		return tasktool.Task{}, err
+	}
+	if err := t.service.left(ctx, t.call, id); err != nil {
+		return tasktool.Task{}, err
+	}
+	// Who helped already is read before the change. An organization's
+	// bots are not woken here.
+	var was []string
+	if !t.limited {
+		before, err := t.Tasks.Read(ctx, id)
+		if err != nil {
+			return tasktool.Task{}, err
+		}
+		for _, h := range before.Task.Helpers {
+			was = append(was, h.ID)
+		}
+	}
+	changed, err := t.Tasks.SetHelpers(ctx, id, over, helpers)
+	if changed, err = t.wrote(ctx, changed, err); err != nil {
+		return changed, err
+	}
+	return changed, t.tellHelpers(ctx, changed, was)
 }
 
 // Move implements tasktool.Tasks.
@@ -552,6 +595,10 @@ func (t markedTasks) Move(ctx context.Context, id string, d tasktool.MoveDraft) 
 	switch d.Move {
 	case tasktool.MoveAsk:
 		to = d.To
+		// What a helper asks goes to the assignee.
+		if made.Helping {
+			to = made.Assignee.ID
+		}
 	case tasktool.MoveAssign:
 		to = made.Assignee.ID
 	case tasktool.MoveReturn, tasktool.MoveFinish:
@@ -620,7 +667,7 @@ func (t markedTasks) Comment(ctx context.Context, id, body string) (tasktool.Tas
 	if commented, err = t.wrote(ctx, commented, err); err != nil {
 		return commented, err
 	}
-	for _, to := range commentWakes(body, commented.Assignee.ID) {
+	for _, to := range commentWakes(body, working(commented)...) {
 		if err := t.tell(ctx, to, commented.ID); err != nil {
 			return commented, err
 		}
@@ -628,12 +675,23 @@ func (t markedTasks) Comment(ctx context.Context, id, body string) (tasktool.Tas
 	return commented, nil
 }
 
+// working are who has t and who helps with it.
+func working(t tasktool.Task) []string {
+	out := []string{t.Assignee.ID}
+	for _, h := range t.Helpers {
+		out = append(out, h.ID)
+	}
+	return out
+}
+
 // commentWakes are whom a comment on a task of assignee's may wake:
 // those it mentions and whoever has the task, but the owner.
-func commentWakes(body, assignee string) []string {
+func commentWakes(body string, working ...string) []string {
 	told := task.Mentions(body)
-	if !slices.Contains(told, assignee) {
-		told = append(told, assignee)
+	for _, who := range working {
+		if !slices.Contains(told, who) {
+			told = append(told, who)
+		}
 	}
 	return slices.DeleteFunc(told, func(to string) bool { return to == "" || to == participant.OwnerID })
 }

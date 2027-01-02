@@ -337,11 +337,11 @@ func TestCopy_KeepsEveryFieldUnderTheNamesItHad(t *testing.T) {
 // before the field is read.
 func TestStore_ReadsTheFormatBeforeTheFields(t *testing.T) {
 	f := newFolder(t)
-	require.NoError(t, f.vault.PutBlob("task.p1", []byte(`{"format":2,"id":"p1","title":["now a list"]}`)))
+	require.NoError(t, f.vault.PutBlob("task.p1", []byte(`{"format":3,"id":"p1","title":["now a list"]}`)))
 	_, err := f.Get(t.Context(), "p1")
 	require.ErrorIs(t, err, personaltask.ErrNewer)
 
-	require.NoError(t, f.vault.PutBlob("tasks-moved", []byte(`{"format":2,"pages":[]}`)))
+	require.NoError(t, f.vault.PutBlob("tasks-moved", []byte(`{"format":3,"pages":[]}`)))
 	_, err = f.Copy(t.Context(), []personaltask.Page{taskPage("p2", "")})
 	require.ErrorIs(t, err, personaltask.ErrNewer)
 }
@@ -528,14 +528,14 @@ func TestStore_RefusesAnIDThatIsNoName(t *testing.T) {
 
 func TestStore_WritesOverNoRecordOfALaterRelease(t *testing.T) {
 	f := newFolder(t)
-	require.NoError(t, f.vault.PutBlob("task.p1", []byte(`{"format":2,"id":"p1"}`)))
+	require.NoError(t, f.vault.PutBlob("task.p1", []byte(`{"format":3,"id":"p1"}`)))
 
 	_, err := f.Change(t.Context(), "p1", 0, func(*personaltask.Task) error { return nil })
 	require.ErrorIs(t, err, personaltask.ErrNewer)
 	_, err = f.Create(t.Context(), personaltask.Task{ID: "p1"})
 	require.ErrorIs(t, err, personaltask.ErrNewer)
 
-	require.NoError(t, f.vault.PutBlob("tasks-moved", []byte(`{"format":2}`)))
+	require.NoError(t, f.vault.PutBlob("tasks-moved", []byte(`{"format":3}`)))
 	_, err = f.Copy(t.Context(), []personaltask.Page{taskPage("p3", "")})
 	require.ErrorIs(t, err, personaltask.ErrNewer)
 }
@@ -571,7 +571,7 @@ func TestCopy_ListsNoPageWhoseTaskReadsBackOtherwise(t *testing.T) {
 }
 
 const (
-	goldenTask   = `{"format":1,"id":"p1","title":"write the report","text":"words","status":"review","assignee":"bot","accountable":"lead","next":"owner","requestedBy":"asker","due":{"start":"2027-01-05T09:00:00+09:00","end":"2027-01-06T09:00:00+09:00"},"origin":"chat/m1","links":["page/p1"],"moves":[{"id":"m1","move":"ask","by":"bot","at":"2026-12-28T09:00:00Z","status":"review","to":"owner","note":"which","question":"q1"}],"questions":[{"id":"q1","question":{"text":"which?","buttons":[{"label":"yes","kind":"primary","note":"go on"}]},"by":"bot","at":"2026-12-28T09:00:00Z","answer":{"button":0,"by":"owner","at":"2026-12-28T09:01:00Z"}},{"id":"q2","question":{"text":"and this?"},"by":"bot","at":"2026-12-28T09:00:00Z","withdrawnAt":"2026-12-28T09:03:00Z","answer":{"words":"no","by":"owner","at":"2026-12-28T09:03:00Z"}}],"later":{"owner":"2026-12-28T10:00:00Z"},"notices":{"owner":{"id":"n1","kind":"review","by":"bot","at":"2026-12-28T09:00:00Z","readAt":"2026-12-28T09:02:00Z"}},"doneAt":"2026-12-28T09:03:00Z","version":1,"written":1,"createdAt":"2026-12-28T08:00:00Z","changedAt":"2026-12-28T08:59:00Z","source":{"page":3,"digest":"bcd1d180be5b6ee53577528d5746e40b2eb7977e14bb32932c788dc1f5d9aa7f","version":1}}`
+	goldenTask   = `{"format":2,"id":"p1","title":"write the report","text":"words","status":"review","assignee":"bot","accountable":"lead","next":"owner","requestedBy":"asker","due":{"start":"2027-01-05T09:00:00+09:00","end":"2027-01-06T09:00:00+09:00"},"origin":"chat/m1","links":["page/p1"],"moves":[{"id":"m1","move":"ask","by":"bot","at":"2026-12-28T09:00:00Z","status":"review","to":"owner","note":"which","question":"q1"}],"questions":[{"id":"q1","question":{"text":"which?","buttons":[{"label":"yes","kind":"primary","note":"go on"}]},"by":"bot","at":"2026-12-28T09:00:00Z","answer":{"button":0,"by":"owner","at":"2026-12-28T09:01:00Z"}},{"id":"q2","question":{"text":"and this?"},"by":"bot","at":"2026-12-28T09:00:00Z","withdrawnAt":"2026-12-28T09:03:00Z","answer":{"words":"no","by":"owner","at":"2026-12-28T09:03:00Z"}}],"later":{"owner":"2026-12-28T10:00:00Z"},"notices":{"owner":{"id":"n1","kind":"review","by":"bot","at":"2026-12-28T09:00:00Z","readAt":"2026-12-28T09:02:00Z"}},"doneAt":"2026-12-28T09:03:00Z","version":1,"written":1,"createdAt":"2026-12-28T08:00:00Z","changedAt":"2026-12-28T08:59:00Z","source":{"page":3,"digest":"bcd1d180be5b6ee53577528d5746e40b2eb7977e14bb32932c788dc1f5d9aa7f","version":1}}`
 	goldenDigest = "bcd1d180be5b6ee53577528d5746e40b2eb7977e14bb32932c788dc1f5d9aa7f"
 )
 

@@ -627,7 +627,7 @@ func (h *HeldTasks) taskComment(ctx context.Context, k keptTask, all Tasks) erro
 			slog.WarnContext(ctx, "an approved comment was made, and whoever has its task will not be woken by it",
 				"comment", k.ID, "error", err)
 		case ok:
-			wakes = commentWakes(k.Comment.Body, detail.Task.Assignee.ID)
+			wakes = commentWakes(k.Comment.Body, working(detail.Task)...)
 		}
 	}
 	for _, to := range wakes {

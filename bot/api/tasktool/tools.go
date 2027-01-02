@@ -39,6 +39,9 @@ const Buttons = `{"type":"array","maxItems":6,"description":"The answers you off
 const (
 	idSchema   = `"id":{"type":"string","description":"The task's id, from list_tasks"}`
 	overSchema = `"over":{"type":"string","description":"The task's over as you last read it"}`
+	// helpersSchema is who works on a task beside its assignee.
+	helpersSchema = `{"type":"array","maxItems":5,"items":{"type":"string"},"description":"Who works on it beside its assignee, ` +
+		`by the ids a task or a mention names them by; me for you. They do not finish it"}`
 	// questionSchema is a question's text.
 	questionSchema = `{"type":"string","minLength":1,"maxLength":200,"description":"What you ask them, in a sentence or two"}`
 	// overRule is what every write says of over.
@@ -73,7 +76,7 @@ var tools = []Tool{
 	},
 	{
 		Name: GiveTask,
-		Description: "Give someone a task: a new one with a title, or, with id and over, one that is there. It waits in their inbox and wakes nobody. A question goes with it for them to answer. " +
+		Description: "Give someone a task: a new one with a title, and with helpers where others work on it too, or, with id and over, one that is there. It waits in their inbox and wakes nobody. A question goes with it for them to answer. " +
 			"Giving a task to someone else takes back every question still open on it. A link the other cannot read " +
 			"is named under unshared. In an organization, a task you give for your owner to someone else carries no question." + overRule,
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
@@ -81,6 +84,7 @@ var tools = []Tool{
 			`"title":{"type":"string","maxLength":100,"description":"A new task's title"},` +
 			`"body":{"type":"string","maxLength":8000,"description":"A new task's text, in markdown"},` +
 			`"due":{"type":"string","description":"The day a new task is due, YYYY-MM-DD"},` +
+			`"helpers":` + helpersSchema + `,` +
 			`"links":{"type":"array","maxItems":20,"items":{"type":"string"},"description":"The ids of the pages a new task is about, as find_in_cowork and read_node give them; a link gives nobody the page"},` +
 			`"id":{"type":"string","description":"The task to give, in place of a new one"},` +
 			`"over":{"type":"string","description":"With id, the task's over as you last read it"},` +
@@ -93,12 +97,14 @@ var tools = []Tool{
 		Schema:      json.RawMessage(`{"type":"object","properties":{` + idSchema + `,` + overSchema + `},"required":["id","over"],"additionalProperties":false}`),
 	},
 	{
-		Name:        UpdateTask,
-		Description: "Say how a task of yours goes, or that it waits on something outside." + overRule,
+		Name: UpdateTask,
+		Description: "Say how a task you do or help with goes, or that a task of yours waits on something outside: give state and note. " +
+			"Or, with helpers alone, say who helps with it: the whole list, which replaces the one there is." + overRule,
 		Schema: json.RawMessage(`{"type":"object","properties":{` + idSchema + `,` + overSchema + `,` +
 			`"state":{"type":"string","enum":["progress","wait"],"description":"progress on a task you took up, or wait"},` +
-			`"note":{"type":"string","minLength":1,"maxLength":2000,"description":"How it goes, or what it waits on"}},` +
-			`"required":["id","over","state","note"],"additionalProperties":false}`),
+			`"note":{"type":"string","minLength":1,"maxLength":2000,"description":"How it goes, or what it waits on"},` +
+			`"helpers":` + helpersSchema + `},` +
+			`"required":["id","over"],"additionalProperties":false}`),
 	},
 	{
 		Name: AskAboutTask,

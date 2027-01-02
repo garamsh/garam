@@ -1526,6 +1526,12 @@ refuse such a bot when they are built (decision 16).
     ([ADR-0504](./adr/0504-what-the-owner-does-on-a-personal-task-wakes-their-bot-outside-the-hours-limits-and-is-told-again-at-the-start-where-the-app-died.md)):
     at depth 0, by no switch of what others wake, and in neither limit of
     the hour. An answer a chat's card made is told by the card alone.
+  - Decided, not built: a task has helpers beside its assignee, and each
+    bot in it has a turn of its own with its own rights
+    ([ADR-0521](./adr/0521-a-task-has-up-to-five-helpers-who-never-finish-it-a-documents-readers-see-the-line-of-a-task-made-in-it-and-every-organization-has-cowork.md)).
+    Being made a helper wakes a bot. A turn of every bot in a task stops
+    when it is done, given on or deleted, and a helper's when they are
+    taken off.
   - A meeting of the owner's wakes the bots it names when it starts, by
     the same line naming the meeting. A registered bot is not woken, and
     isolation is not asked, a meeting of the owner's being no outside

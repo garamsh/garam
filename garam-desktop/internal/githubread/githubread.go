@@ -7,14 +7,26 @@ package githubread
 import "time"
 
 // Pick is a repository the owner picked for the tools, as owner/name,
-// with GitHub's number of it, and the apps they trust to write in it,
-// each by its slug.
+// with GitHub's number of it, and the apps they trust to write in it.
 type Pick struct {
 	Repository string
 	// ID is read from GitHub as the repository is picked. A read is
 	// answered only where the name still leads to it.
 	ID   int64
-	Apps []string
+	Apps []App
+	// Workflows is the paths of the workflows whose logs may be read.
+	Workflows []string
+}
+
+// App is an app the owner trusts. The owner names its slug; its numbers
+// are read from GitHub as the repository is picked, and stay with the
+// app where its slug passes to another.
+type App struct {
+	Slug string
+	// Bot is the number of the account the app writes as.
+	Bot int64
+	// ID is the app's own number, zero where GitHub does not show it.
+	ID int64
 }
 
 // Part is what of a pull request or an issue is read.
@@ -117,8 +129,11 @@ const (
 	// Limited is a text whose writer could not be asked about for the
 	// rate limit.
 	Limited Reason = "GitHub's rate limit is reached, so who may write was not read"
-	// Cut is the comments of a review thread past what one read gives.
-	Cut Reason = "past what one read gives of a thread"
+	// Cut is what lies past what one read gives of a list inside another.
+	Cut Reason = "past what one read gives"
+	// TooMany is a text whose writer one answer did not get to asking
+	// about.
+	TooMany Reason = "more people wrote than one read asks about"
 	// OfFork is what comes of a branch in another repository.
 	OfFork Reason = "the branch is in a fork"
 )

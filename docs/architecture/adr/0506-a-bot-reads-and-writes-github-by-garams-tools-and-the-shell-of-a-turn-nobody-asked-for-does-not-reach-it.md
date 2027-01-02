@@ -45,12 +45,19 @@
 2. **A text is given only where everyone who wrote it may write to the
    repository:** its author, whoever edited it, and for a title whoever
    renamed it. Where that cannot be read, the text is hidden.
+   - A commit's message is written by every author it names and by its
+     committer. A merge's message, into which GitHub puts names and
+     titles of what was merged, is not given.
    - The owner says for each repository which apps they trust. At first
-     none is.
+     none is. An app is known by GitHub's number of it, not by its name.
    - An answer says how much was hidden and why, and neither the words
      nor the names.
-   - A diff and commit messages are given where the branch is in the
-     repository itself.
+   - A branch's name, its paths and its diff are given where the branch
+     is in the repository itself and the pull request's author may
+     write; else the changes are only counted. Commit messages are given
+     where the branch is in the repository itself.
+   - No title or body is given of an issue moved from another
+     repository.
    - The state of a check and the names of jobs are always given.
 3. **A CI log or a file a run left is given only where all of these are
    read and hold,** and else the state and job names alone:

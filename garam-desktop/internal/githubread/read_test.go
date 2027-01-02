@@ -39,6 +39,8 @@ type github struct {
 	limited bool
 	diff    string
 	asked   []string
+	// answers stands in for what a path, as "/graphql", is answered.
+	answers map[string]http.HandlerFunc
 }
 
 func (g *github) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -46,6 +48,10 @@ func (g *github) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer g.mu.Unlock()
 	g.asked = append(g.asked, r.URL.Path)
 	path := r.URL.Path
+	if answer, ok := g.answers[path]; ok {
+		answer(w, r)
+		return
+	}
 	switch {
 	case path == "/graphql":
 		pull := object{}
@@ -56,7 +62,7 @@ func (g *github) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			pull["list"] = g.list
 		}
 		_ = json.NewEncoder(w).Encode(object{"data": object{"repository": object{
-			"databaseId": g.id, "pullRequest": pull, "issue": pull, "list": g.list,
+			"databaseId": g.id, "nameWithOwner": "O/R", "pullRequest": pull, "issue": pull, "list": g.list,
 		}}})
 	case strings.HasSuffix(path, "/permission"):
 		if g.limited {
@@ -70,6 +76,11 @@ func (g *github) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		who := strings.Split(path, "/")[5]
 		_ = json.NewEncoder(w).Encode(object{"permission": g.may[who]})
+	case strings.HasPrefix(path, "/users/"):
+		slug := strings.TrimSuffix(strings.TrimPrefix(path, "/users/"), "[bot]")
+		_ = json.NewEncoder(w).Encode(object{"id": len(slug), "type": "Bot"})
+	case strings.HasPrefix(path, "/apps/"):
+		w.WriteHeader(http.StatusNotFound)
 	case path == "/repos/o/r":
 		_ = json.NewEncoder(w).Encode(object{"id": g.id, "full_name": "O/R"})
 	case path == "/repos/O/R/pulls/7":
@@ -99,6 +110,12 @@ func (signedIn) WithToken(_ context.Context, _ string, call func(connectors.Toke
 // o/r and gave GitHub to mira alone.
 func open(t *testing.T, apps ...string) (*github, githubread.Service) {
 	t.Helper()
+	g, s, _ := openAt(t, time.Now, apps...)
+	return g, s
+}
+
+func openAt(t *testing.T, now func() time.Time, apps ...string) (*github, githubread.Service, string) {
+	t.Helper()
 	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "hub.db"))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
@@ -106,10 +123,37 @@ func open(t *testing.T, apps ...string) (*github, githubread.Service) {
 	server := httptest.NewServer(g)
 	t.Cleanup(server.Close)
 	s := githubread.NewService(sqlite.New(db), signedIn{},
-		func(_ context.Context, bot, _ string) (bool, error) { return bot == "mira", nil }, server.URL, time.Now)
-	require.NoError(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r", Apps: apps}))
+		func(_ context.Context, bot, _ string) (bool, error) { return bot == "mira", nil }, server.URL, now)
+	require.NoError(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r", Apps: trusted(apps...)}))
 	g.asked = nil
-	return g, s
+	return g, s, server.URL
+}
+
+func trusted(slugs ...string) []githubread.App {
+	var apps []githubread.App
+	for _, slug := range slugs {
+		apps = append(apps, githubread.App{Slug: slug})
+	}
+	return apps
+}
+
+// bot is the account of the app slug, numbered as the fake numbers it.
+func bot(slug string) object {
+	return object{"__typename": "Bot", "login": slug, "databaseId": len(slug)}
+}
+
+// commitBy is a commit with one parent, written by authors and committed
+// by the first.
+func commitBy(message string, authors ...string) object {
+	var nodes []object
+	for _, a := range authors {
+		nodes = append(nodes, object{"user": user(a)})
+	}
+	return object{"commit": object{
+		"message": message, "parents": object{"totalCount": 1},
+		"authors":   object{"pageInfo": object{}, "nodes": nodes},
+		"committer": object{"user": user(authors[0])},
+	}}
 }
 
 func user(login string) object { return object{"__typename": "User", "login": login} }
@@ -235,7 +279,7 @@ func TestPullRequest_AsksWhoMayWriteForEachAnswer(t *testing.T) {
 
 func TestPullRequest_AnAppIsGivenOnlyWhereTheOwnerTrustsIt(t *testing.T) {
 	app := wrote("alice", "from an app")
-	app["author"] = object{"__typename": "Bot", "login": "dependabot"}
+	app["author"] = bot("dependabot")
 	for trusted, want := range map[string]int{"dependabot": 1, "renovate": 0} {
 		g, s := open(t, trusted)
 		g.pull, g.list = pull("alice", "a title", home), nodes(app)
@@ -249,8 +293,7 @@ func TestPullRequest_AnAppIsGivenOnlyWhereTheOwnerTrustsIt(t *testing.T) {
 func TestPullRequest_OfAForkGivesNoWordsTheForkChose(t *testing.T) {
 	g, s := open(t)
 	thread := object{"path": "a/path", "line": 3, "comments": nodes(wrote("alice", "a remark"))}
-	commit := object{"commit": object{"message": "a message", "author": object{"user": user("alice")},
-		"committer": object{"user": user("alice")}}}
+	commit := commitBy("a message", "alice")
 	file := object{"path": "a/path", "changeType": "ADDED"}
 	g.diff = "the diff of a/path"
 	parts := map[githubread.Part]object{
@@ -283,9 +326,13 @@ func TestPullRequest_OfAForkGivesNoWordsTheForkChose(t *testing.T) {
 func TestPullRequest_ACommitIsGivenWhereItsAuthorAndCommitterMayWrite(t *testing.T) {
 	g, s := open(t)
 	by := func(message, author, committer string, signed bool) object {
-		c := object{"message": message, "author": object{"name": "a name typed in"}, "committer": object{}}
+		named := object{"name": "a name typed in"}
 		if author != "" {
-			c["author"] = object{"name": "a name typed in", "user": user(author)}
+			named["user"] = user(author)
+		}
+		c := object{
+			"message": message, "parents": object{"totalCount": 1}, "committer": object{},
+			"authors": object{"pageInfo": object{}, "nodes": []object{named}},
 		}
 		if committer != "" {
 			c["committer"] = object{"user": user(committer)}
@@ -334,7 +381,7 @@ func TestPick_KeepsTheNameAndNumberGitHubAnswers(t *testing.T) {
 
 	picks, err := s.Picks(t.Context())
 	require.NoError(t, err)
-	assert.Equal(t, []githubread.Pick{{Repository: "O/R", ID: home, Apps: []string{"dependabot"}}}, picks)
+	assert.Equal(t, []githubread.Pick{{Repository: "O/R", ID: home, Apps: []githubread.App{{Slug: "dependabot", Bot: 10}}}}, picks)
 
 	require.NoError(t, s.Pick(t.Context(), githubread.Pick{Repository: "o/r"}))
 	picks, err = s.Picks(t.Context())

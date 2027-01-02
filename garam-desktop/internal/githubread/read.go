@@ -19,6 +19,8 @@ const diffPage = 60_000
 var (
 	errMoved = errorx.New(errorx.KindFailedPrecondition,
 		"that name leads to another repository now; your owner has to pick it again")
+	errChanged = errorx.New(errorx.KindFailedPrecondition,
+		"the pull request changed since that piece; read the diff again from its start")
 	errPart = errorx.New(errorx.KindInvalidArgument, "there is no such part to read")
 )
 
@@ -49,12 +51,12 @@ type node struct {
 	State     string    `json:"state"`
 	UpdatedAt time.Time `json:"updatedAt"`
 	Title     string    `json:"title"`
-	Labels    struct {
-		Nodes []struct {
-			Name string `json:"name"`
-		} `json:"nodes"`
-	} `json:"labels"`
+	Labels    list[struct {
+		Name string `json:"name"`
+	}] `json:"labels"`
 	Renames renames `json:"timelineItems"`
+	// Moved holds the events that moved an issue here.
+	Moved list[struct{}] `json:"moved"`
 
 	IsDraft           bool   `json:"isDraft"`
 	BaseRefName       string `json:"baseRefName"`
@@ -92,9 +94,12 @@ type commit struct {
 		Oid           string    `json:"oid"`
 		Message       string    `json:"message"`
 		CommittedDate time.Time `json:"committedDate"`
-		Author        *struct {
+		Parents       struct {
+			TotalCount int `json:"totalCount"`
+		} `json:"parents"`
+		Authors list[struct {
 			User *actor `json:"user"`
-		} `json:"author"`
+		}] `json:"authors"`
 		Committer *struct {
 			User *actor `json:"user"`
 		} `json:"committer"`
@@ -115,6 +120,7 @@ type file struct {
 // held is what a query answers of the repository.
 type held struct {
 	DatabaseID  int64           `json:"databaseId"`
+	Name        string          `json:"nameWithOwner"`
 	PullRequest json.RawMessage `json:"pullRequest"`
 	Issue       json.RawMessage `json:"issue"`
 	List        json.RawMessage `json:"list"`
@@ -148,7 +154,8 @@ func (j *judge) ofRepository(ctx context.Context, query string, variables map[st
 	if data.Repository == nil {
 		return held{}, errUnshown
 	}
-	if data.Repository.DatabaseID != j.pick.ID {
+	// The query follows a new name, and what asks who may write does not.
+	if data.Repository.DatabaseID != j.pick.ID || !strings.EqualFold(data.Repository.Name, j.pick.Repository) {
 		return held{}, errMoved
 	}
 	return *data.Repository, nil
@@ -174,16 +181,22 @@ func cursor(after string) any {
 // item is what of n every read of it gives.
 func (j *judge) item(ctx context.Context, n node, pull bool) Item {
 	item := Item{Number: n.Number, State: strings.ToLower(n.State), Updated: n.UpdatedAt}
-	item.Title = j.title(ctx, n.Title, n.Author, n.Renames)
+	if len(n.Moved.Nodes) > 0 {
+		j.hide(Untold)
+	} else {
+		item.Title = j.title(ctx, n.Title, n.Author, n.Renames)
+	}
 	if j.one(ctx, n.Author) == "" {
 		item.Author = n.Author.Login
 	}
 	for _, label := range n.Labels.Nodes {
 		item.Labels = append(item.Labels, label.Name)
 	}
+	j.hideMany(Cut, n.Labels.TotalCount-len(n.Labels.Nodes))
 	if pull {
 		item.Draft, item.Base, item.HeadSHA = n.IsDraft, n.BaseRefName, n.HeadRefOid
-		if item.Fork = n.fork(j.pick.ID); !item.Fork {
+		item.Fork = n.fork(j.pick.ID)
+		if j.withheld(ctx, n) == "" {
 			item.Head = n.HeadRefName
 		}
 	}
@@ -193,6 +206,10 @@ func (j *judge) item(ctx context.Context, n node, pull bool) Item {
 func (j *judge) posts(ctx context.Context, all []said) []Post {
 	var posts []Post
 	for _, c := range all {
+		// A review not yet submitted is its writer's alone.
+		if c.State == "PENDING" {
+			continue
+		}
 		words, author, ok := j.body(ctx, c.text)
 		if ok {
 			posts = append(posts, Post{Author: author, At: c.CreatedAt, Body: words, State: strings.ToLower(c.State)})
@@ -265,9 +282,13 @@ func (j *judge) overview(ctx context.Context, q Query, query string, pull bool) 
 		return Answer{}, err
 	}
 	item := j.item(ctx, n, pull)
-	item.Body, _, _ = j.body(ctx, n.text)
+	if len(n.Moved.Nodes) > 0 {
+		j.hide(Untold)
+	} else {
+		item.Body, _, _ = j.body(ctx, n.text)
+	}
 	a := Answer{Item: &item}
-	if item.Fork {
+	if pull && j.withheld(ctx, n) != "" {
 		a.Totals = &Totals{Files: n.ChangedFiles, Additions: n.Additions, Deletions: n.Deletions}
 	}
 	a.Hidden = j.counted()
@@ -336,17 +357,19 @@ func (j *judge) threads(ctx context.Context, q Query) (Answer, error) {
 	if err != nil {
 		return Answer{}, err
 	}
-	fork := n.fork(j.pick.ID)
+	withheld := j.withheld(ctx, n) != ""
 	a := Answer{Next: threads.PageInfo.next()}
 	for _, t := range threads.Nodes {
 		posts := j.posts(ctx, t.Comments.Nodes)
 		if t.Comments.PageInfo.HasNextPage {
-			j.hide(Cut)
+			j.hideMany(Cut, max(t.Comments.TotalCount-len(t.Comments.Nodes), 1))
 		}
 		for i := range posts {
+			// A thread's comment has no verdict, only whether it was sent.
+			posts[i].State = ""
 			posts[i].Resolved = t.IsResolved
-			// A fork's path is words its writer chose.
-			if !fork {
+			// A path is words the writer of the branch chose.
+			if !withheld {
 				posts[i].Path, posts[i].Line = t.Path, t.Line
 			}
 		}
@@ -356,8 +379,9 @@ func (j *judge) threads(ctx context.Context, q Query) (Answer, error) {
 	return a, nil
 }
 
-// commits gives the messages of commits whose author and committer may
-// both write.
+// commits gives the messages of commits whose authors and committer may
+// all write. A merge's message is not given: GitHub puts into it the
+// names and titles of what was merged, whoever wrote them.
 func (j *judge) commits(ctx context.Context, q Query) (Answer, error) {
 	var commits list[commit]
 	n, err := j.single(ctx, q, pullCommits, true, &commits)
@@ -369,14 +393,19 @@ func (j *judge) commits(ctx context.Context, q Query) (Answer, error) {
 	}
 	a := Answer{Next: commits.PageInfo.next()}
 	for _, c := range commits.Nodes {
-		var author, committer *actor
-		if c.Commit.Author != nil {
-			author = c.Commit.Author.User
+		authors := c.Commit.Authors
+		if c.Commit.Parents.TotalCount > 1 || authors.PageInfo.HasNextPage || len(authors.Nodes) == 0 {
+			j.hide(Untold)
+			continue
 		}
+		var committer *actor
 		if c.Commit.Committer != nil {
 			committer = c.Commit.Committer.User
 		}
-		actors := []*actor{author}
+		var actors []*actor
+		for _, author := range authors.Nodes {
+			actors = append(actors, author.User)
+		}
 		// GitHub commits for a person in its own name, and signs what it
 		// commits so.
 		sig := c.Commit.Signature
@@ -390,7 +419,7 @@ func (j *judge) commits(ctx context.Context, q Query) (Answer, error) {
 			continue
 		}
 		a.Posts = append(a.Posts, Post{
-			Author: author.Login, At: c.Commit.CommittedDate, Body: c.Commit.Message, Commit: c.Commit.Oid,
+			Author: authors.Nodes[0].User.Login, At: c.Commit.CommittedDate, Body: c.Commit.Message, Commit: c.Commit.Oid,
 		})
 	}
 	a.Hidden = j.counted()
@@ -403,8 +432,8 @@ func (j *judge) files(ctx context.Context, q Query) (Answer, error) {
 	if err != nil {
 		return Answer{}, err
 	}
-	if n.fork(j.pick.ID) {
-		return j.ofFork(n), nil
+	if why := j.withheld(ctx, n); why != "" {
+		return countedOnly(n, why), nil
 	}
 	a := Answer{Next: files.PageInfo.next()}
 	for _, f := range files.Nodes {
@@ -415,19 +444,34 @@ func (j *judge) files(ctx context.Context, q Query) (Answer, error) {
 	return a, nil
 }
 
-// ofFork is all that is given of what a fork's pull request changes.
-func (j *judge) ofFork(n node) Answer {
+// withheld answers why the branch's name, its paths and its diff are not
+// given, or nothing where they may be.
+func (j *judge) withheld(ctx context.Context, n node) Reason {
+	if n.fork(j.pick.ID) {
+		return OfFork
+	}
+	return j.one(ctx, n.Author)
+}
+
+// countedOnly is all that is given of the changes of a pull request
+// whose branch is withheld.
+func countedOnly(n node, why Reason) Answer {
 	return Answer{
 		Totals: &Totals{Files: n.ChangedFiles, Additions: n.Additions, Deletions: n.Deletions},
-		Hidden: []Hidden{{Count: n.ChangedFiles, Reason: OfFork}},
+		Hidden: []Hidden{{Count: n.ChangedFiles, Reason: why}},
 	}
 }
 
 func (j *judge) diff(ctx context.Context, q Query) (Answer, error) {
-	from := 0
+	// After names the head the piece before was read at, and where in the
+	// diff it ended.
+	head, from := "", 0
 	if q.After != "" {
+		var at string
 		var err error
-		if from, err = strconv.Atoi(q.After); err != nil || from < 0 {
+		var ok bool
+		head, at, ok = strings.Cut(q.After, ":")
+		if from, err = strconv.Atoi(at); !ok || err != nil || from < 0 {
 			return Answer{}, errorx.New(errorx.KindInvalidArgument, "after is not one a diff gave")
 		}
 	}
@@ -435,11 +479,14 @@ func (j *judge) diff(ctx context.Context, q Query) (Answer, error) {
 	if err != nil {
 		return Answer{}, err
 	}
-	if n.fork(j.pick.ID) {
-		return j.ofFork(n), nil
+	if why := j.withheld(ctx, n); why != "" {
+		return countedOnly(n, why), nil
+	}
+	if q.After != "" && head != n.HeadRefOid {
+		return Answer{}, errChanged
 	}
 	owner, name, _ := strings.Cut(j.pick.Repository, "/")
-	whole, cut, err := j.ask(ctx, http.MethodGet,
+	whole, _, cut, err := j.ask(ctx, http.MethodGet,
 		[]string{"repos", owner, name, "pulls", strconv.Itoa(q.Number)}, diffAnswer, nil)
 	if err != nil {
 		return Answer{}, err
@@ -454,7 +501,7 @@ func (j *judge) diff(ctx context.Context, q Query) (Answer, error) {
 	}
 	a := Answer{Diff: strings.ToValidUTF8(string(whole[from:to]), "�")}
 	if to < len(whole) {
-		a.Next = strconv.Itoa(to)
+		a.Next = n.HeadRefOid + ":" + strconv.Itoa(to)
 	}
 	return a, nil
 }

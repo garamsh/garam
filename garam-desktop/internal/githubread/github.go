@@ -34,6 +34,7 @@ var (
 		"GitHub does not show that to the owner's sign-in, or there is nothing there")
 	errLater  = errorx.New(errorx.KindUnavailable, "GitHub did not answer; try again later")
 	errTooBig = errorx.New(errorx.KindFailedPrecondition, "GitHub's answer is larger than garam reads")
+	errNoApp  = errorx.New(errorx.KindNotFound, "GitHub shows no app of that slug")
 	// errLimited is a rate limit's refusal.
 	errLimited = errorx.New(errorx.KindUnavailable, "GitHub's rate limit is reached")
 )
@@ -45,13 +46,14 @@ type session struct {
 }
 
 // ask makes one request and answers its body, cut where it is longer
-// than answerLimit and said so.
+// than answerLimit and said so, and the headers of an answer that gave
+// one.
 func (s session) ask(ctx context.Context, method string, path []string, accept string, body []byte) (
-	got []byte, cut bool, err error,
+	got []byte, header http.Header, cut bool, err error,
 ) {
 	at, err := url.Parse(s.api)
 	if err != nil {
-		return nil, false, errorx.Wrap(err, "read GitHub's address")
+		return nil, nil, false, errorx.Wrap(err, "read GitHub's address")
 	}
 	at = at.JoinPath(path...)
 	err = s.connectors.WithToken(ctx, s.connector, func(token connectors.Token) error {
@@ -74,19 +76,25 @@ func (s session) ask(ctx context.Context, method string, path []string, accept s
 			if cut = len(got) > answerLimit; cut {
 				got = got[:answerLimit]
 			}
+			header = answer.Header
 			return nil
 		case answer.StatusCode == http.StatusUnauthorized:
 			return connectors.ErrSignInAgain
 		case limited(answer):
 			return s.rateLimited(answer.Header)
-		case answer.StatusCode >= http.StatusInternalServerError:
-			return errLater
 		case answer.StatusCode == http.StatusForbidden:
 			return errForbidden
+		case answer.StatusCode == http.StatusNotFound:
+			return errUnshown
+		case answer.StatusCode == http.StatusNotAcceptable:
+			return errTooBig
+		case answer.StatusCode >= http.StatusMultipleChoices && answer.StatusCode < http.StatusBadRequest:
+			// GitHub redirects the old name of a repository.
+			return errMoved
 		}
-		return errUnshown
+		return errLater
 	})
-	return got, cut, err
+	return got, header, cut, err
 }
 
 // errForbidden is a refusal of this sign-in, which a question of who
@@ -113,7 +121,7 @@ func (s session) rateLimited(answer http.Header) error {
 // find answers the name and number GitHub has for repository now.
 func (s session) find(ctx context.Context, repository string) (string, int64, error) {
 	owner, name, _ := strings.Cut(repository, "/")
-	got, _, err := s.ask(ctx, http.MethodGet, []string{"repos", owner, name}, jsonAnswer, nil)
+	got, _, _, err := s.ask(ctx, http.MethodGet, []string{"repos", owner, name}, jsonAnswer, nil)
 	if errors.Is(err, errForbidden) {
 		err = errUnshown
 	}
@@ -130,6 +138,42 @@ func (s session) find(ctx context.Context, repository string) (string, int64, er
 	return answer.Name, answer.ID, nil
 }
 
+// app answers the numbers GitHub has for the app of slug.
+func (s session) app(ctx context.Context, slug string) (App, error) {
+	var account struct {
+		ID   int64  `json:"id"`
+		Type string `json:"type"`
+	}
+	err := s.read(ctx, []string{"users", slug + "[bot]"}, &account)
+	if errors.Is(err, errUnshown) || err == nil && (account.Type != "Bot" || account.ID == 0) {
+		return App{}, errNoApp
+	}
+	if err != nil {
+		return App{}, err
+	}
+	// GitHub shows a private app to its owner alone.
+	var app struct {
+		ID int64 `json:"id"`
+	}
+	if err := s.read(ctx, []string{"apps", slug}, &app); err != nil &&
+		!errors.Is(err, errUnshown) && !errors.Is(err, errForbidden) {
+		return App{}, err
+	}
+	return App{Slug: slug, Bot: account.ID, ID: app.ID}, nil
+}
+
+// read gets path of the REST API into into.
+func (s session) read(ctx context.Context, path []string, into any) error {
+	got, _, _, err := s.ask(ctx, http.MethodGet, path, jsonAnswer, nil)
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(got, into); err != nil {
+		return errLater
+	}
+	return nil
+}
+
 // query asks one of the fixed queries and reads its data into into. An
 // answer that names any error is not read: part of it may be missing.
 func (s session) query(ctx context.Context, query string, variables map[string]any, into any) error {
@@ -137,7 +181,7 @@ func (s session) query(ctx context.Context, query string, variables map[string]a
 	if err != nil {
 		return errorx.Wrap(err, "write GitHub's question")
 	}
-	got, cut, err := s.ask(ctx, http.MethodPost, []string{"graphql"}, jsonAnswer, body)
+	got, header, cut, err := s.ask(ctx, http.MethodPost, []string{"graphql"}, jsonAnswer, body)
 	if err != nil {
 		return err
 	}
@@ -153,8 +197,14 @@ func (s session) query(ctx context.Context, query string, variables map[string]a
 	if err := json.Unmarshal(got, &answer); err != nil {
 		return errLater
 	}
+	// The rate limit of this API comes as an answer that names errors.
+	if len(answer.Errors) > 0 && header.Get("X-RateLimit-Remaining") == "0" {
+		return s.rateLimited(header)
+	}
 	for _, e := range answer.Errors {
 		switch e.Type {
+		case "RATE_LIMITED":
+			return s.rateLimited(header)
 		case "NOT_FOUND", "FORBIDDEN":
 			return errUnshown
 		}

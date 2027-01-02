@@ -68,7 +68,8 @@ var githubTools = []Tool{
 		Description: "Read a pull request of a repository your owner picked, or with no number list them. " +
 			"part chooses what of one: overview, comments, reviews, threads, commits, files or diff. " +
 			"Of a fork's pull request the changes are only counted: no diff, file names, branch name or commit messages. " +
-			"A commit's message is given where its author and committer may write. " + githubTexts,
+			"A commit's message is given where the authors it names and its committer may write, and never for a merge. " +
+			"Of a pull request whose author may not write, the changes are only counted too. " + githubTexts,
 		Schema: json.RawMessage(`{"type":"object","properties":{` +
 			`"repository":{"type":"string","description":"A GitHub repository as owner/name"},` +
 			`"number":{"type":"integer","minimum":1,"description":"The pull request; leave out to list"},` +

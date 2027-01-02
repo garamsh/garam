@@ -14,7 +14,6 @@ export type HomeWord =
   | "home.add.invite"
   | "home.add.team"
   | "home.mine"
-  | "home.under"
   | "home.members"
   | "home.skills"
   | "home.message"

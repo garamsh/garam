@@ -1,6 +1,6 @@
 import { MenuEntry } from "@garam/design/menu/entry";
 import { MenuProvider } from "@garam/design/menu/env";
-import { CircleHelpIcon } from "lucide-react";
+import { AppWindowIcon, CircleHelpIcon } from "lucide-react";
 import { SettingsPage, useShownRow } from "@garam/design/settings/frame";
 import { RemoteDevices } from "@garam/design/settings/remote-devices";
 import { SettingsEntries, SettingsFind } from "@garam/design/settings/menu";
@@ -104,6 +104,7 @@ export function Settings({
   org,
   console = [],
   openConsole,
+  openConsoleHome,
   finding,
   setFinding,
   sought,
@@ -139,6 +140,9 @@ export function Settings({
   // settings leads to, and how one is opened.
   console?: readonly ConsoleScreen[];
   openConsole?: (screen: ConsoleScreen) => void;
+  // Opens the organization's console from the settings' own menu, which
+  // the new frame leaves as the one way in.
+  openConsoleHome?: () => void;
   finding: boolean;
   setFinding: (finding: boolean) => void;
   // A line another screen leads to, told of once it is on the screen.
@@ -210,6 +214,14 @@ export function Settings({
           />
           {/* The help page is no screen of Settings, so it stands apart. */}
           <ul className="pt-4 pb-2">
+            {openConsoleHome && (
+              <MenuEntry
+                icon={AppWindowIcon}
+                label={t("shell.console")}
+                outward
+                onSelect={openConsoleHome}
+              />
+            )}
             <MenuEntry
               icon={CircleHelpIcon}
               label={t("help.menu")}

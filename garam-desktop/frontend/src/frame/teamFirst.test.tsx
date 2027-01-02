@@ -1,0 +1,94 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { stubLocalStorage } from "@garam/design/testing/storage";
+
+import { App } from "../App";
+import type { Bot } from "../core/place";
+import { workTaskCalls } from "../core/workTasks";
+import { stubCore } from "../testing/stubCore";
+import { organizationsOf } from "../testing/stubOrganization";
+import { ListingState } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
+
+// A build's frame stays the old one; the tests of the new turn it on.
+vi.mock("./flag", () => ({ NEW_FRAME: true }));
+
+stubLocalStorage();
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.restoreAllMocks();
+});
+
+const nari = {
+  name: "nari",
+  stopped: false,
+  stopping: false,
+  activity: {},
+} as unknown as Bot;
+
+async function openTeams() {
+  vi.spyOn(workTaskCalls, "list").mockResolvedValue({
+    tasks: [
+      {
+        org: "",
+        title: "Send the quote",
+        stage: "doing",
+        assignee: { id: "nari", bot: true },
+      },
+    ],
+  } as never);
+  render(
+    <App
+      core={stubCore({
+        tasks: {} as never,
+        ...organizationsOf([{ id: "o1", name: "Acme" }], "o1"),
+        listBots: async () => ({
+          state: ListingState.ListingRead,
+          bots: [nari],
+          detail: "",
+          user: "",
+          daemonOlder: false,
+        }),
+      })}
+    />,
+  );
+  await screen.findByRole("button", { name: "Account" });
+  await act(async () => {});
+  fireEvent.click(
+    within(screen.getByRole("navigation", { name: "Menu" })).getByRole(
+      "button",
+      { name: "Teams" },
+    ),
+  );
+  return await screen.findByRole("listitem", { name: "My bots" });
+}
+
+test("shows the account's own bots under Teams, with what each is on", async () => {
+  const own = await openTeams();
+
+  const row = await within(own).findByRole("button", {
+    name: /Send the quote/,
+  });
+  expect(row.textContent).toContain("nari");
+});
+
+test("opens all of one's bots from the block's name, with the way back", async () => {
+  const own = await openTeams();
+
+  fireEvent.click(within(own).getByRole("button", { name: /^My bots/ }));
+
+  const way = await screen.findByRole("navigation", { name: "breadcrumb" });
+  fireEvent.click(within(way).getByRole("button", { name: "Teams" }));
+  expect(
+    await screen.findByRole("listitem", { name: "My bots" }),
+  ).toBeDefined();
+});

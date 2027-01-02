@@ -20,6 +20,7 @@
     "./bots/*": "./src/bots/*",
     "./chat/*": "./src/chat/*",
     "./pdfjs-assets": "./src/pdfjs-assets.mjs",
+    "./components/page-tabs": "./src/components/page-tabs.ts",
     "./components/*": "./src/components/*.tsx",
     "./hooks/*": "./src/hooks/*.ts",
     "./lib/*": "./src/lib/*.ts",

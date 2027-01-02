@@ -22,6 +22,8 @@ test("says what a finished deletion left of the open bot's chats", async () => {
     </KeptNotices>,
   );
 
-  expect((await screen.findByRole("alertdialog")).textContent).toContain("codex");
+  expect((await screen.findByRole("alertdialog")).textContent).toContain(
+    "codex",
+  );
   expect(takeKept).toHaveBeenCalledWith("ada");
 });

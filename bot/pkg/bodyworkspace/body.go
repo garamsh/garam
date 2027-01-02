@@ -125,7 +125,7 @@ func hostOf(raw string) (string, error) {
 	return net.JoinHostPort(u.Hostname(), port), nil
 }
 
-// The parts of Adam's adam.body.v1alpha1.Spec that a body sets, in its JSON form (garamsh/adam at
+// The parts of Adam's adam.body.v1beta1.Spec that a body sets, in its JSON form (garamsh/adam at
 // a63583d9adaf98ba643da79e973c25d6d9d967fd).
 type (
 	adamSpec struct {

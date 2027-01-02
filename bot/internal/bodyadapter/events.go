@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"strings"
 
-	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1alpha1"
-	commandv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/command/v1alpha1"
-	corev1 "github.com/garamsh/adam/pkg/sdk/contract/adam/core/v1alpha1"
-	filesv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/files/v1alpha1"
-	textv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/text/v1alpha1"
+	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1beta1"
+	commandv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/command/v1beta1"
+	corev1 "github.com/garamsh/adam/pkg/sdk/contract/adam/core/v1beta1"
+	filesv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/files/v1beta1"
+	textv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/text/v1beta1"
 	toolsv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/tools/v1alpha1"
 	"google.golang.org/protobuf/proto"
 
@@ -20,6 +20,8 @@ type turn struct {
 	number uint64
 	// begun is whether the events have reached the input: what comes before is another task's.
 	begun bool
+	// cause is what made the task fail, where the body's report says which.
+	cause v1alpha1.Cause
 	// calls are the actions that were reported as calls, by repeat key, to their action's type.
 	calls map[string]string
 }
@@ -48,6 +50,8 @@ func (t *turn) take(event *bodyv1.Event, emit func(v1alpha1.Event)) (outcome v1a
 		switch {
 		case !answers:
 		case report:
+			t.cause = causeOf(say.GetCause())
+
 			return v1alpha1.OutcomeFailed, reasonStopped, true
 		default:
 			return v1alpha1.OutcomeCompleted, "", true
@@ -75,6 +79,20 @@ func (t *turn) take(event *bodyv1.Event, emit func(v1alpha1.Event)) (outcome v1a
 	}
 
 	return "", "", false
+}
+
+// causeOf is the failure's cause that the body's report names, empty where it names none of them.
+func causeOf(cause textv1.Cause) v1alpha1.Cause {
+	switch cause {
+	case textv1.Cause_CAUSE_KEY_REFUSED:
+		return v1alpha1.CauseCredentialRefused
+	case textv1.Cause_CAUSE_BALANCE_EMPTY:
+		return v1alpha1.CauseBalanceEmpty
+	case textv1.Cause_CAUSE_USAGE_LIMIT:
+		return v1alpha1.CauseUsageLimit
+	}
+
+	return ""
 }
 
 // callOf says what an action of type action does. One of a type the adapter does not know is a call

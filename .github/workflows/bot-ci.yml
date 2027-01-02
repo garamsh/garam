@@ -210,8 +210,8 @@ jobs:
       - name: Fetch Adam's fake core
         if: needs.changes.outputs.adapter == 'true'
         env:
-          ADAM_VERSION: v0.1.0-dev.3
-          ADAM_SHA256: 248ae80608568c6ba19b7206b7e0d765afd0f0cba74896c95b72a1d2d59ba766
+          ADAM_VERSION: v0.1.0
+          ADAM_SHA256: a6c7ef48dd31d40f4ee5c79f66e79487a9396e860473f8077d7ae8ff3d706679
         run: |
           name="adam-conformance-$ADAM_VERSION-linux-amd64"
           archive="$RUNNER_TEMP/$name.tar.gz"

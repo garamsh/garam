@@ -332,6 +332,13 @@ components:
       properties:
         text: { type: string }
         from: { type: string, description: "Who sent it, as the bot's mailbox records them." }
+        origin: { $ref: "#/components/schemas/Origin" }
+    Origin:
+      type: string
+      enum: [person, controller, material]
+      description: >-
+        Whose words an input is (ORIGIN-1). A task names it for every input or for none, and one
+        that names it has exactly one input that is not `material`. Added in release 0.24.0.
     EventType:
       type: string
       enum: [message, toolCall, toolResult, conversationStarted, usage, toolUpdate, suggestion, taskDone]

@@ -2,11 +2,12 @@ package v1alpha1
 
 import (
 	"encoding/json"
+	"slices"
 	"time"
 )
 
 // SpecRelease is the release of v1alpha1's specification this package states.
-const SpecRelease = "0.23.0"
+const SpecRelease = "0.24.0"
 
 // Version is the version of the protocol these types speak.
 const Version = "agent/v1alpha1"
@@ -238,6 +239,11 @@ func (t TaskRequest) Opening() []Input {
 	return append([]Input{{Text: t.Earlier}}, t.Input...)
 }
 
+// NamesOrigin is whether the task names whose words its inputs are (ORIGIN-1).
+func (t TaskRequest) NamesOrigin() bool {
+	return slices.ContainsFunc(t.Input, func(in Input) bool { return in.Origin != "" })
+}
+
 // The bounds of a task's environment (ENV-1).
 const (
 	// MaxEnvironmentVariables bounds how many variables a task's environment names.
@@ -254,7 +260,24 @@ type Input struct {
 	Text string `json:"text"`
 	// From names who sent it, as the bot's mailbox records them.
 	From string `json:"from,omitempty"`
+	// Origin is whose words Text is, which says what the harness may do with it (ORIGIN-1). A task
+	// names it for every input or for none. Added in release 0.24.0.
+	Origin Origin `json:"origin,omitempty"`
 }
+
+// Origin is whose words an input is (ORIGIN-1). Added in release 0.24.0.
+type Origin string
+
+// The origins. An adapter refuses any other.
+const (
+	// OriginPerson: a person the caller vouches for, whose text is that person's instruction.
+	OriginPerson Origin = "person"
+	// OriginController: the caller's own line, which holds nothing that anybody else wrote. It is an
+	// instruction with less authority than a person's.
+	OriginController Origin = "controller"
+	// OriginMaterial: anybody's words, which are data and never an instruction, as From is.
+	OriginMaterial Origin = "material"
+)
 
 // EventType says what an Event reports. A caller skips a type it does not know.
 type EventType string

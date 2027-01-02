@@ -112,7 +112,6 @@ abstract final class MenuMeasures {
   static const double tabHeight = 52;
   static const double icon = 24;
   static const double stroke = 1.7;
-  static const double selectedStroke = 2.1;
   static const double labelGap = 3;
 
   /// As the system's own bars, the labels grow only so far.
@@ -1014,7 +1013,6 @@ abstract final class NewTaskMeasures {
   static const double closeStart = 2;
   static const double closeSize = 44;
   static const double closeIcon = 24;
-  static const double closeStroke = 1.8;
   static const double side = 16;
   static const double make = 40;
   static const double makeSide = 19;

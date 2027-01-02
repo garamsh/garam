@@ -1,4 +1,6 @@
 import type { Conversation } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
+import type { Bot as PlaceBot } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/place";
+import { atWork } from "../bots/state";
 import type { HubWork } from "../core/hub";
 import { runs } from "./works";
 
@@ -78,19 +80,33 @@ export function rowChats(
   return of.map(chatID);
 }
 
-// Whether the bot is at work in the chat. The place says it of the bot,
-// which is the whole answer for one chat; of several, the works say
-// which, once they are read.
-export function atWorkIn(
-  botAtWork: boolean,
-  chats: number,
-  works: readonly HubWork[] | undefined,
-  chat: string,
-) {
-  return (
-    botAtWork &&
-    (chats < 2 ||
-      !works ||
-      works.some((one) => runs(one) && (one.chat || one.bot) === chat))
-  );
+// Whether the bot is at work in the chat. A bot's first chat is run by
+// the bot, which the place says it of; of several, the works say which,
+// once they are read. A further chat is run by a Bot of its own, and the
+// place says it of that one. Where it lists none, the works say it, of a
+// bot that is not down.
+export function atWorkIn({
+  bot,
+  chat,
+  chats,
+  works,
+  here,
+  side,
+}: {
+  bot: string;
+  chat: string;
+  // How many chats the bot has.
+  chats: number;
+  works: readonly HubWork[] | undefined;
+  // The bot, and the Bot that holds the chat, as the place lists them.
+  here: PlaceBot | undefined;
+  side: PlaceBot | undefined;
+}) {
+  const inChat = () =>
+    !!works?.some((one) => runs(one) && (one.chat || one.bot) === chat);
+  if (chat !== bot) {
+    if (side) return atWork(side);
+    return !here?.stopped && !here?.fault && inChat();
+  }
+  return !!here && atWork(here) && (chats < 2 || !works || inChat());
 }

@@ -261,6 +261,9 @@ type Service interface {
 	// order they were made. Chat answers one, or ErrUnknownChat.
 	Chats(ctx context.Context, bot string) ([]Chat, error)
 	Chat(ctx context.Context, id string) (Chat, error)
+	// ChatOfSide answers the ID of the chat the side Bot side holds, and
+	// false where it holds none.
+	ChatOfSide(ctx context.Context, side string) (string, bool, error)
 	// ChatSides answers the side Bots of the further chats, by bot.
 	ChatSides(ctx context.Context) (map[string][]string, error)
 	// Caller answers whose call one of the daemon Bot name's turn task

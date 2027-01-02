@@ -11,7 +11,7 @@ const REFRESH_MS = 5_000;
 
 export interface BotsState {
   // The last list read, kept while later reads fail.
-  read?: { bots: Bot[]; at: number };
+  read?: { bots: Bot[]; chatBots?: Listing["chatBots"]; at: number };
   // Why the daemon answers no list, as the latest read found it.
   blocked?: Listing;
   // Why the latest read failed.
@@ -54,7 +54,11 @@ export function useBotList(core: Core, view?: string, open?: string) {
             setState(
               listing.state === "read"
                 ? {
-                    read: { bots: listing.bots ?? [], at: Date.now() },
+                    read: {
+                      bots: listing.bots ?? [],
+                      chatBots: listing.chatBots,
+                      at: Date.now(),
+                    },
                     busy: false,
                   }
                 : { blocked: listing, busy: false },

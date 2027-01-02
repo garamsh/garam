@@ -63,6 +63,8 @@ void main() {
 
     final named = await _registered(tester);
     expect(named['Pretendard'], contains('SIL OPEN FONT LICENSE'));
+    expect(named['Lucide'], contains('ISC License'));
+    expect(named['Lucide'], contains('Cole Bemis'));
     expect(named['Tink'], contains('TERMS AND CONDITIONS FOR USE'));
     expect(named['ZXing core'], contains('Apache License'));
     expect(named['BoringSSL'], isNotEmpty);

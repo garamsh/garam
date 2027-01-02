@@ -187,7 +187,7 @@ type service struct {
 	errands map[*errand]struct{}
 	// apart says that garam's clock and this PC's do not agree.
 	apart bool
-	// request is the window a phone's request opened, askedAt when each one
+	// window is what a phone's request opened, askedAt when each one
 	// of the last hour did, and hangUpAsks ends the stream for requests.
 	window     *window
 	askedAt    []time.Time

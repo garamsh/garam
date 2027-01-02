@@ -81,14 +81,26 @@ func (s *service) AcceptRequest(ctx context.Context, id string, b Begin) (Approv
 	}
 	view, err := s.showRequested(ctx, r, b)
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if err != nil {
 		// The time the person took to be asked is not the window's.
 		r.accepted, r.until = false, s.now().Add(requestLasts)
+		s.mu.Unlock()
 		return Approval{}, err
 	}
 	r.code = view.ID
-	return view, nil
+	closed := s.window != r
+	s.mu.Unlock()
+	if !closed {
+		return view, nil
+	}
+	// Closed while the code was being opened: an approval nobody sees would
+	// refuse the next request until its time is over.
+	if a := s.Approval(); a != nil && a.ID == view.ID {
+		if err := s.CancelApproval(ctx); err != nil {
+			return Approval{}, err
+		}
+	}
+	return Approval{}, ErrNoRequest
 }
 
 func (s *service) accept(id string) (*window, error) {

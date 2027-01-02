@@ -214,9 +214,14 @@ export function Conversation({
     [core, chat],
   );
   const { data: events } = usePolled(readEvents);
+  // The bot's cards are of all its chats; one that names none is in the
+  // first, which has the bot's ID.
   const readCards = useCallback(
-    async () => (await core.cards(other.id)).map(drawnCard),
-    [core, other.id],
+    async () =>
+      (await core.cards(other.id))
+        .filter((one) => (one.chat || other.id) === chat)
+        .map(drawnCard),
+    [core, other.id, chat],
   );
   const { data: cards, refresh: refreshCards } = usePolled(readCards);
   const { data: entries, failure: readFailure, refresh } = usePolled(read);

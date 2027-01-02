@@ -59,6 +59,8 @@ export interface ListedChat {
   star?: { on: boolean; label: string; toggle: () => void };
   // False for a chat that is not deleted.
   deletable?: boolean;
+  // How many chats deleting the row deletes, one where not said.
+  holds?: number;
   // A chat nothing is done to from here: its row has no menu and is not
   // picked.
   fixed?: boolean;
@@ -283,6 +285,12 @@ export function ChatList<C extends ListedChat>({
     0,
   );
   const shown = listed.filter(ofChosen);
+  // The chats the delete question is about, as the rows hold them now.
+  const going = (removing ?? []).reduce(
+    (sum, chat) =>
+      sum + (chats.find((one) => one.id === chat.id)?.holds ?? chat.holds ?? 1),
+    0,
+  );
   const starred = archive ? [] : shown.filter((chat) => chat.favorite);
   const others = shown.filter((chat) => !starred.includes(chat));
   const marked = shown.filter((chat) => picked?.has(chat.id));
@@ -594,13 +602,11 @@ export function ChatList<C extends ListedChat>({
         <DeleteChatDialog
           words={{
             title:
-              removing.length === 1
+              going === 1
                 ? words.deleteTitle(removing[0].name)
-                : words.deleteTitleMany(removing.length),
+                : words.deleteTitleMany(going),
             deleted:
-              removing.length === 1
-                ? words.deletedTitle
-                : words.deletedTitleMany(removing.length),
+              going === 1 ? words.deletedTitle : words.deletedTitleMany(going),
             line: port.removeLine(removing),
             action: words.remove,
             working: words.deleting,

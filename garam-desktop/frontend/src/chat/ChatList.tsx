@@ -142,8 +142,13 @@ export function ChatList({
   ): ListedChat & { one: Participant } => {
     const row = rows.get(one.id) ?? {};
     const starred = starring.starred("chat", one.id);
+    const kept = several?.chats.get(one.id);
     return {
       ...of,
+      // What deleting the row deletes: an archived one is left alone
+      // while another is not.
+      holds:
+        kept && (kept.filter((chat) => !chat.archived).length || kept.length),
       one,
       id: one.id,
       name: one.name,

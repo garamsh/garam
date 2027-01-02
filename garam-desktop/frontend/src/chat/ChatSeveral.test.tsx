@@ -16,12 +16,20 @@ import {
 } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/message";
 import { ListingState, Fault } from "../core/place";
 import { Origin } from "../../bindings/github.com/garamsh/garam/bot/api/daemon/v1alpha1";
-import { type Entry, Kind, type Participant, TaskState } from "../core/hub";
+import {
+  type Entry,
+  type HubCard,
+  type HubCore,
+  Kind,
+  type Participant,
+  TaskState,
+} from "../core/hub";
 import { stubCore } from "../testing/stubCore";
 import { stubHub } from "../testing/stubHub";
 import { stubOrganization } from "../testing/stubOrganization";
 import { stubRegisteredBots } from "../testing/stubRegisteredBots";
 import { Chat } from "./Chat";
+import { KeptNotices } from "./KeptNotices";
 
 afterEach(() => {
   cleanup();
@@ -60,7 +68,10 @@ const kept = (chat: string, title: string, hour: number) => ({
   last: said(chat, `About ${title}`, hour),
 });
 
-function screenOf(chats = [kept("ada", "Budget", 11), kept("c2", "Trip", 10)]) {
+function screenOf(
+  chats = [kept("ada", "Budget", 11), kept("c2", "Trip", 10)],
+  over: Partial<HubCore> = {},
+) {
   const hub = {
     conversation: vi.fn(async (chat: string) => [
       said(chat, `Said in ${chat}`, 10),
@@ -72,45 +83,48 @@ function screenOf(chats = [kept("ada", "Budget", 11), kept("c2", "Trip", 10)]) {
     workers: vi.fn(async () => []),
   };
   render(
-    <Chat
-      finding={false}
-      setFinding={() => {}}
-      profile={() => null}
-      newBot={() => {}}
-      signInToClaude={() => {}}
-      core={stubCore({
-        ...stubHub,
-        ...stubOrganization,
-        ...stubRegisteredBots,
-        ...hub,
-        participants: async () => [
-          who("ada", Kind.KindBot, "Ada"),
-          who("owner", Kind.KindPerson, "Sam"),
-        ],
-        conversations: async () => chats,
-        listBots: async () => ({
-          state: ListingState.ListingRead,
-          bots: [
-            {
-              name: "ada",
-              owner: "",
-              origin: Origin.OriginFile,
-              revision: "1",
-              role: "",
-              harness: "claude-code",
-              model: "",
-              stopped: false,
-              stopping: false,
-              activity: { finished: [] },
-              fault: Fault.NoFault,
-            },
+    <KeptNotices>
+      <Chat
+        finding={false}
+        setFinding={() => {}}
+        profile={() => null}
+        newBot={() => {}}
+        signInToClaude={() => {}}
+        core={stubCore({
+          ...stubHub,
+          ...stubOrganization,
+          ...stubRegisteredBots,
+          ...hub,
+          participants: async () => [
+            who("ada", Kind.KindBot, "Ada"),
+            who("owner", Kind.KindPerson, "Sam"),
           ],
-          detail: "",
-          user: "",
-          daemonOlder: false,
-        }),
-      })}
-    />,
+          conversations: async () => chats,
+          listBots: async () => ({
+            state: ListingState.ListingRead,
+            bots: [
+              {
+                name: "ada",
+                owner: "",
+                origin: Origin.OriginFile,
+                revision: "1",
+                role: "",
+                harness: "claude-code",
+                model: "",
+                stopped: false,
+                stopping: false,
+                activity: { finished: [] },
+                fault: Fault.NoFault,
+              },
+            ],
+            detail: "",
+            user: "",
+            daemonOlder: false,
+          }),
+          ...over,
+        })}
+      />
+    </KeptNotices>,
   );
   return hub;
 }
@@ -177,4 +191,113 @@ test("more chats than the list holds are all listed in the middle, and one opens
   expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
   await user.click(await screen.findByRole("button", { name: /^Gifts/ }));
   expect(await screen.findByText("Said in c5")).toBeTruthy();
+});
+
+// Deletes the chat called Trip by its row's menu.
+async function deleteTrip(user: ReturnType<typeof userEvent.setup>) {
+  await rows();
+  await user.click(
+    screen.getByRole("button", { name: "Manage the chat with Trip" }),
+  );
+  await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+  await user.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", {
+      name: "Delete",
+    }),
+  );
+}
+
+test("says what stayed of one of several chats deleted", async () => {
+  screenOf(undefined, {
+    deleteChat: async () => ({
+      keptBy: "Codex",
+      missing: "",
+      retries: false,
+      botRemoved: false,
+    }),
+  });
+
+  await deleteTrip(userEvent.setup());
+
+  expect(
+    await screen.findByRole("alertdialog", { name: "Chat deleted" }),
+  ).toHaveProperty("textContent", expect.stringContaining("Codex"));
+});
+
+test("shows no card another chat of the bot was asked in", async () => {
+  // Neither names a turn, so a chat that did not ask which chat each is
+  // in would draw both under the bot's words.
+  const card = (chat: string, asks: string) =>
+    ({
+      ID: asks,
+      Kind: "choose",
+      Message: asks,
+      Choices: [{ Const: "0", Title: "Monday", Note: "" }],
+      Facts: null,
+      Revision: "r1",
+      State: "open",
+      Answer: null,
+      AskedAt: "2026-12-11T10:00:05Z",
+      Bot: "ada",
+      Task: "",
+      RefKind: "",
+      Ref: "",
+      gone: false,
+      unread: false,
+      chat,
+    }) as unknown as HubCard;
+  screenOf(undefined, {
+    cards: async () => [card("ada", "Asked here?"), card("c2", "There?")],
+  });
+
+  expect(await screen.findByText("Asked here?")).toBeTruthy();
+  expect(screen.queryByText("There?")).toBeNull();
+});
+
+test("a bot with several chats is not picked with other rows", async () => {
+  screenOf(
+    [
+      kept("ada", "Budget", 11),
+      kept("c2", "Trip", 10),
+      { ...kept("bo", "Rota", 9), chat: "", with: "bo" },
+    ],
+    {
+      participants: async () => [
+        who("ada", Kind.KindBot, "Ada"),
+        who("bo", Kind.KindBot, "Bo"),
+        who("owner", Kind.KindPerson, "Sam"),
+      ],
+    },
+  );
+  const user = userEvent.setup();
+  await rows();
+
+  await user.click(
+    await screen.findByRole("button", { name: "Manage the chat with Bo" }),
+  );
+  await user.click(await screen.findByRole("menuitem", { name: "Select" }));
+
+  expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+});
+
+test("deleting an archived bot's row asks about every chat it deletes", async () => {
+  const hub = screenOf(
+    [kept("ada", "Budget", 11), kept("c2", "Trip", 10)].map((one) => ({
+      ...one,
+      archived: true,
+    })),
+  );
+  const user = userEvent.setup();
+
+  await user.click(await screen.findByRole("button", { name: "Archived" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Manage the chat with Ada" }),
+  );
+  await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+
+  const dialog = await screen.findByRole("alertdialog", {
+    name: "Delete 2 chats?",
+  });
+  await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+  await waitFor(() => expect(hub.deleteChat).toHaveBeenCalledTimes(2));
 });

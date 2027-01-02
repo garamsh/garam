@@ -10,6 +10,7 @@ import { message } from "../lib/message";
 import { usePolled } from "../lib/usePolled";
 import type { ChatCore } from "./Chat";
 import { chatID, openChat } from "./severalChats";
+import { useTellKept } from "./KeptNotices";
 import { runs } from "./works";
 
 // Each of this PC's bots' chats as the screens draw them, which of them
@@ -31,6 +32,7 @@ export function useSeveralChats({
 }) {
   const t = useT();
   const format = useFormat();
+  const tellKept = useTellKept();
   const [chosen, setChosen] =
     useHanded<Readonly<Record<string, string>>>("chat.chosen");
   const cards = usePolled(useCallback(() => core.openCards(), [core]));
@@ -98,8 +100,10 @@ export function useSeveralChats({
       }),
     remove: (chat) =>
       done(async () => {
-        await core.deleteChat(chat.id);
+        const came = await core.deleteChat(chat.id);
         drop(chat.id);
+        // Said above the app: the rows this came from may be gone.
+        tellKept(t("chat.deletedTitle"), came);
       }),
     removeLine: () => t("chat.deleteLine"),
   };

@@ -26,6 +26,8 @@ type host struct {
 	did []string
 	// ran is the arguments of each stream.
 	ran [][]string
+	// holding says that a run holds it.
+	holding bool
 	// open fails the run that mounts the programs, and stays fails the
 	// ending of the distribution.
 	open, stays bool
@@ -55,13 +57,17 @@ func (h *host) Run(ctx context.Context, stdin io.Reader, args ...string) ([]byte
 		if h.stays {
 			return nil, errors.New("exit 1")
 		}
-		select {
-		case h.ends <- struct{}{}:
-		default:
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if h.holding {
+			h.holding = false
+			h.ends <- struct{}{}
 		}
 		return nil, nil
 	case script == "infinity":
-		h.note("hold")
+		h.mu.Lock()
+		h.did, h.holding = append(h.did, "hold"), true
+		h.mu.Unlock()
 		select {
 		case <-ctx.Done():
 		case <-h.ends:
@@ -126,6 +132,7 @@ func TestMachine_IsHeldBeforeItsProgramsAreMountedAndStartedAfter(t *testing.T) 
 	eventually(t, h, "hold")
 	did := h.done()
 	assert.Less(t, slices.Index(did, "mount"), slices.Index(did, "units"))
+	assert.Equal(t, "terminate "+m.Name, did[0], "what still ran of it is not ended first")
 	assert.True(t, runs(m))
 	require.NoError(t, m.Stop())
 	assert.False(t, runs(m))

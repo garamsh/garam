@@ -1816,7 +1816,10 @@ developer-mode on|off` under a polkit action of its own, which asks
   the distribution's, run as the daemon's account, and its standard
   input and output are the stream: nothing listens for the PC. It is
   turned off by `systemctl poweroff` and stopped by `wsl --terminate`.
-  A distribution that garam did not make is neither started nor ended.
+  A start ends a distribution that still runs, as after a holder that
+  was killed, and one that garam did not make is neither started nor
+  ended. Its disk does not say whether it runs, for WSL keeps that
+  attached while its virtual machine runs.
   Not built: the program that is its holder.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key

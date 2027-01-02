@@ -71,9 +71,14 @@ func NewMachine(d Distributions, host Host, name, sum string) *Machine {
 func (m *Machine) Done() <-chan struct{} { return m.done }
 
 // Start starts the distribution, and garam's programs in it once the walls
-// are read as closed (ADR-0477 decision 13).
+// are read as closed (ADR-0477 decision 13). One that still runs, as after
+// a holder that was killed, is ended first: its disk does not say whether
+// it does, for WSL keeps that attached while its virtual machine runs.
 func (m *Machine) Start(ctx context.Context) error {
 	if err := m.Distributions.mine(ctx, m.Name); err != nil {
+		return err
+	}
+	if err := m.end(ctx); err != nil {
 		return err
 	}
 	holding, let := context.WithCancel(context.WithoutCancel(ctx))

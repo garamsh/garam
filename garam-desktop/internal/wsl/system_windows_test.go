@@ -282,21 +282,19 @@ func wallsAreSeenToBeOpen(ctx context.Context, t *testing.T, exe wsl.Exe, d wsl.
 	require.NoError(t, d.AttachPrograms(ctx, name, sum))
 }
 
-// aHolderRunsAndEndsIt has a holder start name, reach its daemon over the
-// bridge and end it in order.
+// aHolderRunsAndEndsIt has a holder start name, which runs already, reach
+// its daemon over the bridge and end it in order.
 func aHolderRunsAndEndsIt(ctx context.Context, t *testing.T, exe wsl.Exe, d wsl.Distributions, name, sum string) {
 	t.Helper()
-	_, err := exe.Run(ctx, nil, "--terminate", name)
-	require.NoError(t, err)
-	disks, err := filepath.Glob(filepath.Join(d.Folder, name+"-*", "ext4.vhdx"))
-	require.NoError(t, err)
-	require.Len(t, disks, 1)
+	// A file that nothing else holds: WSL keeps a distribution's own disk.
+	work := filepath.Join(t.TempDir(), "work")
+	require.NoError(t, os.WriteFile(work, nil, 0o600))
 	dir, err := os.MkdirTemp("", "garam-bridge-*")
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, os.RemoveAll(dir)) })
 	var said locked
 	h := &holder.Holder{
-		Folder: bridge.Folder(dir), Work: disks[0], Log: slog.New(slog.NewTextHandler(&said, nil)),
+		Folder: bridge.Folder(dir), Work: work, Log: slog.New(slog.NewTextHandler(&said, nil)),
 		Told: bridge.Told{
 			Addresses: func(context.Context) ([]netip.Prefix, error) {
 				return []netip.Prefix{netip.MustParsePrefix("192.168.0.4/24")}, nil
@@ -329,6 +327,16 @@ func aHolderRunsAndEndsIt(ctx context.Context, t *testing.T, exe wsl.Exe, d wsl.
 	out, err := exe.Run(ctx, nil, "--list", "--quiet", "--running")
 	if err == nil {
 		assert.NotContains(t, string(out), name)
+	}
+	disks, err := filepath.Glob(filepath.Join(d.Folder, name+"-*", "ext4.vhdx"))
+	require.NoError(t, err)
+	require.Len(t, disks, 1)
+	path, err := windows.UTF16PtrFromString(disks[0])
+	require.NoError(t, err)
+	disk, err := windows.CreateFile(path, windows.GENERIC_READ, 0, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
+	t.Log("the disk of a distribution that has ended, opened alone:", err)
+	if err == nil {
+		require.NoError(t, windows.CloseHandle(disk))
 	}
 }
 

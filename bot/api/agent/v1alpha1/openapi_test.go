@@ -32,6 +32,7 @@ func TestOpenAPI_MatchesTheGoTypes(t *testing.T) {
 	c.Struct("ErrorBody", v1alpha1.ErrorBody{})
 	c.Enum("SessionState", string(v1alpha1.SessionIdle), string(v1alpha1.SessionWorking), string(v1alpha1.SessionEnding), string(v1alpha1.SessionUnknown))
 	c.Enum("EventType", string(v1alpha1.EventMessage), string(v1alpha1.EventToolCall), string(v1alpha1.EventToolResult), string(v1alpha1.EventConversationStarted), string(v1alpha1.EventUsage), string(v1alpha1.EventToolUpdate), string(v1alpha1.EventSuggestion), string(v1alpha1.EventTaskDone))
+	c.Enum("Origin", string(v1alpha1.OriginPerson), string(v1alpha1.OriginController), string(v1alpha1.OriginMaterial))
 	c.Enum("Outcome", string(v1alpha1.OutcomeCompleted), string(v1alpha1.OutcomeFailed), string(v1alpha1.OutcomeStopped))
 	c.Enum("Cause", string(v1alpha1.CauseCredentialRefused), string(v1alpha1.CauseBalanceEmpty), string(v1alpha1.CauseUsageLimit))
 	c.Enum("Code", string(v1alpha1.CodeInvalid), string(v1alpha1.CodeUnauthorized), string(v1alpha1.CodeNotFound),

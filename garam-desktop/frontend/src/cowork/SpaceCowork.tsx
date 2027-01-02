@@ -19,6 +19,7 @@ import { MenuEntry } from "@garam/design/menu/entry";
 import { MenuProvider } from "@garam/design/menu/env";
 import { FolderIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { useReturnable } from "../menu/places";
 import type { CanvasImages } from "./canvasImages";
@@ -74,6 +75,27 @@ function holderOf(
   return at;
 }
 
+// The trash of the space beside the one shown.
+function OtherTrash({
+  core,
+  space,
+  owner,
+  name,
+  changed,
+}: {
+  core: CoworkCore;
+  space: string;
+  owner: string;
+  name: string;
+  changed: () => void;
+}) {
+  const cowork = useMemo(() => core.coworkSpace(space), [core, space]);
+  const own = keptFor(core, space, space === "" ? "" : owner);
+  return (
+    <Trash cowork={cowork} port={own.port} name={name} changed={changed} />
+  );
+}
+
 // The shared screens (ADR-0370) over the core's bindings, with the
 // desktop's own parts beside them.
 export function SpaceCowork({
@@ -87,6 +109,9 @@ export function SpaceCowork({
   offerViews,
   offerCommands,
   inMenu = false,
+  column,
+  away,
+  otherTrash,
   taskFrame = ({ children }) => children(undefined),
 }: {
   // Gives the documents their tasks; absent where there are none.
@@ -96,6 +121,14 @@ export function SpaceCowork({
   offerCommands?: (commands?: PaletteCommand[]) => void;
   // The tree stands in Cowork's own menu, which names it already.
   inMenu?: boolean;
+  // The tree stands in the new frame's column, as one part under
+  // `heading`, with the favorites in `favorites`.
+  column?: { heading: string; favorites: HTMLElement | null };
+  // The list alone, beside another space's screen: what it would show
+  // is asked of the app.
+  away?: (opening: CoworkOpening) => void;
+  // The other space whose trash is listed under this one's.
+  otherTrash?: { space: string; name: string; changed: () => void };
   // The account an organization's Cowork is, empty for the person's.
   owner?: string;
   core: CoworkCore;
@@ -126,8 +159,10 @@ export function SpaceCowork({
   const port = own.port;
   const readNotices = useCallback(() => cowork.pages.notices(), [cowork]);
   const notices = useRead(readNotices).data;
-  const [place, setPlace] = useState<Place>(() => own.place);
-  own.place = place;
+  const [place, setPlace] = useState<Place>(() =>
+    away ? { at: "home" } : own.place,
+  );
+  if (!away) own.place = place;
   // Where the screen was left, forgotten if that page is there no more.
   const [left] = useState(() => own.place);
   const treeScroll = useHeldScroll({ org: space, screen: "coworkTree" });
@@ -197,7 +232,7 @@ export function SpaceCowork({
     else set();
   };
   // Back and Forward leave the page as a click would, keeping its edit.
-  useReturnable("cowork.place", place, move);
+  useReturnable(away ? `cowork.list ${space}` : "cowork.place", place, move);
   const show = (id: string | null) => {
     setStarting(false);
     setPlace(id ? { at: "page", id } : { at: "home" });
@@ -205,6 +240,7 @@ export function SpaceCowork({
   // The comment the page is opened at.
   const [openAt, setOpenAt] = useState<{ page: string; comment: string }>();
   const go = (id: string | null, comment?: string) => {
+    if (away) return away(id ? { id, comment } : { ask: "home" });
     setOpenAt(id && comment ? { page: id, comment } : undefined);
     move(id ? { at: "page", id } : { at: "home" });
   };
@@ -237,6 +273,7 @@ export function SpaceCowork({
     if (!opening || own.opened === opening) return;
     own.opened = opening;
     if ("id" in opening) return go(opening.id, opening.comment);
+    if ("share" in opening) return move({ at: "shared", share: opening.share });
     switch (opening.ask) {
       case "home":
         return go(null);
@@ -248,6 +285,8 @@ export function SpaceCowork({
         return void newPage(null);
       case "folder":
         return void newFolder();
+      case "skills":
+        return startSkills();
       default:
         setAdding({ type: opening.ask });
     }
@@ -277,6 +316,7 @@ export function SpaceCowork({
     );
   };
   const startSkills = () => {
+    if (away) return away({ ask: "skills" });
     const open = () => setStarting(true);
     if (leaving.current) void leaving.current(open);
     else open();
@@ -302,7 +342,7 @@ export function SpaceCowork({
   // An organization's tree stands in Cowork's own menu; the person's
   // documents keep theirs under the menu's row.
   const listed = (tree: React.ReactNode) =>
-    space === "" ? (
+    space === "" || column ? (
       tree
     ) : (
       <MenuProvider env={menuEnv}>
@@ -334,6 +374,16 @@ export function SpaceCowork({
     );
 
   const Listed = inMenu ? "div" : "nav";
+  const favoriteRows = pinned.map((p) => (
+    <MenuEntry
+      key={p.id}
+      icon={kindIcon(port.stored(p.id)?.kind)}
+      label={p.title || t("cowork.untitled")}
+      current={!!column && current === p.id}
+      onSelect={() => go(p.id)}
+      page
+    />
+  ));
 
   return taskFrame({
     core,
@@ -345,18 +395,25 @@ export function SpaceCowork({
     children: (tasks) => (
       <CoworkProvider env={{ ...env, pageTasks: tasks }}>
         <SkillsProvider env={skillsEnv}>
+          {column?.favorites &&
+            createPortal(
+              <MenuProvider env={menuEnv}>{favoriteRows}</MenuProvider>,
+              column.favorites,
+            )}
           <InColumn>
             <Listed
-              ref={treeScroll}
+              // The column scrolls the two spaces' lists as one.
+              ref={column ? undefined : treeScroll}
               aria-label={inMenu ? undefined : title}
               className={cn(
-                "flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto",
+                "flex flex-col gap-1",
+                !column && "min-h-0 flex-1 overflow-y-auto",
                 // Out to the column's edges: a tree row under a menu's
                 // row starts where the menu's own rows do.
-                space === "" && "-ml-4",
+                space === "" && !column && "-ml-4",
               )}
             >
-              {space === "" && pinned.length > 0 && (
+              {space === "" && !column && pinned.length > 0 && (
                 <MenuProvider env={menuEnv}>
                   <section aria-label={t("cowork.pinned")}>
                     <p
@@ -365,17 +422,7 @@ export function SpaceCowork({
                     >
                       {t("cowork.pinned")}
                     </p>
-                    <ul className="flex flex-col">
-                      {pinned.map((p) => (
-                        <MenuEntry
-                          key={p.id}
-                          icon={kindIcon(port.stored(p.id)?.kind)}
-                          label={p.title || t("cowork.untitled")}
-                          onSelect={() => go(p.id)}
-                          page
-                        />
-                      ))}
-                    </ul>
+                    <ul className="flex flex-col">{favoriteRows}</ul>
                   </section>
                 </MenuProvider>
               )}
@@ -400,6 +447,7 @@ export function SpaceCowork({
                     onFolder={folders ? setFolder : undefined}
                     mayBeFolder={mayBeFolder}
                     sections={{
+                      heading: column?.heading,
                       menu: menu ?? EMPTY_MENU,
                       onMenu: changeMenu,
                       mayCreate: true,
@@ -449,145 +497,150 @@ export function SpaceCowork({
               )}
             </Listed>
           </InColumn>
-          <div
-            // A page opened at a comment scrolls to that instead.
-            ref={openAt ? undefined : pageScroll}
-            className="flex min-h-0 flex-1 flex-col overflow-y-auto"
-          >
-            {notices?.damaged && (
-              <p
-                role="alert"
-                className="truncate px-6 pt-2 text-xs text-danger"
-              >
-                {t("cowork.damaged", { reason: notices.damaged })}
-              </p>
-            )}
-            {(tree.failure ?? pins.failure) && (
-              <p role="alert" className="px-6 pt-2 text-xs text-danger">
-                {t("cowork.readFailed", {
-                  reason: tree.failure ?? pins.failure ?? "",
-                })}
-              </p>
-            )}
-            {failure && (
-              <p role="alert" className="px-6 pt-2 text-xs text-danger">
-                {failure}
-              </p>
-            )}
-            {starting && skills.data && skillsCalls ? (
-              <SkillsStart
-                port={skillsCalls}
-                org={space}
-                openPage={(id) => {
-                  changed();
-                  go(id);
-                }}
-              />
-            ) : place.at === "page" ? (
-              <PageScreen
-                key={place.id}
-                notice={
-                  skills.data &&
-                  skillsCalls &&
-                  skillOf(place.id) &&
-                  pages[place.id] ? (
-                    <SkillPageLine
-                      port={skillsCalls}
-                      org={space}
-                      id={place.id}
-                      pageVersion={pages[place.id].version ?? 0}
-                    />
-                  ) : undefined
-                }
-                cowork={cowork}
-                port={port}
-                id={place.id}
-                pages={pages}
-                owner={space === "" ? OWNER : ""}
-                people={people.data ?? []}
-                nodes={nodes}
-                pinned={favorites.includes(place.id)}
-                pin={(on) => setFavorite(place.id, on)}
-                go={show}
-                guard={(leave) => (leaving.current = leave)}
-                changed={changed}
-                trashed={sayTrashed}
-                pickPage={openPalette}
-                find={(under) =>
-                  openPalette(() => undefined, {
-                    under: (query) => port.searchUnder!(under, query),
-                  })
-                }
-                move={(id, parent) => moveAndSay(id, parent, null)}
-                offerViews={offerViews}
-                gone={() =>
-                  setPlace((now) => (now === left ? { at: "home" } : now))
-                }
-                focusTitle={made === place.id}
-                titleFocused={() => setMade(undefined)}
-                extras={MADE.map(([type, word, also]) => ({
-                  id: type,
-                  label: t(word),
-                  also,
-                  icon: kindIcon(type),
-                  group: "slash.links" as const,
-                  run: (link) => setAdding({ type, link }),
-                }))}
-                shared={setSharing}
-                openAt={openAt?.page === place.id ? openAt : undefined}
-                unread={unread?.page === place.id ? unread : undefined}
-                canvasImages={canvasImages}
-              />
-            ) : place.at === "shared" && core.sharedWithMe ? (
-              <SharedPageScreen
-                key={place.share}
-                calls={core.sharedWithMe}
-                comments={core.comments}
-                replies={core.tasks}
-                share={place.share}
-                go={go}
-                gone={() => {
-                  shared.refresh();
-                  move({ at: "home" });
-                }}
-              />
-            ) : place.at === "trash" ? (
-              <div className="px-9 py-8">
-                <Trash
-                  cowork={cowork}
-                  port={port}
-                  changed={() => {
-                    // What the toast would undo may be undone here.
-                    setGone(undefined);
+          {!away && (
+            <div
+              // A page opened at a comment scrolls to that instead.
+              ref={openAt ? undefined : pageScroll}
+              className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+            >
+              {notices?.damaged && (
+                <p
+                  role="alert"
+                  className="truncate px-6 pt-2 text-xs text-danger"
+                >
+                  {t("cowork.damaged", { reason: notices.damaged })}
+                </p>
+              )}
+              {(tree.failure ?? pins.failure) && (
+                <p role="alert" className="px-6 pt-2 text-xs text-danger">
+                  {t("cowork.readFailed", {
+                    reason: tree.failure ?? pins.failure ?? "",
+                  })}
+                </p>
+              )}
+              {failure && (
+                <p role="alert" className="px-6 pt-2 text-xs text-danger">
+                  {failure}
+                </p>
+              )}
+              {starting && skills.data && skillsCalls ? (
+                <SkillsStart
+                  port={skillsCalls}
+                  org={space}
+                  openPage={(id) => {
                     changed();
+                    go(id);
                   }}
                 />
-              </div>
-            ) : place.at === "files" ? (
-              <FilesPane
-                pages={Object.values(pages)}
-                read={read}
-                people={people.data ?? []}
-                failed={!read && failure !== undefined}
-                again={changed}
-                open={(id) => go(id)}
-              />
-            ) : (
-              <HomePane
-                port={port}
-                title={space === "" ? title : t("cowork.home")}
-                pages={Object.values(plain)}
-                read={read}
-                kindOf={(id) => port.stored(id)?.kind}
-                people={people.data ?? []}
-                ours={space !== ""}
-                failed={!read && failure !== undefined}
-                again={changed}
-                create={() => void newPage(null)}
-                open={(id) => go(id)}
-              />
-            )}
-          </div>
+              ) : place.at === "page" ? (
+                <PageScreen
+                  key={place.id}
+                  notice={
+                    skills.data &&
+                    skillsCalls &&
+                    skillOf(place.id) &&
+                    pages[place.id] ? (
+                      <SkillPageLine
+                        port={skillsCalls}
+                        org={space}
+                        id={place.id}
+                        pageVersion={pages[place.id].version ?? 0}
+                      />
+                    ) : undefined
+                  }
+                  cowork={cowork}
+                  port={port}
+                  id={place.id}
+                  pages={pages}
+                  owner={space === "" ? OWNER : ""}
+                  people={people.data ?? []}
+                  nodes={nodes}
+                  pinned={favorites.includes(place.id)}
+                  pin={(on) => setFavorite(place.id, on)}
+                  go={show}
+                  guard={(leave) => (leaving.current = leave)}
+                  changed={changed}
+                  trashed={sayTrashed}
+                  pickPage={openPalette}
+                  find={(under) =>
+                    openPalette(() => undefined, {
+                      under: (query) => port.searchUnder!(under, query),
+                    })
+                  }
+                  move={(id, parent) => moveAndSay(id, parent, null)}
+                  offerViews={offerViews}
+                  gone={() =>
+                    setPlace((now) => (now === left ? { at: "home" } : now))
+                  }
+                  focusTitle={made === place.id}
+                  titleFocused={() => setMade(undefined)}
+                  extras={MADE.map(([type, word, also]) => ({
+                    id: type,
+                    label: t(word),
+                    also,
+                    icon: kindIcon(type),
+                    group: "slash.links" as const,
+                    run: (link) => setAdding({ type, link }),
+                  }))}
+                  shared={setSharing}
+                  openAt={openAt?.page === place.id ? openAt : undefined}
+                  unread={unread?.page === place.id ? unread : undefined}
+                  canvasImages={canvasImages}
+                />
+              ) : place.at === "shared" && core.sharedWithMe ? (
+                <SharedPageScreen
+                  key={place.share}
+                  calls={core.sharedWithMe}
+                  comments={core.comments}
+                  replies={core.tasks}
+                  share={place.share}
+                  go={go}
+                  gone={() => {
+                    shared.refresh();
+                    move({ at: "home" });
+                  }}
+                />
+              ) : place.at === "trash" ? (
+                <div className="flex flex-col gap-8 px-9 py-8">
+                  <Trash
+                    cowork={cowork}
+                    port={port}
+                    changed={() => {
+                      // What the toast would undo may be undone here.
+                      setGone(undefined);
+                      changed();
+                    }}
+                  />
+                  {otherTrash && (
+                    <OtherTrash core={core} owner={owner} {...otherTrash} />
+                  )}
+                </div>
+              ) : place.at === "files" ? (
+                <FilesPane
+                  pages={Object.values(pages)}
+                  read={read}
+                  people={people.data ?? []}
+                  failed={!read && failure !== undefined}
+                  again={changed}
+                  open={(id) => go(id)}
+                />
+              ) : (
+                <HomePane
+                  port={port}
+                  title={space === "" ? title : t("cowork.home")}
+                  pages={Object.values(plain)}
+                  read={read}
+                  kindOf={(id) => port.stored(id)?.kind}
+                  people={people.data ?? []}
+                  ours={space !== ""}
+                  failed={!read && failure !== undefined}
+                  again={changed}
+                  create={() => void newPage(null)}
+                  open={(id) => go(id)}
+                />
+              )}
+            </div>
+          )}
           {asking && (
             <MoveAsk asking={asking} close={() => setAsking(undefined)} />
           )}

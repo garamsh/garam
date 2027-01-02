@@ -206,6 +206,8 @@ export const dropCowork = (core: CoworkCore) => {
 
 export type CoworkOpening =
   | { id: string; comment?: string }
+  // A copy of a personal page another person shared.
+  | { share: string }
   | {
       ask:
         | "home"
@@ -213,6 +215,7 @@ export type CoworkOpening =
         | "page"
         | "top"
         | "folder"
+        | "skills"
         | NodeType.NodeChatRoom
         | NodeType.NodeSchedule
         | NodeType.NodeCanvas;

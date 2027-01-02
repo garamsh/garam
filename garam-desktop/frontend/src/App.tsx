@@ -36,6 +36,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -111,7 +112,9 @@ import {
   YOU,
 } from "./menu/shellMenu";
 import { NEW_FRAME } from "./frame/flag";
+import { CoworkColumn, type ColumnSlots, NO_SLOTS } from "./frame/CoworkColumn";
 import { CoworkTasks } from "./frame/CoworkTasks";
+import { InColumn, ListSlot } from "./menu/ListColumn";
 import { head } from "./frame/Head";
 import { TeamPeople } from "./frame/TeamPeople";
 import { TeamSkills } from "./frame/TeamSkills";
@@ -711,6 +714,22 @@ function Screens({ core }: { core: Core }) {
       setCommandsOpen((now) => !now);
     },
   });
+  // Where each space's Cowork puts its part of the new frame's column.
+  const [slots, setSlots] = useState(NO_SLOTS);
+  const setSlotOf = useMemo(() => {
+    const set = (name: keyof ColumnSlots) => (element: HTMLElement | null) =>
+      setSlots((now) =>
+        now[name] === element ? now : { ...now, [name]: element },
+      );
+    return {
+      favorites: set("favorites"),
+      mine: set("mine"),
+      ours: set("ours"),
+    };
+  }, []);
+  const slotOf = (space: string) => (space === YOU ? slots.mine : slots.ours);
+  // Counted up to read the other space's list again.
+  const [awayRead, setAwayRead] = useState(0);
   // The Cowork the commands act on: the screen's organization's, and on
   // a screen of the person's own their documents, whatever organization
   // is chosen.
@@ -721,6 +740,67 @@ function Screens({ core }: { core: Core }) {
     enter(coworkOf(coworkAt));
     setOpening({ ask });
   };
+  // The new frame lists both spaces beside Cowork and its tasks.
+  const listsCowork =
+    NEW_FRAME &&
+    !signingIn &&
+    (inCowork || shown === "tasks") &&
+    (!ofOrganization(shown) || screenOrgId === orgId);
+  const otherSpace = coworkAt === YOU ? orgId : YOU;
+  // A space's Cowork: the screen shown, or with `away` its list alone.
+  const coworkIn = (space: string, away?: (opening: CoworkOpening) => void) => (
+    <Cowork
+      key={away ? `${space} ${awayRead}` : space}
+      core={core}
+      space={space}
+      inMenu={coworkMenu}
+      title={space === YOU ? wordOf("documents") : orgName(space)}
+      canvasImages={
+        space === YOU ? (id) => canvasImagesOf(core, id) : undefined
+      }
+      opening={away ? undefined : opening}
+      column={
+        listsCowork
+          ? {
+              heading: space === YOU ? wordOf("documents") : orgName(space),
+              favorites: slots.favorites,
+            }
+          : undefined
+      }
+      away={away}
+      otherTrash={
+        listsCowork && !away && otherSpace !== undefined
+          ? {
+              space: otherSpace,
+              name:
+                otherSpace === YOU ? wordOf("documents") : orgName(otherSpace),
+              changed: () => setAwayRead((n) => n + 1),
+            }
+          : undefined
+      }
+      openLink={core.openLink}
+      offerViews={away ? undefined : offerViews}
+      offerCommands={away ? undefined : offerCommands}
+      taskFrame={
+        away
+          ? undefined
+          : (of) => (
+              <PageTasksFrame
+                {...of}
+                open={(org, task) =>
+                  enter(screenOf("tasks", org || screenOrg?.id), {
+                    drill: true,
+                    task,
+                  })
+                }
+              />
+            )
+      }
+      account={person?.id}
+      accountFailure={personFailure && t("shell.readPersonFailed")}
+      readAccount={readPerson}
+    />
+  );
   // The chosen organization's Cowork, from its row in the menu.
   const askOrgCowork = (ask: "folder" | "trash") => {
     if (!orgId) return;
@@ -1048,7 +1128,8 @@ function Screens({ core }: { core: Core }) {
                     settingsMenu ||
                     (!!active &&
                       (NESTS.has(active as MenuKey) ||
-                        (NEW_FRAME && active === "cowork")) &&
+                        (NEW_FRAME &&
+                          (active === "cowork" || active === "tasks"))) &&
                       (!ofOrganization(active) || screenOrgId === orgId))
                   }
                   column={
@@ -1157,19 +1238,34 @@ function Screens({ core }: { core: Core }) {
                           ? undefined
                           : shown === "chat"
                             ? { label: t("menu.chat"), action: newChat }
-                            : active === "documents"
-                              ? { label: wordOf("documents"), action }
-                              : active === "cowork"
-                                ? {
-                                    label: screenOrg?.name,
-                                    action: coworkMore,
-                                  }
-                                : {}
+                            : {}
                       }
                     />
                   }
                   banner={<ScreenIndicator core={core} />}
                 >
+                  {listsCowork && (
+                    <>
+                      <InColumn>
+                        <CoworkColumn
+                          slot={setSlotOf}
+                          trash={() => askCowork("trash")}
+                        />
+                      </InColumn>
+                      {(orgId ? [YOU, orgId] : [YOU])
+                        .filter(
+                          (space) =>
+                            !(inCowork && space === coworkAt) && slotOf(space),
+                        )
+                        .map((space) => (
+                          <ListSlot.Provider key={space} value={slotOf(space)}>
+                            {coworkIn(space, (opening) =>
+                              enter(coworkOf(space), { drill: true, opening }),
+                            )}
+                          </ListSlot.Provider>
+                        ))}
+                    </>
+                  )}
                   <UpdateNotice core={core} />
                   <AppNotices
                     core={core}
@@ -1302,44 +1398,15 @@ function Screens({ core }: { core: Core }) {
                       openLink={core.openLink}
                       openCompanyData={openCompanyData}
                     />
-                  ) : shown === "cowork" || shown === "documents" ? (
+                  ) : inCowork ? (
                     underCowork(
-                      <Cowork
-                        key={coworkAt}
-                        core={core}
-                        space={coworkAt}
-                        inMenu={coworkMenu}
-                        title={
-                          coworkAt === YOU
-                            ? wordOf("documents")
-                            : orgName(coworkAt)
-                        }
-                        canvasImages={
-                          coworkAt === YOU
-                            ? (id) => canvasImagesOf(core, id)
-                            : undefined
-                        }
-                        opening={opening}
-                        openLink={core.openLink}
-                        offerViews={offerViews}
-                        offerCommands={offerCommands}
-                        taskFrame={(of) => (
-                          <PageTasksFrame
-                            {...of}
-                            open={(org, task) =>
-                              enter(screenOf("tasks", org || screenOrg?.id), {
-                                drill: true,
-                                task,
-                              })
-                            }
-                          />
-                        )}
-                        account={person?.id}
-                        accountFailure={
-                          personFailure && t("shell.readPersonFailed")
-                        }
-                        readAccount={readPerson}
-                      />,
+                      NEW_FRAME ? (
+                        <ListSlot.Provider value={slotOf(coworkAt)}>
+                          {coworkIn(coworkAt)}
+                        </ListSlot.Provider>
+                      ) : (
+                        coworkIn(coworkAt)
+                      ),
                     )
                   ) : shown === "skills" && core.library ? (
                     NEW_FRAME ? (
@@ -1378,22 +1445,26 @@ function Screens({ core }: { core: Core }) {
                     />
                   ) : shown === "tasks" ? (
                     NEW_FRAME ? (
-                      <CoworkTasks
-                        head={coworkHead}
-                        key={screenOrg?.id ?? ""}
-                        core={core}
-                        org={screenOrg?.id ?? ""}
-                        name={screenOrg?.name ?? ""}
-                        openPage={openCowork}
-                        opened={openedTask}
-                        seen={() => setOpenedTask(undefined)}
-                        leftOut={state.read?.bots.some(
-                          (bot) =>
-                            !!bot.harness &&
-                            bot.harness !== "claude-code" &&
-                            bot.harness !== "codex",
-                        )}
-                      />
+                      // The column is Cowork's list here, and the
+                      // tasks keep theirs beside themselves.
+                      <ListSlot.Provider value={null}>
+                        <CoworkTasks
+                          head={coworkHead}
+                          key={screenOrg?.id ?? ""}
+                          core={core}
+                          org={screenOrg?.id ?? ""}
+                          name={screenOrg?.name ?? ""}
+                          openPage={openCowork}
+                          opened={openedTask}
+                          seen={() => setOpenedTask(undefined)}
+                          leftOut={state.read?.bots.some(
+                            (bot) =>
+                              !!bot.harness &&
+                              bot.harness !== "claude-code" &&
+                              bot.harness !== "codex",
+                          )}
+                        />
+                      </ListSlot.Provider>
                     ) : (
                       <TasksPage
                         key={screenOrg?.id ?? ""}

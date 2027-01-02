@@ -117,3 +117,17 @@ test("opens a person of no organization on their own bots and documents", async 
   expect(chosenTab()).toBe("Documents");
   expect(screen.queryByRole("tab", { name: "Recent" })).toBeNull();
 });
+
+test("lists my documents and the organization's beside Cowork, and one trash", async () => {
+  await show(stubCore({ ...organizationsOf(orgs, "o1") }));
+
+  fireEvent.click(row("Cowork"));
+
+  expect(
+    await screen.findByRole("tree", { name: "My documents" }),
+  ).toBeDefined();
+  expect(await screen.findByRole("tree", { name: "Acme" })).toBeDefined();
+  expect(within(menu()).getAllByRole("button", { name: "Trash" })).toHaveLength(
+    1,
+  );
+});

@@ -55,7 +55,7 @@ const DOORS = {
   settings:
     "InSettings|Settings|consoleScreens|messages.settings.en|messages.settings.ko|theme",
   frame:
-    "CoworkTasks|Head|TeamPeople|TeamSkills|flag|messages.frame.en|messages.frame.ko",
+    "CoworkColumn|CoworkTasks|Head|TeamPeople|TeamSkills|flag|messages.frame.en|messages.frame.ko",
   testing: "",
 };
 // What opens the app, and the words every folder draws from.

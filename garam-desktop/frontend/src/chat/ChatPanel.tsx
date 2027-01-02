@@ -10,6 +10,9 @@ import { stepText } from "@garam/design/chat/work";
 import { WorkCard } from "@garam/design/chat/work-card";
 import { WorkRecord } from "@garam/design/chat/work-rows";
 import { WorkStepView } from "@garam/design/chat/work-step";
+import { WorkerList } from "@garam/design/chat/workers/list";
+import { WorkerView } from "@garam/design/chat/workers/view";
+import { sizeOf } from "@garam/design/cowork/files/size";
 import { useEarlier, useMadeByBot } from "@garam/design/chat/use-panel-reads";
 import { Button } from "@garam/design/ui/button";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
@@ -24,6 +27,7 @@ import { Markdown } from "../components/Markdown";
 import { message } from "../lib/message";
 import { sentWhen } from "../lib/sentWhen";
 import type { ChatWorkRecord, ViewedWork } from "./useChatWork";
+import { useWorkers, type WorkersPort } from "./useWorkers";
 import { useRead } from "../lib/useRead";
 import { usePanelKeys } from "../lib/usePanelKeys";
 import { useSay } from "./works";
@@ -35,6 +39,7 @@ export type PanelView =
   | { view: "bot" }
   // One work of the bot's, or one step of it.
   | { view: "work"; id: string; step?: string }
+  | { view: "worker"; id: string }
   | { view: "page"; id: string; name: string; at: string };
 
 // The panel beside a chat with a bot (ADR-0365). profile draws the
@@ -52,6 +57,7 @@ export function ChatPanel({
   space,
   openCowork,
   record,
+  workers,
 }: {
   bot: { id: string; name: string };
   view: PanelView;
@@ -73,6 +79,8 @@ export function ChatPanel({
   openCowork?: (space: string, page: string) => void;
   // The chat's works, and the one view names.
   record?: ChatWorkRecord;
+  // Where the bot's workers are read; absent, none is shown.
+  workers?: WorkersPort;
 }) {
   const t = useT();
   const say = useSay();
@@ -108,6 +116,19 @@ export function ChatPanel({
   const read = useEarlier(said, readEarlier);
   const made = useMadeByBot(madeIn(read.said, bot.id), bot.id, authorOf);
   const [failure, setFailure] = useState<string>();
+  const held = useWorkers(
+    workers,
+    bot.id,
+    view.view === "worker" ? view.id : undefined,
+  );
+  const words = {
+    bot: bot.name,
+    say,
+    workerSay: t,
+    time: (at: string) => sentWhen(at, new Date(), format),
+  };
+  const workersFailed =
+    held.failure && t("conversation.readFailed", { reason: held.failure });
   if (view.view === "bot") {
     return (
       <PanelBack.Provider value={back}>{profile(close)}</PanelBack.Provider>
@@ -136,6 +157,40 @@ export function ChatPanel({
       </Panel>
     );
   }
+  if (view.view === "worker") {
+    return (
+      <Panel close={close} view={view.id}>
+        <PanelBack.Provider value={back}>
+          {held.opened ? (
+            <WorkerView
+              {...words}
+              worker={held.opened}
+              size={sizeOf}
+              close={close}
+              closeLabel={t("chatPanel.close")}
+            />
+          ) : (
+            <>
+              <PanelHead
+                title={t("chatPanel.title")}
+                close={close}
+                closeLabel={t("chatPanel.close")}
+              />
+              {workersFailed ? (
+                <p role="alert" className="px-5 pt-3 text-xs text-danger">
+                  {workersFailed}
+                </p>
+              ) : (
+                <div className="px-5 py-5">
+                  <RowsLoading rows={4} />
+                </div>
+              )}
+            </>
+          )}
+        </PanelBack.Provider>
+      </Panel>
+    );
+  }
   const openFile =
     file &&
     ((one: Extract<Made, { kind: "file" }>) => {
@@ -150,6 +205,7 @@ export function ChatPanel({
     });
   const failed =
     failure ??
+    workersFailed ??
     (read.failed &&
       t("conversation.readFailed", {
         reason: message(read.failed.error),
@@ -181,6 +237,16 @@ export function ChatPanel({
             </p>
           )}
           <ChatOverview
+            workers={
+              held.workers.length > 0 && (
+                <WorkerList
+                  {...words}
+                  workers={held.workers}
+                  size={sizeOf}
+                  open={(id) => show({ view: "worker", id })}
+                />
+              )
+            }
             labels={{
               made: t("chatPanel.made"),
               bot: t("chatPanel.bot"),

@@ -77,6 +77,8 @@ for program in claude-adapter acp-adapter sluice garam-linux-bridge; do
 done
 test "$(readlink -f /usr/lib/garam/garam-linux-bridge)" = $programs/garam-linux-bridge ||
 	fail 'the unit of the bridge does not name that of the image'
+# A deleted chat leaves opencode's database with it, which the daemon asks of the system.
+as_garam sqlite3 -version >/dev/null || fail 'the system has no sqlite3'
 for folder in /home/garam /home/garam/.local/state/garam-bot/logins; do
 	test "$(findmnt -n -o FSTYPE "$folder")" = ext4 || fail "$folder is not on a disk of its own"
 	test "$(cat "$folder/.garam-data")" = 1 || fail "$folder does not say its form"

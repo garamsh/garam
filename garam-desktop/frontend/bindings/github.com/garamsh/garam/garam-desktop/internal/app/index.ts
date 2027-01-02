@@ -27,6 +27,7 @@ import * as EngineAccountService from "./engineaccountservice.js";
 import * as EngineFetchService from "./enginefetchservice.js";
 import * as EngineService from "./engineservice.js";
 import * as ErrandService from "./errandservice.js";
+import * as GivenWorkService from "./givenworkservice.js";
 import * as IsolationSwitchService from "./isolationswitchservice.js";
 import * as LinkService from "./linkservice.js";
 import * as LinuxService from "./linuxservice.js";
@@ -90,6 +91,7 @@ export {
     EngineFetchService,
     EngineService,
     ErrandService,
+    GivenWorkService,
     IsolationSwitchService,
     LinkService,
     LinuxService,
@@ -150,6 +152,7 @@ export type {
     AccountsAnswer,
     AutomationRow,
     AutomationTool,
+    BotGivenWork,
     BotIsolation,
     BotPermissions,
     BotWaking,

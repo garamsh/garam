@@ -6,7 +6,10 @@
 > [ADR-0398](./0398-the-menu-holds-the-persons-own-space-above-the-chosen-organization-one-mark-shows-what-a-bot-is-doing-and-a-person-has-a-bot-of-their-own-do-a-task-of-theirs.md)
 > (Bots as an organization's menu, not built); superseded in part by
 > [ADR-0435](./0435-my-bots-opens-a-bot-on-its-own-page-and-the-chat-keeps-the-panel.md)
-> (the screen a row of the person's own Bots opens)
+> (the screen a row of the person's own Bots opens); superseded in
+> part by
+> [ADR-0508](./0508-an-organizations-bots-table-holds-the-bots-of-this-pc-that-are-the-organizations-alone.md)
+> (which bots of this PC an organization's table holds)
 > Date: 2026-12-21
 
 Drafted for the desktop's side of plan C of the Chat and Bots review.

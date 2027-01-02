@@ -196,9 +196,9 @@ func (s *accessServer) moved(name workspace.Name) {
 // program, are looked for.
 const strayCheck = time.Minute
 
-// stopStrays stops each workspace that outlives the daemon and whose Bot is stopped, or is one the place holds
-// no more or holds another of the name of: the Bot was stopped or its declaration went while no daemon ran, or
-// as one ended. The workspace's folder stays. With outdated, each other that its provider would replace as it
+// stopStrays stops each workspace whose Bot is stopped, or is one the place holds no more or holds another of
+// the name of: the Bot was just stopped, or it was stopped or its declaration went while no daemon ran, or as
+// one ended. The workspace's folder stays. With outdated, each other that its provider would replace as it
 // stands, such as one of the version before of a program that has passed its trial by now (garam ADR-0395), is
 // made anew once its Bot's task has ended, asked for or not.
 func (s *accessServer) stopStrays(ctx context.Context, outdated bool) {

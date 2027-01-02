@@ -298,7 +298,14 @@ test("keeps a chat with this PC's bot in the person's own space, whatever organi
       ...organizationsOf(orgs, "o1"),
       participants: async () => [who("ada", "Ada")],
       conversations: async () => [
-        { with: "ada", name: "", archived: false, unread: 0, last: said },
+        {
+          with: "ada",
+          name: "",
+          title: "",
+          archived: false,
+          unread: 0,
+          last: said,
+        },
       ],
       conversation: async () => [said],
       tasks: { ...taskCalls, cards },
@@ -1004,6 +1011,7 @@ test("marks Chat's row while something is unread and its list is not out", async
           with: "ada",
           unread: 2,
           name: "",
+          title: "",
           archived: false,
           last: {
             id: "1",

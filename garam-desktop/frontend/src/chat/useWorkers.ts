@@ -10,6 +10,9 @@ import type { HubWorker, HubWorkerDetail } from "../core/hub";
 import type { Core } from "../core/place";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
+import { usePolled } from "../lib/usePolled";
+import { drawnStep, ONCE } from "./works";
+import { atWork } from "@garam/design/chat/workers/model";
 
 export type WorkersPort = Pick<
   Core,
@@ -20,6 +23,8 @@ export type WorkersPort = Pick<
   | "stopWorker"
   | "stopWorkers"
   | "deleteWorkerFiles"
+  | "workerLeft"
+  | "workerSteps"
 >;
 
 const toWorker = (held: HubWorker): Worker => ({
@@ -117,12 +122,39 @@ export function useWorkers(
   );
   const list = useLive(port, on ? readList : undefined);
   const one = useLive(port, on && open ? readOne : undefined);
+  // The steps are told of by nothing, so they are read again while the
+  // worker works.
+  const readSteps = useCallback(
+    async () => ({
+      of: open,
+      steps: on && open ? (await port!.workerSteps(open)).map(drawnStep) : [],
+    }),
+    [port, on, open],
+  );
+  const working = one.data?.state === "working";
+  const steps = usePolled(readSteps, working ? undefined : ONCE);
+  // Counted up to look at the files again.
+  const [looked, setLooked] = useState(0);
+  const dismissed =
+    on && open && one.data?.kept !== undefined && !atWork(one.data);
+  const readLeft = useCallback(
+    async () => ({ looked, left: await port!.workerLeft(open!) }),
+    [port, open, looked],
+  );
+  const files = useLive(port, dismissed ? readLeft : undefined);
+  const lookAgain = useCallback(() => setLooked((n) => n + 1), []);
   return {
     workers: list.data?.map(toWorker) ?? [],
     // Those one turn of the lead started, named by its message.
     of: (work: string) =>
       list.data?.filter((held) => held.workId === work).map(toWorker) ?? [],
-    opened: one.data,
-    failure: one.failure ?? list.failure,
+    opened: one.data && {
+      ...one.data,
+      steps: steps.data?.of === open ? steps.data!.steps : [],
+    },
+    // What is left of the open worker, once looked at.
+    left: files.data?.left,
+    lookAgain,
+    failure: one.failure ?? list.failure ?? steps.failure ?? files.failure,
   };
 }

@@ -30,8 +30,8 @@ import {
 
 import { asked, markAsked, markClaude, settledSwitches } from "./autoSwitch";
 import { EngineInstall, MissingEngine } from "./EngineInstall";
+import { GetEngine } from "../engines/GetEngine";
 import { ClaudeLogin } from "./ClaudeLogin";
-import { CloudComing } from "./CloudComing";
 import { useFormat, useT } from "../i18n";
 import { accountsRow } from "../lib/accountsOpener";
 import { codeOf, message } from "../lib/message";
@@ -57,7 +57,8 @@ import {
   useAccounts,
   type Switches,
 } from "./accounts";
-import { SIGN_IN, SignInButton, SignInStep, UpdateNeeded } from "./SignIns";
+import { SIGN_IN } from "../components/signIn";
+import { SignInButton, SignInStep, UpdateNeeded } from "./SignIns";
 
 // The codes of a daemon this account cannot use at all.
 const PLACE_REFUSED = ["place.unreachable", "place.not_admitted"];
@@ -80,7 +81,7 @@ interface LoginRead {
 export function AiAccounts({ core }: { core: Core }) {
   const t = useT();
   const place = useContext(PlaceStateContext);
-  const { engines, signing, refresh, cancel } = useAccounts();
+  const { engines, signing, refresh, cancel, signIn } = useAccounts();
   const [login, setLogin] = useState<LoginRead>();
   // Read once, so the switch and every card's order say the same.
   const { switches, setAuto, failed: autoFailed } = useAuto(core);
@@ -118,6 +119,9 @@ export function AiAccounts({ core }: { core: Core }) {
     [readCatalog],
   );
   useDaemonRead(readShown);
+  // The engines fetched on this screen and not yet signed in to, whose
+  // row says so.
+  const [got, setGot] = useState<string[]>([]);
   // An engine installed since is signed in afresh: what a sign-in said
   // before is dropped.
   const check = async (harness: string) => {
@@ -171,9 +175,46 @@ export function AiAccounts({ core }: { core: Core }) {
   }
   return (
     <div className="flex flex-col gap-4">
-      {alone && <ClaudeLogin core={core} always checked={readLogin} />}
+      {alone &&
+        !catalog.some(
+          (one) => one.id === ADDS && one.fetched && !one.installed,
+        ) && <ClaudeLogin core={core} always checked={readLogin} />}
       {ENGINES.map((engine) => {
         const shown = read.find((one) => one.harness === engine.harness);
+        const listed = catalog.find((one) => one.id === engine.harness);
+        const fetched = got.includes(engine.harness);
+        if (listed?.fetched && (!listed.installed || fetched)) {
+          return (
+            <GetEngine
+              key={engine.harness}
+              port={core}
+              engine={listed}
+              onInstalled={() => {
+                setGot((all) => [...all, engine.harness]);
+                void readCatalog();
+                refresh();
+              }}
+              after={{
+                word: "getEngine.done",
+                label: t("aiAccounts.signIn"),
+                press: () => {
+                  setGot((all) => all.filter((id) => id !== engine.harness));
+                  signIn(engine.harness, shown?.accounts[0]?.id ?? NEW_ACCOUNT);
+                },
+              }}
+              frame={(row) => (
+                <section
+                  aria-label={engine.name}
+                  data-setting={accountsRow(engine.harness)}
+                  tabIndex={-1}
+                  className="flex flex-col rounded-2xl border bg-card"
+                >
+                  {row}
+                </section>
+              )}
+            />
+          );
+        }
         if (shown) {
           const entry = catalog.find((one) => one.id === engine.harness);
           return (
@@ -426,7 +467,6 @@ function Engine({
           </Button>
         ) : null}
       </div>
-      {adds && <CloudComing core={core} className="px-5 pb-4" />}
       {old && (
         <div className="px-5 pb-4">
           <UpdateNeeded />
@@ -517,13 +557,17 @@ function Engine({
           key={cloud.id}
           cloud={cloud}
           busy={clouds.busy}
+          signedOut={cloud.signIn || clouds.signedOut}
           use={clouds.use}
           leave={clouds.leave}
+          signIn={clouds.signIn}
         />
       ))}
-      {clouds.failed && (
+      {clouds.failed !== undefined && (
         <p role="alert" className="px-5 pb-4 text-sm text-destructive">
-          {t("aiAccounts.changeFailed")}
+          {codeOf(clouds.failed)
+            ? message(clouds.failed, t)
+            : t("aiAccounts.changeFailed")}
         </p>
       )}
       {signing[harness]?.account === NEW_ACCOUNT && (
@@ -580,14 +624,22 @@ function Engine({
 }
 
 // The names the clouds' makers give them, by CloudAccount.id.
-const CLOUDS: Record<string, string> = { foundry: "Microsoft Foundry" };
+const CLOUDS: Record<string, string> = {
+  foundry: "Microsoft Foundry",
+  bedrock: "Amazon Bedrock",
+  vertex: "Google Vertex AI",
+};
+
+// The refusals of a cloud the person is signed out of.
+const SIGNED_OUT = ["cloud.sign_in", "secret.no_cloud_key"];
 
 // The clouds of core, read again as the accounts are. One that cannot be
 // read is not shown.
 function useClouds(core: Core | undefined) {
   const clouds = core?.clouds;
   const [all, setAll] = useState<CloudAccount[]>([]);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<unknown>();
+  const [signedOut, setSignedOut] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!clouds) return;
@@ -597,13 +649,15 @@ function useClouds(core: Core | undefined) {
     return () => clearInterval(every);
   }, [clouds]);
   const run = async (call: () => Promise<CloudAccount[]>) => {
-    setFailed(false);
+    setFailed(undefined);
     setBusy(true);
     try {
       setAll(await call());
+      setSignedOut(false);
     } catch (error) {
       console.error(error);
-      setFailed(true);
+      if (SIGNED_OUT.includes(codeOf(error)?.code ?? "")) setSignedOut(true);
+      else setFailed(error);
     } finally {
       setBusy(false);
     }
@@ -611,26 +665,37 @@ function useClouds(core: Core | undefined) {
   return {
     all,
     failed,
+    signedOut,
     busy,
     use: () => run(() => clouds!.use()),
     leave: () => run(() => clouds!.leave()),
+    signIn: () => run(() => clouds!.signIn()),
   };
 }
 
-// A cloud Claude Code's settings name, billed as an API key is.
+// A cloud Claude Code's settings name, treated as an API key is.
 function CloudRow({
   cloud,
   busy,
+  signedOut,
   use,
   leave,
+  signIn,
 }: {
   cloud: CloudAccount;
   busy: boolean;
+  signedOut: boolean;
   use: () => unknown;
   leave: () => unknown;
+  signIn: () => unknown;
 }) {
   const t = useT();
   const label = `${CLOUDS[cloud.id] ?? cloud.id} · ${cloud.where}`;
+  const out = signedOut && !cloud.gone && !cloud.unusable;
+  // The one the settings name now is moved to by this press alone.
+  const moves = cloud.inUse && !!cloud.next && cloud.canUse;
+  const button =
+    "h-8.5 min-w-18 rounded-row border-edge text-table font-semibold dark:border-edge dark:bg-transparent";
   return (
     <div
       role="group"
@@ -645,26 +710,71 @@ function CloudRow({
               {t("aiAccounts.cloudRegistered")}
             </span>
           )}
+          {cloud.id !== "foundry" && !cloud.unusable && (
+            <span className="text-xs text-muted-foreground">
+              {t("aiAccounts.cloudEveryModel")}
+            </span>
+          )}
+          {cloud.unusable && (
+            <span className="text-xs text-destructive">
+              {t(`aiAccounts.cloudUnusable.${cloud.unusable}` as Word, {
+                setting: cloud.setting,
+              })}
+            </span>
+          )}
           {cloud.gone && (
             <span className="text-xs text-destructive">
-              {t("aiAccounts.cloudGone")}
+              {cloud.next
+                ? t("aiAccounts.cloudNext", { next: cloud.next })
+                : t("aiAccounts.cloudGone")}
+            </span>
+          )}
+          {out && (
+            <span className="text-xs text-destructive">
+              {t(
+                cloud.refresh
+                  ? "aiAccounts.cloudSignIn"
+                  : "aiAccounts.cloudSignInSelf",
+              )}
             </span>
           )}
         </span>
-        <span className="text-xs text-muted-foreground">
-          {t("aiAccounts.apiKey")}
-        </span>
+        {cloud.id === "foundry" && (
+          <span className="text-xs text-muted-foreground">
+            {t("aiAccounts.apiKey")}
+          </span>
+        )}
         {cloud.inUse && (
           <Badge className="h-5.5 rounded-lg bg-foreground text-caption font-semibold text-background">
             {t("aiAccounts.inUse")}
           </Badge>
         )}
       </div>
+      {out && cloud.refresh && (
+        <Button
+          variant="outline"
+          disabled={busy}
+          className={button}
+          onClick={signIn}
+        >
+          {t("aiAccounts.signInAgain")}
+        </Button>
+      )}
+      {moves && (
+        <Button
+          variant="outline"
+          disabled={busy}
+          className={button}
+          onClick={use}
+        >
+          {t("aiAccounts.use")}
+        </Button>
+      )}
       {(cloud.inUse || cloud.canUse) && (
         <Button
           variant="outline"
           disabled={busy}
-          className="mr-9.5 h-8.5 min-w-18 rounded-row border-edge text-table font-semibold dark:border-edge dark:bg-transparent"
+          className={`mr-9.5 ${button}`}
           onClick={cloud.inUse ? leave : use}
         >
           {t(cloud.inUse ? "aiAccounts.cloudLeave" : "aiAccounts.use")}

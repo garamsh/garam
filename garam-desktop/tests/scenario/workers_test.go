@@ -8,6 +8,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/app"
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	messagedaemon "github.com/garamsh/garam/garam-desktop/internal/message/daemon"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/worker"
@@ -24,9 +25,9 @@ func TestStory_TheOwnerActsOnWorkers(t *testing.T) {
 		require.NoError(t, err)
 	}
 	local := place.New(nil)
-	runs := app.NewWorkerRuns(s.db, local, s.hub.Secrets)
+	runs := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages)
 	changed := 0
-	acts := app.NewWorkerActs(runs, app.NewMessageService(s.hub.Messages), func() { changed++ })
+	acts := app.NewWorkerActs(runs, app.NewMessageService(s.hub.Messages), messagedaemon.New(local), func() { changed++ })
 	start := func(bot, name string) worker.Worker {
 		t.Helper()
 		w, err := runs.Start(t.Context(), worker.Draft{
@@ -59,13 +60,28 @@ func TestStory_TheOwnerActsOnWorkers(t *testing.T) {
 	assert.Equal(t, worker.StateStopped, state(three))
 	assert.Equal(t, worker.StateWaiting, state(others))
 
-	require.NoError(t, workerdaemon.New(local, "").Declare(t.Context(), three))
-	size := int64(12)
-	require.NoError(t, workersqlite.New(s.db).SetKept(t.Context(), three.ID, &size))
-	require.NoError(t, acts.DeleteFiles(t.Context(), three.ID))
-	_, err = local.Describe(t.Context(), three.SideBot)
-	assert.ErrorIs(t, err, place.ErrNotFound)
+	// A dismissed worker that never ran leaves nothing.
+	_, err = runs.Dismiss(t.Context(), three.ID, worker.WhyByLead)
+	require.NoError(t, err)
 	kept, err := runs.Kept(t.Context(), "scout")
+	require.NoError(t, err)
+	assert.Empty(t, kept)
+
+	// One whose files are kept, on a daemon that cannot check them, is
+	// unknown, and the owner deletes it as that.
+	_, err = runs.Dismiss(t.Context(), others.ID, worker.WhyByLead)
+	require.NoError(t, err)
+	require.NoError(t, workerdaemon.New(local, "").Declare(t.Context(), others))
+	size := int64(12)
+	require.NoError(t, workersqlite.New(s.db).SetKept(t.Context(), others.ID, &size))
+	left, err := acts.Left(t.Context(), others.ID)
+	require.NoError(t, err)
+	assert.True(t, left.Unknown)
+	assert.Empty(t, left.Checked)
+	require.NoError(t, acts.DeleteFiles(t.Context(), others.ID, left.Checked))
+	_, err = local.Describe(t.Context(), others.SideBot)
+	assert.ErrorIs(t, err, place.ErrNotFound)
+	kept, err = runs.Kept(t.Context(), "mira")
 	require.NoError(t, err)
 	assert.Empty(t, kept)
 	assert.Equal(t, 3, changed)

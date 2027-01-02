@@ -151,7 +151,12 @@ func (s *session) start() (err error) {
 		}
 	}
 	if !s.spec.Model.UserLogin {
-		if s.model, err = harnessproxy.Start(s.spec.Model.BaseURL, s.spec.Model.KeyFile, "", false, s.cfg.Log); err != nil {
+		if s.spec.Model.Cloud != nil {
+			s.model, err = harnessproxy.StartCloud(s.spec.Model.BaseURL, s.spec.Model.KeyFile, s.cfg.Log)
+		} else {
+			s.model, err = harnessproxy.Start(s.spec.Model.BaseURL, s.spec.Model.KeyFile, "", false, s.cfg.Log)
+		}
+		if err != nil {
 			return err
 		}
 	}
@@ -259,6 +264,8 @@ func (s *session) claudeRun(ctx context.Context, task v1alpha1.TaskRequest, clau
 	// An earlier run of the task may have answered before it failed, as one of a conversation the harness
 	// cannot continue does. This one has no answer yet, so a stop of it is a stop.
 	agentserver.Settle(ctx, false)
+	// The home is made ready with git, before the harness is started.
+	runleft.Starting()
 	if err := s.writeOwn(); err != nil {
 		return failed("the session's folder cannot be made ready: " + err.Error())
 	}
@@ -505,9 +512,8 @@ func (s *session) harnessEnv(taskEnv map[string]string) []string {
 		env = append(env,
 			"HOME="+s.homeDir(),
 			"CLAUDE_CONFIG_DIR="+s.configDir(),
-			"ANTHROPIC_BASE_URL="+s.model.URL(),
-			"ANTHROPIC_AUTH_TOKEN="+placeholderToken,
 		)
+		env = append(env, modelEnv(s.spec.Model.Cloud, s.model.URL())...)
 	}
 
 	// ch talks to codehub itself, with the connection's placeholder the egress gateway replaces
@@ -544,6 +550,27 @@ func personEnv() []string {
 	}
 
 	return append(env, agenthome.PersonGit(os.Getenv(agenthome.GitNameVariable))...)
+}
+
+// modelEnv is what has Claude Code ask its model at url, the session's
+// loopback proxy, with a placeholder in the key's place: in the form of
+// cloud's own API, and of Anthropic's where that is nil. The proxy sets
+// the Authorization header itself.
+func modelEnv(cloud *v1alpha1.Cloud, url string) []string {
+	switch {
+	case cloud == nil:
+		return []string{"ANTHROPIC_BASE_URL=" + url, "ANTHROPIC_AUTH_TOKEN=" + placeholderToken}
+	case cloud.API == v1alpha1.CloudBedrock:
+		return []string{
+			"CLAUDE_CODE_USE_BEDROCK=1", "AWS_REGION=" + cloud.Region,
+			"ANTHROPIC_BEDROCK_BASE_URL=" + url, "AWS_BEARER_TOKEN_BEDROCK=" + placeholderToken,
+		}
+	default:
+		return []string{
+			"CLAUDE_CODE_USE_VERTEX=1", "CLOUD_ML_REGION=" + cloud.Region, "ANTHROPIC_VERTEX_PROJECT_ID=" + cloud.Project,
+			"ANTHROPIC_VERTEX_BASE_URL=" + url, "CLAUDE_CODE_SKIP_VERTEX_AUTH=1", "ANTHROPIC_AUTH_TOKEN=" + placeholderToken,
+		}
+	}
 }
 
 // hasUserHome reports whether the adapter runs with a home directory a user's login can be in.

@@ -130,6 +130,8 @@ var ErrApart = errors.New("garam did not let the bot begin, so nothing was done"
 type LimitError struct {
 	// After is how long garam said to wait, zero where it did not say.
 	After time.Duration
+	// Asker says the limit is of who asked, and not of the bot.
+	Asker bool
 	Err   error
 }
 
@@ -199,8 +201,9 @@ type Service interface {
 	// BeginGiven begins a run of bot for rows of its Inbox and answers the
 	// turn that is to be made for it. It is ended as not begun where that
 	// turn is not there within a minute. Of a garam that answered nothing
-	// the same is asked again by the next call, whatever its rows.
-	BeginGiven(ctx context.Context, bot string, rows []string) (turn string, held Held, err error)
+	// the same is asked again by the next call, whatever its rows. outside
+	// says outside words are in what the rows are of.
+	BeginGiven(ctx context.Context, bot string, rows []string, outside bool) (turn string, held Held, err error)
 	// EndGiven ends the run BeginGiven answered, whose turn was not made.
 	EndGiven(ctx context.Context, bot, turn string, how Ending) error
 	// Pass renews the runs that are due and ends those whose turn ended.

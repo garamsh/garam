@@ -1,7 +1,7 @@
-// Package cloudkey has the key of the Bedrock or Vertex AI the owner runs
-// Claude Code on: the one their settings hold, or one it makes with what
-// their sign-in to the cloud left on this PC. It keeps a key in memory
-// alone.
+// Package cloudkey has the key of the Bedrock or Vertex AI the owner
+// runs Claude Code on: the one their settings hold, or one it makes
+// with what their sign-in to the cloud left on this PC. It keeps a key
+// in memory alone.
 //
 // Making a key does what the cloud's own tools do with that sign-in: it
 // runs the credential_process of the AWS profile, with no press of the
@@ -25,8 +25,8 @@ import (
 )
 
 var (
-	// ErrSignIn is a cloud the owner is signed in to no more, or has not
-	// signed in to.
+	// ErrSignIn is a cloud the owner is signed in to no more, or has
+	// not signed in to.
 	ErrSignIn = errorx.NewWithCode(errorx.KindFailedPrecondition, "cloud.sign_in",
 		"sign in to the cloud again with its own tool", nil)
 	// ErrNoRefresh is settings that name no command to sign in with.
@@ -58,12 +58,13 @@ const (
 type Keys struct {
 	home func() (string, error)
 	now  func() time.Time
-	// system is the runtime.GOOS the app runs on, and limit is mintLimit.
+	// system is the runtime.GOOS the app runs on, and limit is
+	// mintLimit.
 	system string
 	limit  time.Duration
 
-	// making holds the one that makes a key, and signing is held while a
-	// sign-in runs.
+	// making holds the one that makes a key, and signing is held while
+	// a sign-in runs.
 	making  chan struct{}
 	signing sync.Mutex
 
@@ -93,9 +94,9 @@ func New(home func() (string, error), now func() time.Time) *Keys {
 	return &Keys{home: home, now: now, system: runtime.GOOS, limit: mintLimit, making: make(chan struct{}, 1)}
 }
 
-// Read answers the cloud the settings switch on now, nil where they switch
-// none on. Its Key is empty where one has to be made and where it cannot
-// be used. It asks the cloud nothing.
+// Read answers the cloud the settings switch on now, nil where they
+// switch none on. Its Key is empty where one has to be made and where
+// it cannot be used. It asks the cloud nothing.
 func (k *Keys) Read() (*claudesettings.Cloud, error) {
 	_, found, err := k.look()
 	if err != nil || !toMake(found) {
@@ -110,8 +111,8 @@ func (k *Keys) Read() (*claudesettings.Cloud, error) {
 }
 
 // look is the home and the cloud its settings switch on, unusable where
-// the file of Google credentials they have the key made of is one the app
-// does not take.
+// the file of Google credentials they have the key made of is one the
+// app does not take.
 func (k *Keys) look() (string, *claudesettings.Cloud, error) {
 	dir, err := k.home()
 	if err != nil {
@@ -133,8 +134,8 @@ func (k *Keys) look() (string, *claudesettings.Cloud, error) {
 // toMake reports whether c's key is one this package makes.
 func toMake(c *claudesettings.Cloud) bool { return c != nil && c.Unusable == nil && c.Key == "" }
 
-// files is the state of the files c's key is made of, which another once
-// the owner signs in as someone else.
+// files is the state of the files c's key is made of, which another
+// once the owner signs in as someone else.
 func (k *Keys) files(home string, c claudesettings.Cloud) string {
 	paths := []string{filepath.Join(home, ".aws", "config"), filepath.Join(home, ".aws", "credentials")}
 	if c.Kind == claudesettings.Vertex {
@@ -165,8 +166,8 @@ func (k *Keys) drops() int {
 }
 
 // Renew makes a key of the cloud the settings switch on where they hold
-// none and the one made last ends soon, or the files it was made of have
-// changed.
+// none and the one made last ends soon, or the files it was made of
+// have changed.
 func (k *Keys) Renew(ctx context.Context) error { return k.renew(ctx, false, k.drops()) }
 
 // renew is Renew, which where anew says so makes a key whatever the one
@@ -267,8 +268,9 @@ func lookup(env []string, name string) string {
 	return ""
 }
 
-// toolPath is path with the folders a cloud's tool is installed in after
-// it: an app opened from a menu, on macOS above all, has none of them.
+// toolPath is path with the folders a cloud's tool is installed in
+// after it: an app opened from a menu, on macOS above all, has none of
+// them.
 func toolPath(path, home string) string {
 	return strings.Join([]string{path, "/opt/homebrew/bin", "/usr/local/bin",
 		filepath.Join(home, ".local", "bin"), filepath.Join(home, "google-cloud-sdk", "bin")},

@@ -66,7 +66,22 @@ func TestGivenWork_IsFalseOfTheOwnersTurn(t *testing.T) {
 	assert.False(t, work)
 	work, err = h.GivenWork(t.Context(), "mira", "unknown")
 	require.NoError(t, err)
-	assert.False(t, work)
+	assert.True(t, work, "a turn nothing is known of is given no mail")
+}
+
+// TestGivenApart_IsOfWorkThatIsNoneOfTheOwnersChat holds which turns
+// garam has a run of given work for.
+func TestGivenApart_IsOfWorkThatIsNoneOfTheOwnersChat(t *testing.T) {
+	h := newHub(t)
+	m := h.send(t, "hello")
+	h.startGiven(t, "g1", aTask)
+	h.startGiven(t, "g2", message.GivenWork{Calls: []string{"c-1"}, Owners: true})
+
+	for turn, want := range map[string]bool{"g1": true, "g2": false, m.ID: false, "unknown": false} {
+		apart, err := h.GivenApart(t.Context(), turn)
+		require.NoError(t, err)
+		assert.Equal(t, want, apart, turn)
+	}
 }
 
 // TestStartGiven_GoesOnInTheConversationOfItsThing holds that work on one
@@ -111,13 +126,17 @@ func TestStartGiven_AnAnsweredCallOfTheOwnersChatIsATurnOfIt(t *testing.T) {
 	assert.Equal(t, [3]string{"mira", "Paid.", ""}, said[len(said)-1])
 	work, err := h.GivenWork(t.Context(), "mira", "g1")
 	require.NoError(t, err)
-	assert.False(t, work, "its turn has ended")
+	assert.True(t, work, "a turn of given work stays one after it ended")
 }
 
 func TestMayBeginGiven_WaitsForWhatTheBotHasInHand(t *testing.T) {
 	h := newHub(t)
 	may := func(late bool) bool {
-		ok, err := h.MayBeginGiven(t.Context(), "mira", late)
+		var since time.Time
+		if late {
+			since = h.now().Add(-31 * time.Minute)
+		}
+		ok, err := h.MayBeginGiven(t.Context(), "mira", since)
 		require.NoError(t, err)
 		return ok
 	}
@@ -140,13 +159,13 @@ func TestMayBeginGiven_NothingBeginsWhileTheBotsAreStopped(t *testing.T) {
 	h := newHub(t)
 	h.flip(t, true)
 
-	may, err := h.MayBeginGiven(t.Context(), "mira", false)
+	may, err := h.MayBeginGiven(t.Context(), "mira", time.Time{})
 	require.NoError(t, err)
 	assert.False(t, may)
 	require.ErrorIs(t, h.StartGiven(t.Context(), "mira", "g1", aTask, false), message.ErrStopped)
 
 	h.flip(t, false)
-	may, err = h.MayBeginGiven(t.Context(), "mira", false)
+	may, err = h.MayBeginGiven(t.Context(), "mira", time.Time{})
 	require.NoError(t, err)
 	assert.True(t, may)
 }
@@ -155,7 +174,7 @@ func TestMayBeginGiven_WaitsForAKeyOfTheEngine(t *testing.T) {
 	h := newHub(t)
 	h.onKey, h.givenKey = false, true
 
-	may, err := h.MayBeginGiven(t.Context(), "mira", false)
+	may, err := h.MayBeginGiven(t.Context(), "mira", time.Time{})
 
 	require.NoError(t, err)
 	assert.False(t, may)
@@ -171,7 +190,7 @@ func TestDeliver_TheOwnersWordsGoBeforeGivenWorkThatIsNotLate(t *testing.T) {
 			h.deliver(t)
 			next := h.send(t, "two")
 			work := aTask
-			work.Late = late
+			work.Late, work.Since = late, h.now().Add(-31*time.Minute)
 			h.startGiven(t, "g1", work)
 
 			require.NoError(t, h.api.FinishMessage("mira", first.ID, v1alpha1.OutcomeDone, "hi"))
@@ -282,4 +301,114 @@ func TestFollowing_OfGivenWorkIsTheOwners(t *testing.T) {
 	assert.True(t, next.Own)
 	assert.False(t, next.Wake)
 	assert.True(t, next.Pressed)
+}
+
+// TestDeliver_WorkThatCannotBeginHoldsNoWordsOfTheOwner holds that the
+// stop switch, and a key the engine has not started on, keep given work
+// from beginning and the owner's words from nothing.
+func TestDeliver_WorkThatCannotBeginHoldsNoWordsOfTheOwner(t *testing.T) {
+	for name, hold := range map[string]func(t *testing.T, h *hub){
+		"the stop switch": func(t *testing.T, h *hub) { h.flip(t, true) },
+		"a key not started on": func(_ *testing.T, h *hub) {
+			h.onKey, h.givenKey = false, true
+		},
+	} {
+		for _, made := range []bool{false, true} {
+			t.Run(name+map[bool]string{false: ", work about to start", true: ", a turn made"}[made], func(t *testing.T) {
+				h := newHub(t)
+				if made {
+					work := aTask
+					work.Late, work.Since = true, h.now().Add(-31*time.Minute)
+					h.startGiven(t, "g1", work)
+				} else {
+					h.workWaits, h.workLate = true, true
+				}
+				hold(t, h)
+				m := h.send(t, "hello")
+
+				h.deliver(t)
+
+				_, began := h.given(m.ID)
+				assert.True(t, began)
+			})
+		}
+	}
+}
+
+// TestDeliver_LateWorkGoesBeforeNoOlderWordsOfTheOwner holds that late
+// work goes before what came after it alone.
+func TestDeliver_LateWorkGoesBeforeNoOlderWordsOfTheOwner(t *testing.T) {
+	h := newHub(t)
+	first := h.send(t, "one")
+	h.deliver(t)
+	older := h.send(t, "two")
+	work := aTask
+	work.Late, work.Since = true, h.now().Add(time.Minute)
+	h.startGiven(t, "g1", work)
+
+	require.NoError(t, h.api.FinishMessage("mira", first.ID, v1alpha1.OutcomeDone, "hi"))
+	h.deliver(t)
+	h.deliver(t)
+
+	_, chats := h.given(older.ID)
+	assert.True(t, chats)
+}
+
+// TestDeliver_ATurnOfGivenWorkThatMayNoLongerBeginIsNotRun holds that
+// what let a turn be made is asked again as it is given.
+func TestDeliver_ATurnOfGivenWorkThatMayNoLongerBeginIsNotRun(t *testing.T) {
+	h := newHub(t)
+	h.startGiven(t, "g1", aTask)
+	h.noWork = true
+
+	h.deliver(t)
+
+	_, began := h.given("g1")
+	assert.False(t, began)
+	works, err := h.WorksOf(t.Context(), []string{"g1"})
+	require.NoError(t, err)
+	require.Len(t, works, 1)
+	assert.Equal(t, message.WorkFailed, works[0].State)
+	assert.Nil(t, works[0].StartedAt)
+}
+
+func TestUnbegunGiven_AreTheTurnsOfGivenWorkThatHaveNotStarted(t *testing.T) {
+	h := newHub(t)
+	unbegun := func() []string {
+		all, err := h.UnbegunGiven(t.Context(), "mira")
+		require.NoError(t, err)
+		var turns []string
+		for _, u := range all {
+			turns = append(turns, u.Turn)
+			assert.Equal(t, aTask.Thing, u.Work.Thing)
+		}
+		return turns
+	}
+	h.send(t, "hello")
+	assert.Empty(t, unbegun(), "the owner's words are none")
+
+	h.startGiven(t, "g1", aTask)
+	assert.Equal(t, []string{"g1"}, unbegun())
+}
+
+// TestStartGiven_AnAnsweredCallIsBoundAsTheTurnThatAskedForIt holds that
+// what an automation's turn may call is what goes on with its call may.
+func TestStartGiven_AnAnsweredCallIsBoundAsTheTurnThatAskedForIt(t *testing.T) {
+	h := newHub(t)
+	asked, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "pay it", Own: true,
+		ByItself: true, Automation: "payments",
+	})
+	require.NoError(t, err)
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", asked.ID, v1alpha1.OutcomeDone, "I asked"))
+	h.deliver(t)
+
+	h.startGiven(t, "g1", message.GivenWork{Calls: []string{"c-1"}, Owners: true, AskedIn: asked.ID})
+
+	turn, err := h.Turn(t.Context(), "g1")
+	require.NoError(t, err)
+	assert.Equal(t, "payments", turn.Automation)
+	require.Error(t, h.StartGiven(t.Context(), "mira", "g2",
+		message.GivenWork{Calls: []string{"c-2"}, Owners: true, AskedIn: "gone"}, false))
 }

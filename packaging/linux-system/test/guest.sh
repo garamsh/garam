@@ -65,11 +65,20 @@ done
 test -z "$(find $programs -perm /6000)" || fail "a program of garam's is setuid or setgid"
 daemon=$(as_garam systemctl --user show -p MainPID --value garam-bot-daemon.service)
 test "$(readlink "/proc/$daemon/exe")" = $programs/garam-bot || fail 'the daemon is not that of the image'
+# No engine is in this system, so the daemon of a Mac is told where to fetch them, and serves the
+# engines there are (ADR-0502).
+tr '\0' '\n' </proc/$daemon/cmdline | grep -qx -- --engines-dir=/home/garam/.local/state/garam-bot/engines ||
+	fail 'the daemon was given no folder for the engines'
+engines=$(as_garam curl -sf --unix-socket /run/user/$uid/garam-bot/api.sock http://daemon/daemon/v1alpha1/engines) ||
+	fail 'the daemon serves no engines'
+case $engines in *'"claude-code"'*) ;; *) fail 'the daemon names no engine to fetch' ;; esac
 for program in claude-adapter acp-adapter sluice garam-linux-bridge; do
 	test -x "$programs/$program" || fail "the image holds no $program"
 done
 test "$(readlink -f /usr/lib/garam/garam-linux-bridge)" = $programs/garam-linux-bridge ||
 	fail 'the unit of the bridge does not name that of the image'
+# A deleted chat leaves opencode's database with it, which the daemon asks of the system.
+as_garam sqlite3 -version >/dev/null || fail 'the system has no sqlite3'
 for folder in /home/garam /home/garam/.local/state/garam-bot/logins; do
 	test "$(findmnt -n -o FSTYPE "$folder")" = ext4 || fail "$folder is not on a disk of its own"
 	test "$(cat "$folder/.garam-data")" = 1 || fail "$folder does not say its form"

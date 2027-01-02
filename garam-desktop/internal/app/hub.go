@@ -186,9 +186,9 @@ type HubParts struct {
 	Keyring connectors.Keyring
 	// Values keeps the secrets' values.
 	Values secret.Keyring
-	// Foundry reads the Microsoft Foundry resource the owner's settings of
-	// Claude Code name (FoundryOf); nil has none.
-	Foundry func() (*secret.FoundrySettings, error)
+	// Cloud reads the cloud the owner's settings of Claude Code name
+	// (CloudOf); nil has none.
+	Cloud func() (*secret.CloudSettings, error)
 	// Sites carries the requests bots send with a secret. Where it is nil
 	// they go to the addresses Hub.Addresses allows alone.
 	Sites http.RoundTripper
@@ -379,11 +379,17 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		// Nothing here tells a lead how a turn ended, which is the
 		// Teller's Run.
 		message.WithWorkers(worker.NewTeller(workersqlite.New(db), nil)),
-		message.WithGivenWaiting(func(bot string) (waits, late bool) {
+		message.WithGivenWaiting(func(bot string) (waits bool, lateSince time.Time) {
 			if given == nil {
-				return false, false
+				return false, time.Time{}
 			}
 			return given.Waiting(bot)
+		}),
+		message.WithGivenStill(func(ctx context.Context, bot, turn string, work message.GivenWork) (bool, error) {
+			if given == nil {
+				return false, nil
+			}
+			return given.Still(ctx, bot, turn, work)
 		}),
 		// Only a bot of this PC that no organization registered and that
 		// runs isolated wakes and is woken (ADR-0450 decisions 6 and 8).
@@ -445,6 +451,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		given = givenwork.NewService(givenworksqlite.New(db),
 			givenBots{registered: registered, ai: orgHub.AI, givenKey: runs.GivenKey, isolated: isolatedBots(parts.Seats)},
 			p, botRuns.service, messages, parts.Now)
+		waking.given = given
 	}
 	// A locked keyring can raise an unlock prompt or wait for one, so the
 	// cleanup runs beside the start and never holds it.
@@ -518,7 +525,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 				return registered, err
 			}),
 			secret.WithErrands(errandBots(workspaces, requestBots)),
-			secret.WithFoundry(parts.Foundry),
+			secret.WithCloud(parts.Cloud),
 			secret.WithClock(parts.Now))...)
 	cloud.secrets = secrets
 	automations, err := automationsOf(ctx, db, parts.Automations, participants, messages, runs, parts.Now,
@@ -546,6 +553,12 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		bottool.WithChannels(registrations.channel),
 		bottool.WithContacts(contactsOf(platform2, registered)),
 		bottool.WithOrganizationConnections(connectionsOf(platform2, registered)),
+		bottool.WithCallTurns(func(ctx context.Context, bot, turn, call string) error {
+			if given == nil {
+				return nil
+			}
+			return given.KeepCall(ctx, bot, call, turn)
+		}),
 		bottool.WithSkills(skillsOf(platform2, registered)),
 		bottool.WithOwnSkills(ownSkills{skills: ownKept, orgs: parts.OrgSkills}),
 		bottool.WithSkillFinder(offers),
@@ -728,7 +741,7 @@ func (a automationTasks) Permits(ctx context.Context, task, tool string) (bool, 
 	if m.Automation == "" {
 		return true, nil
 	}
-	return a.automations.Permits(ctx, m.Automation, tool)
+	return a.automations.AllowsTool(ctx, m.Automation, tool)
 }
 
 // PermitsConnector is Permits of any tool of a connector.
@@ -743,7 +756,7 @@ func (a automationTasks) PermitsConnector(ctx context.Context, task, connector s
 	if m.Automation == "" {
 		return true, nil
 	}
-	return a.automations.PermitsConnector(ctx, m.Automation, connector)
+	return a.automations.AllowsConnector(ctx, m.Automation, connector)
 }
 
 // llmUsageOf is the reading of gateway's records into ledger, which

@@ -281,6 +281,33 @@ rm "$work/dist-unsaid/linux-programs.json.sig"
 run "$work/dist-unsaid" "$with"
 refused "a list of programs nobody signed"
 
+cp -r "$work/dist-programs" "$work/dist-other-name"
+echo programs >"$work/dist-other-name/garam-0.1.0-programs.img"
+run "$work/dist-other-name" "https://dl.test/garam/0.1.0/garam-0.1.0-programs.img 404
+$with"
+refused "an image of the programs that no list is for"
+
+# The x86-64 image has a list of its own, held to it in the same way. Every
+# name of it is free, so that the check alone refuses.
+with_x86="https://dl.test/garam/0.1.0/garam-0.1.0-linux-amd64-programs.img 404
+https://dl.test/garam/0.1.0/linux-programs-amd64.json 404
+https://dl.test/garam/0.1.0/linux-programs-amd64.json.sig 404
+$with"
+cp -r "$work/dist-programs" "$work/dist-x86"
+echo programs >"$work/dist-x86/garam-0.1.0-linux-amd64-programs.img"
+run "$work/dist-x86" "$with_x86"
+refused "an x86-64 image of the programs that nothing lists"
+printf '{"product":"garam-linux-programs","image":{"name":"garam-0.1.0-linux-amd64-programs.img","size":9,"sha256":"%s"}}\n' \
+	"$(sha256sum "$work/dist-x86/garam-0.1.0-linux-amd64-programs.img" | cut -d ' ' -f 1)" >"$work/dist-x86/linux-programs-amd64.json"
+sign "$work/dist-x86"
+test -s "$work/dist-x86/linux-programs-amd64.json.sig" || fail "the x86-64 list was not signed"
+run "$work/dist-x86" "$with_x86"
+test "$status" -eq 0 || fail "a release with the x86-64 programs was refused"
+test "$(grep -c 's3 cp' "$work/aws.log")" -eq 14 || fail "expected fourteen uploads with both images"
+echo Programs >"$work/dist-x86/garam-0.1.0-linux-amd64-programs.img"
+run "$work/dist-x86" "$with_x86"
+refused "an x86-64 image of the programs that is not the listed one"
+
 if env -u AWS_SECRET_ACCESS_KEY PATH="$work/bin:$PATH" STUB_DIR="$work" \
 	RELEASES_ENDPOINT=x RELEASES_BUCKET=x RELEASES_PUBLIC=x AWS_ACCESS_KEY_ID=k \
 	"$script" 0.1.0 false "$work/dist" >/dev/null 2>&1; then

@@ -176,6 +176,62 @@ describe("ArrivalsPage", () => {
     expect(screen.queryByRole("button", { name: "Company data" })).toBeNull();
   });
 
+  it("opens a thread of a bot's email in the pane, and no chat", async () => {
+    const openChat = vi.fn();
+    const emailThread = vi.fn(async () => ({
+      known: true,
+      gone: false,
+      subject: "An order",
+      emails: [],
+      sends: [],
+    }));
+    const thread = "grn:acme/iam/bot/rex/email-thread/t1";
+    render(
+      <ArrivalsPage
+        core={core}
+        cowork={{} as CoworkCore}
+        keeper={{ emailThread } as unknown as Core}
+        openTask={() => {}}
+        openPage={() => {}}
+        openChat={openChat}
+        openLink={() => {}}
+        calls={
+          {
+            ...calls,
+            list: async () => ({
+              rows: [
+                row({
+                  id: "e1",
+                  kind: "mail",
+                  link: `${thread}#email=e1`,
+                  title: "When does it arrive?",
+                  turn: "none",
+                  of: { type: "email", id: "e1" },
+                  from: {
+                    id: "",
+                    name: "Minjun",
+                    bot: false,
+                    address: "minjun@hanbit.kr",
+                  },
+                }),
+              ],
+              yours: 0,
+              orgs: [],
+            }),
+          } as unknown as ArrivalsCalls
+        }
+      />,
+    );
+    const line = await screen.findByRole("button", { name: /Outside/ });
+    expect(line.textContent).toContain("Minjun");
+    await userEvent.setup().click(line);
+    expect(
+      await screen.findByRole("heading", { name: "An order" }),
+    ).toBeTruthy();
+    expect(emailThread).toHaveBeenCalledWith("acme", "rex", "t1");
+    expect(screen.queryByRole("button", { name: "Open chat" })).toBeNull();
+  });
+
   it("asks again where whether anyone can be written to was not answered", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const recipients = vi

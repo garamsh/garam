@@ -141,7 +141,14 @@ export function ChatPanel({
     stop: (id: string) => act(workers.stopWorker(id)),
     // The first chat's ID is the bot's.
     stopAll: () => act(workers.stopWorkers(bot.id, bot.id)),
-    remove: (id: string) => act(workers.deleteWorkerFiles(id)),
+    // What changed since it was looked at is looked at again.
+    remove: (id: string, checked: string) =>
+      act(
+        workers.deleteWorkerFiles(id, checked).catch((error: unknown) => {
+          held.lookAgain();
+          throw error;
+        }),
+      ),
   };
   const workersFailed =
     held.failure && t("conversation.readFailed", { reason: held.failure });
@@ -183,10 +190,19 @@ export function ChatPanel({
             <>
               <WorkerView
                 {...words}
-                worker={held.opened}
+                worker={
+                  held.left
+                    ? { ...held.opened, kept: held.left.bytes }
+                    : held.opened
+                }
+                unknown={held.left?.unknown}
                 size={sizeOf}
                 stop={acts && (() => acts.stop(view.id))}
-                removeFiles={acts && (() => acts.remove(view.id))}
+                removeFiles={
+                  acts &&
+                  held.left &&
+                  (() => acts.remove(view.id, held.left!.checked))
+                }
                 tell={
                   tell && (() => tell({ id: view.id, name: held.opened!.name }))
                 }

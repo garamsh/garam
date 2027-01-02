@@ -32,9 +32,18 @@ func (r *Repository) AddWorkerEvent(ctx context.Context, e message.WorkerEvent) 
 
 // SeenWorker implements message.Repository.
 func (r *Repository) SeenWorker(ctx context.Context, bot string, turns []string) error {
-	if _, err := r.db.ExecContext(ctx,
-		"DELETE FROM wake_events WHERE wake = '' AND worker <> '' AND bot = ?1 AND "+
-			"ref IN (SELECT value FROM json_each(?2))", bot, list(turns)); err != nil {
+	err := r.write(ctx, func(tx *sql.Tx) error {
+		// Kept as told, as one may be read before its end is told of.
+		if _, err := tx.ExecContext(ctx,
+			"INSERT OR IGNORE INTO worker_told (bot, turn) SELECT ?1, value FROM json_each(?2)", bot, list(turns)); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx,
+			"DELETE FROM wake_events WHERE worker <> '' AND bot = ?1 AND ref IN (SELECT value FROM json_each(?2)) AND "+
+				"(wake = '' OR wake IN (SELECT message FROM tasks WHERE state = ?3))", bot, list(turns), message.TaskPending)
+		return err
+	})
+	if err != nil {
 		return errorx.Wrap(err, "keep that a worker was read")
 	}
 	return nil
@@ -45,7 +54,7 @@ func (r *Repository) SeenWorker(ctx context.Context, bot string, turns []string)
 func (r *Repository) WorkerWakes(ctx context.Context, bot, chat string) (int, error) {
 	return r.count(ctx,
 		"SELECT COUNT(*) FROM worker_wakes WHERE bot = ?1 AND chat = ?2 AND made_at > COALESCE((SELECT MAX(sent_at) FROM messages "+
-			"WHERE kind = 'chat' AND sender = 'owner' AND own = 1 AND pressed = 0 AND recipient = ?1), 0)", bot, chat)
+			"WHERE kind = 'chat' AND sender = 'owner' AND own = 1 AND pressed = 0 AND recipient = ?1 AND chat = ?2), 0)", bot, chat)
 }
 
 // WorkerLeads implements message.Repository.

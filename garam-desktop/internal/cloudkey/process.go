@@ -14,9 +14,9 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/claudesettings"
 )
 
-// passed are the variables of the app's environment a credential_process
-// is given: where the person is, and how their keyring and agent are
-// reached.
+// passed are the variables of the app's environment a
+// credential_process is given: where the person is, and how their
+// keyring and agent are reached.
 var passed = []string{
 	"USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "TMPDIR",
 	"XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME",
@@ -26,8 +26,8 @@ var passed = []string{
 
 // process is the provider of profile's credentials where they come of a
 // credential_process, and false where they come of anything else. The
-// library's own gives the command the app's whole environment, its input
-// and its error output, and no more of a PATH than the app has.
+// library's own gives the command the app's whole environment, its
+// input and its error output, and no more of a PATH than the app has.
 func (k *Keys) process(cfg aws.Config, home string, c claudesettings.Cloud, profile *config.SharedConfig) (aws.CredentialsProvider, bool) {
 	// The profiles a role is assumed from, the first that has its own
 	// credentials last.

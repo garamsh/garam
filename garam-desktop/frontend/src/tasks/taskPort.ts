@@ -90,6 +90,14 @@ export function taskPort(
       changed: task.last.at,
       moves: task.moves ?? [],
       deletes: task.deletes,
+      start: task.start
+        ? {
+            state: task.start.state,
+            reason: task.start.reason,
+            since: task.start.since ?? undefined,
+            until: task.start.until ?? undefined,
+          }
+        : undefined,
     };
   };
   // Whom the share question of a task names, by ID.

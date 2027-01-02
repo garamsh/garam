@@ -79,7 +79,9 @@ func TestTeller_SaysHowATurnEnded(t *testing.T) {
 		then  func(t *testing.T, b *bots)
 		how   message.WorkerEnd
 		words string
-		over  bool
+		// failed is why it failed, empty for no failure.
+		failed string
+		over   bool
 	}{
 		{name: "a question", how: message.WorkerAsked, words: "Which colour?",
 			then: func(t *testing.T, b *bots) { ask(t, b); end(t, b, "") }},
@@ -90,7 +92,7 @@ func TestTeller_SaysHowATurnEnded(t *testing.T) {
 				_, err := b.repository.QueueTurn(t.Context(), worker.Turn{ID: "t2", Worker: "w1", Words: "Blue.", Queued: b.now})
 				require.NoError(t, err)
 			}},
-		{name: "a failure", how: message.WorkerFailed, words: "It failed: memory\n\nI stopped here",
+		{name: "a failure", how: message.WorkerFailed, words: "I stopped here", failed: "memory",
 			then: func(t *testing.T, b *bots) { end(t, b, worker.WhyMemory) }},
 		{name: "of a worker dismissed since", how: message.WorkerDone, words: "I stopped here", over: true,
 			then: func(t *testing.T, b *bots) {
@@ -110,6 +112,7 @@ func TestTeller_SaysHowATurnEnded(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, tc.how, got.How)
 			assert.Equal(t, tc.words, got.Words)
+			assert.Equal(t, tc.failed, got.Failed)
 			assert.Equal(t, tc.over, got.Over)
 		})
 	}
@@ -156,9 +159,9 @@ func TestTeller_KnowsNoOther(t *testing.T) {
 	require.ErrorIs(t, err, worker.ErrUnknown)
 	_, err = teller.Ended(t.Context(), "w1", turn)
 	require.ErrorIs(t, err, worker.ErrUnknown, "a turn that has not ended")
-	_, _, err = teller.Lead(t.Context(), "w2")
+	_, _, _, err = teller.Lead(t.Context(), "w2")
 	require.ErrorIs(t, err, worker.ErrUnknown)
-	bot, name, err := teller.Lead(t.Context(), "w1")
+	bot, _, name, err := teller.Lead(t.Context(), "w1")
 	require.NoError(t, err)
 	assert.Equal(t, []string{"scout", "docs"}, []string{bot, name})
 }

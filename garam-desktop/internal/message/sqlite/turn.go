@@ -8,15 +8,15 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 )
 
-// ChatConversation implements message.Repository. An app of before the
-// name was kept deletes a chat and leaves its name.
-func (r *Repository) ChatConversation(ctx context.Context, bot, fresh string) (name string, err error) {
+// ChatConversation implements message.Repository.
+func (r *Repository) ChatConversation(ctx context.Context, id, fresh string) (name string, err error) {
 	if _, err := r.db.ExecContext(ctx,
-		"INSERT INTO chat_conversations (bot, name) VALUES (?, ?) ON CONFLICT (bot) DO UPDATE SET name = excluded.name "+
-			"WHERE NOT EXISTS (SELECT 1 FROM tasks WHERE conversation = chat_conversations.name)", bot, fresh); err != nil {
+		"UPDATE chats SET conversation = ?2 WHERE id = ?1 AND "+
+			"NOT EXISTS (SELECT 1 FROM tasks WHERE conversation = chats.conversation AND chats.conversation <> '')",
+		id, fresh); err != nil {
 		return "", fmt.Errorf("name the chat's conversation: %w", err)
 	}
-	if err := r.db.QueryRowContext(ctx, "SELECT name FROM chat_conversations WHERE bot = ?", bot).Scan(&name); err != nil {
+	if err := r.db.QueryRowContext(ctx, "SELECT conversation FROM chats WHERE id = ?", id).Scan(&name); err != nil {
 		return "", fmt.Errorf("read the chat's conversation: %w", err)
 	}
 	return name, nil
@@ -29,7 +29,8 @@ const ownTurn = "m.kind = 'chat' AND m.sender = 'owner' AND m.recipient = ?1 AND
 // Turns implements message.Repository.
 func (r *Repository) Turns(ctx context.Context, bot, before string, limit int) (all []message.Message, err error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT "+columns+" FROM messages m WHERE m.state = 'sent' AND m.seq < (SELECT seq FROM messages WHERE id = ?2) AND ("+
+		"SELECT "+columns+" FROM messages m WHERE m.state = 'sent' AND m.seq < (SELECT seq FROM messages WHERE id = ?2) "+
+			"AND m.chat IS (SELECT chat FROM messages WHERE id = ?2) AND ("+
 			"("+ownTurn+") OR (m.sender = ?1 AND m.recipient = 'owner' AND (m.kind = 'chat' OR m.result = 1) AND "+
 			"(m.chain IN (SELECT m.id FROM messages m WHERE "+ownTurn+") OR "+
 			"m.replied_to IN (SELECT m.id FROM messages m WHERE "+ownTurn+")))) "+

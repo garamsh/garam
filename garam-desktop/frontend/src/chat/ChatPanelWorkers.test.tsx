@@ -159,12 +159,21 @@ test("an open worker is stopped, and a stop that fails is said", async () => {
 test("the files a worker left are deleted only after it is confirmed", async () => {
   const deleteWorkerFiles = vi.fn(async () => {});
   const left = { state: "dismissed", keptBytes: 2048 } as never;
+  const looked = {
+    unknown: false,
+    bytes: 2048,
+    files: ["report.md"],
+    moreFiles: false,
+    clones: null,
+    checked: "as-seen",
+  };
   render(
     <Panel
       workers={on({
         deleteWorkerFiles,
         workers: async () => [held(left)],
         worker: async () => detail(left),
+        workerLeft: async () => looked,
       })}
     />,
   );
@@ -177,7 +186,48 @@ test("the files a worker left are deleted only after it is confirmed", async () 
     fireEvent.click(within(asked).getByRole("button", { name: "Delete" })),
   );
 
-  expect(deleteWorkerFiles).toHaveBeenCalledWith("w1");
+  expect(deleteWorkerFiles).toHaveBeenCalledWith("w1", "as-seen");
+});
+
+test("files that changed since they were looked at are looked at again, not deleted", async () => {
+  let checked = "first";
+  const deleteWorkerFiles = vi.fn(async () => {
+    checked = "second";
+    throw new Error("changed", { cause: { code: "worker.files_changed" } });
+  });
+  const workerLeft = vi.fn(async () => ({
+    unknown: true,
+    bytes: 0,
+    files: null,
+    moreFiles: false,
+    clones: null,
+    checked,
+  }));
+  const left = { state: "dismissed", keptBytes: 2048 } as never;
+  render(
+    <Panel
+      workers={on({
+        deleteWorkerFiles,
+        workerLeft,
+        workers: async () => [held(left)],
+        worker: async () => detail(left),
+      })}
+    />,
+  );
+  fireEvent.click(await screen.findByText("Compare quotes"));
+
+  fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+  const asked = screen.getByRole("alertdialog");
+  // What could not be looked through is not said by a size.
+  expect(asked.textContent).toContain("could be checked");
+  await act(async () =>
+    fireEvent.click(within(asked).getByRole("button", { name: "Delete" })),
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "changed meanwhile",
+  );
+  expect(workerLeft).toHaveBeenCalledTimes(2);
 });
 
 test("a work's card says how the workers it started get on, and opens the list", async () => {
@@ -219,4 +269,23 @@ test("a work's card says how the workers it started get on, and opens the list",
   expect(line.textContent).toContain("0 of 1");
   fireEvent.click(line);
   expect(shown).toHaveBeenCalledWith({ view: "chat" });
+});
+
+test("the open worker's steps are read and listed", async () => {
+  const workerSteps = vi.fn(async () => [
+    {
+      id: "t1/s1",
+      title: "Read the three quotes",
+      state: "done",
+      startedAt: "2026-12-11T10:00:00Z",
+      endedAt: "2026-12-11T10:00:05Z",
+    } as never,
+  ]);
+  render(
+    <Panel workers={on({ workerSteps, worker: async () => detail({}) })} />,
+  );
+  fireEvent.click(await screen.findByText("Compare quotes"));
+
+  await screen.findByText(/Read the three quotes/);
+  expect(workerSteps).toHaveBeenCalledWith("w1");
 });

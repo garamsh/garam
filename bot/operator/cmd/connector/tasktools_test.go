@@ -74,9 +74,9 @@ func (noDelegation) Exchange(
 // garamsWord is garam's word on the runs, by their name. One it does not hold stands.
 type garamsWord map[string]bool
 
-func (g garamsWord) Stands(_ context.Context, bot, run string) (bool, error) {
+func (g garamsWord) State(_ context.Context, bot, run string) (runstate.State, error) {
 	over := g[run]
-	return bot == "grn:acme/iam/bot/"+brokerDeclaration && !over, nil
+	return runstate.State{Stands: bot == "grn:acme/iam/bot/"+brokerDeclaration && !over}, nil
 }
 
 // runsBy is what the task tools ask of the runs, at garam's word.
@@ -392,6 +392,28 @@ func (b *askedBots) Bot(ctx context.Context, bot workspaceaccess.Bot) (workspace
 		do()
 	}
 	return b.Bots.Bot(ctx, bot)
+}
+
+// boundRun is garam's word that each run stands and may use what it allows.
+type boundRun hubtool.Allow
+
+func (b boundRun) State(context.Context, string, string) (runstate.State, error) {
+	allow := hubtool.Allow(b)
+	return runstate.State{Stands: true, Allow: &allow}, nil
+}
+
+func TestTaskTools_ListARunWhatGaramSaysItMayUse(t *testing.T) {
+	declarations, declared := declaredMira()
+	tasks := startedBy(t, declarations, declared, boundRun{Tools: []string{hubtool.ListInbox}})
+	token, err := tasks.WayToken(t.Context(), mira, brokerBotUID, bottasks.Tool, "one", "run-1")
+	require.NoError(t, err)
+
+	said := listed(t, tasks, interface8.ControllerPath+bottasks.Tool, token.Token).Body.String()
+
+	assert.Contains(t, said, `"name":"`+hubtool.ListInbox+`"`)
+	assert.NotContains(t, said, hubtool.SendMail)
+	_, err = tasks.allow(t.Context(), "another-uid", "run-1")
+	assert.ErrorIs(t, err, runstate.ErrUnsaid, "no way of it was opened here")
 }
 
 // A way that was being opened as garam said that its run ended is ended with it.

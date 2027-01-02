@@ -162,7 +162,7 @@ func (h *RemoteHub) place(ctx context.Context, all []remote.Waiting) error {
 	return nil
 }
 
-// cardsUnder answers the message of the chat with bot that each card is
+// cardsUnder answers the message of a chat that each card is
 // shown under: under, of each card among changes, and answered, of each turn
 // among changes that ended and asked one.
 func (h *RemoteHub) cardsUnder(ctx context.Context, chat string, changes []message.Change) (under, answered map[string]string, err error) {
@@ -196,7 +196,7 @@ func (h *RemoteHub) cardsUnder(ctx context.Context, chat string, changes []messa
 			turns = append(turns, turn)
 		}
 	}
-	shown, err := h.under(ctx, bot, turns)
+	shown, err := h.under(ctx, chat, turns)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -219,15 +219,15 @@ func endedWork(one message.Change) bool {
 	return one.Kind == message.ChangeWork && one.Work != nil && one.Work.EndedAt != nil
 }
 
-// under answers where the page of the chat with bot shows what each of
+// under answers where the page of a chat shows what each of
 // turns asked: under the bot's last answer to it, or under it where
 // there is none, and nowhere while it is still in hand.
-func (h *RemoteHub) under(ctx context.Context, bot string, turns []string) (map[string]string, error) {
+func (h *RemoteHub) under(ctx context.Context, chat string, turns []string) (map[string]string, error) {
 	out := map[string]string{}
 	if len(turns) == 0 {
 		return out, nil
 	}
-	entries, err := h.record.ChatAsked(ctx, participant.OwnerID, bot, turns)
+	entries, err := h.record.ChatAsked(ctx, participant.OwnerID, chat, turns)
 	if err != nil {
 		return nil, err
 	}
@@ -244,7 +244,7 @@ func (h *RemoteHub) under(ctx context.Context, bot string, turns []string) (map[
 	}
 	// The oldest first, so the last answer stays.
 	for _, one := range entries {
-		if one.Sender == bot && slices.Contains(turns, one.RepliedTo) && !inHand[one.RepliedTo] {
+		if one.Sender != participant.OwnerID && slices.Contains(turns, one.RepliedTo) && !inHand[one.RepliedTo] {
 			out[one.RepliedTo] = one.ID
 		}
 	}

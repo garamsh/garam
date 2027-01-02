@@ -395,5 +395,5 @@ func TestServe_TheAppsConnectionsToTheGatewayHoldTheLease(t *testing.T) {
 // The bridge is of the image of garam's programs and the gateway's unit of
 // the system: the name it ends is one the system has.
 func TestTheSystemHasTheUnitOfTheGatewayThatTheBridgeEnds(t *testing.T) {
-	assert.FileExists(t, "../../../packaging/linux-system/files/macos/usr/lib/systemd/user/"+gatewayUnit)
+	assert.FileExists(t, "../../../packaging/linux-system/files/both/usr/lib/systemd/user/"+gatewayUnit)
 }

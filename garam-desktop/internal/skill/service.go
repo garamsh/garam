@@ -44,9 +44,6 @@ type Service interface {
 	TakeNew(ctx context.Context, id string, c Content, seen string) (Skill, error)
 	// Give changes who the skill id reaches.
 	Give(ctx context.Context, id string, t Target) (Skill, error)
-	// Switch turns the skill id off or on for bot, one of the person's
-	// own.
-	Switch(ctx context.Context, id, bot string, on bool) (Skill, error)
 	// AddTo has the skill id reach bot, one of the person's own, and no
 	// other bot it did not reach.
 	AddTo(ctx context.Context, id, bot string) (Skill, error)
@@ -56,9 +53,10 @@ type Service interface {
 	Delete(ctx context.Context, id string) error
 	// Removed forgets the deleted bot as a chosen bot.
 	Removed(bot string)
-	// For answers the skills bot is given now and that are not turned
-	// off: those given to it, then those given to all the person's bots. A bot that is not one of the
-	// person's own, or that cannot be told to be one, is given none.
+	// For answers the skills bot is given now, the oldest first: those
+	// given to it and those given to all the person's bots that are not
+	// turned off. A bot that is not one of the person's own, or that
+	// cannot be told to be one, is given none.
 	For(ctx context.Context, bot string) ([]Skill, error)
 	// Own says whether bot is one of the person's own, which alone is
 	// given these skills.
@@ -78,8 +76,8 @@ type Service interface {
 	// Left forgets account's references to the organization org, and no
 	// other account's.
 	Left(ctx context.Context, account, org string) error
-	// Referred answers the references of every account that reach bot, as
-	// For orders the skills.
+	// Referred answers the references of every account that reach bot,
+	// the oldest first.
 	Referred(ctx context.Context, bot string) ([]Reference, error)
 }
 
@@ -193,33 +191,15 @@ func (s *service) Give(ctx context.Context, id string, t Target) (Skill, error) 
 	if kept.Target, err = s.give(ctx, all, id, t); err != nil {
 		return Skill{}, err
 	}
-	// What is given anew is on, whatever was turned off before.
+	// What is given anew to all bots is on, whatever was turned off
+	// before.
 	if kept.AllBots && !before.AllBots {
-		kept.AllOff, kept.Off = false, nil
+		kept.AllOff = false
 	}
-	kept.Off = slices.DeleteFunc(kept.Off, func(bot string) bool {
-		return slices.Contains(kept.Bots, bot) && !slices.Contains(before.Bots, bot)
-	})
 	if err := s.repository.SetTarget(ctx, id, kept.Target); err != nil {
 		return Skill{}, err
 	}
-	return kept, s.repository.SetSwitches(ctx, id, kept.AllOff, kept.Off)
-}
-
-func (s *service) Switch(ctx context.Context, id, bot string, on bool) (Skill, error) {
-	own, err := s.personal(ctx, bot)
-	if err != nil {
-		return Skill{}, err
-	}
-	if !own {
-		return Skill{}, ErrNotABot
-	}
-	return s.switched(ctx, id, func(kept *Skill) {
-		kept.Off = slices.DeleteFunc(kept.Off, func(one string) bool { return one == bot })
-		if !on {
-			kept.Off = slices.Sorted(slices.Values(append(kept.Off, bot)))
-		}
-	})
+	return kept, s.repository.SetAllOff(ctx, id, kept.AllOff)
 }
 
 func (s *service) AddTo(ctx context.Context, id, bot string) (Skill, error) {
@@ -236,37 +216,32 @@ func (s *service) AddTo(ctx context.Context, id, bot string) (Skill, error) {
 	if err != nil {
 		return Skill{}, err
 	}
-	kept.Off = slices.DeleteFunc(kept.Off, func(one string) bool { return one == bot })
-	// A giving to all bots that is on reaches it once it is not off.
-	if !kept.AllBots || kept.AllOff {
-		// A giving to all bots that is off reaches nobody, and turning it
-		// on would reach every bot: it makes way for this one.
-		bots := append(slices.Clone(kept.Bots), bot)
-		if kept.Target, err = s.give(ctx, all, id, Target{Bots: bots}); err != nil {
-			return Skill{}, err
-		}
-		kept.AllOff = false
-		if err := s.repository.SetTarget(ctx, id, kept.Target); err != nil {
-			return Skill{}, err
-		}
+	// A giving to all bots that is on reaches it already.
+	if kept.AllBots && !kept.AllOff {
+		return kept, nil
 	}
-	return kept, s.repository.SetSwitches(ctx, id, kept.AllOff, kept.Off)
+	// One that is off reaches nobody, and turning it on would reach
+	// every bot: it makes way for this one.
+	bots := append(slices.Clone(kept.Bots), bot)
+	if kept.Target, err = s.give(ctx, all, id, Target{Bots: bots}); err != nil {
+		return Skill{}, err
+	}
+	kept.AllOff = false
+	if err := s.repository.SetTarget(ctx, id, kept.Target); err != nil {
+		return Skill{}, err
+	}
+	return kept, s.repository.SetAllOff(ctx, id, false)
 }
 
 func (s *service) SwitchAll(ctx context.Context, id string, on bool) (Skill, error) {
-	return s.switched(ctx, id, func(kept *Skill) { kept.AllOff = !on })
-}
-
-// switched keeps what of the skill id is off after turn.
-func (s *service) switched(ctx context.Context, id string, turn func(*Skill)) (Skill, error) {
 	s.writing.Lock()
 	defer s.writing.Unlock()
 	kept, _, err := s.get(ctx, id)
 	if err != nil {
 		return Skill{}, err
 	}
-	turn(&kept)
-	return kept, s.repository.SetSwitches(ctx, id, kept.AllOff, kept.Off)
+	kept.AllOff = !on
+	return kept, s.repository.SetAllOff(ctx, id, kept.AllOff)
 }
 
 func (s *service) Delete(ctx context.Context, id string) error {
@@ -296,17 +271,13 @@ func (s *service) For(ctx context.Context, bot string) ([]Skill, error) {
 	if err != nil {
 		return nil, err
 	}
-	var this, every []Skill
+	var out []Skill
 	for _, one := range all {
-		switch {
-		case slices.Contains(one.Off, bot):
-		case slices.Contains(one.Bots, bot):
-			this = append(this, one)
-		case one.AllBots && !one.AllOff:
-			every = append(every, one)
+		if slices.Contains(one.Bots, bot) || one.AllBots && !one.AllOff {
+			out = append(out, one)
 		}
 	}
-	return append(this, every...), nil
+	return out, nil
 }
 
 // own is Own for what a bot is given: one that cannot be told to be the

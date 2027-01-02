@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -43,10 +44,24 @@ type pc struct {
 	// crash has Give fail as an app that ends there would leave it: the
 	// daemon holds the message and the caller hears nothing of it.
 	crash bool
+	disk  disk
+	// switched is the stop switch turned on while the loop runs.
+	switched atomic.Bool
+	// stops hears each side Bot that was suspended, where set.
+	stops chan string
+	// failDeclare has every Declare fail, and noRead every Read.
+	failDeclare, noRead bool
+	declared            int
 }
 
-func (p *pc) Memory(context.Context) (uint64, error)       { return p.memory, nil }
-func (p *pc) Declare(context.Context, worker.Worker) error { return nil }
+func (p *pc) Memory(context.Context) (uint64, error) { return p.memory, nil }
+func (p *pc) Declare(context.Context, worker.Worker) error {
+	p.declared++
+	if p.failDeclare {
+		return errors.New("the daemon is off")
+	}
+	return nil
+}
 
 func (p *pc) Give(_ context.Context, side, id, _ string) error {
 	if !p.followed[id] {
@@ -71,6 +86,9 @@ func (p *pc) Give(_ context.Context, side, id, _ string) error {
 }
 
 func (p *pc) Read(_ context.Context, side, id string) (worker.Progress, error) {
+	if p.noRead {
+		return worker.Progress{}, errors.New("the daemon is off")
+	}
 	m := p.messages[id]
 	switch {
 	case p.gone[side]:
@@ -87,6 +105,9 @@ func (p *pc) Read(_ context.Context, side, id string) (worker.Progress, error) {
 func (p *pc) Suspend(_ context.Context, side string) error {
 	p.off[side] = true
 	delete(p.running, side)
+	if p.stops != nil {
+		p.stops <- side
+	}
 	return nil
 }
 
@@ -102,6 +123,9 @@ func (p *pc) End(ctx context.Context, side string, ids []string) error {
 
 func (p *pc) InHand(context.Context) (int, error) { return p.others, nil }
 func (p *pc) Held(_ context.Context, bot string) (worker.Why, time.Time, error) {
+	if p.switched.Load() {
+		return worker.WhyStopSwitch, time.Time{}, nil
+	}
 	return p.held[bot], time.Time{}, nil
 }
 
@@ -117,7 +141,7 @@ func newPC(t *testing.T, gibibytes uint64) *pc {
 
 // restart is the app started again over what it kept.
 func (p *pc) restart() {
-	p.service = worker.NewService(p.repository, p, p, p, p, p.clock)
+	p.service = worker.NewService(p.repository, p, p, p, p, p, p, p.clock)
 }
 
 func (p *pc) start(t *testing.T, bot, name string) worker.Worker {
@@ -474,7 +498,7 @@ func (w *writes) EndTurn(ctx context.Context, turn, result string, failed worker
 func TestService_WritesNothingInARoundThatChangesNothing(t *testing.T) {
 	p := newPC(t, 4)
 	counted := &writes{Repository: p.repository}
-	p.service = worker.NewService(counted, p, p, p, p, p.clock)
+	p.service = worker.NewService(counted, p, p, p, p, p, p, p.clock)
 	first := p.start(t, "scout", "0")
 	for i := range 29 {
 		p.start(t, "scout", fmt.Sprint(i+1))

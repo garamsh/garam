@@ -384,4 +384,103 @@ void main() {
       });
     });
   });
+
+  group('work', () {
+    Map<String, Object?> work(String message, String state) => {
+      'message': message,
+      'state': state,
+      'startedAt': '2027-01-01T10:00:00Z',
+      'stepCount': 1,
+    };
+
+    _Server working(String state) {
+      final server = _Server()
+        ..messages = [_said('m1', 'Ship it', sender: 'grn:acme/iam/user/u')];
+      server.api.answer('GET /v1/orgs/acme/chat/works', {
+        'works': [work('m0', 'waiting'), work('m1', state)],
+      });
+      return server;
+    }
+
+    test('stands under its message while the bot answers', () {
+      fakeAsync((time) {
+        final open = _open(working('running'), time);
+
+        final chat = open.seen.last;
+        final line = chat.entries.last as WorkLine;
+        expect(chat.state, BotState.working);
+        expect(
+          (line.work, line.state, line.steps),
+          ('m1', WorkState.running, 1),
+        );
+      });
+    });
+
+    test('is stopped, the one running before the one that waits', () {
+      fakeAsync((time) {
+        final server = working('running');
+        server.api.answer('POST /v1/orgs/acme/chat/works/m1/stop', {}, 204);
+        final open = _open(server, time);
+
+        server.chats.stop(_id);
+        _settle(time);
+
+        expect(server.asked('POST /v1/orgs/acme/chat/works/m1/stop'), 1);
+        expect(server.asked('POST /v1/orgs/acme/chat/works/m0/stop'), 0);
+        expect(open.seen.last.note, isNull);
+      });
+    });
+
+    test('says where it could not be stopped', () {
+      fakeAsync((time) {
+        final server = working('running');
+        server.api.answer('POST /v1/orgs/acme/chat/works/m1/stop', {}, 503);
+        final open = _open(server, time);
+
+        server.chats.stop(_id);
+        _settle(time);
+
+        expect(open.seen.last.note, ChatNote.stopFailed);
+      });
+    });
+
+    test('shows its steps until it ends', () {
+      fakeAsync((time) {
+        final server = working('running');
+        var state = 'running';
+        server.api.on['GET /v1/orgs/acme/chat/works/m1'] = (_, _) => (
+          200,
+          {
+            'work': work('m1', state),
+            'steps': [
+              {
+                'id': 's1',
+                'state': 'done',
+                'label': 'Read the log',
+                'startedAt': '2027-01-01T10:00:00Z',
+                'endedAt': '2027-01-01T10:00:03Z',
+                'output': 'headtail',
+                'outputCut': {'at': 4, 'bytes': 100},
+              },
+            ],
+          },
+        );
+        final seen = <List<WorkStep>>[];
+        server.chats.watchSteps(_id, 'm1').listen(seen.add);
+        _settle(time);
+
+        final step = seen.last.single;
+        expect((step.title, step.state), ('Read the log', StepStatus.done));
+        expect(step.output, 'head\n…\ntail');
+        expect(step.outputCut, isFalse);
+        expect(step.lasted, const Duration(seconds: 3));
+
+        state = 'done';
+        time.elapse(const Duration(seconds: 2));
+        final asked = server.asked('GET /v1/orgs/acme/chat/works/m1');
+        time.elapse(const Duration(minutes: 1));
+        expect(server.asked('GET /v1/orgs/acme/chat/works/m1'), asked);
+      });
+    });
+  });
 }

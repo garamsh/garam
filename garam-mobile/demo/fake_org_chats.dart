@@ -72,6 +72,9 @@ class FakeOrgChats implements OrgChatsPort {
   }
 
   @override
+  Future<void> stop(String chatId) async {}
+
+  @override
   Future<void> sendAgain(String chatId, String wordsId) async {}
 
   @override

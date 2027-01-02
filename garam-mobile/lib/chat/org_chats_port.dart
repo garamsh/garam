@@ -24,7 +24,7 @@ final class OrgChatList {
   final bool unreached;
 }
 
-abstract interface class OrgChatsPort implements ChatPort {
+abstract interface class OrgChatsPort implements ChatPort, StopsTurn {
   /// The rows of every organization's bots, and again each time they
   /// change. Each organization is asked by itself.
   Stream<OrgChatList> watchChats();

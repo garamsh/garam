@@ -4,6 +4,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
@@ -59,6 +60,11 @@ class _Open {
   String? older;
   var olderState = More.none;
   var canPost = true;
+
+  /// garam's works of the chat, by the message each is for, the latest
+  /// first.
+  var works = <String, Map<String, Object?>>{};
+  var stopFailed = false;
 
   /// How the last read failed.
   ChatNote? note;
@@ -123,6 +129,8 @@ class GaramOrgChats implements OrgChatsPort {
       ..read = false
       ..older = null
       ..olderState = More.none
+      ..works = {}
+      ..stopFailed = false
       ..marked = null;
   }
 
@@ -380,6 +388,7 @@ class GaramOrgChats implements OrgChatsPort {
       final every = listEvery.inMicroseconds ~/ chatEvery.inMicroseconds;
       if (chat.ticks++ % every == 0) await _readBot(chat);
       await _readLatest(chat, session);
+      await _readWorks(chat, session);
     }
     if (turn != chat.turn && session == this.session()) return;
     if (!_open.contains(chat)) return;
@@ -437,7 +446,8 @@ class GaramOrgChats implements OrgChatsPort {
         chat
           ..held = []
           ..older = null
-          ..olderState = More.none;
+          ..olderState = More.none
+          ..works = {};
         _out.remove(chat.id);
       }
       _show(chat);
@@ -459,6 +469,70 @@ class GaramOrgChats implements OrgChatsPort {
     );
     _show(chat);
     await _mark(chat);
+  }
+
+  static bool _inHand(Map<String, Object?> work) =>
+      work['state'] == 'running' || work['state'] == 'waiting';
+
+  /// The latest works of the chat; the older ones draw no line here.
+  Future<void> _readWorks(_Open chat, int session) async {
+    final turn = chat.turn;
+    if (chat.note?.closes ?? false) return;
+    var works = <String, Map<String, Object?>>{};
+    try {
+      final body = await ask(
+        _call,
+        'GET',
+        apiPath(
+          ['orgs', _org(chat.id), 'chat', 'works'],
+          {'with': _grn(chat.id)},
+        ),
+      );
+      works = {
+        for (final work in objects(body['works'])) ?text(work['message']): work,
+      };
+    } on ApiRefused catch (refused) {
+      // A chat with no message yet, or a garam with no works.
+      if (refused.status != 404) return;
+    } on ApiUnanswered {
+      return;
+    }
+    if (turn != chat.turn || session != this.session()) return;
+    chat.works = works;
+    _bots[chat.id]?.working = works.values.any(_inHand);
+    if (!works.values.any(_inHand)) chat.stopFailed = false;
+    _show(chat);
+  }
+
+  @override
+  Future<void> stop(String chatId) async {
+    final session = _mine();
+    for (final chat in _open.where((chat) => chat.id == chatId).toList()) {
+      final inHand = chat.works.entries.where((work) => _inHand(work.value));
+      // The one running; else the one that has waited longest.
+      final message =
+          inHand
+              .where((work) => work.value['state'] == 'running')
+              .firstOrNull
+              ?.key ??
+          inHand.lastOrNull?.key;
+      if (message == null) continue;
+      var failed = false;
+      try {
+        await ask(
+          _call,
+          'POST',
+          apiPath(['orgs', _org(chatId), 'chat', 'works', message, 'stop']),
+        );
+      } on Exception catch (error) {
+        debugPrint('work not stopped: ${error.runtimeType}');
+        failed = true;
+      }
+      if (session != this.session()) return;
+      chat.stopFailed = failed;
+      _show(chat);
+      unawaited(_tick(chat));
+    }
   }
 
   /// Puts the latest page over what is held.
@@ -510,7 +584,7 @@ class GaramOrgChats implements OrgChatsPort {
     final note = switch (chat.note) {
       final note? when note.closes => note,
       _ when !chat.canPost => ChatNote.gone,
-      final note => note ?? bot.note,
+      final note => note ?? (chat.stopFailed ? ChatNote.stopFailed : bot.note),
     };
     final waiting = _out[chat.id] ?? const <_Words>[];
     // Nothing is shown before garam answered or the phone holds words.
@@ -526,7 +600,10 @@ class GaramOrgChats implements OrgChatsPort {
         older: chat.olderState,
         note: note,
         entries: [
-          for (final message in chat.held) ?_entry(message, grn),
+          for (final message in chat.held) ...[
+            ?_entry(message, grn),
+            ?_work(chat.works[message['id']]),
+          ],
           if (!(note?.closes ?? false))
             for (final words in waiting)
               OwnerWords(
@@ -538,6 +615,27 @@ class GaramOrgChats implements OrgChatsPort {
               ),
         ],
       ),
+    );
+  }
+
+  static WorkLine? _work(Map<String, Object?>? work) {
+    final message = text(work?['message']);
+    if (work == null || message == null) return null;
+    final steps = work['stepCount'];
+    return WorkLine(
+      'work:$message',
+      work: message,
+      state: switch (work['state']) {
+        'running' => WorkState.running,
+        'waiting' => WorkState.waiting,
+        'done' => WorkState.done,
+        'failed' => WorkState.failed,
+        'stopped' => WorkState.stopped,
+        _ => WorkState.unknown,
+      },
+      steps: steps is int ? steps : 0,
+      startedAt: time(work['startedAt']),
+      endedAt: time(work['endedAt']),
     );
   }
 
@@ -667,9 +765,85 @@ class GaramOrgChats implements OrgChatsPort {
   @override
   Future<void> loadRest(String chatId, String entryId) async {}
 
-  /// This app draws no work of an organization's bot, so no line asks
-  /// for its steps.
+  /// The steps of the work for the message [workId], read while they
+  /// are watched and until the work ends.
   @override
-  Stream<List<WorkStep>> watchSteps(String chatId, String workId) =>
-      const Stream.empty();
+  Stream<List<WorkStep>> watchSteps(String chatId, String workId) {
+    final session = _mine();
+    Timer? timer;
+    late final StreamController<List<WorkStep>> out;
+    Future<void> read() async {
+      var ended = false;
+      if (front()) {
+        try {
+          final body = await ask(
+            _call,
+            'GET',
+            apiPath(['orgs', _org(chatId), 'chat', 'works', workId]),
+          );
+          if (session != this.session() || !out.hasListener) return;
+          out.add([for (final step in objects(body['steps'])) ?_step(step)]);
+          final work = body['work'];
+          ended = work is Map<String, Object?> && !_inHand(work);
+        } on ApiRefused {
+          // Nothing of it may be read.
+          if (out.hasListener) out.add(const []);
+          ended = true;
+        } on ApiUnanswered {
+          // Asked again.
+        }
+      }
+      if (ended || session != this.session() || !out.hasListener) return;
+      timer = Timer(chatEvery, () => unawaited(read()));
+    }
+
+    out = StreamController(
+      onListen: () => unawaited(read()),
+      onCancel: () => timer?.cancel(),
+    );
+    return out.stream;
+  }
+
+  static WorkStep? _step(Map<String, Object?> step) {
+    final id = text(step['id']);
+    if (id == null) return null;
+    final from = time(step['startedAt']);
+    final to = time(step['endedAt']);
+    final exit = step['exitCode'];
+    return WorkStep(
+      id: id,
+      title:
+          text(step['label']) ??
+          text(step['title']) ??
+          text(step['subject']) ??
+          text(step['name']) ??
+          text(step['tool']) ??
+          text(step['kind']) ??
+          id,
+      state: switch (step['state']) {
+        'done' => StepStatus.done,
+        'failed' => StepStatus.failed,
+        'cancelled' => StepStatus.cancelled,
+        _ => StepStatus.running,
+      },
+      nested: text(step['parent']) != null,
+      command: text(step['command']),
+      output: _output(text(step['output']), step['outputCut']),
+      exitCode: exit is int ? exit : null,
+      lasted: from != null && to != null ? to.difference(from) : null,
+    );
+  }
+
+  /// [output] with a mark where its middle was left out. The sheet's
+  /// own line for a cut output names a PC, which a bot on a cluster has
+  /// none.
+  static String? _output(String? output, Object? cut) {
+    if (output == null || cut is! Map) return output;
+    final bytes = utf8.encode(output);
+    final at = cut['at'];
+    final split = at is int && at <= bytes.length ? at : bytes.length;
+    String read(List<int> part) => utf8.decode(part, allowMalformed: true);
+    return '${read(bytes.sublist(0, split))}\n…\n'
+        '${read(bytes.sublist(split))}';
+  }
 }

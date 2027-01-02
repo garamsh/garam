@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -11,6 +13,7 @@ import 'chat_header.dart';
 import 'composer.dart';
 import 'conversation.dart';
 import 'steps_sheet.dart';
+import 'stop_sheet.dart';
 
 /// One chat: whom it is with, what was said, and where to write.
 class ChatScreen extends StatefulWidget {
@@ -136,6 +139,19 @@ class _ChatScreenState extends State<ChatScreen> {
     final composer = Composer(
       botName: chat.botName,
       onSend: (text) => widget.host.send(widget.chatId, text),
+      onStop: switch (widget.host) {
+        final StopsTurn host when chat.state == BotState.working =>
+          () => unawaited(
+            stopTurn(
+              context,
+              botName: chat.botName,
+              // A bot on a cluster has no workers of a chat.
+              hasWorkers: false,
+              stop: () => host.stop(widget.chatId),
+            ),
+          ),
+        _ => null,
+      },
     );
     final note = chat.note;
     if (note == null) return composer;
@@ -145,6 +161,7 @@ class _ChatScreenState extends State<ChatScreen> {
       ChatNote.refused => words.orgChatRefused,
       ChatNote.gone => words.orgChatGone,
       ChatNote.notAllowed => words.orgChatNotAllowed,
+      ChatNote.stopFailed => words.orgStopFailed,
       ChatNote.botStopped => words.orgBotStopped,
       ChatNote.botStarting => words.orgBotStarting,
       ChatNote.botSetupFailed => words.orgBotSetupFailed,

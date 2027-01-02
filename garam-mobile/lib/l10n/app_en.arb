@@ -1137,6 +1137,7 @@
   "orgChatUnreached": "Can't reach garam right now.",
   "orgChatRefused": "You can't read this chat.",
   "orgChatGone": "This bot is no longer here to write to.",
+  "orgStopFailed": "Couldn't stop it. Press again.",
   "orgChatNotAllowed": "You don't have permission to chat with this bot.",
   "orgBotStopped": "The bot is stopped.",
   "orgBotStarting": "The bot is starting.",

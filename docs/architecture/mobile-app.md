@@ -41,8 +41,11 @@ again. It links to no PC, and says so on Home and Chat.
   the app is in front, and nothing is marked read behind it. The app lock
   drops an open chat's content. A chat the person may no longer read
   keeps nothing on screen. Words are sent under one `requestId`, sent
-  again under the same. The phone does not yet show or stop such a bot's
-  work, answer its cards, or rename, archive or delete its chat.
+  again under the same. The bot's latest 50 works stand under their
+  messages, read with the open chat and not from `chat/work-stream`, and
+  their steps while the sheet is open. The composer stops the one
+  running, else the one that has waited longest. The phone does not yet
+  answer such a bot's cards, or rename, archive or delete its chat.
 - **A person signs in on the app's own screens** (ADR-0452 of
   garam-server), and nothing of the app is shown before. The password is
   sent once and kept nowhere. The session is bound to a P-256 key that

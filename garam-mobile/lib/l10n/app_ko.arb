@@ -773,6 +773,7 @@
   "orgChatUnreached": "지금 garam에 닿지 않습니다.",
   "orgChatRefused": "이 대화를 볼 수 없습니다.",
   "orgChatGone": "이 봇은 이제 없어 말을 걸 수 없습니다.",
+  "orgStopFailed": "멈추지 못했습니다. 다시 눌러 주세요.",
   "orgChatNotAllowed": "이 봇과 채팅할 권한이 없습니다.",
   "orgBotStopped": "봇이 멈춰 있습니다.",
   "orgBotStarting": "봇이 시작하는 중입니다.",

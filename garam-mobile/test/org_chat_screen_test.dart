@@ -7,6 +7,7 @@ import 'package:garam_mobile/chat/chat_list_screen.dart';
 import 'package:garam_mobile/chat/chat_row.dart';
 import 'package:garam_mobile/chat/chat_screen.dart';
 import 'package:garam_mobile/chat/org_chats_port.dart';
+import 'package:garam_mobile/chat/steps_sheet.dart';
 import 'package:garam_mobile/host/host_port.dart';
 
 import '../demo/fake_cowork.dart';
@@ -97,6 +98,77 @@ void main() {
 
     expect(find.text('어제 배포한 판에 남은 문제 있어?'), findsNothing);
   });
+
+  testWidgets('the lock drops the steps garam sent', (tester) async {
+    usePhone(tester);
+    final chats = _Working();
+    Widget sheet({required bool shut}) => appOn(
+      LockShut(
+        shut: shut,
+        child: Scaffold(
+          body: StepsSheet(host: chats, chatId: 'org:x', workId: 'm1'),
+        ),
+      ),
+    );
+    await tester.pumpWidget(sheet(shut: false));
+    await _pump(tester);
+    expect(find.text('Read the log'), findsOneWidget);
+
+    await tester.pumpWidget(sheet(shut: true));
+    await _pump(tester);
+
+    expect(find.text('Read the log'), findsNothing);
+  });
+
+  testWidgets('the composer stops a bot that is answering', (tester) async {
+    usePhone(tester);
+    final chats = _Working();
+    await tester.pumpWidget(
+      appOn(
+        ChatScreen(
+          host: chats,
+          chatId: 'org:grn:daehan/iam/bot/release',
+          now: () => demoNow,
+          onOpenSend: (_) {},
+          onHome: () {},
+        ),
+      ),
+    );
+    await _pump(tester);
+
+    await tester.tap(find.bySemanticsLabel('멈추기'));
+    await _pump(tester);
+
+    expect(chats.stops, 1);
+  });
 }
 
 final _orgChats = FakeOrgChats();
+
+class _Working extends FakeOrgChats {
+  var stops = 0;
+
+  @override
+  Stream<Chat> watchChat(String chatId) => super
+      .watchChat(chatId)
+      .map(
+        (chat) => Chat(
+          botName: chat.botName,
+          look: chat.look,
+          state: BotState.working,
+          space: chat.space,
+          pc: '',
+          pcOn: true,
+          entries: chat.entries,
+        ),
+      );
+
+  @override
+  Future<void> stop(String chatId) async => stops += 1;
+
+  @override
+  Stream<List<WorkStep>> watchSteps(String chatId, String workId) =>
+      Stream.value(const [
+        WorkStep(id: 's1', title: 'Read the log', state: StepStatus.done),
+      ]);
+}

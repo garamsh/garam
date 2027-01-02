@@ -56,6 +56,9 @@ enum ChatNote {
 
   /// The person may not chat with this bot.
   notAllowed(closes: true),
+
+  /// The last press to stop the bot did not reach it.
+  stopFailed,
   botStopped,
   botStarting,
   botSetupFailed,

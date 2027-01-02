@@ -93,6 +93,7 @@ func (r *taskReports) Item(_, summary string, outcome bot.TaskOutcome, steps []s
 	r.add(strings.TrimSpace("item " + summary + " " + string(outcome) + " " + strings.Join(steps, ",")))
 }
 
+func (r *taskReports) TaskSettled()              {}
 func (r *taskReports) Step(daemon.StepContent)   {}
 func (r *taskReports) Output(daemon.StepContent) {}
 func (r *taskReports) Heard()                    {}

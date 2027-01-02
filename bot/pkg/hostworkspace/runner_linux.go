@@ -559,7 +559,7 @@ func (s *sandboxRun) startEgress(e runnerEgress, network hostnet.Net) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	rules := egressRules{rules: e.Rules, public: e.Public, any: e.Any, login: e.Login, pcTold: e.PCTold}
+	rules := egressRules{rules: e.Rules, public: e.Public, any: e.Any, login: e.Login, pcTold: e.PCTold, turns: string(e.Turns)}
 	if e.RenewsAt != "" {
 		rules.renewing = renewing{in: &s.renewals, host: e.RenewsAt, workspace: s.launch.Workspace, file: string(e.LoginFile), lock: string(e.RenewsUnder), within: e.RenewsWithin}
 	}

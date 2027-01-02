@@ -332,7 +332,7 @@ export function TaskTable({
 
 // Up and Down move between the tasks, Home and End to the first and the
 // last, and the menu's keys open the one's ⋯.
-function walk(event: KeyboardEvent<HTMLDivElement>) {
+export function walk(event: KeyboardEvent<HTMLDivElement>) {
   const lines = [
     ...event.currentTarget.querySelectorAll<HTMLElement>("[data-row]"),
   ];
@@ -344,7 +344,7 @@ function walk(event: KeyboardEvent<HTMLDivElement>) {
         currentTarget: lines[at],
         preventDefault: () => event.preventDefault(),
       } as unknown as MouseEvent<HTMLElement>,
-      lines[at].closest('[role="row"]'),
+      lines[at].closest('[role="row"], [data-line]'),
     );
     return;
   }
@@ -372,12 +372,15 @@ function Person({ person, className }: { person: Sender; className?: string }) {
 }
 
 // One of the filters over the list, which says what is chosen.
-function Filter({
+export function Filter({
   label,
   value,
   options,
   onChange,
+  plain,
 }: {
+  // Without a frame around it.
+  plain?: boolean;
   label: string;
   value: string;
   options: [string, string][];
@@ -389,10 +392,11 @@ function Filter({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          variant="outline"
+          variant={plain ? "ghost" : "outline"}
           className={cn(
             "h-9 rounded-row pr-2 pl-3 text-sm font-normal",
-            chosen && "border-foreground font-choice",
+            plain && "text-muted-foreground",
+            chosen && "border-foreground font-choice text-foreground",
           )}
         >
           {chosen ?? label}

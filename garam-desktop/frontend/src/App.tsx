@@ -787,6 +787,7 @@ function Screens({ core }: { core: Core }) {
           : (of) => (
               <PageTasksFrame
                 {...of}
+                sidePane={NEW_FRAME}
                 open={(org, task) =>
                   enter(screenOf("tasks", org || screenOrg?.id), {
                     drill: true,

@@ -28,16 +28,24 @@ export const NO_NARROW: Narrow = {
   kind: "",
 };
 
+// Everybody who has a task, the one responsible first.
+export const holders = (task: TaskSummary) => [
+  task.assignee,
+  ...(task.helpers ?? []),
+];
+
 export function narrowed(tasks: readonly TaskSummary[], by: Narrow) {
   const needle = by.search.trim().toLowerCase();
   return tasks.filter(
     (task) =>
-      [task.title, task.assignee.name, task.requestedBy.name].some((said) =>
-        said.toLowerCase().includes(needle),
-      ) &&
+      [
+        task.title,
+        ...holders(task).map((one) => one.name),
+        task.requestedBy.name,
+      ].some((said) => said.toLowerCase().includes(needle)) &&
       (!by.kind || (by.kind === "personal") === !!task.personal) &&
       (!by.stage || task.stage === by.stage) &&
-      (!by.assignee || task.assignee.id === by.assignee) &&
+      (!by.assignee || holders(task).some((one) => one.id === by.assignee)) &&
       (!by.requester || task.requestedBy.id === by.requester),
   );
 }

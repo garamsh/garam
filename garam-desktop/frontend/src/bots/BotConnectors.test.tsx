@@ -28,9 +28,13 @@ const connector = (id: string, over: Partial<Connector> = {}): Connector => ({
   ...over,
 });
 
-const draw = (all: Connector[], over: Partial<Core> = {}) => {
+const draw = (
+  all: Connector[],
+  over: Partial<Core> = {},
+  workersOn?: boolean,
+) => {
   const core: Core = { ...stubCore(), connectors: async () => all, ...over };
-  render(<BotConnectors core={core} bot="ada" />);
+  render(<BotConnectors core={core} bot="ada" workersOn={workersOn} />);
   return core;
 };
 
@@ -109,4 +113,58 @@ test("says that an organization blocks a connector, in place of the rest", async
   draw([connector("files", { blocked: ["ada"] })]);
 
   await screen.findByText(/organization blocks this/);
+});
+
+test("a connector says nothing of workers where they are not on", async () => {
+  draw([connector("files")]);
+
+  await screen.findByRole("list", { name: "Connectors" });
+  expect(screen.queryByRole("switch")).toBeNull();
+});
+
+test("keeps a connector from the bot's workers, or gives it to them again", async () => {
+  const setConnectorForWorkers = vi.fn(async () => {});
+  draw(
+    [
+      connector("files"),
+      connector("mail", { keptFromWorkers: ["ada"] }),
+      connector("notes", { keptFromWorkers: ["bo"] }),
+    ],
+    { setConnectorForWorkers },
+    true,
+  );
+  const user = userEvent.setup();
+
+  const of = (name: string) =>
+    screen.getByRole("switch", { name: `Give ${name} to workers too` });
+  await screen.findByRole("list", { name: "Connectors" });
+  expect(
+    ["files", "mail", "notes"].map((n) => of(n).getAttribute("aria-checked")),
+  ).toEqual(["true", "false", "true"]);
+  await user.click(of("files"));
+  expect(setConnectorForWorkers).toHaveBeenLastCalledWith(
+    "files",
+    "ada",
+    false,
+  );
+  await waitFor(() => expect(of("mail").hasAttribute("disabled")).toBe(false));
+  await user.click(of("mail"));
+  expect(setConnectorForWorkers).toHaveBeenLastCalledWith("mail", "ada", true);
+});
+
+test("says that the switch for workers could not be changed", async () => {
+  draw(
+    [connector("files")],
+    {
+      setConnectorForWorkers: async () => {
+        throw new Error("no keyring");
+      },
+    },
+    true,
+  );
+  await userEvent.setup().click(await screen.findByRole("switch"));
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Couldn’t change it: no keyring",
+  );
 });

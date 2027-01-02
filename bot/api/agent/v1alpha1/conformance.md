@@ -21,7 +21,7 @@ The tests of `README.md`'s requirements: what each one is, and how a new adapter
 | WIRE-1 | `WIRE-1/a body member the adapter does not know is refused` |
 | AUTH-1 | `AUTH-1/a request without the workspace's token is refused` |
 | INFO-1 | `INFO-1/info names the harness and the release` |
-| SES-1 | `SES-1/a session is idempotent by identifier and one lives at a time`, `SES-1/a spec that breaks a rule is refused`, which gives a relative model key file, and `model.userLogin` with the egress gateway's members |
+| SES-1 | `SES-1/a session is idempotent by identifier and one lives at a time`, `SES-1/a spec that breaks a rule is refused`, which gives a relative model key file, and `model.userLogin` with the egress gateway's members. What a harness sends a cloud (MODEL-1's `cloud`) is its own: `internal/claudeadapter`'s `TestAdapter_AsksACloudInItsOwnForm` and `internal/harnessproxy`'s `TestStartCloud_GoesThroughTheEnvironmentsProxyAndTrustsItsRoots` hold it, and `TestCheckSession_MODEL1Cloud` the spec |
 | SES-2 | `SES-2/a session answers its spec and state` |
 | STEP-2 | `SES-2/a session answers its spec and state` refuses a `resultDirs` entry that is not an absolute, clean path. Where a harness saves results is its own, so each adapter's own tests hold which directory it names (`internal/claudeadapter`'s `TestAdapter_NamesWhereTheHarnessSavesResults`) |
 | SES-3 | `SES-3/delete is idempotent and frees the adapter` |

@@ -3316,7 +3316,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "publishCoworkNode", Method: "PUT", Path: "/v1/orgs/{org}/cowork/nodes/{node}/publication",
-		Words: []string{"cowork", "nodes", "publication"}, Verb: "publish", Short: "Publish a page at a public link. Requires what `setCoworkPageScope` requires.",
+		Words: []string{"cowork", "nodes", "publication"}, Verb: "publish", Short: "Publish a page at a public link. Requires `iam:document.manage`.",
 		Args: []string{"node"}, FromOrg: true,
 		Columns: []string{"token", "by", "at"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
@@ -3325,7 +3325,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "unpublishCoworkNode", Method: "DELETE", Path: "/v1/orgs/{org}/cowork/nodes/{node}/publication",
-		Words: []string{"cowork", "nodes", "publication"}, Verb: "unpublish", Short: "Take a page off its public link. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.",
+		Words: []string{"cowork", "nodes", "publication"}, Verb: "unpublish", Short: "Take a page off its public link. Requires `iam:document.manage`.",
 		Args: []string{"node"}, FromOrg: true,
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewUnpublishCoworkNodeRequest(server, path[0], path[1])
@@ -3623,7 +3623,7 @@ var apiOperations = []apiOperation{
 		ID: "getCoworkPageScope", Method: "GET", Path: "/v1/orgs/{org}/cowork/pages/{page}/scope",
 		Words: []string{"cowork", "pages", "scope"}, Verb: "get", Short: "Who a page is open to, and what says so. Requires `iam:document.read`.",
 		Args: []string{"page"}, FromOrg: true,
-		Columns: []string{"id", "recipient", "name", "bot", "role", "pageOnly", "by", "at"},
+		Columns: []string{"id", "recipient", "name", "bot", "role", "pageOnly", "author", "by", "at"},
 		Rows:    "shares",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewGetCoworkPageScopeRequest(server, path[0], path[1])
@@ -3631,7 +3631,7 @@ var apiOperations = []apiOperation{
 	},
 	{
 		ID: "setCoworkPageScope", Method: "PUT", Path: "/v1/orgs/{org}/cowork/pages/{page}/scope",
-		Words: []string{"cowork", "pages", "scope"}, Verb: "set", Short: "Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.",
+		Words: []string{"cowork", "pages", "scope"}, Verb: "set", Short: "Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.",
 		Args: []string{"page"}, FromOrg: true,
 		Fields: []apiField{
 			{Name: "scope", In: "body", Kind: "string", Required: true, Help: "`follow` takes the page's own scope away."},
@@ -3640,7 +3640,7 @@ var apiOperations = []apiOperation{
 			{Name: "confirmed", In: "body", Kind: "string", Required: false, Help: "The `stamp` of the preview the person confirmed."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"id", "recipient", "name", "bot", "role", "pageOnly", "by", "at"},
+		Columns:  []string{"id", "recipient", "name", "bot", "role", "pageOnly", "author", "by", "at"},
 		Rows:     "shares",
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewSetCoworkPageScopeRequestWithBody(server, path[0], path[1], contentType, body)
@@ -3657,7 +3657,7 @@ var apiOperations = []apiOperation{
 			{Name: "confirmed", In: "body", Kind: "string", Required: false, Help: "The `stamp` of the preview the person confirmed."},
 		},
 		BodyType: "application/json",
-		Columns:  []string{"widens", "people", "bots", "pages", "kept", "endsLink", "stamp"},
+		Columns:  []string{"widens", "people", "bots", "pages", "kept", "others", "endsLink", "stamp"},
 		build: func(server string, path []string, contentType string, body io.Reader) (*http.Request, error) {
 			return sdk.NewPreviewCoworkPageScopeRequestWithBody(server, path[0], path[1], contentType, body)
 		},

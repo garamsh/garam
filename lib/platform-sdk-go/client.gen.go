@@ -9510,7 +9510,7 @@ type CoworkPage struct {
 	// AnswersOutsideEmail Whether the page is among those a bot answers outside email from, so that what is written here can be told to outsiders; told to who may change the page. Absent means it is not (ADR-0482 decision 22).
 	AnswersOutsideEmail *bool `json:"answersOutsideEmail,omitempty"`
 
-	// Apart True where the page is under one the caller may not read, of which nothing is said. A client lists it among the pages shared with the caller and not at the top. Absent otherwise (ADR-0527 decision 12).
+	// Apart True where the page is under one the caller may not read, of which nothing is said. A client lists it among the pages shared with the caller and not at the top. Absent otherwise (ADR-0527 decision 13).
 	Apart *bool `json:"apart,omitempty"`
 
 	// Author The GRN of whoever made it.
@@ -9647,7 +9647,7 @@ type CoworkPageDraft struct {
 	After *string `json:"after,omitempty"`
 	Body  *string `json:"body,omitempty"`
 
-	// CopyOf The ID of the page this one is a copy of: the new page stands beside it, under the same parent, and has the scope it has, as its own where that page's is its own. Needs read on that page and no `parent` other than its own (400 `cowork.copy`). The words are the draft's (ADR-0527 decision 8).
+	// CopyOf The ID of the page this one is a copy of: the new page stands beside it, under the same parent, and has the scope it has, as its own where that page's is its own. Needs read on that page and no `parent` other than its own (400 `cowork.copy`). Having made the copy gives no right over a list it has (ADR-0527 decision 9). One with a scope of its own is not copied under a page that a rule of the organization's own names (409 `cowork.page_rule`). The words are the draft's.
 	CopyOf *string `json:"copyOf,omitempty"`
 
 	// Drawer The name `folder` had before ADR-0439, read where `folder` is absent; its refusal is `cowork.drawer`. A draft whose two differ is refused with 400 `cowork.folder`.
@@ -9669,7 +9669,7 @@ type CoworkPageDraft struct {
 	// Properties A page's values by property ID, each of its property's kind: a string for a text, a person's GRN for a person, a list of GRNs for people, a `CoworkStatus` for a status, an option's ID for a select and a page's ID for a relation, a number, a boolean for a checkbox, and a `CoworkDateValue` for a date. A property the page holds no value for is absent (ADR-0363). `next`, `requested_by` and `origin` are read here and change by a task's moves alone: a page made or its values changed with one of them named, one named in a block edit, and a sheet that declares one are each refused 400 `cowork.server_property`, whatever the caller may do on the page (ADR-0377).
 	Properties *CoworkPropertyValues `json:"properties,omitempty"`
 
-	// TemplateOf The ID of a page to save as a template: the new page is a top template with that page's title, body and property definitions and nothing else, shared with no one but the caller. Needs read on that page; no other field is taken with it (400 `cowork.template`). A file page, the bots' memory and the skills' page are refused with 400 `cowork.template`, and a registered bot with 403 (ADR-0436). A page under a listed folder is saved by who manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 8).
+	// TemplateOf The ID of a page to save as a template: the new page is a top template with that page's title, body and property definitions and nothing else, shared with no one but the caller. Needs read on that page; no other field is taken with it (400 `cowork.template`). A file page, the bots' memory and the skills' page are refused with 400 `cowork.template`, and a registered bot with 403 (ADR-0436). A page with a list of its own is saved by who manages by it, and one under a listed folder by who manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 9).
 	TemplateOf *string `json:"templateOf,omitempty"`
 	Title      *string `json:"title,omitempty"`
 }
@@ -10219,17 +10219,20 @@ type CoworkScope struct {
 	// Label What the button at the top of a page and a mark in a list say of the scope that holds for it.
 	Label *CoworkScopeLabel `json:"label,omitempty"`
 
-	// Maker The GRN of the member who may change the scope for having made the page, or for answering for the bot that did. Absent where there is none.
+	// Maker The GRN of the member who may change the scope for having made the page, or for answering for the bot that did. Absent where there is none, and where the page has a list of its own, which its managers change.
 	Maker *string `json:"maker,omitempty"`
 
 	// MayChange Whether the caller may change it.
 	MayChange bool `json:"mayChange"`
 
+	// MayPublish Whether the caller may turn the page's public link on, which having written the page does not give (ADR-0527 decision 8).
+	MayPublish bool `json:"mayPublish"`
+
 	// MayWiden Whether the caller may open the page past every folder above it. False with `mayChange` true is a page that a listed folder holds, which the caller does not manage.
 	MayWiden    bool               `json:"mayWiden"`
 	Publication *CoworkPublication `json:"publication,omitempty"`
 
-	// Shares The list that holds for the page, the one of the page above where it follows that. Beside `everyone` it names who has another role than everyone.
+	// Shares The list that holds for the page, the one of the page above where it follows that. Beside `everyone` it names who has another role than everyone. Who wrote a page that follows is in it with `author`, and counted in `kind` and `label`, so a page of somebody else's in a folder open to one person is `listed` with two. Where the caller may not read the page it follows, it holds who wrote the page alone, `kind` is `listed` and `label` has no number.
 	Shares []CoworkShare `json:"shares"`
 
 	// State Names the scope as it was read, for `over` of a change.
@@ -10262,7 +10265,7 @@ type CoworkScopeKind string
 
 // CoworkScopeLabel What the button at the top of a page and a mark in a list say of the scope that holds for it.
 type CoworkScopeLabel struct {
-	// Bots How many bots a list does. Absent for `everyone`.
+	// Bots How many bots a list does. Absent as `people` is.
 	Bots *int `json:"bots,omitempty"`
 
 	// Kind Who a page is open to (ADR-0527): `one` is a list with one person on it, who manages the page, and nobody else; `listed` those on its list; `everyone` the organization's members, by `coworkDefaultRole`, and its bots.
@@ -10271,7 +10274,7 @@ type CoworkScopeLabel struct {
 	// Link True where the page has a public link. Absent otherwise.
 	Link *bool `json:"link,omitempty"`
 
-	// People How many members a list lets read the page, by name or through a team, each once. Absent for `everyone`.
+	// People How many members a list lets read the page, by name or through a team, each once. Absent for `everyone`, and where the caller may not read the page whose list it is.
 	People *int `json:"people,omitempty"`
 
 	// Team The name of the one team on the list, where everyone else on it is in that team. Absent otherwise.
@@ -10288,6 +10291,9 @@ type CoworkScopePreview struct {
 
 	// Kept How many pages under it stay as they are by a scope of their own, of those the caller may read. What the caller may not read is not counted and not said to be there.
 	Kept int `json:"kept"`
+
+	// Others How many pages under it that follow and that others wrote would be taken from somebody, of those the caller may read. Who wrote them goes on reading them. Absent where there is none.
+	Others *int `json:"others,omitempty"`
 
 	// Pages How many pages they could then read: those the caller may read, the page itself among them, folders and the trash not counted.
 	Pages int `json:"pages"`
@@ -10332,8 +10338,11 @@ type CoworkScopeShare struct {
 
 // CoworkShare defines model for CoworkShare.
 type CoworkShare struct {
-	At  time.Time `json:"at"`
-	Bot bool      `json:"bot"`
+	At time.Time `json:"at"`
+
+	// Author True for who wrote the page, or answers for the bot that did, where the page follows and its folder does not name them (ADR-0527 decision 4). It is no entry of the list: `id` is empty, `by` is theirs, and it cannot be taken away but by a list of the page's own. Absent otherwise.
+	Author *bool `json:"author,omitempty"`
+	Bot    bool  `json:"bot"`
 
 	// By Who shared it.
 	By string `json:"by"`
@@ -22774,16 +22783,18 @@ type ClientInterface interface {
 	// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/pin (the `PinCoworkNode` operationId).
 	PinCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UnpublishCoworkNode Take a page off its public link. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
+	// UnpublishCoworkNode Take a page off its public link. Requires `iam:document.manage`.
 	//
 	// The link stops answering; publishing again draws a new one (ADR-0299).
 	//
 	// Corresponds with DELETE /v1/orgs/{org}/cowork/nodes/{node}/publication (the `UnpublishCoworkNode` operationId).
 	UnpublishCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PublishCoworkNode Publish a page at a public link. Requires what `setCoworkPageScope` requires.
+	// PublishCoworkNode Publish a page at a public link. Requires `iam:document.manage`.
 	//
-	// A link is open to anyone, whom no folder holds: the caller manages every listed folder above the page, or is refused with 403 `cowork.folder_holds` (ADR-0527 decision 7). Anyone holding the link's token reads the page, signed in or not, through `getPublishedCoworkPage`. A page published already answers its link as it is (ADR-0299).
+	// A link is open to anyone, whom no folder holds: the caller manages every listed folder above the page, or is refused with 403 `cowork.folder_holds`. Management that somebody has for having written the page, or from who has it so, does not publish (403 `cowork.link_manager`, ADR-0527 decision 8).
+	//
+	// Anyone holding the link's token reads the page, signed in or not, through `getPublishedCoworkPage`. A page published already answers its link as it is (ADR-0299).
 	//
 	// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/publication (the `PublishCoworkNode` operationId).
 	PublishCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -23095,7 +23106,7 @@ type ClientInterface interface {
 	//
 	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
 	//
-	// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 7).
+	// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 8). A listed folder the caller may not read holds nobody here. A page with a scope of its own moves under no page that a rule of the organization's own names, nor from under one (409 `cowork.page_rule`).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -23106,7 +23117,7 @@ type ClientInterface interface {
 	//
 	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
 	//
-	// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 7).
+	// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 8). A listed folder the caller may not read holds nobody here. A page with a scope of its own moves under no page that a rule of the organization's own names, nor from under one (409 `cowork.page_rule`).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -23115,7 +23126,7 @@ type ClientInterface interface {
 
 	// ListCoworkPageMovePlaces Where a page may be moved. Requires `iam:document.write` on the page.
 	//
-	// The folders the caller may read and put the page under, and whether the top is one. One with `wider` is open to someone the folder the page is in now does not hold, and the caller does not manage that folder: a move there is refused with 403 `cowork.folder_holds`. A folder the caller may not read is left out and not counted. Where the caller may not read the folder the page is in, every place has `wider` (ADR-0527 decision 11).
+	// The folders the caller may read and put the page under, and whether the top is one. One with `wider` is open to someone the folder the page is in now does not hold, and the caller does not manage that folder: a move there is refused with 403 `cowork.folder_holds`. A folder the caller may not read is left out and not counted. Where the caller may not read a listed folder above the page, every place but the one it is in has `wider`, and a move there is refused whomever that folder names (ADR-0527 decision 12).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/move/places (the `ListCoworkPageMovePlaces` operationId).
 	ListCoworkPageMovePlaces(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -23256,26 +23267,26 @@ type ClientInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/scope (the `GetCoworkPageScope` operationId).
 	GetCoworkPageScope(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SetCoworkPageScopeWithBody Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
+	// SetCoworkPageScopeWithBody Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
 	//
-	// Who made a page is its author, or the member who answers for the bot that is its author. What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+	// Who made a page is its author, or the member who answers for the bot that is its author. Where the page has a list of its own, only who manages by it changes it (ADR-0527 decision 6). What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
 	//
-	// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`).
+	// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 11).
 	//
-	// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
+	// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization, or whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/scope (the `SetCoworkPageScope` operationId).
 	SetCoworkPageScopeWithBody(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SetCoworkPageScope Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
+	// SetCoworkPageScope Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
 	//
-	// Who made a page is its author, or the member who answers for the bot that is its author. What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+	// Who made a page is its author, or the member who answers for the bot that is its author. Where the page has a list of its own, only who manages by it changes it (ADR-0527 decision 6). What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
 	//
-	// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`).
+	// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 11).
 	//
-	// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
+	// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization, or whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -23284,7 +23295,7 @@ type ClientInterface interface {
 
 	// PreviewCoworkPageScopeWithBody Ask whom a change of scope would open a page to, without making it. Requires what `setCoworkPageScope` requires.
 	//
-	// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 9).
+	// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 10).
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -23293,7 +23304,7 @@ type ClientInterface interface {
 
 	// PreviewCoworkPageScope Ask whom a change of scope would open a page to, without making it. Requires what `setCoworkPageScope` requires.
 	//
-	// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 9).
+	// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 10).
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -23302,7 +23313,7 @@ type ClientInterface interface {
 
 	// ListCoworkPageScopeRecipients Whom a page's list may name. Requires what `setCoworkPageScope` requires.
 	//
-	// The organization's members, teams and active bots, the members first and then the teams, by name, at most 500; `query` narrows them by name. One with `beyond` is not held by a listed folder above the page that the caller does not manage, so adding them is refused. Where the caller may not read such a folder, everyone who does not read the page now has `beyond` (ADR-0527 decision 11).
+	// The organization's members, teams and active bots, the members first and then the teams, by name, at most 500; `query` narrows them by name. People, teams and bots are each listed to who may see them in the organization, and a suspended member is not. A search is bounded as one of the contacts is. One with `beyond` is not held by a listed folder above the page that the caller does not manage, so adding them is refused. Where the caller may not read such a folder, everyone the page's own list does not name has `beyond` (ADR-0527 decision 11).
 	//
 	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/scope/recipients (the `ListCoworkPageScopeRecipients` operationId).
 	ListCoworkPageScopeRecipients(ctx context.Context, org Org, coworkPageID CoworkPageID, params *ListCoworkPageScopeRecipientsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -34263,7 +34274,7 @@ func (c *Client) PinCoworkNode(ctx context.Context, org Org, coworkNodeID Cowork
 	return c.Client.Do(req)
 }
 
-// UnpublishCoworkNode Take a page off its public link. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
+// UnpublishCoworkNode Take a page off its public link. Requires `iam:document.manage`.
 //
 // The link stops answering; publishing again draws a new one (ADR-0299).
 //
@@ -34280,9 +34291,11 @@ func (c *Client) UnpublishCoworkNode(ctx context.Context, org Org, coworkNodeID 
 	return c.Client.Do(req)
 }
 
-// PublishCoworkNode Publish a page at a public link. Requires what `setCoworkPageScope` requires.
+// PublishCoworkNode Publish a page at a public link. Requires `iam:document.manage`.
 //
-// A link is open to anyone, whom no folder holds: the caller manages every listed folder above the page, or is refused with 403 `cowork.folder_holds` (ADR-0527 decision 7). Anyone holding the link's token reads the page, signed in or not, through `getPublishedCoworkPage`. A page published already answers its link as it is (ADR-0299).
+// A link is open to anyone, whom no folder holds: the caller manages every listed folder above the page, or is refused with 403 `cowork.folder_holds`. Management that somebody has for having written the page, or from who has it so, does not publish (403 `cowork.link_manager`, ADR-0527 decision 8).
+//
+// Anyone holding the link's token reads the page, signed in or not, through `getPublishedCoworkPage`. A page published already answers its link as it is (ADR-0299).
 //
 // Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/publication (the `PublishCoworkNode` operationId).
 func (c *Client) PublishCoworkNode(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -34944,7 +34957,7 @@ func (c *Client) PushCoworkPageLive(ctx context.Context, org Org, coworkPageID C
 //
 // The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
 //
-// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 7).
+// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 8). A listed folder the caller may not read holds nobody here. A page with a scope of its own moves under no page that a rule of the organization's own names, nor from under one (409 `cowork.page_rule`).
 //
 // Takes any type of body and a specified content type.
 //
@@ -34965,7 +34978,7 @@ func (c *Client) MoveCoworkPageWithBody(ctx context.Context, org Org, coworkPage
 //
 // The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
 //
-// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 7).
+// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 8). A listed folder the caller may not read holds nobody here. A page with a scope of its own moves under no page that a rule of the organization's own names, nor from under one (409 `cowork.page_rule`).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -34984,7 +34997,7 @@ func (c *Client) MoveCoworkPage(ctx context.Context, org Org, coworkPageID Cowor
 
 // ListCoworkPageMovePlaces Where a page may be moved. Requires `iam:document.write` on the page.
 //
-// The folders the caller may read and put the page under, and whether the top is one. One with `wider` is open to someone the folder the page is in now does not hold, and the caller does not manage that folder: a move there is refused with 403 `cowork.folder_holds`. A folder the caller may not read is left out and not counted. Where the caller may not read the folder the page is in, every place has `wider` (ADR-0527 decision 11).
+// The folders the caller may read and put the page under, and whether the top is one. One with `wider` is open to someone the folder the page is in now does not hold, and the caller does not manage that folder: a move there is refused with 403 `cowork.folder_holds`. A folder the caller may not read is left out and not counted. Where the caller may not read a listed folder above the page, every place but the one it is in has `wider`, and a move there is refused whomever that folder names (ADR-0527 decision 12).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/move/places (the `ListCoworkPageMovePlaces` operationId).
 func (c *Client) ListCoworkPageMovePlaces(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -35295,13 +35308,13 @@ func (c *Client) GetCoworkPageScope(ctx context.Context, org Org, coworkPageID C
 	return c.Client.Do(req)
 }
 
-// SetCoworkPageScopeWithBody Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
+// SetCoworkPageScopeWithBody Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
 //
-// Who made a page is its author, or the member who answers for the bot that is its author. What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+// Who made a page is its author, or the member who answers for the bot that is its author. Where the page has a list of its own, only who manages by it changes it (ADR-0527 decision 6). What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
 //
-// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`).
+// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 11).
 //
-// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
+// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization, or whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
 //
 // Takes any type of body and a specified content type.
 //
@@ -35318,13 +35331,13 @@ func (c *Client) SetCoworkPageScopeWithBody(ctx context.Context, org Org, cowork
 	return c.Client.Do(req)
 }
 
-// SetCoworkPageScope Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
+// SetCoworkPageScope Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
 //
-// Who made a page is its author, or the member who answers for the bot that is its author. What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+// Who made a page is its author, or the member who answers for the bot that is its author. Where the page has a list of its own, only who manages by it changes it (ADR-0527 decision 6). What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
 //
-// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`).
+// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 11).
 //
-// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
+// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization, or whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -35343,7 +35356,7 @@ func (c *Client) SetCoworkPageScope(ctx context.Context, org Org, coworkPageID C
 
 // PreviewCoworkPageScopeWithBody Ask whom a change of scope would open a page to, without making it. Requires what `setCoworkPageScope` requires.
 //
-// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 9).
+// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 10).
 //
 // Takes any type of body and a specified content type.
 //
@@ -35362,7 +35375,7 @@ func (c *Client) PreviewCoworkPageScopeWithBody(ctx context.Context, org Org, co
 
 // PreviewCoworkPageScope Ask whom a change of scope would open a page to, without making it. Requires what `setCoworkPageScope` requires.
 //
-// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 9).
+// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 10).
 //
 // Takes a body of the `application/json` content type.
 //
@@ -35381,7 +35394,7 @@ func (c *Client) PreviewCoworkPageScope(ctx context.Context, org Org, coworkPage
 
 // ListCoworkPageScopeRecipients Whom a page's list may name. Requires what `setCoworkPageScope` requires.
 //
-// The organization's members, teams and active bots, the members first and then the teams, by name, at most 500; `query` narrows them by name. One with `beyond` is not held by a listed folder above the page that the caller does not manage, so adding them is refused. Where the caller may not read such a folder, everyone who does not read the page now has `beyond` (ADR-0527 decision 11).
+// The organization's members, teams and active bots, the members first and then the teams, by name, at most 500; `query` narrows them by name. People, teams and bots are each listed to who may see them in the organization, and a suspended member is not. A search is bounded as one of the contacts is. One with `beyond` is not held by a listed folder above the page that the caller does not manage, so adding them is refused. Where the caller may not read such a folder, everyone the page's own list does not name has `beyond` (ADR-0527 decision 11).
 //
 // Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/scope/recipients (the `ListCoworkPageScopeRecipients` operationId).
 func (c *Client) ListCoworkPageScopeRecipients(ctx context.Context, org Org, coworkPageID CoworkPageID, params *ListCoworkPageScopeRecipientsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -80207,7 +80220,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /v1/orgs/{org}/cowork/nodes/{node}/pin (the `PinCoworkNode` operationId).
 	PinCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*PinCoworkNodeResponse, error)
 
-	// UnpublishCoworkNodeWithResponse Take a page off its public link. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
+	// UnpublishCoworkNodeWithResponse Take a page off its public link. Requires `iam:document.manage`.
 	//
 	// The link stops answering; publishing again draws a new one (ADR-0299).
 	//
@@ -80216,9 +80229,11 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /v1/orgs/{org}/cowork/nodes/{node}/publication (the `UnpublishCoworkNode` operationId).
 	UnpublishCoworkNodeWithResponse(ctx context.Context, org Org, coworkNodeID CoworkNodeID, reqEditors ...RequestEditorFn) (*UnpublishCoworkNodeResponse, error)
 
-	// PublishCoworkNodeWithResponse Publish a page at a public link. Requires what `setCoworkPageScope` requires.
+	// PublishCoworkNodeWithResponse Publish a page at a public link. Requires `iam:document.manage`.
 	//
-	// A link is open to anyone, whom no folder holds: the caller manages every listed folder above the page, or is refused with 403 `cowork.folder_holds` (ADR-0527 decision 7). Anyone holding the link's token reads the page, signed in or not, through `getPublishedCoworkPage`. A page published already answers its link as it is (ADR-0299).
+	// A link is open to anyone, whom no folder holds: the caller manages every listed folder above the page, or is refused with 403 `cowork.folder_holds`. Management that somebody has for having written the page, or from who has it so, does not publish (403 `cowork.link_manager`, ADR-0527 decision 8).
+	//
+	// Anyone holding the link's token reads the page, signed in or not, through `getPublishedCoworkPage`. A page published already answers its link as it is (ADR-0299).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -80564,7 +80579,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
 	//
-	// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 7).
+	// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 8). A listed folder the caller may not read holds nobody here. A page with a scope of its own moves under no page that a rule of the organization's own names, nor from under one (409 `cowork.page_rule`).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -80575,7 +80590,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
 	//
-	// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 7).
+	// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 8). A listed folder the caller may not read holds nobody here. A page with a scope of its own moves under no page that a rule of the organization's own names, nor from under one (409 `cowork.page_rule`).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -80584,7 +80599,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCoworkPageMovePlacesWithResponse Where a page may be moved. Requires `iam:document.write` on the page.
 	//
-	// The folders the caller may read and put the page under, and whether the top is one. One with `wider` is open to someone the folder the page is in now does not hold, and the caller does not manage that folder: a move there is refused with 403 `cowork.folder_holds`. A folder the caller may not read is left out and not counted. Where the caller may not read the folder the page is in, every place has `wider` (ADR-0527 decision 11).
+	// The folders the caller may read and put the page under, and whether the top is one. One with `wider` is open to someone the folder the page is in now does not hold, and the caller does not manage that folder: a move there is refused with 403 `cowork.folder_holds`. A folder the caller may not read is left out and not counted. Where the caller may not read a listed folder above the page, every place but the one it is in has `wider`, and a move there is refused whomever that folder names (ADR-0527 decision 12).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -80735,26 +80750,26 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /v1/orgs/{org}/cowork/pages/{page}/scope (the `GetCoworkPageScope` operationId).
 	GetCoworkPageScopeWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, reqEditors ...RequestEditorFn) (*GetCoworkPageScopeResponse, error)
 
-	// SetCoworkPageScopeWithBodyWithResponse Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
+	// SetCoworkPageScopeWithBodyWithResponse Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
 	//
-	// Who made a page is its author, or the member who answers for the bot that is its author. What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+	// Who made a page is its author, or the member who answers for the bot that is its author. Where the page has a list of its own, only who manages by it changes it (ADR-0527 decision 6). What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
 	//
-	// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`).
+	// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 11).
 	//
-	// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
+	// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization, or whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /v1/orgs/{org}/cowork/pages/{page}/scope (the `SetCoworkPageScope` operationId).
 	SetCoworkPageScopeWithBodyWithResponse(ctx context.Context, org Org, coworkPageID CoworkPageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetCoworkPageScopeResponse, error)
 
-	// SetCoworkPageScopeWithResponse Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
+	// SetCoworkPageScopeWithResponse Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
 	//
-	// Who made a page is its author, or the member who answers for the bot that is its author. What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+	// Who made a page is its author, or the member who answers for the bot that is its author. Where the page has a list of its own, only who manages by it changes it (ADR-0527 decision 6). What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
 	//
-	// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`).
+	// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 11).
 	//
-	// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
+	// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization, or whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -80763,7 +80778,7 @@ type ClientWithResponsesInterface interface {
 
 	// PreviewCoworkPageScopeWithBodyWithResponse Ask whom a change of scope would open a page to, without making it. Requires what `setCoworkPageScope` requires.
 	//
-	// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 9).
+	// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 10).
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -80772,7 +80787,7 @@ type ClientWithResponsesInterface interface {
 
 	// PreviewCoworkPageScopeWithResponse Ask whom a change of scope would open a page to, without making it. Requires what `setCoworkPageScope` requires.
 	//
-	// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 9).
+	// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 10).
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -80781,7 +80796,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListCoworkPageScopeRecipientsWithResponse Whom a page's list may name. Requires what `setCoworkPageScope` requires.
 	//
-	// The organization's members, teams and active bots, the members first and then the teams, by name, at most 500; `query` narrows them by name. One with `beyond` is not held by a listed folder above the page that the caller does not manage, so adding them is refused. Where the caller may not read such a folder, everyone who does not read the page now has `beyond` (ADR-0527 decision 11).
+	// The organization's members, teams and active bots, the members first and then the teams, by name, at most 500; `query` narrows them by name. People, teams and bots are each listed to who may see them in the organization, and a suspended member is not. A search is bounded as one of the contacts is. One with `beyond` is not held by a listed folder above the page that the caller does not manage, so adding them is refused. Where the caller may not read such a folder, everyone the page's own list does not name has `beyond` (ADR-0527 decision 11).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -107631,6 +107646,8 @@ type ListCoworkPageScopeRecipientsResponse struct {
 	ApplicationproblemJSON403 *Error
 	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
 	ApplicationproblemJSON404 *Error
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *Error
 	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
 	ApplicationproblemJSON503 *Error
 }
@@ -107658,6 +107675,11 @@ func (r ListCoworkPageScopeRecipientsResponse) GetApplicationproblemJSON403() *E
 // GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
 func (r ListCoworkPageScopeRecipientsResponse) GetApplicationproblemJSON404() *Error {
 	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r ListCoworkPageScopeRecipientsResponse) GetApplicationproblemJSON429() *Error {
+	return r.ApplicationproblemJSON429
 }
 
 // GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
@@ -137036,7 +137058,7 @@ func (c *ClientWithResponses) PinCoworkNodeWithResponse(ctx context.Context, org
 	return ParsePinCoworkNodeResponse(rsp)
 }
 
-// UnpublishCoworkNodeWithResponse Take a page off its public link. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
+// UnpublishCoworkNodeWithResponse Take a page off its public link. Requires `iam:document.manage`.
 //
 // The link stops answering; publishing again draws a new one (ADR-0299).
 //
@@ -137051,9 +137073,11 @@ func (c *ClientWithResponses) UnpublishCoworkNodeWithResponse(ctx context.Contex
 	return ParseUnpublishCoworkNodeResponse(rsp)
 }
 
-// PublishCoworkNodeWithResponse Publish a page at a public link. Requires what `setCoworkPageScope` requires.
+// PublishCoworkNodeWithResponse Publish a page at a public link. Requires `iam:document.manage`.
 //
-// A link is open to anyone, whom no folder holds: the caller manages every listed folder above the page, or is refused with 403 `cowork.folder_holds` (ADR-0527 decision 7). Anyone holding the link's token reads the page, signed in or not, through `getPublishedCoworkPage`. A page published already answers its link as it is (ADR-0299).
+// A link is open to anyone, whom no folder holds: the caller manages every listed folder above the page, or is refused with 403 `cowork.folder_holds`. Management that somebody has for having written the page, or from who has it so, does not publish (403 `cowork.link_manager`, ADR-0527 decision 8).
+//
+// Anyone holding the link's token reads the page, signed in or not, through `getPublishedCoworkPage`. A page published already answers its link as it is (ADR-0299).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -137612,7 +137636,7 @@ func (c *ClientWithResponses) PushCoworkPageLiveWithResponse(ctx context.Context
 //
 // The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
 //
-// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 7).
+// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 8). A listed folder the caller may not read holds nobody here. A page with a scope of its own moves under no page that a rule of the organization's own names, nor from under one (409 `cowork.page_rule`).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -137629,7 +137653,7 @@ func (c *ClientWithResponses) MoveCoworkPageWithBodyWithResponse(ctx context.Con
 //
 // The page and its children go under `parent`, the top where absent, after the sibling `after` names, first where absent. Depth has no limit; a move into the page itself or one of its descendants is refused with 400 `cowork.into_itself`, and into a page holding 5,000 children with 409 `cowork.page_full`. The page keeps its built-in values and those whose property its new parent defines; the version before the move keeps the rest (ADR-0356, ADR-0363). A file page, the bots' memory and what is under it, and the skills' page hold no folder: a move of a folder into one is refused with 400 `cowork.folder`. A move whose `confirmed` no longer holds is refused with 409 `cowork.move_changed`. A template is moved under no page, and no page under one (400 `cowork.template`, ADR-0436).
 //
-// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 7).
+// A page with no scope of its own takes that of its new place. A move that opens the page to anybody names its preview's `stamp` in `confirmed` (409 `cowork.unconfirmed` without it). Where its new place is open to someone a listed folder above its old one does not hold, whatever the page's own scope is, the caller manages that folder (403 `cowork.folder_holds`, ADR-0527 decision 8). A listed folder the caller may not read holds nobody here. A page with a scope of its own moves under no page that a rule of the organization's own names, nor from under one (409 `cowork.page_rule`).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -137644,7 +137668,7 @@ func (c *ClientWithResponses) MoveCoworkPageWithResponse(ctx context.Context, or
 
 // ListCoworkPageMovePlacesWithResponse Where a page may be moved. Requires `iam:document.write` on the page.
 //
-// The folders the caller may read and put the page under, and whether the top is one. One with `wider` is open to someone the folder the page is in now does not hold, and the caller does not manage that folder: a move there is refused with 403 `cowork.folder_holds`. A folder the caller may not read is left out and not counted. Where the caller may not read the folder the page is in, every place has `wider` (ADR-0527 decision 11).
+// The folders the caller may read and put the page under, and whether the top is one. One with `wider` is open to someone the folder the page is in now does not hold, and the caller does not manage that folder: a move there is refused with 403 `cowork.folder_holds`. A folder the caller may not read is left out and not counted. Where the caller may not read a listed folder above the page, every place but the one it is in has `wider`, and a move there is refused whomever that folder names (ADR-0527 decision 12).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -137897,13 +137921,13 @@ func (c *ClientWithResponses) GetCoworkPageScopeWithResponse(ctx context.Context
 	return ParseGetCoworkPageScopeResponse(rsp)
 }
 
-// SetCoworkPageScopeWithBodyWithResponse Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
+// SetCoworkPageScopeWithBodyWithResponse Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
 //
-// Who made a page is its author, or the member who answers for the bot that is its author. What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+// Who made a page is its author, or the member who answers for the bot that is its author. Where the page has a list of its own, only who manages by it changes it (ADR-0527 decision 6). What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
 //
-// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`).
+// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 11).
 //
-// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
+// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization, or whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -137916,13 +137940,13 @@ func (c *ClientWithResponses) SetCoworkPageScopeWithBodyWithResponse(ctx context
 	return ParseSetCoworkPageScopeResponse(rsp)
 }
 
-// SetCoworkPageScopeWithResponse Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made the page and `iam:document.read`.
+// SetCoworkPageScopeWithResponse Set who a page is open to, or have it follow the page above. Requires `iam:document.manage`, or to have made a page that has no list of its own and `iam:document.read`.
 //
-// Who made a page is its author, or the member who answers for the bot that is its author. What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
+// Who made a page is its author, or the member who answers for the bot that is its author. Where the page has a list of its own, only who manages by it changes it (ADR-0527 decision 6). What is under the page and has no scope of its own goes with it. A change is made over the `state` its caller read (409 `cowork.scope_changed`).
 //
-// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`).
+// One that lets a person, a bot or a team read what they could not names the `stamp` of its preview: without it the answer is 409 `cowork.unconfirmed`, and where it would now open the page to others than the preview said, 409 `cowork.scope_changed`. Where such a one is not held by a listed folder above the page, the caller manages that folder too, and so on up to a folder that holds them (403 `cowork.folder_holds`). A listed folder the caller may not read holds nobody here, so the answer tells nothing of its list (ADR-0527 decision 11).
 //
-// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
+// A list with no person or team that manages is 400 `cowork.no_manager`, a recipient who is not of the organization, or whom the caller may not see there, 400 `cowork.recipient`, and a page under one that a rule of the organization's own names takes no scope of its own (409 `cowork.page_rule`). The page's public link ends where anybody loses the page, and so do the links of what follows it (ADR-0527).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -137937,7 +137961,7 @@ func (c *ClientWithResponses) SetCoworkPageScopeWithResponse(ctx context.Context
 
 // PreviewCoworkPageScopeWithBodyWithResponse Ask whom a change of scope would open a page to, without making it. Requires what `setCoworkPageScope` requires.
 //
-// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 9).
+// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 10).
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -137952,7 +137976,7 @@ func (c *ClientWithResponses) PreviewCoworkPageScopeWithBodyWithResponse(ctx con
 
 // PreviewCoworkPageScopeWithResponse Ask whom a change of scope would open a page to, without making it. Requires what `setCoworkPageScope` requires.
 //
-// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 9).
+// Takes what the change takes and refuses what it would refuse, but for a missing `confirmed`. It leaves no version, event or audit entry (ADR-0527 decision 10).
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -137967,7 +137991,7 @@ func (c *ClientWithResponses) PreviewCoworkPageScopeWithResponse(ctx context.Con
 
 // ListCoworkPageScopeRecipientsWithResponse Whom a page's list may name. Requires what `setCoworkPageScope` requires.
 //
-// The organization's members, teams and active bots, the members first and then the teams, by name, at most 500; `query` narrows them by name. One with `beyond` is not held by a listed folder above the page that the caller does not manage, so adding them is refused. Where the caller may not read such a folder, everyone who does not read the page now has `beyond` (ADR-0527 decision 11).
+// The organization's members, teams and active bots, the members first and then the teams, by name, at most 500; `query` narrows them by name. People, teams and bots are each listed to who may see them in the organization, and a suspended member is not. A search is bounded as one of the contacts is. One with `beyond` is not held by a listed folder above the page that the caller does not manage, so adding them is refused. Where the caller may not read such a folder, everyone the page's own list does not name has `beyond` (ADR-0527 decision 11).
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -163269,6 +163293,13 @@ func ParseListCoworkPageScopeRecipientsResponse(rsp *http.Response) (*ListCowork
 			return nil, err
 		}
 		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error

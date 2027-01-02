@@ -80,9 +80,9 @@ func (h *hub) work(w remote.Work) {
 	if w.InHand() {
 		return
 	}
-	for _, m := range h.said[w.Bot] {
+	for _, m := range h.said[w.Chat] {
 		if m.ID == w.Message {
-			h.note(w.Bot, m.ID, m.Place, m.At, false)
+			h.note(w.Chat, m.ID, m.Place, m.At, false)
 		}
 	}
 }

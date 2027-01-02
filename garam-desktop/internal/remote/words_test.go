@@ -33,6 +33,9 @@ type hub struct {
 	more []remote.ChatRef
 	// names are the chats' own names, by chat.
 	names map[string]named
+	// unshown are chats that something was said in and that the look at
+	// the bots does not have yet.
+	unshown []remote.ChatRef
 	// said holds each chat, by its ID, and changes the hub's one row of
 	// numbers.
 	said    map[string][]remote.Message
@@ -241,6 +244,7 @@ func (h *hub) Conversations(context.Context) ([]remote.Conversation, error) {
 	for _, bot := range h.bots {
 		chats = append(chats, h.chatsOf(bot.ID)...)
 	}
+	chats = append(chats, h.unshown...)
 	for _, chat := range chats {
 		if said := h.said[chat.ID]; len(said) > 0 {
 			var unread []string

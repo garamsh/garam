@@ -2,6 +2,7 @@ package remote_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/remote"
+	"github.com/garamsh/garam/lib/errorx"
 	format "github.com/garamsh/garam/lib/remote"
 )
 
@@ -141,5 +143,155 @@ func TestChats_ANameIsToldAsWhatWasSaidIs(t *testing.T) {
 		time.Sleep(time.Minute)
 		a.hub.name("aside", "supper")
 		assert.ElementsMatch(t, names("supper"), titles())
+	})
+}
+
+// asksIn is a bot asking a card in a turn of one of its chats.
+func (h *hub) asksIn(bot, chat, key string) {
+	h.say(chat, "turn of "+key, "do it", true)
+	h.set(func() {
+		h.cards = append(h.cards, remote.Waiting{
+			Key: key, Kind: "choose", Bot: bot, Chat: chat, Turn: "turn of " + key, Under: "turn of " + key, Text: "Which " + key + "?",
+			Buttons: []format.Button{{Const: "0", Title: "Yes"}, {Const: "1", Title: "No"}},
+			At:      time.Now(), Digest: "digest of " + key,
+		})
+	})
+}
+
+// A work of one chat is on that chat and none of its bot's others, and is
+// stopped as one of it.
+func TestChats_WorksAreEachChatsOwn(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, _ *garam, a *pc, v *viewer) {
+		_, first, second := another(t, a, v)
+		a.hub.say("aside", "ask", "build it", true)
+		a.hub.work(remote.Work{Message: "ask", Bot: "mira", Chat: "aside", Name: "Build", State: remote.WorkRunning, StartedAt: time.Now()})
+
+		// The device is told of the message, and then of its work.
+		page := v.page(format.ChatGetData{Chat: second})
+		require.Len(t, page.Works, 1)
+		assert.Equal(t, second, page.Works[0].Chat)
+		require.NotNil(t, page.Items[0].Work)
+		assert.Empty(t, v.page(format.ChatGetData{Chat: first}).Works)
+		works := v.views().Works
+		require.Len(t, works, 1)
+		assert.Equal(t, second, works[0].Chat)
+		assert.Equal(t, format.SayWorkStopped, v.asks(format.SayWorkStop, format.WorkStopData{Work: "ask"})[0].Name)
+
+		a.hub.work(remote.Work{Message: "ask", Bot: "mira", Chat: "aside", State: "done", EndedAt: time.Now()})
+		after := v.page(format.ChatGetData{Chat: second, After: &page.Change})
+		require.NotEmpty(t, after.Items)
+		assert.Equal(t, "done", after.Items[len(after.Items)-1].Work.State)
+	})
+}
+
+// Each chat has its own unread, and a device that read one has not read
+// another.
+func TestChats_AreReadEachAlone(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, _ *garam, a *pc, v *viewer) {
+		_, first, second := another(t, a, v)
+		unread := func() map[string]int64 {
+			by := map[string]int64{}
+			for _, one := range v.views().Chats {
+				by[one.ID] = one.Unread
+			}
+			return by
+		}
+		a.hub.say("aside", "A1", "more", false)
+		page := v.page(format.ChatGetData{Chat: second})
+		v.page(format.ChatGetData{Chat: first})
+		require.Equal(t, map[string]int64{first: 1, second: 2}, unread())
+
+		assert.Empty(t, v.asks(format.SayChatRead, format.ChatReadData{Chat: second, Place: page.Items[0].Place}))
+
+		assert.Equal(t, map[string]int64{first: 1, second: 0}, unread())
+	})
+}
+
+// A card asked in one chat is on its message there, closes there as it
+// is answered, and is found again by a device that answers it late.
+func TestChats_CardsAreEachChatsOwn(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, _ *garam, a *pc, v *viewer) {
+		_, first, second := another(t, a, v)
+		a.hub.asksIn("mira", "aside", "one")
+		card := v.waits("Which one?")
+		assert.Equal(t, second, card.Chat)
+		opened := v.asks(format.SayChatOpen, format.ChatGetData{Chat: second})
+		require.Len(t, opened, 1)
+		assert.Equal(t, card, under(read[format.ChatPageData](t, opened[0]))["do it"])
+		assert.Empty(t, under(v.page(format.ChatGetData{Chat: first})))
+
+		receipt := v.keeps(format.SayCardAnswer, picks(card, "1"))
+		assert.Equal(t, second, receipt.Chat)
+		require.NotNil(t, receipt.Entry)
+		assert.Equal(t, remote.EntryAnswered, receipt.Entry.State)
+		var sent format.WaitingEntry
+		for _, w := range v.later() {
+			if w.Name == format.SayChatPage {
+				sent = under(read[format.ChatPageData](t, w))["do it"]
+			}
+		}
+		assert.Equal(t, remote.EntryAnswered, sent.State, "in the chat that is open")
+
+		late := v.keeps(format.SayCardAnswer, picks(card, "0"))
+		assert.Equal(t, format.ReasonChanged, late.Reason, "the card is found though it waits no more")
+		assert.Len(t, a.hub.presses(), 1)
+	})
+}
+
+// [safety] What waits for a chat that is deleted goes into none: its
+// words are not delivered, and what is still to be said of it is not.
+func TestChats_OneThatIsGoneTakesWhatWaitedForIt(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
+		_, _, second := another(t, a, v)
+		a.hub.set(func() { a.hub.refuseWrite = errorx.New(errorx.KindUnavailable, "away") })
+		v.give(v.seal(format.ClassKept, 1, v.word(format.SayChatWrite, format.ChatWriteData{Chat: second, Text: "to the second", WrittenAt: 1})))
+		const names = "SELECT (SELECT count(*) FROM remote_outbox WHERE data LIKE '%' || ?1 || '%' AND name = 'receipt') + " +
+			"(SELECT count(*) FROM remote_used WHERE receipt LIKE '%' || ?1 || '%')"
+		require.Equal(t, 2, count(t, a, names, second), "control")
+		require.Equal(t, 1, count(t, a, "SELECT count(*) FROM remote_said WHERE state = 'waiting'"), "control")
+
+		a.hub.set(func() { a.hub.more = nil; delete(a.hub.said, "aside") })
+		view(t, g, a, format.KindPhone).views()
+
+		assert.Zero(t, count(t, a, names, second))
+		assert.Equal(t, 1, count(t, a, "SELECT count(*) FROM remote_said WHERE state = 'undelivered' AND body = ''"))
+		a.hub.set(func() { a.hub.refuseWrite = nil })
+		later(time.Hour)
+		assert.Empty(t, a.hub.wrote())
+	})
+}
+
+// A chat that something was said in since the bots were looked at is
+// told of at the next look.
+func TestChats_OneNotYetNamedIsNotListed(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, _ *garam, a *pc, v *viewer) {
+		another(t, a, v)
+		a.hub.set(func() { a.hub.unshown = []remote.ChatRef{{ID: "just made", Bot: "mira"}} })
+		a.hub.say("just made", "J0", "hello", false)
+
+		chats := v.views().Chats
+
+		assert.Len(t, chats, 2)
+		for _, one := range chats {
+			assert.NotEmpty(t, one.ID)
+		}
+	})
+}
+
+// [safety] A press that a card of any chat took is not taken back, also
+// where this PC stopped before it kept that it was used.
+func TestChats_APressOfAFurtherChatIsTooLateToTakeBack(t *testing.T) {
+	with(t, format.KindPhone, func(t *testing.T, _ *garam, a *pc, v *viewer) {
+		another(t, a, v)
+		a.hub.asksIn("mira", "aside", "one")
+		took, free := v.word(format.SayCardAnswer, picks(v.waits("Which one?"), "0")), v.word(format.SayChatWrite, format.ChatWriteData{})
+		a.hub.set(func() {
+			a.hub.cards[0].State, a.hub.cards[0].Press = remote.EntryAnswered, fmt.Sprintf("%s %x", v.ID(), took.ID[:])
+		})
+
+		receipt := v.keeps(format.SayChatTakeBack, format.ChatTakeBackData{Sent: took.ID})
+
+		assert.Equal(t, format.ReasonTooLate, receipt.Reason)
+		assert.Equal(t, format.OutcomeTakenBack, v.keeps(format.SayChatTakeBack, format.ChatTakeBackData{Sent: free.ID}).Outcome, "control")
 	})
 }

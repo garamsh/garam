@@ -26,6 +26,20 @@ class LinkConfirmScreen extends StatefulWidget {
 class _LinkConfirmScreenState extends State<LinkConfirmScreen> {
   LinkAsk get ask => widget.ask;
 
+  /// A PC the person chose by name is not asked about again, unless
+  /// connecting deletes something.
+  late final bool _atOnce = ask.chosen && !ask.erasesOther;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_atOnce) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_connect(context));
+      });
+    }
+  }
+
   // However the screen is left.
   @override
   void dispose() {
@@ -57,11 +71,18 @@ class _LinkConfirmScreenState extends State<LinkConfirmScreen> {
     final words = Words.of(context);
     return LinkPage(
       middle: PageTile(ask.onPhone ? LineIcon.phone : LineIcon.computer),
-      title: ask.onPhone
+      title: _atOnce
+          ? words.linkWaiting
+          : ask.onPhone
           ? words.linkAskPhone(ask.name, withParticle(ask.name))
           : words.linkAsk(ask.name, withParticle(ask.name)),
       lines: [
-        ask.onPhone ? words.linkAllowOnPhone : words.linkAllowOnPc,
+        if (_atOnce)
+          words.linkWindowOn(ask.name)
+        else if (ask.onPhone)
+          words.linkAllowOnPhone
+        else
+          words.linkAllowOnPc,
         if (ask.erasesOther) words.linkErasesOther,
       ],
       foot: [
@@ -71,11 +92,12 @@ class _LinkConfirmScreenState extends State<LinkConfirmScreen> {
             primary: false,
             onPressed: () async => Navigator.of(context).pop(),
           ),
-          (
-            label: words.linkConnect,
-            primary: true,
-            onPressed: () => _connect(context),
-          ),
+          if (!_atOnce)
+            (
+              label: words.linkConnect,
+              primary: true,
+              onPressed: () => _connect(context),
+            ),
         ]),
       ],
     );

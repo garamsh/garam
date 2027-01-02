@@ -183,6 +183,15 @@ again. It links to no PC, and says so on Home and Chat.
   names, and that one allows it too. Linking goes through one port,
   `LinkPort`, which only a build with remote use has an implementation
   of (`PhoneLink`), so a release shows none of these screens.
+- **A PC of the account can be asked to show its code**
+  ([ADR-0514](./adr/0514-a-signed-in-phone-can-ask-one-of-the-owners-pcs-to-show-its-approval-code.md)).
+  Above that button the phone names the account's PCs and whether each
+  is on, from the list garam hands out and from the PCs that wait with
+  remote use off. A press asks one, and the camera opens once the PC says
+  its window is open. The phone does not ask again which device it
+  follows where the code holds the ID and keys the list gives the chosen
+  PC, and connecting deletes nothing; another PC's code ends that
+  approval.
 - **The camera is read by the system's own parts**: AVFoundation on an
   iPhone, CameraX and ZXing core on Android, where neither sends anything
   out. Native code hands Dart the text of a QR code alone and keeps no

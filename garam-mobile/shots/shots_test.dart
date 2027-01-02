@@ -3650,6 +3650,44 @@ void main() {
   }
 
   for (final phone in [_iphone, _android]) {
+    testWidgets('my PCs screens: ${phone.name}', (tester) async {
+      for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+        for (final (size, scale) in [('', 1.0), ('-largest', phone.largest)]) {
+          final link = FakeLink()
+            ..myPcs = const [
+              MyPc(name: '작업실 PC', on: true, device: 'one'),
+              MyPc(name: '노트북', on: false, device: 'two'),
+            ]
+            ..waits = Completer<void>();
+          Future<void> shot(String name) =>
+              _save(tester, '${phone.name}-pcs-$name-${theme.name}$size');
+          await _show(
+            tester,
+            phone,
+            theme: theme,
+            textScale: scale,
+            host: const UnlinkedHost(),
+            link: link,
+          );
+          await tester.pumpAndSettle();
+          await shot('home');
+          link.answer = AskAnswer.off;
+          await _press(tester, find.text('연결').first);
+          await shot('off');
+          link.answer = AskAnswer.opened;
+          await _press(tester, find.text('연결').first);
+          await shot('scan');
+          link.see!('code');
+          for (var frame = 0; frame < 10; frame++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          await shot('waiting');
+          link.waits!.complete();
+          await tester.pumpAndSettle();
+        }
+      }
+    });
+
     testWidgets('deletion screens: ${phone.name}', (tester) async {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform_views,

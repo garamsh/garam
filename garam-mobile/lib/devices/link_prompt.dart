@@ -7,6 +7,7 @@ import '../design/theme.dart';
 import '../design/wide_button.dart';
 import '../l10n/app_localizations.dart';
 import 'link_port.dart';
+import 'my_pcs.dart';
 
 /// Said where no PC is to be seen and this phone may be linked to one,
 /// with the way there. Nothing opens until it is pressed.
@@ -15,13 +16,22 @@ import 'link_port.dart';
 /// key the system gave up, or a new list garam was not heard to take, is
 /// told here, since no screen opens by itself to tell it.
 class LinkPrompt extends StatefulWidget {
-  const LinkPrompt({super.key, required this.link, required this.onOpen});
+  const LinkPrompt({
+    super.key,
+    required this.link,
+    required this.onOpen,
+    required this.onScan,
+  });
 
   final LinkPort link;
 
   /// Opens the screen that fits where the phone stands, and completes
   /// once it is left.
   final Future<void> Function(StartAsk ask) onOpen;
+
+  /// Opens the camera for the code of a PC that was asked to show it,
+  /// and completes once it is left.
+  final Future<void> Function(MyPc pc) onScan;
 
   @override
   State<LinkPrompt> createState() => _LinkPromptState();
@@ -32,6 +42,9 @@ class _LinkPromptState extends State<LinkPrompt> {
   StartAsk? _seen;
   _Failed? _failed;
   var _busy = false;
+
+  /// Counts the looks, so that the PCs are read again after each.
+  var _looks = 0;
 
   @override
   void initState() {
@@ -48,6 +61,7 @@ class _LinkPromptState extends State<LinkPrompt> {
 
   /// A look nobody asked for says nothing where it fails.
   Future<void> _look() async {
+    if (mounted) setState(() => _looks++);
     try {
       final ask = await widget.link.startAsk();
       if (mounted) setState(() => _seen = ask);
@@ -109,6 +123,14 @@ class _LinkPromptState extends State<LinkPrompt> {
               _ => 0,
             },
             [words.linkWhy, words.approvalLost, words.startOverWaits],
+          ),
+          MyPcs(
+            link: widget.link,
+            looks: _looks,
+            onScan: (pc) async {
+              await widget.onScan(pc);
+              if (mounted) await _look();
+            },
           ),
           WideButton(
             label: words.linkPc,

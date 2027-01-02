@@ -179,9 +179,10 @@ class _TabShellState extends State<TabShell> {
     }
   }
 
-  Future<void> _openLink(LinkPort link) => _push(
+  Future<void> _openLink(LinkPort link, {MyPc? chosen}) => _push(
     LinkStartScreen(
       link: link,
+      chosen: chosen,
       ways: widget.session,
       devices: widget.devices,
       now: widget.now,
@@ -190,7 +191,11 @@ class _TabShellState extends State<TabShell> {
 
   Widget? get _linkPrompt => switch (widget.link) {
     null => null,
-    final link => LinkPrompt(link: link, onOpen: (ask) => _lead(link, ask)),
+    final link => LinkPrompt(
+      link: link,
+      onOpen: (ask) => _lead(link, ask),
+      onScan: (pc) => _openLink(link, chosen: pc),
+    ),
   };
 
   /// What cannot be read is told at the next look.

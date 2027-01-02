@@ -1138,5 +1138,26 @@
       }
     }
   },
-  "stopKeep": "Keep going"
+  "stopKeep": "Keep going",
+  "myPcs": "My PCs",
+  "myPcOn": "On",
+  "myPcOff": "Off",
+  "myPcUnnamed": "PC",
+  "myPcConnect": "Connect",
+  "myPcConnectNamed": "Connect {name}",
+  "@myPcConnectNamed": {"placeholders": {"name": {"type": "String"}}},
+  "myPcsLooking": "Looking for your PCs",
+  "myPcsNone": "No PC to connect yet. Open garam on your PC.",
+  "myPcsFailed": "Your PCs could not be read.",
+  "askLocked": "The PC's screen is locked. Unlock it and press again.",
+  "askRefused": "The PC takes no request now. Show the QR code in its settings, under Devices.",
+  "askRefusedUnlisted": "This PC is not in your list. Add it from a device that is.",
+  "askOff": "The PC is off, or garam is not open on it. Turn it on and press again.",
+  "askLimit": "A PC can be asked five times an hour. Show the QR code in its settings.",
+  "linkAimChosen": "Scan the QR code on {name}",
+  "@linkAimChosen": {"placeholders": {"name": {"type": "String"}}},
+  "linkWaiting": "Press Allow on the PC",
+  "linkWindowOn": "The window is open on {name}.",
+  "@linkWindowOn": {"placeholders": {"name": {"type": "String"}}},
+  "linkNotChosen": "That is not the PC you chose."
 }

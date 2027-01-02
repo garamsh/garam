@@ -49,7 +49,7 @@ func TestInstructions_AreOursAndThenTheBotsOwn(t *testing.T) {
 }
 
 func TestInstructions_SayHowToReachADeclaredService(t *testing.T) {
-	require.Contains(t, New(Config{}).Info().Services, v1alpha1.ServiceCodehub)
+	require.Contains(t, (&Adapter{}).Info().Services, v1alpha1.ServiceCodehub)
 
 	text, err := instructions(v1alpha1.SessionSpec{Services: []v1alpha1.Service{{
 		Name: v1alpha1.ServiceCodehub, URL: "https://codehub.example", Placeholder: "{sandbox-route:codehub}",
@@ -64,7 +64,8 @@ func TestInstructions_SayHowToReachADeclaredService(t *testing.T) {
 func TestAdapter_RefusesASessionWithAServiceItCannotGive(t *testing.T) {
 	spec, err := ReadSpec(`{"name":"b","plugins":[{"name":"brain","remembers":true}]}`)
 	require.NoError(t, err)
-	a := New(Config{Spec: spec})
+	a, err := New(Config{Spec: spec})
+	require.NoError(t, err)
 	good := v1alpha1.Service{Name: v1alpha1.ServiceCodehub, URL: "https://codehub.example", Placeholder: "held"}
 	for name, change := range map[string]func(*v1alpha1.Service){
 		"another service": func(s *v1alpha1.Service) { s.Name = "mailhub" },

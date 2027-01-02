@@ -35,27 +35,69 @@ type disk struct {
 	// checked is what the removal was told had been checked.
 	checked string
 	lines   []string
+	// onCheck is called as a folder is looked at, and blocked holds the
+	// call of that name until it is closed, saying so on entered.
+	onCheck func(side string)
+	blocked map[string]chan struct{}
+	entered chan string
+	// unbounded are the calls that had no deadline.
+	unbounded []string
+	failTell  error
+	// onClone is called as a clone is made.
+	onClone func()
+}
+
+// called notes a call about a folder, and holds it where it is blocked.
+func (d *disk) called(ctx context.Context, name string) bool {
+	if _, ok := ctx.Deadline(); !ok {
+		d.unbounded = append(d.unbounded, name)
+	}
+	block := d.blocked[name]
+	if block == nil {
+		return false
+	}
+	d.entered <- name
+	<-block
+	return true
 }
 
 func (p *pc) Clone(_ context.Context, _ worker.Worker, c worker.Clone) (string, error) {
+	if block := p.disk.blocked["clone"]; block != nil {
+		p.disk.entered <- "clone"
+		<-block
+	}
+	if p.disk.onClone != nil {
+		p.disk.onClone()
+	}
 	if c.Name == p.disk.failClone {
 		return "", errors.New("no such branch")
 	}
 	return "base-" + c.Name, nil
 }
 
-func (p *pc) Take(context.Context, worker.Worker, worker.Pick) (worker.Taking, error) {
+func (p *pc) Take(ctx context.Context, _ worker.Worker, _ worker.Pick) (worker.Taking, error) {
+	p.disk.called(ctx, "take")
 	return worker.Taking{Base: "base", Commit: "taken"}, nil
 }
 
-func (p *pc) Unsaved(_ context.Context, w worker.Worker) (worker.Unsaved, error) {
+func (p *pc) Unsaved(ctx context.Context, w worker.Worker) (worker.Unsaved, error) {
+	if p.disk.called(ctx, "check") {
+		// Nothing else of the fake is read: the loop may be running.
+		return worker.Unsaved{}, errors.New("held")
+	}
+	if p.disk.onCheck != nil {
+		p.disk.onCheck(w.SideBot)
+	}
 	p.disk.did = append(p.disk.did, "check")
 	p.disk.checkedRunning = p.disk.checkedRunning || p.running[w.SideBot]
 	p.disk.heldAtCheck += len(p.followed)
 	return p.disk.answer, p.disk.failed
 }
 
-func (p *pc) Remove(_ context.Context, side string) error {
+func (p *pc) Remove(ctx context.Context, side string) error {
+	if _, ok := ctx.Deadline(); !ok {
+		p.disk.unbounded = append(p.disk.unbounded, "delete")
+	}
 	if p.disk.failDelete != nil {
 		return p.disk.failDelete
 	}
@@ -64,6 +106,7 @@ func (p *pc) Remove(_ context.Context, side string) error {
 }
 
 func (p *pc) RemoveChecked(ctx context.Context, side, checked string) error {
+	p.disk.called(ctx, "remove")
 	p.disk.checked = checked
 	if p.disk.failRemove != nil {
 		return p.disk.failRemove
@@ -73,6 +116,9 @@ func (p *pc) RemoveChecked(ctx context.Context, side, checked string) error {
 }
 
 func (p *pc) Dismissed(_ context.Context, w worker.Worker) error {
+	if p.disk.failTell != nil {
+		return p.disk.failTell
+	}
 	p.disk.lines = append(p.disk.lines, w.Name)
 	return nil
 }
@@ -121,8 +167,8 @@ func TestDismiss_KeepsTheFolderUnlessItIsProved(t *testing.T) {
 		"proved with reasons": {u: worker.Unsaved{Proved: true, Clones: []worker.UnsavedClone{{Reasons: []string{"new"}}}}},
 		"a clone unreadable":  {u: worker.Unsaved{Proved: true, Clones: []worker.UnsavedClone{{Unreadable: true}}}},
 		"partly unread":       {u: worker.Unsaved{Proved: true, Unreadable: true}},
-		"an error":            {u: worker.Unsaved{Proved: true}, err: errors.New("the daemon is off")},
-		"timed out":           {u: worker.Unsaved{Proved: true}, err: context.DeadlineExceeded},
+		"an error":            {u: worker.Unsaved{Proved: true, Checked: "seen"}, err: errors.New("the daemon is off")},
+		"timed out":           {u: worker.Unsaved{Proved: true, Checked: "seen"}, err: context.DeadlineExceeded},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p, service, w := working(t)
@@ -146,7 +192,7 @@ func TestDismiss_NothingIsCheckedOrRemovedWhileTheBotMayRun(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			p, service, w := working(t)
-			p.disk.answer = worker.Unsaved{Proved: true}
+			p.disk.answer = worker.Unsaved{Proved: true, Checked: "seen"}
 			p.disk.failRemove = errors.New("the app ended")
 			_, err := service.Dismiss(t.Context(), w.ID, worker.WhyByLead)
 			require.NoError(t, err)
@@ -168,7 +214,7 @@ func TestDismiss_NothingIsCheckedOrRemovedWhileTheBotMayRun(t *testing.T) {
 
 func TestDismiss_AFolderAnEarlierProcessLeftIsCheckedAnew(t *testing.T) {
 	p, service, w := working(t)
-	p.disk.answer = worker.Unsaved{Proved: true}
+	p.disk.answer = worker.Unsaved{Proved: true, Checked: "seen"}
 	p.disk.failRemove = errors.New("the app ended")
 	_, err := service.Dismiss(t.Context(), w.ID, worker.WhyByLead)
 	require.NoError(t, err)
@@ -183,7 +229,7 @@ func TestDismiss_AFolderAnEarlierProcessLeftIsCheckedAnew(t *testing.T) {
 
 func TestDismiss_FilesOutsideClonesStayAWeek(t *testing.T) {
 	p, service, w := working(t)
-	p.disk.answer = worker.Unsaved{Proved: true, Files: []string{"notes.txt"}}
+	p.disk.answer = worker.Unsaved{Proved: true, Checked: "seen", Files: []string{"notes.txt"}}
 	_, err := service.Dismiss(t.Context(), w.ID, worker.WhyByLead)
 	require.NoError(t, err)
 
@@ -288,7 +334,7 @@ func TestDismiss_AWorkerThatNeverRanStaysUntilItIsDeleted(t *testing.T) {
 
 func TestDeleteFiles_IsWhatDeletesUnsavedWork(t *testing.T) {
 	p, service, w := working(t)
-	require.ErrorIs(t, service.DeleteFiles(t.Context(), w.ID), worker.ErrState, "not while it is a worker")
+	require.ErrorIs(t, service.DeleteFiles(t.Context(), w.ID, "seen"), worker.ErrState, "not while it is a worker")
 	_, err := service.Dismiss(t.Context(), w.ID, worker.WhyByLead)
 	require.NoError(t, err)
 
@@ -302,7 +348,7 @@ func TestDeleteFiles_IsWhatDeletesUnsavedWork(t *testing.T) {
 	require.Len(t, all, 1)
 	require.NotNil(t, all[0].Kept)
 
-	require.NoError(t, service.DeleteFiles(t.Context(), w.ID))
+	require.NoError(t, service.DeleteFiles(t.Context(), w.ID, "seen"))
 	assert.Equal(t, []string{w.SideBot}, p.disk.removed)
 	assert.False(t, kept(t, service, w.ID))
 	_, err = service.Take(t.Context(), w.ID, worker.Pick{Clone: "repo"})
@@ -335,21 +381,35 @@ func TestTake_KeepsTheCommitTaken(t *testing.T) {
 	assert.Equal(t, []worker.Clone{{Folder: "repo", Name: "repo", Branch: "main", Base: "base-repo", Taken: "taken"}}, d.Clones)
 }
 
-func TestRound_DismissesAWorkerNobodySpokeToForAWeek(t *testing.T) {
-	p, service := newService(t)
-	p.held["scout"] = worker.WhyStopSwitch
-	w, err := service.Start(t.Context(), draft("scout", "a"))
+// finished starts a worker and ends its turn.
+func finished(t *testing.T, p *pc, name string) worker.Worker {
+	t.Helper()
+	w := p.start(t, "scout", name)
+	p.round(t)
+	p.end(t, w, "done")
+	p.round(t)
+	require.Equal(t, worker.StateDone, p.state(t, w))
+	return w
+}
+
+func (p *pc) state(t *testing.T, w worker.Worker) worker.State {
+	t.Helper()
+	d, err := p.service.Read(t.Context(), w.ID)
 	require.NoError(t, err)
+	return d.State
+}
+
+func TestRound_DismissesAWorkerNobodySpokeToForAWeek(t *testing.T) {
+	p, _ := newService(t)
+	w := finished(t, p, "a")
 
 	p.now = p.now.Add(week - time.Minute)
-	require.NoError(t, service.Round(t.Context()))
-	d, err := service.Read(t.Context(), w.ID)
-	require.NoError(t, err)
-	require.NotEqual(t, worker.StateDismissed, d.State)
+	p.round(t)
+	require.Equal(t, worker.StateDone, p.state(t, w))
 
 	p.now = p.now.Add(time.Minute)
-	require.NoError(t, service.Round(t.Context()))
-	d, err = service.Read(t.Context(), w.ID)
+	p.round(t)
+	d, err := p.service.Read(t.Context(), w.ID)
 	require.NoError(t, err)
 	assert.Equal(t, worker.StateDismissed, d.State)
 	assert.Equal(t, worker.WhyIdle, d.Why)
@@ -358,9 +418,7 @@ func TestRound_DismissesAWorkerNobodySpokeToForAWeek(t *testing.T) {
 
 func TestRound_TellsTheChatThoughTheSecretsAreNotYetTakenBack(t *testing.T) {
 	p, service := newService(t)
-	p.held["scout"] = worker.WhyStopSwitch
-	_, err := service.Start(t.Context(), draft("scout", "a"))
-	require.NoError(t, err)
+	finished(t, p, "a")
 	p.noFollow = true
 	p.now = p.now.Add(week)
 

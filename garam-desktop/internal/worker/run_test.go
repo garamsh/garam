@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -44,10 +45,23 @@ type pc struct {
 	// daemon holds the message and the caller hears nothing of it.
 	crash bool
 	disk  disk
+	// switched is the stop switch turned on while the loop runs.
+	switched atomic.Bool
+	// stops hears each side Bot that was suspended, where set.
+	stops chan string
+	// failDeclare has every Declare fail, and noRead every Read.
+	failDeclare, noRead bool
+	declared            int
 }
 
-func (p *pc) Memory(context.Context) (uint64, error)       { return p.memory, nil }
-func (p *pc) Declare(context.Context, worker.Worker) error { return nil }
+func (p *pc) Memory(context.Context) (uint64, error) { return p.memory, nil }
+func (p *pc) Declare(context.Context, worker.Worker) error {
+	p.declared++
+	if p.failDeclare {
+		return errors.New("the daemon is off")
+	}
+	return nil
+}
 
 func (p *pc) Give(_ context.Context, side, id, _ string) error {
 	if !p.followed[id] {
@@ -72,6 +86,9 @@ func (p *pc) Give(_ context.Context, side, id, _ string) error {
 }
 
 func (p *pc) Read(_ context.Context, side, id string) (worker.Progress, error) {
+	if p.noRead {
+		return worker.Progress{}, errors.New("the daemon is off")
+	}
 	m := p.messages[id]
 	switch {
 	case p.gone[side]:
@@ -88,6 +105,9 @@ func (p *pc) Read(_ context.Context, side, id string) (worker.Progress, error) {
 func (p *pc) Suspend(_ context.Context, side string) error {
 	p.off[side] = true
 	delete(p.running, side)
+	if p.stops != nil {
+		p.stops <- side
+	}
 	return nil
 }
 
@@ -103,6 +123,9 @@ func (p *pc) End(ctx context.Context, side string, ids []string) error {
 
 func (p *pc) InHand(context.Context) (int, error) { return p.others, nil }
 func (p *pc) Held(_ context.Context, bot string) (worker.Why, time.Time, error) {
+	if p.switched.Load() {
+		return worker.WhyStopSwitch, time.Time{}, nil
+	}
 	return p.held[bot], time.Time{}, nil
 }
 

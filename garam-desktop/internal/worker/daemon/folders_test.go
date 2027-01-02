@@ -3,6 +3,7 @@ package daemon_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -157,6 +158,8 @@ func TestFolders_KeepsWhereTheDaemonDoesNotAnswerAsAsked(t *testing.T) {
 
 			require.Error(t, err)
 			assert.NotErrorIs(t, err, worker.ErrGone)
+			// Only the daemon's answer of no folder reads as one.
+			assert.Equal(t, name == "no home", errors.Is(err, worker.ErrNoFolder))
 			assert.Zero(t, got)
 			if answer.status != http.StatusOK {
 				require.Error(t, folders.RemoveChecked(t.Context(), "fix", "seen"))

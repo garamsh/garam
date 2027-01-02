@@ -36,14 +36,17 @@ var (
 
 // idle is a PC that runs no worker, on which the end of a worker's turns
 // and what follows it fail where a test says so.
-type idle struct{ end, follow error }
+type idle struct {
+	end, follow error
+	unsaved     worker.Unsaved
+}
 
 func (*idle) Clone(context.Context, worker.Worker, worker.Clone) (string, error) { return "", nil }
 func (*idle) Take(context.Context, worker.Worker, worker.Pick) (worker.Taking, error) {
 	return worker.Taking{}, nil
 }
-func (*idle) Unsaved(context.Context, worker.Worker) (worker.Unsaved, error) {
-	return worker.Unsaved{}, nil
+func (i *idle) Unsaved(context.Context, worker.Worker) (worker.Unsaved, error) {
+	return i.unsaved, nil
 }
 func (*idle) Remove(context.Context, string) error                { return nil }
 func (*idle) RemoveChecked(context.Context, string, string) error { return nil }
@@ -938,6 +941,23 @@ func TestWorkers_DismissingFailsWhileTheWorkersTurnsCannotBeEnded(t *testing.T) 
 
 	l.pc.end = nil
 	assert.False(t, l.call("dismiss_worker", byID(w.ID)).Failed)
+}
+
+func TestWorkers_DismissingTellsTheLeadWhatIsKept(t *testing.T) {
+	l := newLead(t)
+	w := l.start(leadDraft(byOwner))
+	require.NoError(t, l.workers.Round(t.Context()))
+	l.pc.unsaved = worker.Unsaved{
+		Clones: []worker.UnsavedClone{{Path: "secret-name", Reasons: []string{"a stash"}}, {Path: "clean"}},
+		Files:  []string{"its-notes.txt"}, More: true,
+	}
+
+	answer := l.call("dismiss_worker", byID(w.ID))
+
+	require.False(t, answer.Failed, answer.Text)
+	assert.Contains(t, answer.Text, "not proved to be elsewhere: 1; files outside them: at least 1.")
+	assert.NotContains(t, answer.Text, "its-notes")
+	assert.NotContains(t, answer.Text, "secret-name")
 }
 
 func TestWorkers_NameOnlyTheLatestOfTheDismissed(t *testing.T) {

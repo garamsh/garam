@@ -69,11 +69,16 @@ type Service struct {
 	served map[string]int
 	begun  int
 
-	// files holds one use of a folder at a time. It is taken before mu
-	// and never while mu is held.
-	files sync.Mutex
-	// due is when a kept folder is looked at again.
-	due map[string]time.Time
+	// making are the side Bots a start is making now.
+	making map[string]bool
+
+	// files holds one use of each worker's folder at a time. One is
+	// taken before mu and never while mu is held.
+	files map[string]chan struct{}
+	// due is when a kept folder is looked at again. dueMu is held for
+	// due and files alone.
+	due   map[string]time.Time
+	dueMu sync.Mutex
 }
 
 // NewService returns the Service over its parts, telling time by now.
@@ -81,6 +86,7 @@ func NewService(repository Repository, daemon Daemon, sides Sides, busy Busy, le
 	return &Service{
 		repository: repository, daemon: daemon, sides: sides, busy: busy, leads: leads, folders: folders, chats: chats, now: now,
 		touch: make(chan struct{}, 1), served: map[string]int{}, due: map[string]time.Time{},
+		making: map[string]bool{}, files: map[string]chan struct{}{},
 	}
 }
 
@@ -112,6 +118,8 @@ func (s *Service) Start(ctx context.Context, d Draft) (Worker, error) {
 		return Worker{}, err
 	}
 	// Cloning takes long, so it holds no other change.
+	s.setMaking(w.SideBot, true)
+	defer s.setMaking(w.SideBot, false)
 	clones, err := s.furnish(ctx, w)
 	if err != nil {
 		return Worker{}, err
@@ -131,6 +139,16 @@ func (s *Service) Start(ctx context.Context, d Draft) (Worker, error) {
 	}
 	s.touched()
 	return s.repository.Worker(ctx, w.ID)
+}
+
+func (s *Service) setMaking(sideBot string, making bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if making {
+		s.making[sideBot] = true
+	} else {
+		delete(s.making, sideBot)
+	}
 }
 
 func (s *Service) room(ctx context.Context, bot string) error {
@@ -200,15 +218,33 @@ func (s *Service) dismiss(ctx context.Context, id string, by Why) (Worker, error
 	if err != nil {
 		return w, err
 	}
-	if err := s.settle(ctx, id, true); err != nil {
+	left, err := s.settle(ctx, id, true)
+	if err != nil {
 		return w, err
 	}
-	return s.repository.Worker(ctx, id)
+	w, err = s.repository.Worker(ctx, id)
+	w.Left = left
+	return w, err
 }
 
 func (s *Service) endDismissed(ctx context.Context, id string, by Why) (Worker, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// Read in the same hold of mu that ends the worker: no words come
+	// in between.
+	if by == WhyIdle {
+		w, err := s.repository.Worker(ctx, id)
+		if err != nil {
+			return Worker{}, err
+		}
+		idle, err := s.idle(ctx, w)
+		if err != nil {
+			return Worker{}, err
+		}
+		if !idle {
+			return Worker{}, errNotIdle
+		}
+	}
 	return s.end(ctx, id, Event{Kind: EventDismissed, Why: by})
 }
 

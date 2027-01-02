@@ -2,6 +2,8 @@ package daemon
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/worker"
@@ -42,11 +44,14 @@ func (f *Folders) Take(ctx context.Context, w worker.Worker, p worker.Pick) (wor
 
 // Unsaved implements worker.Folders. It never answers worker.ErrGone: no
 // refusal of the daemon, not even one that finds no folder or no Bot,
-// says that nothing is left to keep. A daemon too old to look is not
-// asked.
+// says that nothing is left to keep. One that finds no folder answers
+// worker.ErrNoFolder as well. A daemon too old to look is not asked.
 func (f *Folders) Unsaved(ctx context.Context, w worker.Worker) (worker.Unsaved, error) {
 	files, err := f.client.Unsaved(ctx, w.SideBot)
-	if err != nil {
+	switch {
+	case errors.Is(err, place.ErrNoHome):
+		return worker.Unsaved{}, fmt.Errorf("%w: %w", worker.ErrNoFolder, err)
+	case err != nil:
 		return worker.Unsaved{}, err
 	}
 	u := worker.Unsaved{

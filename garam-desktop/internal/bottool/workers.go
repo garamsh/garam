@@ -409,11 +409,30 @@ func ended(ctx context.Context, w worker.Worker, err error) (any, error) {
 		return nil, err
 	}
 	out := summary(w)
+	out.Note = kept(w)
 	if err != nil {
 		slog.WarnContext(ctx, "a worker ended, and what follows it did not", "worker", w.ID, "error", err)
 		out.Note = "It is done. Taking back what the worker was lent is not finished yet; the hub goes on with it."
 	}
 	return out, nil
+}
+
+// kept tells the lead of a dismissed worker's folder that stays. It
+// names nothing in it: those are the worker's words, which a dismissed
+// one shows none of.
+func kept(w worker.Worker) string {
+	switch {
+	case w.State != worker.StateDismissed || w.Kept == nil:
+		return ""
+	case w.Left == nil:
+		return "Its folder is kept: what it holds was not read."
+	}
+	atLeast := ""
+	if w.Left.More {
+		atLeast = "at least "
+	}
+	return fmt.Sprintf("Its folder is kept: repositories with work not proved to be elsewhere: %d; files outside them: %s%d. "+
+		"The owner can see and delete it.", w.Left.Unproved(), atLeast, len(w.Left.Files))
 }
 
 // leadTurn is the turn c comes from, as it stands now.

@@ -27,8 +27,9 @@ type toolServer struct{ plugin, name string }
 
 // connect waits until the core says that every connection of the spec is there, since the core takes a
 // spec before its plugins have joined their units, and a model call made meanwhile offers no tool of
-// theirs. A turn does not go without the computer: it fails, with nothing told to the brain. It goes without a tool server, and waits for that one no more until it is back. notice says
-// of a tool server that a turn goes without it, once, and that it is back.
+// theirs. A turn does not go without the computer: it fails, with nothing told to the brain. It goes
+// without a tool server, and waits for that one no more until it is back. notice says of a tool server that
+// a turn goes without it, once, and that it is back.
 func (s *session) connect(ctx context.Context) (notice string, err error) {
 	within := s.adapter.cfg.ConnectWithin
 	deadline := time.Now().Add(within)

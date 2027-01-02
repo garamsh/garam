@@ -69,7 +69,9 @@ func mountOf(pod *corev1.Pod, container, volume string) *corev1.VolumeMount {
 func holdOf(pod *corev1.Pod, container string) *corev1.VolumeMount {
 	c := containerOf(pod, container)
 
-	return &c.VolumeMounts[slices.IndexFunc(c.VolumeMounts, func(m corev1.VolumeMount) bool { return m.SubPath == "hold" })]
+	hold := func(m corev1.VolumeMount) bool { return m.SubPath == "hold" }
+
+	return &c.VolumeMounts[slices.IndexFunc(c.VolumeMounts, hold)]
 }
 
 // Names that no body has, and how a case reads whose dry run was let through.
@@ -133,8 +135,9 @@ func TestThePolicyTakesABodysPodAndRefusesEachOther(t *testing.T) {
 			hold := holdOf(b, "core")
 			hold.SubPath, hold.MountPath, hold.ReadOnly = "", "/body", false
 		}, anotherMount},
-		"another folder of the volume in the launcher": {func(b *corev1.Pod) { holdOf(b, "launcher").SubPath = "conversations" },
-			anotherMount},
+		"another folder of the volume in the launcher": {func(b *corev1.Pod) {
+			holdOf(b, "launcher").SubPath = "conversations"
+		}, anotherMount},
 		"the volume in the brain": {func(b *corev1.Pod) {
 			c := containerOf(b, "brain")
 			c.VolumeMounts = append(c.VolumeMounts, *holdOf(b, "core"))

@@ -354,16 +354,6 @@ func shortFolder(t *testing.T) string {
 	}
 }
 
-// openFolder is the folder of the conversation that is open.
-func (r *rig) openFolder() string {
-	r.t.Helper()
-	folder, err := conversationfolder.Current(r.folder)
-	require.NoError(r.t, err)
-	require.NotEmpty(r.t, folder)
-
-	return filepath.Join(r.folder, folder)
-}
-
 // bodySpec is the spec a place would write: the fake brain, a computer on the work folder and the host.
 func (r *rig) bodySpec() []byte {
 	r.t.Helper()

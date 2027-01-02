@@ -53,6 +53,10 @@ func (b *HeldBrowser) Hosts() []string { return b.launch.Hosts }
 // program that held them to none.
 func (b *HeldBrowser) Turns() string { return string(b.launch.Turns) }
 
+// Follows reports whether the browser goes by the turn that drives it (DriveBrowser): one that an earlier
+// program runs goes by its own Bot's turn alone.
+func (b *HeldBrowser) Follows() bool { return b.launch.Screen }
+
 // Note is what the place before last had the runner keep, empty for nothing.
 func (b *HeldBrowser) Note() json.RawMessage { return b.note }
 
@@ -85,7 +89,7 @@ func (r BrowserRunners) start(ctx context.Context, name string, spec BrowserSpec
 	egress := filepath.Join(dir, runnerEgressName)
 	b.launch = runnerBrowser{
 		Argv: r.Sandbox.bubblewrap.args(r.Sandbox.browserSandbox(spec, egress, argv)), Egress: hostText(egress),
-		Hosts: spec.Hosts, Turns: hostText(spec.Turns), PCTold: pcaddress.FromEnvironment().Set(), Label: label, Version: r.Version,
+		Hosts: spec.Hosts, Turns: hostText(spec.Turns), PCTold: pcaddress.FromEnvironment().Set(), Label: label, Version: r.Version, Screen: true,
 	}
 	err = runner.ask(ctx, http.MethodPost, runnerBrowserPath, nil, b.launch, nil)
 	if err == nil && b.launch.Turns != "" {

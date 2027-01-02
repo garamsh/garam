@@ -109,7 +109,11 @@ func ShowBrowser(dir, host string) error {
 	if dir == "" || !toGitHub(host) {
 		return nil
 	}
-	_, err := enterTurn(dir)
+	driven, _, err := drivenBy(dir)
+	if err != nil {
+		return err
+	}
+	_, err = enterTurn(driven)
 
 	return err
 }

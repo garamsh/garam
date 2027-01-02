@@ -18,6 +18,8 @@ const (
 	CodeSiteRefused = "site-refused"
 	// CodeTakenOver is a call while the person holds the target, from a take over until a hand back.
 	CodeTakenOver = "taken-over"
+	// CodeInUse is a call while a turn of another of the Bots that share the target holds it.
+	CodeInUse = "in-use"
 	// CodeStopped is a target the owner or an organization has stopped.
 	CodeStopped = "stopped"
 	// CodeNotConfirmed is a task of the Bot that the owner has not confirmed for the screen: a task

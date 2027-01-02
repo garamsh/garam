@@ -84,6 +84,7 @@ type running struct {
 	sem     chan struct{}
 	target  Target
 	current string // the tab a call without a tab means
+	driver  Turn   // the turn whose calls came last
 	refs    map[string]map[string]int64
 	// calls are the Bot's calls in hand, which a take over cancels.
 	calls map[*inflight]struct{}
@@ -192,8 +193,17 @@ func (m *Manager) Close() {
 }
 
 // Handler serves the tools at the root of a socket, as MCP's Streamable HTTP.
-func (m *Manager) Handler() http.Handler {
+func (m *Manager) Handler() http.Handler { return m.handler(nil) }
+
+func (m *Manager) handler(caller *Caller) http.Handler {
 	server := m.Server()
+	if caller != nil {
+		server.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
+			return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+				return next(context.WithValue(ctx, callerKey{}, *caller), method, req)
+			}
+		})
+	}
 
 	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server },
 		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true})
@@ -219,7 +229,8 @@ func (m *Manager) pick(ctx context.Context, kind string) (*running, error) {
 		return nil, refuse(CodeTakenOver, "the person has taken over the target %q and has not handed it back", kind)
 	}
 	if !m.permit(ctx, ConnectorOf(kind)) {
-		if r, ok := m.running[kind]; ok {
+		// One refused to this caller alone leaves the target to the others.
+		if r, ok := m.running[kind]; ok && !m.permit(context.Background(), ConnectorOf(kind)) {
 			_ = r.target.Close()
 			delete(m.running, kind)
 		}
@@ -230,15 +241,24 @@ func (m *Manager) pick(ctx context.Context, kind string) (*running, error) {
 			"garam app on this computer. Ask the owner to write it there as a new message; if it is still refused, "+
 			"to update the app.")
 	}
-	if r, ok := m.running[kind]; ok {
-		return r, nil
-	}
-	t, err := m.src.Start(ctx, *info)
+	turn, shared, err := m.take(ctx)
 	if err != nil {
 		return nil, err
 	}
-	r := newRunning(t)
-	m.running[kind] = r
+	r, ok := m.running[kind]
+	if !ok {
+		t, err := m.src.Start(ctx, *info)
+		if err != nil {
+			return nil, err
+		}
+		r = newRunning(t)
+		m.running[kind] = r
+	}
+	if shared {
+		if err := r.drive(turn); err != nil {
+			return nil, err
+		}
+	}
 
 	return r, nil
 }

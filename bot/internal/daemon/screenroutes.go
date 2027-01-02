@@ -59,7 +59,8 @@ func (h *handler) screenOf(r *http.Request) (*screen.Manager, error) {
 	if !ok {
 		return nil, fmt.Errorf("%w: the Bot declares no screen target the daemon runs", ErrNotFound)
 	}
-	return h.screens.manager(h.svc, name, bot.UID), nil
+	of, uid := screenHome(name, bot)
+	return h.screens.manager(h.svc, of, uid), nil
 }
 
 // screenErr is err as the refusal the route answers.
@@ -161,21 +162,41 @@ func (h *handler) clearScreen(w http.ResponseWriter, r *http.Request) {
 	}
 	// The Manager makes the check as it empties the profile, under its lock, so that no call of the Bot
 	// starts a browser between the two.
-	err = m.Clear(r.Context(), r.PathValue("target"), func() error {
-		activity, err := h.svc.Activity(r.PathValue("name"))
+	err = m.Clear(r.Context(), r.PathValue("target"), func() error { return h.screenIdle(r.PathValue("name")) })
+	if err != nil {
+		h.fail(w, r, screenErr(err))
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// screenIdle is ErrBotBusy where a Bot that works the screen of the Bot name holds a task: that one, the Bot it
+// is a chat of, or another chat of theirs.
+func (h *handler) screenIdle(name string) error {
+	bot, _, err := h.svc.AccessBot(name)
+	if err != nil {
+		return err
+	}
+	of, uid := screenHome(name, bot)
+	sharers := []string{of}
+	for side := range h.svc.WorkingFor(of) {
+		if b, ok, err := h.svc.AccessBot(side); err != nil {
+			return err
+		} else if ok && b.Shares != nil && b.Shares.UID == uid {
+			sharers = append(sharers, side)
+		}
+	}
+	for _, sharer := range sharers {
+		activity, err := h.svc.Activity(sharer)
 		if err != nil {
 			return err
 		}
 		if activity.Current != nil {
 			return ErrBotBusy
 		}
-		return nil
-	})
-	if err != nil {
-		h.fail(w, r, screenErr(err))
-		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+
+	return nil
 }
 
 // confirmScreen is the owner's confirmation that the Bot may use the screen for the task it has in hand,

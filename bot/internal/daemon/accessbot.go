@@ -137,7 +137,7 @@ func (s *service) AccessBot(name string) (AccessBot, bool, error) {
 	if bot.Spec.WorkspaceStart != nil {
 		answer.WorkspaceStart = bot.Spec.WorkspaceStart.Time
 	}
-	for _, t := range bot.Spec.ScreenTargets {
+	for _, t := range s.screenTargetsLocked(bot) {
 		if t.Enabled && t.Kind == declaration.ScreenBrowser {
 			answer.ScreenTargets = append(answer.ScreenTargets, t)
 		}
@@ -174,6 +174,22 @@ func (s *service) KeepsWorkspace(name, uid string) bool {
 	_, held := s.objects[v1alpha1.KindBot+"/"+name]
 
 	return s.unread || held && s.botUIDs[name] == uid
+}
+
+// screenTargetsLocked are the targets the Bot's screen is declared by: a chat's is the Bot's it works for, and
+// a worker has no screen. s.mu is held.
+func (s *service) screenTargetsLocked(bot *declaration.Bot) []declaration.ScreenTarget {
+	switch {
+	case bot.Spec.WorksFor == nil:
+		return bot.Spec.ScreenTargets
+	case !isChat(bot):
+		return nil
+	}
+	if lead, held := s.sharedLocked(bot); held {
+		return lead.Spec.ScreenTargets
+	}
+
+	return nil
 }
 
 // screenConfirmedLocked reports whether message is one of the Bot that confirms the screen's use and

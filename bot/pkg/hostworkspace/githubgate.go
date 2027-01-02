@@ -155,6 +155,10 @@ type passage struct {
 	turn []byte
 	// hold names the person's hold of the browser it was let through for, in place of a turn.
 	hold string
+	// browser is the browser's own turn folder, and screen its screen file as it was let through: another
+	// turn at the browser ends it.
+	browser string
+	screen  []byte
 }
 
 // enterGitHub lets a connection to host through, held as enter holds it where it is one to GitHub.
@@ -170,16 +174,25 @@ func (r egressRules) enterGitHub(host string) (*passage, error) {
 // browser's between tasks, where it is the person's to use and no task's, until another task begins, and
 // otherwise for the task's turn (enterTurn).
 func (r egressRules) enter() (*passage, error) {
-	if r.browser {
-		if hold := heldByPerson(r.turns); hold != "" {
-			return &passage{dir: r.turns, hold: hold}, nil
-		}
-		if raw, err := readTurn(r.turns); err == nil && betweenTasks(raw) {
-			return &passage{dir: r.turns, turn: raw}, nil
-		}
+	if !r.browser {
+		return enterTurn(r.turns)
 	}
+	if hold := heldByPerson(r.turns); hold != "" {
+		return &passage{dir: r.turns, hold: hold}, nil
+	}
+	dir, screen, err := drivenBy(r.turns)
+	if err != nil {
+		return nil, err
+	}
+	var p *passage
+	if raw, err := readTurn(r.turns); dir == r.turns && err == nil && betweenTasks(raw) {
+		p = &passage{dir: r.turns, turn: raw}
+	} else if p, err = enterTurn(dir); err != nil {
+		return nil, err
+	}
+	p.browser, p.screen = r.turns, screen
 
-	return enterTurn(r.turns)
+	return p, nil
 }
 
 // betweenTasks reports whether the turn file raw says that no task runs.
@@ -239,6 +252,11 @@ func (p *passage) over() bool {
 	}
 	if p.hold != "" {
 		return heldByPerson(p.dir) != p.hold
+	}
+	if p.browser != "" {
+		if screen, err := readScreen(p.browser); err != nil || !bytes.Equal(screen, p.screen) {
+			return true
+		}
 	}
 	raw, err := readTurn(p.dir)
 

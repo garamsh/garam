@@ -188,7 +188,7 @@ func TestLocalTarget_SaysInTheTurnFolderThatAPersonHoldsItUntilItCloses(t *testi
 	client, err := screen.NewBrowser(t.Context(), held, held.Hosts())
 	require.NoError(t, err)
 	turns := t.TempDir()
-	target := localTarget{Browser: client, turnHeld: turnHeld{turns}}
+	target := localTarget{Browser: client, turnHeld: turnHeld{turns: turns}}
 	file := filepath.Join(turns, "person.json")
 
 	require.NoError(t, target.HandedTo(time.Now().Add(time.Minute)))
@@ -196,4 +196,17 @@ func TestLocalTarget_SaysInTheTurnFolderThatAPersonHoldsItUntilItCloses(t *testi
 	assert.Error(t, target.Shows("github.com"), "no task has a turn")
 	require.NoError(t, target.Close())
 	assert.NoFileExists(t, file)
+}
+
+// A browser that an earlier program runs goes by its own bot's turn alone, so no chat drives it (SCREEN-13).
+func TestHeldTarget_AChatDrivesNoBrowserThatCannotFollowIt(t *testing.T) {
+	state := t.TempDir()
+	own := turnHeld{state: state}.turnOf("bot")
+	target := heldTarget{turnHeld: turnHeld{turns: own, state: state}, held: &hostworkspace.HeldBrowser{}}
+
+	require.ErrorIs(t, target.DrivenBy(screen.Turn{UID: "chat", Task: "c"}), hostworkspace.ErrBrowserUpdating)
+	require.NoError(t, target.DrivenBy(screen.Turn{UID: "bot", Task: "a"}), "control")
+
+	_, start := heldBrowsers(t)
+	assert.True(t, start("1.0.0.1").Follows(), "one started now follows")
 }

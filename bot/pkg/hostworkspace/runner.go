@@ -296,6 +296,9 @@ type runnerBrowser struct {
 	PCTold bool `json:"pcTold,omitempty"`
 	// Turns is the turn folder of its Bot (BrowserSpec.Turns).
 	Turns hostText `json:"turns,omitempty"`
+	// Screen says that the runner's browser goes by the screen file of Turns (DriveBrowser). A runner of an
+	// earlier program drops it.
+	Screen bool `json:"screen,omitempty"`
 	// Label is its caller's, who reads by it whose browser it is.
 	Label json.RawMessage `json:"label"`
 	// Version is the program's that the runner was asked to run.

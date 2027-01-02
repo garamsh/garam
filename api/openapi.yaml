@@ -22611,7 +22611,7 @@ paths:
           in: query
           description: >-
             Lists those whose name holds this anywhere, whatever the case of
-            the letters.
+            the letters. A search is bounded as one of the contacts is.
           schema:
             type: string
             maxLength: 100
@@ -22630,6 +22630,8 @@ paths:
         '401':
           $ref: '#/components/responses/Error'
         '404':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
         '503':
           $ref: '#/components/responses/Error'

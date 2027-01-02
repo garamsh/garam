@@ -457,7 +457,10 @@ again. It links to no PC, and says so on Home and Chat.
   Android's own libraries, and BoringSSL and the scanner's in a build
   with remote use.
 - **The icon and the launch screen are drawn in `icon/`**; the two
-  systems' resources are made from those files.
+  systems' resources are made from those files. The app's icon is the
+  same in light and dark, the iPhone's dark image being the light one;
+  the tinted and themed images are drawn only where the person asks the
+  system for them.
 - **A build with no `TasksPort` has no way to the task screens,** and
   one with no `InboxPort` lists no news. A release composes both
   (`lib/main.dart`).

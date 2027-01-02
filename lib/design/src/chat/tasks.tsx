@@ -1,4 +1,4 @@
-import { EllipsisIcon } from "lucide-react";
+import { ChevronRightIcon, EllipsisIcon } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -7,7 +7,6 @@ import {
   useState,
 } from "react";
 
-import { Face } from "../arrivals/face";
 import { StageGlyph } from "../inbox/stage-glyph";
 import type { Sender, Stage } from "../task-pages/model";
 import { Button } from "../ui/button";
@@ -60,7 +59,6 @@ export interface ChatTaskWords {
   shut: string;
   unread: string;
   stage: (stage: Stage) => string;
-  assignedTo: (name: string) => string;
 }
 
 interface Chat {
@@ -168,11 +166,11 @@ function Card({ chat, task }: { chat: Chat; task: string }) {
       data-share-at={task}
       data-share-side="start"
       onClick={() => chat.port.open(task)}
-      className="flex w-full max-w-117.5 min-w-0 flex-col gap-2 rounded-xl border border-border bg-background px-4 py-3 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 [&_span]:leading-read"
+      className="flex min-h-15 w-full max-w-100 min-w-0 items-center gap-3 rounded-xl bg-muted px-4 py-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <span className="flex min-w-0 items-center gap-2">
-        {seen && <StageGlyph stage={seen.stage} />}
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+      {seen && <StageGlyph stage={seen.stage} />}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-name font-semibold">
           {seen
             ? seen.title || words.untitled
             : read === "shut" || read === "unread"
@@ -180,19 +178,15 @@ function Card({ chat, task }: { chat: Chat; task: string }) {
               : "…"}
         </span>
         {seen && (
-          <span className="shrink-0 text-xs text-muted-foreground">
-            {words.stage(seen.stage)}
+          <span className="truncate text-sm text-muted-foreground">
+            {seen.assignee.name}, {words.stage(seen.stage)}
           </span>
         )}
       </span>
-      {seen && (
-        <span className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Face sender={seen.assignee} size={24} />
-          <span className="min-w-0 truncate">
-            {words.assignedTo(seen.assignee.name)}
-          </span>
-        </span>
-      )}
+      <ChevronRightIcon
+        aria-hidden
+        className="size-4 shrink-0 text-muted-foreground"
+      />
     </button>
   );
 }

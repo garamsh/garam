@@ -189,9 +189,7 @@ test.each([
         }),
       ),
     );
-    expect(
-      await card(/Ship the notes.*Your turn.*Assigned to Sam/),
-    ).toBeDefined();
+    expect(await card(/Ship the notes.*Sam, Your turn/)).toBeDefined();
     // This PC keeps the cards of an organization's alone.
     expect(keepCard.mock.calls).toEqual(space ? [["acme", "m7", "t1"]] : []);
   },

@@ -11,7 +11,6 @@ export type TaskWord =
   | "task.shut"
   | "task.me"
   | "task.myself"
-  | "task.assignedTo"
   | "task.replyTo"
   | "task.openPage"
   | "task.new"

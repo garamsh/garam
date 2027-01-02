@@ -134,6 +134,7 @@
    - A connection is written down for its turn before it is opened, and
      refused where that cannot be written.
    - A connection of an earlier turn carries nothing in a later one.
+   - A connection goes only to the place it named.
    - Once a task has ended, no connection is opened until another
      begins.
    - The daemon says on each tool call and on a message's answer that

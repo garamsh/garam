@@ -448,6 +448,7 @@ func (e *egressProxy) connect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e.tunnels.Add(1)
+	host := r.Host
 	sent := io.Writer(upstream)
 	one := renews
 	if renews != nil {
@@ -465,16 +466,48 @@ func (e *egressProxy) connect(w http.ResponseWriter, r *http.Request) {
 			_ = client.Close()
 			_ = upstream.Close()
 		}
+		through := &tunnelHold{}
+		through.passage.Store(held)
 		done := make(chan struct{})
 		go func() {
-			_, _ = io.Copy(held.writer(sent, end), buffered)
-			closeWrite(upstream)
-			close(done)
+			defer close(done)
+			defer closeWrite(upstream)
+			from, err := e.asNamed(through, host, buffered)
+			if err != nil {
+				e.log.Info("egress refused", "destination", host, "reason", err)
+				end()
+				return
+			}
+			_, _ = io.Copy(through.writer(sent, end), from)
 		}()
-		_, _ = io.Copy(held.writer(client, end), upstream)
+		_, _ = io.Copy(through.writer(client, end), upstream)
 		closeWrite(client)
 		<-done
 	}()
+}
+
+// asNamed answers what the client of a tunnel to host sends, once a TLS greeting in it is found to ask for
+// that host. One that asks for none cannot be told from one to GitHub, and is held as one to it is. Where the
+// proxy keeps no turns, and for a tunnel to an address, which is judged as it is, it answers client as it is.
+func (e *egressProxy) asNamed(through *tunnelHold, host string, client io.Reader) (io.Reader, error) {
+	name := strings.TrimSuffix(strings.ToLower(hostOf(host)), ".")
+	if e.rules.turns == "" || isAddress(name) {
+		return client, nil
+	}
+	g := greet(client)
+	switch {
+	case !g.tls || strings.EqualFold(g.name, name):
+	case g.name != "":
+		return nil, fmt.Errorf("%w: TLS asks for %q over a connection to %q", errRefused, g.name, name)
+	case through.passage.Load() == nil:
+		held, err := enterTurn(e.rules.turns)
+		if err != nil {
+			return nil, err
+		}
+		through.passage.Store(held)
+	}
+
+	return g.all, nil
 }
 
 func closeWrite(c net.Conn) {

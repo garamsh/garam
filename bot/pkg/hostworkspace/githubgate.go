@@ -75,6 +75,15 @@ func toGitHub(host string) bool {
 	if hostIn(githubHosts, host) {
 		return true
 	}
+	return isAddress(host)
+}
+
+// isAddress reports whether host, in lower case and with no dot at its end, names an address and no name: a
+// name whose last label is a number is an address a resolver reads in another form.
+func isAddress(host string) bool {
+	if _, err := netip.ParseAddr(host); err == nil {
+		return true
+	}
 	last := host[strings.LastIndexByte(host, '.')+1:]
 
 	return strings.HasPrefix(last, "0x") || last != "" && strings.Trim(last, "0123456789") == ""
@@ -144,13 +153,19 @@ type passage struct {
 	turn []byte
 }
 
-// enterGitHub lets a connection to host through for the turn of dir, once it is on disk that the turn's task
-// reached GitHub. Where no task has a turn, or the turn cannot be read or kept, or is kept from GitHub, it
-// lets none through.
+// enterGitHub lets a connection to host through, held to the turn of dir where it is one to GitHub.
 func enterGitHub(dir, host string) (*passage, error) {
 	if dir == "" || !toGitHub(host) {
 		return nil, nil //nolint:nilnil // nothing holds it
 	}
+
+	return enterTurn(dir)
+}
+
+// enterTurn lets a connection that may be to GitHub through for the turn of dir, once it is on disk that the
+// turn's task reached GitHub. Where no task has a turn, or the turn cannot be read or kept, or is kept from
+// GitHub, it lets none through.
+func enterTurn(dir string) (*passage, error) {
 	raw, err := readTurn(dir)
 	if err != nil {
 		return nil, fmt.Errorf("%w: the task's turn cannot be read: %w", errRefused, err)

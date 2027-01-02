@@ -244,7 +244,10 @@ func TestChats_MuchAtOnceKeepsItsOrder(t *testing.T) {
 func TestState_IsOfTheChatThatIsTold(t *testing.T) {
 	with(t, format.KindPhone, func(t *testing.T, g *garam, a *pc, v *viewer) {
 		a.hub.say("mira", "M0", "told", true)
-		a.hub.set(func() { a.hub.bots[0].Work, a.hub.bots[1].Work = "M0", "HIDDEN" })
+		a.hub.set(func() {
+			a.hub.bots[0].Works = []remote.ChatMessage{{Chat: "mira", Message: "M0"}}
+			a.hub.bots[1].Works = []remote.ChatMessage{{Chat: "noah", Message: "HIDDEN"}}
+		})
 		states := map[string]string{}
 		for _, one := range v.views().Bots {
 			states[one.Name] = one.State

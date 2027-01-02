@@ -44,7 +44,8 @@ func TestWorkerSides_LendsAWorkerOnlyWhatItMayHave(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []secret.SideUse{
 		{Side: "side-w1", Bot: "mira", InHand: true, Secrets: []string{"s1"}},
-		{Side: "side-w2", Bot: "mira"},
+		// An unmarked turn picked it, and no marked turn may speak to it.
+		{Side: "side-w2", Bot: "mira", Secrets: []string{"s1"}},
 		{Side: "side-w3", Bot: "mira"},
 	}, sides)
 }

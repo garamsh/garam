@@ -30,8 +30,11 @@ const (
 // a later form. A migration that does more than add a table, an index,
 // or a column that a row may be written without, such as one that drops
 // a column or gives its values another meaning, raises this to its own
-// form. ADR-0395 has such a change made over two releases.
-const oldestReader = 124
+// form. ADR-0395 has such a change made over two releases. It is raised
+// too where a version before would open what this one keeps and not act
+// on it as this one does, as one that does not run workers as this one
+// would.
+const oldestReader = 128
 
 // ErrNewerSchema is a database a later version of the app has written
 // in a form that this one cannot work on.

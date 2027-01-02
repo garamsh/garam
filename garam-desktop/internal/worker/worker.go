@@ -150,7 +150,7 @@ func Next(s Status, e Event, at time.Time) (Status, error) {
 			return s, nil
 		}
 		to.State, to.Why = StateStopped, e.Why
-	case e.Kind == EventDismissed && (e.Why == WhyByLead || e.Why == WhyIdle):
+	case e.Kind == EventDismissed && (e.Why == WhyByLead || e.Why == WhyIdle || e.Why == WhyByPerson):
 		to.State, to.Why = StateDismissed, e.Why
 	default:
 		return s, ErrState

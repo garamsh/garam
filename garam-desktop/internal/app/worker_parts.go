@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"time"
 
@@ -67,13 +68,29 @@ func (l workerLeads) Isolation(ctx context.Context, bot string) (string, error) 
 }
 
 // workerBusy is the worker.Busy over the messages.
-type workerBusy struct{ messages message.Service }
+type workerBusy struct {
+	messages message.Service
+	// errands answers the errands at work, which are no message's task.
+	errands func() int
+}
 
 // InHand implements worker.Busy.
-func (b workerBusy) InHand(ctx context.Context) (int, error) { return b.messages.GivenTasks(ctx) }
+func (b workerBusy) InHand(ctx context.Context) (int, error) {
+	n, err := b.messages.GivenTasks(ctx)
+	return n + b.errands(), err
+}
 
 // workerChats is the worker.Chats over the messages.
 type workerChats struct{ messages message.Service }
+
+// Said implements worker.Chats.
+func (c workerChats) Said(ctx context.Context, id string) (bool, error) {
+	_, err := c.messages.Turn(ctx, id)
+	if errors.Is(err, message.ErrUnknown) {
+		return false, nil
+	}
+	return err == nil, err
+}
 
 // Dismissed implements worker.Chats.
 func (c workerChats) Dismissed(ctx context.Context, w worker.Worker) error {

@@ -192,6 +192,9 @@ type HubParts struct {
 	// WorkerTools has each bot served the tools for its workers, and each
 	// worker the tools it has (ADR-0505). Off, no bot is told of any.
 	WorkerTools bool
+	// WorkersChanged is called when how a worker reads has changed, nil
+	// for nobody.
+	WorkersChanged func()
 	// Keyring keeps the connectors' tokens.
 	Keyring connectors.Keyring
 	// Values keeps the secrets' values.
@@ -381,7 +384,17 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	if signed, ok := account.(AccountOrganizations); ok && signed.Client != nil {
 		ownerName = NewOwnName(participants, signed.Client, parts.Now).Nickname
 	}
+	// Made further down, and read by a deletion of a chat, which nothing
+	// asks for before this returns.
+	var workers *worker.Service
 	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
+		message.WithChatCloses(func(ctx context.Context, bot, chat string, until time.Time) (func(), error) {
+			if workers == nil {
+				return nil, nil
+			}
+			release := workers.HoldChat(chat)
+			return release, workers.DismissChat(ctx, bot, chat, until)
+		}),
 		message.WithOwnerName(ownerName),
 		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone), message.WithRuns(botRuns),
 		message.WithTold(botRuns.told),
@@ -653,9 +666,16 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		served = append(served, bottooldaemon.WithErrands(errands))
 	}
 	served = append(served, bottooldaemon.WithOutside(requests))
-	var workers *worker.Service
 	if parts.Daemon != nil {
-		workers = NewWorkerRuns(db, parts.Daemon, secrets, messages, botRuns)
+		atWork := func() int { return 0 }
+		if errands != nil {
+			atWork = errands.AtWork
+		}
+		var narrow func(context.Context, string, string) error
+		if parts.Egress != nil {
+			narrow = NewEgressNarrower(registered, decisions, parts.Egress).NarrowWorker
+		}
+		workers = NewWorkerRuns(db, parts.Daemon, secrets, messages, botRuns, atWork, parts.WorkersChanged, narrow, parts.Now)
 		if parts.WorkerTools {
 			toolOptions = append(toolOptions, bottool.WithWorkers(bottool.WorkerParts{
 				Workers: workers, Turns: messages, Secrets: secrets, Models: participants,
@@ -669,6 +689,8 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 				bottool.NewWorkerSide(workers, connected, automations, over...)))
 		}
 	}
+	// Once the workers are made: finishing a deletion dismisses the chat's.
+	go finishDeletions(ctx, messages.ResumeDeletions, cards.ForgetChat, deletionCheck)
 	requests.Fill(outside.Parts{
 		Owners: requestOwners{engines: runs, bots: registeredBots{registered}, errands: errands,
 			unisolated: unisolatedBots(parts.Seats)},

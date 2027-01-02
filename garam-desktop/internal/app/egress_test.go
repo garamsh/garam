@@ -57,6 +57,22 @@ type narrowing struct {
 	forbid map[string][]string
 	order  []string
 	err    error
+	// sides are the side bots of each bot, and side what was refused to each.
+	sides map[string][]place.Side
+	side  map[string][]string
+}
+
+func (n *narrowing) SidesOf(_ context.Context, bot string) ([]place.Side, error) {
+	return n.sides[bot], nil
+}
+
+func (n *narrowing) NarrowSide(_ context.Context, name string, denied []string) error {
+	if n.side == nil {
+		n.side = map[string][]string{}
+	}
+	n.side[name] = denied
+	n.order = append(n.order, "narrow side "+name)
+	return nil
 }
 
 func (n *narrowing) ForbidToolCalls(_ context.Context, name string, connectors []string) error {
@@ -238,4 +254,33 @@ type unreadable struct{ orgpolicy.Service }
 
 func (unreadable) View(context.Context, string, []orgpolicy.Check) (orgpolicy.View, error) {
 	return orgpolicy.View{}, errors.New("the platform cannot be reached")
+}
+
+func TestEgressNarrower_NarrowsALeadsWorkersBeforeTheLead(t *testing.T) {
+	p := &narrowing{
+		hosts:  map[string][]string{"reg": {"github.com", "paste.example"}},
+		narrow: map[string][]string{},
+		sides: map[string][]place.Side{"reg": {
+			{Name: "worker-1", Of: "reg", Kind: place.SideWorker},
+			{Name: "chat-1", Of: "reg", Kind: place.SideChat},
+		}},
+	}
+	registered := listed{all: []registeredbot.Registration{{Name: "Reviewer", Bot: "reg", State: registeredbot.StateActive}}}
+	decisions := viewing{denies: map[string][]string{"reg": {"paste.example"}}}
+
+	require.NoError(t, app.NewEgressNarrower(registered, decisions, p).Narrow(t.Context()))
+
+	assert.Equal(t, map[string][]string{"worker-1": {"paste.example"}}, p.side)
+	assert.Equal(t, []string{"forbid reg", "narrow side worker-1", "narrow reg"}, p.order)
+}
+
+func TestEgressNarrower_NarrowsAWorkerAsItIsDeclaredOfARegisteredBotAlone(t *testing.T) {
+	p := &narrowing{hosts: map[string][]string{"reg": {"github.com", "paste.example"}, "personal": {"paste.example"}}}
+	registered := listed{all: []registeredbot.Registration{{Name: "Reviewer", Bot: "reg", State: registeredbot.StateActive}}}
+	narrower := app.NewEgressNarrower(registered, viewing{denies: map[string][]string{"reg": {"paste.example"}}}, p)
+
+	require.NoError(t, narrower.NarrowWorker(t.Context(), "reg", "worker-1"))
+	require.NoError(t, narrower.NarrowWorker(t.Context(), "personal", "worker-2"))
+
+	assert.Equal(t, map[string][]string{"worker-1": {"paste.example"}}, p.side)
 }

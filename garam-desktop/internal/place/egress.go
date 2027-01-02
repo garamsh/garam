@@ -97,6 +97,43 @@ func (c *Client) NarrowEgress(ctx context.Context, name string, denied []string)
 		})
 }
 
+// NarrowSide takes the hosts denied out of what the side Bot name
+// declares, stopping it at once where it declares one of them, and
+// leaves it stopped: whoever runs it starts it again. It records nothing
+// to restore, since a side Bot is declared anew from the Bot it is of.
+// The owner's Bot is ErrOwnerConflict, and one that is gone is left.
+func (c *Client) NarrowSide(ctx context.Context, name string, denied []string) error {
+	end, err := c.guard.turn(ctx, name)
+	if err != nil {
+		return err
+	}
+	defer end()
+	bot, err := c.Describe(ctx, name)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if bot.sideKind() == "" {
+		return ErrOwnerConflict
+	}
+	declares := egressOf(bot.object.Spec)
+	allowed := narrowed(declares, denied)
+	if len(allowed) == len(declares) {
+		return nil
+	}
+	if _, err := c.stopped(ctx, bot); err != nil {
+		return err
+	}
+	return c.replaceBot(ctx, name, func(b *v1alpha1.Bot) {
+		b.Spec.Permissions.Egress = nil
+		for _, host := range allowed {
+			b.Spec.Permissions.Egress = append(b.Spec.Permissions.Egress, declared.EgressPermission{Host: host})
+		}
+	})
+}
+
 // Unnarrow has the Bot name declare the hosts its owner declared, for
 // its workspace and its screen targets, and drops the records of the
 // narrowing, so it is edited as a Bot no organization governs. A Bot

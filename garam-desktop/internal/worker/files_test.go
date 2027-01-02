@@ -122,6 +122,8 @@ func (p *pc) RemoveChecked(ctx context.Context, side, checked string) error {
 	return p.Remove(ctx, side)
 }
 
+func (p *pc) Said(_ context.Context, id string) (bool, error) { return !p.unsaid[id], nil }
+
 func (p *pc) Dismissed(_ context.Context, w worker.Worker) error {
 	if p.disk.failTell != nil {
 		return p.disk.failTell

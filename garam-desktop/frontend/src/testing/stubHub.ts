@@ -39,6 +39,12 @@ export const stubHub: HubCore = {
     retries: false,
     botRemoved: false,
   }),
+  takeKept: async () => ({
+    keptBy: "",
+    missing: "",
+    retries: false,
+    botRemoved: false,
+  }),
   waiting: async () => [],
   conversationBetween: async () => [],
   send: async () => {},

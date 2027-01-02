@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 )
 
 // HoldBots has no worker of the lead bots start or take a turn until
@@ -25,6 +26,42 @@ func (s *Service) HoldBots(bots []string) (release func()) {
 		}
 		s.touched()
 	}
+}
+
+// HoldChat has no worker start in the chat until release, which is
+// called once.
+func (s *Service) HoldChat(chat string) (release func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.heldChats[chat]++
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.heldChats[chat]--; s.heldChats[chat] == 0 {
+			delete(s.heldChats, chat)
+		}
+	}
+}
+
+// DismissChat dismisses the workers of the bot's chat that were started
+// by until, for the owner who deletes the chat. One whose folder could
+// not be looked at is dismissed and keeps it.
+func (s *Service) DismissChat(ctx context.Context, bot, chat string, until time.Time) error {
+	all, err := s.repository.Workers(ctx, bot)
+	if err != nil {
+		return err
+	}
+	var failed []error
+	for _, w := range all {
+		// A deletion keeps when it was asked for to the millisecond.
+		if w.Chat != chat || w.State == StateDismissed || w.Created.Truncate(time.Millisecond).After(until) {
+			continue
+		}
+		if got, err := s.dismiss(ctx, w.ID, WhyByPerson); err != nil && got.State != StateDismissed {
+			failed = append(failed, err)
+		}
+	}
+	return errors.Join(failed...)
 }
 
 // Unfinished says whether a worker of the bot is working, waits to, or

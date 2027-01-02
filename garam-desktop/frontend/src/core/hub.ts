@@ -188,6 +188,9 @@ export const hubCore = {
   // Deletes the owner's chat with a bot: the words, their files and the
   // engine's records, but for what the answer says is kept.
   deleteChat: async (bot: string) => await MessageService.DeleteChat(bot),
+  // What deletions finished with nobody waiting left of the bot's chats,
+  // answered once.
+  takeKept: async (bot: string) => await MessageService.TakeKept(bot),
   // The owner's chats in every organization of orgs, or of org alone
   // as "Try again" on it asks, and how reading each went (ADR-0398).
   orgChats: async (orgs: string[]) =>

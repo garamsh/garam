@@ -237,6 +237,7 @@
         "id": {"$ref": "#/$defs/id"},
         "title": {"type": "string"},
         "bots": {"type": "array", "description": "The bots in it.", "items": {"$ref": "#/$defs/id"}},
+        "further": {"type": "boolean", "description": "Whether it is a chat of its bot beside the first one."},
         "change": {"$ref": "#/$defs/integer", "description": "The highest change of its items."},
         "unread": {"$ref": "#/$defs/integer"},
         "archived": {"type": "boolean"},

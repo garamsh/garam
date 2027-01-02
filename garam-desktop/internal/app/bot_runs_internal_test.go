@@ -134,7 +134,7 @@ func TestNewWorkerRuns_HasTheRunsReadTheWorkersTurns(t *testing.T) {
 	t.Cleanup(func() { assert.NoError(t, db.Close()) })
 	runs := &lateRuns{}
 
-	NewWorkerRuns(db, &place.Client{}, struct{ secret.Service }{}, struct{ message.Service }{}, runs)
+	NewWorkerRuns(db, &place.Client{}, struct{ secret.Service }{}, struct{ message.Service }{}, runs, func() int { return 0 }, nil, nil, time.Now)
 
 	assert.Len(t, runs.wraps, 1)
 }

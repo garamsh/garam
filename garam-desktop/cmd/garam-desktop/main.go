@@ -168,6 +168,11 @@ func main() {
 				wails.Event.Emit(app.EndedEvent, n)
 			}
 		},
+		workers: func() {
+			if wails != nil {
+				wails.Event.Emit(app.WorkersChanged)
+			}
+		},
 	})
 	if err != nil {
 		log.Fatal(err)
@@ -659,6 +664,8 @@ func pageKeys(goos string) map[string]func(application.Window) {
 type notices struct {
 	opened func(app.Notice)
 	ended  func(app.EndedNotice)
+	// workers says that how a worker reads has changed.
+	workers func()
 }
 
 // openHub opens the hub's database and wires the hub over it, with the
@@ -713,7 +720,8 @@ func openHub(ctx context.Context, local *place.Client, signedIn *account.Client,
 		EgressDir: egressDir, TokenServices: services,
 		PersonalRemovals: app.OpenPersonalRemovals(filepath.Join(filepath.Dir(path), "personal-bot-removals.json")),
 		PublicSkills:     skills.PublicSkills, Tongue: skills.Tongue, OrgSkills: skills.OrgSkills,
-		WorkerTools: true,
+		WorkerTools:    true,
+		WorkersChanged: notify.workers,
 	})
 	if err != nil {
 		return nil, app.Hub{}, nil, "", err

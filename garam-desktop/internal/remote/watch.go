@@ -16,12 +16,12 @@ const (
 	gatherFor = 500 * time.Millisecond
 )
 
-// watched is what a device has on its screen: the lists, or the chat
-// with a bot.
+// watched is what a device has on its screen: the lists, or one chat,
+// by the hub's ID.
 type watched struct {
 	folder string
 	device format.Hash
-	bot    string
+	chat   string
 }
 
 // watch is what a device was last sent of what it watches.
@@ -77,7 +77,7 @@ func (s *service) openChat(ctx context.Context, h *heard, id format.RandomID) er
 	if err != nil {
 		return err
 	}
-	page, bot, err := s.page(ctx, h, id)
+	page, of, err := s.page(ctx, h, id)
 	if err != nil {
 		return err
 	}
@@ -85,7 +85,7 @@ func (s *service) openChat(ctx context.Context, h *heard, id format.RandomID) er
 	if err != nil {
 		return err
 	}
-	w := s.watching(watched{folder: h.d.Folder, device: h.from.ID(), bot: bot})
+	w := s.watching(watched{folder: h.d.Folder, device: h.from.ID(), chat: of.ID})
 	w.chat, w.after, w.works, w.seen = page.Chat, page.Change, works, seen
 	if page.More {
 		w.seen = -1
@@ -183,7 +183,7 @@ func (s *service) sendChanges(ctx context.Context) (watching bool, err error) {
 // sendOne sends what changed of one watch, and says whether there is
 // more of it.
 func (s *service) sendOne(ctx context.Context, h *heard, of watched, w *watch) (more bool, err error) {
-	if of.bot == "" {
+	if of.chat == "" {
 		digest, err := s.view(ctx, h, nil, w.view)
 		if err == nil {
 			w.view = digest
@@ -194,14 +194,16 @@ func (s *service) sendOne(ctx context.Context, h *heard, of watched, w *watch) (
 	if err != nil {
 		return false, err
 	}
-	if err := v.has(of.bot); err != nil {
+	chat, err := v.chat(of.chat)
+	if err != nil {
 		return false, err
 	}
-	// A bot that was hidden and is shown again has another chat.
-	if v.names.Chat[of.bot] != w.chat {
+	// A bot that was hidden and is shown again has another ID for its
+	// chat.
+	if v.names.Chat[chat.ID] != w.chat {
 		return false, ErrNoBot
 	}
-	page, err := s.pageOf(ctx, h, v, of.bot, format.ChatGetData{Chat: w.chat, After: &w.after})
+	page, err := s.pageOf(ctx, h, v, chat, format.ChatGetData{Chat: w.chat, After: &w.after})
 	if err != nil {
 		return false, err
 	}

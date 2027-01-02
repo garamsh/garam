@@ -18,9 +18,11 @@ type workerRecords interface {
 // secret.Sides says.
 type workerSides struct{ records workerRecords }
 
-// Workers implements secret.Sides. A worker marked with outside words, or
-// started by an automation, is given none of the secrets picked for it
-// (ADR-0505 decisions 8 and 17).
+// Workers implements secret.Sides. A worker started by an automation is
+// given none of the secrets picked for it (ADR-0505 decision 8). One
+// that a marked turn starts is picked none, and one marked later keeps
+// what an unmarked turn picked: a marked turn may not speak to it
+// (decision 17).
 func (s workerSides) Workers(ctx context.Context) ([]secret.SideUse, error) {
 	turns, err := s.records.TurnsIn(ctx, worker.TurnGiven)
 	if err != nil {
@@ -40,7 +42,7 @@ func (s workerSides) Workers(ctx context.Context) ([]secret.SideUse, error) {
 			continue
 		}
 		side := secret.SideUse{Side: w.SideBot, Bot: w.Bot, InHand: inHand[w.ID]}
-		if !w.Marks.Outside() && w.Beginner.Kind != worker.BeginnerAutomation {
+		if w.Beginner.Kind != worker.BeginnerAutomation {
 			for _, i := range w.Given {
 				if i.Kind == worker.ItemSecret {
 					side.Secrets = append(side.Secrets, i.ID)

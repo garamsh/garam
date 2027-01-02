@@ -120,7 +120,7 @@ type Repository interface {
 	// Delete drops bot's cards, but for those deferred, and DeleteChat
 	// those of the chat chat alone.
 	Delete(ctx context.Context, bot string) error
-	DeleteChat(ctx context.Context, chat string) error
+	DeleteChat(ctx context.Context, chat string, until time.Time) error
 	// Defer keeps the card id as one whose target is still to be
 	// refused. Of and Open answer it no more.
 	Defer(ctx context.Context, id string) error

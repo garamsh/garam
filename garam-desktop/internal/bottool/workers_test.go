@@ -41,8 +41,6 @@ var (
 type idle struct {
 	end, follow error
 	unsaved     worker.Unsaved
-	// isolation is how the leads' isolation stands.
-	isolation string
 	// picks are what was taken, and taking runs while it is brought.
 	picks  []worker.Pick
 	taking func()
@@ -50,6 +48,8 @@ type idle struct {
 	commit string
 	// late has a take last as long as its call may.
 	late bool
+	// isolation is how the leads' isolation stands.
+	isolation string
 }
 
 // Clone refuses the names the daemon gives no clone.
@@ -79,6 +79,7 @@ func (i *idle) Unsaved(context.Context, worker.Worker) (worker.Unsaved, error) {
 func (*idle) Remove(context.Context, string) error                { return nil }
 func (*idle) RemoveChecked(context.Context, string, string) error { return nil }
 func (*idle) Dismissed(context.Context, worker.Worker) error      { return nil }
+func (*idle) Said(context.Context, string) (bool, error)          { return true, nil }
 func (*idle) Memory(context.Context) (uint64, error)              { return 8 << 30, nil }
 func (*idle) Declare(context.Context, worker.Worker) error        { return nil }
 func (*idle) Give(context.Context, string, string, string) error  { return nil }
@@ -425,11 +426,11 @@ func TestWorkers_EachTurnDoesWithAWorkerWhatItsRowAllows(t *testing.T) {
 				d.Given = row.given
 				d.Clones = []worker.Clone{{Folder: "app", Name: "app", Branch: "main"}}
 				w := l.start(d)
-				l.pc.isolation = row.turn.Isolation
 				// Nothing is taken from a worker with a turn to run.
 				if act == "take" {
 					w = l.end(w, l.begin(w), "done", 0)
 				}
+				l.pc.isolation = row.turn.Isolation
 				if row.marks != 0 {
 					l.mark(row.marks)
 				}
@@ -1186,4 +1187,18 @@ func TestWorkers_AnswerNoQuestionOfATurnStillInHandWithWhatIsSaidMeanwhile(t *te
 	tell("src")
 
 	assert.Equal(t, "src", l.detail(w).Questions[0].Answer)
+}
+
+// A server that does not answer takes nothing from what this PC holds:
+// ask_lead is listed, and so is what was read before the listing's end.
+func TestWorkerSide_ListsAskLeadPastTheListingsEnd(t *testing.T) {
+	l := newLead(t)
+	side, w, turn := l.side(byOwner)
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	tools, err := side.Tools(ended, w.SideBot, turn)
+
+	require.NoError(t, err)
+	assert.Contains(t, names(tools), "ask_lead")
 }

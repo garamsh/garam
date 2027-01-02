@@ -161,6 +161,27 @@ void main() {
     },
   );
 
+  test('the chats of one bot are told apart by their own names', () async {
+    views.heard(
+      view(
+        _pc,
+        more: {
+          'bots': [bot('b'), bot('o')],
+          'chats': [
+            {...chat('c', at: 300), 'title': 'bot b'},
+            chat('d', at: 200),
+            chat('e', bot: 'o', at: 100),
+          ],
+        },
+      ),
+    );
+
+    expect(
+      [for (final row in await rows()) (row.botName, row.chatName)],
+      [('bot b', null), ('bot b', 'chat d'), ('bot o', null)],
+    );
+  });
+
   test('a chat has its bot, its space and its last words', () async {
     views.heard(
       view(

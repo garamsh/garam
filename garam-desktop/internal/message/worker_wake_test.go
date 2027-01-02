@@ -1129,6 +1129,9 @@ func TestDeliver_AWorkerWakesItsChatAndOneOfGivenWorkInASplitRun(t *testing.T) {
 		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "another", NewChat: true, Own: true,
 	})
 	require.NoError(t, err)
+	// A further chat that does not run apart joins the bot's lane in one
+	// pass and is given in the next.
+	h.deliver(t)
 	h.end(t, "mira", other.ID, v1alpha1.OutcomeDone)
 	h.ended(t, ofChat(other, "docs"))
 	h.ended(t, started(message.Message{ID: "g1"}, message.Beginner{Kind: message.BeginnerGiven, ID: "c1"}, "tests"))

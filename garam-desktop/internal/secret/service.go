@@ -111,6 +111,9 @@ type Service interface {
 	// answers no error for a key that is left out: the place is told of
 	// it, and runs no bot of it.
 	FollowSides(ctx context.Context) error
+	// FollowChats is FollowSides for a turn of a further chat, which a
+	// worker that is lent nothing does not hold up.
+	FollowChats(ctx context.Context) error
 	// Spent answers the bots that used up the tokens a model key of
 	// theirs has for the day, as far as the gateway's records were read.
 	Spent(ctx context.Context) (map[string]bool, error)
@@ -204,6 +207,9 @@ type service struct {
 	// usage is the model usage the LLM gateway reported, nil where the
 	// hub reads none.
 	usage *Ledger
+	// unfollowed is why the last sync did not reach its end, which a
+	// worker that is lent nothing is not. step guards it.
+	unfollowed error
 	// cloud reads the owner's settings, nil where the hub reads none,
 	// and cloudRead is what the last sync read of them. step guards the
 	// latter.

@@ -685,6 +685,7 @@ func (s *service) sync(ctx context.Context) (left LeftOut, err error) {
 		s.waits.Store(locked)
 		// One that did not answer is tried again, whatever the keyring does.
 		s.behind.Store(again || odd != nil || err != nil && (!locked || unanswered != nil))
+		s.unfollowed = err
 		// Joined only where there is one: a join of one hides its kind.
 		if odd != nil {
 			err = errors.Join(err, odd)
@@ -858,6 +859,14 @@ func (s *service) FollowSides(ctx context.Context) error {
 	defer s.step.Unlock()
 	_, err := s.sync(ctx)
 	return err
+}
+
+// FollowChats implements Service.
+func (s *service) FollowChats(ctx context.Context) error {
+	s.step.Lock()
+	defer s.step.Unlock()
+	_, _ = s.sync(ctx)
+	return s.unfollowed
 }
 
 // GatewayWaits reports whether a locked keyring held the last

@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -72,6 +73,27 @@ type ChatBots func(ctx context.Context, side, bot string) (apart bool, err error
 // own (ADR-0505 decision 1). Without it every chat takes turns as its bot.
 func WithChatBots(bots ChatBots) Option {
 	return func(s *service) { s.chatBots = bots }
+}
+
+// ErrKeysUnread is a chat whose side Bot cannot be given its secrets
+// while the keyring is locked.
+var ErrKeysUnread = errorx.New(errorx.KindUnavailable, "the keys cannot be read now")
+
+// ChatGone removes the side Bot of a deleted chat and what it was given.
+type ChatGone func(ctx context.Context, side string) error
+
+// WithChatGone has a deleted chat's side Bot removed.
+func WithChatGone(gone ChatGone) Option {
+	return func(s *service) { s.chatGone = gone }
+}
+
+// ChatSweep removes what is left of chats that were deleted.
+type ChatSweep func(ctx context.Context) error
+
+// WithChatSweep has sweep run with the deliveries until it has succeeded
+// once.
+func WithChatSweep(sweep ChatSweep) Option {
+	return func(s *service) { s.chatSweep = sweep }
 }
 
 // ChatSides implements Service.
@@ -226,6 +248,8 @@ func (s *service) DeleteChat(ctx context.Context, with string) (Deletion, error)
 	var deleted Deletion
 	var ids []string
 	forgotten := map[string]bool{}
+	// beside are the lanes that are side Bots.
+	beside := map[string]bool{}
 	for {
 		var added []string
 		given := map[string][]string{}
@@ -237,21 +261,33 @@ func (s *service) DeleteChat(ctx context.Context, with string) (Deletion, error)
 			added = append(added, m.ID)
 			if m.Bot != "" {
 				given[m.Lane] = append(given[m.Lane], m.ID)
+				beside[m.Lane] = m.Lane != m.Bot
 			}
 		}
 		if len(added) == 0 {
 			break
 		}
 		ids = append(ids, added...)
-		if err := s.forget(ctx, added, given, &deleted); err != nil {
+		if err := s.forget(ctx, added, given, beside, &deleted); err != nil {
 			return Deletion{}, err
 		}
 		if said, err = s.repository.ChatMessages(ctx, participant.OwnerID, with); err != nil {
 			return Deletion{}, err
 		}
 	}
+	// A further chat's side Bot goes with it.
+	chat, err := s.repository.Chat(ctx, with)
+	if err != nil && !errors.Is(err, ErrUnknownChat) {
+		return Deletion{}, err
+	}
 	if err := s.repository.DeleteMessages(ctx, ids, with); err != nil {
 		return Deletion{}, err
+	}
+	if chat.SideBot != "" && s.chatGone != nil {
+		if err := s.chatGone(ctx, chat.SideBot); err != nil {
+			// The chat is deleted; the sweep of the next run takes it.
+			slog.WarnContext(ctx, "what a deleted chat left was not removed", "bot", chat.Bot, "error", err)
+		}
 	}
 	// A suggestion is drawn from the words, so it goes with them.
 	s.suggested.Delete(with)
@@ -260,14 +296,18 @@ func (s *service) DeleteChat(ctx context.Context, with string) (Deletion, error)
 
 // forget ends the waiting tasks of the messages ids and has the daemon
 // forget those given to each bot, saying in deleted what stays.
-func (s *service) forget(ctx context.Context, ids []string, given map[string][]string, deleted *Deletion) error {
+func (s *service) forget(
+	ctx context.Context, ids []string, given map[string][]string, beside map[string]bool, deleted *Deletion,
+) error {
 	if err := s.repository.EndChatTasks(ctx, ids); err != nil {
 		return err
 	}
 	for _, bot := range slices.Sorted(maps.Keys(given)) {
 		kept, err := s.bots.Forget(ctx, bot, given[bot])
 		if errors.Is(err, ErrGone) {
-			deleted.BotRemoved = true
+			// A side Bot that is not there was not yet made, or went with
+			// its chat, and left nothing.
+			deleted.BotRemoved = deleted.BotRemoved || !beside[bot]
 			continue
 		}
 		if err != nil {

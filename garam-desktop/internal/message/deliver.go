@@ -23,6 +23,16 @@ func (s *service) Deliver(ctx context.Context) ([]Message, error) {
 	}
 	var replies []Message
 	var failed []error
+	// Once is enough: a chat deleted from here on takes its side Bot with
+	// it.
+	if s.chatSweep != nil && !s.swept.Load() {
+		switch err := s.chatSweep(ctx); {
+		case err == nil:
+			s.swept.Store(true)
+		case !errors.Is(err, ErrUnreachable):
+			failed = append(failed, fmt.Errorf("remove what deleted chats left: %w", err))
+		}
+	}
 	owed, err := s.repository.StopsOwed(ctx)
 	if err != nil {
 		return nil, err
@@ -259,6 +269,39 @@ func (s *service) giveNext(ctx context.Context, held Task) error {
 	return nil
 }
 
+// mayGiveBeside readies the side Bot of the further chat task is of, and
+// reports whether the task is to be given to it now.
+func (s *service) mayGiveBeside(ctx context.Context, task Task) (bool, error) {
+	id := task.Message.ID
+	// One the side Bot holds was given by a run that did not record it: it
+	// is not written anew, which would end it, nor given to another.
+	switch _, err := s.bots.Read(ctx, task.Lane, id); {
+	case err == nil:
+		return false, s.repository.Given(ctx, id)
+	case !errors.Is(err, ErrGone):
+		return false, err
+	}
+	apart := false
+	if s.chatBots != nil {
+		var err error
+		apart, err = s.chatBots(ctx, task.Lane, task.Bot)
+		if errors.Is(err, ErrKeysUnread) {
+			return false, s.repository.Reason(ctx, id, ReasonModelKeysUnlisted)
+		}
+		if err != nil {
+			return false, err
+		}
+	}
+	if !apart {
+		// The next pass gives it in the bot's own lane.
+		return false, s.repository.JoinLane(ctx, task.Lane, task.Bot)
+	}
+	// An earlier turn of the chat that took its turn as the bot ends
+	// first: the two are one conversation.
+	busy, err := s.repository.ChatWaits(ctx, task.Message.Chat, task.Bot)
+	return !busy, err
+}
+
 // give gives the bot the pending task, or ends it where it does not
 // run.
 func (s *service) give(ctx context.Context, task Task) error {
@@ -272,16 +315,8 @@ func (s *service) give(ctx context.Context, task Task) error {
 		return nil
 	}
 	if task.Lane != task.Bot {
-		apart := false
-		if s.chatBots != nil {
-			var err error
-			if apart, err = s.chatBots(ctx, task.Lane, task.Bot); err != nil {
-				return err
-			}
-		}
-		if !apart {
-			// The next pass gives it in the bot's own lane.
-			return s.repository.JoinLane(ctx, task.Lane, task.Bot)
+		if may, err := s.mayGiveBeside(ctx, task); err != nil || !may {
+			return err
 		}
 	}
 	if m := task.Message; m.Woke != nil && (m.given() == nil || m.byWorkers() != nil) {

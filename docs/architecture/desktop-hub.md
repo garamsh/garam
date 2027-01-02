@@ -1886,14 +1886,19 @@ of it for a further chat, and the hub refuses to begin one.
 
 The hub gives one task at a time to each lane, which is the side Bot of
 the task's chat and else the bot. A further chat's side Bot is written as
-its bot is before each of its turns, and works for it in the bot's
-workspace. It is given a copy of each HTTP secret of its bot under a
+its bot is before each of its turns, started once written, and works for
+it in the bot's workspace. A change that stops the bot to write it waits
+for the turns its chats have in hand. A side Bot is given a copy of each HTTP secret of its bot under a
 stand-in of its own, its model calls go by its bot's model socket, and
-the hub's tools are put on it. Its call is its bot's call, made in a turn
+the hub's tools are put on it, and a turn waits until each of these is
+done. While the keyring is locked the turn says it waits for the keys. Its call is its bot's call, made in a turn
 of its own chat and no other, and it lists its own chat's waits alone.
 The chats of a bot an organization registered, of one outside the host
 sandbox and of one on a daemon before release 0.72.0 take turns as the
-bot. A side Bot is given none of its bot's app connections. What a
+bot, and no side Bot of theirs is given its secrets. A chat that has a
+turn with the bot unended waits for it before its side Bot is given the
+next, and a turn the side Bot already holds is not given again. A side
+Bot is given none of its bot's app connections and is told of none. What a
 turn does is judged by the task its call names: its marks, and the chat
 its card of a held send is in. What holds a whole bot, a switch of its
 isolation or a chat's deletion, holds every lane of it. Work given to a
@@ -1901,7 +1906,9 @@ bot by an organization is its first chat's and waits on no other lane.
 A wait's wake is a turn of the chat the wait was made in, and one wake is
 one chat's. What the bot is yet to be told of its calls, the note that a
 card is still open and a suggested reply are each of one chat. Deleting a
-further chat drops its waits.
+further chat drops its waits, removes its side Bot and takes back what
+that was given, and a run of the app removes the side Bots of chats it no
+longer holds.
 
 The tools for workers are made and switched on for no bot:
 `internal/bottool/` serves a lead `start_worker`, `list_workers`,

@@ -379,7 +379,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 		chats.place = parts.Daemon
 	}
 	messages := message.NewService(kept, participants, permissions, requests, parts.Now,
-		message.WithChatBots(chats.apart),
+		message.WithChatBots(chats.apart), message.WithChatGone(chats.gone), message.WithChatSweep(chats.sweep),
 		message.WithOwnerName(ownerName),
 		message.WithRegistrar(applications), message.WithEngines(runs), message.WithKeptHere(hereAlone), message.WithRuns(botRuns),
 		message.WithTold(botRuns.told),
@@ -427,6 +427,17 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 			return cardask.HasOpen(ctx, cardRepository, bot, chat)
 		}))
 	waking.messages = messages
+	chats.rows = messages.ChatSides
+	chats.bots = func(ctx context.Context) ([]string, error) {
+		all, err := participants.List(ctx)
+		bots := []string{}
+		for _, p := range all {
+			if p.Kind == participant.KindBot {
+				bots = append(bots, p.ID)
+			}
+		}
+		return bots, err
+	}
 	platform2 := parts.Registered
 	if platform2 == nil {
 		platform2 = signedOutPlatform{}
@@ -533,7 +544,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 				return registered, err
 			}),
 			secret.WithErrands(errandBots(workspaces, requestBots)),
-			secret.WithChats(messages.ChatSides),
+			secret.WithChats(chats.sides),
 			secret.WithCloud(parts.Cloud),
 			secret.WithClock(parts.Now))...)
 	cloud.secrets = secrets
@@ -663,7 +674,7 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	tools := bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: hubTools},
 		participants, parts.Daemon, parts.Sleep, served...)
 	botRuns.ready = tools.Ready
-	chats.follow, chats.ready = secrets.FollowSides, tools.ReadyChat
+	chats.follow, chats.ready = secrets.FollowChats, tools.ReadyChat
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
 		TaskWakes:        taskWakes,

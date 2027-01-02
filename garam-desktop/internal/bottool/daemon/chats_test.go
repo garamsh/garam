@@ -2,11 +2,14 @@ package daemon_test
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	v1alpha1 "github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 
 	"github.com/garamsh/garam/garam-desktop/internal/bottool"
 	"github.com/garamsh/garam/garam-desktop/internal/bottool/daemon"
@@ -89,4 +92,14 @@ func TestServer_RefusesACallOfAnotherChatsTurn(t *testing.T) {
 
 	assert.True(t, refused.IsError)
 	assert.Contains(t, text(t, refused), "no turn in hand")
+}
+
+// [safety] A chat whose list was not put is said so, and takes no turn.
+func TestServer_ReadyChatSaysAListWasNotPut(t *testing.T) {
+	h, _ := furtherChat(t, asTheyAre)
+
+	// The daemon is gone.
+	t.Setenv(v1alpha1.SocketEnv, filepath.Join(t.TempDir(), "none.sock"))
+
+	assert.Error(t, h.tools.ReadyChat(t.Context(), "chat-1", "ada"))
 }

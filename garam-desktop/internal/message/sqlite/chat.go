@@ -275,6 +275,18 @@ func (r *Repository) ChatSides(ctx context.Context) (all map[string][]string, er
 	return all, rows.Err()
 }
 
+// ChatWaits implements message.Repository.
+func (r *Repository) ChatWaits(ctx context.Context, chat, lane string) (bool, error) {
+	var waits bool
+	err := r.db.QueryRowContext(ctx,
+		"SELECT EXISTS (SELECT 1 FROM tasks t JOIN messages m ON m.id = t.message "+
+			"WHERE m.chat = ? AND t.lane = ? AND t.state IN ('pending', 'given'))", chat, lane).Scan(&waits)
+	if err != nil {
+		return false, fmt.Errorf("read whether the chat waits on its bot: %w", err)
+	}
+	return waits, nil
+}
+
 // JoinLane implements message.Repository.
 func (r *Repository) JoinLane(ctx context.Context, lane, into string) error {
 	_, err := r.db.ExecContext(ctx, "UPDATE tasks SET lane = ? WHERE lane = ? AND state = 'pending'", into, lane)

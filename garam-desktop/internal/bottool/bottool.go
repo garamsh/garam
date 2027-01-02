@@ -37,8 +37,8 @@ type Tool struct {
 // of it, never what the bot names.
 type Call struct {
 	Bot string
-	// As is the Bot at the daemon that called, where it is not Bot's own:
-	// the side Bot of one of its further chats.
+	// As is the Bot at the daemon that called: Bot's own, or the side Bot
+	// of one of its further chats. Empty is Bot's own.
 	As string
 	// Task is the identifier of the message the bot's task in hand
 	// handles.

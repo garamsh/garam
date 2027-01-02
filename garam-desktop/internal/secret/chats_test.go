@@ -71,3 +71,12 @@ func TestSyncGateway_KeepsAChatsCopyWhileTheKeyringIsLocked(t *testing.T) {
 
 	assert.Contains(t, g.held, secret.GatewayName(key.ID, "chat-1"))
 }
+
+// A worker that is lent nothing holds up no chat's turn.
+func TestFollowChats_IsNotHeldUpByAWorkerLentNothing(t *testing.T) {
+	secrets, _, _, w, added := lending(t)
+	w.all = []secret.SideUse{working("", "ann", added.ID)}
+	require.Error(t, secrets.FollowSides(t.Context()), "the control")
+
+	assert.NoError(t, secrets.FollowChats(t.Context()))
+}

@@ -663,6 +663,11 @@ func (c *Client) editObject(ctx context.Context, name string, ready func() error
 		}
 	}
 	if !before.Stopped {
+		// A stop of the bot ends the task of each of its chats (STOP-12),
+		// so the change waits for theirs as it does for its own.
+		if err := c.waitForChats(ctx, name); err != nil {
+			return err
+		}
 		if _, err := c.Stop(ctx, name, StopAfterCurrent); err != nil {
 			return err
 		}
@@ -681,6 +686,45 @@ func (c *Client) editObject(ctx context.Context, name string, ready func() error
 		err = errors.Join(err, fmt.Errorf("%s is stopped and was not started again: %w", name, startErr))
 	}
 	return err
+}
+
+// waitForChats waits until no chat of the Bot name has a task in hand.
+// It is dropped as wait is, and then nothing was changed.
+func (c *Client) waitForChats(ctx context.Context, name string) error {
+	waitCtx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	defer c.guard.waiting(name, cancel)()
+	err := c.awaitChats(waitCtx, name)
+	if err != nil && ctx.Err() == nil && errors.Is(context.Cause(waitCtx), ErrChangeCancelled) {
+		return errorx.Wrap(ErrChangeCancelled, name)
+	}
+	return err
+}
+
+func (c *Client) awaitChats(ctx context.Context, name string) error {
+	for {
+		sides, err := c.SidesOf(ctx, name)
+		if err != nil {
+			return err
+		}
+		busy := false
+		for _, side := range sides {
+			if side.Kind != SideChat || busy {
+				continue
+			}
+			facts, err := c.SwitchFacts(ctx, side.Name)
+			if err != nil && !errors.Is(err, ErrNotFound) {
+				return err
+			}
+			busy = facts.Busy
+		}
+		if !busy {
+			return nil
+		}
+		if err := c.sleep(ctx, deletePoll); err != nil {
+			return fmt.Errorf("a chat of %s is at work and %s was not changed: %w", name, name, err)
+		}
+	}
 }
 
 // wait is awaitStopped as a change that can be dropped: while it runs,

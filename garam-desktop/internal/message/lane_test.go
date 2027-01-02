@@ -11,6 +11,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
+	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 )
 
@@ -306,4 +307,77 @@ func TestCaller_IsTheBotOfTheTurnsOwnLane(t *testing.T) {
 		_, err := h.Caller(t.Context(), call[0], call[1])
 		assert.ErrorIs(t, err, message.ErrNoTask, name)
 	}
+}
+
+// [safety] A deleted chat takes its side Bot with it, and one whose side
+// Bot was not made yet left nothing behind.
+func TestDeleteChat_TakesTheChatsSideBot(t *testing.T) {
+	h := twoLanes(t)
+	side := h.sideLane(t, "beside")
+
+	deleted, err := h.DeleteChat(t.Context(), side.Chat)
+
+	require.NoError(t, err)
+	assert.False(t, deleted.BotRemoved)
+	assert.Equal(t, []string{"mira-2"}, h.gone)
+}
+
+// [safety] A chat's words wait for its turn that still runs as the bot.
+func TestDeliver_AChatIsNotInTwoLanesAtOnce(t *testing.T) {
+	h := twoLanes(t)
+	h.apart = false
+	side := h.beginChat(t, "beside")
+	h.deliver(t)
+	h.deliver(t)
+	require.Equal(t, []bool{true}, h.givenIDs(side))
+
+	h.apart = true
+	more := h.into(t, side, "more", false)
+	h.deliver(t)
+
+	assert.Equal(t, []bool{false}, h.givenIDs(more))
+
+	require.NoError(t, h.api.FinishMessage("mira", side.ID, v1alpha1.OutcomeDone, ""))
+	h.deliver(t)
+	h.deliver(t)
+
+	assert.Equal(t, []bool{true}, h.givenIDs(more))
+}
+
+// [safety] A turn the side Bot holds, which a run that ended did not
+// record, is not ended by writing that Bot anew.
+func TestDeliver_KeepsATurnTheSideBotHoldsAlready(t *testing.T) {
+	h := twoLanes(t)
+	side := h.sideLane(t, "beside")
+	h.deliver(t)
+	db, err := store.Open(t.Context(), h.path)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, db.Close()) }()
+	_, err = db.ExecContext(t.Context(), "UPDATE tasks SET state = 'pending' WHERE message = ?", side.ID)
+	require.NoError(t, err)
+	require.NoError(t, place.New(nil).SetSoul(t.Context(), "mira", "another soul"))
+
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira-2", side.ID, v1alpha1.OutcomeDone, "done beside"))
+	replies := h.deliver(t)
+
+	require.Len(t, replies, 1)
+	assert.Equal(t, "done beside", replies[0].Body)
+}
+
+// A chat whose secrets cannot be read now says why it waits.
+func TestDeliver_AChatSaysItWaitsForTheKeys(t *testing.T) {
+	h := twoLanes(t)
+	h.locked = true
+	side := h.sideLane(t, "beside")
+
+	h.deliver(t)
+
+	db, err := store.Open(t.Context(), h.path)
+	require.NoError(t, err)
+	defer func() { require.NoError(t, db.Close()) }()
+	var reason string
+	require.NoError(t, db.QueryRowContext(t.Context(), "SELECT reason FROM tasks WHERE message = ?", side.ID).Scan(&reason))
+	assert.Equal(t, message.ReasonModelKeysUnlisted, reason)
+	assert.Equal(t, []bool{false}, h.givenIDs(side))
 }

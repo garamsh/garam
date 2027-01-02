@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
@@ -323,7 +324,10 @@ type service struct {
 	// newChats says the owner may begin further chats.
 	newChats bool
 	// chatBots is WithChatBots'; nil has every chat take turns as its bot.
-	chatBots ChatBots
+	chatGone  ChatGone
+	chatSweep ChatSweep
+	swept     atomic.Bool
+	chatBots  ChatBots
 
 	waking    func(ctx context.Context, bot string) (bool, error)
 	own       func(ctx context.Context, bot string) (bool, error)

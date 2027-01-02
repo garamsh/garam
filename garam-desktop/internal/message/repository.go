@@ -17,8 +17,6 @@ type Repository interface {
 	// order they were made. Chat answers one, or ErrUnknownChat.
 	Chats(ctx context.Context, bot string) ([]Chat, error)
 	Chat(ctx context.Context, id string) (Chat, error)
-	// AddToNewChat is Add of the first message of another chat of its
-	// recipient, made with it under the name given, by m.Chat.
 	// ChatOfSide answers the chat the side Bot side holds, and false
 	// where it holds none.
 	ChatOfSide(ctx context.Context, side string) (Chat, bool, error)
@@ -26,6 +24,11 @@ type Repository interface {
 	ChatSides(ctx context.Context) (map[string][]string, error)
 	// JoinLane has the tasks that wait in lane wait in into.
 	JoinLane(ctx context.Context, lane, into string) error
+	// ChatWaits reports whether a task of the chat waits or is given in
+	// lane.
+	ChatWaits(ctx context.Context, chat, lane string) (bool, error)
+	// AddToNewChat is Add of the first message of another chat of its
+	// recipient, made with it under the name given, by m.Chat.
 	AddToNewChat(ctx context.Context, name, sideBot string, m Message, bot string) error
 	// TurnChats answers what was chatted to recipient in the turn that
 	// is the task id, in order, and left the hub.

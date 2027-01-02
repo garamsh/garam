@@ -1,6 +1,7 @@
 package place_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -159,5 +160,32 @@ func TestDeclareChat_WritesItAnewOnlyWhenItsBotChanged(t *testing.T) {
 
 	for _, name := range []string{"nova", "errand-1", "worker-1"} {
 		require.ErrorIs(t, client.DeclareChat(t.Context(), name, "mira"), place.ErrOwnerConflict, name)
+	}
+}
+
+// [safety] A change of a bot, which stops it, waits for the turns its
+// chats have in hand: the stop would end them.
+func TestSetSoul_WaitsForTheTurnsOfTheBotsChats(t *testing.T) {
+	daemon := serveOwned(t)
+	client := place.New(nil)
+	leadWithSides(t, client)
+	require.NoError(t, client.DeclareChat(t.Context(), "chat-2", "mira"))
+	require.NoError(t, client.GiveMessage(t.Context(), "chat-2", "m1", v1alpha1.NewMessage{Content: "work"}))
+	require.NoError(t, daemon.StartMessageTask("chat-2", "work", "m1"))
+
+	changed := make(chan error, 1)
+	go func() { changed <- client.SetSoul(context.Background(), "mira", "another soul") }()
+
+	select {
+	case err := <-changed:
+		require.Fail(t, "changed while a chat was at work", "%v", err)
+	case <-time.After(1500 * time.Millisecond):
+	}
+	require.NoError(t, daemon.EndTask("chat-2", v1alpha1.OutcomeDone, nil, 0))
+	select {
+	case err := <-changed:
+		require.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		require.Fail(t, "not changed once the chat's turn ended")
 	}
 }

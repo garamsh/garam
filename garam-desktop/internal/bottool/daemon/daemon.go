@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -311,7 +312,8 @@ func (s *Server) publish(ctx context.Context) published {
 			continue
 		}
 		for _, on := range append([]string{b.ID}, sides[b.ID]...) {
-			err := s.list(ctx, on, b, ownerName(all), lists)
+			unfit, err := s.list(ctx, on, b, ownerName(all), lists)
+			failures = append(failures, unfit)
 			if _, waits := pause(err); waits {
 				p.err = err
 				return p
@@ -341,13 +343,15 @@ func (s *Server) Ready(ctx context.Context, bot string) error {
 	sides, unread := s.chatSides(ctx)
 	failures := []error{err, unread}
 	for _, on := range append([]string{bot}, sides[bot]...) {
-		failures = append(failures, s.list(ctx, on, all[i], ownerName(all), lists))
+		unfit, unput := s.list(ctx, on, all[i], ownerName(all), lists)
+		failures = append(failures, unfit, unput)
 	}
 	return errors.Join(failures...)
 }
 
 // ReadyChat puts bot's list on side, the side Bot of a further chat of
-// bot's, before it is given a turn.
+// bot's, before it is given a turn. Its error is of a list that was not
+// put: what a list leaves out is logged.
 func (s *Server) ReadyChat(ctx context.Context, side, bot string) error {
 	all, err := s.participants.List(ctx)
 	if err != nil {
@@ -361,7 +365,11 @@ func (s *Server) ReadyChat(ctx context.Context, side, bot string) error {
 	if err != nil {
 		return err
 	}
-	return s.list(ctx, side, all[i], ownerName(all), lists)
+	unfit, unput := s.list(ctx, side, all[i], ownerName(all), lists)
+	if unfit != nil {
+		slog.WarnContext(ctx, "a chat's tool list is not whole", "bot", bot, "error", unfit)
+	}
+	return unput
 }
 
 // chatSides are the side Bots of the further chats, by bot.
@@ -396,19 +404,19 @@ func (s *Server) ReadyWorker(ctx context.Context, bot, turn string) error {
 
 // list puts b's list on the hub entry of the Bot on, b's own or a side
 // Bot of one of its chats, and passes over a Bot that has no such entry
-// and may not be given one.
+// and may not be given one. unfit is what the list leaves out, and unput
+// why it was not put.
 func (s *Server) list(
 	ctx context.Context, on string, b participant.Participant, owner string, lists bottool.Lists,
-) error {
+) (unfit, unput error) {
 	s.putting.Lock()
 	defer s.putting.Unlock()
-	var failures []error
 	list, left := fit(lists.For(b.ID))
 	list.Instructions = instructions(b, owner, list.Tools)
 	if len(left) > 0 {
-		failures = append(failures, fmt.Errorf(
+		unfit = fmt.Errorf(
 			"%s's tool list leaves out %d tools the daemon does not take: a name or a schema it refuses, "+
-				"or past %d tools or %d bytes: %q", on, len(left), v1alpha1.MaxTools, v1alpha1.MaxBody, left))
+				"or past %d tools or %d bytes: %q", on, len(left), v1alpha1.MaxTools, v1alpha1.MaxBody, left)
 	}
 	putting, cancel := context.WithTimeout(ctx, putWithin)
 	defer cancel()
@@ -416,13 +424,13 @@ func (s *Server) list(
 	switch {
 	case err != nil && putting.Err() != nil && ctx.Err() == nil:
 		// The daemon may still take the other bots' lists.
-		failures = append(failures, fmt.Errorf("put the hub's tools on %s: no answer within %s", on, putWithin))
+		unput = fmt.Errorf("put the hub's tools on %s: no answer within %s", on, putWithin)
 	case err == nil, errors.Is(err, place.ErrToolNotDeclared), errors.Is(err, place.ErrNotFound),
 		errors.Is(err, place.ErrReadOnly), errors.Is(err, place.ErrOwnerConflict):
 	default:
-		failures = append(failures, fmt.Errorf("put the hub's tools on %s: %w", on, err))
+		unput = fmt.Errorf("put the hub's tools on %s: %w", on, err)
 	}
-	return errors.Join(failures...)
+	return unfit, unput
 }
 
 // instructions is who b is, whose it is and the tools listed, for its

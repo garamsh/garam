@@ -145,6 +145,10 @@ type hub struct {
 	begins bool
 	// apart has each further chat's turns run in a side Bot.
 	apart bool
+	// locked has no side Bot be given its secrets, and gone are the side
+	// Bots of deleted chats.
+	locked bool
+	gone   []string
 	// giving is called as a task is about to be given.
 	giving func()
 	// runs is garam as the hub asks it of runs, and nil where none does.
@@ -333,13 +337,20 @@ func (h *hub) chatBot(ctx context.Context, side, bot string) (bool, error) {
 	if !h.apart {
 		return false, nil
 	}
+	if h.locked {
+		return false, message.ErrKeysUnread
+	}
 	return true, place.New(nil).DeclareChat(ctx, side, bot)
 }
 
 // options are those of the service, with new chats where h makes them.
 func (h *hub) options(all ...message.Option) []message.Option {
 	if h.newChats {
-		all = append(all, message.WithNewChats(), message.WithChatBots(h.chatBot))
+		all = append(all, message.WithNewChats(), message.WithChatBots(h.chatBot),
+			message.WithChatGone(func(_ context.Context, side string) error {
+				h.gone = append(h.gone, side)
+				return nil
+			}))
 	}
 	return all
 }

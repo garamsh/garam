@@ -2,7 +2,7 @@ import { ArrivalsProvider } from "@garam/design/arrivals/env";
 import type { InboxRow } from "@garam/design/arrivals/model";
 import { InboxScreen } from "@garam/design/arrivals/screen";
 import type { Word } from "@garam/design/arrivals/words";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { CoworkCore } from "../core/coworkCore";
 import type { HubCore } from "../core/hub";
@@ -13,9 +13,10 @@ import { arrivalsWhen } from "../lib/arrivalsWhen";
 import { message } from "../lib/message";
 import { useBotsHere } from "../lib/platform";
 import type { Word as AppWord } from "../messages.en";
-import { type ArrivalsCalls, arrivalsPort } from "./arrivalsPort";
+import { type ArrivalsCalls, arrivalsPort, EVERY } from "./arrivalsPort";
 import type { SeatCore } from "./InboxSeat";
 import { CompanyData } from "./CompanyData";
+import { EmailThread, threadOf } from "./EmailThread";
 import { useArrivalsCalls } from "./useArrivalsCalls";
 import { WaitingAnswer } from "./WaitingAnswer";
 
@@ -24,7 +25,7 @@ import { WaitingAnswer } from "./WaitingAnswer";
 const TASK = /^(?:task:|grn:([^/]+)\/iam\/task\/)([^#]+)/;
 const PAGE =
   /^(?:page\/|grn:([^/]+)\/iam\/document\/)([^#]+)(?:#comment=(.+))?$/;
-const BOT = /\/iam\/bot\/([^#/]+)/;
+const BOT = /\/iam\/bot\/([^#/]+)(?!.*\/email-thread\/)/;
 
 // The Inbox of ADR-0475, the screen the phone draws too.
 export function ArrivalsPage({
@@ -65,7 +66,7 @@ export function ArrivalsPage({
   const t = useT();
   const { spoken } = useLanguage();
   const format = useFormat();
-  // Where no bot runs on this PC there is none to write to.
+  // Where no bot runs on this PC none of its own is written to.
   const botsHere = useBotsHere();
   const built = useArrivalsCalls({
     core,
@@ -74,14 +75,36 @@ export function ArrivalsPage({
     account,
     organizations,
   });
-  const read = useMemo(
-    () => arrivalsPort(calls ?? built, (key) => t(key as AppWord)),
-    [calls, built, t],
-  );
-  const port = useMemo(
-    () => (botsHere ? read : { ...read, compose: undefined }),
-    [read, botsHere],
-  );
+  // With no bot here and no messages on the server there is no one to
+  // write to, and no new message is offered.
+  const [offered, setOffered] = useState(false);
+  const direct = (calls ?? built).direct;
+  useEffect(() => {
+    if (botsHere) return;
+    let gone = false;
+    let again: ReturnType<typeof setTimeout> | undefined;
+    // Asked again until it is answered.
+    const ask = () =>
+      direct.recipients("").then(
+        (read) => !gone && setOffered(read.offered),
+        () => {
+          if (!gone) again = setTimeout(ask, EVERY);
+        },
+      );
+    void ask();
+    return () => {
+      gone = true;
+      clearTimeout(again);
+    };
+  }, [botsHere, direct]);
+  const port = useMemo(() => {
+    const read = arrivalsPort(
+      calls ?? built,
+      (key) => t(key as AppWord),
+      botsHere,
+    );
+    return botsHere || offered ? read : { ...read, compose: undefined };
+  }, [calls, built, t, botsHere, offered]);
   const env = useMemo(() => {
     const follow = (link: string) => {
       const task = TASK.exec(link);
@@ -92,9 +115,10 @@ export function ArrivalsPage({
       if (bot) return openChat(bot[1]!);
       openLink(link);
     };
+    const when = arrivalsWhen(format, spoken);
     return {
       t: (word: Word, values?: Record<string, string>) => t(word, values),
-      when: arrivalsWhen(format, spoken),
+      when,
       why: (error: unknown) => message(error, t),
       open: (row: InboxRow) =>
         row.held ? openChat(row.from!.id) : follow(row.link),
@@ -123,6 +147,12 @@ export function ArrivalsPage({
             answered={answered}
           />
         ) : undefined,
+      body: (row: InboxRow, answered: () => void) => {
+        const at = threadOf(row.link);
+        return at && keeper ? (
+          <EmailThread core={keeper} at={at} when={when} answered={answered} />
+        ) : undefined;
+      },
     };
   }, [
     t,

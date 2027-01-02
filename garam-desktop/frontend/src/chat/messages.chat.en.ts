@@ -96,6 +96,9 @@ export const chatEn = {
   "transcript.reply": "Reply",
   "transcript.quoteUnknown": "Reply",
   "conversation.unreply": "Do not reply",
+  "conversation.unabout": "Do not speak of the worker",
+  "conversation.aboutNoFiles":
+    "Files can’t go with a message about a worker. Take out the files or remove the worker.",
   "chatPanel.title": "This chat",
   "chatPanel.close": "Close",
   "chatPanel.back": "Back",

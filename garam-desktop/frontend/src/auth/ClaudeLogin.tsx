@@ -12,7 +12,8 @@ import {
 
 import { CONSOLE, DEFAULT_ACCOUNT, methodOf, NEW_ACCOUNT } from "./accounts";
 import { EngineInstall } from "./EngineInstall";
-import { CloudComing } from "./CloudComing";
+import { engineCard } from "../engines/card";
+import { InstallOrGet } from "../engines/InstallOrGet";
 import { useDaemonRead } from "../lib/useDaemonRead";
 import { useT } from "../i18n";
 import { message } from "../lib/message";
@@ -259,17 +260,24 @@ export function ClaudeLogin({
   if (login?.state === "notInstalled") {
     return (
       <Frame>
-        <EngineInstall
-          openLink={core.openLink}
-          about={t("claude.notInstalled")}
-          onCheck={() => read().then(checked)}
+        <InstallOrGet
+          port={core}
+          harness="claude-code"
+          onInstalled={() => void read().then(checked)}
+          frame={engineCard}
+          install={
+            <EngineInstall
+              openLink={core.openLink}
+              about={t("claude.notInstalled")}
+              onCheck={() => read().then(checked)}
+            />
+          }
         />
       </Frame>
     );
   }
   return (
     <Frame>
-      <CloudComing core={core} />
       {choose && signedIn && !running(session) ? (
         <fieldset className="flex flex-col gap-2 text-sm">
           <legend className="sr-only">{t("claude.account")}</legend>

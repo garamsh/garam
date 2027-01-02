@@ -24,6 +24,13 @@ export type Word =
   | "taskPages.column.due"
   | "taskPages.column.changed"
   | `taskPages.stage.${Stage}`
+  | "taskPages.start.working"
+  | "taskPages.start.workingFor"
+  | "taskPages.start.preparing"
+  | "taskPages.start.turn"
+  | "taskPages.start.limit"
+  | "taskPages.start.away"
+  | "taskPages.start.waiting"
   | "taskPages.more"
   | "taskPages.empty"
   | "taskPages.noMatch"

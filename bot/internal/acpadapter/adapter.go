@@ -113,6 +113,8 @@ func (h *harness) Check(spec v1alpha1.SessionSpec) error {
 		return errors.New("home.config: the agent uses the user's login and configuration, which the Bot's files do not replace")
 	case spec.Model.UserLogin && !hasUserHome():
 		return errors.New("model.userLogin: the adapter has no user's home directory to find a login in")
+	case spec.Model.Cloud != nil:
+		return errors.New("model.cloud: this harness asks no cloud's own model API")
 	case !spec.Model.UserLogin && h.cfg.Profile.Gateway == nil:
 		return fmt.Errorf("model: the harness %s reaches its model only with the user's login, model.userLogin", h.cfg.Profile.Harness)
 	}
@@ -305,6 +307,7 @@ func (s *session) agentEnv(taskEnv map[string]string, gateway []string) []string
 		env = append(env, name+"="+taskEnv[name])
 	}
 	env = append(env, s.pre...)
+	env = append(env, s.cfg.Profile.fetchedEnv()...)
 	env = append(env, gateway...)
 
 	return append(env, s.post...)
@@ -344,7 +347,7 @@ func (s *session) startAgent(ctx context.Context, taskEnv map[string]string, mod
 			return nil, err
 		}
 	}
-	a, err := spawn(s.cfg.Profile.Command, s.workingDir(), full, s.handle)
+	a, err := spawn(s.cfg.Profile.command(), s.workingDir(), full, s.handle)
 	if err != nil {
 		return nil, err
 	}
@@ -406,7 +409,8 @@ func spawn(command []string, dir string, env []string, handle func(a *agent, met
 // variables alone, and is stopped once it has answered.
 func Version(ctx context.Context, profile Profile) string {
 	env := append([]string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME")}, profile.Env...)
-	a, err := spawn(profile.Command, os.TempDir(), env, func(_ *agent, method string, _ json.RawMessage) (any, *rpcError) {
+	env = append(env, profile.fetchedEnv()...)
+	a, err := spawn(profile.command(), os.TempDir(), env, func(_ *agent, method string, _ json.RawMessage) (any, *rpcError) {
 		return nil, &rpcError{Code: codeMethodNotFound, Message: "the client serves no " + method}
 	})
 	if err != nil {

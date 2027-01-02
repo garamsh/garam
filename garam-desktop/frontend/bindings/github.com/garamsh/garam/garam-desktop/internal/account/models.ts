@@ -85,6 +85,69 @@ export interface BotAI {
 }
 
 /**
+ * BotEmail is a bot's email at an organization, as far as the
+ * signed-in person may see it.
+ */
+export interface BotEmail {
+    /**
+     * Known is whether the server runs email. One that does not answers
+     * nothing else.
+     */
+    "known": boolean;
+    "on": boolean;
+
+    /**
+     * Available is whether a domain is connected to have an address on.
+     */
+    "available": boolean;
+
+    /**
+     * Value is allow or ask, empty where the person may not see it.
+     */
+    "value": string;
+
+    /**
+     * Addresses are the bot's, without those a company's own address
+     * forwards to.
+     */
+    "addresses": string[] | null;
+
+    /**
+     * Responsible answers what waits, nil where nobody is named or the
+     * person may not see who.
+     */
+    "responsible": EmailParty | null;
+    "readers": EmailParty[] | null;
+
+    /**
+     * MayConfigure is whether the person may set it, and Version what
+     * they then name.
+     */
+    "mayConfigure": boolean;
+    "version": number;
+    "domains": EmailDomain[] | null;
+
+    /**
+     * SendingStopped is whether garam stopped the organization from
+     * sending.
+     */
+    "sendingStopped": boolean;
+}
+
+/**
+ * BotEmailChange is the whole of a bot's email settings. Name and
+ * Domain choose an address, and are empty where the bot keeps its own.
+ */
+export interface BotEmailChange {
+    "on": boolean;
+    "value": string;
+    "version": number;
+    "name": string;
+    "domain": string;
+    "readers": string[] | null;
+}
+
+/**
  * ChainLink is a process of how a product is made, with those that may
  * follow it.
  */
@@ -119,6 +182,204 @@ export interface ChatBot {
      * AI is what the bot runs on, nil where garam does not say.
      */
     "ai"?: BotAI | null;
+}
+
+/**
+ * Email is one that came or went. Its words are others'.
+ */
+export interface Email {
+    "id": string;
+    "at": string;
+    "out": boolean;
+    "from": Mailbox;
+    "to": Mailbox[] | null;
+    "cc": Mailbox[] | null;
+
+    /**
+     * ReplyTo is where its writer asks for the answer, nil where they do
+     * not say.
+     */
+    "replyTo": Mailbox | null;
+    "subject": string;
+    "text": string;
+    "attachments": EmailAttachment[] | null;
+
+    /**
+     * SenderKnown is whether a signature of the sender's domain holds.
+     */
+    "senderKnown": boolean;
+
+    /**
+     * Truncated says it was too large to be kept whole, and Virus that
+     * it was not kept.
+     */
+    "truncated": boolean;
+    "virus": boolean;
+
+    /**
+     * Send is the ID of the send of one that went.
+     */
+    "send": string;
+}
+
+/**
+ * EmailAnswer is a press on a send: send or refuse one that waits,
+ * send_again or end one of which it is not known whether it went.
+ */
+export interface EmailAnswer {
+    "answer": string;
+    "revision": number;
+
+    /**
+     * ToReplyTo sends it to the send's ReplyTo in place of the From.
+     */
+    "toReplyTo": boolean;
+}
+
+/**
+ * EmailAttachment is a file of an email. Only one that is Kept can be
+ * read.
+ */
+export interface EmailAttachment {
+    "id": string;
+    "name": string;
+    "size": number;
+    "kept": boolean;
+}
+
+/**
+ * EmailDomain is a connected domain that receives.
+ */
+export interface EmailDomain {
+    "id": string;
+    "name": string;
+}
+
+/**
+ * EmailFile names an attachment: of the email, or else of the send.
+ */
+export interface EmailFile {
+    "email": string;
+    "send": string;
+    "attachment": string;
+
+    /**
+     * Name is its writer's, offered as the name to save it by.
+     */
+    "name": string;
+}
+
+/**
+ * EmailParty is a person or a team of the organization. Name is empty
+ * where garam gives none.
+ */
+export interface EmailParty {
+    "grn": string;
+    "name": string;
+
+    /**
+     * You says it is the signed-in person.
+     */
+    "you": boolean;
+}
+
+/**
+ * EmailSend is an email the bot asked to send, as it goes.
+ */
+export interface EmailSend {
+    "id": string;
+    "at": string;
+
+    /**
+     * State is garam's word, which the app may not know.
+     */
+    "state": string;
+
+    /**
+     * Revision is what an answer names.
+     */
+    "revision": number;
+    "from": Mailbox;
+    "to": EmailSentTo[] | null;
+
+    /**
+     * ReplyTo is the other address the answered email asks to write to,
+     * empty where there is none.
+     */
+    "replyTo": string;
+    "subject": string;
+    "text": string;
+    "attachments": EmailAttachment[] | null;
+
+    /**
+     * Why is why it waits, in garam's words, which the app may not know.
+     */
+    "why": string[] | null;
+
+    /**
+     * AskedBy are the names of who asked the bot in that run, empty for
+     * one garam gives no name of.
+     */
+    "askedBy": string[] | null;
+
+    /**
+     * Deleted says that what it said was deleted for its age.
+     */
+    "deleted": boolean;
+
+    /**
+     * Again says that it ended as it was sent again.
+     */
+    "again": boolean;
+}
+
+/**
+ * EmailSentTo is an address a send goes to. Returned says an email came
+ * back from it.
+ */
+export interface EmailSentTo {
+    "address": string;
+    "ascii": string;
+    "returned": boolean;
+}
+
+/**
+ * EmailThread is one thread of the email of an organization's bot.
+ */
+export interface EmailThread {
+    /**
+     * Known is whether the server runs email. One that does not answers
+     * nothing else.
+     */
+    "known": boolean;
+
+    /**
+     * Gone says that it was deleted, or is not the person's to read.
+     */
+    "gone": boolean;
+    "subject": string;
+
+    /**
+     * Emails are what came and went, the oldest first.
+     */
+    "emails": Email[] | null;
+
+    /**
+     * Sends are what the bot asked to send in it, the oldest first. One
+     * that went is an email too.
+     */
+    "sends": EmailSend[] | null;
+
+    /**
+     * SendsUnread says that what the bot asked to send could not be read.
+     */
+    "sendsUnread": boolean;
+
+    /**
+     * Responsible answers a send that takes a press. It is read only where
+     * there is one, and nil where nobody is named.
+     */
+    "responsible": EmailParty | null;
 }
 
 /**
@@ -159,6 +420,20 @@ export interface Item {
  * account, so it follows them to any computer.
  */
 export type Language = string;
+
+/**
+ * Mailbox is who an email is from or to. Name is their own claim.
+ */
+export interface Mailbox {
+    "name": string;
+    "address": string;
+
+    /**
+     * ASCII is the address in its ASCII form, empty where that is the
+     * same.
+     */
+    "ascii": string;
+}
 
 /**
  * MakerCounts is what the Store says of the organization that makes a

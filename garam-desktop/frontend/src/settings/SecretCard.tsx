@@ -26,7 +26,7 @@ import { PlaceLabel, placeOf } from "./secretPlace";
 import { clock, dayLimitEnds } from "../bots/state";
 import { SiteAddressNotice, SiteAsk, useSiteAsk } from "../inbox/SiteAddress";
 import { replacedKeys, setBotKey } from "../bots/botKeys";
-import { keysFor } from "../bots/botModels";
+import { countsTokens, keysFor } from "../bots/botModels";
 import {
   SELECT,
   unanswered,
@@ -253,7 +253,8 @@ export function SecretCard({
                   {t("secrets.editSites")}
                 </SettingsButton>
               )}
-              {model && (
+              {/* The gateway counts no tokens of Bedrock or Vertex AI. */}
+              {model && countsTokens(secret.provider) && (
                 <SettingsButton
                   onClick={() =>
                     setOptions({

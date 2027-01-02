@@ -7,8 +7,10 @@ import { canvasKo } from "./cowork/messages.canvas.ko";
 import { coworkKo } from "./cowork/messages.cowork.ko";
 import type { Word } from "./messages.en";
 import { inboxKo } from "./inbox/messages.inbox.ko";
+import { emailKo } from "./inbox/messages.email.ko";
 import { tasksKo } from "./tasks/messages.tasks.ko";
 import { arrivalsKo } from "./inbox/messages.arrivals.ko";
+import { enginesKo } from "./engines/messages.engines.ko";
 import { linuxKo } from "./linux/messages.linux.ko";
 import { settingsKo } from "./settings/messages.settings.ko";
 import { seatsKo } from "./teams/messages.seats.ko";
@@ -98,9 +100,30 @@ export const ko: Record<Word, string> = {
   "aiAccounts.use": "전환",
   "aiAccounts.cloudLeave": "그만 쓰기",
   "aiAccounts.cloudGone":
-    "Claude Code 설정에 이 리소스가 없거나 읽을 수 없어 봇이 기다립니다.",
-  "aiAccounts.cloudComing":
-    "이 PC의 Claude Code는 {cloud}{eul} 씁니다. 봇은 아직 쓸 수 없고 준비 중입니다. 봇은 여기서 로그인한 계정이나 API 키로 일합니다.",
+    "Claude Code 설정에 이 클라우드가 없거나 읽을 수 없어 봇이 기다립니다.",
+  "aiAccounts.cloudNext":
+    "Claude Code 설정이 이제 {next}를 가리킵니다. 전환할 때까지 봇은 기다립니다.",
+  "aiAccounts.cloudEveryModel":
+    "봇은 설정에 적힌 모델뿐 아니라 이 클라우드 계정의 모든 모델을 쓸 수 있습니다.",
+  "aiAccounts.cloudSignIn":
+    "이 클라우드의 로그인이 끝나 봇이 일할 수 없습니다.",
+  "aiAccounts.cloudSignInSelf":
+    "이 클라우드의 로그인이 끝났습니다. 터미널에서 그 클라우드의 도구로 다시 로그인하세요.",
+  "aiAccounts.cloudUnusable.sign_in":
+    "쓸 수 없음: {setting}의 로그인 방식은 앱이 쓰지 않습니다.",
+  "aiAccounts.cloudUnusable.address":
+    "쓸 수 없음: {setting} 설정이 요청을 다른 주소로 보냅니다.",
+  "aiAccounts.cloudUnusable.several":
+    "쓸 수 없음: {setting} 설정이 다른 클라우드나 방식을 함께 가리킵니다.",
+  "aiAccounts.cloudUnusable.region":
+    "쓸 수 없음: {setting}에 쓸 수 있는 지역이 없습니다.",
+  "aiAccounts.cloudUnusable.project":
+    "쓸 수 없음: {setting}에 쓸 수 있는 프로젝트가 없습니다.",
+  "aiAccounts.cloudUnusable.region_unsupported":
+    "쓸 수 없음: {setting}의 지역은 지원하지 않습니다.",
+  "aiAccounts.cloudUnusable.credentials":
+    "쓸 수 없음: {setting}의 자격 증명은 앱이 쓰지 않습니다.",
+  "aiAccounts.cloudUnusable.model": "쓸 수 없음: 설정에 모델이 없습니다.",
   "aiAccounts.ofBot": "AI 계정",
   "aiAccounts.kept": "이 봇은 이 계정만 씁니다",
   "aiAccounts.keptSeveral": "이 봇은 정해 둔 계정만 씁니다",
@@ -117,7 +140,7 @@ export const ko: Record<Word, string> = {
   "aiAccounts.cancel": "취소",
   "aiAccounts.autoRegistered": "조직 자리에 등록한 봇에도 적용됩니다.",
   "aiAccounts.cloudRegistered":
-    "전환하면 조직 자리에 등록한 봇도 이 리소스를 씁니다.",
+    "전환하면 조직 자리에 등록한 봇도 이 클라우드를 씁니다.",
   "aiAccounts.auto": "한도에 닿으면 다음 계정으로 전환",
   "aiAccounts.autoAsk": "켜면 한도에 닿았을 때 다음 계정으로 이어서 일합니다.",
   "aiAccounts.openaiTerms":
@@ -149,6 +172,8 @@ export const ko: Record<Word, string> = {
   "transcript.woke.andWait": "{seen} (기다림도 끝났습니다)",
   "transcript.woke.workers": "작업자 {names}의 소식을 보고 시작했습니다",
   "transcript.woke.meeting": "{title} 회의가 시작해 시작했습니다",
+  "transcript.woke.idle":
+    "7일 동안 아무도 말을 걸지 않아 작업자 {name}을(를) 내보냈습니다",
   "transcript.woke.switched": "격리가 바뀌어 깨우지 않고 끝난 기다림: {waits}",
   "transcript.woke.message": "메시지 1개",
   "transcript.woke.messages": "메시지 {count}개",
@@ -356,10 +381,20 @@ export const ko: Record<Word, string> = {
   "groups.participants": "참여자",
   "groups.leadShort": "그룹은 리더를 통해 움직입니다.",
   ...linuxKo,
+  ...enginesKo,
   ...settingsKo,
   "error.app.unanswered": "제때 답이 없습니다",
   "error.task.assignee_changed":
     "담당자가 바뀌어 아무것도 공유하지 않았습니다.",
+  "error.email.address_reserved":
+    "메일 서비스가 쓰는 이름입니다. 다른 이름을 골라 주세요.",
+  "error.email.address_used": "이미 쓴 이름입니다. 다른 이름을 골라 주세요.",
+  "error.email.domain_state":
+    "이 도메인의 메일이 멈췄습니다. 관리자가 도메인을 다시 확인해야 합니다.",
+  "error.email.reader": "더한 사람 가운데 조직에 없는 사람이 있습니다.",
+  "error.email.registration_ended": "봇이 더는 조직에 등록되어 있지 않습니다.",
+  "error.email.settings_changed":
+    "그사이 다른 사람이 바꿨습니다. 다시 보고 한 번 더 해 주세요.",
   "error.skill.changed": "본 뒤에 글이 바뀌었습니다. 다시 확인하세요.",
   "error.skill.tooMany": "스킬을 더 보관할 수 없습니다.",
   "error.skill.botFull": "봇에게 스킬을 더 줄 수 없습니다.",
@@ -384,6 +419,15 @@ export const ko: Record<Word, string> = {
   "error.skill.fileRead": "파일을 읽지 못했습니다.",
   "error.unreached.garam": "garam.sh에 닿지 못했습니다.",
   "error.unreached": "서버에 닿지 못했습니다.",
+  "error.cloud.sign_in": "그 클라우드의 도구로 다시 로그인하세요.",
+  "error.cloud.no_refresh":
+    "Claude Code 설정에 이 클라우드에 로그인하는 명령이 없습니다.",
+  "error.cloud.signing_in": "이 클라우드의 로그인이 이미 진행 중입니다.",
+  "error.cloud.by_hand": "그 클라우드의 도구로 로그인하세요.",
+  "error.cloud.unusable": "Claude Code의 클라우드 설정을 쓸 수 없습니다.",
+  "error.secret.no_cloud":
+    "Claude Code 설정에 봇이 쓸 수 있는 클라우드가 없습니다.",
+  "error.secret.no_cloud_key": "그 클라우드의 도구로 로그인하세요.",
   "error.internal":
     "앱에 내부 오류가 발생했습니다. 앱을 다시 시작한 뒤 다시 시도하세요.",
   ...chatKo,
@@ -392,6 +436,7 @@ export const ko: Record<Word, string> = {
   ...canvasKo,
   ...storeKo,
   ...inboxKo,
+  ...emailKo,
   ...tasksKo,
   ...arrivalsKo,
   ...shellKo,

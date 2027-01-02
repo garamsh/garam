@@ -149,6 +149,17 @@ export interface Sender {
      * Standing is `in_org`, `out_of_org` or `unknown`.
      */
     "standing": string;
+
+    /**
+     * Address is the From address of an email's sender, whole. One from
+     * outside has no ID, and Name is their own claim.
+     */
+    "address"?: string;
+
+    /**
+     * Deleted says a person who deleted their account, who has no name.
+     */
+    "deleted"?: boolean;
 }
 
 /**
@@ -161,6 +172,11 @@ export interface Subject {
     "event"?: string;
     "company"?: string;
     "mentioned"?: boolean;
+
+    /**
+     * EmailNotice is what an `email_notice` row tells of a bot's email.
+     */
+    "emailNotice"?: string;
 
     /**
      * Source says which of this PC's waiting things ID names, empty on

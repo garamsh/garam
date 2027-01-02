@@ -52,6 +52,14 @@ type Service interface {
 	Send(ctx context.Context, d Draft) (Message, error)
 	// StopSwitch answers the owner's switch over what starts by itself.
 	StopSwitch(ctx context.Context) (StopSwitch, error)
+	// SayIdle keeps one line in the lead's chat that says the worker
+	// name was dismissed as nobody spoke to it.
+	SayIdle(ctx context.Context, chat, worker, name string) error
+	// GivenTasks counts the turns of chats and errands in hand.
+	GivenTasks(ctx context.Context) (int, error)
+	// TaskBot answers the bot whose turn the task id is, and the chat of
+	// it that the turn is in.
+	TaskBot(ctx context.Context, id string) (bot, chat string, err error)
 	// SetStopSwitch turns that switch on or off, which the owner alone
 	// does, on the PC's screen. Turned on, it stops the tasks that had
 	// started by themselves and leaves the owner's own.
@@ -137,6 +145,10 @@ type Service interface {
 	// GivenWork reports whether bot's task in hand is work that was given
 	// to it at its organization and began by itself.
 	GivenWork(ctx context.Context, bot, task string) (bool, error)
+	// GivenApart reports whether turn is given work that is none of the
+	// owner's chat, which garam knows by a run of that kind. A turn
+	// nothing is known of is none.
+	GivenApart(ctx context.Context, turn string) (bool, error)
 	// WakesFromBots answers whether the owner's other bots wake bot,
 	// which they do until the owner turns it off with SetWakesFromBots.
 	WakesFromBots(ctx context.Context, bot string) (bool, error)
@@ -232,9 +244,6 @@ type Service interface {
 	Chat(ctx context.Context, id string) (Chat, error)
 	// NewChats says whether Send takes Draft.NewChat.
 	NewChats() bool
-	// AskedCall records that bot, in the task it has in hand, asked for a
-	// call of the organization that a person is yet to allow.
-	AskedCall(ctx context.Context, bot, task, call string) error
 	// SetChat names or archives the owner's chat with a participant.
 	SetChat(ctx context.Context, with string, change ChatChange) error
 	// SetSuggestions has the bot asked, or not, for what the owner might
@@ -258,7 +267,10 @@ type Service interface {
 	// MayBeginGiven says whether given work of bot's would begin now: it
 	// has no turn in hand and the owner's words do not wait for it, which
 	// late work goes before.
-	MayBeginGiven(ctx context.Context, bot string, late bool) (bool, error)
+	MayBeginGiven(ctx context.Context, bot string, lateSince time.Time) (bool, error)
+	// UnbegunGiven answers bot's turns of given work that have not
+	// started.
+	UnbegunGiven(ctx context.Context, bot string) ([]UnbegunGiven, error)
 	// StartGiven makes the turn of bot for work, which its run was begun
 	// for. outside says outside words are in what bot is to read.
 	// ErrStopped while the owner's stop switch is on.
@@ -353,7 +365,9 @@ type service struct {
 	// workers is WithWorkers'; nil has none wake a bot.
 	workers Workers
 	// givenWaiting is WithGivenWaiting's, nil for none.
-	givenWaiting func(bot string) (waits, late bool)
+	givenWaiting func(bot string) (waits bool, lateSince time.Time)
+	// givenStill is WithGivenStill's, nil for none.
+	givenStill func(ctx context.Context, bot, turn string, work GivenWork) (bool, error)
 	// ownerName is WithOwnerName's; nil names the owner in no woke line.
 	ownerName func(ctx context.Context) string
 	now       func() time.Time
@@ -556,7 +570,9 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 	}
 	if d.NewChat {
 		m.Chat = rand.Text()
-		err = s.repository.AddToNewChat(ctx, FirstWords(m.Body), m, bot)
+		// The chat's Bot is declared with its first turn; it is named
+		// here, so that the chat's every task is of one lane.
+		err = s.repository.AddToNewChat(ctx, FirstWords(m.Body), sideBot(), m, bot)
 	} else {
 		err = s.repository.Add(ctx, m, bot)
 	}

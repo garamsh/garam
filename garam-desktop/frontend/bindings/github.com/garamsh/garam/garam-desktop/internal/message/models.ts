@@ -212,18 +212,18 @@ export interface Entry {
     "woke"?: Woke | null;
 
     /**
-     * AboutWorker is the worker of the bot that the owner's chat is about,
-     * empty for none (ADR-0505 decision 9).
-     */
-    "aboutWorker"?: string;
-
-    /**
      * Chat is the ID of the owner's chat the message is in (ADR-0505
      * decision 1), empty for one in none. A message kept with none goes
      * into the chat of the turn it was sent in or of the message it
      * answers, and else into the first chat of the other side.
      */
     "chat"?: string;
+
+    /**
+     * AboutWorker is the worker of the bot that the owner's chat is about,
+     * empty for none (ADR-0505 decision 9).
+     */
+    "aboutWorker"?: string;
 
     /**
      * Standing is where the sender stands to the recipient's
@@ -446,7 +446,7 @@ export interface GivenWork {
 
     /**
      * Late says it waited so long that it goes before the owner's own
-     * words.
+     * words that came after it.
      */
     "late"?: boolean;
 
@@ -455,6 +455,23 @@ export interface GivenWork {
      * for it, and no other person or bot.
      */
     "onlyOwner"?: boolean;
+
+    /**
+     * Since is since when the oldest of it waited.
+     */
+    "since"?: string;
+
+    /**
+     * From are the GRNs of who asked for it but the owner, none where it
+     * is the owner's alone.
+     */
+    "from"?: string[] | null;
+
+    /**
+     * AskedIn is the turn that asked for the answered calls, empty where
+     * that is not known.
+     */
+    "askedIn"?: string;
 }
 
 /**
@@ -531,18 +548,18 @@ export interface Mail {
     "woke"?: Woke | null;
 
     /**
-     * AboutWorker is the worker of the bot that the owner's chat is about,
-     * empty for none (ADR-0505 decision 9).
-     */
-    "aboutWorker"?: string;
-
-    /**
      * Chat is the ID of the owner's chat the message is in (ADR-0505
      * decision 1), empty for one in none. A message kept with none goes
      * into the chat of the turn it was sent in or of the message it
      * answers, and else into the first chat of the other side.
      */
     "chat"?: string;
+
+    /**
+     * AboutWorker is the worker of the bot that the owner's chat is about,
+     * empty for none (ADR-0505 decision 9).
+     */
+    "aboutWorker"?: string;
 
     /**
      * Standing is where the sender stands to the recipient's
@@ -626,18 +643,18 @@ export interface Message {
     "woke"?: Woke | null;
 
     /**
-     * AboutWorker is the worker of the bot that the owner's chat is about,
-     * empty for none (ADR-0505 decision 9).
-     */
-    "aboutWorker"?: string;
-
-    /**
      * Chat is the ID of the owner's chat the message is in (ADR-0505
      * decision 1), empty for one in none. A message kept with none goes
      * into the chat of the turn it was sent in or of the message it
      * answers, and else into the first chat of the other side.
      */
     "chat"?: string;
+
+    /**
+     * AboutWorker is the worker of the bot that the owner's chat is about,
+     * empty for none (ADR-0505 decision 9).
+     */
+    "aboutWorker"?: string;
 
     /**
      * Standing is where the sender stands to the recipient's
@@ -927,6 +944,12 @@ export interface Woke {
      * isolated was switched. A line that holds them gives no task.
      */
     "switched"?: SwitchedWait[] | null;
+
+    /**
+     * Idle names the bot's worker that was dismissed as nobody spoke to
+     * it. A line that holds it gives no task.
+     */
+    "idle"?: string;
 
     /**
      * Given is the given work the line is of, where it is of one: the rest

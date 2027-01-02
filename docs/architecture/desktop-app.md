@@ -429,6 +429,18 @@ no page, with its comments, and its links drawn as previews. The desktop
 and the phone alone have these screens; what they look like is not
 decided.
 
+**Messages to one person or bot**
+([ADR-0498](./adr/0498-people-and-bots-of-an-organization-send-each-other-messages-one-at-a-time-and-only-the-two-read-them.md)).
+The Inbox's new message offers whom the server says the person may write
+to, in every organization, and beside them the bots of this PC whose
+seat it does not list; a name typed is looked for on the server. Against
+a garam without the routes, and signed out, the PC's bots alone are
+offered. A row of a conversation opens the messages of it, answered in a
+box of several lines, and one longer than what is read at once offers
+its older messages. A send carries a request ID that stays while the
+words and the recipient do, so one made again after no answer arrives
+once. The core and the page log no message's words.
+
 A space's tasks reach the shared screens through one port of the core's,
 of one shape for both spaces: the personal tasks from this PC's pages, an
 organization's through the public API, each call ended within a bound
@@ -534,7 +546,9 @@ The organization's bots are Teams'
 ([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
 Teams' bots lists in one table
 ([ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md))
-this PC's bots, the organization's registrations whose bot is not on
+the bots of this PC with a seat or a registration there
+([ADR-0508](./adr/0508-an-organizations-bots-table-holds-the-bots-of-this-pc-that-are-the-organizations-alone.md)),
+the organization's registrations whose bot is not on
 this PC (`RegisteredBotService`), and the bots placed on its clusters
 (ADR-0303) with their state from garam's `AccountService.Availability`,
 derived as the console derives it, so a bot whose availability its
@@ -966,34 +980,58 @@ setting, and the menu orders the accounts. One older than release 0.34.0
 answers no account in use either: the screen then shows no badge and no
 "Switch", and such a daemon moves on by itself in that order.
 
-Under the accounts of `claude-code`, a row names the Microsoft Foundry
-resource that the person's own `~/.claude/settings.json` sets Claude
-Code up with (bot ADR 0137): "Microsoft Foundry" and the resource, with
-"API key". `internal/claudesettings/` reads the settings it names from
-that file, writes nothing, and says of a file it cannot read only that;
-there is then no row. `CloudService` lists it, and the page reads it
-with the accounts. "Switch" on the row has every bot on Claude Code run
-on it, also one made or moved to Claude Code later; the accounts then
-show none in use, and "Switch" on one of them, or "Stop using" on the
-row, has the bots run on the logins again. No bot goes to it or leaves
-it by itself. A bot moved to another engine is on it no more, and one
-given a model key of its own runs on that alone. While it is in use and
-the settings no longer name the resource, the row says so and the bots
-wait. Beside a daemon older than 0.49.0, which has a bot ask for a model
-the resource does not have, the row has no "Switch". Models the settings
-name anew reach a bot whose session is open within 10 minutes, before
-its next message.
+Under the accounts of `claude-code`, a row names the cloud that the
+person's own `~/.claude/settings.json` sets Claude Code up with (bot ADR
+0137): "Microsoft Foundry" and the resource with "API key", "Amazon
+Bedrock" with the profile and the region, or "Google Vertex AI" with the
+project and the region. `internal/claudesettings/` reads the settings it
+names from that file, writes nothing, and says of a file it cannot read
+only that; there is then no row. Where the settings of Bedrock or Vertex
+AI name a sign-in, an address or a value the app does not take, the row
+says that the cloud cannot be used, why and by which setting, and no
+other profile or sign-in is taken in its place. `CloudService` lists it,
+and the page reads it with the accounts. "Switch" on the row has every
+bot on Claude Code run on it, also one made or moved to Claude Code
+later; the accounts then show none in use, and "Switch" on one of them,
+or "Stop using" on the row, has the bots run on the logins again, and
+"Stop using" drops the key the app made. No bot goes to it or leaves it
+by itself. A bot moved to another engine is on it no more, and one given
+a model key of its own runs on that alone. While it is in use and the
+settings no longer name it, the row says so and the bots wait; where
+they name another resource, region, project or profile, the row names it
+and the bots move to it on the person's "Switch" alone. Beside a daemon
+that does not know how to run a bot on it, one older than 0.49.0 for
+Foundry and than 0.70.0 for the other two, the row has no "Switch". On
+Bedrock and Vertex AI the row says that the bots can use every model the
+cloud account can. Models the settings name anew reach a bot whose
+session is open within 10 minutes, before its next message.
 
-What the person sets up themselves is a resource, its API key and at
-least one model's deployment, by the names Claude Code documents for
-Foundry. A sign-in with Microsoft Entra ID is not read. None of this was
-tried with a real Foundry resource.
+`internal/cloudkey/` makes the key of Bedrock and Vertex AI from the
+sign-in the person has with the cloud's own tool, with the makers' own
+libraries, and keeps it in memory. Making it runs the
+`credential_process` of the AWS profile, where the profile has one, with
+no press, as AWS's own tools do. The app looks at the key every 4
+minutes while the bots run on the cloud and makes the next 10 minutes
+before it ends. Where the sign-in ended, the bots wait and the row says
+so, with "Sign in again" where the settings name a command for it, which
+runs on that press alone, and with a word to sign in at a terminal
+otherwise.
 
-No bot can run on Amazon Bedrock or Google Vertex AI yet. Where those
-settings have Claude Code run on one, a line under Claude Code's name in
-AI accounts, and where a login is asked for a new bot, says so and that
-bots run only on an account signed in to in the app or a key they were
-given (`CloudService.Coming`). Until there is one, the bots wait.
+What the person sets up themselves is, by the names Claude Code
+documents, at least one model and: for Foundry a resource and its API
+key; for Bedrock a region, and a profile they are signed in to or a
+bearer token; for Vertex AI a project and a region, and `gcloud auth
+application-default login` or a file of credentials. A sign-in with
+Microsoft Entra ID and `awsCredentialExport` are not taken, and neither
+`CLAUDE_CONFIG_DIR` nor a managed settings file is read. An
+`AWS_PROFILE` set in a shell alone is not seen, so the profile `default`
+is taken, which the row names.
+
+All of this is read and made by the app, on the Mac or Windows side
+where the bots run in garam's Linux: the bots are given stand-ins alone.
+None of it was tried with a real account of Foundry, Bedrock or Vertex
+AI, and the commands of the settings, which run with `sh -c`, were not
+tried on macOS.
 
 A bot's profile shows, under its model, the account the bot runs on,
 where its engine has more than one. A bot whose own list
@@ -1247,8 +1285,18 @@ for the PC, and draws no choice while one kind is all there is.
   fetch when the person asks**
   ([ADR-0502](./adr/0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md)).
   The list of them and the code that fetches by it are in garam-bot
-  (`bot/internal/engines/`); the daemon does not do it yet. A Linux PC
-  keeps the engines the person installs.
+  (`bot/internal/engines/`). A daemon given `--engines-dir` serves the
+  engines, fetches one when the place's owner asks and runs its bots on
+  what is there, and turns no bot's isolation off
+  ([ADR-0503](./adr/0503-a-daemon-that-fetches-the-engines-turns-no-bots-isolation-off.md));
+  Codex is one engine of four files, with the program it runs tools in,
+  codex-acp and the Node that runs it. The unit in the Linux of a Mac
+  names the folder, on its work disk, and the app offers an engine from
+  where one is lacked. The app draws the maker, license and terms the
+  daemon's list gives. Where the daemon does not answer, reading the
+  engines fails and the screen asks again, rather than counting them all
+  as lacked; where it is of an earlier release, the screen says to update
+  garam. A Linux PC keeps the engines the person installs.
 
 ## Where a bot lives
 
@@ -1735,7 +1783,9 @@ developer-mode on|off` under a polkit action of its own, which asks
   its key twice and end for want of a system. A last job deletes the
   unsigned artifacts, and the run keeps nothing unless `keep_locked` is
   chosen.
-  Then a person opens the locked image and sends it to Apple's notary
+  Then a person opens the locked image, compares its SHA-256 with the one
+  the run said, as the lock itself does not show a changed file, and
+  sends it to Apple's notary
   with `garam-desktop/packaging/notarize`, whose API key never reaches
   GitHub, while the job waits, staples the ticket and requires that
   Gatekeeper is on and reads the image and the app as notarized.
@@ -1746,9 +1796,50 @@ developer-mode on|off` under a polkit action of its own, which asks
   `linux-programs.json`, which names its size, SHA-256 and root hash;
   `packaging/linux-system/README.md` §garam's programs is authoritative
   for both. Built: the image, its list, the Linux's opening of it, the
-  service that runs `sluice` from it as a Linux PC runs one, and the
-  code that holds the image to its list (`lib/versions`). Not built:
-  the app fetching it, the holder attaching it, and an update.
+  service that runs `sluice` from it as a Linux PC runs one, the code
+  that holds the image to its list (`lib/versions`), the app fetching it
+  with the system, and the holder attaching it. Not built: starting the
+  Linux again with a newer app's image.
+- **An image and a system are each gone back from.** The holder starts
+  the image of the app's own release, and while that one is not there,
+  is not the one signed or did not start, the one whose daemon answered
+  last. The file that names that one is not signed, so a release before
+  0.1.6-dev.13, the first whose holder tells the programs what they
+  need, or after the app's is not taken. Where a start fails it tries
+  the image before, or the app's own again where an image before it was
+  the one started, then the system before, then both, and what answers
+  says which of the two is passed over from then on. A disk of the
+  logins that does not open is blamed on no image. While what runs is an
+  image from before the app, the app's status says so. Each list is
+  asked for and brought where the other one did not come. The image is
+  read whole and held to its signed list at each start; dm-verity holds
+  each block the Linux reads to the root hash of that list.
+- **The form of the daemon's state is not raised yet.** The Mac's going
+  back keeps no copy of that state and checks no form of it; both are
+  built before a release raises `StateForm`.
+- **On Windows the same image is the app's to put into the
+  distribution**
+  ([ADR-0507](./adr/0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md)),
+  made for x86-64 and listed in `linux-programs-amd64.json`. The release
+  builds and checks it and does not publish it.
+- **The walls of the Windows distribution are read at each start**
+  (ADR-0477 decision 13), by the run that then mounts garam's programs,
+  without which nothing of garam's starts and whose mount ends with the
+  distribution. Root reads that the account of the bots is the one
+  expected and in no other group, that the kernel is named as WSL 2's,
+  that the start was handed no way to run a program of Windows and that
+  nothing is mounted but what garam's Linux has under WSL 2. A
+  distribution that does not read so, or is not read, is not started.
+  Not built: the start that asks.
+
+- **On Windows the bridge is held to the account** (ADR-0477). The
+  bridge's folder is refused where another account owns it or, for a
+  folder that is to be closed, may open it; the system and its
+  administrators stand where root does. A connection is taken from a
+  process of this account alone. A Windows PC's Linux is one disk, so its
+  holder is made without a disk of the logins, and no other system's
+  build can make one so. Not built: the Windows machine that the holder
+  runs.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as
@@ -1826,6 +1917,28 @@ developer-mode on|off` under a polkit action of its own, which asks
   and an app that is opened meanwhile waits for it to be gone before it
   opens another, showing the Linux as starting. A setup that is cancelled
   or an app that quits while a holder is being opened has that holder end.
+- **On Windows that Linux is made and removed, and nothing runs it
+  yet** (`internal/wsl`, ADR-0477 part 6). It is imported from the
+  system's tar as a distribution of garam's own with a mark that only
+  root in it writes, and one without the mark of this build and this
+  PC's setup is not removed. One too broken to start, whose mark
+  cannot be read, is removed at a person's word alone, where Windows has
+  that name registered once with its disk in a folder an import here
+  made, and where the failure is the distribution's own: WSL says its
+  disk is corrupted, its shell is not there, or its disk file is gone. A
+  failure that may pass removes nothing, and a removal that leaves the
+  disk file is an error. Whether the PC can hold it is read before
+  anything is set up: its memory, WSL's policy, WSL's version and the
+  errors WSL names the same in every language, whether Windows has its
+  service that runs virtual machines, and the room on its disk.
+  WSL is turned on and updated by Microsoft's installer as an
+  administrator. The system's tar is brought as a Mac's system is
+  (`internal/update`): by the same signed list and key, in a folder of
+  the account's, and it is read from a file that is held so that no
+  program writes it from its check to the end of its import. The image
+  of garam's programs (ADR-0507) is kept by root in the distribution
+  and mounted at each start where root finds it whole. **Not built:**
+  its holder, and the app's use of any of it.
 - **One value says where bots work.** The page hides what is of this
   PC's own daemon (its start, its update, the notice of one that went
   back, the isolation switch of an earlier version and the opening of a
@@ -1895,6 +2008,9 @@ account's places and bots are is the platform's.
 - [ADR-0501](./adr/0501-on-macos-garams-programs-run-from-a-verified-read-only-disk-of-their-releases.md)
   — accepted, not built: on macOS garam's programs run from a verified
   read-only disk of their release's
+- [ADR-0507](./adr/0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md)
+  — accepted, not built: on Windows they run from the same image, which
+  the app puts into the distribution
 
 - [ADR-0493](./adr/0493-the-sources-of-garams-linux-are-published-beside-it-once-by-name-and-version-and-kept-while-a-system-can-be-had.md)
   — accepted: the sources of garam's Linux are published beside it
@@ -1942,6 +2058,9 @@ account's places and bots are is the platform's.
   — a bot talked to in Chat alone, Bots as one table of every bot of
   the space with where each runs, the chosen bots started or paused
   together, and one profile opened from a row and from the Chat header
+- [ADR-0508](./adr/0508-an-organizations-bots-table-holds-the-bots-of-this-pc-that-are-the-organizations-alone.md)
+  — which bots of this PC an organization's Bots holds, and where a seat
+  is asked for
 - [ADR-0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
   — empty panes of one line, the organization's home of today giving
   way to Chat, screens changing at once and dialogs growing in, the

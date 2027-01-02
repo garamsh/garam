@@ -31,8 +31,9 @@ type messages struct {
 	happened []string
 	// woken says the turn is one a wake started.
 	woken bool
-	// work says the turn is of work given to the bot.
-	work bool
+	// work says the turn is of work given to the bot, and apart that it is
+	// none of the owner's chat.
+	work, apart bool
 	// turns are the turns marked, by bot and task, and items what was.
 	turns, items map[string]message.Marks
 	// markFails is what keeping an item's mark answers.
@@ -52,8 +53,6 @@ type messages struct {
 	// kept guards what calls at once record.
 	kept   sync.Mutex
 	drafts []message.Draft
-	// calls are the calls kept, by task.
-	calls  map[string]string
 	refuse error
 	// allowFails is what keeping a grant for good answers.
 	allowFails error
@@ -167,6 +166,10 @@ func (m *messages) Woken(context.Context, string, string) (bool, error) {
 
 func (m *messages) GivenWork(context.Context, string, string) (bool, error) {
 	return m.work, nil
+}
+
+func (m *messages) GivenApart(context.Context, string) (bool, error) {
+	return m.apart, nil
 }
 
 func (m *messages) ItemsMarked(_ context.Context, items []string) (message.Marks, error) {
@@ -907,14 +910,4 @@ func TestBotTools_HaveNoWayToWhatOnlyTheOwnerSets(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.ElementsMatch(t, hubTools, names(lists.For("mira")))
-}
-
-func (m *messages) AskedCall(_ context.Context, _, task, call string) error {
-	m.kept.Lock()
-	defer m.kept.Unlock()
-	if m.calls == nil {
-		m.calls = map[string]string{}
-	}
-	m.calls[task] = call
-	return nil
 }

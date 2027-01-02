@@ -1,6 +1,8 @@
+import { sectionsOf } from "@garam/design/arrivals/group";
 import { describe, expect, it, vi } from "vitest";
 
 import { type ArrivalsCalls, arrivalsPort } from "./arrivalsPort";
+import { inboxEn } from "./messages.inbox.en";
 
 const row = (over: object = {}) => ({
   id: "r1",
@@ -86,6 +88,17 @@ function port(rows: object[], over: object = {}) {
       mail("m3", "kim", "owner", "other"),
     ]),
     replyPage: vi.fn(async () => {}),
+    // A server without messages, and then the bots alone are offered.
+    direct: {
+      recipients: vi.fn(async () => ({
+        offered: false,
+        recipients: [] as object[],
+        orgs: [] as object[],
+        truncated: false,
+      })),
+      conversation: vi.fn(),
+      send: vi.fn(async () => {}),
+    },
   };
   return {
     calls,
@@ -270,10 +283,9 @@ describe("arrivalsPort", () => {
 
   it("writes a new message to a bot of this PC", async () => {
     const { port: p, calls } = port([]);
-    expect(await p.compose!.recipients()).toEqual([
-      { id: "rex", name: "Rex", bot: true },
-    ]);
-    await p.compose!.send("rex", "do this");
+    const { list } = await p.compose!.recipients("");
+    expect(list).toMatchObject([{ id: "rex", name: "Rex", bot: true }]);
+    await p.compose!.send(list[0]!, "do this", "r1");
     expect(calls.sendMail).toHaveBeenCalledWith("rex", "do this", "");
   });
 
@@ -337,5 +349,405 @@ describe("arrivalsPort", () => {
     ]);
     expect(mine[0]!.from.name).toBe("Hana");
     expect((await p.read({ org: "acme", done: false })).mine).toHaveLength(4);
+  });
+
+  const thread = "grn:acme/iam/bot/rex/email-thread/t1";
+  const email = (over: object = {}) =>
+    row({
+      id: "e1",
+      kind: "mail",
+      link: `${thread}#email=e1`,
+      of: { type: "email", id: "e1" },
+      title: "An order",
+      reply: "none",
+      turn: "none",
+      from: {
+        id: "",
+        name: "Kim",
+        bot: false,
+        standing: "unknown",
+        address: "kim@hanbit.kr",
+      },
+      ...over,
+    });
+
+  it("says who wrote an email from outside, and opens no chat of its bot", async () => {
+    const { port: p } = port([
+      email(),
+      email({
+        id: "e2",
+        title: "Pay\u202e",
+        from: { id: "", name: "", bot: false, address: "a\u200b@hanbit.kr" },
+      }),
+      email({ id: "e3", title: "", from: { id: "ada", name: "Ada" } }),
+    ]);
+    const { rows } = await p.read({ done: false });
+    expect(rows[0]).toMatchObject({
+      what: "email",
+      title: "An order",
+      from: { id: "kim@hanbit.kr", name: "Kim", outside: true },
+      reply: "none",
+    });
+    expect(rows.map((one) => one.opens)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(rows[1]).toMatchObject({
+      title: "Pay[U+202E]",
+      from: { name: "a[U+200B]@hanbit.kr" },
+    });
+    expect(rows[2]).toMatchObject({
+      title: "email.noSubject",
+      from: { outside: false },
+    });
+  });
+
+  it("puts what a bot asks to send on the line of its thread, in the reader's turn", async () => {
+    const { port: p } = port([
+      email(),
+      email({
+        id: "s1",
+        kind: "request",
+        link: `${thread}#send=s1`,
+        of: { type: "email_send", id: "s1" },
+        turn: "yours",
+        from: { id: "rex", name: "Rex", bot: true },
+      }),
+    ]);
+    const { rows, mine } = await p.read({ done: false });
+    expect(rows[1]).toMatchObject({ what: "send", turn: true });
+    expect(rows[1]!.from).toEqual({ id: "rex", name: "Rex", bot: true });
+    const { yours, news } = sectionsOf({ rows, mine });
+    expect(yours.map((one) => one.group?.rows.length)).toEqual([2]);
+    expect(news).toEqual([]);
+  });
+
+  it.each([
+    [
+      { type: "email_notice", emailNotice: "reader_added" },
+      "inbox.row.email_reader_added",
+    ],
+    [
+      { type: "email_notice", emailNotice: "a_later_one" },
+      "inbox.row.email_notice",
+    ],
+    [
+      { type: "company", company: "email_reported" },
+      "inbox.row.email_reported",
+    ],
+  ])("tells of email what it knows: %o", async (of, title) => {
+    const { port: p } = port([
+      email({
+        kind: "event",
+        link: "grn:acme/iam/bot/rex",
+        of: { id: "n1", ...of },
+      }),
+    ]);
+    const { rows } = await p.read({ done: false });
+    expect(rows[0]).toMatchObject({ what: "email_notice", title });
+    expect(rows[0]!.opens).toBeUndefined();
+  });
+
+  it("holds words for everything it is told of email", () => {
+    for (const notice of [
+      "domain_asked",
+      "domain_stopped",
+      "domain_ended",
+      "domain_mx_gone",
+      "stopped",
+      "reported",
+      "unowned",
+      "responsible_changed",
+      "reader_added",
+      "unreadable",
+      "notice",
+    ])
+      expect(inboxEn).toHaveProperty([`inbox.row.email_${notice}`]);
+  });
+});
+
+const person = (id: string, name: string, over: object = {}) => ({
+  id,
+  name,
+  bot: false,
+  org: "acme",
+  orgName: "Acme",
+  ...over,
+});
+
+const conversation = (over: object = {}) =>
+  row({
+    id: "d1",
+    kind: "mail",
+    link: "grn:acme/iam/direct-message/user/u-2#message=m2",
+    of: { type: "mail", id: "m2" },
+    turn: "none",
+    reply: "mail",
+    from: { id: "u-2", name: "Seo", bot: false, standing: "in_org" },
+    ...over,
+  });
+
+const sent = (id: string, mine: boolean, at = "2027-01-01T09:00:00Z") => ({
+  id,
+  mine,
+  body: id,
+  at,
+});
+
+const talk = (messages: object[], over: object = {}) => ({
+  name: "Seo",
+  bot: false,
+  deleted: false,
+  canSend: true,
+  messages,
+  ...over,
+});
+
+describe("messages to people", () => {
+  it("offers the server's people and this PC's own bots", async () => {
+    const { port: p, calls } = port([]);
+    calls.direct.recipients.mockResolvedValue({
+      offered: true,
+      recipients: [
+        person("grn:root/iam/user/u-2", "Zed", {
+          lastAt: "2027-01-02T00:00:00Z",
+        }),
+        person("grn:root/iam/user/u-3", "Ann"),
+      ],
+      orgs: [
+        { org: "acme", name: "Acme", state: "read" },
+        { org: "cove", name: "Cove", state: "slow" },
+      ],
+      truncated: false,
+    });
+    const read = await p.compose!.recipients("");
+    expect(read.list.map((one) => one.name)).toEqual(["Zed", "Rex", "Ann"]);
+    expect(read.unread).toEqual(["Cove"]);
+    expect(read.partial).toBe(true);
+  });
+
+  // A bot of this PC that sits in a seat of an organization.
+  const seated = async (listed: object[]) => {
+    const { calls } = port([]);
+    calls.direct.recipients.mockResolvedValue({
+      offered: true,
+      recipients: listed,
+      orgs: [{ org: "acme", name: "Acme", state: "read" }],
+      truncated: false,
+    });
+    const of = arrivalsPort(
+      {
+        ...(calls as unknown as ArrivalsCalls),
+        registrations: async () =>
+          [
+            { bot: "rex", state: "active", organization: "acme", seat: "s1" },
+          ] as never,
+      },
+      (key) => key,
+    );
+    return (await of.compose!.recipients("")).list.map((one) => one.id);
+  };
+
+  it("keeps a bot of this PC where the server lists people only", async () => {
+    expect(await seated([person("grn:root/iam/user/u-3", "Ann")])).toEqual([
+      "rex",
+      "grn:root/iam/user/u-3",
+    ]);
+  });
+
+  it("offers a bot of this PC once where the server lists its seat", async () => {
+    expect(
+      await seated([person("grn:acme/iam/seat/s1", "Rex", { bot: true })]),
+    ).toEqual(["grn:acme/iam/seat/s1"]);
+  });
+
+  it("offers every bot of this PC where the server has no messages", async () => {
+    const { calls } = port([]);
+    const of = arrivalsPort(
+      {
+        ...(calls as unknown as ArrivalsCalls),
+        registrations: async () => [{ bot: "rex", state: "active" }] as never,
+      },
+      (key) => key,
+    );
+    const [rex] = (await of.compose!.recipients("")).list;
+    expect(rex).toMatchObject({ id: "rex" });
+    expect(rex!.space).toBeUndefined();
+  });
+
+  it("reads past the pages it opens with when asked", async () => {
+    const { port: p, calls } = port([conversation()]);
+    const [first] = (await p.read({ done: false })).rows;
+    const page = (n: number) => ({
+      ...sent(`m${n}`, false),
+      at: new Date(Date.UTC(2027, 0, 1, 0, 0, n)).toISOString(),
+    });
+    let n = 12;
+    calls.direct.conversation.mockImplementation(async () => {
+      const one = talk([page(n)], { older: n > 1 ? `t${n}` : "" });
+      n -= 1;
+      return one;
+    });
+    expect(await p.thread!(first!)).toHaveLength(10);
+    expect(p.earlier!.has(first!)).toBe(true);
+    await p.earlier!.read(first!);
+    expect(calls.direct.conversation).toHaveBeenLastCalledWith(
+      "acme",
+      "grn:root/iam/user/u-2",
+      "t3",
+    );
+    // What came since is read again, and where older begins stays.
+    n = 12;
+    expect((await p.thread!(first!)).map((one) => one.id)[0]).toBe("m2");
+    n = 1;
+    await p.earlier!.read(first!);
+    expect(p.earlier!.has(first!)).toBe(false);
+  });
+
+  it("offers this PC's bots where the people cannot be read", async () => {
+    const { port: p, calls } = port([]);
+    const failure = new Error("unreachable");
+    calls.direct.recipients.mockRejectedValue(failure);
+    const read = await p.compose!.recipients("");
+    expect(read.failed).toBe(failure);
+    expect(read.list.map((one) => one.id)).toEqual(["rex"]);
+  });
+
+  it("sends a person a message under the ID it was given", async () => {
+    const { port: p, calls } = port([]);
+    const to = { id: "grn:root/iam/user/u-2", name: "Seo", bot: false };
+    await p.compose!.send({ ...to, org: "acme" }, "hello", "r-7");
+    expect(calls.direct.send).toHaveBeenCalledWith({
+      org: "acme",
+      to: to.id,
+      requestId: "r-7",
+      body: "hello",
+    });
+    expect(calls.sendMail).not.toHaveBeenCalled();
+    await expect(
+      p.compose!.send({ ...to, org: "acme" }, "가".repeat(11000), "r-8"),
+    ).rejects.toThrow("inbox.message.tooLong");
+    expect(calls.direct.send).toHaveBeenCalledOnce();
+  });
+
+  it("sends a reply under the ID it is given", async () => {
+    const { port: p, calls } = port([conversation()]);
+    const [first] = (await p.read({ done: false })).rows;
+    calls.direct.send.mockRejectedValueOnce(new Error("lost"));
+    await expect(p.reply(first!, "on my way", "r-1")).rejects.toThrow("lost");
+    expect(calls.mark).not.toHaveBeenCalled();
+    await p.reply(first!, "on my way", "r-1");
+    expect(calls.direct.send).toHaveBeenLastCalledWith({
+      to: "grn:root/iam/user/u-2",
+      org: "acme",
+      requestId: "r-1",
+      body: "on my way",
+    });
+    expect(calls.sendMail).not.toHaveBeenCalled();
+    expect(calls.mark).toHaveBeenCalledWith({ ids: ["d1"], done: true });
+  });
+
+  it("offers this PC's bots before a server that does not answer", async () => {
+    const { port: p, calls } = port([]);
+    calls.direct.recipients.mockReturnValue(new Promise(() => {}));
+    const early = vi.fn();
+    void p.compose!.recipients("", early);
+    await vi.waitFor(() => expect(early).toHaveBeenCalled());
+    expect(early.mock.calls[0]![0]).toMatchObject({
+      list: [{ id: "rex" }],
+      partial: true,
+    });
+  });
+
+  it("keeps a bot of this PC whose organization was not read", async () => {
+    const { calls } = port([]);
+    calls.direct.recipients.mockResolvedValue({
+      offered: true,
+      recipients: [],
+      orgs: [{ org: "cove", name: "Cove", state: "slow" }],
+      truncated: false,
+    });
+    const of = arrivalsPort(
+      {
+        ...(calls as unknown as ArrivalsCalls),
+        registrations: async () =>
+          [{ bot: "rex", state: "active", organization: "cove" }] as never,
+      },
+      (key) => key,
+    );
+    const { list } = await of.compose!.recipients("");
+    expect(list.map((one) => one.id)).toEqual(["rex"]);
+  });
+
+  it("reads older pages once, and then only what came since", async () => {
+    const { port: p, calls } = port([conversation()]);
+    const [first] = (await p.read({ done: false })).rows;
+    calls.direct.conversation
+      .mockResolvedValueOnce(
+        talk([sent("m2", false, "2027-01-01T09:00:02Z")], { older: "t" }),
+      )
+      .mockResolvedValueOnce(talk([sent("m1", true, "2027-01-01T09:00:01Z")]));
+    expect(await p.thread!(first!)).toMatchObject([
+      { text: "m1", from: { id: "owner" }, plain: true },
+      { text: "m2", from: { name: "Seo" }, plain: true },
+    ]);
+    calls.direct.conversation.mockResolvedValueOnce(
+      talk(
+        [
+          sent("m2", false, "2027-01-01T09:00:02Z"),
+          sent("m3", false, "2027-01-01T09:00:03Z"),
+        ],
+        { older: "t" },
+      ),
+    );
+    expect((await p.thread!(first!)).map((one) => one.id)).toEqual([
+      "m1",
+      "m2",
+      "m3",
+    ]);
+    expect(calls.direct.conversation).toHaveBeenCalledTimes(3);
+    expect(calls.exchanged).not.toHaveBeenCalled();
+  });
+
+  it("marks what another's words from outside are in", async () => {
+    const { port: p, calls } = port([conversation()]);
+    const [first] = (await p.read({ done: false })).rows;
+    calls.direct.conversation.mockResolvedValueOnce(
+      talk(
+        [
+          { ...sent("m1", true), outside: true },
+          { ...sent("m2", false), outside: true },
+          { ...sent("m3", false), outside: false },
+        ],
+        { bot: true },
+      ),
+    );
+    expect((await p.thread!(first!)).map((one) => one.mark)).toEqual([
+      undefined,
+      "inbox.message.outside",
+      undefined,
+    ]);
+  });
+
+  it("names one who left and closes their conversation", async () => {
+    const { port: p, calls } = port([
+      conversation({
+        reply: "none",
+        from: { id: "u-2", name: "", bot: false, deleted: true },
+      }),
+    ]);
+    const [first] = (await p.read({ done: false })).rows;
+    expect(first).toMatchObject({
+      closed: "person",
+      from: { name: "inbox.row.left" },
+    });
+    // Deleted since the row was made: the conversation says so.
+    calls.direct.conversation.mockResolvedValueOnce(
+      talk([sent("m2", false)], { deleted: true, canSend: false }),
+    );
+    expect(await p.thread!(first!)).toMatchObject([
+      { from: { name: "inbox.row.left" } },
+    ]);
   });
 });

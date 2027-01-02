@@ -152,6 +152,9 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, rel
 	if err := p.claudeCommand(&s, spec); err != nil {
 		s.err = err
 	}
+	if _, err := p.fetchedMount(&s, harnessOf(spec)); err != nil {
+		s.err = err
+	}
 	p.opencodeCommand(&s, spec)
 
 	return s
@@ -209,7 +212,7 @@ const WorkerVariable = "GARAM_BOT_WORKER"
 // workspace started after Claude Code updated itself runs the new file, and one that runs keeps the
 // file it was bound. Nothing is bound where the person has no such command.
 func (p *Provider) claudeCommand(s *sandboxSpec, spec v1alpha1.Spec) error {
-	if p.engine(spec) != nil {
+	if p.engine(spec) != nil || p.cfg.Fetched != nil {
 		return nil
 	}
 	file := p.outOfView("claude", s.unsandboxed)
@@ -250,8 +253,12 @@ func (p *Provider) opencodeCommand(s *sandboxSpec, spec v1alpha1.Spec) {
 // giveOpencode gives a sandbox that runs opencode the person's own, the file Config.OpencodeCommand names
 // where engineprograms.OwnOpencode takes it, where the system's paths hold none the sandbox sees: that file
 // alone, read-only, first on the sandbox's PATH (bot ADR 0157). A sandbox built after opencode updated itself
-// runs the new file, and one that runs keeps the file it was bound.
+// runs the new file, and one that runs keeps the file it was bound. It gives none where the place fetches
+// engines (Config.Fetched), whose opencode is the only one a sandbox has.
 func (p *Provider) giveOpencode(s *sandboxSpec) {
+	if p.cfg.Fetched != nil {
+		return
+	}
 	if p.onCommandPath("opencode") != "" && p.outOfView("opencode", s.unsandboxed) == "" {
 		return
 	}
@@ -294,8 +301,16 @@ func (p *Provider) outOfView(name string, open bool) string {
 // finds no command of, none where the place names the engine's own
 // program (Engine.Command). The one the adapter starts is missing too
 // where it links to a file the workspace does not see (outOfView). What
-// runs Claude Code and a sign-in of Codex is given such a file.
+// runs Claude Code and a sign-in of Codex is given such a file. Where the
+// place fetches engines (Config.Fetched), a program is missing where it has
+// not been fetched, whatever the system holds.
 func (p *Provider) MissingPrograms(harness string) []string {
+	if p.cfg.Fetched != nil {
+		return slices.DeleteFunc(engineprograms.Of(harness), func(program string) bool {
+			file, _ := p.cfg.Fetched(program)
+			return file != ""
+		})
+	}
 	if e, ok := p.cfg.Engines[harness]; ok && len(e.Command) > 0 {
 		return nil
 	}
@@ -323,7 +338,12 @@ func (p *Provider) searchPath() string { return cmp.Or(p.commandPath, workspaceP
 // ClaudeProgram is the file a claude-code workspace runs Claude Code from, its links followed, and
 // ErrNoProgram where it has none.
 func (p *Provider) ClaudeProgram() (string, fs.FileInfo, error) {
-	path := engineprograms.Claude(p.searchPath(), p.cfg.ClaudeCommand)
+	var path string
+	if p.cfg.Fetched != nil {
+		path, _ = p.cfg.Fetched("claude")
+	} else {
+		path = engineprograms.Claude(p.searchPath(), p.cfg.ClaudeCommand)
+	}
 	if path == "" {
 		return "", nil, ErrNoProgram
 	}
@@ -355,23 +375,33 @@ func (p *Provider) onCommandPath(name string) string {
 	return ""
 }
 
+// workBinds lay over the home at data the configuration of its work
+// folder, read-only.
+func workBinds(data string) ([]string, error) {
+	repo := filepath.Join(data, workFolder)
+	if info, err := os.Lstat(repo); err != nil || !info.IsDir() {
+		return nil, nil
+	}
+	var binds []string
+	// A mount point is not renamed, so no other folder takes the place of one that holds the configuration.
+	for _, dir := range []string{"", ".git"} {
+		if info, err := os.Lstat(filepath.Join(repo, dir)); err == nil && info.IsDir() {
+			binds = append(binds, "--bind", filepath.Join(repo, dir), filepath.Join(v1alpha1.DataPath, workFolder, dir))
+		}
+	}
+	kept, _, err := configMounts(repo, filepath.Join(v1alpha1.DataPath, workFolder), WorkConfig, "", false)
+
+	return append(binds, kept...), err
+}
+
 // loginMounts binds the configuration of the work folder, the Bot's repository, read-only, and where the
 // place has login folders the workspace's own engine folder with the login its label names (ownMounts).
 func (p *Provider) loginMounts(s *sandboxSpec, spec v1alpha1.Spec, l layout) error {
-	repo := filepath.Join(l.data, workFolder)
-	if info, err := os.Lstat(repo); err == nil && info.IsDir() {
-		// A mount point is not renamed, so no other folder takes the place of one that holds the configuration.
-		for _, dir := range []string{"", ".git"} {
-			if info, err := os.Lstat(filepath.Join(repo, dir)); err == nil && info.IsDir() {
-				s.binds = append(s.binds, "--bind", filepath.Join(repo, dir), filepath.Join(v1alpha1.DataPath, workFolder, dir))
-			}
-		}
-		binds, _, err := configMounts(repo, filepath.Join(v1alpha1.DataPath, workFolder), WorkConfig, "", false)
-		if err != nil {
-			return err
-		}
-		s.binds = append(s.binds, binds...)
+	binds, err := workBinds(l.data)
+	if err != nil {
+		return err
 	}
+	s.binds = append(s.binds, binds...)
 	if p.cfg.Logins == "" {
 		return nil
 	}

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	bodyv1 "github.com/garamsh/adam/pkg/sdk/contract/adam/body/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -133,6 +134,49 @@ func TestAdapter_HaltsTheBodyToEndWhatATaskLeft(t *testing.T) {
 		}
 	}
 	assert.Equal(t, []bool{true, false}, halts)
+}
+
+func TestAdapter_LetsABodyGoOnThatWentBetweenItsHaltAndItsResume(t *testing.T) {
+	r := newRig(t)
+	r.session("s")
+	r.give("s", "one", chat, "say hello")
+	r.done("s", "one")
+	r.idle("s")
+	// What an adapter leaves that ends after halting the body and before resuming it, with the body.
+	_, err := r.body.Halt(t.Context(), &bodyv1.HaltRequest{Reason: "The task has ended."})
+	require.NoError(t, err)
+	r.stop()
+	r.startBody()
+
+	r.give("s", "two", chat, "say still here")
+	_, end := r.done("s", "two")
+
+	assert.Equal(t, v1alpha1.OutcomeCompleted, end.Outcome, end.Reason)
+	// Once at the end of each task, and once for the halt that was left, each while the body was halted.
+	r.idle("s")
+	assert.Equal(t, []bool{true, true, true}, r.computer.ends())
+}
+
+func TestAdapter_LiftsNoHaltOfAnotherReason(t *testing.T) {
+	r := newRig(t)
+	r.session("s")
+	r.give("s", "one", chat, "say hello")
+	r.done("s", "one")
+	r.idle("s")
+	halted, err := r.body.Halt(t.Context(), &bodyv1.HaltRequest{Reason: "A person stopped the body."})
+	require.NoError(t, err)
+
+	r.give("s", "two", chat, "say still here")
+	require.Eventually(t, func() bool { return len(r.watched().told()) == 2 }, 10*time.Second, 20*time.Millisecond)
+
+	answer, err := r.body.GetStatus(t.Context(), &bodyv1.GetStatusRequest{})
+	require.NoError(t, err)
+	assert.True(t, answer.GetStatus().GetHalt().GetHalted())
+	assert.Equal(t, halted.GetNumber(), answer.GetStatus().GetHalt().GetNumber())
+	// The body answers nothing while halted, so the turn is stopped.
+	require.Equal(t, http.StatusAccepted, r.call(http.MethodPost, "sessions/s/tasks/two/stop", nil, nil))
+	_, end := r.done("s", "two")
+	assert.Equal(t, v1alpha1.OutcomeStopped, end.Outcome, end.Reason)
 }
 
 func TestAdapter_StartsNoStepOfAStoppedTask(t *testing.T) {

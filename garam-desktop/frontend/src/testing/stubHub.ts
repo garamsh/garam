@@ -141,6 +141,25 @@ export const stubHub: HubCore = {
   }),
   cancelConnectorSignIn: async () => {},
   secrets: async () => [],
+  workersOn: async () => false,
+  workers: async () => [],
+  worker: async () => {
+    throw new Error("no such worker");
+  },
+  onWorkersChanged: () => () => {},
+  stopWorker: async () => {},
+  stopWorkers: async () => {},
+  sendAboutWorker: async () => {},
+  deleteWorkerFiles: async () => {},
+  workerLeft: async () => ({
+    unknown: false,
+    bytes: 0,
+    files: null,
+    moreFiles: false,
+    clones: null,
+    checked: "",
+  }),
+  workerSteps: async () => [],
   siteAddresses: async () => [],
   checkSites: async () => [],
   confirmSite: async () => {

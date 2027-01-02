@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/garamsh/garam/lib/errorx"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -15,7 +16,7 @@ import (
 // given begins given work for bot and answers its turn.
 func (p *pc) given(t *testing.T, bot string, rows ...string) string {
 	t.Helper()
-	turn, held, err := p.BeginGiven(t.Context(), bot, rows)
+	turn, held, err := p.BeginGiven(t.Context(), bot, rows, false)
 	require.NoError(t, err)
 	require.NotEmpty(t, held.ID)
 	return turn
@@ -32,7 +33,7 @@ func TestBeginGiven_IsTheRunOfTheTurnThatFollows(t *testing.T) {
 	p := newPC(t)
 	p.garam.takes = []string{"a"}
 
-	turn, held, err := p.BeginGiven(t.Context(), "mira", []string{"a", "b"})
+	turn, held, err := p.BeginGiven(t.Context(), "mira", []string{"a", "b"}, false)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"a"}, held.Rows, "what garam took, and not what was asked")
 	p.turns.at(turn, message.WorkWaiting)
@@ -55,17 +56,35 @@ func TestBeginGiven_IsTheRunOfTheTurnThatFollows(t *testing.T) {
 func TestBeginGiven_AnAnswerThatWasLostBeginsNoSecondRun(t *testing.T) {
 	p := newPC(t)
 	p.garam.lost = 1
-	_, _, err := p.BeginGiven(t.Context(), "mira", []string{"a"})
+	_, _, err := p.BeginGiven(t.Context(), "mira", []string{"a"}, false)
 	require.Error(t, err)
 	p.restart(t)
 	p.clock = p.clock.Add(20 * time.Second)
 
-	_, held, err := p.BeginGiven(t.Context(), "mira", []string{"b"})
+	_, held, err := p.BeginGiven(t.Context(), "mira", []string{"b"}, false)
 
 	require.NoError(t, err)
 	assert.Equal(t, "run-1", held.ID)
 	assert.Equal(t, []string{"a"}, held.Rows)
 	assert.Len(t, p.garam.begun, 1)
+}
+
+// TestBeginGiven_TellsGaramOfOutsideWordsInWhatBeganIt holds that the run
+// bears the mark from its start, also where garam's answer was lost and
+// does not say it.
+func TestBeginGiven_TellsGaramOfOutsideWordsInWhatBeganIt(t *testing.T) {
+	p := newPC(t)
+	p.garam.lost = 1
+	_, _, err := p.BeginGiven(t.Context(), "mira", []string{"a"}, true)
+	require.Error(t, err)
+	p.restart(t)
+	p.clock = p.clock.Add(20 * time.Second)
+
+	_, held, err := p.BeginGiven(t.Context(), "mira", []string{"b"}, false)
+
+	require.NoError(t, err)
+	assert.True(t, p.garam.begun[0].Outside)
+	assert.True(t, held.Outside)
 }
 
 // TestPass_EndsARunWhoseTurnWasNeverMade holds an app closed between the
@@ -90,7 +109,7 @@ func TestPass_EndsARunWhoseTurnWasNeverMade(t *testing.T) {
 func TestPass_EndsARunGaramBeganAndThisPCDidNotHearOf(t *testing.T) {
 	p := newPC(t)
 	p.garam.lost = 1
-	_, _, err := p.BeginGiven(t.Context(), "mira", []string{"a"})
+	_, _, err := p.BeginGiven(t.Context(), "mira", []string{"a"}, false)
 	require.Error(t, err)
 
 	p.clock = p.clock.Add(time.Minute)
@@ -107,9 +126,10 @@ func TestBeginGiven_KeepsNothingOfARefusal(t *testing.T) {
 			p := newPC(t)
 			p.garam.refused = refused
 
-			_, _, err := p.BeginGiven(t.Context(), "mira", []string{"a"})
+			_, _, err := p.BeginGiven(t.Context(), "mira", []string{"a"}, false)
 
 			require.ErrorIs(t, err, refused)
+			assert.Equal(t, errorx.KindOf(refused), errorx.KindOf(err), "its kind is read off it")
 			assert.Empty(t, p.runs(t))
 			p.garam.refused = nil
 			require.NoError(t, p.Begin(t.Context(), "mira", "m1", message.RunStart{ByPerson: true}),
@@ -121,7 +141,7 @@ func TestBeginGiven_KeepsNothingOfARefusal(t *testing.T) {
 func TestBeginGiven_OfABotThatActsNowhereIsNone(t *testing.T) {
 	p := newPC(t)
 
-	_, _, err := p.BeginGiven(t.Context(), "jin", []string{"a"})
+	_, _, err := p.BeginGiven(t.Context(), "jin", []string{"a"}, false)
 
 	require.ErrorIs(t, err, registeredbot.ErrNotRegistered)
 	assert.Zero(t, p.garam.asks)
@@ -146,7 +166,7 @@ func TestBeginGiven_TakesNoRunOfAKindItDoesNotKnow(t *testing.T) {
 	p := newPC(t)
 	p.garam.kind = "schedule"
 
-	_, _, err := p.BeginGiven(t.Context(), "mira", []string{"a"})
+	_, _, err := p.BeginGiven(t.Context(), "mira", []string{"a"}, false)
 
 	require.Error(t, err)
 	assert.Equal(t, map[string]botrun.Ending{"run-1": botrun.EndedNotBegun}, p.garam.ended)
@@ -159,7 +179,7 @@ func TestBeginGiven_ARunThatIsOverStartsNothing(t *testing.T) {
 	p := newPC(t)
 	p.garam.stops["run-1"] = true
 
-	_, _, err := p.BeginGiven(t.Context(), "mira", []string{"a"})
+	_, _, err := p.BeginGiven(t.Context(), "mira", []string{"a"}, false)
 
 	require.ErrorIs(t, err, botrun.ErrOver)
 	assert.Empty(t, p.runs(t))

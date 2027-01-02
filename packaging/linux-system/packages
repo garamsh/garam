@@ -19,9 +19,13 @@ ca-certificates
 python3-minimal
 ripgrep
 less
+# opencode's sessions are a database, and deleting a Bot's chat removes them from it.
+sqlite3
 openssh-client
 iproute2
 procps
+# The Node that runs codex-acp, of the engines the daemon fetches (ADR-0502), needs libatomic.so.1.
+libatomic1
 # The system itself: its disks, its modules, its names, and the signatures of Ubuntu's archive.
 e2fsprogs
 kmod

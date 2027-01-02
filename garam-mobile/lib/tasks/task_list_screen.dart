@@ -14,6 +14,7 @@ import '../design/segments.dart';
 import '../design/theme.dart';
 import '../l10n/app_localizations.dart';
 import 'org_filter.dart';
+import 'task_start.dart';
 import 'tasks_port.dart';
 
 /// When a task last changed: the time today, "Yesterday", else the date.
@@ -308,13 +309,16 @@ class _TaskRow extends StatelessWidget {
     final palette = paletteOf(context);
     final muted = palette.mutedForeground;
     final time = taskTime(task.at, now(), words);
-    final stage = switch (task.stage) {
-      TaskStage.yours => words.titleYourTurn,
-      TaskStage.delivered => words.stageDelivered,
-      TaskStage.doing => words.stageDoing,
-      TaskStage.waiting => words.stageWaiting,
-      TaskStage.done => words.stageDone,
-    };
+    final started = startSays(task.stage, task.start, now(), words);
+    final stage =
+        started?.words ??
+        switch (task.stage) {
+          TaskStage.yours => words.titleYourTurn,
+          TaskStage.delivered => words.stageDelivered,
+          TaskStage.doing => words.stageDoing,
+          TaskStage.waiting => words.stageWaiting,
+          TaskStage.done => words.stageDone,
+        };
     return MergeSemantics(
       child: InkWell(
         onTap: onOpen,

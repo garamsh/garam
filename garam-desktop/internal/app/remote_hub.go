@@ -50,6 +50,15 @@ type RemoteHub struct {
 	record       chatRecord
 	// waits is what waits for the owner, set by WithWaiting.
 	waits waitingReads
+	// workers stops the workers of a bot's chat, set by WithWorkers.
+	workers func(ctx context.Context, bot, chat string) error
+}
+
+// WithWorkers has a stop from another device stop the chat's workers too,
+// by stop.
+func (h *RemoteHub) WithWorkers(stop func(ctx context.Context, bot, chat string) error) *RemoteHub {
+	h.workers = stop
+	return h
 }
 
 var _ remote.Hub = (*RemoteHub)(nil)
@@ -340,8 +349,22 @@ func (h *RemoteHub) Steps(ctx context.Context, id string) ([]remote.WorkStep, er
 	return steps, nil
 }
 
-// Stop implements remote.Hub.
-func (h *RemoteHub) Stop(ctx context.Context, id string) error {
+// Stop implements remote.Hub. A stop from another device stops the
+// chat's workers too (ADR-0505 decision 12), whether or not the lead's
+// turn can still be stopped.
+func (h *RemoteHub) Stop(ctx context.Context, id string) (err error) {
+	if h.workers != nil {
+		bot, chat, botErr := h.messages.TaskBot(ctx, id)
+		if botErr != nil {
+			return botErr
+		}
+		workersErr := h.workers(ctx, bot, chat)
+		defer func() {
+			if workersErr != nil {
+				err = errors.Join(workersErr, err)
+			}
+		}()
+	}
 	switch err := h.messages.StopWork(ctx, id); {
 	case errors.Is(err, message.ErrEnded):
 		return remote.ErrWorkEnded

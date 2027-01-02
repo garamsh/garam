@@ -7,25 +7,26 @@ import type {
   Sender,
 } from "@garam/design/arrivals/model";
 import type { InboxPort } from "@garam/design/arrivals/port";
+import { written } from "@garam/design/lib/hidden-marks";
 
 import { MyInboxService } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
-import { Kind } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 import type * as inbox from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/inbox";
 import type * as worktask from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/worktask";
 import type { WorkTaskCalls } from "../core/workTasks";
-import { type HubCore, OWNER } from "../core/hub";
+import { OWNER } from "../core/hub";
 import { telling } from "../core/tasks";
 import { call } from "../cowork/coworkRefusal";
 import type { Application } from "./applications";
+import {
+  conversationOf,
+  directMessages,
+  type MessagingCalls,
+} from "./directMessages";
 
-export interface ArrivalsCalls {
+export interface ArrivalsCalls extends MessagingCalls {
   list: (done: boolean) => Promise<inbox.List>;
   mark: (marks: inbox.Marks) => Promise<void>;
   tasks: Pick<WorkTaskCalls, "list" | "task" | "answer" | "comment" | "move">;
-  sendMail: (to: string, body: string, repliedTo: string) => Promise<void>;
-  participants: HubCore["participants"];
-  // The mail a participant sent or received, oldest first.
-  exchanged: HubCore["exchanged"];
   // The applications for the seats the reader keeps.
   applications?: () => Promise<{
     list: readonly Application[];
@@ -50,7 +51,7 @@ export const myInboxCalls = {
 export type HeldWord = `inbox.row.${string}`;
 
 // How often the lists are read again.
-const EVERY = 5_000;
+export const EVERY = 5_000;
 
 // What is said of a thing done with an organization's data. garam may
 // name more of them than this build knows.
@@ -58,12 +59,30 @@ const COMPANY: readonly string[] = [
   "export_asked",
   "export_downloaded",
   "export_failed",
+  "email_domain_asked",
+  "email_domain_stopped",
+  "email_domain_ended",
+  "email_domain_mx_gone",
+  "email_stopped",
+  "email_reported",
+  "email_unowned",
+];
+
+// What is told of a bot's email. garam may name more of them too.
+const EMAIL_NOTICES: readonly string[] = [
+  "responsible_changed",
+  "reader_added",
+  "unreadable",
 ];
 
 const TASK = /^(?:task:|grn:[^/]+\/iam\/task\/)([^#]+)/;
 // A page of this PC's own is linked with no organization.
 const COMMENT = /(?:^page\/|\/iam\/document\/)([^#]+)#comment=(.+)$/;
 const MOVES: readonly string[] = ["assign", "return", "reopen"];
+
+// Whether a row is of a bot's email or an organization's.
+const ofEmail = ({ of }: inbox.Row) =>
+  of.type.startsWith("email") || !!of.company?.startsWith("email_");
 
 function whatOf(row: inbox.Row): RowWhat {
   const { type, move, event, mentioned } = row.of;
@@ -78,6 +97,10 @@ function whatOf(row: inbox.Row): RowWhat {
     return event as RowWhat;
   }
   if (type === "mail") return "mail";
+  if (type === "email") return "email";
+  if (type === "email_send") return "send";
+  // An organization's email is no data of it to open.
+  if (ofEmail(row)) return "email_notice";
   if (type === "company") return "company";
   if (type === "announcement") return "announcement";
   if (type === "request") return "permission";
@@ -85,6 +108,9 @@ function whatOf(row: inbox.Row): RowWhat {
 }
 
 function opensOf(row: inbox.Row): InboxRow["opens"] {
+  // A thread of email is read in the pane, and what is told of a bot's
+  // email is in no chat of it.
+  if (ofEmail(row)) return undefined;
   if (TASK.test(row.link)) return "task";
   if (row.link.startsWith("page/") || row.link.includes("/iam/document/"))
     return "page";
@@ -96,6 +122,15 @@ const sender = (from: inbox.Sender): Sender => ({
   id: from.id,
   name: from.name,
   bot: from.bot,
+});
+
+// Who wrote an email. One from outside has no ID of garam's, and what
+// they call themselves may hold characters that are not seen.
+const writer = (from: inbox.Sender): Sender => ({
+  ...sender(from),
+  id: from.id || from.address || "",
+  name: written(from.name || from.address || ""),
+  outside: !from.id,
 });
 
 // The words of the mark on a sender from outside the organization, or
@@ -115,15 +150,31 @@ const onlyHere = ({ id }: InboxRow) =>
   id.startsWith("pc:") || id.startsWith(APPLICATION);
 
 // The shared Inbox's port over the core's list of garam's rows and this
-// PC's. `word` says a title or a name in the app's words.
+// PC's. `word` says a title or a name in the app's words, and
+// `botsHere` says this PC runs bots of its own.
 export function arrivalsPort(
   calls: ArrivalsCalls,
   word: (key: string) => string,
+  botsHere = true,
 ): InboxPort {
+  const messaging = directMessages(calls, word, botsHere);
+  // Who did a thing, a deleted account's by what is said of one.
+  const named = (from: inbox.Sender): Sender =>
+    sender(from.deleted ? { ...from, name: word("inbox.row.left") } : from);
+
   const titleOf = ({ title, of }: inbox.Row) => {
     const { type, source, event, company = "" } = of;
     if (type === "company")
       return word(`inbox.row.${COMPANY.includes(company) ? company : type}`);
+    if (type === "email_notice") {
+      const notice = of.emailNotice ?? "";
+      return word(
+        `inbox.row.email_${EMAIL_NOTICES.includes(notice) ? notice : "notice"}`,
+      );
+    }
+    // A subject is its writer's.
+    if (type === "email" || type === "email_send")
+      return written(title ?? "") || word("email.noSubject");
     if (event === "offer") return `${word("inbox.row.seat_offer")}: ${title}`;
     return title || (source ? word(`inbox.row.${source}`) : "");
   };
@@ -147,7 +198,11 @@ export function arrivalsPort(
       kind: row.kind as InboxRow["kind"],
       link: row.link,
       what: whatOf(row),
-      from: row.from ? sender(row.from) : undefined,
+      from: !row.from
+        ? undefined
+        : row.of.type === "email"
+          ? writer(row.from)
+          : named(row.from),
       title: titleOf(row),
       line: row.line || undefined,
       turn: row.turn === "yours",
@@ -161,7 +216,7 @@ export function arrivalsPort(
         : undefined,
       outcome: row.outcome
         ? {
-            by: row.outcome.by ? sender(row.outcome.by) : undefined,
+            by: row.outcome.by ? named(row.outcome.by) : undefined,
             at: row.outcome.at,
             takenBack: row.outcome.takenBack,
             label:
@@ -175,6 +230,12 @@ export function arrivalsPort(
       finishable:
         row.turn === "yours" && !!row.of.move && MOVES.includes(row.of.move),
       reply: row.reply as InboxRow["reply"],
+      closed:
+        row.reply === "none" && conversationOf(row.link)
+          ? row.from?.bot
+            ? "bot"
+            : "person"
+          : undefined,
       preview: row.preview as InboxRow["preview"],
       // A card is answered here, and said in its bot's chat.
       opens: source
@@ -325,14 +386,21 @@ export function arrivalsPort(
         calls.tasks.answer(...taskOf(row), question, { button, words }),
       );
     },
-    reply: async (row, line) => {
+    reply: async (row, line, requestId) => {
       if (row.reply === "comment") {
         await call(
-          calls.tasks.comment(...taskOf(row), crypto.randomUUID(), line),
+          calls.tasks.comment(
+            ...taskOf(row),
+            requestId ?? crypto.randomUUID(),
+            line,
+          ),
         );
         return;
       }
-      if (row.reply === "mail") {
+      const conversation = conversationOf(row.link);
+      if (conversation) {
+        await messaging.reply(conversation, line, requestId);
+      } else if (row.reply === "mail") {
         await call(calls.sendMail(row.from!.id, line, raw(row).of.id));
       } else {
         const at = COMMENT.exec(row.link);
@@ -360,6 +428,8 @@ export function arrivalsPort(
             text: of.body ?? "",
           },
         ];
+      const conversation = conversationOf(row.link);
+      if (conversation) return messaging.thread(conversation, row.from);
       const other = row.from!;
       const mails = await call(calls.exchanged(OWNER));
       return mails
@@ -379,15 +449,17 @@ export function arrivalsPort(
           };
         });
     },
-    // A new message goes to a bot of this PC, which reads it when it
-    // next works.
-    compose: {
-      recipients: async () =>
-        (await call(calls.participants()))
-          .filter((one) => one.kind === Kind.KindBot)
-          .map((one) => ({ id: one.id, name: one.name, bot: true })),
-      send: (to, body) => call(calls.sendMail(to, body, "")),
+    earlier: {
+      has: (row) => {
+        const conversation = conversationOf(row.link);
+        return !!conversation && messaging.earlier.has(conversation);
+      },
+      read: async (row) => {
+        const conversation = conversationOf(row.link);
+        if (conversation) await messaging.earlier.read(conversation);
+      },
     },
+    compose: messaging.compose,
     mark: async (ids, marks) => {
       const kept = ids.filter((id) => !id.startsWith(APPLICATION));
       if (kept.length) await call(calls.mark({ ids: kept, ...marks }));

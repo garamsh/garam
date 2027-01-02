@@ -79,7 +79,6 @@ type Service interface {
 // Messages is what the tools do with messages, and the check of a
 // connector's call. message.Service is it.
 type Messages interface {
-	AskedCall(ctx context.Context, bot, task, call string) error
 	AddWait(ctx context.Context, bot, task string, when message.When) (message.Wait, error)
 	Waits(ctx context.Context, bot, task string) ([]message.Wait, error)
 	CancelWait(ctx context.Context, bot, task, id string) error
@@ -104,6 +103,7 @@ type Messages interface {
 	Changes(ctx context.Context) (int64, error)
 	Woken(ctx context.Context, bot, task string) (bool, error)
 	GivenWork(ctx context.Context, bot, task string) (bool, error)
+	GivenApart(ctx context.Context, turn string) (bool, error)
 	// AskersOf answers whose words bot is given of the request ref.
 	AskersOf(ctx context.Context, bot, ref string) ([]string, error)
 	// PressedFor says whether the owner pressed this turn into being for ref.
@@ -139,6 +139,8 @@ type Documents interface {
 }
 
 type service struct {
+	// keepCall is WithCallTurns's, nil for none.
+	keepCall   func(ctx context.Context, bot, turn, call string) error
 	leftMemory func(bot string) bool
 	// keptHere is WithKeptHere's; nil keeps nobody.
 	keptHere func(ctx context.Context, bot string) (bool, error)
@@ -192,6 +194,8 @@ type service struct {
 	// cards keeps what bots ask their owner with; nil asks by the old
 	// tools' ways alone.
 	cards Cards
+	// workers is WithWorkers's; nil serves no tool for workers.
+	workers *WorkerParts
 	// asking holds ask_owner from its look for the same question to the
 	// one it asks.
 	asking sync.Mutex

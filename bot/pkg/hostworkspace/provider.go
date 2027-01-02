@@ -75,6 +75,12 @@ type Config struct {
 	// claude, a claude-code workspace sees the file it names read-only and runs it (bot ADR 0099
 	// decision 1). Empty, a workspace runs the system's alone.
 	ClaudeCommand string
+	// Fetched, where set, answers the file of an engine's program that the place fetched, empty for one
+	// it has not. An engine's programs are then taken from there alone, whatever the system holds: a
+	// workspace is given the file read-only and does not start without it, and ClaudeCommand is not
+	// read (garam ADR-0502).
+	// For one that is a script it answers the file that runs it too.
+	Fetched func(program string) (file, runner string)
 	// OpencodeCommand is where the person's own opencode is on the host, such as
 	// ~/.opencode/bin/opencode, which an opencode workspace is given where the system's paths hold none it
 	// sees (bot ADR 0157). Empty gives none.
@@ -162,6 +168,9 @@ type Provider struct {
 	// commandPath is where a workspace's commands are looked for on the host, workspacePath where
 	// it is empty: a test names folders of its own.
 	commandPath string
+	// folderPrograms is a folder whose programs a folder command finds before
+	// the system's, empty outside tests.
+	folderPrograms string
 	// settings is what the place decided of a sandbox, told apart (Config.settings).
 	settings string
 	// network is how the egress proxies reach the outside, the system's where zero.
@@ -190,9 +199,17 @@ type Provider struct {
 	// login's place, by harness and account. A lock of starts is taken before one of accounts, and
 	// both before mu.
 	starts, accounts locks
+	// copies holds off the removal of a workspace while a copy reaches its
+	// folder. A lock of starts is taken before one of copies, and that
+	// before mu; a copy takes none of starts, and the worker's of copies
+	// before the lead's.
+	copies copies
 	// renewalWait is the constant of its name, but for a test's.
 	renewalWait time.Duration
 	renewals    renewals
+	// maxBundle and minFree are the constants of their names, but for a
+	// test's.
+	maxBundle, minFree int64
 }
 
 // locks are locks by a key, each made when it is first asked for.
@@ -296,6 +313,7 @@ func New(cfg Config) (*Provider, error) {
 			return nil, err
 		}
 	}
+	p.sweepCopies()
 	if err := p.resume(); err != nil {
 		return nil, err
 	}
@@ -523,5 +541,6 @@ func (c Config) settings() string {
 		Logins          string
 		Engines         map[string]string
 		PersonHome      string
-	}{c.ReadOnly, c.Env, c.ClaudeCommand, c.OpencodeCommand, c.PublicNetwork, c.EgressGateway, c.LoginDir, c.Logins, logins, c.PersonHome})
+		Fetched         bool
+	}{c.ReadOnly, c.Env, c.ClaudeCommand, c.OpencodeCommand, c.PublicNetwork, c.EgressGateway, c.LoginDir, c.Logins, logins, c.PersonHome, c.Fetched != nil})
 }

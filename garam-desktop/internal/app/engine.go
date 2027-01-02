@@ -19,5 +19,5 @@ func NewEngineService(engines engine.Service) *EngineService {
 // Engines lists every engine garam supports, each with whether it is
 // installed on this PC and how it signs in.
 func (s *EngineService) Engines(ctx context.Context) ([]engine.Engine, error) {
-	return s.engines.List(ctx), nil
+	return s.engines.List(ctx)
 }

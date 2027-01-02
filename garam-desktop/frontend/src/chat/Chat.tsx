@@ -14,6 +14,7 @@ import {
 } from "react";
 
 import { EngineInstall } from "../auth/EngineInstall";
+import { InstallOrGet } from "../engines/InstallOrGet";
 import type { CoworkCore } from "../core/coworkCore";
 import { LooksContext } from "../components/HubAvatar";
 import { useT } from "../i18n";
@@ -77,6 +78,10 @@ export type ChatCore = HubCore &
     | "login"
     | "daemonStatus"
     | "presence"
+    | "engineFetches"
+    | "fetchEngine"
+    | "stopFetchingEngine"
+    | "openLink"
   >;
 
 // The chats of the owner, one with each bot it runs, and the one
@@ -532,6 +537,12 @@ export function Chat({
               ? (id, step) => setPanel({ view: "work", id, step })
               : undefined
           }
+          workers={placed ? undefined : core}
+          openWorkers={
+            open.kind === "bot" && !goneBots.has(open.id)
+              ? () => setPanel({ view: "chat" })
+              : undefined
+          }
           profile={
             open.kind === "bot" && !goneBots.has(open.id)
               ? () =>
@@ -541,7 +552,7 @@ export function Chat({
           profiled={panel?.view === "bot"}
           panel={
             open.kind === "bot" && panel
-              ? (said, record) => (
+              ? (said, record, tell) => (
                   <ChatPanel
                     bot={open}
                     view={panel}
@@ -549,6 +560,9 @@ export function Chat({
                     close={() => setPanel(undefined)}
                     said={said}
                     record={record}
+                    workers={core}
+                    chat={chatId}
+                    tell={tell}
                     earlier={
                       onCluster.has(open.id)
                         ? (token) => core.earlierChat(open.id, token)
@@ -617,13 +631,28 @@ export function Chat({
               </p>
             ) : (
               claude === "install" && (
-                <div className="rounded-lg border bg-muted/50 py-2 pr-2 pl-3">
-                  <EngineInstall
-                    openLink={openLink}
-                    about={t("chat.noClaudeCode", { name: open.name })}
-                    onCheck={readClaude}
-                  />
-                </div>
+                <InstallOrGet
+                  port={core}
+                  harness="claude-code"
+                  onInstalled={() => void readClaude()}
+                  frame={(row) => (
+                    <div className="rounded-lg border bg-muted/50">
+                      <p className="px-5 pt-3 text-sm">
+                        {t("chat.noClaudeCode", { name: open.name })}
+                      </p>
+                      {row}
+                    </div>
+                  )}
+                  install={
+                    <div className="rounded-lg border bg-muted/50 py-2 pr-2 pl-3">
+                      <EngineInstall
+                        openLink={openLink}
+                        about={t("chat.noClaudeCode", { name: open.name })}
+                        onCheck={readClaude}
+                      />
+                    </div>
+                  }
+                />
               )
             )
           }

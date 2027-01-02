@@ -182,7 +182,7 @@ func (f Folder) lock(ctx context.Context, name string) (*os.File, error) {
 // open opens the lock, which a holder writes over: a link in its place, or
 // anything that is no file, is refused.
 func (f Folder) open(name string, how int) (*os.File, error) {
-	file, err := os.OpenFile(filepath.Join(string(f), name), how|itself, 0o600)
+	file, err := openItself(filepath.Join(string(f), name), how)
 	if err != nil {
 		return nil, err
 	}
@@ -256,16 +256,6 @@ func machineGone(ctx context.Context, work string) error {
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
-}
-
-// freeAt says whether nobody has the file at path locked.
-func freeAt(path string) (bool, error) {
-	file, err := os.Open(path) //nolint:gosec // the disk that the holder's lock names
-	if err != nil {
-		return false, err
-	}
-	defer func() { _ = file.Close() }()
-	return tryLock(file, together)
 }
 
 // Off says that the Linux is known not to run, and with it nothing that

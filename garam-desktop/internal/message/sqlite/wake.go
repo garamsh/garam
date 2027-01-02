@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -351,9 +352,9 @@ func (r *Repository) AddWake(ctx context.Context, m message.Message, events []in
 			}
 		}
 		if m.Woke != nil && m.Woke.Workers != nil {
-			// The first chat's ID is the bot's.
-			if _, err := tx.ExecContext(ctx, "INSERT INTO worker_wakes (wake, bot, chat, made_at) VALUES (?1, ?2, ?2, ?3)",
-				m.ID, m.Recipient, m.SentAt.UnixMilli()); err != nil {
+			// The first chat's ID is the bot's, and a wake in no chat counts there.
+			if _, err := tx.ExecContext(ctx, "INSERT INTO worker_wakes (wake, bot, chat, made_at) VALUES (?, ?, ?, ?)",
+				m.ID, m.Recipient, cmp.Or(m.Chat, m.Recipient), m.SentAt.UnixMilli()); err != nil {
 				return err
 			}
 		}

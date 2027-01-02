@@ -13,6 +13,7 @@ import {
   SlackLinkService,
   ParticipantService,
   SecretService,
+  WorkerService,
   SettingsService,
   StopSwitchService,
   UpdateService,
@@ -35,6 +36,8 @@ import type * as secret from "../../bindings/github.com/garamsh/garam/garam-desk
 
 // app.DaemonChanged, as Go spells it.
 const DAEMON_CHANGED = "daemon-changed";
+// app.WorkersChanged: the workers are to be read again.
+const WORKERS_CHANGED = "workers-changed";
 // app.DataCopying, as Go spells it.
 const DATA_COPYING = "data-copying";
 
@@ -64,6 +67,10 @@ export { Status as AvailabilityStatus } from "../../bindings/github.com/garamsh/
 export type Participant = participant.Participant;
 export type NewBot = participant.NewBot;
 export type Entry = message.Entry;
+export type {
+  WorkerView as HubWorker,
+  WorkerDetail as HubWorkerDetail,
+} from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/app";
 export type Event = message.Event;
 export type HubWork = message.Work;
 export type HubStep = message.Step;
@@ -455,6 +462,37 @@ export const hubCore = {
   },
   // The secrets, without their values.
   secrets: async () => (await SecretService.Secrets()) ?? [],
+  // Whether this app lets bots start workers, and those of a chat, the
+  // oldest first.
+  workersOn: async () => await WorkerService.WorkersOn(),
+  workers: async (bot: string, chat: string) =>
+    (await WorkerService.Workers(bot, chat)) ?? [],
+  worker: async (id: string) => await WorkerService.Worker(id),
+  // Ends the turns of a worker, or of every worker of a chat. Their
+  // files stay, and the lead is not stopped.
+  stopWorker: async (id: string) => {
+    await WorkerService.StopWorker(id);
+  },
+  stopWorkers: async (bot: string, chat: string) => {
+    await WorkerService.StopWorkers(bot, chat);
+  },
+  // Sends the owner's words about a worker to its lead's chat.
+  sendAboutWorker: async (id: string, body: string, repliedTo = "") => {
+    await WorkerService.SendAboutWorker(id, body, repliedTo);
+  },
+  // Removes the files kept of a worker.
+  // What a dismissed worker's folder holds that is nowhere else.
+  workerLeft: async (id: string) => await WorkerService.WorkerLeft(id),
+  // checked is that of what the person saw; anything changed since is
+  // not deleted.
+  deleteWorkerFiles: async (id: string, checked: string) => {
+    await WorkerService.DeleteWorkerFiles(id, checked);
+  },
+  // The steps of a worker's turns, in their order.
+  workerSteps: async (id: string) =>
+    (await WorkerService.WorkerSteps(id)) ?? [],
+  onWorkersChanged: (changed: () => void) =>
+    Events.On(WORKERS_CHANGED, () => changed()),
   // The names the bots' secrets and services go to that have an address
   // inside a network (ADR-0449), and those of sites whose address waits
   // for the owner, looked up now.

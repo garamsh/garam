@@ -35,17 +35,21 @@ export function WorkerView({
   stop,
   tell,
   removeFiles,
+  unknown = false,
   close,
   closeLabel,
   size,
   ...words
 }: Words & {
   worker: WorkerDetail;
-  stop: () => void;
+  // Each absent where the app cannot do it, and then not offered.
+  stop?: () => void;
   // Puts the worker over the box of the chat's next message.
-  tell: () => void;
+  tell?: () => void;
   // Deletes the unsaved files it left.
-  removeFiles: () => void;
+  removeFiles?: () => void;
+  // Not all of what was left could be looked at, so no size is said.
+  unknown?: boolean;
   close: () => void;
   closeLabel: string;
   // A size in bytes as the screen says one.
@@ -71,7 +75,7 @@ export function WorkerView({
             <span className="text-muted-foreground tabular-nums">
               {duration(workedFor(worker, now), say)}
             </span>
-            {atWork(worker) && (
+            {stop && atWork(worker) && (
               <Button
                 type="button"
                 variant="outline"
@@ -82,7 +86,7 @@ export function WorkerView({
                 {workerSay("worker.stop")}
               </Button>
             )}
-            {!atWork(worker) && worker.kept !== undefined && (
+            {removeFiles && !atWork(worker) && worker.kept !== undefined && (
               <Confirm
                 trigger={
                   <Button
@@ -95,9 +99,13 @@ export function WorkerView({
                   </Button>
                 }
                 title={workerSay("worker.delete.title", { name: worker.name })}
-                line={workerSay("worker.delete.line", {
-                  size: size(worker.kept),
-                })}
+                line={
+                  unknown
+                    ? workerSay("worker.delete.unknown")
+                    : workerSay("worker.delete.line", {
+                        size: size(worker.kept),
+                      })
+                }
                 cancel={workerSay("worker.cancel")}
                 act={workerSay("worker.delete")}
                 confirm={removeFiles}
@@ -129,7 +137,7 @@ export function WorkerView({
         <Chips title={workerSay("worker.secrets")} given={secrets} />
         <Chips title={workerSay("worker.connectors")} given={others} />
       </div>
-      {worker.state !== "dismissed" && (
+      {tell && worker.state !== "dismissed" && (
         <div className="shrink-0 border-t px-5 py-4">
           <Button
             type="button"

@@ -68,6 +68,27 @@
   "stageDoing": "In progress",
   "stageWaiting": "Waiting",
   "stageDone": "Done",
+  "startWorking": "Working",
+  "startWorkingFor": "Working, {minutes} min",
+  "@startWorkingFor": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "startPreparing": "Preparing a workspace",
+  "startTurn": "Waiting its turn",
+  "startLimit": "Limit, lifts at {time}",
+  "@startLimit": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "startAway": "Starts when the PC is on",
+  "startWaiting": "Waiting to start",
   "workSteps": "{count, plural, one{1 step} other{{count} steps}}",
   "@workSteps": {
     "placeholders": {
@@ -1065,6 +1086,30 @@
   "messageFailed": "Couldn’t send. Try again.",
   "messageUnread": "Could not read the messages.",
   "messageGone": "This message cannot be opened.",
+  "chatsCount": "{count} chats",
+  "@chatsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "newChat": "New chat",
+  "archivedChats": "Archived chats",
+  "archivedCount": "Archived chats: {count}",
+  "@archivedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "renameChat": "Rename",
+  "archiveChat": "Archive",
+  "unarchiveChat": "Unarchive",
+  "deleteChat": "Delete",
+  "chatWorking": "Working",
+  "chatYours": "Waiting for your answer",
   "stopBot": "Stop",
   "stopAsk": "Stop {name}?",
   "@stopAsk": {

@@ -68,6 +68,8 @@ function screenOf(chats = [kept("ada", "Budget", 11), kept("c2", "Trip", 10)]) {
     setChat: vi.fn(async () => {}),
     deleteChat: vi.fn(stubHub.deleteChat),
     sendInChat: vi.fn(async () => {}),
+    workersOn: async () => true,
+    workers: vi.fn(async () => []),
   };
   render(
     <Chat
@@ -131,6 +133,8 @@ test("a further chat of a bot is read and sent to by its own name", async () => 
   await user.type(await screen.findByRole("textbox"), "Hi{Enter}");
   await waitFor(() => expect(hub.sendInChat).toHaveBeenCalled());
   expect(hub.sendInChat.mock.calls[0].slice(0, 3)).toEqual(["ada", "c2", "Hi"]);
+  // The workers shown are those of the chat on screen.
+  expect(hub.workers).toHaveBeenLastCalledWith("ada", "c2");
 });
 
 test("deleting the chat on screen deletes that one and shows another", async () => {

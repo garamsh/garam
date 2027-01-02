@@ -98,6 +98,9 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "transcript.reply": "답장",
   "transcript.quoteUnknown": "답장",
   "conversation.unreply": "답장 취소",
+  "conversation.unabout": "작업자 이야기 그만두기",
+  "conversation.aboutNoFiles":
+    "작업자 이야기에는 파일을 함께 보낼 수 없습니다. 파일을 빼거나 작업자 표시를 지워 주세요.",
   "chatPanel.title": "이 대화",
   "chatPanel.close": "닫기",
   "chatPanel.back": "뒤로",

@@ -239,17 +239,50 @@ func TestStartGiven_PutsTheAnswerOfACallIntoTheChatThatAskedForIt(t *testing.T) 
 	h.makeChats(t)
 	m := h.beginChat(t, "Post it")
 	h.deliver(t)
-	require.NoError(t, h.AskedCall(t.Context(), "mira", m.ID, "call-1"))
 	h.answer(t, m, "Waiting for a person.")
 
-	h.startGiven(t, "answered", message.GivenWork{Calls: []string{"call-1"}, Owners: true})
-	h.startGiven(t, "unknown", message.GivenWork{Calls: []string{"call-2"}, Owners: true})
+	h.startGiven(t, "answered", message.GivenWork{Calls: []string{"call-1"}, Owners: true, AskedIn: m.ID})
 
 	answered, err := h.kept.Message(t.Context(), "answered")
 	require.NoError(t, err)
-	unknown, err := h.kept.Message(t.Context(), "unknown")
+	assert.Equal(t, m.Chat, answered.Chat)
+}
+
+func TestFollowing_GoesOnInTheChatThatAsked(t *testing.T) {
+	h := newHub(t)
+	h.makeChats(t)
+	asked := h.beginChat(t, "Which day?")
+
+	next, err := h.Following(asked, "Monday", "card", "note", true)
 	require.NoError(t, err)
-	assert.Equal(t, [2]string{m.Chat, "mira"}, [2]string{answered.Chat, unknown.Chat})
+	require.NoError(t, h.kept.Add(t.Context(), next, "mira"))
+
+	kept, err := h.kept.Message(t.Context(), next.ID)
+	require.NoError(t, err)
+	assert.Equal(t, asked.Chat, kept.Chat)
+}
+
+// A chat's task is of its own lane from the first message on.
+func TestSend_GivesAFurtherChatsTasksOneLane(t *testing.T) {
+	h := newHub(t)
+	h.makeChats(t)
+	first := h.beginChat(t, "one")
+	second, err := h.Send(t.Context(), message.Draft{
+		Kind: message.KindChat, Sender: "owner", Recipient: "mira", Chat: first.Chat, Body: "two",
+	})
+	require.NoError(t, err)
+
+	chat, err := h.Chat(t.Context(), first.Chat)
+	require.NoError(t, err)
+	waiting, err := h.kept.Waiting(t.Context(), "mira")
+	require.NoError(t, err)
+	lanes := map[string]string{}
+	for _, task := range waiting {
+		lanes[task.Message.ID] = task.Lane
+	}
+
+	assert.NotEqual(t, "mira", chat.Lane())
+	assert.Equal(t, map[string]string{first.ID: chat.Lane(), second.ID: chat.Lane()}, lanes)
 }
 
 func TestConversations_TitleAChatByTheOwnersNameElseItsWorkElseItsFirstWords(t *testing.T) {

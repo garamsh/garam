@@ -280,3 +280,17 @@ func TestRestSide_StopsAChatsBotWhereNothingOfItRuns(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, rested)
 }
+
+func TestBotsAndChats_AnswersTheBotsOfFurtherChatsApart(t *testing.T) {
+	serveOwned(t)
+	client := place.New(nil)
+	leadWithSides(t, client)
+
+	bots, chats, err := client.BotsAndChats(t.Context())
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"mira", "nova"}, namesOf(bots))
+	require.Len(t, chats, 1, "a worker and an errand hold no chat")
+	assert.Equal(t, "mira", chats["chat-1"].Of)
+	assert.Equal(t, "chat-1", chats["chat-1"].State.Name)
+}

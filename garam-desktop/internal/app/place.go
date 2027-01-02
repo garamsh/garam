@@ -36,6 +36,8 @@ type PlaceService struct {
 	// stops keeps the bots the app is to start again of itself.
 	stops stopped.Repository
 	spent func(ctx context.Context) (map[string]bool, error)
+	// sideChats answers the chat a side Bot holds; nil names none.
+	sideChats func(ctx context.Context, side string) (string, bool, error)
 	// seats is nil where no bot fills a seat.
 	seats   SeatBots
 	secrets botSecrets
@@ -66,6 +68,12 @@ func WithStops(stops stopped.Repository) PlaceOption {
 // key left for the day.
 func WithSpent(spent func(ctx context.Context) (map[string]bool, error)) PlaceOption {
 	return func(s *PlaceService) { s.spent = spent }
+}
+
+// WithSideChats has the list say which chat each side Bot of a chat
+// holds, as chat answers it.
+func WithSideChats(chat func(ctx context.Context, side string) (string, bool, error)) PlaceOption {
+	return func(s *PlaceService) { s.sideChats = chat }
 }
 
 // chatEnder is what a delete does with the owner's chat with the Bot.
@@ -126,6 +134,9 @@ type Listing struct {
 	State ListingState `json:"state"`
 	// Bots are set where State is read, sorted by name.
 	Bots []place.Bot `json:"bots"`
+	// ChatBots are the side Bots that hold further chats, by the chat's
+	// ID: such a chat is worked on by that Bot, which Bots does not list.
+	ChatBots map[string]place.ChatBot `json:"chatBots,omitempty"`
 	// Detail is the core's error, where State is not read.
 	Detail string `json:"detail"`
 	// User is the account to admit, where State is notAdmitted.
@@ -141,12 +152,12 @@ type Listing struct {
 func (s *PlaceService) Bots(ctx context.Context) (Listing, error) {
 	ctx, cancel := context.WithTimeout(ctx, listWait)
 	defer cancel()
-	bots, err := s.client.Bots(ctx)
+	bots, sides, err := s.client.BotsAndChats(ctx)
 	if err == nil {
 		s.markSpent(ctx, bots)
-		return Listing{State: ListingRead, Bots: bots}, nil
+		return Listing{State: ListingRead, Bots: bots, ChatBots: s.byChat(ctx, sides)}, nil
 	}
-	listing := Listing{Bots: []place.Bot{}, Detail: err.Error()}
+	listing := Listing{Bots: []place.Bot{}, ChatBots: map[string]place.ChatBot{}, Detail: err.Error()}
 	switch {
 	case errors.Is(err, place.ErrNotAdmitted):
 		account, userErr := user.Current()
@@ -163,6 +174,26 @@ func (s *PlaceService) Bots(ctx context.Context) (Listing, error) {
 		return Listing{}, err
 	}
 	return listing, nil
+}
+
+// byChat keys the chats' side Bots by chat. One whose chat is not read is
+// left out, and the page then goes by the works.
+func (s *PlaceService) byChat(ctx context.Context, sides map[string]place.ChatBot) map[string]place.ChatBot {
+	chats := map[string]place.ChatBot{}
+	if s.sideChats == nil {
+		return chats
+	}
+	for name, bot := range sides {
+		chat, found, err := s.sideChats(ctx, name)
+		if err != nil {
+			slog.WarnContext(ctx, "the chat of a bot was not read", "error", err)
+			continue
+		}
+		if found {
+			chats[chat] = bot
+		}
+	}
+	return chats
 }
 
 func (s *PlaceService) markSpent(ctx context.Context, bots []place.Bot) {

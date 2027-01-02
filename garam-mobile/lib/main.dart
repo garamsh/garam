@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -19,6 +20,7 @@ import 'auth/first_run.dart';
 import 'auth/device_lock.dart';
 import 'auth/platform_identity.dart';
 import 'auth/token_vault.dart';
+import 'design/translucency.dart';
 import 'devices/phone_link.dart';
 import 'devices/remote_build.dart';
 import 'host/unlinked_host.dart';
@@ -26,6 +28,7 @@ import 'settings/licences.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  translucency.watch(ios: Platform.isIOS, timed: !kDebugMode);
   final drafts = DraftStore(const SecureShelf());
   final account = Account(
     drafts: drafts,

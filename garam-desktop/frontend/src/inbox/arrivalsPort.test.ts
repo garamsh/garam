@@ -507,10 +507,6 @@ const talk = (messages: object[], over: object = {}) => ({
 describe("messages to people", () => {
   it("offers the server's people and this PC's own bots", async () => {
     const { port: p, calls } = port([]);
-    calls.participants.mockResolvedValue([
-      { id: "rex", name: "Rex", kind: "bot" },
-      { id: "seat", name: "Seated", kind: "bot" },
-    ]);
     calls.direct.recipients.mockResolvedValue({
       offered: true,
       recipients: [
@@ -525,21 +521,45 @@ describe("messages to people", () => {
       ],
       truncated: false,
     });
+    const read = await p.compose!.recipients("");
+    expect(read.list.map((one) => one.name)).toEqual(["Zed", "Rex", "Ann"]);
+    expect(read.unread).toEqual(["Cove"]);
+    expect(read.partial).toBe(true);
+  });
+
+  // A bot of this PC that sits in a seat of an organization.
+  const seated = async (listed: object[]) => {
+    const { calls } = port([]);
+    calls.direct.recipients.mockResolvedValue({
+      offered: true,
+      recipients: listed,
+      orgs: [{ org: "acme", name: "Acme", state: "read" }],
+      truncated: false,
+    });
     const of = arrivalsPort(
       {
         ...(calls as unknown as ArrivalsCalls),
         registrations: async () =>
-          [{ bot: "seat", state: "active", organization: "acme" }] as never,
+          [
+            { bot: "rex", state: "active", organization: "acme", seat: "s1" },
+          ] as never,
       },
       (key) => key,
     );
-    const read = await of.compose!.recipients("");
-    expect(read.list.map((one) => one.name)).toEqual(["Zed", "Rex", "Ann"]);
-    expect(read.unread).toEqual(["Cove"]);
-    expect(read.partial).toBe(true);
+    return (await of.compose!.recipients("")).list.map((one) => one.id);
+  };
+
+  it("keeps a bot of this PC where the server lists people only", async () => {
+    expect(await seated([person("grn:root/iam/user/u-3", "Ann")])).toEqual([
+      "rex",
+      "grn:root/iam/user/u-3",
+    ]);
+  });
+
+  it("offers a bot of this PC once where the server lists its seat", async () => {
     expect(
-      (await p.compose!.recipients("se")).list.map((one) => one.id),
-    ).toContain("seat");
+      await seated([person("grn:acme/iam/seat/s1", "Rex", { bot: true })]),
+    ).toEqual(["grn:acme/iam/seat/s1"]);
   });
 
   it("offers every bot of this PC where the server has no messages", async () => {

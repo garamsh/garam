@@ -160,6 +160,10 @@ export function Row({
           <ActionMenu name={name} actions={actions} />
         </span>
       )}
+      {/* A list's right column ends in one place, with a ⋯ or without. */}
+      {list && actions.length === 0 && (
+        <span aria-hidden className="size-7 shrink-0" />
+      )}
     </li>
   );
 }

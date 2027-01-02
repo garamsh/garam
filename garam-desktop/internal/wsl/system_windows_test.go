@@ -73,6 +73,14 @@ func TestOnWindows_DistributionsAreMadeMarkedAndOnlyOursRemoved(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{name}, made)
 
+	// A time limit ends a run, whatever wsl.exe starts of its own.
+	short, stopShort := context.WithTimeout(ctx, 3*time.Second)
+	began := time.Now()
+	_, err = exe.Run(short, nil, "--distribution", name, "--user", "root", "--exec", "/bin/sleep", "40")
+	stopShort()
+	require.Error(t, err)
+	assert.Less(t, time.Since(began), 15*time.Second, "a limit does not end a run")
+
 	// The account that the bots run as cannot write the mark.
 	_, err = exe.Run(ctx, nil, "--distribution", name, "--user", "garam", "--exec", "/bin/sh", "-c", "echo x >>/etc/garam/mark.json")
 	require.Error(t, err)
@@ -318,9 +326,26 @@ func aHolderRunsAndEndsIt(ctx context.Context, t *testing.T, exe wsl.Exe, d wsl.
 		t.Log(<-ran)
 		t.FailNow()
 	}
+	// A unit that takes a while to stop, and says so once it has: a
+	// distribution that is cut rather than ended leaves nothing said.
+	const slow = `cat >/etc/systemd/user/garam-slow.service <<'UNIT'
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/bin/sh -c "sleep 20; echo whole >/home/garam/ended-in-order; sync"
+TimeoutStopSec=60
+UNIT
+rm -f /home/garam/ended-in-order
+systemctl --user -M garam@ daemon-reload
+systemctl --user -M garam@ start garam-slow.service
+`
+	_, err = exe.Run(ctx, strings.NewReader(slow), "--distribution", name, "--user", "root", "--exec", "/bin/sh", "-s")
+	require.NoError(t, err)
 	asked := time.Now()
 	quit()
 	require.NoError(t, <-ran)
+	assert.Greater(t, time.Since(asked), 20*time.Second, "the distribution was cut")
 	t.Log(said.String())
 	t.Log("ended in", time.Since(asked))
 	assert.NotContains(t, said.String(), "did not turn off", "the distribution did not end in order")
@@ -338,6 +363,10 @@ func aHolderRunsAndEndsIt(ctx context.Context, t *testing.T, exe wsl.Exe, d wsl.
 	if err == nil {
 		require.NoError(t, windows.CloseHandle(disk))
 	}
+	_, err = exe.Run(ctx, nil, "--distribution", name, "--user", "root", "--exec", "/usr/bin/test", "-s", "/home/garam/ended-in-order")
+	require.NoError(t, err, "what was to end in order was cut")
+	_, err = exe.Run(ctx, nil, "--terminate", name)
+	require.NoError(t, err)
 }
 
 // locked is a log that is written while it is read.

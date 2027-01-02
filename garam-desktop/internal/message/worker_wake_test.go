@@ -387,7 +387,7 @@ func TestDeliver_AWorkerOfGivenWorkWakesAsThatWork(t *testing.T) {
 			}
 			h.ended(t, started(message.Message{ID: "g1"}, began, "docs"))
 			h.deliver(t)
-			may, err := h.MayBeginGiven(t.Context(), "mira", true)
+			may, err := h.MayBeginGiven(t.Context(), "mira", h.now())
 			require.NoError(t, err)
 			assert.False(t, may, "it goes before new work")
 
@@ -413,6 +413,99 @@ func TestDeliver_AWorkerOfGivenWorkWakesAsThatWork(t *testing.T) {
 	}
 }
 
+// TestDeliver_AWorkerOfGivenWorkWakesNobodyOnceThatWorkMayNotBegin holds
+// that what its owner lets no longer start a bot goes on by no worker.
+func TestDeliver_AWorkerOfGivenWorkWakesNobodyOnceThatWorkMayNotBegin(t *testing.T) {
+	h := newHub(t)
+	h.startGiven(t, "g1", aTask)
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", "g1", v1alpha1.OutcomeDone, ""))
+	h.deliver(t)
+	h.ended(t, started(message.Message{ID: "g1"}, message.Beginner{Kind: message.BeginnerGiven, ID: "c1"}, "docs"))
+	h.noWork = true
+
+	h.idle(t)
+}
+
+// TestDeliver_AWorkerOfAnAnsweredCallWakesAsTheTurnThatAsked holds that
+// an answer is begun by no one else than what asked for it.
+func TestDeliver_AWorkerOfAnAnsweredCallWakesAsTheTurnThatAsked(t *testing.T) {
+	for name, tc := range map[string]struct {
+		asked message.Draft
+		want  message.Beginner
+	}{
+		"the owner's":      {message.Draft{Own: true}, theOwner},
+		"an automation's":  {message.Draft{Automation: "a1"}, message.Beginner{Kind: message.BeginnerAutomation, ID: "a1"}},
+		"garam's own line": {message.Draft{}, message.Beginner{}},
+		"from outside":     {message.Draft{Automation: "a1", Outside: "hello"}, message.Beginner{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHub(t)
+			d := tc.asked
+			d.Kind, d.Sender, d.Recipient, d.Body = message.KindChat, participant.OwnerID, "mira", "pay it"
+			asked, err := h.Send(t.Context(), d)
+			require.NoError(t, err)
+			h.deliver(t)
+			h.end(t, "mira", asked.ID, v1alpha1.OutcomeDone)
+			h.startGiven(t, "g1", message.GivenWork{Calls: []string{"c-1"}, Owners: true, AskedIn: asked.ID})
+			h.deliver(t)
+			assert.Equal(t, tc.want, h.stands(t, "g1").Beginner)
+			h.end(t, "mira", "g1", v1alpha1.OutcomeDone)
+			h.ended(t, started(message.Message{ID: "g1"}, tc.want, "docs"))
+
+			if tc.want == (message.Beginner{}) {
+				h.idle(t)
+				return
+			}
+			turn, _ := h.woken(t)
+
+			assert.Equal(t, tc.want, h.stands(t, turn.ID).Beginner)
+			assert.Equal(t, tc.want.ID, turn.Automation)
+		})
+	}
+}
+
+// TestDeliver_AWorkerOfACallThatGivenWorkAskedForWakesInTheOwnersChat
+// holds that the answer's turn and its workers' wakes are of one chat.
+func TestDeliver_AWorkerOfACallThatGivenWorkAskedForWakesInTheOwnersChat(t *testing.T) {
+	h := newHub(t)
+	h.startGiven(t, "g1", aTask)
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira", "g1", v1alpha1.OutcomeDone, ""))
+	h.deliver(t)
+	h.startGiven(t, "g2", message.GivenWork{Calls: []string{"c-1"}, Owners: true, AskedIn: "g1"})
+	h.deliver(t)
+	began := message.Beginner{Kind: message.BeginnerGiven, ID: "c1"}
+	require.Equal(t, began, h.stands(t, "g2").Beginner)
+	h.end(t, "mira", "g2", v1alpha1.OutcomeDone)
+	h.ended(t, started(message.Message{ID: "g2"}, began, "docs"))
+
+	turn, given := h.woken(t)
+
+	assert.Equal(t, participant.OwnerID, turn.Sender)
+	assert.Equal(t, h.gaveTurn(t, "g2").Conversation, given.Conversation)
+	assert.Equal(t, began, h.stands(t, turn.ID).Beginner)
+}
+
+// TestDeliver_AWorkerOfAWaitOfGivenWorkWakesNobody holds that the wake of
+// such a wait, which does not say what work it is of, has no worker.
+func TestDeliver_AWorkerOfAWaitOfGivenWorkWakesNobody(t *testing.T) {
+	h := newHub(t)
+	h.startGiven(t, "g1", aTask)
+	h.deliver(t)
+	_, err := h.AddWait(t.Context(), "mira", "g1", after(time.Hour))
+	require.NoError(t, err)
+	require.NoError(t, h.api.FinishMessage("mira", "g1", v1alpha1.OutcomeDone, ""))
+	h.later = 2 * time.Hour
+	wait, _ := h.woken(t)
+	began := h.stands(t, wait.ID).Beginner
+	require.Equal(t, message.BeginnerGiven, began.Kind)
+	h.end(t, "mira", wait.ID, v1alpha1.OutcomeDone)
+	h.ended(t, started(wait, began, "docs"))
+
+	h.idle(t)
+}
+
 func TestDeliver_AWakeByWorkersGoesBeforeGivenWorkOnceItWaitedLong(t *testing.T) {
 	h, start := working(t)
 	h.workWaits = true
@@ -424,13 +517,13 @@ func TestDeliver_AWakeByWorkersGoesBeforeGivenWorkOnceItWaitedLong(t *testing.T)
 	require.Len(t, wakes, 1)
 	_, given := h.given(wakes[0].ID)
 	assert.False(t, given, "given work goes first")
-	may, err := h.MayBeginGiven(t.Context(), "mira", false)
+	may, err := h.MayBeginGiven(t.Context(), "mira", time.Time{})
 	require.NoError(t, err)
 	assert.True(t, may)
 
 	h.later = 31 * time.Minute
 
-	may, err = h.MayBeginGiven(t.Context(), "mira", false)
+	may, err = h.MayBeginGiven(t.Context(), "mira", time.Time{})
 	require.NoError(t, err)
 	assert.False(t, may)
 	turn, _ := h.woken(t)

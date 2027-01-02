@@ -151,6 +151,10 @@ func (s *service) workerTells(ctx context.Context, e WakeEvent, stands isolation
 	if of.start.Recipient != e.Bot || of.start.beginner() != of.Beginner || of.Beginner == (Beginner{}) {
 		return of, toldNothing, nil
 	}
+	// A wait made in given work is not judged as that work is.
+	if of.Beginner.Kind == BeginnerGiven && of.start.given() == nil {
+		return of, toldNothing, nil
+	}
 	took, err := s.repository.TurnMarks(ctx, e.Bot, of.StartedBy)
 	if errors.Is(err, ErrNoTask) {
 		return of, toldNothing, nil
@@ -268,7 +272,10 @@ func (s *service) workersWake(bot string, named []endedOf) Message {
 		work := *deepest.start.given()
 		// Only the work itself goes before the owner's words.
 		work.Late = false
-		m.Sender, m.Woke.Given = bot, &work
+		m.Woke.Given = &work
+		if !work.Owners {
+			m.Sender = bot
+		}
 	}
 	return m
 }

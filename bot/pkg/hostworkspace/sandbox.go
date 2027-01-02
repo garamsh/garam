@@ -105,7 +105,7 @@ func (p *Provider) sandbox(name v1alpha1.Name, spec v1alpha1.Spec, l layout, rel
 	s := sandboxSpec{
 		hostname:  string(name),
 		home:      homePath,
-		env:       []map[string]string{p.cfg.Env, gitName(spec), spec.Env},
+		env:       []map[string]string{p.cfg.Env, gitName(spec), worker(spec), spec.Env},
 		egressDir: l.egress,
 		folders: []string{
 			"--bind", l.data, v1alpha1.DataPath,
@@ -197,6 +197,10 @@ const claudeCommandVariable = "CLAUDE_COMMAND"
 // PC names its Bot to the adapter, which writes the Bot's git identity
 // of it. The adapters spell it for themselves.
 const GitNameVariable = "GARAM_BOT_GIT_NAME"
+
+// WorkerVariable is the variable in which a workspace tells its adapter that
+// its Bot works for another as a worker, which has no memory.
+const WorkerVariable = "GARAM_BOT_WORKER"
 
 // claudeCommand gives a claude-code workspace the claude it would otherwise not find: the file the
 // system's paths link to where the sandbox does not show it (outOfView), and, where they hold none, the
@@ -451,6 +455,15 @@ func (p *Provider) entrypoint(spec v1alpha1.Spec) []string {
 func gitName(spec v1alpha1.Spec) map[string]string {
 	if name := spec.Labels[LabelBotName]; name != "" {
 		return map[string]string{GitNameVariable: name}
+	}
+
+	return nil
+}
+
+// worker tells the adapter that the spec's Bot works for another as a worker.
+func worker(spec v1alpha1.Spec) map[string]string {
+	if spec.Labels[LabelWorker] != "" {
+		return map[string]string{WorkerVariable: "true"}
 	}
 
 	return nil

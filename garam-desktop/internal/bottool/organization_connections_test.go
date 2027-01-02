@@ -502,3 +502,24 @@ func TestCall_ABotIsToldHowItsCallEndedWhereTheTurnIsNotMarkedInTime(t *testing.
 		assert.True(t, got.Unknown, "a call that was made is not made again")
 	})
 }
+
+// TestCall_KeepsWhichTurnAskedAPersonForACall holds that the turn that
+// goes on with the answer can be bound as this one was.
+func TestCall_KeepsWhichTurnAskedAPersonForACall(t *testing.T) {
+	c := &connected{
+		tools: map[string][]hubtool.ConnectionTool{"r1": {slackPost}},
+		answers: []garamAnswer{
+			{got: hubtool.ConnectionCall{ID: "c-1", State: "waiting"}}, done("posted"),
+		},
+	}
+	var kept []string
+	s := organizations(c, &messages{}, bottool.WithCallTurns(func(_ context.Context, bot, turn, call string) error {
+		kept = append(kept, bot+" "+turn+" "+call)
+		return nil
+	}))
+
+	s.Call(t.Context(), in("t1", slackPost.Name, `{}`))
+	s.Call(t.Context(), in("t2", slackPost.Name, `{}`))
+
+	assert.Equal(t, []string{"mira t1 c-1"}, kept, "only a call that waits for a person")
+}

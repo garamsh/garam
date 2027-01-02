@@ -249,7 +249,10 @@ type Service interface {
 	// MayBeginGiven says whether given work of bot's would begin now: it
 	// has no turn in hand and the owner's words do not wait for it, which
 	// late work goes before.
-	MayBeginGiven(ctx context.Context, bot string, late bool) (bool, error)
+	MayBeginGiven(ctx context.Context, bot string, lateSince time.Time) (bool, error)
+	// UnbegunGiven answers bot's turns of given work that have not
+	// started.
+	UnbegunGiven(ctx context.Context, bot string) ([]UnbegunGiven, error)
 	// StartGiven makes the turn of bot for work, which its run was begun
 	// for. outside says outside words are in what bot is to read.
 	// ErrStopped while the owner's stop switch is on.
@@ -341,7 +344,9 @@ type service struct {
 	// workers is WithWorkers'; nil has none wake a bot.
 	workers Workers
 	// givenWaiting is WithGivenWaiting's, nil for none.
-	givenWaiting func(bot string) (waits, late bool)
+	givenWaiting func(bot string) (waits bool, lateSince time.Time)
+	// givenStill is WithGivenStill's, nil for none.
+	givenStill func(ctx context.Context, bot, turn string, work GivenWork) (bool, error)
 	// ownerName is WithOwnerName's; nil names the owner in no woke line.
 	ownerName func(ctx context.Context) string
 	now       func() time.Time

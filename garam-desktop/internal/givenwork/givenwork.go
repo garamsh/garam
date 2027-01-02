@@ -242,6 +242,13 @@ type Repository interface {
 	// Of is the setting of bot, the zero one where none is kept.
 	Of(ctx context.Context, bot string) (Kept, error)
 	Save(ctx context.Context, bot string, k Kept) error
+	// KeepCall keeps that turn of bot asked for the call.
+	KeepCall(ctx context.Context, bot, call, turn string) error
+	// CallTurn is the turn that asked for the call, empty where none is
+	// kept.
+	CallTurn(ctx context.Context, bot, call string) (string, error)
+	// Forget drops what is kept of bot.
+	Forget(ctx context.Context, bot string) error
 }
 
 // Bot is a registered bot this PC runs.
@@ -280,6 +287,8 @@ type Runs interface {
 
 // Turns is the part of [message.Service] that given work is done in.
 type Turns interface {
-	MayBeginGiven(ctx context.Context, bot string, late bool) (bool, error)
+	MayBeginGiven(ctx context.Context, bot string, lateSince time.Time) (bool, error)
 	StartGiven(ctx context.Context, bot, turn string, work message.GivenWork, outside bool) error
+	UnbegunGiven(ctx context.Context, bot string) ([]message.UnbegunGiven, error)
+	StopWork(ctx context.Context, turn string) error
 }

@@ -5401,6 +5401,7 @@ var apiOperations = []apiOperation{
 			{Name: "owner", In: "body", Kind: "boolean", Required: false, Help: "True for a turn of the caller's own."},
 			{Name: "rows", In: "body", Kind: "strings", Required: false, Help: "The rows of the bot's Inbox it is for, which are of one thing."},
 			{Name: "after", In: "body", Kind: "string", Required: false, Help: "The run of this bot that was `cut_off` and that this one goes on in place of, once."},
+			{Name: "splitFrom", In: "body", Kind: "string", Required: false, Help: "The run of given work that this one is split from, whose askers, mark, depth and conversation it takes."},
 			{Name: "outside", In: "body", Kind: "boolean", Required: false, Help: "True where the desktop knows of outside words in it."},
 			{Name: "byPerson", In: "body", Kind: "boolean", Required: false, Help: "Of `owner` alone, else 400: true where the owner themselves sent the words of this turn in a chat."},
 			{Name: "pages", In: "body", Kind: "strings", Required: false, Help: "Of rows of email alone: the IDs of the pages the owner picked by hand for this automation."},

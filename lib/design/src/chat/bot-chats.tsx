@@ -40,7 +40,7 @@ export interface BotChatsWords {
 export interface BotChatsPort {
   // Answers what to say where it failed.
   rename: (chat: BotChat, name: string) => Promise<string | void>;
-  archive: (chat: BotChat) => Promise<string | void>;
+  archive: (chat: BotChat, archived: boolean) => Promise<string | void>;
   remove: (chat: BotChat) => Promise<string | void>;
   // The line the delete question asks under its title.
   removeLine: (chat: BotChat) => string;
@@ -143,6 +143,29 @@ export function BotFold({
   );
 }
 
+/** How a chat stands, held with no mark too so names start in line. */
+export function BotChatMark({
+  state,
+  words,
+}: {
+  state: BotChat["state"];
+  words: { working: string; yours: string };
+}) {
+  return (
+    <span className="flex size-4 shrink-0 items-center justify-center">
+      {state === "working" && (
+        <StatusMark kind="bot" status="working" label={words.working} />
+      )}
+      {state === "yours" && (
+        <>
+          <StageGlyph stage="yours" />
+          <span className="sr-only">{words.yours}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
 const ROW =
   "flex h-8 w-full min-w-0 items-center gap-2 rounded-row pr-2.5 pl-13 text-left text-sm text-sidebar-foreground outline-none hover:bg-sidebar-accent hover:[--status-surface:var(--sidebar-accent)] [--status-surface:var(--sidebar)] focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-sidebar-accent aria-[current]:font-semibold aria-[current]:text-foreground aria-[current]:[--status-surface:var(--sidebar-accent)] max-md:h-11";
 
@@ -198,7 +221,7 @@ export function BotChats<C extends { name: string }>({
             archive={() => {
               setFailure(undefined);
               void port
-                .archive(chat)
+                .archive(chat, true)
                 .then((failed) => setFailure(failed || undefined));
             }}
             remove={
@@ -210,22 +233,7 @@ export function BotChats<C extends { name: string }>({
               current: chat.id === open,
               children: (
                 <>
-                  {/* Held with no mark too, so every name starts in line. */}
-                  <span className="flex size-4 shrink-0 items-center justify-center">
-                    {chat.state === "working" && (
-                      <StatusMark
-                        kind="bot"
-                        status="working"
-                        label={words.working}
-                      />
-                    )}
-                    {chat.state === "yours" && (
-                      <>
-                        <StageGlyph stage="yours" />
-                        <span className="sr-only">{words.yours}</span>
-                      </>
-                    )}
-                  </span>
+                  <BotChatMark state={chat.state} words={words} />
                   <span className="min-w-0 flex-1 truncate">{chat.name}</span>
                   {/* The time gives its place to the row's menu. */}
                   <span className="shrink-0 text-caption font-normal text-muted-foreground group-hover/chat:invisible group-has-[[aria-haspopup]:focus-visible]/chat:invisible group-has-[[data-state=open]]/chat:invisible touch:visible!">

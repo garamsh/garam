@@ -159,7 +159,8 @@ func (m Message) beginner() Beginner {
 	switch {
 	case m.Outside != "":
 		return Beginner{}
-	case m.byWorkers() != nil:
+	// An answered call is begun as the turn that asked for it was.
+	case m.byWorkers() != nil, work != nil && work.Owners:
 		return m.Beginner
 	case m.Automation != "":
 		return Beginner{Kind: BeginnerAutomation, ID: m.Automation}
@@ -169,9 +170,6 @@ func (m Message) beginner() Beginner {
 			id = m.ID
 		}
 		return Beginner{Kind: BeginnerGiven, ID: id}
-	// The answer of a call the bot asked for in the chat with its owner.
-	case work != nil:
-		return Beginner{Kind: BeginnerOwner}
 	case m.Wake:
 		return m.Beginner
 	case m.turnOfChat() && m.Own:

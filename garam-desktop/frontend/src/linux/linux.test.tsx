@@ -33,6 +33,7 @@ const status = (over: Partial<Status> = {}): Status => ({
   download: 165_000_000,
   need: 165_000_000,
   more: 0,
+  older: false,
   stuck: false,
   left: null,
   short: "",

@@ -79,7 +79,6 @@ type Service interface {
 // Messages is what the tools do with messages, and the check of a
 // connector's call. message.Service is it.
 type Messages interface {
-	AskedCall(ctx context.Context, bot, task, call string) error
 	AddWait(ctx context.Context, bot, task string, when message.When) (message.Wait, error)
 	Waits(ctx context.Context, bot, task string) ([]message.Wait, error)
 	CancelWait(ctx context.Context, bot, task, id string) error
@@ -139,6 +138,8 @@ type Documents interface {
 }
 
 type service struct {
+	// keepCall is WithCallTurns's, nil for none.
+	keepCall   func(ctx context.Context, bot, turn, call string) error
 	leftMemory func(bot string) bool
 	// keptHere is WithKeptHere's; nil keeps nobody.
 	keptHere func(ctx context.Context, bot string) (bool, error)

@@ -320,6 +320,15 @@ func (s *service) give(ctx context.Context, task Task) error {
 	case !errors.Is(err, ErrIsolationUnstated):
 		return err
 	}
+	if work := task.Message.given(); work != nil && s.givenStill != nil {
+		may, err := s.givenStill(ctx, task.Bot, id, *work)
+		if err != nil {
+			return err
+		}
+		if !may {
+			return s.notRun(ctx, id, ReasonNotBegun)
+		}
+	}
 	// Last of all: garam counts the turn as at work from here on.
 	if begins, err := s.begins(ctx, task); err != nil || !begins {
 		return err

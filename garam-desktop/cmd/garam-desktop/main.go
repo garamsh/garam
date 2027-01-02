@@ -436,6 +436,7 @@ func main() {
 			app.Bound(app.NewCoworkRoomService(cowork, hub.Participants, func(event string, data any) {
 				wails.Event.Emit(event, data)
 			})),
+			app.Bound(app.NewDirectMessageService(signedIn)),
 			app.Bound(app.NewOrgCoworkService(signedIn)),
 			app.Bound(app.NewSharedWithService(signedIn)),
 			app.Bound(app.NewOrgCoworkLiveService(signedIn, func(event string, data any) {
@@ -452,6 +453,7 @@ func main() {
 			app.Bound(app.NewOrgMailService(signedIn)),
 			app.Bound(app.NewOrgKeyService(signedIn)),
 			app.Bound(app.NewSlackLinkService(signedIn)),
+			app.Bound(app.NewBotEmailService(signedIn)),
 			app.Bound(app.NewAdministrationService(administration.NewService(app.AccountAdministration{Client: signedIn}))),
 			app.Bound(app.NewShopService(signedIn)),
 			app.Bound(app.NewMakerService(signedIn)),

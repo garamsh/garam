@@ -1039,7 +1039,10 @@ The app around them is [desktop-app.md](./desktop-app.md).
   `answer_task`, `return_task`, `finish_task` and
   `comment_on_task`; the list is
   [bots.md](./bots.md)'s). The sender is the Bot the call came
-  from and the task the daemon names, never an argument, and each send
+  from and the task the daemon names, never an argument. A call from a
+  Bot that is no errand's, no confined Bot and no bot of the hub's is
+  served no tool, and neither is it while the participants cannot be
+  read. Each send
   goes through the same `Send` as the owner's, so a bot reads why one
   was refused or that it is held for the owner. A document a bot
   creates or changes, suggests to or writes a copy of names that Bot,
@@ -2736,10 +2739,17 @@ bot's Inbox at its organization and asks garam for a run of them
 - The setting holds for the engine and the sign-in or the key that the
   bot had when it was turned on. With another it is off again. A bot
   that runs without isolation is started on nothing.
+- The setting and the isolation are read again until the turn starts: on
+  each pass, and as the turn is given. A turn they no longer let is taken
+  back, its run ends `not_chosen` and its rows wait again. A turn already
+  at work goes on to its end, an hour at most.
 - The turn is told with one line that counts what waits and holds none
   of its words. It is in a conversation of its own for each piece of
   work, and in the owner's chat where it goes on with a call the owner
-  asked for there.
+  asked for there. That one is bound as the turn that asked was: an
+  automation's limits, the organization it acts for and its marks
+  (`given_calls`). Where this PC does not know which turn asked, none
+  begins.
 - Such a turn is given no mail, and nothing else that bears the mark of
   outside content, by any tool; what the organization keeps at garam is
   judged there, by the run. The tool says that it came from outside, for
@@ -2747,11 +2757,16 @@ bot's Inbox at its organization and asks garam for a run of them
 - It goes after the owner's words and before what began by itself, and
   before the owner's words too once it waited 30 minutes. It is at work
   an hour at most. One cut off partway is not done again by itself.
-- garam counts the limits. Work that it refuses for now, or that did not
-  start, rests for a minute, twice as long each time, to an hour.
+  Work that cannot begin for now, under the stop switch or while the bot
+  waits for its key, holds back none of the owner's words.
+- garam counts the limits. At the limit of one who asked, that one's
+  work waits as long as garam says and the rest goes on; at the bot's,
+  all of the bot's does. Work that did not start rests for a minute,
+  twice as long each time, to an hour.
 - The rows of a run are kept with it (`bot_runs`), so the same work is
   begun once over a restart. garam lets the rows of a run that did not
-  begin wait again.
+  begin wait again, also where it had ended the run as cut off and
+  nothing had gone on with it.
 - A garam from before such runs, and one that cannot be reached, start
   nothing, and the rows wait.
 [ADR-0367](./adr/0367-a-bots-token-is-obtained-by-its-device-and-held-by-its-egress-gateway-a-device-is-a-session-or-an-instance-bound-to-a-key-and-each-bot-has-its-own-gateway-sockets.md)

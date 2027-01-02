@@ -162,7 +162,7 @@ func (r *Repository) EndChatTasks(ctx context.Context, ids []string) error {
 
 // DeleteMessages implements message.Repository. What points at a message
 // from outside the chat stays and points at nothing.
-func (r *Repository) DeleteMessages(ctx context.Context, ids []string) error {
+func (r *Repository) DeleteMessages(ctx context.Context, ids []string, chat string) error {
 	list, err := json.Marshal(ids)
 	if err != nil {
 		return fmt.Errorf("delete the chat's messages: %w", err)
@@ -187,7 +187,14 @@ func (r *Repository) DeleteMessages(ctx context.Context, ids []string) error {
 				return err
 			}
 		}
-		return nil
+		// The chat's name is drawn from its words, so its row goes with
+		// them, before the log is emptied.
+		if _, err := tx.ExecContext(ctx, "UPDATE chats SET conversation = '' WHERE id = ?", chat); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx,
+			"DELETE FROM chats WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM messages WHERE chat = ?1)", chat)
+		return err
 	})
 	if err != nil {
 		return fmt.Errorf("delete the chat's messages: %w", err)
@@ -206,22 +213,6 @@ func (r *Repository) truncateLog(ctx context.Context) {
 	if r.logHeld.Store(err != nil || busy != 0); err != nil {
 		slog.WarnContext(ctx, "the log of deleted messages is not emptied yet", "error", err)
 	}
-}
-
-// ForgetChat implements message.Repository.
-func (r *Repository) ForgetChat(ctx context.Context, id string) error {
-	err := r.write(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, "UPDATE chats SET conversation = '' WHERE id = ?", id); err != nil {
-			return err
-		}
-		_, err := tx.ExecContext(ctx,
-			"DELETE FROM chats WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM messages WHERE chat = ?1)", id)
-		return err
-	})
-	if err != nil {
-		return fmt.Errorf("drop the chat: %w", err)
-	}
-	return nil
 }
 
 // SetSuggestions implements message.Repository.

@@ -91,12 +91,14 @@ func (l *lateRuns) put(ctx context.Context, bot, turn string) <-chan struct{} {
 		defer close(p.done)
 		ctx, cancel := context.WithTimeout(ctx, readyWithin)
 		defer cancel()
-		ctx, err := l.service.In(ctx, bot, turn)
+		in, err := l.service.In(ctx, bot, turn)
+		// A bot with no run has no connections of an organization to miss.
+		inRun := err != nil || botrun.Of(in) != ""
 		if err == nil {
-			err = l.ready(ctx, bot)
+			err = l.ready(in, bot)
 		}
 		if err != nil {
-			p.failed = true
+			p.failed = inRun
 			slog.WarnContext(ctx, "the bot's tools in its run were not put on it", "bot", bot, "error", err)
 		}
 	}(context.WithoutCancel(ctx))

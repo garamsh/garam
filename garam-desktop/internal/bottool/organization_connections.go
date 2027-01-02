@@ -49,6 +49,12 @@ func WithOrganizationConnections(o OrganizationConnections) Option {
 	return func(s *service) { s.connections = o }
 }
 
+// WithCallTurns keeps with keep which turn of a bot asked a person for
+// a call, which the turn that goes on with the answer is bound as.
+func WithCallTurns(keep func(ctx context.Context, bot, turn, call string) error) Option {
+	return func(s *service) { s.keepCall = keep }
+}
+
 // connectionTools is the tools each bot had when last asked.
 type connectionTools struct {
 	mu   sync.Mutex
@@ -229,6 +235,12 @@ func (s *service) callConnection(ctx context.Context, c Call) Answer {
 	if err != nil {
 		return failed(err.Error())
 	}
+	if made.Waiting() && s.keepCall != nil {
+		// Without it no turn of the owner's goes on with the answer.
+		if err := s.keepCall(ctx, c.Bot, c.Task, made.ID); err != nil {
+			slog.WarnContext(ctx, "which turn asked for a call was not kept", "bot", c.Bot, "call", made.ID, "error", err)
+		}
+	}
 	return s.connectionAnswer(ctx, c, t.Reads, made)
 }
 
@@ -250,12 +262,6 @@ func (s *service) readConnectionCall(ctx context.Context, c Call) Answer {
 // asking once more changes nothing.
 func (s *service) connectionAnswer(ctx context.Context, c Call, reads bool, made hubtool.ConnectionCall) Answer {
 	said := connectionSaid(reads, made)
-	if made.Waiting() {
-		// Not kept, its answer goes to the bot's first chat.
-		if err := s.messages.AskedCall(ctx, c.Bot, c.Task, made.ID); err != nil {
-			slog.WarnContext(ctx, "the chat that asked for a call is not kept", "bot", c.Bot, "error", err)
-		}
-	}
 	if made.Answer == "" && made.Words == "" {
 		return said
 	}

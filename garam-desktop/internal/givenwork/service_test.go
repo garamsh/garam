@@ -35,7 +35,13 @@ type desk struct {
 	*givenwork.Service
 	now time.Time
 
-	kept     map[string]givenwork.Kept
+	kept map[string]givenwork.Kept
+	// calls are the turn that asked for each call.
+	calls map[string]string
+	// unbegun are the turns that have not started, and stopped those that
+	// were stopped.
+	unbegun  []message.UnbegunGiven
+	stopped  []string
 	basis    string
 	isolated bool
 	gone     bool
@@ -74,7 +80,7 @@ func newDesk(rows ...givenwork.Row) *desk {
 	d := &desk{
 		now: time.Date(2027, 1, 2, 9, 0, 0, 0, time.UTC), basis: "claude sign-in", isolated: true,
 		kept: map[string]givenwork.Kept{}, rows: rows, teams: map[string][]string{},
-		askers: map[string][]string{}, kinds: map[string]string{}, runs: map[string][]string{},
+		askers: map[string][]string{}, kinds: map[string]string{}, runs: map[string][]string{}, calls: map[string]string{},
 	}
 	d.Service = givenwork.NewService(d, d, d, d, d, func() time.Time { return d.now })
 	return d
@@ -84,6 +90,28 @@ func (d *desk) Of(_ context.Context, bot string) (givenwork.Kept, error) { retur
 
 func (d *desk) Save(_ context.Context, bot string, k givenwork.Kept) error {
 	d.kept[bot] = k
+	return nil
+}
+
+func (d *desk) KeepCall(_ context.Context, _, call, turn string) error {
+	d.calls[call] = turn
+	return nil
+}
+
+func (d *desk) CallTurn(_ context.Context, _, call string) (string, error) { return d.calls[call], nil }
+
+func (d *desk) Forget(_ context.Context, bot string) error {
+	delete(d.kept, bot)
+	return nil
+}
+
+func (d *desk) UnbegunGiven(context.Context, string) ([]message.UnbegunGiven, error) {
+	return d.unbegun, nil
+}
+
+func (d *desk) StopWork(_ context.Context, turn string) error {
+	d.stopped = append(d.stopped, turn)
+	d.unbegun = slices.DeleteFunc(d.unbegun, func(u message.UnbegunGiven) bool { return u.Turn == turn })
 	return nil
 }
 
@@ -137,8 +165,8 @@ func (d *desk) EndGiven(_ context.Context, _, turn string, how botrun.Ending) er
 	return nil
 }
 
-func (d *desk) MayBeginGiven(_ context.Context, _ string, late bool) (bool, error) {
-	return !d.busy && (!d.onlyLate || late), nil
+func (d *desk) MayBeginGiven(_ context.Context, _ string, lateSince time.Time) (bool, error) {
+	return !d.busy && (!d.onlyLate || !lateSince.IsZero()), nil
 }
 
 func (d *desk) StartGiven(_ context.Context, _, turn string, work message.GivenWork, outside bool) error {
@@ -198,7 +226,9 @@ func TestPass_StartsTheBotOnWhatItsOwnerGaveItWhateverIsSet(t *testing.T) {
 	require.Len(t, d.started, 1)
 	assert.Equal(t, started{
 		rows: []string{"r1"}, outside: true,
-		work: message.GivenWork{Thing: theTask, On: message.GivenTask, Changes: 1, Conversation: "c1"},
+		work: message.GivenWork{
+			Thing: theTask, On: message.GivenTask, Changes: 1, Conversation: "c1", Since: d.now.Add(-time.Minute),
+		},
 	}, d.started[0])
 	assert.Empty(t, d.told(t), "nobody else's work waits")
 }
@@ -361,16 +391,16 @@ func TestPass_KeepsWorkWhileTheBotIsBusyAndSaysSo(t *testing.T) {
 	d.busy = true
 
 	d.pass(t)
-	waits, late := d.Waiting("mira")
+	waits, since := d.Waiting("mira")
 	assert.True(t, waits)
-	assert.False(t, late)
+	assert.Zero(t, since, "not late")
 	assert.Empty(t, d.asked, "no run is begun for a bot that is not free")
 
 	d.now = d.now.Add(time.Hour)
 	d.pass(t)
-	waits, late = d.Waiting("mira")
+	waits, since = d.Waiting("mira")
 	assert.True(t, waits)
-	assert.True(t, late)
+	assert.Equal(t, d.now.Add(-time.Hour-time.Minute), since)
 
 	d.busy, d.onlyLate = false, true
 	d.pass(t)
@@ -561,6 +591,7 @@ func TestPass_AnsweredCallsOfMoreRunsBeginOneByOne(t *testing.T) {
 	}
 	d.askers["a"], d.kinds["a"] = []string{owner}, botrun.KindOwner
 	d.askers["b"] = []string{owner}
+	d.calls["1"], d.calls["2"] = "t1", "t2"
 	d.refuses = func(rows []string) error {
 		if len(rows) > 1 {
 			return errorx.New(errorx.KindInvalidArgument, "calls of two runs")
@@ -572,8 +603,8 @@ func TestPass_AnsweredCallsOfMoreRunsBeginOneByOne(t *testing.T) {
 	d.pass(t)
 
 	require.Len(t, d.started, 2)
-	assert.Equal(t, message.GivenWork{Calls: []string{"1"}, Conversation: "c1", Owners: true}, d.started[0].work)
-	assert.Equal(t, message.GivenWork{Calls: []string{"2"}, Conversation: "c1"}, d.started[1].work)
+	assert.Equal(t, message.GivenWork{Calls: []string{"1"}, Conversation: "c1", Owners: true, Since: at, AskedIn: "t1"}, d.started[0].work)
+	assert.Equal(t, message.GivenWork{Calls: []string{"2"}, Conversation: "c1", Since: at}, d.started[1].work)
 }
 
 // TestPass_AnOwnersRunBeginsOnNoTask holds that what garam says of a run

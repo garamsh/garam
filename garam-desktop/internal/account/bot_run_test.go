@@ -329,3 +329,20 @@ func TestReply_ARefusalOfTheRunIsNotARefusalOfTheAnswer(t *testing.T) {
 		})
 	}
 }
+
+// TestBeginRun_ALimitSaysWhetherItIsOfWhoAsked holds that only a limit of
+// who asked leaves the bot's other work to be tried.
+func TestBeginRun_ALimitSaysWhetherItIsOfWhoAsked(t *testing.T) {
+	for reason, ofAsker := range map[string]bool{"bot.asker_limit": true, "bot.limit": false} {
+		p, _ := personOfRuns(t, func(w http.ResponseWriter, _ string) {
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = io.WriteString(w, `{"type":"about:blank","title":"x","kind":"x","reason":"`+reason+`","detail":"too many"}`)
+		})
+
+		_, err := p.BeginRun(t.Context(), botrun.Run{Organization: "acme", Slug: "keeper", Request: aRequest, Rows: []string{"a"}})
+
+		var limit *botrun.LimitError
+		require.ErrorAs(t, err, &limit, reason)
+		assert.Equal(t, ofAsker, limit.Asker, reason)
+	}
+}

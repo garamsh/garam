@@ -102,6 +102,7 @@ func (p *Provider) podOf(name v1alpha1.Name, body Body) (*corev1.Pod, error) {
 			ShareProcessNamespace:         ptr.To(false),
 			TerminationGracePeriodSeconds: ptr.To(int64(30)),
 			NodeSelector:                  p.cfg.NodeSelector,
+			Tolerations:                   p.cfg.Tolerations,
 			SecurityContext: &corev1.PodSecurityContext{
 				RunAsNonRoot: ptr.To(true), RunAsUser: ptr.To(userOurs), RunAsGroup: ptr.To(userOurs), FSGroup: ptr.To(userOurs),
 				SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault},

@@ -478,13 +478,6 @@ export const hubCore = {
   // The bot's workers whose files are still kept, of every chat.
   keptWorkers: async (bot: string) =>
     (await WorkerService.KeptWorkers(bot)) ?? [],
-  // What a dismissed worker's folder holds that is nowhere else.
-  workerLeft: async (id: string) => await WorkerService.WorkerLeft(id),
-  // checked is that of what the person saw; anything changed since is
-  // not deleted.
-  deleteWorkerFiles: async (id: string, checked: string) => {
-    await WorkerService.DeleteWorkerFiles(id, checked);
-  },
   worker: async (id: string) => await WorkerService.Worker(id),
   // Ends the turns of a worker, or of every worker of a chat. Their
   // files stay, and the lead is not stopped.

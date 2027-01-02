@@ -146,10 +146,6 @@ export const stubHub: HubCore = {
   secrets: async () => [],
   workersOn: async () => false,
   keptWorkers: async () => [],
-  workerLeft: async () => {
-    throw new Error("no worker");
-  },
-  deleteWorkerFiles: async () => {},
   workers: async () => [],
   worker: async () => {
     throw new Error("no such worker");

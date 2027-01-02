@@ -131,8 +131,6 @@ export const shellEn = {
   "signIn.signIn": "Sign in",
   "signIn.notNow": "Not now",
 
-  "error.worker.files_changed":
-    "The work left has changed meanwhile. Look at it again.",
   "error.sign_in.not_started": "No sign-in has been started. Start it again.",
   "error.organization.signed_out": "Sign in to read the organization.",
   "error.secret.name_required":

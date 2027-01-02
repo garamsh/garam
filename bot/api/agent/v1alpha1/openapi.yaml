@@ -242,6 +242,14 @@ components:
         keyFile: { type: string, description: "The workspace file holding the placeholder the place's model route gives the workspace as its key, which the egress gateway replaces with the route's own key. Added in release 0.11.0, in place of tokenFile and trustFile." }
         name: { type: string, description: "The model the harness asks for, the harness's default when empty." }
         userLogin: { type: boolean, description: "The harness uses the user's own login instead of the egress gateway, at a PC alone (MODEL-1). Added in release 0.4.0." }
+        cloud:
+          type: object
+          required: [api, region]
+          description: "The cloud whose own model API baseUrl is, which the harness asks in that cloud's form (MODEL-1). Absent for the LLM listener. Added in release 0.23.0."
+          properties:
+            api: { type: string, enum: [bedrock, vertex], description: "The form of the cloud's model API." }
+            region: { type: string, description: "The cloud's region the harness asks." }
+            project: { type: string, description: "The project of vertex, absent for bedrock." }
     Tool:
       type: object
       required: [name, tokenFile]
@@ -293,10 +301,10 @@ components:
         model:
           type: string
           maxLength: 128
-          pattern: "^[A-Za-z0-9][A-Za-z0-9._:/\\[\\]-]*$"
+          pattern: "^[A-Za-z0-9][A-Za-z0-9._:/@\\[\\]-]*$"
           description: >-
             The model the harness runs this task on, in place of the session's model.name; empty, the
-            session's (WMODEL-1). Added in release 0.8.0.
+            session's (WMODEL-1). Added in release 0.8.0, and "@" in release 0.23.0.
         conversation:
           type: string
           minLength: 16

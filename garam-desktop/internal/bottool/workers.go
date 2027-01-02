@@ -68,6 +68,7 @@ type WorkerSecrets interface {
 type WorkerConnectors interface {
 	Connectors
 	GrantedToWorkers(ctx context.Context, bot string) ([]connectors.Connector, error)
+	ConnectionsKeptFromWorkers(ctx context.Context, bot string) ([]string, error)
 }
 
 // AutomationAllows says what an automation, by its ID, allows.
@@ -77,7 +78,14 @@ type AutomationAllows interface {
 	AllowsConnector(ctx context.Context, id, connector string) (bool, error)
 }
 
-// WorkerParts is what the workers' tools are made over. All are needed.
+// WorkerOrigins says what run a worker of given work is split from.
+// botrun.Service is it.
+type WorkerOrigins interface {
+	SplitOf(ctx context.Context, bot, turn string) (string, error)
+}
+
+// WorkerParts is what the workers' tools are made over. All are needed
+// but Origins, without which no turn of given work starts a worker.
 type WorkerParts struct {
 	Workers     Workers
 	Turns       WorkerTurns
@@ -85,6 +93,7 @@ type WorkerParts struct {
 	Models      WorkerModels
 	Connectors  WorkerConnectors
 	Automations AutomationAllows
+	Origins     WorkerOrigins
 }
 
 // WithWorkers has each lead served the tools for its workers. Without it
@@ -150,6 +159,8 @@ var (
 	errGiveMarked = errorx.New(errorx.KindPermissionDenied,
 		"this turn read outside words, so a worker it starts is given no secret and no connector.")
 	errGiveAutomation = errorx.New(errorx.KindPermissionDenied, "an automation's worker is given no secret.")
+	errNoOrigin       = errorx.New(errorx.KindPermissionDenied,
+		alone+": garam keeps no run of this given work that a worker's could be split from.")
 )
 
 // mayUse is the one answer to who may do what with a worker. w is nil
@@ -504,6 +515,20 @@ func (s *service) startWorker(ctx context.Context, c Call, t markedTurn) (any, e
 			return nil, err
 		}
 	}
+	// A worker of given work works under a run split from its lead's first
+	// one (ADR-0505 decision 22), and starts only where there is one.
+	split := ""
+	if t.Beginner.Kind == worker.BeginnerGiven {
+		var err error
+		if s.workers.Origins != nil {
+			if split, err = s.workers.Origins.SplitOf(ctx, c.Bot, c.Task); err != nil {
+				return nil, err
+			}
+		}
+		if split == "" {
+			return nil, errNoOrigin
+		}
+	}
 	var given []worker.Item
 	if len(a.Secrets) > 0 {
 		if err := mayUse(t, nil, actGiveSecret); err != nil {
@@ -521,7 +546,7 @@ func (s *service) startWorker(ctx context.Context, c Call, t markedTurn) (any, e
 		if err := mayUse(t, nil, actGiveConnector); err != nil {
 			return nil, err
 		}
-		picked, err := s.pickConnectors(ctx, c.Bot, t.Beginner, a.Connectors)
+		picked, err := s.pickFor(ctx, c.Bot, t.Beginner, a.Connectors)
 		if err != nil {
 			return nil, err
 		}
@@ -529,12 +554,25 @@ func (s *service) startWorker(ctx context.Context, c Call, t markedTurn) (any, e
 	}
 	w, err := s.workers.Workers.Start(ctx, worker.Draft{
 		Bot: c.Bot, Chat: t.Chat, Name: a.Name, Work: a.Work, Model: a.Model, StartedBy: c.Task,
-		Beginner: t.Beginner, Marks: t.Marks, Isolation: t.Isolation, Given: given,
+		Beginner: t.Beginner, Marks: t.Marks, Isolation: t.Isolation, SplitFrom: split, Given: given,
 	})
 	if err != nil {
 		return nil, err
 	}
 	return summary(w), nil
+}
+
+// pickFor picks what bot names for a worker: connectors of this PC's, or
+// connections of its organization for a registered bot.
+func (s *service) pickFor(ctx context.Context, bot string, by worker.Beginner, names []string) ([]worker.Item, error) {
+	limited, err := s.isRestricted(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	if limited {
+		return s.pickConnections(ctx, bot, by, names)
+	}
+	return s.pickConnectors(ctx, bot, by, names)
 }
 
 // pickConnectors answers the connectors bot names for a worker: ones it

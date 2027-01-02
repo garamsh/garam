@@ -46,6 +46,23 @@ type connected struct {
 	calls   []garamCall
 	// reads are the calls garam was asked of, each with its run and bot.
 	reads []string
+	// personOnly and asksNobody are what garam says of its list to a
+	// worker: asksNobody false is a garam that cannot refuse an ask.
+	personOnly []string
+	old        bool
+	// onListed runs once a worker's list is read.
+	onListed func()
+}
+
+func (c *connected) ForWorkers(ctx context.Context, bot string) (bottool.WorkerConnectionList, error) {
+	tools, err := c.Tools(ctx, bot)
+	if c.onListed != nil {
+		c.onListed()
+	}
+	if c.old {
+		tools = nil
+	}
+	return bottool.WorkerConnectionList{Organization: "acme", Tools: tools, PersonOnly: c.personOnly}, err
 }
 
 func (c *connected) Tools(ctx context.Context, bot string) ([]hubtool.ConnectionTool, error) {

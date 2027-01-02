@@ -111,6 +111,20 @@ func TestBeginRun_OfGivenWorkNamesItsRowsAndReadsWhoAsked(t *testing.T) {
 	assert.Equal(t, []string{`POST /v1/orgs/acme/registered-bots/keeper/runs {"id":"` + aRequest + `","rows":["a","b"]}`}, *asked)
 }
 
+func TestBeginRun_ASplitOneNamesTheRunItIsSplitFromAndNoOwner(t *testing.T) {
+	p, asked := personOfRuns(t, func(w http.ResponseWriter, _ string) {
+		_, _ = io.WriteString(w, `{"run":"`+aRun+`","kind":"given","stop":false}`)
+	})
+
+	_, err := p.BeginRun(t.Context(), botrun.Run{
+		Organization: "acme", Slug: "keeper", Request: aRequest, SplitFrom: aRun, ByPerson: true,
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{`POST /v1/orgs/acme/registered-bots/keeper/runs {"id":"` + aRequest +
+		`","splitFrom":"` + aRun + `"}`}, *asked)
+}
+
 // TestBeginRun_ALimitOnGivenWorkSaysHowLongToWait holds that it is told
 // from a limit on the owner's turns, which has no wait of its own.
 func TestBeginRun_ALimitOnGivenWorkSaysHowLongToWait(t *testing.T) {

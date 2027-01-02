@@ -68,6 +68,8 @@ export const settingsKo: Record<keyof typeof settingsEn, string> = {
   "secrets.provider.anthropic": "Anthropic",
   "secrets.provider.openai": "OpenAI",
   "secrets.provider.foundry": "Microsoft Foundry",
+  "secrets.provider.bedrock": "Amazon Bedrock",
+  "secrets.provider.vertex": "Google Vertex AI",
   "secrets.modelsPick": "허용할 모델 (하나 이상)",
   "secrets.modelsField": "허용할 모델 (한 줄에 하나, 하나 이상)",
   "secrets.tokensField": "하루 토큰 수 (비우면 제한 없음)",

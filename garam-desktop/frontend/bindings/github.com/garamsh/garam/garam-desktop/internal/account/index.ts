@@ -24,6 +24,7 @@ export type {
     EmailSend,
     EmailSentTo,
     EmailThread,
+    EmailThreadLine,
     FileContent,
     FileUpload,
     Item,
@@ -56,5 +57,6 @@ export type {
     SignInWays,
     SlackLink,
     SlackTry,
-    StoreProduct
+    StoreProduct,
+    UnownedEmail
 } from "./models.js";

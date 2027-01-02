@@ -39,6 +39,13 @@ export interface EmailThread {
   sends: EmailSend[];
 }
 
+export type EmailThreadLine = Omit<account.EmailThreadLine, "with"> & {
+  with: Mailbox[];
+};
+export type UnownedEmail = Omit<account.UnownedEmail, "addresses"> & {
+  addresses: string[];
+};
+
 // An email with the lists a Go slice may leave null.
 const whole = (email: account.BotEmail): BotEmail => ({
   ...email,
@@ -91,6 +98,31 @@ export const botEmailCore = {
     answer: EmailAnswer,
   ) => await BotEmailService.Answer(org, bot, send, answer),
   // Saves an attachment where the person chooses, or nowhere.
+  // What is taken for spam, the newest first.
+  emailSpam: async (org: string, bot: string): Promise<EmailThreadLine[]> =>
+    ((await BotEmailService.Spam(org, bot)) ?? []).map((one) => ({
+      ...one,
+      with: one.with ?? [],
+    })),
+  emailIsNoSpam: async (org: string, bot: string, email: string) =>
+    await BotEmailService.NotSpam(org, bot, email),
+  deleteEmailThread: async (org: string, bot: string, thread: string) =>
+    await BotEmailService.DeleteThread(org, bot, thread),
+  // Lets the organization's bots write to an address again that an email
+  // came back from.
+  writeToReturned: async (org: string, address: string) =>
+    await BotEmailService.WriteAgain(org, address),
+  // The bots whose email nobody answers for.
+  unownedEmail: async (org: string): Promise<UnownedEmail[]> =>
+    ((await BotEmailService.Unowned(org)) ?? []).map((one) => ({
+      ...one,
+      addresses: one.addresses ?? [],
+    })),
+  // Names who answers for it, by their GRN.
+  answerForEmail: async (org: string, bot: string, person: string) =>
+    await BotEmailService.AnswerFor(org, bot, person),
+  deleteUnownedEmail: async (org: string, bot: string) =>
+    await BotEmailService.DeleteUnowned(org, bot),
   saveEmailAttachment: async (org: string, bot: string, file: EmailFile) =>
     await BotEmailService.SaveAttachment(org, bot, file),
 };

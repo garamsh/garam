@@ -66,6 +66,8 @@ export type RowWhat =
   // An email a bot got from outside, and what is told of its email.
   | "email"
   | "email_notice"
+  // The email of bots that nobody answers for anymore.
+  | "email_unowned"
   | "permission"
   | "send"
   | "seat"

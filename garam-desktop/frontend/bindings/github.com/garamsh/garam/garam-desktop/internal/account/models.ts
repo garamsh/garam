@@ -217,6 +217,11 @@ export interface Email {
     "virus": boolean;
 
     /**
+     * Spam says it is in the spam folder.
+     */
+    "spam": boolean;
+
+    /**
      * Send is the ID of the send of one that went.
      */
     "send": string;
@@ -358,6 +363,16 @@ export interface EmailThread {
      * that went is an email too.
      */
     "sends": EmailSend[] | null;
+}
+
+/**
+ * EmailThreadLine is a thread of a bot's email in a list.
+ */
+export interface EmailThreadLine {
+    "id": string;
+    "subject": string;
+    "with": Mailbox[] | null;
+    "lastAt": string;
 }
 
 /**
@@ -1052,4 +1067,18 @@ export interface StoreProduct {
     "chain": ChainLink[] | null;
     "maker": MakerCounts | null;
     "createdAt": string;
+}
+
+/**
+ * UnownedEmail is the email of a bot that nobody answers for. It tells
+ * no word of it.
+ */
+export interface UnownedEmail {
+    /**
+     * Bot is its slug, which a bot that is gone keeps here.
+     */
+    "bot": string;
+    "name": string;
+    "addresses": string[] | null;
+    "threads": number;
 }

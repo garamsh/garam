@@ -13,6 +13,7 @@ import { MyInboxService } from "../../bindings/github.com/garamsh/garam/garam-de
 import { Kind } from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/participant";
 import type * as inbox from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/inbox";
 import type * as worktask from "../../bindings/github.com/garamsh/garam/garam-desktop/internal/worktask";
+import type { EmailThreadLine } from "../core/botEmail";
 import type { WorkTaskCalls } from "../core/workTasks";
 import { type HubCore, OWNER } from "../core/hub";
 import { telling } from "../core/tasks";
@@ -32,6 +33,9 @@ export interface ArrivalsCalls {
     list: readonly Application[];
     failure?: unknown;
   }>;
+  // What is taken for spam in the email of the reader's bots, and of
+  // those the links are of.
+  spam?: (links: readonly string[]) => Promise<readonly SpamLine[]>;
   // Replies to a comment of a page of an organization.
   replyPage: (
     org: string,
@@ -39,6 +43,13 @@ export interface ArrivalsCalls {
     comment: string,
     body: string,
   ) => Promise<void>;
+}
+
+// A thread of a bot's spam folder.
+export interface SpamLine {
+  org: string;
+  bot: string;
+  thread: EmailThreadLine;
 }
 
 export const myInboxCalls = {
@@ -100,6 +111,7 @@ function whatOf(row: inbox.Row): RowWhat {
   if (type === "email") return "email";
   if (type === "email_send") return "send";
   // An organization's email is no data of it to open.
+  if (row.of.company === "email_unowned") return "email_unowned";
   if (ofEmail(row)) return "email_notice";
   if (type === "company") return "company";
   if (type === "announcement") return "announcement";
@@ -144,6 +156,9 @@ const STANDINGS: Record<string, string> = {
 // and this PC none.
 const APPLICATION = "application:";
 
+// The ID of the line of a thread of spam, which nothing marks.
+const SPAM = "spam:";
+
 // Whether garam's own count leaves a row out: one of this PC's, or an
 // application, of which it keeps no row.
 const onlyHere = ({ id }: InboxRow) =>
@@ -172,8 +187,10 @@ export function arrivalsPort(
     return title || (source ? word(`inbox.row.${source}`) : "");
   };
 
-  // The rows as last read, for what a screen's row does not carry.
+  // The rows as last read, for what a screen's row does not carry, and
+  // the organizations' names.
   const read = new Map<string, inbox.Row>();
+  const names = new Map<string, string>();
 
   const model = (row: inbox.Row): InboxRow => {
     read.set(row.id, row);
@@ -282,6 +299,7 @@ export function arrivalsPort(
         done ? undefined : calls.applications?.(),
       ]);
       const orgs = list.orgs ?? [];
+      for (const one of orgs) names.set(one.org, one.name);
       const asked = (applications?.list ?? []).map((one) => {
         const row = applied(one);
         const name = orgs.find((of) => of.org === one.org)?.name;
@@ -436,6 +454,36 @@ export function arrivalsPort(
           .map((one) => ({ id: one.id, name: one.name, bot: true })),
       send: (to, body) => call(calls.sendMail(to, body, "")),
     },
+    spam:
+      calls.spam &&
+      (async () => {
+        const links = [...read.values()].map((row) => row.link);
+        const lines = await call(calls.spam!(links));
+        return lines.map(({ org, bot, thread }): InboxRow => {
+          const from = thread.with[0];
+          const address = from?.address ?? "";
+          return {
+            id: `${SPAM}${org}/${bot}/${thread.id}`,
+            space: { id: org, name: names.get(org) ?? org },
+            at: thread.lastAt,
+            kind: "mail",
+            link: `grn:${org}/iam/bot/${bot}/email-thread/${thread.id}`,
+            what: "email",
+            from: {
+              id: address,
+              name: written(from?.name || address),
+              bot: false,
+              outside: true,
+            },
+            title: written(thread.subject) || word("email.noSubject"),
+            turn: false,
+            reply: "none",
+            preview: "read",
+            read: true,
+            done: false,
+          };
+        });
+      }),
     mark: async (ids, marks) => {
       const kept = ids.filter((id) => !id.startsWith(APPLICATION));
       if (kept.length) await call(calls.mark({ ids: kept, ...marks }));

@@ -6,6 +6,7 @@ import type { Core } from "../core/place";
 import { workTaskCalls } from "../core/workTasks";
 import { readApplications } from "./applications";
 import { type ArrivalsCalls, myInboxCalls } from "./arrivalsPort";
+import { readSpam } from "./spam";
 
 export interface ArrivalsOf {
   core: HubCore;
@@ -37,6 +38,7 @@ export function useArrivalsCalls({
           readApplications(keeper, account ?? "", [
             ...(organizations?.keys() ?? []),
           ])),
+      spam: keeper && ((links) => readSpam(keeper, links)),
       replyPage: async (org, page, thread, body) => {
         await cowork.comments!.add({ space: org, page }, { body, thread });
       },

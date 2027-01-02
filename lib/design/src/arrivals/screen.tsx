@@ -24,6 +24,7 @@ import { InboxLines } from "./list";
 import { NewMessage } from "./new-message";
 import { InboxPane } from "./pane";
 import { type Lists, useInbox } from "./use-inbox";
+import { useSpam } from "./use-spam";
 
 const UNREAD = {
   failed: "arrivals.orgFailed",
@@ -40,6 +41,8 @@ export function InboxScreen({ port }: { port: InboxPort }) {
   const [org, setOrg] = useState<string>();
   const { lists, failed, reload, more } = useInbox(port, org);
   useRetryAfter(lists?.open.unread, reload);
+  const spam = useSpam(port);
+  const [showSpam, setShowSpam] = useState(false);
   const [showDone, setShowDone] = useState(false);
   const [writing, setWriting] = useState(false);
   // The line last opened, as it stood then: it stays open where a read
@@ -56,6 +59,9 @@ export function InboxScreen({ port }: { port: InboxPort }) {
   const list = useRef<HTMLDivElement>(null);
 
   const shown = lists && readOf(lists, marked, holding);
+  const spamGroups = groupsOf(
+    org ? spam.rows.filter((row) => row.space?.id === org) : spam.rows,
+  );
   const partial = !!failed || !!lists?.open.unread.length;
   const current =
     held &&
@@ -152,7 +158,8 @@ export function InboxScreen({ port }: { port: InboxPort }) {
     !lists.open.more &&
     !lists.done.more &&
     shown.open.length === 0 &&
-    shown.done.length === 0;
+    shown.done.length === 0 &&
+    spamGroups.length === 0;
   return (
     <>
       {bare ? (
@@ -270,6 +277,11 @@ export function InboxScreen({ port }: { port: InboxPort }) {
                     })
                   }
                   partial={partial}
+                  spam={{
+                    open: showSpam,
+                    toggle: () => setShowSpam((was) => !was),
+                    groups: spamGroups,
+                  }}
                   more={lists.open.more ? () => more("open") : undefined}
                   done={{
                     open: showDone,
@@ -296,7 +308,10 @@ export function InboxScreen({ port }: { port: InboxPort }) {
                 group={current}
                 port={port}
                 answering={answering(current)}
-                answered={() => void reload()}
+                answered={() => {
+                  void reload();
+                  void spam.reload();
+                }}
               />
             ) : (
               <InboxChoose line={t("arrivals.choose")} />

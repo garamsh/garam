@@ -28,6 +28,13 @@ export const stubBotEmail: Pick<
   | "emailThread"
   | "answerEmailSend"
   | "saveEmailAttachment"
+  | "emailSpam"
+  | "emailIsNoSpam"
+  | "deleteEmailThread"
+  | "writeToReturned"
+  | "unownedEmail"
+  | "answerForEmail"
+  | "deleteUnownedEmail"
 > = {
   botEmail: async () => emailOf({ known: false }),
   setBotEmail: async () => emailOf(),
@@ -41,4 +48,11 @@ export const stubBotEmail: Pick<
   }),
   answerEmailSend: async () => {},
   saveEmailAttachment: async () => {},
+  emailSpam: async () => [],
+  emailIsNoSpam: async () => {},
+  deleteEmailThread: async () => {},
+  writeToReturned: async () => {},
+  unownedEmail: async () => [],
+  answerForEmail: async () => {},
+  deleteUnownedEmail: async () => {},
 };

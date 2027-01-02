@@ -2,7 +2,14 @@ import { Face } from "@garam/design/arrivals/face";
 import { Rows } from "@garam/design/components/rows-loading";
 import { Marked } from "@garam/design/chat/card/marked";
 import { written } from "@garam/design/lib/hidden-marks";
-import { type ReactNode, useCallback, useEffect, useRef } from "react";
+import { Button } from "@garam/design/ui/button";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import type {
   Email,
@@ -10,16 +17,25 @@ import type {
   EmailFile,
   EmailSend,
 } from "../core/botEmail";
+import { administers } from "../core/organization";
 import type { Core } from "../core/place";
 import { useT } from "../i18n";
+import { message } from "../lib/message";
 import { usePolled } from "../lib/usePolled";
 import type { Word } from "../messages.en";
 import { EmailAsk } from "./EmailAsk";
+import { EmailDelete } from "./EmailDelete";
 import { Address, Attachments, Fact, Words } from "./EmailParts";
 
 export type EmailCore = Pick<
   Core,
-  "emailThread" | "answerEmailSend" | "saveEmailAttachment"
+  | "emailThread"
+  | "answerEmailSend"
+  | "saveEmailAttachment"
+  | "emailIsNoSpam"
+  | "deleteEmailThread"
+  | "writeToReturned"
+  | "organizationRole"
 >;
 
 // Where a thread of a bot's email is: what its link names.
@@ -91,6 +107,12 @@ export function EmailThread({
   };
   const save = (file: EmailFile) => core.saveEmailAttachment(org, bot, file);
 
+  const act = async (done: Promise<void>) => {
+    await done;
+    refresh();
+    answered();
+  };
+
   if (!data)
     return failure ? (
       <p role="alert" className="text-sm text-destructive">
@@ -100,6 +122,7 @@ export function EmailThread({
       <Rows label={t("arrivals.loading")} rows={3} />
     );
   if (!data.known) return null;
+  const spam = data.emails.some((one) => one.spam);
   // One that went is there as the email it became.
   const went = new Map(data.sends.map((one) => [one.id, one]));
   const became = new Set(data.emails.map((one) => one.send));
@@ -111,11 +134,20 @@ export function EmailThread({
   ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   return (
     <div className="flex flex-col gap-6">
-      <h2 className="text-xl leading-7.5 font-title wrap-anywhere">
-        <bdi>
-          <Marked text={data.subject || t("email.noSubject")} lines={false} />
-        </bdi>
-      </h2>
+      <div className="flex items-start gap-3">
+        <h2 className="min-w-0 flex-1 text-xl leading-7.5 font-title wrap-anywhere">
+          <bdi>
+            <Marked text={data.subject || t("email.noSubject")} lines={false} />
+          </bdi>
+        </h2>
+        {!spam && data.emails.length + data.sends.length > 0 && (
+          <EmailDelete
+            title={t("email.deleteThread")}
+            note={t("email.deleteThreadNote")}
+            run={() => act(core.deleteEmailThread(org, bot, thread))}
+          />
+        )}
+      </div>
       {failure && (
         <p role="alert" className="text-sm text-destructive">
           {t("email.readFailed", { reason: failure })}
@@ -130,6 +162,8 @@ export function EmailThread({
             send={went.get(email.send)}
             when={when}
             save={save}
+            notSpam={() => act(core.emailIsNoSpam(org, bot, email.id))}
+            returned={(of) => <Returned core={core} org={org} send={of} />}
           />
         ) : (
           <Asked
@@ -140,6 +174,7 @@ export function EmailThread({
             when={when}
             answer={answer(send!.id)}
             save={save}
+            returned={<Returned core={core} org={org} send={send!} />}
           />
         ),
       )}
@@ -193,6 +228,8 @@ function Came({
   send,
   when,
   save,
+  notSpam,
+  returned,
 }: {
   email: Email;
   bot: string;
@@ -200,6 +237,9 @@ function Came({
   send?: EmailSend;
   when: (at: string) => string;
   save: (file: EmailFile) => Promise<void>;
+  notSpam: () => Promise<void>;
+  // What is said of one that came back.
+  returned: (send: EmailSend) => ReactNode;
 }) {
   const t = useT();
   const { from, out } = email;
@@ -255,22 +295,100 @@ function Came({
           save={save}
         />
       )}
-      {send?.state === "returned" && <Returned send={send} />}
+      {send?.state === "returned" && returned(send)}
+      {email.spam && <Try word="email.notSpam" run={notSpam} />}
     </Entry>
   );
 }
 
-function Returned({ send }: { send: EmailSend }) {
+// A button of one act, which says why it did not go through.
+function Try({ word, run }: { word: Word; run: () => Promise<void> }) {
   const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="outline"
+        className="self-start touch:h-11"
+        disabled={busy}
+        onClick={() => {
+          setBusy(true);
+          setFailure(undefined);
+          run()
+            .catch((error: unknown) =>
+              setFailure(
+                t("email.answerFailed", { reason: message(error, t) }),
+              ),
+            )
+            .finally(() => setBusy(false));
+        }}
+      >
+        {t(word)}
+      </Button>
+      {failure && (
+        <p role="alert" className="text-xs text-destructive">
+          {failure}
+        </p>
+      )}
+    </>
+  );
+}
+
+// An email that came back. Nothing more goes to the address, until an
+// administrator lets it.
+function Returned({
+  core,
+  org,
+  send,
+}: {
+  core: EmailCore;
+  org: string;
+  send: EmailSend;
+}) {
+  const t = useT();
+  const [may, setMay] = useState(false);
+  const [lifted, setLifted] = useState(false);
+  useEffect(() => {
+    let current = true;
+    core.organizationRole(org).then(
+      (role) => current && setMay(administers(role)),
+      // A role that is not read is no administrator's.
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [core, org]);
   const from = send.to.filter((one) => one.returned);
   return (
-    <p className="text-xs text-destructive">
-      {from.length > 0
-        ? t("email.state.returned", {
-            address: from.map((one) => written(one.address)).join(", "),
-          })
-        : t("email.state.returnedAll")}
-    </p>
+    <>
+      <p className="text-xs text-destructive">
+        {from.length > 0
+          ? t("email.state.returned", {
+              address: from.map((one) => written(one.address)).join(", "),
+            })
+          : t("email.state.returnedAll")}
+      </p>
+      {lifted ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          {t("email.writesAgain")}
+        </p>
+      ) : (
+        may &&
+        from.length > 0 && (
+          <Try
+            word="email.writeAgain"
+            run={async () => {
+              for (const one of from)
+                await core.writeToReturned(org, one.address);
+              setLifted(true);
+            }}
+          />
+        )
+      )}
+    </>
   );
 }
 
@@ -281,6 +399,7 @@ function Asked({
   when,
   answer,
   save,
+  returned,
 }: {
   send: EmailSend;
   bot: string;
@@ -288,6 +407,7 @@ function Asked({
   when: (at: string) => string;
   answer: (answer: EmailAnswer) => Promise<void>;
   save: (file: EmailFile) => Promise<void>;
+  returned: ReactNode;
 }) {
   const t = useT();
   const name = send.from.name || send.from.address;
@@ -314,7 +434,7 @@ function Asked({
             <Words text={send.text} />
           )}
           {send.state === "returned" ? (
-            <Returned send={send} />
+            returned
           ) : (
             <p
               className={

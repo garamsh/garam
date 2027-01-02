@@ -1830,7 +1830,13 @@ developer-mode on|off` under a polkit action of its own, which asks
   disk does not say whether it runs. What Windows tells of
   itself is read by the rule of a Mac (`internal/thispc`): an IPv6
   network is beside the PC where a route of no gateway has it, and it
-  was not added by hand. Not built: the program of the holder's.
+  was not added by hand. Its program
+  (`cmd/garam-linux-holder`) keeps the disks of the distribution outside
+  the app's data, and the rest in it, each folder closed to other
+  accounts. It is told to end by an event of the person's session, and
+  every run it starts ends with it, so a holder that is killed holds no
+  Linux. Not built: the app's start of it and its start at sign-in,
+  following the PC's sleep, and removing all of it.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as

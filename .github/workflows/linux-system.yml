@@ -32,6 +32,8 @@ on:
       - garam-desktop/cmd/linux-programs-check/**
       - garam-desktop/internal/bridge/**
       - garam-desktop/internal/holder/**
+      - garam-desktop/internal/linuxsetup/**
+      - garam-desktop/cmd/garam-linux-holder/**
       - garam-desktop/internal/thispc/**
       - garam-desktop/internal/wsl/**
       - garam-desktop/go.mod
@@ -52,6 +54,8 @@ on:
       - garam-desktop/cmd/linux-programs-check/**
       - garam-desktop/internal/bridge/**
       - garam-desktop/internal/holder/**
+      - garam-desktop/internal/linuxsetup/**
+      - garam-desktop/cmd/garam-linux-holder/**
       - garam-desktop/internal/thispc/**
       - garam-desktop/internal/wsl/**
       - garam-desktop/go.mod
@@ -243,7 +247,7 @@ jobs:
           programs=$(ls "$GITHUB_WORKSPACE"/programs/*-programs.img)
           GARAM_TEST_WSL_PROGRAMS="$(cygpath -w "$programs")" \
           GARAM_TEST_WSL_SYSTEM="$(cygpath -w "$GITHUB_WORKSPACE/system/windows/system.tar.zst")" \
-            go test -count=1 -timeout 10m -v -run '^TestOnWindows_' ./internal/wsl/ ./internal/thispc/
+            go test -count=1 -timeout 10m -v -run '^TestOnWindows_' ./internal/wsl/ ./internal/thispc/ ./internal/holder/ ./internal/linuxsetup/
 
   # Whether this week's packages are the published list's. Where they are
   # not, the run's summary says how the system is signed and published.

@@ -8,12 +8,23 @@ import (
 	"io"
 )
 
-// The names of the list of a release's programs for garam's Linux, and of
-// its signatures, among the release's files (ADR-0501).
+// The names of the list of a release's arm64 programs for garam's Linux,
+// and of its signatures, among the release's files (ADR-0501).
 const (
 	ProgramsName          = "linux-programs.json"
 	ProgramsSignatureName = ProgramsName + ".sig"
 )
+
+// ProgramsList is the names of the list of a release's programs for
+// architecture, and of its signatures. That of arm64 is ProgramsName
+// (ADR-0507).
+func ProgramsList(architecture string) (list, signatures string) {
+	list = ProgramsName
+	if architecture == "amd64" {
+		list = "linux-programs-amd64.json"
+	}
+	return list, list + ".sig"
+}
 
 const programsProduct = "garam-linux-programs"
 

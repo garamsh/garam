@@ -3,7 +3,7 @@ import type { TaskWord } from "@garam/design/cowork/task/words";
 
 export const taskWordsEn: Record<TaskWord, string> = {
   "stage.yours": "Your turn",
-  "stage.delivered": "Delivered",
+  "stage.delivered": "Not started",
   "stage.doing": "In progress",
   "stage.waiting": "Waiting",
   "stage.done": "Done",

@@ -53,13 +53,16 @@ How garam-server stores, wakes and judges these is garam-server's
   does**
   ([ADR-0480](./adr/0480-a-bot-manages-its-organization-as-a-person-does-by-permission-alone-and-never-past-what-it-and-its-owner-hold.md)).
   What it is permitted it does without asking, reading and changing
-  alike, and there is no switch or press. A registered bot is bounded by
+  alike, and, but for the step at the end, no switch or press. A registered bot is bounded by
   its owner's rights, and one the organization declared on a cluster by
   what it was given and by the rights of who asked it, for a read as for
   a change. A cluster's bot is let in when ADR-0450's rules are built
   there. A new bot manages nothing. A refusal goes on to a request for
   the right in the Inbox, and after 30 changes in an hour the owner, or
-  who asked an organization's bot, is asked once whether it goes on.
+  who asked an organization's bot, is asked once whether it goes on. One
+  step waits: putting a skill's text before more bots in a turn that
+  read outside words takes a person's one press
+  ([ADR-0528](./adr/0528-a-bot-applying-a-skill-in-a-turn-that-read-outside-words-waits-for-a-persons-press.md)).
   Nobody, person or bot, gives a right they do not hold or loosens a
   guardrail that is on them. Only the owner, a person, deletes the
   organization or hands it over, downloads the company's data or lets

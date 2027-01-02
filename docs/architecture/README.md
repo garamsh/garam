@@ -3633,3 +3633,6 @@ ADRs:
   — a signed-in phone can ask one of the account's PCs to show its
   approval code; the request only opens a window, and the approval's
   cryptography is unchanged; supersedes 0447 in part; accepted, not built
+- [0528](./adr/0528-a-bot-applying-a-skill-in-a-turn-that-read-outside-words-waits-for-a-persons-press.md)
+  — a bot applying or widening a skill in a turn that read outside words
+  waits for one press of a person; amends 0480 in part; accepted, not built

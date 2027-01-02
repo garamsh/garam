@@ -17,7 +17,10 @@
 > owner's own acts);
 > garam-server's part is its ADR-0473; decision 17 reaches further, for
 > what starts by itself, by
-> [ADR-0481](./0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md)
+> [ADR-0481](./0481-work-given-inside-an-organization-starts-its-bot-with-the-bots-own-tools-as-far-as-who-asked-may-and-outside-words-stay-restricted.md);
+> decision 18 amended by
+> [ADR-0528](./0528-a-bot-applying-a-skill-in-a-turn-that-read-outside-words-waits-for-a-persons-press.md)
+> (a skill applied in a turn that read outside words waits for a press)
 > Date: 2026-12-28
 
 The owner (sauce) decided on 2026-12-28: "I mean to allow a bot that has

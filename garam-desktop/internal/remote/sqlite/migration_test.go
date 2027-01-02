@@ -24,7 +24,7 @@ func TestOpen_KeepsWhatTheDevicesHadOfEachBotsFirstChat(t *testing.T) {
 	require.NoError(t, err)
 	files, err := filepath.Glob("../../store/migrations/*.sql")
 	require.NoError(t, err)
-	before := slices.IndexFunc(files, func(file string) bool { return filepath.Base(file) == "0129_remote_chat_ids.sql" })
+	before := slices.IndexFunc(files, func(file string) bool { return filepath.Base(file) == "0131_remote_chat_ids.sql" })
 	require.Positive(t, before)
 	for _, file := range files[:before] {
 		statements, err := os.ReadFile(file)

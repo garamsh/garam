@@ -28,6 +28,7 @@ dependencies:
   google_sign_in_platform_interface: 3.1.0
   intl: 0.20.3
   local_auth: 3.0.4
+  path_parsing: 1.1.0
   qr: 4.0.1
   shared_preferences: 2.5.6
   url_launcher: 6.3.3

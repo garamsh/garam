@@ -366,5 +366,25 @@ func (s *Service) begin(ctx context.Context, q queued) (bool, error) {
 	if err := s.refollow(ctx); err != nil {
 		return true, err
 	}
-	return true, errorx.Wrap(s.daemon.Give(ctx, q.worker.SideBot, q.turn.ID, q.turn.Words), "give a worker's turn")
+	listed := s.list(ctx, q)
+	// The worker may have been stopped while its tools were listed.
+	t, _, err := s.repository.Turn(ctx, q.turn.ID)
+	if err != nil || t.State != TurnGiven {
+		return true, errors.Join(listed, err)
+	}
+	return true, errors.Join(listed,
+		errorx.Wrap(s.daemon.Give(ctx, q.worker.SideBot, q.turn.ID, q.turn.Words), "give a worker's turn"))
+}
+
+// list has the tools of q's worker put for its turn. A list that is short
+// of some, or that cannot be put, keeps no turn from being given. The
+// caller holds mu, which it leaves meanwhile, as a connector's server
+// says what tools it has.
+func (s *Service) list(ctx context.Context, q queued) error {
+	if s.ready == nil {
+		return nil
+	}
+	s.mu.Unlock()
+	defer s.mu.Lock()
+	return errorx.Wrap(s.ready(ctx, q.worker.SideBot, q.turn.ID), "list a worker's tools")
 }

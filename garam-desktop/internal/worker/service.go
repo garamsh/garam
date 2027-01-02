@@ -142,6 +142,8 @@ type Service struct {
 	touch   chan struct{}
 	// runs is WithRuns's, nil for none.
 	runs Runs
+	// ready puts the tools of a side Bot for a turn of its.
+	ready func(ctx context.Context, sideBot, turn string) error
 
 	// mu holds one change at a time, a round of the loop among them, so
 	// that none gives a turn another is stopping.
@@ -174,6 +176,13 @@ type Service struct {
 	// due and files alone.
 	due   map[string]time.Time
 	dueMu sync.Mutex
+}
+
+// ReadyBy has ready put a worker's tools before each turn of its is
+// given. It is called before Run: without it no worker is listed a tool,
+// its ask of its lead neither.
+func (s *Service) ReadyBy(ready func(ctx context.Context, sideBot, turn string) error) {
+	s.ready = ready
 }
 
 // NewService returns the Service over its parts, telling time by now.

@@ -681,6 +681,9 @@ func NewHub(ctx context.Context, db *sql.DB, name string, parts HubParts) (Hub, 
 	tools := bottooldaemon.New(recordedTools{material: recorder, opens: &DocumentOpens{Opens: opens, Documents: documents}, Service: hubTools},
 		participants, parts.Daemon, parts.Sleep, served...)
 	botRuns.ready = tools.Ready
+	if workers != nil && parts.WorkerTools {
+		workers.ReadyBy(tools.ReadyWorker)
+	}
 	published := publishedBots{Service: participants, tools: tools}
 	return Hub{
 		TaskWakes:        taskWakes,

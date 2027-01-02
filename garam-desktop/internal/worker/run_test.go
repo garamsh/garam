@@ -718,3 +718,35 @@ func TestRound_StopsAWorkersBotOnceItsTurnEnded(t *testing.T) {
 	p.round(t)
 	assert.True(t, p.running[w.SideBot])
 }
+
+// A worker's tools are put for the turn it is about to be given, which is
+// kept as in hand and not yet at the Bot: without them it cannot ask its
+// lead.
+func TestRound_ListsAWorkersToolsBeforeItsTurnIsGiven(t *testing.T) {
+	p := newPC(t, 4)
+	var listed []string
+	p.service.ReadyBy(func(ctx context.Context, side, turn string) error {
+		_, err := p.service.InTurn(ctx, side, turn)
+		assert.Empty(t, p.messages, "the Bot holds no turn yet")
+		listed = append(listed, side+" "+turn)
+		return err
+	})
+	w := p.start(t, "scout", "a")
+
+	p.round(t)
+
+	assert.Equal(t, []string{w.SideBot + " " + p.turn(t, w).ID}, listed)
+	assert.NotEmpty(t, p.messages)
+}
+
+// A list that cannot be put keeps no turn from being given.
+func TestRound_GivesATurnWhoseToolsCouldNotBeListed(t *testing.T) {
+	p := newPC(t, 4)
+	off := errors.New("the daemon takes no list")
+	p.service.ReadyBy(func(context.Context, string, string) error { return off })
+	p.start(t, "scout", "a")
+
+	assert.ErrorIs(t, p.service.Round(t.Context()), off)
+
+	assert.NotEmpty(t, p.messages)
+}

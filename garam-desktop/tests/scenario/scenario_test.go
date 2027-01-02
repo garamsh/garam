@@ -119,12 +119,20 @@ type daemon struct {
 	// folders were asked to be removed for good.
 	refused   map[string]v1alpha1.Error
 	permanent []string
+	// serveWork, where set, answers the requests it takes for itself.
+	serveWork func(http.ResponseWriter, *http.Request) bool
 }
 
 // record notes the message each PUT of one gives.
 func (d *daemon) record(next http.Handler) http.Handler {
 	messages := v1alpha1.Prefix + "/objects/Bot/"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		d.mu.Lock()
+		served := d.serveWork
+		d.mu.Unlock()
+		if served != nil && served(w, r) {
+			return
+		}
 		rest, ok := strings.CutPrefix(r.URL.Path, messages)
 		what := ""
 		if name, found := strings.CutSuffix(rest, "/folders/remove"); ok && found {

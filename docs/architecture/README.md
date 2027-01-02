@@ -3278,7 +3278,8 @@ ADRs:
   the phone app; the devices sign their own list, seal every word for
   each other and garam carries it unread; the phone's Home is a view of
   the PC's Inbox and states; supersedes 0417 in part (decision
-  10); superseded in part by 0457, 0459 and 0488; accepted, built in part
+  10); superseded in part by 0457, 0459, 0488 and 0514; accepted, built
+  in part
 - [0449](./adr/0449-a-name-a-bots-secret-or-service-goes-to-is-reached-inside-a-network-only-at-the-addresses-the-owner-confirmed.md)
   — on a PC, a name a bot's HTTP secret or service goes to is reached at
   a public address or at one inside a network that the owner confirmed
@@ -3631,6 +3632,7 @@ ADRs:
   — the phone opens no linking screen by itself, Home and Chat have the
   button for it where no PC is to be seen, and the app lock is off until
   turned on; supersedes 0457 in part; accepted, built
+<<<<<<< HEAD
 - [0522](./adr/0522-a-persons-own-documents-tasks-and-skills-are-kept-encrypted-at-garam-and-the-same-on-all-their-devices-which-do-the-merging.md)
   — a person's own documents, tasks and skills are kept at garam under a
   key of theirs and are the same on their devices, which merge by
@@ -3638,3 +3640,9 @@ ADRs:
   told of them; a bot works on its own PC alone; a shared page is the
   item itself; supersedes 0299, 0371, 0431 and 0475 in part; amends
   0504; accepted, not built
+=======
+- [0514](./adr/0514-a-signed-in-phone-can-ask-one-of-the-owners-pcs-to-show-its-approval-code.md)
+  — a signed-in phone can ask one of the account's PCs to show its
+  approval code; the request only opens a window, and the approval's
+  cryptography is unchanged; supersedes 0447 in part; accepted, not built
+>>>>>>> origin/dev

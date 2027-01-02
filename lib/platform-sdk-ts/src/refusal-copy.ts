@@ -437,6 +437,8 @@ export const MAPPED_REASONS: readonly string[] = Object.keys(BY_REASON);
  * `remote.part_order` refuse a step of an approval that the app takes
  * twice or too early. `remote.push` refuses a push token for a device
  * that is no phone, and `remote.reader` a reader token for one.
+ * `remote.ask_limit`, `remote.listed` and `remote.pc_off` answer a phone that
+ * asks a PC for its approval code, which the phone app words.
  * `remote.other_list` tells of a newer device list,
  * for which a device shows nothing on garam's word alone.
  *
@@ -480,14 +482,17 @@ export const UNMAPPED_REASONS: readonly string[] = [
   "id_token_rejected",
   "invalid_dpop_proof",
   "other_site",
+  "remote.ask_limit",
   "remote.claim",
   "remote.entry",
   "remote.envelope",
   "remote.leaving",
+  "remote.listed",
   "remote.other_device",
   "remote.other_list",
   "remote.part_given",
   "remote.part_order",
+  "remote.pc_off",
   "remote.push",
   "remote.reader",
   "remote.sequence",

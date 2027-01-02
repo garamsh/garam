@@ -181,6 +181,11 @@ func (s *service) StartGiven(ctx context.Context, bot, turn string, work GivenWo
 		}
 		m.Automation, m.ForOrganization = asked.Automation, asked.ForOrganization
 		m.Marks |= asked.Marks
+		m.Beginner = asked.beginner()
+		// The answer is no more the owner's alone than the work was.
+		if from := asked.given(); m.Beginner.Kind == BeginnerGiven {
+			work.OnlyOwner = work.OnlyOwner && from != nil && from.OnlyOwner
+		}
 		if work.Owners {
 			// The answer is a turn of the chat that asked for it.
 			m.Chat = asked.Chat

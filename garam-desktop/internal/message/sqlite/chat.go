@@ -175,6 +175,7 @@ func (r *Repository) DeleteMessages(ctx context.Context, ids []string, chat stri
 			// A wake that is deleted has ended: what it announced wakes
 			// nobody again, and stays unread.
 			"DELETE FROM wake_events WHERE wake IN (SELECT value FROM json_each(?))",
+			"DELETE FROM worker_wakes WHERE wake IN (SELECT value FROM json_each(?))",
 			"UPDATE messages SET replied_to = NULL WHERE replied_to IN (SELECT value FROM json_each(?))",
 			"DELETE FROM registered_bot_mail WHERE message IN (SELECT value FROM json_each(?))",
 			"DELETE FROM tool_uses WHERE task IN (SELECT value FROM json_each(?))",

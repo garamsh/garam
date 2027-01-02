@@ -1,9 +1,11 @@
 package message
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -21,15 +23,15 @@ type Workers interface {
 	// Ended answers how the worker's turn ended, with the worker as it
 	// stands now. It is of KindNotFound where either is none.
 	Ended(ctx context.Context, worker, turn string) (EndedWorker, error)
-	// Lead answers the bot of the worker and the worker's name, and is
-	// of KindNotFound where there is none.
-	Lead(ctx context.Context, worker string) (bot, name string, err error)
+	// Lead answers the bot of the worker, the chat it was started in and
+	// the worker's name, and is of KindNotFound where there is none.
+	Lead(ctx context.Context, worker string) (bot, chat, name string, err error)
 }
 
 // errNotItsWorker is a message about a worker that is none of its bot's.
 var errNotItsWorker = errorx.New(errorx.KindNotFound, "the bot has no such worker")
 
-// mayBeAbout refuses a draft about a worker of another bot, and one that
+// mayBeAbout refuses a draft about a worker of another bot or chat, and one that
 // is not the owner's chat.
 func (s *service) mayBeAbout(ctx context.Context, d Draft) error {
 	if d.AboutWorker == "" {
@@ -38,8 +40,10 @@ func (s *service) mayBeAbout(ctx context.Context, d Draft) error {
 	if s.workers == nil || d.Kind != KindChat || d.Sender != participant.OwnerID || !d.Own || d.Automation != "" {
 		return errNotItsWorker
 	}
-	bot, _, err := s.workers.Lead(ctx, d.AboutWorker)
-	if errorx.IsKind(err, errorx.KindNotFound) || err == nil && bot != d.Recipient {
+	bot, chat, _, err := s.workers.Lead(ctx, d.AboutWorker)
+	// A new chat has no worker yet, and the first chat's ID is the bot's.
+	if errorx.IsKind(err, errorx.KindNotFound) ||
+		err == nil && (bot != d.Recipient || d.NewChat || chat != cmp.Or(d.Chat, d.Recipient)) {
 		return errNotItsWorker
 	}
 	if err != nil {
@@ -60,7 +64,7 @@ func (s *service) aboutWorker(ctx context.Context, worker string) (string, error
 	}
 	name := ""
 	if s.workers != nil {
-		_, known, err := s.workers.Lead(ctx, worker)
+		_, _, known, err := s.workers.Lead(ctx, worker)
 		if err != nil && !errorx.IsKind(err, errorx.KindNotFound) {
 			return "", errorx.Wrap(err, "read the worker a message is about")
 		}
@@ -80,8 +84,10 @@ type EndedWorker struct {
 	// Isolation is how the lead's isolation stood as the worker started.
 	Isolation string
 	How       WorkerEnd
-	// Words are its last words, its question or why it failed.
+	// Words are its last words, or its question.
 	Words string
+	// Failed is why the turn failed, as garam holds it, empty for none.
+	Failed string
 	// Stopped says that a person stopped it, and Over that its lead has
 	// nothing to be told.
 	Stopped, Over bool
@@ -151,6 +157,11 @@ func (s *service) workerTells(ctx context.Context, e WakeEvent, stands isolation
 	if of.start.Recipient != e.Bot || of.start.beginner() != of.Beginner || of.Beginner == (Beginner{}) {
 		return of, toldNothing, nil
 	}
+	// A turn of given work has a worker only where the owner alone asked
+	// for the work (decision 22), which the wake of a wait does not say.
+	if work := of.start.given(); of.Beginner.Kind == BeginnerGiven && (work == nil || !work.OnlyOwner) {
+		return of, toldNothing, nil
+	}
 	took, err := s.repository.TurnMarks(ctx, e.Bot, of.StartedBy)
 	if errors.Is(err, ErrNoTask) {
 		return of, toldNothing, nil
@@ -159,6 +170,12 @@ func (s *service) workerTells(ctx context.Context, e WakeEvent, stands isolation
 		return of, toldNothing, err
 	}
 	of.marks = of.Marks | took
+	if of.marks.Away() && s.keptHere != nil {
+		// It would be given no such turn.
+		if kept, err := s.keptHere(ctx, e.Bot); err != nil || kept {
+			return of, toldNothing, err
+		}
+	}
 	if of.marks != 0 {
 		open, err := s.unsandboxed(ctx, e.Bot)
 		switch {
@@ -178,13 +195,14 @@ func (s *service) workerTells(ctx context.Context, e WakeEvent, stands isolation
 
 // wakeByWorkers wakes bot by those of events that are its workers', and
 // says whether it did. One wake is of workers that the same one began. A
-// worker that bears a mark has a wake of its own. At the chat's limit
-// what waits is kept.
+// worker that bears a mark has a wake of its own. At a chat's limit what
+// waits for it is kept, and holds up no other chat.
 func (s *service) wakeByWorkers(ctx context.Context, bot string, events []WakeEvent, stands isolationAnswer) (bool, error) {
 	if s.workers == nil {
 		return false, nil
 	}
 	var named []endedOf
+	limited := false
 	for _, e := range events {
 		if e.Worker == "" || e.Quiet {
 			continue
@@ -199,19 +217,24 @@ func (s *service) wakeByWorkers(ctx context.Context, bot string, events []WakeEv
 			}
 			continue
 		}
+		if len(named) == 0 {
+			made, err := s.repository.WorkerWakes(ctx, bot, of.Chat)
+			if err != nil {
+				return false, err
+			}
+			if made >= WorkerWakes {
+				limited = true
+				continue
+			}
+		}
 		if len(named) == 0 || joins(named[0], of) {
 			named = append(named, of)
 		}
 	}
-	if len(named) == 0 {
+	if len(named) == 0 && !limited {
 		return false, nil
 	}
-	made, err := s.repository.WorkerWakes(ctx, bot, named[0].Chat)
-	if err != nil {
-		return false, err
-	}
-	limited := made >= WorkerWakes
-	if err := s.repository.Limit(ctx, bot, LimitWorkers, limited, s.now()); err != nil || limited {
+	if err := s.repository.Limit(ctx, bot, LimitWorkers, limited, s.now()); err != nil || len(named) == 0 {
 		return false, err
 	}
 	return true, s.repository.AddWake(ctx, s.workersWake(bot, named), eventsOf(named), nil)
@@ -268,7 +291,14 @@ func (s *service) workersWake(bot string, named []endedOf) Message {
 		work := *deepest.start.given()
 		// Only the work itself goes before the owner's words.
 		work.Late = false
-		m.Sender, m.Woke.Given = bot, &work
+		m.Woke.Given = &work
+		if !work.Owners {
+			m.Sender = bot
+		}
+	}
+	if m.Sender == participant.OwnerID {
+		// A worker's end is a turn of the chat that started it.
+		m.Chat = named[0].Chat
 	}
 	return m
 }
@@ -293,7 +323,8 @@ func (s *service) stillByWorkers(ctx context.Context, task Task, events []WakeEv
 	if s.workers == nil {
 		return false, nil
 	}
-	holds := true
+	// One it is for may have been read meanwhile.
+	holds := len(events) == len(task.Message.byWorkers().Ended)
 	for _, e := range events {
 		of, told, err := s.workerTells(ctx, e, s.isolationOf)
 		if err != nil {
@@ -344,6 +375,9 @@ func (s *service) workersContent(ctx context.Context, m Message, by *WokeWorkers
 			if m.Automation != "" {
 				fmt.Fprintf(&b, "\n\nThe work you gave %q (%s):\n%s", w.Name, w.ID, quoteMost(ended[i].Work, most))
 			}
+			if ended[i].Failed != "" {
+				fmt.Fprintf(&b, "\n\nWhy %q (%s) could not finish, as garam was told:\n%s", w.Name, w.ID, quoteMost(ended[i].Failed, most))
+			}
 			if blank(ended[i].Words) {
 				continue
 			}
@@ -362,7 +396,7 @@ func quoteMost(text string, most int) string {
 	if len(text) <= most {
 		return Quote(text)
 	}
-	return Quote(head(text, most)+"…") + "\n(Cut here. Your tools for workers give you the rest.)"
+	return Quote(head(text, most)+"…") + "\n(Cut here: it said more.)"
 }
 
 // workersTold is what the turn of task, one of the owner's chat, is told
@@ -381,6 +415,10 @@ func (s *service) workersTold(ctx context.Context, task Task) (string, []int64, 
 		of, told, err := s.workerTells(ctx, e, s.isolationOf)
 		if err != nil {
 			return "", nil, err
+		}
+		// A chat is told of its own workers alone; another's waits for its turn.
+		if told != toldNothing && of.Chat != cmp.Or(task.Message.Chat, task.Bot) {
+			continue
 		}
 		ids = append(ids, e.ID)
 		switch {
@@ -401,19 +439,20 @@ func (s *service) workersTold(ctx context.Context, task Task) (string, []int64, 
 // withWorkersTold is content after what the turn of task is told of its
 // workers, and the events that are over once the turn is given. One near
 // the longest a task takes goes without it, and a later turn is told.
-func (s *service) withWorkersTold(ctx context.Context, task Task, content string) (string, []int64, error) {
+func (s *service) withWorkersTold(ctx context.Context, task Task, content string) (string, []int64) {
 	said, over, err := s.workersTold(ctx, task)
-	// The turn does not wait for what may be told with a later one.
-	if errors.Is(err, ErrUnreachable) {
-		return content, nil, nil
+	if err != nil {
+		// The turn does not wait for what may be told with a later one.
+		slog.WarnContext(ctx, "a turn is not told of its workers", "message", task.Message.ID, "bot", task.Bot, "error", err)
+		return content, nil
 	}
-	if err != nil || said == "" {
-		return content, over, err
+	if said == "" {
+		return content, over
 	}
 	if told := said + "\n\n" + content; s.bots.Fits(told) {
-		return told, over, nil
+		return told, over
 	}
-	return content, nil, nil
+	return content, nil
 }
 
 // workersOverdue says that m is a wake by workers that has waited so long

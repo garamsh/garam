@@ -319,7 +319,8 @@ type Repository interface {
 	Watching(ctx context.Context, id, data string, seen time.Time) error
 	EndWatch(ctx context.Context, id, how string, now time.Time) error
 	// AddWorkerEvent keeps e to wake the worker's lead, once for a turn,
-	// and SeenWorker drops those of turns that no wake named yet.
+	// and SeenWorker has those of turns wake it no more: none kept yet, and
+	// none whose wake was not given.
 	AddWorkerEvent(ctx context.Context, e WorkerEvent) error
 	SeenWorker(ctx context.Context, bot string, turns []string) error
 	// WorkerLeads answers the bots an event of a worker waits for.

@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"time"
@@ -66,6 +67,11 @@ func (c UnsavedClone) unsaved() bool { return c.Unreadable || len(c.Reasons) > 0
 // loose says whether the folder holds files outside its repositories.
 func (u Unsaved) loose() bool { return u.More || len(u.Files) > 0 }
 
+// ErrWorking is a worker with a turn in hand or to come, which may write
+// its folder.
+var ErrWorking = errorx.New(errorx.KindFailedPrecondition,
+	"that worker is still working, and what it holds may change: take from it once its turn ended, or stop it first.")
+
 // Pick is what a lead takes of a worker's: the branch of a clone, or
 // files, brought as As.
 type Pick struct {
@@ -113,17 +119,27 @@ func (s *Service) furnish(ctx context.Context, w Worker) ([]Clone, error) {
 		return nil, err
 	}
 	if err := s.daemon.Declare(ctx, w); err != nil {
-		return nil, errors.Join(errorx.Wrap(err, "make a worker's bot"), s.discard(ctx, w.SideBot))
+		return nil, andDiscarding(errorx.Wrap(err, "make a worker's bot"), s.discard(ctx, w.SideBot))
 	}
 	made := slices.Clone(w.Clones)
 	for i, c := range made {
 		base, err := s.folders.Clone(ctx, w, c)
 		if err != nil {
-			return nil, errors.Join(errorx.Wrap(err, "make a worker's clone"), s.discard(ctx, w.SideBot))
+			return nil, andDiscarding(errorx.Wrap(err, fmt.Sprintf("make a worker's copy of %s at %s", c.Folder, c.Branch)),
+				s.discard(ctx, w.SideBot))
 		}
 		made[i].Base = base
 	}
 	return made, nil
+}
+
+// andDiscarding is err, with what failed in removing after it. It keeps
+// err's kind, which a join alone hides from a caller that reads it.
+func andDiscarding(err, discarding error) error {
+	if discarding == nil {
+		return err
+	}
+	return errorx.Wrap(errors.Join(err, discarding), "start a worker", errorx.KindOf(err))
 }
 
 // discard removes the folder of a worker that never started, in which
@@ -163,7 +179,30 @@ func (s *Service) left(ctx context.Context, id string) (w Worker, unlock func(),
 	return w, unlock, nil
 }
 
-// Take brings p from the worker's folder to its lead's.
+// holdTurns keeps any turn of the worker id from being given until
+// release, and fails with ErrWorking where one is in hand or to come.
+func (s *Service) holdTurns(ctx context.Context, id string) (release func(), err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	turns, err := s.repository.Turns(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if slices.ContainsFunc(turns, func(t Turn) bool { return t.State == TurnQueued || t.State == TurnGiven }) {
+		return nil, ErrWorking
+	}
+	s.taking[id] = true
+	return func() {
+		s.mu.Lock()
+		delete(s.taking, id)
+		s.mu.Unlock()
+		s.touched()
+	}, nil
+}
+
+// Take brings p from the worker's folder to its lead's. It fails with
+// ErrWorking where a turn is in hand or to come, and none is given while
+// it brings.
 func (s *Service) Take(ctx context.Context, id string, p Pick) (Taking, error) {
 	unlock, err := s.lock(ctx, id)
 	if err != nil {
@@ -174,6 +213,11 @@ func (s *Service) Take(ctx context.Context, id string, p Pick) (Taking, error) {
 	if err != nil {
 		return Taking{}, err
 	}
+	release, err := s.holdTurns(ctx, id)
+	if err != nil {
+		return Taking{}, err
+	}
+	defer release()
 	call, cancel := context.WithTimeout(ctx, checkFor)
 	defer cancel()
 	t, err := s.folders.Take(call, w, p)

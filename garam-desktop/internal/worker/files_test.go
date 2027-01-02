@@ -135,6 +135,20 @@ func working(t *testing.T) (*pc, *worker.Service, worker.Worker) {
 	return p, service, w
 }
 
+// returned is a worker with the clone repo that ended a turn.
+func returned(t *testing.T) (*pc, *worker.Service, worker.Worker) {
+	t.Helper()
+	p, service := newService(t)
+	d := draft("scout", "a")
+	d.Clones = []worker.Clone{{Folder: "repo", Name: "repo", Branch: "main"}}
+	w, err := service.Start(t.Context(), d)
+	require.NoError(t, err)
+	p.round(t)
+	p.end(t, w, "done")
+	p.round(t)
+	return p, service, w
+}
+
 func kept(t *testing.T, s *worker.Service, id string) bool {
 	t.Helper()
 	d, err := s.Read(t.Context(), id)
@@ -371,7 +385,7 @@ func TestStart_MakesEveryCloneOrNoWorker(t *testing.T) {
 }
 
 func TestTake_KeepsTheCommitTaken(t *testing.T) {
-	_, service, w := working(t)
+	_, service, w := returned(t)
 
 	_, err := service.Take(t.Context(), w.ID, worker.Pick{Clone: "repo", As: "a"})
 	require.NoError(t, err)
@@ -425,4 +439,34 @@ func TestRound_TellsTheChatThoughTheSecretsAreNotYetTakenBack(t *testing.T) {
 	require.Error(t, service.Round(t.Context()))
 
 	assert.Equal(t, []string{"a"}, p.disk.lines)
+}
+
+func TestTake_BringsNothingWhileATurnIsToCome(t *testing.T) {
+	p, service, w := waitingWorker(t, worker.Clone{Folder: "repo", Name: "repo", Branch: "main"})
+
+	_, err := service.Take(t.Context(), w.ID, worker.Pick{Clone: "repo", As: "a"})
+
+	require.ErrorIs(t, err, worker.ErrWorking)
+	assert.NotContains(t, p.disk.did, "take")
+}
+
+func TestTake_NoTurnIsGivenWhileItBrings(t *testing.T) {
+	p, _ := newService(t)
+	w := finished(t, p, "a")
+	block, done := make(chan struct{}), make(chan error, 1)
+	p.disk.blocked, p.disk.entered = map[string]chan struct{}{"take": block}, make(chan string, 1)
+	go func() {
+		_, err := p.service.Take(context.Background(), w.ID, worker.Pick{})
+		done <- err
+	}()
+	<-p.disk.entered
+
+	p.tell(t, w, "more")
+	meanwhile := p.state(t, w)
+	close(block)
+	require.NoError(t, <-done)
+	p.round(t)
+
+	assert.Equal(t, worker.StateWaiting, meanwhile)
+	assert.Equal(t, worker.StateWorking, p.state(t, w))
 }

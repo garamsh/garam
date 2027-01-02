@@ -367,7 +367,7 @@ func TestLeft_IsOfADismissedWorkerAlone(t *testing.T) {
 }
 
 func TestFolders_EveryCallHasADeadline(t *testing.T) {
-	p, service, w := working(t)
+	p, service, w := returned(t)
 	_, err := service.Take(t.Context(), w.ID, worker.Pick{Clone: "repo"})
 	require.NoError(t, err)
 	p.disk.answer = unsaved
@@ -408,7 +408,7 @@ func TestFolders_OneUseOfAWorkersFolderAtATime(t *testing.T) {
 	}
 	t.Run("a check", func(t *testing.T) {
 		p, service, w := working(t)
-		other := p.start(t, "scout", "b")
+		other := finished(t, p, "b")
 		held(t, p, "check", func() { _, _ = service.Dismiss(context.Background(), w.ID, worker.WhyByLead) })
 
 		waits(t, service, w.ID)

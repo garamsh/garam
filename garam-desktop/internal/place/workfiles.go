@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
@@ -125,7 +126,9 @@ func (c *Client) workFiles(ctx context.Context, method, worker, route string, bo
 		var refused v1alpha1.Error
 		_ = json.Unmarshal(a.body, &refused)
 		if known, ok := workFilesRefusals[refused.Error]; ok {
-			return fmt.Errorf("%w: %w", known, a.failure(method, path))
+			// A bot may be told the refusal, which the request is no part of.
+			slog.WarnContext(ctx, "the daemon refused a call of a worker's files", "error", a.failure(method, path))
+			return known
 		}
 		return a.failure(method, path)
 	}

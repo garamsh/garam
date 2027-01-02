@@ -1886,13 +1886,21 @@ of it for a further chat, and the hub refuses to begin one.
 
 The tools for workers are made and switched on for no bot:
 `internal/bottool/` serves a lead `start_worker`, `list_workers`,
-`read_worker`, `tell_worker`, `stop_worker` and `dismiss_worker`, and a
+`read_worker`, `tell_worker`, `stop_worker`, `take_from_worker` and
+`dismiss_worker`, and a
 worker `ask_lead` and the connectors it was given, only where the app
 passes it what keeps and runs workers. One function there answers who may
 do what with a worker, at every call, from the turn as `internal/message/`
 answers it. A worker reaches no other tool of the hub, and asks at most
 one question in a turn. The dismissed workers a list names are the latest
-ten. A bot registered with an
+ten. A start names the repositories it copies, by folders below
+`/workspace`, and each copy is named after its folder, as `copy-<name>`
+where a home keeps that name for itself. A take brings a copy's branch as
+`worker/<name>-<part of the ID>`, or named files into a folder of
+`/workspace/from-workers/` of their own. The turn bears the worker's marks
+before anything is brought. Nothing is taken while the worker has a turn
+in hand or to come, and it is given none while something is taken. A take
+that outlasts the call says what may have arrived. A bot registered with an
 organization has them too. Its workers are given connections of the
 organization in place of this PC's connectors, named as the lead's run
 has them and with the switch on, and each call is of the worker's own
@@ -1942,8 +1950,7 @@ is nowhere else, who can stop or delete it
 over another data folder.
 
 **Not built:** the app passing these tools what keeps and runs workers
-and running the loop that gives their turns, the copies of a repository a
-lead asks for and the tool that takes from a worker, telling the lead the
+and running the loop that gives their turns, telling the lead the
 names of what is unsaved, showing a deleted chat's kept folders in the
 bot's settings, and workers of a registered bot's own tools. The
 automatic deletion of a kept folder waits while any worker's secrets

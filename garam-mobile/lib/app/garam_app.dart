@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../auth/lock_gate.dart';
 import '../cards/cards_port.dart';
@@ -88,8 +89,9 @@ class GaramApp extends StatelessWidget {
     localizationsDelegates: Words.localizationsDelegates,
     supportedLocales: Words.supportedLocales,
     // Over the navigator, so no screen is shown past the lock.
-    builder: (context, navigator) =>
-        LockGate(lock: lock, now: now, child: navigator!),
+    builder: (context, navigator) => _StatusBar(
+      child: LockGate(lock: lock, now: now, child: navigator!),
+    ),
     home: SessionGate(
       session: session,
       now: now,
@@ -112,4 +114,29 @@ class GaramApp extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Status bar marks that show on the theme's ground, for a screen that
+/// says nothing of its own. Without it the light marks the camera asks
+/// for stay over the screen that follows.
+class _StatusBar extends StatelessWidget {
+  const _StatusBar({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final ground = Theme.of(context).brightness;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // The status bar alone: a whole style would also paint Android's
+      // navigation bar.
+      value: SystemUiOverlayStyle(
+        statusBarBrightness: ground,
+        statusBarIconBrightness: ground == Brightness.light
+            ? Brightness.dark
+            : Brightness.light,
+      ),
+      child: child,
+    );
+  }
 }

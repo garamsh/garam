@@ -24,10 +24,6 @@ import (
 const scopeConnections = "iam:bot.tool-call"
 
 const (
-	// connectedKept is how long the tools a bot was listed in a run stand before they are read again, and
-	// unreadKept how long it is taken that they cannot be read.
-	connectedKept = time.Minute
-	unreadKept    = 10 * time.Second
 	// listWithin bounds reading them, as the bot's engine waits for its tools before it begins.
 	listWithin = 15 * time.Second
 	// listPages bounds the pages read: a list is at most daemon.MaxTools tools, 100 a page.
@@ -56,13 +52,7 @@ const unreadNote = "The tools of your organization's connections cannot be read 
 	"your work needs one of them, say so, and do not reach that service another way."
 
 // connected is the tools of connections a bot has in one run.
-type connected struct {
-	run   string
-	until time.Time
-	tools []hubtool.ConnectionTool
-	// unread is whether they could not be read, and none were read before in the run.
-	unread bool
-}
+type connected = known[[]hubtool.ConnectionTool]
 
 // inTime is ctx until the request it is of has to be answered.
 func (s *Service) inTime(ctx context.Context) (context.Context, context.CancelFunc) {
@@ -73,48 +63,25 @@ func (s *Service) inTime(ctx context.Context) (context.Context, context.CancelFu
 	return context.WithDeadline(ctx, began.Add(s.callWithin))
 }
 
-// tool is the one a model calls by name.
-func (c connected) tool(name string) (hubtool.ConnectionTool, bool) {
-	at := slices.IndexFunc(c.tools, func(t hubtool.ConnectionTool) bool { return t.Name == name })
+// connectionNamed is the one of tools a model calls by name.
+func connectionNamed(tools []hubtool.ConnectionTool, name string) (hubtool.ConnectionTool, bool) {
+	at := slices.IndexFunc(tools, func(t hubtool.ConnectionTool) bool { return t.Name == name })
 	if at < 0 {
 		return hubtool.ConnectionTool{}, false
 	}
-	return c.tools[at], true
+	return tools[at], true
 }
 
-// connections is the tools held has in the run of the request ctx is of, and none in a request of no run. Where
-// they cannot be read, those read before in the run stand.
+// connections is the tools held has in the run of the request ctx is of, and none in a request of no run.
 func (s *Service) connections(ctx context.Context, bot toolproxy.Bot, held Bot) connected {
 	run, way := toolproxy.CallRun(ctx)
-	if run == "" {
-		return connected{}
-	}
-	s.called(ctx, bot, held.GRN)
-	s.mu.Lock()
-	had := s.connected[held.GRN]
-	s.mu.Unlock()
-	if had.run != run {
-		had = connected{run: run}
-	}
-	now := s.cfg.Now()
-	if now.Before(had.until) {
-		return had
-	}
-	tools, err := s.readConnections(ctx, held.GRN, run, way)
-	switch {
-	case err == nil:
-		had = connected{run: run, until: now.Add(connectedKept), tools: tools}
-	case errors.Is(err, errNotConnected):
-		had = connected{run: run, until: now.Add(connectedKept)}
-	default:
-		s.cfg.Log.WarnContext(ctx, "a bot is listed no tools of its organization's connections", "bot", held.GRN, "error", err)
-		// From when it was known, as finding out may have taken longer than that.
-		had.until, had.unread = s.cfg.Now().Add(unreadKept), len(had.tools) == 0
-	}
-	s.mu.Lock()
-	s.connected[held.GRN] = had
-	s.mu.Unlock()
-	return had
+	return inRun(ctx, s, s.connected, bot, held, "its organization's connections", func() ([]hubtool.ConnectionTool, error) {
+		tools, err := s.readConnections(ctx, held.GRN, run, way)
+		if errors.Is(err, errNotConnected) {
+			return nil, nil
+		}
+		return tools, err
+	})
 }
 
 // connectionPage is a page of listBotConnectionTools.
@@ -136,7 +103,7 @@ func (s *Service) readConnections(ctx context.Context, grn, run string, way bool
 	for range listPages {
 		var page connectionPage
 		err := as.send(ctx, call{
-			method: http.MethodGet, path: as.connectionPath("/connection-tools"), query: query,
+			method: http.MethodGet, path: as.botPath("/connection-tools"), query: query,
 			scope: []string{scopeConnections}, by: garamItself, absent: errNotConnected,
 			told: func(status int) (error, bool) {
 				return errNotConnected, status < http.StatusInternalServerError && status != http.StatusTooManyRequests
@@ -158,23 +125,18 @@ func (s *Service) readConnections(ctx context.Context, grn, run string, way bool
 	return tools, nil
 }
 
-func (t tasks) connectionPath(route string) string {
+func (t tasks) botPath(route string) string {
 	return "/v1/orgs/" + t.org + "/bots/" + t.slug + route
 }
 
-// offeredWith is the entry's tools with those of had after them, cut as garam ADR-0223 decision 5 cuts a list.
-// How a call ended is read in any run: the one that begins once a call was answered may have no tool of a
-// connection any more.
-func offeredWith(had connected) []daemon.Tool {
-	tools := offered()
+// connectionsOffered are the tools of had as they are listed. How a call ended is read in any run: the one that
+// begins once a call was answered may have no tool of a connection any more.
+func connectionsOffered(had connected) []daemon.Tool {
 	if had.run == "" {
-		return tools
+		return nil
 	}
-	tools = append(tools, served(hubtool.ConnectionCallTool()))
-	for _, t := range had.tools {
-		if len(tools) == daemon.MaxTools {
-			break
-		}
+	tools := []daemon.Tool{served(hubtool.ConnectionCallTool())}
+	for _, t := range had.has {
 		tool := served(t.Listed())
 		if t.Reads {
 			tool.Annotations = json.RawMessage(`{"readOnlyHint":true}`)
@@ -200,7 +162,7 @@ type connectionRequest struct {
 // (garam-server ADR-0477 decision 7), until ctx ends.
 func (t tasks) callConnection(ctx context.Context, tool hubtool.ConnectionTool, arguments json.RawMessage) (hubtool.Answer, bool, error) {
 	asked := call{
-		method: http.MethodPost, path: t.connectionPath("/connection-calls"), scope: []string{scopeConnections},
+		method: http.MethodPost, path: t.botPath("/connection-calls"), scope: []string{scopeConnections},
 		body: connectionRequest{ID: uuid.NewString(), Connection: tool.Connection, Tool: tool.Tool, Arguments: arguments},
 		by:   garamItself, unsure: errNoAnswer, decided: true, within: t.service.callWithin,
 		told: func(status int) (error, bool) {
@@ -241,7 +203,7 @@ func (t tasks) readConnection(ctx context.Context, arguments json.RawMessage) (h
 	}
 	var made hubtool.ConnectionCall
 	if err := t.send(ctx, call{
-		method: http.MethodGet, path: t.connectionPath("/connection-calls/" + at), scope: []string{scopeConnections}, by: garamItself,
+		method: http.MethodGet, path: t.botPath("/connection-calls/" + at), scope: []string{scopeConnections}, by: garamItself,
 	}, &made); err != nil {
 		return hubtool.Answer{}, true, err
 	}

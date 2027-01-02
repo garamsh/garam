@@ -97,6 +97,9 @@ type tokens struct {
 	of  map[string]string
 }
 
+// content is an answer that is no JSON, its first maxAnswerBytes.
+type content []byte
+
 // send makes c as bot with a token of held, and reads a success's answer into out, nil for an answer of no
 // body. A call that writes and may have reached garam answers c.unsure where no answer settles it.
 func (s *Service) send(ctx context.Context, bot string, held tokens, c call, out any) error {
@@ -171,6 +174,10 @@ func (s *Service) send(ctx context.Context, bot string, held tokens, c call, out
 	switch {
 	case response.StatusCode >= http.StatusOK && response.StatusCode < http.StatusMultipleChoices:
 		if out == nil {
+			return nil
+		}
+		if raw, ok := out.(*content); ok && err == nil {
+			*raw = read
 			return nil
 		}
 		if err != nil || json.Unmarshal(read, out) != nil {

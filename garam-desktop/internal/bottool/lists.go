@@ -137,7 +137,7 @@ func (s *service) Lists(ctx context.Context) (Lists, error) {
 			l.connectors[c.ID] = named(c, offered)
 		})
 	}
-	listing.Go(func() { s.resumeConnections(ctx, limited) })
+	listing.Go(func() { s.resume(ctx, limited) })
 	listing.Wait()
 	l.unlisted = errors.Join(append(failures, l.unlisted)...)
 	return l, nil

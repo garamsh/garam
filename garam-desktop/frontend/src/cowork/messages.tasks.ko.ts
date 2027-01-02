@@ -11,7 +11,6 @@ export const taskWordsKo: Record<TaskWord, string> = {
   "task.shut": "열 수 없는 태스크",
   "task.me": "{name} (나)",
   "task.myself": "나",
-  "task.assignedTo": "{name} 담당",
   "task.replyTo": "{name}에게 답장",
   "task.openPage": "페이지로 열기",
   "task.new": "새 태스크",

@@ -154,8 +154,6 @@ export function ChatTasks({
         shut: t("cowork.task.task.shut" as Word),
         unread: t("cowork.task.task.unread" as Word),
         stage: (stage) => t(`taskPages.stage.${stage}` as Word),
-        assignedTo: (name) =>
-          t("cowork.task.task.assignedTo" as Word, { name }),
       }}
       notices={
         <>

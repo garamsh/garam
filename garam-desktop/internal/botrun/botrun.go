@@ -32,6 +32,10 @@ const (
 // Run is one run of a bot, for one turn of it. Turn is the message the
 // bot is given, by which the hub knows a turn.
 type Run struct {
+	// Lane is the side Bot whose turn it is, empty for a turn of Bot
+	// itself. A bot has a run of each lane at once, and none of one ends
+	// another's.
+	Lane string
 	Turn string
 	// Apart says it is of no turn: what this PC has done as the bot
 	// outside one. Turn names that alone then.
@@ -173,7 +177,8 @@ type Registrations interface {
 	Answer(ctx context.Context, bot string) error
 }
 
-// Turns are the turns of this PC's bots. message.Service is it.
+// Turns are the turns of this PC's bots, those of their side Bots among
+// them.
 type Turns interface {
 	WorksOf(ctx context.Context, messages []string) ([]message.Work, error)
 	StopWork(ctx context.Context, message string) error
@@ -186,8 +191,9 @@ type Service interface {
 	// In is ctx naming the run of bot's turn to what asks garam with it,
 	// and ctx itself where the turn has none that stands.
 	In(ctx context.Context, bot, turn string) (context.Context, error)
-	// InHand is In of the turn bot has in hand: a PC's bot is at one at a
-	// time. It is for what asks by the bot alone, as its gateway does.
+	// InHand is In of the turn bot has in hand of its own, where it is at
+	// one at a time. It is for what asks by the bot alone, as its gateway
+	// does, and answers none of a side Bot's run.
 	InHand(ctx context.Context, bot string) (context.Context, error)
 	// Apart has f done as bot outside a turn of it, as what its owner
 	// approved is: in a run of its own, which f's ctx names and which

@@ -9,6 +9,9 @@ import (
 
 // RunStart is what a turn is as it begins.
 type RunStart struct {
+	// Lane is the side Bot whose turn it is, which works beside the bot's
+	// own turn, and empty for a turn of the bot itself.
+	Lane string
 	// ByPerson says the owner themselves sent its words in the chat.
 	ByPerson bool
 	// Outside says it holds outside words.

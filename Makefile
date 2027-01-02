@@ -22,7 +22,7 @@ modules-with = $(strip $(foreach m,$(MODULES),$(if $(shell grep -q '^$(1):' $(m)
 VERBS := ci install format lint test build gen check-gen
 
 .PHONY: $(VERBS) affected
-.PHONY: package-files update-files package-arch package test-package-arch separate-packages test-packages test-repositories
+.PHONY: linux-programs linux-programs-amd64 package-files update-files package-arch package test-package-arch separate-packages test-packages test-repositories
 .PHONY: test-package-deb test-package-rpm packages-check repositories-check
 
 $(VERBS):
@@ -123,6 +123,14 @@ update-files: package-files
 # which empties what this adds to.
 linux-programs:
 	packaging/linux-system/programs.sh $(BUNDLE_DIST) '$(VERSION)' arm64
+
+# The same for a Windows PC (ADR-0507), held to its list with a key made
+# for the check. It lies outside the release's files, and nothing
+# publishes it.
+linux-programs-amd64:
+	rm -rf $(BUNDLE_OUT)/programs-amd64
+	packaging/linux-system/programs.sh $(BUNDLE_OUT)/programs-amd64 '$(VERSION)' amd64
+	packaging/linux-system/test/sign.sh $(BUNDLE_OUT)/programs-amd64 '$(VERSION)' amd64
 
 # The Arch package alone, for a PC that has bsdtar and neither dpkg-deb
 # nor rpm. `package` builds on it, so CI builds and reads back all three.

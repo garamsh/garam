@@ -92,6 +92,8 @@ func refuseUnserved(spec v1alpha1.Spec) error {
 		return fmt.Errorf("%w: socket directories: a Sandbox runs on a node, not on the caller's host", v1alpha1.ErrUnsupported)
 	case spec.FromSnapshot != "":
 		return errNoSnapshot
+	case spec.HomeOf != "":
+		return fmt.Errorf("%w: a shared data volume (SHARE-1): a Sandbox's volume is its own", v1alpha1.ErrUnsupported)
 	}
 	if _, ok := spec.Labels[labelWorkspace]; ok {
 		return fmt.Errorf("%w: label %s is the provider's own", v1alpha1.ErrInvalid, labelWorkspace)

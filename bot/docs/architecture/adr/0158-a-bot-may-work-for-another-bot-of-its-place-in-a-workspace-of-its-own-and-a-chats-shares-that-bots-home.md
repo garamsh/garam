@@ -1,6 +1,6 @@
 # ADR 0158: A Bot may work for another Bot of its place, in a workspace of its own, and a chat's shares that Bot's home
 
-> Status: accepted, built in part (a worker's Bot; not a chat's)
+> Status: accepted
 > Date: 2027-01-02
 
 [garam ADR-0505](../../../../docs/architecture/adr/0505-each-piece-of-a-bots-work-has-processes-and-rights-of-its-own-so-a-bot-has-several-chats-and-workers-at-once.md) has a person's Bot hold several chats at once and start workers. This record says what the daemon and the host sandbox do for it.

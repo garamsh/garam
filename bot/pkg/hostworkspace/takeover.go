@@ -92,7 +92,7 @@ func (p *Provider) takeOver(name v1alpha1.Name) *process {
 	rec, why := p.cfg.load(name)
 	bot := ""
 	if why == nil {
-		bot = rec.Spec.Labels[LabelBotUID]
+		bot = p.cfg.principal(rec.Spec)
 	}
 	// Asked before the runner is taken, which one that ends refuses. What does not answer has the sandbox
 	// its record asks for, and none where there is no record to say.

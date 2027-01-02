@@ -61,6 +61,9 @@ type Options struct {
 	// owner turned it off before does not work until they turn it on again.
 	IsolationRefused bool
 	HostProvider     string
+	// SharingProvider names the provider that gives a workspace the data volume of another (interface 3's
+	// SHARE-1), which a Bot that works for another as a chat has its workspace from. Empty, none does.
+	SharingProvider string
 	// EgressResolver resolves a declared egress host to its addresses; the host's own resolver where
 	// nil. The conformance fixture names a stand-in, so no test reaches DNS.
 	EgressResolver func(host string) ([]netip.Addr, error)

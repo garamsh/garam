@@ -78,6 +78,10 @@ type Spec struct {
 	// secret the egress gateway puts in its place (GATE-2), so the value never enters the workspace.
 	// Added in release 0.12.0. An implementation without Capabilities.SecretBindings refuses any.
 	SecretBindings []SecretBinding
+	// HomeOf, when set, names the caller's workspace whose data volume this one has at DataPath, live,
+	// in place of one of its own (SHARE-1). Added in release 0.19.0. An implementation without
+	// Capabilities.SharedHome refuses any.
+	HomeOf Name
 }
 
 // SecretBinding binds a stand-in value the workspace sends to one of the caller's secrets by name: the
@@ -200,6 +204,10 @@ func (s Spec) checkRest() error {
 		return fmt.Errorf("%w: a port is repeated", ErrInvalid)
 	case s.FromSnapshot != "" && !labelPattern.MatchString(string(s.FromSnapshot)):
 		return fmt.Errorf("%w: snapshot name %q is not a DNS label", ErrInvalid, s.FromSnapshot)
+	case s.HomeOf != "" && !labelPattern.MatchString(string(s.HomeOf)):
+		return fmt.Errorf("%w: home workspace name %q is not a DNS label", ErrInvalid, s.HomeOf)
+	case s.HomeOf != "" && s.FromSnapshot != "":
+		return fmt.Errorf("%w: a workspace that shares a data volume is made from no snapshot", ErrInvalid)
 	}
 	for name := range s.Env {
 		if name == "" || strings.Contains(name, "=") {
@@ -334,23 +342,24 @@ func SameSpec(a, b Spec) bool {
 		maps.Equal(a.Labels, b.Labels) &&
 		slices.Equal(a.SocketDirs, b.SocketDirs) &&
 		slices.Equal(a.GatewayHosts, b.GatewayHosts) &&
-		slices.Equal(a.SecretBindings, b.SecretBindings)
+		slices.Equal(a.SecretBindings, b.SecretBindings) &&
+		a.HomeOf == b.HomeOf
 }
 
 // SameData reports whether a and b ask for the same data volume: its size and the snapshot it was
-// made from. A workspace that holds a spec SameData takes as b's, and SameSpec does not, has its
+// made from, and whose it is. A workspace that holds a spec SameData takes as b's, and SameSpec does not, has its
 // workload replaced by a Create of b, keeping its data volume (LIFE-7). One whose data volume b asks
 // grown, as GrowsData says, is grown by an implementation that reports Capabilities.GrowDisk
 // (LIFE-8); any other is ErrConflict.
 func SameData(a, b Spec) bool {
-	return a.Resources.DiskBytes == b.Resources.DiskBytes && a.FromSnapshot == b.FromSnapshot
+	return a.Resources.DiskBytes == b.Resources.DiskBytes && a.FromSnapshot == b.FromSnapshot && a.HomeOf == b.HomeOf
 }
 
 // GrowsData reports whether b asks the data volume a holds, larger: the same snapshot and a disk of
 // more bytes. An implementation that reports Capabilities.GrowDisk grows such a volume in place on a
 // Create of b, and replaces the workload as LIFE-7 does for the rest of b (LIFE-8).
 func GrowsData(a, b Spec) bool {
-	return a.FromSnapshot == b.FromSnapshot && b.Resources.DiskBytes > a.Resources.DiskBytes
+	return a.FromSnapshot == b.FromSnapshot && a.HomeOf == b.HomeOf && b.Resources.DiskBytes > a.Resources.DiskBytes
 }
 
 // DataDifference names what of the data volume b asks for differs from a's, for a refusal's words,
@@ -359,6 +368,8 @@ func GrowsData(a, b Spec) bool {
 // shrink, which no implementation makes.
 func DataDifference(a, b Spec) string {
 	switch {
+	case a.HomeOf != b.HomeOf:
+		return fmt.Sprintf("its data volume is that of workspace %q and the spec names %q", a.HomeOf, b.HomeOf)
 	case a.FromSnapshot != b.FromSnapshot:
 		return fmt.Sprintf("its data volume was made from snapshot %q and the spec names %q", a.FromSnapshot, b.FromSnapshot)
 	case b.Resources.DiskBytes > a.Resources.DiskBytes:

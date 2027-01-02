@@ -138,10 +138,12 @@ func (s *service) MessageEnvironment(name, id string) (map[string]string, error)
 		s.log.Info("a message for a sandbox alone ended: the bot's workspace has none", "bot", name, "task", id)
 		return nil, fmt.Errorf("%w: %s", ErrMessageDone, id)
 	}
-	if s.holding[name] > 0 {
+	// What holds a Bot's tasks holds those of the Bots that work for it.
+	lead, _ := s.leadLocked(name)
+	if s.holding[name] > 0 || s.holding[lead] > 0 {
 		return nil, fmt.Errorf("%w: %s begins no task while records of it are removed", ErrNotKept, name)
 	}
-	if s.moving[name] > 0 && record.StartedAt == nil {
+	if (s.moving[name] > 0 || s.moving[lead] > 0) && record.StartedAt == nil {
 		return nil, fmt.Errorf("%w: %s begins no task before its workspace is made anew", ErrNotKept, name)
 	}
 	if err := records.Start(id, s.clock().UTC()); err != nil {

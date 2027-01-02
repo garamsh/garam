@@ -346,6 +346,10 @@ func daemonOptions(cfg daemonConfig) (daemon.Options, error) {
 	}
 	if sandbox {
 		opts.WorkspaceProviders[hostProvider] = hostImages()
+		// The host sandbox shares a data volume where each workspace has an engine folder of its own.
+		if cfg.loginsDir != "" {
+			opts.SharingProvider = hostProvider
+		}
 		// The entries are of a person's account at their own PC (garam ADR-0451).
 		if cfg.sandbox.personHome != "" {
 			opts.Unisolates, opts.HostProvider = isolation.New(os.Getuid()).Off, hostProvider

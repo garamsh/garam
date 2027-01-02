@@ -44,6 +44,7 @@ func specMessage(s v1alpha1.Spec) *Spec {
 		Env:          s.Env,
 		FromSnapshot: string(s.FromSnapshot),
 		Labels:       s.Labels,
+		HomeOf:       string(s.HomeOf),
 	}
 	for _, p := range s.Ports {
 		m.Ports = append(m.Ports, uint32(p))
@@ -79,6 +80,7 @@ func specValue(m *Spec) (v1alpha1.Spec, error) {
 		Env:          m.GetEnv(),
 		FromSnapshot: v1alpha1.Name(m.GetFromSnapshot()),
 		Labels:       m.GetLabels(),
+		HomeOf:       v1alpha1.Name(m.GetHomeOf()),
 	}
 	for _, p := range m.GetPorts() {
 		value, err := port(p)

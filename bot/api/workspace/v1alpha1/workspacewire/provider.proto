@@ -56,6 +56,8 @@ message Spec {
   // Release 0.12.0: the stand-in values the egress gateway puts the caller's secrets in place of
   // (GATE-2).
   repeated SecretBinding secret_bindings = 10;
+  // Release 0.19.0: the workspace whose data volume this one has (SHARE-1).
+  string home_of = 11;
 }
 
 // A stand-in value the workspace sends and the name of the caller's secret the gateway puts in its
@@ -142,6 +144,8 @@ message CapabilitiesResponse {
   bool secret_bindings = 10;
   // Release 0.15.0: a Create under a larger disk grows the data volume in place (LIFE-8).
   bool grow_disk = 11;
+  // Release 0.19.0: a spec's home_of is served (SHARE-1).
+  bool shared_home = 12;
 }
 
 message CreateRequest {

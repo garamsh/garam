@@ -156,9 +156,10 @@ func (c *Client) DeclareWorker(ctx context.Context, name, of, guide, model strin
 	return c.declareSide(ctx, SideWorker, workerBot(name, lead, guide, model))
 }
 
-// chatsSince is the release that runs a Bot for another as a chat of it,
-// on the data volume of that one (OBJ-13).
-const chatsSince = "0.72.0"
+// chatsSince is the release whose chats have their bot's screen, held by
+// one turn of the bot and its chats at a time (SCREEN-13). Before it a
+// chat takes its turn as its bot.
+const chatsSince = "0.73.0"
 
 // chatBot is the Bot name that holds another chat of the owner's Bot of:
 // all that Bot is. It shares that Bot's home, so its workspaces are
@@ -230,6 +231,32 @@ func (c *Client) declareSide(ctx context.Context, kind SideKind, bot v1alpha1.Bo
 	}
 	_, err = c.Replace(ctx, OfBot(bot), held.Revision)
 	return err
+}
+
+// RestSide stops the chat's Bot name where the daemon says nothing of it
+// is in hand, and reports whether it is at rest. One the daemon holds
+// none of is.
+func (c *Client) RestSide(ctx context.Context, name string) (bool, error) {
+	bot, err := c.Describe(ctx, name)
+	if errors.Is(err, ErrNotFound) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	switch {
+	case bot.sideKind() != SideChat:
+		return false, ErrOwnerConflict
+	case bot.Stopped || bot.Stopping:
+		return true, nil
+	case bot.atWork:
+		return false, nil
+	}
+	// A task that began meanwhile ends first.
+	if _, err := c.Stop(ctx, name, StopAfterCurrent); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // StopSide stops the side Bot name at once, ending its task, and answers

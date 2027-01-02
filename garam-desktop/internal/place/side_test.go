@@ -2,6 +2,9 @@ package place_test
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"os"
 	"testing"
 	"time"
 
@@ -9,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
+	"github.com/garamsh/garam/bot/api/daemon/v1alpha1/reference"
 	declared "github.com/garamsh/garam/bot/api/declaration/v1alpha1"
 
 	"github.com/garamsh/garam/garam-desktop/internal/place"
@@ -140,6 +144,33 @@ func TestIdleErrandBots_NamesNoWorker(t *testing.T) {
 	assert.Equal(t, []string{"errand-1"}, idle)
 }
 
+// [safety] A chat of a daemon on which it would have no screen of its bot's is
+// not declared, so it takes its turn as the bot.
+func TestDeclareChat_TakesADaemonFromTheReleaseThatSharesTheScreen(t *testing.T) {
+	for release, want := range map[string]error{"0.72.0": place.ErrUnsupported, "0.73.0": nil} {
+		t.Run(release, func(t *testing.T) {
+			inner := reference.New(reference.Options{Admitted: []int{os.Getuid()}, Owners: []int{os.Getuid()}}).Handler()
+			serveHandler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != v1alpha1.VersionsPath {
+					inner.ServeHTTP(w, r)
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(v1alpha1.Versions{
+					Versions: []v1alpha1.ServedVersion{{Version: v1alpha1.Version, SpecRelease: release}},
+				})
+			}))
+			client := place.New(nil)
+			_, err := client.CreateBot(t.Context(), "mira", settings("Game Lead"))
+			require.NoError(t, err)
+
+			err = client.DeclareChat(t.Context(), "chat-2", "mira")
+
+			assert.ErrorIs(t, err, want)
+		})
+	}
+}
+
 func TestDeclareChat_WritesItAnewOnlyWhenItsBotChanged(t *testing.T) {
 	serveOwned(t)
 	client := place.New(nil)
@@ -214,4 +245,38 @@ func TestNarrowSide_StopsAWorkerThatDeclaresADeniedHostAndTakesIt(t *testing.T) 
 
 	require.ErrorIs(t, client.NarrowSide(t.Context(), "mira", []string{"github.com"}), place.ErrOwnerConflict)
 	require.NoError(t, client.NarrowSide(t.Context(), "nobody", nil))
+}
+
+// [safety] A chat's Bot is stopped only where the daemon says nothing of
+// it is in hand, and no other Bot is.
+func TestRestSide_StopsAChatsBotWhereNothingOfItRuns(t *testing.T) {
+	daemon := serveOwned(t)
+	client := place.New(nil)
+	leadWithSides(t, client)
+	require.NoError(t, client.DeclareChat(t.Context(), "chat-2", "mira"))
+	require.NoError(t, client.GiveMessage(t.Context(), "chat-2", "m1", v1alpha1.NewMessage{Content: "work"}))
+	require.NoError(t, daemon.StartMessageTask("chat-2", "work", "m1"))
+
+	rested, err := client.RestSide(t.Context(), "chat-2")
+	require.NoError(t, err)
+	assert.False(t, rested)
+	held, err := client.Describe(t.Context(), "chat-2")
+	require.NoError(t, err)
+	assert.False(t, held.Stopped || held.Stopping, "a task in hand")
+
+	require.NoError(t, daemon.EndTask("chat-2", v1alpha1.OutcomeDone, nil, 0))
+	rested, err = client.RestSide(t.Context(), "chat-2")
+	require.NoError(t, err)
+	assert.True(t, rested)
+	held, err = client.Describe(t.Context(), "chat-2")
+	require.NoError(t, err)
+	assert.True(t, held.Stopped)
+
+	for _, name := range []string{"mira", "worker-1"} {
+		_, err := client.RestSide(t.Context(), name)
+		require.Error(t, err, name)
+	}
+	rested, err = client.RestSide(t.Context(), "chat-9")
+	require.NoError(t, err)
+	assert.True(t, rested)
 }

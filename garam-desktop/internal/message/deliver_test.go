@@ -41,6 +41,10 @@ type hub struct {
 	signedIn string
 	// stopped are the works told of as stopped.
 	stopped []string
+	// rests are the side Bots that were asked to be stopped, and atWork has
+	// something still running in them.
+	rests  []string
+	atWork bool
 	// later is how far the clock has been moved on.
 	later time.Duration
 	// applications are what the owner sent at a bot's ask.
@@ -149,6 +153,8 @@ type hub struct {
 	// Bots of deleted chats.
 	locked bool
 	gone   []string
+	// ungone fails the removal of a side Bot.
+	ungone error
 	// giving is called as a task is about to be given.
 	giving func()
 	// runs is garam as the hub asks it of runs, and nil where none does.
@@ -347,9 +353,13 @@ func (h *hub) chatBot(ctx context.Context, side, bot string) (bool, error) {
 func (h *hub) options(all ...message.Option) []message.Option {
 	if h.newChats {
 		all = append(all, message.WithNewChats(), message.WithChatBots(h.chatBot),
+			message.WithChatRest(func(_ context.Context, side string) (bool, error) {
+				h.rests = append(h.rests, side)
+				return !h.atWork, nil
+			}),
 			message.WithChatGone(func(_ context.Context, side string) error {
 				h.gone = append(h.gone, side)
-				return nil
+				return h.ungone
 			}))
 	}
 	return all

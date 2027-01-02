@@ -62,6 +62,7 @@ func (s *service) Deliver(ctx context.Context) ([]Message, error) {
 	}
 	failed = append(failed, s.sendWaiting(ctx))
 	failed = append(failed, s.wake(ctx))
+	failed = append(failed, s.restChats(ctx))
 	failed = append(failed, s.repository.DropOutputs(ctx, s.now().Add(-outputKept)))
 	return replies, errors.Join(failed...)
 }

@@ -1901,7 +1901,8 @@ the hub's tools are put on it, and a turn waits until each of these is
 done. While the keyring is locked the turn says it waits for the keys. Its call is its bot's call, made in a turn
 of its own chat and no other, and it lists its own chat's waits alone.
 The chats of a bot an organization registered, of one outside the host
-sandbox and of one on a daemon before release 0.72.0 take turns as the
+sandbox and of one on a daemon before release 0.73.0, the first with
+which a chat shares its bot's screen, take turns as the
 bot, and no side Bot of theirs is given its secrets. A chat that has a
 turn with the bot unended waits for it before its side Bot is given the
 next, and a turn the side Bot already holds is not given again. A side
@@ -1913,6 +1914,13 @@ bot by an organization is its first chat's and waits on no other lane.
 A wait's wake is a turn of the chat the wait was made in, and one wake is
 one chat's. What the bot is yet to be told of its calls, the note that a
 card is still open and a suggested reply are each of one chat.
+
+A further chat's side Bot is stopped once its chat had no turn for 10
+minutes, and its next turn starts it again. One that has a turn to come,
+an open card or a wait is not stopped, nor is one of which the daemon
+reports a task in hand or a subagent running, which is asked again. The
+daemon reports nothing of a process that a task left behind, so such a
+one ends with the side Bot.
 
 Deleting a bot with its conversations deletes every chat of it, and
 keeping them archives every one. A deletion takes what the chat held
@@ -1927,7 +1935,10 @@ tried again after waits that grow. What the finished one left at the
 engine, the bot's chat says once. A deletion that answered with a
 failure is the owner's to ask again (ADR-0413 §Errata). Deleting a further chat drops its waits,
 removes its side Bot and takes back what that was given, and a run of
-the app removes the side Bots of chats it no longer holds.
+the app removes the side Bots of chats it no longer holds. What an
+engine keeps of a further chat's turns is in its side Bot's own folders
+and goes with it, so the chat's deletion says no engine keeps them; the
+files its turns made in the bot's home stay.
 
 The tools for workers are wired and switched on for no bot:
 `internal/app/` passes them what keeps and runs workers only where its

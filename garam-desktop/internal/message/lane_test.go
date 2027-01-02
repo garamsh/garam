@@ -2,6 +2,7 @@ package message_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/garamsh/garam/garam-desktop/internal/message"
+	"github.com/garamsh/garam/garam-desktop/internal/message/sqlite"
 	"github.com/garamsh/garam/garam-desktop/internal/participant"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/store"
@@ -322,6 +324,28 @@ func TestDeleteChat_TakesTheChatsSideBot(t *testing.T) {
 	assert.Equal(t, []string{"mira-2"}, h.gone)
 }
 
+// [safety] The owner is told an engine keeps records only of what stays: what
+// a side Bot keeps goes with it, and stays where its removal fails.
+func TestDeleteChat_SaysAnEngineKeepsWhatStaysOfTheChat(t *testing.T) {
+	for name, tc := range map[string]struct {
+		ungone error
+		want   string
+	}{
+		"the side Bot went":   {nil, ""},
+		"the side Bot stayed": {errors.New("unreachable"), "codex"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, side := restingChat(t)
+			h.keptBy, h.ungone = "codex", tc.ungone
+
+			deleted, err := h.DeleteChat(t.Context(), side.Chat)
+
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, deleted.KeptBy)
+		})
+	}
+}
+
 // [safety] A chat's words wait for its turn that still runs as the bot.
 func TestDeliver_AChatIsNotInTwoLanesAtOnce(t *testing.T) {
 	h := twoLanes(t)
@@ -394,9 +418,92 @@ func TestDeleteChat_KeepsTheSideBotOfAChatWrittenInSince(t *testing.T) {
 		h.forgetting = nil
 		h.into(t, side, "while it goes", false)
 	}
+	h.keptBy = "codex"
+
+	deleted, err := h.DeleteChat(t.Context(), side.Chat)
+
+	require.NoError(t, err)
+	assert.Empty(t, h.gone)
+	assert.Equal(t, "codex", deleted.KeptBy, "what stays with the side Bot")
+}
+
+// restingChat is a further chat with a side Bot whose one turn is over.
+func restingChat(t *testing.T) (*hub, message.Message) {
+	t.Helper()
+	h := twoLanes(t)
+	side := h.sideLane(t, "beside")
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira-2", side.ID, v1alpha1.OutcomeDone, ""))
+	h.deliver(t)
+	return h, side
+}
+
+func TestDeliver_StopsTheSideBotOfAChatThatHadNoTurnForTenMinutes(t *testing.T) {
+	h, side := restingChat(t)
+
+	h.later = 9 * time.Minute
+	h.deliver(t)
+	assert.Empty(t, h.rests)
+
+	h.later = 11 * time.Minute
+	h.deliver(t)
+	h.deliver(t)
+	assert.Equal(t, []string{"mira-2"}, h.rests, "once for one rest")
+
+	next := h.into(t, side, "again", false)
+	h.deliver(t)
+	require.NoError(t, h.api.FinishMessage("mira-2", next.ID, v1alpha1.OutcomeDone, ""))
+	h.deliver(t)
+	h.later = 22 * time.Minute
+	h.deliver(t)
+	assert.Len(t, h.rests, 2, "and again once it rested after its next turn")
+}
+
+func TestDeliver_AsksAgainOfASideBotWhereSomethingStillRuns(t *testing.T) {
+	h, _ := restingChat(t)
+	h.later, h.atWork = 11*time.Minute, true
+
+	h.deliver(t)
+	h.deliver(t)
+
+	assert.Len(t, h.rests, 2)
+}
+
+// [safety] A chat that something of its own waits on keeps its side Bot.
+// [safety] A side Bot is stopped only where nothing else holds its lane.
+func TestDeliver_StopsNoSideBotWhoseLaneIsHeld(t *testing.T) {
+	h, side := restingChat(t)
+	h.forgetting = func() {
+		h.forgetting = nil
+		h.later = 11 * time.Minute
+		h.deliver(t)
+	}
 
 	_, err := h.DeleteChat(t.Context(), side.Chat)
 
 	require.NoError(t, err)
-	assert.Empty(t, h.gone)
+	assert.Empty(t, h.rests)
+}
+
+func TestDeliver_KeepsTheSideBotOfAChatThatSomethingWaitsOn(t *testing.T) {
+	for name, holds := range map[string]string{
+		"a turn to come": "UPDATE tasks SET state = 'pending', reason = '' WHERE message = ?1",
+		"an open card": "INSERT INTO cards (id, bot, task, kind, message, choices, facts, effect, revision, state, asked_at, chat) " +
+			"SELECT 'c1', 'mira', ?1, 'ask', '', '[]', '[]', x'', '1', 'open', 0, chat FROM messages WHERE id = ?1",
+		"a wait": "INSERT INTO wake_events (bot, sender, ref, due, chat) " +
+			"SELECT 'mira', 'mira', 'w1', 4102444800000, chat FROM messages WHERE id = ?1",
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, side := restingChat(t)
+			db, err := store.Open(t.Context(), h.path)
+			require.NoError(t, err)
+			defer func() { require.NoError(t, db.Close()) }()
+			_, err = db.ExecContext(t.Context(), holds, side.ID)
+			require.NoError(t, err)
+			kept, err := sqlite.New(db).RestingChats(t.Context(), h.now().Add(time.Hour))
+
+			require.NoError(t, err)
+			assert.Empty(t, kept)
+		})
+	}
 }

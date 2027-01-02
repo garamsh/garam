@@ -133,6 +133,8 @@ type Described struct {
 	object      v1alpha1.Bot
 	// confinedReason is ConfinedReason's.
 	confinedReason string
+	// atWork says the Bot has a task in hand, or a subagent of one runs.
+	atWork bool
 }
 
 // SwitchFacts is what the switch of a bot's isolation asks about it.
@@ -257,6 +259,8 @@ func (c *Client) Describe(ctx context.Context, name string) (Described, error) {
 		object:      bot,
 
 		confinedReason: entry.ConfinedReason,
+		atWork: entry.Activity != nil && (entry.Activity.Current != nil ||
+			slices.ContainsFunc(entry.Activity.Items, func(i v1alpha1.WorkItem) bool { return i.State == v1alpha1.ItemRunning })),
 	}, nil
 }
 

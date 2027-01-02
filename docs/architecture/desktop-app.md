@@ -242,8 +242,8 @@ one chat, and a bot of this PC may have more (ADR-0505), which the list
 shows under its row; there are no topics. A conversation has a header
 with the status and where the bot runs, and the bot's name as a button
 that opens its profile beside the chat (ADR-0365). A button there opens
-the chat's panel: the pages and files the bot made in the chat, read from its
-messages, and the way to that profile, each opening in the panel's place
+the chat's panel: the pages and files the bot made in the chat, read
+from its messages, and the way to that profile, each opening in the panel's place
 at the width its edge was dragged to (ADR-0422).
 A bot's message carries its
 face, name and time, the owner's its time under the bubble, and each day

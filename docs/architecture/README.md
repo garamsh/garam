@@ -3632,7 +3632,10 @@ ADRs:
   — the phone opens no linking screen by itself, Home and Chat have the
   button for it where no PC is to be seen, and the app lock is off until
   turned on; supersedes 0457 in part; accepted, built
-<<<<<<< HEAD
+- [0514](./adr/0514-a-signed-in-phone-can-ask-one-of-the-owners-pcs-to-show-its-approval-code.md)
+  — a signed-in phone can ask one of the account's PCs to show its
+  approval code; the request only opens a window, and the approval's
+  cryptography is unchanged; supersedes 0447 in part; accepted, not built
 - [0522](./adr/0522-a-persons-own-documents-tasks-and-skills-are-kept-encrypted-at-garam-and-the-same-on-all-their-devices-which-do-the-merging.md)
   — a person's own documents, tasks and skills are kept at garam under a
   key of theirs and are the same on their devices, which merge by
@@ -3640,9 +3643,3 @@ ADRs:
   told of them; a bot works on its own PC alone; a shared page is the
   item itself; supersedes 0299, 0371, 0431 and 0475 in part; amends
   0504; accepted, not built
-=======
-- [0514](./adr/0514-a-signed-in-phone-can-ask-one-of-the-owners-pcs-to-show-its-approval-code.md)
-  — a signed-in phone can ask one of the account's PCs to show its
-  approval code; the request only opens a window, and the approval's
-  cryptography is unchanged; supersedes 0447 in part; accepted, not built
->>>>>>> origin/dev

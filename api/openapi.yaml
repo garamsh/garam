@@ -8124,7 +8124,129 @@ paths:
           $ref: '#/components/responses/Error'
         '409':
           $ref: '#/components/responses/Error'
-<<<<<<< HEAD
+  /v1/me/remote/requests/stream:
+    get:
+      operationId: streamMyRemoteRequests
+      tags: [remote]
+      summary: Follow the requests to a PC that has remote use off.
+      description: >-
+        A `text/event-stream` for an app's session on a PC, whose only event
+        is `ask`, a `RemoteAsk` (ADR-0514). While it is held, a phone of the
+        account sees the PC by the session's name and may ask it to show an
+        approval code. A PC with remote use on holds its device's stream
+        instead, which has the same event.
+
+
+        garam writes comment lines as often as on `streamMyRemoteDevice`, and
+        the caller opens it anew as it does that one. A session has one stream: a
+        new one ends the one before. garam keeps no request: one made while
+        no stream is held is not sent later.
+      responses:
+        '200':
+          description: The stream, for as long as the caller holds it.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/me/remote/requests/pcs:
+    get:
+      operationId: listMyRemoteAskablePcs
+      tags: [remote]
+      summary: List the PCs with remote use off that can be asked now.
+      description: >-
+        The account's PCs that hold `streamMyRemoteRequests`, each by its
+        session and, where it is a listed one with remote use off, by its
+        `device` too (ADR-0514). It is garam's word alone: a screen shows it
+        and nothing is sealed for it.
+      responses:
+        '200':
+          description: The PCs that are on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteAskablePcs'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/me/remote/asks:
+    post:
+      operationId: askMyRemotePc
+      tags: [remote]
+      summary: Ask one PC to show its approval code.
+      description: >-
+        From an app's session that has claimed no listed device, else 409
+        `remote.listed` (ADR-0514). It names a listed PC by `device`, or one
+        with remote use off by `session`, and not both. garam sends the
+        request once on the stream that PC holds and waits up to 5 seconds
+        for its answer. A PC that holds no stream, or that gives no answer,
+        is 409 `remote.pc_off`, and nothing is kept for it. The sixth request
+        of an hour for an account and a PC is 429 `remote.ask_limit`.
+
+
+        The request gives no power but that of opening a window: it carries
+        no key and no secret.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoteAskBegin'
+      responses:
+        '200':
+          description: What the PC did.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RemoteAskAnswer'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /v1/me/remote/asks/{ask}/answer:
+    post:
+      operationId: answerMyRemoteAsk
+      tags: [remote]
+      summary: Say what a PC did with a request.
+      description: >-
+        From the session the request was sent to (ADR-0514). garam hands the
+        answer to the request that waits for it, and to nobody else. One that
+        no request waits for is 204 and dropped.
+      parameters:
+        - $ref: '#/components/parameters/remoteAsk'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemoteAskAnswer'
+      responses:
+        '204':
+          description: Taken.
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
   /v1/me/space:
     get:
       operationId: getMySpace
@@ -8405,93 +8527,6 @@ paths:
               schema:
                 type: string
                 format: binary
-=======
-  /v1/me/remote/requests/stream:
-    get:
-      operationId: streamMyRemoteRequests
-      tags: [remote]
-      summary: Follow the requests to a PC that has remote use off.
-      description: >-
-        A `text/event-stream` for an app's session on a PC, whose only event
-        is `ask`, a `RemoteAsk` (ADR-0514). While it is held, a phone of the
-        account sees the PC by the session's name and may ask it to show an
-        approval code. A PC with remote use on holds its device's stream
-        instead, which has the same event.
-
-
-        garam writes comment lines as often as on `streamMyRemoteDevice`, and
-        the caller opens it anew as it does that one. A session has one stream: a
-        new one ends the one before. garam keeps no request: one made while
-        no stream is held is not sent later.
-      responses:
-        '200':
-          description: The stream, for as long as the caller holds it.
-          content:
-            text/event-stream:
-              schema:
-                type: string
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-  /v1/me/remote/requests/pcs:
-    get:
-      operationId: listMyRemoteAskablePcs
-      tags: [remote]
-      summary: List the PCs with remote use off that can be asked now.
-      description: >-
-        The account's PCs that hold `streamMyRemoteRequests`, each by its
-        session and, where it is a listed one with remote use off, by its
-        `device` too (ADR-0514). It is garam's word alone: a screen shows it
-        and nothing is sealed for it.
-      responses:
-        '200':
-          description: The PCs that are on.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RemoteAskablePcs'
-        '401':
-          $ref: '#/components/responses/Error'
-        '403':
-          $ref: '#/components/responses/Error'
-        '404':
-          $ref: '#/components/responses/Error'
-  /v1/me/remote/asks:
-    post:
-      operationId: askMyRemotePc
-      tags: [remote]
-      summary: Ask one PC to show its approval code.
-      description: >-
-        From an app's session that has claimed no listed device, else 409
-        `remote.listed` (ADR-0514). It names a listed PC by `device`, or one
-        with remote use off by `session`, and not both. garam sends the
-        request once on the stream that PC holds and waits up to 5 seconds
-        for its answer. A PC that holds no stream, or that gives no answer,
-        is 409 `remote.pc_off`, and nothing is kept for it. The sixth request
-        of an hour for an account and a PC is 429 `remote.ask_limit`.
-
-
-        The request gives no power but that of opening a window: it carries
-        no key and no secret.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RemoteAskBegin'
-      responses:
-        '200':
-          description: What the PC did.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RemoteAskAnswer'
-        '400':
-          $ref: '#/components/responses/Error'
->>>>>>> origin/dev
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -8500,7 +8535,6 @@ paths:
           $ref: '#/components/responses/Error'
         '409':
           $ref: '#/components/responses/Error'
-<<<<<<< HEAD
         '416':
           $ref: '#/components/responses/Error'
   /v1/me/space/files/{file}/parts/{part}:
@@ -8535,30 +8569,6 @@ paths:
       responses:
         '204':
           description: The part is kept.
-=======
-        '429':
-          $ref: '#/components/responses/Error'
-  /v1/me/remote/asks/{ask}/answer:
-    post:
-      operationId: answerMyRemoteAsk
-      tags: [remote]
-      summary: Say what a PC did with a request.
-      description: >-
-        From the session the request was sent to (ADR-0514). garam hands the
-        answer to the request that waits for it, and to nobody else. One that
-        no request waits for is 204 and dropped.
-      parameters:
-        - $ref: '#/components/parameters/remoteAsk'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RemoteAskAnswer'
-      responses:
-        '204':
-          description: Taken.
->>>>>>> origin/dev
         '400':
           $ref: '#/components/responses/Error'
         '401':
@@ -8567,7 +8577,6 @@ paths:
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
-<<<<<<< HEAD
         '409':
           $ref: '#/components/responses/Error'
         '429':
@@ -8707,8 +8716,6 @@ paths:
           $ref: '#/components/responses/Error'
         '429':
           $ref: '#/components/responses/Error'
-=======
->>>>>>> origin/dev
   /v1/me/chats:
     get:
       operationId: listMyChats
@@ -34379,8 +34386,11 @@ components:
             older key document; `remote.box_full`, on the 409 that says
             no more can wait; `remote.no_approval`, on the 404 where
             none is open; `remote.approval_over`, `remote.part_given`
-<<<<<<< HEAD
-            and `remote.part_order`, on the 409s of an approval's part.
+            and `remote.part_order`, on the 409s of an approval's part;
+            `remote.listed`, on the 409 of a request from a listed device;
+            `remote.pc_off`, on the 409 of a request whose PC gave no
+            answer; `remote.ask_limit`, on the 429 of the sixth request of
+            an hour.
             Of a person's own space (ADR-0522): `space.other_account`,
             on the 409 of a session that is another account's;
             `space.not_open`, `space.epoch`, `space.not_whole` and
@@ -34394,13 +34404,6 @@ components:
             `space.file_incomplete` and `space.file_digest`, on 409s of
             a file; `space.file_size`, on its 413; `space.files_full`,
             on its 429; and `space.file_part`, on the 400 of a part.
-=======
-            and `remote.part_order`, on the 409s of an approval's part;
-            `remote.listed`, on the 409 of a request from a listed device;
-            `remote.pc_off`, on the 409 of a request whose PC gave no
-            answer; `remote.ask_limit`, on the 429 of the sixth request of
-            an hour.
->>>>>>> origin/dev
             Access log: `undo_none`, on the 409 that refuses undoing a
             line that has no reverse, that was already undone (with
             `changedBy` and `changedAt`), that undid another, or that was

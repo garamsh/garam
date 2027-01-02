@@ -36,6 +36,12 @@ export const OS_WORDS: Record<
         "The keychain is locked. Unlock it and try again.",
       "error.remote_no_keyring": "There is no keychain to keep the keys in.",
       "error.remote_keyring_refused": "The keychain refused.",
+      "remote.newListPassword":
+        "Continuing asks for Touch ID or your Mac’s login password.",
+      "error.remote_cannot_confirm":
+        "This Mac can’t ask for your password. Set a login password first.",
+      "error.remote_not_asked":
+        "Touch ID or your password could not be asked for, or was not accepted.",
       "error.secret.no_keyring":
         "This Mac’s keychain can’t be reached, and a secret is kept only with it.",
       "error.secret.keyring_locked": "The keychain is locked.",
@@ -75,6 +81,12 @@ export const OS_WORDS: Record<
         "키체인이 잠겨 있습니다. 잠금을 풀고 다시 해 주세요.",
       "error.remote_no_keyring": "열쇠를 맡길 키체인이 없습니다.",
       "error.remote_keyring_refused": "키체인이 거절했습니다.",
+      "remote.newListPassword":
+        "계속하면 Touch ID나 Mac의 로그인 암호를 묻습니다.",
+      "error.remote_cannot_confirm":
+        "이 Mac에서는 암호를 물을 수 없습니다. 로그인 암호를 먼저 설정해 주세요.",
+      "error.remote_not_asked":
+        "Touch ID나 암호를 물을 수 없었거나 확인되지 않았습니다.",
       "error.secret.no_keyring":
         "이 Mac의 키체인을 쓸 수 없습니다. 비밀 값은 키체인이 있어야 보관됩니다.",
       "error.secret.keyring_locked": "키체인이 잠겨 있습니다.",

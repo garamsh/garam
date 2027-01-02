@@ -23,6 +23,9 @@ type RemoteDevicesParts struct {
 	Confirmer remote.Confirmer
 	// Daemon says how the bots' daemon runs the bots.
 	Daemon daemonStatus
+	// NoBots says that this PC holds no bot now, so that its daemon is
+	// not asked, nil where this PC always may hold one.
+	NoBots func() bool
 	// StopWorkers stops the workers of a bot's chat, nil where this PC
 	// keeps none.
 	StopWorkers func(ctx context.Context, bot, chat string) error
@@ -62,7 +65,7 @@ func NewRemoteDevices(hub Hub, p RemoteDevicesParts) remote.Service {
 // servedHub is hub as the owner's other devices reach it.
 func servedHub(hub Hub, p RemoteDevicesParts) *RemoteHub {
 	return NewRemoteHub(hub.Participants, hub.Registered, p.Daemon, hub.Messages, hub.record).
-		WithWaiting(waitsOf(hub, p.Speech)).WithWorkers(p.StopWorkers)
+		WithWaiting(waitsOf(hub, p.Speech)).WithWorkers(p.StopWorkers).WithoutBots(p.NoBots)
 }
 
 // waitsOf is what waits for the owner in hub. A part the hub has none of

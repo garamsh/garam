@@ -4,6 +4,10 @@
 > [ADR-0447](./0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
 > (§Order of the work, the one sentence "The switch is not in a released
 > app")
+>
+> Superseded in part by
+> [ADR-0515](./0515-a-mac-turns-remote-use-on-too-asking-by-touch-id-or-its-login-password.md)
+> (§Decision: a Mac turns remote use on too)
 > Date: 2027-01-01
 
 ## Context

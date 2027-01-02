@@ -7,10 +7,14 @@ from the phone app.
 is in `garam-desktop/internal/remote/`
 ([desktop-hub.md](./desktop-hub.md)), over the format in `lib/remote/`:
 its keys, the list it follows, and as the host the chats it gives and
-the words it takes. A released Linux app holds it and shows it only to
-an account that garam offers it to
+the words it takes. A released Linux or Mac app holds it and shows it
+only to an account that garam offers it to
 ([ADR-0488](./adr/0488-a-release-holds-remote-use-garams-answer-says-who-uses-it-and-no-answer-is-a-no.md));
-it cannot be turned on on a Mac or on Windows. The rest is the direction
+it cannot be turned on on Windows. A PC asks for the person's password
+before a step that takes its approval key: on Linux through polkit, on a
+Mac by Touch ID or the login password
+([ADR-0515](./adr/0515-a-mac-turns-remote-use-on-too-asking-by-touch-id-or-its-login-password.md)).
+The rest is the direction
 these two give:
 [ADR-0447](./adr/0447-an-owner-talks-with-the-bots-of-their-pc-from-their-other-devices-through-garam-which-carries-only-what-the-devices-sealed-for-each-other.md)
 and, for bots without isolation,

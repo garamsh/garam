@@ -11,7 +11,7 @@ var (
 	// the question was closed.
 	ErrNotConfirmed = errorx.New(errorx.KindPermissionDenied, "the system's password was not confirmed")
 	// ErrCannotConfirm is a PC that has nothing to ask the password with.
-	ErrCannotConfirm = errorx.New(errorx.KindUnavailable, "this PC cannot ask for the system's password: polkit is missing")
+	ErrCannotConfirm = errorx.New(errorx.KindUnavailable, "this PC has no way to ask for the system's password")
 	// ErrNotAsked is a question that ended without an answer that holds:
 	// there is no window to ask in, or what was typed was not accepted.
 	ErrNotAsked = errorx.New(errorx.KindPermissionDenied, "the system could not ask for the password, or did not accept it")

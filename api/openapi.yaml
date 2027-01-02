@@ -8131,8 +8131,8 @@ paths:
         instead, which has the same event.
 
 
-        garam writes a comment line every 30 seconds, and the caller opens it
-        anew as it does `streamMyRemoteDevice`. A session has one stream: a
+        garam writes comment lines as often as on `streamMyRemoteDevice`, and
+        the caller opens it anew as it does that one. A session has one stream: a
         new one ends the one before. garam keeps no request: one made while
         no stream is held is not sent later.
       responses:

@@ -3605,7 +3605,7 @@ export interface paths {
          * Follow the requests to a PC that has remote use off.
          * @description A `text/event-stream` for an app's session on a PC, whose only event is `ask`, a `RemoteAsk` (ADR-0514). While it is held, a phone of the account sees the PC by the session's name and may ask it to show an approval code. A PC with remote use on holds its device's stream instead, which has the same event.
          *
-         *     garam writes a comment line every 30 seconds, and the caller opens it anew as it does `streamMyRemoteDevice`. A session has one stream: a new one ends the one before. garam keeps no request: one made while no stream is held is not sent later.
+         *     garam writes comment lines as often as on `streamMyRemoteDevice`, and the caller opens it anew as it does that one. A session has one stream: a new one ends the one before. garam keeps no request: one made while no stream is held is not sent later.
          */
         get: operations["streamMyRemoteRequests"];
         put?: never;

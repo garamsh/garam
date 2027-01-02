@@ -225,9 +225,9 @@ var workerTools = []Tool{
 			`"model":{"type":"string","description":"A model of your engine, if not the usual one"},` +
 			`"secrets":{"type":"array","items":{"type":"string"},"description":"Names of your secrets it needs"},` +
 			`"connectors":{"type":"array","items":{"type":"string"},"description":"Names of your connectors it needs"},` +
-			`"copies":{"type":"array","description":"Repositories in your work folder it gets a copy of, each under the ` +
+			`"copies":{"type":"array","maxItems":8,"description":"Repositories it gets a copy of, each under the ` +
 			`repository's name. What you have not committed is not in it","items":{"type":"object","properties":{` +
-			`"folder":{"type":"string","description":"The repository, below your work folder"},` +
+			`"folder":{"type":"string","description":"The repository, below /workspace, such as repo"},` +
 			`"branch":{"type":"string"}},"required":["folder","branch"],"additionalProperties":false}}},` +
 			`"required":["name","work"],"additionalProperties":false}`),
 	},
@@ -262,7 +262,8 @@ var workerTools = []Tool{
 			"or the files you name. It merges and overwrites nothing. Being given them marks this turn.",
 		Schema: json.RawMessage(`{"type":"object","properties":{"id":{"type":"string"},` +
 			`"copy":{"type":"string","description":"The copy's name, as read_worker gives it"},` +
-			`"files":{"type":"array","items":{"type":"string"},"description":"Files below the copy; none takes its branch"}},` +
+			`"files":{"type":"array","maxItems":256,"uniqueItems":true,"items":{"type":"string"},` +
+			`"description":"Files below the copy, no folders and nothing of git's; none takes its branch"}},` +
 			`"required":["id","copy"],"additionalProperties":false}`),
 	},
 	{

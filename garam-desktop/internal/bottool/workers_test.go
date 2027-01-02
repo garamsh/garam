@@ -1,6 +1,7 @@
 package bottool_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,6 +25,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/store"
 	"github.com/garamsh/garam/garam-desktop/internal/worker"
 	"github.com/garamsh/garam/garam-desktop/internal/worker/sqlite"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 var (
@@ -42,15 +44,32 @@ type idle struct {
 	// picks are what was taken, and taking runs while it is brought.
 	picks  []worker.Pick
 	taking func()
+	// commit is what is taken, "taken-commit" where empty.
+	commit string
+	// late has a take last as long as its call may.
+	late bool
 }
 
-func (*idle) Clone(context.Context, worker.Worker, worker.Clone) (string, error) { return "", nil }
-func (i *idle) Take(_ context.Context, _ worker.Worker, p worker.Pick) (worker.Taking, error) {
+// Clone refuses the names the daemon gives no clone.
+func (*idle) Clone(_ context.Context, _ worker.Worker, c worker.Clone) (string, error) {
+	if slices.Contains([]string{"repo", "tasks", "memory", "from-workers"}, c.Name) {
+		return "", errors.New("no name of a clone: " + c.Name)
+	}
+	if c.Folder == "gone" {
+		return "", errorx.New(errorx.KindFailedPrecondition, "the folder holds no repository")
+	}
+	return "", nil
+}
+func (i *idle) Take(ctx context.Context, _ worker.Worker, p worker.Pick) (worker.Taking, error) {
 	i.picks = append(i.picks, p)
 	if i.taking != nil {
 		i.taking()
 	}
-	return worker.Taking{Base: "base-commit", Commit: "taken-commit"}, nil
+	if i.late {
+		<-ctx.Done()
+		return worker.Taking{}, ctx.Err()
+	}
+	return worker.Taking{Base: "base-commit", Commit: cmp.Or(i.commit, "taken-commit")}, nil
 }
 func (i *idle) Unsaved(context.Context, worker.Worker) (worker.Unsaved, error) {
 	return i.unsaved, nil

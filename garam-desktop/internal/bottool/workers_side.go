@@ -46,7 +46,8 @@ var askLeadTool = Tool{
 // WorkerGuide is what a worker is told of its tools.
 const WorkerGuide = "You are a worker: you do one piece of work for another bot, your lead. Your last words of a " +
 	"turn are the result your lead is given. When you are stuck or need a decision, ask with ask_lead and end " +
-	"your turn. You cannot ask the owner anything and you start no worker."
+	"your turn. You cannot ask the owner anything and you start no worker. A copy of a repository you were given is " +
+	"a folder of /workspace: commit what you make there, on the branch it is on, or your lead cannot take it."
 
 const askedFirst = "That call asks the owner first, and a worker cannot ask them. Ask your lead with ask_lead."
 

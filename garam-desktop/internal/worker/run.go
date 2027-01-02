@@ -212,7 +212,7 @@ func (s *Service) waiting(ctx context.Context) ([]queued, error) {
 		if err != nil {
 			return nil, err
 		}
-		if inHand {
+		if inHand || s.taking[t.Worker] {
 			continue
 		}
 		why, until, err := s.leads.Held(ctx, w.Bot)

@@ -1861,11 +1861,14 @@ passes it what keeps and runs workers. One function there answers who may
 do what with a worker, at every call, from the turn as `internal/message/`
 answers it. A worker reaches no other tool of the hub, and asks at most
 one question in a turn. The dismissed workers a list names are the latest
-ten. A start names the repositories it copies, each under its folder's
-name. A take brings a copy's branch as `worker/<name>-<part of the ID>`,
-or named files into a folder of `from-workers/` of their own; the turn
-bears the worker's marks before anything is brought, and nothing is taken
-while the worker has a turn in hand or to come.
+ten. A start names the repositories it copies, by folders below
+`/workspace`, and each copy is named after its folder, as `copy-<name>`
+where a home keeps that name for itself. A take brings a copy's branch as
+`worker/<name>-<part of the ID>`, or named files into a folder of
+`/workspace/from-workers/` of their own. The turn bears the worker's marks
+before anything is brought. Nothing is taken while the worker has a turn
+in hand or to come, and it is given none while something is taken. A take
+that outlasts the call says what may have arrived.
 
 `internal/worker/` keeps how long a worker and its folder last
 (ADR-0505 decisions 12 to 14). It asks for a worker's clones before the

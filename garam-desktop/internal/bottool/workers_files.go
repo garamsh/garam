@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"log/slog"
 	"path"
 	"slices"
 	"strings"
@@ -16,8 +18,8 @@ import (
 // maxCopies is how many repositories one worker starts with.
 const maxCopies = 8
 
-var errStillWorking = errorx.New(errorx.KindFailedPrecondition,
-	"that worker is still working, and what it holds may change: take from it once its turn ended, or stop it first.")
+// workspace is the folder of a home that a repository is named below.
+const workspace = "/workspace/"
 
 // copyOrder is one repository a lead names for a worker.
 type copyOrder struct {
@@ -37,17 +39,22 @@ func copyClones(orders []copyOrder) ([]worker.Clone, error) {
 		if o.Folder == "" || o.Branch == "" {
 			return nil, fmt.Errorf("%w: a copy names a folder and a branch", errArguments)
 		}
-		name := folderName(path.Base(o.Folder))
-		// These are the folders a home has for its own.
-		if name == "" || slices.Contains([]string{"work", "tasks", "memory", "from-workers"}, name) {
-			name = strings.Trim("repo-"+name, "-")
+		folder := strings.TrimPrefix(o.Folder, workspace)
+		name := folderName(path.Base(folder))
+		// These are the folders a home has for its own, which the daemon
+		// names no clone after.
+		switch {
+		case name == "":
+			name = "copy"
+		case slices.Contains([]string{"repo", "tasks", "memory", "from-workers"}, name):
+			name = "copy-" + name
 		}
 		first := name
 		for n := 2; taken[name]; n++ {
 			name = fmt.Sprintf("%s-%d", first, n)
 		}
 		taken[name] = true
-		out = append(out, worker.Clone{Folder: o.Folder, Branch: o.Branch, Name: name})
+		out = append(out, worker.Clone{Folder: folder, Branch: o.Branch, Name: name})
 	}
 	return out, nil
 }
@@ -89,6 +96,7 @@ type workerTaken struct {
 	Base   string `json:"base,omitempty"`
 	Folder string `json:"folder,omitempty"`
 	In     string `json:"in,omitempty"`
+	Note   string `json:"note,omitempty"`
 }
 
 // takeFromWorker brings a copy's branch, or files of it, from the worker
@@ -109,7 +117,7 @@ func (s *service) takeFromWorker(
 	if slices.ContainsFunc(d.Turns, func(turn worker.Turn) bool {
 		return turn.State == worker.TurnQueued || turn.State == worker.TurnGiven
 	}) {
-		return nil, errStillWorking
+		return nil, worker.ErrWorking
 	}
 	if err := s.takeWords(ctx, c, t, d.Worker); err != nil {
 		return nil, err
@@ -121,29 +129,47 @@ func (s *service) takeFromWorker(
 		pick.As += "-" + randomPart()
 	}
 	got, err := s.workers.Workers.Take(ctx, d.ID, pick)
-	if err != nil {
+	arrived := workerTaken{Branch: "worker/" + pick.As, Commit: got.Commit, Base: got.Base, In: workspace + d.Clones[i].Folder}
+	where := fmt.Sprintf("the branch %s in %s", arrived.Branch, arrived.In)
+	if len(files) > 0 {
+		arrived = workerTaken{Folder: workspace + "from-workers/" + pick.As}
+		where = "files in " + arrived.Folder
+	}
+	// The call's time is over: what was asked for may have arrived.
+	late := err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded)
+	if err != nil && !late {
 		return nil, err
 	}
 	// A turn told the worker meanwhile may have marked it further: the
 	// turn is to bear that before it is told what arrived.
-	again, err := s.workers.Workers.Read(ctx, d.ID)
-	if err != nil {
-		return nil, err
+	if err := s.takeAgain(context.WithoutCancel(ctx), c, t, d); err != nil {
+		slog.WarnContext(ctx, "a turn was not marked with what its worker read", "bot", c.Bot, "error", err)
+		return nil, errorx.New(errorx.KindFailedPrecondition, fmt.Sprintf("this turn could not be marked with what "+
+			"the worker read meanwhile, so read none of what may have arrived, %s, in this turn.", where))
 	}
-	if again.Marks != d.Marks {
-		if err := s.takeWords(ctx, c, t, again.Worker); err != nil {
-			return nil, err
-		}
+	if late {
+		return nil, errorx.New(errorx.KindFailedPrecondition, fmt.Sprintf("the time for this call ran out. What was "+
+			"asked for may have arrived, %s: look there before you take it again.", where))
 	}
-	if len(files) > 0 {
-		return workerTaken{Folder: "from-workers/" + pick.As}, nil
+	if len(files) == 0 && got.Commit == got.Base {
+		arrived.Note = "The worker committed nothing new on that branch."
 	}
-	return workerTaken{Branch: "worker/" + pick.As, Commit: got.Commit, Base: got.Base, In: d.Clones[i].Folder}, nil
+	return arrived, nil
 }
 
-// randomPart is four random hex digits.
+// takeAgain gives the turn the marks the worker d came to bear since it
+// was read.
+func (s *service) takeAgain(ctx context.Context, c Call, t markedTurn, d worker.Detail) error {
+	again, err := s.workers.Workers.Read(ctx, d.ID)
+	if err != nil || again.Marks == d.Marks {
+		return err
+	}
+	return s.takeWords(ctx, c, t, again.Worker)
+}
+
+// randomPart is eight random hex digits.
 func randomPart() string {
-	b := make([]byte, 2)
+	b := make([]byte, 4)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
 }

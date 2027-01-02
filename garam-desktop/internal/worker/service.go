@@ -120,6 +120,10 @@ type Service struct {
 	served map[string]int
 	begun  int
 
+	// taking are the workers that are being taken from, which are given no
+	// turn meanwhile.
+	taking map[string]bool
+
 	// making are the side Bots a start is making now.
 	making map[string]bool
 
@@ -138,7 +142,7 @@ func NewService(repository Repository, daemon Daemon, sides Sides, busy Busy, le
 		Reader: Reader{repository: repository}, daemon: daemon, sides: sides, busy: busy, leads: leads, folders: folders,
 		chats: chats, now: now,
 		touch: make(chan struct{}, 1), served: map[string]int{}, due: map[string]time.Time{},
-		making: map[string]bool{}, files: map[string]chan struct{}{},
+		making: map[string]bool{}, taking: map[string]bool{}, files: map[string]chan struct{}{},
 	}
 }
 
@@ -185,7 +189,7 @@ func (s *Service) Start(ctx context.Context, d Draft) (Worker, error) {
 	}
 	if err != nil {
 		if len(clones) > 0 {
-			err = errors.Join(err, s.discard(ctx, w.SideBot))
+			err = andDiscarding(err, s.discard(ctx, w.SideBot))
 		}
 		return Worker{}, err
 	}

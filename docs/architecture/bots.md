@@ -138,14 +138,15 @@ How garam-server stores, wakes and judges these is garam-server's
   never the page. **Decided, not built: one bot is named by itself**,
   beside teams, and a bot's list says every place each skill came from
   ([ADR-0523](./adr/0523-a-skill-is-given-to-a-bot-a-team-all-of-a-persons-bots-or-a-whole-organization-and-what-several-places-give-only-adds.md)).
-  A bot reads its skills through `hub`, at garam, each time, so nothing is installed and no Pod is replaced. A seat's bot is
-  given a version after its owner accepted it, and a personal bot none.
-  `hub` serves `list_skills` and `read_skill`, from `bot/api/hubtool`,
-  and the instructions of a bot served them say to look. The desktop
-  draws the organization's skills, a skill's page and the owner's
-  accepting. **Decided, not built:** garam-server answers none of the
-  routes, which the tools tell apart from having no skill, and the web
-  draws none of it.
+  A bot reads its skills through `hub`, at garam, each time, so nothing
+  is installed and no Pod is replaced. A seat's bot is given a version
+  after its owner accepted it, and a personal bot none. `hub` serves
+  `list_skills` and `read_skill`, from `bot/api/hubtool`, and the
+  instructions of a bot served them say to look. The desktop draws the
+  organization's skills, a skill's page and the owner's accepting.
+  **Decided, not built:** garam-server answers none of the routes, which
+  the tools tell apart from having no skill, and the web draws none of
+  it.
 - **A personal bot has the skills its owner gives it, through the same
   two tools**
   ([ADR-0431](./adr/0431-a-skill-reaches-a-bot-through-hub-a-persons-own-are-kept-on-their-pc-and-a-public-one-is-text-pinned-to-the-version-a-person-added.md)).
@@ -154,8 +155,9 @@ How garam-server stores, wakes and judges these is garam-server's
   no place comes before another** and no bot is excepted from a place it
   is in
   ([ADR-0523](./adr/0523-a-skill-is-given-to-a-bot-a-team-all-of-a-persons-bots-or-a-whole-organization-and-what-several-places-give-only-adds.md)).
-  **Decided, not built:** the screens that write and give them and say so, taking one
-  from a file, from garam's list of public texts or from GitHub.
+  **Decided, not built:** the screens that write and give them and say
+  so, taking one from a file, from garam's list of public texts or from
+  GitHub.
 - **A bot asks in a chat with a card**
   ([ADR-0432](./adr/0432-a-bot-asks-in-a-chat-with-one-card-whose-effect-is-set-by-what-garam-checked-and-a-persons-press-goes-on-at-once.md)).
   One tool, `ask_in_chat`, asks, and a held send is drawn as a card too.

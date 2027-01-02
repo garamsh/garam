@@ -82,6 +82,26 @@ whose decision 15 put a single bot off, and decision 5 of
 6. **No permission grows.** An organization's places are chosen by who
    holds the right to apply its skills, and a person's by the person. A
    changed text still reaches nobody until it is applied again.
+7. **One window gives a skill**, and a person's bots, an organization's
+   teams and bots and its whole are chosen in it together. Where the
+   text then lives follows from what is chosen.
+   - Any place of an organization makes the skill that organization's.
+     Its text is kept by the organization, and the person's own bots get
+     it by reference (ADR-0431 decision 4). The window says in one line
+     that administrators can see and change the text, **as soon as such
+     a place is chosen** and before anything is given.
+   - A person's bots alone leave it the person's own. An organization's
+     place added later makes it the organization's, and what the person
+     kept becomes the reference. No second copy of the text stays.
+   - For a person who may not give in the organization, its places are
+     shown, cannot be chosen, and say why.
+   - Taking every place of the organization away is the skill's whole
+     switch, off. The screens show it as given to nobody yet.
+   - Where one part succeeds and another fails, as the organization's
+     and not a bot of the person's, the window says which did and which
+     did not, and offers the press again.
+   - The count of bots a press would give to is of those the person may
+     see.
 
 ## Consequences
 
@@ -93,6 +113,9 @@ whose decision 15 put a single bot off, and decision 5 of
 - Two skills that disagree reach a bot with nothing said about which to
   follow. The bot is told what its instructions and its owner say, and
   asks where that does not settle it.
+- A person's skill given to an organization's place is no longer theirs
+  alone: administrators read and change it, and their own bots read it
+  only while garam answers.
 - A list of one skill can name several places, and removing the skill
   from a bot can take more than one of them.
 

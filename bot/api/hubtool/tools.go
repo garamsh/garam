@@ -191,7 +191,8 @@ var skillTools = []Tool{
 	{
 		Name: ListSkills,
 		Description: "List the skills given to you: ways certain work is to be done, each with who it is from " +
-			"and every place it was given to you; a team with no name is another team. Look here before a piece of work, and read the one that fits.",
+			"and every place it was given to you; a team with no name is another team. " +
+			"Look here before a piece of work, and read the one that fits.",
 		Schema: json.RawMessage(`{"type":"object","additionalProperties":false}`),
 	},
 	{

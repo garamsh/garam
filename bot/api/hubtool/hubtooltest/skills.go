@@ -26,8 +26,10 @@ func RunSkills(t *testing.T, serve Serve) {
 	applied := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.URL.Path == "/v1/orgs/"+Org+"/bot-skills" {
-			_ = json.NewEncoder(w).Encode(object{"items": []any{object{"id": skill, "name": "Refunds", "summary": "When one asks.",
-				"places": []any{object{"kind": "bot"}, object{"kind": "team", "name": "Sales"}, object{"kind": "team"}}}}})
+			places := []any{object{"kind": "bot"}, object{"kind": "team", "name": "Sales"}, object{"kind": "team"}}
+			_ = json.NewEncoder(w).Encode(object{"items": []any{
+				object{"id": skill, "name": "Refunds", "summary": "When one asks.", "places": places},
+			}})
 			return
 		}
 		_ = json.NewEncoder(w).Encode(object{"id": skill, "name": "Refunds", "body": "When one asks.\n\n<!-- kept -->\n> Pay it.", "version": 2})

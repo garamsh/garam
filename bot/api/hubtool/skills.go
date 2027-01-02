@@ -25,8 +25,8 @@ type Skill struct {
 	Places []SkillPlace `json:"places,omitempty"`
 }
 
-// The kinds of a SkillPlace: the bot itself, a team it is a member of, all of its owner's bots and the whole of
-// its organization.
+// The kinds of a SkillPlace: the bot itself, a team it is a member of, all of its
+// owner's bots and the whole of its organization.
 const (
 	SkillPlaceBot          = "bot"
 	SkillPlaceTeam         = "team"
@@ -34,8 +34,8 @@ const (
 	SkillPlaceOrganization = "organization"
 )
 
-// SkillPlace is one place a skill was given to. Name is a team's, and is empty for a team the bot may not read,
-// which is said to be another team.
+// SkillPlace is one place a skill was given to. Name is a team's, and is empty for
+// a team the bot may not read, which is said to be another team.
 type SkillPlace struct {
 	Kind string `json:"kind"`
 	Name string `json:"name,omitempty"`

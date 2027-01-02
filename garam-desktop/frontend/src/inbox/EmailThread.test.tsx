@@ -74,6 +74,7 @@ function draw(
       over.emailThread ??
         (async () => ({
           known: true,
+          gone: false,
           subject: "An order",
           emails: [],
           sends: [],
@@ -133,6 +134,8 @@ describe("what a thread shows", () => {
     expect(all[0]!.textContent).toContain(
       "김민준Outsideminjun@한빛.kr (minjun@xn--bj0bm14b.kr)09:00",
     );
+    // Of one that is confirmed nothing is said.
+    expect(all[0]!.textContent).not.toContain("confirmed");
     expect(all[1]!.textContent).toContain("Tomorrow.");
     expect(all[2]!.textContent).toContain("It went.");
     expect(all[2]!.textContent).not.toContain("Outside");
@@ -141,7 +144,7 @@ describe("what a thread shows", () => {
 
   it("is text alone, with what is not seen drawn", async () => {
     const { container } = draw({
-      subject: "Pay\u202e",
+      subject: "Pay\n\u202e",
       emails: [
         came({
           from: { ...minjun, name: "Kim\u200b" },
@@ -154,7 +157,7 @@ describe("what a thread shows", () => {
       '<img src="https://evil.example/p.png"> https://evil.example [x](https://evil.example) a[U+202E]b',
     );
     expect(container.querySelector("img, a, iframe")).toBeNull();
-    expect(screen.getByRole("heading").textContent).toBe("Pay[U+202E]");
+    expect(screen.getByRole("heading").textContent).toBe("Pay[U+000A][U+202E]");
     expect(screen.getByRole("article").textContent).toContain("Kim[U+200B]");
   });
 
@@ -181,14 +184,18 @@ describe("what a thread shows", () => {
         came({
           id: "b",
           to: [roa, { name: "", address: "two@hanbit.kr", ascii: "" }],
+        }),
+        came({
+          id: "c",
           cc: [{ name: "", address: "three@hanbit.kr", ascii: "" }],
         }),
       ],
     });
-    const [alone, several] = await screen.findAllByRole("article");
+    const [alone, several, copied] = await screen.findAllByRole("article");
     expect(alone!.textContent).not.toContain(roa.address);
-    expect(several!.textContent).toContain(
-      "Toroa@agents.seum.krtwo@hanbit.krCcthree@hanbit.kr",
+    expect(several!.textContent).toContain("Toroa@agents.seum.krtwo@hanbit.kr");
+    expect(copied!.textContent).toContain(
+      "Toroa@agents.seum.krCcthree@hanbit.kr",
     );
   });
 
@@ -196,6 +203,14 @@ describe("what a thread shows", () => {
     const { core, container } = draw({ known: false });
     await waitFor(() => expect(core.emailThread).toHaveBeenCalled());
     await waitFor(() => expect(container.textContent).toBe(""));
+  });
+
+  it("says so where it was deleted or is another's", async () => {
+    const { container } = draw({ gone: true, subject: "" });
+    await screen.findByText(
+      "These emails were deleted, or you can’t read them anymore.",
+    );
+    expect(container.querySelector("h2, article")).toBeNull();
   });
 
   it("says why it could not be read", async () => {
@@ -396,7 +411,9 @@ describe("what waits for a press", () => {
   });
 
   it("is sent again or left where nobody knows whether it went", async () => {
-    const { core, user } = draw({ sends: [asked({ state: "unclear" })] });
+    const { core, user } = draw({
+      sends: [asked({ state: "unclear", replyTo: "other@hanbit.kr" })],
+    });
     await user.click(
       await screen.findByRole("button", { name: "Send it again" }),
     );
@@ -409,6 +426,7 @@ describe("what waits for a press", () => {
       screen.getByText("It isn’t known whether it was sent."),
     ).toBeTruthy();
     expect(screen.queryByText("Set to “Always ask”")).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
     await user.click(
       screen.getByRole("button", { name: "End without sending it" }),
     );

@@ -100,6 +100,8 @@ export function EmailThread({
       <Rows label={t("arrivals.loading")} rows={3} />
     );
   if (!data.known) return null;
+  if (data.gone)
+    return <p className="text-sm text-muted-foreground">{t("email.gone")}</p>;
   // One that went is there as the email it became.
   const went = new Map(data.sends.map((one) => [one.id, one]));
   const became = new Set(data.emails.map((one) => one.send));

@@ -179,6 +179,7 @@ describe("ArrivalsPage", () => {
     const openChat = vi.fn();
     const emailThread = vi.fn(async () => ({
       known: true,
+      gone: false,
       subject: "An order",
       emails: [],
       sends: [],

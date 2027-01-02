@@ -346,6 +346,11 @@ export interface EmailThread {
      * nothing else.
      */
     "known": boolean;
+
+    /**
+     * Gone says that it was deleted, or is not the person's to read.
+     */
+    "gone": boolean;
     "subject": string;
 
     /**

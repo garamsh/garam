@@ -34,6 +34,7 @@ export type EmailSend = Omit<
 };
 export interface EmailThread {
   known: boolean;
+  gone: boolean;
   subject: string;
   emails: Email[];
   sends: EmailSend[];

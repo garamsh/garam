@@ -16,7 +16,9 @@ import (
 type EmailThread struct {
 	// Known is whether the server runs email. One that does not answers
 	// nothing else.
-	Known   bool   `json:"known"`
+	Known bool `json:"known"`
+	// Gone says that it was deleted, or is not the person's to read.
+	Gone    bool   `json:"gone"`
 	Subject string `json:"subject"`
 	// Emails are what came and went, the oldest first.
 	Emails []Email `json:"emails"`
@@ -124,6 +126,9 @@ func (c *Client) EmailThread(ctx context.Context, org, bot, thread string) (Emai
 		if resp.JSON200 == nil {
 			if noEmail(resp.HTTPResponse, resp.Body) {
 				return out, nil
+			}
+			if resp.StatusCode() == http.StatusNotFound {
+				return EmailThread{Known: true, Gone: true, Emails: []Email{}, Sends: []EmailSend{}}, nil
 			}
 			return EmailThread{}, emailRefusal(resp.HTTPResponse, resp.Body)
 		}

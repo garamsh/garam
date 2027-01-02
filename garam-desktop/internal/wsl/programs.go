@@ -19,6 +19,11 @@ const (
 	programsMount = "/usr/lib/garam/programs"
 	// differs is the exit of a script that found no such image.
 	differs = 3
+	// alone has one script at a time keep or mount the images: its lock
+	// goes with the shell, however that ends.
+	alone = "exec 9>/run/garam-programs.lock; flock 9; "
+	// mounted is the file behind what is mounted on top.
+	mounted = "$(losetup -n -O BACK-FILE $(findmnt -n -o SOURCE --mountpoint " + programsMount + " | tail -n 1))"
 )
 
 var sha256Form = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -59,7 +64,8 @@ func (d Distributions) mine(ctx context.Context, name, sum string) error {
 
 // PutPrograms has name keep image, whose SHA-256 is sum, as the caller
 // checked it against the signed list (ADR-0507). The images whose sums are
-// in keep stay beside it, and every other goes.
+// in keep stay beside it, as does the one that is mounted, and every other
+// goes.
 func (d Distributions) PutPrograms(ctx context.Context, name string, image io.Reader, sum string, keep ...string) error {
 	for _, other := range keep {
 		if !sha256Form.MatchString(other) {
@@ -74,11 +80,15 @@ func (d Distributions) PutPrograms(ctx context.Context, name string, image io.Re
 		kept += "|*/" + other + ".img"
 	}
 	at := programsFolder + "/" + sum
-	script := "set -eu; umask 077; mkdir -p " + programsFolder + "; rm -f " + programsFolder + "/*.new; " +
+	script := "set -eu; umask 077; " + alone +
+		"mkdir -p " + programsFolder + "; rm -f " + programsFolder + "/*.new; " +
+		// What did not come whole takes no room of the disk.
+		"trap 'rm -f " + at + ".new' EXIT; trap 'exit 1' HUP INT TERM; " +
 		"cat >" + at + ".new; " +
-		"test $(sha256sum " + at + ".new | cut -c 1-64) = " + sum + " || { rm -f " + at + ".new; exit 3; }; " +
+		"test $(sha256sum " + at + ".new | cut -c 1-64) = " + sum + " || exit 3; " +
 		"sync " + at + ".new; mv " + at + ".new " + at + ".img; sync " + programsFolder + "; " +
-		"for f in " + programsFolder + "/*.img; do case $f in " + kept + ") ;; *) rm -f $f ;; esac; done"
+		"used=; if mountpoint -q " + programsMount + "; then used=" + mounted + "; fi; " +
+		"for f in " + programsFolder + "/*.img; do case $f in " + kept + "|$used) ;; *) rm -f $f ;; esac; done"
 	if err := d.asRoot(ctx, name, script, image); err != nil {
 		return fmt.Errorf("put garam's programs in %s: %w", name, err)
 	}
@@ -88,22 +98,26 @@ func (d Distributions) PutPrograms(ctx context.Context, name string, image io.Re
 // AttachPrograms mounts the image of sum that name keeps, read-only, once
 // root there finds it whole. What it hashes is the read-only device that it
 // then mounts, so that no other file takes its place between. It is for each
-// start of the distribution, and does nothing where that image is mounted
-// already.
+// start of the distribution, and does nothing where that image is what is
+// mounted already.
 func (d Distributions) AttachPrograms(ctx context.Context, name, sum string) error {
 	if err := d.mine(ctx, name, sum); err != nil {
 		return err
 	}
 	file := programsFolder + "/" + sum + ".img"
-	script := "set -eu; " +
+	script := "set -eu; " + alone +
 		"if mountpoint -q " + programsMount + "; then " +
-		"if test x$(losetup -j " + file + " | cut -c 1) != x; then exit 0; fi; umount " + programsMount + "; fi; " +
+		"case " + mounted + " in " + file + ") exit 0 ;; esac; " +
+		"while mountpoint -q " + programsMount + "; do umount " + programsMount + "; done; fi; " +
+		// A device that a run which was ended left goes: none is mounted.
+		"losetup -n -O NAME,BACK-FILE | while read -r d f; do " +
+		"case $f in " + programsFolder + "/*) losetup -d $d ;; esac; done; " +
 		"test -f " + file + " && test ! -L " + file + " || exit 3; " +
 		"dev=$(losetup --find --show --read-only " + file + "); " +
-		"test $(sha256sum $dev | cut -c 1-64) = " + sum + " || { losetup -d $dev; exit 3; }; " +
-		"mount -t squashfs -o ro,nosuid,nodev $dev " + programsMount + " || { losetup -d $dev; exit 1; }; " +
-		// The device goes with the mount.
-		"losetup -d $dev"
+		// The device goes with the shell, or else with the mount.
+		"trap 'losetup -d $dev' EXIT; trap 'exit 1' HUP INT TERM; " +
+		"test $(sha256sum $dev | cut -c 1-64) = " + sum + " || exit 3; " +
+		"mount -t squashfs -o ro,nosuid,nodev $dev " + programsMount
 	if err := d.asRoot(ctx, name, script, nil); err != nil {
 		return fmt.Errorf("mount garam's programs in %s: %w", name, err)
 	}

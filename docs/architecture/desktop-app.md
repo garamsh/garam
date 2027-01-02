@@ -534,7 +534,9 @@ The organization's bots are Teams'
 ([ADR-0269](./adr/0269-the-desktop-shows-an-organizations-bots-people-and-admin-in-its-space-and-settings-keeps-the-persons-and-this-pcs.md)):
 Teams' bots lists in one table
 ([ADR-0365](./adr/0365-a-bot-is-talked-to-in-chat-alone-and-bots-lists-every-bot-of-a-space-in-one-table-whose-row-opens-the-profile-the-chat-header-opens.md))
-this PC's bots, the organization's registrations whose bot is not on
+the bots of this PC with a seat or a registration there
+([ADR-0508](./adr/0508-an-organizations-bots-table-holds-the-bots-of-this-pc-that-are-the-organizations-alone.md)),
+the organization's registrations whose bot is not on
 this PC (`RegisteredBotService`), and the bots placed on its clusters
 (ADR-0303) with their state from garam's `AccountService.Availability`,
 derived as the console derives it, so a bot whose availability its
@@ -1960,6 +1962,9 @@ account's places and bots are is the platform's.
   — a bot talked to in Chat alone, Bots as one table of every bot of
   the space with where each runs, the chosen bots started or paused
   together, and one profile opened from a row and from the Chat header
+- [ADR-0508](./adr/0508-an-organizations-bots-table-holds-the-bots-of-this-pc-that-are-the-organizations-alone.md)
+  — which bots of this PC an organization's Bots holds, and where a seat
+  is asked for
 - [ADR-0364](./adr/0364-the-desktops-empty-panes-say-one-line-an-organizations-home-lists-today-or-gives-way-to-chat-screens-change-at-once-dialogs-grow-in-and-the-first-bot-is-made-from-its-name.md)
   — empty panes of one line, the organization's home of today giving
   way to Chat, screens changing at once and dialogs growing in, the

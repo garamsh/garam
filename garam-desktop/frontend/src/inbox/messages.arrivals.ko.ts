@@ -63,7 +63,7 @@ export const arrivalsKo: Record<keyof typeof arrivalsEn, string> = {
   "arrivals.why.announcement": "공지",
   "arrivals.why.permission": "권한 요청",
   "arrivals.why.send": "보내기 요청",
-  "arrivals.why.seat": "좌석 요청",
+  "arrivals.why.seat": "자리 요청",
   "arrivals.why.connector": "커넥터 요청",
   "arrivals.why.company": "조직 관리",
   "arrivals.why.diverged": "예전 버전의 앱에서 문서를 고침",

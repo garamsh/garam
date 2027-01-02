@@ -3599,3 +3599,8 @@ ADRs:
   end with it; chats share the bot's memory and home, a worker has a
   clone and the secrets picked for it; supersedes 0265 (decision 1) and
   0219 and 0446 in part; amends 0302 and 0450; accepted, not built
+- [0508](./adr/0508-an-organizations-bots-table-holds-the-bots-of-this-pc-that-are-the-organizations-alone.md)
+  — an organization's Bots holds the bots of this PC with a seat or a
+  registration there alone, a seat is asked for from a bot's own page,
+  and the Teams head leads to the table; supersedes 0365 in part;
+  accepted, built

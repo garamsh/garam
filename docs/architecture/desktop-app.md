@@ -1794,6 +1794,15 @@ developer-mode on|off` under a polkit action of its own, which asks
   ([ADR-0507](./adr/0507-on-windows-garams-programs-run-from-the-releases-verified-image-which-the-app-puts-into-the-distribution.md)),
   made for x86-64 and listed in `linux-programs-amd64.json`. The release
   builds and checks it and does not publish it.
+- **The walls of the Windows distribution are read at each start**
+  (ADR-0477 decision 13), by the run that then mounts garam's programs,
+  without which nothing of garam's starts and whose mount ends with the
+  distribution. Root reads that the account of the bots is the one
+  expected and in no other group, that the kernel is named as WSL 2's,
+  that the start was handed no way to run a program of Windows and that
+  nothing is mounted but what garam's Linux has under WSL 2. A
+  distribution that does not read so, or is not read, is not started.
+  Not built: the start that asks.
 - **A disk of the logins is held to its key.** The program that holds
   garam's Linux on a Mac keeps beside that disk a fingerprint of the key
   that opened it. Where the keychain then gives another key, or none, as
@@ -1889,9 +1898,10 @@ developer-mode on|off` under a polkit action of its own, which asks
   administrator. The system's tar is brought as a Mac's system is
   (`internal/update`): by the same signed list and key, in a folder of
   the account's, and it is read from a file that is held so that no
-  program writes it from its check to the end of its import. **Not
-  built:** the programs in the distribution, its holder, and the app's
-  use of any of it.
+  program writes it from its check to the end of its import. The image
+  of garam's programs (ADR-0507) is kept by root in the distribution
+  and mounted at each start where root finds it whole. **Not built:**
+  its holder, and the app's use of any of it.
 - **One value says where bots work.** The page hides what is of this
   PC's own daemon (its start, its update, the notice of one that went
   back, the isolation switch of an earlier version and the opening of a

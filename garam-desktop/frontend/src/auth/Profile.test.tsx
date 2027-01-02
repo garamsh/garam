@@ -307,3 +307,43 @@ test("draws the ways and sessions read before while it reads them again", async 
   expect(screen.getAllByRole("region")).toHaveLength(3);
   forgetHeld();
 });
+
+test.each(["signInWays", "sessions"] as const)(
+  "a sign-in that is gone is said as signed out, with the way in, where %s finds it",
+  async (read) => {
+    const signIn = vi.fn();
+    show(
+      {
+        signInWays: ways({ ways: [{ kind: "google", addedAt: added }] }),
+        sessions: async () => [session("here", { current: true })],
+        [read]: async () => {
+          throw new Error("signed out", {
+            cause: { code: "account.signed_out" },
+          });
+        },
+      },
+      { signIn },
+    );
+
+    expect(
+      await screen.findByText("Your sign-in ended. Sign in again."),
+    ).toBeDefined();
+    expect(
+      screen.queryByRole("region", { name: "Sign-in methods" }),
+    ).toBeNull();
+    expect(screen.queryByText(/could not|couldn't/i)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+    expect(signIn).toHaveBeenCalled();
+  },
+);
+
+test("a read that fails for another reason keeps the account shown", async () => {
+  show({
+    signInWays: async () => {
+      throw new Error("garam did not answer");
+    },
+  });
+
+  expect(await screen.findByText(/garam did not answer/)).toBeDefined();
+  expect(screen.queryByText("Your sign-in ended. Sign in again.")).toBeNull();
+});

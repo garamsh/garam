@@ -12,10 +12,14 @@ import { useRead } from "../lib/useRead";
 import { SignedInDevices } from "./SignedInDevices";
 import { SignInWays } from "./SignInWays";
 
+// The account's reads say so where the PC holds no sign-in any more, which
+// the page hears before the app's own question about it is answered.
+const signedOutCode = "account.signed_out";
+
 // Who is signed in, and the way out of it or in.
 export function Profile({
   core,
-  signedIn,
+  signedIn: said,
   person,
   signIn,
   signOut,
@@ -39,7 +43,7 @@ export function Profile({
   openAccount: () => Promise<void>;
 }) {
   const t = useT();
-  const account = signedIn ? person?.id : undefined;
+  const account = said ? person?.id : undefined;
   const remote = useRemoteOffered(core.remote);
   const ways = useRead(
     useCallback(
@@ -66,6 +70,8 @@ export function Profile({
     window.addEventListener("focus", read);
     return () => window.removeEventListener("focus", read);
   }, [readWays, readSessions]);
+  const lost = [ways.code, sessions.code].includes(signedOutCode);
+  const signedIn = said && !lost;
   return (
     <InSettings>
       <ProfileSettings
@@ -76,9 +82,11 @@ export function Profile({
               ? {
                   signedIn: false,
                   signIn,
-                  notice: unreached
-                    ? t("profile.disconnectedUnreached")
-                    : undefined,
+                  notice: lost
+                    ? t("signIn.ended")
+                    : unreached
+                      ? t("profile.disconnectedUnreached")
+                      : undefined,
                 }
               : {
                   signedIn: true,
@@ -100,7 +108,8 @@ export function Profile({
                 }
         }
         ways={
-          account && (
+          account &&
+          signedIn && (
             <>
               {ways.data && (
                 <SignInWays ways={ways.data} openAccount={openAccount} />
@@ -123,6 +132,7 @@ export function Profile({
         // Without a list that holds this app, the screen's own sign-out stays.
         devices={
           account &&
+          signedIn &&
           !sessions.failure &&
           sessions.data?.some((session) => session.current) ? (
             <SignedInDevices

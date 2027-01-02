@@ -8,6 +8,7 @@ import (
 
 	"github.com/garamsh/garam/garam-desktop/internal/account"
 	"github.com/garamsh/garam/garam-desktop/internal/orgpolicy"
+	"github.com/garamsh/garam/lib/errorx"
 )
 
 // AccountService is the person's whole account, reached through
@@ -29,6 +30,10 @@ type AccountService struct {
 	list OrganizationList
 	// over says that the end of the sign-in was acted on.
 	over atomic.Bool
+	// signOuts counts the sign-outs asked for here, and held is that
+	// count, from one, when a session was last found: a session gone with
+	// no sign-out since was lost.
+	signOuts, held atomic.Int64
 }
 
 // OrganizationList is the kept organizations, as far as a change of the
@@ -135,17 +140,24 @@ func (s *AccountService) SignedIn(ctx context.Context) (bool, error) {
 	return s.client.ReadSignedIn(ctx)
 }
 
-// SignInEnded reports whether garam ended the sign-in of this PC, which
-// is not the same as garam being out of reach. Asking renews a token
-// that garam refused, which is how that is found out. Nothing kept on
-// this PC is deleted for it.
+// SignInEnded reports whether the sign-in of this PC is over with no
+// sign-out here: garam ended it, which is not the same as garam being out
+// of reach, or what kept it is gone while the app ran. Asking renews a
+// token that garam refused, which is how the first is found out. Nothing
+// kept on this PC is deleted for it.
 func (s *AccountService) SignInEnded(ctx context.Context) (bool, error) {
-	s.client.HasSession(ctx)
+	since := s.signOuts.Load() + 1
+	live := s.client.HasSession(ctx)
+	if live {
+		s.held.Store(since)
+	}
 	ended, err := s.client.Ended()
 	if err != nil {
 		return false, err
 	}
-	if !ended {
+	// A sign-out asked for meanwhile is no loss.
+	lost := !live && s.held.Load() == since && s.ended(ctx) && s.signOuts.Load()+1 == since
+	if !ended && !lost {
 		s.over.Store(false)
 		return false, nil
 	}
@@ -231,6 +243,7 @@ func (s *AccountService) SignOut(ctx context.Context) (SignedOut, error) {
 	if err := s.askKeyring(ctx); err != nil {
 		return SignedOut{}, err
 	}
+	s.signOuts.Add(1)
 	revoked, err := s.client.SignOut(ctx)
 	forgotten := s.decisions.Forget(ctx, "")
 	gone := err == nil || s.ended(ctx)
@@ -313,14 +326,29 @@ func (s *AccountService) Rename(ctx context.Context, name string) (string, error
 	return s.client.Rename(ctx, name)
 }
 
+// errAccountSignedOut is a question about the account on a PC that holds
+// no sign-in any more.
+var errAccountSignedOut = errorx.NewWithCode(errorx.KindUnauthenticated, "account.signed_out",
+	"the PC is signed out of garam", nil)
+
+// signedOutOr is err, or that the PC is signed out where that is why.
+func (s *AccountService) signedOutOr(ctx context.Context, err error) error {
+	if errorx.IsKind(err, errorx.KindUnauthenticated) && s.ended(ctx) {
+		return errAccountSignedOut
+	}
+	return err
+}
+
 // SignInWays reads how the person signs in.
 func (s *AccountService) SignInWays(ctx context.Context) (account.SignInWays, error) {
-	return s.client.SignInWays(ctx)
+	ways, err := s.client.SignInWays(ctx)
+	return ways, s.signedOutOr(ctx, err)
 }
 
 // Sessions lists the person's sign-ins.
 func (s *AccountService) Sessions(ctx context.Context) ([]account.Session, error) {
-	return s.client.Sessions(ctx)
+	sessions, err := s.client.Sessions(ctx)
+	return sessions, s.signedOutOr(ctx, err)
 }
 
 // RevokeSession signs one of the person's other sessions out.

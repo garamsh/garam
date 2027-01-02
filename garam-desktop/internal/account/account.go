@@ -76,6 +76,10 @@ type Client struct {
 	// servesRuns is whether garam answered for a bot's run since the app
 	// started.
 	servesRuns atomic.Bool
+	// members are what the members of organizations are called.
+	members memberLists
+	// now is the clock that members go by; nil is the PC's.
+	now func() time.Time
 }
 
 // callLimit bounds a call that other work waits for: about a page's

@@ -10,8 +10,6 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
-
-	"github.com/garamsh/garam/bot/api/daemon/v1alpha1"
 )
 
 // brokerWait is how long a question for a token waits for the app that
@@ -21,10 +19,6 @@ const brokerWait = time.Minute
 // acceptAgain is how long a socket waits after a connection it could not
 // take.
 const acceptAgain = 200 * time.Millisecond
-
-// peerUID is whose process is at the other end. It is a variable for the
-// tests.
-var peerUID = v1alpha1.PeerUID
 
 // Folder is where the process that holds the bridge on the PC gives the
 // app the Linux's ends, each a Unix socket, and where the app answers for

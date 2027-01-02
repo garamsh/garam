@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
 
@@ -23,7 +24,7 @@ func remoteGit(dir, address, token string, most int64, args ...string) (string, 
 	if err != nil {
 		return "", "", err
 	}
-	all := append(append([]string{"-C", dir}, guarded...), "-c", "fetch.unpackLimit=1")
+	all := append(append([]string{"-C", dir}, guarded...), "-c", "fetch.unpackLimit=1", "-c", "http.followRedirects=false")
 	cmd := exec.Command("git", append(all, args...)...) //nolint:gosec // git, on a folder this step made
 	protocol := "file"
 	cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_TERMINAL_PROMPT=0", "LC_ALL=C")
@@ -36,6 +37,9 @@ func remoteGit(dir, address, token string, most int64, args ...string) (string, 
 	cmd.Env = append(cmd.Env, "GIT_ALLOW_PROTOCOL="+protocol)
 	var out, said bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &said
+	if err := leaveNoCore(); err != nil {
+		return "", "", err
+	}
 	if err := cmd.Start(); err != nil {
 		return "", "", err
 	}
@@ -50,6 +54,9 @@ func remoteGit(dir, address, token string, most int64, args ...string) (string, 
 	if err == nil {
 		return out.String(), "", nil
 	}
+	if most > 0 && strings.Contains(said.String(), "File too large") {
+		return "", RefusedTooLarge, nil
+	}
 	if refused := remoteRefusal(out.String(), said.String()); refused != "" {
 		return "", refused, nil
 	}
@@ -61,6 +68,21 @@ func remoteGit(dir, address, token string, most int64, args ...string) (string, 
 
 	// Its words may be another person's, so none of them leaves this step.
 	return "", "", fmt.Errorf("git %s: %w", args[0], err)
+}
+
+// leaveNoCore has the programs this step starts, which are given the sign-in, leave no core file. A
+// write past the limit of a file then fails instead of ending a program by a signal that dumps it, and
+// the limit of one byte has the kernel start no handler of a core for any other end; one of none does
+// not stop a handler that is a program. A limit held at none already cannot be raised to one.
+func leaveNoCore() error {
+	signal.Ignore(unix.SIGXFSZ)
+	var held unix.Rlimit
+	if err := unix.Getrlimit(unix.RLIMIT_CORE, &held); err != nil {
+		return err
+	}
+	one := min(held.Max, 1)
+
+	return unix.Setrlimit(unix.RLIMIT_CORE, &unix.Rlimit{Cur: one, Max: one})
 }
 
 // filled reports whether a file below dir reached most.
@@ -157,19 +179,16 @@ func githubDownload(req GitHubDownloadRequest) (answer GitHubDownloadAnswer, err
 	if refused != "" || err != nil {
 		return GitHubDownloadAnswer{Refused: refused}, err
 	}
-	specs := []string{"+refs/heads/*:refs/heads/*"}
-	if len(req.Branches) > 0 {
-		specs = specs[:0]
-		for _, name := range append(req.Branches, head) {
-			ref, ok := branchRef(req.Work, name)
-			if !ok {
-				if name == head {
-					continue
-				}
-				return GitHubDownloadAnswer{Refused: RefusedBadName}, nil
-			}
-			specs = append(specs, "+"+ref+":"+ref)
+	var specs []string
+	for _, name := range req.Branches {
+		ref, ok := branchRef(req.Work, name)
+		if !ok {
+			return GitHubDownloadAnswer{Refused: RefusedBadName}, nil
 		}
+		specs = append(specs, "+"+ref+":"+ref)
+	}
+	if ref, ok := branchRef(req.Work, head); ok {
+		specs = append(specs, "+"+ref+":"+ref)
 	}
 	_, refused, err = remoteGit(req.Work, req.URL, req.Token, most,
 		append([]string{"fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--", req.URL}, specs...)...)
@@ -281,8 +300,16 @@ func githubApply(req GitHubApplyRequest) (answer GitHubApplyAnswer, err error) {
 		}
 		return answer, err
 	}
-	fetch := []string{"fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "--atomic", "--", req.Bundle, remoteRefs}
+	// The home's setting does not have a fetch of some branches remove the others.
+	fetch := []string{"fetch", "--quiet", "--no-tags", "--no-prune", "--no-recurse-submodules", "--atomic", "--", req.Bundle, remoteRefs}
 	if held {
+		clash, err := branchClash(dir, req.Bundle)
+		if err != nil || clash {
+			if clash {
+				answer.Refused = RefusedGitHubBranchClash
+			}
+			return answer, err
+		}
 		return answer, gitIn(dir, io.Discard, fetch...)
 	}
 	if err := os.Mkdir(temp, 0o700); err != nil {
@@ -311,6 +338,32 @@ func githubApply(req GitHubApplyRequest) (answer GitHubApplyAnswer, err error) {
 
 	// It takes the place of an empty folder, and of nothing else.
 	return answer, os.Rename(temp, dir)
+}
+
+// branchClash reports whether a branch of the bundle lies over or under the name of one the
+// repository at dir holds of the remote, which git cannot keep beside it.
+func branchClash(dir, bundle string) (bool, error) {
+	var held, coming bytes.Buffer
+	if err := gitIn(dir, &held, "for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin"); err != nil {
+		return false, err
+	}
+	if err := gitIn(dir, &coming, "bundle", "list-heads", "--", bundle); err != nil {
+		return false, err
+	}
+	for line := range strings.Lines(coming.String()) {
+		_, name, ok := strings.Cut(strings.TrimSuffix(line, "\n"), " refs/heads/")
+		if !ok {
+			continue
+		}
+		for old := range strings.Lines(held.String()) {
+			old = strings.TrimSuffix(old, "\n")
+			if strings.HasPrefix(old, name+"/") || strings.HasPrefix(name, old+"/") {
+				return true, nil
+			}
+		}
+	}
+
+	return false, nil
 }
 
 func githubUpload(req GitHubUploadRequest) (answer GitHubUploadAnswer, err error) {
@@ -342,15 +395,23 @@ func githubUpload(req GitHubUploadRequest) (answer GitHubUploadAnswer, err error
 	if err := gitIn(req.Work, io.Discard, "fetch", "--quiet", "--no-tags", "--", req.Bundle, ref+":"+ref); err != nil {
 		return answer, err
 	}
+	// A branch can move while it is bundled: what is pushed is the commit the caller answers.
+	at, err := gitLine(req.Work, "rev-parse", "--verify", "--quiet", "--end-of-options", ref+"^{commit}")
+	if err != nil {
+		return answer, err
+	}
+	if at != req.Commit {
+		return GitHubUploadAnswer{Refused: RefusedGitHubPushRejected}, nil
+	}
+	head, refused, err := defaultBranch(req.Work, req.URL, req.Token)
+	if refused != "" || err != nil {
+		return GitHubUploadAnswer{Refused: refused}, err
+	}
+	if head == req.Branch {
+		return GitHubUploadAnswer{Refused: RefusedGitHubDefaultBranch}, nil
+	}
 	push := []string{"push", "--porcelain", "--no-follow-tags", "--no-recurse-submodules"}
 	if req.Replaces != "" {
-		head, refused, err := defaultBranch(req.Work, req.URL, req.Token)
-		if refused != "" || err != nil {
-			return GitHubUploadAnswer{Refused: refused}, err
-		}
-		if head == req.Branch {
-			return GitHubUploadAnswer{Refused: RefusedGitHubDefaultBranch}, nil
-		}
 		push = append(push, "--force-with-lease="+ref+":"+req.Replaces)
 	}
 	_, refused, err = remoteGit(req.Work, req.URL, req.Token, 0, append(push, "--", req.URL, ref+":"+ref)...)

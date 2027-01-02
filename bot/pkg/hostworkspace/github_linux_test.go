@@ -2,6 +2,7 @@ package hostworkspace
 
 import (
 	"bufio"
+	"context"
 	"io/fs"
 	"net"
 	"net/http"
@@ -35,7 +36,8 @@ func onGitHub(t *testing.T) (p *Provider, home, remote, seed string) {
 	hostGit(t, remote, "init", "--quiet", "--bare", "-b", "main")
 	hostGit(t, seed, "init", "--quiet", "-b", "main")
 	commitFile(t, seed, "file", "one")
-	hostGit(t, seed, "push", "--quiet", remote, "main", "main:topic")
+	hostGit(t, seed, "tag", "v1")
+	hostGit(t, seed, "push", "--quiet", remote, "main", "main:topic", "v1", "main:refs/pull/1/head")
 
 	return p, p.layout("lead", false).data, remote, seed
 }
@@ -51,6 +53,10 @@ func commitFile(t *testing.T, repo, name, content string) string {
 
 func fetch(t *testing.T, p *Provider, folder string, branches ...string) (GitHubFetched, error) {
 	t.Helper()
+
+	if len(branches) == 0 {
+		branches = []string{"main", "topic"}
+	}
 
 	return p.FetchGitHub(t.Context(), "lead", GitHubFetch{Folder: folder, Repository: "o/r", Branches: branches, Token: signIn})
 }
@@ -75,6 +81,8 @@ func TestFetchGitHub_ClonesWhereThereIsNoRepository(t *testing.T) {
 	assert.Equal(t, head, hostGit(t, clone, "rev-parse", "origin/topic"))
 	assert.Equal(t, "https://github.com/o/r.git", hostGit(t, clone, "remote", "get-url", "origin"))
 	assert.FileExists(t, filepath.Join(clone, "file"))
+	assert.Empty(t, hostGit(t, clone, "tag"), "no tag is fetched")
+	assert.NotContains(t, hostGit(t, clone, "for-each-ref"), "pull", "nor a ref of a pull request")
 	assert.Empty(t, placeFiles(t, p, signIn), "the sign-in is in no file of the place's")
 }
 
@@ -132,12 +140,13 @@ func TestFetchGitHub_Refuses(t *testing.T) {
 		req  GitHubFetch
 		want error
 	}{
-		{"a folder of other files", GitHubFetch{Folder: "full", Repository: "o/r", Token: signIn}, ErrNoRepository},
-		{"a link", GitHubFetch{Folder: "link/r", Repository: "o/r", Token: signIn}, ErrNoRepository},
-		{"out of the home", GitHubFetch{Folder: "../r", Repository: "o/r", Token: signIn}, v1alpha1.ErrInvalid},
-		{"an address as a name", GitHubFetch{Folder: "r", Repository: "o/r?x=1", Token: signIn}, v1alpha1.ErrInvalid},
-		{"no sign-in", GitHubFetch{Folder: "r", Repository: "o/r"}, v1alpha1.ErrInvalid},
-		{"no such repository", GitHubFetch{Folder: "r", Repository: "o/none", Token: signIn}, ErrGitHubNotFound},
+		{"a folder of other files", GitHubFetch{Folder: "full", Repository: "o/r", Branches: []string{"main"}, Token: signIn}, ErrNoRepository},
+		{"a link", GitHubFetch{Folder: "link/r", Repository: "o/r", Branches: []string{"main"}, Token: signIn}, ErrNoRepository},
+		{"out of the home", GitHubFetch{Folder: "../r", Repository: "o/r", Branches: []string{"main"}, Token: signIn}, v1alpha1.ErrInvalid},
+		{"no branch named", GitHubFetch{Folder: "r", Repository: "o/r", Token: signIn}, v1alpha1.ErrInvalid},
+		{"an address as a name", GitHubFetch{Folder: "r", Repository: "o/r?x=1", Branches: []string{"main"}, Token: signIn}, v1alpha1.ErrInvalid},
+		{"no sign-in", GitHubFetch{Folder: "r", Repository: "o/r", Branches: []string{"main"}}, v1alpha1.ErrInvalid},
+		{"no such repository", GitHubFetch{Folder: "r", Repository: "o/none", Branches: []string{"main"}, Token: signIn}, ErrGitHubNotFound},
 		{"no such branch", GitHubFetch{Folder: "r", Repository: "o/r", Branches: []string{"none"}, Token: signIn}, ErrNoBranch},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -166,6 +175,15 @@ func TestPushGitHub_MakesAndMovesABranchForwardAndReplacesOnlyTheCommitNamed(t *
 	hostGit(t, clone, "checkout", "--quiet", "-b", "work")
 	first := commitFile(t, clone, "mine", "one")
 
+	sendAt := func(commit string) error {
+		_, err := p.PushGitHub(t.Context(), "lead", GitHubPush{Folder: "code/r", Repository: "o/r", Branch: "work", Commit: commit, Token: signIn})
+		return err
+	}
+	require.ErrorIs(t, sendAt(strings.Repeat("0123456789", 4)), ErrGitHubPushRejected, "the branch is not at the commit named")
+	require.ErrorIs(t, sendAt("HEAD"), v1alpha1.ErrInvalid)
+	assert.NotContains(t, hostGit(t, remote, "for-each-ref"), "refs/heads/work")
+	require.NoError(t, sendAt(first))
+
 	got, err := push(t, p, "work", "")
 
 	require.NoError(t, err)
@@ -191,6 +209,10 @@ func TestPushGitHub_MakesAndMovesABranchForwardAndReplacesOnlyTheCommitNamed(t *
 	hostGit(t, clone, "branch", "--quiet", "-f", "main", "other")
 	_, err = push(t, p, "main", main)
 	require.ErrorIs(t, err, ErrGitHubDefaultBranch)
+	hostGit(t, clone, "checkout", "--quiet", "-B", "main", "origin/main")
+	commitFile(t, clone, "mine", "forward")
+	_, err = push(t, p, "main", "")
+	require.ErrorIs(t, err, ErrGitHubDefaultBranch, "nor is it moved forward")
 	assert.Equal(t, main, hostGit(t, remote, "rev-parse", "main"))
 	_, err = push(t, p, "none", "")
 	require.ErrorIs(t, err, ErrNoBranch)
@@ -242,4 +264,122 @@ func TestFetchGitHub_LeavesNothingOfWhatPassedBetweenItsSteps(t *testing.T) {
 	left, err := os.ReadDir(p.passDir("lead"))
 	require.NoError(t, err)
 	assert.Empty(t, left)
+}
+
+func TestFetchGitHub_KeepsTheOtherBranchesWhereTheRepositoryPrunes(t *testing.T) {
+	p, home, _, _ := onGitHub(t)
+	_, err := fetch(t, p, "code/r")
+	require.NoError(t, err)
+	clone := filepath.Join(home, "code", "r")
+	hostGit(t, clone, "config", "fetch.prune", "true")
+
+	_, err = fetch(t, p, "code/r", "main")
+
+	require.NoError(t, err)
+	assert.NotEmpty(t, hostGit(t, clone, "rev-parse", "origin/topic"))
+}
+
+func TestFetchGitHub_RefusesABranchThatLiesUnderOneHeld(t *testing.T) {
+	p, home, remote, seed := onGitHub(t)
+	_, err := fetch(t, p, "code/r")
+	require.NoError(t, err)
+	clone := filepath.Join(home, "code", "r")
+	was := hostGit(t, clone, "rev-parse", "origin/main")
+	commitFile(t, seed, "file", "two")
+	hostGit(t, seed, "push", "--quiet", remote, "main", ":topic")
+	hostGit(t, seed, "push", "--quiet", remote, "main:topic/next")
+
+	_, err = fetch(t, p, "code/r", "topic/next")
+
+	require.ErrorIs(t, err, ErrGitHubBranchClash)
+	assert.Equal(t, was, hostGit(t, clone, "rev-parse", "origin/main"), "the home is as it was")
+}
+
+// Nothing a repository's settings name is run where its folder is written, and no address they rewrite
+// is one the sign-in goes to.
+func TestGitHub_RunsNoCommandOfTheRepositorysSettings(t *testing.T) {
+	p, home, remote, seed := onGitHub(t)
+	_, err := fetch(t, p, "code/r")
+	require.NoError(t, err)
+	clone := filepath.Join(home, "code", "r")
+	hostGit(t, clone, "checkout", "--quiet", "-b", "work")
+	mine := commitFile(t, clone, "mine", "one")
+	for _, setting := range [][]string{
+		{"core.fsmonitor", "touch /data/ran-fsmonitor"},
+		{"hook.a.command", "touch /data/ran-hook"},
+		{"hook.a.event", "reference-transaction"},
+		{"hook.b.command", "touch /data/ran-push"},
+		{"hook.b.event", "pre-push"},
+		{"url./data/elsewhere.insteadOf", "https://github.com/"},
+	} {
+		hostGit(t, clone, "config", "--add", setting[0], setting[1])
+	}
+	head := commitFile(t, seed, "file", "two")
+	hostGit(t, seed, "push", "--quiet", remote, "main")
+
+	_, err = fetch(t, p, "code/r", "main")
+	require.NoError(t, err)
+	_, err = push(t, p, "work", "")
+	require.NoError(t, err)
+
+	assert.Equal(t, head, hostGit(t, remote, "rev-parse", "main"))
+	assert.Equal(t, mine, hostGit(t, remote, "rev-parse", "work"))
+	ran, err := filepath.Glob(filepath.Join(home, "ran*"))
+	require.NoError(t, err)
+	assert.Empty(t, ran)
+}
+
+func TestFetchGitHub_TwoAtOnceAreOneAfterTheOther(t *testing.T) {
+	p, home, _, _ := onGitHub(t)
+	ended := make(chan error, 2)
+	for range 2 {
+		go func() {
+			_, err := p.FetchGitHub(t.Context(), "lead", GitHubFetch{Folder: "code/r", Repository: "o/r", Branches: []string{"main"}, Token: signIn})
+			ended <- err
+		}()
+	}
+
+	require.NoError(t, <-ended)
+	require.NoError(t, <-ended)
+	left, err := filepath.Glob(filepath.Join(home, cloneTemp+"*"))
+	require.NoError(t, err)
+	assert.Empty(t, left)
+}
+
+func TestFetchGitHub_WaitsForTheFolderNoLongerThanTheRequestOrTheBot(t *testing.T) {
+	p, home, _, _ := onGitHub(t)
+	_, release, err := p.copies.alone(t.Context(), "lead")
+	require.NoError(t, err)
+	req := GitHubFetch{Folder: "code/r", Repository: "o/r", Branches: []string{"main"}, Token: signIn}
+	short, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+
+	_, err = p.FetchGitHub(short, "lead", req)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+
+	ended := make(chan error, 1)
+	go func() {
+		_, err := p.FetchGitHub(t.Context(), "lead", req)
+		ended <- err
+	}()
+	removing := make(chan func(), 1)
+	go func() { removing <- p.copies.remove("lead") }()
+	select {
+	case err := <-ended:
+		require.ErrorIs(t, err, v1alpha1.ErrNotFound)
+	case <-time.After(30 * time.Second):
+		t.Fatal("the fetch waits on for the folder of a Bot that goes")
+	}
+	release()
+	(<-removing)()
+	assert.NoDirExists(t, filepath.Join(home, "code"))
+}
+
+func TestValidGitHub_TakesEveryNameGitHubGives(t *testing.T) {
+	for _, name := range []string{"o/.github", "name_corp/r", "o/-r"} {
+		require.NoError(t, validGitHub(name, "t"), name)
+	}
+	for _, name := range []string{"o/.", "o/..", "-o/r", "o/r/x", "o/r?x"} {
+		require.Error(t, validGitHub(name, "t"), name)
+	}
 }

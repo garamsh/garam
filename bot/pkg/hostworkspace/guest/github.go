@@ -7,9 +7,8 @@ package guest
 type GitHubDownloadRequest struct {
 	URL   string `json:"url"`
 	Token string `json:"token"`
-	// Branches are those to take, every branch where none is named. The default branch is taken beside
-	// those named.
-	Branches []string `json:"branches,omitempty"`
+	// Branches are those to take. The default branch is taken beside them.
+	Branches []string `json:"branches"`
 	Out      string   `json:"out"`  // the bundle to make
 	Work     string   `json:"work"` // a folder to make and fetch in
 	// MaxBytes is the most the download and the bundle each may be, and MinFree what is left free on
@@ -60,6 +59,8 @@ type GitHubUploadRequest struct {
 	Token  string `json:"token"`
 	Bundle string `json:"bundle"`
 	Branch string `json:"branch"`
+	// Commit is the one the branch is pushed at, and at no other.
+	Commit string `json:"commit"`
 	// Replaces is the commit of GitHub's branch that this one takes the place of, empty for a push
 	// that only makes the branch or moves it forward.
 	Replaces string `json:"replaces,omitempty"`
@@ -80,4 +81,5 @@ const (
 	RefusedGitHubUnreachable   Refusal = "github-unreachable"
 	RefusedGitHubDefaultBranch Refusal = "github-default-branch"
 	RefusedGitHubPushRejected  Refusal = "github-push-rejected"
+	RefusedGitHubBranchClash   Refusal = "github-branch-clash"
 )

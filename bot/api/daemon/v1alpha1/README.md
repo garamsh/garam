@@ -112,8 +112,8 @@ The key words MUST, MUST NOT, SHOULD and MAY are used as RFC 2119 defines them. 
 | 409 | `trash_unavailable` | A folder has no trash it can be moved to (DIR-4). Since 0.37.0 |
 | 409 | `folder_mounted` | Something is mounted inside a folder (DIR-4). Since 0.37.0 |
 | 404 | `no_repository`, `no_branch`, `no_clone`, `no_file` | The folder holds no repository, or it has no such branch, or no such clone was made, or no such file is in it (WFIL-6). Since 0.69.0; GIT-6 since 0.71.0 |
-| 409 | `clone_exists`, `no_room`, `bad_history`, `branch_checked_out`, `branch_rewritten`, `folder_changed` | A copy or a removal was refused (WFIL-6). Since 0.69.0; GIT-6 since 0.71.0 |
-| 413 | `clone_too_large` | The branch or files are too large to copy (WFIL-6). Since 0.69.0; GIT-6 since 0.71.0 |
+| 409 | `clone_exists`, `no_room`, `bad_history`, `branch_checked_out`, `branch_rewritten`, `folder_changed` | A copy or a removal was refused (WFIL-6). For a fetch or a push, `bad_history` is also an object of the history that fails git's checks, which those of some old repositories do. Since 0.69.0; GIT-6 since 0.71.0 |
+| 413 | `clone_too_large` | The branch or files are too large to copy (WFIL-6), or the repository of GitHub's or the branch pushed is (GIT-6). Since 0.69.0; GIT-6 since 0.71.0 |
 | 409 | `tool_not_declared` | The Bot declares no `garam`-mode tool of that name (TOOLS-2). Since 0.6.0 |
 | 410 | `cursor_expired` | The cursor is from another start of the daemon or was purged (WATCH-5) |
 | 412 | `precondition_failed` | `If-Match` names a revision the resource no longer has (OBJ-7) |

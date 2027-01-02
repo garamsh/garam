@@ -30,6 +30,8 @@ type GitHubPush struct {
 	Folder     string
 	Repository string
 	Branch     string
+	// Commit is the one the branch is to be at, empty for the one it is at.
+	Commit string
 	// Replaces is the commit of GitHub's branch that a forced push replaces, empty for none.
 	Replaces string
 	Token    string
@@ -43,6 +45,7 @@ var (
 	ErrGitHubUnreachable   = errors.New("GitHub did not answer")
 	ErrGitHubDefaultBranch = errors.New("no commit of the default branch is replaced")
 	ErrGitHubPushRejected  = errors.New("GitHub did not take the push")
+	ErrGitHubBranchClash   = errors.New("a branch that comes lies over or under the name of one held")
 )
 
 const (
@@ -57,13 +60,14 @@ type gitHubRemote struct {
 	binds []string
 }
 
-// repositoryName is `owner/name` as GitHub writes one: neither part begins with a hyphen or is a dot
-// folder, so the address made of it is that repository's and no other's.
-var repositoryName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$`)
+// repositoryName is `owner/name` as GitHub writes one. With no name that is a dot folder, the address
+// made of it is that repository's and no other's.
+var repositoryName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_-]{0,38}/([A-Za-z0-9._-]{1,100})$`)
 
 func validGitHub(repository, token string) error {
+	named := repositoryName.FindStringSubmatch(repository)
 	switch {
-	case !repositoryName.MatchString(repository):
+	case named == nil || named[1] == "." || named[1] == "..":
 		return fmt.Errorf("%w: no repository of GitHub's", v1alpha1.ErrInvalid)
 	case token == "" || len(token) > maxToken:
 		return fmt.Errorf("%w: no sign-in", v1alpha1.ErrInvalid)

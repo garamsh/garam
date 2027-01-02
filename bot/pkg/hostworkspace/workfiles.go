@@ -145,12 +145,19 @@ func (c *copies) begin(ctx context.Context, worker v1alpha1.Name, from *copies, 
 }
 
 // alone holds the folder of name against every copy and its removal. The context ends when it is to
-// be removed.
+// be removed, and the wait for the folder ends with it.
 func (c *copies) alone(ctx context.Context, name v1alpha1.Name) (context.Context, func(), error) {
 	l := c.of(name)
-	l.Lock()
 	ctx, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(l.removed, cancel)
+	if err := lockIn(ctx, &l.RWMutex); err != nil {
+		stop()
+		cancel()
+		if l.removed.Err() != nil {
+			return nil, nil, v1alpha1.ErrNotFound
+		}
+		return nil, nil, err
+	}
 	done := func() {
 		stop()
 		cancel()

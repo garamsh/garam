@@ -59,7 +59,7 @@ func (g *gitHub) home(ctx context.Context, bot string) (gitHubProvider, workspac
 			return nil, "", hostworkspace.ErrNoSandbox
 		}
 	}
-	h, err := g.homes.workerHome(ctx, bot)
+	h, err := g.homes.leadHome(ctx, bot)
 	if err != nil {
 		return nil, "", err
 	}
@@ -94,7 +94,7 @@ func (g *gitHub) Push(ctx context.Context, bot string, r v1alpha1.GitHubPushRequ
 		return v1alpha1.GitHubPushed{}, err
 	}
 	commit, err := p.PushGitHub(ctx, name, hostworkspace.GitHubPush{
-		Folder: r.Folder, Repository: r.Repository, Branch: r.Branch, Replaces: r.Replaces, Token: r.Token,
+		Folder: r.Folder, Repository: r.Repository, Branch: r.Branch, Commit: r.Commit, Replaces: r.Replaces, Token: r.Token,
 	})
 	return v1alpha1.GitHubPushed{Commit: commit}, asRefusal(err)
 }

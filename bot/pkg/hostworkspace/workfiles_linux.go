@@ -553,6 +553,8 @@ func refused(r guest.Refusal) error {
 		return ErrGitHubDefaultBranch
 	case guest.RefusedGitHubPushRejected:
 		return ErrGitHubPushRejected
+	case guest.RefusedGitHubBranchClash:
+		return ErrGitHubBranchClash
 	default:
 		return fmt.Errorf("the copy was refused: %s", r)
 	}

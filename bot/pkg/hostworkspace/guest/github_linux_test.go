@@ -2,11 +2,17 @@ package guest
 
 import (
 	"encoding/base64"
+	"fmt"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"syscall"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -26,7 +32,7 @@ func TestGitHubDownload_GivesTheSignInToTheRemoteAndAnswersNoneOfItsWords(t *tes
 
 	answer, err := githubDownload(GitHubDownloadRequest{
 		URL: remote.URL + "/o/r.git", Token: "t0ken", Out: filepath.Join(dir, "bundle"), Work: filepath.Join(dir, "work"),
-		MaxBytes: 1 << 20, MinFree: 1,
+		MaxBytes: 1 << 20, MinFree: 1, Branches: []string{"main"},
 	})
 
 	require.NoError(t, err)
@@ -76,7 +82,7 @@ func TestGitHubDownload_WritesNoFilePastItsLimit(t *testing.T) {
 	work := filepath.Join(dir, "work")
 
 	answer, err := githubDownload(GitHubDownloadRequest{
-		URL: src, Out: filepath.Join(dir, "bundle"), Work: work, MaxBytes: 64, MinFree: 1,
+		URL: src, Out: filepath.Join(dir, "bundle"), Work: work, MaxBytes: 64, MinFree: 1, Branches: []string{"main"},
 	})
 
 	require.NoError(t, err)
@@ -91,4 +97,93 @@ func TestGitHubDownload_WritesNoFilePastItsLimit(t *testing.T) {
 		}
 		return err
 	}))
+}
+
+// The programs git starts with the sign-in in their environment leave no core of it.
+func TestRemoteGit_GivesNoProgramACoreToLeave(t *testing.T) {
+	dir := t.TempDir()
+	botGit(t, dir, "init", "--quiet")
+
+	out, refused, err := remoteGit(dir, dir, "t", 1<<20, "-c", "alias.x=!cat /proc/self/limits /proc/self/status", "x")
+
+	require.NoError(t, err)
+	require.Empty(t, refused)
+	// One, or none where none is all this process was given.
+	var held syscall.Rlimit
+	require.NoError(t, syscall.Getrlimit(syscall.RLIMIT_CORE, &held))
+	assert.Regexp(t, fmt.Sprintf(`Max core file size\s+%[1]d\s+%[1]d\s`, min(held.Max, 1)), out)
+	ignored := regexp.MustCompile(`SigIgn:\s+([0-9a-f]+)`).FindStringSubmatch(out)
+	require.NotNil(t, ignored)
+	mask, err := strconv.ParseUint(ignored[1], 16, 64)
+	require.NoError(t, err)
+	assert.NotZero(t, mask&(1<<(uint(syscall.SIGXFSZ)-1)), "a write past the limit is to fail, not to end the program")
+}
+
+func TestRemoteGit_FollowsNoRedirect(t *testing.T) {
+	var elsewhere atomic.Bool
+	remote := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if after, ok := strings.CutPrefix(r.URL.Path, "/o/r.git"); ok {
+			http.Redirect(w, r, "/o/other.git"+after+"?"+r.URL.RawQuery, http.StatusMovedPermanently)
+			return
+		}
+		elsewhere.Store(true)
+		http.NotFound(w, r)
+	}))
+	defer remote.Close()
+	t.Setenv("GIT_SSL_NO_VERIFY", "1")
+	t.Setenv("NO_PROXY", "127.0.0.1")
+	dir := t.TempDir()
+	botGit(t, dir, "init", "--quiet", "--bare")
+	address := remote.URL + "/o/r.git"
+
+	_, _, _ = remoteGit(dir, address, "t", 0, "ls-remote", "--", address)
+
+	assert.False(t, elsewhere.Load())
+}
+
+// bundledTwice is a bundle of the branch main at a second commit, and the first.
+func bundledTwice(t *testing.T) (bundle, first, second string) {
+	t.Helper()
+	src := t.TempDir()
+	botGit(t, src, "init", "--quiet", "-b", "main")
+	put(t, filepath.Join(src, "f"), "x")
+	botGit(t, src, "add", "f")
+	botGit(t, src, "commit", "--quiet", "-m", "one")
+	first = botGit(t, src, "rev-parse", "HEAD")
+	botGit(t, src, "commit", "--quiet", "--allow-empty", "-m", "two")
+	second = botGit(t, src, "rev-parse", "HEAD")
+	bundle = filepath.Join(t.TempDir(), "b")
+	botGit(t, src, "bundle", "create", "--quiet", bundle, "refs/heads/main")
+
+	return bundle, first, second
+}
+
+func TestGitHubUpload_RefusesABranchThatMovedSinceItsCommitWasRead(t *testing.T) {
+	bundle, first, _ := bundledTwice(t)
+	remote := t.TempDir()
+	botGit(t, remote, "init", "--quiet", "--bare")
+
+	sent, err := githubUpload(GitHubUploadRequest{
+		URL: remote, Bundle: bundle, Branch: "main", Commit: first,
+		Work: filepath.Join(t.TempDir(), "w"), MaxBytes: 1 << 20,
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, RefusedGitHubPushRejected, sent.Refused)
+	assert.Empty(t, botGit(t, remote, "for-each-ref"))
+}
+
+func TestGitHubApply_LeavesNothingOfACloneThatFailed(t *testing.T) {
+	bundle, _, _ := bundledTwice(t)
+	home := t.TempDir()
+
+	_, err := githubApply(GitHubApplyRequest{
+		Home: home, Folder: "r", Bundle: bundle, Origin: "https://github.com/o/r.git", Temp: ".clone-x",
+		DefaultBranch: "none", MaxBytes: 1 << 20,
+	})
+
+	require.Error(t, err)
+	left, err := os.ReadDir(home)
+	require.NoError(t, err)
+	assert.Empty(t, left)
 }

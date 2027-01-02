@@ -37,6 +37,7 @@ func TestGitHubRoutes_AreThePlaceOwnersAloneAndAnswerTheirCodes_GIT1_GIT6(t *tes
 		{hostworkspace.ErrGitHubUnreachable, http.StatusBadGateway, v1alpha1.ErrGitHubUnreachable},
 		{hostworkspace.ErrGitHubDefaultBranch, http.StatusConflict, v1alpha1.ErrGitHubDefaultBranch},
 		{hostworkspace.ErrGitHubPushRejected, http.StatusConflict, v1alpha1.ErrGitHubPushRejected},
+		{hostworkspace.ErrGitHubBranchClash, http.StatusConflict, v1alpha1.ErrGitHubBranchClash},
 	}
 	answers := refusingGitHub{}
 	for _, c := range cases {

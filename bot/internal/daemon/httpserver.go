@@ -333,6 +333,7 @@ var refusals = []refusal{
 	{hostworkspace.ErrGitHubUnreachable, http.StatusBadGateway, v1alpha1.ErrGitHubUnreachable},
 	{hostworkspace.ErrGitHubDefaultBranch, http.StatusConflict, v1alpha1.ErrGitHubDefaultBranch},
 	{hostworkspace.ErrGitHubPushRejected, http.StatusConflict, v1alpha1.ErrGitHubPushRejected},
+	{hostworkspace.ErrGitHubBranchClash, http.StatusConflict, v1alpha1.ErrGitHubBranchClash},
 }
 
 // fail answers err with its status and code. A body past MaxBody is 413 (T-7), a failure of no

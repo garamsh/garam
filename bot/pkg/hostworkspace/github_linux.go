@@ -29,8 +29,8 @@ func (p *Provider) FetchGitHub(ctx context.Context, name v1alpha1.Name, f GitHub
 	if err := validGitHub(f.Repository, f.Token); err != nil {
 		return GitHubFetched{}, err
 	}
-	if len(f.Branches) > maxBranches {
-		return GitHubFetched{}, fmt.Errorf("%w: over %d branches", v1alpha1.ErrInvalid, maxBranches)
+	if len(f.Branches) == 0 || len(f.Branches) > maxBranches {
+		return GitHubFetched{}, fmt.Errorf("%w: 1 to %d branches", v1alpha1.ErrInvalid, maxBranches)
 	}
 	ctx, pass, done, err := p.reachHome(ctx, name, f.Folder)
 	if err != nil {
@@ -87,8 +87,9 @@ func (p *Provider) PushGitHub(ctx context.Context, name v1alpha1.Name, push GitH
 	if err := validGitHub(push.Repository, push.Token); err != nil {
 		return "", err
 	}
-	if push.Replaces != "" && !commitID.MatchString(push.Replaces) {
-		return "", fmt.Errorf("%w: a push replaces a commit it names", v1alpha1.ErrInvalid)
+	if push.Replaces != "" && !commitID.MatchString(push.Replaces) ||
+		push.Commit != "" && !commitID.MatchString(push.Commit) {
+		return "", fmt.Errorf("%w: a commit is named by its 40 digits", v1alpha1.ErrInvalid)
 	}
 	ctx, pass, done, err := p.reachHome(ctx, name, push.Folder)
 	if err != nil {
@@ -112,12 +113,15 @@ func (p *Provider) PushGitHub(ctx context.Context, name v1alpha1.Name, push GitH
 	if err := checked(bundled.Base, bundled.Bytes, err); err != nil {
 		return "", err
 	}
+	if push.Commit != "" && bundled.Base != push.Commit {
+		return "", ErrGitHubPushRejected
+	}
 
 	var sent guest.GitHubUploadAnswer
 	err = p.networkCommand(ctx, "github-upload", []string{"--ro-bind", out, passMount, "--bind", work, workMount},
 		guest.GitHubUploadRequest{
 			URL: p.gitHubURL(push.Repository), Token: push.Token, Bundle: bundle, Branch: push.Branch,
-			Replaces: push.Replaces, Work: filepath.Join(workMount, "repo"), MaxBytes: maxBytes, MinFree: free,
+			Commit: bundled.Base, Replaces: push.Replaces, Work: filepath.Join(workMount, "repo"), MaxBytes: maxBytes, MinFree: free,
 		}, &sent)
 	if err := cmp.Or(err, refused(sent.Refused)); err != nil {
 		return "", err
@@ -142,8 +146,11 @@ func (p *Provider) reachHome(ctx context.Context, name v1alpha1.Name, folder str
 	if p.unsandboxed(rec.Spec) {
 		return nil, "", nil, ErrNoSandbox
 	}
+	// The wait for the folder is inside the time a request has.
+	ctx, cancel := context.WithTimeout(ctx, cloneTimeout)
 	ctx, release, err := p.copies.alone(ctx, name)
 	if err != nil {
+		cancel()
 		return nil, "", nil, err
 	}
 	passes := p.passDir(name)
@@ -154,14 +161,14 @@ func (p *Provider) reachHome(ctx context.Context, name v1alpha1.Name, folder str
 	}
 	if err != nil {
 		release()
+		cancel()
 		return nil, "", nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, cloneTimeout)
 
 	return ctx, pass, func() {
-		cancel()
 		_ = guest.TakeOut(pass)
 		release()
+		cancel()
 	}, nil
 }
 

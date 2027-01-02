@@ -874,37 +874,79 @@ abstract final class WorkMeasures {
 }
 
 /// A task's question, opened.
+/// The one card a bot's question is drawn as.
+abstract final class CardMeasures {
+  static const double radius = 24;
+  static const EdgeInsets padding = EdgeInsets.fromLTRB(20, 22, 20, 20);
+  static const EdgeInsets donePadding = EdgeInsets.symmetric(
+    horizontal: 20,
+    vertical: 18,
+  );
+
+  /// At the largest text the card is wider and holds less room in it.
+  static const double largeSide = 8;
+  static const EdgeInsets largePadding = EdgeInsets.all(14);
+  static const double underTop = 8;
+  static const double documentsTop = 1;
+  static const double document = 44;
+  static const double documentIcon = 17;
+  static const double documentGap = 6;
+  static const double optionsTop = 20;
+  static const double optionsGap = 8;
+  static const double optionRadius = 17;
+  static const EdgeInsets optionPadding = EdgeInsets.fromLTRB(17, 14, 16, 14);
+  static const double chevron = 19;
+  static const double chevronGap = 14;
+  static const double resultTop = 1;
+  static const double saidTop = 5;
+  static const double check = 17;
+  static const double checkGap = 8;
+  static const question = TextSpec(
+    size: 20,
+    weight: 700,
+    height: 1.36,
+    letterSpacing: -0.028,
+  );
+  static const under = TextSpec(size: 15.5, height: 1.58);
+  static const documentTitle = TextSpec(size: 14.5, weight: 500);
+  static const option = TextSpec(
+    size: 17,
+    weight: 650,
+    height: 1.4,
+    letterSpacing: -0.02,
+  );
+  static const result = TextSpec(size: 14.5);
+  static const doneQuestion = TextSpec(
+    size: 15.5,
+    weight: 500,
+    letterSpacing: -0.015,
+  );
+  static const said = TextSpec(
+    size: 17,
+    weight: 650,
+    height: 1.45,
+    letterSpacing: -0.02,
+  );
+}
+
 abstract final class QuestionMeasures {
-  static const double side = 16;
+  static const double boxTop = 14;
   static const double top = 22;
   static const double bottom = 24;
-  static const double answerTop = 18;
-  static const double outsideTop = 6;
   static const outside = TextSpec(size: 14, height: 1.5);
 
   /// The line of a card's sources: tall enough to press.
   static const double sourceHeight = 44;
   static const double sourceGap = 8;
-  static const double sourceBottom = 6;
   static const double boxMin = 50;
   static const double boxRadius = 12;
   static const double boxSide = 14;
   static const double boxPadding = 13;
-  static const double documentsTop = 24;
   static const double document = 52;
   static const double documentIcon = 19;
   static const double documentGap = 12;
-  static const double answeredIcon = 19;
-  static const double answeredGap = 9;
   static const double timeGap = 8;
-  static const text = TextSpec(
-    size: 22,
-    weight: 680,
-    height: 1.35,
-    letterSpacing: -0.015,
-  );
   static const box = TextSpec(size: 16);
-  static const answered = TextSpec(size: 17, weight: 600);
   static const answeredBy = TextSpec(size: 15);
   static const documentTitle = TextSpec(size: 16);
   static const time = TextSpec(size: 14, tabular: true);
@@ -1123,12 +1165,6 @@ abstract final class TaskScreenMeasures {
   static const double rowsBottom = 8;
   static const double textTop = 16;
   static const double cardTop = 20;
-  static const double cardRadius = 14;
-  static const double cardSide = 14;
-  static const double cardTopPad = 13;
-  static const double cardBottom = 16;
-  static const double cardText = 7;
-  static const double answerTop = 14;
   static const double sectionTop = 20;
   static const double section = 44;
   static const double documentsTop = 8;
@@ -1148,7 +1184,6 @@ abstract final class TaskScreenMeasures {
   static const value = TextSpec(size: 15.5);
   static const yours = TextSpec(size: 15.5, weight: 650);
   static const text = TextSpec(size: 16, height: 1.55);
-  static const asker = TextSpec(size: 16.5, weight: 600);
   static const heading = TextSpec(size: 17, weight: 650);
   static const count = TextSpec(size: 15);
   static const sheetName = TextSpec(size: 17);

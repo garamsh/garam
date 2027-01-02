@@ -7,12 +7,12 @@ import '../design/ask_heading.dart';
 import '../design/choice_buttons.dart';
 import '../design/measures.dart';
 import '../design/notice.dart';
+import '../design/question_card.dart';
 import '../design/theme.dart';
 import '../host/bot_look.dart';
 import '../host/host_port.dart' show Organization;
 import '../l10n/app_localizations.dart';
 import '../tasks/question_screen.dart';
-import '../tasks/tasks_port.dart';
 import 'cards_port.dart';
 
 /// A bot's card, opened: who asked, what, and the answer. Nothing is
@@ -59,6 +59,9 @@ class _CardScreenState extends State<CardScreen> {
   /// What the last read failed with, where nothing is read.
   Object? _failed;
   var _sending = false;
+
+  /// The choice whose answer is on its way.
+  int? _pressed;
   String? _problem;
 
   @override
@@ -182,29 +185,79 @@ class _CardScreenState extends State<CardScreen> {
   );
 
   Widget _body(ChatCard card) {
+    final words = Words.of(context);
     final palette = paletteOf(context);
+    final side = cardSide(context);
+    final answered = card.answered;
+    final withdrawn = card.state == CardState.withdrawn;
+    final known =
+        card.kind != CardKind.unknown && card.state != CardState.unknown;
+    final open =
+        answered == null &&
+        known &&
+        card.state == CardState.open &&
+        card.task == null &&
+        card.kind == CardKind.choose;
+    // What is said where the card cannot be answered here.
+    final note = answered != null || open
+        ? null
+        : !known
+        ? words.cardUpdate
+        : withdrawn
+        ? words.questionWithdrawn
+        : card.state != CardState.open
+        ? words.cardGone
+        : card.task != null
+        ? words.cardOnTask
+        : words.cardOnDesktop;
     return ListView(
       padding: EdgeInsets.fromLTRB(
-        QuestionMeasures.side,
+        side,
         QuestionMeasures.top,
-        QuestionMeasures.side,
+        side,
         QuestionMeasures.bottom + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            card.message,
-            style: QuestionMeasures.text.style(palette.foreground),
-          ),
+        QuestionCard(
+          card.message,
+          under: [if (card.from.isNotEmpty) _from(card.from)],
+          options: [
+            if (open)
+              for (final choice in card.choices)
+                (title: choice.title, result: choice.note, warns: false),
+          ],
+          onPick: _sending
+              ? null
+              : (index) {
+                  _pressed = index;
+                  _send(
+                    (card) => widget.cards.answer(
+                      widget.org,
+                      card,
+                      card.choices[index].value,
+                    ),
+                  );
+                },
+          sending: _sending ? _pressed : null,
+          // The chat is the person's own, so nobody is named.
+          said: answered == null
+              ? null
+              : answered.said ??
+                    (answered.declined ? words.cardDeclined : words.cardClosed),
+          note: note,
+          closed: withdrawn,
         ),
-        if (card.from.isEmpty)
-          const SizedBox(height: QuestionMeasures.answerTop)
-        else ...[
-          _from(card.from),
-          const SizedBox(height: QuestionMeasures.sourceBottom),
+        if (open) ...[
+          const SizedBox(height: QuestionMeasures.boxTop),
+          AnswerBox(
+            controller: _words,
+            enabled: !_sending,
+            onSend: (typed) {
+              _pressed = null;
+              _send((card) => widget.cards.say(widget.org, card, typed));
+            },
+          ),
         ],
-        ..._answer(card),
         if (_problem case final problem?) ...[
           const SizedBox(height: ButtonMeasures.gap),
           Semantics(
@@ -254,80 +307,5 @@ class _CardScreenState extends State<CardScreen> {
             tall(Text(source.name, style: style)),
       ],
     );
-  }
-
-  /// The buttons and the box of an open card a phone answers; else what
-  /// became of it, or where it is answered.
-  List<Widget> _answer(ChatCard card) {
-    final words = Words.of(context);
-    Widget said(String text) => Semantics(
-      liveRegion: true,
-      child: Text(
-        text,
-        style: QuestionMeasures.outside.style(
-          paletteOf(context).mutedForeground,
-        ),
-      ),
-    );
-    if (card.answered case final answered?) {
-      return [
-        QuestionAnswered(
-          TaskAnswered(
-            said:
-                answered.said ??
-                (answered.declined ? words.cardDeclined : words.cardClosed),
-            // The chat is the person's own.
-            by: words.cardMe,
-            at: answered.at,
-          ),
-          now: widget.now,
-        ),
-      ];
-    }
-    if (card.kind == CardKind.unknown || card.state == CardState.unknown) {
-      return [said(words.cardUpdate)];
-    }
-    if (card.state == CardState.withdrawn) {
-      return [said(words.questionWithdrawn)];
-    }
-    if (card.state != CardState.open) return [said(words.cardGone)];
-    if (card.task != null) return [said(words.cardOnTask)];
-    if (card.kind != CardKind.choose) return [said(words.cardOnDesktop)];
-    return [
-      if (card.choices.isNotEmpty) ...[
-        ChoiceButtons(
-          [
-            for (final (index, choice) in card.choices.indexed)
-              (
-                label: choice.title,
-                primary: index == 0,
-                onPressed: _sending
-                    ? null
-                    : () => _send(
-                        (card) =>
-                            widget.cards.answer(widget.org, card, choice.value),
-                      ),
-              ),
-          ],
-          notes: {
-            for (final (index, choice) in card.choices.indexed)
-              index: ?choice.note,
-          },
-          stack:
-              card.choices.length > 2 ||
-              card.choices.any(
-                (choice) =>
-                    choice.title.characters.length > ButtonMeasures.shortChoice,
-              ),
-        ),
-        const SizedBox(height: ButtonMeasures.gap),
-      ],
-      AnswerBox(
-        controller: _words,
-        enabled: !_sending,
-        onSend: (typed) =>
-            _send((card) => widget.cards.say(widget.org, card, typed)),
-      ),
-    ];
   }
 }

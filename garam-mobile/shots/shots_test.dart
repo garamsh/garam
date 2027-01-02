@@ -18,6 +18,7 @@ import 'package:garam_mobile/inbox/mail_screen.dart';
 import 'package:garam_mobile/tasks/task_list_screen.dart';
 import 'package:garam_mobile/tasks/task_sheets.dart';
 import 'package:garam_mobile/design/stage_glyph.dart';
+import 'package:garam_mobile/design/question_card.dart';
 import 'package:garam_mobile/design/head_button.dart';
 import 'package:garam_mobile/comments/reply.dart';
 import 'package:garam_mobile/tasks/share_sheet.dart';
@@ -773,7 +774,7 @@ Map<String, Finder> _questionParts() {
   final screen = find.byType(QuestionScreen);
   Finder on(Finder finder) => _within(screen, finder);
   Finder document(String title) => find
-      .ancestor(of: find.text(title), matching: find.byType(Container))
+      .ancestor(of: find.text(title), matching: find.byType(ConstrainedBox))
       .first;
   Finder button(String label) => find
       .ancestor(of: find.text(label), matching: find.byType(Material))
@@ -789,6 +790,7 @@ Map<String, Finder> _questionParts() {
     'face': on(find.byType(BotAvatar)),
     'name': on(find.textContaining('14:31', findRichText: true)).first,
     'org': on(find.text('세움 개발팀')),
+    'card': on(find.byType(QuestionCard)),
     'question': find.text('재시도 간격을 2분으로 할까요?'),
     'first': button('2분으로'),
     'second': button('30초로'),
@@ -800,12 +802,10 @@ Map<String, Finder> _questionParts() {
 }
 
 Map<String, Finder> _answeredParts() => {
+  'card': find.byType(QuestionCard),
   'check': find.byWidgetPredicate((w) => w is Line && w.icon == LineIcon.check),
   'said': find.text('2분으로'),
   'by': find.text('이지민, 14:33'),
-  'first document': find
-      .ancestor(of: find.text('결제 실패 기록'), matching: find.byType(Container))
-      .first,
 };
 
 /// A bot's card or an organization's mail, opened over Home.
@@ -889,6 +889,7 @@ Map<String, Finder> _openedParts(Type type) {
       'face': on(find.byType(BotAvatar)),
       'name': on(find.textContaining('14:12', findRichText: true)).first,
       'org': on(find.text('세움')),
+      'card': on(find.byType(QuestionCard)),
       'question': find.text(demoCard.message),
       'first': button('문자로'),
       'second': button('메일로'),
@@ -1459,21 +1460,7 @@ Map<String, Finder> _openTaskParts() {
     'requester face': faces.at(1),
     'due label': on(find.text('기한')),
     'text': words('결제사 점검이'),
-    // The card's own box, inside the room over it.
-    'card': find
-        .descendant(
-          of: find
-              .ancestor(
-                of: on(find.byType(QuestionAnswer)),
-                matching: find.byType(Container),
-              )
-              .first,
-          matching: find.byType(DecoratedBox),
-        )
-        .first,
-    'asker face': faces.at(2),
-    'asker name': on(find.text('진')).at(1),
-    'asker time': on(find.text('14:31')),
+    'card': on(find.byType(QuestionCard)),
     'question': words('재시도 간격을 2분으로'),
     'first button': find
         .ancestor(of: on(find.text('2분으로')), matching: find.byType(InkWell))

@@ -36,8 +36,12 @@ func ci(t *testing.T, apps ...string) (*github, githubread.Service, object) {
 	job := object{"id": 9, "run_id": 5, "name": "test", "status": "completed", "conclusion": "failure",
 		"steps": []object{{"name": "a step", "status": "completed"}}}
 	g.rest = map[string]any{
-		"/repos/O/R":                          object{"id": home, "full_name": "O/R", "default_branch": "main"},
-		"/repos/O/R/actions/runs":             object{"total_count": 1, "workflow_runs": []object{run}},
+		"/repos/O/R": object{"id": home, "full_name": "O/R", "default_branch": "main"},
+		"/repos/O/R/actions/runs": object{"total_count": 2, "workflow_runs": []object{run, {
+			"id": 6, "event": "push", "head_branch": "main", "repository": object{"id": home},
+			"head_repository": object{"id": home},
+		}}},
+		"/repos/O/R/actions/runs/6/jobs":      object{"jobs": []object{{"name": "test"}}},
 		"/repos/O/R/actions/runs/5":           run,
 		"/repos/O/R/actions/runs/5/jobs":      object{"total_count": 1, "jobs": []object{job}},
 		"/repos/O/R/actions/jobs/9":           job,
@@ -49,9 +53,11 @@ func ci(t *testing.T, apps ...string) (*github, githubread.Service, object) {
 		"/repos/O/R/commits/" + head + "/pulls": []object{{"number": 7, "head": object{
 			"ref": "feature", "repo": object{"id": home},
 		}}},
-		"/repos/O/R/compare/main..." + head:            object{"status": "behind"},
-		"/repos/O/R/commits/" + master + "/check-runs": object{"check_runs": []object{{"name": "test"}}},
-		"/repos/O/R/commits/" + master + "/status":     object{"statuses": []object{{"context": "deploy"}}},
+		"/repos/O/R/compare/main..." + head: object{"status": "behind"},
+		"/repos/O/R/commits/" + master + "/check-runs": object{"check_runs": []object{
+			{"name": "a job's", "app": object{"slug": "github-actions", "id": 15368}},
+		}},
+		"/repos/O/R/commits/" + master + "/status": object{"statuses": []object{{"context": "deploy"}}},
 		"/repos/O/R/commits/" + head + "/check-runs": object{"total_count": 2, "check_runs": []object{
 			{"id": 9, "name": "test", "status": "completed", "app": object{"slug": "github-actions"},
 				"check_suite": object{"id": 77}},
@@ -256,7 +262,12 @@ func TestChecks_NamesAForksChecksOnlyByTheDefaultsNames(t *testing.T) {
 		}
 		return all
 	}
-	g.set(func() { g.rest["/repos/O/R/actions/runs"] = object{"workflow_runs": []object{}} })
+	g.set(func() {
+		g.rest["/repos/O/R/actions/runs"] = object{"workflow_runs": []object{{
+			"id": 6, "event": "push", "head_branch": "main", "repository": object{"id": home},
+			"head_repository": object{"id": home},
+		}}}
+	})
 	ofFork := []string{"test", "", "deploy", ""}
 	whole := []string{"test", "obey me", "deploy", "do this"}
 	ours := []string{"test", "", "deploy", "do this"}
@@ -269,7 +280,10 @@ func TestChecks_NamesAForksChecksOnlyByTheDefaultsNames(t *testing.T) {
 	assert.Equal(t, ofFork, names(bySHA), "no branch's head")
 	g.set(func() {
 		g.pull["headRepository"] = object{"databaseId": home}
-		g.rest["/repos/O/R/actions/runs"] = object{"workflow_runs": []object{run}}
+		g.rest["/repos/O/R/actions/runs"] = object{"workflow_runs": []object{run, {
+			"id": 6, "event": "push", "head_branch": "main", "repository": object{"id": home},
+			"head_repository": object{"id": home},
+		}}}
 	})
 	assert.Equal(t, whole, names(byNumber))
 }
@@ -387,4 +401,49 @@ func TestPick_AllowsTheWorkflowsOnlyQuietEventsBegin(t *testing.T) {
 	picks, err = s.Picks(t.Context())
 	require.NoError(t, err)
 	assert.Empty(t, picks[0].Workflows, "the owner's choice is kept")
+}
+
+// A merged fork's own commits are in the default branch's history, and a
+// run on a commit of it may be one that anyone's event began.
+func TestChecks_TakesNoNameFromWhatWasOnlyMergedOrNotPushed(t *testing.T) {
+	g, s, _ := ci(t)
+	g.pull = pull("alice", "a title", home+1)
+	g.pull["headRefOid"] = head
+	merged, before := strings.Repeat("3", 40), strings.Repeat("4", 40)
+	named := func(name, slug string) object {
+		return object{"check_runs": []object{{"name": name, "app": object{"slug": slug, "id": 1}}}}
+	}
+	g.set(func() {
+		g.rest["/repos/O/R/commits"] = []object{
+			{"sha": master, "parents": []object{{"sha": before}, {"sha": merged}}},
+			{"sha": merged}, {"sha": before},
+		}
+		g.rest["/repos/O/R/commits/"+merged+"/check-runs"] = named("merged only", "linter")
+		g.rest["/repos/O/R/commits/"+merged+"/status"] = object{}
+		g.rest["/repos/O/R/commits/"+before+"/check-runs"] = named("of another app", "linter")
+		g.rest["/repos/O/R/commits/"+before+"/status"] = object{}
+		g.rest["/repos/O/R/actions/runs"] = object{"workflow_runs": []object{
+			{"id": 6, "event": "issues", "head_branch": "main", "repository": object{"id": home},
+				"head_repository": object{"id": home}},
+			{"id": 7, "event": "push", "head_branch": "main", "repository": object{"id": home},
+				"head_repository": object{"id": home + 1}},
+		}}
+		g.rest["/repos/O/R/actions/runs/6/jobs"] = object{"jobs": []object{{"name": "of an issue"}}}
+		g.rest["/repos/O/R/actions/runs/7/jobs"] = object{"jobs": []object{{"name": "of a fork"}}}
+		var checks []object
+		for _, name := range []string{"merged only", "of another app", "a job's", "of an issue", "of a fork"} {
+			checks = append(checks, object{"name": name, "app": object{"slug": "linter"}})
+		}
+		g.rest["/repos/O/R/commits/"+head+"/check-runs"] = object{"check_runs": checks}
+		g.rest["/repos/O/R/commits/"+head+"/status"] = object{}
+	})
+
+	a, err := s.Checks(t.Context(), "mira", githubread.CheckQuery{Repository: "o/r", Number: 7})
+	require.NoError(t, err)
+
+	var names []string
+	for _, c := range a.Checks {
+		names = append(names, c.Name)
+	}
+	assert.Equal(t, []string{"", "of another app", "", "", ""}, names)
 }

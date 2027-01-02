@@ -189,6 +189,11 @@ func (e engineBodies) DeleteBody(ctx context.Context, name string) error {
 	return e.provider.DeleteBody(ctx, workspace.Name(name))
 }
 
+// Renew implements enginechange.Bodies.
+func (e engineBodies) Renew(ctx context.Context, name string) error {
+	return e.provider.Renew(ctx, workspace.Name(name))
+}
+
 // Halt implements enginechange.Bodies.
 func (e engineBodies) Halt(ctx context.Context, name string) (bool, error) {
 	return e.provider.Halt(ctx, workspace.Name(name))

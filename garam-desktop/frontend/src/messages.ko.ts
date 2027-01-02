@@ -7,8 +7,10 @@ import { canvasKo } from "./cowork/messages.canvas.ko";
 import { coworkKo } from "./cowork/messages.cowork.ko";
 import type { Word } from "./messages.en";
 import { inboxKo } from "./inbox/messages.inbox.ko";
+import { emailKo } from "./inbox/messages.email.ko";
 import { tasksKo } from "./tasks/messages.tasks.ko";
 import { arrivalsKo } from "./inbox/messages.arrivals.ko";
+import { enginesKo } from "./engines/messages.engines.ko";
 import { linuxKo } from "./linux/messages.linux.ko";
 import { settingsKo } from "./settings/messages.settings.ko";
 import { seatsKo } from "./teams/messages.seats.ko";
@@ -379,6 +381,7 @@ export const ko: Record<Word, string> = {
   "groups.participants": "참여자",
   "groups.leadShort": "그룹은 리더를 통해 움직입니다.",
   ...linuxKo,
+  ...enginesKo,
   ...settingsKo,
   "error.app.unanswered": "제때 답이 없습니다",
   "error.task.assignee_changed":
@@ -433,6 +436,7 @@ export const ko: Record<Word, string> = {
   ...canvasKo,
   ...storeKo,
   ...inboxKo,
+  ...emailKo,
   ...tasksKo,
   ...arrivalsKo,
   ...shellKo,

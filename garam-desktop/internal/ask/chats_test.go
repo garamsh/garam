@@ -18,6 +18,9 @@ func (h *hub) turnIn(t *testing.T, chat, body string) message.Message {
 		Chat: chat, NewChat: chat == "",
 	})
 	require.NoError(t, err)
+	// A further chat that does not run apart joins the bot's lane on one
+	// pass and is given on the next.
+	h.deliver(t)
 	h.deliver(t)
 	return m
 }

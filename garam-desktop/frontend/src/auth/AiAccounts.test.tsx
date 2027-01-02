@@ -1699,3 +1699,41 @@ test("says so too of a sign-in an old Claude Code refused", async () => {
   );
   expect(screen.queryByRole("button", { name: "Get help" })).toBeNull();
 });
+
+test("has a Mac fetch the engine it lacks, and signs in to it after", async () => {
+  let installed = false;
+  const startAccountLogin = vi.fn(async () => ({}) as never);
+  await show(
+    core([account({ state: "missing" })], {
+      startAccountLogin,
+      engines: async () =>
+        catalog.map((each) => ({
+          ...each,
+          fetched: true,
+          installed: each.id === "claude-code" ? installed : true,
+        })),
+      engineFetches: async () => [
+        {
+          harness: "claude-code",
+          installed,
+          size: 200_000_000,
+          fetching: false,
+          done: 0,
+          failure: "",
+          maker: "Anthropic",
+          license: "Their terms",
+          terms: "https://example.com/terms",
+        },
+      ],
+      fetchEngine: async () => {
+        installed = true;
+      },
+    }),
+  );
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+
+  await click("Download");
+  await screen.findByText("Downloaded. Sign in so your bots can use it.");
+  await click("Sign in");
+  expect(startAccountLogin).toHaveBeenCalledWith("claude-code", "default");
+});

@@ -210,6 +210,9 @@ type hub struct {
 	people   participant.Service
 	// wakes says the bots are woken.
 	wakes atomic.Bool
+	// apart has each further chat's turns run in a side Bot, and else
+	// they take turns as the bot.
+	apart atomic.Bool
 	// ahead is how far the cards' clock is ahead of now.
 	ahead atomic.Int64
 }
@@ -256,6 +259,12 @@ func (h *hub) start() {
 	cards := asksqlite.New(h.db)
 	h.messages = message.NewService(kept, h.people, h.granted, bots, time.Now, message.WithEngines(bots),
 		message.WithNewChats(),
+		message.WithChatBots(func(ctx context.Context, side, bot string) (bool, error) {
+			if !h.apart.Load() {
+				return false, nil
+			}
+			return true, place.New(nil).DeclareChat(ctx, side, bot)
+		}),
 		message.WithWaking(func(context.Context, string) (bool, error) { return h.wakes.Load(), nil }),
 		message.WithUntold(func(ctx context.Context, bot, chat, body string) (message.Untold, error) {
 			return h.Untold(ctx, bot, chat, body)
@@ -1200,6 +1209,7 @@ func TestCards_SayWhomAContactCardOffers(t *testing.T) {
 // that is held is in the chat whose turn wrote it.
 func TestHeld_IsInTheChatOfTheTurnThatWroteTheSend(t *testing.T) {
 	h := newHub(t)
+	h.apart.Store(true)
 	first := h.turn(t, "send and ask", true)
 	side, err := h.messages.Send(t.Context(), message.Draft{
 		Kind: message.KindChat, Sender: participant.OwnerID, Recipient: "mira", Body: "beside",

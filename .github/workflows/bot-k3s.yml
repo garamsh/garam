@@ -1,0 +1,81 @@
+name: bot k3s
+
+# Runs bots on Adam on a real node: k3s with MICA on a machine with KVM that is thrown away
+# (bot/operator/test/k3s). Started by hand: no pull request runs it.
+#
+# Action pins take the form bot/docs/convention/ci.md states: a full commit SHA, with the version it
+# resolved to beside it. What else a run pulls is in bot/operator/test/k3s/versions.env.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time, and none cancelled halfway.
+concurrency:
+  group: bot-k3s
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: bot
+
+jobs:
+  k3s:
+    # A hosted runner label cannot be pinned. It names the version, and each step that depends on the
+    # host prints what it resolved to. It offers KVM.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read the versions
+        id: versions
+        run: |
+          . operator/test/k3s/versions.env
+          echo "mica=$MICA_COMMIT" >>"$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: garamsh/mica
+          ref: ${{ steps.versions.outputs.mica }}
+          path: mica
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: mica/shim/go.mod
+          cache: false
+      - name: Give the job KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          uname -r
+          ls -l /dev/kvm
+      - name: Make the node
+        env:
+          K3S_TEST_DISPOSABLE_MACHINE: "1"
+        run: |
+          make -C operator helm
+          operator/test/k3s/fetch.sh "$RUNNER_TEMP/downloads"
+          sudo env K3S_TEST_DISPOSABLE_MACHINE=1 "PATH=$PATH" "GOFLAGS=-mod=readonly" \
+            operator/test/k3s/node.sh "$RUNNER_TEMP/downloads" "$GITHUB_WORKSPACE/mica" "$PWD/operator/bin/helm"
+      - name: Run a microVM
+        run: sudo env "PATH=$PATH" operator/test/k3s/smoke.sh
+      - name: Install garam
+        run: |
+          sudo env "PATH=$PATH" operator/test/k3s/images.sh "$RUNNER_TEMP/images.env"
+          sudo env "PATH=$PATH" operator/test/k3s/install.sh "$RUNNER_TEMP/images.env" "$PWD/operator/bin/helm"
+      - name: A Bot on claude-code answers
+        run: sudo env "PATH=$PATH" operator/test/k3s/chat.sh
+      - name: The Bot moves to adam and back
+        run: sudo env "PATH=$PATH" operator/test/k3s/move.sh
+      - name: The engine changes in the middle of a run
+        run: sudo env "PATH=$PATH" operator/test/k3s/change.sh
+      - name: A command left running ends with its turn
+        run: sudo env "PATH=$PATH" operator/test/k3s/left.sh
+      - name: A body keeps to its addresses and its key
+        run: sudo env "PATH=$PATH" operator/test/k3s/body.sh "$PWD/operator/bin/helm"
+      - name: Print what a failure is read from
+        if: failure()
+        run: sudo operator/test/k3s/logs.sh

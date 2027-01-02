@@ -57,8 +57,9 @@ type Service interface {
 	SayIdle(ctx context.Context, chat, worker, name string) error
 	// GivenTasks counts the turns of chats and errands in hand.
 	GivenTasks(ctx context.Context) (int, error)
-	// TaskBot answers the bot whose turn the task id is.
-	TaskBot(ctx context.Context, id string) (string, error)
+	// TaskBot answers the bot whose turn the task id is, and the chat of
+	// it that the turn is in.
+	TaskBot(ctx context.Context, id string) (bot, chat string, err error)
 	// SetStopSwitch turns that switch on or off, which the owner alone
 	// does, on the PC's screen. Turned on, it stops the tasks that had
 	// started by themselves and leaves the owner's own.
@@ -147,6 +148,10 @@ type Service interface {
 	// GivenWork reports whether bot's task in hand is work that was given
 	// to it at its organization and began by itself.
 	GivenWork(ctx context.Context, bot, task string) (bool, error)
+	// GivenApart reports whether turn is given work that is none of the
+	// owner's chat, which garam knows by a run of that kind. A turn
+	// nothing is known of is none.
+	GivenApart(ctx context.Context, turn string) (bool, error)
 	// WakesFromBots answers whether the owner's other bots wake bot,
 	// which they do until the owner turns it off with SetWakesFromBots.
 	WakesFromBots(ctx context.Context, bot string) (bool, error)
@@ -246,6 +251,8 @@ type Service interface {
 	// is: name's own, or that of the bot whose chat name holds. A turn
 	// that was not given to that Bot is ErrNoTask.
 	Caller(ctx context.Context, name, task string) (string, error)
+	// NewChats says whether Send takes Draft.NewChat.
+	NewChats() bool
 	// SetChat names or archives the owner's chat with a participant.
 	SetChat(ctx context.Context, with string, change ChatChange) error
 	// SetSuggestions has the bot asked, or not, for what the owner might
@@ -583,7 +590,7 @@ func (s *service) Send(ctx context.Context, d Draft) (Message, error) {
 		m.Chat = rand.Text()
 		// The chat's Bot is declared with its first turn; it is named
 		// here, so that the chat's every task is of one lane.
-		err = s.repository.AddToNewChat(ctx, firstWords(m.Body), sideBot(), m, bot)
+		err = s.repository.AddToNewChat(ctx, FirstWords(m.Body), sideBot(), m, bot)
 	} else {
 		err = s.repository.Add(ctx, m, bot)
 	}

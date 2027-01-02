@@ -163,6 +163,7 @@ func (*post) Waits(context.Context, string, string) ([]message.Wait, error) { re
 func (*post) CancelWait(context.Context, string, string, string) error      { return nil }
 func (*post) Woken(context.Context, string, string) (bool, error)           { return false, nil }
 func (*post) GivenWork(context.Context, string, string) (bool, error)       { return false, nil }
+func (*post) GivenApart(context.Context, string) (bool, error)              { return false, nil }
 
 func (*post) OwnersChat(context.Context, string, string) (bool, error) { return false, nil }
 

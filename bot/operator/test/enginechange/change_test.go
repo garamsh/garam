@@ -104,6 +104,9 @@ func scenarios() map[string]plan {
 			seconds: 480, deaf: [2]int{90, 150},
 		},
 		"by another engine": {from: claude, changes: map[int]string{100: adam, 124: codex}, seconds: 420},
+		"the body made anew, then from it": {
+			from: adam, changes: map[int]string{130: claude}, seconds: 420, reformed: 100,
+		},
 		"from the body, an answer untaken": {
 			from: adam, changes: map[int]string{100: claude},
 			seconds: 480, deaf: [2]int{90, 150},
@@ -115,6 +118,13 @@ func TestChange_Undisturbed(t *testing.T) {
 	for name, p := range scenarios() {
 		t.Run(name, func(t *testing.T) { t.Log(play(t, p).moment) })
 	}
+}
+
+// A body that runs is made anew between two runs where its form has changed, and no turn is lost by it.
+func TestChange_MakesARunningBodyAnewBetweenTwoRuns(t *testing.T) {
+	w := play(t, plan{from: adam, seconds: 420, reformed: 100})
+
+	assert.Equal(t, 1, w.remade)
 }
 
 func TestMain(m *testing.M) {

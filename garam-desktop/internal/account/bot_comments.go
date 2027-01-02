@@ -184,7 +184,7 @@ func (b BotComments) Notices(ctx context.Context, bot string, unread bool) ([]bo
 		params.Unread = &unread
 	}
 	var out []bottool.Notice
-	more := false
+	w, more := BotTasks(b).words(ctx, a), false
 	for range noticesPages {
 		resp, err := api.ListBotInboxWithResponse(ctx, a.Organization, a.Slug, params)
 		if err != nil {
@@ -195,7 +195,7 @@ func (b BotComments) Notices(ctx context.Context, bot string, unread bool) ([]bo
 		}
 		for _, r := range resp.JSON200.Rows {
 			if r.Kind != rowMail || r.Of.Type == "email" {
-				out = append(out, noticeOfRow(r))
+				out = append(out, w.notice(r))
 			}
 		}
 		more = more || resp.JSON200.More != nil && len(*resp.JSON200.More) > 0
@@ -234,16 +234,25 @@ func turnsFirst(all []bottool.Notice, n int) []bottool.Notice {
 	return out
 }
 
-// noticeOfRow is a row of garam's Inbox as a bot reads it. Its title
-// and line are empty where the bot may not read what it links.
-func noticeOfRow(r platformsdk.InboxRow) bottool.Notice {
+// notice is a row of garam's Inbox as a bot reads it. Its title and
+// line are empty where the bot may not read what it links. garam's mark
+// of the row covers them, and the sender is called as any person is. A
+// row with none of the three holds nobody's words, whatever garam says
+// of it.
+func (w *taskWords) notice(r platformsdk.InboxRow) bottool.Notice {
 	out := bottool.Notice{
 		ID: r.Id, Kind: string(r.Kind), What: whatOfRow(r.Of), Link: string(r.Link),
 		Title: deref(r.Title), Line: deref(r.Line), Turn: r.Turn == "yours", At: r.At, Read: r.Read,
 	}
 	if r.From != nil {
-		out.By = document.CommentPerson{ID: r.From.Id, Name: r.From.Name, Bot: r.From.Bot}
-		out.Standing = tasktool.Standing(r.From.Standing)
+		by := w.person(platformsdk.TaskPerson{Id: r.From.Id, Name: r.From.Name, Bot: r.From.Bot})
+		out.By = document.CommentPerson{ID: by.ID, Name: by.Name, Bot: by.Bot}
+		if out.Standing = tasktool.Standing(r.From.Standing); out.Standing == tasktool.StandingInOrg {
+			out.Standing = by.Standing
+		}
+	}
+	if out.Title != "" || out.Line != "" || r.From != nil {
+		out.Outside = r.Outside == nil || bool(*r.Outside)
 	}
 	// A row that names no writer says nothing of one.
 	if out.Standing == "" {

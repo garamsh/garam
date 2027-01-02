@@ -21,10 +21,27 @@ export const emailOf = (over: Partial<BotEmail> = {}): BotEmail => ({
 // A server with no email, for a test to override.
 export const stubBotEmail: Pick<
   Core,
-  "botEmail" | "setBotEmail" | "emailReaders" | "askForEmailDomain"
+  | "botEmail"
+  | "setBotEmail"
+  | "emailReaders"
+  | "askForEmailDomain"
+  | "emailThread"
+  | "answerEmailSend"
+  | "saveEmailAttachment"
 > = {
   botEmail: async () => emailOf({ known: false }),
   setBotEmail: async () => emailOf(),
   emailReaders: async () => [],
   askForEmailDomain: async () => true,
+  emailThread: async () => ({
+    known: false,
+    gone: false,
+    subject: "",
+    emails: [],
+    sends: [],
+    sendsUnread: false,
+    responsible: null,
+  }),
+  answerEmailSend: async () => {},
+  saveEmailAttachment: async () => {},
 };

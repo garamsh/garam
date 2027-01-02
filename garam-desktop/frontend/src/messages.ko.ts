@@ -35,7 +35,7 @@ export const ko: Record<Word, string> = {
   "chat.myBot": "내 봇",
   "chat.moreTeams": "외 {count}",
   "menu.people": "사람",
-  "menu.inbox": "받은 편지함",
+  "menu.inbox": "인박스",
   "menu.store": "스토어",
 
   "shell.mine": "내 공간",

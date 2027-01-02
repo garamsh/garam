@@ -737,7 +737,7 @@ test("words the column and the menu in Korean", async () => {
       .map((one) => one.textContent),
   ).toEqual([
     "채팅",
-    "받은 편지함",
+    "인박스",
     "내 봇",
     "내 문서",
     "스킬",

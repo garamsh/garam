@@ -17,7 +17,10 @@ import (
 // each as the account that runs it may.
 func kept(t *testing.T, others ...string) string {
 	t.Helper()
-	dir := t.TempDir()
+	// A socket's path has little room, which t.TempDir's name would take.
+	dir, err := os.MkdirTemp("", "b")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	user, err := windows.GetCurrentProcessToken().GetTokenUser()
 	require.NoError(t, err)
 	sddl := "D:P(A;OICI;FA;;;" + user.User.Sid.String() + ")(A;OICI;FA;;;SY)"

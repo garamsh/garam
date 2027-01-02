@@ -29,6 +29,10 @@ func (h heldWorkers) List(context.Context, string, string) ([]worker.Worker, err
 	return []worker.Worker{h.detail.Worker}, nil
 }
 
+func (h heldWorkers) Working(context.Context) (map[string]int, error) {
+	return map[string]int{h.detail.Bot: 1}, nil
+}
+
 func TestWorkerService(t *testing.T) {
 	at := time.Date(2027, 1, 2, 3, 0, 0, 0, time.UTC)
 	held := heldWorkers{worker.Detail{

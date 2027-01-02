@@ -429,6 +429,18 @@ no page, with its comments, and its links drawn as previews. The desktop
 and the phone alone have these screens; what they look like is not
 decided.
 
+**Messages to one person or bot**
+([ADR-0498](./adr/0498-people-and-bots-of-an-organization-send-each-other-messages-one-at-a-time-and-only-the-two-read-them.md)).
+The Inbox's new message offers whom the server says the person may write
+to, in every organization, and beside them the bots of this PC that are
+in no organization; a name typed is looked for on the server. Against a
+garam without the routes, and signed out, the PC's bots alone are
+offered. A row of a conversation opens the messages of it, answered in a
+box of several lines, and one longer than what is read at once offers
+its older messages. A send carries a request ID that stays while the
+words and the recipient do, so one made again after no answer arrives
+once. The core and the page log no message's words.
+
 A space's tasks reach the shared screens through one port of the core's,
 of one shape for both spaces: the personal tasks from this PC's pages, an
 organization's through the public API, each call ended within a bound
@@ -987,7 +999,7 @@ settings no longer name it, the row says so and the bots wait; where
 they name another resource, region, project or profile, the row names it
 and the bots move to it on the person's "Switch" alone. Beside a daemon
 that does not know how to run a bot on it, one older than 0.49.0 for
-Foundry and than 0.68.0 for the other two, the row has no "Switch". On
+Foundry and than 0.69.0 for the other two, the row has no "Switch". On
 Bedrock and Vertex AI the row says that the bots can use every model the
 cloud account can. Models the settings name anew reach a bot whose
 session is open within 10 minutes, before its next message.
@@ -1271,8 +1283,14 @@ for the PC, and draws no choice while one kind is all there is.
   fetch when the person asks**
   ([ADR-0502](./adr/0502-on-macos-the-daemon-fetches-each-engine-from-its-maker-when-the-person-asks-by-a-list-garams-release-carries.md)).
   The list of them and the code that fetches by it are in garam-bot
-  (`bot/internal/engines/`); the daemon does not do it yet. A Linux PC
-  keeps the engines the person installs.
+  (`bot/internal/engines/`). A daemon given `--engines-dir` serves the
+  engines, fetches one when the place's owner asks and runs its bots on
+  what is there, and turns no bot's isolation off
+  ([ADR-0503](./adr/0503-a-daemon-that-fetches-the-engines-turns-no-bots-isolation-off.md));
+  Codex is one engine of four files, with the program it runs tools in,
+  codex-acp and the Node that runs it. The unit in garam's Linux does not
+  name the folder yet, and the app has no screen for it. A Linux PC keeps the engines the
+  person installs.
 
 ## Where a bot lives
 
@@ -1868,6 +1886,27 @@ developer-mode on|off` under a polkit action of its own, which asks
   and an app that is opened meanwhile waits for it to be gone before it
   opens another, showing the Linux as starting. A setup that is cancelled
   or an app that quits while a holder is being opened has that holder end.
+- **On Windows that Linux is made and removed, and nothing runs it
+  yet** (`internal/wsl`, ADR-0477 part 6). It is imported from the
+  system's tar as a distribution of garam's own with a mark that only
+  root in it writes, and one without the mark of this build and this
+  PC's setup is not removed. One too broken to start, whose mark
+  cannot be read, is removed at a person's word alone, where Windows has
+  that name registered once with its disk in a folder an import here
+  made, and where the failure is the distribution's own: WSL says its
+  disk is corrupted, its shell is not there, or its disk file is gone. A
+  failure that may pass removes nothing, and a removal that leaves the
+  disk file is an error. Whether the PC can hold it is read before
+  anything is set up: its memory, WSL's policy, WSL's version and the
+  errors WSL names the same in every language, whether Windows has its
+  service that runs virtual machines, and the room on its disk.
+  WSL is turned on and updated by Microsoft's installer as an
+  administrator. The system's tar is brought as a Mac's system is
+  (`internal/update`): by the same signed list and key, in a folder of
+  the account's, and it is read from a file that is held so that no
+  program writes it from its check to the end of its import. **Not
+  built:** the programs in the distribution, its holder, and the app's
+  use of any of it.
 - **One value says where bots work.** The page hides what is of this
   PC's own daemon (its start, its update, the notice of one that went
   back, the isolation switch of an earlier version and the opening of a

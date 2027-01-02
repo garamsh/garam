@@ -29,7 +29,7 @@ const keyModelsSince = "0.49.0"
 
 // cloudKeysSince is the release that has a Bot's engine ask a cloud's
 // own model API (WS-5).
-const cloudKeysSince = "0.68.0"
+const cloudKeysSince = "0.69.0"
 
 // RunsCloudKeys answers nil where the daemon has a Bot's engine ask the
 // cloud its key is of. One older than cloudKeysSince is ErrUnsupported.

@@ -122,9 +122,10 @@ const saysNothingKept = "No Claude Code project data found"
 // its worktree, by its own command, then the worktree and the record.
 func (s *session) Forget(ctx context.Context, name string) error {
 	kept := s.conversation(name)
+	// git and the harness are both started to forget one.
+	runleft.Starting()
 	ctx, cancel := context.WithTimeout(ctx, forgetTimeout)
 	defer cancel()
-	runleft.Starting()
 	cmd := exec.CommandContext(ctx, s.cfg.Command, "project", "purge", "--yes", kept.Dir())
 	cmd.Dir = s.cfg.DefaultDir
 	cmd.Env = s.harnessEnv(nil)

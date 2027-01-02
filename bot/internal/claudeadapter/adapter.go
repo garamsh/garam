@@ -259,6 +259,8 @@ func (s *session) claudeRun(ctx context.Context, task v1alpha1.TaskRequest, clau
 	// An earlier run of the task may have answered before it failed, as one of a conversation the harness
 	// cannot continue does. This one has no answer yet, so a stop of it is a stop.
 	agentserver.Settle(ctx, false)
+	// The home is made ready with git, before the harness is started.
+	runleft.Starting()
 	if err := s.writeOwn(); err != nil {
 		return failed("the session's folder cannot be made ready: " + err.Error())
 	}
@@ -350,7 +352,6 @@ func (s *session) claudeRun(ctx context.Context, task v1alpha1.TaskRequest, clau
 	}
 	run := group(cmd, out)
 	s.mark = run.mark
-	runleft.Starting()
 	if err := cmd.Start(); err != nil {
 		return failed("the harness cannot start: " + err.Error())
 	}

@@ -11,6 +11,25 @@ const ROLES: Record<string, Word> = {
   member: "membership.member",
 };
 
+// What someone says they do, and who they are where they say nothing.
+export function useSays() {
+  const t = useT();
+  return (person: Person) => {
+    const role = person.role && ROLES[person.role];
+    return (
+      person.about ||
+      (person.bot
+        ? [
+            t("orgPeople.bot"),
+            person.owner && t("team.owner", { name: person.owner }),
+          ]
+            .filter(Boolean)
+            .join(", ")
+        : role && t(role))
+    );
+  };
+}
+
 // A member or a bot in a list of them: who, what they are on, and the
 // team they are in.
 export function TeamMember({
@@ -26,18 +45,7 @@ export function TeamMember({
   actions: Action[];
 }) {
   const t = useT();
-  const role = person.role && ROLES[person.role];
-  // What they say they do, and who they are where they say nothing.
-  const says =
-    person.about ||
-    (person.bot
-      ? [
-          t("orgPeople.bot"),
-          person.owner && t("team.owner", { name: person.owner }),
-        ]
-          .filter(Boolean)
-          .join(", ")
-      : role && t(role));
+  const says = useSays()(person);
   return (
     <li
       onContextMenu={openMore}

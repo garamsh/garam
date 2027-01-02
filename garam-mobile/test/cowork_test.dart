@@ -271,7 +271,8 @@ void main() {
     test('a refused change says why', () async {
       const path = '/v1/orgs/shop/cowork/pages/p';
       for (final (status, body, why) in [
-        (409, {'reason': 'cowork.stale'}, CoworkWhy.changed),
+        (409, {'reason': 'document.conflict'}, CoworkWhy.changed),
+        (400, {'reason': 'document.no_change'}, CoworkWhy.changed),
         (409, <String, Object?>{}, CoworkWhy.refused),
         (400, <String, Object?>{}, CoworkWhy.refused),
         (403, <String, Object?>{}, CoworkWhy.denied),

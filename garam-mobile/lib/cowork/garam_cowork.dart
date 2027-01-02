@@ -21,6 +21,14 @@ typedef CoworkCall = Future<(int, Map<String, Object?>)> Function(
 /// all of them.
 const coworkTreeBound = 2000;
 
+/// The `reason` of garam-server's 409 for a change that met another's at
+/// one place, or wrote a title over an older version.
+const _conflict = 'document.conflict';
+
+/// The `reason` of its 400 for a change that would change nothing, as
+/// one sent again whose answer was lost.
+const _noChange = 'document.no_change';
+
 /// How many files or recent pages are asked for at once.
 const coworkPageSize = 50;
 
@@ -114,9 +122,11 @@ class GaramCowork implements CoworkPort {
     });
     if (status == HttpStatus.ok) return _page(answer, await _names(org));
     throw CoworkRefused(switch (status) {
-      // Only a stale version is someone else's change; another 409 says
-      // the page cannot take this.
-      HttpStatus.conflict when answer['reason'] == 'cowork.stale' =>
+      // Both are answered by reading the page again. Another 409 says the
+      // page cannot take this.
+      HttpStatus.conflict when answer['reason'] == _conflict =>
+        CoworkWhy.changed,
+      HttpStatus.badRequest when answer['reason'] == _noChange =>
         CoworkWhy.changed,
       HttpStatus.conflict ||
       HttpStatus.badRequest ||

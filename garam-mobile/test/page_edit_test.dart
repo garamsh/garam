@@ -17,6 +17,9 @@ class _Garam extends FakeCowork {
   CoworkWhy? refusal;
   var canEdit = true;
 
+  /// The next change is taken and its answer does not arrive.
+  var lost = false;
+
   /// Runs while a change is on its way, once.
   void Function()? meanwhile;
 
@@ -59,7 +62,15 @@ class _Garam extends FakeCowork {
       if (merge.clashes) throw const CoworkRefused(CoworkWhy.changed);
       next = merge.take(mine: true);
     }
+    // As garam, which refuses a change of nothing.
+    if ((title ?? now.title) == now.title && (next ?? now.body) == now.body) {
+      throw const CoworkRefused(CoworkWhy.changed);
+    }
     others(title: title, body: next);
+    if (lost) {
+      lost = false;
+      throw const CoworkRefused(CoworkWhy.offline);
+    }
     return page(org, id);
   }
 }
@@ -169,6 +180,57 @@ void main() {
     expect(await edit.save(), isTrue);
     expect(garam.now.body, '하나\n\n남의 가운데\n\n둘');
     expect(edit.draft.write(), garam.now.body);
+  });
+
+  test('a save whose answer was lost is found saved', () async {
+    final (garam, edit) = await _open();
+    garam.lost = true;
+    _type(edit, 0, '내 처음');
+    expect(await edit.save(), isFalse);
+    expect(edit.state, EditState.offline);
+
+    expect(await edit.save(), isTrue);
+    expect(edit.state, EditState.saved);
+    expect(edit.dirty, isFalse);
+    expect(garam.versions, hasLength(2));
+  });
+
+  test(
+    'what is typed after a lost answer is not asked against itself',
+    () async {
+      for (final elsewhere in [false, true]) {
+        final (garam, edit) = await _open();
+        if (elsewhere) {
+          garam.others(body: _start.replaceFirst('끝', '남의 끝'));
+        }
+        garam.lost = true;
+        _type(edit, 0, '내 처음');
+        edit.write(title: '내 제목');
+        expect(await edit.save(), isFalse);
+
+        // One more try that does not arrive at all.
+        _type(edit, 0, '내 처음 더');
+        garam.refusal = CoworkWhy.offline;
+        expect(await edit.save(), isFalse);
+        garam.refusal = null;
+
+        edit.write(title: '내 제목 더');
+        expect(await edit.save(), isTrue, reason: '$elsewhere ${edit.state}');
+        expect(garam.now.title, '내 제목 더');
+        expect(garam.now.body, '내 처음 더\n\n가운데\n\n${elsewhere ? '남의 끝' : '끝'}');
+      }
+    },
+  );
+
+  test('another’s writing after a lost answer is still asked', () async {
+    final (garam, edit) = await _open();
+    garam.lost = true;
+    _type(edit, 0, '내 처음');
+    expect(await edit.save(), isFalse);
+    garam.others(body: _start.replaceFirst('처음', '남의 처음'));
+    _type(edit, 0, '내 처음 더');
+    expect(await edit.save(), isFalse);
+    expect(edit.clash!.places, [(theirs: '남의 처음', mine: '내 처음 더')]);
   });
 
   test('each refusal keeps the words and says where they stand', () async {

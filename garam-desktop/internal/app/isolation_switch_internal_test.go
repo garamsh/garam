@@ -18,6 +18,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/stopped"
+	"github.com/garamsh/garam/garam-desktop/internal/worker"
 )
 
 // switching is a PC with the bot "ada", which has its own login, a
@@ -52,6 +53,11 @@ type switching struct {
 	// changed is the daemon's record of changes, newest first.
 	changed    []place.BotChange
 	changedErr error
+	// working are the leads with a worker not yet finished, and
+	// workersHeld whether none begins now. stopFails fails their stop.
+	working                       map[string]bool
+	workersHeld, heldWorkersAtOff bool
+	stopFails                     error
 	// unkept is a repository that keeps nothing.
 	unkept error
 }
@@ -107,7 +113,7 @@ func (s *switching) Run(ctx context.Context, _ string, args ...string) ([]byte, 
 		s.onCtx = ctx.Err()
 	}
 	if verb == "isolation-off" {
-		s.heldAtOff = s.turnsHeld
+		s.heldAtOff, s.heldWorkersAtOff = s.turnsHeld, s.workersHeld
 		if s.left != nil {
 			s.left()
 		}
@@ -210,7 +216,7 @@ func aSwitch() (*switching, *IsolationSwitchService) {
 		accounts: []place.EngineAccount{{ID: "other", BotIdentity: "id-ben"}, {ID: "own", BotIdentity: "id-ada"}},
 	}
 	return pc, &IsolationSwitchService{
-		stops: stops{pc}, runner: pc, place: pc, seats: pc, turns: pc, wait: 20 * time.Millisecond, look: time.Millisecond,
+		stops: stops{pc}, runner: pc, place: pc, seats: pc, turns: pc, workers: pc, wait: 20 * time.Millisecond, look: time.Millisecond,
 		name:  func(context.Context, string) (string, error) { return "Ada\nLovelace", nil },
 		purge: func() { pc.did = append(pc.did, "purge") },
 	}
@@ -681,4 +687,54 @@ func TestIsolationSwitch_DropOwnLoginRemovesTheCurrentEnginesAlone(t *testing.T)
 	pc.did, pc.unisolated = nil, []string{"ada"}
 	require.NoError(t, service.DropOwnLogin(t.Context(), "ada"))
 	assert.Empty(t, pc.did, "a bot without isolation runs on it")
+}
+
+func (s *switching) HoldBots([]string) (release func()) {
+	s.workersHeld = true
+	return func() { s.workersHeld = false }
+}
+
+func (s *switching) Unfinished(_ context.Context, bot string) (bool, error) {
+	return s.working[bot], nil
+}
+
+func (s *switching) StopBot(_ context.Context, bot string, _ worker.Why) error {
+	if s.stopFails != nil {
+		return s.stopFails
+	}
+	if !s.working[bot] {
+		return nil
+	}
+	delete(s.working, bot)
+	s.did = append(s.did, "stop workers "+bot)
+	return nil
+}
+
+// A worker keeps a bot from being switched unasked, and is stopped
+// before the password where the owner chose so (ADR-0505 decision 12).
+func TestIsolationSwitch_StopsABotsWorkersBeforeItSwitches(t *testing.T) {
+	pc, service := aSwitch()
+	pc.working = map[string]bool{"ada": true}
+
+	assert.Equal(t, SwitchBusy, service.Preview(t.Context(), "ada").Outcome)
+	assert.Equal(t, IsolationSwitch{Outcome: SwitchBusy, Bot: "ada"}, service.Off(t.Context(), []string{"ada"}, false))
+	assert.True(t, pc.working["ada"])
+	assert.Empty(t, pc.did)
+
+	pc.stopFails = errors.New("the daemon is off")
+	assert.Equal(t, SwitchFailed, service.Off(t.Context(), []string{"ada"}, true).Outcome)
+	assert.NotContains(t, pc.did, "isolation-off")
+	pc.stopFails = nil
+
+	require.Equal(t, Switched, service.Off(t.Context(), []string{"ada"}, true).Outcome)
+	require.NotEmpty(t, pc.did)
+	assert.Equal(t, "stop workers ada", pc.did[0])
+	assert.True(t, pc.heldWorkersAtOff)
+	assert.False(t, pc.workersHeld)
+
+	pc.working, pc.did = map[string]bool{"ada": true}, nil
+	require.Equal(t, Switched, service.On(t.Context(), []string{"ada"}).Outcome)
+	require.NotEmpty(t, pc.did)
+	assert.Equal(t, "stop workers ada", pc.did[0])
+	assert.False(t, pc.workersHeld)
 }

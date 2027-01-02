@@ -13,4 +13,6 @@ type Leads interface {
 	// day's limit of the model key the lead runs on is spent. It is empty
 	// where nothing holds them.
 	Held(ctx context.Context, bot string) (Why, time.Time, error)
+	// Gone says whether the daemon no longer holds the bot.
+	Gone(ctx context.Context, bot string) (bool, error)
 }

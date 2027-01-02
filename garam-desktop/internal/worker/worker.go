@@ -103,6 +103,8 @@ var (
 	ErrNameTaken = errorx.New(errorx.KindAlreadyExists, "a worker of this chat has that name")
 	// ErrState is what cannot happen to a worker as it stands.
 	ErrState = errorx.New(errorx.KindFailedPrecondition, "the worker does not stand so that this can happen")
+	// ErrHeld is a start while a lead's workers are held from starting.
+	ErrHeld = errorx.New(errorx.KindFailedPrecondition, "the bot is being changed: start the worker once it is")
 	// ErrInvalid is a worker or a turn that may not be kept as it is.
 	ErrInvalid = errorx.New(errorx.KindInvalidArgument, "not a worker's")
 )

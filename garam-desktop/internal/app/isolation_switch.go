@@ -18,6 +18,7 @@ import (
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/garam-desktop/internal/registeredbot"
 	"github.com/garamsh/garam/garam-desktop/internal/stopped"
+	"github.com/garamsh/garam/garam-desktop/internal/worker"
 )
 
 // SwitchOutcome says what turning bots' isolation off, or on, came to.
@@ -142,6 +143,15 @@ type switchedTurns interface {
 	StopWork(ctx context.Context, id string) error
 }
 
+// switchedWorkers is what the switch asks of the workers, whose Bots
+// are none of the ones it switches: they are stopped before a switch and
+// none begins during it.
+type switchedWorkers interface {
+	HoldBots(bots []string) (release func())
+	Unfinished(ctx context.Context, bot string) (bool, error)
+	StopBot(ctx context.Context, bot string, by worker.Why) error
+}
+
 // IsolationSwitchService turns bots' isolation off and on, in the order
 // of ADR-0451 decisions 21 and 22. Every way of switching goes through
 // it.
@@ -150,6 +160,8 @@ type IsolationSwitchService struct {
 	place  switchedPlace
 	seats  switchedSeats
 	turns  switchedTurns
+	// workers is nil where the app runs none.
+	workers switchedWorkers
 	// name is what the system's window shows of a bot.
 	name func(ctx context.Context, bot string) (string, error)
 	// purge ends what a bot without isolation may not have, webhooks
@@ -175,9 +187,10 @@ type IsolationSwitchService struct {
 func NewIsolationSwitchService(
 	runner Runner, client *place.Client, registered registeredbot.Service,
 	participants participant.Service, messages message.Service, purge func(), stops stopped.Repository,
+	workers switchedWorkers,
 ) *IsolationSwitchService {
 	return &IsolationSwitchService{
-		runner: runner, place: client, seats: registered, turns: messages, purge: purge, stops: stops,
+		workers: workers, runner: runner, place: client, seats: registered, turns: messages, purge: purge, stops: stops,
 		name: func(ctx context.Context, bot string) (string, error) {
 			one, err := participants.Resolve(ctx, bot)
 			return one.Name, err
@@ -216,6 +229,10 @@ func (s *IsolationSwitchService) Preview(ctx context.Context, bot string) Isolat
 	if err != nil {
 		return IsolationSwitch{Outcome: SwitchFailed, Bot: bot, Detail: err.Error()}
 	}
+	working, err := s.working(ctx, []string{bot})
+	if err != nil {
+		return IsolationSwitch{Outcome: SwitchFailed, Bot: bot, Detail: err.Error()}
+	}
 	running, err := s.runningSeats(ctx)
 	if err != nil {
 		return IsolationSwitch{Outcome: SwitchFailed, Bot: bot, Detail: err.Error()}
@@ -224,7 +241,7 @@ func (s *IsolationSwitchService) Preview(ctx context.Context, bot string) Isolat
 	switch {
 	case refused != nil:
 		answer = *refused
-	case len(busy) > 0 || len(unended) > 0:
+	case len(busy) > 0 || len(unended) > 0 || working != "":
 		answer.Outcome = SwitchBusy
 	}
 	for _, one := range running {
@@ -288,11 +305,19 @@ func (s *IsolationSwitchService) Off(ctx context.Context, bots []string, stop bo
 	}
 	release := s.turns.HoldTurns(bots)
 	defer release()
+	defer s.holdWorkers(bots)()
 	unended, err := s.unended(ctx, bots)
 	if err != nil {
 		return IsolationSwitch{Outcome: SwitchFailed, Detail: err.Error()}
 	}
 	if !stop {
+		working, err := s.working(ctx, bots)
+		if err != nil {
+			return IsolationSwitch{Outcome: SwitchFailed, Detail: err.Error()}
+		}
+		if working != "" {
+			return IsolationSwitch{Outcome: SwitchBusy, Bot: working}
+		}
 		for _, bot := range bots {
 			if slices.Contains(busy, bot) || len(unended[bot]) > 0 {
 				return IsolationSwitch{Outcome: SwitchBusy, Bot: bot}
@@ -300,6 +325,9 @@ func (s *IsolationSwitchService) Off(ctx context.Context, bots []string, stop bo
 		}
 	}
 	if err := s.endTurns(ctx, bots, unended); err != nil {
+		return IsolationSwitch{Outcome: SwitchFailed, Detail: err.Error()}
+	}
+	if err := s.stopWorkers(ctx, bots); err != nil {
 		return IsolationSwitch{Outcome: SwitchFailed, Detail: err.Error()}
 	}
 	running, err := s.runningSeats(ctx)
@@ -386,6 +414,12 @@ func (s *IsolationSwitchService) On(ctx context.Context, bots []string) Isolatio
 			name = ""
 		}
 		args[i] = argument(name, facts[i])
+	}
+	defer s.holdWorkers(bots)()
+	// Isolating a bot again is not held up by a worker that would not
+	// stop: a worker runs isolated whatever its lead does.
+	if err := s.stopWorkers(ctx, bots); err != nil {
+		slog.WarnContext(ctx, "the workers were not all stopped to switch isolation", "error", err)
 	}
 	if answer := s.run(ctx, "isolation-on", args); answer.Outcome != Switched {
 		return answer
@@ -500,6 +534,41 @@ func (s *IsolationSwitchService) DropOwnLogin(ctx context.Context, bot string) e
 		return err
 	}
 	return s.removeLogins(ctx, facts.Identity, []string{facts.Harness})
+}
+
+// holdWorkers has no worker of bots begin until release.
+func (s *IsolationSwitchService) holdWorkers(bots []string) (release func()) {
+	if s.workers == nil {
+		return func() {}
+	}
+	return s.workers.HoldBots(bots)
+}
+
+// working answers a bot of bots with a worker not yet finished, empty
+// for none.
+func (s *IsolationSwitchService) working(ctx context.Context, bots []string) (string, error) {
+	if s.workers == nil {
+		return "", nil
+	}
+	for _, bot := range bots {
+		unfinished, err := s.workers.Unfinished(ctx, bot)
+		if err != nil || unfinished {
+			return bot, err
+		}
+	}
+	return "", nil
+}
+
+// stopWorkers stops every worker of bots, as their owner.
+func (s *IsolationSwitchService) stopWorkers(ctx context.Context, bots []string) error {
+	if s.workers == nil {
+		return nil
+	}
+	var failed []error
+	for _, bot := range bots {
+		failed = append(failed, s.workers.StopBot(ctx, bot, worker.WhyByPerson))
+	}
+	return errors.Join(failed...)
 }
 
 // lock holds the switches of bots, in one order for every caller.

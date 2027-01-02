@@ -111,6 +111,9 @@ type daemon struct {
 	mu      sync.Mutex
 	given   []given
 	started map[string]bool
+	// removals are the Bots whose folders were checked or asked to go and
+	// the Bots deleted, in that order.
+	removals []string
 }
 
 // record notes the message each PUT of one gives.
@@ -118,6 +121,13 @@ func (d *daemon) record(next http.Handler) http.Handler {
 	messages := v1alpha1.Prefix + "/objects/Bot/"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rest, ok := strings.CutPrefix(r.URL.Path, messages)
+		if name, found := strings.CutSuffix(rest, "/folders/remove"); ok && found {
+			d.removed("folders " + name)
+		} else if name, found := strings.CutSuffix(rest, "/folders/check"); ok && found {
+			d.removed("check " + name)
+		} else if ok && r.Method == http.MethodDelete && !strings.Contains(rest, "/") {
+			d.removed("bot " + rest)
+		}
 		bot, id, isMessage := strings.Cut(rest, "/messages/")
 		if r.Method != http.MethodPut || !ok || !isMessage {
 			next.ServeHTTP(w, r)
@@ -137,6 +147,12 @@ func (d *daemon) record(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+func (d *daemon) removed(what string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.removals = append(d.removals, what)
 }
 
 // fresh answers what bot was given and its harness has not taken.

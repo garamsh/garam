@@ -190,6 +190,7 @@ func main() {
 	chats := app.WithCards(app.WithSecretGrants(app.WithHeldTasks(app.WithClusterChat(app.NewAccessedMessageService(hub.Messages, opens), signedIn), hub.HeldTasks), hub.Secrets), hub.Cards)
 	// One service of the workers: its Run and every stop share a lock.
 	workers := app.NewWorkerRuns(db, local, hub.Secrets, hub.Messages)
+	local.OnDelete(workers.BotLeaving, workers.BotGone)
 	// The page's offers, and the ones the owner sends from the Inbox at a
 	// bot's ask, go through one service (ADR-0335).
 	registeredBots := app.NewRegisteredBotService(hub.Registered, hub.Access)
@@ -329,7 +330,7 @@ func main() {
 	daemon := app.NewDaemonUpdate(run, runner, local, place.ClockSleep, func() { wails.Event.Emit(app.DaemonChanged) })
 	stops := stoppedsqlite.New(db)
 	switcher := app.NewIsolationSwitchService(runner, local, hub.Registered,
-		hub.Participants, hub.Messages, hub.Automations.Purge, stops)
+		hub.Participants, hub.Messages, hub.Automations.Purge, stops, workers)
 	daemonService := app.NewDaemonService(runner, app.UserDaemonFolders())
 	places := app.NewPlaceService(local, personalBots, func(folder string) error {
 		return wails.Env.OpenFileManager(folder, false)

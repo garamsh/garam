@@ -48,6 +48,12 @@ type Repository interface {
 	Making(ctx context.Context, sideBot string) error
 	Made(ctx context.Context, sideBot string) error
 	Unmade(ctx context.Context) ([]string, error)
+	// Leaving keeps that the lead bot is being deleted, Departing
+	// answers those, and Forget removes all that is kept of the bot's
+	// workers, the mark among it.
+	Leaving(ctx context.Context, bot string) error
+	Departing(ctx context.Context) ([]string, error)
+	Forget(ctx context.Context, bot string) error
 	// KeepClone keeps c in place of the worker's clone of its name.
 	KeepClone(ctx context.Context, id string, c Clone) error
 

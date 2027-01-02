@@ -68,7 +68,7 @@ func (s *Service) Round(ctx context.Context) error {
 
 // keep looks after the workers' lifetimes and folders once.
 func (s *Service) keep(ctx context.Context) error {
-	return errors.Join(s.dismissIdle(ctx), s.tidy(ctx), s.sweep(ctx))
+	return errors.Join(s.depart(ctx), s.dismissIdle(ctx), s.tidy(ctx), s.sweep(ctx))
 }
 
 // turns follows the turns in hand and gives those there is room for.
@@ -212,7 +212,7 @@ func (s *Service) waiting(ctx context.Context) ([]queued, error) {
 		if err != nil {
 			return nil, err
 		}
-		if inHand {
+		if inHand || s.holds[w.Bot] > 0 {
 			continue
 		}
 		why, until, err := s.leads.Held(ctx, w.Bot)

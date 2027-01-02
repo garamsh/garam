@@ -357,6 +357,41 @@ func (r *Repository) Unmade(ctx context.Context) ([]string, error) {
 	return all, errorx.Wrap(err, "list the side Bots being made")
 }
 
+// Leaving implements worker.Repository.
+func (r *Repository) Leaving(ctx context.Context, bot string) error {
+	_, err := r.db.ExecContext(ctx, "INSERT OR IGNORE INTO worker_leaving (bot) VALUES (?)", bot)
+	return errorx.Wrap(err, "keep that a lead is being deleted")
+}
+
+// Departing implements worker.Repository.
+func (r *Repository) Departing(ctx context.Context) ([]string, error) {
+	all, err := list(ctx, r.db, func(s scanner) (bot string, err error) { return bot, s.Scan(&bot) },
+		"SELECT bot FROM worker_leaving ORDER BY bot")
+	return all, errorx.Wrap(err, "list the leads being deleted")
+}
+
+// Forget implements worker.Repository. What hangs off a worker goes with
+// its row.
+func (r *Repository) Forget(ctx context.Context, bot string) (err error) {
+	defer func() { err = errorx.Wrap(err, "remove a deleted lead's workers") }()
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, q := range []string{
+		"DELETE FROM workers WHERE bot = ?",
+		"DELETE FROM worker_told WHERE bot = ?",
+		"DELETE FROM worker_wakes WHERE bot = ?",
+		"DELETE FROM worker_leaving WHERE bot = ?",
+	} {
+		if _, err := tx.ExecContext(ctx, q, bot); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 func keepClone(ctx context.Context, q queryer, id string, c worker.Clone) error {
 	_, err := q.ExecContext(ctx, "INSERT INTO worker_clones (worker, folder, name, branch, base, taken) VALUES (?, ?, ?, ?, ?, ?) "+
 		"ON CONFLICT (worker, name) DO UPDATE SET folder = excluded.folder, branch = excluded.branch, "+

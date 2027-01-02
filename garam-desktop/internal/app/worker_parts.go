@@ -47,6 +47,15 @@ func (l workerLeads) Held(ctx context.Context, bot string) (worker.Why, time.Tim
 	return "", time.Time{}, nil
 }
 
+// Gone implements worker.Leads.
+func (l workerLeads) Gone(ctx context.Context, bot string) (bool, error) {
+	bots, err := l.bots(ctx)
+	if err != nil {
+		return false, err
+	}
+	return !slices.ContainsFunc(bots, func(b place.Bot) bool { return b.Name == bot }), nil
+}
+
 // workerBusy is the worker.Busy over the messages.
 type workerBusy struct{ messages message.Service }
 

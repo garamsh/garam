@@ -1,6 +1,8 @@
 package scenario_test
 
 import (
+	"context"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -93,4 +95,98 @@ func TestStory_TheOwnerActsOnWorkers(t *testing.T) {
 		Kind: message.KindChat, Sender: "owner", Recipient: "mira", Body: "how far", Own: true, AboutWorker: one.ID,
 	})
 	assert.Error(t, err)
+}
+
+// worked is the workers' service over the story's daemon, as the app
+// wires it: told of each Bot its client deletes.
+func (s *story) worked() (*place.Client, *worker.Service) {
+	local := place.New(nil)
+	runs := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages)
+	local.OnDelete(runs.BotLeaving, runs.BotGone)
+	return local, runs
+}
+
+// started is a worker of the bot's whose first turn is given.
+func started(t *testing.T, runs *worker.Service, bot, name string) worker.Worker {
+	t.Helper()
+	w, err := runs.Start(t.Context(), worker.Draft{
+		Bot: bot, Chat: bot, Name: name, Work: "work", StartedBy: "task",
+		Beginner: worker.Beginner{Kind: worker.BeginnerOwner},
+	})
+	require.NoError(t, err)
+	require.NoError(t, runs.Round(t.Context()))
+	return w
+}
+
+// A lead deleted takes its workers with it: their folders go as its own
+// do, before the daemon deletes it and them with it (OBJ-13), and no
+// record of them stays for a later Bot of its name (ADR-0505 decision
+// 12).
+func TestStory_ADeletedLeadLeavesNothingOfItsWorkers(t *testing.T) {
+	s := begin(t)
+	own, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: "scout", SOUL: "You help."})
+	require.NoError(t, err)
+	local, runs := s.worked()
+	w := started(t, runs, own.ID, "one")
+	sides, err := local.SidesOf(t.Context(), own.ID)
+	require.NoError(t, err)
+	require.Len(t, sides, 1)
+
+	places := app.NewPlaceService(local, nil, nil, nil, app.WithSecrets(s.hub.Secrets))
+	check, err := places.CheckDelete(t.Context(), own.ID, false)
+	require.NoError(t, err)
+	require.Equal(t, app.DeleteCheck{}, check)
+	answer, err := places.DeleteAfterTask(t.Context(), own.ID, place.FolderRemoval{})
+	require.NoError(t, err)
+	require.True(t, answer.Deleted, "%+v", answer)
+
+	assert.Equal(t, []string{"check " + own.ID, "check " + w.SideBot, "folders " + own.ID, "folders " + w.SideBot, "bot " + own.ID}, s.daemon.removals)
+	_, err = runs.Read(t.Context(), w.ID)
+	assert.ErrorIs(t, err, worker.ErrUnknown)
+}
+
+// An app that ends between the daemon's deletion of a lead and the
+// removal of its workers' records removes them at its next start, and
+// none of a lead the daemon still holds.
+func TestStory_TheNextStartFinishesALeadsDeletion(t *testing.T) {
+	s := begin(t)
+	for _, name := range []string{"scout", "mira"} {
+		_, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: name, SOUL: "You help."})
+		require.NoError(t, err)
+	}
+	local, runs := s.worked()
+	gone, stays := started(t, runs, "scout", "one"), started(t, runs, "mira", "one")
+	require.NoError(t, runs.BotLeaving(t.Context(), "scout"))
+	require.NoError(t, runs.BotLeaving(t.Context(), "mira"))
+	assert.ErrorIs(t, runs.BotGone(t.Context(), "mira"), worker.ErrState)
+	// Deleted by a client that tells the workers nothing.
+	require.NoError(t, place.New(nil).DeleteNow(t.Context(), "scout"))
+	_, err := runs.Read(t.Context(), gone.ID)
+	require.NoError(t, err)
+
+	again := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages)
+	require.NoError(t, again.Round(t.Context()))
+
+	_, err = again.Read(t.Context(), gone.ID)
+	assert.ErrorIs(t, err, worker.ErrUnknown)
+	_, err = again.Read(t.Context(), stays.ID)
+	assert.NoError(t, err)
+}
+
+// A lead whose deletion cannot be kept for the next start is not
+// deleted: its workers' records would outlive it.
+func TestStory_ALeadStaysWhereItsDeletionCannotBeKept(t *testing.T) {
+	s := begin(t)
+	own, err := s.hub.Participants.CreateBot(t.Context(), participant.NewBot{Name: "scout", SOUL: "You help."})
+	require.NoError(t, err)
+	local := place.New(nil)
+	refused := errors.New("not kept")
+	local.OnDelete(
+		func(context.Context, string) error { return refused },
+		func(context.Context, string) error { t.Error("told of a bot that stayed"); return nil })
+
+	assert.ErrorIs(t, local.DeleteNow(t.Context(), own.ID), refused)
+
+	_, err = local.Describe(t.Context(), own.ID)
+	assert.NoError(t, err)
 }

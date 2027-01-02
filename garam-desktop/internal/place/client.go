@@ -126,6 +126,17 @@ type Client struct {
 	// owed holds the Bots a change stopped and the guard kept from
 	// being started again.
 	owed sync.Map
+	// leaving runs before an owner's Bot is deleted and gone after it.
+	// Both are nil where nothing is kept by a Bot.
+	leaving, gone func(ctx context.Context, name string) error
+}
+
+// OnDelete has leaving run before the client deletes an owner's Bot,
+// which stays where it fails, and gone once the daemon has deleted it.
+// A gone that fails is logged: what it keeps is its own to finish. It is
+// called before the client is used.
+func (c *Client) OnDelete(leaving, gone func(ctx context.Context, name string) error) {
+	c.leaving, c.gone = leaving, gone
 }
 
 // New returns a Client that waits between its attempts by sleep, or by

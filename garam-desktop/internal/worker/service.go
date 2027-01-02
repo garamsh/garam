@@ -137,6 +137,8 @@ type Service struct {
 
 	// making are the side Bots a start is making now.
 	making map[string]bool
+	// holds counts, by lead, the HoldBots not yet released.
+	holds map[string]int
 
 	// files holds one use of each worker's folder at a time. One is
 	// taken before mu and never while mu is held.
@@ -153,7 +155,7 @@ func NewService(repository Repository, daemon Daemon, sides Sides, busy Busy, le
 		Reader: Reader{repository: repository}, daemon: daemon, sides: sides, busy: busy, leads: leads, folders: folders,
 		chats: chats, now: now,
 		touch: make(chan struct{}, 1), served: map[string]int{}, due: map[string]time.Time{},
-		making: map[string]bool{}, files: map[string]chan struct{}{},
+		making: map[string]bool{}, holds: map[string]int{}, files: map[string]chan struct{}{},
 	}
 }
 
@@ -225,6 +227,9 @@ func (s *Service) room(ctx context.Context, bot string) error {
 }
 
 func (s *Service) mayStartNow(ctx context.Context, bot string) error {
+	if s.holds[bot] > 0 {
+		return ErrHeld
+	}
 	held, err := s.repository.Workers(ctx, bot)
 	if err != nil {
 		return err

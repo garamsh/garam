@@ -210,6 +210,41 @@ func (c *Client) DeleteSide(ctx context.Context, name string) error {
 	return c.deleteSide(ctx, name, func(kind SideKind) bool { return kind != "" })
 }
 
+// workers answers the names of the Bots that do work the owner's Bot bot
+// handed over.
+func (c *Client) workers(ctx context.Context, bot string) ([]string, error) {
+	sides, err := c.SidesOf(ctx, bot)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, s := range sides {
+		if s.Kind == SideWorker {
+			names = append(names, s.Name)
+		}
+	}
+	return names, nil
+}
+
+// removeWorkerFolders removes the folders of the workers of the Bot bot
+// as its own go. Deleting the Bot deletes them, and would leave their
+// folders behind as those of Bots the place no longer holds.
+func (c *Client) removeWorkerFolders(ctx context.Context, bot string, r FolderRemoval) error {
+	names, err := c.workers(ctx, bot)
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		if _, err := c.StopSide(ctx, name); err != nil {
+			return err
+		}
+		if err := c.removeBotFolders(ctx, name, r); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (c *Client) deleteSide(ctx context.Context, name string, may func(SideKind) bool) error {
 	bot, err := c.Describe(ctx, name)
 	if errors.Is(err, ErrNotFound) {

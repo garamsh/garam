@@ -37,6 +37,8 @@ type pc struct {
 	messages map[string]*held
 	off      map[string]bool
 	gone     map[string]bool
+	// deleted holds the lead Bots the daemon holds no longer.
+	deleted map[string]bool
 	// takes is how often a Bot took up each message, and early counts
 	// those given before a Follow saw their turn in hand.
 	takes map[string]int
@@ -121,7 +123,9 @@ func (p *pc) End(ctx context.Context, side string, ids []string) error {
 	return p.bots.End(ctx, side, ids)
 }
 
-func (p *pc) InHand(context.Context) (int, error) { return p.others, nil }
+func (p *pc) InHand(context.Context) (int, error)              { return p.others, nil }
+func (p *pc) Gone(_ context.Context, bot string) (bool, error) { return p.deleted[bot], nil }
+
 func (p *pc) Held(_ context.Context, bot string) (worker.Why, time.Time, error) {
 	if p.switched.Load() {
 		return worker.WhyStopSwitch, time.Time{}, nil
@@ -514,4 +518,53 @@ func TestService_WritesNothingInARoundThatChangesNothing(t *testing.T) {
 	p.now = p.now.Add(2 * time.Second)
 	p.round(t)
 	assert.Zero(t, counted.count)
+}
+
+// A deleted lead's workers are forgotten, and their Bots then hold
+// nothing: what is copied to the gateway for them goes by these records.
+func TestBotGone_ForgetsTheWorkersAndHasTheirBotsHoldNothing(t *testing.T) {
+	p := newPC(t, 64)
+	w, other := p.start(t, "scout", "one"), p.start(t, "mira", "one")
+	p.round(t)
+	require.NoError(t, p.service.BotLeaving(t.Context(), "scout"))
+	require.ErrorIs(t, p.service.BotGone(t.Context(), "scout"), worker.ErrState)
+	p.deleted = map[string]bool{"scout": true}
+
+	p.failFollow = 1
+	require.Error(t, p.service.BotGone(t.Context(), "scout"))
+
+	_, err := p.service.Read(t.Context(), w.ID)
+	assert.ErrorIs(t, err, worker.ErrUnknown)
+	_, err = p.service.Read(t.Context(), other.ID)
+	assert.NoError(t, err)
+}
+
+// While a lead's workers are held none of them starts or takes a turn,
+// and another lead's do.
+func TestHoldBots_HasNoWorkerOfTheBotBegin(t *testing.T) {
+	p := newPC(t, 64)
+	w := p.start(t, "scout", "one")
+	release := p.service.HoldBots([]string{"scout"})
+
+	_, err := p.service.Start(t.Context(), draft("scout", "two"))
+	assert.ErrorIs(t, err, worker.ErrHeld)
+	other := p.start(t, "mira", "one")
+	p.round(t)
+	assert.Equal(t, worker.TurnQueued, p.turn(t, w).State)
+	assert.Equal(t, worker.TurnGiven, p.turn(t, other).State)
+	unfinished, err := p.service.Unfinished(t.Context(), "scout")
+	require.NoError(t, err)
+	assert.True(t, unfinished)
+
+	require.NoError(t, p.service.StopBot(t.Context(), "scout", worker.WhyByPerson))
+	release()
+	p.round(t)
+
+	d, err := p.service.Read(t.Context(), w.ID)
+	require.NoError(t, err)
+	assert.Equal(t, worker.StateStopped, d.State)
+	unfinished, err = p.service.Unfinished(t.Context(), "scout")
+	require.NoError(t, err)
+	assert.False(t, unfinished)
+	p.start(t, "scout", "two")
 }

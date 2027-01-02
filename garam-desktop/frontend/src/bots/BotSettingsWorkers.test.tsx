@@ -31,6 +31,7 @@ test("the secrets for workers show only where workers are on", () => {
 
 test("work left by workers has a section only where there is some", () => {
   const remove = async () => {};
+  const look = async () => ({ bytes: 1, unknown: false, checked: "c" });
   const title = { name: "Work left from deleted chats" };
   const with_ = (items: { id: string; worker: string; bytes: number }[]) =>
     render(
@@ -43,7 +44,7 @@ test("work left by workers has a section only where there is some", () => {
         restart={() => {}}
         remove={() => {}}
         workersOn
-        leftWork={{ items, remove }}
+        leftWork={{ items, look, remove }}
       />,
     );
 

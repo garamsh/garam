@@ -62,7 +62,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botConnectors.takeBack": "회수",
   "leftWork.title": "지운 채팅에 남은 작업",
   "leftWork.means":
-    "작업자가 저장하지 않은 작업이 남아 있습니다. 지우면 되돌릴 수 없습니다.",
+    "작업자가 저장하지 않은 작업이 남아 있습니다. 저장소 밖의 파일만 남았으면 7일 뒤에 지워집니다. 지우면 되돌릴 수 없습니다.",
   "leftWork.worker": "작업자",
   "leftWork.size": "크기",
   "leftWork.remove": "지우기",
@@ -70,6 +70,10 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "leftWork.ask": "{name}에 남은 작업을 지울까요?",
   "leftWork.warn":
     "저장하지 않은 작업 {size}가 지워집니다. 되돌릴 수 없습니다.",
+  "leftWork.warnUnknown":
+    "다 확인하지 못해 {size}보다 많이 지워질 수 있습니다. 되돌릴 수 없습니다.",
+  "leftWork.unknownSize": "알 수 없음",
+  "leftWork.unread": "{name}에 남은 작업을 읽지 못해 지우지 않았습니다.",
   "leftWork.failed": "지우지 못했습니다: {reason}",
   "botSecrets.title": "비밀 값",
   "botSecrets.means":
@@ -82,6 +86,8 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "botSecrets.failed": "바꾸지 못했습니다: {reason}",
   "botConnectors.title": "커넥터",
   "botConnectors.none": "아직 커넥터가 없습니다.",
+  "botConnectors.organization": "조직 연결",
+  "botConnectors.organizationUnread": "조직 연결을 읽지 못했습니다: {reason}",
   "botConnectors.takeBackNamed": "{name} 회수",
   "botConnectors.giveFailed": "부여하지 못했습니다: {reason}",
   "botConnectors.takeBackFailed": "회수하지 못했습니다: {reason}",

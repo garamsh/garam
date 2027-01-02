@@ -1,3 +1,4 @@
+import { SettingsSwitch } from "@garam/design/settings/frame";
 import { Button } from "@garam/design/ui/button";
 import {
   DropdownMenu,
@@ -9,6 +10,7 @@ import { PlusIcon, XIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { runsUnisolated } from "./isolation";
+import { WorkerConnections } from "./WorkerConnections";
 import type { Connector } from "../core/hub";
 import type { Core } from "../core/place";
 import { useT } from "../i18n";
@@ -18,7 +20,17 @@ import { ABOUT, Connect, PROVIDERS } from "../components/useConnect";
 
 // The connectors this bot has, and the owner's others to add.
 // Connecting and removing a connector is Settings › This PC.
-export function BotConnectors({ core, bot }: { core: Core; bot: string }) {
+export function BotConnectors({
+  core,
+  bot,
+  workersOn,
+}: {
+  core: Core;
+  bot: string;
+  // Each connector says whether the bot's workers are given it too
+  // (ADR-0505 decision 15).
+  workersOn?: boolean;
+}) {
   const t = useT();
   const { data: all, failure, refresh } = usePolled(core.connectors);
   const readOff = useCallback(
@@ -32,7 +44,10 @@ export function BotConnectors({ core, bot }: { core: Core; bot: string }) {
 
   const step = (
     id: string,
-    failed: "botConnectors.giveFailed" | "botConnectors.takeBackFailed",
+    failed:
+      | "botConnectors.giveFailed"
+      | "botConnectors.takeBackFailed"
+      | "botSecrets.failed",
     act: () => Promise<unknown>,
   ) => {
     setBusy(id);
@@ -75,6 +90,16 @@ export function BotConnectors({ core, bot }: { core: Core; bot: string }) {
               off={off === true}
               blocked={(one.blocked ?? []).includes(bot)}
               busy={busy === one.id}
+              forWorkers={
+                workersOn
+                  ? !(one.keptFromWorkers ?? []).includes(bot)
+                  : undefined
+              }
+              setForWorkers={(on) =>
+                step(one.id, "botSecrets.failed", () =>
+                  core.setConnectorForWorkers(one.id, bot, on),
+                )
+              }
               take={() =>
                 step(one.id, "botConnectors.takeBackFailed", () =>
                   core.takeBackConnector(one.id, bot),
@@ -108,6 +133,7 @@ export function BotConnectors({ core, bot }: { core: Core; bot: string }) {
           </DropdownMenuContent>
         </DropdownMenu>
       )}
+      {workersOn && <WorkerConnections core={core} bot={bot} />}
     </div>
   );
 }
@@ -120,6 +146,8 @@ function Given({
   off,
   blocked,
   busy,
+  forWorkers,
+  setForWorkers,
   take,
 }: {
   core: Core;
@@ -129,6 +157,9 @@ function Given({
   // An organization refuses its calls.
   blocked: boolean;
   busy: boolean;
+  // Absent where workers are not on.
+  forWorkers?: boolean;
+  setForWorkers: (on: boolean) => void;
   take: () => void;
 }) {
   const t = useT();
@@ -162,6 +193,19 @@ function Given({
             connector.serverUrl
           )}
         </span>
+        {forWorkers !== undefined && (
+          <span className="flex items-center gap-2">
+            <span aria-hidden className="text-xs text-muted-foreground">
+              {t("botSecrets.forWorkers")}
+            </span>
+            <SettingsSwitch
+              label={t("botSecrets.forWorkersNamed", { name })}
+              checked={forWorkers}
+              disabled={busy}
+              onChange={setForWorkers}
+            />
+          </span>
+        )}
         <Button
           size="icon-sm"
           variant="ghost"

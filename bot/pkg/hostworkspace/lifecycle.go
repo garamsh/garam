@@ -91,7 +91,12 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: the host sandbox takes no snapshot", v1alpha1.ErrUnsupported)
 	}
 	if spec.HomeOf != "" {
-		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: a shared data volume", v1alpha1.ErrUnsupported)
+		if p.cfg.Logins == "" || profileOf(spec).Login == "" {
+			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: a shared data volume without an engine folder of the workspace's own", v1alpha1.ErrUnsupported)
+		}
+		if spec.HomeOf == name {
+			return v1alpha1.Workspace{}, false, fmt.Errorf("%w: a workspace's data volume is not another's", v1alpha1.ErrInvalid)
+		}
 	}
 	if len(spec.GatewayHosts) > 0 {
 		return v1alpha1.Workspace{}, false, fmt.Errorf("%w: gateway hosts (GATE-1): the host sandbox does not forward them", v1alpha1.ErrUnsupported)
@@ -121,7 +126,7 @@ func (p *Provider) Create(ctx context.Context, name v1alpha1.Name, spec v1alpha1
 		ws, err := p.Get(ctx, name)
 		return ws, false, err
 	}
-	made, replaced, err := p.record(name, spec)
+	made, replaced, err := p.recordHeld(name, spec)
 	if err != nil {
 		return v1alpha1.Workspace{}, false, err
 	}
@@ -167,6 +172,20 @@ func (p *Provider) retireLocked(run *process) {
 // record records the workspace of spec, new or in place of another. It answers whether the workspace is
 // new, and the run of a spec that was replaced, now or by an earlier call, which ends without its caller:
 // whatever becomes of that caller, no start is on the replaced spec.
+func (p *Provider) recordHeld(name v1alpha1.Name, spec v1alpha1.Spec) (bool, *process, error) {
+	if spec.HomeOf == "" {
+		return p.record(name, spec)
+	}
+	home := p.homes.of(string(spec.HomeOf))
+	home.RLock()
+	defer home.RUnlock()
+	if err := p.homeThere(spec.HomeOf); err != nil {
+		return false, nil, err
+	}
+
+	return p.record(name, spec)
+}
+
 func (p *Provider) record(name v1alpha1.Name, spec v1alpha1.Spec) (bool, *process, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -287,10 +306,26 @@ func (p *Provider) run(name v1alpha1.Name, want bool) error {
 	if err := p.restore(name); err != nil {
 		return err
 	}
+	p.mu.Lock()
+	shared := p.cfg.homeOf(name)
+	p.mu.Unlock()
+	if shared != "" {
+		home := p.homes.of(string(shared))
+		home.RLock()
+		defer home.RUnlock()
+		if err := p.homeThere(shared); err != nil {
+			return err
+		}
+	}
 	for {
 		spec, ok, err := p.toRun(name, want)
 		if err != nil || !ok {
 			return err
+		}
+		if shared != "" {
+			if err := p.sharerStarts(shared, spec); err != nil {
+				return err
+			}
 		}
 		done, err := p.runOn(name, spec, want)
 		if err != nil || done {
@@ -508,11 +543,20 @@ func (p *Provider) delete(ctx context.Context, name v1alpha1.Name, check func() 
 	if err := lockIn(ctx, start); err != nil {
 		return err
 	}
-	if check != nil {
-		if err := check(); err != nil {
-			start.Unlock()
-			return err
-		}
+	// No sharer starts on the data until it is gone.
+	home := p.homes.of(string(name))
+	if err := lockIn(ctx, home); err != nil {
+		start.Unlock()
+		return err
+	}
+	unlock := func() { home.Unlock(); start.Unlock() }
+	err := p.unshared(name)
+	if err == nil && check != nil {
+		err = check()
+	}
+	if err != nil {
+		unlock()
+		return err
 	}
 	// A provider that comes after one that ended meanwhile finds that it is not to run.
 	if err := p.recordStopped(name); err != nil && !errors.Is(err, v1alpha1.ErrNotFound) {
@@ -527,7 +571,7 @@ func (p *Provider) delete(ctx context.Context, name v1alpha1.Name, check func() 
 	if proc != nil {
 		if err := p.renewed(ctx, proc); err != nil {
 			go func() {
-				defer start.Unlock()
+				defer unlock()
 				<-proc.done
 				if err := p.remove(name); err != nil {
 					p.log.Warn("a workspace was not removed", "workspace", name, "error", err)
@@ -538,7 +582,7 @@ func (p *Provider) delete(ctx context.Context, name v1alpha1.Name, check func() 
 		}
 		proc.kill()
 	}
-	defer start.Unlock()
+	defer unlock()
 
 	return p.remove(name)
 }

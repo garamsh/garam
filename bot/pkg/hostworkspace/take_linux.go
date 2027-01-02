@@ -50,6 +50,15 @@ func (p *Provider) Take(ctx context.Context, from v1alpha1.Provider, was, name v
 			return false, err
 		}
 		defer lock.Unlock()
+		// Its sharers name it as it is named now.
+		home := side.p.homes.of(string(side.name))
+		if err := lockIn(ctx, home); err != nil {
+			return false, err
+		}
+		defer home.Unlock()
+		if err := side.p.unshared(side.name); err != nil {
+			return false, err
+		}
 		if err := side.p.endRun(ctx, side.name); err != nil {
 			return false, err
 		}

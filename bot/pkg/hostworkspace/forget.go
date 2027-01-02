@@ -36,7 +36,11 @@ func (p *Provider) ForgetRuns(ctx context.Context, name v1alpha1.Name, runs, con
 		return err
 	}
 	l := p.layout(name, false)
-	engines := []string{l.engine, filepath.Join(l.data, ".claude"), filepath.Join(l.data, ".home", ".codex"), p.cfg.LoginDir}
+	engines := []string{l.engine, l.sharedFolder(".claude", "claude"), p.cfg.LoginDir}
+	// A sharer shows its own engine folder over what its home's HOME holds.
+	if l.shares == "" {
+		engines = append(engines, filepath.Join(l.data, ".home", ".codex"))
+	}
 	for _, e := range p.cfg.Engines {
 		engines = append(engines, e.LoginDir)
 	}

@@ -11,15 +11,12 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/garamsh/garam/bot/api/workspace/v1alpha1"
 )
-
-// workReadyFile says beside the workspace's data that the configuration of the Bot's repository is the
-// provider's: made by readyWork, and kept read-only in every run since.
-const workReadyFile = "work-ready"
 
 const (
 	gitFolder = workFolder + "/.git"
@@ -48,6 +45,10 @@ func (p *Provider) readyWork(name v1alpha1.Name, spec v1alpha1.Spec, l layout) e
 	if spec.Labels[LabelBotName] == "" {
 		return nil
 	}
+	// No sharer starts between the look for one and the marker's writing.
+	home := p.homes.of(string(name))
+	home.Lock()
+	defer home.Unlock()
 	// The root follows no link out of the workspace's data, whatever the Bot left there.
 	root, err := os.OpenRoot(l.data)
 	if err != nil {
@@ -58,8 +59,19 @@ func (p *Provider) readyWork(name v1alpha1.Name, spec v1alpha1.Spec, l layout) e
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	if err := (work{root: root, ready: err == nil}).make(); err != nil {
+	ready := err == nil
+	// A sharer with no sandbox that still runs writes what this run keeps.
+	sharers, err := p.sharers(name)
+	if err != nil {
+		return err
+	}
+	open := slices.ContainsFunc(sharers, p.unsandboxed)
+	if err := (work{root: root, ready: ready}).make(); err != nil {
 		return fmt.Errorf("hostworkspace: make the Bot's repository ready: %w", err)
+	}
+
+	if open {
+		return nil
 	}
 
 	return os.WriteFile(marker, nil, 0o600)

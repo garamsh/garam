@@ -16,7 +16,7 @@ import (
 
 // folderParts are the parts of a workspace's folder that hold what the Bot made: its data, with its
 // memory and files, its HOME and its engine's folder. The rest is the provider's and is never kept.
-var folderParts = []string{"data", "home", "engine"}
+var folderParts = []string{"data", "home", "engine", "claude", "claude-adapter"}
 
 // Folder is what a removal of a workspace keeps of it.
 type Folder struct {
@@ -162,6 +162,14 @@ func (p *Provider) RemoveFolder(ctx context.Context, name v1alpha1.Name, r Remov
 	}
 	if rec.Running || proc != nil && proc.alive() {
 		return fmt.Errorf("remove %s: it has not stopped", name)
+	}
+	home := p.homes.of(string(name))
+	if err := lockIn(ctx, home); err != nil {
+		return err
+	}
+	defer home.Unlock()
+	if err := p.unshared(name); err != nil {
+		return fmt.Errorf("remove %s: %w", name, err)
 	}
 	if err := Mounted(p.cfg.dir(name)); err != nil {
 		return fmt.Errorf("remove %s: %w", name, err)

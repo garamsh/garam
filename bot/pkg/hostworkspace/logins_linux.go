@@ -31,6 +31,9 @@ func (p *Provider) readyFolders(spec v1alpha1.Spec, l layout) (func(), error) {
 	if err := l.makeOwnFolders(); err != nil {
 		return release, err
 	}
+	if err := l.makeSharedMounts(); err != nil {
+		return release, err
+	}
 	req, binds, err := p.readyRequest(spec, l)
 	if err != nil {
 		return release, err

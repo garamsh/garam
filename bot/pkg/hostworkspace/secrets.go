@@ -162,7 +162,7 @@ func holds(root *os.Root, at string, what *regexp.Regexp) (bool, error) {
 
 // engineFolders are the folders of a workspace an engine keeps its records in.
 var engineFolders = []string{
-	"engine", "data/.claude", "data/.home/.codex",
+	"engine", "claude", "data/.claude", "data/.home/.codex",
 	"home/.claude", "home/.codex", "home/.local/share/opencode", "home/.gemini",
 }
 

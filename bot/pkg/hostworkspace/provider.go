@@ -193,6 +193,9 @@ type Provider struct {
 	// login's place, by harness and account. A lock of starts is taken before one of accounts, and
 	// both before mu.
 	starts, accounts locks
+	// homes holds off the removal of a workspace's data while a workspace
+	// that shares it starts. A lock of starts is taken before one of homes.
+	homes locks
 	// copies holds off the removal of a workspace while a copy reaches its
 	// folder. A lock of starts is taken before one of copies, and that
 	// before mu; a copy takes none of starts, and the worker's of copies
@@ -347,6 +350,8 @@ func (p *Provider) staysOn() bool {
 // read-only (SOCK-1). Egress rules are enforced by the proxy. No snapshot is taken (SNAP-3).
 func (p *Provider) Capabilities(context.Context) (v1alpha1.Capabilities, error) {
 	return v1alpha1.Capabilities{
+		// A sharer's records stay its own only in an engine folder of its own.
+		SharedHome:    p.cfg.Logins != "",
 		HostTools:     true,
 		Stdin:         true,
 		Labels:        true,

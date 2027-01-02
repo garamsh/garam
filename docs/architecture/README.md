@@ -3628,3 +3628,8 @@ ADRs:
   — the phone opens no linking screen by itself, Home and Chat have the
   button for it where no PC is to be seen, and the app lock is off until
   turned on; supersedes 0457 in part; accepted, built
+- [0521](./adr/0521-a-task-has-up-to-five-helpers-who-work-on-it-and-never-finish-it-and-every-organization-has-cowork.md)
+  — a task has up to five helpers beside its assignee, who comment, write
+  progress and ask and never finish it, each bot in a turn of its own,
+  and every organization has Cowork with no switch; supersedes 0475 in
+  part; accepted, not built

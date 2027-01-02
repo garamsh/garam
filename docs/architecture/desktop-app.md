@@ -474,7 +474,14 @@ back and the Cowork home lists
 ([ADR-0455](./adr/0455-the-desktop-app-keeps-unsaved-writing-on-a-cowork-page-in-its-core-sealed-with-the-coworks-other-files-and-closes-on-what-it-has-kept.md)).
 Closing the window or quitting is held while the page writes what is
 left, and the person is asked only where that cannot be written or
-kept. Signing
+kept. On macOS a held quit is answered as a refused one, which stops
+a logout, so the page also tells the core as it changes whether there
+is anything to write: writing not kept, the cursor in a page's line or
+title, or a pointer or drag at work. Where the page last said none of
+these, a quit goes through at once. A quit that overtakes that word
+loses what it was about to say, and a logout with the cursor left in a
+line is still held
+(`garam-desktop/frontend/src/computer/unwritten.ts`). Signing
 out asks the same of the organizations' writing and then forgets it; the
 personal space's is this PC's and stays. An app ended by a signal asks
 nothing, writes for at most five seconds and ends; one that is killed is

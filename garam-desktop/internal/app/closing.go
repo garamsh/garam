@@ -30,6 +30,11 @@ type ClosingService struct {
 	// changing says that another app is being started in this one's
 	// place, for which the window stays, and changed that this is over.
 	changing, changed bool
+	// cleanQuit has an attempt to close held by nothing where the page
+	// last said it holds nothing unwritten; told says the page said
+	// either since it began to listen, and seq orders what it says.
+	cleanQuit, told, unwritten bool
+	seq                        int64
 }
 
 // NewClosingService asks the page with ask, quiet where it is not to ask
@@ -63,9 +68,17 @@ func WithRun(run closingRun) ClosingOption {
 	return func(s *ClosingService) { s.run = run }
 }
 
+// WithCleanQuit lets an attempt to close through at once where the page
+// last said it holds nothing unwritten (Unwritten). macOS takes a held
+// quit for a refused one, which stops a logout.
+func WithCleanQuit() ClosingOption {
+	return func(s *ClosingService) { s.cleanQuit = true }
+}
+
 // Hold answers an attempt to close: true where the app stays open for
 // the page to write first. A page that does not listen, or did not
-// answer the last time it was asked, holds nothing open.
+// answer the last time it was asked, holds nothing open, and nor, with
+// [WithCleanQuit], does one that says it holds nothing unwritten.
 //
 //wails:ignore
 func (s *ClosingService) Hold() bool {
@@ -87,7 +100,8 @@ func (s *ClosingService) Hold() bool {
 func (s *ClosingService) held() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closing || s.signalled || !s.watching || s.asked && !s.heard {
+	clean := s.cleanQuit && s.told && !s.unwritten
+	if s.closing || s.signalled || !s.watching || s.asked && !s.heard || clean {
 		return false
 	}
 	s.asked, s.heard = true, false
@@ -138,9 +152,21 @@ func (s *ClosingService) Follows() {
 // Watch says the page listens for [AppClosing].
 func (s *ClosingService) Watch() {
 	s.mu.Lock()
-	s.watching, s.asked = true, false
+	s.watching, s.asked, s.told = true, false, false
 	s.mu.Unlock()
 	s.run.Shown()
+}
+
+// Unwritten is the page saying whether it holds writing not yet kept,
+// or a person's hand is where it may write. Calls are answered in no
+// order, so one whose seq an earlier call passed says nothing.
+func (s *ClosingService) Unwritten(seq int64, holds bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if seq <= s.seq {
+		return
+	}
+	s.seq, s.told, s.unwritten = seq, true, holds
 }
 
 // Heard says the page is writing what it holds.

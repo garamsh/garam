@@ -27,6 +27,7 @@ import {
 } from "../core/coworkCore";
 import { LanguageProvider } from "../i18n";
 import { stubCore } from "../testing/stubCore";
+import { LINUX, PlatformContext } from "../lib/platform";
 import type { StoredPage } from "../core/coworkCore";
 import { coworkNode, fakeCowork } from "../testing/stubCowork";
 import { taskCalls } from "../core/tasks";
@@ -1066,6 +1067,41 @@ test("closing the app writes what is unsaved, and asks where it cannot", async (
   act(() => ask(false));
   await waitFor(() => expect(close).toHaveBeenCalled());
   expect(space.nodes.find((n) => n.id === "n-Readme")?.name).toBe("Unsent");
+});
+
+test("a Mac's core is told of writing that is held, with the cursor on nothing", async () => {
+  const space = sample();
+  const written = space.pages.change;
+  space.pages.change = async () => {
+    throw new TypeError("offline");
+  };
+  const closingUnwritten = vi.fn(async (_: number, __: boolean) => {});
+  const core = stubCore({
+    coworkSpace: () => space,
+    onClosing: (_, listening) => {
+      listening?.();
+      return () => {};
+    },
+    closingUnwritten,
+  });
+  const told = () => closingUnwritten.mock.lastCall?.[1];
+  render(
+    <PlatformContext value={{ ...LINUX, os: "darwin" }}>
+      <Cowork openLink={openLink} core={core} space="" title="You" />
+      <CloseGuard core={core} />
+    </PlatformContext>,
+  );
+  fireEvent.click(await row("Readme"));
+  await retitle("Unsent");
+  await screen.findByText("Not saved: the server cannot be reached", {}, SENT);
+  act(() => (document.activeElement as HTMLElement).blur());
+  expect(told()).toBe(true);
+
+  space.pages.change = written;
+  await act(async () => {
+    await keepCowork(core, undefined);
+  });
+  await waitFor(() => expect(told()).toBe(false));
 });
 
 // The core's store of unsaved writing, in memory.

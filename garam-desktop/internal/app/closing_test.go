@@ -91,3 +91,44 @@ func TestClosingService_ASignalEndsAnAppThatIsBeingChangedAtOnce(t *testing.T) {
 	assert.Zero(t, asked, "the page wrote what it holds before")
 	assert.False(t, s.Hold())
 }
+
+func TestClosingService_ACleanQuitIsNotHeld(t *testing.T) {
+	asked := 0
+	s := app.NewClosingService(func(bool) { asked++ }, func() {}, app.WithCleanQuit())
+	s.Watch()
+	assert.True(t, s.Hold(), "a page that said nothing yet is asked")
+	s.Heard()
+	s.Stay()
+
+	s.Unwritten(1, true)
+	assert.True(t, s.Hold(), "unwritten writing is written first")
+	s.Heard()
+	s.Stay()
+
+	s.Unwritten(2, false)
+	assert.False(t, s.Hold())
+	assert.Equal(t, 2, asked)
+}
+
+func TestClosingService_AnOlderWordOfThePageSaysNothing(t *testing.T) {
+	s := app.NewClosingService(func(bool) {}, func() {}, app.WithCleanQuit())
+	s.Watch()
+	s.Unwritten(2, true)
+	s.Unwritten(1, false)
+	assert.True(t, s.Hold(), "a release that arrives late does not undo the hold after it")
+}
+
+func TestClosingService_APageOpenedAgainIsAskedUntilItSays(t *testing.T) {
+	s := app.NewClosingService(func(bool) {}, func() {}, app.WithCleanQuit())
+	s.Watch()
+	s.Unwritten(1, false)
+	s.Watch()
+	assert.True(t, s.Hold())
+}
+
+func TestClosingService_WithoutCleanQuitTheWordOfThePageChangesNothing(t *testing.T) {
+	s := app.NewClosingService(func(bool) {}, func() {})
+	s.Watch()
+	s.Unwritten(1, false)
+	assert.True(t, s.Hold())
+}

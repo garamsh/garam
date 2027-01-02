@@ -511,3 +511,14 @@ func (s *service) folderSignInLocked(harness, account, method, ownerUID string) 
 		})
 	}, nil
 }
+
+// EngineFetched has the sign-ins ask anew whether the harness's engine takes them, which it did not
+// while it was not there.
+func (s *service) EngineFetched(harness string) {
+	s.mu.Lock()
+	guard := s.guard
+	s.mu.Unlock()
+	if guard != nil {
+		guard.lookFit(harness)
+	}
+}

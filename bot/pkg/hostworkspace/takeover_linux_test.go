@@ -378,6 +378,8 @@ func TestTakeOver_AnotherVersionsRunnerFinishesFirst(t *testing.T) {
 
 	p := newTestProvider(t, cfg)
 	assert.Equal(t, v1alpha1.PhasePending, phaseOf(t, p, "one"))
+	_, told := p.ProgramsInUse()
+	assert.False(t, told, "it does not say which fetched files it was given")
 	ws, _, err := p.Create(t.Context(), "one", v1alpha1.Spec{Resources: resources, Labels: map[string]string{"other": "spec"}})
 	require.NoError(t, err)
 	assert.Equal(t, v1alpha1.PhasePending, ws.Status.Phase)
@@ -388,6 +390,8 @@ func TestTakeOver_AnotherVersionsRunnerFinishesFirst(t *testing.T) {
 
 	require.NoError(t, os.WriteFile(filepath.Join(cfg.dir("one"), "data", "session"), []byte(agent.SessionIdle), 0o600))
 	waitPhase(t, p, "one", v1alpha1.PhaseRunning)
+	_, told = p.ProgramsInUse()
+	assert.True(t, told)
 	assert.Zero(t, left(processes))
 	assert.Len(t, u.all(), 2)
 	assert.False(t, u.twice, "two runners of a workspace")

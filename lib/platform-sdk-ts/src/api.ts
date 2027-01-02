@@ -11898,6 +11898,8 @@ export interface components {
             attachments?: components["schemas"]["EmailAttachment"][];
             /** @description Why it waits; absent where it never did. */
             why?: components["schemas"]["EmailWaitReason"][];
+            /** @description Who asked in the run that asked for it, as it was asked, for the card to show beside why it waits. Absent where nobody is named, as of a send made with the bot's own credential. */
+            askedBy?: components["schemas"]["EmailParty"][];
             /** Format: date-time */
             createdAt?: string;
             /**

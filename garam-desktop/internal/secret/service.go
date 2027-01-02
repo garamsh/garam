@@ -166,7 +166,7 @@ type service struct {
 	// given are the uses whose copy the gateway may hold: those of the
 	// last table it was given, less those it dropped since. step guards it.
 	given map[use]bool
-	// leads are the bots of the workers whose copy given may name. step
+	// leads are the bots of the workers and chats whose copy given may name. step
 	// guards it.
 	leads map[string]string
 	// known is the bot of every worker, by its name, as sides last told,
@@ -196,6 +196,9 @@ type service struct {
 	// errands answers the bots that do errands by whose they are, nil
 	// where none does.
 	errands func(ctx context.Context) (map[string][]string, error)
+	// chats answers the side Bots of chats by the bot each holds a chat
+	// of, nil where none does.
+	chats func(ctx context.Context) (map[string][]string, error)
 	now     func() time.Time
 	client  *http.Client
 	// usage is the model usage the LLM gateway reported, nil where the

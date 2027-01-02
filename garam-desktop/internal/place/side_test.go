@@ -138,3 +138,26 @@ func TestIdleErrandBots_NamesNoWorker(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"errand-1"}, idle)
 }
+
+func TestDeclareChat_WritesItAnewOnlyWhenItsBotChanged(t *testing.T) {
+	serveOwned(t)
+	client := place.New(nil)
+	leadWithSides(t, client)
+
+	require.NoError(t, client.DeclareChat(t.Context(), "chat-2", "mira"))
+	held, err := client.Describe(t.Context(), "chat-2")
+	require.NoError(t, err)
+	sides, err := client.SidesOf(t.Context(), "mira")
+	require.NoError(t, err)
+	assert.Contains(t, sides, place.Side{Name: "chat-2", Of: "mira", Kind: place.SideChat})
+
+	require.NoError(t, client.DeclareChat(t.Context(), "chat-2", "mira"))
+	same, err := client.Describe(t.Context(), "chat-2")
+	require.NoError(t, err)
+	assert.Equal(t, held.Revision, same.Revision)
+	assert.False(t, same.Stopped, "a chat that is as its Bot is goes on")
+
+	for _, name := range []string{"nova", "errand-1", "worker-1"} {
+		require.ErrorIs(t, client.DeclareChat(t.Context(), name, "mira"), place.ErrOwnerConflict, name)
+	}
+}

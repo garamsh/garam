@@ -203,7 +203,7 @@ func (s *service) lendable(ctx context.Context) (map[use][]string, error) {
 }
 
 // botNames are the names that are no worker's: the bots given a secret,
-// and the errands' bots and theirs.
+// the errands' bots and theirs, and the chats' side Bots.
 func (s *service) botNames(ctx context.Context) (map[string]bool, error) {
 	uses, err := s.usesOf(ctx, "")
 	if err != nil {
@@ -213,14 +213,11 @@ func (s *service) botNames(ctx context.Context) (map[string]bool, error) {
 	for _, u := range uses {
 		names[u.bot] = true
 	}
-	if s.errands == nil {
-		return names, nil
-	}
-	errands, err := s.errands(ctx)
+	others, err := s.errandsAndChats(ctx)
 	if err != nil {
 		return nil, err
 	}
-	for bot, sides := range errands {
+	for bot, sides := range others {
 		names[bot] = true
 		for _, side := range sides {
 			names[side] = true
@@ -229,9 +226,9 @@ func (s *service) botNames(ctx context.Context) (map[string]bool, error) {
 	return names, nil
 }
 
-// sidesByBot are the errands' bots and the known workers, by the bot each
-// works for.
-func (s *service) sidesByBot(ctx context.Context) (map[string][]string, error) {
+// errandsAndChats are the errands' bots and the chats' side Bots, by the
+// bot each works for.
+func (s *service) errandsAndChats(ctx context.Context) (map[string][]string, error) {
 	all := map[string][]string{}
 	if s.errands != nil {
 		errands, err := s.errands(ctx)
@@ -239,6 +236,23 @@ func (s *service) sidesByBot(ctx context.Context) (map[string][]string, error) {
 			return nil, err
 		}
 		maps.Copy(all, errands)
+	}
+	chats, err := s.chatsByBot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for bot, sides := range chats {
+		all[bot] = append(slices.Clip(all[bot]), sides...)
+	}
+	return all, nil
+}
+
+// sidesByBot are the errands' bots, the chats' side Bots and the known
+// workers, by the bot each works for.
+func (s *service) sidesByBot(ctx context.Context) (map[string][]string, error) {
+	all, err := s.errandsAndChats(ctx)
+	if err != nil {
+		return nil, err
 	}
 	for _, side := range slices.Sorted(maps.Keys(s.known)) {
 		bot := s.known[side]

@@ -261,6 +261,25 @@ func WithErrands(errands func(ctx context.Context) (map[string][]string, error))
 	return func(s *service) { s.errands = errands }
 }
 
+// WithChats gives the side Bots that chats answers, by the bot each holds
+// a chat of, a copy of every HTTP secret that bot has the use of, each with
+// a stand-in of its own, and has them reach its model as it does.
+func WithChats(chats func(ctx context.Context) (map[string][]string, error)) Option {
+	return func(s *service) { s.chats = chats }
+}
+
+// chatsByBot are the chats' side Bots, by the bot each holds a chat of.
+func (s *service) chatsByBot(ctx context.Context) (map[string][]string, error) {
+	if s.chats == nil {
+		return nil, nil
+	}
+	chats, err := s.chats(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("the chats: %w", err)
+	}
+	return chats, nil
+}
+
 // WithSides lends the workers that sides answers what each was picked of
 // its bot's HTTP secrets, while a turn of it is in hand, and has each,
 // as long as it is answered, reach its bot's model as an errand does. Without it no worker is lent
@@ -299,13 +318,18 @@ type gathered struct {
 // bot granted a model key it has no use of. A model key that names no
 // model, which the LLM gateway does not take, and a check that failed
 // leave out that copy alone. A worker has a copy of an HTTP secret of
-// its own beside its bot's, where lendable lends it one. It asks no check itself. s.step is held.
+// its own beside its bot's, where lendable lends it one, and so has each
+// side Bot of a chat of that bot. It asks no check itself. s.step is held.
 func (s *service) copies(ctx context.Context) (gathered, error) {
 	kept, err := s.kept(ctx)
 	if err != nil {
 		return gathered{}, err
 	}
 	lent, odd := s.lendable(ctx)
+	chats, err := s.chatsByBot(ctx)
+	if err != nil {
+		return gathered{}, err
+	}
 	all := gathered{left: LeftOut{}, odd: odd, leads: map[string]string{}}
 	// own are the bots given a key of their own of the API a cloud's
 	// key speaks. They run on that or wait for it.
@@ -366,7 +390,7 @@ func (s *service) copies(ctx context.Context) (gathered, error) {
 			if k.Kind != KindHTTP {
 				continue
 			}
-			for _, side := range lent[use{bot: bot, secret: k.ID}] {
+			for _, side := range slices.Concat(chats[bot], lent[use{bot: bot, secret: k.ID}]) {
 				all.copies = append(all.copies, copyFor(k, side, value))
 				all.leads[side] = bot
 			}
@@ -760,6 +784,9 @@ func (s *service) dropDenied(ctx context.Context) (odd, err error) {
 			return odd, err
 		}
 	}
+	// A chat whose bot cannot be told has no copy that stays.
+	chats, unread := s.chatsByBot(ctx)
+	odd = errors.Join(odd, unread)
 	stays, names, spent := map[use]bool{}, []string{}, map[string]time.Time{}
 	for _, u := range all {
 		if stays[u] = s.stands(u).ok; !stays[u] {
@@ -771,7 +798,7 @@ func (s *service) dropDenied(ctx context.Context) (odd, err error) {
 		} else {
 			names = append(names, name)
 		}
-		for _, side := range lent[u] {
+		for _, side := range slices.Concat(chats[u.bot], lent[u]) {
 			stays[use{bot: side, secret: u.secret}] = true
 			names = append(names, GatewayName(u.secret, side))
 		}

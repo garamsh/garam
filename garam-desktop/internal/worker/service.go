@@ -191,24 +191,25 @@ func (s *Service) Dismiss(ctx context.Context, id string, by Why) (Worker, error
 	return s.dismiss(ctx, id, by)
 }
 
+// dismiss answers the worker with an error where it stands dismissed and
+// something after that failed.
 func (s *Service) dismiss(ctx context.Context, id string, by Why) (Worker, error) {
-	// Dismissed is kept first: no turn of it is given from here on, so
-	// nothing new is in its folder once its side Bot is stopped.
-	if err := s.applyDismissed(ctx, id, by); err != nil {
-		return Worker{}, err
+	// Dismissed is kept before the folder is looked at: no turn of it is
+	// given from here on.
+	w, err := s.endDismissed(ctx, id, by)
+	if err != nil {
+		return w, err
 	}
 	if err := s.settle(ctx, id, true); err != nil {
-		return Worker{}, err
+		return w, err
 	}
 	return s.repository.Worker(ctx, id)
 }
 
-func (s *Service) applyDismissed(ctx context.Context, id string, by Why) error {
+func (s *Service) endDismissed(ctx context.Context, id string, by Why) (Worker, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, err := s.repository.Apply(ctx, id, Event{Kind: EventDismissed, Why: by}, s.now())
-	s.touched()
-	return errorx.Wrap(err, "dismiss a worker")
+	return s.end(ctx, id, Event{Kind: EventDismissed, Why: by})
 }
 
 // end has the daemon end the worker's turns before it keeps e, so that

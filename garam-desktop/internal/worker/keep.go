@@ -38,11 +38,12 @@ func (s *Service) dismissIdle(ctx context.Context) error {
 			continue
 		}
 		dismissed, err := s.dismiss(ctx, w.ID, WhyIdle)
-		if err != nil {
-			failed = append(failed, err)
-			continue
+		failed = append(failed, err)
+		// The chat is told of each that stands dismissed: no later
+		// round sees it as idle.
+		if dismissed.State == StateDismissed {
+			failed = append(failed, s.chats.Dismissed(ctx, dismissed))
 		}
-		failed = append(failed, s.chats.Dismissed(ctx, dismissed))
 	}
 	return errors.Join(failed...)
 }

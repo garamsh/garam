@@ -24,6 +24,8 @@ type disk struct {
 	did     []string
 	// checkedRunning says that a folder was looked at while its Bot ran.
 	checkedRunning bool
+	// heldAtCheck are the turns that still held secrets then.
+	heldAtCheck int
 	// failClone is the clone that cannot be made, and failRemove has a
 	// checked removal fail.
 	failClone  string
@@ -47,6 +49,7 @@ func (p *pc) Take(context.Context, worker.Worker, worker.Pick) (worker.Taking, e
 func (p *pc) Unsaved(_ context.Context, w worker.Worker) (worker.Unsaved, error) {
 	p.disk.did = append(p.disk.did, "check")
 	p.disk.checkedRunning = p.disk.checkedRunning || p.running[w.SideBot]
+	p.disk.heldAtCheck += len(p.followed)
 	return p.disk.answer, p.disk.failed
 }
 
@@ -91,15 +94,13 @@ func kept(t *testing.T, s *worker.Service, id string) bool {
 func TestDismiss_CutsThenStopsThenChecksThenRemoves(t *testing.T) {
 	p, service, w := working(t)
 	p.disk.answer = worker.Unsaved{Proved: true, Checked: "seen"}
-	p.onEnd = func() {
-		p.disk.did = append(p.disk.did, "stop")
-		assert.Empty(t, p.followed, "the worker holds nothing by the time it is stopped")
-	}
+	p.onEnd = func() { p.disk.did = append(p.disk.did, "stop") }
 
 	_, err := service.Dismiss(t.Context(), w.ID, worker.WhyByLead)
 	require.NoError(t, err)
 
-	assert.Equal(t, []string{"stop", "check", "remove"}, p.disk.did)
+	assert.Equal(t, []string{"stop", "stop", "check", "remove"}, p.disk.did)
+	assert.Zero(t, p.disk.heldAtCheck, "the worker holds nothing by the time its folder is looked at")
 	assert.False(t, p.disk.checkedRunning)
 	assert.Equal(t, "seen", p.disk.checked, "only the folder as it was checked is removed")
 	assert.False(t, kept(t, service, w.ID))
@@ -141,11 +142,15 @@ func TestDismiss_NothingIsCheckedOrRemovedWhileTheBotMayRun(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			p, service, w := working(t)
 			p.disk.answer = worker.Unsaved{Proved: true}
+			p.disk.failRemove = errors.New("the app ended")
+			_, err := service.Dismiss(t.Context(), w.ID, worker.WhyByLead)
+			require.NoError(t, err)
+			p.disk.failRemove, p.disk.did = nil, nil
 			fail(p)
 
-			_, err := service.Dismiss(t.Context(), w.ID, worker.WhyByLead)
+			p.now = p.now.Add(time.Hour)
+			require.Error(t, service.Round(t.Context()))
 
-			require.Error(t, err)
 			assert.Empty(t, p.disk.did)
 			assert.True(t, kept(t, service, w.ID))
 			p.noFollow, p.noEnd = false, false
@@ -253,5 +258,18 @@ func TestRound_DismissesAWorkerNobodySpokeToForAWeek(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, worker.StateDismissed, d.State)
 	assert.Equal(t, worker.WhyIdle, d.Why)
+	assert.Equal(t, []string{"a"}, p.disk.lines)
+}
+
+func TestRound_TellsTheChatThoughTheSecretsAreNotYetTakenBack(t *testing.T) {
+	p, service := newService(t)
+	p.held["scout"] = worker.WhyStopSwitch
+	_, err := service.Start(t.Context(), draft("scout", "a"))
+	require.NoError(t, err)
+	p.noFollow = true
+	p.now = p.now.Add(week)
+
+	require.Error(t, service.Round(t.Context()))
+
 	assert.Equal(t, []string{"a"}, p.disk.lines)
 }

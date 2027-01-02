@@ -38,9 +38,19 @@ var (
 // and what follows it fail where a test says so.
 type idle struct{ end, follow error }
 
-func (*idle) Memory(context.Context) (uint64, error)             { return 8 << 30, nil }
-func (*idle) Declare(context.Context, worker.Worker) error       { return nil }
-func (*idle) Give(context.Context, string, string, string) error { return nil }
+func (*idle) Clone(context.Context, worker.Worker, worker.Clone) (string, error) { return "", nil }
+func (*idle) Take(context.Context, worker.Worker, worker.Pick) (worker.Taking, error) {
+	return worker.Taking{}, nil
+}
+func (*idle) Unsaved(context.Context, worker.Worker) (worker.Unsaved, error) {
+	return worker.Unsaved{}, nil
+}
+func (*idle) Remove(context.Context, string) error                { return nil }
+func (*idle) RemoveChecked(context.Context, string, string) error { return nil }
+func (*idle) Dismissed(context.Context, worker.Worker) error      { return nil }
+func (*idle) Memory(context.Context) (uint64, error)              { return 8 << 30, nil }
+func (*idle) Declare(context.Context, worker.Worker) error        { return nil }
+func (*idle) Give(context.Context, string, string, string) error  { return nil }
 func (*idle) Read(context.Context, string, string) (worker.Progress, error) {
 	return worker.Progress{}, nil
 }
@@ -196,7 +206,7 @@ func newLead(t *testing.T, options ...bottool.Option) *lead {
 		grants: &grants{servers: s, granted: s.connectors[:1]},
 		allows: allowLists{"a1": {"github"}}, picks: &picks{},
 	}
-	l.workers = worker.NewService(l.repository, l.pc, l.pc, l.pc, l.pc, time.Now)
+	l.workers = worker.NewService(l.repository, l.pc, l.pc, l.pc, l.pc, l.pc, l.pc, time.Now)
 	l.flaky = &failing{Service: l.workers}
 	l.parts = bottool.WorkerParts{
 		Workers: l.flaky, Turns: l.turns, Secrets: l.picks, Models: l.models, Connectors: l.grants,

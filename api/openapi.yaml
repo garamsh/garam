@@ -10493,9 +10493,12 @@ paths:
         app is not in and one Slack does not answer for are one and the
         same 404 `slack_channel_not_found`. A bot that was not given the
         connection of Slack (`setBotConnection`) is 409
-        `slack_not_given`. A bot that has the channel already is answered
-        the same, and the change is recorded. Whether the caller is in
-        the channel is asked first, so the 404 comes before either 409.
+        `slack_not_given`, and one that runs on its owner's computer,
+        where nothing starts it on a call from Slack yet, is 409
+        `slack_bot_on_computer`. A bot that has the channel already is
+        answered the same, and the change is recorded. Whether the
+        caller is in the channel is asked first, so the 404 comes before
+        each 409.
 
 
         The bot that answered a call that names none goes on answering
@@ -33644,9 +33647,10 @@ components:
             `slack_channel_not_found`, on the 404 for a channel that is
             not there for the caller; `slack_channel_shared`, on the 409
             for one shared with another company; `slack_not_given`, on
-            the 409 for a bot without the connection or the channel. As
-            the `result` or `reason` a sign-in at Slack ends in, and on
-            no refusal: `slack_other_workspace`, `slack_denied`,
+            the 409 for a bot without the connection or the channel;
+            `slack_bot_on_computer`, on the 409 for a bot on its owner's
+            computer. As the `result` or `reason` a sign-in at Slack ends
+            in, and on no refusal: `slack_other_workspace`, `slack_denied`,
             `slack_account_taken`, `slack_link_expired` and
             `slack_no_answer`, and of connecting `slack_workspace_taken`
             and `slack_enterprise`. None of them names another

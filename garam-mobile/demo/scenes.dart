@@ -1,5 +1,5 @@
 // The screens a first install is pictured on, each with made-up data.
-// tool/simulator-shots.sh names one in GARAM_SCENE.
+// tool/simulator-shots.sh names one in the file demo/main.dart reads.
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' show Tooltip;
 import 'package:flutter/widgets.dart';

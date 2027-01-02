@@ -1,6 +1,7 @@
 // The app on a made-up PC: `flutter run -t demo/main.dart`. With
-// GARAM_LINK it is a phone that no PC has approved, and a GARAM_SCENE in
-// the environment opens one of the screens of scenes.dart.
+// GARAM_LINK it is a phone that no PC has approved, and a garam-scene
+// file in the app's temporary folder names a screen of scenes.dart to
+// open. iOS gives Dart no environment to name it in.
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -25,11 +26,18 @@ const _tab = String.fromEnvironment('GARAM_TAB', defaultValue: 'chat');
 const _link = bool.fromEnvironment('GARAM_LINK');
 
 void main() {
-  final scene = scenes()[Platform.environment['GARAM_SCENE']];
+  final temp = Directory.systemTemp.path;
+  final asked = File('$temp/garam-scene');
+  final name = asked.existsSync() ? asked.readAsStringSync() : null;
+  final scene = scenes()[name];
   if (scene != null) {
     final (:app, :steps) = scene();
     runApp(app);
-    _play(steps);
+    // Written only where the screen was reached, which the pictures
+    // are checked by.
+    _play(steps).then((reached) {
+      if (reached) File('$temp/garam-scene-reached').writeAsStringSync(name!);
+    });
     return;
   }
   runApp(
@@ -51,13 +59,18 @@ void main() {
   );
 }
 
-/// Takes each step once the screen has what it needs.
-Future<void> _play(List<Step> steps) async {
+/// Takes each step once the screen has what it needs, and answers
+/// whether every one was taken.
+Future<bool> _play(List<Step> steps) async {
   for (final step in steps) {
     var tries = 0;
+    var taken = false;
     do {
       // The screen before it finishes arriving first.
       await Future<void>.delayed(const Duration(milliseconds: 600));
-    } while (!step() && ++tries < 20);
+      taken = step();
+    } while (!taken && ++tries < 20);
+    if (!taken) return false;
   }
+  return true;
 }

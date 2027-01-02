@@ -22,13 +22,16 @@ xcrun simctl spawn "$device" defaults write -g AppleLocale ko_KR
 xcrun simctl shutdown "$device"
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
-mkdir -p "$out"
+temp=$(xcrun simctl get_app_container "$device" "$bundle" data)/tmp
+mkdir -p "$out" "$temp"
 
 taken=0
 # launch <scene>: the app on that screen of demo/scenes.dart, or on its
 # chats where the scene is empty.
 launch() {
-	SIMCTL_CHILD_GARAM_SCENE=$1 xcrun simctl launch \
+	rm -f "$temp/garam-scene" "$temp/garam-scene-reached"
+	test -z "$1" || printf '%s' "$1" >"$temp/garam-scene"
+	xcrun simctl launch \
 		--terminate-running-process "$device" "$bundle" \
 		-AppleLanguages '(ko)' -AppleLocale ko_KR
 }
@@ -54,6 +57,10 @@ for scene in signin password signed-in home-empty chat-empty cowork-empty \
 	# A debug build draws its first screen some seconds after the launch
 	# returns, and a scene then presses its way on.
 	sleep 20
+	test "$(cat "$temp/garam-scene-reached" 2>/dev/null)" = "$scene" || {
+		echo "simulator-shots: $scene was not reached" >&2
+		exit 1
+	}
 	shot "$(printf '%02d' "$number")-$scene"
 	number=$((number + 1))
 done

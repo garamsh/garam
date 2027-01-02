@@ -1978,9 +1978,12 @@ waits while any worker's secrets cannot be taken back.
   asked and a worker is refused.
 - **A write is judged by one table of who the turn works for**
   (`internal/bottool`). The owner's chat, an automation and another bot of
-  the owner's write. The first version refuses a wake, a worker, work
-  given to the bot, and every write the owner would have to confirm. An
-  approval and the other heavy writes are not made at all.
+  the owner's write. Work given to the bot is refused. The first version
+  also refuses every write from a wake, until a wait keeps what kind of
+  turn made it; of a worker, until a worker's connection to the hub
+  opens that cell; and every one that needs the owner's confirmation,
+  until a card asks them for one of garam's own writes. An approval and
+  the other heavy writes are not made at all.
 - **A fetch marks its turn** with the mark of outside words, until the
   narrow mark is built.
 - **A forced push goes only over a branch the bot made by a push,** still

@@ -21,6 +21,7 @@ import type { Home } from "./home";
 import { HomeActions, PeopleHome } from "./people-home";
 import type { Team, TeamsPort } from "./port";
 import { TeamDashboard } from "./dashboard";
+import { TeamHome } from "./team-home";
 import { type TeamChange, TeamDialog } from "./dialog";
 import { TeamList } from "./list";
 import { TeamMember } from "./member";
@@ -242,7 +243,30 @@ export function TeamsScreen({
       actions={actions}
     />
   );
-  if (home && !team) {
+  if (home && team) {
+    return (
+      <div
+        ref={scrolled}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+      >
+        <div className="flex flex-col gap-2 px-6 empty:hidden max-sm:px-4">
+          {states}
+        </div>
+        <TeamHome
+          key={team.id}
+          work={work}
+          team={team}
+          home={home}
+          open={open}
+          ask={setChange}
+          showMember={showMember}
+          mailed={mailedTo === team.id}
+        />
+        {dialog}
+      </div>
+    );
+  }
+  if (home) {
     const blocks = view === "dashboard" ? "blocks" : "list";
     return (
       <div

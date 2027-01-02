@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import type { Team } from "./port";
 import type { Person } from "./use-teams";
 
 // The words of "People and bots". They are apart from the other words
@@ -13,7 +14,11 @@ export type HomeWord =
   | "home.add.invite"
   | "home.add.team"
   | "home.mine"
-  | "home.under";
+  | "home.under"
+  | "home.members"
+  | "home.skills"
+  | "home.message"
+  | "home.give";
 
 // One of the account's own bots, and how its page is opened.
 export interface MineBot {
@@ -34,4 +39,8 @@ export interface Home {
   // What "Add" offers beside a team, absent where it may not be done.
   newBot?: () => void;
   invite?: () => void;
+  // A team's skills on its page, their heading and button with them.
+  // Where an app leaves it out the page shows what `TeamsEnv.skills`
+  // draws, under a heading of its own.
+  skills?: (team: Team) => ReactNode;
 }

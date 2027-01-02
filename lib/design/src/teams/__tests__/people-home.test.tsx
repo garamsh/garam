@@ -49,7 +49,11 @@ const home: Home = {
 
 const showPart = vi.fn();
 const showMember = vi.fn();
-const show = (part: TeamsPart = "dashboard", more: Partial<Home> = {}) =>
+const show = (
+  part: TeamsPart = "dashboard",
+  more: Partial<Home> = {},
+  team?: string,
+) =>
   render(
     <TeamsProvider env={env}>
       <TeamsScreen
@@ -58,7 +62,7 @@ const show = (part: TeamsPart = "dashboard", more: Partial<Home> = {}) =>
         part={part}
         show={showPart}
         showMember={showMember}
-        at={{ team: undefined, go: () => {} }}
+        at={{ team, go: () => {} }}
         home={{ ...home, ...more }}
       >
         {null}
@@ -152,5 +156,42 @@ describe("people and bots as blocks", () => {
     expect(
       screen.getAllByRole("menuitem").map((one) => one.textContent),
     ).toEqual(["home.add.bot", "home.add.team"]);
+  });
+});
+
+describe("a team's page", () => {
+  it("lists its own members, the teams under it and its skills", async () => {
+    show("dashboard", { skills: (team) => <p>skills of {team.name}</p> }, "t1");
+
+    const members = await screen.findByRole("list", { name: "home.members" });
+    expect(within(members).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(members).queryByText("Ed")).not.toBeInTheDocument();
+    const under = screen.getByRole("list", { name: "team.under" });
+    expect(
+      within(under).getByRole("button", { name: /Shop/ }),
+    ).toHaveTextContent("ShopEd");
+    expect(screen.getByText("skills of Sales")).toBeInTheDocument();
+  });
+
+  it("offers a message and the team's menu at its top", async () => {
+    show("dashboard", {}, "t1");
+    const user = userEvent.setup();
+
+    await screen.findByRole("list", { name: "home.members" });
+    expect(
+      screen.getByRole("button", { name: "home.message" }),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getAllByRole("button", { name: "team.actions" })[0],
+    );
+    expect(
+      screen.getAllByRole("menuitem").map((one) => one.textContent),
+    ).toEqual([
+      "team.add.action",
+      "team.create.under",
+      "team.rename.action",
+      "team.move.action",
+      "team.delete.action",
+    ]);
   });
 });

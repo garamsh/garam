@@ -102,7 +102,7 @@ export function HomeActions({
   );
 }
 
-interface Member {
+export interface Member {
   person: Person;
   open: () => void;
   actions: Action[];
@@ -110,7 +110,13 @@ interface Member {
 
 // One member of a block or of the list: who, and what they are on,
 // or what they say they do. In the list both stand, apart.
-function Row({ person, open, actions, view }: Member & { view: HomeView }) {
+export function Row({
+  person,
+  open,
+  actions,
+  view,
+  badge,
+}: Member & { view: HomeView; badge?: string }) {
   const says = useSays()(person);
   const name = person.name || person.id;
   const under = view === "list" ? says : person.doing || says;
@@ -126,7 +132,14 @@ function Row({ person, open, actions, view }: Member & { view: HomeView }) {
       >
         <Face person={person} size={BLOCK_FACE} />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-name font-semibold">{name}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-name font-semibold">{name}</span>
+            {badge && (
+              <span className="shrink-0 rounded-sm border px-1.5 text-caption text-muted-foreground">
+                {badge}
+              </span>
+            )}
+          </span>
           <span
             className={`truncate text-xs ${view === "blocks" && person.doing ? "" : "text-muted-foreground"}`}
           >

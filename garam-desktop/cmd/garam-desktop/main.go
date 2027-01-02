@@ -398,7 +398,8 @@ func main() {
 			app.Bound(app.NewWakingService(hub.Messages, hub.WakeBarrier)),
 			app.Bound(app.NewGivenWorkService(hub.GivenWork)),
 			app.Bound(app.NewStopSwitchService(hub.Messages)),
-			app.Bound(app.NewUnknownSideService(local, worker.NewReader(workersqlite.New(db)).SideBots)),
+			app.Bound(app.NewUnknownSideService(local, worker.NewReader(workersqlite.New(db)).SideBots,
+				app.ChatSides(local.Bots, hub.Messages.Chats))),
 			app.Bound(app.NewWorkerService(worker.NewReader(workersqlite.New(db)),
 				app.NewWorkerActs(workers, chats, messagedaemon.New(local), func() {
 					if wails != nil {

@@ -2,11 +2,13 @@ package app
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 )
 
@@ -69,4 +71,23 @@ func TestUnknownSides_AreThoseNoRecordHas(t *testing.T) {
 	_, err = s.DeleteUnknownSide(t.Context(), "lost", true)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"stop lost", "delete lost"}, daemon.did)
+}
+
+func TestChatSides_NamesTheBotOfEachFurtherChat(t *testing.T) {
+	bots := func(context.Context) ([]place.Bot, error) {
+		return []place.Bot{{Name: "scout"}, {Name: "rest"}}, nil
+	}
+	off := errors.New("the chats cannot be read")
+	var unread error
+	records := ChatSides(bots, func(_ context.Context, bot string) ([]message.Chat, error) {
+		return []message.Chat{{ID: bot, First: true}, {ID: "c", SideBot: "chat-" + bot}}, unread
+	})
+
+	names, err := records(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, []string{"chat-scout", "chat-rest"}, names)
+
+	unread = off
+	_, err = records(t.Context())
+	assert.ErrorIs(t, err, off, "a side bot is not unknown for want of a read")
 }

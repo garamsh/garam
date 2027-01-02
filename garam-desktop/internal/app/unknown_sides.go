@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/garamsh/garam/garam-desktop/internal/message"
 	"github.com/garamsh/garam/garam-desktop/internal/place"
 	"github.com/garamsh/garam/lib/errorx"
 )
@@ -12,6 +13,34 @@ import (
 // SideRecords answers the names of the side Bots one of the app's records
 // has, as the workers' do. A side Bot that none of them names is unknown.
 type SideRecords func(ctx context.Context) ([]string, error)
+
+// ChatSides is the SideRecords of the chats: the Bot of each further
+// chat of each bot of the place.
+func ChatSides(
+	bots func(ctx context.Context) ([]place.Bot, error),
+	chats func(ctx context.Context, bot string) ([]message.Chat, error),
+) SideRecords {
+	return func(ctx context.Context) ([]string, error) {
+		held, err := bots(ctx)
+		if err != nil {
+			return nil, err
+		}
+		var names []string
+		for _, bot := range held {
+			of, err := chats(ctx, bot.Name)
+			if err != nil {
+				return nil, err
+			}
+			for _, c := range of {
+				// A first chat has none: the bot runs it.
+				if c.SideBot != "" {
+					names = append(names, c.SideBot)
+				}
+			}
+		}
+		return names, nil
+	}
+}
 
 // sideDaemon is what is asked of the daemon about side Bots.
 type sideDaemon interface {

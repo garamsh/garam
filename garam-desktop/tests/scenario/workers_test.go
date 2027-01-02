@@ -105,7 +105,7 @@ func TestStory_TheOwnerActsOnWorkers(t *testing.T) {
 func (s *story) worked() (*place.Client, *worker.Service) {
 	local := place.New(nil)
 	runs := app.NewWorkerRuns(s.db, local, s.hub.Secrets, s.hub.Messages)
-	local.OnDelete(runs.BotLeaving, runs.BotGone)
+	local.OnDelete(runs.BotLeaving, runs.BotGone, runs.BotStayed)
 	return local, runs
 }
 
@@ -186,7 +186,8 @@ func TestStory_ALeadStaysWhereItsDeletionCannotBeKept(t *testing.T) {
 	refused := errors.New("not kept")
 	local.OnDelete(
 		func(context.Context, string) error { return refused },
-		func(context.Context, string) error { t.Error("told of a bot that stayed"); return nil })
+		func(context.Context, string) error { t.Error("told of a bot that stayed"); return nil },
+		func(context.Context, string) error { t.Error("no deletion was asked of the daemon"); return nil })
 
 	assert.ErrorIs(t, local.DeleteNow(t.Context(), own.ID), refused)
 

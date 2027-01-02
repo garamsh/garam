@@ -12,10 +12,11 @@ import (
 
 // workerLeads is the worker.Leads of this PC.
 type workerLeads struct {
-	bots     func(ctx context.Context) ([]place.Bot, error)
-	switched func(ctx context.Context) (message.StopSwitch, error)
-	spent    func(ctx context.Context) (map[string]bool, error)
-	now      func() time.Time
+	bots      func(ctx context.Context) ([]place.Bot, error)
+	isolation func(ctx context.Context, bot string) (string, error)
+	switched  func(ctx context.Context) (message.StopSwitch, error)
+	spent     func(ctx context.Context) (map[string]bool, error)
+	now       func() time.Time
 }
 
 // Held implements worker.Leads. What cannot be read is an error, so that
@@ -47,13 +48,22 @@ func (l workerLeads) Held(ctx context.Context, bot string) (worker.Why, time.Tim
 	return "", time.Time{}, nil
 }
 
-// Gone implements worker.Leads.
-func (l workerLeads) Gone(ctx context.Context, bot string) (bool, error) {
+// Identities implements worker.Leads.
+func (l workerLeads) Identities(ctx context.Context) (map[string]string, error) {
 	bots, err := l.bots(ctx)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	return !slices.ContainsFunc(bots, func(b place.Bot) bool { return b.Name == bot }), nil
+	identities := make(map[string]string, len(bots))
+	for _, b := range bots {
+		identities[b.Name] = b.Identity
+	}
+	return identities, nil
+}
+
+// Isolation implements worker.Leads.
+func (l workerLeads) Isolation(ctx context.Context, bot string) (string, error) {
+	return l.isolation(ctx, bot)
 }
 
 // workerBusy is the worker.Busy over the messages.

@@ -76,6 +76,10 @@ func (s *Service) turns(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var failed []error
+	// Before a turn of them is followed or given.
+	if err := s.replaced(ctx); err != nil {
+		failed = append(failed, err)
+	}
 	// What an earlier process, or a Follow that failed, left the side
 	// Bots holding. A turn is ended or held whether or not this succeeds.
 	if !s.followed {

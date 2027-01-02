@@ -126,17 +126,18 @@ type Client struct {
 	// owed holds the Bots a change stopped and the guard kept from
 	// being started again.
 	owed sync.Map
-	// leaving runs before an owner's Bot is deleted and gone after it.
+	// leaving runs before an owner's Bot is deleted, and gone or stayed after it.
 	// Both are nil where nothing is kept by a Bot.
-	leaving, gone func(ctx context.Context, name string) error
+	leaving, gone, stayed func(ctx context.Context, name string) error
 }
 
 // OnDelete has leaving run before the client deletes an owner's Bot,
-// which stays where it fails, and gone once the daemon has deleted it.
-// A gone that fails is logged: what it keeps is its own to finish. It is
-// called before the client is used.
-func (c *Client) OnDelete(leaving, gone func(ctx context.Context, name string) error) {
-	c.leaving, c.gone = leaving, gone
+// which stays where it fails, gone once the daemon has deleted it, and
+// stayed where the daemon refused to. A gone or a stayed that fails is
+// logged: what leaving kept is its own to finish. It is called before
+// the client is used.
+func (c *Client) OnDelete(leaving, gone, stayed func(ctx context.Context, name string) error) {
+	c.leaving, c.gone, c.stayed = leaving, gone, stayed
 }
 
 // New returns a Client that waits between its attempts by sleep, or by
@@ -550,10 +551,21 @@ func (c *Client) Delete(ctx context.Context, owner, kind, name string) error {
 		return err
 	}
 	if a.status != http.StatusNoContent {
-		return a.failure(http.MethodDelete, path)
+		err := a.failure(http.MethodDelete, path)
+		// One answered 404 is gone already, and one the daemon failed
+		// at may be.
+		if a.status >= http.StatusBadRequest && a.status < http.StatusInternalServerError && a.status != http.StatusNotFound {
+			err = &refusal{err}
+		}
+		return err
 	}
 	return nil
 }
+
+// refusal is a delete the daemon refused: the object is still held.
+type refusal struct{ error }
+
+func (r *refusal) Unwrap() error { return r.error }
 
 // Wait waits d, or until ctx ends, as the client waits between two asks.
 func (c *Client) Wait(ctx context.Context, d time.Duration) error {

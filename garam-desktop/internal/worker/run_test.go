@@ -37,8 +37,12 @@ type pc struct {
 	messages map[string]*held
 	off      map[string]bool
 	gone     map[string]bool
-	// deleted holds the lead Bots the daemon holds no longer.
-	deleted map[string]bool
+	// deleted holds the lead Bots the daemon holds no longer, remade
+	// those made again under their names, and isolated how the
+	// isolation of each stands.
+	deleted  map[string]bool
+	remade   map[string]string
+	isolated map[string]string
 	// takes is how often a Bot took up each message, and early counts
 	// those given before a Follow saw their turn in hand.
 	takes map[string]int
@@ -123,8 +127,27 @@ func (p *pc) End(ctx context.Context, side string, ids []string) error {
 	return p.bots.End(ctx, side, ids)
 }
 
-func (p *pc) InHand(context.Context) (int, error)              { return p.others, nil }
-func (p *pc) Gone(_ context.Context, bot string) (bool, error) { return p.deleted[bot], nil }
+func (p *pc) InHand(context.Context) (int, error) { return p.others, nil }
+
+// Identities names every lead the tests start workers for, but the
+// deleted ones.
+func (p *pc) Identities(ctx context.Context) (map[string]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	all := map[string]string{}
+	for _, bot := range []string{"scout", "mira", "noor", "kit"} {
+		if !p.deleted[bot] {
+			all[bot] = bot + "-1"
+		}
+	}
+	for bot, identity := range p.remade {
+		all[bot] = identity
+	}
+	return all, nil
+}
+
+func (p *pc) Isolation(_ context.Context, bot string) (string, error) { return p.isolated[bot], nil }
 
 func (p *pc) Held(_ context.Context, bot string) (worker.Why, time.Time, error) {
 	if p.switched.Load() {
@@ -137,7 +160,7 @@ func newPC(t *testing.T, gibibytes uint64) *pc {
 	t.Helper()
 	p := &pc{
 		bots: newBots(t), memory: gibibytes << 30, held: map[string]worker.Why{},
-		messages: map[string]*held{}, off: map[string]bool{}, gone: map[string]bool{}, takes: map[string]int{},
+		messages: map[string]*held{}, remade: map[string]string{}, isolated: map[string]string{}, off: map[string]bool{}, gone: map[string]bool{}, takes: map[string]int{},
 	}
 	p.restart()
 	return p

@@ -27,14 +27,15 @@ func (s *Service) HoldBots(bots []string) (release func()) {
 	}
 }
 
-// Unfinished says whether a worker of the bot is working or waits to.
+// Unfinished says whether a worker of the bot is working, waits to, or
+// has asked its bot and takes a turn once answered.
 func (s *Service) Unfinished(ctx context.Context, bot string) (bool, error) {
 	all, err := s.repository.Workers(ctx, bot)
 	if err != nil {
 		return false, err
 	}
 	return slices.ContainsFunc(all, func(w Worker) bool {
-		return w.State == StateWorking || w.State == StateWaiting
+		return w.State == StateWorking || w.State == StateWaiting || w.State == StateAsking
 	}), nil
 }
 

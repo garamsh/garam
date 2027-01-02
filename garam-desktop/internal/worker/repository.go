@@ -53,6 +53,13 @@ type Repository interface {
 	// workers, the mark among it.
 	Leaving(ctx context.Context, bot string) error
 	Departing(ctx context.Context) ([]string, error)
+	// Stayed takes back Leaving.
+	Stayed(ctx context.Context, bot string) error
+	// Leads answers each bot and identity that workers were started
+	// for, and ForgetOthers removes what is kept of the bot's workers
+	// that were started for another identity than this one.
+	Leads(ctx context.Context) ([]LeadRecord, error)
+	ForgetOthers(ctx context.Context, bot, identity string) error
 	Forget(ctx context.Context, bot string) error
 	// KeepClone keeps c in place of the worker's clone of its name.
 	KeepClone(ctx context.Context, id string, c Clone) error

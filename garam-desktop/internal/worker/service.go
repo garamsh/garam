@@ -203,6 +203,15 @@ func (s *Service) Start(ctx context.Context, d Draft) (Worker, error) {
 	if err := s.room(ctx, d.Bot); err != nil {
 		return Worker{}, err
 	}
+	identities, err := s.leads.Identities(ctx)
+	if err != nil {
+		return Worker{}, errorx.Wrap(err, "read the bot a worker is started for")
+	}
+	identity, held := identities[d.Bot]
+	if !held {
+		return Worker{}, ErrLeadChanged
+	}
+	w.LeadIdentity = identity
 	// Cloning takes long, so it holds no other change.
 	s.setMaking(w.SideBot, true)
 	defer s.setMaking(w.SideBot, false)
@@ -214,6 +223,11 @@ func (s *Service) Start(ctx context.Context, d Draft) (Worker, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	err = s.mayStartNow(ctx, d.Bot)
+	// A switch or a deletion may have begun and ended while the clones
+	// were made, which no hold says any more.
+	if err == nil {
+		err = s.stands(ctx, w)
+	}
 	if err == nil {
 		err = s.repository.Create(ctx, w, Turn{ID: drawn("turn"), Worker: w.ID, Words: d.Work, Queued: now})
 	}
@@ -225,6 +239,26 @@ func (s *Service) Start(ctx context.Context, d Draft) (Worker, error) {
 	}
 	s.touched()
 	return s.repository.Worker(ctx, w.ID)
+}
+
+// stands answers ErrLeadChanged unless w's lead is still the bot that
+// started it, isolated as it was then.
+func (s *Service) stands(ctx context.Context, w Worker) error {
+	identities, err := s.leads.Identities(ctx)
+	if err != nil {
+		return errorx.Wrap(err, "read the bot a worker is started for")
+	}
+	if identity, held := identities[w.Bot]; !held || identity != w.LeadIdentity {
+		return ErrLeadChanged
+	}
+	isolation, err := s.leads.Isolation(ctx, w.Bot)
+	if err != nil {
+		return errorx.Wrap(err, "read how the bot's isolation stands")
+	}
+	if isolation != w.Isolation {
+		return ErrLeadChanged
+	}
+	return nil
 }
 
 func (s *Service) setMaking(sideBot string, making bool) {

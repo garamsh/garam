@@ -98,7 +98,7 @@ type WorkerLeftClone struct {
 // messages says of their leads. The app holds one, since its Run and a
 // stop share one lock.
 func NewWorkerRuns(db *sql.DB, daemon *place.Client, secrets secret.Service, messages message.Service) *worker.Service {
-	leads := workerLeads{bots: daemon.Bots, switched: messages.StopSwitch, spent: secrets.Spent, now: time.Now}
+	leads := workerLeads{bots: daemon.Bots, isolation: daemon.Isolation, switched: messages.StopSwitch, spent: secrets.Spent, now: time.Now}
 	return worker.NewService(workersqlite.New(db), workerdaemon.New(daemon, ""), errandKeys{secrets: secrets},
 		workerBusy{messages: messages}, leads, workerdaemon.NewFolders(daemon), workerChats{messages: messages}, time.Now)
 }

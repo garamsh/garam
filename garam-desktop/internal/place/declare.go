@@ -939,6 +939,12 @@ func (c *Client) deleteStopped(ctx context.Context, bot Described, removal *Fold
 		}
 	}
 	if err := c.Delete(ctx, bot.Owner, v1alpha1.KindBot, bot.Name); err != nil {
+		var refused *refusal
+		if told && errors.As(err, &refused) {
+			if err := c.stayed(context.WithoutCancel(ctx), bot.Name); err != nil {
+				slog.WarnContext(ctx, "a deletion the daemon refused is still kept as asked for", "bot", bot.Name, "error", err)
+			}
+		}
 		return "", &StepError{Step: StepBot, Err: err}
 	}
 	if told {

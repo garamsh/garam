@@ -39,6 +39,8 @@ var (
 type idle struct {
 	end, follow error
 	unsaved     worker.Unsaved
+	// isolation is how the leads' isolation stands.
+	isolation string
 }
 
 func (*idle) Clone(context.Context, worker.Worker, worker.Clone) (string, error) { return "", nil }
@@ -61,7 +63,10 @@ func (*idle) Suspend(context.Context, string) error         { return nil }
 func (i *idle) End(context.Context, string, []string) error { return i.end }
 func (i *idle) Follow(context.Context) error                { return i.follow }
 func (*idle) InHand(context.Context) (int, error)           { return 0, nil }
-func (*idle) Gone(context.Context, string) (bool, error)    { return false, nil }
+func (*idle) Identities(context.Context) (map[string]string, error) {
+	return map[string]string{"scout": "", "mira": "", "noor": ""}, nil
+}
+func (i *idle) Isolation(context.Context, string) (string, error) { return i.isolation, nil }
 func (*idle) Held(context.Context, string) (worker.Why, time.Time, error) {
 	return "", time.Time{}, nil
 }
@@ -215,7 +220,7 @@ func newLead(t *testing.T, options ...bottool.Option) *lead {
 	s := owned()
 	l := &lead{
 		t: t, repository: sqlite.New(db), messages: &messages{},
-		turns: &turns{turn: turnBy(byOwner)}, models: &models{}, pc: &idle{},
+		turns: &turns{turn: turnBy(byOwner)}, models: &models{}, pc: &idle{isolation: "sandbox"},
 		grants: &grants{servers: s, granted: s.connectors[:1]},
 		allows: allowLists{"a1": {"github"}}, picks: &picks{},
 	}
@@ -365,6 +370,7 @@ func TestWorkers_EachTurnDoesWithAWorkerWhatItsRowAllows(t *testing.T) {
 				d := leadDraft(row.by)
 				d.Given = row.given
 				w := l.start(d)
+				l.pc.isolation = row.turn.Isolation
 				if row.marks != 0 {
 					l.mark(row.marks)
 				}

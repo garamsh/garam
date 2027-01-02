@@ -177,6 +177,9 @@ answers 'does not answer'
 for folder in $gateway $gateway/sock; do
 	test "$(stat -c '%U %a' "$folder")" = 'garam 700' || fail "$folder is open to others"
 done
+# Whether the command names a process again, and another than $pid. One reading of it answers both: a
+# unit whose process has just ended names the old one, and a moment later none.
+replaced() { now=$("$@") && test "$now" != 0 && test "$now" != "$pid"; }
 pid=$(egress MainPID)
 test "$(readlink "/proc/$pid/exe")" = $programs/sluice || fail 'the gateway is not that of the image'
 # The manager holds the loaded unit to what no later line has loosened.
@@ -196,7 +199,7 @@ tr '\0' '\n' <"/proc/$daemon/cmdline" | grep -qx -- "--egress-gateway-dir=$gatew
 	fail 'the daemon does not name the folder of the gateway'
 kill -9 "$pid"
 tries=0
-until test "$(egress MainPID)" != "$pid" && test "$(egress MainPID)" != 0; do
+until replaced egress MainPID; do
 	tries=$((tries + 1))
 	test "$tries" -lt "$patience" || fail 'the egress gateway is not started again'
 	sleep 1
@@ -225,7 +228,7 @@ within() {
 for _ in 1 2 3 4 5 6; do
 	pid=$(clock)
 	test "$pid" != 0 && kill "$pid" || fail 'the clock is not kept'
-	within 50 'test "$(clock)" != 0 && test "$(clock)" != "$pid"' 'the clock is kept no more after its keeper failed'
+	within 50 'replaced clock' 'the clock is kept no more after its keeper failed'
 done
 within 50 'test "$(cat "/proc/$(clock)/comm")" = clock.sh' 'the keeper of the clock does not run'
 status=/proc/$(clock)/status
@@ -318,7 +321,7 @@ say 'with the egress gateway killed and stopped, what it served is not reached'
 pid=$(egress MainPID)
 systemctl start garam-linux-bridge.service || fail 'the bridge does not start'
 tries=0
-until test "$(egress MainPID)" != "$pid" && test "$(egress MainPID)" != 0; do
+until replaced egress MainPID; do
 	tries=$((tries + 1))
 	test "$tries" -lt 180 || {
 		journalctl -b --no-pager -n 20 -u garam-linux-bridge.service

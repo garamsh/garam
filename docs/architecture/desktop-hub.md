@@ -2721,7 +2721,8 @@ bot's Inbox at its organization and asks garam for a run of them
   asked for there. That one is bound as the turn that asked was: an
   automation's limits, the organization it acts for and its marks
   (`given_calls`). Where this PC does not know which turn asked, none
-  begins.
+  begins. The answered calls that one turn asked for begin one run, and
+  those garam takes not yet wait and hold up no others.
 - Such a turn is given no mail, and nothing else that bears the mark of
   outside content, by any tool; what the organization keeps at garam is
   judged there, by the run. The tool says that it came from outside, for

@@ -1863,6 +1863,10 @@ turn does is judged by the task its call names: its marks, and the chat
 its card of a held send is in. What holds a whole bot, a switch of its
 isolation or a chat's deletion, holds every lane of it. Work given to a
 bot by an organization is its first chat's and waits on no other lane.
+A wait's wake is a turn of the chat the wait was made in, and one wake is
+one chat's. What the bot is yet to be told of its calls, the note that a
+card is still open and a suggested reply are each of one chat. Deleting a
+further chat drops its waits.
 
 The tools for workers are made and switched on for no bot:
 `internal/bottool/` serves a lead `start_worker`, `list_workers`,

@@ -353,7 +353,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
     "여러 조직의 자료를 다뤘는지 읽지 못했습니다: {reason}",
   "work.tab": "작업",
   "botProfile.doing": "하는 일",
-  "botProfile.inbox": "받은 편지함",
+  "botProfile.inbox": "인박스",
   "botProfile.automations": "자동화",
   "botProfile.skills": "스킬",
   "botProfile.settings": "설정",
@@ -473,7 +473,7 @@ export const botsKo: Record<keyof typeof botsEn, string> = {
   "waking.notIsolatedWhy": "메시지로 깨우지 않습니다. 여기서 바꿀 수 없습니다",
   "givenWork.label": "받은 일로 {name} 시작하기",
   "givenWork.hint":
-    "받은 태스크, 돌려받은 일, 봇을 부른 댓글입니다. 꺼 두면 받은 편지함에 쌓이기만 합니다. 주인이 태스크로 준 일은 꺼져 있어도 시작합니다.",
+    "받은 태스크, 돌려받은 일, 봇을 부른 댓글입니다. 꺼 두면 인박스에 쌓이기만 합니다. 주인이 태스크로 준 일은 꺼져 있어도 시작합니다.",
   "givenWork.told":
     "{name}은(는) 고른 상대에게 작업 공간과 메모리에 있는 것을 말할 수 있고, 시작할 때마다 내 요금제나 키를 씁니다.",
   "givenWork.whose": "누구의 일로 시작할지",

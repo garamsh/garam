@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// What the app lock asks of the phone (ADR-0457 decision 24).
+/// What the app lock asks of the phone (ADR-0457 decision 24, ADR-0512).
 abstract interface class LockPort implements Listenable {
   /// Whether the phone has a screen lock of its own.
   Future<bool> hasScreenLock();
@@ -9,7 +9,7 @@ abstract interface class LockPort implements Listenable {
   /// False where the person did not give it.
   Future<bool> unlock(String reason);
 
-  /// Whether the app lock is on, which it is until turned off.
+  /// Whether the app lock is on, which it is once turned on (ADR-0512).
   Future<bool> isOn();
 
   Future<void> setOn(bool on);

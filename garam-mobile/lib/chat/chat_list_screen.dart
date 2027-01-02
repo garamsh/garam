@@ -20,6 +20,7 @@ class ChatListScreen extends StatelessWidget {
     this.onOpenOrganization,
     this.differs = false,
     this.onRelink,
+    this.linkPrompt,
   });
 
   /// Null until the port has answered.
@@ -36,6 +37,9 @@ class ChatListScreen extends StatelessWidget {
   /// The account's list is not this phone's.
   final bool differs;
   final VoidCallback? onRelink;
+
+  /// The way to link a PC, shown where there is none.
+  final Widget? linkPrompt;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +62,12 @@ class ChatListScreen extends StatelessWidget {
       _ when unread.isNotEmpty => words.orgChatsUnread(unread.join(', ')),
       _ => null,
     };
+    // What follows the rows: the way to link a PC where there is none,
+    // and what was not read.
+    final after = <Widget>[
+      if (chats is NoHost && !differs) ?linkPrompt,
+      if (gap != null) Notice(gap),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -72,11 +82,9 @@ class ChatListScreen extends StatelessWidget {
                   padding: const EdgeInsets.only(
                     bottom: ChatRowMeasures.listBottom,
                   ),
-                  itemCount: rows.length + (gap == null ? 0 : 1),
+                  itemCount: rows.length + after.length,
                   itemBuilder: (context, index) {
-                    if (gap != null && index == rows.length) {
-                      return Notice(gap);
-                    }
+                    if (index >= rows.length) return after[index - rows.length];
                     final (chat, organization) = rows[index];
                     return ChatRow(
                       chat,
@@ -88,8 +96,10 @@ class ChatListScreen extends StatelessWidget {
                     );
                   },
                 )
-              : gap != null
-              ? SingleChildScrollView(child: Notice(gap))
+              : after.isNotEmpty
+              ? Center(
+                  child: SingleChildScrollView(child: Column(children: after)),
+                )
               : switch (chats) {
                   null => const SizedBox.shrink(),
                   // Not said to be empty while garam is still asked.

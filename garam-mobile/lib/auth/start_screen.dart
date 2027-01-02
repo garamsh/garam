@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../design/crew.dart';
 import '../design/measures.dart';
 import '../design/provider_colours.dart';
 import '../design/theme.dart';
@@ -177,14 +176,10 @@ class _StartScreenState extends State<StartScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Crew(),
-              const SizedBox(height: StartMeasures.markTop),
-              const Wordmark(),
-            ],
+        // Shrunk where large letters would take it past a narrow screen.
+        const Expanded(
+          child: Center(
+            child: FittedBox(fit: BoxFit.scaleDown, child: Wordmark()),
           ),
         ),
         if (offers != null)
@@ -246,8 +241,8 @@ class _StartScreenState extends State<StartScreen> {
         StartMeasures.create.style(palette.foreground),
         _register,
       ),
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      Wrap(
+        alignment: WrapAlignment.center,
         spacing: StartMeasures.legalGap,
         children: [
           _legal(context, LegalPage.privacy, words.privacyShort),
@@ -279,9 +274,9 @@ class _StartScreenState extends State<StartScreen> {
             korean: Localizations.localeOf(context).languageCode == 'ko',
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
+            constraints: BoxConstraints(
               minWidth: StartMeasures.legalWidth,
-              minHeight: StartMeasures.legalHeight,
+              minHeight: _pressHeight(context),
             ),
             child: Center(
               widthFactor: 1,
@@ -297,6 +292,11 @@ class _StartScreenState extends State<StartScreen> {
         ),
       );
 
+  double _pressHeight(BuildContext context) =>
+      Theme.of(context).platform == TargetPlatform.android
+      ? StartMeasures.legalHeightAndroid
+      : StartMeasures.legalHeight;
+
   Widget _textButton(String label, TextStyle style, VoidCallback onPressed) =>
       Semantics(
         container: true,
@@ -304,9 +304,7 @@ class _StartScreenState extends State<StartScreen> {
         child: InkWell(
           onTap: onPressed,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: StartMeasures.legalHeight,
-            ),
+            constraints: BoxConstraints(minHeight: _pressHeight(context)),
             child: Center(heightFactor: 1, child: Text(label, style: style)),
           ),
         ),

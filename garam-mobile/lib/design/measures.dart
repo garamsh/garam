@@ -458,7 +458,6 @@ abstract final class StartMeasures {
   static const double faceLarge = 124;
   static const double face = 92;
   static const double faceOverlap = 6;
-  static const double markTop = 30;
   static const double mark = 30;
   static const double markGap = 10;
   static const double buttonGap = 12;
@@ -478,6 +477,9 @@ abstract final class StartMeasures {
   static const refusal = TextSpec(size: 15);
   static const double legalGap = 12;
   static const double legalHeight = 44;
+
+  /// The least Android takes a press on.
+  static const double legalHeightAndroid = 48;
   static const double legalWidth = 64;
   static const legal = TextSpec(size: 14);
   static const create = TextSpec(size: 16, weight: 600);

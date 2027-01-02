@@ -1,6 +1,9 @@
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garam_mobile/app/tab_shell.dart';
+import 'package:garam_mobile/chat/chat_list_screen.dart';
+import 'package:garam_mobile/chat/org_chats_port.dart';
 import 'package:garam_mobile/chat/chat_row.dart';
 import 'package:garam_mobile/design/bot_avatar.dart';
 import 'package:garam_mobile/host/bot_look.dart';
@@ -52,6 +55,47 @@ class _Two extends UnlinkedHost {
 }
 
 void main() {
+  testWidgets('with no PC, the way to link one stands under the '
+      'organizations’ bots', (tester) async {
+    usePhone(tester);
+    Future<void> show(List<ChatSummary> theirs) => tester.pumpWidget(
+      appOn(
+        Material(
+          child: ChatListScreen(
+            chats: const NoHost(),
+            now: () => demoNow,
+            scroll: ScrollController(),
+            onOpen: (_) {},
+            organizations: OrgChatList(theirs),
+            onOpenOrganization: (_) {},
+            linkPrompt: const Text('PC 연결'),
+          ),
+        ),
+      ),
+    );
+
+    await show(const []);
+    expect(find.text('PC 연결'), findsOneWidget);
+
+    await show([
+      ChatSummary(
+        id: 'o',
+        botName: '회사 봇',
+        look: const BotLook(BotColor.teal),
+        state: BotState.idle,
+        space: const Organization('가람'),
+        latest: const LatestMessage('안녕'),
+        at: demoNow,
+      ),
+    ]);
+    await tester.pump();
+    expect(find.text('회사 봇'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('PC 연결')).dy,
+      greaterThan(tester.getTopLeft(find.text('회사 봇')).dy),
+    );
+  });
+
   testWidgets('a bot’s further chat is listed by its own name too', (
     tester,
   ) async {

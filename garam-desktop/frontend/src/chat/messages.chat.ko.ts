@@ -158,7 +158,7 @@ export const chatKo: Record<keyof typeof chatEn, string> = {
   "pause.tooOld":
     "일시 중지되지 않았습니다. 이 PC의 garam 봇 서비스가 너무 오래되어 작업 후 일시 중지를 지원하지 않습니다. 대신 지금 일시 중지할 수 있습니다.",
   "pause.note":
-    "일시 중지된 동안 {name}에게 보낸 메시지는 받은편지함에서 기다립니다. 언제든 다시 시작할 수 있습니다.",
+    "일시 중지된 동안 {name}에게 보낸 메시지는 인박스에서 기다립니다. 언제든 다시 시작할 수 있습니다.",
   "pause.willPause": "{name}은(는) 이 작업 후 일시 중지됩니다",
   "pause.isPaused": "{name}은(는) 일시 중지되었습니다",
   "step.read": "파일 읽기",

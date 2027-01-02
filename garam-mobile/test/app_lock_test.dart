@@ -146,25 +146,36 @@ void main() {
     expect(_home, findsNothing);
   });
 
-  testWidgets('turning the lock off asks for the person', (tester) async {
-    final (lock, _) = await _open(tester, FakeLock());
+  testWidgets('turning the lock either way asks for the person', (
+    tester,
+  ) async {
+    final (lock, _) = await _open(tester, FakeLock(on: false));
+    expect(lock.asked, isEmpty, reason: 'a lock that is off asks nothing');
     await tester.tap(find.byTooltip('설정'));
     await _pump(tester);
 
-    lock.passes = false;
-    await tester.tap(find.text('앱 잠금'));
-    await _pump(tester);
-    expect(lock.on, isTrue);
+    for (final on in [true, false]) {
+      lock.passes = false;
+      await tester.tap(find.text('앱 잠금'));
+      await _pump(tester);
+      expect(lock.on, !on);
 
-    lock.passes = true;
-    await tester.tap(find.text('앱 잠금'));
-    await _pump(tester);
-    expect(lock.on, isFalse);
+      lock.passes = true;
+      await tester.tap(find.text('앱 잠금'));
+      await _pump(tester);
+      expect(lock.on, on);
+    }
+    expect(lock.asked, hasLength(4));
+  });
 
-    await tester.tap(find.text('앱 잠금'));
-    await _pump(tester);
-    expect(lock.on, isTrue);
-    expect(lock.asked, hasLength(3), reason: 'turning it on asks nothing');
+  testWidgets('a lock turned on asks after a minute away', (tester) async {
+    final (lock, passes) = await _open(tester, FakeLock(on: false));
+    await lock.setOn(true);
+    await tester.pump();
+
+    await _away(tester, const Duration(minutes: 2), passes);
+
+    expect(lock.asked, hasLength(1));
   });
 
   testWidgets('at the largest text the lock screen overflows nothing', (
